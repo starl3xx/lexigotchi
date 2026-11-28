@@ -37,6 +37,13 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     using SafeERC20 for IERC20;
 
     uint8 public constant PACK_SIZE = 5;
+    /// @notice The collection's name and symbol, as explorers and wallets show them. ERC-1155 has
+    ///         no name of its own, so these are plain getters (decisions.md #73; the owner,
+    ///         2026-11-28: "Lexigotchi Words / Letters").
+    string public constant name = "Lexigotchi Letters";
+    string public constant symbol = "LEXILETTER";
+    /// @notice Every id this contract mints: 0..25 lowercase, 26..51 UPPERCASE.
+    uint256 public constant LETTER_IDS = 52;
 
     // Voucher KIND tags — bound into the free-mint signer digests so a voucher for one path can never
     // be replayed onto another (or onto the paid daily, whose digest carries no kind field at all).
@@ -76,6 +83,7 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     // owner's kill-switch to close the campaign.
     mapping(uint256 fid => bool claimed) public freePackClaimed;
     bool public freePackOpen = true;
+    string internal contractMetadataURI; // ERC-7572 contractURI(): the collection's own metadata (decisions.md #73)
 
     event Committed(uint256 indexed commitId, address indexed buyer, uint8 count);
     event Revealed(uint256 indexed commitId, address indexed buyer, uint256[] letterIds);
@@ -88,6 +96,8 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     event FreePackMinted(uint256 indexed fid, address indexed buyer, uint256 indexed commitId, uint256 nonce);
     event FreePackOpenSet(bool open);
     event RoyaltySet(address receiver, uint96 bps);
+    /// @notice ERC-7572's update signal: read `contractURI()` again.
+    event ContractURIUpdated();
 
     error NotUpgrader();
     error BadCommit();
@@ -334,8 +344,40 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         emit UpgraderSet(upgrader, allowed);
     }
 
+    /// @notice Set the letters' metadata URI (one template for every id; a client puts the id, as
+    ///         64 lowercase hex digits, where it says `{id}`). ERC-1155: "Changes to the URI MUST
+    ///         emit the URI event", so this emits it for each of the 52 ids, which also tells a
+    ///         marketplace to read each letter again.
     function setURI(string calldata newuri) external onlyOwner {
         _setURI(newuri);
+        for (uint256 id = 0; id < LETTER_IDS; id++) {
+            emit URI(newuri, id);
+        }
+    }
+
+    /// @notice Tell marketplaces and indexers to read these letters again (ERC-1155's `URI` event,
+    ///         which is how they refresh an ERC-1155), for a change behind the same URI: a new
+    ///         picture, a new trait (decisions.md #73; the owner, 2026-11-28: "Yes, add it").
+    /// @dev    Emits and nothing else, as `Words.refreshMetadata` does: no storage is written, and
+    ///         an id outside 0..51 is harmless to name. Owner-only so the signal stays worth acting
+    ///         on. It is here before it is needed because Letters can't change after deploy.
+    function refreshMetadata(uint256[] calldata ids) external onlyOwner {
+        string memory current = uri(0);
+        for (uint256 i = 0; i < ids.length; i++) {
+            emit URI(current, ids[i]);
+        }
+    }
+
+    /// @notice ERC-7572: where the collection's own metadata is (its name, description, picture,
+    ///         and banner). Empty until the owner sets it.
+    function contractURI() external view returns (string memory) {
+        return contractMetadataURI;
+    }
+
+    /// @notice Point `contractURI()` somewhere new (owner only), and tell indexers to read it again.
+    function setContractURI(string calldata newuri) external onlyOwner {
+        contractMetadataURI = newuri;
+        emit ContractURIUpdated();
     }
 
     /// @notice EIP-2981 royalty — a SIGNAL only (decisions.md "Royalty & marketplace architecture"):

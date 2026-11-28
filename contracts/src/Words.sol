@@ -92,6 +92,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     /// @notice Each tier's claim fee as a multiple of `claimPrice`, in basis points (10,000 = 1x).
     uint32[5] public tierMultiplierBps;
     string internal baseTokenURI; // tokenURI = baseTokenURI + decimal tokenId (metadata is dynamic: case lives in escrow)
+    string internal contractMetadataURI; // ERC-7572 contractURI(): the collection's own metadata (decisions.md #73)
 
     mapping(uint256 tokenId => Escrow) internal escrows;
     mapping(uint256 tokenId => uint8) public prestigeLevel;
@@ -154,7 +155,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
         uint32[5] memory _tierMultiplierBps,
         address _claimSigner,
         address initialOwner
-    ) ERC721("Lexigotchi Word", "WORD-NFT") Ownable(initialOwner) FeeCollector(_word, _feeRouter) {
+    ) ERC721("Lexigotchi Words", "LEXIWORD") Ownable(initialOwner) FeeCollector(_word, _feeRouter) {
         // Set at deploy, as Staking's signer is: a gate set while no signer exists would close its
         // words to everyone until the owner noticed.
         if (_claimSigner == address(0)) revert ZeroAddress();
@@ -438,6 +439,22 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     function setBaseURI(string calldata uri) external onlyOwner {
         baseTokenURI = uri;
         emit BaseURISet(uri);
+    }
+
+    /// @notice ERC-7572: where the collection's own metadata is (its name, description, picture,
+    ///         and banner, as a marketplace shows them on the collection's page). Empty until the
+    ///         owner sets it (decisions.md #73; the owner, 2026-11-28: "Yes, before Tuesday").
+    function contractURI() external view returns (string memory) {
+        return contractMetadataURI;
+    }
+
+    /// @notice ERC-7572's update signal: read `contractURI()` again.
+    event ContractURIUpdated();
+
+    /// @notice Point `contractURI()` somewhere new (owner only), and tell indexers to read it again.
+    function setContractURI(string calldata uri) external onlyOwner {
+        contractMetadataURI = uri;
+        emit ContractURIUpdated();
     }
 
     /// @notice Tell metadata cachers (ERC-4906) to read these words again, for a change the chain

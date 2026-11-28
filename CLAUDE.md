@@ -152,6 +152,13 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   route. **Every card picture's address names the look (`c`)**, as it names the stage: a reveal
   changes a card without changing the word, and a picture is kept a week. Never give a draft's
   word a different address or cache header (it would tell which words are in a draft).
+- **The NFTs' collection metadata** (decisions.md #73): Words is "Lexigotchi Words" (LEXIWORD) and
+  Letters "Lexigotchi Letters" (LEXILETTER, constants: ERC-1155 has no name of its own); both have
+  ERC-7572 `contractURI()` with the owner's `setContractURI`, and `Letters.setURI` emits ERC-1155's
+  `URI` event for all 52 ids (`Letters.refreshMetadata(ids)` for a few). Contracts on a network
+  deployed before it have none of this. The plan for the rest (letter metadata, square pictures,
+  the live HTML card as `animation_url`, the collection art, traits that never go stale) is in
+  #73, built in its own PRs; never set a URI at a route that doesn't answer yet (a 404 is cached).
 - **Token metadata** is `GET /api/word/{tokenId}` (`lib/wordMetadata.ts`; decisions.md #53):
   `Words.tokenURI` = base URI + decimal id. It follows the chain's live state (case, ascension)
   and says of a set only what any visitor may see: "Set" once released, "Collab" from the reveal,
