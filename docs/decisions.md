@@ -2730,7 +2730,7 @@ setter. All small, riding existing suite patterns.
     "maybe all collabs would have the same front like stock but slightly different colors or stamps
     or something for the logo". "Collab only changes how the card looks... the word is the same...
     and it's legendary rarity". This is plumbing: no real partner, name, logo, or color ships in
-    this repository (amended by #67: one labeled illustration, on the pitch page `/collab`).
+    this repository (amended by #68: one labeled illustration, on the pitch page `/collab`).
     One entry: each part is added here as it ships.
     - **The parts.** (1) The data, the first day's rule, and the admin fields: this part. (2) The
       rarity override: a collab word is Legendary from its set's reveal, as a layer on top of the
@@ -4003,7 +4003,7 @@ setter. All small, riding existing suite patterns.
         side, with motion on and reduced. **Not seen:** the running game, a phone, Safari, a
         disabled control on screen, and the operator console, which keeps the browser's own.
 
-67. **The collab pitch page: `/collab`, with one labeled illustration in a real company's colors**
+68. **The collab pitch page: `/collab`, with one labeled illustration in a real company's colors**
     (starl3xx, 2026-11-28). In the owner's words: "i will need a page to use to pitch potential
     collab partners... something like lexigotchi.fun/collab". "it should show a mockup of the BANKR
     collab card (front and back), the terms, the word list with the fact that collaborators can
