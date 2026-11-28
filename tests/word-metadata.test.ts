@@ -71,6 +71,8 @@ describe("the metadata itself", () => {
     expect(m.image.startsWith("https://game.example/s/CRAne/card?")).toBe(true);
     expect(m.image).toContain("square=1"); // the card on its 3000×3000 table (decisions.md #73)
     expect(m.description).toBe("CRANE is a Common word in Lexigotchi, made from five letters. There is one of it.");
+    expect(wordMetadata({ ...base, tier: "Uncommon" }, SITE).description).toMatch(/^CRANE is an Uncommon word/);
+    expect(wordMetadata({ ...base, tier: "Mythic" }, SITE).description).toMatch(/^CRANE is a Mythic word/);
   });
   it("carries its rarity, its case, its ascension, its grails, its rank, its number, and its claim", () => {
     expect(wordMetadata({ ...base, claimedAt: 1_795_000_000 }, SITE).attributes).toEqual([
