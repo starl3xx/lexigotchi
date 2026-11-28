@@ -192,8 +192,8 @@ for any file that names the redeploy and isn't here.
 - `docs/messaging.md`: "deployed Letters keeps 2.5×".
 - `src/lib/economy.ts`: "Sepolia keeps 2.5×" in two comments.
 - `src/lib/claimFee.ts`, `src/lib/onchain/actions.ts`, `src/lib/onchain/dictionaryTree.ts`,
-  `tests/dictionary-tree.test.ts`: comments that say Base Sepolia runs the older Words "until the
-  held redeploy". The older Words' code paths stay (a network without the ladder still works);
+  `tests/dictionary-tree.test.ts`, `tests/actions.test.ts`: comments that say Base Sepolia runs
+  the older Words "until the held redeploy". The older Words' code paths stay (a network without the ladder still works);
   only the words about Sepolia change.
 - `src/lib/sets/server.ts`, `scripts/sets.ts`, `src/components/admin/tabs/SetsTab.tsx`: "(next
   redeploy)" in the no-gate messages. They stay true for a network without the gate, so they can

@@ -45,6 +45,15 @@ function contractsFingerprint(): string {
 const NAMES_THE_REDEPLOY =
   /held redeploy|next redeploy|until the redeploy|the redeploy['’]s PR|next test reset|rehearsal #5|testnet game keeps|keeps 2\.5×|stay at 2\.5×|Sepolia keeps|Sepolia['’]s (Words |AnswerChain )?predates/i;
 
+/**
+ * A file's text as one line of words: a line break and the comment marks or indent that start the
+ * next line (` * `, `// `, `# `, `> `) become one space, so a phrase wrapped across two lines of a
+ * comment or a paragraph still matches (Bugbot on #345: "held / * redeploy" in tests/actions.test.ts).
+ */
+function asOneLine(text: string): string {
+  return text.replace(/[ \t]*\r?\n[ \t]*(?:(?:\*|\/\/+|#+|>)[ \t]*)?/g, " ").replace(/[ \t]+/g, " ");
+}
+
 /** History and the runbook's pointer are not copy to change; the list and this test name the phrases. */
 const NOT_SCANNED = ["docs/decisions.md", "docs/web3-runtime-plan.md", LIST, "tests/next-redeploy.test.ts"];
 
@@ -74,8 +83,14 @@ describe("docs/next-redeploy.md holds what the next redeploy changes", () => {
   });
 
   it("lists every file that says something waits for the redeploy", () => {
-    const unlisted = scanned().filter((f) => NAMES_THE_REDEPLOY.test(readFileSync(join(ROOT, f), "utf8")) && !list.includes(`\`${f}\``));
+    const unlisted = scanned().filter((f) => NAMES_THE_REDEPLOY.test(asOneLine(readFileSync(join(ROOT, f), "utf8"))) && !list.includes(`\`${f}\``));
     expect(unlisted, `These say something waits for the redeploy. List each in ${LIST}, section 6, with what changes on the day.`).toEqual([]);
+  });
+
+  it("finds a phrase wrapped across two lines of a comment or a paragraph", () => {
+    expect(NAMES_THE_REDEPLOY.test(asOneLine("runs the older Words until the held\n * redeploy."))).toBe(true);
+    expect(NAMES_THE_REDEPLOY.test(asOneLine("until the\n  // redeploy"))).toBe(true);
+    expect(NAMES_THE_REDEPLOY.test(asOneLine("Sepolia\nkeeps 2.5×"))).toBe(true);
   });
 
   it("docs-site/contracts.mdx shows only addresses the registry holds", () => {
