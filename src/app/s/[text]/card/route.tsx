@@ -26,6 +26,8 @@ import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
  *   letters stand on (cards/loop/liveFront draws them in the player's browser).
  * - **`?face=1` is the card's front alone,** 1200×675, edge to edge with no table: the share loop
  *   turns it over (components/cards/loop), beside the back's picture.
+ * - **`?square=1` is the NFT's picture** (decisions.md #73): the card on the table, 3000×3000, the
+ *   size OpenSea asks for; the token metadata names it (lib/wordMetadata, `showcaseSquarePath`).
  * - **The card is drawn by `_og/wordCard`,** which the earnings share's picture draws too.
  * - **The art and the frame are the game's own pictures** (lib/cardArt), each placed as one image.
  * - **The ribbon's lettering is Source Serif 4,** the card's serif in the game too (decisions.md
@@ -47,6 +49,11 @@ import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
  * alone (Save image), so it carries a quiet wordmark in the table's corner.
  */
 
+/** The NFT picture's side: OpenSea asks for 3000×3000 or more. */
+const SQUARE = 3000;
+/** A 3000×3000 picture takes seconds to draw (12 to 15 on a laptop): room for a cold one. */
+export const maxDuration = 60;
+
 // TTF and OTF: Satori (next/og) can't read the app's woff2 (same as /embed-image).
 const soehneBold = readFileSync(join(process.cwd(), "public/fonts/soehne-fett.ttf"));
 const serifBold = readFileSync(join(process.cwd(), CARD_SERIF_FILE));
@@ -57,13 +64,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
 
   const url = new URL(req.url);
   const face = url.searchParams.get("face") === "1";
-  const tall = !face && url.searchParams.get("ratio") === "3x2";
-  const saved = !face && url.searchParams.get("saved") === "1";
+  const square = !face && url.searchParams.get("square") === "1";
+  const tall = !face && !square && url.searchParams.get("ratio") === "3x2";
+  const saved = !face && !square && url.searchParams.get("saved") === "1";
   const scene = parseLinkScene(url.searchParams.get("scene"));
   // The picture, and the card on it.
-  const W = CARD_W;
-  const H = face ? CARD_H : tall ? 800 : 630;
-  const cardW = face ? CARD_W : tall ? 1080 : 960;
+  const W = square ? SQUARE : CARD_W;
+  const H = square ? SQUARE : face ? CARD_H : tall ? 800 : 630;
+  const cardW = square ? Math.round(SQUARE * 0.88) : face ? CARD_W : tall ? 1080 : 960;
 
   // The word's rarity, from the word itself: a link can't claim a tier. A house card (HEYOO) isn't
   // a dictionary word, so it has none and stays plain.
@@ -82,10 +90,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // what is known. The video's front (`face`) is asked for by the player's own browser, beside the
   // back's picture (app/s/[text]/back), which waits for its reads: the front waits for the same
   // ones, so the two faces of one video can never disagree about the word's number or its
-  // gilding (Bugbot on #247: a slow read gave an ungilded front and a gilded back).
+  // gilding (Bugbot on #247: a slow read gave an ungilded front and a gilded back). The NFT's
+  // square picture waits too (Bugbot on #360): a marketplace keeps the first picture it is given at
+  // an address, and its metadata waited for the number and the stage, so the picture must as well.
+  const waits = face || square;
   const [number, level] = await Promise.all([
-    tier ? (face ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
-    tier && isSuiteDeployed() ? (face ? cardLevelOf(word, hint) : cardLevelSoon(word, hint)) : 0,
+    tier ? (waits ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
+    tier && isSuiteDeployed() ? (waits ? cardLevelOf(word, hint) : cardLevelSoon(word, hint)) : 0,
   ]);
   const no = cardNo(number);
 

@@ -72,6 +72,9 @@ export const LETTERS_BY_FREQUENCY: readonly string[] = Object.freeze(
   [...ALPHABET].sort((a, b) => LETTER_SLOTS[b] - LETTER_SLOTS[a]),
 );
 
+/** The grails: the five rarest letters (V, Z, X, J, Q), as the Mint screen and the docs name them. */
+export const GRAILS: readonly string[] = Object.freeze(LETTERS_BY_FREQUENCY.slice(-5));
+
 /**
  * Standard Scrabble letter point values — printed on LOWERCASE tiles only (the "kid"
  * is the raw collectible; the UPPERCASE glow-up hides the value, it's a game piece now).
@@ -233,6 +236,17 @@ export const TIER_COUNTS: Readonly<Record<Tier, number>> = Object.freeze(
 
 /** The full ranking (rarest last), exposed for the Dictionary screen + tests. */
 export const RANKED_WORDS: readonly Ranked[] = Object.freeze(RANKING);
+
+/**
+ * A word's rarity rank across the whole dictionary: 1 is the rarest word (the highest rarity
+ * score), WORD_COUNT the most common. From the derived ranking, the letters' own rarity: a collab
+ * word keeps its rank (the tier the game treats it as is another matter, decided elsewhere). The
+ * NFT's "Rarity rank" trait (decisions.md #73).
+ */
+const RANK_BY_WORD = new Map<string, number>(RANKING.map((r) => [r.word, RANKING.length - r.rank]));
+export function rarityRank(word: string): number | null {
+  return RANK_BY_WORD.get(word.toUpperCase()) ?? null;
+}
 
 /** The Mythic words (46 for 4,584 words), rarest first (spec Appendix B’s derivation; the top tier was called Legendary until decisions.md #23). */
 export const MYTHICS: readonly string[] = Object.freeze(wordsByTier("Mythic"));

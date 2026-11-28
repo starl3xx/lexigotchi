@@ -186,6 +186,16 @@ export function showcaseFacePath(text: string, scene?: SceneId, stage?: number |
 }
 
 /**
+ * The NFT's picture (decisions.md #73: "Card on a square plate"): the card's front on the engraved
+ * table, 3000×3000, the size OpenSea asks for, so a square grid crops nothing. Its address names
+ * the look, the stage, and the collab mark, as the other card pictures' do, so a word whose look
+ * changes gets a new picture rather than a kept one.
+ */
+export function showcaseSquarePath(text: string, scene?: SceneId, stage?: number | null, mark?: string | null): string {
+  return `/s/${text}/card${sceneQuery(scene, { square: "1", v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
+}
+
+/**
  * The card's front WITHOUT its letters: the stage the share video's living letters stand on (the
  * scene, the frame, the ribbon). The player's browser draws the letters over it, a frame at a time,
  * so that they breathe and blink (components/cards/loop/liveFront; decisions.md #48, part 7).

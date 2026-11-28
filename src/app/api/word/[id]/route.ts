@@ -26,9 +26,16 @@ import { collabLooksOf } from "@/lib/collabLook";
 import { publicSets } from "@/lib/sets/rules";
 import { SITE_URL } from "@/lib/site";
 import { parseTokenId, wordMetadata } from "@/lib/wordMetadata";
+import { afterResponse } from "@/lib/afterResponse";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/**
+ * The picture's warm-up (below) runs after the answer, inside this function's own time: a cold
+ * 3000×3000 card takes 12 to 15 seconds on a laptop, more on a server, so the budget is the
+ * picture route's own (Bugbot on #360: the default would end the warm-up mid-drawing).
+ */
+export const maxDuration = 60;
 
 const OPEN = { "Access-Control-Allow-Origin": "*" };
 const no = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { ...OPEN, "Cache-Control": status === 503 ? "no-store" : "public, s-maxage=60" } });
@@ -42,6 +49,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const words = addressOf("words");
   let held: boolean;
   let level: number;
+  let claimedAt: number;
   let upper: boolean[];
   try {
     const client = getPublicClient();
@@ -52,6 +60,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         contracts: [
           { address: words, abi: wordsAbi, functionName: "exists", args: [id] },
           { address: words, abi: wordsAbi, functionName: "prestigeLevel", args: [id] },
+          // When this claim happened (0 for a word nobody holds; never reverts): the "Claimed" trait.
+          { address: words, abi: wordsAbi, functionName: "claimedAt", args: [id] },
         ],
       }),
       client.multicall({
@@ -62,6 +72,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     ]);
     held = Boolean(state[0]);
     level = Number(state[1]);
+    claimedAt = Number(state[2]);
     if (held && !letters.every((l) => l.status === "success")) return no("try_again", 503);
     upper = letters.map((l) => (l.status === "success" ? Boolean((l.result as unknown as readonly [number, boolean])[1]) : false));
   } catch {
@@ -95,7 +106,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   }
 
   const number = await cardNumberOf(word).catch(() => null);
-  const body = wordMetadata({ word, upper, level, number, tier: tierWith(word, collab), setName, collabPartner, collabMark }, SITE_URL);
+  const body = wordMetadata({ word, upper, level, number, tier: tierWith(word, collab), setName, collabPartner, collabMark, claimedAt: claimedAt || null }, SITE_URL);
+  // Warm the picture: it takes seconds to draw at 3000×3000 (decisions.md #73), and a marketplace
+  // asks for it right after this answer. Drawn now, the edge holds it by the time it is asked for.
+  afterResponse(async () => {
+    await fetch(body.image, { signal: AbortSignal.timeout(55_000) }).then((r) => r.arrayBuffer()).catch(() => undefined);
+  });
   // A minute: the word's case and stage can change with any transaction, and the picture's
   // address inside changes with them.
   return NextResponse.json(body, { headers: { ...OPEN, "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
