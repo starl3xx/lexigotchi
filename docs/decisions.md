@@ -4383,6 +4383,49 @@ setter. All small, riding existing suite patterns.
       landing page's link title; every docs page names the docs host's own address as its own;
       and the docs' link pictures are the docs host's template.
 
+73. **The NFTs: what a word and a letter show on a marketplace, served live, with almost no storage.**
+    (starl3xx, 2026-11-28: "I want to make sure the NFTs for the letters and the words... have the
+    correct traits, metadata, high-quality images, and video... especially on OpenSea and BaseScan.
+    I want to figure out a way to do it economically so we don't have to pay for a ton of storage".)
+    His answers, as he chose them:
+    - **Contracts:** "Yes, before Tuesday" (collection metadata rides the 2026-12-01 redeploy).
+    - **Video:** "Live HTML card": `animation_url` is a page that runs the game's own card.
+    - **Image:** "Card on a square plate": the card's front on a 3000×3000 engraved table.
+    - **Live traits:** "Leave them out": only traits that change with an event a marketplace sees.
+    - **Names:** "Lexigotchi Words / Letters": Words is "Lexigotchi Words" (LEXIWORD, was
+      "Lexigotchi Word" / WORD-NFT), Letters "Lexigotchi Letters" (LEXILETTER).
+    - **Collection art:** "I draw them from the brand": a square picture and a banner per
+      collection, from the brand art, shown to him before they go live.
+    - **Letters' refresh:** "Yes, add it".
+    - **What was found first.** Words already served live metadata (`/api/word/{id}`: the name in
+      its case, the card's front, six traits) but no video; Letters served nothing, its URI was
+      empty on Base Sepolia, and it had no `name()`; neither had collection metadata. OpenSea plays
+      an MP4 or an HTML page (scripts and relative paths run), asks for images of 3000×3000 or
+      more, reads `contractURI()` (ERC-7572) for the collection page, and refreshes an ERC-721 on
+      ERC-4906 events and an ERC-1155 on its `URI` event. Etherscan's docs say nothing about how an
+      explorer shows NFT media or an ERC-1155's name: that is checked by looking, after the deploy.
+      The only NFTs are words and letters (Shop items are database records; achievements are
+      attestations).
+    - **Why live, with no storage.** Every picture and page is drawn on demand by the code the game
+      uses, from the chain's state, and cached at the edge; marketplaces and wallets keep their own
+      copies. Both URIs are the owner's to change, so the metadata can move to another host (or to
+      IPFS, for the 52 letters, which never change) without a redeploy.
+    - **Built (the contracts, for the redeploy):** the two names; `contractURI()`,
+      `setContractURI` (owner), and `ContractURIUpdated()` on both; `Letters.setURI` emits
+      ERC-1155's `URI` event for all 52 ids (the standard says a URI change MUST), and
+      `Letters.refreshMetadata(ids)` (owner) emits it for the ids named. No constructor changed:
+      the deploy sets the URIs after deploying, from `LETTERS_URI`, `WORDS_CONTRACT_URI`, and
+      `LETTERS_CONTRACT_URI`, each left empty unless its route already answers (a URI pointing at
+      a route not built yet gets a 404 cached by marketplaces). `docs/next-redeploy.md` has the
+      values and the checks.
+    - **Not built yet (the server, its own PRs):** `/api/letter/{id}` (ERC-1155 metadata, the id as
+      64 hex digits); `/api/collection/{words,letters}` (ERC-7572 JSON); the square pictures for
+      words and letters; the live HTML card for each; the collection art; the word traits that
+      never go stale (rarity rank, case, grails, claim date, beside today's six). None of it needs
+      the deploy: once a route answers, the owner sets its URI and the refresh tells marketplaces.
+    - **Known and not changed:** a staked word is held by the Staking contract, so a marketplace
+      and an explorer name Staking as its owner. That is how custodial staking works.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
