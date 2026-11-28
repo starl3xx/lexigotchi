@@ -16,14 +16,16 @@
  * stands on the page as a card does (`.card-stand`). Still: it has nothing to turn to.
  */
 import { SEAL, sealInk } from "@/lib/cardArt/seal";
-import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
+import { CARD_H, CARD_W, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { MATERIAL_LINE, materialPlate } from "./material";
 
 // One picture, built the first time a face-down card shows.
 let seal: string | undefined;
 const sealImage = () => (seal ??= `url("${svgDataUri(svgDoc(sealInk(MATERIAL_LINE.common), SEAL, SEAL))}")`);
 let plate: string | undefined;
-const plateImage = () => (plate ??= `url("${svgDataUri(svgDoc(materialPlate("common")))}")`);
+// `fill`: the plate is the card's whole ground, stretched to the card's own box, as on every back
+// (CardBack; lib/cardArt/engrave svgDoc says what showed down each side otherwise).
+const plateImage = () => (plate ??= `url("${svgDataUri(svgDoc(materialPlate("common"), CARD_W, CARD_H, true))}")`);
 
 export function FaceDownCard({ label, className = "" }: { /** What a screen reader says in place of the picture. */ label: string; className?: string }) {
   return (

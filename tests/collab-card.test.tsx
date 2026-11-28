@@ -7,7 +7,7 @@
  * look. The case still owns the border and ascension its rings: neither reads the look.
  */
 import { collabPlate } from "@/components/cards/material";
-import { readFileSync } from "fs";
+import { readFileSync, readdirSync } from "fs";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
@@ -344,6 +344,18 @@ describe("the card's back", () => {
     expect(svgDoc("<g/>", 1200, 675, true)).toContain('preserveAspectRatio="none"');
     const back = read("src/components/cards/CardBack.tsx");
     expect(back).toContain("svgDataUri(svgDoc(make(), CARD_W, CARD_H, true))");
+    // EVERY back the game draws: whatever puts a plate on `.cb-mat` stretches it (the face-down
+    // Jackpot card draws the same plate, and was left out at first: Bugbot on #353)
+    const dir = join(__dirname, "..", "src/components/cards");
+    const users = readdirSync(dir).filter((f) => /\.tsx$/.test(f) && readFileSync(join(dir, f), "utf8").includes('className="cb-mat"'));
+    expect(users.sort()).toEqual(["CardBack.tsx", "FaceDownCard.tsx"]);
+    for (const f of users) {
+      const src = readFileSync(join(dir, f), "utf8");
+      const docs = src.match(/svgDataUri\(svgDoc\([^`]*?\)\)\}/g) ?? [];
+      const plates = docs.filter((d) => /make\(\)|Plate\(/.test(d));
+      expect(plates.length, f).toBeGreaterThan(0);
+      for (const d of plates) expect(d, f).toContain("CARD_W, CARD_H, true)");
+    }
     const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(/\.cb-mat \{([^}]*)\}/.exec(css)![1]).toContain("background-size: 100% 100%");
     // the border's own shape reaches all four edges of the plate
