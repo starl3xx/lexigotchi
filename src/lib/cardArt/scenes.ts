@@ -42,7 +42,14 @@ function wash(L: CardLook & { tint2?: string }): string {
 
 function stockPlan() {
   const cx = W / 2;
-  const cy = 296;
+  // The medallion's centre. Its outer ring is 250 units, so its top is at 84: 42 units of air under
+  // the window's top edge, which is the frame's own width (the window starts 42 units in from the
+  // card's edge). At 296, where it was, the ring stood 4 units under that edge. starl3xx,
+  // 2026-11-28: "the half-circle in the background, the sunburst thing, is too close to the top
+  // edge. It needs to come down slightly so that it feels more balanced." Shown two amounts, he
+  // chose the larger for both faces: down 38 units. It is moved, never made smaller, and each
+  // face's glow behind it comes down with it (decisions.md #75).
+  const cy = 334;
   const yh = FEET_Y - 64; // where the wall meets the floor (the floor's horizon)
   // The floor: tiles in one-point perspective. Columns fan out from the vanishing point, so a
   // fixed number of them covers the card's width only near the front; each row takes as many as
@@ -77,8 +84,10 @@ function stockPlan() {
 export function stock(L: CardLook & { tint2?: string }): string {
   const { cx, cy, yh, checks, lines, far } = stockPlan();
   const g = GRAPHITE;
+  // The white glow behind the medallion is placed as a share of the wall it fills (344 units
+  // tall). It came down with the medallion (stockPlan), 38 units: 0.42 + 38 / 344 = 0.53.
   return `<defs>${clip("w")}${hatch("far", 0, 4, g, 1, 0.26)}
-    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="0.6" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.53" r="0.55"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="0.6" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
     ${wash(L)}
     <linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g}" stop-opacity="0.16"/><stop offset="0.5" stop-color="${g}" stop-opacity="0"/></linearGradient>
     <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${NEUTRAL.floor}" stop-opacity="0.9"/><stop offset="0.4" stop-color="${NEUTRAL.floor}" stop-opacity="0"/></linearGradient></defs>
@@ -148,10 +157,12 @@ export function darkStock(L: CardLook): string {
   const mark = mix(L.tint, "#ffffff", P.mark);
   const light = mix(L.tint, "#f3ecdc", 0.72);
   // The glow follows the rarity's wash, but less steeply than the light stock's: on grey a faint
-  // tint is lost, so even the lightest wash (the green) keeps a little over half.
+  // tint is lost, so even the lightest wash (the green) keeps a little over half. Its place is a
+  // share of the wall, as the light stock's is, and it came down with the medallion (stockPlan)
+  // by the same 38 units: 0.44 + 38 / 344 = 0.55.
   const glow = 0.3 * Math.min(1, 0.55 + L.wash * 0.5);
   return `<defs>${clip("w")}${hatch("far", 0, 4, g, 1, o(0.2))}
-    <radialGradient id="glow" cx="0.5" cy="0.44" r="0.6"><stop offset="0" stop-color="${L.tint}" stop-opacity="${n1(glow * 100) / 100}"/><stop offset="0.45" stop-color="${L.tint}" stop-opacity="${n1(glow * 38) / 100}"/><stop offset="1" stop-color="${L.tint}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.55" r="0.6"><stop offset="0" stop-color="${L.tint}" stop-opacity="${n1(glow * 100) / 100}"/><stop offset="0.45" stop-color="${L.tint}" stop-opacity="${n1(glow * 38) / 100}"/><stop offset="1" stop-color="${L.tint}" stop-opacity="0"/></radialGradient>
     ${lightPool("wall", cx, yh - 46, 640, 190, light, P.wall)}
     ${lightPool("pool", cx, FEET_Y + 4, 640, 92, light, P.pool)}
     <radialGradient id="edge" cx="0.5" cy="0.5" r="0.75"><stop offset="0.55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="${P.edge}"/></radialGradient>

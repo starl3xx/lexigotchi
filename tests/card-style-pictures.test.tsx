@@ -114,6 +114,6 @@ describe("the shadow under the video's card", () => {
 
 describe("the look number", () => {
   it("was raised with these pictures, so no kept copy of an old one is shown", () => {
-    expect(CARD_LOOK).toBe(17); // 17: a collab set's mark stands in a seal (tests/collab-card.test.tsx)
+    expect(CARD_LOOK).toBe(18); // 18: the stock faces' medallion sits lower (tests/scenes.test.tsx)
   });
 });

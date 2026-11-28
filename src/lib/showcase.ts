@@ -153,8 +153,11 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  * 17: a collab set's mark stands in a seal, in its own colors (the owner, 2026-11-28: "the mark
  *     needs to be color, and look premium (and card-like) like a stamp or seal"). The front's
  *     picture changes for collab words; the plate it stood on is gone.
+ * 18: the medallion behind the word on the two stock faces sits 38 units lower (the owner,
+ *     2026-11-28: "too close to the top edge"; decisions.md #75). The front's picture changes for
+ *     every word on Stock (light) or Stock (dark).
  */
-export const CARD_LOOK = 17;
+export const CARD_LOOK = 18;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {
