@@ -95,6 +95,15 @@ export function tierCount(tier: Tier, counts: Readonly<Record<Tier, number>> = T
   return counts[tier];
 }
 
+/**
+ * How a back says a staked word is doing: "Staked: Yes, awake". Care is sleep (decisions.md #63):
+ * a word is awake, then sleepy, then asleep. The keys are the code's own names for the three
+ * states and never reach a player; the values are what a player reads. The back said "Yes, full",
+ * "Yes, peckish", and "Yes, hungry" until 2026-11-28: the copy rules pass a string that is one
+ * bare word, as a code value, so this is held by its own test (tests/card-facts.test.ts).
+ */
+export const STAKED_SAYS: Record<"fed" | "peckish" | "hungry", string> = { fed: "awake", peckish: "sleepy", hungry: "asleep" };
+
 /** The word's case in words: lowercase, UPPERCASE, or Mixed with how many are raised. */
 export function caseLabel(upper: readonly boolean[]): string {
   const n = upper.filter(Boolean).length;

@@ -36,7 +36,7 @@ import { TierMark } from "../game/TierMark";
 import type { Tier } from "@/lib/economy";
 import type { CSSProperties, ReactNode } from "react";
 import { fmtWord, useGame, type OwnedWord } from "../game/state";
-import { ascensionLabel, cardDigits } from "@/lib/cardFacts";
+import { STAKED_SAYS, ascensionLabel, cardDigits } from "@/lib/cardFacts";
 import { footSetName } from "@/lib/backPicture";
 import { CARD_H, CARD_W, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { SEAL, sealInk } from "@/lib/cardArt/seal";
@@ -88,7 +88,6 @@ function useCollabBack(word: string): { style: CSSProperties; line: string; base
 function useBackInk(word: OwnedWord): string {
   return useCollabBack(word.word)?.line ?? MATERIAL_LINE[materialOf(word.tier)];
 }
-const MOOD: Record<string, string> = { fed: "full", peckish: "peckish", hungry: "hungry" };
 
 // One picture a plate: a rarity's, or a collab set's inks, built the first time a back in it shows.
 const plates = new Map<string, string>();
@@ -259,7 +258,7 @@ function FullBody({ word }: { word: OwnedWord }) {
             {f.ascension} <Pips level={f.level} />
           </Stat>
           <Stat label="Yours since">{f.since ?? DASH}</Stat>
-          <Stat label="Staked">{f.staked ? `Yes, ${MOOD[f.mood]}` : "No"}</Stat>
+          <Stat label="Staked">{f.staked ? `Yes, ${STAKED_SAYS[f.mood]}` : "No"}</Stat>
           <Stat label="Earned so far" more>
             {s.earned}
           </Stat>
