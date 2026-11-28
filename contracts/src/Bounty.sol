@@ -9,7 +9,8 @@ import {MerkleEpochs} from "./MerkleEpochs.sol";
  * @title Bounty
  * @notice The renewable theme bounty (decisions.md "Renewable late-game loop"). Each period features
  *         a category of words; every owner of a staked + not-hungry matching word shares the bounty
- *         bucket pro-rata (weighted `TIER_WEIGHT^rarityWeight × prestige`). The bucket is funded
+ *         bucket pro-rata (weighted `TIER_WEIGHT^rarityWeight × prestige`, the tiers' earning
+ *         weights, applied by the keeper off chain; not Words' claim multipliers). The bucket is funded
  *         zero-sum by the FeeRouter's pool carve (`bountyCarveBps`), so it never touches jackpot/yield
  *         solvency. The keeper computes each period's matching set + shares off-chain (the theme
  *         predicate + tier live in the published economy) and posts the root; an unsatisfied period

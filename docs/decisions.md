@@ -4002,6 +4002,78 @@ setter. All small, riding existing suite patterns.
         (the Move panel open, email, Telegram, and every reminder), before and after side by
         side, with motion on and reduced. **Not seen:** the running game, a phone, Safari, a
         disabled control on screen, and the operator console, which keeps the browser's own.
+67. **Gentler earning weights: 1 / 1.25 / 1.75 / 2.5 / 4. The claim ladder stays 1× to 8×, and
+    the two are separate numbers now.** (starl3xx, 2026-11-28: change the tier earning weights
+    from 1 / 2 / 3 / 5 / 8 to 1 / 1.25 / 1.75 / 2.5 / 4, Common to Mythic, and "Keep the
+    claim-fee ladder exactly where it is".) Amends #60, which made the claim fee climb on the
+    earning weights' own ladder.
+    - **Why.** Since #60 the claim fee is the base times 1 / 2 / 3 / 5 / 8, the same numbers as
+      the earning weights. On the claim fee alone, every tier pays back at the same speed. But a
+      word earns only once it is staked in full UPPERCASE, and that costs about the same for every
+      word: about $1 of letters and about $2.46 of raising (5 letters × about 1.97 rolls ×
+      $0.25). So the full cost of an earning word is $3.96 / $4.46 / $4.96 / $5.96 / $7.46, or
+      1 / 1.13 / 1.25 / 1.50 / 1.88 times a Common word's. At the old weights a Mythic paid back
+      about 4× faster than a Common: rarity was the only sensible buy for a player after yield.
+    - **The owner's parameter sweep** (a copy of `src/lib/sim`, not in this repository: 30 weight
+      sets × 3 seeds, 800 players, 270 days, with prestige, the bounty, and trading on, and
+      yield-seeking players who choose claims by weight per dollar of full cost). The new weights
+      against the old:
+      - Payback, counting the full cost: Common 24 days (was 42), Mythic 12 days (was 10).
+      - Each tier pays back faster than Common by about 1.1× (Uncommon), 1.4× (Rare), 1.6×
+        (Legendary), and 2× (Mythic). Rarity still pays, and it is no longer the only buy.
+      - The whales' share of the staking yield: 49% (was 54%). Common and Uncommon words' share:
+        41% (was 38%).
+      - Player spend, burn, and ascensions did not move: within about 3% across all 30 sets. The
+        weights decide who is paid, not how much is paid.
+      - With the sim's shipped behavior (no yield-seeking choice), the same order: whales 53%
+        (was 59%).
+      - The sim prices every letter the same, so it undercounts what a rare word really costs to
+        make. That is a reason to keep a 2× Mythic premium, not to flatten further.
+    - **The shipped sim, rerun on this branch** (my runs, not the sweep's; most move the sweep's
+      way, single seeds are noisy, and a few don't):
+      - 270 days, 800 players, prestige, the bounty, and trading on, seeds 1 / 2 / 3 together: the
+        whales' share of the yield 57.1% → 49.9%; spend −0.7%, burn −1.1%, ascension levels
+        −0.5%.
+      - `npm run loop-exp` (270 days, 800 players, one seed), the whales' yield share: baseline
+        50.2% → 47.5%, prestige only 60.9% → 61.1%, the bounty only 53.7% → 48.5%, both 60.5% →
+        52.7%. Casual players' bounty share with both: 9.5% → 12.2%.
+      - 120 days, 400 players, the bounty on, one seed (`tests/loop.test.ts`'s config): the
+        whales' yield share went UP, 48.9% → 51.4%, and their bounty share 25.1% → 29.9%. At 365
+        days and 1,500 players, seed 7: 22.1% → 12.7% of the yield.
+      - `npm run sim` (the default): claim revenue unchanged ($4,195.50: the ladder did not
+        move); burned $9,826 → $10,068; whales recoup 96.0% → 90.5% of what they spend,
+        stakers 91.4% → 93.5%.
+      - `tests/loop.test.ts`'s check: casual players' share of the weekly bounty 7.3% → 8.7%
+        (120 days, 400 players; it was 33% before #60). The floor stays at 5%.
+    - **Two ladders, two fields.** `TIERS` in `lib/economy.ts` gives each tier a `weight` (1,
+      1.25, 1.75, 2.5, 4: the yield, the bounty, the "earns about X a day" estimates, practice
+      payouts, the sim) and a `claimMultiple` (1, 2, 3, 5, 8: `CLAIM_MULTIPLE`,
+      `CLAIM_MULTIPLE_BPS`, `PRACTICE_TIER_BPS`, `params.claimMultiple`, `config/economy.json`'s
+      `claimTierMultiplierBps`, the console's builders). Until now the ladder was derived from the
+      weights, so changing only the weights would have halved every rare word's claim fee and the
+      deploy's `tierMultiplierBps` without a word. `tests/claim-fee.test.ts` pins both ladders with
+      typed numbers and checks they differ above Common; `npm run derive:contracts` gives no diff
+      (`[10000, 20000, 30000, 50000, 80000]`).
+    - **No contract change and no redeploy.** The weights are applied off chain: the keeper builds
+      the yield and bounty Merkle leaves (`lib/keeper/shares.ts`), and YieldDistributor and Bounty
+      only check proofs and pay. `Words` stores only the claim multipliers, which do not change.
+      Comments in `Words.sol`, `YieldDistributor.sol`, and `Bounty.sol` that called the ladder
+      "the tiers' earning weights" or said "Mythic 8" are corrected, so their metadata changes:
+      they ride the whole-suite redeploy on 2026-12-01 (rehearsal #5), which had not been built,
+      deployed, or verified when this was written.
+    - **The keeper's split with fractional weights.** Each weight is scaled to whole millionths
+      before the bigint split (1.25 → 1,250,000), so the arithmetic is exact and the leaves come
+      out in token id order whatever order the words came in. Floor division can leave the leaves
+      a few wei under the pot (fewer wei than there are leaves), as it could at 1 / 2 / 3 / 5 / 8;
+      the keeper opens each epoch for the leaves' own total, so that remainder never leaves the
+      pool and every wei an epoch pulls is paid. A pot the weights divide is paid to the wei.
+    - **From the next payout.** The keeper's first daily run after this deploys (00:05 UTC) pays
+      at the new weights. Past payouts and stored leaves are not touched.
+    - **The held player-docs PR for the ladder (#327) says the old rule** ("the same weight sets
+      what a word costs to claim", "eight times", a Weight and Claim fee table at 1 / 2 / 3 / 5 /
+      8, and "the tiers' earning weights" in contracts.mdx). It needs the same split before it
+      merges on the redeploy day, and that is where a line on why a rarer word still pays back
+      faster after its higher claim fee belongs: the live docs still describe a flat $0.50 claim.
 
 68. **The collab pitch page: `/collab`, with one labeled illustration in a real company's colors**
     (starl3xx, 2026-11-28). In the owner's words: "i will need a page to use to pitch potential

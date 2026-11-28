@@ -114,6 +114,7 @@ describe("earnings and bounty weights use the override", () => {
     const leaves = yieldLeaves([mk(COMMON, 1n), mk(plain, 2n)], POT, tier);
     const ratio = Number(leaves.find((l) => l.tokenId === 1n)!.amount) / Number(leaves.find((l) => l.tokenId === 2n)!.amount);
     expect(ratio).toBeCloseTo(TIER_WEIGHT.Legendary / TIER_WEIGHT.Common, 3);
+    expect(ratio).toBeCloseTo(2.5, 3); // Legendary's weight since decisions.md #67 (it was 5)
     // and with the derived tiers the two Common words split evenly
     const even = yieldLeaves([mk(COMMON, 1n), mk(plain, 2n)], POT, wordTier);
     expect(even[0].amount).toBe(even[1].amount);
@@ -131,6 +132,7 @@ describe("earnings and bounty weights use the override", () => {
     const today = { pot: 100, weight: TIER_WEIGHT.Legendary };
     expect(dailyEarnEstimate(shape, today, tier)).toBeCloseTo(50, 9); // one Legendary weight joining another
     expect(dailyEarnEstimate(shape, today, wordTier)).toBeCloseTo((100 * TIER_WEIGHT.Common) / (TIER_WEIGHT.Legendary + TIER_WEIGHT.Common), 9);
+    expect(dailyEarnEstimate(shape, today, wordTier)).toBeCloseTo(100 / 3.5, 9); // a Common (1) joining a Legendary (2.5)
     // a staked collab word alone in the pot takes all of it (its own weight comes out first, at Legendary)
     expect(earnsStaked({ ...shape, staked: true, daysUnfed: 0 }, { pot: 100, weight: TIER_WEIGHT.Legendary }, tier)).toBeCloseTo(100, 9);
   });

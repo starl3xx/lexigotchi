@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { yieldLeaves, bountyLeaves, leavesTotal, type KeeperWord } from "@/lib/keeper/shares";
 import { buildEpochFile, verifyEntry } from "@/lib/keeper/tree";
 import { DEFAULT_PARAMS } from "@/lib/params";
-import { TIER_WEIGHT, wordTier } from "@/lib/economy";
+import { TIERS, TIER_WEIGHT, wordTier, wordsByTier } from "@/lib/economy";
 
 const A = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
 const B = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" as const;
@@ -124,6 +124,63 @@ describe("bountyLeaves — the theme bounty split", () => {
     const hungry = mk({ tokenId: 1n, word: "JAZZY", daysUnfed: p.care.hungryAfterDays });
     const leaves = bountyLeaves([hungry], POT, isRare, wordTier, p);
     expect(leaves.length).toBe(p.bounty.requiresNotHungry ? 0 : 1);
+  });
+});
+
+describe("fractional tier weights (1, 1.25, 1.75, 2.5, 4: decisions.md #67)", () => {
+  // One word of each tier, rarest last, each its own token and owner slot.
+  const oneOfEach = TIERS.map((t, i) => mk({ tokenId: BigInt(i + 1), word: wordsByTier(t.name)[0], owner: i % 2 ? A : B }));
+  const SCALE = 1_000_000;
+
+  it("every weight scales to an exact integer, so the bigint split has no float in it", () => {
+    for (const t of TIERS) {
+      expect(Number.isInteger(TIER_WEIGHT[t.name] * SCALE)).toBe(true);
+      expect(Math.round(TIER_WEIGHT[t.name] * SCALE)).toBe(TIER_WEIGHT[t.name] * SCALE); // 1.25 → 1,250,000
+    }
+  });
+
+  it("yield and bounty shares sum EXACTLY to a pot the weights divide, each its tier's exact part", () => {
+    // Σ weights = 10.5, so a pot of 10.5 $WORD pays each tier its weight in whole $WORD to the wei.
+    const pot = 10_500_000n * 10n ** 12n;
+    const expected = TIERS.map((t) => BigInt(TIER_WEIGHT[t.name] * SCALE) * 10n ** 12n);
+    const y = yieldLeaves(oneOfEach, pot, wordTier);
+    const b = bountyLeaves(oneOfEach, pot, () => true, wordTier);
+    for (const leaves of [y, b]) {
+      expect(leaves.map((l) => l.amount)).toEqual(expected);
+      expect(leavesTotal(leaves)).toBe(pot);
+    }
+    expect(y[1].amount * 4n).toBe(y[0].amount * 5n); // Uncommon is exactly 1.25 Commons
+    expect(y[4].amount).toBe(y[0].amount * 4n); // Mythic is exactly 4 Commons
+  });
+
+  it("any other pot: never over, short by fewer wei than there are leaves, and every wei the epoch pulls is paid", () => {
+    // Mixed tiers, prestige, and sleepy words, over a pot nothing divides.
+    const words = Array.from({ length: 41 }, (_, i) =>
+      mk({
+        tokenId: BigInt(1000 - i), // reverse order: the split must sort by tokenId itself
+        word: wordsByTier(TIERS[i % 5].name)[i],
+        owner: i % 2 ? A : B,
+        daysUnfed: i % 3 === 0 ? DEFAULT_PARAMS.care.peckishAfterDays : 0,
+        prestigeLevel: i % 6,
+      }),
+    );
+    const pot = 10n ** 18n + 7n;
+    const tilted = { ...DEFAULT_PARAMS, bounty: { ...DEFAULT_PARAMS.bounty, rarityWeight: 0.5 } };
+    for (const leaves of [
+      yieldLeaves(words, pot, wordTier),
+      bountyLeaves(words, pot, () => true, wordTier),
+      bountyLeaves(words, pot, () => true, wordTier, tilted),
+    ]) {
+      const total = leavesTotal(leaves);
+      expect(total <= pot).toBe(true);
+      expect(pot - total < BigInt(leaves.length)).toBe(true);
+      // The keeper opens the epoch for the leaves' own total (jobs.ts `leavesTotal`), never the pot:
+      // what an epoch pulls from the pool, it pays out in full. The remainder stays in the pool.
+      expect(BigInt(buildEpochFile(leaves).total)).toBe(total);
+      // Order-stable: tokenId order whatever order the words came in.
+      expect(leaves.map((l) => l.tokenId)).toEqual([...leaves.map((l) => l.tokenId)].sort((x, y) => (x < y ? -1 : 1)));
+    }
+    expect(yieldLeaves([...words].reverse(), pot, wordTier)).toEqual(yieldLeaves(words, pot, wordTier));
   });
 });
 

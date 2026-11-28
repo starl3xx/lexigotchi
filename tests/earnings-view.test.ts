@@ -158,6 +158,7 @@ describe("practice payouts", () => {
       word("PIXEL", { mine: false }), // a linked wallet's word: paid there, not here
     ]);
     expect(paid).toEqual({ TEASE: PRACTICE_SHARE * TIER_WEIGHT.Rare, VIVID: PRACTICE_SHARE / 2 });
+    expect(paid.TEASE).toBe(35_000); // 20,000 × Rare's 1.75 (decisions.md #67; it was 3)
   });
 
   it("adds each day to the record; the latest is that day's, and nothing ever waits", () => {

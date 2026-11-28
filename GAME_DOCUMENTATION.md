@@ -109,7 +109,7 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   between = `Mixed`. Upgrade rolls mutate the escrow in place, walking a word lowercase → Mixed →
   UPPERCASE.
 - **Claim fee, by rarity** (decisions.md #60, the "gentle ladder"): the base fee, a Common word's
-  **$0.50** (~2.11M $WORD), times the tier's earning weight. Claims are permanent.
+  **$0.50** (~2.11M $WORD), times the tier's claim multiple. Claims are permanent.
 
   | Tier | Multiple | Claim fee |
   |---|---|---|
@@ -119,8 +119,9 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   | Legendary | 5× | $2.50 |
   | Mythic | 8× | $4.00 |
 
-  The multiples are `TIER_WEIGHT` over Common's (`CLAIM_MULTIPLE` in `src/lib/economy.ts`), so a
-  new player's first word, a Common one, still costs $0.50. A collab set's words are Legendary from
+  The multiples are each tier's own `claimMultiple` (`TIERS` → `CLAIM_MULTIPLE` in
+  `src/lib/economy.ts`), independent of the earning weights since decisions.md #67 (until then they
+  were `TIER_WEIGHT` over Common's). A new player's first word, a Common one, still costs $0.50. A collab set's words are Legendary from
   its reveal, so they pay $2.50 (a word whose own tier is higher keeps it). The whole dictionary pays
   about $4,200 to claim once at these prices; the flat $0.50 was about $2,300. Dissolving and claiming
   a word again pays its tier's fee again. On chain: `Words.claimFee(tier)` = `claimPrice ×
@@ -186,13 +187,17 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
 Each word's rarity score is `−Σ log₁₀(letterFrequency)` over its 5 letters (rarer letters → higher
 score). Words are ranked ascending and cut at floor percentiles, with an alphabetical tiebreak.
 
-| Tier | Percentile cut | Count | Stake weight |
-|---|---|---|---|
-| Common | ≤ 50% | 2,292 | 1 |
-| Uncommon | ≤ 80% | 1,375 | 2 |
-| Rare | ≤ 95% | 687 | 3 |
-| Legendary | ≤ 99% | 184 | 5 |
-| Mythic | top 1% | 46 | 8 |
+| Tier | Percentile cut | Count | Stake weight | Claim fee |
+|---|---|---|---|---|
+| Common | ≤ 50% | 2,292 | 1 | 1× |
+| Uncommon | ≤ 80% | 1,375 | 1.25 | 2× |
+| Rare | ≤ 95% | 687 | 1.75 | 3× |
+| Legendary | ≤ 99% | 184 | 2.5 | 5× |
+| Mythic | top 1% | 46 | 4 | 8× |
+
+The stake weight (a word's share of the daily yield and the weekly bounty) and the claim fee's
+multiple of the base are two ladders, set apart by decisions.md #67: the weights were 1/2/3/5/8,
+the same numbers as the fee, until then.
 
 (Each count is exact at the `floor(4,584 × p)` cuts, and `npm test` pins all five. The spec's
 Appendix B was written for 4,438 words.) **JAZZY** is
@@ -203,7 +208,8 @@ the apex crown — the only word combining two distinct ultra-rares with a doubl
 ## 7. Staking & yield
 
 - Stake a Word (it's custodied by the staking contract). **Daily yield is UPPERCASE-only**, paid from
-  the **Rewards Pool** and weighted by tier (Common 1 … Mythic 8) × prestige (1.10^level), with
+  the **Rewards Pool** and weighted by tier (Common 1, Uncommon 1.25, Rare 1.75, Legendary 2.5,
+  Mythic 4: decisions.md #67) × prestige (1.10^level), with
   peckish words at half.
 - **Yield is a self-scaling fraction of the pool** — `pool × dailyDistributionRate` with
   `dailyDistributionRate = 1%`. It finds an equilibrium `pool* ≈ dailyInflow / rate` and never drains.
@@ -412,7 +418,8 @@ on-chain (the mechanic is fixed; the number can be tuned).
 
 ```
 prices:   pack $1.00 · dailyMint $0 (free) · roll $0.25 · claim $0.50 (the base: Common) · snack $0.02
-claimMultiple: Common 1 · Uncommon 2 · Rare 3 · Legendary 5 · Mythic 8  (= TIER_WEIGHT / Common's; decisions.md #60)
+claimMultiple: Common 1 · Uncommon 2 · Rare 3 · Legendary 5 · Mythic 8  (TIERS[].claimMultiple, its own ladder; decisions.md #60, #67)
+tierWeight:    Common 1 · Uncommon 1.25 · Rare 1.75 · Legendary 2.5 · Mythic 4  (TIERS[].weight; yield and bounty; decisions.md #67)
 roll:     baseSuccess 0.40 · pityStep +0.15 · pityCap 0.85
 staking:  dailyDistributionRate 0.01 · yieldRequiresUppercase true
 care:     peckishAfterDays 1 · hungryAfterDays 3 · peckishYieldFactor 0.5 · freeDailySnack true

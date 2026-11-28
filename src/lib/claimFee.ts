@@ -2,9 +2,9 @@
  * The claim fee by rarity (decisions.md #60, the "gentle ladder"). Pure: no chain, no React.
  *
  * A word of tier T costs the base claim fee (Common's) times T's multiple. The multiples are the
- * tiers' earning weights over Common's (lib/economy.ts `CLAIM_MULTIPLE`), so the ladder in USD is
- * derived, never typed: Common $0.50, Uncommon $1.00, Rare $1.50, Legendary $2.50, Mythic $4.00 at
- * today's base. On chain the same multiples are `Words.tierMultiplierBps` (basis points of
+ * tiers' own claim multiples (lib/economy.ts `TIERS[].claimMultiple` → `CLAIM_MULTIPLE`), which are
+ * NOT the earning weights (decisions.md #67 set those apart), so the ladder in USD is derived from
+ * them: Common $0.50, Uncommon $1.00, Rare $1.50, Legendary $2.50, Mythic $4.00 at today's base. On chain the same multiples are `Words.tierMultiplierBps` (basis points of
  * `claimPrice`), which the owner can change: the game reads them from the chain (`GameParams`).
  *
  * A Words deployed before the ladder (Base Sepolia's until the held redeploy; the registry's

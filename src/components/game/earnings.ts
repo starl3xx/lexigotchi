@@ -166,7 +166,8 @@ export interface PracticeEarned {
 
 /**
  * A practice day's share per weight unit. Practice has no pool to split, so a fixed share stands in:
- * a Common word earns this a day, a Mythic 8×, as the keeper weighs them (keeper/shares.ts).
+ * a Common word earns this a day and a rarer one its tier's weight in shares (Mythic 4×, decisions.md
+ * #67), as the keeper weighs them (keeper/shares.ts).
  */
 export const PRACTICE_SHARE = 20_000;
 

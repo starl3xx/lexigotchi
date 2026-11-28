@@ -122,7 +122,9 @@ describe("renewable late-game loop levers (sim)", () => {
     // (decisions.md #60): at its prices a casual claims cheaper words, and the bounty weighs a theme
     // word by its tier, so their share fell to about 7-8% here (about 12% at 365 days and 1,500
     // players, from about 33%). The owner accepted it: "accept it and note it... the cost isn't
-    // that substantive tbh" (starl3xx, 2026-11-27).
+    // that substantive tbh" (starl3xx, 2026-11-27). The gentler earning weights (decisions.md #67:
+    // 1 / 1.25 / 1.75 / 2.5 / 4) give some of it back: about 9% here (7.3% → 8.7%), and about 16%
+    // at 365 days and 1,500 players, seed 7 (13.4% → 15.6%). The floor stays at 5%.
     expect(casualBountyShare).toBeGreaterThan(0.05);
     expect(casualBountyShare).toBeGreaterThan(casualYieldShare); // …far more than of yield
   });
