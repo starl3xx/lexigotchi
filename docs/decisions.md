@@ -4473,8 +4473,21 @@ setter. All small, riding existing suite patterns.
       app may still show their plain title; no picture and no game title goes with it.
     - **4A and 5A: nothing changes.** The collab pitch keeps the game's link picture, and that
       picture stays the lockup and its line.
-    - 3B (one picture in the game's look for every docs page) and 6A (a `/favicon.ico`) are
-      their own pull requests.
+    - **3B. One picture in the game's look for every docs page** (`lib/cardArt/docsCard`): the
+      game's paper, the lockup, and "Docs" on an ink pill, 1,200 × 630, made by
+      `npm run brand:art`. The docs platform drew a picture of its own for each page (its dark
+      ground and its typeface); `seo.metatags` `og:image` in docs.json replaces them all with
+      this one, and `twitter:image` says the same to X. **The ink pill is my reading** of "the
+      word Docs": the game marks "you are here" in ink, and bare type beside the lockup read as
+      a second name. **Its look's number is in the file's name** (`docs-card-1.png`), so a new
+      look is a new address (#71). **The file lives with the docs** (`docs-site/images`, which
+      the docs platform serves under the docs' own address), so the picture and the setting go
+      out in one docs deploy: a picture on the game's own site would arrive minutes apart from
+      the setting, and a link read in between would be kept with no picture.
+      `tests/docs-card.test.ts` holds the setting, the file, and the look's number. Not
+      changed: every docs page still names the docs platform's own host as its address, which
+      needs a setting in the owner's docs dashboard.
+    - 6A (a `/favicon.ico`) is its own pull request.
     - `tests/link-titles.test.ts` holds 1A and 2A.
 
 ## Pricing & launch economics (decided June 2026)
