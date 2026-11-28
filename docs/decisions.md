@@ -4171,7 +4171,7 @@ setter. All small, riding existing suite patterns.
       held this set and no other: the game's back needs a player's word. Its "One of 189
       Legendary words" is the game's 184 with this set's five; a test fails when that number
       moves, and the picture is then made again (the file's note says how).
-    - **It follows the company's own brand guide** (the owner, on seeing the first draft: "it
+    - **It follows the company's own brand guide for the Symbol and the colors** (the owner, on seeing the first draft: "it
       should maintain their brand's guidelines while fitting into our card design system"). The
       guide is bankr-brand.vercel.app (September 2026), and the first draft broke it in three
       places:
@@ -4186,6 +4186,12 @@ setter. All small, riding existing suite patterns.
         white. Never orange to purple". The set takes **Black `#09090b` and Orange `#ff5f39`**
         (mine, of the five pairs the guide allows, each drawn through the real renderers beside
         the forbidden one): black frame, black seal, and a black back with an orange border.
+      - **One rule of the guide it does not follow, said plainly.** The guide's Wordmark is
+        "always the supplied file: never set it in type", and its Logo is the Symbol and the
+        Wordmark in one fixed arrangement. This card spells BANKR in the game's letter tiles,
+        near the Symbol: BANKR is a word of the dictionary, and a card is its word. The owner
+        asked for this card ("the BANKR collab card"). A real set's five words are the
+        partner's own choice, so a partner decides whether its name is one of them.
     - **The owner's four changes to the first draft** (2026-11-28):
       - "the mark needs to be color, and look premium (and card-like) like a stamp or seal": the
         seal, a change to every collab card (#53, part 3, has it; a pull request of its own).

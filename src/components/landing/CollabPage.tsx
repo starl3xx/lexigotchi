@@ -17,7 +17,7 @@
  *   a database that players read.
  * - ILLUSTRATION stands beside the cards, and every picture's own description says it too.
  * - The page's title, description, and share picture never name the company.
- * - It follows that company's own brand guide (bankr-brand.vercel.app, September 2026), which the
+ * - It follows that company's own brand guide for its Symbol and its colors (bankr-brand.vercel.app, September 2026), which the
  *   owner asked for ("it should maintain their brand's guidelines"): the Symbol is the supplied
  *   "Full Color, on light" file, only scaled, on a light ground; the colors are the guide's own
  *   hex values; and the two the set takes are a pair whose blend the guide allows (a brand color
