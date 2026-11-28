@@ -13,6 +13,9 @@
  * - **`ahead`** is a word of a REVEALED set: it can't be claimed yet (its status is "held"), but
  *   the player's letters are counted against it all the same, so they can get ready. It never
  *   says "You can spell it": it says they have its letters.
+ * - **`compact`** is the entry inside a set's box, where a card is narrower than in the list: the
+ *   small tiles and less padding, so five tiles always fit their card (measured: the list's
+ *   24 px tiles were up to 26 px wider than a set's card on a small phone).
  */
 import { cardNumber } from "@/lib/cardFacts";
 import type { EntryStatus } from "@/lib/dictionaryList";
@@ -37,6 +40,7 @@ export function DictionaryEntry({
   counting,
   onOpen,
   ahead = false,
+  compact = false,
 }: {
   word: string;
   d: Dict;
@@ -44,6 +48,7 @@ export function DictionaryEntry({
   counting: boolean;
   onOpen: (word: string, status: EntryStatus) => void;
   ahead?: boolean;
+  compact?: boolean;
 }) {
   const g = useGame();
   const tierOf = useTierOf();
@@ -62,7 +67,7 @@ export function DictionaryEntry({
   return (
     <button
       onClick={() => onOpen(w, status)}
-      className={`press flex min-w-0 flex-col items-start gap-2 rounded-xl p-3 text-left ${
+      className={`press flex min-w-0 flex-col items-start rounded-xl text-left ${compact ? "gap-1.5 p-2" : "gap-2 p-3"} ${
         yours ? "cel bg-teal/10" : waiting ? "border-2 border-dashed border-ink/25" : "cel-sm bg-card"
       }`}
     >
@@ -70,7 +75,7 @@ export function DictionaryEntry({
           the player lacks), in its owner's case when it's the player's or for sale, and
           stepped back when someone else has it and isn't selling */}
       <MiniTiles
-        large
+        large={!compact}
         word={w}
         upper={need ? need.upper : (d.caseOf.get(w) ?? listing?.upper ?? LOWER)}
         letters={need?.letters}

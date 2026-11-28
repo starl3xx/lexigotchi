@@ -83,9 +83,13 @@ function SetCard({ set, now, gate, dict, counting }: { set: ShownSet; now: numbe
       )}
       {/* Each word is the Dictionary's own entry (./DictionaryEntry). A revealed set's (`ahead`) can't
           be claimed yet: its dashed edge says so, and its letters are counted all the same. */}
-      <div className={words.length > 0 ? "mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3" : "hidden"}>
+      {/* Each word is the Dictionary's own entry (./DictionaryEntry), in its compact form. A revealed
+          set's (`ahead`) can't be claimed yet: its dashed edge says so, and its letters are counted
+          all the same. As many columns as fit a card that holds five small tiles (112 px of
+          tiles, its padding, and its edge): two on a phone, more in a wide box. */}
+      <div data-set-words className={words.length > 0 ? "mt-2 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2" : "hidden"}>
         {words.map((w) => (
-          <DictionaryEntry key={w.word} word={w.word} d={dict} counting={counting} onOpen={(word) => openWord(word)} ahead={!released} />
+          <DictionaryEntry key={w.word} word={w.word} d={dict} counting={counting} onOpen={(word) => openWord(word)} ahead={!released} compact />
         ))}
       </div>
       {(folded || set.words.length > PREVIEW) && (
