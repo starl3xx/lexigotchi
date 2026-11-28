@@ -108,7 +108,25 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
 - **Case is derived, never stored:** 5 lowercase = `lowercase`, 5 uppercase = `UPPERCASE`, anything in
   between = `Mixed`. Upgrade rolls mutate the escrow in place, walking a word lowercase → Mixed →
   UPPERCASE.
-- **Claim fee:** **$0.50** (~2.11M $WORD). Claims are permanent.
+- **Claim fee, by rarity** (decisions.md #60, the "gentle ladder"): the base fee, a Common word's
+  **$0.50** (~2.11M $WORD), times the tier's claim multiple. Claims are permanent.
+
+  | Tier | Multiple | Claim fee |
+  |---|---|---|
+  | Common | 1× | $0.50 |
+  | Uncommon | 2× | $1.00 |
+  | Rare | 3× | $1.50 |
+  | Legendary | 5× | $2.50 |
+  | Mythic | 8× | $4.00 |
+
+  The multiples are each tier's own `claimMultiple` (`TIERS` → `CLAIM_MULTIPLE` in
+  `src/lib/economy.ts`), independent of the earning weights since decisions.md #67 (until then they
+  were `TIER_WEIGHT` over Common's). A new player's first word, a Common one, still costs $0.50. A collab set's words are Legendary from
+  its reveal, so they pay $2.50 (a word whose own tier is higher keeps it). The whole dictionary pays
+  about $4,200 to claim once at these prices; the flat $0.50 was about $2,300. Dissolving and claiming
+  a word again pays its tier's fee again. On chain: `Words.claimFee(tier)` = `claimPrice ×
+  tierMultiplierBps[tier] / 10,000`; the price keeper moves the base (`claimPrice`), so every tier moves
+  with it. Base Sepolia's Words predates it (flat $0.50) until the held redeploy (rehearsal #5).
 - **Dissolution:** burn the Word, recover its 5 escrowed letters (in their current case), and free the
   name for re-claim. Trophy history persists by word. The only liquidity escape hatch for a claim you
   regret — so people claim boldly.
@@ -139,6 +157,15 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
     balance of one token on Base, read when the voucher is asked for. The rule adds to
     “verified”; it never replaces it. The wallet that claims must be the one on the list, or the
     one that holds the token. The Dictionary says who the day is open to.
+  - **Where a player meets a set** (decisions.md #62). The Dictionary’s Sets section lists every
+    set: what is open to claim first, then what is revealed, then old sets folded to their names.
+    **Today** has a Sets card while a set is news: revealed, in its first day, or unlocked in the
+    last 24 hours (where a network has no first day, that day of news is all an unlock gets). A
+    tap opens the Dictionary at its Sets section, and so does a tap on any of the three set
+    reminders (`/play?go=sets`). **A revealed word can be got ready for:** it opens its word
+    view, which counts the player’s letters against it, offers the ways to get what is missing,
+    and says which set it is in and when that unlocks. It can’t be spelled until the unlock. A
+    held-back word of a set nobody has seen still says only “not available yet”.
 - **Collab sets** (decisions.md #53, built in parts): a set made with a partner. It has exactly
   five words, the partner’s name and link, and a card look of its own (two colors and a stamp).
   Collab changes how the card looks, and its words are Legendary rarity from the set’s reveal (a
@@ -160,13 +187,17 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
 Each word's rarity score is `−Σ log₁₀(letterFrequency)` over its 5 letters (rarer letters → higher
 score). Words are ranked ascending and cut at floor percentiles, with an alphabetical tiebreak.
 
-| Tier | Percentile cut | Count | Stake weight |
-|---|---|---|---|
-| Common | ≤ 50% | 2,292 | 1 |
-| Uncommon | ≤ 80% | 1,375 | 2 |
-| Rare | ≤ 95% | 687 | 3 |
-| Legendary | ≤ 99% | 184 | 5 |
-| Mythic | top 1% | 46 | 8 |
+| Tier | Percentile cut | Count | Stake weight | Claim fee |
+|---|---|---|---|---|
+| Common | ≤ 50% | 2,292 | 1 | 1× |
+| Uncommon | ≤ 80% | 1,375 | 1.25 | 2× |
+| Rare | ≤ 95% | 687 | 1.75 | 3× |
+| Legendary | ≤ 99% | 184 | 2.5 | 5× |
+| Mythic | top 1% | 46 | 4 | 8× |
+
+The stake weight (a word's share of the daily yield and the weekly bounty) and the claim fee's
+multiple of the base are two ladders, set apart by decisions.md #67: the weights were 1/2/3/5/8,
+the same numbers as the fee, until then.
 
 (Each count is exact at the `floor(4,584 × p)` cuts, and `npm test` pins all five. The spec's
 Appendix B was written for 4,438 words.) **JAZZY** is
@@ -177,7 +208,8 @@ the apex crown — the only word combining two distinct ultra-rares with a doubl
 ## 7. Staking & yield
 
 - Stake a Word (it's custodied by the staking contract). **Daily yield is UPPERCASE-only**, paid from
-  the **Rewards Pool** and weighted by tier (Common 1 … Mythic 8) × prestige (1.10^level), with
+  the **Rewards Pool** and weighted by tier (Common 1, Uncommon 1.25, Rare 1.75, Legendary 2.5,
+  Mythic 4: decisions.md #67) × prestige (1.10^level), with
   peckish words at half.
 - **Yield is a self-scaling fraction of the pool** — `pool × dailyDistributionRate` with
   `dailyDistributionRate = 1%`. It finds an equilibrium `pool* ≈ dailyInflow / rate` and never drains.
@@ -371,8 +403,9 @@ in the simulation.
   in USD; `priceWord(usd)` converts at the live peg.
 - **$WORD:** ERC-20 on Base, `0x304e649e69979298bd1aee63e175adf07885fb4b`. ~100B supply, micro-cap
   (~$23.5K FDV, ~$21K liquidity as of June 2026), paired with WETH.
-- **Price ladder:** daily **free** · pack **$1.00** · roll **$0.25** · claim **$0.50** · snack
-  **$0.02** · ascension **$0.50 × the stage** ($0.50 … $2.50).
+- **Price ladder:** daily **free** · pack **$1.00** · roll **$0.25** · claim **from $0.50, by
+  rarity** ($0.50 Common … $4.00 Mythic, §5) · snack **$0.02** · ascension **$0.50 × the stage**
+  ($0.50 … $2.50).
 - **Treasury bootstrap:** seed the **Rewards Pool** only (~$240); **never the jackpot**. The other
   lever is LP depth, not a faucet seed.
 
@@ -384,7 +417,9 @@ Every value below is a storage variable behind the owner (a single hardware-wall
 on-chain (the mechanic is fixed; the number can be tuned).
 
 ```
-prices:   pack $1.00 · dailyMint $0 (free) · roll $0.25 · claim $0.50 · snack $0.02
+prices:   pack $1.00 · dailyMint $0 (free) · roll $0.25 · claim $0.50 (the base: Common) · snack $0.02
+claimMultiple: Common 1 · Uncommon 2 · Rare 3 · Legendary 5 · Mythic 8  (TIERS[].claimMultiple, its own ladder; decisions.md #60, #67)
+tierWeight:    Common 1 · Uncommon 1.25 · Rare 1.75 · Legendary 2.5 · Mythic 4  (TIERS[].weight; yield and bounty; decisions.md #67)
 roll:     baseSuccess 0.40 · pityStep +0.15 · pityCap 0.85
 staking:  dailyDistributionRate 0.01 · yieldRequiresUppercase true
 care:     peckishAfterDays 1 · hungryAfterDays 3 · peckishYieldFactor 0.5 · freeDailySnack true
@@ -409,7 +444,7 @@ trust model, and the deploy + pre-mainnet checklist.
 |---|---|
 | `FeeRouter` | The four-bucket ledger: split fees, hold pool/jackpot/bounty, cap every payout at balance |
 | `Letters` | 52-id ERC-1155: demand-mirrored capped draws, commit/reveal, FID daily + free vouchers (free daily / free-pack airdrop), ETH swap, clamped `priceKeeper` repeg, `upgrade` |
-| `Words` | One ERC-721 per word, Merkle dictionary (the owner’s root decides which words are claimable: reserved sets), letter escrow, case-as-state, dissolve, prestige level, the first-day gate (`setGate`, `gatedUntil`, a `claim` form that takes the `claimSigner`’s voucher) |
+| `Words` | One ERC-721 per word, Merkle dictionary (the owner’s root decides which words are claimable: reserved sets), letter escrow, case-as-state, dissolve, prestige level, the first-day gate (`setGate`, `gatedUntil`, a `claim` form that takes the `claimSigner`’s voucher), and the claim fee by rarity (decisions.md #60): each leaf is (word, tier), OpenZeppelin leaf types `["string","uint8"]`, tiers 0 Common … 4 Mythic; `claim(word, tier, upperMask, proof)` names the tier and the proof checks it; the fee is `claimFee(tier)` = `claimPrice × tierMultiplierBps[tier] / 10,000` (owner-set, 1× to 20×, `TierMultiplierSet`), and every claim emits `ClaimFeePaid(tokenId, payer, tier, fee)` beside an unchanged `Claimed`. The token id never involves the tier |
 | `Rolls` | Commit→signed-reveal upgrades; fail no-op; pity per `(beneficialOwner, letter)` |
 | `Staking` | Word custody + hunger clock + snack feed; the eligibility truth read by Jackpot |
 | `Prestige` | Ascension of full-UPPERCASE staked words (signed reveal, monotonic, fail no-op) |

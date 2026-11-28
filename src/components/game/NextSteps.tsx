@@ -5,18 +5,22 @@
  */
 import { useState, type ReactNode } from "react";
 import { Button, Card, SectionTitle } from "./primitives";
-import { Coins, Crown, Sparkle, Ticket, TextAa } from "./ui/icons";
+import { Coins, Sparkle, Ticket, TextAa } from "./ui/icons";
+import { EngravedMark } from "./EngravedMark";
 import { fmtWord, hunger, mineLower, mineUpper, useGame } from "./state";
 import { pickStage } from "./stagePick";
 import { nextSteps, type NextStep } from "./todaySteps";
 import { useTakenWords } from "./useTodayPlan";
 import { useForSale } from "./useForSale";
+import { useTierOf } from "./useRarity";
+import { claimAction } from "@/lib/claimFee";
 
 /** Rows shown before "Show more": a list of five read as a to-do list, not a nudge. */
 const SHOWN = 3;
 
 export function NextSteps() {
   const g = useGame();
+  const tierOf = useTierOf();
   const { state } = g;
   const [all, setAll] = useState(false);
   const taken = useTakenWords();
@@ -44,7 +48,6 @@ export function NextSteps() {
   const visible = all ? steps : steps.slice(0, SHOWN);
   const hidden = steps.length - visible.length;
 
-  const claim = g.price("claim");
   const roll = g.price("roll");
   const getWord = (amount: number, action: string) => g.openSheet({ kind: "balance", need: { amount, action } });
 
@@ -65,13 +68,14 @@ export function NextSteps() {
                 Stake
               </Button>
             )}
+            {/* The claim fee for THIS word, by its tier (decisions.md #60). */}
             {s.kind === "spell" &&
-              (g.canAfford(claim) ? (
+              (g.canAfford(g.claimFee(s.word)) ? (
                 <Button size="sm" variant="teal" onClick={() => g.claim(s.word, s.cases)}>
-                  Claim · {fmtWord(claim)}
+                  Claim · {fmtWord(g.claimFee(s.word))}
                 </Button>
               ) : (
-                <Button size="sm" variant="ghost" onClick={() => getWord(claim, "a claim")}>
+                <Button size="sm" variant="ghost" onClick={() => getWord(g.claimFee(s.word), claimAction(tierOf(s.word)))}>
                   Get $WORD
                 </Button>
               ))}
@@ -94,12 +98,12 @@ export function NextSteps() {
         ))}
       </ul>
       {hidden > 0 && (
-        <button onClick={() => setAll(true)} className="mt-2 w-full border-t-2 border-ink/10 pt-2 text-left text-xs font-bold text-ink/60 underline">
+        <button onClick={() => setAll(true)} className="mt-2 w-full border-t-2 border-ink/10 pt-2 text-left text-xs font-medium text-ink/70 underline">
           Show {hidden} more {hidden === 1 ? "step" : "steps"}
         </button>
       )}
       {visible.some((s) => s.kind === "roll") && (
-        <p className="mt-2 text-xs text-ink/60">A word earns $WORD once all 5 of its letters are UPPERCASE.</p>
+        <p className="mt-2 text-xs text-ink/70">A word earns $WORD once all 5 of its letters are UPPERCASE.</p>
       )}
     </Card>
   );
@@ -144,7 +148,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
         icon: <Ticket weight="fill" size={20} />,
         text: (
           <>
-            <strong className="font-display">{s.word}</strong> isn’t staked. Stake it to enter the daily jackpot
+            {s.word} isn’t staked. Stake it to enter the daily jackpot
             {s.earns ? " and earn $WORD every day" : ""}.
           </>
         ),
@@ -157,27 +161,27 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
         text:
           raised === 5 ? (
             <>
-              You can spell <strong className="font-display">{s.word}</strong> with your UPPERCASE letters. It earns $WORD
+              You can spell {s.word} with your UPPERCASE letters. It earns $WORD
               from day one once staked.
             </>
           ) : raised > 0 ? (
             <>
-              You can spell <strong className="font-display">{s.word}</strong> with your letters, {raised} of them
+              You can spell {s.word} with your letters, {raised} of them
               UPPERCASE.
             </>
           ) : (
             <>
-              You can spell <strong className="font-display">{s.word}</strong> with your letters.
+              You can spell {s.word} with your letters.
             </>
           ),
       };
     }
     case "roll":
       return {
-        icon: <Crown weight="fill" size={20} />,
+        icon: <EngravedMark kind="crown" size={20} className="text-ink" />,
         text: (
           <>
-            Roll the <strong className="font-display">{s.letter}</strong> in <strong className="font-display">{s.word}</strong> to
+            Roll the <strong className="font-display">{s.letter}</strong> in {s.word} to
             raise it: {Math.round(s.odds * 100)}% odds.
           </>
         ),

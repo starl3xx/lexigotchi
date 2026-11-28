@@ -28,8 +28,9 @@ import { ShareVideo } from "./ShareVideo";
 import { useCardNumber } from "./useCardNumber";
 import { flipKey, useFlipOf } from "./useFlipOf";
 import { useCollabLook } from "@/components/game/collabLooksContext";
+import type { WakeAct } from "@/components/game/wake/useWakeAct";
 
-export function WordSheetCard({ word, eating }: { word: OwnedWord; eating: boolean }) {
+export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in a wake (game/wake) */ act: WakeAct }) {
   const g = useGame();
   const { scene } = useWordScene(word.word);
   const number = useCardNumber(word.word);
@@ -46,7 +47,10 @@ export function WordSheetCard({ word, eating }: { word: OwnedWord; eating: boole
   const [back, setBack] = useFlipOf(flipKey(word.word, cased));
   // while the share loop is made, it holds the one WebGL context: the live back waits
   const [making, setMaking] = useState(false);
-  const face = eating ? "eating" : careState(word);
+  const face = careState(word);
+  // what the letters wear while the word is woken. (No tap to end it here: making the word a
+  // button only for the act would take the letters out of the page and put them back.)
+  const woke = { states: act.states, armsUp: act.armsUp, moments: act.moments, tone: act.tone ?? toneOf(face) };
   const gild = Math.max(0, Math.min(5, Math.round(word.prestigeLevel))) as Gild;
   return (
     // the card's width decides, by container query, whether the rows a phone-sized back leaves out
@@ -60,7 +64,7 @@ export function WordSheetCard({ word, eating }: { word: OwnedWord; eating: boole
           drag
           since={cases.cased.get(word.word)}
           onFlip={setBack}
-          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} tone={toneOf(face)} gild={gild} tier={word.tier} number={number} animated={!back} />}
+          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} />}
         />
       ) : (
         <SceneCard
@@ -69,7 +73,7 @@ export function WordSheetCard({ word, eating }: { word: OwnedWord; eating: boole
           flipped={back}
           live={!making}
           onFlip={setBack}
-          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} tone={toneOf(face)} gild={gild} tier={word.tier} number={number} animated={!back} />}
+          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} />}
         />
       )}
       {back && <CardMore word={word} />}
@@ -111,7 +115,7 @@ function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boo
       </Button>
       {/* X's composer shows no card for a link it hasn't read yet, and each new word or scene is a
           new link: the card comes once X has read it (tested 2026-11-24, even with a fast image). */}
-      <p className="text-center text-xs text-ink/55">X adds the picture once it reads the link.</p>
+      <p className="text-center text-xs text-ink/70">X adds the picture once it reads the link.</p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" onClick={() => share({ text: showcasePostText(text), embed: showcaseUrl(text, scene, word.prestigeLevel) })}>
           <ShareNetwork weight="fill" /> Cast
@@ -162,7 +166,7 @@ function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; 
     }
   };
   const spinner = (target: string) => busy === target && <CircleNotch className="animate-spin" />;
-  const signInFirst = !profile.signedIn && <p className="text-center text-xs text-ink/55">Your wallet asks you to sign in first.</p>;
+  const signInFirst = !profile.signedIn && <p className="text-center text-xs text-ink/70">Your wallet asks you to sign in first.</p>;
   const shopButton = (label: string, variant: "primary" | "ghost") =>
     cases.onSale && (
       <Button full variant={variant} onClick={() => g.nav("shop", "accessories")}>
@@ -174,7 +178,7 @@ function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; 
     <div className="space-y-2 rounded-2xl border-2 border-ink bg-card p-2.5 text-sm">
       {offer.kind === "cased" && (
         <>
-          <p className="text-center text-ink/75">{W} is in a case. Drag the case to turn it.</p>
+          <p className="text-center text-ink/70">{W} is in a case. Drag the case to turn it.</p>
           <Button full variant="ghost" disabled={busy !== null} onClick={() => void act(W, false)}>
             {spinner(W)} Take {W} out
           </Button>
@@ -183,7 +187,7 @@ function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; 
       )}
       {offer.kind === "put" && (
         <>
-          <p className="text-center text-ink/75">{offer.free === 1 ? "You have a case free." : `You have ${offer.free} cases free.`} One case holds one word.</p>
+          <p className="text-center text-ink/70">{offer.free === 1 ? "You have a case free." : `You have ${offer.free} cases free.`} One case holds one word.</p>
           <Button full variant="teal" disabled={busy !== null} onClick={() => void act(W, true)}>
             {spinner(W)} Put {W} in a case
           </Button>
@@ -192,7 +196,7 @@ function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; 
       )}
       {offer.kind === "full" && (
         <>
-          <p className="text-center text-ink/75">
+          <p className="text-center text-ink/70">
             {offer.holding.length === 1 ? `Your case holds ${offer.holding[0]}.` : `Your cases hold ${listWords(offer.holding)}.`} Take a word out to use its case here.
           </p>
           {offer.holding.map((w) => (
@@ -206,7 +210,7 @@ function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; 
       )}
       {offer.kind === "buy" && (
         <>
-          <p className="text-center text-ink/75">A clear case for a word’s card, with a label of its own. One case holds one word.</p>
+          <p className="text-center text-ink/70">A clear case for a word’s card, with a label of its own. One case holds one word.</p>
           {shopButton("Get a case", "primary")}
         </>
       )}

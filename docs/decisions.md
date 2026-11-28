@@ -2901,7 +2901,8 @@ setter. All small, riding existing suite patterns.
       `Words`, which can't change after deploy; no token of a set exists at its release, so the
       call matters only if a card's look changes later.
     - **The owner's rulings, 2026-11-27.** The Base Sepolia redeploy for the gate: "Hold for now"
-      (no date; the plan in web3-runtime-plan.md waits). The free-letter ledger at that reset:
+      (no date; the plan in web3-runtime-plan.md waits). Later the same day, with the claim fee by
+      rarity (#60) added to it: "let's do it this coming tuesday" (Tuesday 2026-12-01). The free-letter ledger at that reset:
       "Clear them" (the owner deletes the `free_claims` rows of chain 84532 on the day). Extras for
       `Words` before it is redeployed: "Metadata refresh function" (an owner-only ERC-4906
       refresh for a list of words). The check on the word that `dissolve` logs was not chosen.
@@ -3366,10 +3367,10 @@ setter. All small, riding existing suite patterns.
         front picture, the back picture, and a real video all show it.
     - **All four parts he chose are built** (the video, the backs, the front's light, the
       stock), with the emblem made standard on the way.
-    - **Still open, and unchanged until he answers:** the round glare under the pointer (12F), a
-      light on the back drawn in its lines (13E: today a back has no light at all), Mythic's
-      rainbow (13F), and whether matte reaches the letters' finishes, the Holographic stage, and
-      the plastic case (part 16).
+    - **Answered since (#65):** the round glare under the pointer is gone and the pointer moves
+      the band (12F); a back has no light of its own (13E); Mythic's spectrum is printed (13F);
+      the letters' finishes, the Holographic stage, and the plastic case keep what they have
+      (part 16).
 
 59. **A face change slides in, in the face picker** (starl3xx, 2026-11-27, with a picture of the
     picker: "when switching faces, the faces should have a nice swipe animation/transition rather
@@ -3434,6 +3435,644 @@ setter. All small, riding existing suite patterns.
       Outer Space with a Mythic word, before the window clip. A window narrowed with Spring
       showing: no letter moved. Not seen: the motion itself by a person, a phone, Outer Space
       after the window clip.
+
+60. **The claim fee follows the word's rarity: the "gentle ladder"** (starl3xx, 2026-11-27; asked
+    for as "#26", a number already taken). His words: "as I play the testnet game, I'm wondering if
+    the cost to claim words is high enough", and then, choosing the gentle ladder, "i like gentle
+    fee... note that the prompt needs to include updates to the docs and everywhere else".
+    - **Why.** A flat $0.50 priced a Mythic word the same as the cheapest Common, and claiming
+      the whole dictionary once took in about $2,300 ($2,292). The fee is now the base claim fee
+      times the tier's earning weight, so a new player's first word, a Common one, is still
+      $0.50, and the dictionary takes about $4,200 ($4,195.50): claim revenue roughly doubles.
+    - **The ladder** (USD targets, each DERIVED as the base × `TIERS`' weight over Common's,
+      `CLAIM_MULTIPLE` in `lib/economy.ts`; never typed):
+
+      | Tier | Multiple | Claim fee |
+      |---|---|---|
+      | Common | 1× | $0.50 |
+      | Uncommon | 2× | $1.00 |
+      | Rare | 3× | $1.50 |
+      | Legendary | 5× | $2.50 |
+      | Mythic | 8× | $4.00 |
+
+      A collab set's words (#53) are Legendary from its reveal, so they pay the Legendary fee; a
+      word whose own tier is higher keeps it (and its fee).
+    - **The contract (`Words.sol`).** Each dictionary leaf is (word, tier), OpenZeppelin leaf types
+      `["string","uint8"]`, tier 0 Common … 4 Mythic (`TIER_INDEX`). `claim(word, tier, upperMask,
+      proof)` and the gated `claim(…, deadline, sig)` name the tier and the proof checks it, so a
+      claimer can't understate it. `claimPrice` stays the base (Common's), owner-settable and
+      still moved by the price keeper within its clamp; `tierMultiplierBps[tier]` is each tier's
+      multiple in basis points of the base (deploy 10,000 / 20,000 / 30,000 / 50,000 / 80,000,
+      read by `Deploy.s.sol` from `config/economy.json`); the fee is `claimFee(tier)` = base ×
+      multiplier ÷ 10,000. The fee still routes through `FeeSource.CLAIM` with the 75/10/10/5
+      split. The token id is still `keccak256(word)`. The voucher (#51) is unchanged: it names
+      the caller and the word, and the proof already fixes the tier. A new event,
+      `ClaimFeePaid(tokenId, payer, tier, fee)`, is emitted beside `Claimed`, which is unchanged:
+      a changed `Claimed` would silently empty every scanner reading the older contract.
+    - **My readings, for him to accept or strike:** a multiplier may be set between 1× and 20×
+      (`MIN_TIER_MULTIPLIER`, `MAX_TIER_MULTIPLIER`; `TierMultiplierSet` on each change), so no
+      tier costs less than the base and one mistaken call can't charge more than 20×; the order
+      of the tiers isn't enforced (as the base itself isn't).
+    - **One tree function for the chain and the game.** `lib/onchain/dictionaryTree` builds both
+      formats, and `lib/sets/server` `treeFor` builds every tree it serves or plans in the
+      network's format with the revealed collab words (`tierWith`), so a leaf's tier is the tier
+      the game shows. A collab set's words are held back until its release (#51: the reserve root
+      comes before the reveal), so its release root is the first to hold them, as Legendary. The
+      plan builders read the sets strictly. `derive:contracts` uses the same module.
+    - **Base Sepolia keeps the older Words until the held redeploy (rehearsal #5).** The registry's
+      `"claimTiers"` says which contract a network has (never a contract read). False: word-only
+      leaves, the older three-argument claim byte for byte, the flat base for every word, and copy
+      that says so. The redeploy carries this with the gate, the 3.0× caps, and the metadata
+      refresh, and the mainnet deploy must include it (`docs/web3-runtime-plan.md`). He set its
+      date the same day: "let's do it this coming tuesday... and send a note to the TG group via
+      the bot, with upgrades that will be included" (Tuesday 2026-12-01; the note is #326's).
+    - **The simulation** (`npm run sim -- --days 365 --population 1500`, seeds 7 / 11 / 23; flat
+      is `--claim-flat`; no other param changed). Flat → ladder:
+      - Claim revenue: $2,292 → $4,180–4,188 (+82–83%). By tier: Common $1,146 → $1,146;
+        Uncommon $688 → $1,375; Rare $344 → $1,031; Legendary $92 → $460; Mythic $22.50–23 →
+        $168–176 (Mythic claims 45–46 → 42–44 of 46).
+      - The dictionary reaches 99% on day 51–52 → 57–58 (about 6 days later, +10–12%).
+      - Letters mint out on day 60 → 60–61. Solvency holds in every run. Burned +3–5%. The
+        Rewards Pool on day 365: +0–4%; at its peak: +11–16%. $WORD bought to play: +0–3%.
+      - Each group's share of the words held: casual 44–46% → 38–41% (−10 to −12%); collector
+        53–55% → 55–58% (+4%); gambler about 1% → about 3.5–3.8%; whale 0% → 0.2%; staker 0%.
+      - **With the bounty lever on, casual players' share of the weekly bounty falls by about
+        60%:** from 30–36% to 12–13% at 365 days and 1,500 players (and 15–18% → 7–8% at 120
+        days and 400). They still hold about as many words, but cheaper ones, and the bounty
+        weighs a theme word by its tier. He asked "we're only changing the cost of claiming
+        words, right?" (yes: nothing else changed), then: "accept it and note it... the cost
+        isn't that substantive tbh". `tests/loop.test.ts`'s floor for that share went from 10% to
+        5%; its check that casuals get more of the bounty than of the yield stays.
+    - **Every place that states or uses the claim price** moved to the word's own fee: Spell (the
+      intro, "Rare word: … to claim", each suggestion's button, "Need …" opening the balance sheet
+      with that word's fee), Next steps, the bought-letters and mail sheets, the Dictionary card
+      ("Unclaimed · … to claim"), the word view ("To claim"), a set's words, the cost to make
+      (the Market, the sell form, the card back's picture), the cheat sheet, the how-it-works
+      steps, the claim's allowance, and the console (the constructor, "Set a tier's claim
+      multiple", the Treasury tab's fees by tier). The player docs change in a held PR that merges
+      with the redeploy, with the tester note.
+61. **A hungry word's card: the ink runs low. No fog.** (starl3xx, 2026-11-27: "Now that we have
+    the cards mostly nailed down, how should we render when words are peckish and hungry? fog
+    doesn't feel right anymore (esp. w/the new design language)".) Until now a card showed hunger
+    in two ways, both his from 2026-11-24: its face went grey, and fog rolled in over the scene and
+    the word. The fog no longer fits, for three reasons. It is not drawn: it was three drifting
+    banks of random noise, on a face that is now a still picture in ruled linework. It covered
+    the letters, so a hungry word faded from its own card when it most needed its player. And
+    one strength could not serve every face: it turned the pale stock face white, and a dark
+    face needed a special thinner fog and still went to grey.
+    - **Three directions were drawn on real cards** (one Common word fed, peckish, and hungry,
+      on the two stock faces first, in the Bag on a phone, and on Today): 19A, the colour goes
+      and the drawing stays; 19B, the ink runs low; 19C, the face is left alone. I recommended
+      19A. **He chose 19B: "19B!"**
+    - **19B, as built.** A card is paper and ink, so a hungry word's face is printed with less
+      ink: the art layer is shown fainter over the card's own paper, lines and colour together,
+      and its colour drains with it. Peckish: 0.66 of its strength, at a little over half its
+      colour. Hungry: 0.34, nearly no colour. On a dark face it fades less (0.82 and 0.6), so
+      the plate stays dark. Feeding eases the ink back over 0.9 s; that is a change of colour
+      and not a movement, so it plays under reduced motion too. These are the numbers he chose
+      from: the proposal was drawn with the style rules that shipped.
+    - **The tone is on the GROUP of the face's pictures, never on a picture** (Bugbot on #328).
+      During a face change the old picture stays under the new one until it is in. A hungry
+      face is see-through, so with the tone on each picture the two added up to more ink than
+      one, and the card popped paler when the old one was dropped. As a group they are put
+      together at full strength and faded once. Checked in the game: for the 65 frames two
+      pictures were stacked, the group's strength eased smoothly and nothing added up.
+    - **"agreed on frame and ribbon":** only the art takes it. The frame and the ribbon keep
+      their ink in every state, so a hungry card still names its rarity. The letters keep their
+      colour and are never covered; their own faces show the mood.
+    - **"no hunger states in any share cards":** a share picture and a video never show hunger.
+      A shared card is always drawn fed. Hunger changes every day, and X and Farcaster keep a
+      picture for good. They never did show it; now a test holds that.
+    - **What went:** the fog layer in the front, its style rules and keyframes, the dark faces'
+      special fog strengths (#57), and the old grey filter.
+    - **Also in this change, mine:** the ribbon at a card's foot still carried a random grain,
+      which I missed when the stock's grain went (#58, part 4). It is gone, and the ribbon
+      keeps its fine ruled lines. No noise filter is left in the stylesheet; a test holds that.
+    - **Not measured:** the fog was three drifting layers and its replacement stands still, so
+      a hungry card should cost less to show. I have not measured it.
+    - **Not seen:** a dark face with colour (Outer Space) hungry, a collab card, a real phone.
+62. **A set's moments in the game: Today's card, a notice that opens the set, and getting ready**
+    (starl3xx, 2026-11-27: "btw did you think through *how* these sets are released in the game?
+    where in the UI etc"; and, of the three additions I offered, "I like all 3..."). Until now a
+    set (#51, #53) lived in one place, the Dictionary's Sets section, which a phone reaches
+    through More. A player with notices off could miss a set completely, a notice opened Today
+    and left the player to find the set, and a revealed word said only "not available yet", with
+    no way to learn which letters to get before the unlock. No contract change, no migration, and
+    nothing here reads more than the public sets answer, so nothing of a draft reaches a player.
+    - **One rule says whether a set is still news** (`components/game/sets.ts` `setPhase`):
+      `revealed` (named, counting down), `firstDay` (unlocked, its limit still up), `fresh`
+      (unlocked within the last 24 hours with no first day running), and `old`. Today and the
+      Dictionary read the same rule. **The 24 hours are mine, not the owner's words:** on a
+      network whose Words has no gate a release records no first day at all (`gateUntil` is
+      null), so without `fresh` an unlock there would be old news the moment it happened, and
+      the test build would never show one. The Dictionary used to fold a set to its name as
+      soon as it was simply unlocked; it now folds an `old` set only, so a tap from Today lands
+      on the set's words. Its order is: a first day, then fresh, then revealed (the nearest
+      unlock first), then old (`byNews`).
+    - **Today's Sets card** (`TodaySets.tsx`, above the stage): one row per set that is news,
+      two rows at most, then "and N more in the Dictionary". A row has one of the set's words in
+      its own tiles, the set's name, "A collaboration with …" for a collab, and one line in the
+      Dictionary's own words (`todayLine`): "Unlocks in 3 h 05 min.", "Unlocks soon." when no
+      time is set, "First day: one word per player. Opens to everyone in 20 h 00 min.", or
+      "Unlocked. Its words are open to claim." A tap opens the Dictionary at its Sets section.
+      A locked slot never shows on Today (a draft can wait for weeks, and a standing "A new set
+      is coming" there would be noise), and the card is absent while the sets aren't known.
+    - **A notice opens the set** (`lib/gameLinks.ts`): the three set notices carry
+      `/play?go=sets`. The game reads `go` once (`GoHost.tsx`), opens the screen and part that
+      key names, and takes it out of the address. Only the keys in `GO` mean anything: a link is
+      the outside world's text, and a part's name ends in a selector. Farcaster, the browser
+      notice, and Telegram already carried a note's link; an email always opened Today, and now
+      uses the note's link when it is on the game's own site (`ownLink`) and the front door
+      otherwise. A browser notice tapped while the game is open reloads that tab at the link
+      (`public/sw.js`, unchanged).
+    - **Getting ready for a revealed word.** A revealed set's words are buttons now (still drawn
+      with a dashed edge: they can't be claimed). The word view (`LookupSheet`) counts the
+      player's letters against the word, as it does for an open one: the letters they hold and a
+      slot for each one they lack, "You only need an e.", "Mint a pack", "Find an e in the
+      Market", and "Move them here". Under the first line it says "CRANE is in the set <name>.
+      Unlocks in 2 h 47 min." It offers no Spell, and with all five letters it says only "You
+      have all five letters." Its facts add the set's name and the claim fee. **A held word of a
+      set nobody has seen is unchanged:** "isn't available yet", no set named, no letters
+      counted, nothing offered (`revealedSetOf` knows revealed sets only; a test holds it).
+    - **Not done, on purpose.** No page for a set and no share card for one (to consider after
+      the test sets show how players react). Nothing happens on screen at the instant of an
+      unlock beyond the line changing. Spell still says "isn't available yet" for a held word.
+      The card doesn't say how many of a set's words the player can already spell.
+    - **Tests:** `tests/set-moments.test.tsx` (the rule, Today's card, the links on each
+      channel, the link reader, the word view) and `tests/sets-game.test.tsx` (the Dictionary's
+      order, fold, and buttons). **Seen:** the practice game in a headless browser at phone
+      size: the card, the tap, the Dictionary, two revealed words, and `/play?go=sets`. The
+      practice game has no collab looks, so the tiles there are in their own rarity colors.
+      **Not seen:** the chain game's Today with a wallet, a real notice tapped on a phone, an
+      email in a mail client.
+
+63. **Care is sleep: a word falls asleep, and the player wakes it. There is no snack.** (starl3xx,
+    2026-11-27, on a page of ways to make feeding a moment: "what if instead of *feeding* them, we
+    need to *wake* them? they get sleepy and then asleep - then we don't need an image or anything
+    to *give* them?"; "works for the earning too... they can't earn if they're asleep, and they
+    earn less when they're sleepy"; "I suppose the icon for it could be an alarm clock"; then
+    "Build it / 27B, 28A, 29A, 30A, 31B".) Until now a staked word got peckish, then hungry, and
+    the player fed it a snack. The letters were never drawn that way: a peckish letter is
+    heavy-lidded and sighs, and a hungry one sleeps, with z's rising from it. Only the words said
+    food, and the one thing drawn for it, a cookie on the letter's face, was the look he had turned
+    down ("the static cookie/circle thing").
+    - **This is the words. No rule changes:** a day to sleepy, three days to asleep, half and
+      nothing, $0.02, the first each day free, all of it burned.
+      | Was | Is |
+      |---|---|
+      | fed, full | awake ("Wide awake"; "Awake again" just after) |
+      | peckish | sleepy: still in the jackpot, half its earnings |
+      | hungry | asleep: out of the jackpot, earns nothing |
+      | feed, Feed all | wake, Wake all |
+      | snack | nothing named |
+      | staked and fed | staked and awake |
+      | Keep them fed | Wake them every day |
+      | "Your letters get hungry. Feed your words." | "Your letters nod off. Wake your words." |
+    - **28A, nothing is named.** "Waking a word costs $0.02 in $WORD. The first word you wake each
+      day is free. What you pay is burned." The other choice was a name that is not a thing ("a
+      wake-up call"). So "wake" is never a noun ("a free wake" reads as a vigil), and a sentence
+      that needed "a snack" now says what happens.
+    - **29A, the snack an ascension try burned:** "A try also burns $0.02 in $WORD." It has nothing
+      to do with sleep, and it is never free.
+    - **30A, three phrases:** the jackpot's rule phrase is "staked and awake"; the pet line is "Your
+      letters nod off. Wake your words."; the step is "Wake them every day". Mine, held as a rule:
+      never "keep them awake", which reads as the opposite of care.
+    - **The marks and the lines** (my drafts, shown to him in a playable frame before "Build it"):
+      the first mark is "Awake" ("Wide awake", "Awake again", "Sleepy, day 1", "Asleep, day 3"),
+      then "Out while asleep", "Half while sleepy", "Nothing while asleep".
+    - **The icon is an alarm clock** (his), on every Wake button and the first mark, from the icon
+      set the game has. The cookie is gone from the buttons, the marks, and the letters' faces: a
+      woken word still rocks for a moment, with smiling eyes and nothing on its face, until the
+      new act replaces that.
+    - **Reminder titles, which reach testers' phones** (mine, each made from his words and under
+      the 32-character limit): "Your words are getting sleepy", "Time to wake your words",
+      "Someone’s getting sleepy", "Your words are nodding off". The reminder's name in the profile
+      is "A word is about to fall asleep".
+    - **The code and the contracts keep their names,** as the code says "scene" for a face
+      (#54): `feed`, `feedAll`, `snack`, `hunger()`, the states "fed" / "peckish" / "hungry", the
+      mark key `fed`, the reminder kind `hunger`, `Staking.feed`, `feedWithSnack`. Base Sepolia's
+      contracts cannot be renamed, and a rename of the code is its own change.
+    - **Held by a test:** `tests/copy-rules.test.ts` bans feed, fed, snack, hungry, hunger, and
+      peckish in every string a player reads and in the player docs. The operator console keeps
+      the contracts' words; what it posts (the Broadcast tab) does not.
+    - **Where the words were:** 16 pages of the player docs (the care page is "Staking and waking",
+      and three of its anchors moved: `#sleep`, `#waking`, and the profile's
+      `#caretakers-wake-words-from-any-of-your-wallets`), the game's screens and sheets, the cheat
+      sheet, the intro and the landing page, the reminders (push, email, Telegram, the weekly
+      email), the Telegram bot's answers, the messaging guide, and two docs pictures (the moods
+      picture is three rows now: its "Eating" row is gone).
+    - **After this:** the act is #64. Still to come is 31B, the sad brow on the sleepy and asleep
+      faces, which I said I would show him both ways before the letters change.
+    - **Today's card look (#61) stays.** A sleeping word's card fades toward paper. Its story in
+      the docs is now a card that fades while its word sleeps.
+
+64. **Waking a word is an act: a wake, a stretch, and a bow.** (starl3xx, 2026-11-27, of three
+    playable ways to make the daily care a moment: "okay we're onto something here, because I
+    like A the most by far"; then, with the words settled as sleep (#63), "Build it". A was the
+    one with no prop: nothing is given to the word, so nothing is drawn but the letters.) Until
+    now a woken word rocked from side to side for 1.8 seconds, on Today's stage or in the opened
+    word only, and a card anywhere else got its ink back and nothing more.
+    - **The letters are vaudeville players, and a word already stands hand in hand.** So a woken
+      word does what a cast does at the end of a show: the wake passes along the word, a letter
+      every 85 ms, each rising onto its toes with smiling eyes as the card's ink comes back; then
+      the word raises its joined hands, and bows, eyes shut. About 2.5 seconds, against 1.8.
+    - **Four beats, because a wake is not instant** (the wallet asks, then the chain takes 2 to 20
+      seconds), and **nothing looks awake before the chain says so:** the tap (one sleeper half
+      opens its eyes); the wait (the letters do the waiting: about once a second another one
+      peeks and dozes again, never two in step, and no spinner goes on the card); it lands (the
+      act); it does not (the letters settle back as they were, and the action's own line says
+      what happened).
+    - **A card HOLDS the look it had while its wake is on its way,** whatever the words list says
+      by then. The chain's read can show the word awake a moment before the card is told the
+      wake landed, and a word that woke early would have nothing left to act.
+    - **One, two, or all, on every screen.** The card in focus (Today's stage, an opened word)
+      plays the whole act. A small card is a still picture, so its part is small: it keeps its
+      look until its turn, then shows its word awake and its letters hop once, one card after
+      another, 95 ms apart (the Bag's cards; Today's word chips, which have no card, hop their
+      tiles). A card that is not on the screen when the wake lands simply shows its word awake.
+    - **The wake outlives the screen it was started on,** as a piece of mail does: the wake in
+      hand (`components/game/wake/wakeRun`) is outside any screen, so the player can turn to
+      another word, close the opened word, or scroll the Bag. Today holds the woken word on
+      stage from the tap until its bow ends, then the next sleepy word steps up.
+    - **The hardest part was that a screen was never told how a wake ended.** The store's `feed`
+      and `feedAll` answered nothing, and Today only stopped waiting after 30 seconds. They now
+      answer `landed`, `pending` (sent, not seen yet), or `none` (nothing was sent). Every Wake
+      button goes through `useWake`, never the store's `feed` on its own.
+    - **The rules are one pure file with tests** (`wake/wakeFlow.ts`, `tests/wake-flow.test.ts`),
+      as the mail's are: the order and the times of the act, what a card holds, which letter
+      stirs, and each small card's turn.
+    - **No tile is scaled.** A rise and a dip are moments on the box around a letter, taken up
+      by its legs, in the hover's own way (globals.css, `.wk-rise`, `.wk-bow`; the bow shuts the
+      eyes with the rig's own blink). The raised hands are a second drawing of the arms, swapped
+      in for a moment as a blink swaps the eye (`armsUp`; `tileShapes`, `CLASP_UP`). A small
+      card's hop is the `translate` property on the tile, never a `transform`: a letter's stance
+      on curved ground is the transform of the box around it, and it stays through the hop.
+    - **In the rig:** the state `glad` (smiling eyes, a breath) replaced `eating`, with its
+      rocking loop, its timer (`useEatingFlash`), and Today's 1.8 s hold. The card's front takes
+      a state, a moment's class, and the arm pose for each letter, as a plain word row already
+      took a state.
+    - **Less is asked for, less is given.** Under reduced motion the letters still wake one by
+      one (a change of picture), and nothing rises, lifts, bows, or hops. A tap on the card in
+      focus ends the act at once. No short version: a player wakes words once or twice a day,
+      and "Wake all" is one moment however many words it wakes.
+    - **No sound** (his 27B). No hook was built for one.
+    - **Seen:** the practice game in Chromium at 390 and 1,280 px and in WebKit at 390 px: one
+      word on Today, Wake all, an opened word, and the Bag. **Not seen:** a real chain wait in
+      the game (the practice game wakes at once, so the wait is covered by the rules' tests and
+      by the proposal page), a real phone, a wallet, a mini-app host. **Not measured:** its cost
+      in WebKit under load. It adds no loop: every part is a moment.
+65. **The cards' open questions, answered. No glare: the pointer moves the band.** (starl3xx,
+    2026-11-27, of the open choices carried from the Matte Cards page onto the design audit's
+    "what is left" page: "these are all good".) The list showed my picks marked, and two pairs on
+    it exclude each other (16A against 16B, 16D against 16E), so "all good" is the marked picks
+    and my reading of 17A. Only one of them changes the game.
+    - **10A: the rule's four sentences stand, as the page words them** (#58). (1) A card is
+      paper and ink: nothing on a card is metal, glass, or a gem, and a rarity is an ink and a
+      pattern, never a material. (2) Light is drawn in lines, and it is quiet: a band of fine
+      ruled lines, or the card's own lines in a lighter ink; never a soft white wash over the
+      card, and never a line over a letter. (3) No hot spot, no glitter, no moving rainbow: a
+      reflection is broad and quiet, and has no bright centre. (4) The same in every place: the
+      game, the video, and every picture the server draws. **They are about CARDS.** A letter
+      is not a card (16B and 16C below), and nor is the case (16D).
+    - **12F: no glare under the pointer. The pointer moves the band.** A round white light
+      followed a mouse across the front. It was a hot spot, it was a soft wash, and it lay over
+      the letters: three breaks of the rule. It is gone. While a mouse is over the card in
+      focus, the band of ruled lines stands under the pointer, and no timed pass plays. When
+      the pointer leaves, the band slides off the nearer side and the passes come back. A phone
+      has no pointer: there the band passes by itself, as before. The card still leans.
+      - **How it is built.** The band is the front's (it lies under the letters), so the card
+        finds it and writes two transforms straight to its two elements, at most once a frame,
+        with no transition while it follows: the window one way and the lines the other by the
+        same length, so the lines stand still on the card (`cards/useCardLight`). It eases
+        only as the pointer arrives and as it leaves. A pass in flight ends when the pointer
+        arrives, and the band goes on from where the pass had carried it.
+      - **It always comes to the pointer from where it is** (Bugbot on #335, two findings): a
+        pointer back within the slide off takes the band from part way across, never from off
+        the card first; and the first move on a card that was lit under a still pointer (turned
+        back to its front: no "enter" is told) is its arrival, eased. Both checked with a real
+        pointer in both engines, frame by frame.
+      - **What it cost at first, and why it costs nothing now.** Measured in WebKit on an
+        opened word's card, with the pointer moving all the time: the lean alone 24% of a
+        processor core; with the band following, 53%. The lines were a vector picture, and
+        the browser drew them again on every frame their layer moved. Two changes took it to
+        25%, which I cannot tell from no band at all: under a pointer the two elements are
+        layers of their own, and the card in focus keeps its lines as a BITMAP, made once at
+        the exact size the card is shown at (`scenes/useLinesBitmap`). Either change alone
+        left it at 44% or 52%. Chromium was indifferent throughout (about two points).
+      - **The lines are plain strokes now, never a pattern.** WebKit draws a turned
+        `<pattern>` upright when it draws a picture into a bitmap: the lines lost their lean
+        and their spacing went uneven. I saw it only because I compared the bitmap with the
+        vector picture before trusting it. The drawing is now one path of strokes that stand
+        exactly where the pattern's lines stood (`lib/cardArt/light`, `lightStrokes`). Bitmap
+        and vector were compared in both engines at three screen settings, in all three inks.
+      - **One thing this changes that he has not seen.** In WebKit a Mythic card's rainbow
+        lines were soft as a vector picture (the browser blurs a masked picture there). As a
+        bitmap they are as fine as the other inks' lines, as Chromium always drew them.
+    - **13E and 13F: a back has no light of its own, and Mythic's spectrum is printed and never
+      moves.** Both were built that way on my reading (#58, part 2). They are his answers now.
+      Nothing on a back moves.
+    - **16B: the letters keep their rarity finishes for now.** He decides after living with
+      matte cards. **16C: the Holographic stage stays foil:** it is earned, rare, and on the
+      letter. **16D: the plastic case keeps its shine.** None of the three breaks the rule,
+      because the rule is about cards.
+    - **17A: the "standard" emblem is the emblem with no ring** (#58, as built).
+    - **Seen:** a real pointer on an opened word's card, in Chromium and in WebKit, on a face
+      with colour, on the dark stock face, and on the pale one. **Not seen:** a Mythic card in
+      the game (the practice game has none: its lines were compared as pictures), a collab
+      card, Safari on a real Mac, a trackpad, and a pen.
+66. **The design language: three kinds of thing, and one test.** (starl3xx, 2026-11-27, of the
+    design audit's "what is left" page: "1A is g2g", "2C and 2D are g2g", "3C and 3G are g2g...
+    implement and update the artifact".) He gave the first two rules himself (#48: what is on a
+    letter is flat and colourful, and what is around a letter is drawn like the cards). The
+    audit proposed the third, for everything that is neither, and he adopted the three together.
+    - **A letter** is a character: the tile, its face, arms, legs, and what it wears (its
+      gilding and its rarity's finish). Flat and colourful, with an even ink outline. It moves
+      all the time, and it never changes size. Its type is Söhne, always.
+    - **A card, and what is around a letter,** is an object: the card, its face, frame, ribbon,
+      and back, and every effect that is not the letter (shadow, rays, confetti, halo, rack,
+      table). Neo-Victorian engraving illustration: ruled linework in ink, on paper. It moves
+      in moments, then rests. The serif says what is true about the word; the word is Söhne.
+    - **The interface** is the desk the cards lie on, and the labels and controls beside them.
+      Paper and ink: flat, quiet, ruled where it needs a line, with no engraving of its own to
+      compete with a card. Colour there means something (grow, chance, spend, here). It moves
+      only when touched, or when something arrives. Söhne for names and controls, the serif
+      for figures and facts, and status is never bold.
+    - **The test for any element is one question: is it on the letter?** If yes, it is flat and
+      colourful. If it is around the letter, it is engraved. If it is neither, it is
+      interface, and it stays quiet.
+    - **Two phrases of the page's wording are NOT adopted,** because each is its own open
+      choice: a colour that names a room (4C), and one settling time for the interface, "a
+      fifth of a second" (7B).
+    - **It is built in parts, a pull request each.** Part 1 is here. The engraved marks (2C),
+      the serif for figures (3C), and the weights, the grey, the 12 px floor, and the capitals
+      (3G) follow, each with its own entry below.
+    - **Part 1, a box is flat (2D).** Ten places in the interface were a soft fade from the
+      card's colour to a tint: Today's three pots, the Jackpot and the bounty cards, the Mint
+      pack, Your $WORD, the earnings sheet, the $WORD and the Let's Have A Word! pages, an
+      opened word's Ascend box, and the pre-launch card. Each is one flat colour now: the hue
+      of what the box is about, thinned into the card's own colour (`wash` in
+      tailwind.config.ts; a `<Card tint>`). Gold and teal are 15% of the hue, candy 12%.
+      - **Why gold is 15% and no more.** I drew three strengths and liked 20% best. But the
+        pots' big gold amounts stand on the tint, and their colour (`gold.deep`) is for large
+        text only, at 3 : 1. On gold at 20% it is 2.91 : 1; at 15% it is 3.01. The Jackpot
+        card's amount stood on gold at 20% before, so that one got better.
+      - **The tints are solid colours,** so nothing shows through them, and a tint takes the
+        place of the card's colour (two background colours on one element are settled by the
+        stylesheet's order, not by which is written last).
+      - `tests/flat-tints.test.ts` holds it: no fade class in player-facing code, each tint
+        is its hue at its share, and what stands on a tint still reads.
+      - **Seen:** every one of the ten in the practice game at 1,280 and 390 px, but for the
+        pre-launch card (that screen does not show in the practice game). **Not changed:**
+        the washes inside drawings (a card's ribbon, the plastic case, the letters' own
+        finishes) are not interface boxes.
+    - **Part 2, the star, the crown, and the twinkle are the game's own (2C).** The bought
+      set's star, crown, and sparkle were solid shapes with no ink line, from somewhere else.
+      The game draws its own now (`lib/engravedMark`, `components/game/EngravedMark`): an even
+      ink outline, one flat gold fill (the letters' own gold), and ruled lines for shade on the
+      side turned from the light. The twinkle is the four-point star the letters already wear
+      when gilded and throw as confetti.
+      - **What each means has not changed:** the star is ascension, the crown is a raised
+        letter, the twinkle is "new".
+      - **Where they stand:** a word's stage beside its name (the Bag, an opened word, the
+        Market's rows), the ascend sheet's ladder (a stage not yet reached is the outline
+        alone) and its result, "Ascend" in an opened word, "Fully raised" and "RAISED!", the
+        roll step in Today's next steps, the recent jackpot words, "Claim" on Spell, and
+        "Coming soon" before launch.
+      - **A line is never finer than a pixel on the screen.** So the shade lines show only
+        from 20 px, and the twinkle's four rays only from 28. Under that a mark is its outline
+        and its fill. The page showed the twinkle at 52 px only; in the game most are 12 to 16
+        px. I drew every size from 11 to 48 beside the bought ones before building, and made
+        the shapes fatter than first drawn, because at 12 px the outline was most of the mark.
+      - **The jackpot's burst is gone, and nothing took its place.** It was a bought confetti
+        icon that popped above "JACKPOT!". The winner's card is right under those words with
+        its letters cheering, and their confetti is already engraved: that is the
+        celebration. (The page said "falling behind the card". The letters throw it in front
+        of the card's face, inside the card, which is where it already was.)
+      - **Left as they are, each for a reason:** the bought sparkle where it means Mint (the
+        rail, the phone's tab, the quick grid, the "Mint" buttons, the "get letters" step, the
+        cheat sheet's first step), because Mint's own icon and whether a button has an icon at
+        all are the audit's parts 5 and 6, not answered yet; and the confetti and sparkle
+        round the trophy in the "Wake them every day" step picture (the intro and the landing
+        page), because that picture waits for his choice (5F or 5G). The operator console
+        keeps its own icons.
+      - **My reading, to say plainly:** the choice said "wherever they are decoration". I
+        replaced EVERY star and crown, the ones that are signs too (the ladder, the stage
+        beside a name), because two drawings of one star in one sheet read as a mistake. The
+        sparkle I replaced only where it was decoration.
+      - `tests/engraved-marks.test.tsx` holds the drawings (closed, inside their box, shade
+        lines inside the outline), the sizes, and the list of files that may still draw the
+        bought sparkle and confetti. The game's icon set no longer exports a star or a crown.
+      - **Seen** in the practice game: the Bag, an opened word, the ascend sheet with a hit,
+        a raised letter, and the recent jackpot words. **Not seen:** the pre-launch chip, the
+        "Claim" button's twinkle (no word was ready to claim), and the roll step's crown (none
+        was offered); all three are the same drawing at sizes I did see on the sheet.
+    - **Part 3, figures and facts are in the card's serif, and status is never bold (3C).**
+      "Status should never be bold" was his own rule from the audit's brief, and the game broke
+      it: a status mark's value was Söhne at 800, heavier than the mark's own name. The audit
+      asked which face the value takes (3A Söhne, 3B the serif). **He did not say 3A or 3B.**
+      He approved 3C, whose own list names "a status value" as the serif's, so I built 3B. The
+      face is one rule (`.tm-val` in globals.css), so 3A is a one-line change if he prefers it.
+      - **The serif has two voices in the interface, and no more** (globals.css). `.fig` is a
+        FIGURE that stands as a value: a pot, a balance, a price, a count, a rank. Bold, as the
+        card's back sets its number. `.fact` is a FACT in words, or a quiet value in a ledger:
+        a status, a card's number in a list, "One of 312 Legendary words". Regular.
+      - **Where it went:** the status values; Today's pots; the balance in the header and in
+        Your $WORD; the earnings sheet; the Jackpot's pot and the bounty's pool; every price
+        in the Market (just sold, the words, the letters' shelf and their sellers, the sell
+        desk, the price ideas, the sold list) and in the Shop; the $WORD page's stats and its
+        ledgers; the Let's Have A Word! page's figures; the swap's quote; the leaderboard's
+        ranks and counts; the letter odds; the ascend sheet's odds; a card's number beside a
+        word; and the value side of the two fact lists (under an opened card, and in the word
+        view).
+      - **Never in the serif: a word or a letter of the game, a name, a button, a tab, a chip,
+        a heading, or a sentence.** So the class goes on the figure itself, never on a slot
+        that several things share. Three places showed why: the Let's Have A Word! page shows
+        last round's WORD where it shows the pot's figure; the $WORD page's ledger has one
+        name among its numbers; and the fact lists hold a player's name, a set's name, and the
+        bounty's theme. **The bounty's theme stays Söhne everywhere**, because a theme can name
+        a letter ("Ends in Y"). In the picture he approved, the theme on Today's bounty pot was
+        in the serif: my restyle caught every heavy line in the tile. It is the one thing I
+        built differently from that picture.
+      - **A number inside a sentence or a button is not changed here.** "Buy for 9.80M" and
+        "Costs about 4.93M to make" stay one face. Their weight is part 4's.
+      - **The figures are narrower than they were**, and the face's own digits are all one
+        width (measured in both engines), so a number that counts up does not shift. The
+        longest pot the test game shows ("776.74M") fits its tile from 360 px up, where it was
+        sized to fit before.
+      - `tests/serif-figures.test.tsx` holds it: the two weights, no weight class beside a
+        serif class, no word, letter, or name inside one, the shared slots listed above, and
+        "status is never bold" on the marks.
+      - **Seen** in the practice game at 1,280 px (Today, the Market, the $WORD page, an
+        opened word, the ascend sheet) and at 320, 390, and 768 px (Today; the ledgers at
+        390). **Not seen:** the leaderboard with rows (the practice game has none), the Shop
+        (it does not show in the practice game), and the swap's quote (it needs a wallet).
+        **Found, and not from this change:** the practice game's phone header runs past a
+        screen under 364 px wide (its extra "skip a day" button); it measures the same with the
+        old type.
+      - **Not built, and still his to answer (8B):** an email's ledger still sets a word and a
+        letter in the serif. An email cannot load Söhne, and no real mail program has shown
+        the result, so that waits for his word.
+    - **Part 4, three weights, one grey, a 12 px floor, and no decorative capitals (3G).** The
+      audit counted 201 bold, 160 extra bold, and 70 bold phrases inside sentences: when
+      everything is heavy, nothing leads. And the two most used greys failed the contrast the
+      palette itself asks of small text (ink at 55%, 3.76 : 1, used 86 times; at 60%, 4.38 :
+      1, used 172 times; small text needs 4.5).
+      - **Three weights.** Söhne is regular (400) for reading, medium (500) for labels and for
+        emphasis inside a sentence, and extra bold (800) for headings and buttons only. No
+        other weight is asked for anywhere in the interface. A phrase marked strong in running
+        text is medium (it was the browser's "bolder").
+      - **What counts as a heading or a button** (my reading, written into the sweep): a
+        heading tag, or a line that is a title by its role (a card's title, an item's name, a
+        result like "RAISED!"); and a button that is drawn as one (a cel, or a press that is
+        not a round chip). **Labels:** a row of the rail, a tab, a filter chip, a pill, a quiet
+        text button, a link, and a toast are medium.
+      - **A word's or a player's name inside a sentence carries no weight at all.** "MOTEL
+        isn't staked." A word is already in capitals. (A single letter in a sentence keeps its
+        emphasis: "Roll the e in MOTEL".)
+      - **One grey.** Secondary text is ink at 70% (6.0 : 1 on the page, and it reads on a
+        card and on every tint). The interface used ten strengths; they are all that one now.
+        Ink at 40% is left for what is NOT text, and a test holds it to that: an icon, a mark
+        not yet earned, a placeholder, a disabled control, a list's bullet. On a dark ground
+        the same rule gives paper at 70%.
+      - **The floor.** Nine places set running text at 10 or 11 px (the small print in the
+        profile and the wallets card, a set's claim fee in the Dictionary, the leaderboard's
+        "linked wallets", and an error's detail). They are 12 px. Chips, tags, compact
+        figures, and the envelope's own lettering may still go under it: a test lists them.
+      - **Capitals.** Five labels on the landing page were set in capitals with wide spacing.
+        They are in plain case. A card's ribbon keeps its small capitals: that is the card's
+        own lettering. The Market's word search still shows what is typed in capitals, as the
+        game writes a word.
+      - **A letter is always Söhne, by its own rule now.** The flat tiles and the letter chips
+        draw a letter as plain text and took their face from whatever stood around them, so a
+        tile inside a figure would have been lettered in the serif. They name their face.
+      - **Also here:** a few figures part 3 had missed, because they were not in lists I
+        searched (the Market's quantity, the swap's amount, the burn shares on the $WORD page,
+        the "+3" on a purchase, and the landing page's four figures).
+      - **How it was done, and how to do it again:** a sweep that reads each class list with
+        the tag that owns it and rewrites it by the rules above (about 370 changes in 74
+        files), then a short list of changes by hand. `tests/type-rules.test.ts` holds all
+        four rules, so a new screen cannot bring the old habits back.
+      - **Not the interface, and not swept:** what is on a letter (the rig, the tiles), a
+        card's own lettering, the server's pictures, and the operator console.
+      - **Seen** in the practice game at 1,280 and 390 px: Today, the Bag, an opened word, the
+        Market, Mint, the Jackpot, the Dictionary, the $WORD page, and the landing page. On
+        screen there are exactly three Söhne weights, two serif weights, and one grey
+        (measured, not only read from the code). The docs' screenshots are made again.
+        **Not seen:** the profile's sheets beyond the docs' picture, the wallets card, the
+        Shop, and a real phone.
+    - **Part 5, the game draws its own tick box, radio button, and switch (6C).** (starl3xx,
+      2026-11-28: "also implement 6C".) They were the browser's own, 16 px and tinted teal. Teal
+      means grow and care, the written rule gives switches to ink, and they were the one thing
+      in the game the browser drew. Now they are ink and paper, and ink is "on", as on the
+      game's tabs and filters (`components/game/controls.tsx`, `.ctl-*` in globals.css).
+      - **The drawing is the audit's own CSS:** a 20 px box and a 20 px dot with a 2.5 px ink
+        border and a 2 px block shadow, a paper tick in an ink box, an ink dot that grows in
+        120 ms, and a 42 x 24 px switch whose knob slides 18 px in 160 ms and turns paper when
+        the track fills with ink. Two changes of mine: focus is the game's one ring (candy at
+        its deep shade, as every control has), where the page's demo used plain candy; and a
+        disabled control is neutral (faint ink, no shadow), as a disabled button is.
+      - **Which one** (the rule the page gave): a switch for one setting that takes effect at
+        once; a tick box for a list where several may be chosen; a radio button for one of a
+        few. The Segmented control stays for views and filters.
+      - **Where:** "What to tell me" (tick boxes) and how often by email (radio buttons);
+        "Email me reminders" and "Show my picture on my cards" (switches); Sound, in More, in
+        the profile, and under an envelope (switches: they were a "Turn sound on" button and
+        an underlined "Sound is on"; the docs already called the small one a switch); the Move
+        panel's wallet to move to (radio buttons) and "Also move my $WORD" (a tick box: it
+        waits for Move). The docs say "turn off" for the two switches.
+      - **My readings, to say plainly:** the page drew Sound as a switch but showed no
+        envelope; I made the small one under the envelope a switch too, labelled "Sound".
+        Browser reminders stay a button: turning them on asks the browser's permission and
+        can fail, so it is not a setting that takes effect at once.
+      - **Each control is still its input,** laid over the drawing and invisible, so a label,
+        a tap, the keyboard, and a screen reader find a checkbox, a radio, or a switch (the
+        switch is `role="switch"`). `tests/own-controls.test.tsx` holds that no player-facing
+        file draws the browser's own or tints one, that each control works from its label,
+        and the drawing's rules.
+      - **Found by looking with motion reduced:** the first reduced-motion rule named
+        `.ctl-mark::after`, which loses to `.ctl-switch .ctl-mark::after`, so the knob still
+        slid. It names each control now, and the test checks that.
+      - **Found by Bugbot:** one rule painted every disabled control that was on in faint ink,
+        the knob and the dot too, so a disabled switch that was on had a dark knob on a dark
+        track and a disabled radio filled its whole ring. Now the mark on top stays the
+        opposite of what it sits on (a paper knob; a faint dot in a clear ring), and the test
+        holds it. A control is disabled for a moment while a change saves, so players see it.
+      - **Seen** in the profile at 390 px, drawn from the real components with made-up state
+        (the Move panel open, email, Telegram, and every reminder), before and after side by
+        side, with motion on and reduced. **Not seen:** the running game, a phone, Safari, a
+        disabled control on screen, and the operator console, which keeps the browser's own.
+67. **Gentler earning weights: 1 / 1.25 / 1.75 / 2.5 / 4. The claim ladder stays 1× to 8×, and
+    the two are separate numbers now.** (starl3xx, 2026-11-28: change the tier earning weights
+    from 1 / 2 / 3 / 5 / 8 to 1 / 1.25 / 1.75 / 2.5 / 4, Common to Mythic, and "Keep the
+    claim-fee ladder exactly where it is".) Amends #60, which made the claim fee climb on the
+    earning weights' own ladder.
+    - **Why.** Since #60 the claim fee is the base times 1 / 2 / 3 / 5 / 8, the same numbers as
+      the earning weights. On the claim fee alone, every tier pays back at the same speed. But a
+      word earns only once it is staked in full UPPERCASE, and that costs about the same for every
+      word: about $1 of letters and about $2.46 of raising (5 letters × about 1.97 rolls ×
+      $0.25). So the full cost of an earning word is $3.96 / $4.46 / $4.96 / $5.96 / $7.46, or
+      1 / 1.13 / 1.25 / 1.50 / 1.88 times a Common word's. At the old weights a Mythic paid back
+      about 4× faster than a Common: rarity was the only sensible buy for a player after yield.
+    - **The owner's parameter sweep** (a copy of `src/lib/sim`, not in this repository: 30 weight
+      sets × 3 seeds, 800 players, 270 days, with prestige, the bounty, and trading on, and
+      yield-seeking players who choose claims by weight per dollar of full cost). The new weights
+      against the old:
+      - Payback, counting the full cost: Common 24 days (was 42), Mythic 12 days (was 10).
+      - Each tier pays back faster than Common by about 1.1× (Uncommon), 1.4× (Rare), 1.6×
+        (Legendary), and 2× (Mythic). Rarity still pays, and it is no longer the only buy.
+      - The whales' share of the staking yield: 49% (was 54%). Common and Uncommon words' share:
+        41% (was 38%).
+      - Player spend, burn, and ascensions did not move: within about 3% across all 30 sets. The
+        weights decide who is paid, not how much is paid.
+      - With the sim's shipped behavior (no yield-seeking choice), the same order: whales 53%
+        (was 59%).
+      - The sim prices every letter the same, so it undercounts what a rare word really costs to
+        make. That is a reason to keep a 2× Mythic premium, not to flatten further.
+    - **The shipped sim, rerun on this branch** (my runs, not the sweep's; most move the sweep's
+      way, single seeds are noisy, and a few don't):
+      - 270 days, 800 players, prestige, the bounty, and trading on, seeds 1 / 2 / 3 together: the
+        whales' share of the yield 57.1% → 49.9%; spend −0.7%, burn −1.1%, ascension levels
+        −0.5%.
+      - `npm run loop-exp` (270 days, 800 players, one seed), the whales' yield share: baseline
+        50.2% → 47.5%, prestige only 60.9% → 61.1%, the bounty only 53.7% → 48.5%, both 60.5% →
+        52.7%. Casual players' bounty share with both: 9.5% → 12.2%.
+      - 120 days, 400 players, the bounty on, one seed (`tests/loop.test.ts`'s config): the
+        whales' yield share went UP, 48.9% → 51.4%, and their bounty share 25.1% → 29.9%. At 365
+        days and 1,500 players, seed 7: 22.1% → 12.7% of the yield.
+      - `npm run sim` (the default): claim revenue unchanged ($4,195.50: the ladder did not
+        move); burned $9,826 → $10,068; whales recoup 96.0% → 90.5% of what they spend,
+        stakers 91.4% → 93.5%.
+      - `tests/loop.test.ts`'s check: casual players' share of the weekly bounty 7.3% → 8.7%
+        (120 days, 400 players; it was 33% before #60). The floor stays at 5%.
+    - **Two ladders, two fields.** `TIERS` in `lib/economy.ts` gives each tier a `weight` (1,
+      1.25, 1.75, 2.5, 4: the yield, the bounty, the "earns about X a day" estimates, practice
+      payouts, the sim) and a `claimMultiple` (1, 2, 3, 5, 8: `CLAIM_MULTIPLE`,
+      `CLAIM_MULTIPLE_BPS`, `PRACTICE_TIER_BPS`, `params.claimMultiple`, `config/economy.json`'s
+      `claimTierMultiplierBps`, the console's builders). Until now the ladder was derived from the
+      weights, so changing only the weights would have halved every rare word's claim fee and the
+      deploy's `tierMultiplierBps` without a word. `tests/claim-fee.test.ts` pins both ladders with
+      typed numbers and checks they differ above Common; `npm run derive:contracts` gives no diff
+      (`[10000, 20000, 30000, 50000, 80000]`).
+    - **No contract change and no redeploy.** The weights are applied off chain: the keeper builds
+      the yield and bounty Merkle leaves (`lib/keeper/shares.ts`), and YieldDistributor and Bounty
+      only check proofs and pay. `Words` stores only the claim multipliers, which do not change.
+      Comments in `Words.sol`, `YieldDistributor.sol`, and `Bounty.sol` that called the ladder
+      "the tiers' earning weights" or said "Mythic 8" are corrected, so their metadata changes:
+      they ride the whole-suite redeploy on 2026-12-01 (rehearsal #5), which had not been built,
+      deployed, or verified when this was written.
+    - **The keeper's split with fractional weights.** Each weight is scaled to whole millionths
+      before the bigint split (1.25 → 1,250,000), so the arithmetic is exact and the leaves come
+      out in token id order whatever order the words came in. Floor division can leave the leaves
+      a few wei under the pot (fewer wei than there are leaves), as it could at 1 / 2 / 3 / 5 / 8;
+      the keeper opens each epoch for the leaves' own total, so that remainder never leaves the
+      pool and every wei an epoch pulls is paid. A pot the weights divide is paid to the wei.
+    - **From the next payout.** The keeper's first daily run after this deploys (00:05 UTC) pays
+      at the new weights. Past payouts and stored leaves are not touched.
+    - **The held player-docs PR for the ladder (#327) says the old rule** ("the same weight sets
+      what a word costs to claim", "eight times", a Weight and Claim fee table at 1 / 2 / 3 / 5 /
+      8, and "the tiers' earning weights" in contracts.mdx). It needs the same split before it
+      merges on the redeploy day, and that is where a line on why a rarer word still pays back
+      faster after its higher claim fee belongs: the live docs still describe a flat $0.50 claim.
 
 ## Pricing & launch economics (decided June 2026)
 

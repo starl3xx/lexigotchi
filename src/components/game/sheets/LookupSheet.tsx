@@ -17,6 +17,10 @@
  *   connected wallet (the Dictionary is public), nor on the player's own listing.
  * - **Its links land on the thing they name:** "Find a q in the Market" opens the Letters shelf at
  *   q, and a word for sale opens the Market on Words (`nav` with a section, state.tsx).
+ * - **A word of a revealed set can be got ready for** (decisions.md, "A set's moments in the
+ *   game"): it can't be claimed until its set unlocks, so there is no Spell here, but the view
+ *   counts the player's letters against it, offers the ways to get what's missing, and says which
+ *   set it is in and when that unlocks. A held word of a set nobody has seen says only "not yet".
  * The player's own words never open here: they open their card (sheets/WordSheet).
  */
 import { useMemo, type ReactNode } from "react";
@@ -37,7 +41,10 @@ import { useWorld } from "../useWorld";
 import { useDictionary } from "../useDictionary";
 import { useLetterSupply } from "../useLetterSupply";
 import { queueSpell } from "../spellHandoff";
+import { aheadLine, revealedSetOf } from "../sets";
+import { useMinuteClock, useSets } from "../useSets";
 import { THEMES, fmtWord, useGame } from "../state";
+import { aTierWord, claimLadderLive } from "@/lib/claimFee";
 import { useTierOf } from "../useRarity";
 import { tileTierOf, useCollabLook } from "../collabLooksContext";
 
@@ -62,11 +69,17 @@ export function LookupSheet({ word }: { word: string }) {
   // a word on the board is its seller's, whatever the minute-old world read says (useDictionary)
   const holder = d.holderOf(word);
   const open = status === "open";
+  // A held word of a REVEALED set (decisions.md, "A set's moments in the game"): it can't be
+  // claimed yet, but its set is public, so the view counts the player's letters against it and they
+  // can get ready. A held word of a set nobody has seen names no set, and stays a plain "not yet".
+  const sets = useSets();
+  const now = useMinuteClock();
+  const ahead = status === "held" ? revealedSetOf(sets.sets, word) : null;
 
   const need = useMemo(() => wordNeed(word, d.here, d.all), [word, d.here, d.all]);
   const parts = useMemo(() => needParts(need, word), [need, word]);
   const canSpell = open && d.hasLetters && need.missing.length === 0 && need.away.length === 0;
-  const counting = open && d.hasLetters; // the player's letters are counted against this word
+  const counting = (open || ahead !== null) && d.hasLetters; // the player's letters are counted against this word
   const supply = useLetterSupply(counting && parts.length > 0);
 
   // unclaimed words the same letter would also finish, rarest first (one pass over the dictionary)
@@ -119,12 +132,17 @@ export function LookupSheet({ word }: { word: string }) {
         Its owner is asking {fmtWord(listing.price)} $WORD
         {beside && (
           <>
-            , <span className={v !== null && v <= -0.03 ? "font-bold text-teal-ink" : undefined}>{beside} what it costs to make</span>
+            , <span className={v !== null && v <= -0.03 ? "font-medium text-teal-ink" : undefined}>{beside} what it costs to make</span>
           </>
         )}
         .
       </>
     ) : null;
+  } else if (ahead) {
+    // In a revealed set: what the player needs for it (never "spell it": that waits for the unlock),
+    // then the set and its countdown.
+    lead = d.hasLetters ? <NeedText tokens={needTokens(need, word, "lead")} /> : `${word} isn’t available yet.`;
+    sub = aheadLine(word, ahead, now);
   } else if (status === "held") {
     // Held back in a set that hasn't unlocked: a plain "not yet", and nothing to do about it here.
     lead = `${word} isn’t available yet.`;
@@ -149,6 +167,9 @@ export function LookupSheet({ word }: { word: string }) {
         ? `${words[0]} is still unclaimed, and you’re one ${letter} away.`
         : `${nameList(words)} are still unclaimed, and each needs only ${article(letter)} ${letter}.`;
   }
+
+  // For a word of a revealed set: what the player holds of it, and what else the letter would finish.
+  if (ahead && d.hasLetters) instead = needNote(need, word, also) || null;
 
   // ── what to do about it ──────────────────────────────────────────────────────────────────────
   // A letter the chain says is minted out can't come from a pack. Unknown (practice, or the read
@@ -263,7 +284,7 @@ export function LookupSheet({ word }: { word: string }) {
             </Button>
           </Action>
         )}
-        {open && !d.hasLetters && (
+        {(open || ahead !== null) && !d.hasLetters && (
           <Button full variant="primary" onClick={() => go("mint")}>
             Get letters
           </Button>
@@ -299,35 +320,42 @@ export function LookupSheet({ word }: { word: string }) {
             <PlayerChip address={holder.address} profile={holder.profile} size={18} />
           </Fact>
         )}
-        {number ? <Fact label="Card">{cardNumber(number)}</Fact> : null}
+        {number ? <Fact label="Card" fact>{cardNumber(number)}</Fact> : null}
         {rarest ? (
-          <Fact label="Rarity">
+          <Fact label="Rarity" fact>
             {tier} · the {ordinal(rarest)} rarest of {WORD_COUNT.toLocaleString("en-US")}
           </Fact>
         ) : null}
-        <Fact label="Points">{wordPoints(word)}</Fact>
-        {open && <Fact label="Owner">Nobody yet</Fact>}
-        {open && drawn !== null && <Fact label="The daily word">{drawn === "never" ? "Not drawn yet" : `Drawn already (draw ${drawn})`}</Fact>}
-        {open && cost && <Fact label="Cost to make">~{fmtWord(cost.total)} $WORD</Fact>}
-        {open && earns ? <Fact label="Earns staked">~{fmtWord(earns)} $WORD a day, once all UPPERCASE</Fact> : null}
+        <Fact label="Points" fact>{wordPoints(word)}</Fact>
+        {open && <Fact label="Owner" fact>Nobody yet</Fact>}
+        {ahead && <Fact label="Set">{ahead.name}</Fact>}
+        {/* The claim fee for THIS word, by its tier (decisions.md #60). */}
+        {(open || ahead !== null) && (
+          <Fact label="To claim" fact>
+            {fmtWord(g.claimFee(word))} $WORD{claimLadderLive() ? ` (${aTierWord(tier)})` : ""}
+          </Fact>
+        )}
+        {open && drawn !== null && <Fact label="The daily word" fact>{drawn === "never" ? "Not drawn yet" : `Drawn already (draw ${drawn})`}</Fact>}
+        {open && cost && <Fact label="Cost to make" fact>~{fmtWord(cost.total)} $WORD</Fact>}
+        {open && earns ? <Fact label="Earns staked" fact>~{fmtWord(earns)} $WORD a day, once all UPPERCASE</Fact> : null}
         {open && theme.test(word) && <Fact label="Fits this week’s bounty">{theme.name}</Fact>}
-        {status === "taken" && <Fact label="In the Market">Not for sale</Fact>}
+        {status === "taken" && <Fact label="In the Market" fact>Not for sale</Fact>}
         {status === "sale" && listing && (
-          <Fact label="In the Market">
+          <Fact label="In the Market" fact>
             {fmtWord(listing.price)} $WORD{listing.listedAt ? `, listed ${timeAgo(Date.parse(listing.listedAt))}` : ""}
           </Fact>
         )}
-        {status === "sale" && listing && listing.prestigeLevel > 0 && <Fact label="Ascension">{stageName(listing.prestigeLevel)}</Fact>}
+        {status === "sale" && listing && listing.prestigeLevel > 0 && <Fact label="Ascension" fact>{stageName(listing.prestigeLevel)}</Fact>}
         {status === "sale" && listing && listing.prestigePity > 0 && (
-          <Fact label="Failed ascensions">{listing.prestigePity}, so better odds next time</Fact>
+          <Fact label="Failed ascensions" fact>{listing.prestigePity}, so better odds next time</Fact>
         )}
         {status === "sale" && listing && unfed > 0 && (
-          <Fact label="Unfed">
+          <Fact label="Not woken for" fact>
             {unfed} day{unfed === 1 ? "" : "s"}
           </Fact>
         )}
         {status === "sale" && listing?.lastSale && (
-          <Fact label="Last sold for">
+          <Fact label="Last sold for" fact>
             {fmtWord(listing.lastSale.price)} $WORD, {timeAgo(listing.lastSale.at)}
           </Fact>
         )}
@@ -341,16 +369,21 @@ function Action({ hint, children }: { hint: string; children: ReactNode }) {
   return (
     <div>
       {children}
-      <p className="mt-1.5 text-center text-xs text-ink/60">{hint}</p>
+      <p className="mt-1.5 text-center text-xs text-ink/70">{hint}</p>
     </div>
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * One row of the word's ledger. `fact` sets its value in the card's serif: a figure, or a fact in
+ * words. Never set it for a NAME (the owner, a set, the bounty's theme, which may name a letter):
+ * the serif never letters a name, a word, or a letter of the game (decisions.md #66, part 3).
+ */
+function Fact({ label, fact = false, children }: { label: string; fact?: boolean; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-t border-ink/15 py-2 text-sm">
-      <dt className="shrink-0 font-semibold text-ink/65">{label}</dt>
-      <dd className="min-w-0 text-right">{children}</dd>
+      <dt className="shrink-0 font-medium text-ink/70">{label}</dt>
+      <dd className={`min-w-0 text-right ${fact ? "fact" : ""}`}>{children}</dd>
     </div>
   );
 }

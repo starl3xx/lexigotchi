@@ -12,13 +12,15 @@
  */
 import type { ReactNode } from "react";
 import { Button, Sheet } from "../primitives";
-import { Cookie, DiceFive, Sparkle, TextAa } from "../ui/icons";
+import { Alarm, DiceFive, Sparkle, TextAa } from "../ui/icons";
 import { fmtUsd, fmtWord, showsUsd, useGame } from "../state";
 import { useOnboarding } from "../Onboarding";
 import { useOpenUrl } from "../useShare";
 import { usePublicProfile } from "../useProfile";
 import { DOCS_URL } from "@/lib/site";
 import { DEFAULT_PARAMS } from "@/lib/params";
+import { TIERS } from "@/lib/economy";
+import { claimLadderLive } from "@/lib/claimFee";
 import { FREE_DAILIES, FREE_PACK, days } from "@/lib/howItWorks";
 
 export function CheatSheet() {
@@ -27,16 +29,16 @@ export function CheatSheet() {
   const { replay } = useOnboarding();
   // Each way into the daily (and each way to be reminded) shows only while the server has it switched on.
   const { xEnabled, emailEnabled, telegramEnabled, profilesEnabled } = usePublicProfile();
-  const price = (item: Parameters<typeof g.price>[0]) => {
-    const w = g.price(item);
-    return showsUsd(g.state) ? `${fmtWord(w)} $WORD (${fmtUsd(w)})` : `${fmtWord(w)} $WORD`;
-  };
+  const amount = (w: number) => (showsUsd(g.state) ? `${fmtWord(w)} $WORD (${fmtUsd(w)})` : `${fmtWord(w)} $WORD`);
+  const price = (item: Parameters<typeof g.price>[0]) => amount(g.price(item));
+  // The claim fee by rarity (decisions.md #60), where this network charges it.
+  const ladder = claimLadderLive();
   const { peckishAfterDays, hungryAfterDays } = DEFAULT_PARAMS.care;
 
   return (
     <Sheet open onClose={g.closeSheet} title="Cheat sheet">
-      <p className="mb-4 text-sm text-ink/60">
-        The whole game in four steps: collect letters, raise them, spell words only you can own, and keep them fed.
+      <p className="mb-4 text-sm text-ink/70">
+        The whole game in four steps: collect letters, raise them, spell words only you can own, and wake them every day.
       </p>
 
       <div className="space-y-3">
@@ -72,23 +74,39 @@ export function CheatSheet() {
         <Step n={3} icon={<TextAa weight="bold" size={18} />} title="Spell words">
           <li>
             <strong>Five letters make a word:</strong> any five that spell a dictionary word, in any mix of
-            lowercase and UPPERCASE. Claim it for {price("claim")} and it’s yours alone. Each word has one owner.
+            lowercase and UPPERCASE.{" "}
+            {ladder ? (
+              <>
+                Claim it and it’s yours alone: from {amount(g.tierClaimFee("Common"))} for a Common word, and rarer words
+                cost more. Each word has one owner.
+              </>
+            ) : (
+              <>Claim it for {amount(g.tierClaimFee("Common"))} and it’s yours alone. Each word has one owner.</>
+            )}
           </li>
+          {ladder && (
+            <li>
+              <strong>The claim fee follows the word’s rarity:</strong>{" "}
+              {TIERS.map((t, i) => `${i > 0 ? " · " : ""}${t.name} ${fmtWord(g.tierClaimFee(t.name))}`).join("")} $WORD. A
+              rarer word also earns more once it’s all UPPERCASE.
+            </li>
+          )}
+          <li>Some words are held back in sets that unlock later. The Dictionary shows which sets are coming.</li>
         </Step>
 
-        <Step n={4} icon={<Cookie weight="fill" size={18} />} title="Keep them fed">
+        <Step n={4} icon={<Alarm weight="fill" size={18} />} title="Wake them every day">
           <li>
-            <strong>Stake your words and feed each one once a day.</strong> One snack a day is free for your
-            whole profile; after that, a snack is {price("snack")}. After {days(peckishAfterDays)} without food a
-            word gets peckish and earns half. After {days(hungryAfterDays)} it’s hungry: it sits out the jackpot
-            and earns no $WORD until you feed it.
+            <strong>Stake your words and wake each one once a day.</strong> The first word you wake each day is
+            free, for your whole profile; after that, waking a word costs {price("snack")}. A word you haven’t
+            woken for {days(peckishAfterDays)} gets sleepy and earns half. After {days(hungryAfterDays)} it’s
+            asleep: it sits out the jackpot and earns no $WORD until you wake it.
           </li>
           <li>
-            <strong>Every word you keep staked and fed is in the running for the daily jackpot.</strong> Each day
-            one secret word is drawn. If you hold it, staked and fed, the pot is yours.
+            <strong>Every word that is staked and awake is in the running for the daily jackpot.</strong> Each day
+            one secret word is drawn. If you hold it, staked and awake, the pot is yours.
           </li>
           <li>
-            <strong>All-UPPERCASE words earn $WORD</strong> every day, while they’re staked and fed. It’s paid
+            <strong>All-UPPERCASE words earn $WORD</strong> every day, while they’re staked and awake. It’s paid
             each day, straight to the wallet that holds the word: nothing to claim. Tap the line under your words
             on Today to see what each one has earned.
           </li>
@@ -100,7 +118,7 @@ export function CheatSheet() {
           {(emailEnabled || telegramEnabled) && (
             <li>
               <strong>Want a nudge?</strong> {emailEnabled && telegramEnabled ? "Add your email or link Telegram" : emailEnabled ? "Add your email" : "Link Telegram"} in
-              your profile, and the game tells you before a word goes hungry.
+              your profile, and the game tells you before a word falls asleep.
             </li>
           )}
         </Step>
@@ -109,7 +127,7 @@ export function CheatSheet() {
       <Button full size="lg" variant="primary" className="mt-5" onClick={g.closeSheet}>
         Got it
       </Button>
-      <div className="mt-3 flex items-center justify-center gap-4 text-xs font-bold text-ink/55">
+      <div className="mt-3 flex items-center justify-center gap-4 text-xs font-medium text-ink/70">
         <button
           onClick={() => {
             g.closeSheet();
@@ -135,12 +153,12 @@ function Step({ n, icon, title, children }: { n: number; icon: ReactNode; title:
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-gold text-sm">
           {n}
         </span>
-        <span className="text-ink/80" aria-hidden>
+        <span className="text-ink/70" aria-hidden>
           {icon}
         </span>
         {title}
       </h3>
-      <ul className="ml-1 list-disc space-y-1.5 pl-4 text-sm leading-snug text-ink/80 marker:text-ink/30">{children}</ul>
+      <ul className="ml-1 list-disc space-y-1.5 pl-4 text-sm leading-snug text-ink/70 marker:text-ink/40">{children}</ul>
     </section>
   );
 }

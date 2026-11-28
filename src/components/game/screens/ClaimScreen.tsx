@@ -10,20 +10,24 @@
  * five letters were raised. A tester with four raised letters saw UPPERCASE locked and those letters
  * missing from the tray, with nothing saying why.
  *
- * A claim COSTS $WORD (params `prices.claim`, the contract's live price via g.price) on top of the 5
- * letters it locks inside the Word NFT. A tester found out from the wallet's "−2.3M WORD" line, so
- * the fee is said up front: in the intro, on every Claim button, and, when the balance is short,
- * with a way to get more.
+ * A claim COSTS $WORD on top of the 5 letters it locks inside the Word NFT, and the fee follows the
+ * word's rarity (decisions.md #60: the base, a Common word's, times the tier's claim multiple, which
+ * is not its earning weight since decisions.md #67;
+ * `g.claimFee(word)`, the contract's live numbers). A tester found out from the wallet's "−2.3M
+ * WORD" line, so the fee is said up front: in the intro, on every Claim button with the word's
+ * tier ("Rare word: … to claim"), and, when the balance is short, with a way to get exactly that.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Tier } from "@/lib/economy";
+import { TIERS, type Tier } from "@/lib/economy";
+import { claimAction, claimLadderLive } from "@/lib/claimFee";
 import { rarestByScore } from "@/lib/rarity";
 import { cantClaim } from "@/lib/dictionaryList";
 import { Button, Card, EmptyState, Pill, SectionTitle, TierBadge, Segmented } from "../primitives";
 import { TierMark } from "../TierMark";
 import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
-import { Basket, Sparkle } from "../ui/icons";
+import { Basket } from "../ui/icons";
+import { EngravedMark } from "../EngravedMark";
 import { anagramsOf, canSpell, charToIdx, claimCase, fmtUsd, fmtWord, idxToChar, mineLower, mineUpper, showsUsd, spellableNow, useGame } from "../state";
 import { takeQueuedSpell } from "../spellHandoff";
 import { useDictionary } from "../useDictionary";
@@ -163,19 +167,39 @@ export function ClaimScreen() {
       return [...prev, { i: t.i, upper: t.upper }];
     });
 
-  const fee = g.price("claim");
-  const feeText = showsUsd(state) ? `${fmtWord(fee)} $WORD (${fmtUsd(fee)})` : `${fmtWord(fee)} $WORD`;
-  const canClaim = g.canAfford(fee);
-  const getWord = () => g.openSheet({ kind: "balance", need: { amount: fee, action: "a claim" } });
+  // The claim fee by rarity (decisions.md #60): each word's own, by the tier the game shows.
+  const usd = showsUsd(state);
+  const amountText = (fee: number) => (usd ? `${fmtWord(fee)} $WORD (${fmtUsd(fee)})` : `${fmtWord(fee)} $WORD`);
+  const ladder = claimLadderLive();
+  const baseFee = g.tierClaimFee("Common");
+  const topFee = g.tierClaimFee(TIERS[TIERS.length - 1].name);
+  const feeOf = (w: string) => g.claimFee(w);
+  const canClaimWord = (w: string) => g.canAfford(feeOf(w));
+  // The balance sheet opens with exactly what this word needs (its Buy pre-fills from it).
+  // Why a word costs what it does: its tier, where the ladder is live; the plain fee where every
+  // word costs the base (a Words without the ladder: saying "Rare word" there would be untrue).
+  const feeSay = (w: string) => (ladder ? `${tierOf(w)} word: ${amountText(feeOf(w))} to claim` : `Claiming costs ${amountText(feeOf(w))}`);
+  const getWordFor = (w: string) => g.openSheet({ kind: "balance", need: { amount: feeOf(w), action: claimAction(tierOf(w)) } });
 
   return (
     <div className="space-y-3">
       <div>
         <h1 className="font-display text-2xl font-extrabold md:hidden">Spell a word</h1>
-        <p className="text-sm text-ink/60">
-          Any five letters, any mix of lowercase and UPPERCASE. Claiming a dictionary word costs{" "}
-          <strong className="font-bold text-ink">{feeText}</strong> and locks its five letters inside it. The
-          word is yours alone: every word has one owner.
+        <p className="text-sm text-ink/70">
+          Any five letters, any mix of lowercase and UPPERCASE.{" "}
+          {ladder ? (
+            <>
+              Claiming a dictionary word costs from <strong className="font-medium text-ink">{amountText(baseFee)}</strong> for a
+              Common word to {amountText(topFee)} for a {TIERS[TIERS.length - 1].name} one: rarer words cost more. It locks the
+              word’s five letters inside it.
+            </>
+          ) : (
+            <>
+              Claiming a dictionary word costs <strong className="font-medium text-ink">{amountText(baseFee)}</strong> and locks its
+              five letters inside it.
+            </>
+          )}{" "}
+          The word is yours alone: every word has one owner.
         </p>
       </div>
 
@@ -202,26 +226,26 @@ export function ClaimScreen() {
         {/* result */}
         <div className="mt-3 min-h-[2.25rem] text-center">
           {rack.length < 5 ? (
-            <span className="text-sm text-ink/50">{5 - rack.length} more letter{rack.length === 4 ? "" : "s"}…</span>
+            <span className="text-sm text-ink/70">{5 - rack.length} more letter{rack.length === 4 ? "" : "s"}…</span>
           ) : spelled.length > 0 ? (
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className="text-xs text-ink/60">spells</span>
+              <span className="text-xs text-ink/70">spells</span>
               {spelled.map((w) =>
                 // Someone else's word: say so, rather than offer a claim the contract reverts.
                 taken(w) ? (
-                  <span key={w} className="rounded-lg border-2 border-ink/30 px-2 py-1 text-sm font-bold text-ink/55">
+                  <span key={w} className="rounded-lg border-2 border-ink/30 px-2 py-1 text-sm font-medium text-ink/70">
                     {statusOf(w) === "held" ? `${w} isn’t available yet` : `${w} is already owned`}
                   </span>
                 ) : (
                   <button
                     key={w}
                     onClick={() => claim(w, rackCases(w, rack))}
-                    disabled={!canClaim || !ownersKnown}
+                    disabled={!canClaimWord(w) || !ownersKnown}
                     className="inline-flex items-center gap-1 rounded-lg border-[3px] border-ink bg-teal px-2 py-1 font-display text-sm font-extrabold text-ink shadow-[2px_2px_0_#1b1714] disabled:opacity-40"
                   >
                     {ownersKnown ? (
                       <>
-                        Claim {w} <Sparkle weight="fill" size={13} />
+                        Claim {w} <EngravedMark kind="twinkle" size={14} />
                       </>
                     ) : (
                       `${w}: ${ownerWait.toLowerCase()}`
@@ -231,13 +255,24 @@ export function ClaimScreen() {
               )}
             </div>
           ) : (
-            <span className="text-sm font-bold text-candy-ink">not a dictionary word</span>
+            <span className="text-sm font-medium text-candy-ink">not a dictionary word</span>
           )}
         </div>
-        {/* The fee only when the rack spells a word you could claim, not one someone else owns. */}
-        {rack.length === 5 && spelled.some((w) => !taken(w)) && <FeeLine feeText={feeText} canClaim={canClaim} onGetWord={getWord} />}
+        {/* The fee only for a word the rack spells that you could claim, not one someone else owns:
+            the word's tier, its fee, and a way to get exactly that when the balance is short. */}
+        {rack.length === 5 &&
+          spelled
+            .filter((w) => !taken(w))
+            .map((w) => (
+              <FeeLine
+                key={w}
+                text={`${feeSay(w)}${ladder && spelled.filter((x) => !taken(x)).length > 1 ? ` ${w}` : ""}.`}
+                canClaim={canClaimWord(w)}
+                onGetWord={() => getWordFor(w)}
+              />
+            ))}
         {rack.length > 0 && (
-          <button onClick={() => setRack([])} className="mx-auto mt-2 block text-xs font-bold text-ink/50 underline">
+          <button onClick={() => setRack([])} className="mx-auto mt-2 block text-xs font-medium text-ink/70 underline">
             clear rack
           </button>
         )}
@@ -248,7 +283,7 @@ export function ClaimScreen() {
         {/* Unused: letters already spelled into your words are locked inside them and never show
             here. "your letters" read as everything you own. */}
         <SectionTitle>Your unused letters</SectionTitle>
-        <p className="-mt-1 mb-2 text-xs text-ink/50">Letters already in your words stay in them, so they aren’t listed.</p>
+        <p className="-mt-1 mb-2 text-xs text-ink/70">Letters already in your words stay in them, so they aren’t listed.</p>
         <Segmented
           className="mb-3 md:max-w-sm"
           value={show}
@@ -292,9 +327,9 @@ export function ClaimScreen() {
 
       {/* A filtered case that spells nothing on its own: say so, and where the words are. */}
       {spellable.length === 0 && show !== "all" && trayLetters.length > 0 && (
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink/70">
           Your {show === "upper" ? "UPPERCASE" : "lowercase"} letters don’t spell a word on their own yet. Show{" "}
-          <button onClick={() => setShow("all")} className="font-bold text-ink underline">
+          <button onClick={() => setShow("all")} className="font-medium text-ink underline">
             All
           </button>{" "}
           to mix them with your {show === "upper" ? "lowercase" : "UPPERCASE"} ones.
@@ -311,10 +346,27 @@ export function ClaimScreen() {
             {spellable.length === 1 ? "1 possible word" : `${spellable.length.toLocaleString("en-US")} possible words`}
           </SectionTitle>
           {spellable.length > 1 && (
-            <p className="-mt-1 mb-1 text-xs text-ink/60">One at a time: each word uses five of your letters, so spelling one can use letters another needs.</p>
+            <p className="-mt-1 mb-1 text-xs text-ink/70">One at a time: each word uses five of your letters, so spelling one can use letters another needs.</p>
           )}
-          {show === "upper" && <p className="-mt-1 mb-1 text-xs text-ink/60">All five raised: each earns $WORD from day one once staked.</p>}
-          <FeeLine feeText={feeText} canClaim={canClaim} onGetWord={getWord} each />
+          {show === "upper" && <p className="-mt-1 mb-1 text-xs text-ink/70">All five raised: each earns $WORD from day one once staked.</p>}
+          <p className="text-xs text-ink/70">
+            {ladder ? (
+              <>
+                The claim fee follows the word’s rarity:{" "}
+                {TIERS.map((t, i) => (
+                  <span key={t.name}>
+                    {i > 0 ? " · " : ""}
+                    {t.name} <strong className="font-medium text-ink">{fmtWord(g.tierClaimFee(t.name))}</strong>
+                  </span>
+                ))}{" "}
+                $WORD.
+              </>
+            ) : (
+              <>
+                Each claim costs <strong className="font-medium text-ink">{amountText(baseFee)}</strong>.
+              </>
+            )}
+          </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Segmented
               className="w-full sm:w-64"
@@ -331,7 +383,7 @@ export function ClaimScreen() {
                   <Pill className={activeTier === t ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
                     {t !== "All" && <TierMark tier={t} size={12} />}
                     {t}
-                    <span className={activeTier === t ? "text-paper/60" : "text-ink/40"}>·{t === "All" ? spellable.length : tierCounts[t]}</span>
+                    <span className={activeTier === t ? "text-paper/70" : "text-ink/70"}>·{t === "All" ? spellable.length : tierCounts[t]}</span>
                   </Pill>
                 </button>
               ))}
@@ -349,9 +401,16 @@ export function ClaimScreen() {
                     <div className="font-display text-sm font-extrabold">{w}</div>
                     <TierBadge tier={tierOf(w)} />
                   </div>
-                  <Button size="sm" variant="teal" disabled={!canClaim || !ownersKnown} onClick={() => claim(w, cases)}>
-                    {ownersKnown ? `Claim · ${fmtWord(fee)}` : ownerWait}
-                  </Button>
+                  {ownersKnown && !canClaimWord(w) ? (
+                    // Short of THIS word's fee: the way to get exactly that, never a dead button.
+                    <Button size="sm" variant="ghost" onClick={() => getWordFor(w)} title={feeSay(w)}>
+                      Need {fmtWord(feeOf(w))}
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="teal" disabled={!ownersKnown} onClick={() => claim(w, cases)} title={feeSay(w)}>
+                      {ownersKnown ? `Claim · ${fmtWord(feeOf(w))}` : ownerWait}
+                    </Button>
+                  )}
                 </div>
               );
             })}
@@ -379,15 +438,15 @@ function FilterLabel({ name, count }: { name: string; count: number }) {
 const SPELL_TIERS: (Tier | "All")[] = ["All", "Mythic", "Legendary", "Rare", "Uncommon", "Common"];
 const SPELL_PAGE = 60;
 
-/** The claim fee, said plainly; when the balance can't cover it, the way to get more. */
-function FeeLine({ feeText, canClaim, onGetWord, each = false }: { feeText: string; canClaim: boolean; onGetWord: () => void; each?: boolean }) {
+/** A word's claim fee, said plainly with its tier; when the balance can't cover it, the way to get more. */
+function FeeLine({ text, canClaim, onGetWord }: { text: string; canClaim: boolean; onGetWord: () => void }) {
   return (
-    <div className={`text-xs text-ink/60 ${each ? "" : "mt-1 text-center"}`}>
-      {each ? "Each claim costs" : "Claiming costs"} <strong className="font-bold text-ink">{feeText}</strong>.
+    <div className="mt-1 text-center text-xs text-ink/70">
+      <strong className="font-medium text-ink">{text}</strong>
       {!canClaim && (
         <>
           {" "}You don’t have enough.{" "}
-          <button onClick={onGetWord} className="font-bold text-candy-ink underline">
+          <button onClick={onGetWord} className="font-medium text-candy-ink underline">
             Get $WORD
           </button>
         </>

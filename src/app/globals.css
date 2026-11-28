@@ -29,7 +29,8 @@
   --font-display: "Soehne", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "Soehne", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   /* The card's serif, for what a card says ABOUT a word (its rarity, its number), never for the
-     word itself: words are only ever set in Söhne (starl3xx, 2026-11-25). It is Source Serif 4,
+     word itself: words are only ever set in Söhne (starl3xx, 2026-11-25). In the interface it is
+     the voice for figures and facts (.fig and .fact below; decisions.md #66, part 3). It is Source Serif 4,
      shipped with the game, the same face for every player and on the server's pictures
      (decisions.md #52; starl3xx, 2026-11-27: "let's go 3H for consistency"). It was Iowan Old
      Style where a device had it and the device's own serif elsewhere, so most players saw
@@ -37,12 +38,46 @@
   --font-card: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, serif;
 }
 
+/* ---- figures and facts (decisions.md #66, part 3; starl3xx, 2026-11-27: "3C and 3G are g2g") ----
+   The card's serif in the interface, in two weights and no more:
+   - .fig: a FIGURE that stands as a value: a pot, a balance, a price, a count, a rank, a card's
+     number. Bold, as the card's back sets its number. The face's own figures are lining and all
+     one width, so a number that counts up does not shift.
+   - .fact: a FACT in words, or a quiet value in a ledger: a status ("Asleep, day 3"), a date,
+     "One of 312 Legendary words". Regular: status is never bold.
+   Never in the serif: a word or a letter of the game, a player's or a set's name, a button, a
+   tab, a chip, a heading, or a sentence. So the class goes on the FIGURE ITSELF, never on a slot
+   that several things share: a "value" slot holds a word on one screen and a number on the next.
+   tests/serif-figures.test.ts holds it. */
+.fig { font-family: var(--font-card); font-weight: 700; font-variant-numeric: lining-nums tabular-nums; letter-spacing: 0; }
+.fact { font-family: var(--font-card); font-weight: 400; font-variant-numeric: lining-nums tabular-nums; letter-spacing: 0; }
+
 /* Accessibility: respect reduced-motion for the cel-animation rigs (spec §7 — every
    TileCharacter state still reads from its static eyes + brow + tilt pose). */
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-tc-"] {
     animation: none !important;
   }
+}
+
+/* ---- three weights (decisions.md #66, part 4) ----
+   Söhne has three weights in the interface: regular (400) for reading, medium (500) for labels and
+   for emphasis inside a sentence, and extra bold (800) for headings and buttons only. So a phrase
+   marked strong inside running text is medium, never "bolder": when everything is heavy, nothing
+   leads. (A card's own lettering sets its own weights, below.) tests/type-rules.test.ts holds it. */
+b,
+strong {
+  font-weight: 500;
+}
+/* Not the interface, so not this rule's: the operator console keeps the browser's own bold, and
+   the label on a card's case is the case's own lettering, as heavy as it always was. (A card's
+   back sets its own too: .cb-oneof b, .cb-foot b.) */
+.operator b,
+.operator strong {
+  font-weight: bolder;
+}
+.cc-small b {
+  font-weight: 700;
 }
 
 body {
@@ -194,6 +229,123 @@ body {
 }
 .seg-thumb {
   transition: transform 220ms var(--ease-in-out);
+}
+
+/* ---------------------------------------------------------------------------------------------
+   The game's own tick box, radio button, and switch (decisions.md #66, part 5;
+   components/game/controls.tsx). Ink and paper, and ink is "on", as on the tabs and filters. The
+   real <input> lies over the drawing, invisible, so everything that works for the browser's own
+   works here. Drawn as the design audit's 6C drew them: a 20 px box and dot with a 2 px block
+   shadow, and a 42 x 24 px switch with no shadow. Disabled is neutral (faint ink, no shadow), as
+   a disabled button is.
+   --------------------------------------------------------------------------------------------- */
+.ctl {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.ctl-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ctl-input:disabled {
+  cursor: not-allowed;
+}
+.ctl-mark {
+  display: grid;
+  place-items: center;
+  border: 2.5px solid theme(colors.ink);
+  background: theme(colors.card);
+  color: theme(colors.paper.DEFAULT);
+}
+.ctl-tick .ctl-mark,
+.ctl-radio .ctl-mark {
+  width: 20px;
+  height: 20px;
+  box-shadow: 2px 2px 0 theme(colors.ink);
+}
+.ctl-tick .ctl-mark {
+  border-radius: 5px;
+}
+.ctl-tick .ctl-mark svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+.ctl-tick .ctl-input:checked + .ctl-mark {
+  background: theme(colors.ink);
+}
+.ctl-tick .ctl-input:checked + .ctl-mark svg {
+  opacity: 1;
+}
+.ctl-radio .ctl-mark {
+  border-radius: 50%;
+}
+.ctl-radio .ctl-mark::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: theme(colors.ink);
+  transform: scale(0);
+  transition: transform 120ms var(--ease-out);
+}
+.ctl-radio .ctl-input:checked + .ctl-mark::after {
+  transform: scale(1);
+}
+.ctl-switch .ctl-mark {
+  position: relative;
+  display: block;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+}
+.ctl-switch .ctl-mark::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: theme(colors.ink);
+  transition: transform 160ms var(--ease-out);
+}
+.ctl-switch .ctl-input:checked + .ctl-mark {
+  background: theme(colors.ink);
+}
+.ctl-switch .ctl-input:checked + .ctl-mark::after {
+  transform: translateX(18px);
+  background: theme(colors.paper.DEFAULT);
+}
+/* The input is invisible, so its drawing carries the game's one focus ring. */
+.ctl-input:focus-visible {
+  outline: none;
+}
+.ctl-input:focus-visible + .ctl-mark {
+  outline: 3px solid theme(colors.candy.deep);
+  outline-offset: 2px;
+}
+.ctl-input:disabled + .ctl-mark {
+  border-color: theme(colors.ink / 40%);
+  box-shadow: none;
+}
+/* Faint ink where full ink would be, and the mark on top stays the opposite of what it sits on:
+   a disabled switch that is on keeps its paper knob, and a radio's ring is never filled, only its
+   dot (Bugbot on #340: painting the knob and the dot like their grounds made both vanish). */
+.ctl-tick .ctl-input:disabled:checked + .ctl-mark,
+.ctl-switch .ctl-input:disabled:checked + .ctl-mark {
+  background: theme(colors.ink / 40%);
+}
+.ctl-radio .ctl-input:disabled + .ctl-mark::after,
+.ctl-switch .ctl-input:disabled:not(:checked) + .ctl-mark::after {
+  background: theme(colors.ink / 40%);
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -386,7 +538,10 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .seg-thumb {
+  /* The two controls are named as their own rules name them: a plainer selector loses to those. */
+  .seg-thumb,
+  .ctl-radio .ctl-mark::after,
+  .ctl-switch .ctl-mark::after {
     transition: none;
   }
 }
@@ -447,6 +602,32 @@ body {
     .tc-perks:hover:not(:active) .tc-legs-perk { transform: scaleY(1.115); }
     .tc-perks:hover .tc-brow { transform: translateY(-3px); }
   }
+}
+/* Waking a word (components/game/wake; decisions.md #64): moments on the box around a letter, in
+   the rise's own way (.tc-perk above). A letter is moved and never scaled: its legs take up the
+   rise and the dip, as they do for the hover and the press. The wake puts .wk-rise on a letter as
+   it wakes and on every letter for the stretch, and .wk-bow (with the rig's own .tc-blink, which
+   shuts the eyes) for the bow. Under prefers-reduced-motion none of it exists, and the letters
+   still wake one by one: that is a change of picture.
+   A SMALL CARD is a still picture, and Today's word chips have no card at all: their letters hop
+   once, as pictures (.wk-hop on the card or the chip), each in its place in the word (--i). The
+   hop is the `translate` property on the tile itself, never a `transform`: a letter's stance on
+   curved ground is the transform of the box around it, and it stays through the hop. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Each rule is written twice: on Today the word is a .tc-perks button, and its hover rule
+     (above) is four classes strong. With the pointer resting on the word it replaced the bow's
+     dip with the hover's rise (Bugbot on #334). The second selector outranks it. */
+  .wk-rise .tc-perk, .tc-perks:hover:not(:active) .wk-rise .tc-perk { transform: translateY(-6px); }
+  .wk-rise .tc-perk-layer, .tc-perks:hover:not(:active) .wk-rise .tc-perk-layer { transform: translateY(calc(var(--uy) * -6)); }
+  .wk-rise .tc-legs-perk, .tc-perks:hover:not(:active) .wk-rise .tc-legs-perk { transform: scaleY(1.115); }
+  .wk-bow .tc-perk, .tc-perks:hover:not(:active) .wk-bow .tc-perk { transform: translateY(11px); transition-duration: 220ms; transition-delay: 0s; }
+  .wk-bow .tc-perk-layer, .tc-perks:hover:not(:active) .wk-bow .tc-perk-layer { transform: translateY(calc(var(--uy) * 11)); transition-duration: 220ms; transition-delay: 0s; }
+  .wk-bow .tc-legs-perk, .tc-perks:hover:not(:active) .wk-bow .tc-legs-perk { transform: scaleY(0.79); transition-duration: 220ms; transition-delay: 0s; }
+  .wk-hop [data-tc] { animation: wk-hop 420ms cubic-bezier(0.3, 0.7, 0.4, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+}
+@keyframes wk-hop {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -13%; }
 }
 @keyframes tc-spark {
   0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
@@ -560,82 +741,32 @@ body {
 @keyframes asc-rays-turn { to { transform: rotate(360deg); } }
 @keyframes asc-goal { 50% { transform: scale(1.18); } }
 
-/* A scene drains toward grey as its word gets hungry (SceneFrame's tone). A color change, not
-   motion, so it eases in under reduced motion too. */
-.scene-tone { transition: filter 900ms var(--ease-out); }
-.scene-peckish { filter: grayscale(0.55) brightness(0.97); }
-.scene-hungry { filter: grayscale(0.92) brightness(0.86) contrast(0.95); }
-
-/* Fog rolls in as a word gets hungry (SceneFrame), over the scene and the word inside the card's
-   window, under the ribbon, the speech bubble, and the arrows. Thin when peckish, thick when hungry, gone when fed.
-   How it's built (starl3xx asked for fog that is "much more foggy", 2026-11-24):
-   - Fog is mostly lost contrast, thicker toward the ground: a haze veil underneath, densest at
-     the floor.
-   - Over it, three banks of real cloud texture: fractal noise from SVG feTurbulence, stretched
-     sideways into drifting bands, turned white with its alpha taken from the noise, so the fog is
-     patchy, thick in places and thin in others. Each is an image, drawn once, never per frame.
-   - They drift at different speeds (back slow, front faster) for depth, and each breathes a
-     little, so the loops never line up into a pattern. Only transform and opacity move.
-   - Each strip is two tiles wide (background-size 50%) and slides by one tile, so it loops
-     without a seam; stitchTiles makes the noise itself tile. Each bank fades out at its top.
-   Under reduced motion the fog stands still: the same picture, no drift. */
-.scene-fog {
-  opacity: 0;
-  transition: opacity 1400ms var(--ease-out);
-}
-.scene-fog.is-peckish { opacity: 0.5; }
-.scene-fog.is-hungry { opacity: 1; }
-/* On a dark face (lib/cardArt/scenes, DARK_SCENES: the dark stock face, Outer Space) the fog is
-   thinner (decisions.md #57; starl3xx, 2026-11-27). The fog is pale, so at full strength it turns a
-   dark plate white: the face stops being a dark face at all, and the word goes with it. Only the
-   fog's strength changes, so nothing is redrawn. The grey tone, the sleeping letters, and the three
-   status marks still say hungry. */
-.cf-dark .scene-fog.is-peckish { opacity: 0.2; }
-.cf-dark .scene-fog.is-hungry { opacity: 0.42; }
-.scene-fog-haze {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgb(234 238 243 / 0.82), rgb(234 238 243 / 0.5) 40%, rgb(234 238 243 / 0.22) 80%, rgb(234 238 243 / 0.12));
-}
-.scene-fog-bank {
-  position: absolute;
-  left: 0;
-  width: 200%;
-  background-repeat: repeat-x;
-  background-size: 50% 100%;
-  -webkit-mask-image: linear-gradient(to top, #000 55%, transparent);
-  mask-image: linear-gradient(to top, #000 55%, transparent);
-}
-/* the back bank: broad and dense, rolling slowly along the floor */
-.scene-fog-1 {
-  bottom: -12%;
-  height: 100%;
-  opacity: 0.95;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='320'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0045 0.011' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.96 0 0 0 0 0.98 2.6 0 0 0 -0.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
-}
-/* the middle bank: around the word */
-.scene-fog-2 {
-  bottom: -6%;
-  height: 72%;
-  opacity: 0.9;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='320'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.007 0.017' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.97 0 0 0 0 0.98 2.5 0 0 0 -0.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
-}
-/* the front wisps: thinner, quicker, a little higher */
-.scene-fog-3 {
-  bottom: 14%;
-  height: 60%;
-  opacity: 0.75;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='320'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011 0.028' numOctaves='4' seed='17' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.97 0 0 0 0 0.98 0 0 0 0 0.99 2.3 0 0 0 -0.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
-}
-@media (prefers-reduced-motion: no-preference) {
-  .scene-fog-1 { animation: scene-fog 120s linear infinite, scene-fog-breathe 11s ease-in-out infinite alternate; }
-  .scene-fog-2 { animation: scene-fog 76s linear infinite -20s, scene-fog-breathe 8s ease-in-out infinite alternate -3s; }
-  .scene-fog-3 { animation: scene-fog 46s linear infinite -9s, scene-fog-breathe 6.5s ease-in-out infinite alternate -1s; }
-}
-/* a still card (a card in a grid, a thumbnail) keeps its fog but doesn't drift it */
-.scene-still .scene-fog-bank { animation: none !important; }
-@keyframes scene-fog { to { transform: translateX(-50%); } }
-@keyframes scene-fog-breathe { from { opacity: 0.6; } }
+/* A HUNGRY WORD'S CARD: THE INK RUNS LOW (decisions.md #61; SceneFrame's tone). starl3xx, 2026-11-27,
+   of three directions on real cards: "19B!". A card is paper and ink, so as its word gets hungry
+   its face is printed with less ink: the art layer is shown fainter over the card's own paper
+   (.cf), lines and colour together, and its colour drains with it. A little when peckish, most of
+   the way when hungry. Feed the word and the ink comes back.
+   - It REPLACED THE FOG (three drifting banks of random noise over the scene AND the word, asked
+     for on 2026-11-24, and the grey filter under them): "fog doesn't feel right anymore (esp. w/the
+     new design language)". The fog was not drawn, it hid the word when the word most needed its
+     player, and one strength could not serve every face. Never lay anything over a card to show
+     hunger, and never over its letters.
+   - Only the art takes it, AS A GROUP (.cf-arts, which holds the face's picture and, during a face
+     change, the old picture under the new one). Never put the tone on a picture itself: two
+     see-through pictures add up to more ink than one, and the card pops paler when the old one is
+     dropped (Bugbot on #328). The frame and the ribbon keep their ink in every state
+     ("agreed on frame and ribbon"), so a hungry card still names its rarity; the letters keep
+     their colour, and their own faces show the mood.
+   - A dark face (.cf-dark) fades less: at the full amount a dark plate would stop being dark.
+   - Still, and cheap: one filter and one strength on a picture that never moves. A change of
+     colour, not motion, so it eases in and out under reduced motion too.
+   - THE GAME ONLY. A share picture or a video never shows hunger ("no hunger states in any share
+     cards"): hunger changes every day, and X and Farcaster keep a picture for good. */
+.scene-tone { transition: filter 900ms var(--ease-out), opacity 900ms var(--ease-out); }
+.scene-peckish { filter: saturate(0.55); opacity: 0.66; }
+.scene-hungry { filter: saturate(0.12); opacity: 0.34; }
+.cf-dark .scene-peckish { opacity: 0.82; }
+.cf-dark .scene-hungry { opacity: 0.6; }
 
 /* ---------------------------------------------------------------------------------------------
    The Today stage (components/game/TodayStage.tsx; decisions.md #39): a word's card, and a placard
@@ -714,12 +845,14 @@ body {
 .tt-dots { display: flex; gap: 5px; }
 .tt-dots i { width: 7px; height: 7px; border-radius: 999px; background: rgb(27 23 20 / 0.22); }
 .tt-dots i.on { background: #1b1714; }
-.tt-count { font-size: 12px; font-weight: 600; color: rgb(27 23 20 / 0.6); font-variant-numeric: tabular-nums; }
+.tt-count { font-size: 12px; font-weight: 500; color: rgb(27 23 20 / 0.7); font-variant-numeric: tabular-nums; }
 .tm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .tm-mark { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: 12px; }
 .tm-mark > span { display: grid; gap: 1px; min-width: 0; }
-.tm-mark small { font-size: 12px; font-weight: 600; line-height: 1.1; opacity: 0.8; }
-.tm-mark b { font-size: 13.5px; font-weight: 800; line-height: 1.15; color: #1b1714; }
+.tm-mark small { font-size: 12px; font-weight: 500; line-height: 1.1; opacity: 0.85; }
+/* The value is a fact about the word: the card's serif, regular. STATUS IS NEVER BOLD (the owner's
+   rule; it was Söhne at 800, heavier than the mark's own name). 13.5px is the size he saw. */
+.tm-val { font-family: var(--font-card); font-size: 13.5px; font-weight: 400; line-height: 1.15; color: #1b1714; }
 .tm-compact { display: flex; gap: 4px; }
 .tm-compact .tm-mark { padding: 4px; border-radius: 999px; }
 /* the marks on their own row somewhere narrow (a phone's placard, the word's sheet on a phone) */
@@ -737,6 +870,9 @@ body {
 .cf { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; container-type: inline-size; background: #fcf7ea; }
 .cf > * { position: absolute; }
 .cf-art, .cf-frame, .cf-tex { inset: 0; background-size: 100% 100%; pointer-events: none; }
+/* the face's art layers stand in one group, which takes the hunger tone (above, .scene-tone) */
+.cf-arts { inset: 0; pointer-events: none; }
+.cf-arts > .cf-art { position: absolute; }
 /* A collab set's stamp (components/scenes/SceneFrame): ONE fixed place on every collab card, the
    window's upper left. In card units (1200 wide): a 92-unit box, 62 in from the left and 60 from
    the top, clear of the corner piece (13 to 46), the word's row (from 200), the ribbon, and the
@@ -762,19 +898,13 @@ body {
    ratios 1, 1.5, 2, and 3, at the screen's own pixels, on a dark face, the pale stock face, and a
    back. The back's is the same crosshatch (.cb-tex). It lies under the letters, as it always has. */
 .cf-tex { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpattern id='w' width='6' height='6' patternUnits='userSpaceOnUse'%3E%3Cpath d='M0 -6L-6 0M6 -6L-6 6M12 -6L-6 12M18 -6L-6 18' stroke='%235a4a3a' stroke-opacity='0.09' stroke-width='0.7'/%3E%3Cpath d='M0.98 -6L-6 0.98M6.98 -6L-6 6.98M12.98 -6L-6 12.98M18.98 -6L-6 18.98' stroke='%23fff' stroke-opacity='0.11' stroke-width='0.7'/%3E%3Cpath d='M-6 -18L12 0M-6 -12L12 6M-6 -6L12 12M-6 0L12 18' stroke='%235a4a3a' stroke-opacity='0.063' stroke-width='0.7'/%3E%3Cpath d='M-6 -17.02L12 0.98M-6 -11.02L12 6.98M-6 -5.02L12 12.98M-6 0.98L12 18.98' stroke='%23fff' stroke-opacity='0.077' stroke-width='0.7'/%3E%3C/pattern%3E%3Crect width='48' height='48' fill='url(%23w)'/%3E%3C/svg%3E"); background-size: 48px 48px; }
-/* The fog a hungry word's scene fills with stays inside the frame's window (the window is 42 of
-   1200 units in from the sides and 42 of 675 from the top and bottom): the card keeps its paper
-   and its ink. While the word is fed there is no fog to see, so its banks don't drift. */
-.cf-fog { left: 3.5%; right: 3.5%; top: 6.22%; bottom: 6.22%; border-radius: 1cqw; overflow: hidden; pointer-events: none; }
-.cf-fog.is-fed .scene-fog-bank { animation-play-state: paused; }
 /* The ribbon: "one of one", the card's number, the rarity, in the card's serif. It sizes to its
-   words. Its paper has a grain and fine ruled lines in the rarity's ink, and a second hairline
+   words. Its paper has fine ruled lines in the rarity's ink (no random grain: that went with the fog), and a second hairline
    inside its edge. Its two folded tails are drawn shapes (SceneFrame), so the notch carries the
    ink line too. */
 .cf-ribbon { left: 50%; bottom: max(3px, 1.05cqw); transform: translateX(-50%); font-family: var(--font-card); font-weight: 700; color: var(--cf-ink); line-height: 1; white-space: nowrap; pointer-events: none; font-size: clamp(12px, 2.05cqw, 16px); }
 .cf-ribbon-in { position: relative; display: flex; align-items: center; gap: 0.55em; padding: 0.45em 1.1em; border: max(1.5px, 0.22cqw) solid var(--cf-ink); border-radius: 2px; background-color: #fcf7ea;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0 0.14 0 0 0 0.5 -0.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), repeating-linear-gradient(0deg, color-mix(in srgb, var(--cf-ink) 11%, transparent) 0 1px, transparent 1px 3px);
-  background-size: 120px 120px, auto;
+  background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--cf-ink) 11%, transparent) 0 1px, transparent 1px 3px);
   box-shadow: inset 0 0 0 1.5px #fcf7ea, inset 0 0 0 2.5px color-mix(in srgb, var(--cf-ink) 34%, transparent); }
 .cf-rarity { display: flex; align-items: center; gap: 0.4em; }
 .cf-mark { width: 1.15em; height: 1.15em; }
@@ -889,8 +1019,8 @@ body {
 .mail-lift { position: absolute; inset: 0; }
 .mail-piece { position: absolute; left: 0; pointer-events: none; }
 .mail-letter { position: absolute; }
-.mail-status { min-height: 2.9em; margin-top: 8px; display: flex; align-items: center; justify-content: center; text-align: center; text-wrap: balance; font-size: 0.875rem; color: rgb(27 23 20 / 0.72); }
-.mail-status.is-note { color: theme(colors.ink); font-weight: 700; }
+.mail-status { min-height: 2.9em; margin-top: 8px; display: flex; align-items: center; justify-content: center; text-align: center; text-wrap: balance; font-size: 0.875rem; color: rgb(27 23 20 / 0.7); }
+.mail-status.is-note { color: theme(colors.ink); font-weight: 500; }
 /* the tear strip: it takes the pointer only while the envelope can be opened */
 .mail-grab { display: block; pointer-events: auto; background: none; border: 0; padding: 0; cursor: default; -webkit-tap-highlight-color: transparent; }
 .mail-grab:disabled { pointer-events: none; }
@@ -1008,7 +1138,24 @@ body {
 .sc-lean { position: absolute; inset: 0; transform-style: preserve-3d; }
 .sc-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.85s cubic-bezier(0.2, 0.75, 0.25, 1.12); }
 .sc.is-back .sc-inner { transform: rotateY(180deg); }
-.sc-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #1b1714; transform: translateZ(0); }
+/* `contain: paint` on a face keeps its letters from JUMPING A PIXEL when the card leans (starl3xx,
+   2026-11-27, with a recording: "when I mouse over a card, the letters shift down a pixel or two
+   and then pop back when my mouse isn't over the card anymore").
+   What happened, in Chromium: a letter stands at a place that is a fraction of a pixel (its row is
+   set in percent of the card), and the browser rounds it to a whole pixel. At rest it rounded the
+   letter's place ON THE PAGE (the card's own place, plus the letter's place in the card). While
+   the card leaned, or turned over, it rounded only the letter's place IN THE CARD. Where the two
+   roundings disagreed, every letter moved one whole pixel the moment the lean began and back the
+   moment it ended, while the scene behind them stood still. Whether they disagreed depended on
+   where the card sat on the page, so it showed at some window sizes and not at others.
+   Paint containment makes the face the place the rounding starts from, always, so both states
+   round the same way. Measured in Chrome over ten positions a tenth of a pixel apart, at two card
+   positions and two pixel ratios: a jump of one pixel at about half of them before, none after.
+   WebKit never jumped. The face already clips (overflow: hidden) and is already its own layer, so
+   containment changes nothing else. Anything on a face that has a transform of its own (the
+   ribbon, a stamp, the band of light) is covered the same way. KEEP IT, and if a letter is ever
+   seen to tick by a pixel as a card starts to move, look here first. */
+.sc-face { position: absolute; inset: 0; overflow: hidden; contain: paint; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #1b1714; transform: translateZ(0); }
 .sc-back { transform: rotateY(180deg) translateZ(0); }
 /* the face turned away takes no taps: under reduced motion the faces stack, the hidden one only
    see-through, and an inert face still caught the front's taps and swipes in Chromium (Bugbot #211) */
@@ -1022,7 +1169,7 @@ body {
 .sc.is-flipping { animation: sc-lift 0.85s cubic-bezier(0.2, 0.75, 0.25, 1); }
 @keyframes sc-lift { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-2%) scale(1.035); } }
 /* the scene nobody can see holds still */
-.sc.is-back .sc-front [class*="rf-"], .sc.is-back .sc-front [class*="animate-"], .sc.is-back .sc-front .scene-fog-bank { animation-play-state: paused !important; }
+.sc.is-back .sc-front [class*="rf-"], .sc.is-back .sc-front [class*="animate-"] { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
   .sc-inner { transition: none; transform: none !important; }
   .sc-face { backface-visibility: visible; -webkit-backface-visibility: visible; transition: opacity 0.25s; }
@@ -1044,7 +1191,8 @@ body {
    - the lean: the card turns a few degrees toward the pointer (.sc-lean's transform, written by
      SceneCard with no transition while it follows: a transition restarted on every frame cost a
      third of a processor core in WebKit; it eases only as the pointer arrives and leaves, .sc-ease);
-   - the glare: a faint round light that follows the pointer across the front;
+   - no glare: there was a round white light under the pointer. It is gone (decisions.md #65): a
+     bright spot is a hot spot, and it lay over the letters. The pointer moves the band instead;
    - the band: a reflection DRAWN IN LINES (decisions.md #58, part 3: the cards are matte). A ground
      of fine ruled lines stands still on the card (.cf-light > i: a picture, lib/cardArt/light, in
      the rarity's ink), and a soft-edged window crosses the front in a moment (.sc-moment) and
@@ -1063,28 +1211,33 @@ body {
    breaking the grey engraving under it, and is still the quietest of the three. A face nobody has
    sorted takes the middle. Kept quiet on purpose (starl3xx, 2026-11-25: "much more
    subtle/transparent"; 2026-11-27, of this band as first drawn: "it's too strong rn"). */
-.sc-glare { position: absolute; pointer-events: none; z-index: 2; }
-.sc-glare { left: 50%; top: 50%; width: 76%; aspect-ratio: 1; margin: -38% 0 0 -38%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.16) 55%, transparent); opacity: 0; }
 .cf-light { top: 0; bottom: 0; left: 0; width: 54cqw; pointer-events: none; opacity: 0.36; transform: translateX(-54cqw); -webkit-mask-image: linear-gradient(100deg, transparent calc(50% - 21.67cqw), #000 50%, transparent calc(50% + 21.67cqw)); mask-image: linear-gradient(100deg, transparent calc(50% - 21.67cqw), #000 50%, transparent calc(50% + 21.67cqw)); }
 .cf-light > i { position: absolute; top: 0; left: 0; width: 100cqw; height: 100%; background-size: 100% 100%; transform: translateX(54cqw); }
 .cf-pale .cf-light { opacity: 0.79; }
 .cf-dark .cf-light { opacity: 0.16; }
 @media (prefers-reduced-motion: no-preference) {
   .sc-ease { transition: transform 240ms var(--ease-out); }
-  .sc-glare { transition: opacity 260ms ease; }
-  .sc-ease .sc-glare { transition: opacity 260ms ease, transform 240ms var(--ease-out); }
+  /* The pointer moves the band (useCardLight): while a mouse is over the card the window stands
+     under it, written straight to the two elements with no transition, as the lean is. They ease
+     only as the pointer arrives and leaves, and by the same time and curve, so the lines still
+     stand still on the card while the window slides. */
+  .sc-ease .cf-light, .sc-ease .cf-light > i { transition: transform 240ms var(--ease-out); }
+  /* Under a pointer the two are layers of their own, so moving them paints nothing again. With
+     the lines kept as a bitmap too (scenes/useLinesBitmap), the band following the pointer costs
+     nothing measurable in WebKit; without both, thirty points of a processor core. */
+  @media (hover: hover) and (pointer: fine) { .sc.is-lit:hover .cf-light, .sc.is-lit:hover .cf-light > i { will-change: transform; } }
   .sc-moment .cf-light { animation: cf-light 1.3s cubic-bezier(0.3, 0, 0.2, 1) both; }
   .sc-moment .cf-light > i { animation: cf-light-back 1.3s cubic-bezier(0.3, 0, 0.2, 1) both; }
-  @media (hover: hover) and (pointer: fine) { .sc.is-lit:hover .sc-glare { opacity: var(--sc-glare-a, 0.3); } }
 }
-/* over a face on a dark plate, the same white shows far more: the glare is fainter */
-.sc:has(.cf-dark) { --sc-glare-a: 0.12; }
 @keyframes cf-light { from { transform: translateX(-54cqw); } to { transform: translateX(100cqw); } }
 @keyframes cf-light-back { from { transform: translateX(54cqw); } to { transform: translateX(-100cqw); } }
 
 /* A list's word as flat tiles (components/game/MiniTiles.tsx): the rig's colors, the finish baked
    into a background per tier. A lowercase tile sits on its wooden edge; an UPPERCASE one wears the
    pale blue ring. */
+/* A letter is always Söhne. These three draw a letter as plain text, so they NAME the face: left to
+   inherit, a tile inside a figure or a fact would be lettered in the card's serif. */
+.mini-tile, .need-letter, .lk-slot { font-family: var(--font-body); }
 .mini-tile { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid #2a1e1a; background-color: #f8efdd; box-shadow: 0 2px 0 #c7ae84; font-size: 12px; font-weight: 800; line-height: 1; color: #2a1e1a; }
 .mini-tile.is-up { background-color: #ffffff; border-color: #3b82f6; box-shadow: 0 0 0 2px #bbd1fd; color: #111827; }
 /* The Dictionary's tile (decisions.md #31): a size up, and the two letters a player doesn't hold

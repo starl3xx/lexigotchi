@@ -11,7 +11,7 @@ import { VEIL, loopPose, LOOP_SECONDS } from "@/components/cards/loop/loopRender
 import { PLATE_BORDER, PLATE_SEAL, backPlate } from "@/lib/cardArt/plate";
 import { CARD_H, CARD_W, svgDoc } from "@/lib/cardArt/engrave";
 import { MATERIAL_GROUND, MATERIAL_LINE, collabPlate, materialPlate, type CardMaterial } from "@/components/cards/material";
-import { LIGHT, LIGHT_INK, lightBand, lightLines, type LightInk } from "@/lib/cardArt/light";
+import { LIGHT, LIGHT_INK, lightBand, lightLines, lightStrokes, type LightInk } from "@/lib/cardArt/light";
 import { WEAVE, sheetMeasures, weaveSheet, weaveTile, type StockSide } from "@/lib/cardArt/stock";
 import { DARK_SCENES, PALE_SCENES } from "@/lib/cardArt/scenes";
 import { SCENES } from "@/lib/scenes";
@@ -190,11 +190,31 @@ describe("the front's light is a ruled band (part 3: \"I love the ruled band, bu
     expect(new Set(ids).size).toBe(ids.length);
     for (const ref of art.matchAll(/url\(#([\w-]+)\)/g)) expect(ids, ref[1]).toContain(ref[1]);
     // fine lines, leaning: the measures the owner saw
-    expect(art).toContain(`<pattern id="r" width="${LIGHT.pitch}" height="${LIGHT.pitch}" patternUnits="userSpaceOnUse" patternTransform="rotate(${LIGHT.lean})">`);
+    expect(art).toContain(`<path transform="rotate(${LIGHT.lean})" d="${lightStrokes()}" fill="none" stroke="`);
     expect(art).toContain(`stroke-width="${LIGHT.weight}"`);
+    // plain strokes, never a pattern: WebKit draws a turned pattern upright into a bitmap, and the card in focus keeps its lines as one
+    expect(art).not.toMatch(/<pattern|patternTransform/);
     // at half strength in the picture itself, whichever way it is inked
     expect(art).toContain(ink === "spectrum" ? `opacity="${LIGHT.ink}"` : `stroke-opacity="${LIGHT.ink}"`);
     expect(svgDoc(art)).toContain("</svg>");
+  });
+
+  it("the strokes stand a pitch apart in the turned frame, where the pattern's stood, and cover the whole card", () => {
+    const xs = [...lightStrokes().matchAll(/M(-?[\d.]+) (-?\d+)V(-?\d+)/g)].map((m) => ({ x: +m[1], top: +m[2], bottom: +m[3] }));
+    expect(xs.length).toBeGreaterThan(150);
+    for (let i = 1; i < xs.length; i++) expect(xs[i].x - xs[i - 1].x).toBeCloseTo(LIGHT.pitch, 5);
+    // each where a pattern tile's line stood: `at` into a tile, tiles a pitch wide from the frame's origin
+    for (const s of xs) expect((((s.x - LIGHT.at) / LIGHT.pitch) % 1) + 0).toBeCloseTo(0, 5);
+    // every point of the card is between two strokes, and under their length
+    const rad = (LIGHT.lean * Math.PI) / 180;
+    for (const [x, y] of [[0, 0], [CARD_W, 0], [0, CARD_H], [CARD_W, CARD_H]]) {
+      const u = x * Math.cos(rad) + y * Math.sin(rad);
+      const v = y * Math.cos(rad) - x * Math.sin(rad);
+      expect(xs[0].x).toBeLessThanOrEqual(u);
+      expect(xs[xs.length - 1].x).toBeGreaterThanOrEqual(u);
+      expect(xs[0].top).toBeLessThan(v);
+      expect(xs[0].bottom).toBeGreaterThan(v);
+    }
   });
 
   it("the ink is the rarity's: white, warm for Legendary, a spectrum printed across the card for Mythic", () => {
@@ -213,7 +233,10 @@ describe("the front's light is a ruled band (part 3: \"I love the ruled band, bu
     expect(band).toBeGreaterThan(at('<div className="cf-tex" />'));
     expect(band).toBeLessThan(at("className={`cf-word "));
     expect(frame).toContain("const lit = useContext(CardLit);");
-    expect(frame).toMatch(/\{lit && \(\s*<i aria-hidden className="cf-light">\s*<i style=\{\{ backgroundImage: cardLightImage\(lightInk\) \}\} \/>\s*<\/i>\s*\)\}/);
+    expect(frame).toMatch(/\{lit && \(\s*<i aria-hidden className="cf-light">\s*<i ref=\{lines\} style=\{\{ backgroundImage: linesBitmap \?\? linesPicture \}\} \/>\s*<\/i>\s*\)\}/);
+    // the lines are the one drawing, shown as a picture or as a bitmap made of that picture (the pointer moves the band)
+    expect(frame).toContain("const linesPicture = cardLightImage(lightInk);");
+    expect(frame).toContain("const linesBitmap = useLinesBitmap(lines, linesPicture, lit);");
     // the card draws no band of its own over the whole front any more
     const card = read("src/components/cards/SceneCard.tsx");
     expect(card).toContain("<CardLit.Provider value={light.lit}>{front}</CardLit.Provider>");
@@ -254,6 +277,27 @@ describe("the front's light is a ruled band (part 3: \"I love the ruled band, bu
     // transforms only: a mask moved by its position, or anything else, is painted again on every frame
     for (const k of css.matchAll(/@keyframes cf-light[\w-]* \{([\s\S]*?\})\s*\}/g)) expect(k[1].replace(/transform: translateX\([^)]*\);/g, "")).not.toMatch(/[a-z-]+:/);
     expect(css).not.toMatch(/cf-light[^{]*\{[^}]*infinite/);
+  });
+
+  it("no glare under the pointer: the pointer moves the band (12F, decisions.md #65)", () => {
+    // a round white light is a hot spot, and it lay over the letters: none is left in the styles or the card
+    expect(css).not.toMatch(/sc-glare/);
+    expect(css).not.toMatch(/radial-gradient\(closest-side, rgb\(255 255 255/);
+    const card = read("src/components/cards/SceneCard.tsx");
+    expect(card).not.toMatch(/glare/);
+    // the card finds the front's band and stands it under the pointer: transforms, written straight to the two elements
+    const hook = read("src/components/cards/useCardLight.ts");
+    expect(hook).toContain('querySelector<HTMLElement>(".sc-front .cf-light")');
+    expect(hook).toContain("b.win.style.transform = left === null ? \"\" : `translateX(${left.toFixed(2)}cqw)`;");
+    expect(hook).toContain("b.lines.style.transform = left === null ? \"\" : `translateX(${(-left).toFixed(2)}cqw)`;");
+    expect(hook).not.toMatch(/setProperty|--[a-z]/); // never a custom property: one is inherited by every shape inside
+    // it rests off the card on either side, by the drawing's own measure
+    expect(hook).toContain("const BAND = lightBand().box;");
+    // the window and its lines ease by ONE rule, so they stay in step and the lines stand still; only where motion is welcome
+    const ease = ".sc-ease .cf-light, .sc-ease .cf-light > i { transition: transform 240ms var(--ease-out); }";
+    expect(css).toContain(ease);
+    const motion = css.slice(css.indexOf(".sc-ease { transition:") - 60, css.indexOf(".sc-moment .cf-light > i"));
+    expect(motion).toContain(ease);
   });
 
   it("its strength follows the face: quiet on colour, quieter on a dark plate, and more on the pale stock card", () => {
@@ -394,5 +438,49 @@ describe("the stock is in every place a card is drawn: the game, the share pictu
     expect(maker).toContain("loadImage(live.stage, { signal })"); // the front without its letters: the server's picture
     expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("col = texture2D(tBack, vec2(1.0 - vUv.x, vUv.y)).rgb;");
     expect(maker + read("src/components/cards/loop/loopRenderer.ts")).not.toMatch(/weave|crosshatch/i);
+  });
+});
+
+describe("a hungry word's card: the ink runs low (decisions.md #61: \"19B!\", \"no hunger states in any share cards\", \"agreed on frame and ribbon\")", () => {
+  const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = (sel: string) => new RegExp(`(?:^|\\n)${sel.replace(/[.]/g, "\\.")} \\{([^}]*)\\}`).exec(css)?.[1]?.trim() ?? "";
+
+  it("the face is printed fainter and loses its colour: a little when peckish, most of the way when hungry", () => {
+    // the numbers he chose from, on real cards
+    expect(rule(".scene-peckish")).toBe("filter: saturate(0.55); opacity: 0.66;");
+    expect(rule(".scene-hungry")).toBe("filter: saturate(0.12); opacity: 0.34;");
+    expect(rule(".cf-dark .scene-peckish")).toBe("opacity: 0.82;");
+    expect(rule(".cf-dark .scene-hungry")).toBe("opacity: 0.6;");
+    // feeding brings the ink back with an ease, in colour and in strength alike
+    expect(rule(".scene-tone")).toBe("transition: filter 900ms var(--ease-out), opacity 900ms var(--ease-out);");
+    // it fades toward the card's own paper, which lies under the art
+    expect(css).toMatch(/\n\.cf \{[^}]*background: #fcf7ea;/);
+  });
+
+  it("there is no fog, and nothing else is laid over a card or its letters to show hunger", () => {
+    expect(css).not.toMatch(/fog/i);
+    const frame = read("src/components/scenes/SceneFrame.tsx");
+    expect(frame).not.toMatch(/scene-fog|cf-fog/);
+    // the tone goes on the art, as one group, and on nothing else in the front
+    expect(frame.match(/toneClass/g)).toHaveLength(2); // made once, used once
+    expect(frame).toContain("<div className={`cf-arts ${toneClass}`}>");
+    expect(frame).toContain("className={`cf-art ${fade}`}"); // never on a picture itself: two see-through pictures add up
+    expect(css).toMatch(/\n\.cf-arts \{ inset: 0; pointer-events: none; \}\n\.cf-arts > \.cf-art \{ position: absolute; \}/);
+    expect(frame).toContain('<div className="cf-frame" style={{ backgroundImage: cardFrameImage(tier ?? PLAIN, mine) }} suppressHydrationWarning />');
+  });
+
+  it("nothing on a card is random noise any more: the fog's banks and the ribbon's grain were the last", () => {
+    expect(read("src/app/globals.css")).not.toMatch(/feTurbulence|fractalNoise/);
+    // the ribbon keeps its fine ruled lines
+    expect(css).toMatch(/\.cf-ribbon-in \{[^}]*background-image: repeating-linear-gradient\(0deg, color-mix\(in srgb, var\(--cf-ink\) 11%, transparent\) 0 1px, transparent 1px 3px\);/);
+  });
+
+  it("a share picture and a video never show hunger: a shared card is always drawn fed", () => {
+    for (const f of ["src/app/_og/wordCard.tsx", "src/app/s/[text]/card/route.tsx", "src/app/s/[text]/back/route.tsx", "src/app/e/[token]/card/route.tsx", "src/components/cards/ShareVideo.tsx", "src/components/cards/loop/liveFront.tsx", "src/components/cards/loop/makeLoop.ts"]) {
+      const src = read(f);
+      expect(src, f).not.toMatch(/scene-(peckish|hungry)|toneOf|SceneTone|daysUnfed|\bhunger\(/);
+    }
+    // the back's picture leaves out whether the word is staked or hungry, too
+    expect(read("src/lib/backPicture.ts")).not.toMatch(/hungry|peckish/i);
   });
 });

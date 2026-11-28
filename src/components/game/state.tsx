@@ -8,6 +8,7 @@
  * Determinism: a seeded RNG (held in a ref) computes every random outcome; the reducer stays
  * pure (it only applies already-computed results), mirroring the commit→reveal contract pattern.
  */
+import type { WakeOutcome, WakeResult } from "./wake/wakeFlow";
 import {
   createContext,
   useCallback,
@@ -22,6 +23,7 @@ import {
 import { ALPHABET, LETTER_ODDS, wordTier, type Tier } from "@/lib/economy";
 import { WORDS } from "@/lib/dictionary";
 import { stageFeeMultiple } from "@/lib/ascension";
+import { PRACTICE_TIER_BPS, claimFeeWord } from "@/lib/claimFee";
 import {
   DEFAULT_PARAMS,
   currentWordUsd,
@@ -216,7 +218,7 @@ export type View =
  * On the Shop, "faces" and "accessories" open that category (lib/shop/rules, ShopCategory): the
  * face picker's tile for a face on sale, and an opened word's Case button.
  */
-export type ViewSection = "bounty" | "letters" | "sellLetters" | "words" | "faces" | "accessories" | `letter:${string}` | `needs:${string}`;
+export type ViewSection = "bounty" | "letters" | "sellLetters" | "words" | "faces" | "accessories" | "sets" | `letter:${string}` | `needs:${string}`;
 
 /** The letter (0-25) a `letter:q` or `needs:q` link names, or null when the link isn't one. */
 export function sectionLetter(section: ViewSection | undefined, kind: "letter" | "needs"): number | null {
@@ -511,7 +513,7 @@ type Action =
   | { t: "pack"; idxs: number[] }
   | { t: "rollLoose"; idx: number; success: boolean }
   | { t: "rollWord"; word: string; pos: number; success: boolean }
-  | { t: "claim"; word: string; cases: boolean[] }
+  | { t: "claim"; word: string; cases: boolean[]; fee: number }
   | { t: "stake"; word: string }
   | { t: "feed"; word: string }
   | { t: "feedAll" }
@@ -605,7 +607,7 @@ export function reducer(s: GameState, a: Action): GameState {
         !WORD_SET.has(info) ||
         s.words.some((w) => w.word === info) ||
         !canSpellAs(info, a.cases, s.lower, s.upper) ||
-        s.balance < COST.claim
+        s.balance < a.fee
       ) {
         return s;
       }
@@ -631,7 +633,7 @@ export function reducer(s: GameState, a: Action): GameState {
         upper,
         words: [word, ...s.words],
         wordsEverHeld: Math.max(s.wordsEverHeld || 0, s.words.length) + 1,
-        balance: spend(s, COST.claim),
+        balance: spend(s, a.fee),
       } as GameState;
     }
     case "stake":
@@ -793,6 +795,16 @@ export interface GameApi {
    */
   prestigePrice: (level: number) => number;
   /**
+   * What claiming `word` costs, in whole $WORD: the base claim fee times the multiple of the word's
+   * tier as the game shows it (decisions.md #60, the "gentle ladder"; a collab word is Legendary).
+   * On a network whose Words predates the ladder every word costs the base, which is what that
+   * contract takes. Price a claim of a word through this, never `price("claim")`: that is the base,
+   * a Common word's fee.
+   */
+  claimFee: (word: string) => number;
+  /** The same for a tier: the cost examples ("a first word" is a Common one). */
+  tierClaimFee: (tier: Tier) => number;
+  /**
    * Lowercase letters still for sale (chain store: Letters.unreservedSupply). Null = no limit to
    * show: the mock, or a deployment that predates the reservation. Below a pack's 5, packs are
    * sold out; at 0, so is the daily.
@@ -846,8 +858,13 @@ export interface GameApi {
    */
   claim: (word: string, cases: boolean[]) => void;
   toggleStake: (word: string) => void;
-  feed: (word: string) => void;
-  feedAll: () => void;
+  /**
+   * Wake a word, or every word that needs it (the code's "feed"). Each answers how it ended:
+   * the words read back awake, it was sent but not seen yet, or nothing was sent. The cards act
+   * the wake out from that (./wake), so a Wake button calls `useWake`, never these on their own.
+   */
+  feed: (word: string) => Promise<WakeResult>;
+  feedAll: () => Promise<WakeResult>;
   /** null = didn't attempt; true = ascended; false = failed. Chain store resolves asynchronously. */
   /**
    * `finishOnly`: finish the attempt that is already paid for and open on this word, and never
@@ -1048,6 +1065,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       canAfford: (amount) => state.balance >= amount,
       price: (item) => MOCK_PRICE[item],
       prestigePrice: (level) => mockPrestigeFee(level),
+      // The practice game plays the ladder as decided (no collab sets here: the derived tier).
+      claimFee: (word) => claimFeeWord(COST.claim, PRACTICE_TIER_BPS, wordTier(word)),
+      tierClaimFee: (tier) => claimFeeWord(COST.claim, PRACTICE_TIER_BPS, tier),
       lettersLeft: null,
       maxPrestigeLevel: PRESTIGE_LEVELS,
       unfinishedAscents: NO_WORDS,
@@ -1091,38 +1111,46 @@ export function GameProvider({ children }: { children: ReactNode }) {
           toast("Can’t claim that word", "bad");
           return;
         }
-        if (state.balance < COST.claim) {
-          needWord(COST.claim, "this claim"); // spellable but broke — a buy moment, not a dead end
+        const fee = claimFeeWord(COST.claim, PRACTICE_TIER_BPS, wordTier(word));
+        if (state.balance < fee) {
+          needWord(fee, "this claim"); // spellable but broke — a buy moment, not a dead end
           return;
         }
-        dispatch({ t: "claim", word, cases });
+        dispatch({ t: "claim", word, cases, fee });
         dispatch({ t: "sheet", sheet: { kind: "celebrate", word } });
       },
       toggleStake: (word) => dispatch({ t: "stake", word }),
       feed: (word) => {
+        const target = state.words.find((w) => w.word === word);
+        // nothing to wake: the reducer would do nothing, so nothing is acted out
+        if (!target || !target.staked || target.daysUnfed === 0) return Promise.resolve<WakeOutcome>("none");
         if (state.freeSnackUsed && state.balance < COST.snack) {
-          needWord(COST.snack, "a snack");
-          return;
+          needWord(COST.snack, "waking this word");
+          return Promise.resolve<WakeOutcome>("none");
         }
         dispatch({ t: "feed", word });
+        return Promise.resolve<WakeOutcome>("landed");
       },
       feedAll: () => {
         const hungry = state.words.filter((w) => w.staked && w.daysUnfed > 0);
         if (hungry.length === 0) {
-          toast("Everyone’s already fed", "info");
-          return;
+          toast("Everyone’s already awake", "info");
+          return Promise.resolve<WakeOutcome>("none");
         }
         const free = state.freeSnackUsed ? 0 : 1;
         const affordable = free + Math.floor(state.balance / COST.snack);
         if (affordable === 0) {
-          needWord(COST.snack * hungry.length, "snacks");
-          return;
+          needWord(COST.snack * hungry.length, "waking your words");
+          return Promise.resolve<WakeOutcome>("none");
         }
         dispatch({ t: "feedAll" });
         toast(
-          affordable >= hungry.length ? "Fed your collection" : `Fed ${affordable} of ${hungry.length}: out of $WORD`,
+          affordable >= hungry.length ? "Your words are awake" : `Woke ${affordable} of ${hungry.length}: out of $WORD`,
           affordable >= hungry.length ? "good" : "info",
         );
+        // The reducer wakes them in the list's order, the free one first, for as long as the balance
+        // lasts: only those have a part in the act.
+        return Promise.resolve<WakeResult>(affordable >= hungry.length ? "landed" : { landed: hungry.slice(0, affordable).map((w) => w.word) });
       },
       prestige: (word) => {
         const w = state.words.find((x) => x.word === word);
@@ -1276,6 +1304,11 @@ export function useGame(): GameApi {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("useGame must be used within <GameProvider>");
   return ctx;
+}
+
+/** The game, or null outside it: for a shared piece that some screens render with no store. */
+export function useOptionalGame(): GameApi | null {
+  return useContext(Ctx);
 }
 
 /**

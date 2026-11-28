@@ -28,7 +28,7 @@ const animations = (config.theme?.extend?.animation ?? {}) as Record<string, str
 const transformsOf = (name: string) => Object.values(keyframes[name] ?? {}).map((f) => String((f as Record<string, string>).transform ?? ""));
 
 /** The loops that move a tile's BODY: the tile itself. None may scale. */
-const BODY = ["tcBreathe", "tcSigh", "tcSleep", "tcEat", "tcHop", "tcJump", "tcBrace"];
+const BODY = ["tcBreathe", "tcSigh", "tcSleep", "tcHop", "tcJump", "tcBrace"];
 /** The loops that stretch the LEGS under it: allowed, and how the feet stay down. */
 const LEGS = ["tcLegBreathe", "tcLegSigh", "tcLegHop", "tcLegJump", "tcKnock"];
 /** Loops of things that are not the tile: what flies off a letter, its eyes' swap, the rays behind it. */
@@ -76,8 +76,9 @@ describe("a tile's size never changes in an animation", () => {
     walk(join(process.cwd(), "src/components"));
     walk(join(process.cwd(), "src/app"));
     const users = files.filter((f) => /\banimate-pop\b/.test(readFileSync(f, "utf8"))).map((f) => f.replace(process.cwd() + "/", ""));
-    // a toast, and the Jackpot's confetti icon: neither is a letter, a word, or a card
-    expect(users.sort()).toEqual(["src/components/game/primitives.tsx", "src/components/game/screens/JackpotScreen.tsx"]);
+    // a toast: not a letter, a word, or a card. (The Jackpot's confetti icon popped too, until the
+    // letters' own engraved confetti took its place: decisions.md #66, part 2.)
+    expect(users.sort()).toEqual(["src/components/game/primitives.tsx"]);
   });
 
   it("a press pushes a letter or a word down, and never squashes it", () => {
