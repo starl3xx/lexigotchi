@@ -255,7 +255,8 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   (counted, never "You can spell it"; the list passes it too, so the two agree). **The entry calls
   no hook** (the list draws 80): the screen hands in `tierOf` and `claimFee`. `sets.ts` `setStanding` says how many are claimed and,
   in a first day, that the player has their word: from the words they HOLD (the server counts
-  claims and stays the judge).
+  claims and stays the judge). A word's own view says the same in a first day (`firstDayHeldNote`,
+  in `LookupSheet`): three facts and no promise, and the Spell button stays.
   **A set's moments** (decisions.md #62): ONE rule says whether a set is still news, `sets.ts`
   `setPhase` (`revealed` / `firstDay` / `fresh` = unlocked under 24 h ago with no first day
   running / `old`); Today's card (`TodaySets.tsx`, two rows at most, never a locked slot) and the
