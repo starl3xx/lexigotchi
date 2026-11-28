@@ -187,7 +187,8 @@ export function showcaseFacePath(text: string, scene?: SceneId, stage?: number |
 
 /**
  * The NFT's picture (decisions.md #73: "Card on a square plate"): the card's front on the engraved
- * table, 3000×3000, the size OpenSea asks for, so a square grid crops nothing. Its address names
+ * table, 2048×2048 (the owner's choice: OpenSea asks for 3000, which took over 30 seconds to draw
+ * cold), so a square grid crops nothing. Its address names
  * the look, the stage, and the collab mark, as the other card pictures' do, so a word whose look
  * changes gets a new picture rather than a kept one.
  */

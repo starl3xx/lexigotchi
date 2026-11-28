@@ -4417,7 +4417,9 @@ setter. All small, riding existing suite patterns.
     His answers, as he chose them:
     - **Contracts:** "Yes, before Tuesday" (collection metadata rides the 2026-12-01 redeploy).
     - **Video:** "Live HTML card": `animation_url` is a page that runs the game's own card.
-    - **Image:** "Card on a square plate": the card's front on a 3000×3000 engraved table.
+    - **Image:** "Card on a square plate": the card's front on a square engraved table. Planned at
+      3000×3000 (OpenSea's ask); later the same day, after a cold 3000 card took 34 to 37 seconds on
+      Vercel, he chose "2048" for words. Letters stay 3000 (about 11 seconds).
     - **Live traits:** "Leave them out": only traits that change with an event a marketplace sees.
     - **Names:** "Lexigotchi Words / Letters": Words is "Lexigotchi Words" (LEXIWORD, was
       "Lexigotchi Word" / WORD-NFT), Letters "Lexigotchi Letters" (LEXILETTER).
@@ -4449,11 +4451,12 @@ setter. All small, riding existing suite patterns.
       decimal; traits Letter, Case, Grail, Points, Mint odds, Supply cap from the chain, In words);
       `/api/collection/{words,letters}` (ERC-7572 JSON, the game's icon until the art is approved,
       no banner yet); the square pictures (`/s/<word>/card?square=1`, the card on its table, and
-      `/l/{id}/card`, the letter's character on it, both 3000×3000, 60 seconds to draw a cold one,
+      `/l/{id}/card`, the letter's character on it; 2048×2048 for a word and 3000×3000 for a letter,
+      60 seconds to draw a cold one,
       a week at the edge, and the word's warmed by its metadata route); and the word traits that
       never go stale (Case, Grail letters, Rarity rank, Claimed, beside the six before). A 3000×3000
-      card took 12 to 15 seconds on a laptop (2048 took 6 to 8: most of it is the drawing, not the
-      size), so the owner's 3000 stays.
+      card took 12 to 15 seconds on a laptop (2048 took 6 to 8) and 34 to 37 on Vercel, so words
+      went to 2048 (above).
     - **Not built yet (part 2):** the live HTML card for each (`animation_url`) and the collection
       art (his to see first). Neither needs the deploy: once a route answers, the owner sets its
       URI and the refresh tells marketplaces.
