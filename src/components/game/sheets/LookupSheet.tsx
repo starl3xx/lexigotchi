@@ -41,7 +41,7 @@ import { useWorld } from "../useWorld";
 import { useDictionary } from "../useDictionary";
 import { useLetterSupply } from "../useLetterSupply";
 import { queueSpell } from "../spellHandoff";
-import { aheadLine, revealedSetOf } from "../sets";
+import { aheadLine, firstDayHeldNote, revealedSetOf } from "../sets";
 import { useMinuteClock, useSets } from "../useSets";
 import { THEMES, fmtWord, useGame } from "../state";
 import { aTierWord, claimLadderLive } from "@/lib/claimFee";
@@ -75,6 +75,10 @@ export function LookupSheet({ word }: { word: string }) {
   const sets = useSets();
   const now = useMinuteClock();
   const ahead = status === "held" ? revealedSetOf(sets.sets, word) : null;
+  // The word's own set, once it is unlocked: in its first day, whether the player already holds the
+  // words that day allows them (null on a network with no first day, and once the day is over).
+  const own = open ? sets.sets.find((s) => s.kind === "released" && s.words.some((w) => w.word === word.toUpperCase())) : undefined;
+  const dayNote = own && own.kind === "released" ? firstDayHeldNote(own, own.words.map((w) => d.statusOf(w.word)), now, sets.gate) : null;
 
   const need = useMemo(() => wordNeed(word, d.here, d.all), [word, d.here, d.all]);
   const parts = useMemo(() => needParts(need, word), [need, word]);
@@ -152,11 +156,14 @@ export function LookupSheet({ word }: { word: string }) {
     sub = status === "mineAway" ? "Connect that wallet to open its card." : "There’s only one of each word.";
   } else if (!d.hasLetters) {
     lead = `Nobody owns ${word} yet.`;
-    sub = "Five letters make a word, and this one could be yours alone.";
+    // (not in their set's first day once they hold their word of it: the note below says why,
+    // and no line beside it may promise the word; Bugbot on #351)
+    sub = dayNote ? null : "Five letters make a word, and this one could be yours alone.";
   } else {
     lead = <NeedText tokens={needTokens(need, word, "lead")} />;
     // what's held, what else the letter would finish, and any letter to move (lib/wordNeed needNote)
-    sub = canSpell ? `Nobody owns ${word}. Spell it and it’s yours alone.` : needNote(need, word, also) || null;
+    // (no promise that it is theirs for the spelling while their set's first day is used up: below)
+    sub = canSpell ? (dayNote ? `Nobody owns ${word}.` : `Nobody owns ${word}. Spell it and it’s yours alone.`) : needNote(need, word, also) || null;
   }
   // For a word someone has: what the player could spell instead. Its own line, after the price.
   let instead: string | null = null;
@@ -170,6 +177,9 @@ export function LookupSheet({ word }: { word: string }) {
 
   // For a word of a revealed set: what the player holds of it, and what else the letter would finish.
   if (ahead && d.hasLetters) instead = needNote(need, word, also) || null;
+  // For a word of an unlocked set in its first day, when the player already holds their word of it:
+  // said here, before they try (sets.ts firstDayHeldNote). Its own line; the Spell button stays.
+  if (dayNote) instead = dayNote;
 
   // ── what to do about it ──────────────────────────────────────────────────────────────────────
   // A letter the chain says is minted out can't come from a pack. Unknown (practice, or the read

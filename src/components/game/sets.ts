@@ -8,6 +8,7 @@
  */
 import type { GateRule, PublicSet } from "@/lib/sets/rules";
 import { firstDayWho } from "./setGate";
+import { nameList } from "@/lib/wordNeed";
 
 /** How long is left, for a countdown line. Null once the time has come. */
 export function leftText(ms: number): string | null {
@@ -195,6 +196,26 @@ export function setStanding(set: Extract<PublicSet, { kind: "released" }>, statu
   const have = `You have your ${wordsOf(Math.max(1, set.perPlayerLimit))} of the first day.`;
   // with every word claimed there is nothing left to open to anyone
   return { claimed, limit: owned === total ? have : `${have} The rest open to everyone in ${left}.` };
+}
+
+/**
+ * For a word's own view, in its set's first day: the player already holds the words that day
+ * allows them, so this one is told plainly before they try to claim it (the owner, 2026-11-28, of
+ * a word's view that said "Spell it and it's yours alone" of a set he had a word of: "isn't it
+ * that I can't claim this because I claimed one?"). Null unless a first day is running and the
+ * player holds that many words of the set (setStanding).
+ *
+ * Three facts, and no promise: the words they hold, the day's rule, and when the rest open to
+ * everyone. It never says the claim WILL be refused: the count is of words held, and the server
+ * counts claims (setStanding says how the two can differ), so the Spell button stays.
+ */
+export function firstDayHeldNote(set: Extract<PublicSet, { kind: "released" }>, statuses: readonly string[], nowMs: number, gate = true): string | null {
+  if (!setStanding(set, statuses, nowMs, gate).limit || !set.gateUntil) return null;
+  const left = leftText(Date.parse(set.gateUntil) - nowMs);
+  if (!left) return null;
+  const mine = set.words.filter((_, i) => statuses[i] === "mine" || statuses[i] === "mineAway").map((w) => w.word);
+  const limit = Math.max(1, set.perPlayerLimit);
+  return `You hold ${nameList(mine)} from this set. In its first day each player can claim ${wordsOf(limit)}. The rest open to everyone in ${left}.`;
 }
 
 /** word → the name of the RELEASED set it belongs to (the label a card's back carries). */

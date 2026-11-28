@@ -3657,6 +3657,17 @@ setter. All small, riding existing suite patterns.
         nothing at all while any owner is unknown.
       - Not done: whether a first day with a rule of its own (a list, a token) lets THIS player
         in. Only the server knows, and it says so when a claim is tried.
+      - **A word's own view says it too** (starl3xx, the same day, of a word of a set he already
+        had a word of, whose view said "Spell it and it's yours alone": "isn't it that I can't
+        claim this because I claimed one?"). On the test build he could: its Words has no gate,
+        so the set opened to everyone at once. In a first day he could not, and the view would
+        have promised it all the same, with the refusal only when the claim was tried. Now, in a
+        first day, a word of the set says "You hold GUSTS from this set. In its first day each
+        player can claim one word. The rest open to everyone in …" (`sets.ts`
+        `firstDayHeldNote`), and drops "Spell it and it's yours alone". Three facts and no
+        promise: it never says the claim will be refused, because it counts words held and the
+        server counts claims, so the Spell button stays. Nothing changes where no first day
+        runs. Tests: `tests/set-moments.test.tsx`. Not seen: a first day running.
       - **Tests:** `tests/sets-game.test.tsx`. **Seen** in the practice game in a headless
         browser: an unlocked set and a revealed one, with letters held and missing, "You can
         spell it", "Needs a k", and "Yours". **Not seen:** a first day running (no network has
