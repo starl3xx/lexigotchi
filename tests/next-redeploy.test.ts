@@ -75,10 +75,9 @@ describe("docs/next-redeploy.md holds what the next redeploy changes", () => {
     ).toBe(now);
   });
 
-  it("names every registry flag that is still false (each flips with a redeploy)", () => {
+  it("names every registry flag that is still false (each flips with a redeploy; none left is fine)", () => {
     const registry = JSON.parse(readFileSync(join(ROOT, "config/deployments.base-sepolia.json"), "utf8")) as Record<string, unknown>;
     const off = Object.entries(registry).filter(([, v]) => v === false).map(([k]) => k);
-    expect(off.length).toBeGreaterThan(0); // wordsGate, claimTiers until Tuesday's registry PR
     for (const flag of off) expect(list.includes(`"${flag}"`), `Add "${flag}" (false in the Sepolia registry) to ${LIST}: what flips it, and when.`).toBe(true);
   });
 
