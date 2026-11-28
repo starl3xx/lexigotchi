@@ -238,6 +238,21 @@ describe("Spell", () => {
     expect(chips().getByRole("button", { name: /Garden Party/ }).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("a part of a word that only the filters hide says so, and never “No word” (Bugbot on #352)", () => {
+    const { container } = play(ClaimScreen);
+    tap(/Garden Party/);
+    search("bor");
+    expect(rows(container)).toEqual([]);
+    const line = screen.getByText(/you can spell (has|have) “bor” in (it|them), but your filters hide (it|them)\./);
+    expect(line.textContent).not.toMatch(/No word/);
+    act(() => void fireEvent.click(screen.getByRole("button", { name: "Show all" })));
+    expect(rows(container).length).toBeGreaterThan(0);
+    for (const w of rows(container)) expect(w).toContain("BOR");
+    // with nothing hidden, the plain line
+    search("xq");
+    expect(screen.getByText("No word you can spell has “xq” in it.")).toBeTruthy();
+  });
+
   it("no row while the sets aren't known", () => {
     play(ClaimScreen);
     cleanup();

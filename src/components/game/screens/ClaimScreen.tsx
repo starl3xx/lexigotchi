@@ -556,16 +556,16 @@ function NoMatch({
         </>
       ) : why === "notYet" ? (
         <>{word} isn’t available yet.</>
-      ) : typed ? (
+      ) : typed && hidden > 0 ? (
+        // the words are there, only filtered out: never lead with "No word" (Bugbot on #352)
         <>
-          No word you can spell has “{typed}” in it.
-          {hidden > 0 && (
-            <>
-              {" "}
-              {hidden === 1 ? "One more is" : `${hidden.toLocaleString("en-US")} more are`} hidden by your filters. {showAll}
-            </>
-          )}
+          {hidden === 1
+            ? `One word you can spell has “${typed}” in it, but your filters hide it.`
+            : `${hidden.toLocaleString("en-US")} words you can spell have “${typed}” in them, but your filters hide them.`}{" "}
+          {showAll}
         </>
+      ) : typed ? (
+        <>No word you can spell has “{typed}” in it.</>
       ) : (
         <>No word you can spell matches both the rarity and the set you chose. {showAll}</>
       )}
