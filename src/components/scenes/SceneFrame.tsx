@@ -107,6 +107,7 @@ export function SceneFrame({
   animated = true,
   enter = null,
   onWord,
+  watch = false,
   wordLabel,
   onSwipe,
   overlay,
@@ -150,6 +151,12 @@ export function SceneFrame({
   enter?: "next" | "prev" | null;
   /** Tapping the word (the Today stage opens its sheet). */
   onWord?: () => void;
+  /**
+   * The letters look at the pointer though the word is not a button: a card shown outside the game
+   * (the collab pitch page), where there is nothing to open. In the game the word is a button, and
+   * it looks by that (`onWord`). Only the eyes: nothing here can be pressed.
+   */
+  watch?: boolean;
   wordLabel?: string;
   /** A sideways swipe across the card: 1 for the next word (swiped left), -1 for the one before. */
   onSwipe?: (step: 1 | -1) => void;
@@ -269,7 +276,7 @@ export function SceneFrame({
     return s === "idle" || s === "peckish";
   });
   useWordLife(wordRow, lively && calm);
-  const gaze = useGaze(wordRow, lively && !!onWord);
+  const gaze = useGaze(wordRow, lively && (!!onWord || watch));
 
   // The characters hold hands (each overlaps the last, as in TileWord), sized in percent of the
   // row, each with its own small lean (leanFor: the same in the app, a still card, and a share).
