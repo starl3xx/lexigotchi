@@ -3992,6 +3992,11 @@ setter. All small, riding existing suite patterns.
       - **Found by looking with motion reduced:** the first reduced-motion rule named
         `.ctl-mark::after`, which loses to `.ctl-switch .ctl-mark::after`, so the knob still
         slid. It names each control now, and the test checks that.
+      - **Found by Bugbot:** one rule painted every disabled control that was on in faint ink,
+        the knob and the dot too, so a disabled switch that was on had a dark knob on a dark
+        track and a disabled radio filled its whole ring. Now the mark on top stays the
+        opposite of what it sits on (a paper knob; a faint dot in a clear ring), and the test
+        holds it. A control is disabled for a moment while a change saves, so players see it.
       - **Seen** in the profile at 390 px, drawn from the real components with made-up state
         (the Move panel open, email, Telegram, and every reminder), before and after side by
         side, with motion on and reduced. **Not seen:** the running game, a phone, Safari, a

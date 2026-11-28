@@ -336,9 +336,15 @@ body {
   border-color: theme(colors.ink / 40%);
   box-shadow: none;
 }
-.ctl-input:disabled:checked + .ctl-mark,
-.ctl-switch .ctl-input:disabled + .ctl-mark::after,
-.ctl-radio .ctl-input:disabled + .ctl-mark::after {
+/* Faint ink where full ink would be, and the mark on top stays the opposite of what it sits on:
+   a disabled switch that is on keeps its paper knob, and a radio's ring is never filled, only its
+   dot (Bugbot on #340: painting the knob and the dot like their grounds made both vanish). */
+.ctl-tick .ctl-input:disabled:checked + .ctl-mark,
+.ctl-switch .ctl-input:disabled:checked + .ctl-mark {
+  background: theme(colors.ink / 40%);
+}
+.ctl-radio .ctl-input:disabled + .ctl-mark::after,
+.ctl-switch .ctl-input:disabled:not(:checked) + .ctl-mark::after {
   background: theme(colors.ink / 40%);
 }
 

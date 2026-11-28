@@ -113,6 +113,16 @@ describe("the drawing keeps the approved rules", () => {
     expect(input).toContain("inset: 0");
   });
 
+  it("a disabled control that is on still shows its mark (Bugbot on #340)", () => {
+    // The knob of a switch that is on stays paper on its faint track; a radio's ring is never
+    // filled, so its faint dot shows. One rule for "disabled and checked" had painted both alike.
+    expect(rule(".ctl-tick .ctl-input:disabled:checked + .ctl-mark,\n.ctl-switch .ctl-input:disabled:checked + .ctl-mark")).toContain("ink / 40%");
+    expect(CSS).not.toMatch(/\.ctl-radio[^{]*:checked \+ \.ctl-mark \{[^}]*background/);
+    expect(CSS).not.toMatch(/(^|\n)\.ctl-input:disabled:checked \+ \.ctl-mark/);
+    const faintMarks = CSS.slice(CSS.indexOf(".ctl-radio .ctl-input:disabled + .ctl-mark::after,"));
+    expect(faintMarks.slice(0, faintMarks.indexOf("{"))).toContain(".ctl-switch .ctl-input:disabled:not(:checked) + .ctl-mark::after");
+  });
+
   it("focus shows on the drawing, in the game's one ring", () => {
     expect(rule(".ctl-input:focus-visible + .ctl-mark")).toContain("outline: 3px solid theme(colors.candy.deep)");
   });
