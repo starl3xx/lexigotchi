@@ -35,6 +35,7 @@ import { tileTierOf, useCollabLook } from "../game/collabLooksContext";
 import { DARK_SCENES, PALE_SCENES, RARITY_FACES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import { LIGHT_INK, lightLines, type LightInk } from "@/lib/cardArt/light";
 import { CardLit } from "./cardLit";
+import { useLinesBitmap } from "./useLinesBitmap";
 import { FOOT_SHARE, wordFootings, wordLayout } from "./layout";
 
 /** The card's shape. The share picture sets the same card on a table (1.91:1 for X, 3:2 for Farcaster). */
@@ -43,7 +44,7 @@ export const SCENE_ASPECT = CARD_W / CARD_H;
 export type SceneTone = "fed" | "peckish" | "hungry";
 const TONE_CLASS: Record<SceneTone, string> = { fed: "", peckish: "scene-peckish", hungry: "scene-hungry" };
 
-/** The scene's tone from the characters' state, so the two always agree (a word eating is fed). */
+/** The scene's tone from the characters' state, so the two always agree (a word just woken is awake). */
 export function toneOf(state: TileState): SceneTone {
   return state === "hungry" ? "hungry" : state === "peckish" ? "peckish" : "fed";
 }
@@ -101,7 +102,19 @@ export function SceneFrame({
   small = false,
   collab,
   change = "fade",
+  states,
+  armsUp = false,
+  moments,
 }: {
+  /**
+   * A state for single letters, as TileWord takes: letter i wears `states[i]`, the rest `state`.
+   * For a change that passes along the word a letter at a time (a wake: components/game/wake).
+   */
+  states?: readonly (TileState | undefined)[];
+  /** A curtain call: the word's joined hands raised (TileCharacter, `armsUp`). */
+  armsUp?: boolean;
+  /** A class for the box around each letter, for a moment (globals.css: wk-rise, wk-bow, tc-blink). */
+  moments?: readonly (string | undefined)[];
   /**
    * The word's rarity: its tiles' material (lib/rarityFinish, decisions.md #23), the ink of the
    * card's frame, and the stock card's overtone. A card with none is printed as Common, with no
@@ -155,6 +168,11 @@ export function SceneFrame({
   // plain white for a collab word, whose card is its set's colors and no metal.
   const lit = useContext(CardLit);
   const lightInk: LightInk = mine ? "white" : LIGHT_INK[tier ?? PLAIN];
+  // Its lines are kept as a bitmap while the card is lit: the pointer moves the band, and a
+  // vector picture is drawn again on every frame it moves (./useLinesBitmap).
+  const lines = useRef<HTMLElement>(null);
+  const linesPicture = cardLightImage(lightInk);
+  const linesBitmap = useLinesBitmap(lines, linesPicture, lit);
   // The word's row in percent of the card, so it draws on the first paint and on the server (the
   // share page), with nothing measured first.
   const L = wordLayout(word.length);
@@ -231,7 +249,12 @@ export function SceneFrame({
   const reduced = usePrefersReducedMotion();
   const wordRow = useRef<HTMLDivElement>(null);
   const lively = animated && !offscreen && !!word && !reduced;
-  useWordLife(wordRow, lively && (state === "idle" || state === "peckish"));
+  // the word blinks and glances only while every letter is at rest (as TileWord's does)
+  const calm = [...word].every((_, i) => {
+    const s = states?.[i] ?? state;
+    return s === "idle" || s === "peckish";
+  });
+  useWordLife(wordRow, lively && calm);
   const gaze = useGaze(wordRow, lively && !!onWord);
 
   // The characters hold hands (each overlaps the last, as in TileWord), sized in percent of the
@@ -251,12 +274,13 @@ export function SceneFrame({
         };
         return (
           // display: flex, so no line box sits under the tile and the feet land on the line exactly
-          <div key={i} className="cf-stand" style={{ display: "flex", width: pct(L.tileW, L.rowW), flexShrink: 0, marginLeft: i ? `-${pct(L.overlap, L.rowW)}` : 0, ...stand }}>
+          <div key={i} className={moments?.[i] ? `cf-stand ${moments[i]}` : "cf-stand"} style={{ display: "flex", width: pct(L.tileW, L.rowW), flexShrink: 0, marginLeft: i ? `-${pct(L.overlap, L.rowW)}` : 0, ...stand }}>
             <TileCharacter
               char={ch}
               upper={upper[i] ?? false}
-              state={state}
+              state={states?.[i] ?? state}
               gild={gild}
+              armsUp={armsUp}
               linkLeft={i > 0}
               linkRight={i < all.length - 1}
               lean={leanFor(word, i)}
@@ -315,7 +339,7 @@ export function SceneFrame({
           frame, and the stock; UNDER the word, so no line ever crosses a letter. */}
       {lit && (
         <i aria-hidden className="cf-light">
-          <i style={{ backgroundImage: cardLightImage(lightInk) }} />
+          <i ref={lines} style={{ backgroundImage: linesBitmap ?? linesPicture }} />
         </i>
       )}
       {/* The set's stamp, in ONE fixed place on every collab card: the window's upper left, clear of

@@ -144,6 +144,7 @@ import type { DailyStatus } from "@/app/api/mint/daily-status/route";
 import type { PublicFace } from "@/lib/profile/rules";
 import { usePlayerWallets } from "./usePlayerWallets";
 import { wordsToFeed } from "./feedAll";
+import type { WakeOutcome } from "./wake/wakeFlow";
 
 const EMPTY_26 = Array.from({ length: 26 }, () => 0);
 
@@ -792,8 +793,12 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       landed: (words: BagWord[]) => boolean,
       // `done` answers null when the caller says it another way (a bought word gets a sheet).
       says: { done: (words: BagWord[]) => string | null; pending: string },
+      // called once the send has gone out: a caller that must tell "nothing was sent" from "sent,
+      // not seen yet" (a wake) can, since both end as false
+      sent?: () => void,
     ) => {
       if (!(await run(label, build, { settles: true }))) return false;
+      sent?.();
       let last: BagWord[] = [];
       const seen = await readUntil(
         async () => (last = (await wordsQ.refetch({ cancelRefetch: false })).data?.words ?? []),
@@ -2130,7 +2135,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
                 const now = ws.find((x) => x.word === word);
                 return now && jackpotEligible(toOwnedWord(now, tierOf))
                   ? `${word} is staked. It’s in the daily jackpot.`
-                  : `${word} is staked. Feed it to enter the daily jackpot.`;
+                  : `${word} is staked. Wake it to enter the daily jackpot.`;
               },
               pending: `Sent. ${word} will show as ${staking ? "staked" : "unstaked"} once the chain confirms it.`,
             },
@@ -2138,59 +2143,68 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       },
 
       feed: (word: string) => {
-        if (!chain.params || !chain.player) return;
+        if (!chain.params || !chain.player) return Promise.resolve<WakeOutcome>("none");
         // A feed moves Staking.lastFed, which the word's card reads (via the words list) for its mood.
         const w = state.words.find((x) => x.word === word);
         const before = w?.lastFedAt ?? 0;
         // The day's free snack is the staker's profile's: ask for its voucher, else feed paid.
         const staker = w?.mine ? address : w?.holder;
-        void track(`Feeding ${word}`, async (run) => {
+        return track<WakeOutcome>(`Waking ${word}`, async (run) => {
           const voucher = await snackVoucher(staker);
-          return sendAndSettle(
+          let sent = false;
+          const seen = await sendAndSettle(
             run,
-            `Feed ${word}`,
+            `Wake ${word}`,
             () =>
               voucher
                 ? feedWithSnackCalls([tokenIdOf(word)], voucher, chain.params!, chain.player!)
                 : feedCalls(tokenIdOf(word), chain.params!, chain.player!),
             (ws) => ws.some((x) => x.word === word && x.lastFedAt > before),
             {
-              done: () => `${word} is fed.`,
-              pending: `Sent. ${word} will show as fed once the chain confirms it.`,
+              done: () => `${word} is awake.`,
+              pending: `Sent. ${word} will show as awake once the chain confirms it.`,
             },
+            () => (sent = true),
           );
-        }, false);
+          return seen ? "landed" : sent ? "pending" : "none";
+        }, "none").catch((): WakeOutcome => "none");
       },
 
       feedAll: () => {
-        if (!chain.params || !chain.player) return;
+        if (!chain.params || !chain.player) return Promise.resolve<WakeOutcome>("none");
         // Only words that are actually hungry — feed() has no on-chain guard, so feeding a fed word
         // burns a snack for nothing and there is no revert to catch.
         // Mine, or a staker's word this wallet cares for (Staking.setCaretaker): feed() accepts both.
         // Any other linked wallet's word would revert the batch.
         const hungryWords = wordsToFeed(state.words);
         const hungry = hungryWords.map((w) => tokenIdOf(w.word));
-        if (hungry.length === 0) return void toast("Nobody’s hungry", "info");
+        if (hungry.length === 0) {
+          toast("Everyone’s awake", "info");
+          return Promise.resolve<WakeOutcome>("none");
+        }
         const before = new Map(hungryWords.map((w) => [w.word, w.lastFedAt ?? 0]));
         // One voucher, for the first word's staker's profile: it frees that word, the rest are paid.
         const first = hungryWords[0];
         const firstStaker = first.mine ? address : first.holder;
-        void track("Feeding your words", async (run) => {
+        return track<WakeOutcome>("Waking your words", async (run) => {
           const voucher = await snackVoucher(firstStaker);
-          return sendAndSettle(
+          let sent = false;
+          const seen = await sendAndSettle(
             run,
-            "Feed all",
+            "Wake all",
             () =>
               voucher
                 ? feedWithSnackCalls(hungry, voucher, chain.params!, chain.player!)
                 : feedManyCalls(hungry, chain.params!, chain.player!),
             (ws) => [...before].every(([w, t]) => ws.some((x) => x.word === w && x.lastFedAt > t)),
             {
-              done: () => (before.size === 1 ? `${[...before.keys()][0]} is fed.` : "Your words are fed."),
-              pending: "Sent. Your words will show as fed once the chain confirms it.",
+              done: () => (before.size === 1 ? `${[...before.keys()][0]} is awake.` : "Your words are awake."),
+              pending: "Sent. Your words will show as awake once the chain confirms it.",
             },
+            () => (sent = true),
           );
-        }, false);
+          return seen ? "landed" : sent ? "pending" : "none";
+        }, "none").catch((): WakeOutcome => "none");
       },
 
       reloadWords: () => void wordsQ.refetch(),

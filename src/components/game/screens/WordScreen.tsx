@@ -76,24 +76,24 @@ export function WordScreen() {
     ["Pack", splits.packMint.burn],
     ["Roll", splits.roll.burn],
     ["Claim", splits.claim.burn],
-    ["Snack", splits.snack.burn],
+    ["Waking", splits.snack.burn],
   ];
 
   return (
     <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
       {/* hero: price, market cap, buy */}
-      <Card className="bg-gradient-to-b from-card to-gold/15 lg:col-span-2">
+      <Card tint="gold" className="lg:col-span-2">
         <h1 className="font-display text-2xl font-extrabold">$WORD</h1>
         <p className="mt-0.5 text-sm text-ink/70">The token behind Lexigotchi and Let’s Have A Word!, on Base.</p>
         {/* Phones: the price gets its own row (a sub-cent price is wide); desktop: three across. */}
         <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
-          <Stat label="Price" big className="col-span-2 md:col-span-1">
+          <Stat label="Price" className="col-span-2 md:col-span-1">
             {d ? fmtPrice(d.price.usd) : "–"}
           </Stat>
-          <Stat label="Market cap" big>
+          <Stat label="Market cap">
             {fmtMarketCap(d?.price.marketCapUsd)}
           </Stat>
-          <Stat label="24 hours" big>
+          <Stat label="24 hours">
             {change == null ? (
               "–"
             ) : (
@@ -108,7 +108,7 @@ export function WordScreen() {
           <p className="mt-3 text-sm">
             You hold <strong className="tabular-nums">{fmtWord(holder.balance)} $WORD</strong>
             {(holder.wallets ?? 0) > 1 && <> across {holder.wallets} wallets</>}
-            {d && d.price.usd > 0 && <span className="text-ink/60"> (about {fmtUsdShort(holder.balance * d.price.usd)})</span>}.
+            {d && d.price.usd > 0 && <span className="text-ink/70"> (about {fmtUsdShort(holder.balance * d.price.usd)})</span>}.
           </p>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
@@ -138,7 +138,7 @@ export function WordScreen() {
       {NETWORK.isTestnet && g.state.chainBacked && shopEnabled() && (
         <Card>
           <SectionTitle>For the test game</SectionTitle>
-          <p className="mb-3 text-xs text-ink/60">
+          <p className="mb-3 text-xs text-ink/70">
             The swap above trades real $WORD on Base. The test game on {NETWORK.name} plays with test tokens instead.
           </p>
           <TestFaucets size="md" />
@@ -150,7 +150,7 @@ export function WordScreen() {
         <SectionTitle>Supply</SectionTitle>
         {s ? (
           <div className="space-y-2.5">
-            <Stat label="Total supply now" big>
+            <Stat label="Total supply now">
               {fmtWord(s.total)}
             </Stat>
             <div className="h-3 overflow-hidden rounded-full border-2 border-ink bg-card" aria-hidden>
@@ -164,7 +164,7 @@ export function WordScreen() {
                 ["Out of circulation", `${fmtWord(s.outOfCirculation)} (${pct(s.outOfCirculation / s.minted)})`],
               ]}
             />
-            <p className="text-xs text-ink/60">
+            <p className="text-xs text-ink/70">
               A burn destroys $WORD for good and lowers the supply. Tokens sent to the dead address can never move
               again, but the supply still counts them.
             </p>
@@ -183,10 +183,10 @@ export function WordScreen() {
               rows={[
                 ["Pool liquidity (both sides)", fmtUsdShort(d.pool.liquidityUsd)],
                 ["Traded in 24 hours", fmtUsdShort(d.pool.volume24hUsd)],
-                ["Where it trades", "Uniswap v4 on Base"],
+                ["Where it trades", "Uniswap v4 on Base", "name"],
               ]}
             />
-            <p className="text-xs text-ink/60">The pool is small, so a large trade moves the price.</p>
+            <p className="text-xs text-ink/70">The pool is small, so a large trade moves the price.</p>
           </div>
         ) : (
           <Empty loading={q.isLoading} />
@@ -196,25 +196,25 @@ export function WordScreen() {
       {/* how Lexigotchi uses it */}
       <Card>
         <SectionTitle>In Lexigotchi</SectionTitle>
-        <p className="text-sm text-ink/80">
-          Every pack, roll, claim, and snack is paid in $WORD, and part of each fee is burned for good:
+        <p className="text-sm text-ink/70">
+          Packs, rolls, claims, and waking a word are all paid in $WORD, and part of each fee is burned for good:
         </p>
         <div className="mt-2.5 grid grid-cols-4 gap-2">
           {burnShares.map(([label, share]) => (
             <div key={label} className="cel-sm rounded-xl bg-card px-2 py-1.5 text-center">
-              <div className="flex items-center justify-center gap-0.5 font-display text-base font-extrabold text-candy-ink">
+              <div className="fig flex items-center justify-center gap-0.5 text-base text-candy-ink">
                 <Fire weight="fill" size={13} aria-hidden />
                 {pct(share)}
               </div>
-              <div className="text-xs text-ink/60">{label}</div>
+              <div className="text-xs text-ink/70">{label}</div>
             </div>
           ))}
         </div>
-        <p className="mt-2.5 text-xs text-ink/60">
+        <p className="mt-2.5 text-xs text-ink/70">
           The rest funds the Rewards Pool, the daily jackpot, and the treasury, all in $WORD. Lexigotchi’s burns count
           from launch.
         </p>
-        <button onClick={() => void openUrl(`${DOCS_URL}/fees`)} className="mt-2 text-xs font-bold text-ink/60 underline">
+        <button onClick={() => void openUrl(`${DOCS_URL}/fees`)} className="mt-2 text-xs font-medium text-ink/70 underline">
           Where fees go ↗
         </button>
       </Card>
@@ -232,7 +232,7 @@ export function WordScreen() {
         ) : (
           <Empty loading={q.isLoading} />
         )}
-        <p className="mt-2 text-xs text-ink/60">
+        <p className="mt-2 text-xs text-ink/70">
           Its burn count includes what its older contract sent to the dead address.
         </p>
         <Button variant="ghost" size="sm" className="mt-3" onClick={() => g.nav("lhaw")}>
@@ -257,22 +257,24 @@ export function WordScreen() {
   );
 }
 
-function Stat({ label, big = false, className = "", children }: { label: string; big?: boolean; className?: string; children: ReactNode }) {
+/** A label and its figure, in the card's serif (every stat on this page is a number). */
+function Stat({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
   return (
     <div className={`min-w-0 ${className}`}>
-      <div className="text-xs font-bold text-ink/60">{label}</div>
-      <div className={big ? "truncate font-display text-xl font-extrabold tabular-nums md:text-2xl" : "text-sm font-bold"}>{children}</div>
+      <div className="text-xs font-medium text-ink/70">{label}</div>
+      <div className="fig truncate text-xl md:text-2xl">{children}</div>
     </div>
   );
 }
 
-function Rows({ rows }: { rows: [string, string][] }) {
+/** A ledger. A value is a figure (the card's serif) unless its row says it is a `name`: a name is Söhne. */
+function Rows({ rows }: { rows: [label: string, value: string, kind?: "name"][] }) {
   return (
     <dl className="divide-y-2 divide-ink/10 text-sm">
-      {rows.map(([k, v]) => (
+      {rows.map(([k, v, kind]) => (
         <div key={k} className="flex items-baseline justify-between gap-3 py-1.5">
           <dt className="text-ink/70">{k}</dt>
-          <dd className="font-bold tabular-nums">{v}</dd>
+          <dd className={kind === "name" ? "font-medium" : "fact"}>{v}</dd>
         </div>
       ))}
     </dl>
@@ -280,5 +282,5 @@ function Rows({ rows }: { rows: [string, string][] }) {
 }
 
 function Empty({ loading }: { loading: boolean }) {
-  return <p className="text-sm text-ink/60">{loading ? "Loading…" : "Couldn’t load this just now. It retries every minute."}</p>;
+  return <p className="text-sm text-ink/70">{loading ? "Loading…" : "Couldn’t load this just now. It retries every minute."}</p>;
 }

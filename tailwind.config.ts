@@ -42,6 +42,16 @@ const config: Config = {
           ink: "#6f4e10", // gold-colored small text
           bright: "#f0a617", // spec gold — gild pips / crown / sparkles
         },
+        // Flat tints of a card (decisions.md #66): a box that belongs to one of the meanings wears
+        // that hue, thinned into the card's own colour. SOLID colours: nothing shows through
+        // them, and a box is never a fade from one colour to another (the interface is flat, as
+        // paper is). Gold is 15% and no more: `gold.deep` display numbers stand on it, and at
+        // 20% they fell under 3:1. Teal is 15%, candy 12%. A `<Card tint>` takes one.
+        wash: {
+          gold: "#f7e9ca",
+          teal: "#dce7d6",
+          candy: "#f7dfcf",
+        },
         tile: "#e8c98a", // Scrabble-tile wood (legacy flat tile)
         // --- TileCharacter (vaudeville tile) palette — spec §2, added additively ---
         tileFace: "#f8efdd", // lowercase tile face (warm cream "wood")
@@ -151,10 +161,6 @@ const config: Config = {
           "0%,100%": { transform: "rotate(0deg)" },
           "50%": { transform: "rotate(-0.7deg) translateY(calc(var(--uy) * 0.8))" },
         },
-        tcEat: {
-          "0%,100%": { transform: "rotate(-3deg)" },
-          "50%": { transform: "rotate(3deg)" },
-        },
         // a raised letter: two hops, then it stands in its pose (it used to pulse 13% bigger). The
         // legs stretch by the body's rise over their own length (52 units), so the feet stay down.
         tcHop: {
@@ -242,7 +248,6 @@ const config: Config = {
         "tc-sigh": "tcSigh 5.2s ease-in-out infinite",
         "tc-legsigh": "tcLegSigh 5.2s ease-in-out infinite",
         "tc-sleep": "tcSleep 5.6s ease-in-out infinite",
-        "tc-eat": "tcEat 0.5s ease-in-out infinite",
         "tc-hop": "tcHop 1.7s linear infinite",
         "tc-leghop": "tcLegHop 1.7s linear infinite",
         "tc-jump": "tcJump 0.75s ease-in-out infinite",

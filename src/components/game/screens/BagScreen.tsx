@@ -8,8 +8,10 @@ import { useState } from "react";
 import { Button, EmptyState, SectionTitle, Segmented } from "../primitives";
 import { LetterTile } from "../LetterTile";
 import { BagWordCard } from "../../cards/BagWordCard";
-import { Basket, Cookie, Sparkle, Storefront, TextAa } from "../ui/icons";
+import { Basket, Alarm, Sparkle, Storefront, TextAa } from "../ui/icons";
 import { feedAllLabel, wordsToFeed } from "../feedAll";
+import { usePrefersReducedMotion } from "../motionPrefs";
+import { useWake } from "../wake/wakeRun";
 import { hunger, idxToChar, useGame, mineLower, mineUpper, type OwnedWord } from "../state";
 import { GameWalletNotice } from "../GameWalletNotice";
 import { WordsPending, wordsUnknown } from "../WordsPending";
@@ -37,6 +39,9 @@ export function BagScreen() {
   const filter = counts[wordFilter] > 0 ? wordFilter : "all";
   const shown = sortWords(state.words.filter((w) => matchesWord(w, filter, ctx)), wordSort, ctx.hungerOf);
   const toFeed = wordsToFeed(state.words);
+  // Wake all: every card on the screen takes its small part (cards/BagWordCard, game/wake)
+  const wake = useWake();
+  const reduced = usePrefersReducedMotion();
 
   const lowerOwned = sortLetters(state.lower.map((c, i) => ({ i, c })).filter((x) => x.c > 0), letterSort);
   const upperOwned = sortLetters(state.upper.map((c, i) => ({ i, c })).filter((x) => x.c > 0), letterSort);
@@ -83,13 +88,13 @@ export function BagScreen() {
             />
           )}
           {elsewhere > 0 && (
-            <p className="text-xs text-ink/55">
+            <p className="text-xs text-ink/70">
               {elsewhere} of these live in your linked wallets. They count in your bag, but
               spelling and rolling use the connected wallet’s letters.
             </p>
           )}
           <div>
-            <SectionTitle action={<span className="text-xs text-ink/55">tap to raise →</span>}>
+            <SectionTitle action={<span className="text-xs text-ink/70">tap to raise →</span>}>
               lowercase · {lowerCount}
             </SectionTitle>
             {lowerOwned.length === 0 ? (
@@ -121,7 +126,7 @@ export function BagScreen() {
                   <BagLetter key={i} char={idxToChar(i)} upper count={c} title={`${idxToChar(i)} (raised)`} />
                 ))}
               </div>
-              <p className="mt-2 text-xs text-ink/55">Raised letters go into any word, with lowercase ones or on their own. Spell one in Spell.</p>
+              <p className="mt-2 text-xs text-ink/70">Raised letters go into any word, with lowercase ones or on their own. Spell one in Spell.</p>
             </div>
           )}
 
@@ -144,8 +149,8 @@ export function BagScreen() {
                 <div className="flex gap-2">
                   {/* Feed all (yours and the words you care for): one send, the free snack first. */}
                   {toFeed.length > 0 && (
-                    <Button size="sm" variant="teal" onClick={() => g.feedAll()}>
-                      <Cookie weight="fill" /> {feedAllLabel(toFeed)}
+                    <Button size="sm" variant="teal" onClick={() => wake(toFeed, { all: true, reduced })}>
+                      <Alarm weight="fill" /> {feedAllLabel(toFeed)}
                     </Button>
                   )}
                   <Button size="sm" variant="primary" onClick={() => g.nav("claim")}>+ Spell</Button>
@@ -169,20 +174,20 @@ export function BagScreen() {
                       type="button"
                       aria-pressed={filter === f}
                       onClick={() => setWordFilter(f)}
-                      className={`press min-h-8 shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-3 text-xs font-bold ${
-                        filter === f ? "bg-ink text-paper" : "bg-card text-ink/75"
+                      className={`press min-h-8 shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-3 text-xs font-medium ${
+                        filter === f ? "bg-ink text-paper" : "bg-card text-ink/70"
                       }`}
                     >
                       {WORD_FILTER_LABEL[f]} {f === "all" ? state.words.length : counts[f]}
                     </button>
                   ))}
                 </div>
-                <label className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-ink/60">
+                <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-ink/70">
                   Sort
                   <select
                     value={wordSort}
                     onChange={(e) => setWordSort(e.target.value as WordSort)}
-                    className="min-h-8 rounded-lg border-2 border-ink bg-card px-2 text-xs font-bold text-ink"
+                    className="min-h-8 rounded-lg border-2 border-ink bg-card px-2 text-xs font-medium text-ink"
                   >
                     {WORD_SORTS.map((s) => (
                       <option key={s} value={s}>
