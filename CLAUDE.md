@@ -131,7 +131,7 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   paper), `collabBack` (deepened until cream reads); `tests/collab-look.test.ts` sweeps the color
   cube. A back is drawn by three renderers (the game's CSS, the server's picture, the video's
   shader): a collab's ground is painted in the first two with the same gradient, INTO the server's
-  picture, and gets no live material. The stamp stands on a paper plate (it is any picture). The server's pictures get the stamp as bytes (`stampDataOf`), never by fetching the stamp
+  picture, and gets no live material. The stamp stands in a SEAL (`lib/cardArt/collabSeal`: one drawing for the game's CSS and the server's picture). The seal is the card's (a scalloped rim in the frame's ink, a disc of the card's paper); **the mark in it is the partner's picture AS SUPPLIED: only ever scaled, never tinted, blended, or drawn over** (a brand's own rules say so; `tests/collab-card.test.tsx` holds it). A change to the seal raises `CARD_LOOK`, and is drawn first at every width a card shows it with a full-color mark and a one-color one. The server's pictures get the stamp as bytes (`stampDataOf`), never by fetching the stamp
   route. **Every card picture's address names the look (`c`)**, as it names the stage: a reveal
   changes a card without changing the word, and a picture is kept a week. Never give a draft's
   word a different address or cache header (it would tell which words are in a draft).
@@ -339,8 +339,21 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   `.env.vapid.local` in the owner's checkout: never make a new pair, which orphans every subscribed
   browser.
   **Profile** (`sheets/ProfileSheet.tsx`, opened by the header picture; the balance pill keeps
-  "Your $WORD"): linked accounts (Farcaster, Coinbase verification, X once switched on), the free
-  daily letter, and the name and picture, which come ONLY from a linked account (`useProfile`'s
+  "Your $WORD"). **Grouped by the question a player brings** (decisions.md #68; starl3xx,
+  2026-11-28: "this is good to merge in-game"): You (picture, name, wallet, where the name comes
+  from, badges), Accounts (the free letters' line, then Farcaster, X, Coinbase), Wallets (the game
+  wallet first, ONE line of `gameWalletAdvice`, Link another wallet, Disconnect this wallet,
+  caretakers folded), Reminders ("How to reach me": this browser, email with how often under it,
+  Telegram, Farcaster; then "What to tell me"), and This device (sound, the picture stamp), in
+  `components/game/profile/` with one row shape (`parts.tsx`: `Section` with the anchor
+  `profile-<id>`, `Row`, `Quiet`, `Done`): parts are ruled apart, never boxed. A wide dialog in two
+  columns from lg. A link names a part with `focus` ("reminders", "wallets", "move"; More's two
+  "Set up in your profile" use "reminders"). **Move is offered only from a wallet that is not the
+  game wallet** (or while none is chosen): to empty the game wallet, choose another first. Keep
+  every key among the parts' rows distinct (three boxes once shared the wallet's address). "What
+  to tell me" keeps its name: every reminder email's footer sends players to it. Linked accounts
+  (Farcaster, Coinbase verification, X once switched on) give the free daily letter, and the name
+  and picture, which come ONLY from a linked account (`useProfile`'s
   `resolveIdentity`: the player's choice, else Farcaster, else X). Edits need a wallet session:
   `lib/profile/session.ts` (a SIWE challenge with an HMAC nonce, checked for contract wallets too,
   then a 30-day HMAC token in the `x-lexigotchi-session` header, never a cookie, because a host
@@ -395,7 +408,7 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   staker names its other wallets, which may feed, roll, and ascend its STAKED words (the caller pays;
   the free snack is the staker's profile's; commits name the staker; only the staker unstakes). Game words carry
   `care` (the connected wallet cares for the staker); word rolls and ascensions look up commits by the
-  staker; the Wallets card sets them per wallet (`readCaretakers`, `setCaretakerCalls`).
+  staker; the profile's Wallets part sets them per wallet (`readCaretakers`, `setCaretakerCalls`).
   **Free things, once per PROFILE** (`lib/db/freeClaims.ts`, table `free_claims`, migration 0013;
   starl3xx: "only one wallet per profile should get a free anything"): the free daily (kind "daily",
   per chain day) and the free pack (kind "pack", once) record the account and the key they sign
@@ -589,8 +602,8 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   $WORD page, whose swap is on Base mainnet, Base or the game's; the Market is the game's). Its Switch runs sendCalls' `ensureChain` (wagmi's `switchChain`
   never returns from a wallet that stays put); its Disconnect is wagmi's. RainbowKit's account
   modal, which held the only Disconnect, isn't offered on a network RainbowKit doesn't know, so
-  Rainbow's browser on Base had no way out (2026-11-25). Disconnect also sits in the profile
-  header and in Your $WORD. Known gap: RainbowKit asks for the switch during connect, and a wallet
+  Rainbow's browser on Base had no way out (2026-11-25). Disconnect also sits under the profile's
+  Wallets ("Disconnect this wallet") and in Your $WORD. Known gap: RainbowKit asks for the switch during connect, and a wallet
   that accepts it and stays put never finishes connecting (wagmi waits for a change event).
   `ConnectPanel.tsx` (the web front door: wallet required,
   via the RainbowKit modal or "Sign in with Coinbase Wallet" in `SignInWithCoinbaseWallet.tsx`, our own button for the Base Account connector under Coinbase's new name, decisions.md #13; Farcaster an optional
@@ -1119,7 +1132,7 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   0019 runs the bot answers that it couldn't save the report, and the tab says the migration is owed.
   **A player can link Telegram to their profile, and get reminders there** (`lib/telegramLink.ts`,
   `lib/db/telegramLinks.ts`, tables `telegram_links` + `telegram_link_codes`, migration 0020;
-  `components/game/TelegramCard.tsx` in the profile sheet). "Link Telegram" makes a single-use code
+  `components/game/TelegramRow.tsx`, a row of the profile's Reminders). "Link Telegram" makes a single-use code
   under the profile's session (`POST /api/profile/telegram`, 15 minutes) and shows "Open Telegram",
   its OWN tap (a browser opens another app only from the tap itself); the link is
   `t.me/<bot>?start=<code>`, and the bot's `/start <code>` links whoever presses Start. The code is
@@ -1440,8 +1453,12 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
 - One word = one NFT, `tokenId = keccak256(word)`, case **derived** from escrow (never stored).
 - **The claim fee follows the word's rarity** (decisions.md #60, the "gentle ladder"): the base
   (`Words.claimPrice`, a Common word's $0.50, moved by the price keeper) × the tier's multiplier
-  (`Words.tierMultiplierBps`: 1×, 2×, 3×, 5×, 8×, the tiers' earning weights; owner-set within 1×
-  to 20×). Derived, never typed: `CLAIM_MULTIPLE` / `CLAIM_MULTIPLE_BPS` (`lib/economy.ts`) feed
+  (`Words.tierMultiplierBps`: 1×, 2×, 3×, 5×, 8×; owner-set within 1× to 20×). **The claim ladder
+  is NOT the earning weights** (decisions.md #67): `TIERS[].claimMultiple` (1, 2, 3, 5, 8) and
+  `TIERS[].weight` (1, 1.25, 1.75, 2.5, 4, which the keeper applies off chain to the yield and the
+  bounty) are two fields, and a change to one never moves the other (`tests/claim-fee.test.ts` pins
+  both ladders; `tests/tier-weights-docs.test.ts` holds the player docs to the weights). Derived
+  from `claimMultiple`: `CLAIM_MULTIPLE` / `CLAIM_MULTIPLE_BPS` (`lib/economy.ts`) feed
   params (`claimMultiple`, `claimFeeUsd`), `config/economy.json` (`claimTierMultiplierBps`, which
   `Deploy.s.sol` reads), and the sim (`--claim-flat` reruns the old flat fee). **Each dictionary leaf
   is (word, tier)** (`lib/onchain/dictionaryTree`, format `"tiered"`, OZ types `["string","uint8"]`,

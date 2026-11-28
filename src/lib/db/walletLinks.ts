@@ -168,7 +168,7 @@ export async function withLinkLock<T>(fn: (db: DbOrTx) => Promise<T>): Promise<T
 
 // ── how a wallet joined (migration 0009) ─────────────────────────────────────────────────────
 
-/** The Farcaster links in an account (for the Wallets card). Never throws: before 0009, none. */
+/** The Farcaster links in an account (for the profile's Wallets part). Never throws: before 0009, none. */
 export async function farcasterWalletsOf(account: string): Promise<string[]> {
   try {
     const rows = await getDb()

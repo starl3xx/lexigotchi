@@ -122,7 +122,7 @@ function OnboardingHost() {
     setOnboarded(true);
     void markOnboardedServer(); // persist "onboarded" server-side (no-op outside a Farcaster client)
     // …except the one a `?link=` URL came for: a first visit from "Link another wallet" lands on
-    // the profile, where the Wallets card asks this wallet to sign.
+    // the profile, where its Wallets part asks this wallet to sign.
     const link = readPendingLink();
     if (link && !link.madeBy) openSheet({ kind: "profile" });
   }, [closeSheet, openSheet]);
@@ -236,7 +236,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
  */
 /**
  * `?link=<code>`: a "Link another wallet" link opened here (another device, or a Farcaster host). Keep
- * the code for the profile's Wallets card, which asks the connected wallet to sign it.
+ * the code for the profile's Wallets part, which asks the connected wallet to sign it.
  */
 function LinkCodeHost() {
   const { openSheet } = useGame();

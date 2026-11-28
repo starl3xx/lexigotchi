@@ -117,7 +117,7 @@ describe("stake weight (§5.5)", () => {
   it("multiplies tier weight by case multiplier", () => {
     expect(stakeWeight("Common", "lowercase")).toBe(1);
     expect(stakeWeight("Common", "UPPERCASE")).toBe(2);
-    expect(stakeWeight("Mythic", "UPPERCASE")).toBe(16); // 8 × 2 — the max single-word weight
-    expect(stakeWeight("Rare", "Mixed")).toBe(3); // Mixed earns at lowercase rate
+    expect(stakeWeight("Mythic", "UPPERCASE")).toBe(8); // 4 × 2 — the max single-word weight (decisions.md #67)
+    expect(stakeWeight("Rare", "Mixed")).toBe(1.75); // Mixed earns at lowercase rate
   });
 });

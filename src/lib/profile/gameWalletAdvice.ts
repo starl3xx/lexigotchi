@@ -146,7 +146,7 @@ export function hideNotice(raw: string | null, keys: readonly string[]): string 
   return JSON.stringify([...kept, ...adding].slice(-HIDDEN_NOTICES_MAX));
 }
 
-/** "7 letters, 3 words, 120 $WORD": what a wallet holds, for notices and the Wallets card. */
+/** "7 letters, 3 words, 120 $WORD": what a wallet holds, for notices and the profile's Wallets part. */
 export function holdingsText(h: WalletHoldings): string {
   const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
   const parts = [plural(h.letters, "letter", "letters"), plural(h.words + h.staked, "word", "words")];

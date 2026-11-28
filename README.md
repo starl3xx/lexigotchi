@@ -73,7 +73,8 @@ served at `/.well-known/farcaster.json`.
 3. **Claim** a word by escrowing the 5 letters that spell it, in any mix of lowercase and UPPERCASE →
    one ERC-721 per word (`tokenId = keccak256(word)`); case is derived from the escrow. The claim fee
    follows the word's rarity, from $0.50 for a Common word to $4.00 for a Mythic one (the tier's
-   earning weight × the base; decisions.md #60).
+   claim multiple, 1× to 8×, × the base; decisions.md #60). The multiples are their own ladder, not
+   the earning weights (decisions.md #67).
 4. **Stake & Wake** — UPPERCASE words draw yield; any staked, awake word is in the running for the
    jackpot. Wake them every day or they fall asleep (the code and the contracts still say feed,
    snack, and hungry: decisions.md #63).

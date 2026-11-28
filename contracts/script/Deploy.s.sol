@@ -230,8 +230,9 @@ contract Deploy is Script {
         for (uint256 i = 0; i < 26; i++) {
             cap[i] = uint32(caps[i]);
         }
-        // Each tier's claim fee as basis points of the base, derived from the tiers' earning weights
-        // (lib/economy.ts TIERS; decisions.md #60). Words refuses any outside 1x..20x.
+        // Each tier's claim fee as basis points of the base, from the tiers' claim multiples
+        // (lib/economy.ts TIERS[].claimMultiple; decisions.md #60), never the earning weights
+        // (decisions.md #67). Words refuses any outside 1x..20x.
         uint256[] memory tierBps = vm.parseJsonUintArray(json, ".claimTierMultiplierBps");
         require(tierBps.length == 5, "economy.json: expected 5 tiers");
         for (uint256 t = 0; t < 5; t++) {
