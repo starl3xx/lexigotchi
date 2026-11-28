@@ -4500,6 +4500,32 @@ setter. All small, riding existing suite patterns.
       the encoder and that the file is whole.
     - `tests/link-titles.test.ts` holds 1A and 2A.
 
+75. **The stock faces' medallion comes down 38 units: the air above it is the frame's width.**
+    (starl3xx, 2026-11-28: "the half-circle in the background, the sunburst thing, is too close to
+    the top edge. It needs to come down slightly so that it feels more balanced.") Shown two
+    amounts on a review page, he chose the larger for both faces ("E1-B and E2-B for sure").
+    - **What changed.** The round engraving behind the word on Stock (light) and Stock (dark) (the
+      sunburst, the two woven rings, the beads, the two ruled circles) has its centre at 334,
+      where it was 296. It is moved, never made smaller. Both faces draw it from `stockPlan`
+      (`lib/cardArt/scenes.ts`), so one number moves both, and each face's glow behind it comes
+      down the same 38 units (it is placed as a share of the wall: 0.42 to 0.53, and 0.44 to
+      0.55). A collab word's stock card is the same drawing and moves with them. Nothing else
+      about the two faces changed: the floor, the word's place, the wash, and the light the dark
+      face stands the word in are as they were.
+    - **The rule.** The air above the medallion's outer ring equals the frame's width. The ring
+      (250 units) tops out at 84, which is 42 units under the window's top edge, and the window
+      starts 42 units in from the card's edge. Before, the ring stood 4 units under that edge.
+      `tests/scenes.test.tsx` holds it on both faces, in every rarity.
+    - **`CARD_LOOK` is 18.** The front's picture changes for every word on a stock face, so every
+      card picture gets a new address. The earnings picture's address already carries
+      `CARD_LOOK`; its own number stays, and so does the game's link picture's
+      (`SITE_CARD_LOOK`: that picture is the lockup alone).
+    - **Seen and not seen.** Seen: the server's picture of a front on both faces (the ring's top
+      measured at 84 units in each), and the practice game's Today at 390 px in Chromium on both
+      faces, where the medallion sits in the same place as in the picture. The docs' Today, Bag,
+      and share screenshots are remade. Not seen: WebKit, a real phone, a share video (it is
+      made of the server's pictures), and a collab word's card.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

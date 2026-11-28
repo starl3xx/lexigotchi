@@ -264,6 +264,21 @@ describe("the dark stock face (decisions.md #57)", () => {
     }
   });
 
+  // starl3xx, 2026-11-28, of the medallion four units under the window's top edge: "too close to
+  // the top edge. It needs to come down slightly so that it feels more balanced" (decisions.md #75).
+  it("leaves the frame's width of air above the medallion's outer ring, on both stock faces", () => {
+    for (const scene of ["stock", "darkstock"] as const) {
+      for (const tier of TIERS) {
+        const rings = [...cardArt(scene, tier).matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" fill="none"/g)].map((m) => m.slice(1).map(Number));
+        expect(rings.length, `${scene}, ${tier}`).toBe(2); // the medallion's two ruled circles
+        const [cx, cy, r] = rings.sort((a, b) => b[2] - a[2])[0]; // the outer one
+        expect(cx, `${scene}, ${tier}`).toBe(CARD_W / 2);
+        expect(cy - r - WINDOW.y, `${scene}, ${tier}`).toBe(WINDOW.y); // the air above it is the frame's width
+        expect(r, `${scene}, ${tier}`).toBe(250); // it was moved, never made smaller
+      }
+    }
+  });
+
   it("prints every rarity on the same pewter plate: grey first, the rarity as an overtone only", () => {
     for (const tier of TIERS) {
       const art = cardArt("darkstock", tier);
