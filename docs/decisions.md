@@ -3960,6 +3960,47 @@ setter. All small, riding existing suite patterns.
         (measured, not only read from the code). The docs' screenshots are made again.
         **Not seen:** the profile's sheets beyond the docs' picture, the wallets card, the
         Shop, and a real phone.
+    - **Part 5, the game draws its own tick box, radio button, and switch (6C).** (starl3xx,
+      2026-11-28: "also implement 6C".) They were the browser's own, 16 px and tinted teal. Teal
+      means grow and care, the written rule gives switches to ink, and they were the one thing
+      in the game the browser drew. Now they are ink and paper, and ink is "on", as on the
+      game's tabs and filters (`components/game/controls.tsx`, `.ctl-*` in globals.css).
+      - **The drawing is the audit's own CSS:** a 20 px box and a 20 px dot with a 2.5 px ink
+        border and a 2 px block shadow, a paper tick in an ink box, an ink dot that grows in
+        120 ms, and a 42 x 24 px switch whose knob slides 18 px in 160 ms and turns paper when
+        the track fills with ink. Two changes of mine: focus is the game's one ring (candy at
+        its deep shade, as every control has), where the page's demo used plain candy; and a
+        disabled control is neutral (faint ink, no shadow), as a disabled button is.
+      - **Which one** (the rule the page gave): a switch for one setting that takes effect at
+        once; a tick box for a list where several may be chosen; a radio button for one of a
+        few. The Segmented control stays for views and filters.
+      - **Where:** "What to tell me" (tick boxes) and how often by email (radio buttons);
+        "Email me reminders" and "Show my picture on my cards" (switches); Sound, in More, in
+        the profile, and under an envelope (switches: they were a "Turn sound on" button and
+        an underlined "Sound is on"; the docs already called the small one a switch); the Move
+        panel's wallet to move to (radio buttons) and "Also move my $WORD" (a tick box: it
+        waits for Move). The docs say "turn off" for the two switches.
+      - **My readings, to say plainly:** the page drew Sound as a switch but showed no
+        envelope; I made the small one under the envelope a switch too, labelled "Sound".
+        Browser reminders stay a button: turning them on asks the browser's permission and
+        can fail, so it is not a setting that takes effect at once.
+      - **Each control is still its input,** laid over the drawing and invisible, so a label,
+        a tap, the keyboard, and a screen reader find a checkbox, a radio, or a switch (the
+        switch is `role="switch"`). `tests/own-controls.test.tsx` holds that no player-facing
+        file draws the browser's own or tints one, that each control works from its label,
+        and the drawing's rules.
+      - **Found by looking with motion reduced:** the first reduced-motion rule named
+        `.ctl-mark::after`, which loses to `.ctl-switch .ctl-mark::after`, so the knob still
+        slid. It names each control now, and the test checks that.
+      - **Found by Bugbot:** one rule painted every disabled control that was on in faint ink,
+        the knob and the dot too, so a disabled switch that was on had a dark knob on a dark
+        track and a disabled radio filled its whole ring. Now the mark on top stays the
+        opposite of what it sits on (a paper knob; a faint dot in a clear ring), and the test
+        holds it. A control is disabled for a moment while a change saves, so players see it.
+      - **Seen** in the profile at 390 px, drawn from the real components with made-up state
+        (the Move panel open, email, Telegram, and every reminder), before and after side by
+        side, with motion on and reduced. **Not seen:** the running game, a phone, Safari, a
+        disabled control on screen, and the operator console, which keeps the browser's own.
 67. **Gentler earning weights: 1 / 1.25 / 1.75 / 2.5 / 4. The claim ladder stays 1× to 8×, and
     the two are separate numbers now.** (starl3xx, 2026-11-28: change the tier earning weights
     from 1 / 2 / 3 / 5 / 8 to 1 / 1.25 / 1.75 / 2.5 / 4, Common to Mythic, and "Keep the
