@@ -1269,7 +1269,11 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   Deps are gitignored — run `npm run contracts:setup`. Trust seams (signer/keeper) documented in
   `contracts/README.md`. Full mechanics reference: `GAME_DOCUMENTATION.md`; player docs: `docs-site/`.
 - `src/app/admin/` + `src/components/admin/` → the **operator console** (`/admin`), modeled on the
-  Griddle admin UI in Lexigotchi's design language. Shell: `AdminConsole.tsx` (sectioned tabs) gated by
+  Griddle admin UI in Lexigotchi's design language. **Every time the console shows is on the
+  DEVICE's own clock, with the zone's name (`components/admin/time`: `when`, `dayOf`, `clockOf`,
+  `UtcClock`, `localized`; decisions.md #72).** Never format a time in a tab, never print UTC there,
+  and never write a zone in the code; `tests/admin-time.test.tsx` scans for it. The game's DAY stays
+  UTC, and so does whatever leaves the console (a `cast` command, the Safe JSON). Shell: `AdminConsole.tsx` (sectioned tabs) gated by
   `AdminGate.tsx`. Lib in `src/lib/admin/`: `metrics.ts` (memoized `runSim` → Pulse/Economy API payloads,
   served by `src/app/api/admin/{pulse,economy}`), `contracts.ts` (the typed operator surface — every
   owner/keeper fn + ctor, drives Parameters/Keeper/Access/Launch), `tx.ts` (`TxIntent` → `cast` cmd +

@@ -16,6 +16,7 @@ import { useDeployments } from "../useDeployments";
 import { AdminCard, Banner, ErrorState, KeyVal, MetricCard, SectionLabel, Spinner, useFetch } from "../ui";
 import { OperationForm } from "../TxPlan";
 import { Coins, CurrencyDollar, Info, Storefront, Warning } from "../icons";
+import { when, zoneName } from "../time";
 import { NETWORK } from "@/lib/onchain/network";
 
 interface ShopPayload {
@@ -57,7 +58,8 @@ const usdc = (units: string | undefined, testnet: boolean) =>
   units === undefined ? "–" : `${testnet ? "" : "$"}${fmtUsdc(BigInt(units))}${testnet ? " test USDC" : ""}`;
 const wordWhole = (wei: string | undefined) =>
   wei === undefined ? "–" : Number(BigInt(wei) / 10n ** 18n).toLocaleString("en-US");
-const when = (sec: number) => (sec === 0 ? "–" : new Date(sec * 1000).toISOString().slice(0, 16).replace("T", " "));
+/** A chain time (seconds) on the device's clock, with its zone (../time); "–" for none. */
+const whenSec = (sec: number) => (sec === 0 ? "–" : when(sec * 1000));
 
 export function ShopTab() {
   const d = useDeployments();
@@ -111,7 +113,7 @@ export function ShopTab() {
           {data.pendingRoute && (
             <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
               A route change is pending: adapter {shortAddr(data.pendingRoute.adapter)}, peg {shortAddr(data.pendingRoute.pegSource)} at{" "}
-              {fmtUsdc(BigInt(data.pendingRoute.pegPackUsdc))} USDC a pack. It can be accepted from {when(data.pendingRoute.readyAt)} UTC.
+              {fmtUsdc(BigInt(data.pendingRoute.pegPackUsdc))} USDC a pack. It can be accepted from {whenSec(data.pendingRoute.readyAt)}.
             </Banner>
           )}
 
@@ -144,7 +146,7 @@ export function ShopTab() {
                       <th className="py-1 pr-3">Price</th>
                       <th className="py-1 pr-3">Sold</th>
                       <th className="py-1 pr-3">Revenue</th>
-                      <th className="py-1 pr-3">Window (UTC)</th>
+                      <th className="py-1 pr-3">Window ({zoneName()})</th>
                       <th className="py-1">On sale</th>
                     </tr>
                   </thead>
@@ -160,7 +162,7 @@ export function ShopTab() {
                         </td>
                         <td className="py-1 pr-3">{usdc(it.revenueUsdc, testnet)}</td>
                         <td className="py-1 pr-3">
-                          {when(it.start)} → {it.end ? when(it.end) : "open"}
+                          {whenSec(it.start)} → {it.end ? whenSec(it.end) : "open"}
                         </td>
                         <td className="py-1">{it.active ? "yes" : "no"}</td>
                       </tr>
