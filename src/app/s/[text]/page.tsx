@@ -8,7 +8,7 @@ import { WordStripLive } from "@/components/WordStrip";
 import { tierWith } from "@/lib/rarity";
 import { collabSoon } from "@/lib/raritySoon";
 import { isWord } from "@/lib/dictionary";
-import { parseLinkStage, parseShowcase, showcaseCardUrl, showcaseText, showcaseUrl } from "@/lib/showcase";
+import { parseLinkStage, parseShowcase, showcaseCardUrl, showcaseText, showcaseTitle, showcaseUrl } from "@/lib/showcase";
 import { cardLevelSoon } from "@/lib/onchain/cardLevel";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import type { Gild } from "@/components/game/TileCharacter";
@@ -31,7 +31,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!tiles) return {};
   const scene = parseLinkScene((await searchParams).scene);
   const text = showcaseText(tiles);
-  const title = `${text} · a Lexigotchi showcase`;
+  const title = showcaseTitle(text, isWord(tiles.map((t) => t.char).join("")));
   const description = "Lexigotchi is a word-pet game on Base. Collect letters, raise them, and spell words only you can own.";
   // The pictures' addresses name the word's stage (read from the chain, never from this link), so a
   // word shared again after an ascension gets pictures at new addresses (lib/showcase, stageQuery).

@@ -60,7 +60,7 @@ const serifBold = readFileSync(join(process.cwd(), CARD_SERIF_FILE));
 
 export async function GET(req: Request, { params }: { params: Promise<{ text: string }> }) {
   const tiles = parseShowcase((await params).text);
-  if (!tiles) return new Response("Not a showcase", { status: 404 });
+  if (!tiles) return new Response("No such card", { status: 404 });
 
   const url = new URL(req.url);
   const face = url.searchParams.get("face") === "1";

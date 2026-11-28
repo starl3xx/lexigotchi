@@ -51,6 +51,18 @@ export function showcaseText(tiles: readonly ShowcaseTile[]): string {
   return tiles.map((t) => (t.upper ? t.char.toUpperCase() : t.char.toLowerCase())).join("");
 }
 
+/**
+ * The title of a word's link, as an app shows it under the link: "CRANE · a word on Lexigotchi".
+ * True of every dictionary word, held or not, in whatever case the link names. A house card
+ * (HEYOO) is no word of the dictionary, so its title is its letters and the game's name.
+ *
+ * It said "· a Lexigotchi showcase" until 2026-11-28: the Showcase screen folded into the word
+ * cards (decisions.md #25), and the owner chose this wording from the share picture audit (1A).
+ */
+export function showcaseTitle(text: string, isDictionaryWord: boolean): string {
+  return isDictionaryWord ? `${text} · a word on Lexigotchi` : `${text} · Lexigotchi`;
+}
+
 /** A word's path text from its letters and their case: CRANE with C, R, A raised is "CRAne". */
 export function showcaseWordText(word: string, upper: readonly boolean[]): string {
   return [...word].map((c, i) => (upper[i] ? c.toUpperCase() : c.toLowerCase())).join("");
