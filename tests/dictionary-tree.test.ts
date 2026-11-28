@@ -6,10 +6,13 @@ import economy from "../contracts/config/economy.json";
 
 /**
  * The word-only root (leaves of the word alone): what a Words from before the claim fee by rarity
- * verifies (decisions.md #60; Base Sepolia's until the held redeploy). Pinned, because the committed
- * config now holds the tiered root: this one must never move while that contract is live.
+ * verifies (decisions.md #60; Base Sepolia's until the redeploy of 2026-12-01). Pinned, because the
+ * committed config now holds the tiered root: it must never move while such a contract is live.
+ * The 2026-11-28 re-vendor (LHAW #338, decisions.md #75) moved it from 0xdd0d…862f, the root the
+ * Sepolia Words of 2026-11-25 holds. That is why that PR merges only in the window between the
+ * redeploy day's 00:05 UTC keeper run and the deploy itself, which replaces that Words with a tiered one.
  */
-const WORD_ONLY_ROOT = "0xdd0d993a450a363898fd08b9e590248c3a40d2bcf8b1c3743eb34f54973b862f";
+const WORD_ONLY_ROOT = "0x020a3da53a59c522e3209cab2f5057176f7919876892d0c8d1ae8d19ac05defe";
 
 /**
  * The tree is rebuilt in memory rather than read from contracts/config/dictionary-tree.json, because

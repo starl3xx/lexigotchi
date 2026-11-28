@@ -12,6 +12,7 @@
  */
 import baseMainnet from "../../../config/deployments.json";
 import baseSepolia from "../../../config/deployments.base-sepolia.json";
+import { parseAnswerPool, type AnswerPoolVersion } from "../answerPoolVersion";
 import { NETWORK } from "./network";
 
 export type ContractKey =
@@ -50,6 +51,13 @@ type Registry = {
    * leaves, a flat `claimPrice`, the three-argument `claim`).
    */
   claimTiers?: boolean;
+  /**
+   * Which frozen answer pool this network's AnswerChain was committed from (decisions.md #78): "v1"
+   * for the Sepolia chain of 2026-11-25, "v2" for every chain since. A fact about the deployment,
+   * written with the addresses by the PR that records a redeploy. Required, never defaulted: the
+   * keeper derives the schedule from it, and a wrong pool can only fail the onchain check.
+   */
+  answerPool?: string;
   /** The Shop beside the suite (decisions.md #22): never part of isSuiteDeployed. */
   shop?: { shop: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
 };
@@ -160,6 +168,11 @@ export function wordsHaveClaimTiers(): boolean {
 }
 
 /** True when the whole suite resolves — the gate for showing real on-chain UI at all. */
+/** The answer pool this network's AnswerChain commits to (`answerPool` in the registry). Throws when it is missing. */
+export function registryAnswerPool(): AnswerPoolVersion {
+  return parseAnswerPool(REGISTRY.answerPool);
+}
+
 export function isSuiteDeployed(): boolean {
   return (Object.keys(REGISTRY.contracts) as ContractKey[]).every((k) => !!REGISTRY.contracts[k]);
 }

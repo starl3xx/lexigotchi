@@ -90,7 +90,7 @@ export function collabLine(partner: string, short = false, of = 5): string {
   return `${name} · 1 of ${of}`;
 }
 
-/** How many words share its tier: "one of 46 Mythic words". */
+/** How many words share its tier: "one of 50 Mythic words". */
 export function tierCount(tier: Tier, counts: Readonly<Record<Tier, number>> = TIER_COUNTS): number {
   return counts[tier];
 }

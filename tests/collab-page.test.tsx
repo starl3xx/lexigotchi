@@ -102,12 +102,12 @@ describe("the illustration stays an illustration", () => {
   });
 
   it("counts the set's five on the back: draw the back again if this number moves", () => {
-    // The back's picture says "One of 189 Legendary words": the game's own count with this set's
+    // The back's picture says "One of 205 Legendary words" (189 until the 2026-11-28 re-vendor, redrawn then): the game's own count with this set's
     // five raised into it (lib/rarity tierCountsWith does the same for a real set).
     const rank = (t: string) => TIERS.findIndex((x) => x.name === t);
     const below = MOCK.words.filter((w) => rank(wordTier(w)) < rank(COLLAB_TIER)).length;
     expect(below).toBe(COLLAB_WORDS);
-    expect(TIER_COUNTS[COLLAB_TIER] + below).toBe(189);
+    expect(TIER_COUNTS[COLLAB_TIER] + below).toBe(205);
   });
 
   it("says so first, beside the cards, and in every picture's own description", () => {

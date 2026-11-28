@@ -49,7 +49,8 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   committed with `AnswerChain.setHead` at block 63,341,138, before any reveal, and re-committed at the
   full pool's 4,584 days at block 63,523,610, still before any reveal, so `ANSWER_CHAIN_DAYS=4584`; the seed is in the
   gitignored `contracts/answer-chain.sepolia-seed.secret.json`, so a local `--resolve` needs
-  `ANSWER_CHAIN_SEED` from it). The rehearsal schedule FILE no longer matches the Sepolia chain, and
+  `ANSWER_CHAIN_SEED` from it). That chain commits to answer pool **v1**; the reset of 2026-12-01
+  brings a v2 chain, 4,379 days (`docs/next-redeploy.md`). The rehearsal schedule FILE no longer matches the Sepolia chain, and
   the keeper refuses it.
   **`repeg`** is the price keeper (`src/lib/keeper/repeg.ts`, its own key `PRICE_KEEPER_PRIVATE_KEY`):
   moves each onchain price toward its USD target at the live GeckoTerminal price when it drifts
@@ -76,16 +77,20 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   Output is SECRET + irreplaceable (gitignored `*.secret.json`) — back it up offline; the keeper reads it daily.
   **Mainnet uses `--new-seed`**: the whole schedule re-derives from one 64-hex secret
   (`src/lib/answerChain.ts`), which the hosted keeper holds as `ANSWER_CHAIN_SEED` (+
-  `ANSWER_CHAIN_DAYS`). **Every list covers the whole frozen pool by default** (`FULL_SCHEDULE_DAYS`
-  = 4,584, about 12.5 years): each word is drawn exactly once, so a drawn word is never drawn again
+  `ANSWER_CHAIN_DAYS`). **The pool is versioned, and a chain names its own** (decisions.md #78):
+  `--pool` (default v2, the 4,379-word pool of every new chain) picks it, the file records it, and
+  the network's registry says it (`answerPool` in `config/deployments*.json`), which is what the
+  keeper derives from. v1, the frozen 4,584-word list, stays for the chain that commits to it and is
+  never edited. **Every list covers the whole frozen pool by default** (`fullScheduleDays(pool)`:
+  4,379 for v2, about 12 years): each word is drawn exactly once, so a drawn word is never drawn again
   (starl3xx, 2026-11-25). A shorter list would run out and need a new chain, which could repeat an old
   answer. The same seed lengthened keeps its first days' answers (a partial shuffle), which is how
   Sepolia went from 730 to the full pool before its first reveal. **The contract enforces it too**
   (mainnet's AnswerChain; Sepolia's predates it): `wasRevealed` remembers every revealed word, and
   `reveal` reverts `AlreadyRevealed` on a repeat, so a list rotated in after exhaustion must leave
   out every revealed word or the jackpot stalls at the repeat (decisions.md #20). The keeper checks each derived link against the onchain `currentCommit`
-  before revealing (`src/lib/keeper/answerSchedule.ts`), so a wrong seed or a re-vendored dictionary
-  stops the run. The seed is printed nowhere; it is in the file's `seed` field.
+  before revealing (`src/lib/keeper/answerSchedule.ts`), so a wrong seed, day count, or pool stops
+  the run. The seed is printed nowhere; it is in the file's `seed` field.
 - `npm run db:generate` (schema → `drizzle/` migration) → `npm run db:migrate` (apply to Neon). Needs `DATABASE_URL*` in `.env.local`.
   Pull main first: a stale checkout stops at its own last migration. Jake runs production migrations.
   **A new migration must be dated after the last one** (its `when` in `drizzle/meta/_journal.json`):
@@ -110,14 +115,25 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
 
 - `data/guess_words_clean.ts` — vendored dictionary (source of truth). Do not edit; if it
   updates upstream, re-vendor and re-run tests.
-- `src/lib/dictionary.ts` → canonical **4,584** deduped words (Let's Have A Word's list, re-vendored
-  2026-11-21). A re-vendor moves the derived economy (`npm test` pins every number), the Merkle root
-  (`npm run derive:contracts`), and, after a deploy, needs the owner's `Words.setDictionaryRoot`.
-  The jackpot schedule does NOT move: it shuffles the frozen `src/lib/answerPool.ts`.
+- `src/lib/dictionary.ts` → canonical **4,379** deduped words (Let's Have A Word's list, re-vendored
+  2026-11-28 after its round-41 cleanup: 509 out, 304 in, decisions.md #75). A re-vendor moves the
+  derived economy (`npm test` pins every number, and the tiers: list every word whose tier moves in
+  the PR), the Merkle root (`npm run derive:contracts`), and, after a deploy, needs the owner's
+  `Words.setDictionaryRoot`. It does not move an existing jackpot chain, which shuffles its own
+  frozen pool (`src/lib/answerPool.ts`), but a pool that has lost words is replaced for NEW chains
+  by a new version (V2 after the cleanup, #78). **A re-vendor PR merges only in a redeploy's window**
+  (after that day's 00:05 UTC keeper run, before the deploy) while a deployed Words holds the old
+  root: before then it refuses claims (`dictionary_mismatch`) and moves the old suite's weights.
 - `src/lib/economy.ts` → letter slots/odds/caps + rarity tiers. **Derived, never hardcoded.**
-  Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 68,760; Sepolia's
-  deployed Letters keeps 2.5× → 57,294 until a redeploy); tiers = `floor` percentile cuts + alphabetical
-  tiebreak. Tested against the spec.
+  Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 65,685; Sepolia's
+  deployed Letters keeps 2.5× → 57,294 until a redeploy); tiers rank by score with an alphabetical
+  tiebreak: Common the least rare `floor(N × 0.5)`, Uncommon to `floor(N × 0.8)`, **the 50 rarest
+  Mythic and the next 200 Legendary** (`MYTHIC_COUNT`, `LEGENDARY_COUNT`, decisions.md #76), Rare
+  between. **`wordTier` is the one function every consumer asks** (tree and proofs, claim fee,
+  keeper weights, cards, docs, admin; `tierWith` adds the collab layer). **Mainnet freezes its
+  tiers at its deploy** (#77: `npm run tiers:freeze -- --network base`, then derive:contracts):
+  `src/lib/tierTables/` holds the frozen table, and from then on a frozen word never changes tier
+  and a new word takes its tier from the table's thresholds. None is frozen yet. Tested against the spec.
 - **Collab sets** (decisions.md #53, built in parts; part 1 is the data): a set is `standard` or
   `collab` (a partner's name and link, two colors, a stamp; exactly five words). A collab's look is
   its identity: a draft's to edit, locked at the reveal (`rules.ts` `IDENTITY_KEYS`,

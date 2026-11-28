@@ -5,13 +5,14 @@
  *
  * The vendored file assembles `WORDS` as
  *   [...CORE_COMMON, ...BIG_PLACES, ...COMMON_NAMES, ...MORPHOLOGICAL, ...SLANG_ALLOWLIST,
- *    ...ROUND_36_ADDITIONS]
+ *    ...ROUND_36_ADDITIONS, ...ROUND_41_ADDITIONS]
  *     .filter(w => !BANNED_GUESSES.includes(w))
  *     .sort()
- * which evaluates to exactly 4,584 unique entries — the categories do not actually
- * overlap, so the `.filter().sort()` already yields a duplicate-free list: 4,584 eligible
- * words / 22,920 letter slots. (The original spec was written for 4,438 words; Let's Have A Word
- * added 146 in round 36, and this copy was re-vendored on 2026-11-21. Additions only.)
+ * which evaluates to exactly 4,379 unique entries — the categories do not actually
+ * overlap, so the `.filter().sort()` already yields a duplicate-free list: 4,379 eligible
+ * words / 21,895 letter slots. (The original spec was written for 4,438 words; Let's Have A Word
+ * added 146 in round 36 (re-vendored 2026-11-21: 4,584), then its round-41 cleanup removed 509 and
+ * added 304, 11 of them slang (re-vendored 2026-11-28, decisions.md #75).)
  *
  * We still pass the list through a `Set` defensively (so a future category edit that
  * introduces an overlap can never silently inflate the claimable set), then assert the
@@ -26,6 +27,7 @@ import {
   MORPHOLOGICAL,
   SLANG_ALLOWLIST,
   ROUND_36_ADDITIONS,
+  ROUND_41_ADDITIONS,
 } from "../../data/guess_words_clean";
 
 /** The raw assembled list straight from the vendored file (filtered, sorted, NOT deduped). */
@@ -48,7 +50,7 @@ export function isWord(word: string): boolean {
   return WORD_SET.has(word.toUpperCase());
 }
 
-/** The 16 banned guesses removed from the canonical set (slurs / inappropriate). */
+/** The 82 banned guesses removed from the canonical set (slurs, crude, offensive, or sensitive terms). */
 export const BANNED: readonly string[] = Object.freeze([...BANNED_GUESSES]);
 
 /** Category provenance, exposed for diagnostics / the Dictionary screen's "where did this word come from" UI. */
@@ -59,4 +61,5 @@ export const CATEGORIES = Object.freeze({
   MORPHOLOGICAL,
   SLANG_ALLOWLIST,
   ROUND_36_ADDITIONS,
+  ROUND_41_ADDITIONS,
 });

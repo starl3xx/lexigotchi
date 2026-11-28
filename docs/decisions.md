@@ -360,7 +360,8 @@ setter. All small, riding existing suite patterns.
 20. **A jackpot word is drawn at most once, ever** (starl3xx, 2026-11-25: "drawn words should be
     guaranteed not to be drawn again"). Two layers:
     - **The list covers the whole pool.** A seeded answer list defaults to every word in the frozen
-      pool, once (`FULL_SCHEDULE_DAYS` = 4,584 days, about 12.5 years). The old 730-day default (the
+      pool, once (`FULL_SCHEDULE_DAYS` = 4,584 days, about 12.5 years; 4,379 for the v2 pool of
+      every chain since #78). The old 730-day default (the
       generator's, from #47) would have run out after two years, and the next list could repeat old
       answers. Sepolia's list was re-committed at full length before its first reveal (block
       63,523,610); the same seed kept its first 730 answers.
@@ -4479,6 +4480,78 @@ setter. All small, riding existing suite patterns.
     - 3B (one picture in the game's look for every docs page) and 6A (a `/favicon.ico`) are
       their own pull requests.
     - `tests/link-titles.test.ts` holds 1A and 2A.
+
+75. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
+    2026-11-28: "Re-vendor data/guess_words_clean.ts from Let's Have A Word now that the dictionary
+    cleanup has merged there".) LHAW #338 removed 509 words from round 41 on (66 crude, offensive,
+    or sensitive terms, now in `BANNED_GUESSES`, 16 → 82; 443 fragments, foreign words, names,
+    brands, and obscure terms) and added 304 (293 `ROUND_41_ADDITIONS` and 11 slang words). That PR
+    lists every word. The file is copied, never edited (byte-identical to LHAW at 54c06a2).
+    - **What moved:** 21,895 letter slots (was 22,920); a supply of 65,685 at 3.0× (was 68,760); the
+      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #76's.
+      129 existing words changed tier, five Mythics left with the cleanup (BURQA, QUINN, RAQQA,
+      ZHONG, ZYNGA), and eleven dropped to Legendary:
+      - **Mythic → Legendary** (11): BUGGY, FJORD, FLUFF, GIZMO, JERKY, JUDGE, JUMPS, JUNKS, KLUTZ, PUFFY, UNBOX
+      - **Rare → Legendary** (8): BUNCH, CHICK, DUCHY, FIGHT, FUNNY, KNICK, PRIVY, THUMB
+      - **Legendary → Rare** (10): AXIOM, BUDDY, FROZE, GAZED, HELIX, JITSU, LUCKY, SIXTY, WIDOW, YEEZY
+      - **Uncommon → Rare** (9): ADVIL, DITCH, HATCH, HOVEL, MATCH, THANK, VALID, VICAR, VOCAL
+      - **Rare → Uncommon** (39): ABBEY, APPLY, BADLY, BALDY, BAYOU, BEBOP, BEEFY, BELCH, BENDY, BLUNT, CUBED, CURLY, DAWGS, DULLY, FEMUR, FOOTY, FORGO, FORTY, FUNDS, GOLLY, HILLY, LOVEY, LURCH, MOWED, MYTHS, PENGU, PERKY, POKEY, PROWL, RELAX, SAGGY, SMURF, SWAMP, THYME, TWERK, UNFED, WAGED, WIPED, WORRY
+      - **Common → Uncommon** (12): CAVES, CHAAT, CIRCA, HARAM, HEATH, HONOR, INNIT, MACRO, OINKS, PRION, RINKS, ROVER
+      - **Uncommon → Common** (40): ALOOF, BUSED, CLIPS, DEITY, DELHI, DIRGE, DITSY, DOPED, DRAWS, ELEGY, FARCE, FATED, FRESH, GOLDS, KILLS, LOBED, LODGE, LOUSY, MEALY, MERRY, NUKES, OGLED, OUTDO, OWLET, PRUNE, PULLS, RIDGE, SCARF, SKILL, SPURN, STOMP, SURLY, SWAYS, TEMPO, TOWEL, WADER, WARDS, WEEKS, WELDS, YIELD
+    - **When it can merge:** in the window on the redeploy day of 2026-12-01, after the 00:05 UTC
+      keeper run and before the deploy. Earlier, the Sepolia Words of 2026-11-25 would refuse every
+      claim (its root is the old dictionary's: `dictionary_mismatch`), and the old suite's last
+      yield and bounty would be weighed by the new tiers. The new suite deploys with this root.
+    - **No set or collab word is among the removed words.**
+
+76. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
+    tier was a percentile cut (50 / 30 / 15 / 4 / 1). Now Common is still the least rare
+    `floor(N × 0.5)` and Uncommon runs to `floor(N × 0.8)`, but Mythic is exactly the 50 rarest words,
+    Legendary exactly the next 200, and Rare everything between. The score and the alphabetical
+    tiebreak are unchanged, and so are the claim ladder (1/2/3/5/8×) and the earning weights
+    (1/1.25/1.75/2.5/4). `MYTHIC_COUNT` and `LEGENDARY_COUNT` sit next to `TIERS` in
+    `src/lib/economy.ts`. For 4,379 words: 2,189 / 1,314 / 626 / 200 / 50 (percentile cuts would
+    have given 2,189 / 1,314 / 657 / 175 / 44).
+    - **Why:** round numbers for the messaging ("50 Mythic words"), and the top of the ladder no
+      longer drifts with every dictionary change: a percentile cut moved the Mythic count on each
+      re-vendor (45, 46, 44).
+
+77. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
+    "After mainnet it would silently change the rarity, claim price and yield of cards people already
+    own.") A word's tier is in its claim proof (the (word, tier) leaf), its claim fee, and its
+    earnings, and derived tiers re-sort on every re-vendor (this one moved 129 words). So:
+    - **`npm run tiers:freeze -- --network base`** writes `src/lib/tierTables/base.v1.ts`
+      (`TIER_TABLE_V1`, never edited, versioned like the answer pool) and registers it: every word
+      with its tier, each tier's lowest score (the thresholds), the letter frequencies those scores
+      were taken with, and the dictionary's sha256.
+    - **With a frozen table, `wordTier` answers from it** for every word in it. A word added later
+      is scored with the TABLE's letter frequencies (never the live ones, which a later re-vendor
+      moves) and takes the tier its score reaches; it never moves a frozen word. The Mythic and
+      Legendary counts may then drift above 50 and 200. That is expected.
+    - **Every consumer goes through `wordTier`:** the dictionary tree and proofs, the claim fee,
+      the keeper's yield and bounty weights, cards, the docs counts, and the admin
+      (`tests/tier-freeze-consumers.test.ts` switches a table on and checks each). A collab word
+      stays Legendary through `tierWith`, frozen or not.
+    - **Nothing is frozen in this PR.** Base Sepolia derives its tiers. The mainnet steps: run the
+      freeze, commit the table, build the dictionary root from it (`npm run derive:contracts`, then
+      the reserve root if sets hold words back), then deploy.
+
+78. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
+    (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
+    can own, including banned slurs revealed publicly as the day's word. And none of the 304 new
+    words could ever be drawn.") All 509 removed words are in V1, the frozen 4,584-word pool.
+    - **`ANSWER_POOL_V2`** (`src/lib/answerPool.ts`) is a frozen snapshot of the 4,379-word
+      dictionary, set-held words included, as V1 was (sha256 `3a95fa01…3e`). V1 is never edited.
+    - **A chain names its pool.** The scheme is versioned (`seeded-v1`, `seeded-v2`, each with its
+      own HMAC labels, so V1 derives exactly as before and a seed under V2 is an unrelated
+      schedule). The generator takes `--pool` (default v2) and records it; each registry says
+      which pool its AnswerChain uses (`answerPool`: Sepolia `v1` until the reset's registry PR
+      writes `v2`; mainnet `v2`), and the keeper derives from that. A seeded chain's words are
+      checked against its own pool, so V1 still builds after the re-vendor. A full V2 schedule is
+      4,379 days (`fullScheduleDays`).
+    - **The reset of 2026-12-01 deploys a new AnswerChain**, so it takes a head from a new V2
+      schedule. The V1 seed generated earlier on 2026-11-28 is superseded and must not be used.
+      The steps are in `docs/next-redeploy.md`.
 
 ## Pricing & launch economics (decided June 2026)
 

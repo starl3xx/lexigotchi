@@ -5,18 +5,24 @@
  * Reproduces spec Appendix A (letter economy) and Appendix B (rarity tiers) exactly.
  * The derivation formulas were reverse-engineered and confirmed against the spec:
  *
- *   - Eligible set: the DEDUPED dictionary (4,584 words / 22,920 letter slots).
- *   - Mint odds:    a letter's share of the 22,920 slots.
- *   - Supply cap:   floor(slots × DEMAND_MULTIPLE), DEMAND_MULTIPLE = 3.0  → 68,760 total
+ *   - Eligible set: the DEDUPED dictionary (4,379 words / 21,895 letter slots).
+ *   - Mint odds:    a letter's share of the 21,895 slots.
+ *   - Supply cap:   floor(slots × DEMAND_MULTIPLE), DEMAND_MULTIPLE = 3.0  → 65,685 total
  *                   (2.5× and 57,294 until decisions.md #21; Sepolia's deployed Letters keeps those).
  *   - Rarity score: −Σ log₁₀(letterFrequency) over a word's 5 letters (higher = rarer).
- *   - Tiers:        rank words by score asc; cut at floor(N×p) for p = .50/.80/.95/.99.
- *                   Ties broken alphabetically (stable, deterministic). This gives
- *                   Common=2292, Uncommon=1375, Rare=687, Legendary=184, Mythic=46 and the exact
- *                   46-Mythic list, all pinned by tests (re-derived for 4,584 words; the
- *                   spec's 4,438-word figures were 2219/1330/667/177/45).
+ *   - Tiers:        rank words by score asc, ties broken alphabetically (stable, deterministic).
+ *                   Common is the least rare floor(N×0.5), Uncommon runs to floor(N×0.8), the 50
+ *                   rarest words are Mythic, the next 200 Legendary, and Rare is everything
+ *                   between (decisions.md #76). This gives Common=2189, Uncommon=1314, Rare=626,
+ *                   Legendary=200, Mythic=50 and the exact 50-Mythic list, all pinned by tests.
+ *                   (Percentile cuts .50/.80/.95/.99 until #76: 2292/1375/687/184/46 for 4,584
+ *                   words; the spec's 4,438-word figures were 2219/1330/667/177/45.)
+ *   - Frozen tiers: once a network's tiers are frozen (`npm run tiers:freeze`, src/lib/tierTables/,
+ *                   decisions.md #77), `wordTier` answers from that table, and a word added later
+ *                   takes its tier from the table's score thresholds. None is frozen yet.
  */
 import { WORDS } from "./dictionary";
+import { frozenTierTableFor } from "./tierTables";
 
 export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 export type Letter = (typeof ALPHABET)[number];
@@ -46,7 +52,7 @@ function computeSlots(): Record<string, number> {
 /** Letter → number of slots it occupies across the whole dictionary. */
 export const LETTER_SLOTS: Readonly<Record<string, number>> = Object.freeze(computeSlots());
 
-/** Total letter slots across the dictionary (= 5 × word count = 22,920). */
+/** Total letter slots across the dictionary (= 5 × word count = 21,895). */
 export const TOTAL_SLOTS = Object.values(LETTER_SLOTS).reduce((a, b) => a + b, 0);
 
 /** Letter → mint probability (share of total slots). Publishable, provable, sums to 1. */
@@ -64,7 +70,7 @@ export const LETTER_SUPPLY_CAP: Readonly<Record<string, number>> = Object.freeze
   Object.fromEntries(ALPHABET.map((L) => [L, supplyCap(L)])),
 );
 
-/** Total minted-letter supply cap across all 26 ids (Σ floor(slots × 3.0) = 68,760). */
+/** Total minted-letter supply cap across all 26 ids (Σ floor(slots × 3.0) = 65,685). */
 export const TOTAL_SUPPLY_CAP = Object.values(LETTER_SUPPLY_CAP).reduce((a, b) => a + b, 0);
 
 /** Letters ordered most-common → rarest (S, E, A, … J, Q). */
@@ -114,8 +120,6 @@ export interface TierMeta {
    * fee and the deploy's `tierMultiplierBps` with it.
    */
   claimMultiple: number;
-  /** Cumulative percentile upper bound used to cut the tier. */
-  percentile: number;
 }
 
 /**
@@ -124,12 +128,26 @@ export interface TierMeta {
  * decisions.md #60). Change one and the other stays put (tests/claim-fee.test.ts pins both).
  */
 export const TIERS: readonly TierMeta[] = Object.freeze([
-  { name: "Common", weight: 1, claimMultiple: 1, percentile: 0.5 },
-  { name: "Uncommon", weight: 1.25, claimMultiple: 2, percentile: 0.8 },
-  { name: "Rare", weight: 1.75, claimMultiple: 3, percentile: 0.95 },
-  { name: "Legendary", weight: 2.5, claimMultiple: 5, percentile: 0.99 },
-  { name: "Mythic", weight: 4, claimMultiple: 8, percentile: 1.0 },
+  { name: "Common", weight: 1, claimMultiple: 1 },
+  { name: "Uncommon", weight: 1.25, claimMultiple: 2 },
+  { name: "Rare", weight: 1.75, claimMultiple: 3 },
+  { name: "Legendary", weight: 2.5, claimMultiple: 5 },
+  { name: "Mythic", weight: 4, claimMultiple: 8 },
 ]);
+
+/**
+ * How the tiers are sized (decisions.md #76). The bottom two are shares of the dictionary, cut at
+ * floor(N × share) as they always were; the top two are FIXED COUNTS, so "50 Mythic words" stays
+ * true however the dictionary grows; Rare is everything between.
+ */
+/** Common: the least rare floor(N × 0.5) words. */
+export const COMMON_SHARE = 0.5;
+/** Uncommon: the next words, up to floor(N × 0.8) from the bottom. */
+export const UNCOMMON_CUMULATIVE_SHARE = 0.8;
+/** Mythic: exactly the 50 rarest words. */
+export const MYTHIC_COUNT = 50;
+/** Legendary: exactly the 200 words below the Mythics. */
+export const LEGENDARY_COUNT = 200;
 
 export const TIER_WEIGHT: Readonly<Record<Tier, number>> = Object.freeze(
   Object.fromEntries(TIERS.map((t) => [t.name, t.weight])) as Record<Tier, number>,
@@ -170,27 +188,48 @@ export const CLAIM_MULTIPLE_BPS: readonly number[] = Object.freeze(
 /** Letter frequency (slot share) used by the rarity score. */
 const LETTER_FREQUENCY = LETTER_ODDS;
 
-/** Word rarity score = −Σ log₁₀(letterFrequency). Higher = rarer. */
-export function rarityScore(word: string): number {
+/** A word's rarity score against a given letter frequency: −Σ log₁₀(frequency). Higher = rarer. */
+export function scoreWith(word: string, frequency: Readonly<Record<string, number>>): number {
   let s = 0;
-  for (const ch of word.toUpperCase()) s += -Math.log10(LETTER_FREQUENCY[ch]);
+  for (const ch of word.toUpperCase()) s += -Math.log10(frequency[ch]);
   return s;
 }
 
-interface Ranked {
+/** Word rarity score = −Σ log₁₀(letterFrequency), with this dictionary's frequencies. Higher = rarer. */
+export function rarityScore(word: string): number {
+  return scoreWith(word, LETTER_FREQUENCY);
+}
+
+export interface Ranked {
   word: string;
   score: number;
   tier: Tier;
   rank: number; // 0-based rank by ascending score
 }
 
-function computeRanking(): Ranked[] {
-  // Sort by ascending score; alphabetical tiebreak makes the cut deterministic.
-  const scored = WORDS.map((word) => ({ word, score: rarityScore(word) })).sort(
+/**
+ * Where each tier starts, as a rank from the least rare (0) for a dictionary of `n` words: a word
+ * of rank r is TIERS[i] for the first i with r < cuts[i], else Mythic. For n ≥ 1,250 the top two
+ * tiers are exactly MYTHIC_COUNT and LEGENDARY_COUNT; a smaller dictionary (a test's) gives up the
+ * top counts first, so Common and Uncommon always keep their shares.
+ */
+export function tierCuts(n: number): readonly [number, number, number, number] {
+  const common = Math.floor(n * COMMON_SHARE);
+  const uncommon = Math.max(common, Math.floor(n * UNCOMMON_CUMULATIVE_SHARE));
+  const mythic = Math.max(uncommon, n - MYTHIC_COUNT);
+  const legendary = Math.max(uncommon, mythic - LEGENDARY_COUNT);
+  return [common, uncommon, legendary, mythic];
+}
+
+/**
+ * The DERIVED ranking of a word list: ascending score, alphabetical tiebreak, cut by `tierCuts`.
+ * Pure, so a test can rank any dictionary.
+ */
+export function rankWords(words: readonly string[], score: (word: string) => number = rarityScore): Ranked[] {
+  const scored = words.map((word) => ({ word, score: score(word) })).sort(
     (a, b) => a.score - b.score || (a.word < b.word ? -1 : 1),
   );
-  const N = scored.length;
-  const cuts = TIERS.slice(0, -1).map((t) => Math.floor(N * t.percentile)); // [2219, 3550, 4216, 4393]
+  const cuts = tierCuts(scored.length);
   return scored.map((o, i) => {
     let tier: Tier = "Mythic";
     for (let t = 0; t < cuts.length; t++) {
@@ -203,13 +242,103 @@ function computeRanking(): Ranked[] {
   });
 }
 
-const RANKING = computeRanking();
+// ---------------------------------------------------------------------------
+// Frozen tiers (decisions.md #77): built now, switched on at the mainnet deploy
+// ---------------------------------------------------------------------------
+
+/**
+ * A network's FROZEN tier table. A word's tier is in its claim proof (the (word, tier) leaf), its
+ * claim fee, and its earnings, and derived tiers re-sort whenever the dictionary changes (the
+ * 2026-11-28 cleanup moved 129 words). Before mainnet that is fine; after it, it would silently
+ * change what cards people own are worth. So `npm run tiers:freeze` writes this table once, and it
+ * is never edited (a new one is a new version, like the answer pool):
+ *  - every word of the dictionary at the freeze, by tier;
+ *  - each tier's LOWEST score (`thresholds`), and the letter frequencies the scores were taken with
+ *    (`letterFrequency`). A word added later is scored with THOSE frequencies, never the live ones,
+ *    so its tier can't move on a later re-vendor either; it never moves a frozen word.
+ * The tier counts then drift above 50 Mythic and 200 Legendary as words are added. That is expected.
+ */
+export interface TierTable {
+  version: 1;
+  /** The network it is frozen for: its chain id (the key in src/lib/tierTables) and NetworkDef.key. */
+  chainId: 8453 | 84532;
+  network: "base" | "base-sepolia";
+  frozenAt: string;
+  /** The dictionary at the freeze: its size and the sha256 of its newline-joined words. A record, never compared to the live one. */
+  dictionarySize: number;
+  dictionarySha256: string;
+  letterFrequency: Readonly<Record<string, number>>;
+  thresholds: Readonly<Record<Tier, number>>;
+  words: Readonly<Record<Tier, readonly string[]>>;
+}
+
+/** The tier a score earns against a frozen table's thresholds: score ≥ a tier's lowest score. */
+export function tierFromThresholds(score: number, thresholds: Readonly<Record<Tier, number>>): Tier {
+  for (let t = TIERS.length - 1; t > 0; t--) {
+    if (score >= thresholds[TIERS[t].name]) return TIERS[t].name;
+  }
+  return TIERS[0].name;
+}
+
+/** Freeze a ranking into a table (what `npm run tiers:freeze` writes). */
+export function buildTierTable(
+  ranked: readonly Ranked[],
+  meta: Pick<TierTable, "chainId" | "network" | "frozenAt" | "dictionarySha256" | "letterFrequency">,
+): TierTable {
+  const words = Object.fromEntries(TIERS.map((t) => [t.name, [] as string[]])) as Record<Tier, string[]>;
+  const thresholds = Object.fromEntries(TIERS.map((t) => [t.name, Infinity])) as Record<Tier, number>;
+  for (const r of ranked) {
+    words[r.tier].push(r.word);
+    thresholds[r.tier] = Math.min(thresholds[r.tier], r.score);
+  }
+  for (const t of TIERS) {
+    words[t.name].sort();
+    if (!Number.isFinite(thresholds[t.name])) throw new Error(`tier ${t.name} is empty: nothing to freeze`);
+  }
+  return { version: 1, ...meta, dictionarySize: ranked.length, thresholds, words };
+}
+
+/** A frozen table as a lookup: a frozen word's own tier, and any other word's tier by the thresholds. */
+export function frozenTierOf(table: TierTable): (word: string) => Tier {
+  const byWord = new Map<string, Tier>();
+  for (const t of TIERS) for (const w of table.words[t.name]) byWord.set(w, t.name);
+  return (word) => {
+    const w = word.toUpperCase();
+    return byWord.get(w) ?? tierFromThresholds(scoreWith(w, table.letterFrequency), table.thresholds);
+  };
+}
+
+/** The ranking with a frozen table applied, if there is one: same scores and ranks, the table's tiers. */
+export function applyTierTable(ranked: readonly Ranked[], table: TierTable | undefined): Ranked[] {
+  if (!table) return [...ranked];
+  const tierOf = frozenTierOf(table);
+  return ranked.map((r) => ({ ...r, tier: tierOf(r.word) }));
+}
+
+/**
+ * This network's frozen table, or undefined while its tiers are still derived (every network today).
+ * Chosen by NEXT_PUBLIC_CHAIN_ID, as lib/onchain/network.ts chooses the network (Base mainnet when
+ * unset), but read here directly: importing network.ts would fix its NETWORK the moment this
+ * zero-dependency module loads.
+ */
+export const ACTIVE_TIER_TABLE: TierTable | undefined = frozenTierTableFor(process.env.NEXT_PUBLIC_CHAIN_ID);
+
+const RANKING = applyTierTable(rankWords(WORDS), ACTIVE_TIER_TABLE);
+const FROZEN_TIER_OF = ACTIVE_TIER_TABLE ? frozenTierOf(ACTIVE_TIER_TABLE) : undefined;
 const TIER_BY_WORD = new Map<string, Tier>(RANKING.map((r) => [r.word, r.tier]));
 const SCORE_BY_WORD = new Map<string, number>(RANKING.map((r) => [r.word, r.score]));
 
-/** Rarity tier of a dictionary word (throws-free: unknown words score as Common). */
+/**
+ * Rarity tier of a word: THE one function every consumer asks (the dictionary tree and proofs, the
+ * claim fee, the keeper's weights, cards, docs, the admin; the collab layer sits on top in
+ * rarity.ts `tierWith`). From the network's frozen table when there is one, else derived. Unknown
+ * words score as Common (or, with a frozen table, by its thresholds).
+ */
 export function wordTier(word: string): Tier {
-  return TIER_BY_WORD.get(word.toUpperCase()) ?? "Common";
+  const w = word.toUpperCase();
+  const known = TIER_BY_WORD.get(w);
+  if (known) return known;
+  return FROZEN_TIER_OF ? FROZEN_TIER_OF(w) : "Common";
 }
 
 export function wordScore(word: string): number {
@@ -223,7 +352,7 @@ export function wordsByTier(tier: Tier): string[] {
     .map((r) => r.word);
 }
 
-/** Count of words per tier. */
+/** Count of words per tier. With a frozen table, Mythic and Legendary may be above 50 and 200. */
 export const TIER_COUNTS: Readonly<Record<Tier, number>> = Object.freeze(
   RANKING.reduce(
     (acc, r) => {
@@ -248,7 +377,7 @@ export function rarityRank(word: string): number | null {
   return RANK_BY_WORD.get(word.toUpperCase()) ?? null;
 }
 
-/** The Mythic words (46 for 4,584 words), rarest first (spec Appendix B’s derivation; the top tier was called Legendary until decisions.md #23). */
+/** The Mythic words (the 50 rarest while tiers are derived), rarest first (spec Appendix B’s derivation; the top tier was called Legendary until decisions.md #23). */
 export const MYTHICS: readonly string[] = Object.freeze(wordsByTier("Mythic"));
 
 // ---------------------------------------------------------------------------
@@ -282,7 +411,8 @@ export const Q_WORDS: readonly string[] = Object.freeze(WORDS.filter((w) => w.in
 /**
  * Words that hold a grail letter (the four scarcest: Z, X, J, Q) TWICE — the doubled crowns.
  * Derived, never listed by hand: the 4,438-word dictionary gave exactly the eight the spec named
- * (DIZZY FIZZY FUZZY JAZZY MEZZO PIZZA RAQQA XEROX); the 2026-11-21 re-vendor added ABUZZ.
+ * (DIZZY FIZZY FUZZY JAZZY MEZZO PIZZA RAQQA XEROX); the 2026-11-21 re-vendor added ABUZZ, and
+ * the 2026-11-28 cleanup removed RAQQA and added BUZZY, FRIZZ, MEZZE, TIZZY, and WHIZZ: thirteen.
  */
 export const DOUBLED_ULTRA_RARES: readonly string[] = Object.freeze(
   WORDS.filter((w) => LETTERS_BY_FREQUENCY.slice(-4).some((g) => [...w].filter((c) => c === g).length >= 2)),

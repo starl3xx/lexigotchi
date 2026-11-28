@@ -11,7 +11,7 @@
 
 A word-pet game on **Base**, a Farcaster Mini App and web app in the _Let's Have A Word!_ $WORD
 universe. Collect animated rubber-hose **letter characters**, roll them from lowercase to
-**UPPERCASE**, spell words from a 4,584-word dictionary that are yours alone, then **stake them and
+**UPPERCASE**, spell words from a 4,379-word dictionary that are yours alone, then **stake them and
 wake** them every day to earn $WORD and stay in the running for the daily jackpot. How the game talks about
 itself is in [`docs/messaging.md`](docs/messaging.md).
 
@@ -56,7 +56,7 @@ served at `/.well-known/farcaster.json`.
 | **Playable app** | `src/app/play`, `src/components/game/` | The portrait mini-app UI on a faithful mock store, wired to real Farcaster identity, wallet, buy, and cast flows. |
 | **Operator console** | `src/app/admin`, `src/components/admin/` | The owner/operator dashboard at `/admin` — sim-backed metrics, economy health, a contract-launch walkthrough, reward-pool funding, parameter/keeper transaction builders, and ownership handoff. |
 | **Smart contracts** | `contracts/` | The full Solidity suite (Foundry) — letters, words, rolls, staking, jackpot, bounty, prestige — code-complete and unit-tested. |
-| **Economy core** | `src/lib/economy.ts`, `params.ts`, `dictionary.ts` | The 4,584-word set, demand-mirrored letter odds, rarity tiers, and every tunable parameter — derived in code, asserted against the spec. |
+| **Economy core** | `src/lib/economy.ts`, `params.ts`, `dictionary.ts` | The 4,379-word set, demand-mirrored letter odds, rarity tiers, and every tunable parameter — derived in code, asserted against the spec. |
 | **Solvency sim** | `src/lib/sim/` | A deterministic agent-based simulation + the four-bucket ledger that proves solvency before mainnet. |
 | **Characters** | `src/components/game/TileCharacter.tsx` | The vaudeville tile rig driving all 52 letter characters — both cases, every state and gild stage. |
 | **Specs & decisions** | `docs/` | Product specs (v0.1 + v0.2), the decisions log, the pricing/Phase-0 reviews, and the EGGS commit/reveal reference. |

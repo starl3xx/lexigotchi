@@ -38,12 +38,12 @@ Two renewable late-game loops sit on top: a **weekly theme bounty** (broad, casu
   appear via a successful roll, which **burns the lowercase and mints the uppercase**, conserving
   total per-letter supply.
 - **Mint odds are demand-mirrored** (spec Appendix A): a letter's probability of being pulled equals
-  its share of all letter slots in the dictionary. The dictionary has **22,920 slots** (= 5 × 4,584
+  its share of all letter slots in the dictionary. The dictionary has **21,895 slots** (= 5 × 4,379
   words). Common letters (S, E, A, …) are frequent; **Q, Z, X, J** are the grails. A letter that has
   sold out leaves the draw, and the others rise. The Mint tab lists every letter's odds, A to Z, from
   the weights the draw itself uses (`src/lib/letterOdds.ts`, decisions.md #33).
 - **Per-letter supply caps** = `floor(slots × 3.0)` (the demand multiple, 3.0 since decisions.md #21;
-  Sepolia's deployed Letters keeps 2.5×). They sum to a global cap of **68,760 letters**. The sim
+  Sepolia's deployed Letters keeps 2.5×). They sum to a global cap of **65,685 letters**. The sim
   (1,500 players, a year) shows 99% of the dictionary claimed around day 50 and all letters minted
   out around day 59; after that the durable economy runs on rolls + snacks, not minting.
 
@@ -130,8 +130,9 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
 - **Dissolution:** burn the Word, recover its 5 escrowed letters (in their current case), and free the
   name for re-claim. Trophy history persists by word. The only liquidity escape hatch for a claim you
   regret — so people claim boldly.
-- The canonical claimable set is **4,584 words** (deduped): Let’s Have A Word’s list, re-vendored
-  2026-11-21 after its round-36 additions (146 words, none removed).
+- The canonical claimable set is **4,379 words** (deduped): Let’s Have A Word’s list, re-vendored
+  2026-11-28 after its round-41 cleanup (LHAW #338: 509 words out, 66 of them now banned, and 304 in;
+  decisions.md #75). It was 4,584 after LHAW's round-36 additions.
 - **Reserved word sets** (decisions.md #51): some of those words are held back at launch in themed
   **sets** and released later. A held-back word is one the published root leaves out, so it can’t
   be claimed; a release is a new root that includes the set’s words (never one that removes a
@@ -185,22 +186,27 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
 ## 6. Rarity tiers
 
 Each word's rarity score is `−Σ log₁₀(letterFrequency)` over its 5 letters (rarer letters → higher
-score). Words are ranked ascending and cut at floor percentiles, with an alphabetical tiebreak.
+score). Words are ranked ascending, with an alphabetical tiebreak. The bottom two tiers are floor
+shares of the dictionary; the top two are fixed counts (decisions.md #76), so "50 Mythic words" holds
+however the dictionary changes; Rare is everything between.
 
-| Tier | Percentile cut | Count | Stake weight | Claim fee |
+| Tier | Cut | Count | Stake weight | Claim fee |
 |---|---|---|---|---|
-| Common | ≤ 50% | 2,292 | 1 | 1× |
-| Uncommon | ≤ 80% | 1,375 | 1.25 | 2× |
-| Rare | ≤ 95% | 687 | 1.75 | 3× |
-| Legendary | ≤ 99% | 184 | 2.5 | 5× |
-| Mythic | top 1% | 46 | 4 | 8× |
+| Common | the least rare `floor(N × 0.5)` | 2,189 | 1 | 1× |
+| Uncommon | up to `floor(N × 0.8)` | 1,314 | 1.25 | 2× |
+| Rare | everything between | 626 | 1.75 | 3× |
+| Legendary | the 200 below the Mythics | 200 | 2.5 | 5× |
+| Mythic | the 50 rarest words | 50 | 4 | 8× |
 
 The stake weight (a word's share of the daily yield and the weekly bounty) and the claim fee's
 multiple of the base are two ladders, set apart by decisions.md #67: the weights were 1/2/3/5/8,
 the same numbers as the fee, until then.
 
-(Each count is exact at the `floor(4,584 × p)` cuts, and `npm test` pins all five. The spec's
-Appendix B was written for 4,438 words.) **JAZZY** is
+(Each count is exact for 4,379 words, and `npm test` pins all five. Percentile cuts at 50/80/95/99%
+gave 2,292/1,375/687/184/46 for 4,584 words until #76; the spec's Appendix B was written for 4,438
+words.) **Mainnet freezes its tiers at its deploy** (decisions.md #77, `npm run tiers:freeze`): from
+then on a word's tier never changes, and a word added later takes its tier from the frozen score
+thresholds, so the counts may drift above 50 and 200. Base Sepolia derives them. **JAZZY** is
 the apex crown — the only word combining two distinct ultra-rares with a double letter.
 
 ---
@@ -264,7 +270,8 @@ A staked word's care state is a function of days since last fed:
   This is **decoupled from LHAW** (which runs on irregular rounds, not days), removing the old Phase-3
   dependency: the game runs the jackpot on its own clock.
 - **A word is drawn at most once, ever** (decisions.md #20): the committed list holds every word in
-  the frozen pool once (4,584 days), and `AnswerChain` refuses to reveal a word it has revealed
+  the frozen pool once (4,379 days for the v2 pool every new chain uses; the Sepolia chain of
+  2026-11-25 commits to v1's 4,584, decisions.md #78), and `AnswerChain` refuses to reveal a word it has revealed
   before (`wasRevealed`), even in a list rotated in later.
 - **Resolution is a single lookup:** does `keccak256(todaysWord)` exist, is it staked, and is it not
   hungry? If yes → its owner wins the **entire pot**. If no → it **rolls over** and grows. **Case is
@@ -424,7 +431,7 @@ roll:     baseSuccess 0.40 · pityStep +0.15 · pityCap 0.85
 staking:  dailyDistributionRate 0.01 · yieldRequiresUppercase true
 care:     peckishAfterDays 1 · hungryAfterDays 3 · peckishYieldFactor 0.5 · freeDailySnack true
 jackpot:  eligibilityRequiresNotHungry true
-supply:   demandMultiple 3.0  (→ 68,760 total cap; Sepolia's deployed caps stay at 2.5× → 57,294)
+supply:   demandMultiple 3.0  (→ 65,685 total cap; Sepolia's deployed caps stay at 2.5× → 57,294)
 prestige: levels 5 · commitFee $0.50 × stage · baseByLevel 0.40/0.35/0.30/0.25/0.20 / +0.10 / cap 0.85 · 1.10× per stage  (sim lever OFF; game ON)
 bounty:   periodDays 7 · carveFraction 0.15 · chaseProbability 0.5 · rarityWeight 1.0  (default OFF)
 ```

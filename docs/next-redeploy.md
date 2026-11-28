@@ -52,15 +52,21 @@ the rewards pool (1B)".
    would make the new suite reveal the old suite's answers again, in the same order. The old
    AnswerChain had revealed 3 by 2026-11-28 (`revealedDay()`, read on chain), and it will have
    revealed 6 by Tuesday's run. Those words are public.
-   - **Generated 2026-11-28** with `npm run answerchain:generate -- --new-seed` (4,584 days,
-     self-verified). The new file is in the owner's checkout, next to the old one; its name is in
-     the owner's notes, not here. Back it up offline: it is the only copy of the schedule.
-   - **The head (public): `0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f`.**
-     It is the deploy's `ANSWERCHAIN_HEAD` (section 4, step 2).
-   - **Vercel `ANSWER_CHAIN_SEED`** takes the new file's `seed` field. Set it after Tuesday's
-     00:05 UTC run, which still reveals on the old suite with the old seed, and before the
-     registry PR merges (a setting takes effect at the next build). Pass it on standard input so
-     it is never printed. `ANSWER_CHAIN_DAYS` stays 4584. Section 4, step 6.
+   - **The seed generated earlier on 2026-11-28 is SUPERSEDED: never use it.** It shuffles answer
+     pool v1 (4,584 days), which holds the 509 words the dictionary cleanup removed (decisions.md
+     #75, #78). Its head, `0x54a1bf02…c2f`, is NOT the deploy's head.
+   - **To do, before the deploy:** a new V2 schedule, from a checkout that HAS the re-vendor PR
+     (decisions.md #75–#78; an older checkout makes another v1 seed):
+     `npm run answerchain:generate -- --new-seed --out contracts/answer-chain.sepolia-v2-seed.secret.json`
+     (a new file name: never `--force` over the live Sepolia seed file). It must print
+     `answerPool: "v2"` and 4,379 days; if it prints 4,584, stop. The file records `"pool": "v2"`
+     and `"scheme": "seeded-v2"`. Owner, in the owner's checkout. Back the file up offline: it is
+     the only copy of the schedule. Record its head (public) here; it is the deploy's
+     `ANSWERCHAIN_HEAD` (section 4, step 2).
+   - **Vercel `ANSWER_CHAIN_SEED`** takes the new file's `seed` field, and **`ANSWER_CHAIN_DAYS`
+     becomes 4379**. Set both after Tuesday's 00:05 UTC run, which still reveals on the old suite
+     with the old seed (v1, 4584), and before the registry PR merges (a setting takes effect at
+     the next build). Pass the seed on standard input so it is never printed. Section 4, step 6.
    - **The deadline, if something slips:** `setHead` works on the new AnswerChain until its first
      reveal, so the head can still change until Wednesday 2026-12-02 00:05 UTC.
 2. **Old sales are not kept.** `market_sales` is keyed by chain only, so after the reset "Just
@@ -88,7 +94,8 @@ were deployed on their own since then, and are redeployed now only because the s
 | The first-day gate: `gatedUntil`, `setGate`, `claimSigner`, the claim with a voucher | Words | #51, #278 | `claimSigner()` is the registry's signer |
 | The metadata refresh (ERC-4906): `refreshMetadata`, `refreshAllMetadata` | Words | #53, #297 | the functions are in the deployed ABI |
 | The claim fee by rarity: (word, tier) leaves, `tierMultiplierBps`, `ClaimFeePaid` | Words | #60, #326 | `tierMultiplierBps(0…4)` reads 10000, 20000, 30000, 50000, 80000; `claimFee(4)` is 8 × `claimPrice` |
-| Letter caps at 3.0× (constructor arguments from `economy.json`) | Letters | #21, #198 | the 26 caps sum to 68,760 |
+| Letter caps at 3.0× (constructor arguments from `economy.json`) | Letters | #21, #198 | the 26 caps sum to 65,685 (4,379 words, #75) |
+| The 4,379-word dictionary and its tiers (50 Mythic, 200 Legendary): `economy.json`'s root, unless sets hold words back | Words | #75, #76 | `dictionaryRoot()` is the reserve root built from it (step 1) |
 | No answer revealed twice (`wasRevealed`, `AlreadyRevealed`) | AnswerChain | #20, #197 | `wasRevealed` is in the deployed ABI |
 | Collection names: Words is "Lexigotchi Words" (LEXIWORD, was "Lexigotchi Word" / WORD-NFT); Letters gets `name` "Lexigotchi Letters" and `symbol` LEXILETTER | Words, Letters | #73 | `name()` and `symbol()` on each |
 | ERC-7572 collection metadata: `contractURI()`, `setContractURI` (owner), `ContractURIUpdated()` | Words, Letters | #73 | `contractURI()` on each reads what the deploy set (or empty) |
@@ -98,7 +105,7 @@ were deployed on their own since then, and are redeployed now only because the s
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `fd8e8d7a8e68fc83`
+Contracts fingerprint: `555e4780bc3bed08`
 
 ## 3. Before the day
 
@@ -109,8 +116,10 @@ Contracts fingerprint: `fd8e8d7a8e68fc83`
 | The heads-up tester note (the reset and its upgrades) | Bot | Done (#326, labelled `beta-posted`; checked 2026-11-28) |
 | The tester note for the earning weights | Bot | Done (#341, posted 2026-11-28 20:02 UTC) |
 | #327 (the claim fee's player docs) updated for decisions.md #67 | PR | Done (42b28f29; Bugbot green 2026-11-28) |
-| Decision 1: the new answer seed generated, its head recorded above | Claude | Done (2026-11-28) |
-| Decision 1: the seed file backed up offline | Owner | Open |
+| Decision 1: the new answer seed generated, its head recorded above | Claude | Superseded 2026-11-28 (a v1 seed; decisions.md #78) |
+| Decision 1: a new V2 seed generated (`--new-seed`, 4,379 days), its head recorded above | Owner | Open |
+| Decision 1: the V2 seed file backed up offline | Owner | Open |
+| The dictionary cleanup (#75), fixed top tiers (#76), the tier freeze built (#77), answer pool V2 (#78) | PR | The re-vendor PR, merged in the day's window (section 4, step 0) |
 | Decision 2: old sales filtered out (`sinceDeploy()`) | PR | Done (this PR; takes effect with the registry PR) |
 | Decision 3: the pool seed planned (section 4, step 4) | Owner | Planned for the day |
 | NFT metadata, the contracts (#73): names, `contractURI`, Letters' refresh | PR | This PR (tested; audit pass in `contracts/AUDIT.md`) |
@@ -121,6 +130,11 @@ Contracts fingerprint: `fd8e8d7a8e68fc83`
 
 About half an hour. The game shows the old suite until the registry PR deploys.
 
+0. **Merge the re-vendor PR (decisions.md #75–#78) in this window: after the 00:05 UTC keeper run,
+   before step 1.** Merged earlier, it would make the live Words refuse every claim (its root is the
+   old dictionary's: `dictionary_mismatch`) and weigh the old suite's last yield by the new tiers.
+   Its merge deploys the app on the old addresses for the half hour until the registry PR; the
+   keeper does not run in between. Steps 1 and 2 run from a checkout that has it. PR.
 1. **The reserve root.** On the registry PR's branch, with `"claimTiers": true` already set in
    `config/deployments.base-sepolia.json` (the old addresses still in place), run
    `npm run sets -- reserve` and take its root as `DICTIONARY_ROOT`. The run stores the root's row
@@ -132,8 +146,10 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    https://sepolia.base.org --broadcast`, with this environment:
    - the registry's roles (`SIGNER`, `KEEPER`, `TREASURY`, `PRICE_KEEPER`), and `WORD_TOKEN` as the
      registry's `wordToken`;
-   - `ANSWERCHAIN_HEAD=0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f` (the
-     new seed's head: decision 1), `PRESTIGE_MAX_LEVEL=5`, `BOUNTY_CARVE_BPS=1500`, and
+   - `ANSWERCHAIN_HEAD=<the V2 seed's head>` (decision 1: never the superseded `0x54a1…c2f`; if the
+     deploy goes out with a wrong head, `AnswerChain.setHead(<V2 head>)` from the owner fixes it
+     before the first reveal: it reverts `ChainLive` only once a word is revealed and the chain is
+     not used up), `PRESTIGE_MAX_LEVEL=5`, `BOUNTY_CARVE_BPS=1500`, and
      `DICTIONARY_ROOT`;
    - **`WORDS_URI=https://lexigotchi.fun/api/word/`** (found 2026-11-28; it was missing from the
      old list). `Deploy.s.sol` defaults it to empty, and the new Words would have no token
@@ -162,20 +178,22 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      console's "Seed a reward pool" builds it).
    - Check: `FeeRouter.poolBalance()` reads 1,000,000,000 × 10^18. Owner.
 5. **Check on the chain:** `Words.claimSigner()` is the signer; `Words.dictionaryRoot()` is the
-   reserve root; `Letters.cap` sums to 68,760; `Words.tierMultiplierBps(0…4)` reads 10000, 20000,
-   30000, 50000, and 80000; `AnswerChain.currentCommit()` is
-   `0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f`; `FeeRouter.poolBalance()`
+   reserve root; `Letters.cap` sums to 65,685; `Words.tierMultiplierBps(0…4)` reads 10000, 20000,
+   30000, 50000, and 80000; `AnswerChain.currentCommit()` is the V2 seed's head (decision 1);
+   `FeeRouter.poolBalance()`
    is 1B × 10^18; `Words.name()` is "Lexigotchi Words" and `Letters.name()` "Lexigotchi Letters";
    each `contractURI()` and `Letters.uri(0)` reads what step 2 set. Anyone can read these.
-6. **Vercel `ANSWER_CHAIN_SEED`:** set it to the new file's `seed` (decision 1), after Tuesday's
-   00:05 UTC run and before the registry PR merges. On standard input, never printed:
+6. **Vercel `ANSWER_CHAIN_SEED`:** set it to the V2 file's `seed` (decision 1), and
+   `ANSWER_CHAIN_DAYS` to 4379, after Tuesday's 00:05 UTC run and before the registry PR merges. On standard input, never printed:
    `jq -j .seed <the new file> | npx vercel env update ANSWER_CHAIN_SEED production --yes` (`-j`: no trailing newline). Then
    check the name is listed with `npx vercel env ls production`. Owner (or Claude, with his word on
    the day).
 7. **The registry PR.** Its merge deploys the app onto the new suite and switches on the gate's and
    the ladder's code paths. It carries:
    - `config/deployments.base-sepolia.json`: every address, `deployBlock`, the Shop's block (`shop`,
-     `usdc`, `adapter`, `deployBlock`), `"wordsGate": true`, and `"claimTiers": true`;
+     `usdc`, `adapter`, `deployBlock`), `"wordsGate": true`, `"claimTiers": true`, and
+     `"answerPool": "v2"` (the keeper derives the schedule from it: with "v1" left in, it refuses
+     every reveal, safely);
    - `docs-site/contracts.mdx`: every address in its table (the test holds them to the registry);
    - the copy and notes in section 6;
    - `npm run derive:abis`: no diff expected (none on 2026-11-28);
