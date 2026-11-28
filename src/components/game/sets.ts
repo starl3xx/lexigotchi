@@ -178,8 +178,10 @@ export interface SetStanding {
  * claimed my limit"). `statuses` is each word's status, in the set's order (lib/dictionaryList).
  *
  * The limit is counted from the words of the set the player HOLDS, in any of their wallets. The
- * server counts the words they CLAIMED, and it is the judge when a claim is made: a word bought on
- * the Market during the day counts here and not there, so this line can come a word early.
+ * server counts the words they CLAIMED, and it is the judge when a claim is made. The two differ
+ * both ways: a word bought on the Market during the day counts here and not there (the line comes
+ * a word early), and a claimed word that was sold or moved away counts there and not here (the
+ * line is late, or never comes, and the claim's own refusal says it).
  * Nothing is said while any owner is unknown, and nothing of a limit where no first day is running.
  */
 export function setStanding(set: Extract<PublicSet, { kind: "released" }>, statuses: readonly string[], nowMs: number, gate = true): SetStanding {

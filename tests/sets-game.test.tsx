@@ -11,8 +11,10 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { PublicSet } from "@/lib/sets/rules";
 import { firstDayAhead, firstDayNote, firstDayRule, leftText, releasedSetNames, setLines, setsPollMs, setStanding } from "@/components/game/sets";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { SetsSection } from "@/components/game/SetsSection";
-import type { Dict } from "@/components/game/DictionaryEntry";
+import { DictionaryEntry, type Dict } from "@/components/game/DictionaryEntry";
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -127,8 +129,8 @@ vi.mock("@/components/game/useSets", () => ({
   useMinuteClock: () => Date.parse("2026-12-01T12:00:00Z"),
 }));
 vi.mock("@/components/game/useDictionary", () => ({ useOpenWord: () => (w: string) => void sets.opened.push(w) }));
-// A word's entry asks the game only for its claim fee, and draws a holder as a chip.
-vi.mock("@/components/game/state", async (orig) => ({ ...(await orig<typeof import("@/components/game/state")>()), useGame: () => ({ claimFee: () => 2_110_000 }) }));
+// A word's entry is handed its rarity and its fee by the screen, and draws a holder as a chip.
+const P = { tierOf: () => "Common" as const, claimFee: () => 2_110_000 };
 vi.mock("@/components/game/PlayerChip", () => ({ PlayerChip: ({ address }: { address: string }) => <span data-testid="holder">{address}</span> }));
 
 /** What the Dictionary knows (useDictionary), as the screen hands it to the section: nobody owns anything, the player holds no letters. */
@@ -169,16 +171,16 @@ describe("the Dictionary's Sets section", () => {
   it("shows nothing while the sets aren't known, and nothing when there are none", async () => {
     sets.known = false;
     sets.list = [locked];
-    expect(render(<SetsSection dict={dict()} counting={false} />).container.innerHTML).toBe("");
+    expect(render(<SetsSection {...P} dict={dict()} counting={false} />).container.innerHTML).toBe("");
     cleanup();
     sets.known = true;
     sets.list = [];
-    expect(render(<SetsSection dict={dict()} counting={false} />).container.innerHTML).toBe("");
+    expect(render(<SetsSection {...P} dict={dict()} counting={false} />).container.innerHTML).toBe("");
   });
 
   it("a locked slot says only that a set is coming", async () => {
     sets.list = [locked, locked];
-    const { container } = render(<SetsSection dict={dict()} counting={false} />);
+    const { container } = render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getAllByText("A new set is coming")).toHaveLength(2);
     expect(container.querySelectorAll("button")).toHaveLength(0); // nothing to open
   });
@@ -186,7 +188,7 @@ describe("the Dictionary's Sets section", () => {
   it("a revealed set shows its name, its words, and its countdown, and a word opens its view (to get ready for it)", async () => {
     sets.list = [revealed(iso(NOW + 26 * H))];
     // a revealed set's words are held back: that is their status everywhere in the game
-    const { container } = render(<SetsSection dict={dict({ statusOf: () => "held" })} counting={false} />);
+    const { container } = render(<SetsSection {...P} dict={dict({ statusOf: () => "held" })} counting={false} />);
     expect(screen.getByText("Kitchen")).toBeTruthy();
     expect(screen.getByText("Unlocks in 26 h 00 min")).toBeTruthy();
     // not claimable yet, and its dashed edge says so; a tap still opens the word
@@ -199,13 +201,13 @@ describe("the Dictionary's Sets section", () => {
 
   it("the section is where a link to the sets lands", async () => {
     sets.list = [revealed(iso(NOW + H))];
-    const { container } = render(<SetsSection dict={dict()} counting={false} />);
+    const { container } = render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(container.querySelector("section[data-section='sets']")).toBeTruthy();
   });
 
   it("a released set in its first day says the rule, and its words open like any word", async () => {
     sets.list = [released(iso(NOW + 5 * H))];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getByText("First day: one word per player.")).toBeTruthy();
     expect(screen.getByText(/Each verified player can claim one word from this set until it opens to everyone/)).toBeTruthy();
     expect(screen.getByText("Opens to everyone in 5 h 00 min")).toBeTruthy();
@@ -216,7 +218,7 @@ describe("the Dictionary's Sets section", () => {
   it("a collab set says it is a collaboration, with the partner's name and link, before and after its unlock", async () => {
     const partner = { partner: "Test partner", url: "https://partner.example/", colorA: "#112233", colorB: "#aabbcc", stamp: null };
     sets.list = [{ ...revealed(iso(NOW + 26 * H)), collab: partner }, { ...released(iso(NOW - H)), collab: { ...partner, url: null } }];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getAllByText(/A collaboration with/)).toHaveLength(2);
     // The unlocked set is listed first (it is news, and its words can be claimed); it has no link.
     const [plain, linked] = screen.getAllByText("Test partner");
@@ -232,7 +234,7 @@ describe("the Dictionary's Sets section", () => {
       { ...revealed(iso(NOW + 26 * H)), firstDay: "token", firstDayLabel: "holders of a test token" },
       { ...released(iso(NOW + 5 * H)), firstDay: "allowlist", firstDayLabel: null },
     ];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getByText("Its first day is open to holders of a test token.")).toBeTruthy();
     expect(screen.getByText(/The first day is open to players on this set’s list\. Each of them who is verified can claim one word/)).toBeTruthy();
   });
@@ -240,7 +242,7 @@ describe("the Dictionary's Sets section", () => {
   it("says nothing of a first day's rule on a network that can't enforce one: there the set opens to everyone at once", async () => {
     sets.gate = false;
     sets.list = [{ ...revealed(iso(NOW + 26 * H)), firstDay: "token", firstDayLabel: "holders of a test token" }];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getByText("Kitchen")).toBeTruthy();
     expect(screen.queryByText(/first day/i)).toBeNull();
   });
@@ -248,7 +250,7 @@ describe("the Dictionary's Sets section", () => {
   it("an answer kept from before the collab fields existed still draws: no partner, the plain first day", async () => {
     const old = (s: object) => Object.fromEntries(Object.entries(s).filter(([k]) => !["collab", "firstDay", "firstDayLabel"].includes(k)));
     sets.list = [old(revealed(iso(NOW + 26 * H))), old(released(iso(NOW + 5 * H)))];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getByText("Kitchen")).toBeTruthy();
     expect(screen.getByText(/Each verified player can claim one word from this set/)).toBeTruthy();
     expect(screen.queryByText(/A collaboration with/)).toBeNull();
@@ -257,7 +259,7 @@ describe("the Dictionary's Sets section", () => {
 
   it("for a day after its unlock, with no first day running, it still shows its words (it is news)", async () => {
     sets.list = [released(null), { ...released(iso(NOW - H), 1, iso(NOW - 7 * H)), id: 4, name: "Orchard", words: [{ word: "ABOUT", headliner: false }] }];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getAllByText("Unlocked")).toHaveLength(2);
     expect(screen.queryByText(/First day/)).toBeNull();
     expect(screen.getByText("GRAPE")).toBeTruthy(); // unlocked an hour ago, on a network with no first day
@@ -271,13 +273,13 @@ describe("the Dictionary's Sets section", () => {
       revealed(iso(NOW + H)),
       released(null),
     ];
-    const { container } = render(<SetsSection dict={dict()} counting={false} />);
+    const { container } = render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect([...container.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["Garden", "Kitchen", "Attic"]);
   });
 
   it("once it is old news it says nothing of the rule, and folds to its name", async () => {
     sets.list = [released(iso(NOW - 2 * H), 1, iso(NOW - 26 * H))];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getByText("Unlocked")).toBeTruthy();
     expect(screen.queryByText(/First day/)).toBeNull();
     expect(screen.queryByText("GRAPE")).toBeNull(); // old news: its words are in the list below
@@ -291,7 +293,7 @@ describe("the Dictionary's Sets section", () => {
   it("a long set shows a few words until asked for all", async () => {
     const many = ["CRANE", "MOTEL", "GRAPE", "BLAZE", "ABOUT", "ABOVE", "ACORN", "ADAPT", "ADMIT", "ADOPT"];
     sets.list = [{ ...revealed(iso(NOW + H)), words: many.map((word) => ({ word, headliner: false })) }];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.getByText("CRANE")).toBeTruthy();
     expect(screen.queryByText("ADOPT")).toBeNull();
     fireEvent.click(screen.getByText("Show all 10 words"));
@@ -310,7 +312,7 @@ describe("a set's words are the Dictionary's own entries", () => {
     sets.list = [released(null)];
     // the player holds g, r, a, p (GRAPE lacks its e) and nothing of BLAZE but the a
     const have = bag("grap");
-    render(<SetsSection dict={dict({ here: have, all: have, hasLetters: true })} counting />);
+    render(<SetsSection {...P} dict={dict({ here: have, all: have, hasLetters: true })} counting />);
     expect(tiles("GRAPE")).toHaveLength(5);
     expect(missing("GRAPE")).toEqual(["e"]);
     expect(missing("BLAZE")).toEqual(["b", "l", "z", "e"]);
@@ -321,7 +323,7 @@ describe("a set's words are the Dictionary's own entries", () => {
   it("says “You can spell it” when the player holds every letter, and the fee to claim", () => {
     sets.list = [released(null)];
     const have = bag("grape");
-    render(<SetsSection dict={dict({ here: have, all: have, hasLetters: true })} counting />);
+    render(<SetsSection {...P} dict={dict({ here: have, all: have, hasLetters: true })} counting />);
     const entry = screen.getByText("GRAPE").closest("button")!;
     expect(missing("GRAPE")).toEqual([]);
     expect(entry.textContent).toContain("You can spell it");
@@ -330,7 +332,7 @@ describe("a set's words are the Dictionary's own entries", () => {
 
   it("with no letters to count, a word nobody has is “Unclaimed”, in whole tiles", () => {
     sets.list = [released(null)];
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(missing("GRAPE")).toEqual([]);
     expect(screen.getByText("GRAPE").closest("button")!.textContent).toContain("Unclaimed");
   });
@@ -338,7 +340,7 @@ describe("a set's words are the Dictionary's own entries", () => {
   it("a claimed word shows who has it and steps back; the player's own says “Yours”; neither says a fee", () => {
     sets.list = [released(null)];
     const statusOf = (w: string) => (w === "GRAPE" ? "taken" : "mine");
-    render(<SetsSection dict={dict({ statusOf: statusOf as Dict["statusOf"], holderOf: () => ({ address: "0xabc", profile: undefined }) })} counting />);
+    render(<SetsSection {...P} dict={dict({ statusOf: statusOf as Dict["statusOf"], holderOf: () => ({ address: "0xabc", profile: undefined }) })} counting />);
     const taken = screen.getByText("GRAPE").closest("button")!;
     expect(taken.querySelector("[data-testid='holder']")?.textContent).toBe("0xabc");
     expect(taken.querySelector(".opacity-50")).toBeTruthy();
@@ -351,19 +353,19 @@ describe("a set's words are the Dictionary's own entries", () => {
 
   it("says how many of the set's words are claimed", () => {
     sets.list = [released(null)];
-    render(<SetsSection dict={dict({ statusOf: ((w: string) => (w === "GRAPE" ? "taken" : "open")) as Dict["statusOf"] })} counting={false} />);
+    render(<SetsSection {...P} dict={dict({ statusOf: ((w: string) => (w === "GRAPE" ? "taken" : "open")) as Dict["statusOf"] })} counting={false} />);
     expect(screen.getByText("1 of 2 claimed.")).toBeTruthy();
     cleanup();
-    render(<SetsSection dict={dict({ statusOf: (() => "taken") as Dict["statusOf"] })} counting={false} />);
+    render(<SetsSection {...P} dict={dict({ statusOf: (() => "taken") as Dict["statusOf"] })} counting={false} />);
     expect(screen.getByText("All 2 are claimed.")).toBeTruthy();
     cleanup();
-    render(<SetsSection dict={dict()} counting={false} />);
+    render(<SetsSection {...P} dict={dict()} counting={false} />);
     expect(screen.queryByText(/claimed\./)).toBeNull(); // none yet: nothing to say
   });
 
   it("in a first day, tells the player they have their word, and when the rest open to everyone", () => {
     sets.list = [released(iso(NOW + 5 * H))];
-    render(<SetsSection dict={dict({ statusOf: ((w: string) => (w === "GRAPE" ? "mine" : "open")) as Dict["statusOf"] })} counting={false} />);
+    render(<SetsSection {...P} dict={dict({ statusOf: ((w: string) => (w === "GRAPE" ? "mine" : "open")) as Dict["statusOf"] })} counting={false} />);
     expect(screen.getByText("You have your one word of the first day. The rest open to everyone in 5 h 00 min.")).toBeTruthy();
     expect(screen.getByText("1 of 2 claimed.")).toBeTruthy();
   });
@@ -371,7 +373,7 @@ describe("a set's words are the Dictionary's own entries", () => {
   it("a revealed set's word counts the player's letters too, and never says it can be spelled", () => {
     sets.list = [revealed(iso(NOW + 26 * H))];
     const have = bag("crane");
-    render(<SetsSection dict={dict({ statusOf: () => "held", here: have, all: have, hasLetters: true })} counting />);
+    render(<SetsSection {...P} dict={dict({ statusOf: () => "held", here: have, all: have, hasLetters: true })} counting />);
     expect(missing("CRANE")).toEqual([]);
     expect(missing("MOTEL")).toEqual(["m", "o", "t", "l"]);
     const ready = screen.getByText("CRANE").closest("button")!;
@@ -379,6 +381,34 @@ describe("a set's words are the Dictionary's own entries", () => {
     expect(ready.textContent).not.toContain("You can spell it");
     expect(ready.className).toContain("border-dashed");
     expect(screen.queryByText(/claimed\./)).toBeNull(); // nothing of owners before the unlock
+  });
+});
+
+describe("the entry itself, in the list", () => {
+  const have = bag("cran");
+  const held = dict({ statusOf: () => "held", here: have, all: have, hasLetters: true });
+  it("a word of a revealed set is counted in the list as in its set's box, so the two agree", () => {
+    render(<DictionaryEntry {...P} word="CRANE" d={held} counting onOpen={() => {}} ahead />);
+    const entry = screen.getByText("CRANE").closest("button")!;
+    expect([...entry.querySelectorAll(".mini-tile.is-missing")].map((t) => t.textContent)).toEqual(["e"]);
+    expect(entry.textContent).toContain("to claim");
+    expect(entry.textContent).not.toContain("Unclaimed");
+    // and the list asks for it: the screen marks the revealed sets' words
+    const screenSrc = readFileSync(join(__dirname, "..", "src/components/game/screens/DictionaryScreen.tsx"), "utf8");
+    expect(screenSrc).toContain("ahead={revealed.has(w)}");
+    expect(screenSrc).toContain('s.kind === "revealed" ? s.words.map((x) => x.word) : []');
+  });
+  it("a held word of a set nobody has seen stays as it was: whole tiles, no fee, nothing counted", () => {
+    render(<DictionaryEntry {...P} word="CRANE" d={held} counting onOpen={() => {}} />);
+    const entry = screen.getByText("CRANE").closest("button")!;
+    expect(entry.querySelectorAll(".mini-tile.is-missing")).toHaveLength(0);
+    expect(entry.textContent).toContain("Unclaimed");
+    expect(entry.textContent).not.toContain("to claim");
+    expect(entry.className).not.toContain("border-dashed");
+  });
+  it("calls no hook: the list draws 80 of them, and the screen asks for the rarity and the fee once", () => {
+    const src = readFileSync(join(__dirname, "..", "src/components/game/DictionaryEntry.tsx"), "utf8");
+    expect(src).not.toMatch(/\buse[A-Z]\w*\(/);
   });
 });
 

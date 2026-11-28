@@ -3640,21 +3640,29 @@ setter. All small, riding existing suite patterns.
         as fit).
       - **A revealed set's word (`ahead`) counts the letters too,** so a player sees what to get
         before the unlock without opening each word. It says "You have its letters", never "You
-        can spell it", and keeps its dashed edge.
+        can spell it", and keeps its dashed edge. The list under the sets draws such a word the
+        same way (the screen marks the revealed sets' words), so the two agree. A held word of
+        a set nobody has seen stays as it was: whole tiles, "Unclaimed", no fee.
+      - **The entry calls no hook.** The list draws 80 of them on a phone, so the screen asks
+        for the rarity and the fee once and hands them in.
       - **Under the set's name: how many of its words are claimed,** and, in a first day, **"You
         have your one word of the first day. The rest open to everyone in …"** (`sets.ts`
         `setStanding`). Mine, and its limit said plainly: it counts the set's words the player
         HOLDS, in any of their wallets, because that is what the game knows. The server counts
-        the words they CLAIMED and stays the judge when a claim is made, so a word bought on the
-        Market during the day makes this line come a word early. Nothing is said of a limit
+        the words they CLAIMED and stays the judge when a claim is made. The two differ both
+        ways: a word bought on the Market during the day makes this line come a word early, and
+        a claimed word that was sold or moved away makes it late or absent (the claim's own
+        refusal then says it). Nothing is said of a limit
         where no first day is running (the test build, until its Words has the gate), and
         nothing at all while any owner is unknown.
       - Not done: whether a first day with a rule of its own (a list, a token) lets THIS player
         in. Only the server knows, and it says so when a claim is tried.
-      - **Tests:** `tests/sets-game.test.tsx` (33). **Seen** in the practice game in a headless
+      - **Tests:** `tests/sets-game.test.tsx`. **Seen** in the practice game in a headless
         browser: an unlocked set and a revealed one, with letters held and missing, "You can
         spell it", "Needs a k", and "Yours". **Not seen:** a first day running (no network has
-        one yet), another player's claimed word in a set, and a real phone.
+        one yet; it is on the redeploy's list), another player's claimed word in a set, a
+        collab set's own colors on tiles with empty slots (the practice game has no collab
+        looks), and a real phone.
 
 63. **Care is sleep: a word falls asleep, and the player wakes it. There is no snack.** (starl3xx,
     2026-11-27, on a page of ways to make feeding a moment: "what if instead of *feeding* them, we

@@ -30,6 +30,7 @@ import { SetsSection } from "../SetsSection";
 import { DictionaryEntry } from "../DictionaryEntry";
 import { useStoredChoice } from "../useStoredChoice";
 import { useTierCounts, useTierOf } from "../useRarity";
+import { useSets } from "../useSets";
 
 /** Rarest first, as Spell and the Market list them. */
 const TIERS: (Tier | "All")[] = ["All", "Mythic", "Legendary", "Rare", "Uncommon", "Common"];
@@ -84,6 +85,12 @@ export function DictionaryScreen() {
   useEffect(() => setShown(PAGE), [query, tier, activeFilter, sort, letter]);
   const linkedLetter = letter === null ? null : ALPHABET[letter].toLowerCase();
 
+  // The words of the sets that are revealed and not yet unlocked: an entry counts the player's
+  // letters against one, here as in its set's box, so the two never disagree (./DictionaryEntry,
+  // `ahead`). A held word of a set nobody has seen is not in this, and stays as it was.
+  const { sets } = useSets();
+  const revealed = useMemo(() => new Set(sets.flatMap((s) => (s.kind === "revealed" ? s.words.map((x) => x.word) : []))), [sets]);
+
   const open = (word: string, status: EntryStatus) =>
     status === "mine" ? g.openSheet({ kind: "word", word }) : g.openSheet({ kind: "lookup", word });
 
@@ -106,7 +113,7 @@ export function DictionaryScreen() {
         </span>
       </div>
 
-      <SetsSection dict={d} counting={counting} />
+      <SetsSection dict={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} />
 
       <input
         value={q}
@@ -161,7 +168,8 @@ export function DictionaryScreen() {
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
         {list.words.slice(0, shown).map((w) => (
           // one entry, shared with the Sets section above (../DictionaryEntry)
-          <DictionaryEntry key={w} word={w} d={d} counting={counting} onOpen={open} />
+          // (a word of a REVEALED set is counted here as in its set's box: `ahead`)
+          <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} />
         ))}
       </div>
       {list.words.length > shown && (

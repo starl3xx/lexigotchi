@@ -252,7 +252,8 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   one the list draws; decisions.md #62): the letters held and missing, "You can spell it", whose
   it is, "Yours". Never a second, simpler chip: change the entry, and both change. `compact` in a
   set's box (five small tiles must fit the card; measure it), `ahead` for a revealed set's word
-  (counted, never "You can spell it"). `sets.ts` `setStanding` says how many are claimed and,
+  (counted, never "You can spell it"; the list passes it too, so the two agree). **The entry calls
+  no hook** (the list draws 80): the screen hands in `tierOf` and `claimFee`. `sets.ts` `setStanding` says how many are claimed and,
   in a first day, that the player has their word: from the words they HOLD (the server counts
   claims and stays the judge).
   **A set's moments** (decisions.md #62): ONE rule says whether a set is still news, `sets.ts`

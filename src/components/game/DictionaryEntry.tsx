@@ -13,21 +13,23 @@
  * - **`ahead`** is a word of a REVEALED set: it can't be claimed yet (its status is "held"), but
  *   the player's letters are counted against it all the same, so they can get ready. It never
  *   says "You can spell it": it says they have its letters.
+ * - **It calls no hook.** The list draws 80 of these on a phone, so the rarity and the fee are
+ *   handed in by the screen, which asks for each once.
  * - **`compact`** is the entry inside a set's box, where a card is narrower than in the list: the
  *   small tiles and less padding, so five tiles always fit their card (measured: the list's
  *   24 px tiles were up to 26 px wider than a set's card on a small phone).
  */
 import { cardNumber } from "@/lib/cardFacts";
 import type { EntryStatus } from "@/lib/dictionaryList";
+import type { Tier } from "@/lib/economy";
 import { needTokens, wordNeed } from "@/lib/wordNeed";
 import { MiniTiles } from "./MiniTiles";
 import { NeedText } from "./NeedText";
 import { PlayerChip } from "./PlayerChip";
 import { TierBadge } from "./primitives";
-import { fmtWord, useGame } from "./state";
+import { fmtWord } from "./state";
 import { Check } from "./ui/icons";
 import type { useDictionary } from "./useDictionary";
-import { useTierOf } from "./useRarity";
 
 /** What the Dictionary knows about every word (useDictionary), handed to each entry. */
 export type Dict = ReturnType<typeof useDictionary>;
@@ -38,6 +40,8 @@ export function DictionaryEntry({
   word: w,
   d,
   counting,
+  tierOf,
+  claimFee,
   onOpen,
   ahead = false,
   compact = false,
@@ -46,12 +50,13 @@ export function DictionaryEntry({
   d: Dict;
   /** The player has letters and the owners are known: entries count the letters against a word. */
   counting: boolean;
+  /** The rarity the game treats a word as (useTierOf), and what it costs to claim (the game's claimFee). */
+  tierOf: (word: string) => Tier;
+  claimFee: (word: string) => number;
   onOpen: (word: string, status: EntryStatus) => void;
   ahead?: boolean;
   compact?: boolean;
 }) {
-  const g = useGame();
-  const tierOf = useTierOf();
   const status = d.statusOf(w);
   const wTier = tierOf(w);
   const holder = d.holderOf(w);
@@ -87,7 +92,7 @@ export function DictionaryEntry({
         <TierBadge tier={wTier} />
         {/* A word nobody has says what it costs to claim, whatever the player holds: its
             tier's fee (decisions.md #60). */}
-        {unclaimed && <span className="text-xs tabular-nums text-ink/70">{fmtWord(g.claimFee(w))} to claim</span>}
+        {unclaimed && <span className="text-xs tabular-nums text-ink/70">{fmtWord(claimFee(w))} to claim</span>}
       </span>
       <span className="flex w-full min-w-0 items-center gap-1.5 text-[13px] leading-snug">
         {status === "mine" || status === "mineAway" ? (
