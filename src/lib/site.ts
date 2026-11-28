@@ -33,6 +33,32 @@ export const PRELAUNCH = process.env.NEXT_PUBLIC_PRELAUNCH === "1";
  */
 export const BASE_APP_ID = process.env.BASE_APP_ID ?? "6a42a441852494bd76e6a47d";
 
+/**
+ * The game's own link picture (`/embed-image`: the lockup on paper, and the line under it), by the
+ * address every page, embed, and manifest names it by. It is the picture of every link that has no
+ * picture of its own: the landing page, the game, the collab pitch page, a 404.
+ *
+ * **Raise `SITE_CARD_LOOK` whenever that picture's look changes.** X, Farcaster, Telegram, and the
+ * rest keep a picture by its ADDRESS, and they keep it for good (the route itself answers
+ * "immutable" for a year, which is right for an address that names its look). The picture became
+ * the lockup on 2026-11-27 (decisions.md #56, part 2) at the address it had since June, and a link
+ * to a page that was made a day LATER (the collab pitch) still drew June's four letters in Telegram: the
+ * page was new to Telegram and the picture's address was not. Only a new address reaches those
+ * copies. lib/showcase CARD_LOOK is the same rule for a word's card.
+ *
+ * tests/site-card.test.ts fails when the picture's source changes and this number does not, and
+ * when anything names the picture by another address.
+ *
+ * 2 = the lockup alone (#56, part 2). 1, with no number in the address, was the four letters.
+ */
+export const SITE_CARD_LOOK = 2;
+/** The picture's address on this site: for a page's metadata, which resolves it against the site. */
+export const SITE_CARD_PATH = `/embed-image?v=${SITE_CARD_LOOK}`;
+/** The same, whole: for an embed or a manifest, which must carry a full address. */
+export const SITE_CARD_URL = `${SITE_URL}${SITE_CARD_PATH}`;
+/** The picture as a page's `openGraph.images` entry (X's picture is taken from it too). */
+export const SITE_CARD_IMAGE = { url: SITE_CARD_PATH, width: 1200, height: 800, alt: "Lexigotchi" } as const;
+
 const launchAction = (type: "launch_miniapp" | "launch_frame") => ({
   type,
   name: "Lexigotchi",
@@ -44,12 +70,12 @@ const launchAction = (type: "launch_miniapp" | "launch_frame") => ({
 /** The `fc:miniapp` share-embed (current spec). `frameEmbed` is the legacy `fc:frame` alias. */
 export const miniAppEmbed = {
   version: "1",
-  imageUrl: `${SITE_URL}/embed-image`,
+  imageUrl: SITE_CARD_URL,
   button: { title: "Play Lexigotchi", action: launchAction("launch_miniapp") },
 };
 export const frameEmbed = {
   version: "1",
-  imageUrl: `${SITE_URL}/embed-image`,
+  imageUrl: SITE_CARD_URL,
   button: { title: "Play Lexigotchi", action: launchAction("launch_frame") },
 };
 
@@ -82,7 +108,7 @@ const miniappConfig = {
   iconUrl: `${SITE_URL}/icon-image`,
   homeUrl: `${SITE_URL}/play`,
   webhookUrl: NOTIFICATION_WEBHOOK_URL,
-  imageUrl: `${SITE_URL}/embed-image`,
+  imageUrl: SITE_CARD_URL,
   buttonTitle: "Play Lexigotchi",
   splashImageUrl: `${SITE_URL}/icon-image`,
   splashBackgroundColor: SPLASH_BG,

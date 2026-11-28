@@ -4330,6 +4330,47 @@ setter. All small, riding existing suite patterns.
     - **Proof.** `tests/set-filters.test.tsx`: the rules, the chip row, and both screens in the
       practice game with made-up sets ("Can spell" with a set is exactly Spell's list for it).
 
+71. **The game's own link picture is asked for by an address that names its look.** (starl3xx,
+    2026-11-28, of a link to the collab pitch page pasted into Telegram, which drew June's four
+    LEXI letters under it: "will you please do a thorough audit of every possible page and link's
+    opengraph share image? some of them are out of date".)
+    - **What was wrong.** The picture was not out of date. `/embed-image` had been the lockup for
+      a day (#56, part 2). Its address had never changed, and an app that shows link pictures
+      keeps one by its address, for good: the collab page was made AFTER the picture changed, so
+      the page was new to Telegram and it still drew the old picture. The route also answers
+      "immutable" for a year (the picture library's default).
+    - **The rule.** `SITE_CARD_LOOK` (lib/site) is the `v` in the picture's address, and every
+      place asks by that address: the root layout (so every page with no picture of its own), the
+      collab page, both launch embeds, and the mini app's manifest. Raise it whenever the picture
+      changes. It is the rule a word's card has had since `CARD_LOOK`.
+    - **Held by a test** (`tests/site-card.test.ts`): the picture's source (the route, the lockup
+      it places, the two font files) is hashed per look, so a change to the picture fails until
+      the number is raised; and nothing in the code spells the address but lib/site.
+    - **What it cannot reach.** A post already made on X or Farcaster keeps the picture it was
+      given. Telegram keeps a PAGE's preview too, so a link it has already read shows the old
+      picture until it reads the page again (its @WebpageBot asks for that).
+    - **Not changed:** the manifest's icon and splash (`/icon-image`). That file is served to be
+      checked again each time, and a manifest's addresses are not changed without the validator
+      at hand.
+    - **Preview tags are in the page's head, for every visitor** (the audit's second fix). The
+      framework streams a page's metadata when it takes time to work out, and then writes the
+      tags at the END of the body for every visitor but the robots it knows by name. A word's
+      share page reads the chain for its picture's address, so on production a claimed word's
+      page gave `og:image` and `fc:miniapp` at byte 154,000 of 168,000 to any other robot
+      (measured: Bluesky's, Iframely's, a plain fetch). Telegram was right only because its
+      robot's name contains "TwitterBot". `htmlLimitedBots: /.*/` (next.config.mjs) is the
+      framework's documented switch for "never stream metadata". Its cost is the first byte of a
+      share page waiting for that read: 0.17 s against 0.16 s measured warm on production, and
+      about a second against 0.3 s on one cold read. `tests/preview-tags.test.ts` holds the
+      switch. **To prove it, make the metadata slow:** on a local build the reads are fast, the
+      tags land in the head with or without the switch, and the check proves nothing (a
+      temporary 1.5 s wait in `generateMetadata` showed the fault without the switch and the fix
+      with it).
+    - **The audit's other findings** were reported to the owner and are his to choose: a word's
+      link title still says "a Lexigotchi showcase"; `/play` and the operator console carry the
+      landing page's link title; every docs page names the docs host's own address as its own;
+      and the docs' link pictures are the docs host's template.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
