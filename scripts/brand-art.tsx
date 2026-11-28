@@ -154,7 +154,7 @@ async function main() {
     writeFileSync(join(ROOT, FAVICON_FILE), icoOf(pictures));
   }
   await browser.close();
-  console.log(`wrote ${svgs.length} SVGs and ${SIZES.length * 2 + ROUND_SIZES.length + wide.length * LOCKUP_HEIGHTS.length} pictures to docs/brand, the app's 4 icons, and the docs' link picture`);
+  console.log(`wrote ${svgs.length} SVGs and ${SIZES.length * 2 + ROUND_SIZES.length + wide.length * LOCKUP_HEIGHTS.length} pictures to docs/brand, the app's 4 icons and its favicon, and the docs' link picture`);
 }
 
 main().catch((e) => {

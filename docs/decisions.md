@@ -4490,7 +4490,14 @@ setter. All small, riding existing suite patterns.
       `tests/docs-card.test.ts` holds the setting, the file, and the look's number. Not
       changed: every docs page still names the docs platform's own host as its address, which
       needs a setting in the owner's docs dashboard.
-    - 6A (a `/favicon.ico`) is its own pull request.
+    - **6A. `/favicon.ico` answers.** Every page names its icon in a tag, so a browser never
+      asked for that address; a robot or an old app that asks for it by habit got "not found".
+      It is logo A at 16, 32, and 48 pixels, made by `npm run brand:art` (`lib/cardArt/ico`, a
+      small encoder with no dependency). Each picture is an uncompressed bitmap, never a PNG
+      inside the file: the readers that still ask for this address are the ones that may not
+      know the newer form. The file is in `public/`, never in the app folder, where a favicon is
+      a route of its own and would fight the layout's icon tag. `tests/favicon.test.ts` holds
+      the encoder and that the file is whole.
     - `tests/link-titles.test.ts` holds 1A and 2A.
 
 ## Pricing & launch economics (decided June 2026)
