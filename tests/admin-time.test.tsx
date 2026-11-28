@@ -104,6 +104,19 @@ describe("anywhere else on /admin", () => {
     for (const f of Object.keys(ALLOW)) expect(found, f).toContain(f);
   });
 
+  it("a time at the start of a line keeps the space before it (JSX drops a line break beside an element)", () => {
+    // "The" at a line's end and the time on the next read as "The7:00 AM CST" (Bugbot on #357).
+    for (const f of console_) {
+      const lines = readFileSync(join(ROOT, f), "utf8").split("\n");
+      lines.forEach((line, i) => {
+        if (!/^\s*<UtcClock /.test(line)) return;
+        const before = lines[i - 1].trim();
+        // the line before ends a tag or an expression, or says the space itself
+        expect(/[>}({]$/.test(before) || before === '{" "}', `${f}:${i + 1} follows “${before.slice(-30)}”`).toBe(true);
+      });
+    }
+  });
+
   it("the old UTC helper is gone, and no tab formats a moment by hand", () => {
     const src = [...files("src/components"), ...files("src/app"), ...files("src/lib")];
     expect(src.filter((f) => /\bwhenUtc\b/.test(readFileSync(join(ROOT, f), "utf8")))).toEqual([]);

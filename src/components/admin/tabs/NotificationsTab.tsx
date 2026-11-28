@@ -144,6 +144,7 @@ export function NotificationsTab() {
           <p className="mb-2 text-xs text-ink/60">
             The keeper (<UtcClock at="00:05" />) sends hunger warnings on each channel that is on: Farcaster first, browser push for wallets
             Farcaster can&apos;t reach, email to wallets that opted in, and a Telegram message to profiles that linked it. The
+            {" "}
             <UtcClock at="13:00" /> cron sends the daily-letter reminder. Each channel has its own switch.
           </p>
           <div className="divide-y divide-ink/10">
