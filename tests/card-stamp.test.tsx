@@ -109,7 +109,7 @@ describe("the player's choice", () => {
 
   it("the profile's switch turns it off and on", () => {
     const { getByRole } = render(<CardStampChoice />);
-    const box = getByRole("checkbox", { name: /Show my picture on my cards/ }) as HTMLInputElement;
+    const box = getByRole("switch", { name: /Show my picture on my cards/ }) as HTMLInputElement;
     expect(box.checked).toBe(true);
     fireEvent.click(box);
     expect(box.checked).toBe(false);

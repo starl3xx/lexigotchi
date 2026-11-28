@@ -232,6 +232,117 @@ body {
 }
 
 /* ---------------------------------------------------------------------------------------------
+   The game's own tick box, radio button, and switch (decisions.md #66, part 5;
+   components/game/controls.tsx). Ink and paper, and ink is "on", as on the tabs and filters. The
+   real <input> lies over the drawing, invisible, so everything that works for the browser's own
+   works here. Drawn as the design audit's 6C drew them: a 20 px box and dot with a 2 px block
+   shadow, and a 42 x 24 px switch with no shadow. Disabled is neutral (faint ink, no shadow), as
+   a disabled button is.
+   --------------------------------------------------------------------------------------------- */
+.ctl {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.ctl-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ctl-input:disabled {
+  cursor: not-allowed;
+}
+.ctl-mark {
+  display: grid;
+  place-items: center;
+  border: 2.5px solid theme(colors.ink);
+  background: theme(colors.card);
+  color: theme(colors.paper.DEFAULT);
+}
+.ctl-tick .ctl-mark,
+.ctl-radio .ctl-mark {
+  width: 20px;
+  height: 20px;
+  box-shadow: 2px 2px 0 theme(colors.ink);
+}
+.ctl-tick .ctl-mark {
+  border-radius: 5px;
+}
+.ctl-tick .ctl-mark svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+.ctl-tick .ctl-input:checked + .ctl-mark {
+  background: theme(colors.ink);
+}
+.ctl-tick .ctl-input:checked + .ctl-mark svg {
+  opacity: 1;
+}
+.ctl-radio .ctl-mark {
+  border-radius: 50%;
+}
+.ctl-radio .ctl-mark::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: theme(colors.ink);
+  transform: scale(0);
+  transition: transform 120ms var(--ease-out);
+}
+.ctl-radio .ctl-input:checked + .ctl-mark::after {
+  transform: scale(1);
+}
+.ctl-switch .ctl-mark {
+  position: relative;
+  display: block;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+}
+.ctl-switch .ctl-mark::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: theme(colors.ink);
+  transition: transform 160ms var(--ease-out);
+}
+.ctl-switch .ctl-input:checked + .ctl-mark {
+  background: theme(colors.ink);
+}
+.ctl-switch .ctl-input:checked + .ctl-mark::after {
+  transform: translateX(18px);
+  background: theme(colors.paper.DEFAULT);
+}
+/* The input is invisible, so its drawing carries the game's one focus ring. */
+.ctl-input:focus-visible {
+  outline: none;
+}
+.ctl-input:focus-visible + .ctl-mark {
+  outline: 3px solid theme(colors.candy.deep);
+  outline-offset: 2px;
+}
+.ctl-input:disabled + .ctl-mark {
+  border-color: theme(colors.ink / 40%);
+  box-shadow: none;
+}
+.ctl-input:disabled:checked + .ctl-mark,
+.ctl-switch .ctl-input:disabled + .ctl-mark::after,
+.ctl-radio .ctl-input:disabled + .ctl-mark::after {
+  background: theme(colors.ink / 40%);
+}
+
+/* ---------------------------------------------------------------------------------------------
    Motion. Sheets, toasts, screens, and numbers move; each says where a thing came from or went.
    Exits are quicker and smaller than entrances. Under prefers-reduced-motion only opacity moves.
    --------------------------------------------------------------------------------------------- */
@@ -421,7 +532,8 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .seg-thumb {
+  .seg-thumb,
+  .ctl-mark::after {
     transition: none;
   }
 }

@@ -13,6 +13,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Card } from "./primitives";
+import { Radio, Tick } from "./controls";
 import { KIND_INFO, REMINDER_KINDS, effectiveKinds, type EmailCadence, type ReminderKind } from "@/lib/notify/kinds";
 import { useSets } from "./useSets";
 
@@ -95,14 +96,8 @@ export function ReminderChoices({ p, hasEmail = false, telegram = false }: { p: 
       <ul className="mt-2 space-y-2">
         {shownKinds.map((kind) => (
           <li key={kind}>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={kinds[kind]}
-                disabled={saving !== null}
-                onChange={(e) => void save(kind, { kinds: { [kind]: e.target.checked } })}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#2a9d8f]"
-              />
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <Tick checked={kinds[kind]} disabled={saving !== null} onChange={(e) => void save(kind, { kinds: { [kind]: e.target.checked } })} />
               <span className="min-w-0">
                 <span className="block font-medium leading-tight">{KIND_INFO[kind].label}</span>
                 <span className="block text-xs text-ink/70">{KIND_INFO[kind].hint}</span>
@@ -123,15 +118,8 @@ export function ReminderChoices({ p, hasEmail = false, telegram = false }: { p: 
               ["weekly", "One email a week", "In place of the ones that can come every day. A word about to fall asleep, a win, a sale, and a bounty share still come at once."],
             ] as const
           ).map(([value, label, hint]) => (
-            <label key={value} className="flex items-start gap-2 text-sm">
-              <input
-                type="radio"
-                name="email-cadence"
-                checked={cadence === value}
-                disabled={saving !== null}
-                onChange={() => void save("cadence", { emailCadence: value })}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#2a9d8f]"
-              />
+            <label key={value} className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <Radio name="email-cadence" checked={cadence === value} disabled={saving !== null} onChange={() => void save("cadence", { emailCadence: value })} />
               <span className="min-w-0">
                 <span className="block font-medium leading-tight">{label}</span>
                 {hint && <span className="block text-xs text-ink/70">{hint}</span>}

@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+/**
+ * The game draws its own tick box, radio button, and switch (decisions.md #66, part 5; the design
+ * audit's 6C; components/game/controls.tsx, `.ctl-*` in globals.css). Ink and paper, and ink is
+ * "on". These hold that nothing player-facing goes back to the browser's own teal controls, that
+ * each control still is the input it looks like (to a click, a label, the keyboard, and a screen
+ * reader), and that the drawing keeps the approved rules.
+ */
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render } from "@testing-library/react";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { Radio, Switch, Tick } from "@/components/game/controls";
+
+const ROOT = join(__dirname, "..");
+const CSS = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
+
+/** Every .tsx a player can reach: the operator console and the tile lab (a drawing bench) are not. */
+function playerFiles(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) {
+      if (/[\\/](admin|tile-lab)$/.test(p)) continue;
+      playerFiles(p, out);
+    } else if (p.endsWith(".tsx") && !p.endsWith("controls.tsx")) out.push(p);
+  }
+  return out;
+}
+
+describe("nothing a player sees is the browser's own control", () => {
+  const files = [...playerFiles(join(ROOT, "src/components")), ...playerFiles(join(ROOT, "src/app"))];
+
+  it("finds the player-facing files", () => {
+    expect(files.length).toBeGreaterThan(100);
+  });
+
+  it("has no checkbox or radio input but the game's own", () => {
+    const found = files.flatMap((f) => {
+      const src = readFileSync(f, "utf8");
+      return /type=\{?["'](checkbox|radio)["']\}?/.test(src) ? [f.slice(ROOT.length + 1)] : [];
+    });
+    expect(found, "use Tick, Radio, or Switch from components/game/controls").toEqual([]);
+  });
+
+  it("tints nothing with the browser's accent colour", () => {
+    const found = files.filter((f) => /accent-\[|accent-(teal|candy|gold)/.test(readFileSync(f, "utf8"))).map((f) => f.slice(ROOT.length + 1));
+    expect(found).toEqual([]);
+  });
+});
+
+describe("each control is still the input it looks like", () => {
+  it("a tick box ticks from its label, and says so to a screen reader", () => {
+    const onChange = vi.fn();
+    const { getByRole } = render(
+      <label>
+        <Tick checked={false} onChange={(e) => onChange(e.target.checked)} /> Tell me about deals
+      </label>,
+    );
+    const box = getByRole("checkbox", { name: /Tell me about deals/ });
+    fireEvent.click(box);
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("radio buttons are one group by name", () => {
+    const { getByRole } = render(
+      <div>
+        <label>
+          <Radio name="g" defaultChecked /> Each one
+        </label>
+        <label>
+          <Radio name="g" /> Once a week
+        </label>
+      </div>,
+    );
+    const each = getByRole("radio", { name: /Each one/ }) as HTMLInputElement;
+    const week = getByRole("radio", { name: /Once a week/ }) as HTMLInputElement;
+    fireEvent.click(week);
+    expect([each.checked, week.checked]).toEqual([false, true]);
+  });
+
+  it("a switch is a switch, and keeps disabled", () => {
+    const { getByRole } = render(
+      <label>
+        <Switch defaultChecked disabled /> Sound
+      </label>,
+    );
+    const sw = getByRole("switch", { name: /Sound/ }) as HTMLInputElement;
+    expect(sw.checked).toBe(true);
+    expect(sw.disabled).toBe(true);
+  });
+
+  it("the drawing is hidden from a screen reader, so nothing is read twice", () => {
+    const { container } = render(<Tick readOnly checked />);
+    expect(container.querySelector(".ctl-mark")?.getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
+describe("the drawing keeps the approved rules", () => {
+  const rule = (selector: string) => {
+    const i = CSS.indexOf(`${selector} {`);
+    expect(i, selector).toBeGreaterThan(-1);
+    return CSS.slice(i, CSS.indexOf("}", i));
+  };
+
+  it("ink is on: a ticked box and a switch that is on fill with ink", () => {
+    expect(rule(".ctl-tick .ctl-input:checked + .ctl-mark")).toContain("background: theme(colors.ink)");
+    expect(rule(".ctl-switch .ctl-input:checked + .ctl-mark")).toContain("background: theme(colors.ink)");
+  });
+
+  it("the input is invisible and lies over its drawing, so the drawing takes the clicks' answer", () => {
+    const input = rule(".ctl-input");
+    expect(input).toContain("opacity: 0");
+    expect(input).toContain("inset: 0");
+  });
+
+  it("focus shows on the drawing, in the game's one ring", () => {
+    expect(rule(".ctl-input:focus-visible + .ctl-mark")).toContain("outline: 3px solid theme(colors.candy.deep)");
+  });
+
+  it("under reduced motion the dot and the knob jump, and keep where they rest", () => {
+    const reduce = CSS.slice(CSS.indexOf(".ctl-mark::after {\n    transition: none;") - 200);
+    expect(reduce).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*\.ctl-mark::after \{\n\s*transition: none;/);
+    expect(CSS).not.toMatch(/prefers-reduced-motion: reduce\)[^@]*\.ctl[^@]*transform: none/);
+  });
+});

@@ -25,6 +25,7 @@ import { SoundToggle } from "../SoundToggle";
 import { TelegramCard } from "../TelegramCard";
 import { CardStampChoice } from "../../cards/CardStamp";
 import { WalletsCard } from "./WalletsCard";
+import { Switch } from "../controls";
 import { OnchainBadges } from "../OnchainBadges";
 import { useOpenUrl } from "../useShare";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
@@ -419,14 +420,8 @@ function EmailCard({ p }: { p: ReturnType<typeof useProfile> }) {
               Remove
             </button>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={saved.reminders}
-              disabled={p.busy}
-              onChange={async (e) => say(await p.setEmailReminders(e.target.checked))}
-              className="h-4 w-4 accent-[#2a9d8f]"
-            />
+          <label className="flex cursor-pointer items-center gap-3 text-sm">
+            <Switch checked={saved.reminders} disabled={p.busy} onChange={async (e) => say(await p.setEmailReminders(e.target.checked))} />
             Email me reminders
           </label>
         </div>
