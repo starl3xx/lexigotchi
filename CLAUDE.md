@@ -1593,6 +1593,12 @@ bot posts). The hard rules:
 
 ## Gotchas / conventions
 
+- **`htmlLimitedBots: /.*/` in next.config.mjs is load-bearing** (decisions.md #71). Without it
+  Next writes a slow page's preview tags (`og:image`, `fc:miniapp`) at the END of the body for
+  every visitor but the robots it knows by name, and a claimed word's share page is slow (it reads
+  the chain). To check it, make the metadata slow first: a local build reads fast and shows the
+  tags in the head either way. `tests/preview-tags.test.ts` holds the switch.
+
 - **`package.json` `overrides: { cuer: "0.0.4" }` is load-bearing.** RainbowKit 2.2.11 pins `cuer`
   0.0.3, which asks the `qr` library for `border: 0`. `qr` ≥ 0.6 (cuer allows `~0`) throws on that,
   so tapping WalletConnect crashed the page (`RangeError: invalid border=0`). cuer 0.0.4 asks for

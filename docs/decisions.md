@@ -4352,11 +4352,24 @@ setter. All small, riding existing suite patterns.
     - **Not changed:** the manifest's icon and splash (`/icon-image`). That file is served to be
       checked again each time, and a manifest's addresses are not changed without the validator
       at hand.
-    - **The audit's other findings** were reported to the owner and are his to choose: a claimed
-      word's share page gives its preview tags at the end of the page to any robot the framework
-      does not know by name; a word's link title still says "a Lexigotchi showcase"; `/play` and
-      the operator console carry the landing page's link title; every docs page names the docs
-      host's own address as its own; and the docs' link pictures are the docs host's template.
+    - **Preview tags are in the page's head, for every visitor** (the audit's second fix). The
+      framework streams a page's metadata when it takes time to work out, and then writes the
+      tags at the END of the body for every visitor but the robots it knows by name. A word's
+      share page reads the chain for its picture's address, so on production a claimed word's
+      page gave `og:image` and `fc:miniapp` at byte 154,000 of 168,000 to any other robot
+      (measured: Bluesky's, Iframely's, a plain fetch). Telegram was right only because its
+      robot's name contains "TwitterBot". `htmlLimitedBots: /.*/` (next.config.mjs) is the
+      framework's documented switch for "never stream metadata". Its cost is the first byte of a
+      share page waiting for that read: 0.17 s against 0.16 s measured warm on production, and
+      about a second against 0.3 s on one cold read. `tests/preview-tags.test.ts` holds the
+      switch. **To prove it, make the metadata slow:** on a local build the reads are fast, the
+      tags land in the head with or without the switch, and the check proves nothing (a
+      temporary 1.5 s wait in `generateMetadata` showed the fault without the switch and the fix
+      with it).
+    - **The audit's other findings** were reported to the owner and are his to choose: a word's
+      link title still says "a Lexigotchi showcase"; `/play` and the operator console carry the
+      landing page's link title; every docs page names the docs host's own address as its own;
+      and the docs' link pictures are the docs host's template.
 
 ## Pricing & launch economics (decided June 2026)
 
