@@ -156,7 +156,9 @@ export function LookupSheet({ word }: { word: string }) {
     sub = status === "mineAway" ? "Connect that wallet to open its card." : "There’s only one of each word.";
   } else if (!d.hasLetters) {
     lead = `Nobody owns ${word} yet.`;
-    sub = "Five letters make a word, and this one could be yours alone.";
+    // (not in their set's first day once they hold their word of it: the note below says why,
+    // and no line beside it may promise the word; Bugbot on #351)
+    sub = dayNote ? null : "Five letters make a word, and this one could be yours alone.";
   } else {
     lead = <NeedText tokens={needTokens(need, word, "lead")} />;
     // what's held, what else the letter would finish, and any letter to move (lib/wordNeed needNote)

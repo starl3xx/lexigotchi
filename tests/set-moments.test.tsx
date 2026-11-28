@@ -418,6 +418,26 @@ describe("the word view, for a word of an unlocked set in its first day", () => 
     expect(screen.getByText("Spell BLAZE")).toBeTruthy();
   });
 
+  it("no line beside the note promises the word, whatever the player holds: all its letters, some, or none", () => {
+    hook.gate = true;
+    hook.sets = [released(3, iso(NOW - H), iso(NOW + 5 * H))];
+    hook.status = { GRAPE: "mine" };
+    const PROMISE = /yours alone|could be yours/i;
+    for (const letters of ["blaze", "bla", ""]) {
+      give(letters);
+      hook.hasLetters = letters.length > 0; // a player who spent their letters on the word they claimed
+      const view = inGame(<LookupSheet word="BLAZE" />);
+      expect(view.container.textContent, letters || "no letters").toContain(NOTE);
+      expect(view.container.textContent, letters || "no letters").not.toMatch(PROMISE);
+      view.unmount();
+    }
+    // and with no first day running, the promises are as they were
+    hook.gate = false;
+    hook.sets = [released(3, iso(NOW - H), null)];
+    hook.hasLetters = false;
+    expect(inGame(<LookupSheet word="BLAZE" />).container.textContent).toContain("Five letters make a word, and this one could be yours alone.");
+  });
+
   it("says nothing of it where no first day runs (the test build), once the day is over, or with no word of the set", () => {
     give("blaze");
     hook.status = { GRAPE: "mine" };
