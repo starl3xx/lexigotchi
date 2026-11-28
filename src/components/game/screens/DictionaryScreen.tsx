@@ -16,6 +16,9 @@
  * - **The Market links in** (decisions.md #32): its "A q finishes QUINT, and 45 more words" lands
  *   here on those words (`nav("dictionary", "needs:q")`), under a chip that says "Only needs a q".
  *   The count is the Market's own, because both read lib/wordNeed's `finishingLetter`.
+ * - **A set** (../SetChips, under the rarities): only that set's words, under every other filter.
+ *   A revealed set is offered too, and its words are drawn as its box above draws them
+ *   (lib/dictionaryList says why that is the one way a held-back word reaches this list).
  */
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { WORDS, WORD_COUNT } from "@/lib/dictionary";
@@ -30,7 +33,9 @@ import { SetsSection } from "../SetsSection";
 import { DictionaryEntry } from "../DictionaryEntry";
 import { useStoredChoice } from "../useStoredChoice";
 import { useTierCounts, useTierOf } from "../useRarity";
-import { useSets } from "../useSets";
+import { useMinuteClock, useSets } from "../useSets";
+import { SetChips } from "../SetChips";
+import { chosenSet, filterSets, setPick } from "../sets";
 
 /** Rarest first, as Spell and the Market list them. */
 const TIERS: (Tier | "All")[] = ["All", "Mythic", "Legendary", "Rare", "Uncommon", "Common"];
@@ -52,10 +57,14 @@ export function DictionaryScreen() {
   const { navSeq } = g.state;
   const [letter, setLetter] = useState<number | null>(linked);
   const [filter, setFilter] = useState<DictFilter>(linked === null ? "all" : "letter");
+  // The set chosen in the Sets row (../SetChips), by its id.
+  const [setId, setSetId] = useState<number | null>(null);
   useEffect(() => {
     if (linked === null) return;
     setLetter(linked);
     setFilter("letter");
+    // the link promises a number of cards ("and 45 more words"): a set left chosen would show fewer
+    setSetId(null);
   }, [linked, navSeq]);
   const [sort, setSort] = useStoredChoice<DictSort>("lexigotchi:dictionary:sort", DICT_SORTS, "closest");
 
@@ -77,18 +86,33 @@ export function DictionaryScreen() {
   // The list draws each word in its tiles: typing updates the box at once and the list a moment
   // later, so a slow phone never lags behind the keys.
   const query = useDeferredValue(q);
+  // The sets the Sets row offers: released and revealed, soonest news first, and none while the
+  // sets aren't known. A chosen set that is no longer offered filters nothing.
+  const { sets, known } = useSets();
+  const now = useMinuteClock();
+  const offered = useMemo(() => (known ? filterSets(sets, now, true) : []), [known, sets, now]);
+  const picked = chosenSet(offered, setId);
+  const pick = useMemo(() => (picked ? setPick(picked) : null), [picked]);
   const list = useMemo(
-    () => listDictionary({ query, tier, filter: activeFilter, sort: counting ? sort : "az", letter }, d.statusOf, distances, tierOf),
-    [query, tier, activeFilter, sort, counting, letter, d.statusOf, distances, tierOf],
+    () => listDictionary({ query, tier, filter: activeFilter, sort: counting ? sort : "az", letter, set: pick }, d.statusOf, distances, tierOf),
+    [query, tier, activeFilter, sort, counting, letter, pick, d.statusOf, distances, tierOf],
+  );
+  // Each set's chip counts its words under the search, the rarity, and the filter, as the list
+  // would show them with that set chosen.
+  const setCounts = useMemo(
+    () =>
+      new Map(
+        offered.map((s) => [s.id, listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: setPick(s) }, d.statusOf, distances, tierOf).words.length]),
+      ),
+    [offered, query, tier, activeFilter, letter, d.statusOf, distances, tierOf],
   );
   const [shown, setShown] = useState(PAGE);
-  useEffect(() => setShown(PAGE), [query, tier, activeFilter, sort, letter]);
+  useEffect(() => setShown(PAGE), [query, tier, activeFilter, sort, letter, setId]);
   const linkedLetter = letter === null ? null : ALPHABET[letter].toLowerCase();
 
   // The words of the sets that are revealed and not yet unlocked: an entry counts the player's
   // letters against one, here as in its set's box, so the two never disagree (./DictionaryEntry,
   // `ahead`). A held word of a set nobody has seen is not in this, and stays as it was.
-  const { sets } = useSets();
   const revealed = useMemo(() => new Set(sets.flatMap((s) => (s.kind === "revealed" ? s.words.map((x) => x.word) : []))), [sets]);
 
   const open = (word: string, status: EntryStatus) =>
@@ -164,6 +188,8 @@ export function DictionaryScreen() {
           </button>
         ))}
       </div>
+
+      <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
         {list.words.slice(0, shown).map((w) => (

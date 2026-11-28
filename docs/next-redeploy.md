@@ -190,7 +190,9 @@ Shop's address. The sales history was the exception, and decision 2 closes it.
    the root), claim one word with a verified profile, see a second word refused and another
    profile succeed, and see the set open to everyone after the gate. In the Dictionary, the
    set's box says "You have your one word of the first day. The rest open to everyone in …"
-   once that word is held (#348; no network has had a first day to see it on). Then the second
+   once that word is held, and another word of the set says "You hold … from this set. In its
+   first day each player can claim one word…" when opened (#348 and the PR after it; no network
+   has had a first day to see either on). Then the second
    tester note (the first-day rule). Owner, then a PR.
 4. **The ladder, end to end:** claim a Common and a Rare word, and see each pay its tier's fee
    (Spell says "Rare word: … to claim"; the console's Treasury tab lists the fees by tier). Owner.

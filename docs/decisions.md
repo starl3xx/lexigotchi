@@ -3657,6 +3657,17 @@ setter. All small, riding existing suite patterns.
         nothing at all while any owner is unknown.
       - Not done: whether a first day with a rule of its own (a list, a token) lets THIS player
         in. Only the server knows, and it says so when a claim is tried.
+      - **A word's own view says it too** (starl3xx, the same day, of a word of a set he already
+        had a word of, whose view said "Spell it and it's yours alone": "isn't it that I can't
+        claim this because I claimed one?"). On the test build he could: its Words has no gate,
+        so the set opened to everyone at once. In a first day he could not, and the view would
+        have promised it all the same, with the refusal only when the claim was tried. Now, in a
+        first day, a word of the set says "You hold GUSTS from this set. In its first day each
+        player can claim one word. The rest open to everyone in …" (`sets.ts`
+        `firstDayHeldNote`), and drops "Spell it and it's yours alone". Three facts and no
+        promise: it never says the claim will be refused, because it counts words held and the
+        server counts claims, so the Spell button stays. Nothing changes where no first day
+        runs. Tests: `tests/set-moments.test.tsx`. Not seen: a first day running.
       - **Tests:** `tests/sets-game.test.tsx`. **Seen** in the practice game in a headless
         browser: an unlocked set and a revealed one, with letters held and missing, "You can
         spell it", "Needs a k", and "Yours". **Not seen:** a first day running (no network has
@@ -4286,7 +4297,32 @@ setter. All small, riding existing suite patterns.
       390 px against a local server: the page, the live front with its stamp, the back, and the
       search. No sideways scroll and no console error. **Not seen:** a real phone.
 
-70. **The game's own link picture is asked for by an address that names its look.** (starl3xx,
+70. **Spell can be searched, and Spell and the Dictionary can each show one set.** (starl3xx,
+    2026-11-28: "Spell tab needs: search / typing ability; ability to filter by Sets. Likewise,
+    Dictionary needs Sets filter".)
+    - **A Sets row** (`components/game/SetChips`) under the rarity chips on both screens: one chip
+      per set with how many of its words the list would show, a tap to show only that set's words,
+      and a tap on the chosen chip (it carries an ×) to let it go. No "All" chip (the rarity row
+      already starts with one). No row while the sets aren't known, or when there are none.
+      Which sets: `sets.ts` `filterSets`, soonest news first. **Spell offers released sets only**
+      (nothing else can be claimed); **the Dictionary offers revealed sets too.**
+    - **The one new way a held word reaches the Dictionary's list:** under a REVEALED set's own
+      chip, that set's words are listed (they are public: the Sets section above names them), drawn
+      as its box draws them, and never counted as open (`lib/dictionaryList`, `SetPick.ahead`).
+      They come from the chosen set's own words, never from the list of held words, so a word of a
+      set nobody has seen still never shows.
+    - **Spell's search** (`components/game/spellList`, pure) matches anywhere in the word, as the
+      Dictionary's does, and narrows the list only: the chips count before it, so typing never
+      empties a chip or drops a chosen rarity or set. A search that finds nothing says why
+      (`typedWhy`): a whole word that isn't a word, that the case switch or the chips hide ("Show
+      all" lets go of all three and keeps the search), or that is held back in a set nobody has
+      seen ("isn't available yet", the rack's words, naming no set). Any other whole word is shown
+      as the Dictionary's own entry, which says where the player stands. My reading of "typing
+      ability": a search box. Typing letters onto the rack is not built.
+    - **Proof.** `tests/set-filters.test.tsx`: the rules, the chip row, and both screens in the
+      practice game with made-up sets ("Can spell" with a set is exactly Spell's list for it).
+
+71. **The game's own link picture is asked for by an address that names its look.** (starl3xx,
     2026-11-28, of a link to the collab pitch page pasted into Telegram, which drew June's four
     LEXI letters under it: "will you please do a thorough audit of every possible page and link's
     opengraph share image? some of them are out of date".)

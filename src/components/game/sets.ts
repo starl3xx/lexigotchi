@@ -8,6 +8,7 @@
  */
 import type { GateRule, PublicSet } from "@/lib/sets/rules";
 import { firstDayWho } from "./setGate";
+import { nameList } from "@/lib/wordNeed";
 
 /** How long is left, for a countdown line. Null once the time has come. */
 export function leftText(ms: number): string | null {
@@ -197,9 +198,49 @@ export function setStanding(set: Extract<PublicSet, { kind: "released" }>, statu
   return { claimed, limit: owned === total ? have : `${have} The rest open to everyone in ${left}.` };
 }
 
+/**
+ * For a word's own view, in its set's first day: the player already holds the words that day
+ * allows them, so this one is told plainly before they try to claim it (the owner, 2026-11-28, of
+ * a word's view that said "Spell it and it's yours alone" of a set he had a word of: "isn't it
+ * that I can't claim this because I claimed one?"). Null unless a first day is running and the
+ * player holds that many words of the set (setStanding).
+ *
+ * Three facts, and no promise: the words they hold, the day's rule, and when the rest open to
+ * everyone. It never says the claim WILL be refused: the count is of words held, and the server
+ * counts claims (setStanding says how the two can differ), so the Spell button stays.
+ */
+export function firstDayHeldNote(set: Extract<PublicSet, { kind: "released" }>, statuses: readonly string[], nowMs: number, gate = true): string | null {
+  if (!setStanding(set, statuses, nowMs, gate).limit || !set.gateUntil) return null;
+  const left = leftText(Date.parse(set.gateUntil) - nowMs);
+  if (!left) return null;
+  const mine = set.words.filter((_, i) => statuses[i] === "mine" || statuses[i] === "mineAway").map((w) => w.word);
+  const limit = Math.max(1, set.perPlayerLimit);
+  return `You hold ${nameList(mine)} from this set. In its first day each player can claim ${wordsOf(limit)}. The rest open to everyone in ${left}.`;
+}
+
 /** word → the name of the RELEASED set it belongs to (the label a card's back carries). */
 export function releasedSetNames(sets: readonly PublicSet[]): Map<string, string> {
   const m = new Map<string, string>();
   for (const s of sets) if (s.kind === "released") for (const w of s.words) m.set(w.word, s.name);
   return m;
+}
+
+/**
+ * The sets a Sets filter offers (the owner, 2026-11-28: "Spell tab needs ... ability to filter by
+ * Sets. Likewise, Dictionary needs Sets filter"), soonest news first (`byNews`), never a locked
+ * slot. Spell offers RELEASED sets only, since nothing else can be claimed; the Dictionary offers
+ * revealed sets too (`withRevealed`), whose words its Sets section already names.
+ */
+export function filterSets(sets: readonly PublicSet[], nowMs: number, withRevealed: boolean): ShownSet[] {
+  return byNews(sets, nowMs).filter((s) => withRevealed || s.kind === "released");
+}
+
+/** What a list narrows to for one set: its words, and whether they are still held back (a revealed set). */
+export function setPick(set: ShownSet): { words: ReadonlySet<string>; ahead: boolean } {
+  return { words: new Set(set.words.map((w) => w.word)), ahead: set.kind === "revealed" };
+}
+
+/** The chosen set, while the filter still offers it; null when it has gone (or none is chosen). */
+export function chosenSet(offered: readonly ShownSet[], id: number | null): ShownSet | null {
+  return id === null ? null : (offered.find((s) => s.id === id) ?? null);
 }

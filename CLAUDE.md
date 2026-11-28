@@ -255,7 +255,8 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   (counted, never "You can spell it"; the list passes it too, so the two agree). **The entry calls
   no hook** (the list draws 80): the screen hands in `tierOf` and `claimFee`. `sets.ts` `setStanding` says how many are claimed and,
   in a first day, that the player has their word: from the words they HOLD (the server counts
-  claims and stays the judge).
+  claims and stays the judge). A word's own view says the same in a first day (`firstDayHeldNote`,
+  in `LookupSheet`): three facts and no promise, and the Spell button stays.
   **A set's moments** (decisions.md #62): ONE rule says whether a set is still news, `sets.ts`
   `setPhase` (`revealed` / `firstDay` / `fresh` = unlocked under 24 h ago with no first day
   running / `old`); Today's card (`TodaySets.tsx`, two rows at most, never a locked slot) and the
@@ -677,6 +678,10 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   `useDictionary` `statusOf`): the board is live and the world read is a minute old, and the
   practice stall's sellers are in no world read. Spell filters with the same `statusOf`
   (`isTaken`), which is what keeps "Can spell" exactly Spell's list: never test `owners[w]` alone.
+  **Both can show one set** (decisions.md #70; `SetChips`, `sets.ts` `filterSets`): Spell
+  released sets, the Dictionary revealed ones too, whose words are the ONLY held words its list
+  shows (under that set's own chip, never counted as open). Spell's search is `spellList` (pure):
+  it narrows the list only, and a whole word it can't find says why.
   Today's next steps and the bought-letters sheet read `useTakenWords`, which counts the board's
   words too. Every list that names "the word a letter finishes" sorts with `rarestFirst`
   (lib/market/deals), or two screens name different words for one letter.
