@@ -157,8 +157,10 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   ERC-7572 `contractURI()` with the owner's `setContractURI`, and `Letters.setURI` emits ERC-1155's
   `URI` event for all 52 ids (`Letters.refreshMetadata(ids)` for a few). Contracts on a network
   deployed before it have none of this. Served: `/api/letter/{id}` (`lib/letterMetadata`, the id as
-  64 hex digits or decimal), `/api/collection/{words,letters}`, and 3000×3000 pictures
-  (`/s/<word>/card?square=1` for a word, warmed by its metadata route; `/l/{id}/card` for a letter).
+  64 hex digits or decimal), `/api/collection/{words,letters}`, and square pictures
+  (`/s/<word>/card?square=1` for a word, 2048×2048 and warmed by its metadata route; `/l/{id}/card`
+  for a letter, 3000×3000). The owner chose 2048 for words: a cold 3000 card took 34 to 37 seconds on
+  Vercel, and a marketplace's first fetch may not wait.
   A word's traits are only ones that change with an event a marketplace sees (#73: never sleep,
   earning, or the jackpot's draw). Still to build: the live HTML card as `animation_url`, and the
   collection art (the owner sees it first). Never set a URI at a route that doesn't answer yet (a

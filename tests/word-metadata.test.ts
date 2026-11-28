@@ -69,7 +69,7 @@ describe("the metadata itself", () => {
     expect(m.name).toBe("CRAne");
     expect(m.external_url).toBe("https://game.example/s/CRAne");
     expect(m.image.startsWith("https://game.example/s/CRAne/card?")).toBe(true);
-    expect(m.image).toContain("square=1"); // the card on its 3000×3000 table (decisions.md #73)
+    expect(m.image).toContain("square=1"); // the card on its 2048×2048 table (decisions.md #73)
     expect(m.description).toBe("CRANE is a Common word in Lexigotchi, made from five letters. There is one of it.");
     expect(wordMetadata({ ...base, tier: "Uncommon" }, SITE).description).toMatch(/^CRANE is an Uncommon word/);
     expect(wordMetadata({ ...base, tier: "Mythic" }, SITE).description).toMatch(/^CRANE is a Mythic word/);

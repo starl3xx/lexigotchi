@@ -79,7 +79,7 @@ export function wordMetadata(f: WordMetaFacts, site: string): WordMetadata {
     name: text,
     // "an Uncommon word", "a Rare word" (Bugbot on #360): the article follows the tier's first sound.
     description: `${f.word} is ${/^[AEIOU]/.test(f.tier) ? "an" : "a"} ${f.tier} word in Lexigotchi, made from five letters. There is one of it.`,
-    // The card's front on the table, 3000×3000 (decisions.md #73: "Card on a square plate"). The
+    // The card's front on the table, 2048×2048 (decisions.md #73: "Card on a square plate"). The
     // address changes with the word's case, its stage, and its collab look, so a marketplace that
     // reads the metadata again (a roll, an ascension, the owner's refresh after a set's reveal)
     // gets the new picture, never the one it kept.
