@@ -200,6 +200,11 @@ const VOCAB_ALLOW: readonly { where: string; term: string; reason: string }[] = 
     term,
     reason: "the operator console names the contracts' own parameters and events and the reminder's stored kind (the Broadcast tab is not excused)",
   })),
+  {
+    where: "src/components/landing/CollabPage.tsx",
+    term: "invest",
+    reason: "the collab agreement's own clause, in the owner's words (decisions.md, \"The collab pitch page\"): \"Neither side markets the words' earnings as an investment\". It forbids the very thing this list forbids",
+  },
 ];
 const allowed = (where: string, term: string) =>
   VOCAB_ALLOW.some((a) => a.term === term && where.startsWith(a.where) && !where.startsWith("src/components/admin/tabs/BroadcastTab.tsx"));

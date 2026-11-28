@@ -2730,7 +2730,8 @@ setter. All small, riding existing suite patterns.
     "maybe all collabs would have the same front like stock but slightly different colors or stamps
     or something for the logo". "Collab only changes how the card looks... the word is the same...
     and it's legendary rarity". This is plumbing: no real partner, name, logo, or color ships in
-    this repository. One entry: each part is added here as it ships.
+    this repository (amended by #67: one labeled illustration, on the pitch page `/collab`).
+    One entry: each part is added here as it ships.
     - **The parts.** (1) The data, the first day's rule, and the admin fields: this part. (2) The
       rarity override: a collab word is Legendary from its set's reveal, as a layer on top of the
       derived tier. (3) The card: one collab stock tinted with the set's two colors, the stamp, the
@@ -3960,6 +3961,59 @@ setter. All small, riding existing suite patterns.
         (measured, not only read from the code). The docs' screenshots are made again.
         **Not seen:** the profile's sheets beyond the docs' picture, the wallets card, the
         Shop, and a real phone.
+
+67. **The collab pitch page: `/collab`, with one labeled illustration in a real company's colors**
+    (starl3xx, 2026-11-28). In the owner's words: "i will need a page to use to pitch potential
+    collab partners... something like lexigotchi.fun/collab". "it should show a mockup of the BANKR
+    collab card (front and back), the terms, the word list with the fact that collaborators can
+    choose any 5 words from the dictionary, and anything else you think would be helpful (overview
+    of what the game is, etc)". "Look up Bankr's colors and its TV logo and use those and also make
+    sure the page is clear that the Bankr thing is for illustration purposes only". "2 founding
+    partner Sets will be free". "After launch, Sponsor set will cost $2500 in USDC".
+    - **This amends #53 by one exception.** #53 says no real partner, name, logo, or color ships
+      in this repository. The owner asked for this one by name, so it ships, and it stays this
+      narrow (the limits are mine; `tests/collab-page.test.tsx` holds each):
+      - It is not a set. It is the constants in `components/landing/CollabPage.tsx` (`MOCK`) and
+        two pictures in `public/collab/`. It is never made in a database that players read, and
+        no other file in `src/` names the company.
+      - The label comes first: "Illustration only. Bankr is not a partner and has not endorsed
+        this card. Its name and logo are its own." It is the figure's first line, above the
+        cards, and each picture's own description begins "Illustration only".
+      - The page is not for search: `robots` is noindex and nofollow, and no page of the site or
+        the game links to it. The owner sends the link.
+      - Its title, its description, and its share picture (the site's own) never name the company.
+      - As far as this repository knows, Bankr has not been asked. The label says so plainly.
+    - **The card.** BANKR is a word of the dictionary (Rare on its own), so the card is that
+      word's. The two colors are from bankr.bot: the violet of its icon's ground (`#a78bfa`, also
+      its theme color) and the orange of its screen (`#ff613d`). The stamp is the icon's ink
+      shapes in one color with the smile cut out of the screen, on no ground: what the agreement
+      asks a partner for. **The front is the game's own card** (`SceneFrame` with a look built by
+      hand, as the console's preview does), so it follows the card's design. **The back is one
+      picture** from the game's own back route (`/s/BANKR/back`), made on a throwaway local
+      database that held this set and no other: the game's back needs a player's word. Its "One
+      of 189 Legendary words" is the game's 184 with this set's five; a test fails when that
+      number moves, and the picture is then made again (the file's note says how).
+    - **The terms are typed as he gave them** (`TERMS`): two founding partner sets are free, and
+      a sponsor set is $2,500 in USDC after launch. "What goes in the agreement" is his four
+      points, with "starl3xx" for "I" and "labeled" for "labelled". The fourth names an
+      investment to forbid it, so the copy rules allow that word in this one file
+      (`tests/copy-rules.test.ts`, `VOCAB_ALLOW`).
+    - **Mine, for the owner to accept or change:**
+      - The set's name ("The Bankr Set") and its other four words (AGENT, SWAPS, COINS, SMILE).
+      - "Who gets the words": players do, and a set does not come with its words. The game has
+        no way to hand a word to a partner, and the page must not let one think it does.
+      - "How a set comes out": the locked slot, the reveal, the first day, and open to all, from
+        the set rules' own defaults (24 hours, one word per player) and the Legendary claim fee.
+      - The search of the dictionary answers one question: is this a word. It never says who
+        owns a word or whether a set holds one. On the test build that is test data, and a held
+        word of a set nobody has seen must never be told apart on a public page.
+      - The way to reach the owner is the game's X account, the only contact in the repository.
+      - The figure "$0" for a founding set.
+    - **Not built:** a link from the landing page or the game, a form, and a way to try one's
+      own colors (the console's preview already does that for the owner).
+    - **Proof.** `tests/collab-page.test.tsx` (15 tests). **Seen** in a real browser at 1,280 and
+      390 px against a local server: the page, the live front with its stamp, the back, and the
+      search. No sideways scroll and no console error. **Not seen:** a real phone.
 
 ## Pricing & launch economics (decided June 2026)
 

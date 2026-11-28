@@ -12,6 +12,8 @@ Stack: Next.js App Router + TS + Tailwind + recharts; `@neynar/react` + `@farcas
 for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `tsx`/`vitest`).
 `/` is the landing page (`src/components/landing/LandingPage.tsx`, a server page with no wallet code); the game is **`/play`**, which is also the mini app's `homeUrl`. `/play` is responsive by width only (`GameApp.tsx`): the portrait app below `md` (phones, and every mini-app host, which renders ~424px wide), and a desktop page from `md` (a side rail with every destination, the page title in the header, screens in `lg` two-column grids, sheets as centered dialogs). Never branch the layout on `useViewer().environment`: it reads "loading" first. The four how-it-works steps live in `src/lib/howItWorks.ts`, shared by the landing page and the in-game onboarding. Their pictures are letters acting the step out, with no icon between letters and no letter shown at its snack (decisions.md #50, part 5; `tests/step-pictures.test.ts`); "Keep them fed" still has its trophy until the owner picks a picture.
 
+`/collab` is the collab pitch page (`src/components/landing/CollabPage.tsx`; decisions.md #67): a page the owner sends to a possible partner, in the landing page's own pieces. **Its card is drawn in a real company's colors as a labeled illustration, and that is the only place one may be.** Keep its limits (`tests/collab-page.test.tsx`): the label is the figure's first line and every picture's description begins "Illustration only"; the page is noindex and nothing links to it; its title, description, and share picture never name the company; the mock is constants and two files in `public/collab/`, never a set in a database. The front is the game's live card; the back is one picture from `/s/{text}/back`, made again when the card's back or the Legendary count changes (the file's note says how). The owner's terms are typed in `TERMS` as he gave them; change them only on his word. Its dictionary search says only whether a word exists, never who owns or holds it.
+
 ## Commands
 
 - `npm run dev` — the app; `/` is the landing page, `/play` is the game (and the mini app).
@@ -106,7 +108,8 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   `collab` (a partner's name and link, two colors, a stamp; exactly five words). A collab's look is
   its identity: a draft's to edit, locked at the reveal (`rules.ts` `IDENTITY_KEYS`,
   `revealProblems`), and **nothing of it reaches a browser before the reveal**, not even that the
-  set is a collab. **No real partner, name, logo, or color ever ships in this repository**, and
+  set is a collab. **No real partner, name, logo, or color ever ships in this repository**
+  (one exception, the owner's: the labeled illustration on `/collab`, decisions.md #67), and
   "Test collab" is made only by the owner's button on a test network. **Collab reveals have a
   switch** (`rules.ts` `COLLAB_LIVE`, true since the rarity and the card shipped; false stops every
   collab reveal, by hand and on its date, and leaves drafts editable).
