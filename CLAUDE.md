@@ -1630,7 +1630,18 @@ bot posts). The hard rules:
   every size the game shows it before building** (the twinkle was shown at 52 px and is used at
   13). **After changing tailwind.config.ts,
   touch `src/app/globals.css`:** a running dev server kept serving the old stylesheet (the new
-  classes painted nothing), through a restart too.
+  classes painted nothing), through a restart too. **The game draws its own tick box, radio
+  button, and switch** (part 5, the audit's 6C; `components/game/controls.tsx` `Tick` / `Radio` /
+  `Switch`, `.ctl-*` in globals.css): ink and paper, and ink is "on", as on the tabs and filters.
+  A SWITCH for one setting that takes effect at once (sound, my picture on my cards, email me
+  reminders), a TICK box for a list where several may be chosen or a choice that waits for a
+  button (also move my $WORD), a RADIO button for one of a few. `Segmented` stays for views and
+  filters, and an action that can fail (browser reminders ask the browser's permission) stays a
+  button. Each is the real `<input>`, invisible over its drawing, so a wrapping `<label>`, the
+  keyboard, and a screen reader work as before. Never a native `type="checkbox"` or `"radio"`
+  or an `accent-*` tint in player-facing code: `tests/own-controls.test.tsx`. A reduced-motion
+  rule must name a control as its own rule does (`.ctl-switch .ctl-mark::after`): the plainer
+  `.ctl-mark::after` lost, and the knob still slid.
 - **The game's visual system (UI proposal, Nov 2026).** One meaning per color: teal = grow and care
   (claim, stake, feed), gold = chance (roll, jackpot), candy = spend (packs, Buy $WORD, connect),
   ink = "you are here" (active tab, switches, filters). Colored text uses the `-ink` shades and
