@@ -329,6 +329,23 @@ describe("the seal and the mark in it", () => {
 
 describe("the card's back", () => {
   const read = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+  it("its plate fills the back's own box, so its border is whole down each side", async () => {
+    // The owner, 2026-11-28, of a collab card's back: "are these non-blue lines on the L and R side
+    // of the card intentional? imo it should be a solid border all the way around". A card's face
+    // is the card less its ink outline, a little wider than 16:9. A picture that keeps its own
+    // shape in that box leaves about 2 px bare down each side (measured in a browser at four card
+    // widths), in the ground's color: unseen on a rarity's back, where ground and border are one
+    // family, and plain on a collab's, where they are the set's two colors.
+    const { svgDoc } = await import("@/lib/cardArt/engrave");
+    expect(svgDoc("<g/>")).not.toContain("preserveAspectRatio");
+    expect(svgDoc("<g/>", 1200, 675, true)).toContain('preserveAspectRatio="none"');
+    const back = read("src/components/cards/CardBack.tsx");
+    expect(back).toContain("svgDataUri(svgDoc(make(), CARD_W, CARD_H, true))");
+    const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(/\.cb-mat \{([^}]*)\}/.exec(css)![1]).toContain("background-size: 100% 100%");
+    // the border's own shape reaches all four edges of the plate
+    expect(collabPlate({ base: "#102030", base2: "#302010", line: "#ffffff" })).toContain('fill="#302010" d="M0 0H1200V675H0Z');
+  });
   it("says the partner and “1 of 5”", async () => {
     const { collabLine, BACK_PARTNER_MAX } = await import("@/lib/cardFacts");
     expect(collabLine("Test partner")).toBe("Test partner · 1 of 5");

@@ -1016,7 +1016,7 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   that code is gone, and nothing on a back moves or asks a phone for anything. The lettering and the
   seal are laid out BY THE PLATE'S MEASURES (`PLATE_BORDER`, `PLATE_SEAL`), in three places that a
   test holds equal: the styles (`.cb-body`, `.cb-foot`, `.cb-seal`), the server's picture
-  (`app/s/[text]/back`), and the plate itself. **A line on a plate is never finer than about a pixel
+  (`app/s/[text]/back`), and the plate itself. **A picture that is a box's WHOLE GROUND is made with `svgDoc(…, true)`** (it is stretched to its box: a card's face is a little wider than 16:9, and a plate that kept its shape left 2 px of the ground bare down each side of a collab back). **A line on a plate is never finer than about a pixel
   where it is shown** (a 7-unit ruled ground smeared into "brushed metal" in the video; 11 at 1.5
   holds). The face-down jackpot card wears Common's plate. A back under 470 px shows four
   stats; an opened card lists the rest under it (`CardMore`). **The share loop** (decisions.md #27;
