@@ -952,7 +952,7 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   back is up or a sheet covers it. **Only the card in focus moves** (the Today stage, an opened
   word: `WordSheetCard`); the Bag's grid (`BagWordCard`) is still and draws each card only as it
   nears the screen. **At rest the face turned away is `visibility: hidden`** (`.sc:not(.is-flipping)`):
-  WebKit kept drawing the back, mirrored, over the front after a turn home. `TileCharacter`'s `still` stops the whole
+  WebKit kept drawing the back, mirrored, over the front after a turn home. **The turn button is never in the card's 3D space:** `.sc-lean` (which holds the faces and the buttons) is flat and carries the turn's perspective itself; as `preserve-3d` it let the turning card pass in front of the button for part of every turn (`tests/scene-card.test.tsx`). `TileCharacter`'s `still` stops the whole
   character (idle bounce too); lists pass `still`
   (`WordTiles still`), and the Dictionary's 80 rows use flat `MiniTiles` (the rig there made each
   keystroke 2–4× slower). **The back's lettering** (decisions.md #35): the card's number is the
