@@ -41,33 +41,41 @@ Staking, Rolls, Prestige, and the Jackpot hold its address, so everything goes t
   Tuesday. So the old suite's week, from Thursday 2026-11-26, ends early and is never settled
   (test $WORD only). The new suite's first week starts Thursday 2026-12-03.
 
-## 1. Decisions needed before the day
+## 1. Decisions (all three decided 2026-11-28)
 
-1. **Open: the jackpot answers would repeat.** (Found 2026-11-28.) The keeper reveals
-   `links[revealedDay]`, and `revealedDay` is counted on the contract (`lib/keeper/answerSchedule.ts`).
-   A new AnswerChain starts at 0, so a head from the same seeded list makes the new suite reveal
-   the old suite's answers again, in the same order. The old AnswerChain had revealed 3 by
-   2026-11-28 (`revealedDay()`, read on chain), and it will have revealed 6 by Tuesday's run. Those
-   words are public (its `WordRevealed` events, and the Telegram recap), so for six days anyone
-   could know the jackpot word in advance.
-   - **(a) A new seed (recommended).** Run `npm run answerchain:generate -- --new-seed`, take its
-     head as `ANSWERCHAIN_HEAD`, and set the new seed in Vercel `ANSWER_CHAIN_SEED` (sensitive).
-     Set it after Tuesday's 00:05 run (that run still reveals on the old suite) and before the
-     registry PR merges (a setting takes effect at the next build). `ANSWER_CHAIN_DAYS` stays 4584.
-   - **(b) The same seed, with the revealed days skipped.** This needs a code change: an offset
-     for the keeper.
-   - **The deadline is later than the deploy.** `setHead` works on the new AnswerChain until its
-     first reveal, so the head can still change until Wednesday 2026-12-02 00:05 UTC.
-   - Owner.
-2. **Open: the Market's sales history would carry over.** (Found 2026-11-28.) `market_sales` is
-   keyed by chain only, and so are the reads built on it (`recentSales`, `letterSaleStats`, and
-   `tierSaleStats` in `lib/db/market.ts`). After the reset, "Just sold", Sold, and the suggested
-   prices would show the old suite's sales. The options: keep them as history, or count only sales
-   from the registry's `deployBlock` on (a small code change, before the registry PR; recommended).
-   Owner decides; then a PR.
-3. **Open: seed the new Rewards Pool?** The old pools stay in the old FeeRouter, so the new suite's
-   first payouts are near zero until fees come in. No past rehearsal seeded one. If yes:
-   `FeeRouter.seed(0, amount)`. Owner.
+The owner's answers, 2026-11-28: "yes, new answer seed", "don't keep old sales", and "yes, seed
+the rewards pool (1B)".
+
+1. **A new answer seed, so the jackpot answers don't repeat.** Why: the keeper reveals
+   `links[revealedDay]`, and `revealedDay` is counted on the contract
+   (`lib/keeper/answerSchedule.ts`). A new AnswerChain starts at 0, so a head from the old seed
+   would make the new suite reveal the old suite's answers again, in the same order. The old
+   AnswerChain had revealed 3 by 2026-11-28 (`revealedDay()`, read on chain), and it will have
+   revealed 6 by Tuesday's run. Those words are public.
+   - **Generated 2026-11-28** with `npm run answerchain:generate -- --new-seed` (4,584 days,
+     self-verified). The new file is in the owner's checkout, next to the old one; its name is in
+     the owner's notes, not here. Back it up offline: it is the only copy of the schedule.
+   - **The head (public): `0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f`.**
+     It is the deploy's `ANSWERCHAIN_HEAD` (section 4, step 2).
+   - **Vercel `ANSWER_CHAIN_SEED`** takes the new file's `seed` field. Set it after Tuesday's
+     00:05 UTC run, which still reveals on the old suite with the old seed, and before the
+     registry PR merges (a setting takes effect at the next build). Pass it on standard input so
+     it is never printed. `ANSWER_CHAIN_DAYS` stays 4584. Section 4, step 6.
+   - **The deadline, if something slips:** `setHead` works on the new AnswerChain until its first
+     reveal, so the head can still change until Wednesday 2026-12-02 00:05 UTC.
+2. **Old sales are not kept.** `market_sales` is keyed by chain only, so after the reset "Just
+   sold", Sold, the suggested prices, a word's last sale, and the weekly email would show the old
+   suite's sales. **Built:** every read in `lib/db/market.ts` takes `sinceDeploy()` (blocks from the
+   registry's `deployBlock` on), and `tests/market-sales-since-deploy.test.ts` holds it. The rows
+   stay in the database as history. It takes effect when the registry PR writes the new
+   `deployBlock`. Until then nothing changes, because every sale so far is after rehearsal #4's
+   block.
+3. **The new Rewards Pool is seeded with 1B test $WORD.** Without it the first payouts are near
+   zero, because the old pools stay in the old FeeRouter. 1B test $WORD is about $237 at the peg
+   ($0.50 = 2.11M $WORD), close to the launch plan's $240 pool seed (`params.seed.pool`). The owner
+   wallet held about 653M test $WORD on 2026-11-28 (read on chain), so it mints the rest first.
+   Sepolia's test $WORD has a permissionless `mint`, and a 1B mint to the owner simulated cleanly.
+   Section 4, step 4.
 
 ## 2. What the contracts ship
 
@@ -98,9 +106,10 @@ Contracts fingerprint: `7e94b6137d47323a`
 | The heads-up tester note (the reset and its upgrades) | Bot | Done (#326, labelled `beta-posted`; checked 2026-11-28) |
 | The tester note for the earning weights | Bot | Done (#341, posted 2026-11-28 20:02 UTC) |
 | #327 (the claim fee's player docs) updated for decisions.md #67 | PR | Done (42b28f29; Bugbot green 2026-11-28) |
-| Decision 1 (the jackpot answers) | Owner | Open |
-| Decision 2 (the Market's sales history) | Owner | Open |
-| Decision 3 (a pool seed) | Owner | Open |
+| Decision 1: the new answer seed generated, its head recorded above | Claude | Done (2026-11-28) |
+| Decision 1: the seed file backed up offline | Owner | Open |
+| Decision 2: old sales filtered out (`sinceDeploy()`) | PR | Done (this PR; takes effect with the registry PR) |
+| Decision 3: the pool seed planned (section 4, step 4) | Owner | Planned for the day |
 
 ## 4. On the day
 
@@ -117,7 +126,8 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    https://sepolia.base.org --broadcast`, with this environment:
    - the registry's roles (`SIGNER`, `KEEPER`, `TREASURY`, `PRICE_KEEPER`), and `WORD_TOKEN` as the
      registry's `wordToken`;
-   - `ANSWERCHAIN_HEAD` (see decision 1), `PRESTIGE_MAX_LEVEL=5`, `BOUNTY_CARVE_BPS=1500`, and
+   - `ANSWERCHAIN_HEAD=0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f` (the
+     new seed's head: decision 1), `PRESTIGE_MAX_LEVEL=5`, `BOUNTY_CARVE_BPS=1500`, and
      `DICTIONARY_ROOT`;
    - **`WORDS_URI=https://lexigotchi.fun/api/word/`** (found 2026-11-28; it was missing from the
      old list). `Deploy.s.sol` defaults it to empty, and the new Words would have no token
@@ -131,11 +141,25 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    `setActive`. It is a limited edition of 5 (`maxSupply` 5). The placeholder Test item has been
    switched off since 2026-11-27 (#307): list it only if you want it back. Purchases on the old
    Shop don't carry over. Owner.
-4. **Check on the chain:** `Words.claimSigner()` is the signer; `Words.dictionaryRoot()` is the
+4. **Seed the Rewards Pool with 1B test $WORD** (decision 3), on the NEW FeeRouter, before
+   Wednesday's 00:05 UTC run so its first payout has it. Three owner calls:
+   - `WORD.mint(owner, 400000000000000000000000000)` (400M, to top the wallet's ~653M past 1B;
+     mint more if the balance has dropped);
+   - `WORD.approve(<new FeeRouter>, 1000000000000000000000000000)`;
+   - `FeeRouter.seed(0, 1000000000000000000000000000)` (bucket 0 is the Rewards Pool; the
+     console's "Seed a reward pool" builds it).
+   - Check: `FeeRouter.poolBalance()` reads 1,000,000,000 × 10^18. Owner.
+5. **Check on the chain:** `Words.claimSigner()` is the signer; `Words.dictionaryRoot()` is the
    reserve root; `Letters.cap` sums to 68,760; `Words.tierMultiplierBps(0…4)` reads 10000, 20000,
-   30000, 50000, and 80000; `AnswerChain.currentCommit()` is the head chosen in decision 1. Anyone
-   can read these.
-5. **The registry PR.** Its merge deploys the app onto the new suite and switches on the gate's and
+   30000, 50000, and 80000; `AnswerChain.currentCommit()` is
+   `0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f`; `FeeRouter.poolBalance()`
+   is 1B × 10^18. Anyone can read these.
+6. **Vercel `ANSWER_CHAIN_SEED`:** set it to the new file's `seed` (decision 1), after Tuesday's
+   00:05 UTC run and before the registry PR merges. On standard input, never printed:
+   `jq -j .seed <the new file> | npx vercel env update ANSWER_CHAIN_SEED production --yes` (`-j`: no trailing newline). Then
+   check the name is listed with `npx vercel env ls production`. Owner (or Claude, with his word on
+   the day).
+7. **The registry PR.** Its merge deploys the app onto the new suite and switches on the gate's and
    the ladder's code paths. It carries:
    - `config/deployments.base-sepolia.json`: every address, `deployBlock`, the Shop's block (`shop`,
      `usdc`, `adapter`, `deployBlock`), `"wordsGate": true`, and `"claimTiers": true`;
@@ -144,8 +168,8 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    - `npm run derive:abis`: no diff expected (none on 2026-11-28);
    - a `## Tester note (heads-up)`: the test build is reset and runs on the new contracts.
    - PR.
-6. **Merge #327** (the claim fee's player docs, with its own tester note). PR.
-7. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims
+8. **Merge #327** (the claim fee's player docs, with its own tester note). PR.
+9. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims
    where chain_id = 84532;` in the production database (decided "Clear them", 2026-11-27). Its
    rows are per profile, not per deployment, so without this a tester who took the free pack and
    dailies would have none left. A deletion, so it is the owner's to run, never the app's or an
@@ -155,7 +179,7 @@ The other tables that name the old contracts go quiet by themselves (checked 202
 Market's boards drop orders signed for other contracts (`ours` in `/api/swap/words`, `foreign` in
 `lib/market/letterBoard.ts`), earnings count a stored share only while the current contract has
 its epoch open with the same root (`lib/rewards/load.ts`), and the Shop's tables are keyed by the
-Shop's address. The sales history is the exception: decision 2.
+Shop's address. The sales history was the exception, and decision 2 closes it.
 
 ## 5. After
 
@@ -171,7 +195,9 @@ Shop's address. The sales history is the exception: decision 2.
 4. **The ladder, end to end:** claim a Common and a Rare word, and see each pay its tier's fee
    (Spell says "Rare word: … to claim"; the console's Treasury tab lists the fees by tier). Owner.
 5. **The first keeper run on the new suite** (Wednesday 2026-12-02, 00:05 UTC): read its log with
-   `npx vercel logs -e production --since <ISO> --until <ISO> --json`. PR side (Claude).
+   `npx vercel logs -e production --since <ISO> --until <ISO> --json`. Expect `resolve` to reveal
+   the new chain's first answer (a wrong seed stops it: the keeper checks each link against
+   `currentCommit`), and `yield` to open an epoch paid from the 1B seed. Claude.
 6. **A collab word's metadata:** a release doesn't emit the refresh. When a card's look changes for
    words somebody holds, refresh them from the console (the Sets tab copies the token ids). Owner,
    as needed.
