@@ -242,70 +242,10 @@ predates it.
 
 ### Base Sepolia redeploy for the gate (rehearsal #5): TUESDAY 2026-12-01 (the owner, 2026-11-27: "let's do it this coming tuesday")
 
-A full redeploy of the suite: Staking, Rolls, Prestige, and the Jackpot hold the Words address for
-good, so Words can't be swapped alone. **It resets every tester's letters, words, stakes, and
-earnings on the test build.** It also carries the 3.0× letter supply caps (68,760; decisions.md
-#21), which have waited for a redeploy since 2026-11-25, and the claim fee by rarity (decisions.md
-#60: (word, tier) leaves, `claim` names the tier, Common 1× … Mythic 8× the base).
-
-**The date: Tuesday 2026-12-01, right after the 00:05 UTC keeper run** (the owner, 2026-11-27,
-first "Hold for now", then "let's do it this coming tuesday... and send a note to the TG group via
-the bot, with upgrades that will be included"; the heads-up went out with #326's merge). A Thursday
-was proposed (bounty weeks start on Thursdays); he chose Tuesday, so the old suite's bounty week
-that began Thursday 2026-11-26 ends early and is never settled (test $WORD only). The new suite's
-first bounty week starts Thursday 2026-12-03 as usual. `WORD_TOKEN` stays the registry's
-`wordToken`, so testers keep their test $WORD; letters, words, stakes, listings, and the Shop's
-wardrobe start over.
-
-Before the day:
-1. The gate's PR is merged, and migrations 0021, 0022, and 0023 are run. `Words.sol` has the
-   owner's metadata refresh (his choice, 2026-11-27; decisions.md #53; tested and audited,
-   `contracts/AUDIT.md` sixth pass): Words can't change afterwards.
-2. The sets are in the Sets tab (placeholders are fine: a draft stays editable).
-3. A `heads-up` tester note goes out ahead: the test build resets on the day. (Done: #326's note,
-   with the upgrades it brings.)
-
-On the day (about half an hour; the game shows the old suite until step 5 deploys):
-1. On the registry PR's branch, with **`"claimTiers": true`** already in
-   `config/deployments.base-sepolia.json` (the old addresses still in place): `npm run sets --
-   reserve`, and take its root as `DICTIONARY_ROOT` (its row is stored by that run). The root is
-   built in the format the registry names, so run on main's registry and it is a word-only root
-   that the new Words refuses for every claim. With no sets at all, leave `DICTIONARY_ROOT` unset:
-   `config/economy.json`'s root is the tiered full dictionary.
-2. A dry run, then `forge script script/Deploy.s.sol:Deploy --rpc-url https://sepolia.base.org
-   --broadcast`, with the rehearsal's environment: the registry's roles, `ANSWERCHAIN_HEAD` from
-   the same seeded list, `PRESTIGE_MAX_LEVEL=5`, `BOUNTY_CARVE_BPS=1500`, and `DICTIONARY_ROOT`.
-3. `DeployShopTestnet` against the new FeeRouter and Letters (the Shop's route and peg name the old
-   ones), then the one Test item again, and Outer Space again (item, `shop_items` row, a limit of
-   5: the three steps under "The Shop's scenes" in CLAUDE.md). Purchases on the old Shop don't
-   carry over.
-4. Check on the chain: `Words.claimSigner()` is the signer, `Words.dictionaryRoot()` is the reserve
-   root, `Letters.cap` sums to 68,760, and `Words.tierMultiplierBps(0…4)` reads 10000, 20000,
-   30000, 50000, 80000 (`Words.claimFee(4)` = 8 × `claimPrice`).
-5. A registry PR (`config/deployments.base-sepolia.json`: addresses, deploy block, the Shop's block,
-   **`"wordsGate": true`**, and **`"claimTiers": true`**). Its merge deploys the app onto the new
-   suite and switches the gate's and the ladder's code paths on, with a `heads-up` tester note.
-   Then merge the held player-docs PR for the ladder; it carries its own tester note (the claim
-   fee by rarity). Before it merges, it must stop saying the fee is the earning weight: the
-   weights are 1 / 1.25 / 1.75 / 2.5 / 4 and the ladder is its own 1× to 8× (decisions.md #67).
-
-After:
-1. The owner adds the new Letters and Words addresses to the CDP paymaster's allowlist.
-2. The Sets tab: **Check the chain** (the chain holds the reserve root from its first block).
-3. The gate, end to end, with a throwaway set: reveal it, release it (gate first, then root), claim
-   one word with a verified profile, see a second word refused and another profile succeed, and
-   see it open to everyone after the gate. Then the second tester note (the first-day rule).
-4. The ladder, end to end: claim a Common and a Rare word, and see each pay its tier's fee (Spell
-   says "Rare word: … to claim"; the console's Treasury tab lists the fees by tier).
-5. Read the first keeper run on the new suite (00:05 UTC the next day).
-
-**The free-letter ledger** (`free_claims`): decided, "Clear them" (the owner, 2026-11-27). Its rows
-are per profile, not per deployment, so after a reset a tester who took the free pack and dailies
-would have none left on the new suite. On the day, right after the registry PR deploys, the owner
-runs `delete from free_claims where chain_id = 84532;` in the production database (a deletion, so
-it is his to run, never the app's or an agent's). The other tables that name the old contracts
-(listings, sales, the wardrobe, reward leaves) are keyed by address or root and simply go quiet;
-each is checked on the day.
+**Everything for this redeploy is one list: [`docs/next-redeploy.md`](next-redeploy.md)**: what
+the contracts ship, the decisions still open, the steps before, on, and after the day, and what the
+registry PR must change. This heading stays because decisions.md and CLAUDE.md cite it; the plan
+itself is kept only there (`tests/next-redeploy.test.ts` holds what a test can see).
 
 ## Collab sets (decisions.md #53)
 
@@ -345,7 +285,7 @@ id, so the owner points Words at it once per network:
 3. After a change the chain can't see (a collab set's reveal for words somebody already holds, a
    new look for every card): **Refresh words' metadata** with the set's token ids (the Sets tab
    copies them), or **Refresh every word's metadata**. These two need a Words deployed with the
-   refresh (it rides the redeploy above); `applyUpgrade` and ascension already emit the event
+   refresh (it rides the next redeploy: `docs/next-redeploy.md`); `applyUpgrade` and ascension already emit the event
    themselves.
 
 ## The Shop (decisions.md #22)

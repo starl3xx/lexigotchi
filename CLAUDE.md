@@ -12,6 +12,20 @@ Stack: Next.js App Router + TS + Tailwind + recharts; `@neynar/react` + `@farcas
 for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `tsx`/`vitest`).
 `/` is the landing page (`src/components/landing/LandingPage.tsx`, a server page with no wallet code); the game is **`/play`**, which is also the mini app's `homeUrl`. `/play` is responsive by width only (`GameApp.tsx`): the portrait app below `md` (phones, and every mini-app host, which renders ~424px wide), and a desktop page from `md` (a side rail with every destination, the page title in the header, screens in `lg` two-column grids, sheets as centered dialogs). Never branch the layout on `useViewer().environment`: it reads "loading" first. The four how-it-works steps live in `src/lib/howItWorks.ts`, shared by the landing page and the in-game onboarding. Their pictures are letters acting the step out, with no icon between letters and no letter shown at its snack (decisions.md #50, part 5; `tests/step-pictures.test.ts`); "Keep them fed" still has its trophy until the owner picks a picture.
 
+## The next redeploy has one list
+
+**Everything that waits for the next whole-suite redeploy is in `docs/next-redeploy.md`**, and
+nowhere else (the owner, 2026-11-28: "make sure that's in a single location for us and that any
+future changes make their way to wherever that info is stored"). A PR that adds such a thing adds
+its line there IN THE SAME PR: a contract change (and the new fingerprint), a registry flag,
+copy or a note that changes on the day, a held PR, a step or decision agreed with the owner in
+chat, and anything the reset leaves behind in the database or outside settings.
+`tests/next-redeploy.test.ts` fails on the parts a test can see (the contracts' fingerprint, a
+registry flag still `false`, a file that names the redeploy, `docs-site/contracts.mdx`'s addresses)
+and prints the fix; the rest rests on this rule. Never put a set's name or words, or where a key is
+kept, in that file: the repository is public. After a redeploy, its registry PR writes the history
+into `docs/web3-runtime-plan.md` and empties the list for the next one.
+
 ## Commands
 
 - `npm run dev` — the app; `/` is the landing page, `/play` is the game (and the mini app).
@@ -199,7 +213,7 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   the redeploy the voucher route answers `not_gated`, the proof route never says `gate`, and a
   release is the root alone. The redeploy is
   the whole suite and resets the test build: never run it without the owner's word on the plan and
-  the date (`docs/web3-runtime-plan.md`, "rehearsal #5"; the date he set on 2026-11-27: Tuesday
+  the date (`docs/next-redeploy.md`; the date he set on 2026-11-27: Tuesday
   2026-12-01, after the 00:05 UTC keeper run). `POST /api/sets/voucher`
   (`lib/sets/voucher.ts` pure, `lib/db/setVouchers.ts`, table `set_vouchers`, migration 0022): a
   verified profile (`resolveFreeIdentity`) that PROVES the wallet is its own (its profile session,
@@ -1473,7 +1487,7 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   null, and every fee is the base. Copy about the ladder in general asks `claimLadderLive()` (true
   in the practice game). Each claim emits `ClaimFeePaid` beside the unchanged `Claimed`; the
   console's Treasury tab sums it by tier (`lib/onchain/claimRevenue`). The redeploy that switches it
-  on is rehearsal #5 (`docs/web3-runtime-plan.md`).
+  on is rehearsal #5 (`docs/next-redeploy.md`).
 - **A claim may mix cases** (decisions.md #17): `Words.claim(word, tier, upperMask, proof)` names
   each letter's case (bit k ⇒ position k UPPERCASE); in the app, `claim(word, cases)` with
   `claimCase` / `canSpellAs` / `caseMask` (`state.tsx`). Spell has one tray and no case switch: the
