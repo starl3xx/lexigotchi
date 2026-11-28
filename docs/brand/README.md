@@ -60,12 +60,13 @@ operator console, the corner of the share video and of a saved picture, the game
 picture, the head of every email, the player docs' logo, and this repository's README. A link
 card carries no name. New places draw the lockup; none sets the name in type.
 
-### Two files the same script makes, outside this folder
+### Files the same script makes, outside this folder
 
 | File | Use |
 |---|---|
 | `public/brand/lockup-email.png` | The emails' header. The card's paper is IN the picture (a clear ground would vanish in a mail program that turns a page dark). 507 × 108, shown at 169 × 36. |
 | `docs-site/logo/lockup.svg`, `lockup-on-dark.svg` | The player docs' logo, for light and dark. The same drawings as the two files above. |
+| `docs-site/images/docs-card-1.png` | The player docs' link picture: what an app shows under a link to any docs page. Paper, the lockup, and "Docs" on an ink pill, 1,200 × 630 (`lib/cardArt/docsCard`; `docs-site/docs.json` names it). **Its look's number is in its name:** a new look is a new file, never new bytes in this one. |
 
 ## Where B is used in the game
 

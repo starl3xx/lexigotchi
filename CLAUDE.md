@@ -1277,6 +1277,11 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   whole**, and a page with none takes the layout's whole (the landing page's title and address):
   a new page that should preview as itself names its title, its address, `siteName`, and
   `SITE_CARD_IMAGE`.
+  **The player docs have one link picture of their own** (decisions.md #74, 3B;
+  `lib/cardArt/docsCard`, `docs-site/images/docs-card-1.png`, named by `seo.metatags` in
+  docs.json): paper, the lockup, and "Docs" on an ink pill, made by `npm run brand:art`. Its
+  look's number is in its NAME: to change the picture, raise `DOCS_CARD_LOOK`, run the script,
+  and docs.json follows by `tests/docs-card.test.ts`. Never put new bytes in a shipped file.
 - `contracts/` → Foundry suite mirroring the sim's 4-bucket ledger: `FeeRouter` (solvency hub),
   `Letters`/`Words`/`Rolls`/`Staking`/`Prestige`/`Jackpot`/`AnswerChain`/`YieldDistributor`/`Bounty`.
   Deps are gitignored — run `npm run contracts:setup`. Trust seams (signer/keeper) documented in
