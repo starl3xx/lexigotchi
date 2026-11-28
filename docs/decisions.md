@@ -4118,6 +4118,10 @@ setter. All small, riding existing suite patterns.
     - `tests/profile-sheet.test.tsx` holds the order of the parts, Disconnect's place, the
       Farcaster wording, the Move rule, the landing on Reminders, the distinct keys, the email
       states, Telegram only where it is set up, and X's Unlink while X is switched off.
+    - **Found by Bugbot:** the advice line counted staked words as things to move (they stay
+      with the wallet that staked them; it now says to wake them from there, as the notice on
+      Today and the Bag does), and Disconnect, once at the top, was missing while another
+      wallet's link was offered (it is under Wallets in every state now).
 
 ## Pricing & launch economics (decided June 2026)
 

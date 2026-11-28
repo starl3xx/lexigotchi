@@ -58,10 +58,33 @@ const errorText = (code: string) => LINK_ERRORS[code] ?? "Something went wrong. 
 
 const movable = movableCount;
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-/** What a wallet holds that it can play (letters and words), naming only what is there. */
+/**
+ * What a wallet holds that can MOVE (loose letters and held words), naming only what is there.
+ * Staked words never move: they stay with the wallet that staked them (Bugbot on #343: the advice
+ * once told a player to move them, and Move then offered nothing).
+ */
+const loose = (h: WalletHoldings) =>
+  [h.letters > 0 && plural(h.letters, "letter", "letters"), h.words > 0 && plural(h.words, "word", "words")].filter(Boolean).join(" and ");
+/** Everything a wallet plays with, staked words too: what "switch to it to play" is about. */
 const playable = (h: WalletHoldings) =>
   [h.letters > 0 && plural(h.letters, "letter", "letters"), h.words + h.staked > 0 && plural(h.words + h.staked, "word", "words")].filter(Boolean).join(" and ") ||
   "nothing to play";
+/** The advice for things in other wallets: what to move, and what stays with its staker (the notice's own words). */
+function gatherLine(elsewhere: { wallet: string; holdings: WalletHoldings }[], inHost: boolean): string {
+  const movers = elsewhere.filter((e) => e.holdings.letters + e.holdings.words > 0);
+  const stakers = elsewhere.filter((e) => e.holdings.staked > 0);
+  const staked = stakers.reduce((n, e) => n + e.holdings.staked, 0);
+  const them = staked === 1 ? "it" : "them";
+  const move = movers.length
+    ? `${movers.map((e) => `${loose(e.holdings)} in ${short(e.wallet)}`).join("; ")}. ${inHost ? "Open Lexigotchi on the web with" : "Switch to"} ${
+        movers.length === 1 ? "that wallet" : "each wallet"
+      } to move ${movers.length === 1 ? "them" : "what it holds"} to your game wallet.`
+    : "";
+  const stay = stakers.length
+    ? `${stakers.map((e) => `${plural(e.holdings.staked, "staked word", "staked words")} in ${short(e.wallet)}`).join("; ")} ${staked === 1 ? "stays" : "stay"} with the wallet that staked ${them}. Wake ${them} from there, or, in that wallet’s profile, let this one care for ${them}.`
+    : "";
+  return [move, stay].filter(Boolean).join(" ");
+}
 /** What a wallet holds, naming only what is there ("212 letters · 21 words · 99,750,006 $WORD"), or "Empty". */
 const holds = (h?: WalletHoldings) =>
   h
@@ -275,6 +298,13 @@ export function Wallets() {
           </div>
           {note && <Note>{note}</Note>}
         </div>
+        {/* A link opened with the wrong wallet connected: leave it without throwing the link away
+            (the code is kept, and the offer comes back for the right wallet). Bugbot on #343. */}
+        {viewer.environment === "web" && (
+          <div className="mt-2 text-right">
+            <Quiet onClick={() => disconnect()}>Disconnect this wallet</Quiet>
+          </div>
+        )}
       </Section>
     );
   }
@@ -286,11 +316,9 @@ export function Wallets() {
     w === here ? "Connected now" : w === account && wallets.length > 1 ? "First wallet" : viaFarcaster.has(w) ? "Via Farcaster" : "Linked";
   const elsewhereLine =
     advice.kind === "gather"
-      ? `${advice.elsewhere.map((e) => `${playable(e.holdings)} in ${short(e.wallet)}`).join("; ")}. ${
-          advice.inHost ? "Open Lexigotchi on the web with" : "Switch to"
-        } ${advice.elsewhere.length === 1 ? "that wallet" : "each wallet"} to move ${advice.elsewhere.length === 1 ? "them" : "what it holds"} to your game wallet.`
+      ? gatherLine(advice.elsewhere, advice.inHost)
       : advice.kind === "move_to_game"
-        ? `This wallet holds ${playable(advice.holdings)}. Your game wallet is ${short(advice.to)}: move them there, or make this your game wallet.`
+        ? `This wallet holds ${loose(advice.holdings)}. Your game wallet is ${short(advice.to)}: move them there, or make this your game wallet.`
         : advice.kind === "switch_to_game"
           ? `Your game wallet (${short(advice.game)}) holds ${playable(advice.holdings)}. ${
               advice.inHost ? "Inside Farcaster you can only use this wallet: open Lexigotchi on the web with your game wallet to play with them." : "Switch to it to play."
@@ -446,9 +474,10 @@ export function Wallets() {
           </div>
           <p className="mt-2 text-xs text-ink/70">The link works once, for 15 minutes.</p>
         </div>
-      ) : (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          {wallets.length < MAX_WALLETS && p.enabled ? (
+      ) : null}
+      {/* Disconnect is here in every state, as it was at the top of the old profile (Bugbot on #343). */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          {!(madeHere && pending) && wallets.length < MAX_WALLETS && p.enabled ? (
             <Button size="sm" variant="ghost" disabled={p.busy} onClick={() => void startLink()}>
               {p.busy ? (
                 <CircleNotch className="animate-spin" />
@@ -464,8 +493,7 @@ export function Wallets() {
           {/* Out of this wallet, on the web (in a Farcaster host the wallet is the host's). wagmi's own
               disconnect, not RainbowKit's account modal, which isn't offered on a network it doesn't know. */}
           {viewer.environment === "web" && <Quiet onClick={() => disconnect()}>Disconnect this wallet</Quiet>}
-        </div>
-      )}
+      </div>
       {note && <Note>{note}</Note>}
 
       <details className="group mt-3 text-sm">

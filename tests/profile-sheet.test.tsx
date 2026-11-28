@@ -27,6 +27,7 @@ const env = vi.hoisted(() => ({
   signedIn: true,
   ownLoaded: true,
   disconnects: 0,
+  pending: null as null | { code: string; account?: string; madeBy?: string },
 }));
 
 vi.mock("wagmi", () => ({ useAccount: () => ({ address: env.address }), useDisconnect: () => ({ disconnect: () => void env.disconnects++ }) }));
@@ -60,7 +61,7 @@ vi.mock("@/components/game/useProfile", async (orig) => {
   const real = await orig<typeof import("@/components/game/useProfile")>();
   return {
     ...real,
-    readPendingLink: () => null,
+    readPendingLink: () => env.pending,
     writePendingLink: fn,
     useProfile: () => ({
       enabled: true,
@@ -94,6 +95,7 @@ function his(over: Partial<typeof env> = {}) {
     telegramEnabled: true,
     signedIn: true,
     ownLoaded: true,
+    pending: null,
     holdings: { [G]: { letters: 212, words: 21, staked: 0, word: 99_750_006 }, [F1]: empty, [F2]: { ...empty, letters: 5, word: 11_352_000 } },
     profile: {
       address: G,
@@ -119,6 +121,8 @@ const part = (id: string) => document.getElementById(`profile-${id}`)!;
 
 beforeEach(() => {
   env.disconnects = 0;
+  // jsdom draws nothing, so it has no scrollIntoView; the link offer and `focus` call it.
+  Element.prototype.scrollIntoView = () => {};
   vi.stubGlobal("fetch", async (url: string) => {
     const u = String(url);
     const body = u.includes("/api/profile/telegram")
@@ -190,6 +194,26 @@ describe("wallets", () => {
     his({ address: F2, holdings: { [G]: { ...empty, letters: 200 }, [F1]: empty, [F2]: { ...empty, letters: 5 } } });
     draw();
     expect(within(part("wallets")).getByRole("button", { name: "Move these to your game wallet" })).toBeTruthy();
+  });
+});
+
+describe("wallets, after Bugbot on #343", () => {
+  it("never tells a player to move staked words: they stay with the wallet that staked them", () => {
+    his({ holdings: { [G]: { ...empty, letters: 10 }, [F1]: { ...empty, staked: 2 }, [F2]: { ...empty, letters: 5 } } });
+    draw();
+    const line = within(part("wallets")).getByText(/stay with the wallet that staked them/).textContent!;
+    expect(line).toContain("5 letters in 0x3333…3333. Switch to that wallet to move them to your game wallet.");
+    expect(line).toContain("2 staked words in 0x2222…2222 stay with the wallet that staked them. Wake them from there");
+    expect(line).not.toMatch(/2 words in 0x2222/);
+  });
+
+  it("keeps Disconnect while another wallet's link is offered, so the wrong wallet can leave without losing the link", () => {
+    his({ pending: { code: "abc", account: "0x9999999999999999999999999999999999999999" } });
+    draw();
+    const wallets = within(part("wallets"));
+    expect(wallets.getByText("Link this wallet?")).toBeTruthy();
+    fireEvent.click(wallets.getByRole("button", { name: "Disconnect this wallet" }));
+    expect(env.disconnects).toBe(1);
   });
 });
 
