@@ -4073,6 +4073,55 @@ setter. All small, riding existing suite patterns.
       8, and "the tiers' earning weights" in contracts.mdx). It needs the same split before it
       merges on the redeploy day, and that is where a line on why a rarer word still pays back
       faster after its higher claim fee belongs: the live docs still describe a flat $0.50 claim.
+68. **The profile is grouped by the question a player brings.** (starl3xx, 2026-11-28: "can you
+    think through a cleaner implementation of the Player profile in the game? with smarter
+    grouping, etc"; then, of the proposal page, "yes this is good to merge in-game once bugbot is
+    clean".) The profile had grown one box at a time: ten boxes under the header, the reminders in
+    four of them, with "Your cards" and "Sound" between them.
+    - **Five parts:** You (picture, name, wallet, where the name comes from, badges), Accounts
+      (the free letters' line, then Farcaster, X, Coinbase), Wallets (the game wallet first, one
+      line of advice, Link another wallet, Disconnect this wallet, caretakers and the small print
+      folded), Reminders ("How to reach me": this browser, email, Telegram, Farcaster; then "What
+      to tell me"), and This device (sound, your picture on your cards: "Kept in this browser
+      only", said once). `components/game/profile/`.
+    - **One row shape** for every account, wallet, and way of reaching the player: a round icon,
+      a name, one line of status, one action on the right. A button starts something, an
+      underlined word changes or undoes, a teal tick says it is done, and a setting is the
+      game's own switch, tick box, or radio button (#66, part 5). Parts are ruled apart, never
+      boxed: the sheet is already the box.
+    - **On a computer** it is a wide dialog in two columns (You, Accounts, Wallets on the left;
+      Reminders and This device on the right). On a phone it is one column, about a quarter
+      shorter (measured from the same made-up state: 2,761 px to about 2,030).
+    - **The three questions on the page, answered by "this is good"** (my reading: he chose no
+      letter, so my picks): 32A it stays a sheet, 33A Disconnect moves under Wallets, 34A the
+      picture stamp goes under This device.
+    - **Fixed on the way** (all found reading the old sheet, all on the page):
+      - Farcaster said "Link" while two wallets said "Via Farcaster": the row reads only this
+        browser's sign-in. It now says the wallets joined through Farcaster and offers "Sign in".
+        The profile still doesn't carry the Farcaster id (the wallet links store it): a later
+        change could.
+      - "Make game wallet" sat on every other wallet, an empty one too. Now one "Change" on the
+        game wallet shows it.
+      - Each wallet holding something had its own "switch to this wallet" line. Now ONE line,
+        from the rule the notice on Today and the Bag reads (`gameWalletAdvice`), so they agree.
+      - **A change of rule:** Move was offered on the game wallet itself, where it carried things
+        out of it. Now it is offered only from a wallet that is not the game wallet (or while none
+        is chosen); to empty the game wallet, a player chooses another first.
+      - Email had two switches in two boxes ("Email me reminders" in one, how often at the foot
+        of another). Both sit on the email row now.
+      - The email, Telegram, and choices boxes stood side by side keyed by the same wallet
+        address. Each row's key is its own.
+    - **Every flow keeps its words:** X's public notice under Link, the email code, Telegram's
+      two taps, the wallet link offer and "Now sign with the other wallet", the Move panel,
+      caretakers, Coinbase's "Check again", and no "Add email" before the player's own view
+      arrives. More's two "Set up in your profile" open it at Reminders (`focus`).
+    - `tests/profile-sheet.test.tsx` holds the order of the parts, Disconnect's place, the
+      Farcaster wording, the Move rule, the landing on Reminders, the distinct keys, the email
+      states, Telegram only where it is set up, and X's Unlink while X is switched off.
+    - **Found by Bugbot:** the advice line counted staked words as things to move (they stay
+      with the wallet that staked them; it now says to wake them from there, as the notice on
+      Today and the Bag does), and Disconnect, once at the top, was missing while another
+      wallet's link was offered (it is under Wallets in every state now).
 
 ## Pricing & launch economics (decided June 2026)
 
