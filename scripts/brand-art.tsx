@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { DOCS_CARD, DOCS_CARD_FILE, docsCardPage } from "../src/lib/cardArt/docsCard";
 import { svgDoc } from "../src/lib/cardArt/engrave";
+import { FAVICON_FILE, FAVICON_SIZES, icoOf } from "../src/lib/cardArt/ico";
 import { EMAIL_MARK, LOGO, logoA, logoB, lockup, nameAlone } from "../src/lib/cardArt/logo";
 import { SEAL, sealInk } from "../src/lib/cardArt/seal";
 
@@ -62,8 +63,8 @@ async function main() {
 
   const browser = await chromium.launch();
   const page = await browser.newPage({ deviceScaleFactor: 1 });
-  /** One picture: the drawing at `size`, with the grain over it when asked, on a clear ground. */
-  const shot = async (svg: string, size: number, file: string, withGrain = false) => {
+  /** One picture: the drawing at `size`, with the grain over it when asked, on a clear ground. Written to `file` when one is given. */
+  const shot = async (svg: string, size: number, file?: string, withGrain = false): Promise<Buffer> => {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(
       `<body style="margin:0;background:transparent"><img src="${uri(svg)}" style="position:absolute;left:0;top:0;width:${size}px;height:${size}px">${
@@ -71,7 +72,7 @@ async function main() {
       }</body>`,
     );
     await page.waitForFunction(() => Array.from(document.images).every((i) => i.complete && i.naturalWidth > 0));
-    await page.screenshot({ path: file, omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+    return page.screenshot({ path: file, omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
   };
 
   for (const size of SIZES) {
@@ -128,8 +129,32 @@ async function main() {
   for (const [size, file] of [[1024, "public/icon.png"], [512, "public/icon-512.png"], [192, "public/icon-192.png"], [192, "docs-site/favicon.png"]] as const) {
     await shot(a, size, join(ROOT, file), true);
   }
+  // /favicon.ico (lib/cardArt/ico): A again, at the three sizes a reader of that old address asks for. Each is
+  // photographed as every other icon is, and its pixels are read back out of that photograph, so the drawing is
+  // never put through a second renderer.
+  {
+    const pictures = [];
+    for (const size of FAVICON_SIZES) {
+      const png = await shot(a, size, undefined, true);
+      const rgba = await page.evaluate(
+        async ({ src, size }) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = size;
+          const ctx = canvas.getContext("2d")!;
+          ctx.drawImage(img, 0, 0);
+          return Array.from(ctx.getImageData(0, 0, size, size).data);
+        },
+        { src: `data:image/png;base64,${png.toString("base64")}`, size },
+      );
+      pictures.push({ size, rgba: Uint8Array.from(rgba) });
+    }
+    writeFileSync(join(ROOT, FAVICON_FILE), icoOf(pictures));
+  }
   await browser.close();
-  console.log(`wrote ${svgs.length} SVGs and ${SIZES.length * 2 + ROUND_SIZES.length + wide.length * LOCKUP_HEIGHTS.length} pictures to docs/brand, the app's 4 icons, and the docs' link picture`);
+  console.log(`wrote ${svgs.length} SVGs and ${SIZES.length * 2 + ROUND_SIZES.length + wide.length * LOCKUP_HEIGHTS.length} pictures to docs/brand, the app's 4 icons and its favicon, and the docs' link picture`);
 }
 
 main().catch((e) => {

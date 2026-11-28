@@ -1282,6 +1282,9 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   docs.json): paper, the lockup, and "Docs" on an ink pill, made by `npm run brand:art`. Its
   look's number is in its NAME: to change the picture, raise `DOCS_CARD_LOOK`, run the script,
   and docs.json follows by `tests/docs-card.test.ts`. Never put new bytes in a shipped file.
+  **`/favicon.ico` is a file in `public/`** (decisions.md #74, 6A; `lib/cardArt/ico`, made by
+  `npm run brand:art`): for readers that ask for that address by habit. Never add a favicon to
+  the app folder: there it is a route of its own, with its own tag.
 - `contracts/` → Foundry suite mirroring the sim's 4-bucket ledger: `FeeRouter` (solvency hub),
   `Letters`/`Words`/`Rolls`/`Staking`/`Prestige`/`Jackpot`/`AnswerChain`/`YieldDistributor`/`Bounty`.
   Deps are gitignored — run `npm run contracts:setup`. Trust seams (signer/keeper) documented in
