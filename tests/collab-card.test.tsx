@@ -51,7 +51,10 @@ describe("the tiles", () => {
     const strokes = (html: string) => [...html.matchAll(/stroke="(#[0-9a-fA-F]{6})"/g)].map((m) => m[1].toLowerCase());
     for (const ink of ["#111827", "#2a1e1a"]) expect(collab).toContain(`fill="${ink}"`);
     expect(new Set(strokes(collab).filter((s) => new Set(strokes(gold)).has(s))).size).toBeGreaterThan(0);
-  });
+    // This file's first test pays for loading the letter characters (the heaviest import in the
+    // game). On a busy machine that alone ran past the usual 5 s, twice in one day, with nothing
+    // wrong: it gets the room it needs.
+  }, 20_000);
   it("is matte: no hot spot and no edge glint, in the game and on the server, as its small tiles have no gloss", async () => {
     const { polished, FINISH: F, collabFinish: cf } = await import("@/lib/rarityFinish");
     expect(polished(cf({ a: A, b: B }))).toBe(false);
