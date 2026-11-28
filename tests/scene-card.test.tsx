@@ -122,8 +122,9 @@ describe("the turn button stays in front of the card while it turns", () => {
     // starl3xx, 2026-11-28: "this flip/reverse button disappearing and reappearing when a card is
     // flipped ... both on desktop and mobile". `.sc-lean` was preserve-3d, so the button lay flat
     // in the card's 3D space where the card rests, and whichever half of the turning card swung
-    // toward the viewer was drawn in front of it: gone for about a quarter of every turn in Chrome
-    // and WebKit, back when the card stopped. Flat, the turning card is one picture under its
+    // toward the viewer was drawn in front of it, in Chrome and WebKit: gone for about a quarter
+    // of a turn over and nearly half of a turn home (its whole overshoot), back when the card
+    // stopped. Flat, the turning card is one picture under its
     // buttons. jsdom draws nothing, so the rule is held here; the frames were counted in both
     // engines (globals.css says what was seen).
     const css = readFileSync("src/app/globals.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
