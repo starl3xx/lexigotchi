@@ -62,8 +62,11 @@ export function DictionaryEntry({
   const holder = d.holderOf(w);
   const number = d.numbers?.[w];
   const listing = d.listings.get(w);
-  // A revealed set's word that nobody has: held back, and counted against all the same.
-  const waiting = ahead && status === "held";
+  // A revealed set's word that nobody has: held back, and counted against all the same. It is
+  // `ahead` that says so, never the status alone: the list of held words can be missing (it is
+  // its own read), and such a word then reads as "open". It still can't be claimed, so it must
+  // not lose its dashed edge or say "You can spell it" (Bugbot on #348).
+  const waiting = ahead && (status === "held" || status === "open");
   // the player's letters are counted only against a word nobody has
   const need = (status === "open" || waiting) && counting ? wordNeed(w, d.here, d.all) : null;
   const spellable = !!need && need.missing.length === 0 && need.away.length === 0;

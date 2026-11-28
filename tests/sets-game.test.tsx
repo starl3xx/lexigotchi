@@ -398,6 +398,25 @@ describe("the entry itself, in the list", () => {
     expect(screenSrc).toContain("ahead={revealed.has(w)}");
     expect(screenSrc).toContain('s.kind === "revealed" ? s.words.map((x) => x.word) : []');
   });
+  it("a revealed set's word never looks claimable, even when the list of held words is missing and it reads as open", () => {
+    const have = bag("crane");
+    // `statusOf` says "open": the held list is its own read, and it can be absent
+    render(<DictionaryEntry {...P} word="CRANE" d={dict({ statusOf: () => "open", here: have, all: have, hasLetters: true })} counting onOpen={() => {}} ahead />);
+    const entry = screen.getByText("CRANE").closest("button")!;
+    expect(entry.className).toContain("border-dashed");
+    expect(entry.textContent).toContain("You have its letters");
+    expect(entry.textContent).not.toContain("You can spell it");
+    cleanup();
+    // with no letters to count, it says it is not unlocked, never "Unclaimed"
+    render(<DictionaryEntry {...P} word="CRANE" d={dict({ statusOf: () => "open" })} counting={false} onOpen={() => {}} ahead />);
+    expect(screen.getByText("CRANE").closest("button")!.textContent).toContain("Not unlocked yet");
+    cleanup();
+    // a word somebody held before it was put in the set is still theirs, revealed set or not
+    render(<DictionaryEntry {...P} word="CRANE" d={dict({ statusOf: () => "mine" })} counting onOpen={() => {}} ahead />);
+    const mine = screen.getByText("CRANE").closest("button")!;
+    expect(mine.textContent).toContain("Yours");
+    expect(mine.className).not.toContain("border-dashed");
+  });
   it("a held word of a set nobody has seen stays as it was: whole tiles, no fee, nothing counted", () => {
     render(<DictionaryEntry {...P} word="CRANE" d={held} counting onOpen={() => {}} />);
     const entry = screen.getByText("CRANE").closest("button")!;
