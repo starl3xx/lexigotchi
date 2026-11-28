@@ -286,7 +286,8 @@ On the day (about half an hour; the game shows the old suite until step 5 deploy
    **`"wordsGate": true`**, and **`"claimTiers": true`**). Its merge deploys the app onto the new
    suite and switches the gate's and the ladder's code paths on, with a `heads-up` tester note.
    Then merge the held player-docs PR for the ladder; it carries its own tester note (the claim
-   fee by rarity).
+   fee by rarity). Before it merges, it must stop saying the fee is the earning weight: the
+   weights are 1 / 1.25 / 1.75 / 2.5 / 4 and the ladder is its own 1× to 8× (decisions.md #67).
 
 After:
 1. The owner adds the new Letters and Words addresses to the CDP paymaster's allowlist.

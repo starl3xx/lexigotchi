@@ -69,8 +69,9 @@ Word rarity score = −Σ log₁₀(letter frequency) over its 5 letters; tiers 
 |---|---:|---:|---:|---:|---:|
 `;
 
-// The claim fee by rarity (decisions.md #60): the base (a Common word's) × the tier's earning
-// weight over Common's.
+// The claim fee by rarity (decisions.md #60): the base (a Common word's) × the tier's claim multiple
+// (TIERS[].claimMultiple). The stake weight beside it is the tier's EARNING weight, its own ladder
+// since decisions.md #67: never the fee's multiple.
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 let ladderTotal = 0;
 for (const t of TIERS) {
@@ -81,8 +82,10 @@ for (const t of TIERS) {
 }
 
 md += `
-> The claim fee is the base (${usd(DEFAULT_PARAMS.prices.claim)}, a Common word's) times the tier's stake weight over
-> Common's (decisions.md #60). Claiming the whole dictionary once: ${usd(ladderTotal)}, against
+> The stake weight is a word's share of the daily yield and the weekly bounty against a Common
+> word's (decisions.md #67). The claim fee is the base (${usd(DEFAULT_PARAMS.prices.claim)}, a Common word's) times the
+> tier's claim multiple, a ladder of its own (decisions.md #60): the two columns are independent.
+> Claiming the whole dictionary once: ${usd(ladderTotal)}, against
 > ${usd(WORD_COUNT * DEFAULT_PARAMS.prices.claim)} at the old flat fee.
 `;
 

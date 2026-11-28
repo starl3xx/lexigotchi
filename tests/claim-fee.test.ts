@@ -1,7 +1,9 @@
 /**
  * The claim fee by rarity (decisions.md #60, the "gentle ladder"): the base claim fee (a Common
- * word's) times the tier's earning weight over Common's. Every number here is derived from TIERS
- * and params, never typed, except the targets the owner named, which the derivation must hit.
+ * word's) times the tier's claim multiple. The multiples are TIERS' own `claimMultiple`, independent
+ * of the earning weights since decisions.md #67. Every number here is derived from TIERS and params,
+ * never typed, except the targets the owner named, which the derivation must hit, and the two
+ * ladders' pins below, which are typed on purpose.
  */
 import { describe, it, expect, vi } from "vitest";
 import { CLAIM_MULTIPLE, CLAIM_MULTIPLE_BPS, TIERS, TIER_COUNTS, TIER_INDEX, TIER_WEIGHT } from "@/lib/economy";
@@ -10,7 +12,7 @@ import { PRACTICE_TIER_BPS, claimFeeWei, claimFeeWord, claimLadderUsd, isTier, l
 import { sumClaimRevenue } from "@/lib/onchain/claimRevenue";
 
 describe("the ladder", () => {
-  it("is the base times each tier's earning weight: the owner's targets", () => {
+  it("is the base times each tier's claim multiple: the owner's targets", () => {
     // starl3xx, 2026-11-27: Common $0.50 · Uncommon $1.00 · Rare $1.50 · Legendary $2.50 · Mythic $4.00.
     expect(claimLadderUsd().map((r) => [r.tier, r.usd])).toEqual([
       ["Common", 0.5],
@@ -19,10 +21,23 @@ describe("the ladder", () => {
       ["Legendary", 2.5],
       ["Mythic", 4],
     ]);
-    for (const t of TIERS) expect(CLAIM_MULTIPLE[t.name]).toBe(TIER_WEIGHT[t.name] / TIER_WEIGHT.Common);
     expect(DEFAULT_PARAMS.claimMultiple).toEqual(CLAIM_MULTIPLE);
     expect(CLAIM_MULTIPLE_BPS).toEqual([10_000, 20_000, 30_000, 50_000, 80_000]);
     expect(PRACTICE_TIER_BPS).toEqual(CLAIM_MULTIPLE_BPS);
+  });
+
+  it("the earning weights are exactly 1, 1.25, 1.75, 2.5, 4 (decisions.md #67)", () => {
+    expect(TIER_WEIGHT).toEqual({ Common: 1, Uncommon: 1.25, Rare: 1.75, Legendary: 2.5, Mythic: 4 });
+    expect(TIERS.map((t) => t.weight)).toEqual([1, 1.25, 1.75, 2.5, 4]);
+  });
+
+  it("the claim ladder stays 1×, 2×, 3×, 5×, 8× whatever the earning weights are (decisions.md #60, #67)", () => {
+    // Typed, never derived: the ladder was the weights over Common's until #67, so moving a weight
+    // moved every claim fee and the deploy's tierMultiplierBps. These pins make that a failing test.
+    expect(CLAIM_MULTIPLE).toEqual({ Common: 1, Uncommon: 2, Rare: 3, Legendary: 5, Mythic: 8 });
+    expect(TIERS.map((t) => t.claimMultiple)).toEqual([1, 2, 3, 5, 8]);
+    expect(CLAIM_MULTIPLE_BPS).toEqual([10_000, 20_000, 30_000, 50_000, 80_000]);
+    expect(PRACTICE_TIER_BPS).toEqual([10_000, 20_000, 30_000, 50_000, 80_000]);
   });
 
   it("a first word, a Common one, still costs the base", () => {

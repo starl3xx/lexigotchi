@@ -13,6 +13,8 @@ import {
   TIERS,
   TIER_COUNTS,
   TIER_WEIGHT,
+  CLAIM_MULTIPLE,
+  timesLabel,
   MYTHICS,
   DOUBLED_ULTRA_RARES,
   Q_WORDS,
@@ -106,7 +108,12 @@ export function SupplyTab() {
                 <th className="pb-1 text-right" title="From the full dictionary. A collab word is treated as Legendary in the game; it is counted here in its own tier.">
                   Words (derived)
                 </th>
-                <th className="pb-1 text-right">Stake weight</th>
+                <th className="pb-1 text-right" title="Its share of the daily yield and the weekly bounty, against a Common word's (decisions.md #67)">
+                  Earning weight
+                </th>
+                <th className="pb-1 text-right" title="Its claim fee as a multiple of the base, a Common word's (decisions.md #60)">
+                  Claim fee
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -114,13 +121,17 @@ export function SupplyTab() {
                 <tr key={t.name} className="border-t-2 border-ink/10">
                   <td className="py-1.5 font-bold">{t.name}</td>
                   <td className="py-1.5 text-right tabular-nums">{fmtNum(TIER_COUNTS[t.name] ?? 0)}</td>
-                  <td className="py-1.5 text-right tabular-nums">{TIER_WEIGHT[t.name]}×</td>
+                  <td className="py-1.5 text-right tabular-nums">{timesLabel(TIER_WEIGHT[t.name])}</td>
+                  <td className="py-1.5 text-right tabular-nums">{timesLabel(CLAIM_MULTIPLE[t.name])}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="mt-2 text-[11px] text-ink/45">
-            Rarer tiers carry more stake weight (Common 1 → Mythic 8); UPPERCASE doubles it again.
+            Only staked, all-UPPERCASE words earn, and a rarer tier takes a bigger share (Common 1× →
+            Mythic 4×). The claim fee climbs on its own ladder (Common 1× → Mythic 8× the base).
+            Counting letters and raises, a Mythic pays back about twice as fast as a Common
+            (decisions.md #67).
           </p>
         </AdminCard>
 

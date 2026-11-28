@@ -70,8 +70,9 @@ export interface Params {
 
   /**
    * The claim fee by rarity (decisions.md #60, the "gentle ladder"): a word of tier T costs
-   * `prices.claim × claimMultiple[T]` (`claimFeeUsd`). Derived from the tiers' earning weights
-   * (`CLAIM_MULTIPLE`); on chain, `Words.tierMultiplierBps`. All 1s is the old flat fee.
+   * `prices.claim × claimMultiple[T]` (`claimFeeUsd`). Derived from the tiers' claim multiples
+   * (`CLAIM_MULTIPLE`: 1, 2, 3, 5, 8), which are independent of the earning weights since
+   * decisions.md #67; on chain, `Words.tierMultiplierBps`. All 1s is the old flat fee.
    */
   claimMultiple: Record<Tier, number>;
 
@@ -305,7 +306,8 @@ export interface Params {
      * `TIER_WEIGHT[tier] ** rarityWeight × prestigeMult`. This is the breadth ↔ rarity-incentive dial:
      *   0 = FLAT — every matching word shares equally (maximises casual reach, the bounty's headline
      *       virtue, since casuals mostly hold Commons);
-     *   1 = TIER-PROPORTIONAL — matches how staking yield already treats tier (Common 1 … Mythic 8),
+     *   1 = TIER-PROPORTIONAL — matches how staking yield already treats tier (Common 1 … Mythic 4,
+     *       decisions.md #67),
      *       so it rewards owning/holding/feeding RARE matching words and gives collectors a reason to
      *       acquire them (driving the secondary market the flat model can't show) — at the cost of some
      *       casual reach;
@@ -404,7 +406,7 @@ export const DEFAULT_PARAMS: Params = {
     pityStep: 0.1,
     pityCap: 0.85,
     snacksPerAttempt: 1, // burns one snack per attempt (100% burn)
-    yieldMultPerLevel: 1.1, // gentle — caps a maxed Mythic at ~11.7× a base Common (not ~19.5×)
+    yieldMultPerLevel: 1.1, // gentle — a Holographic (5-stage) Mythic takes ~6.4× a base Common (4 × 1.1^5)
     bountyMultPerLevel: 1.1,
   },
   bounty: {

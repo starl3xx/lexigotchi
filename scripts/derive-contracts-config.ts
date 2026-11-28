@@ -10,8 +10,10 @@
  * claim fee by rarity). The tier is the word's DERIVED tier as a number (`TIER_INDEX`: 0 Common …
  * 4 Mythic): no collab set exists at deploy. The tree is built by the app's own module
  * (lib/onchain/dictionaryTree), so the deploy root and the proofs the game serves can't disagree.
- * The tier multipliers of the claim fee (`claimTierMultiplierBps`) are derived from the tiers'
- * earning weights (`CLAIM_MULTIPLE_BPS`). Run: `npm run derive:contracts`.
+ * The tier multipliers of the claim fee (`claimTierMultiplierBps`) are the tiers' claim multiples
+ * (`CLAIM_MULTIPLE_BPS`, from `TIERS[].claimMultiple`), never the earning weights: the two ladders
+ * are independent since decisions.md #67. (`weights` below is the LETTERS' mint weights, their
+ * dictionary slots: nothing to do with tiers.) Run: `npm run derive:contracts`.
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
