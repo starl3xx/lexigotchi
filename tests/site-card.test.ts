@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { metadata as home } from "@/app/page";
-import { metadata as collab } from "@/app/collab/page";
+import { metadata as collab } from "@/app/collab/[partner]/page";
 import { lockupDoc } from "@/lib/cardArt/logo";
 import { SITE_CARD_IMAGE, SITE_CARD_LOOK, SITE_CARD_PATH, SITE_CARD_URL, SITE_URL, embedsWithImage, farcasterManifest, frameEmbed, miniAppEmbed } from "@/lib/site";
 

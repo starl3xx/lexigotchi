@@ -12,8 +12,9 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { metadata } from "@/app/collab/page";
-import { CollabPage, ILLUSTRATION, MOCK, TERMS } from "@/components/landing/CollabPage";
+import PitchRoute, { dynamicParams, generateStaticParams, metadata } from "@/app/collab/[partner]/page";
+import { CollabPage, TERMS } from "@/components/landing/CollabPage";
+import { PITCHES, PITCH_SLUGS, illustrationOf, pitchOf, type Pitch } from "@/components/landing/collabPitches";
 import { SEARCH_SHOWN, WordSearch, cleanQuery, searchLine, searchWords } from "@/components/landing/WordSearch";
 import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
 import { MYTHICS, TIERS, TIER_COUNTS, wordTier } from "@/lib/economy";
@@ -26,6 +27,9 @@ import { collabFinish } from "@/lib/rarityFinish";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, STAMP_MAX_BYTES, sniffStamp } from "@/lib/sets/rules";
 
 const ROOT = resolve(__dirname, "..");
+/** The first company's page: the cases below were written of it, and "every company has a page of its own" runs them all. */
+const MOCK: Pitch = PITCHES.bankr;
+const ILLUSTRATION = illustrationOf(MOCK);
 // jsdom has no matchMedia; this viewer doesn't ask for reduced motion
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 afterEach(cleanup);
@@ -59,7 +63,8 @@ describe("the illustration stays an illustration", () => {
     expect(back.subarray(12, 16).toString("latin1")).toBe("VP8 ");
     // and the old mark, rebuilt from the company's icon in one color, is gone: its guide says the
     // Symbol is "always used exactly as supplied"
-    expect(readdirSync(join(ROOT, "public/collab")).sort()).toEqual(["bankr-back.webp", "bankr-symbol.png"]);
+    // one mark and one back a page, and nothing else in the folder (the first mark, rebuilt in one color, is gone)
+    expect(readdirSync(join(ROOT, "public/collab")).sort()).toEqual(PITCH_SLUGS.flatMap((slug) => [`${slug}-back.webp`, `${slug}-symbol.png`]).sort());
   });
 
   it("takes the company's two colors, as its brand guide writes them: Purple and Orange", () => {
@@ -76,7 +81,7 @@ describe("the illustration stays an illustration", () => {
   });
 
   it("stands both sides in the card's one corner, with no rounding of their own", () => {
-    const { container } = render(<CollabPage />);
+    const { container } = render(<CollabPage pitch={MOCK} />);
     const sides = [...container.querySelectorAll("figure .card-stand > div")];
     expect(sides).toHaveLength(2);
     for (const box of sides) {
@@ -87,9 +92,9 @@ describe("the illustration stays an illustration", () => {
   });
 
   it("the card's letters look at the pointer, as on Today, with nothing to press", () => {
-    const { container } = render(<CollabPage />);
+    const { container } = render(<CollabPage pitch={MOCK} />);
     const src = readFileSync(join(ROOT, "src/components/landing/CollabPage.tsx"), "utf8");
-    expect(src).toContain("<SceneFrame scene=\"stage\" word={HERO} upper={RAISED} tier={COLLAB_TIER} collab={LOOK} watch />");
+    expect(src).toContain("<SceneFrame scene=\"stage\" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />");
     // the word is not a button here: there is nothing to open
     expect(container.querySelector("figure .cf-word button")).toBeNull();
     const frame = readFileSync(join(ROOT, "src/components/scenes/SceneFrame.tsx"), "utf8");
@@ -106,7 +111,7 @@ describe("the illustration stays an illustration", () => {
   });
 
   it("says so first, beside the cards, and in every picture's own description", () => {
-    const { container } = render(<CollabPage />);
+    const { container } = render(<CollabPage pitch={MOCK} />);
     const figure = container.querySelector("figure")!;
     expect(figure.firstElementChild?.tagName).toBe("FIGCAPTION");
     expect(figure.firstElementChild?.textContent).toBe(ILLUSTRATION);
@@ -133,20 +138,20 @@ describe("the illustration stays an illustration", () => {
   });
 
   it("is linked from nowhere: the owner sends it", () => {
-    const own = [join(ROOT, "src/app/collab"), join(ROOT, "src/components/landing/CollabPage.tsx")];
+    const own = [join(ROOT, "src/app/collab"), join(ROOT, "src/components/landing/CollabPage.tsx"), join(ROOT, "src/components/landing/collabPitches.ts")];
     const linking = [...sources(join(ROOT, "src/components")), ...sources(join(ROOT, "src/app")), ...sources(join(ROOT, "src/lib"))]
       .filter((f) => !own.some((o) => f.startsWith(o)))
       .filter((f) => /["'`]\/collab["'`/?#]/.test(readFileSync(f, "utf8")));
     expect(linking).toEqual([]);
     // and the company is named in this one file only
     const naming = [...sources(join(ROOT, "src"))].filter((f) => new RegExp(`\\b${MOCK.partner}\\b`).test(readFileSync(f, "utf8")));
-    expect(naming.map((f) => f.slice(ROOT.length + 1))).toEqual(["src/components/landing/CollabPage.tsx"]);
+    expect(naming.map((f) => f.slice(ROOT.length + 1))).toEqual(["src/components/landing/collabPitches.ts"]);
   });
 });
 
 describe("what the page says", () => {
   it("derives the game's numbers", () => {
-    const { container } = render(<CollabPage />);
+    const { container } = render(<CollabPage pitch={MOCK} />);
     const text = container.textContent ?? "";
     expect(text).toContain(`The dictionary has ${WORD_COUNT.toLocaleString("en-US")} five-letter words.`);
     expect(text).toContain(`For the first ${GATE_HOURS_DEFAULT} hours, a player can claim one word of the set.`);
@@ -163,7 +168,7 @@ describe("what the page says", () => {
   });
 
   it("gives the owner's terms as he gave them", () => {
-    render(<CollabPage />);
+    render(<CollabPage pitch={MOCK} />);
     expect(TERMS.foundingSets).toBe(2);
     expect(TERMS.sponsorUsd).toBe(2500);
     expect(screen.getByRole("heading", { name: "The first two sets are free." })).toBeTruthy();
@@ -180,7 +185,7 @@ describe("what the page says", () => {
   });
 
   it("says who gets the words: players, never the partner", () => {
-    const { container } = render(<CollabPage />);
+    const { container } = render(<CollabPage pitch={MOCK} />);
     // no heading may say the cards are the partner's: the look is theirs, the words are the players'
     expect([...container.querySelectorAll("h1, h2, h3")].map((h) => h.textContent).filter((t) => /cards? (that )?(are|is) yours/i.test(t ?? ""))).toEqual([]);
     const box = screen.getByRole("heading", { name: "Who gets the words" }).parentElement!;
@@ -189,7 +194,7 @@ describe("what the page says", () => {
   });
 
   it("sends a partner to the game's own account, in a new tab", () => {
-    render(<CollabPage />);
+    render(<CollabPage pitch={MOCK} />);
     const links = screen.getAllByRole("link", { name: /Message @lexigotchi on X|Start a set/ });
     expect(links.length).toBe(3);
     for (const a of links) {
@@ -241,5 +246,60 @@ describe("the search of the dictionary", () => {
   it("is the page's own file, with no request in it: the dictionary ships with the page", () => {
     const src = readFileSync(join(ROOT, "src/components/landing/WordSearch.tsx"), "utf8");
     expect(src).not.toMatch(/fetch\(|\/api\//);
+  });
+});
+
+describe("every company has a page of its own", () => {
+  // The owner, 2026-11-28: "can you make the bankr collab page lexigotchi.fun/collab/bankr? we'll
+  // make ones for Clanker and Base as well... they help w/the pitch"
+  it("the pages are the registry's entries, and no other address is one", () => {
+    expect(generateStaticParams()).toEqual(PITCH_SLUGS.map((partner) => ({ partner })));
+    expect(dynamicParams).toBe(false); // an address that is no entry is not found
+    expect(PITCH_SLUGS).toContain("bankr");
+    for (const slug of PITCH_SLUGS) expect(slug).toMatch(/^[a-z][a-z0-9-]*$/);
+    expect(pitchOf("bankr")).toBe(PITCHES.bankr);
+    for (const no of ["", "nobody", "BANKR", "__proto__", "constructor", "toString"]) expect(pitchOf(no), no).toBeNull();
+  });
+
+  it("a page shows its own company's card and names no other", async () => {
+    for (const slug of PITCH_SLUGS) {
+      const pitch = pitchOf(slug)!;
+      const { container, unmount } = render(await PitchRoute({ params: Promise.resolve({ partner: slug }) }));
+      expect(container.querySelector("figure")!.firstElementChild!.textContent, slug).toBe(illustrationOf(pitch));
+      expect(container.textContent, slug).toContain(`${pitch.words[0]} is a `);
+      for (const other of PITCH_SLUGS.filter((s) => s !== slug)) expect(container.textContent, `${slug} names ${other}`).not.toContain((PITCHES as Record<string, Pitch>)[other].partner);
+      unmount();
+    }
+  });
+
+  it("every entry keeps the rules: five dictionary words, two colors, a mark the game would take, a back with no corners of its own", () => {
+    for (const slug of PITCH_SLUGS) {
+      const pitch = pitchOf(slug)!;
+      expect(new Set(pitch.words).size, slug).toBe(COLLAB_WORDS);
+      for (const w of pitch.words) expect(isWord(w), `${slug} ${w}`).toBe(true);
+      expect(pitch.a, slug).toMatch(/^#[0-9a-f]{6}$/);
+      expect(pitch.b, slug).toMatch(/^#[0-9a-f]{6}$/);
+      expect(pitch.stamp).toBe(`/collab/${slug}-symbol.png`);
+      expect(pitch.back).toBe(`/collab/${slug}-back.webp`);
+      const stamp = readFileSync(join(ROOT, "public", pitch.stamp));
+      expect(sniffStamp(stamp), slug).toBe("image/png");
+      expect(stamp.length, slug).toBeLessThanOrEqual(STAMP_MAX_BYTES);
+      expect(readFileSync(join(ROOT, "public", pitch.back)).subarray(12, 16).toString("latin1"), slug).toBe("VP8 ");
+    }
+  });
+
+  it("the old address goes to the first company's page, as a passing redirect", () => {
+    const src = readFileSync(join(ROOT, "src/app/collab/page.tsx"), "utf8");
+    expect(src).toContain("redirect(`/collab/${PITCH_SLUGS[0]}`);");
+    expect(src).not.toContain("permanentRedirect");
+  });
+
+  it("a page's title, description, and share picture name no company, and it gives no canonical address", () => {
+    const text = JSON.stringify(metadata).toLowerCase();
+    for (const slug of PITCH_SLUGS) {
+      expect(text).not.toContain(slug);
+      expect(text).not.toContain(PITCHES[slug].partner.toLowerCase());
+    }
+    expect(metadata.alternates).toBeUndefined();
   });
 });

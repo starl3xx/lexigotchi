@@ -1,0 +1,84 @@
+/**
+ * The collab pitch pages' illustrations (./CollabPage; decisions.md, "The collab pitch page"): one
+ * entry a company, and each has a page of its own at `/collab/{slug}` (the owner, 2026-11-28: "can
+ * you make the bankr collab page lexigotchi.fun/collab/bankr? we'll make ones for Clanker and Base
+ * as well... they help w/the pitch").
+ *
+ * **This is the ONE file that names a real company** (tests/collab-page.test.tsx holds that). An
+ * entry is an illustration, never a set: it is these values and two files in public/collab/.
+ *
+ * TO ADD A COMPANY
+ * 1. **Find its own brand guide first, and follow it.** The first draft of the first entry was
+ *    drawn before its guide was found, and broke it in three places. Use the supplied mark, only
+ *    scaled (never redrawn, recolored, or rebuilt); use the guide's own color values; and write in
+ *    the entry's note any rule the card can't keep, for the owner to weigh.
+ * 2. **Its five words are words of the dictionary** (`isWord`). The first is the card on the page.
+ * 3. **The stamp** is the mark as a PNG the game would take (lib/sets/rules sniffStamp, 256 KB at
+ *    most), on no ground: `public/collab/{slug}-symbol.png`.
+ * 4. **The back** is one picture from the game's own back renderer. Put the entry in a throwaway
+ *    LOCAL database as its only set (revealed and released), run the site against it, take
+ *    `/s/{WORD}/back`, fill its four clear corners with the color of its own edge (the box it
+ *    stands in is the card's one corner: globals.css, .card-corner), and save it as
+ *    `public/collab/{slug}-back.webp`, with no alpha. Its "One of N Legendary words" counts this
+ *    set's five: the test says what N must be.
+ * 5. Nothing else: the route lists this file's slugs, and the tests run over every entry.
+ */
+
+export interface Pitch {
+  /** The company's name, as it writes it. */
+  partner: string;
+  /** The made-up set's name. */
+  set: string;
+  /** Its two colors, "#rrggbb". The card never draws them as given (lib/collabLook). */
+  a: string;
+  b: string;
+  /** Its mark and its card's back, under public/. */
+  stamp: string;
+  back: string;
+  /** Five words of the dictionary. The first is the card on the page. */
+  words: readonly [string, string, string, string, string];
+}
+
+export const PITCHES = {
+  /**
+   * Bankr. The owner: "a mockup of the BANKR collab card (front and back)", "Look up Bankr's
+   * colors and its TV logo and use those and also make sure the page is clear that the Bankr thing
+   * is for illustration purposes only", "it should maintain their brand's guidelines".
+   *
+   * Its guide is bankr-brand.vercel.app (September 2026).
+   * - **The mark** is its supplied Symbol ("Full Color, on light"), only scaled, on the seal's
+   *   light disc: the guide says the Symbol is "always used exactly as supplied".
+   * - **The colors** are the guide's own Purple and Orange, the owner's choice ("bankr is purple
+   *   and orange... you can see it here https://bankr.bot").
+   * - **Two of the guide's rules the card does not keep, his to weigh:** its gradients are "never
+   *   orange to purple", and a set's tiles blend its two colors; and its name is "never set in
+   *   type", while the card spells BANKR in the game's tiles, because BANKR is a word of the
+   *   dictionary and a card is its word.
+   * - **The words:** the last is the owner's ("SMILE should be YIELD"). It is a WORD of the game
+   *   here, drawn in tiles, never copy about what a word earns (tests/copy-rules.test.ts allows
+   *   it in this file for that reason).
+   */
+  bankr: {
+    partner: "Bankr",
+    set: "The Bankr Set",
+    a: "#7c3aed",
+    b: "#ff5f39",
+    stamp: "/collab/bankr-symbol.png",
+    back: "/collab/bankr-back.webp",
+    words: ["BANKR", "AGENT", "SWAPS", "COINS", "YIELD"],
+  },
+} as const satisfies Record<string, Pitch>;
+
+export type PitchSlug = keyof typeof PITCHES;
+
+/** Every page there is, in the order the entries are written. */
+export const PITCH_SLUGS = Object.keys(PITCHES) as PitchSlug[];
+
+/** The entry for a page's address, or null: only this file's own slugs are pages. */
+export function pitchOf(slug: string): Pitch | null {
+  return Object.prototype.hasOwnProperty.call(PITCHES, slug) ? PITCHES[slug as PitchSlug] : null;
+}
+
+/** Beside the cards, in these words. */
+export const illustrationOf = (pitch: Pick<Pitch, "partner">): string =>
+  `Illustration only. ${pitch.partner} is not a partner and has not endorsed this card. Its name and logo are its own.`;
