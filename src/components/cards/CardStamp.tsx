@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { svgDataUri } from "@/lib/cardArt/engrave";
 import { Card } from "../game/primitives";
+import { Switch } from "../game/controls";
 import { useViewer } from "../game/useViewer";
 import { resolveIdentity, useProfile } from "../game/useProfile";
 import { stampRingSvg } from "./stamp";
@@ -57,8 +58,8 @@ export function CardStampChoice() {
   return (
     <Card className="mb-3">
       <div className="font-display font-extrabold">Your cards</div>
-      <label className="mt-2 flex items-start gap-2 text-sm">
-        <input type="checkbox" checked={shown} onChange={(e) => set(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#2a9d8f]" />
+      <label className="mt-2 flex cursor-pointer items-start gap-3 text-sm">
+        <Switch checked={shown} onChange={(e) => set(e.target.checked)} />
         <span className="min-w-0">
           <span className="block font-medium leading-tight">Show my picture on my cards</span>
           <span className="block text-xs text-ink/70">A small stamp of your picture on the back of your cards, and in the videos you make of them. This choice is kept on this device.</span>
