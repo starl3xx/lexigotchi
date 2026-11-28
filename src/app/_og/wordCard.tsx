@@ -11,6 +11,7 @@ import { tierWith, type CollabWords } from "@/lib/rarity";
 import { collabCardLook, tintOf, type CollabLooks } from "@/lib/collabLook";
 import { tierMarkPaths } from "@/lib/tierMark";
 import { CARD_H, CARD_W, svgDoc } from "@/lib/cardArt/engrave";
+import { COLLAB_SEAL, collabSealDoc } from "@/lib/cardArt/collabSeal";
 import { CARD_CORNER, CARD_LOOKS, CARD_PAPER } from "@/lib/cardArt/looks";
 import { cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import { weaveSheet } from "@/lib/cardArt/stock";
@@ -165,24 +166,24 @@ export function wordCard({
           );
         })}
       </div>
-      {/* The set's stamp, where the game draws it (globals.css, .cf-stamp): a 92-unit box, 62 in and 60 down. */}
+      {/* The set's seal, where the game draws it (globals.css, .cf-seal; lib/cardArt/collabSeal): the
+          card's own drawing in the frame's ink, and in it the set's mark, in its own colors and only
+          ever scaled. After the stock's crosshatch, so nothing of the card is drawn over the mark. */}
       {mine && stamp && (
-        // on a plate of the card's paper, ruled in the frame's ink (globals.css says why): 92 across, 8.4 of padding, a 2.4 rule
         <div
           style={{
             position: "absolute",
-            left: Math.round(62 * k), top: Math.round(60 * k),
-            width: Math.round(92 * k),
-            height: Math.round(92 * k),
+            left: Math.round(COLLAB_SEAL.x * k),
+            top: Math.round(COLLAB_SEAL.y * k),
+            width: Math.round(COLLAB_SEAL.size * k),
+            height: Math.round(COLLAB_SEAL.size * k),
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: CARD_PAPER,
-            border: `${Math.max(2, Math.round(2.4 * k))}px solid ${look.ink}`,
-            borderRadius: Math.round(22 * k),
           }}
         >
-          <img src={stamp} width={Math.round(70 * k)} height={Math.round(70 * k)} style={{ objectFit: "contain" }} />
+          <img src={`data:image/svg+xml;base64,${Buffer.from(collabSealDoc(look.ink, look.accent)).toString("base64")}`} width={Math.round(COLLAB_SEAL.size * k)} height={Math.round(COLLAB_SEAL.size * k)} style={{ position: "absolute", left: 0, top: 0 }} />
+          <img src={stamp} width={Math.round(COLLAB_SEAL.mark * k)} height={Math.round(COLLAB_SEAL.mark * k)} style={{ objectFit: "contain" }} />
         </div>
       )}
       {/* The ribbon: "one of one", the number when the chain has given one, the rarity. Never the word. */}

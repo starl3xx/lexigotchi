@@ -145,7 +145,7 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   paper), `collabBack` (deepened until cream reads); `tests/collab-look.test.ts` sweeps the color
   cube. A back is drawn by three renderers (the game's CSS, the server's picture, the video's
   shader): a collab's ground is painted in the first two with the same gradient, INTO the server's
-  picture, and gets no live material. The stamp stands on a paper plate (it is any picture). The server's pictures get the stamp as bytes (`stampDataOf`), never by fetching the stamp
+  picture, and gets no live material. The stamp stands in a SEAL (`lib/cardArt/collabSeal`: one drawing for the game's CSS and the server's picture). The seal is the card's (a scalloped rim in the frame's ink, a disc of the card's paper); **the mark in it is the partner's picture AS SUPPLIED: only ever scaled, never tinted, blended, or drawn over** (a brand's own rules say so; `tests/collab-card.test.tsx` holds it). A change to the seal raises `CARD_LOOK`, and is drawn first at every width a card shows it with a full-color mark and a one-color one. The server's pictures get the stamp as bytes (`stampDataOf`), never by fetching the stamp
   route. **Every card picture's address names the look (`c`)**, as it names the stage: a reveal
   changes a card without changing the word, and a picture is kept a week. Never give a draft's
   word a different address or cache header (it would tell which words are in a draft).

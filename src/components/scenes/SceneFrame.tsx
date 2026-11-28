@@ -30,6 +30,7 @@ import { swapSide, type SceneId } from "@/lib/scenes";
 import { cardNo } from "@/lib/cardFacts";
 import { CARD_H, CARD_W, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { CARD_LOOKS, type CardLook } from "@/lib/cardArt/looks";
+import { collabSealUri } from "@/lib/cardArt/collabSeal";
 import { collabCardLook, type CollabLook } from "@/lib/collabLook";
 import { tileTierOf, useCollabLook } from "../game/collabLooksContext";
 import { DARK_SCENES, PALE_SCENES, RARITY_FACES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
@@ -63,6 +64,19 @@ function picture(key: string, make: () => string): string {
 }
 /** A collab look's own key for the pictures kept here: its two colors (the stamp is not in these pictures). */
 const lookKey = (look: CollabLook | undefined) => (look ? `${look.a}${look.b}` : "");
+// A collab seal's picture, one a pair of inks, built the first time a card in them shows. Kept as
+// the pictures above are, and emptied the same way: the console's preview makes a new pair of inks
+// at every step of a color being picked (Bugbot on #344).
+const seals = new Map<string, string>();
+function sealImage(ink: string, accent: string): string {
+  const key = `${ink}${accent}`;
+  let url = seals.get(key);
+  if (!url) {
+    if (seals.size > 120) seals.clear();
+    seals.set(key, (url = `url("${collabSealUri(ink, accent)}")`));
+  }
+  return url;
+}
 /** A collab word's card look in place of its rarity's, or undefined for any other word. */
 const cardLookOf = (look: CollabLook | undefined): (CardLook & { tint2?: string }) | undefined => (look ? collabCardLook(look) : undefined);
 
@@ -342,12 +356,18 @@ export function SceneFrame({
           <i ref={lines} style={{ backgroundImage: linesBitmap ?? linesPicture }} />
         </i>
       )}
-      {/* The set's stamp, in ONE fixed place on every collab card: the window's upper left, clear of
-          the word, the ribbon, and the turn-over button. A picture the operator uploaded, served by
-          this site (never an SVG). A thumbnail is too small for it (globals.css). */}
+      {/* The set's seal, in ONE fixed place on every collab card: the window's upper left, clear of
+          the word, the ribbon, and the turn-over button. The seal is the card's own drawing, in
+          the frame's ink (lib/cardArt/collabSeal); the mark in it is the picture the operator
+          uploaded, served by this site (never an SVG), in its own colors and only ever scaled. A
+          thumbnail is too small for it (globals.css). */}
       {mine?.stamp && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="cf-stamp" src={mine.stamp} alt="" draggable={false} />
+        // Its shapes are worked out with sines, like the art's and the frame's: the server and the
+        // browser can differ in a last digit, and either picture is right (Bugbot on #344).
+        <span className="cf-seal" style={{ backgroundImage: sealImage(look.ink, look.accent) }} suppressHydrationWarning>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="cf-stamp" src={mine.stamp} alt="" draggable={false} />
+        </span>
       )}
       {word && (
         <div
