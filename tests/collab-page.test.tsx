@@ -62,15 +62,17 @@ describe("the illustration stays an illustration", () => {
     expect(readdirSync(join(ROOT, "public/collab")).sort()).toEqual(["bankr-back.webp", "bankr-symbol.png"]);
   });
 
-  it("follows the company's own brand guide: its colors as written, and a pair whose blend it allows", () => {
+  it("takes the company's two colors, as its brand guide writes them: Purple and Orange", () => {
     // bankr-brand.vercel.app (September 2026): Black #09090B, Orange #FF5F39, Cream #E9E5D0, Purple
-    // #7C3AED; gradients "always between a brand color and black or white. Never orange to purple".
-    // A set's tiles blend its two colors (lib/rarityFinish collabFinish), so the pair is one of those.
-    const BLACK = "#09090b";
-    const BRAND = ["#ff5f39", "#7c3aed"];
-    expect([MOCK.a, MOCK.b]).toContain(BLACK);
-    expect(BRAND).toContain(MOCK.a === BLACK ? MOCK.b : MOCK.a);
+    // #7C3AED. The owner chose the two ("bankr is purple and orange... you can see it here
+    // https://bankr.bot"), after a draft in Black and Orange.
+    expect([MOCK.a, MOCK.b]).toEqual(["#7c3aed", "#ff5f39"]);
+    // One line of the guide stands against the card, and the decision says so: its gradients are
+    // "never orange to purple", and a set's tiles blend its two colors (lib/rarityFinish).
     expect(collabFinish({ a: MOCK.a, b: MOCK.b }).face).toEqual([MOCK.a, expect.any(String), MOCK.b]);
+    const decision = readFileSync(join(ROOT, "docs/decisions.md"), "utf8").replace(/\s+/g, " ");
+    expect(decision).toContain("Never orange to purple");
+    expect(decision).toContain("it is his to weigh");
   });
 
   it("stands both sides in the card's one corner, with no rounding of their own", () => {

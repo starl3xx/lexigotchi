@@ -19,9 +19,11 @@
  * - The page's title, description, and share picture never name the company.
  * - It follows that company's own brand guide for its Symbol and its colors (bankr-brand.vercel.app, September 2026), which the
  *   owner asked for ("it should maintain their brand's guidelines"): the Symbol is the supplied
- *   "Full Color, on light" file, only scaled, on a light ground; the colors are the guide's own
- *   hex values; and the two the set takes are a pair whose blend the guide allows (a brand color
- *   with black). It forbids an orange-to-purple blend, and a set's tiles blend its two colors.
+ *   "Full Color, on light" file, only scaled, on a light ground, and the colors are the guide's
+ *   own hex values. The set takes Purple and Orange, the owner's choice ("bankr is purple and
+ *   orange... you can see it here https://bankr.bot"). One line of the guide stands against the
+ *   card and is his to weigh: its gradients are "never orange to purple", and a set's tiles
+ *   blend its two colors.
  *
  * The front is the game's own card (SceneFrame with a look built by hand, as the console's preview
  * does), so it follows the card wherever its design goes. The back is ONE picture from the game's
@@ -58,8 +60,8 @@ import { WordSearch } from "./WordSearch";
 export const MOCK = {
   partner: "Bankr",
   set: "The Bankr Set",
-  /** Two of its brand guide's four colors, as the guide writes them: Black and Orange. */
-  a: "#09090b",
+  /** Its two colors, as its site shows them and as its brand guide writes them: Purple and Orange. */
+  a: "#7c3aed",
   b: "#ff5f39",
   /** Its supplied Symbol ("Full Color, on light"), only scaled, on no ground: what a partner supplies. */
   stamp: "/collab/bankr-symbol.png",

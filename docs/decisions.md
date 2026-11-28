@@ -4173,19 +4173,23 @@ setter. All small, riding existing suite patterns.
       moves, and the picture is then made again (the file's note says how).
     - **It follows the company's own brand guide for the Symbol and the colors** (the owner, on seeing the first draft: "it
       should maintain their brand's guidelines while fitting into our card design system"). The
-      guide is bankr-brand.vercel.app (September 2026), and the first draft broke it in three
-      places:
+      guide is bankr-brand.vercel.app (September 2026). What the first draft had wrong, and
+      what was decided:
       - Its mark was the company's icon rebuilt in one color. The guide: "The Symbol is always
         used exactly as supplied. Never redraw it, recolor it or rebuild it from parts." The mark
         is now the supplied "Full Color, on light" Symbol, only scaled, on the seal's flat disc
         of pale paper (the ground that version is made for). The rebuilt file is deleted.
       - Its colors were the site's theme color and the icon's. They are now the guide's own hex
         values.
-      - Its two colors were purple and orange, and a set's tiles blend its two colors
-        (`collabFinish`). The guide: gradients are "always between a brand color and black or
-        white. Never orange to purple". The set takes **Black `#09090b` and Orange `#ff5f39`**
-        (mine, of the five pairs the guide allows, each drawn through the real renderers beside
-        the forbidden one): black frame, black seal, and a black back with an orange border.
+      - **The colors are Purple `#7c3aed` and Orange `#ff5f39`, the owner's choice.** The first
+        draft was purple and orange too. I then changed it to Black and Orange, because the
+        guide says gradients are "always between a brand color and black or white. Never orange
+        to purple", and a set's tiles blend its two colors (`collabFinish`). The owner, on
+        seeing that: "bankr is purple and orange... you can see it here https://bankr.bot". So
+        the set is purple and orange, in the guide's own hex values (the site's stylesheet uses
+        the same purple family and an orange one step from the guide's). **That one line of the
+        guide stands against the card's tiles, and it is his to weigh.** The frame, the seal,
+        and the back hold the two colors apart, flat.
       - **One rule of the guide it does not follow, said plainly.** The guide's Wordmark is
         "always the supplied file: never set it in type", and its Logo is the Symbol and the
         Wordmark in one fixed arrangement. This card spells BANKR in the game's letter tiles,
@@ -4221,7 +4225,6 @@ setter. All small, riding existing suite patterns.
       (`tests/copy-rules.test.ts`, `VOCAB_ALLOW`).
     - **Mine, for the owner to accept or change:**
       - The set's name ("The Bankr Set") and its other four words (AGENT, SWAPS, COINS, SMILE).
-      - The color pair, Black and Orange (above). Purple with black is the other strong one.
       - "Who gets the words": players do, and a set does not come with its words. The game has
         no way to hand a word to a partner, and the page must not let one think it does.
       - "How a set comes out": the locked slot, the reveal, the first day, and open to all, from
