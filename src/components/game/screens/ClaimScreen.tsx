@@ -16,11 +16,15 @@
  * `g.claimFee(word)`, the contract's live numbers). A tester found out from the wallet's "−2.3M
  * WORD" line, so the fee is said up front: in the intro, on every Claim button with the word's
  * tier ("Rare word: … to claim"), and, when the balance is short, with a way to get exactly that.
+ *
+ * The word list can be searched and narrowed to one set (the owner, 2026-11-28: "Spell tab needs:
+ * search / typing ability; ability to filter by Sets"). The rules are ../spellList: the search
+ * narrows the list only, and a search that finds nothing says why, a whole word as the Dictionary
+ * shows it.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { TIERS, type Tier } from "@/lib/economy";
 import { claimAction, claimLadderLive } from "@/lib/claimFee";
-import { rarestByScore } from "@/lib/rarity";
 import { cantClaim } from "@/lib/dictionaryList";
 import { Button, Card, EmptyState, Pill, SectionTitle, TierBadge, Segmented } from "../primitives";
 import { TierMark } from "../TierMark";
@@ -30,8 +34,13 @@ import { Basket } from "../ui/icons";
 import { EngravedMark } from "../EngravedMark";
 import { anagramsOf, canSpell, charToIdx, claimCase, fmtUsd, fmtWord, idxToChar, mineLower, mineUpper, showsUsd, spellableNow, useGame } from "../state";
 import { takeQueuedSpell } from "../spellHandoff";
-import { useDictionary } from "../useDictionary";
+import { useDictionary, useOpenWord } from "../useDictionary";
 import { useTierOf } from "../useRarity";
+import { useMinuteClock, useSets } from "../useSets";
+import { SetChips } from "../SetChips";
+import { DictionaryEntry } from "../DictionaryEntry";
+import { chosenSet, filterSets } from "../sets";
+import { hiddenBySearch, needleOf, spellList, typedWhy, type SpellOrder } from "../spellList";
 
 /** A tile in the rack or the tray: a letter (0..25) and its case. */
 type Tile = { i: number; upper: boolean };
@@ -126,7 +135,8 @@ export function ClaimScreen() {
   // Who has a word is the Dictionary's question (useDictionary `statusOf`): a word on the Market's
   // board has an owner, its seller, even before the minute-old world read knows it (decisions.md
   // #32). So this list is exactly the Dictionary's "Can spell", and neither offers a claim that reverts.
-  const { statusOf } = useDictionary();
+  const dict = useDictionary();
+  const { statusOf } = dict;
   // "Taken" here is "a claim can't go through": someone has it, or it is held back in a set that
   // hasn't unlocked (lib/dictionaryList `cantClaim`). Neither is offered.
   const taken = useCallback((w: string) => cantClaim(statusOf(w)), [statusOf]);
@@ -134,7 +144,13 @@ export function ClaimScreen() {
     () => spellableNow(bag.lower, bag.upper, owned, Infinity).filter((w) => !taken(w)),
     [bag, owned, taken],
   );
-  const [order, setOrder] = useState<"rarest" | "az">("rarest");
+  // What the letters spell in ANY case, nobody's: what a search is checked against when the case
+  // switch hides a word. The same list as `spellable` under All, so worked out again only otherwise.
+  const everything = useMemo(
+    () => (show === "all" ? spellable : spellableNow(lower, upper, owned, Infinity).filter((w) => !taken(w))),
+    [show, spellable, lower, upper, owned, taken],
+  );
+  const [order, setOrder] = useState<SpellOrder>("rarest");
   const [tier, setTier] = useState<Tier | "All">("All");
   const tierCounts = useMemo(() => {
     const c: Partial<Record<Tier, number>> = {};
@@ -144,15 +160,44 @@ export function ClaimScreen() {
   // A chosen rarity with nothing left in it (its last word claimed, or the case switched) shows
   // All rather than an empty list under a heading that counts words (Bugbot on #146).
   const activeTier: Tier | "All" = tier !== "All" && !tierCounts[tier] ? "All" : tier;
-  const quick = useMemo(() => {
-    const list = activeTier === "All" ? spellable : spellable.filter((w) => tierOf(w) === activeTier);
-    // The dictionary is alphabetical already; rarest first ranks by the same score that sets tiers,
-    // under the game's tier (lib/rarity.ts): a collab word sorts with the Legendary words.
-    return order === "rarest" ? [...list].sort(rarestByScore(tierOf)) : list;
-  }, [spellable, activeTier, order, tierOf]);
+  // The Sets row (../SetChips): released sets only, since nothing else can be claimed. Each chip
+  // counts the words the letters spell in it, before the search and the rarity, and a chosen set
+  // with none left falls back to every word, as the rarity does. None while the sets aren't known.
+  const { sets, known: setsKnown } = useSets();
+  const now = useMinuteClock();
+  const offered = useMemo(() => (setsKnown ? filterSets(sets, now, false) : []), [setsKnown, sets, now]);
+  const setWords = useMemo(() => new Map(offered.map((s) => [s.id, new Set(s.words.map((w) => w.word))])), [offered]);
+  const setCounts = useMemo(
+    () => new Map(offered.map((s) => [s.id, spellable.filter((w) => setWords.get(s.id)!.has(w)).length])),
+    [offered, setWords, spellable],
+  );
+  const [setId, setSetId] = useState<number | null>(null);
+  const picked = chosenSet(offered, setId);
+  const activeSet = picked && setCounts.get(picked.id) ? picked : null;
+  // The search: the box answers each key at once and the list a moment later, so a slow phone
+  // never lags behind the keys (the list draws each word's letters).
+  const [q, setQ] = useState("");
+  const query = useDeferredValue(q);
+  const quick = useMemo(
+    () => spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, order }, tierOf),
+    [spellable, query, activeTier, activeSet, setWords, order, tierOf],
+  );
+  // A search that finds nothing says why (../spellList): the words of a revealed set are the only
+  // held words it may show, as the Dictionary shows them.
+  const revealedWords = useMemo(() => new Set(sets.flatMap((s) => (s.kind === "revealed" ? s.words.map((x) => x.word) : []))), [sets]);
+  const everythingSet = useMemo(() => new Set(everything), [everything]);
+  const why = typedWhy(query, quick, everythingSet, statusOf, (w) => revealedWords.has(w));
+  const hidden = quick.length === 0 ? hiddenBySearch(everything, quick, query) : 0;
+  const openWord = useOpenWord();
+  // "Show all": every case, rarity, and set; the search stays.
+  const showAll = () => {
+    setShow("all");
+    setTier("All");
+    setSetId(null);
+  };
   // A full bag spells hundreds of words; render them a page at a time so a phone stays smooth.
   const [shown, setShown] = useState(SPELL_PAGE);
-  useEffect(() => setShown(SPELL_PAGE), [activeTier, order, show]);
+  useEffect(() => setShown(SPELL_PAGE), [activeTier, order, show, query, activeSet]);
 
   const claim = (word: string, cases: boolean[]) => {
     g.claim(word, cases);
@@ -367,6 +412,15 @@ export function ClaimScreen() {
               </>
             )}
           </p>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="search the words you can spell…"
+            aria-label="Search the words you can spell"
+            autoComplete="off"
+            spellCheck={false}
+            className="mt-3 w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2.5 font-display text-sm font-medium placeholder:font-body placeholder:font-normal placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-candy"
+          />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Segmented
               className="w-full sm:w-64"
@@ -388,6 +442,9 @@ export function ClaimScreen() {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="mt-2">
+            <SetChips sets={offered} counts={setCounts} chosen={activeSet?.id ?? null} onChoose={setSetId} />
           </div>
           <div className="mt-2 space-y-2 lg:grid lg:grid-cols-2 lg:gap-2.5 lg:space-y-0">
             {quick.slice(0, shown).map((w) => {
@@ -415,6 +472,26 @@ export function ClaimScreen() {
               );
             })}
           </div>
+          {quick.length === 0 && (
+            <NoMatch
+              why={why}
+              word={needleOf(query)}
+              typed={query.trim()}
+              hidden={hidden}
+              onShowAll={showAll}
+              entry={
+                <DictionaryEntry
+                  word={needleOf(query)}
+                  d={dict}
+                  counting={dict.hasLetters && dict.ownersKnown}
+                  tierOf={tierOf}
+                  claimFee={g.claimFee}
+                  onOpen={openWord}
+                  ahead={revealedWords.has(needleOf(query))}
+                />
+              }
+            />
+          )}
           {quick.length > shown && (
             <Button full variant="ghost" className="mt-3" onClick={() => setShown((n) => n + SPELL_PAGE)}>
               Show {Math.min(SPELL_PAGE, quick.length - shown)} more · {(quick.length - shown).toLocaleString("en-US")} left
@@ -436,6 +513,65 @@ function FilterLabel({ name, count }: { name: string; count: number }) {
 }
 
 const SPELL_TIERS: (Tier | "All")[] = ["All", "Mythic", "Legendary", "Rare", "Uncommon", "Common"];
+
+/**
+ * What the list says when the search and the chips leave it empty (../spellList `typedWhy`): a
+ * whole word says why it isn't listed, and anything else how many words the chips hide. "Show
+ * all" lets go of the case switch, the rarity, and the set, and keeps the search.
+ */
+function NoMatch({
+  why,
+  word,
+  typed,
+  hidden,
+  onShowAll,
+  entry,
+}: {
+  why: ReturnType<typeof typedWhy>;
+  word: string;
+  typed: string;
+  hidden: number;
+  onShowAll: () => void;
+  entry: ReactNode;
+}) {
+  const showAll = (
+    <button onClick={onShowAll} className="font-medium text-ink underline">
+      Show all
+    </button>
+  );
+  if (why === "entry")
+    return (
+      <div className="mt-2 space-y-2 lg:max-w-sm">
+        <p className="text-sm text-ink/70">You can’t claim {word} now.</p>
+        {entry}
+      </div>
+    );
+  return (
+    <p className="mt-2 text-sm text-ink/70">
+      {why === "notWord" ? (
+        <>{word} isn’t a dictionary word.</>
+      ) : why === "hidden" ? (
+        <>
+          {word} is hidden by your filters. {showAll}
+        </>
+      ) : why === "notYet" ? (
+        <>{word} isn’t available yet.</>
+      ) : typed && hidden > 0 ? (
+        // the words are there, only filtered out: never lead with "No word" (Bugbot on #352)
+        <>
+          {hidden === 1
+            ? `One word you can spell has “${typed}” in it, but your filters hide it.`
+            : `${hidden.toLocaleString("en-US")} words you can spell have “${typed}” in them, but your filters hide them.`}{" "}
+          {showAll}
+        </>
+      ) : typed ? (
+        <>No word you can spell has “{typed}” in it.</>
+      ) : (
+        <>No word you can spell matches both the rarity and the set you chose. {showAll}</>
+      )}
+    </p>
+  );
+}
 const SPELL_PAGE = 60;
 
 /** A word's claim fee, said plainly with its tier; when the balance can't cover it, the way to get more. */

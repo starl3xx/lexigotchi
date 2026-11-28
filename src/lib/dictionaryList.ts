@@ -13,6 +13,13 @@
  *   (decisions.md #32). So "and 45 more words" in the Market lands on those 46 cards.
  * - Distances are null when there is nothing to count (no letters, or the owners aren't known):
  *   then the list is A to Z and the distance filters match nothing.
+ * - **A set** (`set`) narrows the list to one set's words, under every other filter (the owner,
+ *   2026-11-28: "Dictionary needs Sets filter"). A held-back word is never in the list, with ONE
+ *   exception: the words of the chosen set when that set is REVEALED (`ahead`). Those are public
+ *   (the Sets section above names them) and are drawn as its box draws them, counted but never
+ *   claimable. They come only from the chosen set's own words, never from the list of held words,
+ *   so a word of a set nobody has seen can't show this way. They are never counted as open: not
+ *   as spellable, one or two away, finished by a letter, or unclaimed.
  */
 import { WORDS } from "./dictionary";
 import { RANKED_WORDS, TIERS, wordTier, type Tier } from "./economy";
@@ -83,6 +90,14 @@ export interface DictQuery {
   sort: DictSort;
   /** The letter (0-25) the `letter` filter asks about; counted whenever it is set. */
   letter?: number | null;
+  /** One set's words, or null for every word. `ahead`: the set is revealed and not yet unlocked. */
+  set?: SetPick | null;
+}
+
+/** The set a list is narrowed to: its words, and whether it is a revealed set (its words held back). */
+export interface SetPick {
+  words: ReadonlySet<string>;
+  ahead: boolean;
 }
 
 export interface DictList {
@@ -123,12 +138,17 @@ export function listDictionary(
     const w = WORDS[i];
     if (needle && !w.includes(needle)) continue;
     if (q.tier !== "All" && tierOf(w) !== q.tier) continue;
+    if (q.set && !q.set.words.has(w)) continue;
     const status = statusOf(w);
+    // A revealed set's word, with that set chosen: listed whatever its status says, and never open
+    // (the list of held words is its own read, and while it is missing such a word reads as open).
+    const ahead = !!q.set?.ahead;
     // A held-back word isn't in the Dictionary's list at all: the list is the words the game
-    // offers. A revealed set's words show in the Sets section, which says when they unlock.
-    if (status === "held") continue;
+    // offers. A revealed set's words show in the Sets section, which says when they unlock, and
+    // here only under that set's own chip.
+    if (status === "held" && !ahead) continue;
     const d = distances?.[i];
-    const open = status === "open";
+    const open = status === "open" && !ahead;
     const spellable = open && !!d && d.missing === 0 && d.away === 0;
     if (spellable) counts.can++;
     else if (open && d && d.missing === 1) counts.one++;
