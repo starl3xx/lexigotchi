@@ -2875,6 +2875,25 @@ setter. All small, riding existing suite patterns.
         the frame's corner pieces (mine, after seeing it): a stamp is any picture, and without a
         plate a dark one was lost on Outer Space and a pale one on the stock card. On paper, a
         mark made for a light ground always reads; the admin says to upload that version.
+      - **The plate is a seal now, and the mark is in its own colors** (starl3xx, 2026-11-28, of
+        the first card he saw with a real company's mark on it: "the mark needs to be color, and
+        look premium (and card-like) like a stamp or seal... it should maintain their brand's
+        guidelines while fitting into our card design system"). Two things, kept apart
+        (`lib/cardArt/collabSeal`). **The mark is the partner's picture as supplied:** only ever
+        scaled, never tinted or blended, and nothing of the card is drawn over it (a brand's own
+        guide says its symbol is "always used exactly as supplied"). **The seal around it is the
+        card's drawing:** a scalloped rim in the frame's ink, a ring of beads cut into it, a
+        disc of the card's paper, and one line in the set's second color. Flat inks, with no
+        blend of the set's two colors in it. The rim has a cut edge of paper outside it, so a
+        dark rim is not lost on a dark face (seen: a black rim on Outer Space). Its box is 132
+        units, 52 in and 50 down: the same corner and the same clearances. The mark's box is
+        still 70 units, on a disc it fits inside with room at its corners. One drawing for the
+        game's CSS and the server's picture; the card pictures' version is 17. **Drawn first at
+        every width a card shows it** (240, 340, 504, 735, and 1,200 px) with three marks: a
+        full-color one, and the two one-color marks of the test sets, whose stamps can never be
+        replaced. Not done, each for its reason: a shadow under the seal (the server's renderer
+        has no drop shadow, and the two must match), and lettering in the rim (it would be under
+        a pixel on a phone).
       - **The back** is the partner's colorway in place of the rarity's material: the two colors,
         each deepened until the back's cream type reads on it (`collabBack`), the frame, seal, and
         holder's stamp in the lighter color. It has none of a material's metal, glitter, facets,
@@ -4074,6 +4093,55 @@ setter. All small, riding existing suite patterns.
       8, and "the tiers' earning weights" in contracts.mdx). It needs the same split before it
       merges on the redeploy day, and that is where a line on why a rarer word still pays back
       faster after its higher claim fee belongs: the live docs still describe a flat $0.50 claim.
+68. **The profile is grouped by the question a player brings.** (starl3xx, 2026-11-28: "can you
+    think through a cleaner implementation of the Player profile in the game? with smarter
+    grouping, etc"; then, of the proposal page, "yes this is good to merge in-game once bugbot is
+    clean".) The profile had grown one box at a time: ten boxes under the header, the reminders in
+    four of them, with "Your cards" and "Sound" between them.
+    - **Five parts:** You (picture, name, wallet, where the name comes from, badges), Accounts
+      (the free letters' line, then Farcaster, X, Coinbase), Wallets (the game wallet first, one
+      line of advice, Link another wallet, Disconnect this wallet, caretakers and the small print
+      folded), Reminders ("How to reach me": this browser, email, Telegram, Farcaster; then "What
+      to tell me"), and This device (sound, your picture on your cards: "Kept in this browser
+      only", said once). `components/game/profile/`.
+    - **One row shape** for every account, wallet, and way of reaching the player: a round icon,
+      a name, one line of status, one action on the right. A button starts something, an
+      underlined word changes or undoes, a teal tick says it is done, and a setting is the
+      game's own switch, tick box, or radio button (#66, part 5). Parts are ruled apart, never
+      boxed: the sheet is already the box.
+    - **On a computer** it is a wide dialog in two columns (You, Accounts, Wallets on the left;
+      Reminders and This device on the right). On a phone it is one column, about a quarter
+      shorter (measured from the same made-up state: 2,761 px to about 2,030).
+    - **The three questions on the page, answered by "this is good"** (my reading: he chose no
+      letter, so my picks): 32A it stays a sheet, 33A Disconnect moves under Wallets, 34A the
+      picture stamp goes under This device.
+    - **Fixed on the way** (all found reading the old sheet, all on the page):
+      - Farcaster said "Link" while two wallets said "Via Farcaster": the row reads only this
+        browser's sign-in. It now says the wallets joined through Farcaster and offers "Sign in".
+        The profile still doesn't carry the Farcaster id (the wallet links store it): a later
+        change could.
+      - "Make game wallet" sat on every other wallet, an empty one too. Now one "Change" on the
+        game wallet shows it.
+      - Each wallet holding something had its own "switch to this wallet" line. Now ONE line,
+        from the rule the notice on Today and the Bag reads (`gameWalletAdvice`), so they agree.
+      - **A change of rule:** Move was offered on the game wallet itself, where it carried things
+        out of it. Now it is offered only from a wallet that is not the game wallet (or while none
+        is chosen); to empty the game wallet, a player chooses another first.
+      - Email had two switches in two boxes ("Email me reminders" in one, how often at the foot
+        of another). Both sit on the email row now.
+      - The email, Telegram, and choices boxes stood side by side keyed by the same wallet
+        address. Each row's key is its own.
+    - **Every flow keeps its words:** X's public notice under Link, the email code, Telegram's
+      two taps, the wallet link offer and "Now sign with the other wallet", the Move panel,
+      caretakers, Coinbase's "Check again", and no "Add email" before the player's own view
+      arrives. More's two "Set up in your profile" open it at Reminders (`focus`).
+    - `tests/profile-sheet.test.tsx` holds the order of the parts, Disconnect's place, the
+      Farcaster wording, the Move rule, the landing on Reminders, the distinct keys, the email
+      states, Telegram only where it is set up, and X's Unlink while X is switched off.
+    - **Found by Bugbot:** the advice line counted staked words as things to move (they stay
+      with the wallet that staked them; it now says to wake them from there, as the notice on
+      Today and the Bag does), and Disconnect, once at the top, was missing while another
+      wallet's link was offered (it is under Wallets in every state now).
 
 68. **The collab pitch page: `/collab`, with one labeled illustration in a real company's colors**
     (starl3xx, 2026-11-28). In the owner's words: "i will need a page to use to pitch potential

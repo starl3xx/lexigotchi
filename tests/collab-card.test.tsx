@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { collabCardLook, lookOf, type CollabLook } from "@/lib/collabLook";
-import { CARD_LOOKS } from "@/lib/cardArt/looks";
+import { CARD_LOOKS, CARD_PAPER } from "@/lib/cardArt/looks";
+import { COLLAB_SEAL, SEAL_AT, collabSeal, collabSealDoc, collabSealUri } from "@/lib/cardArt/collabSeal";
 import { cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import { FINISH, collabFinish } from "@/lib/rarityFinish";
 import { CARD_CACHE_LONG, CARD_CACHE_SHORT, CARD_LOOK, cardPictureCache, parseLinkMark, showcaseCardPath, showcaseCardUrl, showcaseFacePath, showcaseStagePath } from "@/lib/showcase";
@@ -224,6 +225,12 @@ describe("the card's front", () => {
     const stamp = container.querySelector("img.cf-stamp") as HTMLImageElement;
     expect(stamp.getAttribute("src")).toBe(STAMP);
     expect(stamp.getAttribute("alt")).toBe(""); // decoration: the partner is named on the back, in words
+    // it stands in the seal, which is the card's own drawing in the look's two inks
+    const seal = stamp.parentElement as HTMLElement;
+    expect(seal.className).toBe("cf-seal");
+    const look = collabCardLook(LOOK);
+    expect(seal.style.backgroundImage).toBe(`url("${collabSealUri(look.ink, look.accent)}")`);
+    expect(stamp.getAttribute("style")).toBeNull(); // nothing of ours is put on the partner's mark
     expect(container.textContent).toContain("Legendary");
     expect(container.innerHTML.toLowerCase()).toContain(A); // the tiles on it wear the look too
   });
@@ -231,41 +238,84 @@ describe("the card's front", () => {
     const { SceneFrame } = await import("@/components/scenes/SceneFrame");
     const upper = [true, true, false, false, true];
     const plain = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={null} animated={false} />);
-    expect(plain.container.querySelector(".cf-stamp")).toBeNull();
+    expect(plain.container.querySelector(".cf-stamp, .cf-seal")).toBeNull();
     expect((plain.container.querySelector(".cf") as HTMLElement).style.getPropertyValue("--cf-ink")).toBe(CARD_LOOKS.Legendary.ink);
     cleanup();
     const bare = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={{ ...LOOK, stamp: null }} animated={false} />);
-    expect(bare.container.querySelector(".cf-stamp")).toBeNull();
+    expect(bare.container.querySelector(".cf-stamp, .cf-seal")).toBeNull(); // no mark, no empty seal
   });
-  it("the stamp's one place is clear of the corner piece, the word, and the ribbon; a thumbnail has none", () => {
+  it("the seal's one place is clear of the corner piece, the word, and the ribbon; a thumbnail has none", () => {
     const css = readFileSync(join(__dirname, "..", "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const rule = /\.cf-stamp \{([^}]*)\}/.exec(css)![1];
+    const rule = /\.cf-seal \{([^}]*)\}/.exec(css)![1];
     const pct = (name: string) => Number(new RegExp(`${name}: ([0-9.]+)%`).exec(rule)![1]);
     const [left, top, width] = [pct("left") * 12, pct("top") * 6.75, pct("width") * 12]; // in card units (1200 × 675)
     expect(left).toBeGreaterThan(46); // past the corner piece (13 to 46)
     expect(left + width).toBeLessThan(200); // before the word's row
     expect(top).toBeGreaterThan(46);
     expect(top + width).toBeLessThan(224); // above the letters' tops
-    expect(css).toMatch(/\.cf-small \.cf-stamp \{ display: none; \}/);
-    // and the server draws it in the same place (app/_og/wordCard.tsx): 62 in, 60 down, 92 across
+    expect(css).toMatch(/\.cf-small \.cf-seal \{ display: none; \}/);
+    expect(css).toMatch(/@container \(max-width: 239px\) \{ \.cf-seal \{ display: none; \} \}/);
+    // the stylesheet's numbers are the drawing's own (lib/cardArt/collabSeal), and so are the server's
+    expect([left, top, width].map((n) => Number(n.toFixed(1)))).toEqual([COLLAB_SEAL.x, COLLAB_SEAL.y, COLLAB_SEAL.size]);
+    expect(Number((SEAL_AT.left * 100).toFixed(4))).toBe(pct("left"));
+    expect(Number((SEAL_AT.top * 100).toFixed(4))).toBe(pct("top"));
     const og = readFileSync(join(__dirname, "..", "src/app/_og/wordCard.tsx"), "utf8");
-    expect(og).toContain("left: Math.round(62 * k), top: Math.round(60 * k)");
-    expect([Math.round(left), Math.round(top), Math.round(width)]).toEqual([62, 60, 92]);
+    expect(og).toContain("left: Math.round(COLLAB_SEAL.x * k)");
+    expect(og).toContain("top: Math.round(COLLAB_SEAL.y * k)");
+    expect(og).toContain("width: Math.round(COLLAB_SEAL.size * k)");
   });
 });
 
-describe("the stamp's plate", () => {
-  it("stands the stamp on the card's own paper, ruled in the frame's ink, in the game and on the server alike", () => {
-    // A stamp is any picture: without a plate a dark one was lost on Outer Space and a pale one on
-    // the stock card (seen in both engines). On paper, a mark made for a light ground always reads.
-    const css = readFileSync(join(__dirname, "..", "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const rule = /\.cf-stamp \{([^}]*)\}/.exec(css)![1];
-    expect(rule).toContain("background: #fcf7ea"); // CARD_PAPER
-    expect(rule).toMatch(/border: [^;]* solid var\(--cf-ink\)/);
-    expect(rule).toContain("object-fit: contain");
-    const og = readFileSync(join(__dirname, "..", "src/app/_og/wordCard.tsx"), "utf8");
-    expect(og).toContain("background: CARD_PAPER");
-    expect(og).toMatch(/border: `\$\{[^`]*\}px solid \$\{look\.ink\}`/);
+describe("the seal and the mark in it", () => {
+  const css = readFileSync(join(__dirname, "..", "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const og = readFileSync(join(__dirname, "..", "src/app/_og/wordCard.tsx"), "utf8");
+
+  it("the seal is the card's own drawing: a rim in the frame's ink, a disc of the card's paper, a line in the second color", () => {
+    const svg = collabSeal("#112233", "#aa5500");
+    // the rim, and nothing else, is the ink; the line, and nothing else, is the second color
+    expect(svg.match(/fill="#112233"/g)).toHaveLength(1);
+    expect(svg.match(/stroke="#aa5500"/g)).toHaveLength(1);
+    // the paper: the cut edge outside the rim, the beads, and the disc the mark stands on
+    expect(svg.match(new RegExp(`fill="${CARD_PAPER}"`, "g"))).toHaveLength(3);
+    // flat inks: no blend of the set's two colors anywhere in it (a brand may forbid one)
+    expect(svg).not.toMatch(/gradient|opacity="0\.[0-4]/i);
+    // one document, nothing fetched, no text
+    const doc = collabSealDoc("#112233", "#aa5500");
+    expect(doc).toContain(`viewBox="0 0 ${COLLAB_SEAL.size} ${COLLAB_SEAL.size}"`);
+    expect(doc).not.toMatch(/<text|<image|href="http/);
+  });
+
+  it("the mark fits on the disc with room at its corners, and is never smaller than it was on the plate", () => {
+    expect(COLLAB_SEAL.mark).toBeGreaterThanOrEqual(70); // the plate's mark was 70 units
+    // a square mark's corner is half its diagonal from the centre: inside the disc, with room
+    expect((COLLAB_SEAL.mark * Math.SQRT2) / 2).toBeLessThan(COLLAB_SEAL.disc - 2);
+    expect(COLLAB_SEAL.disc * 2).toBeLessThan(COLLAB_SEAL.size);
+    const rule = /\.cf-seal > \.cf-stamp \{([^}]*)\}/.exec(css)![1];
+    expect(Number(/width: ([0-9.]+)%/.exec(rule)![1])).toBeCloseTo(SEAL_AT.mark * 100, 1);
+    expect(og).toContain("width={Math.round(COLLAB_SEAL.mark * k)} height={Math.round(COLLAB_SEAL.mark * k)}");
+  });
+
+  it("the mark is the partner's picture as supplied: only ever scaled, in the game and on the server alike", () => {
+    // A brand's own rules say its mark is used exactly as supplied: never tinted, blended, or drawn over.
+    const rule = /\.cf-seal > \.cf-stamp \{([^}]*)\}/.exec(css)![1];
+    expect(rule).toContain("object-fit: contain"); // a wide or a tall mark keeps its shape
+    expect(rule).not.toMatch(/filter|blend|opacity|background|border|transform|mask|clip/);
+    expect(css.match(/[^{}]*\.cf-stamp[^{}]*\{/g)).toHaveLength(1); // no other rule reaches it
+    const block = og.slice(og.indexOf("{mine && stamp && ("), og.indexOf("{/* The ribbon:"));
+    expect(block).toContain('<img src={stamp} width={Math.round(COLLAB_SEAL.mark * k)} height={Math.round(COLLAB_SEAL.mark * k)} style={{ objectFit: "contain" }} />');
+    expect(block).toContain("collabSealDoc(look.ink, look.accent)");
+  });
+
+  it("nothing of the card is drawn over the mark: it comes after the stock's crosshatch and the light", () => {
+    const frame = readFileSync(join(__dirname, "..", "src/components/scenes/SceneFrame.tsx"), "utf8");
+    const at = (needle: string) => {
+      const i = frame.indexOf(needle);
+      expect(i, needle).toBeGreaterThan(-1);
+      return i;
+    };
+    expect(at('className="cf-seal"')).toBeGreaterThan(at('<div className="cf-tex" />'));
+    expect(at('className="cf-seal"')).toBeGreaterThan(at('className="cf-light"'));
+    expect(og.indexOf("{mine && stamp && (")).toBeGreaterThan(og.indexOf('weaveSheet("front")'));
   });
 });
 
@@ -319,6 +369,9 @@ describe("the server's card picture", () => {
     const { wordCard } = await import("@/app/_og/wordCard");
     const html = renderToStaticMarkup(wordCard({ tiles, scene: "stock", cardW: 1200, collab: new Map([["CRANE", LOOK]]), stamp: STAMP, no: "0012" }));
     expect(html).toContain(`src="${STAMP}"`);
+    // in its seal, the same drawing the game uses, in the look's two inks
+    const sealLook = collabCardLook(LOOK);
+    expect(html).toContain(`src="data:image/svg+xml;base64,${Buffer.from(collabSealDoc(sealLook.ink, sealLook.accent)).toString("base64")}"`);
     expect(html).toContain(collabCardLook(LOOK).ink); // the ribbon's lettering
     expect(html.toLowerCase()).toContain(`stop-color="${A}"`); // its tiles
     expect(html).not.toContain(`stop-color="${FINISH.Legendary!.face[0]}"`);

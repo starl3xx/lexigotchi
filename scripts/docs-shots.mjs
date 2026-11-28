@@ -167,7 +167,7 @@ if (want("profile")) {
     if (await skipIntro.count()) await skipIntro.first().click();
     await p.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     await p.getByRole("button", { name: "Your profile and linked accounts" }).first().click();
-    const sheet = p.getByRole("dialog").filter({ hasText: "Linked accounts" }).first();
+    const sheet = p.getByRole("dialog").filter({ hasText: "Your profile" }).first();
     await sheet.getByText("Check again").waitFor({ timeout: 20_000 }); // the Coinbase check has answered
     await sheet.getByText("Your X account will show publicly", { exact: false }).waitFor({ timeout: 20_000 });
     await p.waitForTimeout(600);
