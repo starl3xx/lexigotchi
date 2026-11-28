@@ -12,9 +12,22 @@ import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { letterListings, marketSales } from "./schema";
 import { isMissingTable } from "./profiles";
+import { deployBlock } from "@/lib/onchain/addresses";
 
 export type LetterRow = typeof letterListings.$inferSelect;
 export type SaleRow = typeof marketSales.$inferSelect;
+
+/**
+ * Only this deployment's sales: from the registry's `deployBlock` on (the owner, 2026-11-28: "don't
+ * keep old sales"). A test network's suite is redeployed now and then, on the same chain id, and
+ * its old sales name words and letters that no longer exist there; without this, "Just sold", Sold,
+ * the suggested prices, and the weekly email would go on showing the old suite's. EVERY read of
+ * `market_sales` takes it (tests/market-sales-since-deploy.test.ts holds that); the rows themselves
+ * stay, as history.
+ */
+export function sinceDeploy() {
+  return gte(marketSales.blockNumber, Number(deployBlock()));
+}
 
 async function orEmpty<T>(read: () => Promise<T[]>): Promise<T[]> {
   try {
@@ -180,7 +193,7 @@ export function recentSales(chainId: number, limit: number, word?: string): Prom
     getDb()
       .select()
       .from(marketSales)
-      .where(word ? and(eq(marketSales.chainId, chainId), eq(marketSales.word, word)) : eq(marketSales.chainId, chainId))
+      .where(word ? and(eq(marketSales.chainId, chainId), sinceDeploy(), eq(marketSales.word, word)) : and(eq(marketSales.chainId, chainId), sinceDeploy()))
       .orderBy(desc(marketSales.soldAt), desc(marketSales.logIndex))
       .limit(limit),
   );
@@ -196,6 +209,7 @@ export function salesBySellers(chainId: number, sellers: readonly string[], sinc
       .where(
         and(
           eq(marketSales.chainId, chainId),
+          sinceDeploy(),
           inArray(marketSales.seller, sellers.map((s) => s.toLowerCase())),
           // ISO strings, never JS Dates: a Date parameter in raw SQL shifts by the server's offset.
           gte(marketSales.soldAt, sql`${since.toISOString()}::timestamptz`),
@@ -227,7 +241,7 @@ export async function letterSaleStats(chainId: number, days = 30): Promise<Lette
           soldAt: marketSales.soldAt,
         })
         .from(marketSales)
-        .where(and(eq(marketSales.chainId, chainId), eq(marketSales.kind, "letter")))
+        .where(and(eq(marketSales.chainId, chainId), sinceDeploy(), eq(marketSales.kind, "letter")))
         .orderBy(marketSales.letterId, desc(marketSales.soldAt)),
     ),
     orEmpty(() =>
@@ -239,7 +253,7 @@ export async function letterSaleStats(chainId: number, days = 30): Promise<Lette
         })
         .from(marketSales)
         // An ISO string, never a JS Date: a Date parameter in raw SQL shifts by the server's offset.
-        .where(and(eq(marketSales.chainId, chainId), eq(marketSales.kind, "letter"), gte(marketSales.soldAt, sql`${since}::timestamptz`)))
+        .where(and(eq(marketSales.chainId, chainId), sinceDeploy(), eq(marketSales.kind, "letter"), gte(marketSales.soldAt, sql`${since}::timestamptz`)))
         .groupBy(marketSales.letterId),
     ),
   ]);
@@ -276,7 +290,7 @@ export async function tierSaleStats(chainId: number, days = 30): Promise<TierSal
         high: sql<string>`max(${marketSales.priceWei})::text`.as("high"),
       })
       .from(marketSales)
-      .where(and(eq(marketSales.chainId, chainId), eq(marketSales.kind, "word"), gte(marketSales.soldAt, sql`${since}::timestamptz`)))
+      .where(and(eq(marketSales.chainId, chainId), sinceDeploy(), eq(marketSales.kind, "word"), gte(marketSales.soldAt, sql`${since}::timestamptz`)))
       .groupBy(marketSales.tier),
   );
   return rows.filter((r) => r.tier !== null).map((r) => ({ tier: r.tier!, sales: Number(r.sales), avgWei: r.avg, lowWei: r.low, highWei: r.high }));
@@ -289,7 +303,7 @@ export async function lastWordSales(chainId: number, words: readonly string[]): 
     getDb()
       .selectDistinctOn([marketSales.word], { word: marketSales.word, priceWei: marketSales.priceWei, soldAt: marketSales.soldAt })
       .from(marketSales)
-      .where(and(eq(marketSales.chainId, chainId), eq(marketSales.kind, "word"), inArray(marketSales.word, [...words])))
+      .where(and(eq(marketSales.chainId, chainId), sinceDeploy(), eq(marketSales.kind, "word"), inArray(marketSales.word, [...words])))
       .orderBy(marketSales.word, desc(marketSales.soldAt)),
   );
   return new Map(rows.filter((r) => r.word !== null).map((r) => [r.word!, { priceWei: r.priceWei, soldAt: r.soldAt }]));
