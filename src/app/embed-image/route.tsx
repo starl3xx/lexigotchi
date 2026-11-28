@@ -3,7 +3,14 @@ import { join } from "path";
 import { ImageResponse } from "next/og";
 import { lockupDoc } from "@/lib/cardArt/logo";
 
-/** Branded 3:2 share card used by the mini-app embed (`fc:miniapp` imageUrl) and OG previews. */
+/**
+ * Branded 3:2 share card used by the mini-app embed (`fc:miniapp` imageUrl) and OG previews.
+ *
+ * **Its address names its look** (lib/site SITE_CARD_LOOK, the `v` every page and embed asks for it
+ * by): X, Farcaster, and Telegram keep a picture by its address for good, so a change to this
+ * picture must raise that number, or every one of them goes on showing the old picture.
+ * tests/site-card.test.ts holds the two together.
+ */
 export const dynamic = "force-static";
 
 // Söhne TTFs — Satori (next/og) can't read the app's woff2, so we ship ttf copies (same set LHAW uses).
