@@ -125,7 +125,7 @@ async function chainFacts(word: string): Promise<ChainFacts> {
 
 export async function GET(req: Request, { params }: { params: Promise<{ text: string }> }) {
   const tiles = parseShowcase((await params).text);
-  if (!tiles) return new Response("Not a showcase", { status: 404 });
+  if (!tiles) return new Response("No such card", { status: 404 });
   const word = tiles.map((t) => t.char).join("");
   // The tier the game treats it as: a collab word is Legendary on its back as on its front.
   const collab = await collabSoon();

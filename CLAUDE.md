@@ -1268,6 +1268,13 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   read a link again), and a post already made on X or Farcaster keeps its old picture. The
   manifest's icon (`/icon-image`) has no number: it is served to be checked again each time
   (`max-age=0`), and a manifest address is not changed without the validator at hand.
+  **What a link says of its page** (decisions.md #74; `tests/link-titles.test.ts`): a word's link
+  is titled by `showcaseTitle` ("CRANE · a word on Lexigotchi"; never "showcase", a screen that is
+  gone); `/play` names its own title and address; the operator console and the tile lab give no
+  preview (`openGraph: null`, `twitter: null`). **A page's `openGraph` replaces the root layout's
+  whole**, and a page with none takes the layout's whole (the landing page's title and address):
+  a new page that should preview as itself names its title, its address, `siteName`, and
+  `SITE_CARD_IMAGE`.
 - `contracts/` → Foundry suite mirroring the sim's 4-bucket ledger: `FeeRouter` (solvency hub),
   `Letters`/`Words`/`Rolls`/`Staking`/`Prestige`/`Jackpot`/`AnswerChain`/`YieldDistributor`/`Bounty`.
   Deps are gitignored — run `npm run contracts:setup`. Trust seams (signer/keeper) documented in

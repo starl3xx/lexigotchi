@@ -4378,10 +4378,7 @@ setter. All small, riding existing suite patterns.
       tags land in the head with or without the switch, and the check proves nothing (a
       temporary 1.5 s wait in `generateMetadata` showed the fault without the switch and the fix
       with it).
-    - **The audit's other findings** were reported to the owner and are his to choose: a word's
-      link title still says "a Lexigotchi showcase"; `/play` and the operator console carry the
-      landing page's link title; every docs page names the docs host's own address as its own;
-      and the docs' link pictures are the docs host's template.
+    - **The audit's other findings** were the owner's to choose, and he chose: #74.
 
 72. **The operator console's times are on the device's own clock.** (starl3xx, 2026-11-28: "the sets
     tab (and anywhere else on /admin) needs to use my timezone, not UTC, so I don't get confused".)
@@ -4459,6 +4456,26 @@ setter. All small, riding existing suite patterns.
       URI and the refresh tells marketplaces.
     - **Known and not changed:** a staked word is held by the Staking contract, so a marketplace
       and an explorer name Staking as its owner. That is how custodial staking works.
+
+74. **The share picture audit's six choices.** (starl3xx, 2026-11-28, of the audit page's
+    section 4: "1A 2A 3B 4A 5A 6A". Built in parts; #71 is the audit's two fixes.)
+    - **1A. A word's link is titled as a word:** "CRANE · a word on Lexigotchi", in the case the
+      link names (`lib/showcase` `showcaseTitle`). It said "· a Lexigotchi showcase", after a
+      screen that folded into the word cards (#25). A house card (HEYOO) is no word of the
+      dictionary, so its title is its letters and the game's name. The two picture routes answer
+      a bad address "No such card".
+    - **2A. The game's own link says it is the game:** `/play` has its own link title ("Play
+      Lexigotchi") and its own address. It carried the landing page's, because a page that gives
+      no `openGraph` of its own takes the root layout's whole; and a page's `openGraph` REPLACES
+      the layout's, so the site's name and link picture are named again there. **The operator
+      console and the tile lab give no preview** (`openGraph: null`, `twitter: null`, which drop
+      what the layout hands down), and the tile lab is kept out of search as the console is. An
+      app may still show their plain title; no picture and no game title goes with it.
+    - **4A and 5A: nothing changes.** The collab pitch keeps the game's link picture, and that
+      picture stays the lockup and its line.
+    - 3B (one picture in the game's look for every docs page) and 6A (a `/favicon.ico`) are
+      their own pull requests.
+    - `tests/link-titles.test.ts` holds 1A and 2A.
 
 ## Pricing & launch economics (decided June 2026)
 
