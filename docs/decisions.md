@@ -4406,11 +4406,18 @@ setter. All small, riding existing suite patterns.
       `LETTERS_CONTRACT_URI`, each left empty unless its route already answers (a URI pointing at
       a route not built yet gets a 404 cached by marketplaces). `docs/next-redeploy.md` has the
       values and the checks.
-    - **Not built yet (the server, its own PRs):** `/api/letter/{id}` (ERC-1155 metadata, the id as
-      64 hex digits); `/api/collection/{words,letters}` (ERC-7572 JSON); the square pictures for
-      words and letters; the live HTML card for each; the collection art; the word traits that
-      never go stale (rarity rank, case, grails, claim date, beside today's six). None of it needs
-      the deploy: once a route answers, the owner sets its URI and the refresh tells marketplaces.
+    - **Built (the server, part 1):** `/api/letter/{id}` (the id as ERC-1155's 64 hex digits, or
+      decimal; traits Letter, Case, Grail, Points, Mint odds, Supply cap from the chain, In words);
+      `/api/collection/{words,letters}` (ERC-7572 JSON, the game's icon until the art is approved,
+      no banner yet); the square pictures (`/s/<word>/card?square=1`, the card on its table, and
+      `/l/{id}/card`, the letter's character on it, both 3000×3000, 60 seconds to draw a cold one,
+      a week at the edge, and the word's warmed by its metadata route); and the word traits that
+      never go stale (Case, Grail letters, Rarity rank, Claimed, beside the six before). A 3000×3000
+      card took 12 to 15 seconds on a laptop (2048 took 6 to 8: most of it is the drawing, not the
+      size), so the owner's 3000 stays.
+    - **Not built yet (part 2):** the live HTML card for each (`animation_url`) and the collection
+      art (his to see first). Neither needs the deploy: once a route answers, the owner sets its
+      URI and the refresh tells marketplaces.
     - **Known and not changed:** a staked word is held by the Staking contract, so a marketplace
       and an explorer name Staking as its owner. That is how custodial staking works.
 

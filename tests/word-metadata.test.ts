@@ -43,6 +43,7 @@ vi.mock("@/lib/onchain/reads", async (orig) => ({
         const w = world.held.get(String(c.args[0]));
         if (c.functionName === "exists") return Boolean(w);
         if (c.functionName === "prestigeLevel") return w?.level ?? 0;
+        if (c.functionName === "claimedAt") return w ? 1_795_000_000n : 0n;
         // escrowLetter: reverts for a word nobody holds
         if (!w) return allowFailure ? { status: "failure", error: new Error("NoSuchToken") } : (() => { throw new Error("NoSuchToken"); })();
         return { status: "success", result: [0, w.upper[c.args[1] ?? 0]] };
@@ -59,6 +60,8 @@ const set = (id: number, name: string, status: WordSet["status"], words: string[
 });
 const collabLook = { type: "collab", partnerName: "Test partner", colorA: "#112233", colorB: "#aabbcc", stampAt: new Date(0) } as const;
 
+const CRANE_RANK = 3738; // CRANE's place in the derived ranking (lib/economy rarityRank): pinned, so a ranking change shows here
+
 describe("the metadata itself", () => {
   const base = { word: "CRANE", upper: [true, true, true, false, false], level: 0, number: 12, tier: "Common" as const, setName: null, collabPartner: null };
   it("names the word as its letters stand now, and points at its card", () => {
@@ -66,18 +69,26 @@ describe("the metadata itself", () => {
     expect(m.name).toBe("CRAne");
     expect(m.external_url).toBe("https://game.example/s/CRAne");
     expect(m.image.startsWith("https://game.example/s/CRAne/card?")).toBe(true);
-    expect(m.image).toContain("face=1");
-    expect(m.description).toBe("CRANE is a word in Lexigotchi, made from five letters. There is one of it.");
+    expect(m.image).toContain("square=1"); // the card on its 3000×3000 table (decisions.md #73)
+    expect(m.description).toBe("CRANE is a Common word in Lexigotchi, made from five letters. There is one of it.");
   });
-  it("carries its rarity, its case, its ascension, and its number", () => {
-    expect(wordMetadata(base, SITE).attributes).toEqual([
+  it("carries its rarity, its case, its ascension, its grails, its rank, its number, and its claim", () => {
+    expect(wordMetadata({ ...base, claimedAt: 1_795_000_000 }, SITE).attributes).toEqual([
       { trait_type: "Rarity", value: "Common" },
+      { trait_type: "Case", value: "Mixed" },
       { trait_type: "UPPERCASE letters", value: 3, display_type: "number", max_value: 5 },
       { trait_type: "Ascension", value: "Not ascended" },
+      { trait_type: "Grail letters", value: 0, display_type: "number", max_value: 5 },
+      { trait_type: "Rarity rank", value: CRANE_RANK, display_type: "number", max_value: 4584 },
       { trait_type: "Number", value: 12, display_type: "number" },
+      { trait_type: "Claimed", value: 1_795_000_000, display_type: "date" },
     ]);
+    // JAZZY: three grails (J, Z, Z), and the rarest word ranks 1.
+    const jazzy = wordMetadata({ ...base, word: "JAZZY", tier: "Mythic" }, SITE);
+    expect(jazzy.attributes.find((a) => a.trait_type === "Grail letters")?.value).toBe(3);
+    expect(jazzy.attributes.find((a) => a.trait_type === "Rarity rank")?.value).toBeLessThanOrEqual(46);
     const gilded = wordMetadata({ ...base, upper: [true, true, true, true, true], level: 2, number: null }, SITE);
-    expect(gilded.attributes.map((a) => `${a.trait_type}=${a.value}`)).toEqual(["Rarity=Common", "UPPERCASE letters=5", "Ascension=Gilded 2"]);
+    expect(gilded.attributes.map((a) => `${a.trait_type}=${a.value}`)).toEqual(["Rarity=Common", "Case=UPPERCASE", "UPPERCASE letters=5", "Ascension=Gilded 2", "Grail letters=0", `Rarity rank=${CRANE_RANK}`]);
     expect(gilded.image).not.toBe(wordMetadata({ ...base, upper: [true, true, true, true, true], level: 0, number: null }, SITE).image); // a new stage is a new picture address
   });
   it("a collab word carries a “Collab” trait with its partner, and a released set's word its set", () => {
@@ -121,6 +132,14 @@ describe("GET /api/word/{id}", () => {
     expect(trait(body, "Ascension")).toBe("Gilded 1");
     expect(trait(body, "Number")).toBe(7);
     expect(trait(body, "Set")).toBeUndefined();
+    // The lasting traits (decisions.md #73): each changes only with an event a marketplace sees.
+    expect(trait(body, "Case")).toBe("Mixed");
+    expect(trait(body, "Claimed")).toBe(1_795_000_000);
+    expect(body.attributes.find((a: { trait_type: string }) => a.trait_type === "Claimed").display_type).toBe("date");
+    expect(typeof trait(body, "Rarity rank")).toBe("number");
+    expect(typeof trait(body, "Grail letters")).toBe("number");
+    for (const stale of ["Awake", "Sleep", "Earns", "Staked", "Jackpot"]) expect(trait(body, stale)).toBeUndefined();
+    expect(body.image).toMatch(/\/card\?.*square=1/);
     expect(trait(body, "Collab")).toBeUndefined();
     expect(cache).toContain("s-maxage=60");
     expect(cors).toBe("*");

@@ -156,9 +156,13 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   Letters "Lexigotchi Letters" (LEXILETTER, constants: ERC-1155 has no name of its own); both have
   ERC-7572 `contractURI()` with the owner's `setContractURI`, and `Letters.setURI` emits ERC-1155's
   `URI` event for all 52 ids (`Letters.refreshMetadata(ids)` for a few). Contracts on a network
-  deployed before it have none of this. The plan for the rest (letter metadata, square pictures,
-  the live HTML card as `animation_url`, the collection art, traits that never go stale) is in
-  #73, built in its own PRs; never set a URI at a route that doesn't answer yet (a 404 is cached).
+  deployed before it have none of this. Served: `/api/letter/{id}` (`lib/letterMetadata`, the id as
+  64 hex digits or decimal), `/api/collection/{words,letters}`, and 3000×3000 pictures
+  (`/s/<word>/card?square=1` for a word, warmed by its metadata route; `/l/{id}/card` for a letter).
+  A word's traits are only ones that change with an event a marketplace sees (#73: never sleep,
+  earning, or the jackpot's draw). Still to build: the live HTML card as `animation_url`, and the
+  collection art (the owner sees it first). Never set a URI at a route that doesn't answer yet (a
+  404 is cached).
 - **Token metadata** is `GET /api/word/{tokenId}` (`lib/wordMetadata.ts`; decisions.md #53):
   `Words.tokenURI` = base URI + decimal id. It follows the chain's live state (case, ascension)
   and says of a set only what any visitor may see: "Set" once released, "Collab" from the reveal,

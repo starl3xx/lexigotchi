@@ -33,6 +33,12 @@ beforeEach(() => {
 });
 
 describe("a word's share picture", () => {
+  it("draws the NFT's square picture: the card on the table, 3000 by 3000 (decisions.md #73)", async () => {
+    const res = await get("JAZZY", "?square=1");
+    expect(res.status).toBe(200);
+    expect(await size(res)).toEqual([3000, 3000]);
+  }, 30_000);
+
   it("draws only dictionary words and the house cards", async () => {
     expect((await get("zzzzz")).status).toBe(404);
     expect((await get("CR4NE")).status).toBe(404);

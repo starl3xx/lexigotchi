@@ -114,7 +114,8 @@ Contracts fingerprint: `fd8e8d7a8e68fc83`
 | Decision 2: old sales filtered out (`sinceDeploy()`) | PR | Done (this PR; takes effect with the registry PR) |
 | Decision 3: the pool seed planned (section 4, step 4) | Owner | Planned for the day |
 | NFT metadata, the contracts (#73): names, `contractURI`, Letters' refresh | PR | This PR (tested; audit pass in `contracts/AUDIT.md`) |
-| NFT metadata, the server (#73): `/api/letter/{id}`, `/api/collection/{words,letters}`, square pictures, the live HTML card, the collection art | PR | Planned, before the day if it can be; not needed for the deploy (the URIs can be set after) |
+| NFT metadata, the server (#73), part 1: `/api/letter/{id}`, `/api/collection/{words,letters}`, the square pictures (`/s/<word>/card?square=1`, `/l/{id}/card`), the lasting word traits | PR | The PR after #359; once it is live, all three URIs can be set at deploy (check each answers 200 first) |
+| NFT metadata, part 2: the live HTML card (`animation_url`) and the collection art (the owner sees it first) | PR | Planned; neither needs the deploy |
 
 ## 4. On the day
 
