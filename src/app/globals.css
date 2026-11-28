@@ -532,8 +532,10 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* The two controls are named as their own rules name them: a plainer selector loses to those. */
   .seg-thumb,
-  .ctl-mark::after {
+  .ctl-radio .ctl-mark::after,
+  .ctl-switch .ctl-mark::after {
     transition: none;
   }
 }

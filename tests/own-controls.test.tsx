@@ -118,8 +118,14 @@ describe("the drawing keeps the approved rules", () => {
   });
 
   it("under reduced motion the dot and the knob jump, and keep where they rest", () => {
-    const reduce = CSS.slice(CSS.indexOf(".ctl-mark::after {\n    transition: none;") - 200);
-    expect(reduce).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*\.ctl-mark::after \{\n\s*transition: none;/);
-    expect(CSS).not.toMatch(/prefers-reduced-motion: reduce\)[^@]*\.ctl[^@]*transform: none/);
+    // Each control is named as its own transition names it: a plainer `.ctl-mark::after` lost to
+    // `.ctl-switch .ctl-mark::after` and the knob still slid (seen in a browser with motion reduced).
+    const blocks = [...CSS.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]);
+    const ours = blocks.find((b) => b.includes(".ctl-"));
+    expect(ours).toBeDefined();
+    expect(ours).toContain(".ctl-radio .ctl-mark::after");
+    expect(ours).toContain(".ctl-switch .ctl-mark::after");
+    expect(ours).toMatch(/transition: none/);
+    expect(ours).not.toMatch(/transform: none/);
   });
 });
