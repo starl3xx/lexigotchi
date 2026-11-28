@@ -101,9 +101,10 @@ describe("the tiered tree (decisions.md #60: leaf = word, tier)", () => {
     expect(treeWithout([], { format: "word", collab: new Set([common]) }).root).toBe(WORD_ONLY_ROOT);
   });
 
-  it("the deploy config's multipliers are the tiers' earning weights over Common's", () => {
+  it("the deploy config's multipliers are the tiers' claim multiples, not their earning weights (decisions.md #67)", () => {
     expect(economy.claimTierMultiplierBps).toEqual([...CLAIM_MULTIPLE_BPS]);
-    expect(economy.claimTierMultiplierBps).toEqual(TIERS.map((t) => (t.weight / TIERS[0].weight) * 10_000));
+    expect(economy.claimTierMultiplierBps).toEqual(TIERS.map((t) => (t.claimMultiple / TIERS[0].claimMultiple) * 10_000));
+    expect(economy.claimTierMultiplierBps).toEqual([10_000, 20_000, 30_000, 50_000, 80_000]);
     expect(economy.tiers).toEqual(TIERS.map((t) => t.name));
   });
 });

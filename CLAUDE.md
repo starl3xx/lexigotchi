@@ -1440,8 +1440,12 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
 - One word = one NFT, `tokenId = keccak256(word)`, case **derived** from escrow (never stored).
 - **The claim fee follows the word's rarity** (decisions.md #60, the "gentle ladder"): the base
   (`Words.claimPrice`, a Common word's $0.50, moved by the price keeper) × the tier's multiplier
-  (`Words.tierMultiplierBps`: 1×, 2×, 3×, 5×, 8×, the tiers' earning weights; owner-set within 1×
-  to 20×). Derived, never typed: `CLAIM_MULTIPLE` / `CLAIM_MULTIPLE_BPS` (`lib/economy.ts`) feed
+  (`Words.tierMultiplierBps`: 1×, 2×, 3×, 5×, 8×; owner-set within 1× to 20×). **The claim ladder
+  is NOT the earning weights** (decisions.md #67): `TIERS[].claimMultiple` (1, 2, 3, 5, 8) and
+  `TIERS[].weight` (1, 1.25, 1.75, 2.5, 4, which the keeper applies off chain to the yield and the
+  bounty) are two fields, and a change to one never moves the other (`tests/claim-fee.test.ts` pins
+  both ladders; `tests/tier-weights-docs.test.ts` holds the player docs to the weights). Derived
+  from `claimMultiple`: `CLAIM_MULTIPLE` / `CLAIM_MULTIPLE_BPS` (`lib/economy.ts`) feed
   params (`claimMultiple`, `claimFeeUsd`), `config/economy.json` (`claimTierMultiplierBps`, which
   `Deploy.s.sol` reads), and the sim (`--claim-flat` reruns the old flat fee). **Each dictionary leaf
   is (word, tier)** (`lib/onchain/dictionaryTree`, format `"tiered"`, OZ types `["string","uint8"]`,
