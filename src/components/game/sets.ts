@@ -161,6 +161,40 @@ export function setsPollMs(sets: readonly PublicSet[], nowMs: number): number {
   return soon ? 8_000 : 60_000;
 }
 
+/** How many of a set's words: "one word", "3 words". */
+const wordsOf = (n: number) => (n === 1 ? "one word" : `${n} words`);
+
+export interface SetStanding {
+  /** How many of the set's words have owners: "2 of 5 claimed", "All 5 are claimed". Null: none, or not known yet. */
+  claimed: string | null;
+  /** The player has the words a first day allows them: said plainly, with when the rest open to all. Null otherwise. */
+  limit: string | null;
+}
+
+/**
+ * Where a RELEASED set stands, for the Dictionary's Sets section: how many of its words have
+ * owners, and whether the player already has the words its first day allows them (the owner,
+ * 2026-11-28: "also needs to show words that have been claimed, let me know that I've already
+ * claimed my limit"). `statuses` is each word's status, in the set's order (lib/dictionaryList).
+ *
+ * The limit is counted from the words of the set the player HOLDS, in any of their wallets. The
+ * server counts the words they CLAIMED, and it is the judge when a claim is made: a word bought on
+ * the Market during the day counts here and not there, so this line can come a word early.
+ * Nothing is said while any owner is unknown, and nothing of a limit where no first day is running.
+ */
+export function setStanding(set: Extract<PublicSet, { kind: "released" }>, statuses: readonly string[], nowMs: number, gate = true): SetStanding {
+  if (statuses.length === 0 || statuses.some((s) => s === "unknown")) return { claimed: null, limit: null };
+  const total = statuses.length;
+  const owned = statuses.filter((s) => s === "mine" || s === "mineAway" || s === "sale" || s === "taken").length;
+  const mine = statuses.filter((s) => s === "mine" || s === "mineAway").length;
+  const claimed = owned === 0 ? null : owned === total ? (total === 1 ? "It is claimed" : `All ${total} are claimed`) : `${owned} of ${total} claimed`;
+  const left = gate && set.gateUntil ? leftText(Date.parse(set.gateUntil) - nowMs) : null;
+  if (!left || mine < Math.max(1, set.perPlayerLimit)) return { claimed, limit: null };
+  const have = `You have your ${wordsOf(Math.max(1, set.perPlayerLimit))} of the first day.`;
+  // with every word claimed there is nothing left to open to anyone
+  return { claimed, limit: owned === total ? have : `${have} The rest open to everyone in ${left}.` };
+}
+
 /** word → the name of the RELEASED set it belongs to (the label a card's back carries). */
 export function releasedSetNames(sets: readonly PublicSet[]): Map<string, string> {
   const m = new Map<string, string>();

@@ -20,24 +20,19 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { WORDS, WORD_COUNT } from "@/lib/dictionary";
 import { ALPHABET, type Tier } from "@/lib/economy";
-import { cardNumber } from "@/lib/cardFacts";
 import { DICT_SORTS, listDictionary, type DictFilter, type DictSort, type EntryStatus } from "@/lib/dictionaryList";
-import { article, bagTotals, distanceOf, elsewhereTotals, needTokens, wordNeed } from "@/lib/wordNeed";
-import { Button, Pill, Segmented, TierBadge } from "../primitives";
+import { article, bagTotals, distanceOf, elsewhereTotals, wordNeed } from "@/lib/wordNeed";
+import { Button, Pill, Segmented } from "../primitives";
 import { TierMark } from "../TierMark";
-import { fmtWord, sectionLetter, useGame } from "../state";
-import { PlayerChip } from "../PlayerChip";
-import { MiniTiles } from "../MiniTiles";
-import { NeedText } from "../NeedText";
-import { Check } from "../ui/icons";
+import { sectionLetter, useGame } from "../state";
 import { useDictionary } from "../useDictionary";
 import { SetsSection } from "../SetsSection";
+import { DictionaryEntry } from "../DictionaryEntry";
 import { useStoredChoice } from "../useStoredChoice";
 import { useTierCounts, useTierOf } from "../useRarity";
 
 /** Rarest first, as Spell and the Market list them. */
 const TIERS: (Tier | "All")[] = ["All", "Mythic", "Legendary", "Rare", "Uncommon", "Common"];
-const LOWER = [false, false, false, false, false];
 /** A page of the list: 80 words is 400 tiles, the most a slow phone draws without lagging the search. */
 const PAGE = 80;
 
@@ -111,7 +106,7 @@ export function DictionaryScreen() {
         </span>
       </div>
 
-      <SetsSection />
+      <SetsSection dict={d} counting={counting} />
 
       <input
         value={q}
@@ -164,70 +159,10 @@ export function DictionaryScreen() {
       </div>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-        {list.words.slice(0, shown).map((w) => {
-          const status = d.statusOf(w);
-          const wTier = tierOf(w);
-          const holder = d.holderOf(w);
-          const number = d.numbers?.[w];
-          const listing = d.listings.get(w);
-          // the player's letters are counted only against a word nobody has
-          const need = status === "open" && counting ? wordNeed(w, d.here, d.all) : null;
-          const spellable = !!need && need.missing.length === 0 && need.away.length === 0;
-          const yours = status === "mine" || status === "mineAway";
-          return (
-            <button
-              key={w}
-              onClick={() => open(w, status)}
-              className={`press flex min-w-0 flex-col items-start gap-2 rounded-xl p-3 text-left ${yours ? "cel bg-teal/10" : "cel-sm bg-card"}`}
-            >
-              {/* the word in flat tiles, still: as it would be claimed (a dashed slot for a letter
-                  the player lacks), in its owner's case when it's the player's or for sale, and
-                  stepped back when someone else has it and isn't selling */}
-              <MiniTiles
-                large
-                word={w}
-                upper={need ? need.upper : (d.caseOf.get(w) ?? listing?.upper ?? LOWER)}
-                letters={need?.letters}
-                tier={status === "unknown" ? undefined : wTier}
-                className={status === "taken" ? "opacity-50" : ""}
-              />
-              <span className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <span className="font-display text-[15px] font-extrabold leading-tight">{w}</span>
-                <TierBadge tier={wTier} />
-                {/* A word nobody has says what it costs to claim, whatever the player holds: its
-                    tier's fee (decisions.md #60). */}
-                {status === "open" && <span className="text-xs tabular-nums text-ink/70">{fmtWord(g.claimFee(w))} to claim</span>}
-              </span>
-              <span className="flex w-full min-w-0 items-center gap-1.5 text-[13px] leading-snug">
-                {status === "mine" || status === "mineAway" ? (
-                  <span className="font-medium text-teal-ink">{status === "mine" ? "Yours" : "Yours, in another wallet"}</span>
-                ) : status === "sale" && listing ? (
-                  <span className="font-medium text-gold-ink">For sale · {fmtWord(listing.price)} $WORD</span>
-                ) : (status === "taken" || status === "sale") && holder ? (
-                  // a flex box, so a long name is cut short before it reaches the card number
-                  <span className="flex min-w-0 text-ink/70">
-                    <PlayerChip address={holder.address} profile={holder.profile} size={16} />
-                  </span>
-                ) : status === "unknown" ? (
-                  <span className="text-ink/70">{d.checkFailed ? "Can’t check the owner yet" : "Checking who owns it…"}</span>
-                ) : !need ? (
-                  <span className="text-ink/70">Unclaimed</span>
-                ) : spellable ? (
-                  <span className="inline-flex items-center gap-1 font-medium text-teal-ink">
-                    <Check weight="bold" size={13} /> You can spell it
-                  </span>
-                ) : (
-                  <span className="min-w-0 text-ink">
-                    <NeedText tokens={needTokens(need, w, "line")} />
-                  </span>
-                )}
-                {number && status !== "open" && status !== "unknown" ? (
-                  <span className="fact shrink-0 text-ink/70">{cardNumber(number)}</span>
-                ) : null}
-              </span>
-            </button>
-          );
-        })}
+        {list.words.slice(0, shown).map((w) => (
+          // one entry, shared with the Sets section above (../DictionaryEntry)
+          <DictionaryEntry key={w} word={w} d={d} counting={counting} onOpen={open} />
+        ))}
       </div>
       {list.words.length > shown && (
         <Button full variant="ghost" onClick={() => setShown((n) => n + PAGE)}>
