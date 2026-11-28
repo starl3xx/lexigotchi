@@ -1,6 +1,6 @@
 "use client";
 /**
- * Your profile, opened from the picture in the header (decisions.md #67). Grouped by the question a
+ * Your profile, opened from the picture in the header (decisions.md #68). Grouped by the question a
  * player brings, one part each:
  *
  *   You           who the game says you are: picture, name, wallet, where the name comes from, badges

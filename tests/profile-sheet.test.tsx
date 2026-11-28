@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The profile, grouped by the question a player brings (decisions.md #67; starl3xx, 2026-11-28:
+ * The profile, grouped by the question a player brings (decisions.md #68; starl3xx, 2026-11-28:
  * "this is good to merge in-game"). Five parts in one order; Disconnect under Wallets; Move only
  * from a wallet that is not the game wallet; a link that names Reminders lands there; and the
  * guards the old boxes had: no "Add email" before the player's own view arrives, X's Unlink kept

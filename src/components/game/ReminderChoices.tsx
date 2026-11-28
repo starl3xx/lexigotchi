@@ -4,7 +4,7 @@
  * (starl3xx, 2026-11-26: "A choice per kind of reminder, stored with the profile").
  *
  * One list for every way the game reaches them (their browser, email, Telegram, Farcaster): those
- * ways are the rows above it in the profile's Reminders part ("How to reach me", decisions.md #67),
+ * ways are the rows above it in the profile's Reminders part ("How to reach me", decisions.md #68),
  * and this says about what. How often email comes is the same stored choice, drawn under the
  * Email row (`EmailCadence`): both read one query, so they never disagree. A choice is the
  * account's, so it needs the wallet's session to change: a tap with none asks for the sign-in

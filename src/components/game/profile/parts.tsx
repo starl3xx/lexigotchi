@@ -1,6 +1,6 @@
 "use client";
 /**
- * The profile's shared shapes (decisions.md #67). A part is ruled from the one above it, never
+ * The profile's shared shapes (decisions.md #68). A part is ruled from the one above it, never
  * boxed: the sheet is already the box (decisions.md #66: the interface is flat, ruled where it
  * needs a line). Every account, wallet, and way of reaching the player is one ROW: a round icon,
  * a name, one line of status, and one action on the right; anything more (a form, a choice, a

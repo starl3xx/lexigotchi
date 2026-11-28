@@ -239,7 +239,7 @@ export type Sheet =
   // `need` = the action the player just got price-blocked on; BalanceSheet renders the shortfall
   // banner so every "not enough $WORD" moment lands on the Buy path instead of a dead toast.
   | { kind: "balance"; need?: { amount: number; action: string } }
-  /** You, Accounts, Wallets, Reminders, This device (sheets/ProfileSheet; decisions.md #67). */
+  /** You, Accounts, Wallets, Reminders, This device (sheets/ProfileSheet; decisions.md #68). */
   /** `focus` brings a part into view: "reminders" (More), "wallets", or "move", which also opens the Move panel (a game wallet notice sends players there). */
   | { kind: "profile"; focus?: "move" | "wallets" | "reminders" }
   /** The core loop on one screen (sheets/CheatSheet), behind the header's "?". */

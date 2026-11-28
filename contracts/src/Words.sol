@@ -48,7 +48,9 @@ import {RepegKeeper} from "./RepegKeeper.sol";
  *         checks it; a claimer can't understate it. The fee is `claimPrice` (the base: Common's
  *         price, still moved by the price keeper) times the tier's multiplier, in basis points of
  *         the base (`tierMultiplierBps`, owner-set within `MIN_TIER_MULTIPLIER`..`MAX_TIER_MULTIPLIER`;
- *         the deploy passes 1x, 2x, 3x, 5x, 8x, the tiers' earning weights). The tier never touches
+ *         the deploy passes 1x, 2x, 3x, 5x, 8x: the claim ladder, its own numbers, not the tiers'
+ *         earning weights, which are applied off chain and are 1, 1.25, 1.75, 2.5, 4 since
+ *         decisions.md #67; this contract never sees them). The tier never touches
  *         the token id, which stays the word's own hash. Tier numbers follow the game's TIERS:
  *         0 Common, 1 Uncommon, 2 Rare, 3 Legendary, 4 Mythic. The root is built off chain by the
  *         same function the game ranks a word by (a collab set's words are Legendary from its

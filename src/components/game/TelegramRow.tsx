@@ -1,6 +1,6 @@
 "use client";
 /**
- * The Telegram row of the profile's "How to reach me" (decisions.md #67): link a Telegram account
+ * The Telegram row of the profile's "How to reach me" (decisions.md #68): link a Telegram account
  * to the profile, so the reminders the player keeps on under "What to tell me" come as a message
  * from the game's bot (lib/notify/telegram.ts).
  *

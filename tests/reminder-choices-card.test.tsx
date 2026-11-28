@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// How often by email sits under the profile's Email row (decisions.md #67): drawn here beside the
+// How often by email sits under the profile's Email row (decisions.md #68): drawn here beside the
 // list for a player with an email, as the profile does, reading the same stored choice.
 const show = (p: Partial<ReminderChoicesProfile> = {}, hasEmail = false) => {
   const P = { address: A, sessionToken: "tok", ensureToken: async () => "tok", ...p };

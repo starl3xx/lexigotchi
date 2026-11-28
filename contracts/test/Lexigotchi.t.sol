@@ -1637,7 +1637,8 @@ contract LexigotchiTest is Test {
         }
     }
 
-    /// The ladder Deploy.s.sol passes (config/economy.json, derived from TIERS' earning weights).
+    /// The ladder Deploy.s.sol passes (config/economy.json, from TIERS' claim multiples: not the
+    /// earning weights, decisions.md #67).
     function _ladder() internal pure returns (uint32[5] memory m) {
         m = [uint32(10_000), 20_000, 30_000, 50_000, 80_000];
     }

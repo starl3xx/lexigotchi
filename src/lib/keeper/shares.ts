@@ -18,10 +18,13 @@ export type TierOf = (word: string) => Tier;
  * same words, same pot, same leaves, byte for byte — because an epoch's tree is published and every
  * proof served from it must be reproducible.
  *
- * Amounts are WEI (bigint). Weights are floats (they mirror the sim) scaled to integer millionths
- * before the split so the bigint arithmetic is exact; floor division leaves dust in the epoch,
- * which the claim window's recoverUnclaimed eventually sweeps — never overpayment, which would
- * brick the epoch's last claims against the Underfunded check.
+ * Amounts are WEI (bigint). Weights are floats (they mirror the sim; the tier weights themselves
+ * are fractional since decisions.md #67: 1, 1.25, 1.75, 2.5, 4) scaled to integer millionths before
+ * the split, so the bigint arithmetic is exact (1.25 → 1,250,000). Floor division can leave the
+ * leaves a few wei under the pot (fewer wei than there are leaves); the keeper opens the epoch for
+ * the leaves' own total (`leavesTotal`, jobs.ts), so that remainder never leaves the pool and every
+ * wei an epoch pulls is paid. Never overpayment, which would brick the epoch's last claims against
+ * the Underfunded check.
  */
 
 export interface KeeperWord {

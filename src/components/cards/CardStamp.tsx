@@ -50,7 +50,7 @@ export function CardStamp({ src, ink, place }: { src: string; ink: string; place
 }
 
 /**
- * The switch, in the profile's "This device" part (decisions.md #67): shown only to a player with a
+ * The switch, in the profile's "This device" part (decisions.md #68): shown only to a player with a
  * picture to stamp. The choice is kept on this device (./useCardStamp says why), and the part says so.
  */
 export function CardStampChoice() {

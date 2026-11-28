@@ -45,7 +45,9 @@ export function BountySection() {
   // weight, which only the mock invents — so the projection renders mock-only.
   const POOL = state.bountyPool;
   const myWeight = eligible.reduce((a, w) => a + TIER_WEIGHT[w.tier], 0);
-  const fieldWeight = 240; // mock total field weight
+  // Mock total field weight: about 130 matching words in the dictionary's mix of tiers (avg weight
+  // ≈ 1.28 since decisions.md #67; it was 240 at the old 1/2/3/5/8 weights, the same field).
+  const fieldWeight = 168;
   const share = state.chainBacked ? 0 : myWeight / (fieldWeight + myWeight);
   const claimTotal = g.claimables.reduce((a, c) => a + c.amount, 0);
 

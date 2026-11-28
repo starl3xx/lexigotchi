@@ -1,7 +1,7 @@
 "use client";
 /**
  * Your wallets: one account across several wallets (lib/db/walletLinks.ts on the server). Was the
- * profile's Wallets card; regrouped in decisions.md #67.
+ * profile's Wallets card; regrouped in decisions.md #68.
  *
  * Three states, one part:
  * - This wallet holds a link code from another wallet (made here before a wallet switch, or opened
@@ -17,7 +17,7 @@
  *
  * Move here (lib/onchain/move.ts): the CONNECTED wallet can send its letters and held words to
  * another wallet in the account. It is offered only where the advice would send them: from a wallet
- * that is not the game wallet (decisions.md #67; before, it was offered on the game wallet too,
+ * that is not the game wallet (decisions.md #68; before, it was offered on the game wallet too,
  * where it carried things out of it). To empty the game wallet, make another wallet the game wallet.
  */
 import { useEffect, useRef, useState } from "react";

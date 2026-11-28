@@ -1,6 +1,6 @@
 "use client";
 /**
- * Reminders (decisions.md #67): "How to reach me", one row for each way the game reaches the
+ * Reminders (decisions.md #68): "How to reach me", one row for each way the game reaches the
  * player (this browser, email, Telegram, Farcaster), then "What to tell me", the one list that
  * says about what for all of them. They were four boxes, with two unrelated boxes between them.
  *

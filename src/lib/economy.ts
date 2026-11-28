@@ -98,24 +98,47 @@ export type Tier = "Common" | "Uncommon" | "Rare" | "Legendary" | "Mythic";
 
 export interface TierMeta {
   name: Tier;
-  /** Stake weight used in yield distribution (spec §5.5). */
+  /**
+   * The tier's earning weight: its share of the daily staking yield and the weekly bounty against a
+   * Common word's (spec §5.5; the keeper's `yieldWeight` and `bountyLeaves`). 1, 1.25, 1.75, 2.5, 4
+   * since decisions.md #67 (was 1, 2, 3, 5, 8).
+   */
   weight: number;
+  /**
+   * The tier's claim fee as a multiple of the base fee, a Common word's (decisions.md #60, the
+   * "gentle ladder"): 1, 2, 3, 5, 8. Its own number, NOT derived from `weight`: until decisions.md
+   * #67 the ladder was the weights over Common's, and moving a weight would have moved every claim
+   * fee and the deploy's `tierMultiplierBps` with it.
+   */
+  claimMultiple: number;
   /** Cumulative percentile upper bound used to cut the tier. */
   percentile: number;
 }
 
-/** Tier metadata in ascending rarity. Weights drive stake yield (Common 1 … Mythic 8). */
+/**
+ * Tier metadata in ascending rarity. Two independent ladders: `weight` drives earnings (Common 1 …
+ * Mythic 4, decisions.md #67) and `claimMultiple` drives the claim fee (Common 1× … Mythic 8×,
+ * decisions.md #60). Change one and the other stays put (tests/claim-fee.test.ts pins both).
+ */
 export const TIERS: readonly TierMeta[] = Object.freeze([
-  { name: "Common", weight: 1, percentile: 0.5 },
-  { name: "Uncommon", weight: 2, percentile: 0.8 },
-  { name: "Rare", weight: 3, percentile: 0.95 },
-  { name: "Legendary", weight: 5, percentile: 0.99 },
-  { name: "Mythic", weight: 8, percentile: 1.0 },
+  { name: "Common", weight: 1, claimMultiple: 1, percentile: 0.5 },
+  { name: "Uncommon", weight: 1.25, claimMultiple: 2, percentile: 0.8 },
+  { name: "Rare", weight: 1.75, claimMultiple: 3, percentile: 0.95 },
+  { name: "Legendary", weight: 2.5, claimMultiple: 5, percentile: 0.99 },
+  { name: "Mythic", weight: 4, claimMultiple: 8, percentile: 1.0 },
 ]);
 
 export const TIER_WEIGHT: Readonly<Record<Tier, number>> = Object.freeze(
   Object.fromEntries(TIERS.map((t) => [t.name, t.weight])) as Record<Tier, number>,
 );
+
+/**
+ * A multiple as copy writes it: "1×", "1.25×", "2.5×", never "1.3×" or "1.250×". Up to two decimals,
+ * trailing zeros dropped. For both ladders (the earning weights and the claim multiples).
+ */
+export function timesLabel(n: number): string {
+  return `${Number(n.toFixed(2))}×`;
+}
 
 /**
  * A tier's number in a dictionary leaf and in `Words.sol` (0 Common … 4 Mythic): its place in
@@ -126,18 +149,19 @@ export const TIER_INDEX: Readonly<Record<Tier, number>> = Object.freeze(
 );
 
 /**
- * The claim fee's multiple of the base fee, per tier (decisions.md #60, the "gentle ladder"): the
- * tier's earning weight over Common's, so Common 1×, Uncommon 2×, Rare 3×, Legendary 5×, Mythic 8×.
- * Derived, never typed: change a weight and the ladder, the contract config, and the docs follow.
+ * The claim fee's multiple of the base fee, per tier (decisions.md #60, the "gentle ladder"):
+ * Common 1×, Uncommon 2×, Rare 3×, Legendary 5×, Mythic 8×, from `TIERS[].claimMultiple`. It is
+ * independent of the earning weights since decisions.md #67: change a weight and the ladder, the
+ * contract config, and the fee copy stay where they are. Change `claimMultiple` and they all follow.
  */
 export const CLAIM_MULTIPLE: Readonly<Record<Tier, number>> = Object.freeze(
-  Object.fromEntries(TIERS.map((t) => [t.name, t.weight / TIERS[0].weight])) as Record<Tier, number>,
+  Object.fromEntries(TIERS.map((t) => [t.name, t.claimMultiple / TIERS[0].claimMultiple])) as Record<Tier, number>,
 );
 
 /** The same multiples in basis points of the base (10,000 = 1×), in TIER_INDEX order: what
  *  `Words.tierMultiplierBps` holds at deploy (`npm run derive:contracts` writes them). */
 export const CLAIM_MULTIPLE_BPS: readonly number[] = Object.freeze(
-  TIERS.map((t) => Math.round((t.weight / TIERS[0].weight) * 10_000)),
+  TIERS.map((t) => Math.round((t.claimMultiple / TIERS[0].claimMultiple) * 10_000)),
 );
 
 /** Letter frequency (slot share) used by the rarity score. */
@@ -225,7 +249,12 @@ export const CASE_MULTIPLIER: Readonly<Record<CaseState, number>> = Object.freez
   UPPERCASE: 2,
 });
 
-/** Stake weight = tier weight × case multiplier (spec §5.5). */
+/**
+ * Stake weight = tier weight × case multiplier: the v0.1 scheme (spec §5.5), where any staked word
+ * earned. The game and the keeper use v0.2's rule instead (only full-UPPERCASE words earn, at the
+ * tier weight alone: keeper/shares.ts `yieldWeight`); the sim keeps this as the
+ * `yieldRequiresUppercase: false` lever.
+ */
 export function stakeWeight(tier: Tier, caseState: CaseState): number {
   return TIER_WEIGHT[tier] * CASE_MULTIPLIER[caseState];
 }

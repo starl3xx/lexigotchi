@@ -1,6 +1,6 @@
 "use client";
 /**
- * What this browser keeps (decisions.md #67): sound (decisions.md #49, part 4) and the player's
+ * What this browser keeps (decisions.md #68): sound (decisions.md #49, part 4) and the player's
  * picture on their cards (decisions.md #48). Neither is stored with the profile, so the part says
  * it once for both. Sound is here as well as in More because the desktop rail has no More, and the
  * small switch under an envelope is there only while mail is open.
