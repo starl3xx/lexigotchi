@@ -4049,10 +4049,15 @@ setter. All small, riding existing suite patterns.
         owns a word or whether a set holds one. On the test build that is test data, and a held
         word of a set nobody has seen must never be told apart on a public page.
       - The way to reach the owner is the game's X account, the only contact in the repository.
+        The buttons open its profile, not a message.
+      - "A word a player already owns stays out" is a policy the page states. The game does not
+        refuse such a word: building a reserve only reports it.
+      - The rarity is said as the game has it (`tierWith`): Legendary from the reveal, and a word
+        that is rarer on its own (a Mythic) keeps its rarity and pays its own claim fee.
       - The figure "$0" for a founding set.
     - **Not built:** a link from the landing page or the game, a form, and a way to try one's
       own colors (the console's preview already does that for the owner).
-    - **Proof.** `tests/collab-page.test.tsx` (15 tests). **Seen** in a real browser at 1,280 and
+    - **Proof.** `tests/collab-page.test.tsx`. **Seen** in a real browser at 1,280 and
       390 px against a local server: the page, the live front with its stamp, the back, and the
       search. No sideways scroll and no console error. **Not seen:** a real phone.
 

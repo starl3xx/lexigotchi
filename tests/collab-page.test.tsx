@@ -16,10 +16,10 @@ import { metadata } from "@/app/collab/page";
 import { CollabPage, ILLUSTRATION, MOCK, TERMS } from "@/components/landing/CollabPage";
 import { SEARCH_SHOWN, WordSearch, cleanQuery, searchLine, searchWords } from "@/components/landing/WordSearch";
 import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
-import { TIERS, TIER_COUNTS, wordTier } from "@/lib/economy";
+import { MYTHICS, TIERS, TIER_COUNTS, wordTier } from "@/lib/economy";
 import { usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
-import { COLLAB_TIER } from "@/lib/rarity";
+import { COLLAB_TIER, tierWith } from "@/lib/rarity";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, STAMP_MAX_BYTES, sniffStamp } from "@/lib/sets/rules";
 
 const ROOT = resolve(__dirname, "..");
@@ -101,9 +101,12 @@ describe("what the page says", () => {
     const text = container.textContent ?? "";
     expect(text).toContain(`The dictionary has ${WORD_COUNT.toLocaleString("en-US")} five-letter words.`);
     expect(text).toContain(`For the first ${GATE_HOURS_DEFAULT} hours, a player can claim one word of the set.`);
-    expect(text).toContain(`pays the ${COLLAB_TIER} claim fee (${usd(claimFeeUsd(COLLAB_TIER))})`);
+    expect(text).toContain(`pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word)`);
     expect(text).toContain(`${MOCK.words[0]} is a ${wordTier(MOCK.words[0])} word on its own.`);
-    expect(text).toContain(`A collab word is ${COLLAB_TIER} from the day its set is revealed`);
+    // Legendary at least: a word that is rarer by itself keeps its own rarity (lib/rarity tierWith)
+    expect(text).toContain(`A collab word is ${COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its rarity.`);
+    expect(tierWith(MYTHICS[0], new Set([MYTHICS[0]]))).toBe("Mythic");
+    expect(text).not.toMatch(/whatever it was before|all five\./);
   });
 
   it("gives the owner's terms as he gave them", () => {
@@ -121,7 +124,9 @@ describe("what the page says", () => {
   });
 
   it("says who gets the words: players, never the partner", () => {
-    render(<CollabPage />);
+    const { container } = render(<CollabPage />);
+    // no heading may say the cards are the partner's: the look is theirs, the words are the players'
+    expect([...container.querySelectorAll("h1, h2, h3")].map((h) => h.textContent).filter((t) => /cards? (that )?(are|is) yours/i.test(t ?? ""))).toEqual([]);
     const box = screen.getByRole("heading", { name: "Who gets the words" }).parentElement!;
     expect(box.textContent).toContain("Players do.");
     expect(box.textContent).toContain("A set does not come with its words");

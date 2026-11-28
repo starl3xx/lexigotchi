@@ -164,7 +164,7 @@ const MOMENTS: readonly { title: string; icon: ReactNode; body: string }[] = [
   {
     title: "Open to all",
     icon: <Trophy weight="fill" size={22} aria-hidden />,
-    body: `After that, every word that’s left is open to every player. Whoever spells a word first pays the ${COLLAB_TIER} claim fee (${usd(claimFeeUsd(COLLAB_TIER))}) and owns it: the one card of that word.`,
+    body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word) and owns it: the one card of that word.`,
   },
 ];
 
@@ -243,7 +243,7 @@ export function CollabPage() {
               </>
             }
           >
-            owner for each {COLLAB_TIER} word
+            owner for each word
           </Stat>
           <Stat figure={`${GATE_HOURS_DEFAULT} h`}>first day, open to who you choose</Stat>
         </div>
@@ -251,7 +251,7 @@ export function CollabPage() {
 
       {/* What the partner gets: the colors, the mark, the rarity */}
       <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
-        <SectionHead kicker="What you get" title="Five cards that are yours to the letter." />
+        <SectionHead kicker="What you get" title="Your look, on five cards." />
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           <Feature title="Your colors on every card." visual={<TileWord word={MOCK.words[1]} upper={[true, false, true, false, false]} detail="full" size={42} tier={COLLAB_TIER} look={LOOK} />}>
             The frame and the tiles of all {spelled(COLLAB_WORDS)} cards take your two colors, on the front and on the back. The game tunes each
@@ -270,7 +270,7 @@ export function CollabPage() {
             as a collaboration with you, with your link.
           </Feature>
           <Feature
-            title={`${COLLAB_TIER}, all ${spelled(COLLAB_WORDS)}.`}
+            title={`${COLLAB_TIER} from the reveal.`}
             visual={
               <div className="flex flex-col items-center gap-3">
                 <TierMark tier={COLLAB_TIER} size={64} />
@@ -278,7 +278,8 @@ export function CollabPage() {
               </div>
             }
           >
-            A collab word is {COLLAB_TIER} from the day its set is revealed, whatever it was before. {HERO} is a {own} word on its own.
+            A collab word is {COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its rarity. {HERO} is
+            a {own} word on its own.
           </Feature>
         </div>
       </section>
