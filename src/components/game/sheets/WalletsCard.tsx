@@ -22,6 +22,7 @@ import { readCaretakers } from "@/lib/onchain/reads";
 import { useAccountModal, useConnectModal } from "@rainbow-me/rainbowkit";
 import { useDisconnect } from "wagmi";
 import { Button, Card } from "../primitives";
+import { Radio, Tick } from "../controls";
 import { Check, CircleNotch, LinkSimple as LinkIcon, Wallet } from "../ui/icons";
 import { useGame } from "../state";
 import { useViewer } from "../useViewer";
@@ -360,8 +361,8 @@ export function WalletsCard({ p }: { p: ReturnType<typeof useProfile> }) {
           {others.length > 1 ? (
             <div role="radiogroup" aria-label="Destination wallet" className="mt-1.5 space-y-1">
               {others.map((w) => (
-                <label key={w} className="flex cursor-pointer items-center gap-2">
-                  <input type="radio" name="move-to" checked={dest === w} onChange={() => setMoveTo(w)} />
+                <label key={w} className="flex cursor-pointer items-center gap-2.5">
+                  <Radio name="move-to" checked={dest === w} onChange={() => setMoveTo(w)} />
                   <span className="break-all font-mono text-xs">{w}</span>
                 </label>
               ))}
@@ -389,8 +390,8 @@ export function WalletsCard({ p }: { p: ReturnType<typeof useProfile> }) {
             )}
           </p>
           {hereHoldings.word > 0 && (
-            <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={includeWord} onChange={(e) => setIncludeWord(e.target.checked)} />
+            <label className="mt-2 flex cursor-pointer items-start gap-2.5 text-sm">
+              <Tick checked={includeWord} onChange={(e) => setIncludeWord(e.target.checked)} />
               <span>
                 Also move my {hereHoldings.word.toLocaleString("en-US")} $WORD. It pays for spelling, rolling, and waking your words, so the
                 wallet you play with needs it.
