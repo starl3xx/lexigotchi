@@ -3625,6 +3625,44 @@ setter. All small, riding existing suite patterns.
       practice game has no collab looks, so the tiles there are in their own rarity colors.
       **Not seen:** the chain game's Today with a wallet, a real notice tapped on a phone, an
       email in a mail client.
+    - **A set's words are the Dictionary's own entries** (starl3xx, 2026-11-28, of the first
+      unlocked set: "this needs to show the letters in terms of what I have and what I'm
+      missing... it works in the popup", then "also needs to show words that have been claimed,
+      let me know that I've already claimed my limit, etc"). A set's box drew each word as five
+      whole tiles, a name, and a fee, whatever the player held and whoever owned it. Now:
+      - **One entry for the list and the sets** (`components/game/DictionaryEntry`, taken out of
+        the Dictionary's list unchanged): the letters held and missing (a missing one is an
+        empty dashed slot), "You can spell it", what it needs, whose it is, for sale, "Yours",
+        and the card's number. A word can no longer say one thing in a set's box and another in
+        the list under it. In a set's box it is `compact` (the small tiles, less padding): the
+        list's tiles were up to 26 px wider than a set's card on a small phone (measured at
+        seven widths, 340 to 1,440 px; they fit at each now, and the grid takes as many columns
+        as fit).
+      - **A revealed set's word (`ahead`) counts the letters too,** so a player sees what to get
+        before the unlock without opening each word. It says "You have its letters", never "You
+        can spell it", and keeps its dashed edge. The list under the sets draws such a word the
+        same way (the screen marks the revealed sets' words), so the two agree. A held word of
+        a set nobody has seen stays as it was: whole tiles, "Unclaimed", no fee.
+      - **The entry calls no hook.** The list draws 80 of them on a phone, so the screen asks
+        for the rarity and the fee once and hands them in.
+      - **Under the set's name: how many of its words are claimed,** and, in a first day, **"You
+        have your one word of the first day. The rest open to everyone in …"** (`sets.ts`
+        `setStanding`). Mine, and its limit said plainly: it counts the set's words the player
+        HOLDS, in any of their wallets, because that is what the game knows. The server counts
+        the words they CLAIMED and stays the judge when a claim is made. The two differ both
+        ways: a word bought on the Market during the day makes this line come a word early, and
+        a claimed word that was sold or moved away makes it late or absent (the claim's own
+        refusal then says it). Nothing is said of a limit
+        where no first day is running (the test build, until its Words has the gate), and
+        nothing at all while any owner is unknown.
+      - Not done: whether a first day with a rule of its own (a list, a token) lets THIS player
+        in. Only the server knows, and it says so when a claim is tried.
+      - **Tests:** `tests/sets-game.test.tsx`. **Seen** in the practice game in a headless
+        browser: an unlocked set and a revealed one, with letters held and missing, "You can
+        spell it", "Needs a k", and "Yours". **Not seen:** a first day running (no network has
+        one yet; it is on the redeploy's list), another player's claimed word in a set, a
+        collab set's own colors on tiles with empty slots (the practice game has no collab
+        looks), and a real phone.
 
 63. **Care is sleep: a word falls asleep, and the player wakes it. There is no snack.** (starl3xx,
     2026-11-27, on a page of ways to make feeding a moment: "what if instead of *feeding* them, we

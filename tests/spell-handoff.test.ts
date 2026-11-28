@@ -40,8 +40,12 @@ describe("one place claims", () => {
   });
 
   it("the list draws flat tiles, never the letter characters (80 words a page)", () => {
+    // The list draws each word with the Dictionary's one entry (which the Sets section draws too),
+    // and that entry is flat tiles: neither file ever draws the letter characters.
     const list = read("src/components/game/screens/DictionaryScreen.tsx");
-    expect(list).toContain("<MiniTiles");
-    expect(list).not.toMatch(/TileCharacter|TileWord|WordTiles/);
+    const entry = read("src/components/game/DictionaryEntry.tsx");
+    expect(list).toContain("<DictionaryEntry");
+    expect(entry).toContain("<MiniTiles");
+    for (const src of [list, entry, read("src/components/game/SetsSection.tsx")]) expect(src).not.toMatch(/TileCharacter|TileWord|WordTiles/);
   });
 });

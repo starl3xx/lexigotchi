@@ -188,8 +188,10 @@ Shop's address. The sales history was the exception, and decision 2 closes it.
 2. **The Sets tab:** Check the chain. The chain holds the reserve root from its first block. Owner.
 3. **The gate, end to end,** with the spare draft set: reveal it, release it (the gate first, then
    the root), claim one word with a verified profile, see a second word refused and another
-   profile succeed, and see the set open to everyone after the gate. Then the second tester note
-   (the first-day rule). Owner, then a PR.
+   profile succeed, and see the set open to everyone after the gate. In the Dictionary, the
+   set's box says "You have your one word of the first day. The rest open to everyone in …"
+   once that word is held (#348; no network has had a first day to see it on). Then the second
+   tester note (the first-day rule). Owner, then a PR.
 4. **The ladder, end to end:** claim a Common and a Rare word, and see each pay its tier's fee
    (Spell says "Rare word: … to claim"; the console's Treasury tab lists the fees by tier). Owner.
 5. **The first keeper run on the new suite** (Wednesday 2026-12-02, 00:05 UTC): read its log with
@@ -199,7 +201,7 @@ Shop's address. The sales history was the exception, and decision 2 closes it.
 6. **A collab word's metadata:** a release doesn't emit the refresh. When a card's look changes for
    words somebody holds, refresh them from the console (the Sets tab copies the token ids). Owner,
    as needed.
-7. **#300 (the collab docs):** it still owes a line that a collab word pays the Legendary claim fee
+7. **The collab docs (#347, which took #300's place):** they still owe a line that a collab word pays the Legendary claim fee
    ($2.50). PR.
 
 ## 6. Copy and notes that change on the day

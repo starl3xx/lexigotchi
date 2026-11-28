@@ -248,6 +248,14 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   "A new set of words" choice shows in the profile only once a set exists. Player docs:
   `docs-site/sets.mdx` (its first-day section says the limit starts on the test build with its
   next reset: the redeploy's PR removes that sentence). Never name a reserved word in public copy.
+  **A word in a set's box is the Dictionary's own entry** (`components/game/DictionaryEntry`, the
+  one the list draws; decisions.md #62): the letters held and missing, "You can spell it", whose
+  it is, "Yours". Never a second, simpler chip: change the entry, and both change. `compact` in a
+  set's box (five small tiles must fit the card; measure it), `ahead` for a revealed set's word
+  (counted, never "You can spell it"; the list passes it too, so the two agree). **The entry calls
+  no hook** (the list draws 80): the screen hands in `tierOf` and `claimFee`. `sets.ts` `setStanding` says how many are claimed and,
+  in a first day, that the player has their word: from the words they HOLD (the server counts
+  claims and stays the judge).
   **A set's moments** (decisions.md #62): ONE rule says whether a set is still news, `sets.ts`
   `setPhase` (`revealed` / `firstDay` / `fresh` = unlocked under 24 h ago with no first day
   running / `old`); Today's card (`TodaySets.tsx`, two rows at most, never a locked slot) and the
