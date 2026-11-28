@@ -232,6 +232,123 @@ body {
 }
 
 /* ---------------------------------------------------------------------------------------------
+   The game's own tick box, radio button, and switch (decisions.md #66, part 5;
+   components/game/controls.tsx). Ink and paper, and ink is "on", as on the tabs and filters. The
+   real <input> lies over the drawing, invisible, so everything that works for the browser's own
+   works here. Drawn as the design audit's 6C drew them: a 20 px box and dot with a 2 px block
+   shadow, and a 42 x 24 px switch with no shadow. Disabled is neutral (faint ink, no shadow), as
+   a disabled button is.
+   --------------------------------------------------------------------------------------------- */
+.ctl {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.ctl-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ctl-input:disabled {
+  cursor: not-allowed;
+}
+.ctl-mark {
+  display: grid;
+  place-items: center;
+  border: 2.5px solid theme(colors.ink);
+  background: theme(colors.card);
+  color: theme(colors.paper.DEFAULT);
+}
+.ctl-tick .ctl-mark,
+.ctl-radio .ctl-mark {
+  width: 20px;
+  height: 20px;
+  box-shadow: 2px 2px 0 theme(colors.ink);
+}
+.ctl-tick .ctl-mark {
+  border-radius: 5px;
+}
+.ctl-tick .ctl-mark svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+.ctl-tick .ctl-input:checked + .ctl-mark {
+  background: theme(colors.ink);
+}
+.ctl-tick .ctl-input:checked + .ctl-mark svg {
+  opacity: 1;
+}
+.ctl-radio .ctl-mark {
+  border-radius: 50%;
+}
+.ctl-radio .ctl-mark::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: theme(colors.ink);
+  transform: scale(0);
+  transition: transform 120ms var(--ease-out);
+}
+.ctl-radio .ctl-input:checked + .ctl-mark::after {
+  transform: scale(1);
+}
+.ctl-switch .ctl-mark {
+  position: relative;
+  display: block;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+}
+.ctl-switch .ctl-mark::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: theme(colors.ink);
+  transition: transform 160ms var(--ease-out);
+}
+.ctl-switch .ctl-input:checked + .ctl-mark {
+  background: theme(colors.ink);
+}
+.ctl-switch .ctl-input:checked + .ctl-mark::after {
+  transform: translateX(18px);
+  background: theme(colors.paper.DEFAULT);
+}
+/* The input is invisible, so its drawing carries the game's one focus ring. */
+.ctl-input:focus-visible {
+  outline: none;
+}
+.ctl-input:focus-visible + .ctl-mark {
+  outline: 3px solid theme(colors.candy.deep);
+  outline-offset: 2px;
+}
+.ctl-input:disabled + .ctl-mark {
+  border-color: theme(colors.ink / 40%);
+  box-shadow: none;
+}
+/* Faint ink where full ink would be, and the mark on top stays the opposite of what it sits on:
+   a disabled switch that is on keeps its paper knob, and a radio's ring is never filled, only its
+   dot (Bugbot on #340: painting the knob and the dot like their grounds made both vanish). */
+.ctl-tick .ctl-input:disabled:checked + .ctl-mark,
+.ctl-switch .ctl-input:disabled:checked + .ctl-mark {
+  background: theme(colors.ink / 40%);
+}
+.ctl-radio .ctl-input:disabled + .ctl-mark::after,
+.ctl-switch .ctl-input:disabled:not(:checked) + .ctl-mark::after {
+  background: theme(colors.ink / 40%);
+}
+
+/* ---------------------------------------------------------------------------------------------
    Motion. Sheets, toasts, screens, and numbers move; each says where a thing came from or went.
    Exits are quicker and smaller than entrances. Under prefers-reduced-motion only opacity moves.
    --------------------------------------------------------------------------------------------- */
@@ -421,7 +538,10 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .seg-thumb {
+  /* The two controls are named as their own rules name them: a plainer selector loses to those. */
+  .seg-thumb,
+  .ctl-radio .ctl-mark::after,
+  .ctl-switch .ctl-mark::after {
     transition: none;
   }
 }
@@ -753,17 +873,21 @@ body {
 /* the face's art layers stand in one group, which takes the hunger tone (above, .scene-tone) */
 .cf-arts { inset: 0; pointer-events: none; }
 .cf-arts > .cf-art { position: absolute; }
-/* A collab set's stamp (components/scenes/SceneFrame): ONE fixed place on every collab card, the
-   window's upper left. In card units (1200 wide): a 92-unit box, 62 in from the left and 60 from
-   the top, clear of the corner piece (13 to 46), the word's row (from 200), the ribbon, and the
-   turn-over button on the right. `contain`, so a wide or a tall stamp keeps its shape. A thumbnail
-   has none: under 240 px the box would be 18 px of smudge.
-   It stands on a PLATE of the card's own paper, ruled in the frame's ink, like the frame's corner
-   pieces: a stamp is any picture, and without a plate a dark one was lost on Outer Space and a
-   pale one on the stock card. On paper, a mark made for a light ground always reads. */
-.cf-stamp { left: 5.17%; top: 8.9%; width: 7.67%; aspect-ratio: 1; object-fit: contain; pointer-events: none; user-select: none; box-sizing: border-box; padding: 0.7cqw; background: #fcf7ea; border: max(1.5px, 0.2cqw) solid var(--cf-ink); border-radius: 24%; }
-.cf-small .cf-stamp { display: none; }
-@container (max-width: 239px) { .cf-stamp { display: none; } }
+/* A collab set's SEAL (components/scenes/SceneFrame; lib/cardArt/collabSeal says what it is and
+   why): ONE fixed place on every collab card, the window's upper left. In card units (1200 wide):
+   a 132-unit box, 52 in from the left and 50 from the top, clear of the corner piece (13 to 46),
+   the word's row (from 200), the ribbon, and the turn-over button on the right. These numbers
+   are collabSeal's (COLLAB_SEAL); tests/collab-card.test.tsx holds the two together.
+   The seal is ours and is the box's background: a scalloped rim in the frame's ink, a disc of
+   the card's paper. The MARK is the partner's picture, in its own colors, and it is only ever
+   scaled (`contain`, so a wide or a tall one keeps its shape): never tinted, never blended,
+   nothing drawn over it. It stands on paper because a mark is any picture: on paper, one made
+   for a light ground always reads, on Outer Space as on the stock card.
+   A thumbnail has none: under 240 px the mark would be 14 px of smudge. */
+.cf-seal { left: 4.3333%; top: 7.4074%; width: 11%; aspect-ratio: 1; display: grid; place-items: center; background-size: 100% 100%; pointer-events: none; user-select: none; }
+.cf-seal > .cf-stamp { width: 53.03%; height: 53.03%; object-fit: contain; }
+.cf-small .cf-seal { display: none; }
+@container (max-width: 239px) { .cf-seal { display: none; } }
 /* Card stock (decisions.md #58, part 4: "15A is good"): a playing card's finish, a fine weave pressed
    into the paper ON THE DIAGONAL. One small picture, repeated (never a slanted gradient: those
    broke into dashes at most pixel ratios), and NO RANDOM GRAIN: the grain was the one part of the

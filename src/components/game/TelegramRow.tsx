@@ -1,7 +1,8 @@
 "use client";
 /**
- * "Telegram reminders": link a Telegram account to the profile, so the reminders the player keeps
- * on under "What to tell me" come as a message from the game's bot (lib/notify/telegram.ts).
+ * The Telegram row of the profile's "How to reach me" (decisions.md #68): link a Telegram account
+ * to the profile, so the reminders the player keeps on under "What to tell me" come as a message
+ * from the game's bot (lib/notify/telegram.ts).
  *
  * Linking takes two taps, on purpose:
  *   1. "Link Telegram" asks the server for a link that carries a single-use code (the profile's
@@ -12,12 +13,14 @@
  * then asks the server every few seconds until the link shows, and stops when the link has
  * expired: "Link Telegram" comes back, for a fresh one.
  *
- * The card is rendered only where linking works (useProfile `telegramEnabled`).
+ * The row is rendered only where linking works (useProfile `telegramEnabled`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Button, Card } from "./primitives";
+import { Button } from "./primitives";
+import { TelegramLogo } from "./ui/icons";
 import { useOpenUrl } from "./useShare";
+import { Note, Quiet, Row } from "./profile/parts";
 
 const SESSION_HEADER = "x-lexigotchi-session";
 const ERRORS: Record<string, string> = {
@@ -33,7 +36,7 @@ const LINK_LIFE_MS = 15 * 60_000;
 /** How often the card asks whether the link has arrived, while the player is over in Telegram. */
 const WAIT_POLL_MS = 3_000;
 
-export interface TelegramCardProfile {
+export interface TelegramRowProfile {
   address: string | null;
   sessionToken: string | null;
   ensureToken: () => Promise<string | null>;
@@ -43,7 +46,7 @@ interface Linked {
   name: string;
 }
 
-export function TelegramCard({ p }: { p: TelegramCardProfile }) {
+export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   const qc = useQueryClient();
   const openUrl = useOpenUrl();
   const [note, setNote] = useState<string | null>(null);
@@ -114,34 +117,39 @@ export function TelegramCard({ p }: { p: TelegramCardProfile }) {
   };
 
   return (
-    <Card className="mb-3">
-      <div className="font-display font-extrabold">Telegram reminders</div>
-      <p className="mt-0.5 text-xs text-ink/70">The reminders you keep on under “What to tell me”, as a message from the Lexigotchi bot in Telegram.</p>
-
-      {linked ? (
-        <div className="mt-2 flex items-center justify-between gap-2 text-sm">
-          <span className="min-w-0 truncate">
-            Linked to <span className="font-medium">{linked.name}</span> on Telegram.
-          </span>
-          <button onClick={unlink} disabled={busy} className="shrink-0 text-xs font-medium text-ink/70 underline disabled:opacity-50">
+    <Row
+      icon={<TelegramLogo weight="bold" size={14} />}
+      name="Telegram"
+      detail={
+        linked ? (
+          <>
+            Linked to <span>{linked.name}</span>
+          </>
+        ) : link ? (
+          "Press Start in Telegram, then come back here."
+        ) : (
+          "A message from the Lexigotchi bot"
+        )
+      }
+      action={
+        linked ? (
+          <Quiet onClick={() => void unlink()} disabled={busy}>
             Unlink
-          </button>
-        </div>
-      ) : link ? (
-        <div className="mt-2 space-y-2">
-          <p className="text-sm">Press Start in Telegram, then come back here.</p>
-          {/* Its own tap: a browser opens another app or tab only from the tap itself. */}
+          </Quiet>
+        ) : link ? (
+          // Its own tap: a browser opens another app or tab only from the tap itself.
           <Button size="sm" onClick={() => void openUrl(link.url)}>
             Open Telegram
           </Button>
-          <p className="text-xs text-ink/70">The link works once, for 15 minutes.</p>
-        </div>
-      ) : (
-        <Button size="sm" variant="ghost" className="mt-2" onClick={start} disabled={busy || !p.address}>
-          {busy ? "One moment…" : "Link Telegram"}
-        </Button>
-      )}
-      {note && <p className="mt-2 text-xs font-medium text-candy-ink">{note}</p>}
-    </Card>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={start} disabled={busy || !p.address}>
+            {busy ? "One moment…" : "Link Telegram"}
+          </Button>
+        )
+      }
+    >
+      {link && !linked && <p className="text-xs text-ink/70">The link works once, for 15 minutes.</p>}
+      {note && <Note>{note}</Note>}
+    </Row>
   );
 }

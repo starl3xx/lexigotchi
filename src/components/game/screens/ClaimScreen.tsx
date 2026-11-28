@@ -11,7 +11,8 @@
  * missing from the tray, with nothing saying why.
  *
  * A claim COSTS $WORD on top of the 5 letters it locks inside the Word NFT, and the fee follows the
- * word's rarity (decisions.md #60: the base, a Common word's, times the tier's earning weight;
+ * word's rarity (decisions.md #60: the base, a Common word's, times the tier's claim multiple, which
+ * is not its earning weight since decisions.md #67;
  * `g.claimFee(word)`, the contract's live numbers). A tester found out from the wallet's "−2.3M
  * WORD" line, so the fee is said up front: in the intro, on every Claim button with the word's
  * tier ("Rare word: … to claim"), and, when the balance is short, with a way to get exactly that.

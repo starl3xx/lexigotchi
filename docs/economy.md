@@ -58,13 +58,15 @@ Word rarity score = −Σ log₁₀(letter frequency) over its 5 letters; tiers 
 | Tier | Words | Share | Stake weight | Claim fee | All its words, claimed once |
 |---|---:|---:|---:|---:|---:|
 | Common | 2,292 | 50.00% | 1 | $0.50 (1×) | $1,146.00 |
-| Uncommon | 1,375 | 30.00% | 2 | $1.00 (2×) | $1,375.00 |
-| Rare | 687 | 14.99% | 3 | $1.50 (3×) | $1,030.50 |
-| Legendary | 184 | 4.01% | 5 | $2.50 (5×) | $460.00 |
-| Mythic | 46 | 1.00% | 8 | $4.00 (8×) | $184.00 |
+| Uncommon | 1,375 | 30.00% | 1.25 | $1.00 (2×) | $1,375.00 |
+| Rare | 687 | 14.99% | 1.75 | $1.50 (3×) | $1,030.50 |
+| Legendary | 184 | 4.01% | 2.5 | $2.50 (5×) | $460.00 |
+| Mythic | 46 | 1.00% | 4 | $4.00 (8×) | $184.00 |
 
-> The claim fee is the base ($0.50, a Common word's) times the tier's stake weight over
-> Common's (decisions.md #60). Claiming the whole dictionary once: $4,195.50, against
+> The stake weight is a word's share of the daily yield and the weekly bounty against a Common
+> word's (decisions.md #67). The claim fee is the base ($0.50, a Common word's) times the
+> tier's claim multiple, a ladder of its own (decisions.md #60): the two columns are independent.
+> Claiming the whole dictionary once: $4,195.50, against
 > $2,292.00 at the old flat fee.
 
 > Note: the cuts fall at floor(N × .50/.80/.95/.99), so each count is exact, and `npm test` pins all five.

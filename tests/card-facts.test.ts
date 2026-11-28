@@ -78,6 +78,7 @@ describe("earns staked", () => {
   const up = [true, true, true, true, true];
   const crane = { word: "CRANE", upper: up, prestigeLevel: 0, daysUnfed: 0 };
   const weight = TIER_WEIGHT[wordTier("CRANE")];
+  // (CRANE is Common, weight 1; the estimate is weight-relative, so any tier's weight gives the same halves.)
 
   it("counts a staked word once: alone in the pot, it takes all of it", () => {
     // the pot's weight is this word's own: it is already counted (Bugbot on #211)

@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 /**
- * "Telegram reminders" in the profile (components/game/TelegramCard.tsx): link a Telegram account
+ * "Telegram reminders" in the profile (components/game/TelegramRow.tsx): link a Telegram account
  * in two taps, see that it is linked, and unlink. The link to Telegram is opened by its own tap,
  * after the server has made it; the card then asks until the link shows.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { TelegramCard, type TelegramCardProfile } from "@/components/game/TelegramCard";
-import { ReminderChoices } from "@/components/game/ReminderChoices";
+import { TelegramRow, type TelegramRowProfile } from "@/components/game/TelegramRow";
 
 const opened = vi.hoisted(() => ({ urls: [] as string[] }));
 vi.mock("@/components/game/useShare", () => ({ useOpenUrl: () => async (url: string) => void opened.urls.push(url) }));
@@ -45,10 +44,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const show = (p: Partial<TelegramCardProfile> = {}) =>
+const show = (p: Partial<TelegramRowProfile> = {}) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TelegramCard p={{ address: A, sessionToken: "tok", ensureToken: async () => "tok", ...p }} />
+      <TelegramRow p={{ address: A, sessionToken: "tok", ensureToken: async () => "tok", ...p }} />
     </QueryClientProvider>,
   );
 
@@ -129,22 +128,5 @@ describe("Telegram reminders", () => {
     answer = (method) => (method === "POST" ? { json: { ok: false, error: "wibble" } } : { json: { ok: true, linked: null } });
     fireEvent.click(screen.getByRole("button", { name: "Link Telegram" }));
     expect(await screen.findByText("Couldn’t do that. Try again.")).toBeTruthy();
-  });
-});
-
-describe("What to tell me, where Telegram is offered", () => {
-  it("names Telegram among the ways the game reaches a player, and only there", () => {
-    const p = { address: A, sessionToken: null, ensureToken: async () => null };
-    const wrap = (telegram: boolean) =>
-      render(
-        <QueryClientProvider client={new QueryClient()}>
-          <ReminderChoices p={p} telegram={telegram} />
-        </QueryClientProvider>,
-      );
-    wrap(true);
-    expect(screen.getByText("Your choice for every way we reach you: email, your browser, Farcaster, and Telegram.")).toBeTruthy();
-    cleanup();
-    wrap(false);
-    expect(screen.getByText("Your choice for every way we reach you: email, your browser, and Farcaster.")).toBeTruthy();
   });
 });

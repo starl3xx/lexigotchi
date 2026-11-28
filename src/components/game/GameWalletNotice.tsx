@@ -4,7 +4,7 @@
  * a game wallet, move things to it, switch to it, or gather what other wallets still hold. Shown at
  * the top of Today and the Bag. Silent for a player with one wallet, or when everything is where
  * they play. The × hides it on both screens until it names a wallet it didn't before
- * (useHiddenWalletNotices, `adviceKeys`): the profile's Wallets card keeps every wallet's holdings and Move.
+ * (useHiddenWalletNotices, `adviceKeys`): the profile's Wallets part keeps every wallet's holdings and Move.
  */
 import { useAccount } from "wagmi";
 import { Button, Card } from "./primitives";

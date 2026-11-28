@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ReminderChoices, type ReminderChoicesProfile } from "@/components/game/ReminderChoices";
+import { EmailCadence, ReminderChoices, type ReminderChoicesProfile } from "@/components/game/ReminderChoices";
 
 // Whether the game has a set to speak of (useSets): the "A new set of words" choice shows only then.
 const anySets = vi.hoisted(() => ({ on: true }));
@@ -38,12 +38,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const show = (p: Partial<ReminderChoicesProfile> = {}, hasEmail = false) =>
-  render(
+// How often by email sits under the profile's Email row (decisions.md #68): drawn here beside the
+// list for a player with an email, as the profile does, reading the same stored choice.
+const show = (p: Partial<ReminderChoicesProfile> = {}, hasEmail = false) => {
+  const P = { address: A, sessionToken: "tok", ensureToken: async () => "tok", ...p };
+  return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ReminderChoices p={{ address: A, sessionToken: "tok", ensureToken: async () => "tok", ...p }} hasEmail={hasEmail} />
+      <ReminderChoices p={P} />
+      {hasEmail && <EmailCadence p={P} />}
     </QueryClientProvider>,
   );
+};
 const box = (name: RegExp) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
 
 describe("What to tell me", () => {
