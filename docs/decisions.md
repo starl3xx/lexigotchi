@@ -4414,7 +4414,9 @@ setter. All small, riding existing suite patterns.
     His answers, as he chose them:
     - **Contracts:** "Yes, before Tuesday" (collection metadata rides the 2026-12-01 redeploy).
     - **Video:** "Live HTML card": `animation_url` is a page that runs the game's own card.
-    - **Image:** "Card on a square plate": the card's front on a 3000×3000 engraved table.
+    - **Image:** "Card on a square plate": the card's front on a square engraved table. Planned at
+      3000×3000 (OpenSea's ask); later the same day, after a cold 3000 card took 34 to 37 seconds on
+      Vercel, he chose "2048" for words. Letters stay 3000 (about 11 seconds).
     - **Live traits:** "Leave them out": only traits that change with an event a marketplace sees.
     - **Names:** "Lexigotchi Words / Letters": Words is "Lexigotchi Words" (LEXIWORD, was
       "Lexigotchi Word" / WORD-NFT), Letters "Lexigotchi Letters" (LEXILETTER).
@@ -4446,11 +4448,12 @@ setter. All small, riding existing suite patterns.
       decimal; traits Letter, Case, Grail, Points, Mint odds, Supply cap from the chain, In words);
       `/api/collection/{words,letters}` (ERC-7572 JSON, the game's icon until the art is approved,
       no banner yet); the square pictures (`/s/<word>/card?square=1`, the card on its table, and
-      `/l/{id}/card`, the letter's character on it, both 3000×3000, 60 seconds to draw a cold one,
+      `/l/{id}/card`, the letter's character on it; 2048×2048 for a word and 3000×3000 for a letter,
+      60 seconds to draw a cold one,
       a week at the edge, and the word's warmed by its metadata route); and the word traits that
       never go stale (Case, Grail letters, Rarity rank, Claimed, beside the six before). A 3000×3000
-      card took 12 to 15 seconds on a laptop (2048 took 6 to 8: most of it is the drawing, not the
-      size), so the owner's 3000 stays.
+      card took 12 to 15 seconds on a laptop (2048 took 6 to 8) and 34 to 37 on Vercel, so words
+      went to 2048 (above).
     - **Not built yet (part 2):** the live HTML card for each (`animation_url`) and the collection
       art (his to see first). Neither needs the deploy: once a route answers, the owner sets its
       URI and the refresh tells marketplaces.
@@ -4473,8 +4476,21 @@ setter. All small, riding existing suite patterns.
       app may still show their plain title; no picture and no game title goes with it.
     - **4A and 5A: nothing changes.** The collab pitch keeps the game's link picture, and that
       picture stays the lockup and its line.
-    - 3B (one picture in the game's look for every docs page) and 6A (a `/favicon.ico`) are
-      their own pull requests.
+    - **3B. One picture in the game's look for every docs page** (`lib/cardArt/docsCard`): the
+      game's paper, the lockup, and "Docs" on an ink pill, 1,200 × 630, made by
+      `npm run brand:art`. The docs platform drew a picture of its own for each page (its dark
+      ground and its typeface); `seo.metatags` `og:image` in docs.json replaces them all with
+      this one, and `twitter:image` says the same to X. **The ink pill is my reading** of "the
+      word Docs": the game marks "you are here" in ink, and bare type beside the lockup read as
+      a second name. **Its look's number is in the file's name** (`docs-card-1.png`), so a new
+      look is a new address (#71). **The file lives with the docs** (`docs-site/images`, which
+      the docs platform serves under the docs' own address), so the picture and the setting go
+      out in one docs deploy: a picture on the game's own site would arrive minutes apart from
+      the setting, and a link read in between would be kept with no picture.
+      `tests/docs-card.test.ts` holds the setting, the file, and the look's number. Not
+      changed: every docs page still names the docs platform's own host as its address, which
+      needs a setting in the owner's docs dashboard.
+    - 6A (a `/favicon.ico`) is its own pull request.
     - `tests/link-titles.test.ts` holds 1A and 2A.
 
 ## Pricing & launch economics (decided June 2026)

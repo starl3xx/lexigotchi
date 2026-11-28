@@ -32,7 +32,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 /**
  * The picture's warm-up (below) runs after the answer, inside this function's own time: a cold
- * 3000×3000 card takes 12 to 15 seconds on a laptop, more on a server, so the budget is the
+ * 2048×2048 card takes several seconds on a laptop and more on Vercel, so the budget is the
  * picture route's own (Bugbot on #360: the default would end the warm-up mid-drawing).
  */
 export const maxDuration = 60;
@@ -107,7 +107,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
   const number = await cardNumberOf(word).catch(() => null);
   const body = wordMetadata({ word, upper, level, number, tier: tierWith(word, collab), setName, collabPartner, collabMark, claimedAt: claimedAt || null }, SITE_URL);
-  // Warm the picture: it takes seconds to draw at 3000×3000 (decisions.md #73), and a marketplace
+  // Warm the picture: it takes seconds to draw at 2048×2048 (decisions.md #73), and a marketplace
   // asks for it right after this answer. Drawn now, the edge holds it by the time it is asked for.
   afterResponse(async () => {
     await fetch(body.image, { signal: AbortSignal.timeout(55_000) }).then((r) => r.arrayBuffer()).catch(() => undefined);

@@ -18,6 +18,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { DOCS_CARD, DOCS_CARD_FILE, docsCardPage } from "../src/lib/cardArt/docsCard";
 import { svgDoc } from "../src/lib/cardArt/engrave";
 import { FAVICON_FILE, FAVICON_SIZES, icoOf } from "../src/lib/cardArt/ico";
 import { EMAIL_MARK, LOGO, logoA, logoB, lockup, nameAlone } from "../src/lib/cardArt/logo";
@@ -97,6 +98,17 @@ async function main() {
   writeFileSync(join(ROOT, "docs-site", "logo", "lockup.svg"), doc(lockup()) + "\n");
   writeFileSync(join(ROOT, "docs-site", "logo", "lockup-on-dark.svg"), doc(lockup({ tone: "dark" })) + "\n");
 
+  // The player docs' link picture (lib/cardArt/docsCard; docs-site/docs.json names it): the paper is IN the
+  // picture, as in the email's, and its look's number is in its name, so a new look is a new file.
+  {
+    const fett = `data:font/ttf;base64,${readFileSync(join(ROOT, "public", "fonts", "soehne-fett.ttf")).toString("base64")}`;
+    await page.setViewportSize({ width: DOCS_CARD.width, height: DOCS_CARD.height });
+    await page.setContent(docsCardPage(fett));
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => document.fonts.check("800 54px Soehne") && Array.from(document.images).every((i) => i.complete && i.naturalWidth > 0));
+    await page.screenshot({ path: join(ROOT, DOCS_CARD_FILE), clip: { x: 0, y: 0, width: DOCS_CARD.width, height: DOCS_CARD.height } });
+  }
+
   // The lockup and the name alone as pictures, on a clear ground: every drawing, at each height.
   const wide: [string, { markup: string; width: number; height: number }][] = [
     ["lockup", lockup()], ["lockup-on-dark", lockup({ tone: "dark" })],
@@ -142,7 +154,7 @@ async function main() {
     writeFileSync(join(ROOT, FAVICON_FILE), icoOf(pictures));
   }
   await browser.close();
-  console.log(`wrote ${svgs.length} SVGs and ${SIZES.length * 2 + ROUND_SIZES.length + wide.length * LOCKUP_HEIGHTS.length} pictures to docs/brand, and the app's 4 icons`);
+  console.log(`wrote ${svgs.length} SVGs and ${SIZES.length * 2 + ROUND_SIZES.length + wide.length * LOCKUP_HEIGHTS.length} pictures to docs/brand, the app's 4 icons, and the docs' link picture`);
 }
 
 main().catch((e) => {

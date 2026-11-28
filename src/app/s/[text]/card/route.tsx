@@ -26,8 +26,9 @@ import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
  *   letters stand on (cards/loop/liveFront draws them in the player's browser).
  * - **`?face=1` is the card's front alone,** 1200×675, edge to edge with no table: the share loop
  *   turns it over (components/cards/loop), beside the back's picture.
- * - **`?square=1` is the NFT's picture** (decisions.md #73): the card on the table, 3000×3000, the
- *   size OpenSea asks for; the token metadata names it (lib/wordMetadata, `showcaseSquarePath`).
+ * - **`?square=1` is the NFT's picture** (decisions.md #73): the card on the table, 2048×2048 (the
+ *   owner's choice over OpenSea's 3000: a cold 3000 took 34 to 37 seconds on Vercel); the token
+ *   metadata names it (lib/wordMetadata, `showcaseSquarePath`).
  * - **The card is drawn by `_og/wordCard`,** which the earnings share's picture draws too.
  * - **The art and the frame are the game's own pictures** (lib/cardArt), each placed as one image.
  * - **The ribbon's lettering is Source Serif 4,** the card's serif in the game too (decisions.md
@@ -49,9 +50,13 @@ import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
  * alone (Save image), so it carries a quiet wordmark in the table's corner.
  */
 
-/** The NFT picture's side: OpenSea asks for 3000×3000 or more. */
-const SQUARE = 3000;
-/** A 3000×3000 picture takes seconds to draw (12 to 15 on a laptop): room for a cold one. */
+/**
+ * The NFT picture's side. OpenSea asks for 3000×3000, but a cold 3000 card took 34 to 37 seconds on
+ * Vercel (2026-11-28), and a marketplace's first fetch may not wait that long: the owner chose
+ * "2048" (about half the time). A letter's picture stays 3000 (`/l/{id}/card`, about 11 seconds).
+ */
+const SQUARE = 2048;
+/** A cold card still takes seconds to draw: room for one. */
 export const maxDuration = 60;
 
 // TTF and OTF: Satori (next/og) can't read the app's woff2 (same as /embed-image).

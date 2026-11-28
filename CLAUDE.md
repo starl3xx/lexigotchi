@@ -157,8 +157,10 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   ERC-7572 `contractURI()` with the owner's `setContractURI`, and `Letters.setURI` emits ERC-1155's
   `URI` event for all 52 ids (`Letters.refreshMetadata(ids)` for a few). Contracts on a network
   deployed before it have none of this. Served: `/api/letter/{id}` (`lib/letterMetadata`, the id as
-  64 hex digits or decimal), `/api/collection/{words,letters}`, and 3000×3000 pictures
-  (`/s/<word>/card?square=1` for a word, warmed by its metadata route; `/l/{id}/card` for a letter).
+  64 hex digits or decimal), `/api/collection/{words,letters}`, and square pictures
+  (`/s/<word>/card?square=1` for a word, 2048×2048 and warmed by its metadata route; `/l/{id}/card`
+  for a letter, 3000×3000). The owner chose 2048 for words: a cold 3000 card took 34 to 37 seconds on
+  Vercel, and a marketplace's first fetch may not wait.
   A word's traits are only ones that change with an event a marketplace sees (#73: never sleep,
   earning, or the jackpot's draw). Still to build: the live HTML card as `animation_url`, and the
   collection art (the owner sees it first). Never set a URI at a route that doesn't answer yet (a
@@ -1275,6 +1277,11 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   whole**, and a page with none takes the layout's whole (the landing page's title and address):
   a new page that should preview as itself names its title, its address, `siteName`, and
   `SITE_CARD_IMAGE`.
+  **The player docs have one link picture of their own** (decisions.md #74, 3B;
+  `lib/cardArt/docsCard`, `docs-site/images/docs-card-1.png`, named by `seo.metatags` in
+  docs.json): paper, the lockup, and "Docs" on an ink pill, made by `npm run brand:art`. Its
+  look's number is in its NAME: to change the picture, raise `DOCS_CARD_LOOK`, run the script,
+  and docs.json follows by `tests/docs-card.test.ts`. Never put new bytes in a shipped file.
 - `contracts/` → Foundry suite mirroring the sim's 4-bucket ledger: `FeeRouter` (solvency hub),
   `Letters`/`Words`/`Rolls`/`Staking`/`Prestige`/`Jackpot`/`AnswerChain`/`YieldDistributor`/`Bounty`.
   Deps are gitignored — run `npm run contracts:setup`. Trust seams (signer/keeper) documented in
