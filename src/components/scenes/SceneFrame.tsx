@@ -64,12 +64,17 @@ function picture(key: string, make: () => string): string {
 }
 /** A collab look's own key for the pictures kept here: its two colors (the stamp is not in these pictures). */
 const lookKey = (look: CollabLook | undefined) => (look ? `${look.a}${look.b}` : "");
-// A collab seal's picture, one a pair of inks, built the first time a card in them shows.
+// A collab seal's picture, one a pair of inks, built the first time a card in them shows. Kept as
+// the pictures above are, and emptied the same way: the console's preview makes a new pair of inks
+// at every step of a color being picked (Bugbot on #344).
 const seals = new Map<string, string>();
 function sealImage(ink: string, accent: string): string {
   const key = `${ink}${accent}`;
   let url = seals.get(key);
-  if (!url) seals.set(key, (url = `url("${collabSealUri(ink, accent)}")`));
+  if (!url) {
+    if (seals.size > 120) seals.clear();
+    seals.set(key, (url = `url("${collabSealUri(ink, accent)}")`));
+  }
   return url;
 }
 /** A collab word's card look in place of its rarity's, or undefined for any other word. */
@@ -364,7 +369,9 @@ export function SceneFrame({
           uploaded, served by this site (never an SVG), in its own colors and only ever scaled. A
           thumbnail is too small for it (globals.css). */}
       {mine?.stamp && (
-        <span className="cf-seal" style={{ backgroundImage: sealImage(look.ink, look.accent) }}>
+        // Its shapes are worked out with sines, like the art's and the frame's: the server and the
+        // browser can differ in a last digit, and either picture is right (Bugbot on #344).
+        <span className="cf-seal" style={{ backgroundImage: sealImage(look.ink, look.accent) }} suppressHydrationWarning>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="cf-stamp" src={mine.stamp} alt="" draggable={false} />
         </span>
