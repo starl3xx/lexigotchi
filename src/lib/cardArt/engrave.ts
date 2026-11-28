@@ -136,9 +136,17 @@ export function chain(id: string, len: number, h: number, ink: string, transform
   return `<pattern id="${id}" width="${len.toFixed(3)}" height="${h}" patternUnits="userSpaceOnUse" patternTransform="${transform}"><path d="${wave(1)}${wave(-1)}" fill="none" stroke="${ink}" stroke-width="1.5"/><circle cx="${n1(q)}" cy="${n1(m)}" r="${n1(h * 0.085)}" fill="${ink}"/><circle cx="${n1(3 * q)}" cy="${n1(m)}" r="${n1(h * 0.085)}" fill="${ink}"/></pattern>`;
 }
 
-/** The art's markup as one SVG document, the card's size. */
-export function svgDoc(inner: string, w = CARD_W, h = CARD_H): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inner}</svg>`;
+/**
+ * The art's markup as one SVG document, the card's size.
+ *
+ * `fill`: the picture is stretched to whatever box it is drawn in, and no longer keeps its own
+ * shape inside it. A picture that IS a box's whole ground needs it: a card's face is the card less
+ * its ink outline, which is a little wider than 16:9, and a picture that kept its shape there left
+ * about 2 px bare down each side, in whatever color lay under it (the owner, 2026-11-28, of a
+ * collab card's back: "are these non-blue lines on the L and R side of the card intentional?").
+ */
+export function svgDoc(inner: string, w = CARD_W, h = CARD_H, fill = false): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${fill ? ' preserveAspectRatio="none"' : ""}>${inner}</svg>`;
 }
 
 /** A document as an address an image can load: a browser's `<img>` or CSS `url()`. */

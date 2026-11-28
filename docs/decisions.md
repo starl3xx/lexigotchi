@@ -2894,6 +2894,14 @@ setter. All small, riding existing suite patterns.
         replaced. Not done, each for its reason: a shadow under the seal (the server's renderer
         has no drop shadow, and the two must match), and lettering in the rim (it would be under
         a pixel on a phone).
+      - **A back's border is whole down each side** (starl3xx, 2026-11-28, of the first collab
+        card he owned: "are these non-blue lines on the L and R side of the card intentional?
+        imo it should be a solid border all the way around"). They were not intentional. The
+        back's plate kept its own 16:9 shape inside the back's box, which is the card less its
+        ink outline and so a little wider than 16:9: about 2 px stayed bare down each side
+        (measured in a browser at four card widths), in the ground's color. On a rarity's back
+        the ground and the border are one family; on a collab's they are the set's two colors.
+        The plate is stretched to its box now (`svgDoc`'s `fill`), on every back.
       - **The back** is the partner's colorway in place of the rarity's material: the two colors,
         each deepened until the back's cream type reads on it (`collabBack`), the frame, seal, and
         holder's stamp in the lighter color. It has none of a material's metal, glitter, facets,
