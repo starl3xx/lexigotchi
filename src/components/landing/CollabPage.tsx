@@ -1,38 +1,30 @@
 /**
- * The collab pitch at `/collab` (decisions.md, "The collab pitch page"): what a collab set is, what
- * a partner's card looks like, how a set comes out, and the terms, for someone who has never opened
- * the game. The owner sends its link to a partner; nothing in the game or on the landing page links
- * here, and the page asks search engines to leave it out (app/collab/page.tsx).
+ * The collab pitch, one page a company, at `/collab/{slug}` (decisions.md, "The collab pitch
+ * page"): what a collab set is, what THAT company's card would look like, how a set comes out, and
+ * the terms, for someone who has never opened the game. The owner sends a company its own link;
+ * nothing in the game or on the landing page links here, and every page asks search engines to
+ * leave it out (app/collab/[partner]/page.tsx).
  *
  * A server component with no wallet code, like the landing page, and in its pieces (./LandingPage).
  * Every number that the game decides is derived (the dictionary, the set rules, the claim fee). The
  * two that the owner decides are typed, in TERMS, as he gave them.
  *
- * THE ILLUSTRATION. The card on this page is drawn in a real company's colors, with its logo as the
- * stamp, because the owner asked for exactly that ("a mockup of the BANKR collab card", "make sure
- * the page is clear that the Bankr thing is for illustration purposes only"). It is the ONE
- * exception to "no real partner, name, logo, or color ships in this repository", and it stays this
- * narrow:
- * - It is not a set. It is the constants in MOCK and two files in public/collab/. Never make it in
- *   a database that players read.
- * - ILLUSTRATION stands beside the cards, and every picture's own description says it too.
- * - The page's title, description, and share picture never name the company.
- * - It follows that company's own brand guide for its Symbol and its colors (bankr-brand.vercel.app, September 2026), which the
- *   owner asked for ("it should maintain their brand's guidelines"): the Symbol is the supplied
- *   "Full Color, on light" file, only scaled, on a light ground, and the colors are the guide's
- *   own hex values. The set takes Purple and Orange, the owner's choice ("bankr is purple and
- *   orange... you can see it here https://bankr.bot"). One line of the guide stands against the
- *   card and is his to weigh: its gradients are "never orange to purple", and a set's tiles
- *   blend its two colors.
+ * THE ILLUSTRATION. A page's card is drawn in a real company's colors, with its logo in the seal,
+ * because the owner asked for exactly that. It is the ONE exception to "no real partner, name,
+ * logo, or color ships in this repository", and it stays this narrow:
+ * - It is not a set. It is one entry in ./collabPitches (the ONE file that names a company, and
+ *   where each entry's own notes are) and two files in public/collab/. Never make it in a database
+ *   that players read.
+ * - A company is shown its own card, and no other company's: a page a company.
+ * - The label (./collabPitches illustrationOf) stands beside the cards, and every picture's own
+ *   description says it too.
+ * - A page's title, description, and share picture never name the company.
+ * - It follows the company's own brand guide where there is one (the entry says how).
  *
  * The front is the game's own card (SceneFrame with a look built by hand, as the console's preview
  * does), so it follows the card wherever its design goes. The back is ONE picture from the game's
- * own back renderer, because the game's back needs a player's word. To make it again: put MOCK in
- * a throwaway LOCAL database as its only set (revealed and released), run the site against it,
- * take `/s/BANKR/back`, fill its four clear corners with the color of its own edge (the box it
- * stands in is the card's one corner: globals.css, .card-corner), and save it as
- * public/collab/bankr-back.webp. Its "One of N Legendary words" counts this set's five: check N
- * against TIER_COUNTS (tests/collab-page.test.tsx says what it must be).
+ * own back renderer, because the game's back needs a player's word (./collabPitches says how to
+ * make one).
  *
  * The page says "NFT", which the messaging guide keeps out of everything a PLAYER reads. This page
  * is for a partner, and the owner asked for the word here ("collab page should mention that the
@@ -54,28 +46,8 @@ import { TierMark } from "@/components/game/TierMark";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { ArrowRight, Bell, Lock, SealCheck, Trophy, XLogo } from "@/components/game/ui/icons";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
+import { illustrationOf, type Pitch } from "./collabPitches";
 import { WordSearch } from "./WordSearch";
-
-/** The illustration: a made-up set in a real company's colors. See the note at the top of this file. */
-export const MOCK = {
-  partner: "Bankr",
-  set: "The Bankr Set",
-  /** Its two colors, as its site shows them and as its brand guide writes them: Purple and Orange. */
-  a: "#7c3aed",
-  b: "#ff5f39",
-  /** Its supplied Symbol ("Full Color, on light"), only scaled, on no ground: what a partner supplies. */
-  stamp: "/collab/bankr-symbol.png",
-  back: "/collab/bankr-back.webp",
-  /**
-   * BANKR is a word of the dictionary: the card on this page is that word's. The last is the owner's
-   * ("SMILE should be YIELD"): it is a WORD of the game here, drawn in tiles, never copy about what
-   * a word earns (tests/copy-rules.test.ts allows it in this file for that reason).
-   */
-  words: ["BANKR", "AGENT", "SWAPS", "COINS", "YIELD"],
-} as const;
-
-/** Beside the cards, in these words. */
-export const ILLUSTRATION = `Illustration only. ${MOCK.partner} is not a partner and has not endorsed this card. Its name and logo are its own.`;
 
 /** What the owner decides (starl3xx, 2026-11-28), as he gave it. */
 export const TERMS = {
@@ -95,10 +67,8 @@ export const TERMS = {
   ],
 } as const;
 
-const LOOK: CollabLook = { setId: 0, partner: MOCK.partner, url: null, a: MOCK.a, b: MOCK.b, stamp: MOCK.stamp, mark: "0-0" };
-/** The frame's ink and the second color, as the card works them out from the two (lib/collabLook). */
-const INKS = collabCardLook(LOOK);
-const HERO = MOCK.words[0];
+/** A pitch's look, as the game's card takes one (the console's preview builds the same by hand). */
+const lookOf = (pitch: Pitch): CollabLook => ({ setId: 0, partner: pitch.partner, url: null, a: pitch.a, b: pitch.b, stamp: pitch.stamp, mark: "0-0" });
 const RAISED = [true, true, true, true, true];
 const LOWER = [false, false, false, false, false];
 const CONTACT = `Message @${X_HANDLE} on X`;
@@ -132,25 +102,26 @@ function Side({ children, says }: { children: ReactNode; says: string }) {
  * The card, both sides, with the label that says it is an illustration. The front is alive (the
  * game's own drawing); the back is its picture (see the note at the top of this file).
  */
-function MockCard() {
+function MockCard({ pitch, look }: { pitch: Pitch; look: CollabLook }) {
+  const hero = pitch.words[0];
   return (
     <figure className="m-0 flex flex-col gap-6">
       {/* first, so nobody meets the card before the label */}
-      <figcaption className="rounded-xl border-2 border-ink bg-gold px-4 py-2.5 text-sm font-medium text-ink shadow-[2px_2px_0_#1b1714]">{ILLUSTRATION}</figcaption>
+      <figcaption className="rounded-xl border-2 border-ink bg-gold px-4 py-2.5 text-sm font-medium text-ink shadow-[2px_2px_0_#1b1714]">{illustrationOf(pitch)}</figcaption>
       <Side says="The front: your colors on the frame and the tiles, and your mark in a seal.">
-        <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${HERO} on a stage, in ${MOCK.partner}’s colors, with ${MOCK.partner}’s logo in its seal.`}>
-          <SceneFrame scene="stage" word={HERO} upper={RAISED} tier={COLLAB_TIER} collab={LOOK} watch />
+        <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} on a stage, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}>
+          <SceneFrame scene="stage" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />
         </div>
       </Side>
       <Side says="The back: your name on every card of the set, in the same two colors.">
         {/* eslint-disable-next-line @next/next/no-img-element -- one still picture from the game's own renderer, already sized */}
         <img
-          src={MOCK.back}
+          src={pitch.back}
           width={1200}
           height={675}
           loading="lazy"
           className="block h-auto w-full"
-          alt={`Illustration only, not a real set. The back of the same card. It reads: ${COLLAB_TIER}. One of one. ${MOCK.partner}, 1 of ${COLLAB_WORDS}. Set: ${MOCK.set}.`}
+          alt={`Illustration only, not a real set. The back of the same card. It reads: ${COLLAB_TIER}. One of one. ${pitch.partner}, 1 of ${COLLAB_WORDS}. Set: ${pitch.set}.`}
         />
       </Side>
     </figure>
@@ -191,10 +162,14 @@ const MOMENTS: readonly { title: string; icon: ReactNode; body: string }[] = [
   },
 ];
 
-export function CollabPage() {
+export function CollabPage({ pitch }: { pitch: Pitch }) {
   const practice = !isRealEconomy();
   const testnet = isChainBacked() && NETWORK.isTestnet;
-  const own = tierWith(HERO, NO_COLLAB);
+  const look = lookOf(pitch);
+  // the frame's ink and the second color, as the card works them out from the two (lib/collabLook)
+  const inks = collabCardLook(look);
+  const hero = pitch.words[0];
+  const own = tierWith(hero, NO_COLLAB);
 
   return (
     <div className="overflow-x-clip">
@@ -250,7 +225,7 @@ export function CollabPage() {
             </p>
           )}
         </div>
-        <MockCard />
+        <MockCard pitch={pitch} look={look} />
       </section>
 
       {/* The facts, derived: the dictionary, a set's size, one owner, the first day */}
@@ -276,7 +251,7 @@ export function CollabPage() {
       <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <SectionHead kicker="What you get" title="Your look, on five cards." />
         <div className="mt-12 grid gap-6 md:grid-cols-3">
-          <Feature title="Your colors on every card." visual={<TileWord word={MOCK.words[1]} upper={[true, false, true, false, false]} detail="full" size={42} tier={COLLAB_TIER} look={LOOK} />}>
+          <Feature title="Your colors on every card." visual={<TileWord word={pitch.words[1]} upper={[true, false, true, false, false]} detail="full" size={42} tier={COLLAB_TIER} look={look} />}>
             The frame and the tiles of all {spelled(COLLAB_WORDS)} cards take your two colors, on the front and on the back. The game tunes each
             color until the letters read on it.
           </Feature>
@@ -284,9 +259,9 @@ export function CollabPage() {
             title="Your mark, in a seal."
             visual={
               // the card's own seal (lib/cardArt/collabSeal), at the size a reader can study it
-              <span className="grid h-[124px] w-[124px] place-items-center bg-contain" style={{ backgroundImage: `url("${collabSealUri(INKS.ink, INKS.accent)}")` }}>
+              <span className="grid h-[124px] w-[124px] place-items-center bg-contain" style={{ backgroundImage: `url("${collabSealUri(inks.ink, inks.accent)}")` }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- the partner's picture, only ever scaled */}
-                <img src={MOCK.stamp} alt={`Illustration only: ${MOCK.partner}’s logo in a set’s seal.`} className="object-contain" style={{ width: `${SEAL_AT.mark * 100}%`, height: `${SEAL_AT.mark * 100}%` }} />
+                <img src={pitch.stamp} alt={`Illustration only: ${pitch.partner}’s logo in a set’s seal.`} className="object-contain" style={{ width: `${SEAL_AT.mark * 100}%`, height: `${SEAL_AT.mark * 100}%` }} />
               </span>
             }
           >
@@ -302,7 +277,7 @@ export function CollabPage() {
               </div>
             }
           >
-            A collab word is {COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its rarity. {HERO} is
+            A collab word is {COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its rarity. {hero} is
             a {own} word on its own.
           </Feature>
         </div>
@@ -337,10 +312,10 @@ export function CollabPage() {
         <div className="mt-12 grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
           <div className="cel flex flex-col rounded-2xl bg-paper p-6">
             <h3 className="font-display text-xl font-extrabold">The illustration’s {spelled(COLLAB_WORDS)}</h3>
-            <ul className="mt-5 flex flex-col gap-3" aria-label={`Illustration only: ${MOCK.words.join(", ")}`}>
-              {MOCK.words.map((w) => (
+            <ul className="mt-5 flex flex-col gap-3" aria-label={`Illustration only: ${pitch.words.join(", ")}`}>
+              {pitch.words.map((w) => (
                 <li key={w} className="flex">
-                  <TileWord word={w} upper={LOWER} detail="tile" size={44} tier={COLLAB_TIER} look={LOOK} still />
+                  <TileWord word={w} upper={LOWER} detail="tile" size={44} tier={COLLAB_TIER} look={look} still />
                 </li>
               ))}
             </ul>

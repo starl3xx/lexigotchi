@@ -4299,6 +4299,18 @@ setter. All small, riding existing suite patterns.
       - The rarity is said as the game has it (`tierWith`): Legendary from the reveal, and a word
         that is rarer on its own (a Mythic) keeps its rarity and pays its own claim fee.
       - The figure "$0" for a founding set.
+    - **A page a company** (starl3xx, 2026-11-28, once the first page was live: "can you make the
+      bankr collab page lexigotchi.fun/collab/bankr? we'll make ones for Clanker and Base as
+      well... they help w/the pitch"). The page takes its company as an input, and the companies
+      are the entries of one registry, `components/landing/collabPitches.ts`: now the ONE file in
+      `src/` that names a company, with each entry's own notes and the steps to add one (its
+      brand guide first). `/collab/{slug}` is a page for each entry and not found for anything
+      else. A company is shown its own card and no other's. **`/collab` goes to the first
+      entry's page** as a passing redirect (mine), so a link sent before the move still opens:
+      what the bare address shows is the owner's to decide again once there is more than one.
+      A page gives no canonical address, because the address names the company and the page's
+      own tags never do. Clanker and Base are not made here: each needs its own brand guide
+      read, its mark as supplied, and its back drawn.
     - **Not built:** a link from the landing page or the game, a form, and a way to try one's
       own colors (the console's preview already does that for the owner).
     - **Proof.** `tests/collab-page.test.tsx`. **Seen** in a real browser at 1,280 and
