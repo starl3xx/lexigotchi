@@ -206,7 +206,7 @@ const VOCAB_ALLOW: readonly { where: string; term: string; reason: string }[] = 
     reason: "the collab agreement's own clause, in the owner's words (decisions.md, \"The collab pitch page\"): \"Neither side markets the words' earnings as an investment\". It forbids the very thing this list forbids",
   },
   {
-    where: "src/components/landing/CollabPage.tsx",
+    where: "src/components/landing/collabPitches.ts",
     term: "yield",
     reason: "YIELD is one of the illustration set's five WORDS, the owner's choice (\"SMILE should be YIELD\"): a word of the dictionary, drawn in tiles. It is not copy about what a word earns, which stays \"earns $WORD every day\"",
   },
