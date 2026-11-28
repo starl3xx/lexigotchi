@@ -3367,10 +3367,10 @@ setter. All small, riding existing suite patterns.
         front picture, the back picture, and a real video all show it.
     - **All four parts he chose are built** (the video, the backs, the front's light, the
       stock), with the emblem made standard on the way.
-    - **Still open, and unchanged until he answers:** the round glare under the pointer (12F), a
-      light on the back drawn in its lines (13E: today a back has no light at all), Mythic's
-      rainbow (13F), and whether matte reaches the letters' finishes, the Holographic stage, and
-      the plastic case (part 16).
+    - **Answered since (#65):** the round glare under the pointer is gone and the pointer moves
+      the band (12F); a back has no light of its own (13E); Mythic's spectrum is printed (13F);
+      the letters' finishes, the Holographic stage, and the plastic case keep what they have
+      (part 16).
 
 59. **A face change slides in, in the face picker** (starl3xx, 2026-11-27, with a picture of the
     picker: "when switching faces, the faces should have a nice swipe animation/transition rather
@@ -3605,6 +3605,361 @@ setter. All small, riding existing suite patterns.
       practice game has no collab looks, so the tiles there are in their own rarity colors.
       **Not seen:** the chain game's Today with a wallet, a real notice tapped on a phone, an
       email in a mail client.
+
+63. **Care is sleep: a word falls asleep, and the player wakes it. There is no snack.** (starl3xx,
+    2026-11-27, on a page of ways to make feeding a moment: "what if instead of *feeding* them, we
+    need to *wake* them? they get sleepy and then asleep - then we don't need an image or anything
+    to *give* them?"; "works for the earning too... they can't earn if they're asleep, and they
+    earn less when they're sleepy"; "I suppose the icon for it could be an alarm clock"; then
+    "Build it / 27B, 28A, 29A, 30A, 31B".) Until now a staked word got peckish, then hungry, and
+    the player fed it a snack. The letters were never drawn that way: a peckish letter is
+    heavy-lidded and sighs, and a hungry one sleeps, with z's rising from it. Only the words said
+    food, and the one thing drawn for it, a cookie on the letter's face, was the look he had turned
+    down ("the static cookie/circle thing").
+    - **This is the words. No rule changes:** a day to sleepy, three days to asleep, half and
+      nothing, $0.02, the first each day free, all of it burned.
+      | Was | Is |
+      |---|---|
+      | fed, full | awake ("Wide awake"; "Awake again" just after) |
+      | peckish | sleepy: still in the jackpot, half its earnings |
+      | hungry | asleep: out of the jackpot, earns nothing |
+      | feed, Feed all | wake, Wake all |
+      | snack | nothing named |
+      | staked and fed | staked and awake |
+      | Keep them fed | Wake them every day |
+      | "Your letters get hungry. Feed your words." | "Your letters nod off. Wake your words." |
+    - **28A, nothing is named.** "Waking a word costs $0.02 in $WORD. The first word you wake each
+      day is free. What you pay is burned." The other choice was a name that is not a thing ("a
+      wake-up call"). So "wake" is never a noun ("a free wake" reads as a vigil), and a sentence
+      that needed "a snack" now says what happens.
+    - **29A, the snack an ascension try burned:** "A try also burns $0.02 in $WORD." It has nothing
+      to do with sleep, and it is never free.
+    - **30A, three phrases:** the jackpot's rule phrase is "staked and awake"; the pet line is "Your
+      letters nod off. Wake your words."; the step is "Wake them every day". Mine, held as a rule:
+      never "keep them awake", which reads as the opposite of care.
+    - **The marks and the lines** (my drafts, shown to him in a playable frame before "Build it"):
+      the first mark is "Awake" ("Wide awake", "Awake again", "Sleepy, day 1", "Asleep, day 3"),
+      then "Out while asleep", "Half while sleepy", "Nothing while asleep".
+    - **The icon is an alarm clock** (his), on every Wake button and the first mark, from the icon
+      set the game has. The cookie is gone from the buttons, the marks, and the letters' faces: a
+      woken word still rocks for a moment, with smiling eyes and nothing on its face, until the
+      new act replaces that.
+    - **Reminder titles, which reach testers' phones** (mine, each made from his words and under
+      the 32-character limit): "Your words are getting sleepy", "Time to wake your words",
+      "Someone’s getting sleepy", "Your words are nodding off". The reminder's name in the profile
+      is "A word is about to fall asleep".
+    - **The code and the contracts keep their names,** as the code says "scene" for a face
+      (#54): `feed`, `feedAll`, `snack`, `hunger()`, the states "fed" / "peckish" / "hungry", the
+      mark key `fed`, the reminder kind `hunger`, `Staking.feed`, `feedWithSnack`. Base Sepolia's
+      contracts cannot be renamed, and a rename of the code is its own change.
+    - **Held by a test:** `tests/copy-rules.test.ts` bans feed, fed, snack, hungry, hunger, and
+      peckish in every string a player reads and in the player docs. The operator console keeps
+      the contracts' words; what it posts (the Broadcast tab) does not.
+    - **Where the words were:** 16 pages of the player docs (the care page is "Staking and waking",
+      and three of its anchors moved: `#sleep`, `#waking`, and the profile's
+      `#caretakers-wake-words-from-any-of-your-wallets`), the game's screens and sheets, the cheat
+      sheet, the intro and the landing page, the reminders (push, email, Telegram, the weekly
+      email), the Telegram bot's answers, the messaging guide, and two docs pictures (the moods
+      picture is three rows now: its "Eating" row is gone).
+    - **After this:** the act is #64. Still to come is 31B, the sad brow on the sleepy and asleep
+      faces, which I said I would show him both ways before the letters change.
+    - **Today's card look (#61) stays.** A sleeping word's card fades toward paper. Its story in
+      the docs is now a card that fades while its word sleeps.
+
+64. **Waking a word is an act: a wake, a stretch, and a bow.** (starl3xx, 2026-11-27, of three
+    playable ways to make the daily care a moment: "okay we're onto something here, because I
+    like A the most by far"; then, with the words settled as sleep (#63), "Build it". A was the
+    one with no prop: nothing is given to the word, so nothing is drawn but the letters.) Until
+    now a woken word rocked from side to side for 1.8 seconds, on Today's stage or in the opened
+    word only, and a card anywhere else got its ink back and nothing more.
+    - **The letters are vaudeville players, and a word already stands hand in hand.** So a woken
+      word does what a cast does at the end of a show: the wake passes along the word, a letter
+      every 85 ms, each rising onto its toes with smiling eyes as the card's ink comes back; then
+      the word raises its joined hands, and bows, eyes shut. About 2.5 seconds, against 1.8.
+    - **Four beats, because a wake is not instant** (the wallet asks, then the chain takes 2 to 20
+      seconds), and **nothing looks awake before the chain says so:** the tap (one sleeper half
+      opens its eyes); the wait (the letters do the waiting: about once a second another one
+      peeks and dozes again, never two in step, and no spinner goes on the card); it lands (the
+      act); it does not (the letters settle back as they were, and the action's own line says
+      what happened).
+    - **A card HOLDS the look it had while its wake is on its way,** whatever the words list says
+      by then. The chain's read can show the word awake a moment before the card is told the
+      wake landed, and a word that woke early would have nothing left to act.
+    - **One, two, or all, on every screen.** The card in focus (Today's stage, an opened word)
+      plays the whole act. A small card is a still picture, so its part is small: it keeps its
+      look until its turn, then shows its word awake and its letters hop once, one card after
+      another, 95 ms apart (the Bag's cards; Today's word chips, which have no card, hop their
+      tiles). A card that is not on the screen when the wake lands simply shows its word awake.
+    - **The wake outlives the screen it was started on,** as a piece of mail does: the wake in
+      hand (`components/game/wake/wakeRun`) is outside any screen, so the player can turn to
+      another word, close the opened word, or scroll the Bag. Today holds the woken word on
+      stage from the tap until its bow ends, then the next sleepy word steps up.
+    - **The hardest part was that a screen was never told how a wake ended.** The store's `feed`
+      and `feedAll` answered nothing, and Today only stopped waiting after 30 seconds. They now
+      answer `landed`, `pending` (sent, not seen yet), or `none` (nothing was sent). Every Wake
+      button goes through `useWake`, never the store's `feed` on its own.
+    - **The rules are one pure file with tests** (`wake/wakeFlow.ts`, `tests/wake-flow.test.ts`),
+      as the mail's are: the order and the times of the act, what a card holds, which letter
+      stirs, and each small card's turn.
+    - **No tile is scaled.** A rise and a dip are moments on the box around a letter, taken up
+      by its legs, in the hover's own way (globals.css, `.wk-rise`, `.wk-bow`; the bow shuts the
+      eyes with the rig's own blink). The raised hands are a second drawing of the arms, swapped
+      in for a moment as a blink swaps the eye (`armsUp`; `tileShapes`, `CLASP_UP`). A small
+      card's hop is the `translate` property on the tile, never a `transform`: a letter's stance
+      on curved ground is the transform of the box around it, and it stays through the hop.
+    - **In the rig:** the state `glad` (smiling eyes, a breath) replaced `eating`, with its
+      rocking loop, its timer (`useEatingFlash`), and Today's 1.8 s hold. The card's front takes
+      a state, a moment's class, and the arm pose for each letter, as a plain word row already
+      took a state.
+    - **Less is asked for, less is given.** Under reduced motion the letters still wake one by
+      one (a change of picture), and nothing rises, lifts, bows, or hops. A tap on the card in
+      focus ends the act at once. No short version: a player wakes words once or twice a day,
+      and "Wake all" is one moment however many words it wakes.
+    - **No sound** (his 27B). No hook was built for one.
+    - **Seen:** the practice game in Chromium at 390 and 1,280 px and in WebKit at 390 px: one
+      word on Today, Wake all, an opened word, and the Bag. **Not seen:** a real chain wait in
+      the game (the practice game wakes at once, so the wait is covered by the rules' tests and
+      by the proposal page), a real phone, a wallet, a mini-app host. **Not measured:** its cost
+      in WebKit under load. It adds no loop: every part is a moment.
+65. **The cards' open questions, answered. No glare: the pointer moves the band.** (starl3xx,
+    2026-11-27, of the open choices carried from the Matte Cards page onto the design audit's
+    "what is left" page: "these are all good".) The list showed my picks marked, and two pairs on
+    it exclude each other (16A against 16B, 16D against 16E), so "all good" is the marked picks
+    and my reading of 17A. Only one of them changes the game.
+    - **10A: the rule's four sentences stand, as the page words them** (#58). (1) A card is
+      paper and ink: nothing on a card is metal, glass, or a gem, and a rarity is an ink and a
+      pattern, never a material. (2) Light is drawn in lines, and it is quiet: a band of fine
+      ruled lines, or the card's own lines in a lighter ink; never a soft white wash over the
+      card, and never a line over a letter. (3) No hot spot, no glitter, no moving rainbow: a
+      reflection is broad and quiet, and has no bright centre. (4) The same in every place: the
+      game, the video, and every picture the server draws. **They are about CARDS.** A letter
+      is not a card (16B and 16C below), and nor is the case (16D).
+    - **12F: no glare under the pointer. The pointer moves the band.** A round white light
+      followed a mouse across the front. It was a hot spot, it was a soft wash, and it lay over
+      the letters: three breaks of the rule. It is gone. While a mouse is over the card in
+      focus, the band of ruled lines stands under the pointer, and no timed pass plays. When
+      the pointer leaves, the band slides off the nearer side and the passes come back. A phone
+      has no pointer: there the band passes by itself, as before. The card still leans.
+      - **How it is built.** The band is the front's (it lies under the letters), so the card
+        finds it and writes two transforms straight to its two elements, at most once a frame,
+        with no transition while it follows: the window one way and the lines the other by the
+        same length, so the lines stand still on the card (`cards/useCardLight`). It eases
+        only as the pointer arrives and as it leaves. A pass in flight ends when the pointer
+        arrives, and the band goes on from where the pass had carried it.
+      - **It always comes to the pointer from where it is** (Bugbot on #335, two findings): a
+        pointer back within the slide off takes the band from part way across, never from off
+        the card first; and the first move on a card that was lit under a still pointer (turned
+        back to its front: no "enter" is told) is its arrival, eased. Both checked with a real
+        pointer in both engines, frame by frame.
+      - **What it cost at first, and why it costs nothing now.** Measured in WebKit on an
+        opened word's card, with the pointer moving all the time: the lean alone 24% of a
+        processor core; with the band following, 53%. The lines were a vector picture, and
+        the browser drew them again on every frame their layer moved. Two changes took it to
+        25%, which I cannot tell from no band at all: under a pointer the two elements are
+        layers of their own, and the card in focus keeps its lines as a BITMAP, made once at
+        the exact size the card is shown at (`scenes/useLinesBitmap`). Either change alone
+        left it at 44% or 52%. Chromium was indifferent throughout (about two points).
+      - **The lines are plain strokes now, never a pattern.** WebKit draws a turned
+        `<pattern>` upright when it draws a picture into a bitmap: the lines lost their lean
+        and their spacing went uneven. I saw it only because I compared the bitmap with the
+        vector picture before trusting it. The drawing is now one path of strokes that stand
+        exactly where the pattern's lines stood (`lib/cardArt/light`, `lightStrokes`). Bitmap
+        and vector were compared in both engines at three screen settings, in all three inks.
+      - **One thing this changes that he has not seen.** In WebKit a Mythic card's rainbow
+        lines were soft as a vector picture (the browser blurs a masked picture there). As a
+        bitmap they are as fine as the other inks' lines, as Chromium always drew them.
+    - **13E and 13F: a back has no light of its own, and Mythic's spectrum is printed and never
+      moves.** Both were built that way on my reading (#58, part 2). They are his answers now.
+      Nothing on a back moves.
+    - **16B: the letters keep their rarity finishes for now.** He decides after living with
+      matte cards. **16C: the Holographic stage stays foil:** it is earned, rare, and on the
+      letter. **16D: the plastic case keeps its shine.** None of the three breaks the rule,
+      because the rule is about cards.
+    - **17A: the "standard" emblem is the emblem with no ring** (#58, as built).
+    - **Seen:** a real pointer on an opened word's card, in Chromium and in WebKit, on a face
+      with colour, on the dark stock face, and on the pale one. **Not seen:** a Mythic card in
+      the game (the practice game has none: its lines were compared as pictures), a collab
+      card, Safari on a real Mac, a trackpad, and a pen.
+66. **The design language: three kinds of thing, and one test.** (starl3xx, 2026-11-27, of the
+    design audit's "what is left" page: "1A is g2g", "2C and 2D are g2g", "3C and 3G are g2g...
+    implement and update the artifact".) He gave the first two rules himself (#48: what is on a
+    letter is flat and colourful, and what is around a letter is drawn like the cards). The
+    audit proposed the third, for everything that is neither, and he adopted the three together.
+    - **A letter** is a character: the tile, its face, arms, legs, and what it wears (its
+      gilding and its rarity's finish). Flat and colourful, with an even ink outline. It moves
+      all the time, and it never changes size. Its type is Söhne, always.
+    - **A card, and what is around a letter,** is an object: the card, its face, frame, ribbon,
+      and back, and every effect that is not the letter (shadow, rays, confetti, halo, rack,
+      table). Neo-Victorian engraving illustration: ruled linework in ink, on paper. It moves
+      in moments, then rests. The serif says what is true about the word; the word is Söhne.
+    - **The interface** is the desk the cards lie on, and the labels and controls beside them.
+      Paper and ink: flat, quiet, ruled where it needs a line, with no engraving of its own to
+      compete with a card. Colour there means something (grow, chance, spend, here). It moves
+      only when touched, or when something arrives. Söhne for names and controls, the serif
+      for figures and facts, and status is never bold.
+    - **The test for any element is one question: is it on the letter?** If yes, it is flat and
+      colourful. If it is around the letter, it is engraved. If it is neither, it is
+      interface, and it stays quiet.
+    - **Two phrases of the page's wording are NOT adopted,** because each is its own open
+      choice: a colour that names a room (4C), and one settling time for the interface, "a
+      fifth of a second" (7B).
+    - **It is built in parts, a pull request each.** Part 1 is here. The engraved marks (2C),
+      the serif for figures (3C), and the weights, the grey, the 12 px floor, and the capitals
+      (3G) follow, each with its own entry below.
+    - **Part 1, a box is flat (2D).** Ten places in the interface were a soft fade from the
+      card's colour to a tint: Today's three pots, the Jackpot and the bounty cards, the Mint
+      pack, Your $WORD, the earnings sheet, the $WORD and the Let's Have A Word! pages, an
+      opened word's Ascend box, and the pre-launch card. Each is one flat colour now: the hue
+      of what the box is about, thinned into the card's own colour (`wash` in
+      tailwind.config.ts; a `<Card tint>`). Gold and teal are 15% of the hue, candy 12%.
+      - **Why gold is 15% and no more.** I drew three strengths and liked 20% best. But the
+        pots' big gold amounts stand on the tint, and their colour (`gold.deep`) is for large
+        text only, at 3 : 1. On gold at 20% it is 2.91 : 1; at 15% it is 3.01. The Jackpot
+        card's amount stood on gold at 20% before, so that one got better.
+      - **The tints are solid colours,** so nothing shows through them, and a tint takes the
+        place of the card's colour (two background colours on one element are settled by the
+        stylesheet's order, not by which is written last).
+      - `tests/flat-tints.test.ts` holds it: no fade class in player-facing code, each tint
+        is its hue at its share, and what stands on a tint still reads.
+      - **Seen:** every one of the ten in the practice game at 1,280 and 390 px, but for the
+        pre-launch card (that screen does not show in the practice game). **Not changed:**
+        the washes inside drawings (a card's ribbon, the plastic case, the letters' own
+        finishes) are not interface boxes.
+    - **Part 2, the star, the crown, and the twinkle are the game's own (2C).** The bought
+      set's star, crown, and sparkle were solid shapes with no ink line, from somewhere else.
+      The game draws its own now (`lib/engravedMark`, `components/game/EngravedMark`): an even
+      ink outline, one flat gold fill (the letters' own gold), and ruled lines for shade on the
+      side turned from the light. The twinkle is the four-point star the letters already wear
+      when gilded and throw as confetti.
+      - **What each means has not changed:** the star is ascension, the crown is a raised
+        letter, the twinkle is "new".
+      - **Where they stand:** a word's stage beside its name (the Bag, an opened word, the
+        Market's rows), the ascend sheet's ladder (a stage not yet reached is the outline
+        alone) and its result, "Ascend" in an opened word, "Fully raised" and "RAISED!", the
+        roll step in Today's next steps, the recent jackpot words, "Claim" on Spell, and
+        "Coming soon" before launch.
+      - **A line is never finer than a pixel on the screen.** So the shade lines show only
+        from 20 px, and the twinkle's four rays only from 28. Under that a mark is its outline
+        and its fill. The page showed the twinkle at 52 px only; in the game most are 12 to 16
+        px. I drew every size from 11 to 48 beside the bought ones before building, and made
+        the shapes fatter than first drawn, because at 12 px the outline was most of the mark.
+      - **The jackpot's burst is gone, and nothing took its place.** It was a bought confetti
+        icon that popped above "JACKPOT!". The winner's card is right under those words with
+        its letters cheering, and their confetti is already engraved: that is the
+        celebration. (The page said "falling behind the card". The letters throw it in front
+        of the card's face, inside the card, which is where it already was.)
+      - **Left as they are, each for a reason:** the bought sparkle where it means Mint (the
+        rail, the phone's tab, the quick grid, the "Mint" buttons, the "get letters" step, the
+        cheat sheet's first step), because Mint's own icon and whether a button has an icon at
+        all are the audit's parts 5 and 6, not answered yet; and the confetti and sparkle
+        round the trophy in the "Wake them every day" step picture (the intro and the landing
+        page), because that picture waits for his choice (5F or 5G). The operator console
+        keeps its own icons.
+      - **My reading, to say plainly:** the choice said "wherever they are decoration". I
+        replaced EVERY star and crown, the ones that are signs too (the ladder, the stage
+        beside a name), because two drawings of one star in one sheet read as a mistake. The
+        sparkle I replaced only where it was decoration.
+      - `tests/engraved-marks.test.tsx` holds the drawings (closed, inside their box, shade
+        lines inside the outline), the sizes, and the list of files that may still draw the
+        bought sparkle and confetti. The game's icon set no longer exports a star or a crown.
+      - **Seen** in the practice game: the Bag, an opened word, the ascend sheet with a hit,
+        a raised letter, and the recent jackpot words. **Not seen:** the pre-launch chip, the
+        "Claim" button's twinkle (no word was ready to claim), and the roll step's crown (none
+        was offered); all three are the same drawing at sizes I did see on the sheet.
+    - **Part 3, figures and facts are in the card's serif, and status is never bold (3C).**
+      "Status should never be bold" was his own rule from the audit's brief, and the game broke
+      it: a status mark's value was Söhne at 800, heavier than the mark's own name. The audit
+      asked which face the value takes (3A Söhne, 3B the serif). **He did not say 3A or 3B.**
+      He approved 3C, whose own list names "a status value" as the serif's, so I built 3B. The
+      face is one rule (`.tm-val` in globals.css), so 3A is a one-line change if he prefers it.
+      - **The serif has two voices in the interface, and no more** (globals.css). `.fig` is a
+        FIGURE that stands as a value: a pot, a balance, a price, a count, a rank. Bold, as the
+        card's back sets its number. `.fact` is a FACT in words, or a quiet value in a ledger:
+        a status, a card's number in a list, "One of 312 Legendary words". Regular.
+      - **Where it went:** the status values; Today's pots; the balance in the header and in
+        Your $WORD; the earnings sheet; the Jackpot's pot and the bounty's pool; every price
+        in the Market (just sold, the words, the letters' shelf and their sellers, the sell
+        desk, the price ideas, the sold list) and in the Shop; the $WORD page's stats and its
+        ledgers; the Let's Have A Word! page's figures; the swap's quote; the leaderboard's
+        ranks and counts; the letter odds; the ascend sheet's odds; a card's number beside a
+        word; and the value side of the two fact lists (under an opened card, and in the word
+        view).
+      - **Never in the serif: a word or a letter of the game, a name, a button, a tab, a chip,
+        a heading, or a sentence.** So the class goes on the figure itself, never on a slot
+        that several things share. Three places showed why: the Let's Have A Word! page shows
+        last round's WORD where it shows the pot's figure; the $WORD page's ledger has one
+        name among its numbers; and the fact lists hold a player's name, a set's name, and the
+        bounty's theme. **The bounty's theme stays Söhne everywhere**, because a theme can name
+        a letter ("Ends in Y"). In the picture he approved, the theme on Today's bounty pot was
+        in the serif: my restyle caught every heavy line in the tile. It is the one thing I
+        built differently from that picture.
+      - **A number inside a sentence or a button is not changed here.** "Buy for 9.80M" and
+        "Costs about 4.93M to make" stay one face. Their weight is part 4's.
+      - **The figures are narrower than they were**, and the face's own digits are all one
+        width (measured in both engines), so a number that counts up does not shift. The
+        longest pot the test game shows ("776.74M") fits its tile from 360 px up, where it was
+        sized to fit before.
+      - `tests/serif-figures.test.tsx` holds it: the two weights, no weight class beside a
+        serif class, no word, letter, or name inside one, the shared slots listed above, and
+        "status is never bold" on the marks.
+      - **Seen** in the practice game at 1,280 px (Today, the Market, the $WORD page, an
+        opened word, the ascend sheet) and at 320, 390, and 768 px (Today; the ledgers at
+        390). **Not seen:** the leaderboard with rows (the practice game has none), the Shop
+        (it does not show in the practice game), and the swap's quote (it needs a wallet).
+        **Found, and not from this change:** the practice game's phone header runs past a
+        screen under 364 px wide (its extra "skip a day" button); it measures the same with the
+        old type.
+      - **Not built, and still his to answer (8B):** an email's ledger still sets a word and a
+        letter in the serif. An email cannot load Söhne, and no real mail program has shown
+        the result, so that waits for his word.
+    - **Part 4, three weights, one grey, a 12 px floor, and no decorative capitals (3G).** The
+      audit counted 201 bold, 160 extra bold, and 70 bold phrases inside sentences: when
+      everything is heavy, nothing leads. And the two most used greys failed the contrast the
+      palette itself asks of small text (ink at 55%, 3.76 : 1, used 86 times; at 60%, 4.38 :
+      1, used 172 times; small text needs 4.5).
+      - **Three weights.** Söhne is regular (400) for reading, medium (500) for labels and for
+        emphasis inside a sentence, and extra bold (800) for headings and buttons only. No
+        other weight is asked for anywhere in the interface. A phrase marked strong in running
+        text is medium (it was the browser's "bolder").
+      - **What counts as a heading or a button** (my reading, written into the sweep): a
+        heading tag, or a line that is a title by its role (a card's title, an item's name, a
+        result like "RAISED!"); and a button that is drawn as one (a cel, or a press that is
+        not a round chip). **Labels:** a row of the rail, a tab, a filter chip, a pill, a quiet
+        text button, a link, and a toast are medium.
+      - **A word's or a player's name inside a sentence carries no weight at all.** "MOTEL
+        isn't staked." A word is already in capitals. (A single letter in a sentence keeps its
+        emphasis: "Roll the e in MOTEL".)
+      - **One grey.** Secondary text is ink at 70% (6.0 : 1 on the page, and it reads on a
+        card and on every tint). The interface used ten strengths; they are all that one now.
+        Ink at 40% is left for what is NOT text, and a test holds it to that: an icon, a mark
+        not yet earned, a placeholder, a disabled control, a list's bullet. On a dark ground
+        the same rule gives paper at 70%.
+      - **The floor.** Nine places set running text at 10 or 11 px (the small print in the
+        profile and the wallets card, a set's claim fee in the Dictionary, the leaderboard's
+        "linked wallets", and an error's detail). They are 12 px. Chips, tags, compact
+        figures, and the envelope's own lettering may still go under it: a test lists them.
+      - **Capitals.** Five labels on the landing page were set in capitals with wide spacing.
+        They are in plain case. A card's ribbon keeps its small capitals: that is the card's
+        own lettering. The Market's word search still shows what is typed in capitals, as the
+        game writes a word.
+      - **A letter is always Söhne, by its own rule now.** The flat tiles and the letter chips
+        draw a letter as plain text and took their face from whatever stood around them, so a
+        tile inside a figure would have been lettered in the serif. They name their face.
+      - **Also here:** a few figures part 3 had missed, because they were not in lists I
+        searched (the Market's quantity, the swap's amount, the burn shares on the $WORD page,
+        the "+3" on a purchase, and the landing page's four figures).
+      - **How it was done, and how to do it again:** a sweep that reads each class list with
+        the tag that owns it and rewrites it by the rules above (about 370 changes in 74
+        files), then a short list of changes by hand. `tests/type-rules.test.ts` holds all
+        four rules, so a new screen cannot bring the old habits back.
+      - **Not the interface, and not swept:** what is on a letter (the rig, the tiles), a
+        card's own lettering, the server's pictures, and the operator console.
+      - **Seen** in the practice game at 1,280 and 390 px: Today, the Bag, an opened word, the
+        Market, Mint, the Jackpot, the Dictionary, the $WORD page, and the landing page. On
+        screen there are exactly three Söhne weights, two serif weights, and one grey
+        (measured, not only read from the code). The docs' screenshots are made again.
+        **Not seen:** the profile's sheets beyond the docs' picture, the wallets card, the
+        Shop, and a real phone.
 
 ## Pricing & launch economics (decided June 2026)
 

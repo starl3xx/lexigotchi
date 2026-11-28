@@ -807,11 +807,12 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   listed yet (the owner's: `Shop.addItem`, then a `shop_items` row of kind "case"). **Curved ground is one rule:** a
   scene gives its ground's height across the card (`GROUND` in `cardArt/scenes.ts`) and each letter
   is lowered to it and turned to its slope (`wordFootings`); keep a slope under about 12° so hands
-  stay joined. **The card's own light** (`cards/useCardLight`, `.cf-light`/`.sc-glare`/`.sc-lean`) is
+  stay joined. **The card's own light** (`cards/useCardLight`, `.cf-light`/`.sc-lean`) is
   the only motion: a faint band of RULED LINES in moments (decisions.md #58, part 3: see "The cards
   are matte"), and a lean toward a mouse pointer, on the card in
   focus only, never for a hungry word; the lean's transform is written directly with no transition
-  while it follows (a transition restarted each frame cost a third of a core). Keep such effects
+  while it follows (a transition restarted each frame cost a third of a core). **There is no glare
+  under the pointer: the pointer moves the band** (decisions.md #65; see "The cards are matte"). Keep such effects
   faint (the owner: "much more subtle/transparent"). The Today stage walks the player's words with
   ← and → (and swipe and arrow keys; `stageLineup`, staked neediest first, then unstaked), with the
   next three as cards and a My Bag tile. **A hungry word's card: the ink runs low** (decisions.md #61; `toneOf`,
@@ -865,7 +866,19 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   hold it). Its ink is the rarity's (`LIGHT_INK`: white, warm for Legendary, for Mythic a
   spectrum printed across the card). Measured against the old white band, made to pass again and
   again: a few points of a core more while it passes, in both engines, and under one point on
-  average. **The stock is in EVERY place a card is drawn** (starl3xx, 2026-11-27: "crosshatch isn't in the
+  average. **The pointer moves the band, and there is no glare** (decisions.md #65; starl3xx,
+  2026-11-27, of 12F and the other open choices: "these are all good"): while a mouse is over the
+  card in focus the band stands under it and no timed pass plays; a phone has no pointer, so the
+  band passes by itself. Never lay a round or soft white light on a card again. The card finds
+  the front's band and writes two transforms to it, once a frame, with no transition while it
+  follows (`useCardLight`). **Two things make that free, and both are needed** (WebKit, pointer
+  moving all the time: 53% of a core without them, 25% with, and 25% with no band at all): under
+  a pointer the two elements are layers of their own, and the card in focus keeps its lines as a
+  BITMAP made once at the exact size shown (`scenes/useLinesBitmap`; a vector picture is drawn
+  again on every frame its layer moves). **The lines are plain strokes, never a `<pattern>`**
+  (`lightStrokes`): WebKit draws a turned pattern upright when a picture is drawn into a bitmap.
+  **Anything else that is drawn into a canvas or a bitmap must be compared with its vector
+  picture in WebKit first.** **The stock is in EVERY place a card is drawn** (starl3xx, 2026-11-27: "crosshatch isn't in the
   share cards images/videos, either... make sure those are all updated with the latest changes"):
   `lib/cardArt/stock` is its one source. The game's styles hold its tile (`weaveTile`: a test compares
   them character for character, so change the weave in the module and copy the tile into the two
@@ -880,8 +893,17 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   (enlarged three times) at its true size, a third of a pixel at 7%, and he said "i can't see the
   weave on any cards". Each direction is a dark hairline with a light one beside it, so both
   directions show on dark art and on pale paper. **When he approves something from an enlarged
-  swatch, show it at real size too before building, and compare the build with what it replaces.** All four parts he chose are built. Still his to
-  answer: the glare under the pointer, the letters' finishes, the Holographic stage, the case.
+  swatch, show it at real size too before building, and compare the build with what it replaces.** All four parts he chose are built, and
+  the open choices are answered (decisions.md #65). **The rule is four sentences, and it is about
+  CARDS:** (1) a card is paper and ink: nothing on it is metal, glass, or a gem, and a rarity is
+  an ink and a pattern, never a material; (2) light is drawn in lines, and it is quiet: a band of
+  fine ruled lines, or the card's own lines in a lighter ink, never a soft white wash over the
+  card, and never a line over a letter; (3) no hot spot, no glitter, no moving rainbow; (4) the
+  same in the game, the video, and every picture the server draws. **Three things are NOT cards
+  and keep what they have:** the letters keep their rarity finishes for now (he decides after
+  living with matte cards), the Holographic stage stays foil (earned, rare, and on the letter),
+  and the plastic case keeps its shine. A back has no light of its own, Mythic's spectrum is
+  printed and never moves, and the "standard" emblem is the emblem with no ring.
   `tests/matte-cards.test.ts` holds what is built.
 - **Rarity finishes** (decisions.md #23): tiers are Common, Uncommon, Rare, **Legendary** (was Epic),
   **Mythic** (was Legendary); `MYTHICS` replaced `LEGENDARIES`. Each tier above Common wears a
@@ -971,6 +993,8 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   `StatusMarks.tsx`): **Fed, Jackpot, Earns**, always in that order, each in the colour of its meaning.
   In full on the Today placard and the word's sheet; as three icons beside the name in the Bag
   (`compact`). Add a status fact as a mark's wording, never as a new badge or a sentence on the art.
+  **Status is never bold** (the owner's rule; decisions.md #66, part 3): a mark's value is a fact,
+  in the card's serif at regular weight (`.tm-val`), and the mark's own name is Söhne, medium.
   **The Today stage is a clean card and a placard under it** (`.tt`, `.tt-plate`): the marks, the one
   thing to do, the earnings line, and a pager with the arrows. **The placard never names the word**
   (starl3xx: "seeing JAZZY immediately underneath the card is redundant"); the action's label does.
@@ -1197,9 +1221,18 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   → pure `playerRows.ts`): every wallet seen, from the contracts' events since deploy (faucet on
   testnet only; packs and dailies from `Committed`'s count; reveals, claims, rolls, stakes, feeds),
   `scanWorld` holdings, and the database (sightings, profile flags, push browsers, swap listings,
-  Farcaster users), plus the beta group's Telegram member count; a funnel and new-wallet counts that
+  Farcaster users), plus the beta group's Telegram member count; a funnel and new-player counts that
   leave out the TEAM's wallets (the allowlist, `TEAM_WALLETS`, registry roles, server keys, and any
-  wallet linked into a team account). **System** (`/api/admin/system`, `systemStatus.ts`): game mode,
+  wallet linked into a team account). **One row per PLAYER** (`groupPlayers`; starl3xx, 2026-11-27:
+  "this is one player"): an account's wallets are listed in its row and added up, and the funnel
+  counts players. **Reminders and accounts** (`playerReach.ts` pure, `tabs/PlayerReach.tsx`), per
+  player: linked accounts (Farcaster ids from Neynar, X, a confirmed email, Telegram, Coinbase
+  verification in two time-capped mainnet multicalls), reminder channels (Farcaster = an id that
+  added the mini app, as `reachableFid` decides; browsers; email reminders and the weekly email;
+  Telegram, struck through while a channel is off for everyone), and the kinds changed from the
+  defaults (`effectiveKinds`). Whether, never which. Every read has its own state, and one that
+  failed shows "?" (never "no"): `loadPrefs` answers all-off on a failure, so the tab reads the rows
+  itself. **System** (`/api/admin/system`, `systemStatus.ts`): game mode,
   every server key as its public address (`serverKeys.ts`, never the key) with gas and onchain wiring,
   the keeper's last resolve, every feature switch with the setting NAMES it still needs
   (`switches.ts`, shared with Notifications), and applied migrations (drizzle's own table against the
@@ -1402,7 +1435,7 @@ for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `
   balance or the stake; the word sheet's button into the sheet always opens for such a word
   (`ascendDoor`). Any new gate on trying must leave finishing alone.
 - Staking split: **yield is UPPERCASE-only**; **any** staked non-hungry word (any case) is
-  **jackpot-eligible**. Hunger gates both: peckish (1–2d) halves yield; hungry (3+d) zeroes
+  **jackpot-eligible**. Hunger gates both (a player reads sleep: sleepy, asleep): peckish (1–2d) halves yield; hungry (3+d) zeroes
   yield AND drops jackpot eligibility.
 - One word = one NFT, `tokenId = keccak256(word)`, case **derived** from escrow (never stored).
 - **The claim fee follows the word's rarity** (decisions.md #60, the "gentle ladder"): the base
@@ -1447,7 +1480,8 @@ bot posts). The hard rules:
   all", "Pokédex"). The comparison stays internal.
 - **Say / instead of:** letters, words (not NFTs, tokens, assets); yours, one owner, onchain (not
   Web3, decentralized); raise, roll (not gamble, bet, upgrade); spell, claim a word (not mint a
-  word); feed, snack, hungry (not maintain, upkeep); the daily word, the jackpot, in the running (not
+  word); wake, awake, sleepy, asleep (not feed, fed, snack, peckish, hungry, and not maintain or
+  upkeep: see "Care is sleep" below); the daily word, the jackpot, in the running (not
   lottery, draw as a noun, ticket); earns $WORD every day (not yield, APR, returns, passive income);
   Dictionary (not Lexidex); the Market (not marketplace, exchange); a card's front, its face or
   card face, and its back (never scene: see "A card's words" above).
@@ -1458,9 +1492,37 @@ bot posts). The hard rules:
   $WORD. A second (decisions.md #38, amended): the earnings share PICTURE says "about $X" under
   the player's total, signed by the server at a live price, never for test $WORD. Nowhere else
   (a post's own words, reminders, landing, docs, bot posts) gets a dollar figure for $WORD.
-- **The jackpot always carries "staked and fed".**
+- **Waking a word is an act** (decisions.md #64; `components/game/wake/`): the wake passes along
+  the word a letter at a time as the card's ink comes back, the word raises its joined hands, and
+  it bows. **Nothing looks awake before the chain says so:** while a wake is on its way a card
+  HOLDS the look it had (the words list can turn awake a moment before the card is told), and the
+  letters do the waiting (one sleeper at a time half opens its eyes). `wake/wakeFlow.ts` is the
+  rules, pure and tested (`tests/wake-flow.test.ts`); `wake/wakeRun.ts` is the wake in hand,
+  outside any screen, since a wake outlives the screen it was started on; `wake/useWakeAct.ts` is
+  one card's part. **Every Wake button calls `useWake`, never `g.feed` / `g.feedAll` on its own**
+  (those answer `landed`, `pending`, or `none`, which is how a card knows a wake came to nothing).
+  The card in focus plays the whole act; a small card is a still picture and hops once at its
+  turn. No tile is scaled: `.wk-rise` / `.wk-bow` are moments on the box around a letter, in the
+  hover's own way; the raised hands are a second drawing of the arms (`armsUp`); a small card's
+  hop is the `translate` property on the tile, never a `transform` (the stance is the box's
+  transform). The rig's state for a woken letter is `glad`. No sound, and no hook for one.
+- **The jackpot always carries "staked and awake".**
+- **Care is sleep** (decisions.md #63; starl3xx, 2026-11-27: "what if instead of *feeding* them, we
+  need to *wake* them? they get sleepy and then asleep - then we don't need an image or anything to
+  *give* them?"). A staked word is **awake**, then **sleepy** (after a day: still in the jackpot,
+  half its earnings), then **asleep** (after three: out of the jackpot, earns nothing), and the
+  player **wakes** it. **Nothing is given, so nothing is named: there is no snack.** Say what
+  happens: "Waking a word costs $0.02 in $WORD. The first word you wake each day is free. What you
+  pay is burned." An ascension try "also burns $0.02 in $WORD". Never use "wake" as a noun ("a free
+  wake" reads as a vigil), and never write "keep them awake" (it reads as the opposite of care):
+  "wake them every day". The care icon is an alarm clock (the owner: "the icon for it could be an
+  alarm clock"). **The code and the contracts keep their names**, as the code says "scene" for a
+  face: `feed`, `feedAll`, `snack`, `hunger()`, the states `"fed"` / `"peckish"` / `"hungry"`, the
+  mark key `fed`, the reminder kind `hunger`, `Staking.feed`. `tests/copy-rules.test.ts` bans the old
+  words in every string a player reads and in the player docs; the operator console keeps the
+  contracts' words, and what it POSTS (the Broadcast tab) does not.
 - **Lead with a pet, a word, or a rare letter, never with earning.** Letters are characters, written
-  in their case ("your q is hungry"); a reminder names the letter or word ("FUNKY is peckish").
+  in their case ("your q is asleep"); a reminder names the letter or word ("FUNKY is sleepy").
 - **Numbers are derived, never typed** (`src/lib/howItWorks.ts`: `WORDS`, `TOP_TIER`,
   `RAREST_LETTER`, `FREE_PACK`/`FREE_DAILIES`/`FREE_TO_START`, `LADDER`, `days`). The top tier's name
   comes from `TIERS`, so a tier rename flows through on its own (it reads Mythic since #23).
@@ -1513,13 +1575,70 @@ bot posts). The hard rules:
   notification templates: no em dashes (pick the mark the sentence needs: colon, comma, period, or
   brackets; a missing value shows an en dash "–"), curly apostrophes and quotes, and "onchain" as one
   word. Code comments are exempt.
+- **The design language: three kinds of thing, and one test** (decisions.md #66; starl3xx,
+  2026-11-27, adopting the design audit's 1A). **A letter** is a character (the tile, its face,
+  arms, legs, and what it wears: its gilding and its rarity's finish): flat and colourful with an
+  even ink outline, moving all the time, never changing size, set in Söhne. **A card, and what is
+  around a letter,** is an object (the card, its face, frame, ribbon, and back, and every effect
+  that is not the letter: shadow, rays, confetti, halo, rack, table): engraved, ruled linework in
+  ink on paper; it moves in moments; the serif says what is true about the word, and the word is
+  Söhne. **The interface** is the desk the cards lie on, and the labels and controls beside them:
+  paper and ink, flat, quiet, ruled where it needs a line, with NO engraving of its own to compete
+  with a card. Colour there means something (below). It moves only when touched, or when
+  something arrives. Söhne for names and controls, the serif for figures and facts, and status is
+  never bold. **The test for any element is one question: is it on the letter?** Yes: flat and
+  colourful. Around the letter: engraved. Neither: interface, and it stays quiet. Not adopted
+  yet, because each is its own open choice: a colour that names a room, and one settling time for
+  the interface. **A box is flat** (part 1): no box in the interface fades from one colour to
+  another. A box that belongs to one of the meanings takes a `<Card tint="gold" | "teal" |
+  "candy">` (`wash` in tailwind.config.ts: the hue thinned into the card's own colour, a SOLID
+  colour that takes the place of `bg-card`). Gold is 15% and no more, because `gold.deep` display
+  numbers stand on it. `tests/flat-tints.test.ts` holds it. **The star, the crown, and the
+  twinkle are the game's own** (part 2; `lib/engravedMark`, `components/game/EngravedMark`): an
+  ink outline, one flat gold fill, and ruled shade lines from 20 px (a line is never finer than a
+  pixel on the screen, so a smaller mark is its outline and its fill). The star is ascension, the
+  crown a raised letter, the twinkle "new". The game's icon set has NO Star and NO Crown: draw
+  `<EngravedMark kind size>`, with `earned={false}` for a stage not yet reached. The bought
+  sparkle is left only where it means Mint, and the bought confetti only in the "Wake them every
+  day" step picture: both wait for the owner (the audit's parts 5 and 6, and 5F or 5G), and
+  `tests/engraved-marks.test.tsx` lists the files. The jackpot has no burst: the winner's card
+  cheers with the letters' own engraved confetti. **Figures and facts are in the card's serif**
+  (part 3; globals.css): `.fig` for a FIGURE that stands as a value (a pot, a balance, a price,
+  a count, a rank: bold, as the card's back sets its number) and `.fact` for a FACT in words or a
+  quiet value in a ledger (regular). Two weights, and never a weight class beside them. **Never in
+  the serif: a word or a letter of the game, a player's or a set's name, the bounty's theme (it
+  can name a letter), a button, a tab, a chip, a heading, or a sentence.** So put the class on
+  the figure ITSELF, never on a slot that several things share (the Let's Have A Word! page shows
+  a WORD where it shows a figure): a ledger row asks for it with `fact`, a stat with `fig`. A
+  number inside a sentence or a button stays one face with its sentence.
+  `tests/serif-figures.test.tsx` holds it. **Three weights, one grey, a 12 px floor, no
+  decorative capitals** (part 4; `tests/type-rules.test.ts` fails on anything else). Söhne is
+  `font-normal` for reading, `font-medium` for labels and for emphasis inside a sentence, and
+  `font-extrabold` for headings and buttons ONLY: never `font-bold`, `font-semibold`, or
+  `font-black`. A heading is a heading tag or a title by its role (an item's name, a result); a
+  button is one drawn as a button (a cel, or a press that is not a round chip). A row of the
+  rail, a tab, a filter chip, a pill, a quiet text button, a link, and a toast are labels:
+  medium. A `<strong>` in running text is medium by a base rule; a WORD's or a player's name in
+  a sentence takes no weight at all (a word is already in capitals). **Secondary text is
+  `text-ink/70` and no other strength** (`text-paper/70` on a dark ground); `text-ink/40` is
+  only for what is not text (an icon, a mark not yet earned, a placeholder, a disabled control).
+  Running text is never under `text-xs`; the test lists the chips, tags, and compact figures
+  that may be. No `uppercase` on a label. **A letter drawn as plain text names its own face**
+  (`.mini-tile`, `.need-letter`, `.lk-slot`), so it never inherits the serif. Not the interface,
+  and exempt: what is on a letter, a card's own lettering, the server's pictures, the operator
+  console. **When a mark is proposed large, draw it at
+  every size the game shows it before building** (the twinkle was shown at 52 px and is used at
+  13). **After changing tailwind.config.ts,
+  touch `src/app/globals.css`:** a running dev server kept serving the old stylesheet (the new
+  classes painted nothing), through a restart too.
 - **The game's visual system (UI proposal, Nov 2026).** One meaning per color: teal = grow and care
   (claim, stake, feed), gold = chance (roll, jackpot), candy = spend (packs, Buy $WORD, connect),
   ink = "you are here" (active tab, switches, filters). Colored text uses the `-ink` shades and
   cream-labeled fills use `candy.deep` (tailwind.config.ts says why: contrast). `.cel` is for the one
   main card on a screen and for the player's own item in a list; repeated list items use `.cel-sm`.
   No decorative all-caps labels: capitals mean a raised letter in this game. Text floor is 12 px
-  (`text-xs`), except compact chips and the header's balance line.
+  (`text-xs`), except compact chips and the header's balance line. (Both are held by a test now:
+  see "The design language" above, part 4.)
   Raised surfaces (cards, list tiles, ghost buttons, chips, inputs) use `bg-card`, a shade lighter
   than the paper page; the page, sheets, and full-screen overlays stay `bg-paper`.
 - **Interaction and motion (globals.css).** Anything clickable answers the pointer: `.press` (a cel

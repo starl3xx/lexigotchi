@@ -122,7 +122,7 @@ export function GameWalletNotice() {
           {staked && (
             <>
               {" "}
-              Staked words stay with the wallet that staked them. Feed them from there, or, in that wallet’s profile, let this
+              Staked words stay with the wallet that staked them. Wake them from there, or, in that wallet’s profile, let this
               one care for them.
             </>
           )}
@@ -148,7 +148,7 @@ export function GameWalletNotice() {
           <X weight="bold" size={16} />
         </button>
       </div>
-      <div className="text-ink/75">{body}</div>
+      <div className="text-ink/70">{body}</div>
       {actions && <div className="mt-2 flex flex-wrap gap-2">{actions}</div>}
     </Card>
   );
