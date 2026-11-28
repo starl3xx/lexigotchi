@@ -66,8 +66,12 @@ export const MOCK = {
   /** Its supplied Symbol ("Full Color, on light"), only scaled, on no ground: what a partner supplies. */
   stamp: "/collab/bankr-symbol.png",
   back: "/collab/bankr-back.webp",
-  /** BANKR is a word of the dictionary: the card on this page is that word's. */
-  words: ["BANKR", "AGENT", "SWAPS", "COINS", "SMILE"],
+  /**
+   * BANKR is a word of the dictionary: the card on this page is that word's. The last is the owner's
+   * ("SMILE should be YIELD"): it is a WORD of the game here, drawn in tiles, never copy about what
+   * a word earns (tests/copy-rules.test.ts allows it in this file for that reason).
+   */
+  words: ["BANKR", "AGENT", "SWAPS", "COINS", "YIELD"],
 } as const;
 
 /** Beside the cards, in these words. */

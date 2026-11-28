@@ -207,6 +207,11 @@ const VOCAB_ALLOW: readonly { where: string; term: string; reason: string }[] = 
   },
   {
     where: "src/components/landing/CollabPage.tsx",
+    term: "yield",
+    reason: "YIELD is one of the illustration set's five WORDS, the owner's choice (\"SMILE should be YIELD\"): a word of the dictionary, drawn in tiles. It is not copy about what a word earns, which stays \"earns $WORD every day\"",
+  },
+  {
+    where: "src/components/landing/CollabPage.tsx",
     term: "NFT",
     reason: "the pitch page is read by a possible PARTNER, never by a player, and the owner asked for the word there (decisions.md, \"The collab pitch page\": \"collab page should mention that the cards are one-of-one NFTs on Base\"). The page's title and description stay without it (app/collab/page.tsx)",
   },
