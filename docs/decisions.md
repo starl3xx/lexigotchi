@@ -4224,7 +4224,10 @@ setter. All small, riding existing suite patterns.
       investment to forbid it, so the copy rules allow that word in this one file
       (`tests/copy-rules.test.ts`, `VOCAB_ALLOW`).
     - **Mine, for the owner to accept or change:**
-      - The set's name ("The Bankr Set") and its other four words (AGENT, SWAPS, COINS, SMILE).
+      - The set's name ("The Bankr Set") and three of its other words (AGENT, SWAPS, COINS). The
+        fifth is the owner's: "SMILE should be YIELD". "Yield" is a word the messaging guide
+        keeps out of copy; here it is a word of the dictionary drawn in tiles, so the copy rules
+        allow it in this one file.
       - "Who gets the words": players do, and a set does not come with its words. The game has
         no way to hand a word to a partner, and the page must not let one think it does.
       - "How a set comes out": the locked slot, the reveal, the first day, and open to all, from
