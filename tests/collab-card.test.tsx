@@ -315,6 +315,14 @@ describe("the seal and the mark in it", () => {
     };
     expect(at('className="cf-seal"')).toBeGreaterThan(at('<div className="cf-tex" />'));
     expect(at('className="cf-seal"')).toBeGreaterThan(at('className="cf-light"'));
+  });
+
+  it("the seal's picture is kept like the card's other pictures: let be on hydration, and never without end", () => {
+    const frame = readFileSync(join(__dirname, "..", "src/components/scenes/SceneFrame.tsx"), "utf8");
+    // drawn with sines on the server and in the browser: a last digit may differ, and either is right
+    expect(frame).toMatch(/<span className="cf-seal" style=\{\{ backgroundImage: sealImage\(look\.ink, look\.accent\) \}\} suppressHydrationWarning>/);
+    // the console's preview makes a new pair of inks at every step of a color being picked
+    expect(frame).toContain("if (seals.size > 120) seals.clear();");
     expect(og.indexOf("{mine && stamp && (")).toBeGreaterThan(og.indexOf('weaveSheet("front")'));
   });
 });
