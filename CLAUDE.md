@@ -677,6 +677,10 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   `useDictionary` `statusOf`): the board is live and the world read is a minute old, and the
   practice stall's sellers are in no world read. Spell filters with the same `statusOf`
   (`isTaken`), which is what keeps "Can spell" exactly Spell's list: never test `owners[w]` alone.
+  **Both can show one set** (decisions.md #70; `SetChips`, `sets.ts` `filterSets`): Spell
+  released sets, the Dictionary revealed ones too, whose words are the ONLY held words its list
+  shows (under that set's own chip, never counted as open). Spell's search is `spellList` (pure):
+  it narrows the list only, and a whole word it can't find says why.
   Today's next steps and the bought-letters sheet read `useTakenWords`, which counts the board's
   words too. Every list that names "the word a letter finishes" sorts with `rarestFirst`
   (lib/market/deals), or two screens name different words for one letter.

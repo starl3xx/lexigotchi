@@ -203,3 +203,23 @@ export function releasedSetNames(sets: readonly PublicSet[]): Map<string, string
   for (const s of sets) if (s.kind === "released") for (const w of s.words) m.set(w.word, s.name);
   return m;
 }
+
+/**
+ * The sets a Sets filter offers (the owner, 2026-11-28: "Spell tab needs ... ability to filter by
+ * Sets. Likewise, Dictionary needs Sets filter"), soonest news first (`byNews`), never a locked
+ * slot. Spell offers RELEASED sets only, since nothing else can be claimed; the Dictionary offers
+ * revealed sets too (`withRevealed`), whose words its Sets section already names.
+ */
+export function filterSets(sets: readonly PublicSet[], nowMs: number, withRevealed: boolean): ShownSet[] {
+  return byNews(sets, nowMs).filter((s) => withRevealed || s.kind === "released");
+}
+
+/** What a list narrows to for one set: its words, and whether they are still held back (a revealed set). */
+export function setPick(set: ShownSet): { words: ReadonlySet<string>; ahead: boolean } {
+  return { words: new Set(set.words.map((w) => w.word)), ahead: set.kind === "revealed" };
+}
+
+/** The chosen set, while the filter still offers it; null when it has gone (or none is chosen). */
+export function chosenSet(offered: readonly ShownSet[], id: number | null): ShownSet | null {
+  return id === null ? null : (offered.find((s) => s.id === id) ?? null);
+}
