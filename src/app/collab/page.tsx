@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CollabPage } from "@/components/landing/CollabPage";
+import { SITE_CARD_IMAGE } from "@/lib/site";
 
 /**
  * The collab pitch (components/landing/CollabPage; decisions.md, "The collab pitch page"): a page
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
     description: "Five words from the dictionary, on cards in your colors, with your mark on every one.",
     url: "/collab",
     siteName: "Lexigotchi",
-    images: [{ url: "/embed-image", width: 1200, height: 800, alt: "Lexigotchi" }],
+    images: [SITE_CARD_IMAGE],
   },
 };
 

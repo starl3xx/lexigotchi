@@ -1239,6 +1239,19 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   an outline, so no font is needed.
 - `src/lib/site.ts` → mini-app manifest + `fc:miniapp` embed (served at `/.well-known/farcaster.json`,
   `/embed-image`, `/icon-image`). Identity/keys via env (`NEXT_PUBLIC_NEYNAR_CLIENT_ID`, `NEYNAR_API_KEY`).
+  **The game's own link picture is asked for by an address that names its look**
+  (`SITE_CARD_LOOK`, the `v` in `/embed-image?v=2`; `SITE_CARD_PATH` / `SITE_CARD_URL` /
+  `SITE_CARD_IMAGE` are the only spellings): it is the picture of every link with none of its own
+  (the landing page, `/play`, the collab pitch, a 404). **Raise `SITE_CARD_LOOK` whenever that
+  picture changes**, as `CARD_LOOK` is raised for a word's card: X, Farcaster, and Telegram keep a
+  picture by its address for good. It became the lockup on 2026-11-27 at the address it had since
+  June, and a day later a link to a NEW page still drew June's four LEXI letters in Telegram
+  (starl3xx, 2026-11-28: "some of them are out of date"). `tests/site-card.test.ts` fails when the
+  picture's source changes and the number doesn't. A new address reaches a kept copy only when
+  the app reads the PAGE again: Telegram keeps a page's preview too (its @WebpageBot asks it to
+  read a link again), and a post already made on X or Farcaster keeps its old picture. The
+  manifest's icon (`/icon-image`) has no number: it is served to be checked again each time
+  (`max-age=0`), and a manifest address is not changed without the validator at hand.
 - `contracts/` → Foundry suite mirroring the sim's 4-bucket ledger: `FeeRouter` (solvency hub),
   `Letters`/`Words`/`Rolls`/`Staking`/`Prestige`/`Jackpot`/`AnswerChain`/`YieldDistributor`/`Bounty`.
   Deps are gitignored — run `npm run contracts:setup`. Trust seams (signer/keeper) documented in

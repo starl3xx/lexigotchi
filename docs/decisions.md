@@ -4286,6 +4286,34 @@ setter. All small, riding existing suite patterns.
       390 px against a local server: the page, the live front with its stamp, the back, and the
       search. No sideways scroll and no console error. **Not seen:** a real phone.
 
+70. **The game's own link picture is asked for by an address that names its look.** (starl3xx,
+    2026-11-28, of a link to the collab pitch page pasted into Telegram, which drew June's four
+    LEXI letters under it: "will you please do a thorough audit of every possible page and link's
+    opengraph share image? some of them are out of date".)
+    - **What was wrong.** The picture was not out of date. `/embed-image` had been the lockup for
+      a day (#56, part 2). Its address had never changed, and an app that shows link pictures
+      keeps one by its address, for good: the collab page was made AFTER the picture changed, so
+      the page was new to Telegram and it still drew the old picture. The route also answers
+      "immutable" for a year (the picture library's default).
+    - **The rule.** `SITE_CARD_LOOK` (lib/site) is the `v` in the picture's address, and every
+      place asks by that address: the root layout (so every page with no picture of its own), the
+      collab page, both launch embeds, and the mini app's manifest. Raise it whenever the picture
+      changes. It is the rule a word's card has had since `CARD_LOOK`.
+    - **Held by a test** (`tests/site-card.test.ts`): the picture's source (the route, the lockup
+      it places, the two font files) is hashed per look, so a change to the picture fails until
+      the number is raised; and nothing in the code spells the address but lib/site.
+    - **What it cannot reach.** A post already made on X or Farcaster keeps the picture it was
+      given. Telegram keeps a PAGE's preview too, so a link it has already read shows the old
+      picture until it reads the page again (its @WebpageBot asks for that).
+    - **Not changed:** the manifest's icon and splash (`/icon-image`). That file is served to be
+      checked again each time, and a manifest's addresses are not changed without the validator
+      at hand.
+    - **The audit's other findings** were reported to the owner and are his to choose: a claimed
+      word's share page gives its preview tags at the end of the page to any robot the framework
+      does not know by name; a word's link title still says "a Lexigotchi showcase"; `/play` and
+      the operator console carry the landing page's link title; every docs page names the docs
+      host's own address as its own; and the docs' link pictures are the docs host's template.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
