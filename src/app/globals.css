@@ -1132,10 +1132,20 @@ body {
    and no part of it loops. Sizes come from the card's own width (container queries, cqw units).
    --------------------------------------------------------------------------------------------- */
 .sc { position: relative; aspect-ratio: 16 / 9; width: 100%; perspective: 1800px; container-type: inline-size; }
-/* Everything that turns with the card: its two faces and its buttons. The card's lean toward the
+/* Everything that leans with the card: its two faces and its buttons. The card's lean toward the
    pointer is written onto this (SceneCard), outside the flip, so the two turns never share a
-   transform. */
-.sc-lean { position: absolute; inset: 0; transform-style: preserve-3d; }
+   transform.
+   IT IS FLAT, and gives the turn its perspective itself (the same as .sc's, from the same box). It
+   was `preserve-3d`, which put the turn button in the card's 3D space, lying flat where the card
+   rests. While the card turned, whichever half of it swung toward the viewer passed in front of
+   the button, so the button vanished for part of every turn and came back when the card stopped
+   (starl3xx, 2026-11-28: "this flip/reverse button disappearing and reappearing when a card is
+   flipped"; in Chrome it was gone from about 250 to 450 ms of a turn over, and from 475 ms to the
+   end of a turn home, while the turn overshot). Flat, the turning card is drawn as one picture and
+   the buttons over it, by their z-index, at every angle. The 3D space starts at .sc-inner, as on any
+   turning card, and backface-visibility works inside it as before. Never make this preserve-3d
+   again (tests/scene-card.test.tsx). */
+.sc-lean { position: absolute; inset: 0; perspective: 1800px; }
 .sc-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.85s cubic-bezier(0.2, 0.75, 0.25, 1.12); }
 .sc.is-back .sc-inner { transform: rotateY(180deg); }
 /* `contain: paint` on a face keeps its letters from JUMPING A PIXEL when the card leans (starl3xx,

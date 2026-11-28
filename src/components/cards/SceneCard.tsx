@@ -16,6 +16,9 @@
  *   itself, under its letters (scenes/SceneFrame, told through scenes/cardLit). A card in a grid
  *   (`small`) never does, nor one whose word is hungry (its light is gone until it is fed). The lean is outside the flip
  *   (`.sc-lean` holds `.sc-inner`), and it rests while the back is up or the card is turning.
+ * - The buttons stay in front of the card at every angle of a turn. `.sc-lean` is flat, so the
+ *   turning card is drawn as one picture under them (globals.css says why: in the card's 3D space
+ *   the button vanished for part of every turn).
  *
  * Controlled (`flipped` + `onFlip`) or not (it keeps its own state).
  */
