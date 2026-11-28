@@ -39,7 +39,10 @@ import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
  *         the chain + head with `npm run answerchain:generate`).
  *         Optional env: SWAP_ROUTER, *_PRICE / *_FEE, PECKISH_AFTER, HUNGRY_AFTER,
  *                       PRESTIGE_MAX_LEVEL, BOUNTY_CARVE_BPS, LETTERS_URI, WORDS_URI, ROYALTY_BPS,
- *                       DICTIONARY_ROOT (the reserve root, when words are held back at launch).
+ *                       WORDS_CONTRACT_URI, LETTERS_CONTRACT_URI (ERC-7572 collection metadata;
+ *                       decisions.md #73), DICTIONARY_ROOT (the reserve root, when words are held
+ *                       back at launch). Each URI left empty stays unset, and the owner sets it
+ *                       later (`setBaseURI`, `setURI`, `setContractURI`).
  *         SIGNER is also Words' claim signer (the first-day gate's vouchers).
  */
 contract Deploy is Script {
@@ -64,6 +67,8 @@ contract Deploy is Script {
         uint16 maxMoveBps;
         string lettersUri;
         string wordsUri;
+        string wordsContractUri;
+        string lettersContractUri;
         uint96 royaltyBps;
         uint32[26] cap;
         bytes32 dictRoot;
@@ -138,6 +143,8 @@ contract Deploy is Script {
             a.words.setDefaultRoyalty(c.treasury, c.royaltyBps);
         }
         if (bytes(c.wordsUri).length > 0) a.words.setBaseURI(c.wordsUri);
+        if (bytes(c.wordsContractUri).length > 0) a.words.setContractURI(c.wordsContractUri);
+        if (bytes(c.lettersContractUri).length > 0) a.letters.setContractURI(c.lettersContractUri);
 
         a.words.setRolls(address(a.rolls));
         a.words.setPrestige(address(a.prestige));
@@ -208,6 +215,8 @@ contract Deploy is Script {
         c.maxMoveBps = uint16(vm.envOr("MAX_MOVE_BPS", uint256(2000))); // ±20% per repeg
         c.lettersUri = vm.envOr("LETTERS_URI", string(""));
         c.wordsUri = vm.envOr("WORDS_URI", string(""));
+        c.wordsContractUri = vm.envOr("WORDS_CONTRACT_URI", string(""));
+        c.lettersContractUri = vm.envOr("LETTERS_CONTRACT_URI", string(""));
         c.royaltyBps = uint96(vm.envOr("ROYALTY_BPS", uint256(250))); // 2.5% EIP-2981 signal; 0 = skip
 
         (c.cap, c.dictRoot, c.claimTierBps) = _readEconomy();
