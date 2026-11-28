@@ -98,7 +98,7 @@ were deployed on their own since then, and are redeployed now only because the s
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `bf37ef78b9c2049f`
+Contracts fingerprint: `fd8e8d7a8e68fc83`
 
 ## 3. Before the day
 

@@ -314,6 +314,34 @@ vectors classified. The local skill is still version 1 (upstream 4.1).
 - **Before mainnet:** unchanged. Run the skill in DEEP mode on the final `Words.sol`, with the
   current skill version.
 
+
+### Eighth internal pass (2026-11-28): collection metadata in Words and Letters (decisions.md #73)
+
+The diff: Words is named "Lexigotchi Words" (LEXIWORD; it was "Lexigotchi Word" / WORD-NFT).
+Letters gets `name` "Lexigotchi Letters", `symbol` LEXILETTER, and `LETTER_IDS` = 52 as public
+constants. Both get ERC-7572's `contractURI()`, an owner-only `setContractURI`, and
+`ContractURIUpdated()`. `Letters.setURI` now emits ERC-1155's `URI(newuri, id)` for ids 0..51 (the
+standard: "Changes to the URI MUST emit the URI event"), and the owner-only
+`Letters.refreshMetadata(ids)` emits `URI(uri(0), id)` for each id named. No constructor changed.
+`Deploy.s.sol` sets the contract URIs after deploy from `WORDS_CONTRACT_URI` and
+`LETTERS_CONTRACT_URI`, as it sets the base URI. The `solidity-auditor` skill ran in filename mode on
+both files (four vector scanners, all 170 vectors classified; the local skill is behind upstream).
+
+- **No finding at or above the confidence threshold (80), and none below it.** Every addition is
+  owner-only, writes at most one new string slot (`contractMetadataURI`; neither contract is
+  proxied, so the appended slot has no layout risk), makes no external call, and moves no value.
+  The 52-event loop is a constant bound. The names are constants with no storage.
+- **A cross-check one scanner asked for, outside its bundle:** `Letters.upgrade` mints id
+  `letterIndex + 26`, so an index above 25 would mint outside the 52. Rolls refuses one
+  (`commitLooseRoll`: `letterIndex > 25` reverts `NoSuchLetter`), and Words passes only the stored
+  0..25 escrow index. Unchanged by this diff.
+- **The fifth pass's note stands:** `dissolve(tokenId, word_)` still logs an unchecked `word_`
+  (the owner did not choose the check, decisions.md #53).
+- **Tests:** `test_CollectionNames`, `test_ContractURI_ownerSetsItAndSaysSo` (both contracts:
+  empty until set, the event, owner-only, the token URI untouched),
+  `test_LettersSetURI_emitsTheUriEventForEveryLetter` (52 events in id order, `uri` agrees), and
+  `test_LettersRefreshMetadata_emitsForEachIdAndChangesNothing`. `forge test`: 166 pass. Words is
+  16,344 bytes and Letters 16,155 (the limit is 24,576).
 ## Suggested external focus
 
 Commit-reveal + voucher signature surface (digest layouts, replay, the KIND tags); FeeRouter
