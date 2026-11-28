@@ -11,7 +11,7 @@ import { useAdminApi } from "../useAdminApi";
 import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ErrorState, KeyVal, RefreshButton, SectionLabel, Spinner, StatusBadge } from "../ui";
 import { Database, GearSix, Key, Warning, Wrench } from "../icons";
-import { whenUtc } from "./PlayersTab";
+import { UtcClock, when } from "../time";
 
 /** Below this much ETH, a key that sends transactions is about to stop. */
 const LOW_GAS_ETH = 0.002;
@@ -32,7 +32,7 @@ export function SystemTab() {
         <div className="flex items-center gap-2">
           <GearSix weight="bold" size={18} />
           <h2 className="font-display text-lg font-extrabold">System</h2>
-          {data && <span className="text-xs text-ink/50">as of {whenUtc(new Date(data.at).toISOString())}</span>}
+          {data && <span className="text-xs text-ink/50">as of {when(data.at)}</span>}
         </div>
         <RefreshButton onClick={() => api.reload(true)} loading={api.loading} />
       </div>
@@ -161,7 +161,7 @@ function KeeperCard({ data }: { data: SystemPayload }) {
   return (
     <AdminCard title={<span className="inline-flex items-center gap-1.5"><Wrench weight="bold" size={14} /> Daily keeper</span>}>
       <p className="mb-2 text-xs text-ink/60">
-        Runs by itself at 00:05 UTC (<code>/api/cron/keeper</code>), one job at a time, from the keeper key.
+        Runs by itself at <UtcClock at="00:05" /> (<code>/api/cron/keeper</code>), one job at a time, from the keeper key.
       </p>
       <KeyVal k="Jobs (KEEPER_JOBS)" v={k.jobsError ? <span className="text-candy">{k.jobsError}</span> : k.jobs?.join(", ") ?? "–"} />
       <KeyVal k="Answer schedule" v={k.answerSeed ? `seed set · ${k.answerDays ?? "?"} days` : <span className="text-candy">ANSWER_CHAIN_SEED not set</span>} />
@@ -189,7 +189,7 @@ function KeeperCard({ data }: { data: SystemPayload }) {
       />
       <KeyVal k="Answer chain reveals so far" v={k.answerReveals ?? "–"} mono />
       <p className="mt-2 text-[11px] text-ink/45">
-        Each run resolves the day that is starting, so the jackpot reads &quot;today&quot; from 00:05 UTC on. &quot;1 day ago&quot; before
+        Each run resolves the day that is starting, so the jackpot reads &quot;today&quot; from <UtcClock at="00:05" /> on. &quot;1 day ago&quot; before
         then is normal; later than that, the run failed or has no key. The answer chain counts reveals, one per resolve.
       </p>
     </AdminCard>

@@ -33,13 +33,13 @@ import { useAdminApi, type AdminSendError } from "../useAdminApi";
 import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ConfirmButton, CopyButton, ErrorState, Field, KeyVal, RefreshButton, Spinner, StatusBadge, TextField, type Tone } from "../ui";
 import { CaretDown, Info, Lock, Plus, Stack, Warning } from "../icons";
-import { whenUtc } from "./PlayersTab";
+import { localized, when, zoneName } from "../time";
 
 const ROUTE = "/api/admin/sets";
 const STATUS_TONE: Record<AdminSet["status"], Tone> = { draft: "accent", revealed: "warning", released: "ok" };
 const short = (h: string | null | undefined) => (h ? `${h.slice(0, 10)}…${h.slice(-6)}` : "–");
 
-/** ISO → the value a datetime-local input shows (the operator's own clock), and back. */
+/** ISO → the value a datetime-local input shows (the operator's own clock, as every time in the console is: ../time), and back. */
 function toInput(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -129,7 +129,7 @@ function PlanOutput({ intents, name }: { intents: TxIntent[]; name: string }) {
       <ol className="list-decimal space-y-1 pl-5 text-xs text-ink/75">
         {intents.map((i) => (
           <li key={i.signature}>
-            <span className="font-mono">{i.fn}</span>: {i.note}
+            <span className="font-mono">{i.fn}</span>: {i.note ? localized(i.note) : null}
           </li>
         ))}
       </ol>
@@ -454,10 +454,10 @@ function SetCard({
         <Field label="Name" hint={draft ? undefined : "locked"}>
           <TextField value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} />
         </Field>
-        <Field label="Reveal at" hint={draft ? "your clock; empty = by hand" : whenUtc(set.revealedAt)}>
+        <Field label="Reveal at" hint={draft ? `your time (${zoneName()}); empty = by hand` : when(set.revealedAt)}>
           <TextField type="datetime-local" value={revealAt} onChange={(e) => setRevealAt(e.target.value)} disabled={!draft} />
         </Field>
-        <Field label="Release at" hint={scheduled ? "the plan; you send it" : whenUtc(set.releasedAt)}>
+        <Field label="Release at" hint={scheduled ? `your time (${zoneName()}); the plan, you send it` : when(set.releasedAt)}>
           <TextField type="datetime-local" value={releaseAt} onChange={(e) => setReleaseAt(e.target.value)} disabled={!scheduled} />
         </Field>
         <Field label="Gate, hours" hint="0 = none, 168 at most">
@@ -676,7 +676,7 @@ function SetCard({
           <WordList label="Added" words={plan.added} />
           <p className="text-xs text-ink/65">
             {plan.gate
-              ? `The gate is set first, until ${whenUtc(new Date(plan.gate.until * 1000).toISOString())}; one word a player needs a voucher until then.`
+              ? `The gate is set first, until ${when(plan.gate.until * 1000)}; one word a player needs a voucher until then.`
               : plan.gateNote}
           </p>
           {!gate && set.gateHours > 0 && (
@@ -698,8 +698,8 @@ function SetCard({
 
       {set.status === "released" && (
         <div className="mt-3 grid gap-x-6 sm:grid-cols-2">
-          <KeyVal k="Released" v={whenUtc(set.releasedAt)} />
-          <KeyVal k="Gate lifts" v={set.gateUntil ? whenUtc(set.gateUntil) : "no gate"} />
+          <KeyVal k="Released" v={when(set.releasedAt)} />
+          <KeyVal k="Gate lifts" v={set.gateUntil ? when(set.gateUntil) : "no gate"} />
           <KeyVal
             k="First day open to"
             v={

@@ -4383,6 +4383,33 @@ setter. All small, riding existing suite patterns.
       landing page's link title; every docs page names the docs host's own address as its own;
       and the docs' link pictures are the docs host's template.
 
+72. **The operator console's times are on the device's own clock.** (starl3xx, 2026-11-28: "the sets
+    tab (and anywhere else on /admin) needs to use my timezone, not UTC, so I don't get confused".)
+    The console showed UTC ("Nov 24, 19:05 UTC"), by an earlier choice of mine ("the console works
+    in UTC, like the game's day"). Its two time fields, the Sets tab's reveal and release, have
+    always been typed on the operator's own clock, so a time typed as 2:00 PM was shown back as
+    20:00.
+    - **One helper, `components/admin/time`,** and the UTC one is gone: a moment ("Nov 28, 2:00
+      PM CST"), a day, the zone's short name, and a clock time that is fixed in UTC as it falls
+      today (a cron's 00:05 is 6:05 PM in winter and 7:05 PM in summer there). Every tab uses it:
+      Players, Reports, System, Sets, Shop, Notifications, and Keeper.
+    - **The device's zone, never one written in the code** (mine). The repository is public, and
+      an operator who travels is on the clock in front of them. **The zone's name is always
+      printed,** and the time fields' hints say "your time (CST)".
+    - **A fixed UTC time in a sentence keeps its UTC value in a tooltip** (`UtcClock`): Vercel's
+      cron table and the runbook are in UTC.
+    - **A moment the server writes into a note** (the release plan's "until …") is still sent as
+      it is, and the console says it on the device's clock (`localized`): the server can't know
+      the zone.
+    - **What stays UTC:** the game's day (a jackpot day, a day in a chart) is a UTC day, and the
+      console says when it starts on the device's clock. Nothing that leaves the console
+      changes: a `cast` command, the Safe JSON, a broadcast's text, the registry's date.
+    - **Proof.** `tests/admin-time.test.tsx`: the formats in two zones, winter and summer, and
+      a scan that no file of the console prints a UTC time of its own (three named exceptions).
+      **Seen** in the console on a local server in two zones (one behind UTC, one ahead): a
+      released set's time, a time field's value, and its hint. **Not seen:** the production
+      console (it needs the owner's sign-in), and the Shop and Reports tabs with rows in them.
+
 73. **The NFTs: what a word and a letter show on a marketplace, served live, with almost no storage.**
     (starl3xx, 2026-11-28: "I want to make sure the NFTs for the letters and the words... have the
     correct traits, metadata, high-quality images, and video... especially on OpenSea and BaseScan.

@@ -16,14 +16,14 @@ import { REMINDER_KINDS } from "@/lib/notify/kinds";
 import { basescanAddress, fmtNum, shortAddr } from "@/lib/admin/format";
 import { AdminCard, Banner, SectionLabel, StatusBadge, Toggle } from "../ui";
 import { Warning } from "../icons";
+import { dayOf } from "../time";
 
 type Reach = PlayersPayload["reach"];
 type ChannelKey = keyof Reach["channelsOn"];
 
 /** "Nov 24": enough for a list of players. */
 function day(iso: string | null): string {
-  if (!iso) return "–";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return dayOf(iso); // on the device's clock, as every time in the console is (../time)
 }
 
 function Chip({ children, tone = "plain", title }: { children: React.ReactNode; tone?: "plain" | "unknown" | "off" | "warn"; title?: string }) {
