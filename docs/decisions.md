@@ -2894,6 +2894,14 @@ setter. All small, riding existing suite patterns.
         replaced. Not done, each for its reason: a shadow under the seal (the server's renderer
         has no drop shadow, and the two must match), and lettering in the rim (it would be under
         a pixel on a phone).
+      - **A back's border is whole down each side** (starl3xx, 2026-11-28, of the first collab
+        card he owned: "are these non-blue lines on the L and R side of the card intentional?
+        imo it should be a solid border all the way around"). They were not intentional. The
+        back's plate kept its own 16:9 shape inside the back's box, which is the card less its
+        ink outline and so a little wider than 16:9: about 2 px stayed bare down each side
+        (measured in a browser at four card widths), in the ground's color. On a rarity's back
+        the ground and the border are one family; on a collab's they are the set's two colors.
+        The plate is stretched to its box now (`svgDoc`'s `fill`), on every back.
       - **The back** is the partner's colorway in place of the rarity's material: the two colors,
         each deepened until the back's cream type reads on it (`collabBack`), the frame, seal, and
         holder's stamp in the lighter color. It has none of a material's metal, glitter, facets,
@@ -4321,6 +4329,34 @@ setter. All small, riding existing suite patterns.
       ability": a search box. Typing letters onto the rack is not built.
     - **Proof.** `tests/set-filters.test.tsx`: the rules, the chip row, and both screens in the
       practice game with made-up sets ("Can spell" with a set is exactly Spell's list for it).
+
+71. **The game's own link picture is asked for by an address that names its look.** (starl3xx,
+    2026-11-28, of a link to the collab pitch page pasted into Telegram, which drew June's four
+    LEXI letters under it: "will you please do a thorough audit of every possible page and link's
+    opengraph share image? some of them are out of date".)
+    - **What was wrong.** The picture was not out of date. `/embed-image` had been the lockup for
+      a day (#56, part 2). Its address had never changed, and an app that shows link pictures
+      keeps one by its address, for good: the collab page was made AFTER the picture changed, so
+      the page was new to Telegram and it still drew the old picture. The route also answers
+      "immutable" for a year (the picture library's default).
+    - **The rule.** `SITE_CARD_LOOK` (lib/site) is the `v` in the picture's address, and every
+      place asks by that address: the root layout (so every page with no picture of its own), the
+      collab page, both launch embeds, and the mini app's manifest. Raise it whenever the picture
+      changes. It is the rule a word's card has had since `CARD_LOOK`.
+    - **Held by a test** (`tests/site-card.test.ts`): the picture's source (the route, the lockup
+      it places, the two font files) is hashed per look, so a change to the picture fails until
+      the number is raised; and nothing in the code spells the address but lib/site.
+    - **What it cannot reach.** A post already made on X or Farcaster keeps the picture it was
+      given. Telegram keeps a PAGE's preview too, so a link it has already read shows the old
+      picture until it reads the page again (its @WebpageBot asks for that).
+    - **Not changed:** the manifest's icon and splash (`/icon-image`). That file is served to be
+      checked again each time, and a manifest's addresses are not changed without the validator
+      at hand.
+    - **The audit's other findings** were reported to the owner and are his to choose: a claimed
+      word's share page gives its preview tags at the end of the page to any robot the framework
+      does not know by name; a word's link title still says "a Lexigotchi showcase"; `/play` and
+      the operator console carry the landing page's link title; every docs page names the docs
+      host's own address as its own; and the docs' link pictures are the docs host's template.
 
 ## Pricing & launch economics (decided June 2026)
 

@@ -7,7 +7,7 @@
  * look. The case still owns the border and ascension its rings: neither reads the look.
  */
 import { collabPlate } from "@/components/cards/material";
-import { readFileSync } from "fs";
+import { readFileSync, readdirSync } from "fs";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
@@ -51,7 +51,10 @@ describe("the tiles", () => {
     const strokes = (html: string) => [...html.matchAll(/stroke="(#[0-9a-fA-F]{6})"/g)].map((m) => m[1].toLowerCase());
     for (const ink of ["#111827", "#2a1e1a"]) expect(collab).toContain(`fill="${ink}"`);
     expect(new Set(strokes(collab).filter((s) => new Set(strokes(gold)).has(s))).size).toBeGreaterThan(0);
-  });
+    // This file's first test pays for loading the letter characters (the heaviest import in the
+    // game). On a busy machine that alone ran past the usual 5 s, twice in one day, with nothing
+    // wrong: it gets the room it needs.
+  }, 20_000);
   it("is matte: no hot spot and no edge glint, in the game and on the server, as its small tiles have no gloss", async () => {
     const { polished, FINISH: F, collabFinish: cf } = await import("@/lib/rarityFinish");
     expect(polished(cf({ a: A, b: B }))).toBe(false);
@@ -329,6 +332,35 @@ describe("the seal and the mark in it", () => {
 
 describe("the card's back", () => {
   const read = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+  it("its plate fills the back's own box, so its border is whole down each side", async () => {
+    // The owner, 2026-11-28, of a collab card's back: "are these non-blue lines on the L and R side
+    // of the card intentional? imo it should be a solid border all the way around". A card's face
+    // is the card less its ink outline, a little wider than 16:9. A picture that keeps its own
+    // shape in that box leaves about 2 px bare down each side (measured in a browser at four card
+    // widths), in the ground's color: unseen on a rarity's back, where ground and border are one
+    // family, and plain on a collab's, where they are the set's two colors.
+    const { svgDoc } = await import("@/lib/cardArt/engrave");
+    expect(svgDoc("<g/>")).not.toContain("preserveAspectRatio");
+    expect(svgDoc("<g/>", 1200, 675, true)).toContain('preserveAspectRatio="none"');
+    const back = read("src/components/cards/CardBack.tsx");
+    expect(back).toContain("svgDataUri(svgDoc(make(), CARD_W, CARD_H, true))");
+    // EVERY back the game draws: whatever puts a plate on `.cb-mat` stretches it (the face-down
+    // Jackpot card draws the same plate, and was left out at first: Bugbot on #353)
+    const dir = join(__dirname, "..", "src/components/cards");
+    const users = readdirSync(dir).filter((f) => /\.tsx$/.test(f) && readFileSync(join(dir, f), "utf8").includes('className="cb-mat"'));
+    expect(users.sort()).toEqual(["CardBack.tsx", "FaceDownCard.tsx"]);
+    for (const f of users) {
+      const src = readFileSync(join(dir, f), "utf8");
+      const docs = src.match(/svgDataUri\(svgDoc\([^`]*?\)\)\}/g) ?? [];
+      const plates = docs.filter((d) => /make\(\)|Plate\(/.test(d));
+      expect(plates.length, f).toBeGreaterThan(0);
+      for (const d of plates) expect(d, f).toContain("CARD_W, CARD_H, true)");
+    }
+    const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(/\.cb-mat \{([^}]*)\}/.exec(css)![1]).toContain("background-size: 100% 100%");
+    // the border's own shape reaches all four edges of the plate
+    expect(collabPlate({ base: "#102030", base2: "#302010", line: "#ffffff" })).toContain('fill="#302010" d="M0 0H1200V675H0Z');
+  });
   it("says the partner and “1 of 5”", async () => {
     const { collabLine, BACK_PARTNER_MAX } = await import("@/lib/cardFacts");
     expect(collabLine("Test partner")).toBe("Test partner · 1 of 5");

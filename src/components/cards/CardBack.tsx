@@ -38,7 +38,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { fmtWord, useGame, type OwnedWord } from "../game/state";
 import { ascensionLabel, cardDigits } from "@/lib/cardFacts";
 import { footSetName } from "@/lib/backPicture";
-import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
+import { CARD_H, CARD_W, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { SEAL, sealInk } from "@/lib/cardArt/seal";
 import { rackPaths } from "@/lib/cardArt/rack";
 import { tokenIdOf } from "@/lib/onchain/tokenId";
@@ -96,7 +96,9 @@ function plateImage(key: string, make: () => string): string {
   let url = plates.get(key);
   if (!url) {
     if (plates.size > 40) plates.clear(); // an admin dragging a color picker makes many inks
-    plates.set(key, (url = `url("${svgDataUri(svgDoc(make()))}")`));
+    // `fill`: the plate is the back's whole ground, border and all, so it is stretched to the back's
+    // own box (a little wider than 16:9: lib/cardArt/engrave svgDoc says what showed otherwise).
+    plates.set(key, (url = `url("${svgDataUri(svgDoc(make(), CARD_W, CARD_H, true))}")`));
   }
   return url;
 }

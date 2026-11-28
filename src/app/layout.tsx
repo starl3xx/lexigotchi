@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { SITE_CARD_IMAGE } from "@/lib/site";
 
 const SITE_URL = process.env.NEXT_PUBLIC_URL ?? "https://lexigotchi.vercel.app";
 
@@ -17,8 +18,9 @@ export const metadata: Metadata = {
     description: "Collect letters, raise them, and spell words only you can own.",
     url: SITE_URL,
     siteName: "Lexigotchi",
-    // The branded 1200×800 PNG card the mini-app embed already uses (og:image must be PNG/JPG).
-    images: [{ url: "/embed-image", width: 1200, height: 800, alt: "Lexigotchi" }],
+    // The game's own link picture, by the address that names its look (lib/site SITE_CARD_LOOK): the
+    // 1200×800 PNG the mini-app embed uses too (og:image must be PNG/JPG).
+    images: [SITE_CARD_IMAGE],
   },
   twitter: { card: "summary_large_image", site: "@lexigotchi" },
 };
