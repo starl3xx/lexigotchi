@@ -65,10 +65,10 @@ const fraction = (x: number) => (x === 0.5 ? "half as much" : `${pct(x)} as much
 const spelled = (n: number) => ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? String(n);
 
 // ---------------------------------------------------------------------------
-// Pieces
+// Pieces (the exported ones are shared with the collab pitch, ./CollabPage)
 // ---------------------------------------------------------------------------
 
-const BTN =
+export const BTN =
   "inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink font-display font-extrabold " +
   // The game's shared hover-lift and press (globals.css, .press), so the site and the game click alike.
   "press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] " +
@@ -93,7 +93,7 @@ function PlayButton({
   );
 }
 
-function Wordmark({ small = false }: { small?: boolean }) {
+export function Wordmark({ small = false }: { small?: boolean }) {
   // The lockup (components/brand/Lockup): the tile IS the name's first letter, because a separate
   // tile beside the full name read as two things. The header's is alive; the footer's is still
   // (one living mark a screen). The header's gives way on a narrow phone (its link may shrink): at
@@ -101,7 +101,7 @@ function Wordmark({ small = false }: { small?: boolean }) {
   return <Lockup alive={!small} height={small ? 30 : 38} className={small ? "" : "h-auto w-full"} />;
 }
 
-function SectionHead({ kicker, title, children }: { kicker: string; title: string; children?: ReactNode }) {
+export function SectionHead({ kicker, title, children }: { kicker: string; title: string; children?: ReactNode }) {
   return (
     <div className="max-w-2xl">
       <p className="text-sm font-medium text-candy">{kicker}</p>
@@ -172,7 +172,7 @@ const STEP_VISUALS: Record<HowItWorksStep["id"], ReactNode> = {
 };
 
 /** One fact in the strip under the hero: a big figure and a few words. */
-function Stat({ figure, children }: { figure: ReactNode; children: ReactNode }) {
+export function Stat({ figure, children }: { figure: ReactNode; children: ReactNode }) {
   return (
     <div className="cel rounded-2xl bg-tileFace px-5 py-4">
       <div className="fig flex min-h-[44px] items-center gap-2 text-4xl">{figure}</div>
@@ -223,7 +223,7 @@ function Door({
   );
 }
 
-function Qa({ q, children }: { q: string; children: ReactNode }) {
+export function Qa({ q, children }: { q: string; children: ReactNode }) {
   return (
     <details className="group cel rounded-2xl bg-paper px-6 py-5 [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg font-extrabold transition-colors hover:text-candy-ink">
@@ -240,7 +240,7 @@ function Qa({ q, children }: { q: string; children: ReactNode }) {
   );
 }
 
-const A = ({ href, children }: { href: string; children: ReactNode }) => (
+export const A = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium underline decoration-2 underline-offset-2 hover:text-candy">
     {children}
   </a>
