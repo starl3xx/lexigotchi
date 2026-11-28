@@ -129,7 +129,6 @@ describe("3. a 12 px floor for running text", () => {
     const ALLOWED: Record<string, number> = {
       "game/PlayerChip.tsx": 1, // the "you" chip
       "game/GameApp.tsx": 3, // the header's streak chip, its test chip, and the balance's second line
-      "game/sheets/WalletsCard.tsx": 1, // the "Game wallet" chip
       "game/sheets/MailSheet.tsx": 2, // the envelope's own lettering, and a letter's tag
       "game/market/LettersBoard.tsx": 3, // the shelf: a count badge, the lowest price, how many
     };

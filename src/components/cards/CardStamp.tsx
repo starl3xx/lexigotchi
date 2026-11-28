@@ -6,8 +6,8 @@
  */
 import { useState } from "react";
 import { svgDataUri } from "@/lib/cardArt/engrave";
-import { Card } from "../game/primitives";
 import { Switch } from "../game/controls";
+import { Row } from "../game/profile/parts";
 import { useViewer } from "../game/useViewer";
 import { resolveIdentity, useProfile } from "../game/useProfile";
 import { stampRingSvg } from "./stamp";
@@ -50,21 +50,25 @@ export function CardStamp({ src, ink, place }: { src: string; ink: string; place
 }
 
 /**
- * The switch, in the profile: shown only to a player with a picture to stamp. The choice is kept on
- * this device (./useCardStamp says why), and the card says so.
+ * The switch, in the profile's "This device" part (decisions.md #67): shown only to a player with a
+ * picture to stamp. The choice is kept on this device (./useCardStamp says why), and the part says so.
  */
 export function CardStampChoice() {
   const [shown, set] = useCardStampChoice();
+  const viewer = useViewer();
+  const profile = useProfile();
+  const me = resolveIdentity(viewer, profile.profile);
   return (
-    <Card className="mb-3">
-      <div className="font-display font-extrabold">Your cards</div>
-      <label className="mt-2 flex cursor-pointer items-start gap-3 text-sm">
-        <Switch checked={shown} onChange={(e) => set(e.target.checked)} />
-        <span className="min-w-0">
-          <span className="block font-medium leading-tight">Show my picture on my cards</span>
-          <span className="block text-xs text-ink/70">A small stamp of your picture on the back of your cards, and in the videos you make of them. This choice is kept on this device.</span>
-        </span>
-      </label>
-    </Card>
+    <Row
+      icon={
+        me.pfpUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={me.pfpUrl} alt="" className="h-full w-full object-cover grayscale" />
+        ) : null
+      }
+      name="Show my picture on my cards"
+      detail="A small stamp of your picture on the back of your cards, and in the videos you make of them."
+      action={<Switch aria-label="Show my picture on my cards" checked={shown} onChange={(e) => set(e.target.checked)} />}
+    />
   );
 }

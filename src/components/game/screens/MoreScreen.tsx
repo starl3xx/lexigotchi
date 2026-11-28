@@ -42,7 +42,7 @@ export function MoreScreen() {
             words win the jackpot or a share of the bounty. Each one as it happens, or one email a week. Your email is
             never shown to anyone.
           </p>
-          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile" })}>
+          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile", focus: "reminders" })}>
             Set up in your profile
           </Button>
         </div>
@@ -54,7 +54,7 @@ export function MoreScreen() {
             <TelegramLogo weight="bold" /> Telegram reminders
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink/70">The same reminders, as a message from the Lexigotchi bot in Telegram.</p>
-          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile" })}>
+          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile", focus: "reminders" })}>
             Set up in your profile
           </Button>
         </div>

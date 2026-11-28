@@ -2,7 +2,7 @@
 /**
  * What each wallet in the player's profile holds: loose letters and $WORD (one multicall), and words
  * (from the bag, which already tags each word with its holder: undefined = the connected wallet).
- * Feeds the Wallets card, Move here, and the game wallet notices (lib/profile/gameWalletAdvice.ts).
+ * Feeds the profile's Wallets part, Move here, and the game wallet notices (lib/profile/gameWalletAdvice.ts).
  */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
