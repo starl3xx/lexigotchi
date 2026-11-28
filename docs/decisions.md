@@ -2874,6 +2874,25 @@ setter. All small, riding existing suite patterns.
         the frame's corner pieces (mine, after seeing it): a stamp is any picture, and without a
         plate a dark one was lost on Outer Space and a pale one on the stock card. On paper, a
         mark made for a light ground always reads; the admin says to upload that version.
+      - **The plate is a seal now, and the mark is in its own colors** (starl3xx, 2026-11-28, of
+        the first card he saw with a real company's mark on it: "the mark needs to be color, and
+        look premium (and card-like) like a stamp or seal... it should maintain their brand's
+        guidelines while fitting into our card design system"). Two things, kept apart
+        (`lib/cardArt/collabSeal`). **The mark is the partner's picture as supplied:** only ever
+        scaled, never tinted or blended, and nothing of the card is drawn over it (a brand's own
+        guide says its symbol is "always used exactly as supplied"). **The seal around it is the
+        card's drawing:** a scalloped rim in the frame's ink, a ring of beads cut into it, a
+        disc of the card's paper, and one line in the set's second color. Flat inks, with no
+        blend of the set's two colors in it. The rim has a cut edge of paper outside it, so a
+        dark rim is not lost on a dark face (seen: a black rim on Outer Space). Its box is 132
+        units, 52 in and 50 down: the same corner and the same clearances. The mark's box is
+        still 70 units, on a disc it fits inside with room at its corners. One drawing for the
+        game's CSS and the server's picture; the card pictures' version is 17. **Drawn first at
+        every width a card shows it** (240, 340, 504, 735, and 1,200 px) with three marks: a
+        full-color one, and the two one-color marks of the test sets, whose stamps can never be
+        replaced. Not done, each for its reason: a shadow under the seal (the server's renderer
+        has no drop shadow, and the two must match), and lettering in the rim (it would be under
+        a pixel on a phone).
       - **The back** is the partner's colorway in place of the rarity's material: the two colors,
         each deepened until the back's cream type reads on it (`collabBack`), the frame, seal, and
         holder's stamp in the lighter color. It has none of a material's metal, glitter, facets,
