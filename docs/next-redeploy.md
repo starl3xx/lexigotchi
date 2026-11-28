@@ -90,12 +90,15 @@ were deployed on their own since then, and are redeployed now only because the s
 | The claim fee by rarity: (word, tier) leaves, `tierMultiplierBps`, `ClaimFeePaid` | Words | #60, #326 | `tierMultiplierBps(0…4)` reads 10000, 20000, 30000, 50000, 80000; `claimFee(4)` is 8 × `claimPrice` |
 | Letter caps at 3.0× (constructor arguments from `economy.json`) | Letters | #21, #198 | the 26 caps sum to 68,760 |
 | No answer revealed twice (`wasRevealed`, `AlreadyRevealed`) | AnswerChain | #20, #197 | `wasRevealed` is in the deployed ABI |
+| Collection names: Words is "Lexigotchi Words" (LEXIWORD, was "Lexigotchi Word" / WORD-NFT); Letters gets `name` "Lexigotchi Letters" and `symbol` LEXILETTER | Words, Letters | #73 | `name()` and `symbol()` on each |
+| ERC-7572 collection metadata: `contractURI()`, `setContractURI` (owner), `ContractURIUpdated()` | Words, Letters | #73 | `contractURI()` on each reads what the deploy set (or empty) |
+| Letters' refresh: `setURI` emits ERC-1155's `URI` event for all 52 ids; `refreshMetadata(ids)` (owner) emits it for the ids named; `LETTER_IDS` = 52 | Letters | #73 | the functions are in the deployed ABI |
 | Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter | #67 (#341), #19 (#191), #21, #18 | nothing to check |
 
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `7e94b6137d47323a`
+Contracts fingerprint: `bf37ef78b9c2049f`
 
 ## 3. Before the day
 
@@ -110,6 +113,8 @@ Contracts fingerprint: `7e94b6137d47323a`
 | Decision 1: the seed file backed up offline | Owner | Open |
 | Decision 2: old sales filtered out (`sinceDeploy()`) | PR | Done (this PR; takes effect with the registry PR) |
 | Decision 3: the pool seed planned (section 4, step 4) | Owner | Planned for the day |
+| NFT metadata, the contracts (#73): names, `contractURI`, Letters' refresh | PR | This PR (tested; audit pass in `contracts/AUDIT.md`) |
+| NFT metadata, the server (#73): `/api/letter/{id}`, `/api/collection/{words,letters}`, square pictures, the live HTML card, the collection art | PR | Planned, before the day if it can be; not needed for the deploy (the URIs can be set after) |
 
 ## 4. On the day
 
@@ -132,8 +137,14 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    - **`WORDS_URI=https://lexigotchi.fun/api/word/`** (found 2026-11-28; it was missing from the
      old list). `Deploy.s.sol` defaults it to empty, and the new Words would have no token
      metadata. The value is the console's own (`lib/admin/contracts.ts`, "Set base token URI").
-   - Leave everything else at `Deploy.s.sol`'s defaults, as rehearsal #4 did. `LETTERS_URI` is
-     empty on the live Letters too (`uri(0)`, read 2026-11-28).
+   - **The NFT metadata URIs (decisions.md #73), each only if its route answers 200 on production
+     before the deploy; otherwise leave it empty and set it after (section 5, step 8):**
+     `LETTERS_URI=https://lexigotchi.fun/api/letter/{id}`,
+     `WORDS_CONTRACT_URI=https://lexigotchi.fun/api/collection/words`, and
+     `LETTERS_CONTRACT_URI=https://lexigotchi.fun/api/collection/letters`. A URI that points at a
+     route not built yet gets a 404 cached by marketplaces. (`LETTERS_URI` is empty on the live
+     Letters, read 2026-11-28.)
+   - Leave everything else at `Deploy.s.sol`'s defaults, as rehearsal #4 did.
    - Owner.
 3. **The Shop.** Run `DeployShopTestnet` against the new FeeRouter and Letters (the Shop's route
    and peg name the old ones). Then list Outer Space again, in three steps: `addItem` with
@@ -153,7 +164,8 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    reserve root; `Letters.cap` sums to 68,760; `Words.tierMultiplierBps(0…4)` reads 10000, 20000,
    30000, 50000, and 80000; `AnswerChain.currentCommit()` is
    `0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f`; `FeeRouter.poolBalance()`
-   is 1B × 10^18. Anyone can read these.
+   is 1B × 10^18; `Words.name()` is "Lexigotchi Words" and `Letters.name()` "Lexigotchi Letters";
+   each `contractURI()` and `Letters.uri(0)` reads what step 2 set. Anyone can read these.
 6. **Vercel `ANSWER_CHAIN_SEED`:** set it to the new file's `seed` (decision 1), after Tuesday's
    00:05 UTC run and before the registry PR merges. On standard input, never printed:
    `jq -j .seed <the new file> | npx vercel env update ANSWER_CHAIN_SEED production --yes` (`-j`: no trailing newline). Then
@@ -205,6 +217,14 @@ Shop's address. The sales history was the exception, and decision 2 closes it.
    as needed.
 7. **The collab docs (#347, which took #300's place):** they still owe a line that a collab word pays the Legendary claim fee
    ($2.50). PR.
+8. **The NFT metadata URIs not set at deploy** (section 4, step 2): once each route answers 200,
+   `Letters.setURI("https://lexigotchi.fun/api/letter/{id}")` (it also tells marketplaces to read
+   all 52 letters), `Words.setContractURI(...)`, and `Letters.setContractURI(...)`. The console
+   builds all three. Owner.
+9. **Look at the NFTs where people see them:** a word and a letter on Base Sepolia's explorer and
+   in a wallet (the name, the picture, the traits), and whether the explorer now names the Letters
+   collection. Neither OpenSea's nor Etherscan's docs say how an explorer shows an ERC-1155's name,
+   so this is checked by looking. Claude.
 
 ## 6. Copy and notes that change on the day
 

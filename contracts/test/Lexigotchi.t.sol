@@ -35,6 +35,12 @@ import {IStaking} from "../src/interfaces/IStaking.sol";
 ///         four-bucket solvency, one-word-one-NFT + case-as-state, fail-is-a-no-op rolls, pity keyed
 ///         on the beneficial owner, hunger-gated jackpot, the pre-committed AnswerChain, monotonic
 ///         prestige, and the Merkle-epoch yield/bounty distributors.
+/// ERC-7572 (contract-level metadata), with the owner's setter, as Words and Letters both carry it.
+interface IContractURI {
+    function contractURI() external view returns (string memory);
+    function setContractURI(string calldata uri) external;
+}
+
 contract LexigotchiTest is Test {
     MockERC20 word;
     MockSwapRouter swap;
@@ -997,6 +1003,90 @@ contract LexigotchiTest is Test {
 
         // ERC-4906 is still what the contract says it speaks.
         assertTrue(words.supportsInterface(bytes4(0x49064906)));
+    }
+
+    // --- collection metadata (decisions.md #73) ---------------------------------------------------
+
+    /// The names explorers and wallets show. ERC-1155 has none of its own, so Letters carries them.
+    function test_CollectionNames() public view {
+        assertEq(words.name(), "Lexigotchi Words");
+        assertEq(words.symbol(), "LEXIWORD");
+        assertEq(letters.name(), "Lexigotchi Letters");
+        assertEq(letters.symbol(), "LEXILETTER");
+        assertEq(letters.LETTER_IDS(), 52);
+    }
+
+    /// ERC-7572 on both: empty until set; the owner sets it, `ContractURIUpdated()` says so, and
+    /// nobody else can. It touches nothing else (the token URIs stay as they were).
+    function test_ContractURI_ownerSetsItAndSaysSo() public {
+        address[2] memory tokens = [address(words), address(letters)];
+        for (uint256 t = 0; t < 2; t++) {
+            IContractURI c = IContractURI(tokens[t]);
+            assertEq(c.contractURI(), "");
+            vm.recordLogs();
+            c.setContractURI("https://lexigotchi.fun/api/collection/x");
+            Vm.Log[] memory logs = vm.getRecordedLogs();
+            assertEq(logs.length, 1, "one event, nothing else");
+            assertEq(logs[0].emitter, tokens[t]);
+            assertEq(logs[0].topics.length, 1);
+            assertEq(logs[0].topics[0], keccak256("ContractURIUpdated()"));
+            assertEq(logs[0].data.length, 0);
+            assertEq(c.contractURI(), "https://lexigotchi.fun/api/collection/x");
+
+            vm.prank(alice);
+            vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+            c.setContractURI("https://evil.example/");
+            assertEq(c.contractURI(), "https://lexigotchi.fun/api/collection/x");
+        }
+        assertEq(letters.uri(0), "ipfs://letters/", "the letters' own URI is untouched");
+    }
+
+    /// ERC-1155: a URI change MUST emit `URI` per id. `setURI` emits it for all 52, in id order,
+    /// with the new template, and `uri` agrees with the latest event.
+    function test_LettersSetURI_emitsTheUriEventForEveryLetter() public {
+        string memory next = "https://lexigotchi.fun/api/letter/{id}";
+        vm.recordLogs();
+        letters.setURI(next);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 52);
+        for (uint256 i = 0; i < 52; i++) {
+            assertEq(logs[i].emitter, address(letters));
+            assertEq(logs[i].topics[0], keccak256("URI(string,uint256)"));
+            assertEq(uint256(logs[i].topics[1]), i, "the id is the indexed topic");
+            assertEq(abi.decode(logs[i].data, (string)), next);
+        }
+        assertEq(letters.uri(51), next);
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        letters.setURI("https://evil.example/{id}");
+    }
+
+    /// The letters' refresh: one `URI` event per id named, with the current URI, and nothing else.
+    /// No balance moves, the URI stays, and it is the owner's alone.
+    function test_LettersRefreshMetadata_emitsForEachIdAndChangesNothing() public {
+        uint256[] memory ids = new uint256[](3);
+        ids[0] = 0;
+        ids[1] = 51;
+        ids[2] = 99; // outside 0..51: harmless to name
+        vm.recordLogs();
+        letters.refreshMetadata(ids);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 3, "one event per id, and no other event");
+        for (uint256 i = 0; i < 3; i++) {
+            assertEq(logs[i].topics[0], keccak256("URI(string,uint256)"));
+            assertEq(uint256(logs[i].topics[1]), ids[i]);
+            assertEq(abi.decode(logs[i].data, (string)), "ipfs://letters/");
+        }
+        assertEq(letters.uri(0), "ipfs://letters/");
+
+        vm.recordLogs();
+        letters.refreshMetadata(new uint256[](0));
+        assertEq(vm.getRecordedLogs().length, 0);
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        letters.refreshMetadata(ids);
     }
 
     function test_Gate_claimSigner() public {
