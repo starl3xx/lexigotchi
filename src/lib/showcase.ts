@@ -138,8 +138,11 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     picture changes for Legendary, Mythic, and collab words: their corner scrollwork is gone.
  * 16: every picture of a card carries the stock's crosshatch, front and back, as the game does (the
  *     owner, 2026-11-27: "crosshatch isn't in the share cards images/videos, either").
+ * 17: a collab set's mark stands in a seal, in its own colors (the owner, 2026-11-28: "the mark
+ *     needs to be color, and look premium (and card-like) like a stamp or seal"). The front's
+ *     picture changes for collab words; the plate it stood on is gone.
  */
-export const CARD_LOOK = 16;
+export const CARD_LOOK = 17;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {

@@ -522,8 +522,8 @@ function SetCard({
                 </button>
               )}
               <span className="text-[11px] text-ink/55">
-                PNG or JPEG, at most {Math.round(STAMP_MAX_BYTES / 1024)} KB. Never an SVG. It stands on a pale plate on the card, so upload the mark made
-                for a light background.
+                PNG or JPEG, at most {Math.round(STAMP_MAX_BYTES / 1024)} KB. Never an SVG. It stands in a seal on the card, on a disc of pale
+                paper, in its own colors and only ever scaled: upload the partner’s own mark, the version made for a light background.
               </span>
             </span>
           )}
