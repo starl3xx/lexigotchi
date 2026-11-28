@@ -20,6 +20,9 @@ import { MYTHICS, TIERS, TIER_COUNTS, wordTier } from "@/lib/economy";
 import { usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
 import { COLLAB_TIER, tierWith } from "@/lib/rarity";
+import { collabCardLook } from "@/lib/collabLook";
+import { collabSealUri } from "@/lib/cardArt/collabSeal";
+import { collabFinish } from "@/lib/rarityFinish";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, STAMP_MAX_BYTES, sniffStamp } from "@/lib/sets/rules";
 
 const ROOT = resolve(__dirname, "..");
@@ -50,6 +53,45 @@ describe("the illustration stays an illustration", () => {
     const back = readFileSync(join(ROOT, "public", MOCK.back));
     expect(back.subarray(0, 4).toString("latin1")).toBe("RIFF");
     expect(back.subarray(8, 12).toString("latin1")).toBe("WEBP");
+    // The back has no clear corners of its own ("VP8 ", not the "VP8L"/"VP8X" kinds that carry
+    // alpha): the box it stands in is the card's ONE corner (globals.css, .card-corner). With
+    // clear corners in the picture, a pale sliver showed between the ink edge and the picture.
+    expect(back.subarray(12, 16).toString("latin1")).toBe("VP8 ");
+    // and the old mark, rebuilt from the company's icon in one color, is gone: its guide says the
+    // Symbol is "always used exactly as supplied"
+    expect(readdirSync(join(ROOT, "public/collab")).sort()).toEqual(["bankr-back.webp", "bankr-symbol.png"]);
+  });
+
+  it("follows the company's own brand guide: its colors as written, and a pair whose blend it allows", () => {
+    // bankr-brand.vercel.app (September 2026): Black #09090B, Orange #FF5F39, Cream #E9E5D0, Purple
+    // #7C3AED; gradients "always between a brand color and black or white. Never orange to purple".
+    // A set's tiles blend its two colors (lib/rarityFinish collabFinish), so the pair is one of those.
+    const BLACK = "#09090b";
+    const BRAND = ["#ff5f39", "#7c3aed"];
+    expect([MOCK.a, MOCK.b]).toContain(BLACK);
+    expect(BRAND).toContain(MOCK.a === BLACK ? MOCK.b : MOCK.a);
+    expect(collabFinish({ a: MOCK.a, b: MOCK.b }).face).toEqual([MOCK.a, expect.any(String), MOCK.b]);
+  });
+
+  it("stands both sides in the card's one corner, with no rounding of their own", () => {
+    const { container } = render(<CollabPage />);
+    const sides = [...container.querySelectorAll("figure .card-stand > div")];
+    expect(sides).toHaveLength(2);
+    for (const box of sides) {
+      expect(box.className).toBe("card-corner overflow-hidden border-[3px] border-ink");
+      // nothing inside rounds itself: no Tailwind rounded-* class on the picture or its wrapper
+      expect(box.innerHTML).not.toMatch(/class="[^"]*\brounded-/);
+    }
+  });
+
+  it("the card's letters look at the pointer, as on Today, with nothing to press", () => {
+    const { container } = render(<CollabPage />);
+    const src = readFileSync(join(ROOT, "src/components/landing/CollabPage.tsx"), "utf8");
+    expect(src).toContain("<SceneFrame scene=\"stage\" word={HERO} upper={RAISED} tier={COLLAB_TIER} collab={LOOK} watch />");
+    // the word is not a button here: there is nothing to open
+    expect(container.querySelector("figure .cf-word button")).toBeNull();
+    const frame = readFileSync(join(ROOT, "src/components/scenes/SceneFrame.tsx"), "utf8");
+    expect(frame).toContain("const gaze = useGaze(wordRow, lively && (!!onWord || watch));");
   });
 
   it("counts the set's five on the back: draw the back again if this number moves", () => {
@@ -75,6 +117,11 @@ describe("the illustration stays an illustration", () => {
     const alone = pictures.filter((i) => !front.contains(i));
     expect(alone.map((i) => i.getAttribute("src")).sort()).toEqual([MOCK.back, MOCK.stamp].sort());
     for (const i of alone) expect(i.getAttribute("alt"), i.getAttribute("src")!).toMatch(/^Illustration only/);
+    // the mark is drawn in the card's own seal wherever it shows, and nothing is put on the mark itself
+    const inks = collabCardLook({ a: MOCK.a, b: MOCK.b });
+    const marks = pictures.filter((i) => i.getAttribute("src") === MOCK.stamp);
+    expect(marks).toHaveLength(2);
+    for (const m of marks) expect((m.parentElement as HTMLElement).style.backgroundImage).toBe(`url("${collabSealUri(inks.ink, inks.accent)}")`);
   });
 
   it("is kept out of search, and its title, description, and share picture never name the company", () => {
@@ -103,6 +150,10 @@ describe("what the page says", () => {
     expect(text).toContain(`For the first ${GATE_HOURS_DEFAULT} hours, a player can claim one word of the set.`);
     expect(text).toContain(`pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word)`);
     expect(text).toContain(`${MOCK.words[0]} is a ${wordTier(MOCK.words[0])} word on its own.`);
+    // the owner: "collab page should mention that the cards are one-of-one NFTs on Base"
+    expect(text).toContain("Each card is a one-of-one NFT on Base.");
+    expect(text).toContain("Each word is a one-of-one NFT on Base: it belongs to the player who claims it");
+    expect(JSON.stringify(metadata)).not.toMatch(/NFT/); // the page's title and description stay without it
     // Legendary at least: a word that is rarer by itself keeps its own rarity (lib/rarity tierWith)
     expect(text).toContain(`A collab word is ${COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its rarity.`);
     expect(tierWith(MYTHICS[0], new Set([MYTHICS[0]]))).toBe("Mythic");
@@ -120,6 +171,9 @@ describe("what the page says", () => {
     const agreement = screen.getByRole("heading", { name: "What goes in the agreement" }).parentElement!;
     expect(within(agreement).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...TERMS.agreement]);
     expect(TERMS.agreement).toHaveLength(4);
+    // the mark is in color now (the owner, the same day), so the second point no longer says "one-color"
+    expect(TERMS.agreement[1]).toBe("The partner supplies its colors and its logo, and gets one round of feedback on the card face.");
+    expect(document.body.textContent).not.toMatch(/one-color|one color/i);
     expect(TERMS.agreement[3]).toBe("Neither side markets the words’ earnings as an investment. Both present them as collectibles that also earn.");
   });
 

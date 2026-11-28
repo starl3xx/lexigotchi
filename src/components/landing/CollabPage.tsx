@@ -17,13 +17,24 @@
  *   a database that players read.
  * - ILLUSTRATION stands beside the cards, and every picture's own description says it too.
  * - The page's title, description, and share picture never name the company.
+ * - It follows that company's own brand guide (bankr-brand.vercel.app, September 2026), which the
+ *   owner asked for ("it should maintain their brand's guidelines"): the Symbol is the supplied
+ *   "Full Color, on light" file, only scaled, on a light ground; the colors are the guide's own
+ *   hex values; and the two the set takes are a pair whose blend the guide allows (a brand color
+ *   with black). It forbids an orange-to-purple blend, and a set's tiles blend its two colors.
  *
  * The front is the game's own card (SceneFrame with a look built by hand, as the console's preview
  * does), so it follows the card wherever its design goes. The back is ONE picture from the game's
  * own back renderer, because the game's back needs a player's word. To make it again: put MOCK in
- * a throwaway LOCAL database as its only set (revealed and released), run the site against it, and
- * save `/s/BANKR/back` as public/collab/bankr-back.webp. Its "One of N Legendary words" counts this
- * set's five: check N against TIER_COUNTS (tests/collab-page.test.tsx says what it must be).
+ * a throwaway LOCAL database as its only set (revealed and released), run the site against it,
+ * take `/s/BANKR/back`, fill its four clear corners with the color of its own edge (the box it
+ * stands in is the card's one corner: globals.css, .card-corner), and save it as
+ * public/collab/bankr-back.webp. Its "One of N Legendary words" counts this set's five: check N
+ * against TIER_COUNTS (tests/collab-page.test.tsx says what it must be).
+ *
+ * The page says "NFT", which the messaging guide keeps out of everything a PLAYER reads. This page
+ * is for a partner, and the owner asked for the word here ("collab page should mention that the
+ * cards are one-of-one NFTs on Base"): tests/copy-rules.test.ts allows it in this file only.
  */
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
@@ -31,7 +42,8 @@ import { HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
 import { COLLAB_TIER, NO_COLLAB, tierWith } from "@/lib/rarity";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, PER_PLAYER_DEFAULT } from "@/lib/sets/rules";
-import type { CollabLook } from "@/lib/collabLook";
+import { collabCardLook, type CollabLook } from "@/lib/collabLook";
+import { SEAL_AT, collabSealUri } from "@/lib/cardArt/collabSeal";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
 import { NETWORK } from "@/lib/onchain/network";
 import { X_HANDLE, X_URL } from "@/lib/site";
@@ -46,11 +58,11 @@ import { WordSearch } from "./WordSearch";
 export const MOCK = {
   partner: "Bankr",
   set: "The Bankr Set",
-  /** Its two colors, from its own site: the violet of its icon's ground and the orange of its screen. */
-  a: "#a78bfa",
-  b: "#ff613d",
-  /** Its icon's ink shapes in one color, on no ground: what a partner supplies. */
-  stamp: "/collab/bankr-stamp.png",
+  /** Two of its brand guide's four colors, as the guide writes them: Black and Orange. */
+  a: "#09090b",
+  b: "#ff5f39",
+  /** Its supplied Symbol ("Full Color, on light"), only scaled, on no ground: what a partner supplies. */
+  stamp: "/collab/bankr-symbol.png",
   back: "/collab/bankr-back.webp",
   /** BANKR is a word of the dictionary: the card on this page is that word's. */
   words: ["BANKR", "AGENT", "SWAPS", "COINS", "SMILE"],
@@ -65,16 +77,21 @@ export const TERMS = {
   foundingSets: 2,
   /** "After launch, Sponsor set will cost $2500 in USDC" */
   sponsorUsd: 2500,
-  /** "What goes in the agreement", his four points. */
+  /**
+   * "What goes in the agreement", his four points. The second said "a one-color stamp (logo)" until
+   * he asked for the mark in color the same day ("the mark needs to be color"): it says "its logo".
+   */
   agreement: [
     "starl3xx approves all five words.",
-    "The partner supplies its colors and a one-color stamp (its logo), and gets one round of feedback on the card face.",
+    "The partner supplies its colors and its logo, and gets one round of feedback on the card face.",
     "Partner posts are labeled as a partnership.",
     "Neither side markets the words’ earnings as an investment. Both present them as collectibles that also earn.",
   ],
 } as const;
 
 const LOOK: CollabLook = { setId: 0, partner: MOCK.partner, url: null, a: MOCK.a, b: MOCK.b, stamp: MOCK.stamp, mark: "0-0" };
+/** The frame's ink and the second color, as the card works them out from the two (lib/collabLook). */
+const INKS = collabCardLook(LOOK);
 const HERO = MOCK.words[0];
 const RAISED = [true, true, true, true, true];
 const LOWER = [false, false, false, false, false];
@@ -114,9 +131,9 @@ function MockCard() {
     <figure className="m-0 flex flex-col gap-6">
       {/* first, so nobody meets the card before the label */}
       <figcaption className="rounded-xl border-2 border-ink bg-gold px-4 py-2.5 text-sm font-medium text-ink shadow-[2px_2px_0_#1b1714]">{ILLUSTRATION}</figcaption>
-      <Side says="The front: your two colors on the frame and the tiles, and your mark in the corner.">
-        <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${HERO} on a stage, in ${MOCK.partner}’s colors, with ${MOCK.partner}’s logo as its stamp.`}>
-          <SceneFrame scene="stage" word={HERO} upper={RAISED} tier={COLLAB_TIER} collab={LOOK} />
+      <Side says="The front: your colors on the frame and the tiles, and your mark in a seal.">
+        <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${HERO} on a stage, in ${MOCK.partner}’s colors, with ${MOCK.partner}’s logo in its seal.`}>
+          <SceneFrame scene="stage" word={HERO} upper={RAISED} tier={COLLAB_TIER} collab={LOOK} watch />
         </div>
       </Side>
       <Side says="The back: your name on every card of the set, in the same two colors.">
@@ -164,7 +181,7 @@ const MOMENTS: readonly { title: string; icon: ReactNode; body: string }[] = [
   {
     title: "Open to all",
     icon: <Trophy weight="fill" size={22} aria-hidden />,
-    body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word) and owns it: the one card of that word.`,
+    body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word) and owns it: the one card of that word, a one-of-one NFT on Base.`,
   },
 ];
 
@@ -210,7 +227,7 @@ export function CollabPage() {
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/70 sm:text-xl">
             A collab set puts {spelled(COLLAB_WORDS)} words from the dictionary on cards in your colors, with your mark on every one.
-            Players spell them, own them, and wake them every day.
+            Each card is a one-of-one NFT on Base. Players spell them, own them, and wake them every day.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <ContactButton size="lg" />
@@ -258,16 +275,17 @@ export function CollabPage() {
             color until the letters read on it.
           </Feature>
           <Feature
-            title="Your mark in its place."
+            title="Your mark, in a seal."
             visual={
-              <span className="flex h-24 w-24 items-center justify-center rounded-2xl border-[3px] border-ink bg-card">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a small still picture, drawn as the card draws it */}
-                <img src={MOCK.stamp} width={72} height={72} alt={`Illustration only: ${MOCK.partner}’s logo in one color, as a set’s stamp.`} />
+              // the card's own seal (lib/cardArt/collabSeal), at the size a reader can study it
+              <span className="grid h-[124px] w-[124px] place-items-center bg-contain" style={{ backgroundImage: `url("${collabSealUri(INKS.ink, INKS.accent)}")` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- the partner's picture, only ever scaled */}
+                <img src={MOCK.stamp} alt={`Illustration only: ${MOCK.partner}’s logo in a set’s seal.`} className="object-contain" style={{ width: `${SEAL_AT.mark * 100}%`, height: `${SEAL_AT.mark * 100}%` }} />
               </span>
             }
           >
-            Your one-color stamp stands in the upper corner of each card’s front. Your name is on every back, and the Dictionary names the set
-            as a collaboration with you, with your link.
+            Your logo stands in a seal on each card’s front, in its own colors and exactly as you supply it. Your name is on every back, and
+            the Dictionary names the set as a collaboration with you, with your link.
           </Feature>
           <Feature
             title={`${COLLAB_TIER} from the reveal.`}
@@ -390,8 +408,8 @@ export function CollabPage() {
           <div className="cel rounded-2xl bg-paper p-6">
             <h3 className="font-display text-xl font-extrabold">Who gets the words</h3>
             <p className="mt-4 leading-relaxed text-ink/70">
-              Players do. Each word belongs to the player who claims it, and it lives in that player’s wallet. A set does not come with its
-              words: a partner who wants one spells it, like any player.
+              Players do. Each word is a one-of-one NFT on Base: it belongs to the player who claims it, and it lives in that player’s
+              wallet. A set does not come with its words: a partner who wants one spells it, like any player.
             </p>
           </div>
         </div>

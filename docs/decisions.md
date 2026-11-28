@@ -2730,7 +2730,7 @@ setter. All small, riding existing suite patterns.
     "maybe all collabs would have the same front like stock but slightly different colors or stamps
     or something for the logo". "Collab only changes how the card looks... the word is the same...
     and it's legendary rarity". This is plumbing: no real partner, name, logo, or color ships in
-    this repository (amended by #68: one labeled illustration, on the pitch page `/collab`).
+    this repository (amended by #69: one labeled illustration, on the pitch page `/collab`).
     One entry: each part is added here as it ships.
     - **The parts.** (1) The data, the first day's rule, and the admin fields: this part. (2) The
       rarity override: a collab word is Legendary from its set's reveal, as a layer on top of the
@@ -4143,7 +4143,7 @@ setter. All small, riding existing suite patterns.
       Today and the Bag does), and Disconnect, once at the top, was missing while another
       wallet's link was offered (it is under Wallets in every state now).
 
-68. **The collab pitch page: `/collab`, with one labeled illustration in a real company's colors**
+69. **The collab pitch page: `/collab`, with one labeled illustration in a real company's colors**
     (starl3xx, 2026-11-28). In the owner's words: "i will need a page to use to pitch potential
     collab partners... something like lexigotchi.fun/collab". "it should show a mockup of the BANKR
     collab card (front and back), the terms, the word list with the fact that collaborators can
@@ -4165,22 +4165,57 @@ setter. All small, riding existing suite patterns.
       - Its title, its description, and its share picture (the site's own) never name the company.
       - As far as this repository knows, Bankr has not been asked. The label says so plainly.
     - **The card.** BANKR is a word of the dictionary (Rare on its own), so the card is that
-      word's. The two colors are from bankr.bot: the violet of its icon's ground (`#a78bfa`, also
-      its theme color) and the orange of its screen (`#ff613d`). The stamp is the icon's ink
-      shapes in one color with the smile cut out of the screen, on no ground: what the agreement
-      asks a partner for. **The front is the game's own card** (`SceneFrame` with a look built by
-      hand, as the console's preview does), so it follows the card's design. **The back is one
-      picture** from the game's own back route (`/s/BANKR/back`), made on a throwaway local
-      database that held this set and no other: the game's back needs a player's word. Its "One
-      of 189 Legendary words" is the game's 184 with this set's five; a test fails when that
-      number moves, and the picture is then made again (the file's note says how).
+      word's. **The front is the game's own card** (`SceneFrame` with a look built by hand, as
+      the console's preview does), so it follows the card's design. **The back is one picture**
+      from the game's own back route (`/s/BANKR/back`), made on a throwaway local database that
+      held this set and no other: the game's back needs a player's word. Its "One of 189
+      Legendary words" is the game's 184 with this set's five; a test fails when that number
+      moves, and the picture is then made again (the file's note says how).
+    - **It follows the company's own brand guide** (the owner, on seeing the first draft: "it
+      should maintain their brand's guidelines while fitting into our card design system"). The
+      guide is bankr-brand.vercel.app (September 2026), and the first draft broke it in three
+      places:
+      - Its mark was the company's icon rebuilt in one color. The guide: "The Symbol is always
+        used exactly as supplied. Never redraw it, recolor it or rebuild it from parts." The mark
+        is now the supplied "Full Color, on light" Symbol, only scaled, on the seal's flat disc
+        of pale paper (the ground that version is made for). The rebuilt file is deleted.
+      - Its colors were the site's theme color and the icon's. They are now the guide's own hex
+        values.
+      - Its two colors were purple and orange, and a set's tiles blend its two colors
+        (`collabFinish`). The guide: gradients are "always between a brand color and black or
+        white. Never orange to purple". The set takes **Black `#09090b` and Orange `#ff5f39`**
+        (mine, of the five pairs the guide allows, each drawn through the real renderers beside
+        the forbidden one): black frame, black seal, and a black back with an orange border.
+    - **The owner's four changes to the first draft** (2026-11-28):
+      - "the mark needs to be color, and look premium (and card-like) like a stamp or seal": the
+        seal, a change to every collab card (#53, part 3, has it; a pull request of its own).
+        The page draws the same seal where it shows the mark alone.
+      - "the collab page's word should be mouse-responsive like the card on the Today tab (the
+        eyes)": `SceneFrame` takes `watch`, and the letters look at the pointer though the word
+        is not a button (there is nothing to open here). The eyes only. Seen with a real mouse
+        and motion on: all ten pupils turn left with the pointer at the word's left end, right
+        at its right end, and let go when it leaves.
+      - "collab page should mention that the cards are one-of-one NFTs on Base": three lines say
+        so (the lead, the last step of how a set comes out, and who gets the words). The
+        messaging guide keeps "NFT" out of everything a PLAYER reads; this page is for a
+        partner, so the copy rules allow the word in this one file, and the page's title and
+        description stay without it.
+      - "the cards on this page also need to follow the design rules for rounded corner radius":
+        the BACK broke the rule. Its picture had clear rounded corners of its own inside the
+        box that is the card's corner, and a pale sliver showed between the ink edge and the
+        picture. The picture's corners are filled with its own edge color now, so the box is
+        the one corner (2.6% of the width, measured on both sides; a test holds the picture
+        without clear corners). The front was already the landing page's own box.
     - **The terms are typed as he gave them** (`TERMS`): two founding partner sets are free, and
       a sponsor set is $2,500 in USDC after launch. "What goes in the agreement" is his four
-      points, with "starl3xx" for "I" and "labeled" for "labelled". The fourth names an
+      points, with "starl3xx" for "I" and "labeled" for "labelled". **One phrase of his was changed
+      the same day:** the second point said "a one-color stamp (logo)", and he then asked for the
+      mark in color, so it says "its logo". The fourth names an
       investment to forbid it, so the copy rules allow that word in this one file
       (`tests/copy-rules.test.ts`, `VOCAB_ALLOW`).
     - **Mine, for the owner to accept or change:**
       - The set's name ("The Bankr Set") and its other four words (AGENT, SWAPS, COINS, SMILE).
+      - The color pair, Black and Orange (above). Purple with black is the other strong one.
       - "Who gets the words": players do, and a set does not come with its words. The game has
         no way to hand a word to a partner, and the page must not let one think it does.
       - "How a set comes out": the locked slot, the reveal, the first day, and open to all, from

@@ -205,6 +205,11 @@ const VOCAB_ALLOW: readonly { where: string; term: string; reason: string }[] = 
     term: "invest",
     reason: "the collab agreement's own clause, in the owner's words (decisions.md, \"The collab pitch page\"): \"Neither side markets the words' earnings as an investment\". It forbids the very thing this list forbids",
   },
+  {
+    where: "src/components/landing/CollabPage.tsx",
+    term: "NFT",
+    reason: "the pitch page is read by a possible PARTNER, never by a player, and the owner asked for the word there (decisions.md, \"The collab pitch page\": \"collab page should mention that the cards are one-of-one NFTs on Base\"). The page's title and description stay without it (app/collab/page.tsx)",
+  },
 ];
 const allowed = (where: string, term: string) =>
   VOCAB_ALLOW.some((a) => a.term === term && where.startsWith(a.where) && !where.startsWith("src/components/admin/tabs/BroadcastTab.tsx"));
