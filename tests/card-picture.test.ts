@@ -34,9 +34,13 @@ beforeEach(() => {
 
 describe("a word's share picture", () => {
   it("draws the NFT's square picture: the card on the table, 3000 by 3000 (decisions.md #73)", async () => {
+    chain.deployed = true;
     const res = await get("JAZZY", "?square=1");
     expect(res.status).toBe(200);
     expect(await size(res)).toEqual([3000, 3000]);
+    // It waits for the chain's number and stage, as the metadata did (Bugbot on #360): never the
+    // quick read a crawler's card takes, since a marketplace keeps the first picture it is given.
+    expect(chain.waited).toEqual(expect.arrayContaining(["number:JAZZY", "level:JAZZY"]));
   }, 30_000);
 
   it("draws only dictionary words and the house cards", async () => {

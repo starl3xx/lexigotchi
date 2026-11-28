@@ -90,10 +90,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // what is known. The video's front (`face`) is asked for by the player's own browser, beside the
   // back's picture (app/s/[text]/back), which waits for its reads: the front waits for the same
   // ones, so the two faces of one video can never disagree about the word's number or its
-  // gilding (Bugbot on #247: a slow read gave an ungilded front and a gilded back).
+  // gilding (Bugbot on #247: a slow read gave an ungilded front and a gilded back). The NFT's
+  // square picture waits too (Bugbot on #360): a marketplace keeps the first picture it is given at
+  // an address, and its metadata waited for the number and the stage, so the picture must as well.
+  const waits = face || square;
   const [number, level] = await Promise.all([
-    tier ? (face ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
-    tier && isSuiteDeployed() ? (face ? cardLevelOf(word, hint) : cardLevelSoon(word, hint)) : 0,
+    tier ? (waits ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
+    tier && isSuiteDeployed() ? (waits ? cardLevelOf(word, hint) : cardLevelSoon(word, hint)) : 0,
   ]);
   const no = cardNo(number);
 

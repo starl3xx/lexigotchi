@@ -30,6 +30,12 @@ import { afterResponse } from "@/lib/afterResponse";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/**
+ * The picture's warm-up (below) runs after the answer, inside this function's own time: a cold
+ * 3000×3000 card takes 12 to 15 seconds on a laptop, more on a server, so the budget is the
+ * picture route's own (Bugbot on #360: the default would end the warm-up mid-drawing).
+ */
+export const maxDuration = 60;
 
 const OPEN = { "Access-Control-Allow-Origin": "*" };
 const no = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { ...OPEN, "Cache-Control": status === 503 ? "no-store" : "public, s-maxage=60" } });
