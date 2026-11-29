@@ -6,7 +6,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { HOW_IT_WORKS, type HowItWorksStep } from "@/lib/howItWorks";
-import { Button } from "./primitives";
+import { Button, popModalDialog, pushModalDialog } from "./primitives";
 import { Lockup } from "../brand/Lockup";
 import { TileCharacter, TileWord } from "./TileCharacter";
 import { Alarm, Confetti, Sparkle, Trophy } from "./ui/icons";
@@ -77,7 +77,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       if (typeof el.showModal === "function") el.showModal();
       else el.setAttribute("open", "");
     }
+    pushModalDialog(el);
     return () => {
+      popModalDialog(el);
       if (el.hasAttribute("open")) {
         if (typeof el.close === "function") el.close();
         else el.removeAttribute("open");

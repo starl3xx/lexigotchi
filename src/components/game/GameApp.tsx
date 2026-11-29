@@ -424,6 +424,14 @@ function TopBar({ still }: { still: boolean }) {
   const [inboxOpen, setInboxOpen] = useState(false);
   const inboxBtn = useRef<HTMLButtonElement>(null);
   const skipNextInboxClick = useRef(false);
+  const skipResetTimer = useRef<number | undefined>(undefined);
+  const clearSkipListeners = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(skipResetTimer.current);
+      clearSkipListeners.current?.();
+    };
+  }, []);
   const closeInbox = useCallback((returnFocus: boolean) => {
     setInboxOpen(false);
     if (returnFocus) inboxBtn.current?.focus();
@@ -494,11 +502,30 @@ function TopBar({ still }: { still: boolean }) {
           onPointerDown={() => {
             if (mdUp && inboxOpen && typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover")) {
               skipNextInboxClick.current = true;
+              clearSkipListeners.current?.();
+              const reset = () => {
+                clearSkipListeners.current?.();
+                // Clear after the click turn so a pointerup/pointercancel that never produces a
+                // click (e.g. dragging off the button) cannot leave the skip flag stuck.
+                window.clearTimeout(skipResetTimer.current);
+                skipResetTimer.current = window.setTimeout(() => {
+                  skipNextInboxClick.current = false;
+                }, 0);
+              };
+              window.addEventListener("pointerup", reset, { once: true });
+              window.addEventListener("pointercancel", reset, { once: true });
+              clearSkipListeners.current = () => {
+                window.removeEventListener("pointerup", reset);
+                window.removeEventListener("pointercancel", reset);
+                clearSkipListeners.current = null;
+              };
             }
           }}
           onClick={() => {
             if (skipNextInboxClick.current) {
               skipNextInboxClick.current = false;
+              window.clearTimeout(skipResetTimer.current);
+              clearSkipListeners.current?.();
               return;
             }
             if (mdUp) setInboxOpen((o) => !o);

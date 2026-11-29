@@ -1,6 +1,7 @@
 "use client";
 /** Shared rubber-hose UI primitives for the play prototype — cel borders, hard shadows, wood tiles. */
 import { createContext, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Tier } from "@/lib/economy";
 import { Basket, CheckCircle, CircleNotch, Info, Smiley, SmileyMeh, SmileyXEyes, WarningCircle, X } from "./ui/icons";
 import { useGame, type Hunger, type Toast } from "./state";
@@ -290,6 +291,33 @@ export function EmptyState({ Icon, title, sub }: { Icon: typeof Basket; title: s
 // Bottom sheet (modal)
 // ---------------------------------------------------------------------------
 
+/**
+ * Tracks currently open modal <dialog> elements so persistent top-layer UI (Toaster) can be
+ * atomically reparented inside the active modal dialog via moveBefore(). Without reparenting,
+ * showModal() makes sibling popovers inert even when stacked above the dialog in the top layer,
+ * causing toast taps to pass through to ::backdrop and dismiss the sheet (Bugbot on #398).
+ */
+const modalDialogStack: HTMLDialogElement[] = [];
+const modalDialogListeners = new Set<() => void>();
+
+export function pushModalDialog(el: HTMLDialogElement) {
+  const idx = modalDialogStack.indexOf(el);
+  if (idx !== -1) modalDialogStack.splice(idx, 1);
+  modalDialogStack.push(el);
+  for (const fn of modalDialogListeners) fn();
+}
+
+export function popModalDialog(el: HTMLDialogElement) {
+  const idx = modalDialogStack.indexOf(el);
+  if (idx === -1) return;
+  modalDialogStack.splice(idx, 1);
+  for (const fn of modalDialogListeners) fn();
+}
+
+function topModalDialog(): HTMLDialogElement | null {
+  return modalDialogStack[modalDialogStack.length - 1] ?? null;
+}
+
 /** True while the sheet host plays a closed sheet's exit (GameApp's SheetHost). */
 export const SheetClosing = createContext(false);
 /** How long SheetHost keeps a closed sheet mounted for its exit (globals.css, .sheet-dialog). */
@@ -334,11 +362,15 @@ export function Sheet({
         if (typeof el.showModal === "function") el.showModal();
         else el.setAttribute("open", "");
       }
+      pushModalDialog(el);
     } else if (el.hasAttribute("open")) {
+      popModalDialog(el);
       if (typeof el.close === "function") el.close();
       else el.removeAttribute("open");
     }
     return () => {
+      // Unregister before close/unmount so Toaster moves out of `el` before `el` leaves the DOM.
+      popModalDialog(el);
       if (el.hasAttribute("open")) {
         if (typeof el.close === "function") el.close();
         else el.removeAttribute("open");
@@ -347,12 +379,14 @@ export function Sheet({
   }, [open]);
 
   // Safari fallback for `closedby="any"`: require press AND release outside the dialog's bounds
-  // so a text-selection drag that finishes on the backdrop never dismisses the sheet.
+  // so a text-selection drag that finishes on the backdrop never dismisses the sheet. Ignore
+  // taps on reparented top-layer toasts (.toast-host) which render above the dialog bounds.
   useEffect(() => {
     const el = dialogRef.current;
     if (!el || !open || closing) return;
     if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) return;
     const outside = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest(".toast-host")) return false;
       const r = el.getBoundingClientRect();
       return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };
@@ -446,41 +480,78 @@ const TOAST_EXIT_MS = 180;
 
 export function Toaster() {
   const { state, dismissToast, busy, dismissBusy } = useGame();
-  const hostRef = useRef<HTMLDivElement>(null);
-  const prevSheet = useRef(state.sheet);
-  const prevHasItems = useRef(false);
-  const hasItems = Boolean(busy) || state.toasts.length > 0;
+  const homeRef = useRef<HTMLDivElement>(null);
+  const [hostEl, setHostEl] = useState<HTMLDivElement | null>(null);
 
-  // popover="manual" keeps notifications in the top layer, above native modal <dialog> sheets.
-  // Open on mount so the aria-live="polite" region is present in the accessibility tree from load
-  // (avoiding missed first-toast announcements), and re-promote whenever a modal sheet opens or
-  // notifications appear so toasts triggered from inside a sheet always stack above it.
+  // Create one persistent popover="manual" host and atomically reparent it into any active modal
+  // <dialog> via moveBefore() (with insertBefore + showPopover fallback). Being a descendant of
+  // the open modal <dialog> keeps toasts and the BusyPill interactive (not inert) and stops
+  // closedby="any" from treating toast taps as backdrop clicks, while preserving running timers.
   useEffect(() => {
-    const el = hostRef.current;
-    const sheetOpened = prevSheet.current !== state.sheet && Boolean(state.sheet);
-    const itemsArrived = !prevHasItems.current && hasItems;
-    prevSheet.current = state.sheet;
-    prevHasItems.current = hasItems;
-    if (!el || typeof el.showPopover !== "function") return;
-    try {
-      const isOpen = el.matches(":popover-open");
-      if (!isOpen) {
-        el.showPopover();
-      } else if (sheetOpened || itemsArrived) {
-        el.hidePopover();
-        el.showPopover();
+    const home = homeRef.current;
+    if (!home) return;
+    const host = document.createElement("div");
+    host.setAttribute("role", "region");
+    host.setAttribute("aria-label", "Notifications");
+    host.setAttribute("aria-live", "polite");
+    host.setAttribute("popover", "manual");
+    host.className = "toast-host";
+
+    const syncParent = () => {
+      const modal = topModalDialog();
+      const target: Element = modal ?? home;
+      if (host.parentElement !== target) {
+        const moveBefore = (target as Element & { moveBefore?: (node: Node, child: Node | null) => void }).moveBefore;
+        if (typeof moveBefore === "function") {
+          moveBefore.call(target, host, null);
+        } else {
+          target.insertBefore(host, null);
+        }
       }
-    } catch {
-      // Ignore invalid-state errors if the host detached mid-transition.
-    }
-  }, [hasItems, state.sheet]);
+      if (typeof host.showPopover === "function") {
+        try {
+          const isOpen = host.matches(":popover-open");
+          if (modal && isOpen) {
+            // Re-promote so notifications paint above the newly opened modal <dialog> in the top layer.
+            host.hidePopover();
+            host.showPopover();
+          } else if (!isOpen) {
+            host.showPopover();
+          }
+        } catch {
+          // Ignore invalid-state errors if the host detached mid-transition.
+        }
+      }
+    };
+
+    syncParent();
+    modalDialogListeners.add(syncParent);
+    setHostEl(host);
+    return () => {
+      modalDialogListeners.delete(syncParent);
+      if (typeof host.hidePopover === "function") {
+        try {
+          if (host.matches(":popover-open")) host.hidePopover();
+        } catch {
+          // Ignore invalid-state errors on unmount.
+        }
+      }
+      host.remove();
+    };
+  }, []);
 
   return (
-    <div ref={hostRef} role="region" aria-label="Notifications" aria-live="polite" popover="manual" className="toast-host">
-      {busy && <BusyPill busy={busy} onDismiss={dismissBusy} />}
-      {state.toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} onDone={dismissToast} />
-      ))}
+    <div ref={homeRef} className="contents">
+      {hostEl &&
+        createPortal(
+          <>
+            {busy && <BusyPill busy={busy} onDismiss={dismissBusy} />}
+            {state.toasts.map((t) => (
+              <ToastItem key={t.id} toast={t} onDone={dismissToast} />
+            ))}
+          </>,
+          hostEl,
+        )}
     </div>
   );
 }

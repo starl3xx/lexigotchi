@@ -130,4 +130,45 @@ describe("meter, progressbar, and top-layer Toaster", () => {
     });
     expect(container.querySelector("button[data-toast]")).toBeNull();
   });
+
+  it("Toaster reparents into an open modal Sheet <dialog> so toasts stay non-inert and clickable without closing the sheet", () => {
+    const onClose = vi.fn();
+    let pushToast!: (msg: string) => void;
+    function Harness({ sheetOpen }: { sheetOpen: boolean }) {
+      const { toast } = useGame();
+      pushToast = (msg) => toast(msg, "good");
+      return (
+        <>
+          <Sheet open={sheetOpen} onClose={onClose} title="Open sheet">
+            <p>Inside sheet</p>
+          </Sheet>
+          <Toaster />
+        </>
+      );
+    }
+    const { container, rerender } = render(
+      <GameProvider>
+        <Harness sheetOpen />
+      </GameProvider>,
+    );
+    const dialog = container.querySelector("dialog")!;
+    const region = container.querySelector('[role="region"][aria-label="Notifications"]')!;
+    expect(dialog.contains(region)).toBe(true);
+
+    act(() => pushToast("Copied!"));
+    const toastBtn = dialog.querySelector("button[data-toast]")!;
+    expect(toastBtn.textContent).toContain("Copied!");
+    // Clicking the toast dismisses the toast, never the open sheet
+    fireEvent.click(toastBtn);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Closing the sheet moves the toast host cleanly back out before the dialog unmounts
+    rerender(
+      <GameProvider>
+        <Harness sheetOpen={false} />
+      </GameProvider>,
+    );
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(container.querySelector('[role="region"][aria-label="Notifications"]')).toBe(region);
+  });
 });
