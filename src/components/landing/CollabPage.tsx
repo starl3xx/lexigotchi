@@ -44,7 +44,8 @@ import { X_HANDLE, X_URL } from "@/lib/site";
 import { TileWord } from "@/components/game/TileCharacter";
 import { TierMark } from "@/components/game/TierMark";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
-import { ArrowRight, Bell, Lock, Planet, SealCheck, Trophy, XLogo } from "@/components/game/ui/icons";
+import { ArrowRight, Bell, Lock, SealCheck, Trophy, XLogo } from "@/components/game/ui/icons";
+import { LhawMark } from "@/components/brand/LhawMark";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
 import { illustrationOf, type Pitch } from "./collabPitches";
 import { CollabHeroCard } from "./CollabHeroCard";
@@ -388,8 +389,8 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           {/* $WORD universe credibility strip */}
           <div className="cel mt-8 flex flex-col items-start justify-between gap-5 rounded-2xl bg-paper p-6 lg:flex-row lg:items-center">
             <div className="flex items-start gap-4">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-[3px] border-ink bg-tileFace">
-                <Planet weight="fill" size={24} aria-hidden />
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
+                <LhawMark size={48} rounded={false} className="h-full w-full" />
               </span>
               <div>
                 <h3 className="font-display text-lg font-extrabold leading-tight">
