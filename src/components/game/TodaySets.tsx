@@ -27,7 +27,14 @@ function Row({ set, now, gate, onOpen }: { set: ShownSet; now: number; gate: boo
   const first = set.words[0]?.word;
   return (
     <li>
-      <button onClick={onOpen} className="press flex w-full items-center gap-3 py-2.5 text-left">
+      {/* A row in a card, not a card: it answers the pointer as the rail's items do, with a light
+          tint (never `press`, whose lift and block shadow belong to a bordered cel: on a bare row
+          the shadow stood alone as a black corner: starl3xx, 2026-11-28). It reaches 8 px past the
+          text each side, so the tint has room and the text stays where it was. */}
+      <button
+        onClick={onOpen}
+        className="group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors duration-150 hover:bg-ink/[0.06] active:bg-ink/10"
+      >
         {first && (
           <span className="shrink-0" aria-hidden>
             <MiniTiles word={first} upper={LOWER} tier={tierOf(first)} />
@@ -38,7 +45,7 @@ function Row({ set, now, gate, onOpen }: { set: ShownSet; now: number; gate: boo
           {set.collab && <span className="block truncate text-xs leading-snug text-ink/70">A collaboration with {set.collab.partner}</span>}
           <span className="block text-[13px] leading-snug text-ink/70">{todayLine(set, now, gate)}</span>
         </span>
-        <CaretRight className="shrink-0 text-ink/40" aria-hidden />
+        <CaretRight className="shrink-0 text-ink/40 transition-colors group-hover:text-ink/70" aria-hidden />
       </button>
     </li>
   );
@@ -56,7 +63,8 @@ export function TodaySets() {
   return (
     <Card>
       <SectionTitle>Sets</SectionTitle>
-      <ul className="divide-y-2 divide-ink/10 [&>li:first-child>button]:pt-0 [&>li:last-child>button]:pb-0">
+      {/* the first and last rows keep 6 px of their padding for the tint, and the list gives it back */}
+      <ul className="-my-1.5 divide-y-2 divide-ink/10 [&>li:first-child>button]:pt-1.5 [&>li:last-child>button]:pb-1.5">
         {news.slice(0, TODAY_SETS_MAX).map((s) => (
           <Row key={s.id} set={s} now={now} gate={gate} onOpen={open} />
         ))}

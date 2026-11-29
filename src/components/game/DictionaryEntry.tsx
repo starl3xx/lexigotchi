@@ -88,8 +88,15 @@ export function DictionaryEntry({
   return (
     <button
       onClick={() => onOpen(w, status)}
-      className={`press flex min-w-0 flex-col items-start rounded-xl text-left ${compact ? "gap-1.5 p-2" : "gap-2 p-3"} ${
-        yours ? "cel bg-teal/10" : waiting ? "border-2 border-dashed border-ink/25" : "cel-sm bg-card"
+      // A word that isn't unlocked yet is a faint dashed outline, not a cel: it answers the pointer
+      // with a tint, never `press`, whose block shadow stood out under it as a solid black slab
+      // (the same fault as Today's Sets rows: starl3xx, 2026-11-28).
+      className={`flex min-w-0 flex-col items-start rounded-xl text-left ${compact ? "gap-1.5 p-2" : "gap-2 p-3"} ${
+        yours
+          ? "press cel bg-teal/10"
+          : waiting
+            ? "border-2 border-dashed border-ink/25 transition-colors duration-150 hover:border-ink/40 hover:bg-ink/[0.06] active:bg-ink/10"
+            : "press cel-sm bg-card"
       }`}
     >
       {/* the word in flat tiles, still: as it would be claimed (a dashed slot for a letter

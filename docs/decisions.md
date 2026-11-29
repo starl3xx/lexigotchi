@@ -3694,6 +3694,15 @@ setter. All small, riding existing suite patterns.
         one yet; it is on the redeploy's list), another player's claimed word in a set, a
         collab set's own colors on tiles with empty slots (the practice game has no collab
         looks), and a real phone.
+      - **A row answers the pointer with a tint, never a lift** (starl3xx, 2026-11-28, of Today's
+        Sets card: "the sets card is broken on hover on the Today tab, too"). Its rows carried
+        `.press`, the game's clickable cel, which lifts the element and gives it a block shadow
+        in ink. A row has no edge, so the shadow stood alone as a black corner inside the card.
+        A row is now tinted under the pointer, as the rail's items are, and reaches 8 px past its
+        text each side so the tint has room while the text stays where it was. A Dictionary word
+        that isn't unlocked yet (a faint dashed outline) had the same fault, a solid slab under
+        it, and is tinted too. `tests/press-box.test.ts`: every line that writes `press` names
+        its box (a cel, a border, or a shadow of its own). Seen hovered in Chromium and WebKit.
 
 63. **Care is sleep: a word falls asleep, and the player wakes it. There is no snack.** (starl3xx,
     2026-11-27, on a page of ways to make feeding a moment: "what if instead of *feeding* them, we
