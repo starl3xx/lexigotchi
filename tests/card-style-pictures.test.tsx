@@ -81,7 +81,8 @@ describe("the table a card lies on", () => {
   it("is under the card in every picture that has a table, in place of the soft pool of light", () => {
     for (const p of ["src/app/s/[text]/card/route.tsx", "src/app/e/[token]/card/route.tsx"]) {
       const route = read(p);
-      expect(route, p).toMatch(/<img src=\{tableImage\(\w+, H\)\}/);
+      // printed in the ink the picture asks for (decisions.md #84: the dark background, or the player's choice)
+      expect(route, p).toMatch(/<img src=\{tableImage\(\w+, H, \w+\)\}/);
       expect(route, p).not.toContain("radial-gradient");
     }
   });
@@ -127,6 +128,7 @@ describe("the look number", () => {
   it("was raised with these pictures, so no kept copy of an old one is shown", () => {
     // 20: the nine card faces, the ribbon in one piece, and the shadow that stops at a crest (tests/card-ribbon.test.tsx, tests/face-pins.test.ts)
     // 21: the Marquee's frame in a truer red (decisions.md #82; tests/face-pins.test.ts holds the new drawing)
-    expect(CARD_LOOK).toBe(21);
+    // 22: the link and saved pictures lie on the share video's backgrounds (decisions.md #84; tests/picture-ground.test.ts)
+    expect(CARD_LOOK).toBe(22);
   });
 });

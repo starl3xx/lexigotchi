@@ -27,8 +27,10 @@ import { fmtUsdShort, fmtWord } from "./wordAmount";
  *
  * 2: the pictured word wears its gilding, the tag's figures are in the card's serif, and the tag
  *    says about what the total is worth (starl3xx, 2026-11-26; decisions.md #38, amended).
+ * 3: the table is the share video's dark background, pewter and quieter, as a word's own link
+ *    picture's is (decisions.md #84).
  */
-export const EARNINGS_CARD_LOOK = 2;
+export const EARNINGS_CARD_LOOK = 3;
 /**
  * The `v` in the picture's address: this picture's look AND the word card's, which it draws too, so
  * a redrawn card starts these caches again as well.

@@ -45,7 +45,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 
 - `src/lib/showcase.ts` + `src/app/s/[text]/` → **Word shares, X first** (decisions.md #13; still named "showcase" in the code, though the Showcase screen folded into the word cards): a
   share links to `/s/<word>?scene=<id>` (the case in the path is each tile's case), whose `og:image`
-  is `/s/<word>/card`: the word's card on a dark table (1200×630 for X; `?ratio=3x2` for the
+  is `/s/<word>/card`: the word's card on the share video's dark table, pewter and quiet (decisions.md #84; `lib/cardArt/videoGround` `GROUND_INK`, `LINK_GROUND`; a SAVED picture, `?saved=1`, lies on the player's choice, `&ground=light|dark`, dark when the address names none; the NFT's square keeps the navy `NAVY_TABLE`) (1200×630 for X; `?ratio=3x2` for the
   `fc:miniapp` embed; `?face=1` is the card's front alone, 1200×675, which the share video turns
   over). **A link with no `scene` means the Stage** (`LINK_DEFAULT_SCENE`: links made before the stock
   card existed are posted for good), so every other scene is named in its link, the stock card too

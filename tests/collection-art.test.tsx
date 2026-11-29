@@ -66,7 +66,10 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   //    Its `words` line was corrected once, from e2279a7f4e43dc89c4fd, when CARD_LOOK went to 21 for the
   //    Marquee's truer red (decisions.md #82): the banner's three cards stand on Stock (light), and
   //    `npm run brand:art` left all four files of this look byte for byte as they were.
-  2: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "62ea553f3402c3eff81b" },
+  //    Corrected again, from 62ea553f3402c3eff81b, when CARD_LOOK went to 22 and the table's drawing
+  //    learned to take other inks (decisions.md #84): the banner keeps the navy table, and
+  //    `npm run brand:art` again left all four files byte for byte as they were.
+  2: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "8db3439fc0f1c75e4ec6" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),

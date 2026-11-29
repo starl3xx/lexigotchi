@@ -18,7 +18,7 @@ import type { SceneId } from "@/lib/scenes";
 import type { LiveFront } from "./liveFront";
 import { LOOP_SECONDS, SHADOWS, attachLoop } from "./loopRenderer";
 import { restingCardWidth } from "./camera";
-import { VIDEO_GROUND, rgbOf, videoGroundDoc, type VideoGround } from "@/lib/cardArt/videoGround";
+import { GROUND_INK, rgbOf, videoGroundDoc, type Ground } from "@/lib/cardArt/videoGround";
 import { svgDataUri } from "@/lib/cardArt/engrave";
 import { lockupDoc } from "@/lib/cardArt/logo";
 import { markEyes, type Eyes } from "./score";
@@ -84,7 +84,7 @@ type Mark = { eyes: Record<Eyes, HTMLImageElement>; w: number; h: number };
  * way its eyes can stand, drawn by the logo's own source, so a frame only picks one. Null if a
  * picture didn't load: the name is then set in type, as it was, because a video is always made.
  */
-async function loadMark(ground: VideoGround, signal?: AbortSignal): Promise<Mark | null> {
+async function loadMark(ground: Ground, signal?: AbortSignal): Promise<Mark | null> {
   try {
     // on the dark background, the lockup's drawing for a dark ground: its eyes never invert
     const docs = MARK_POSES.map((pose) => lockupDoc({ pose, tone: ground === "dark" ? "dark" : "paper" }));
@@ -101,7 +101,7 @@ async function loadMark(ground: VideoGround, signal?: AbortSignal): Promise<Mark
  * time `t`. The video's corners are its background, not a scene: the name is ink on the light
  * background and paper on the dark (loadMark picks the drawing; the type below, the ink).
  */
-function drawMark(g: CanvasRenderingContext2D, mark: Mark | null, t: number, ground: VideoGround) {
+function drawMark(g: CanvasRenderingContext2D, mark: Mark | null, t: number, ground: Ground) {
   if (mark) {
     // the name's baseline sits where the type's did: 26 px up, the drawing's air under it included
     g.drawImage(mark.eyes[markEyes(t)], VIDEO_WIDTH - 31 - mark.w, VIDEO_HEIGHT - 16 - mark.h, mark.w, mark.h);
@@ -185,7 +185,7 @@ async function stampedBack(back: HTMLImageElement, stamp: LoopStamp, face: HTMLI
  * the stamp's ring is. Null if it didn't load: the video is then made on the background's flat
  * colour, because a video is always made.
  */
-async function loadGround(ground: VideoGround, signal?: AbortSignal): Promise<HTMLCanvasElement | null> {
+async function loadGround(ground: Ground, signal?: AbortSignal): Promise<HTMLCanvasElement | null> {
   try {
     const img = await loadImage(svgDataUri(videoGroundDoc(ground, VIDEO_WIDTH, VIDEO_HEIGHT, restingCardWidth(VIDEO_HEIGHT))), { signal, ms: STAMP_WAIT_MS });
     const sheet = document.createElement("canvas");
@@ -244,7 +244,7 @@ export async function makeLoop({
   front: string;
   back: string;
   /** The background the card turns in front of: the player's choice (cards/ShareVideo). */
-  ground?: VideoGround;
+  ground?: Ground;
   /** The front's living letters. Without it the front is the still picture. */
   live?: LoopLive;
   /** The holder's stamp for the back, where they show one. */
@@ -314,7 +314,7 @@ async function film({
   stampFace: Promise<HTMLImageElement | null>;
   /** The corner mark's pictures, loading since the start; null when one failed (the name is then set in type). */
   markReady: Promise<Mark | null>;
-  ground: VideoGround;
+  ground: Ground;
   /** The background's picture, loading since the start; null when it failed (the background's flat colour is used). */
   groundReady: Promise<HTMLCanvasElement | null>;
   signal?: AbortSignal;
@@ -334,7 +334,7 @@ async function film({
     back: backFace,
     width: VIDEO_WIDTH,
     height: VIDEO_HEIGHT,
-    ground: { picture: groundPicture, paper: rgbOf(VIDEO_GROUND[ground].ground), shadow: SHADOWS[ground] },
+    ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground] },
   });
   // each frame: the turning card, then the name over it, on a plain canvas the encoder reads
   const out = document.createElement("canvas");

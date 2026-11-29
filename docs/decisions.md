@@ -5282,6 +5282,32 @@ setter. All small, riding existing suite patterns.
       the navy table and has no choice; the link picture and the saved picture stay navy; a new
       player starts on Light. Not seen: an iPhone or an Android phone making the video (Safari
       makes it with its own encoder), and the holder's stamp on a back over the new background.
+84. **Save image has the choice too, and the link pictures lie on the dark background.** (starl3xx,
+    2026-11-29, answering #83's three questions: "yes, save image should have the choice / yes
+    the link and saved pictures should be updated / light is the right default".)
+    - **One choice for what the player keeps.** "Background" (`cards/GroundChooser`, the same two
+      pictures and radio buttons as #83) now stands above Save image and the video in the share
+      panel, with "For the picture you save and the video." The choice is the one #83 keeps
+      (`lexigotchi:video-ground`: a kept key never changes), and a new player starts on Light.
+    - **A saved picture lies on it.** `/s/<word>/card?saved=1&ground=light|dark`: the address names
+      the background, because a picture is kept by its address. One that names none (the Telegram
+      welcome's HEYOO) lies on the dark one. Its corner mark is the lockup's drawing for that
+      ground (paper on dark, ink on light): the eyes never invert.
+    - **A link's picture lies on the dark one** (`LINK_GROUND`): the word's link picture (X's and
+      Farcaster's shapes) and the earnings share's picture, pewter at the video's quieter strength
+      (0.32), so every dark picture matches. It was the navy table at full strength. My reading:
+      "updated" is the change #83 asked about (pewter, to match the video), at the video's own
+      strength, since he had asked for the table to be "even more subtle".
+    - **The NFT's pictures keep the navy table** (`NAVY_TABLE`, byte for byte): the square
+      picture, a token's live card page (`/w/{id}`), and the Words collection banner. A marketplace
+      reads them again only on the owner's `setContractURI` or a refresh, so changing them is a
+      decision of its own, not asked here.
+    - **`CARD_LOOK` is 22 and `EARNINGS_CARD_LOOK` is 3**: X and Farcaster keep a picture by its
+      address for good, so a new look needs a new address. A post already made keeps the navy
+      picture it was given.
+    - **Seen:** the link, saved (light and dark), and earnings pictures drawn by their routes; a
+      test renders the link and the light saved picture and reads the table's colour in a corner.
+      **Not seen:** a real phone saving one, and X or Farcaster showing a new link's picture.
 
 ## Pricing & launch economics (decided June 2026)
 
