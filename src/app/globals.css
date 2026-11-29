@@ -910,10 +910,12 @@ body {
    scaled (`contain`, so a wide or a tall one keeps its shape): never tinted, never blended,
    nothing drawn over it. It stands on paper because a mark is any picture: on paper, one made
    for a light ground always reads, on Outer Space as on the stock card.
-   A thumbnail has none: under 240 px the mark would be 14 px of smudge. */
+   A card under 240 px wide has none (the Bag's grid on a phone): there the mark would be 14 px of
+   smudge. The WIDTH decides, never being a thumbnail: the Bag's grid on a computer is 300 px a
+   card, and its seal was hidden ("the collab seal doesn't appear on cards at this size, but it
+   should": starl3xx, 2026-11-28). */
 .cf-seal { left: 4.3333%; top: 7.4074%; width: 11%; aspect-ratio: 1; display: grid; place-items: center; background-size: 100% 100%; pointer-events: none; user-select: none; }
 .cf-seal > .cf-stamp { width: 53.03%; height: 53.03%; object-fit: contain; }
-.cf-small .cf-seal { display: none; }
 @container (max-width: 239px) { .cf-seal { display: none; } }
 /* Card stock (decisions.md #58, part 4: "15A is good"): a playing card's finish, a fine weave pressed
    into the paper ON THE DIAGONAL. One small picture, repeated (never a slanted gradient: those
