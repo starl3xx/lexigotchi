@@ -89,7 +89,8 @@ describe("notes in the mailbox's count", () => {
   it("says when a note came", () => {
     const now = Date.UTC(2026, 10, 28, 12);
     expect(ago(new Date(now - 30_000).toISOString(), now)).toBe("just now");
-    expect(ago(new Date(now - 5 * 60_000).toISOString(), now)).toBe("5 minutes ago");
+    expect(ago(new Date(now - 5 * 60_000).toISOString(), now)).toBe("5 min ago");
+    expect(ago(new Date(now - 60_000).toISOString(), now)).toBe("1 min ago");
     expect(ago(new Date(now - 3 * 3_600_000).toISOString(), now)).toBe("3 hours ago");
     expect(ago(new Date(now - 30 * 3_600_000).toISOString(), now)).toBe("Yesterday");
     expect(ago(new Date(now - 4 * 86_400_000).toISOString(), now)).toBe("4 days ago");
