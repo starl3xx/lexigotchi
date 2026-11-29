@@ -5390,6 +5390,20 @@ setter. All small, riding existing suite patterns.
       - The Sea Floor and Synthwave are listed by hand right after this build's deploy, 5 test
         USDC each, with no supply limit. That is an onchain step with his word, and not part of
         the pull request. The player docs and the tester note speak as of that listing.
+      - **Listed, 2026-11-29, with his word.** Item 3 of Base Sepolia's Shop is the Sea Floor
+        and item 4 is Synthwave: 5 test USDC each, no start, no end, no supply limit
+        (`maxSupply` 0). Each in three steps, so that it never showed as a "Test item" card.
+        The Sea Floor: `addItem` switched off
+        (`0x3f0dfa590f4432af46ece6f6cad03c8aa777dabe8d5accbdd73730f1ab798b43`), its
+        `shop_items` row (kind `scene`, art `seafloor`), then `setActive(3, true)`
+        (`0x8278c631c61885cd556deff504844c4c4689a398fb359c5bb07b29a1120207b8`). Synthwave:
+        `addItem` switched off
+        (`0x68c0721028921d835ae8e2c111d646662428db44c450388d8256a6dcddfcfe6e`), its row (kind
+        `scene`, art `synthwave`), then `setActive(4, true)`
+        (`0xad1d3e4b34df3dc8777cc414a1db4659df0ad7eb7069dd2a618a99fe63fc4cdb`). Outer Space
+        (item 2) was not touched. Read back from the chain and from the live `/api/shop` after
+        each step: the Shop lists the three faces. Neither new face had been bought when this
+        line was written.
       - **Night Rooftop, the Zen Garden, and the Gondola are in the code and nobody can get
         them,** and Holidays 2026 has not been sent. Nothing a player reads names one of the
         four. `tests/faces-not-out-yet.test.ts` holds its `NOT_OUT_YET` list to exactly those
