@@ -170,9 +170,19 @@ describe("where the name is drawn", () => {
     expect(app.match(/<Lockup alive=\{!still\} height=\{\d+\}[^>]*\/>/g)).toHaveLength(2);
     expect(app).toContain("<SideRail still={!onboarded} />");
     expect(app).toContain("<TopBar still={!onboarded} />");
-    // The phone header's lockup gives way when the row is tight, down to the old plain name's width:
-    // at its full 132 px it pushed the profile button off a 390 px screen.
-    expect(app).toMatch(/<span className="min-w-\[91px\] shrink md:hidden">\s*<Lockup alive=\{!still\} height=\{28\} className="h-auto w-full" \/>/);
+    // The phone header's lockup gives way when the row is tight, down to the old plain name's width
+    // (at its full 132 px it pushed the profile button off a 390 px screen), and under 360 px (390 px
+    // in the practice game) to its tile alone, cut from the same living drawing (decisions.md #76).
+    expect(app).toMatch(/<span className=\{state\.chainBacked \? TILE_UNDER_360 : TILE_UNDER_390\}>\s*<Lockup alive=\{!still\} height=\{28\} className=\{state\.chainBacked \? LOCKUP_UNDER_360 : LOCKUP_UNDER_390\} \/>/);
+    for (const [w, below] of [["TILE_UNDER_360", 359], ["TILE_UNDER_390", 389]] as const) {
+      const cls = new RegExp(`const ${w} = "([^"]+)"`).exec(app)?.[1] ?? "";
+      expect(cls, w).toContain("min-w-[91px] shrink overflow-hidden md:hidden");
+      expect(cls, w).toContain(`max-[${below}px]:w-[26px]`);
+    }
+    // 26 px shows the whole tile and none of the E: at 28 px tall the tile ends at 25.4 px and the E starts at 27.6
+    const k = 28 / LOCKUP.height;
+    expect((LOCKUP.pad + LOCKUP.tile) * k).toBeLessThanOrEqual(26);
+    expect((LOCKUP.pad + LOCKUP.tile + LOCKUP.gap) * k).toBeGreaterThan(26);
     // and only the lockup gives way: when its whole group could shrink, the chip beside it slid under the balance
     expect(app).not.toMatch(/<div className="flex min-w-0 items-center gap-1\.5">\s*\{\/\* The lockup/);
     expect(read("src/components/game/Onboarding.tsx")).toMatch(/<Lockup alive height=\{\d+\} \/>/);

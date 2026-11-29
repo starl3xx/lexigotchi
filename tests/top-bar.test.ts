@@ -1,0 +1,87 @@
+/**
+ * The top bar (decisions.md #76; starl3xx, 2026-11-28, choosing H2, T-B, and L-A on the "Top Bar and
+ * Mailbox" page): the player's corner is their picture standing on the end of the balance's plate.
+ *
+ * The bar's fit was measured in a browser at 320, 360, 390, 424, 768, and 1280 px, in Chromium and
+ * WebKit, for the practice and the testnet game, with a balance of "999.9B", "$WORD (~$1.2K USD)",
+ * the longest page title, and a 36 px slot for the mailbox button: these tests hold the rules that
+ * measurement rests on, so a change to one of them is measured again.
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { fmtWord, fmtWordTenth } from "@/lib/wordAmount";
+
+const app = readFileSync("src/components/game/GameApp.tsx", "utf8");
+const block = (from: string, to: string) => app.slice(app.indexOf(from), app.indexOf(to, app.indexOf(from)));
+const purse = block("function PurseButton()", "\n}\n");
+const chip = block("function ViewerChip()", "\n}\n");
+const bar = block("function TopBar(", "\n}\n");
+
+describe("the balance to the tenth (the owner: \"we should round values to the tenth like we do in LHAW\")", () => {
+  it("keeps the tenth, as Let's Have A Word does (\"5.0M\")", () => {
+    expect(fmtWordTenth(85_430_000)).toBe("85.4M");
+    expect(fmtWordTenth(5_000_000)).toBe("5.0M");
+    expect(fmtWordTenth(1_234_567_890)).toBe("1.2B");
+    expect(fmtWordTenth(950_000)).toBe("950.0K");
+    expect(fmtWordTenth(512)).toBe("512");
+    expect(fmtWordTenth(0)).toBe("0");
+    expect(fmtWordTenth(-2_500_000)).toBe("-2.5M");
+  });
+
+  it("moves up a unit when the tenth rounds to a thousand, never \"1000.0K\"", () => {
+    expect(fmtWordTenth(999_940)).toBe("999.9K");
+    expect(fmtWordTenth(999_960)).toBe("1.0M");
+    expect(fmtWordTenth(999_960_000)).toBe("1.0B");
+    expect(fmtWordTenth(999.6)).toBe("1.0K");
+    expect(fmtWordTenth(999.4)).toBe("999");
+  });
+
+  it("an amount it can't read is a dash, never 0", () => {
+    expect(fmtWordTenth(Number.NaN)).toBe("–");
+  });
+
+  it("is the bar's alone: prices and the server's pictures keep fmtWord's two places", () => {
+    expect(fmtWord(2_121_431)).toBe("2.12M");
+    expect(purse).toContain("format={fmtWordTenth}");
+    expect(app).not.toMatch(/format=\{fmtWord\}/);
+  });
+});
+
+describe("the purse", () => {
+  it("an unknown balance is a dash, never 0", () => {
+    expect(purse).toMatch(/ready \? <TweenNumber value=\{state\.balance\} format=\{fmtWordTenth\} \/> : "–"/);
+  });
+
+  it("is a plate with small corners, never a round chip, and its right end runs under the picture", () => {
+    expect(purse).toContain("rounded-l-md border-y-2 border-l-2");
+    expect(purse).not.toContain("rounded-full");
+  });
+
+  it("says the owner's \"85.4M $WORD (~$15 USD)\" from lg, and no dollar figure for test $WORD", () => {
+    expect(purse).toContain('const wide = ready && showsUsd(state) ? `$WORD (~${fmtUsdShort(usdOf(state.balance))} USD)` : unit;');
+    expect(purse).toContain('const unit = ready && !showsUsd(state) ? "test $WORD" : "$WORD";');
+    expect(purse).toMatch(/className="hidden whitespace-nowrap text-xs text-ink\/70 lg:inline">\{wide\}/);
+    expect(purse).toMatch(/lg:hidden">\{unit\}/);
+  });
+
+  it("the picture stands on it, the largest round thing in the bar, with the main card's ring", () => {
+    expect(chip).toContain('const size = "h-11 w-11 md:h-12 md:w-12";');
+    expect(chip.match(/border-\[3px\] border-ink/g)?.length).toBe(3); // loading, picture, smiley
+    expect(chip.match(/-ml-4/g)?.length).toBe(2); // loading and the button
+    expect(bar).toMatch(/<PurseButton \/>\s*<ViewerChip \/>/);
+  });
+});
+
+describe("what gives way on a phone", () => {
+  it("the Testnet chip shows from md only: on a phone, \"test $WORD\" beside the figure says it", () => {
+    expect(bar).toMatch(/className="hidden whitespace-nowrap rounded-full [^"]*md:inline"[\s\S]{0,140}Testnet/);
+  });
+
+  it("the practice game's streak chip shows from md only", () => {
+    expect(bar).toMatch(/className="hidden items-center gap-0\.5 rounded-full [^"]*md:inline-flex">\s*<Fire/);
+  });
+
+  it("a page title stays on one line", () => {
+    expect(bar).toMatch(/<h1 className="hidden whitespace-nowrap /);
+  });
+});

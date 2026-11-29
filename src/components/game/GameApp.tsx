@@ -14,7 +14,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PRELAUNCH, DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
-import { GameProvider, useGame, fmtWord, fmtUsd, showsUsd, type Sheet, type View } from "./state";
+import { GameProvider, useGame, showsUsd, usdOf, type Sheet, type View } from "./state";
+import { fmtUsdShort, fmtWordTenth } from "@/lib/wordAmount";
 import { useViewer } from "./useViewer";
 import { useOpenUrl } from "./useShare";
 import { Onboarding, OnboardingContext } from "./Onboarding";
@@ -380,10 +381,29 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
 }
 
 // ---------------------------------------------------------------------------
-// Top bar — brand + balance + streak + day control
+// Top bar: the page (or the lockup), then the player's corner: the purse and their picture
 // ---------------------------------------------------------------------------
 
-/** `still`: the intro is up, and its own lockup is the living one (one living mark at a time). */
+/**
+ * The top bar (decisions.md #76; starl3xx, 2026-11-28, choosing H2, T-B, and L-A on the "Top Bar and
+ * Mailbox" page). At the right is the player's own corner: their picture stands on the end of the
+ * balance's plate, one object, like a name badge. The figure opens Your $WORD and the picture opens
+ * the profile.
+ *
+ * - **The balance is a plate, never a chip.** Small corners (6 px) in a bar of circles, the figure in
+ *   the card's serif to the tenth (`fmtWordTenth`, "85.4M"), and one line from md: "85.4M test $WORD",
+ *   or "85.4M $WORD", and from lg, on a network with a value, "85.4M $WORD (~$15 USD)". A phone puts
+ *   "$WORD" (or "test $WORD") under the figure. No dollar figure under lg: the row has no room, and
+ *   Your $WORD is one tap away.
+ * - **The picture is the largest round thing in the bar** (44 px, 48 from md, the main card's 3 px
+ *   ring), so it reads as the player, never as one more button.
+ * - **The Testnet chip shows from md only.** On a phone "test $WORD" beside the figure says it.
+ * - **Under 360 px the lockup gives way to its tile alone** (logo A): at 91 px the row was wider than
+ *   a 320 px screen, and the picture went off its edge. The practice game's row also has Skip a day,
+ *   so there it gives way under 390 px, and its streak chip shows from md only.
+ *
+ * `still`: the intro is up, and its own lockup is the living one (one living mark at a time).
+ */
 function TopBar({ still }: { still: boolean }) {
   const { state, skipDay, openSheet } = useGame();
   const helpBtn = (
@@ -392,104 +412,131 @@ function TopBar({ still }: { still: boolean }) {
       title="Cheat sheet: how to play"
       aria-label="Open the cheat sheet"
       // Phones only: on desktop the rail's "Cheat sheet" is the same thing (starl3xx, 2026-11-24).
-      className="hit-44 round-btn flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-card md:hidden"
+      className="hit-44 round-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card md:hidden"
     >
       <Question weight="bold" size={15} />
     </button>
   );
   return (
-    <header className="relative z-10 flex items-center justify-between border-b-[3px] border-ink bg-paper-dark/70 px-4 py-2.5 md:px-8 md:py-3">
+    <header className="relative z-10 flex items-center justify-between gap-2 border-b-[3px] border-ink bg-paper-dark/70 px-4 py-2.5 md:px-8 md:py-3">
       <div className="flex items-center gap-1.5">
         {/* The lockup (components/brand/Lockup): on a phone the header has it, on a wide screen the rail
-            does. It is 132 px wide at its full size, 41 more than the plain name was, and the row is
-            tight on a phone: so it GIVES WAY, down to the old name's 91 px, before anything is pushed
-            off the screen (at full size the profile button left a 390 px screen). Only the lockup
-            gives way: letting this whole group shrink slid the chip beside it under the balance. */}
-        <span className="min-w-[91px] shrink md:hidden">
-          <Lockup alive={!still} height={28} className="h-auto w-full" />
+            does. It is 132 px wide at its full size and GIVES WAY as the row tightens, down to 91 px;
+            under 360 px it shows only its tile (A, the square mark), cut from the same drawing so the
+            eyes stay alive (under 390 px in the practice game, whose row also has Skip a day). Only
+            the lockup gives way: letting this whole group shrink slid the chip beside it under the
+            balance. */}
+        <span className={state.chainBacked ? TILE_UNDER_360 : TILE_UNDER_390}>
+          <Lockup alive={!still} height={28} className={state.chainBacked ? LOCKUP_UNDER_360 : LOCKUP_UNDER_390} />
         </span>
         {/* Desktop: the rail shows the brand, so the header names the page instead. */}
-        <h1 className="hidden font-display text-xl font-extrabold tracking-tight md:block">{VIEW_TITLE[state.view]}</h1>
+        <h1 className="hidden whitespace-nowrap font-display text-xl font-extrabold tracking-tight md:block">{VIEW_TITLE[state.view]}</h1>
         {/* Hidden on the chain store: there is no on-chain streak yet, and a hardcoded 0 in a
             flame chip reads as a real streak the player just lost. Absent beats wrong. */}
+        {/* From md only: a phone's row has no room for it beside Skip a day. */}
         {!state.chainBacked && (
-          <span className="inline-flex items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper">
+          <span className="hidden items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper md:inline-flex">
             <Fire weight="fill" size={12} /> {state.streak}
           </span>
         )}
-        {/* The chain game on Base Sepolia: say so, so nobody takes test $WORD for the real token. */}
+        {/* The chain game on Base Sepolia: say so, so nobody takes test $WORD for the real token. From
+            md only: on a phone the balance's own "test $WORD" says it, and the row has no room. */}
         {state.chainBacked && NETWORK.isTestnet && (
           <span
-            className="whitespace-nowrap rounded-full border-2 border-ink bg-card px-1.5 py-0.5 text-[10px] font-medium text-ink/70"
+            className="hidden whitespace-nowrap rounded-full border-2 border-ink bg-card px-1.5 py-0.5 text-[10px] font-medium text-ink/70 md:inline"
             title="This game runs on Base Sepolia, a test network, with test $WORD."
           >
             Testnet
           </span>
         )}
       </div>
-      {/* gap-3.5 keeps the 44 px tap areas (hit-44) from overlapping; under 380 px the practice
-          game's six header items need the old gap to fit, and the areas overlap by a few px. */}
-      <div className="flex items-center gap-2 min-[380px]:gap-3.5">
-        <button
-          onClick={() => openSheet({ kind: "balance" })}
-          title="Your $WORD: view your balance and buy more"
-          aria-label="Your $WORD balance: open your wallet"
-          className="round-btn rounded-full border-2 border-ink bg-card px-3.5 py-1.5 text-right tabular-nums leading-none"
-        >
-          {/* An unknown balance renders as "—", never as 0: a player who sees 0 concludes they
-              are broke (or robbed), and every affordability affordance downstream agrees with it. */}
-          <div className="fig text-sm">
-            {state.status === "ready" ? <TweenNumber value={state.balance} format={fmtWord} /> : "–"}
-          </div>
-          <div className="mt-0.5 whitespace-nowrap text-[9px] text-ink/70">
-            {/* Test $WORD has no value, so the testnet game shows no dollar figure for it. */}
-            {state.status !== "ready" ? "$WORD" : showsUsd(state) ? `${fmtUsd(state.balance)} · $WORD` : "test $WORD"}
-          </div>
-        </button>
+      {/* gap-3 keeps the 44 px tap areas (hit-44) from overlapping; under 380 px the practice game's
+          header items need the smaller gap to fit, and the areas overlap by a few px. */}
+      <div className="flex items-center gap-2 min-[380px]:gap-3">
         {helpBtn}
         {/* Practice game only: onchain, time moves on its own (and the chain store's skipDay is a no-op). */}
         {!state.chainBacked && (
-        <button
-          onClick={skipDay}
-          title="Skip a day (practice): pays your earning words, makes your words a day sleepier, and draws a new daily word"
-          className="hit-44 round-btn flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-card"
-          aria-label="Skip a day"
-        >
-          <SkipForward weight="fill" size={14} />
-        </button>
+          <button
+            onClick={skipDay}
+            title="Skip a day (practice): pays your earning words, makes your words a day sleepier, and draws a new daily word"
+            className="hit-44 round-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card"
+            aria-label="Skip a day"
+          >
+            <SkipForward weight="fill" size={14} />
+          </button>
         )}
-        {/* The profile sits at the far right, where players look for their account. */}
-        <ViewerChip />
+        {/* The player's corner, at the far right, where players look for their account. */}
+        <div className="flex shrink-0 items-center">
+          <PurseButton />
+          <ViewerChip />
+        </div>
       </div>
     </header>
   );
 }
 
+// The phone's lockup and where it gives way to its tile alone (whole class names, for Tailwind).
+const TILE_UNDER_360 = "min-w-[91px] shrink overflow-hidden md:hidden max-[359px]:w-[26px] max-[359px]:min-w-0 max-[359px]:shrink-0";
+const TILE_UNDER_390 = "min-w-[91px] shrink overflow-hidden md:hidden max-[389px]:w-[26px] max-[389px]:min-w-0 max-[389px]:shrink-0";
+const LOCKUP_UNDER_360 = "h-auto w-full max-[359px]:h-7 max-[359px]:w-auto max-[359px]:max-w-none";
+const LOCKUP_UNDER_390 = "h-auto w-full max-[389px]:h-7 max-[389px]:w-auto max-[389px]:max-w-none";
+
+/**
+ * The balance's plate. Its right end runs under the player's picture (ViewerChip), so it has no
+ * border there and room for the picture's overlap. Opens Your $WORD.
+ */
+function PurseButton() {
+  const { state, openSheet } = useGame();
+  const ready = state.status === "ready";
+  // Test $WORD has no value, so the testnet game shows no dollar figure for it. The dollar figure is
+  // in the bar from lg, the owner's "85.4M $WORD (~$15 USD)": a phone's row has no room for it, and
+  // at md it wrapped the longest page title ("Let’s Have A Word!") onto two lines.
+  const unit = ready && !showsUsd(state) ? "test $WORD" : "$WORD";
+  const wide = ready && showsUsd(state) ? `$WORD (~${fmtUsdShort(usdOf(state.balance))} USD)` : unit;
+  return (
+    <button
+      onClick={() => openSheet({ kind: "balance" })}
+      title="Your $WORD: view your balance and buy more"
+      aria-label="Your $WORD balance: open your wallet"
+      className="round-btn flex flex-col items-end rounded-l-md border-y-2 border-l-2 border-ink bg-card py-1 pl-2.5 pr-6 leading-none md:flex-row md:items-baseline md:gap-1.5 md:py-2 md:pl-3 md:pr-7"
+    >
+      {/* An unknown balance renders as "–", never as 0: a player who sees 0 concludes they are broke
+          (or robbed), and every affordability affordance downstream agrees with it. */}
+      <span className="fig text-[15px] md:text-base">{ready ? <TweenNumber value={state.balance} format={fmtWordTenth} /> : "–"}</span>
+      <span className="mt-0.5 whitespace-nowrap text-[10px] text-ink/70 md:mt-0 md:text-xs lg:hidden">{unit}</span>
+      <span className="hidden whitespace-nowrap text-xs text-ink/70 lg:inline">{wide}</span>
+    </button>
+  );
+}
+
 /**
  * The player's picture (from the linked account they chose: useProfile's resolveIdentity), or a
- * smiley. Opens the Profile sheet; the balance pill beside it opens "Your $WORD".
+ * smiley. Opens the Profile sheet. It stands on the end of the balance's plate (PurseButton), drawn
+ * over it, and is the largest round thing in the bar.
  */
 function ViewerChip() {
   const v = useViewer();
   const p = useProfile();
   const me = resolveIdentity(v, p.profile);
   const { openSheet } = useGame();
+  const size = "h-11 w-11 md:h-12 md:w-12";
   if (v.environment === "loading") {
-    return <span className="h-8 w-8 animate-pulse rounded-full border-2 border-ink bg-paper-dark" />;
+    return <span className={`relative -ml-4 shrink-0 animate-pulse rounded-full border-[3px] border-ink bg-paper-dark ${size}`} />;
   }
   return (
     <button
       onClick={() => openSheet({ kind: "profile" })}
       title={me.name ? `${me.name}: your profile` : "Your profile"}
       aria-label={me.name ? `Your profile, ${me.name}` : "Your profile and linked accounts"}
-      className="hit-44 round-btn shrink-0 rounded-full"
+      // The fill is the button's, so the round button's hover shows through a picture's clear parts and the smiley.
+      className="round-btn relative -ml-4 shrink-0 rounded-full bg-card"
     >
       {me.pfpUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={me.pfpUrl} alt="" className="h-8 w-8 rounded-full border-2 border-ink object-cover" />
+        <img src={me.pfpUrl} alt="" className={`rounded-full border-[3px] border-ink object-cover ${size}`} />
       ) : (
-        <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-card text-ink/70">
-          <Smiley weight="fill" size={17} />
+        <span className={`flex items-center justify-center rounded-full border-[3px] border-ink text-ink/70 ${size}`}>
+          <Smiley weight="fill" size={22} />
         </span>
       )}
     </button>
