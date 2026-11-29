@@ -10,7 +10,8 @@ import { TIER_WEIGHT } from "@/lib/economy";
 import { Button, Card, EmptyState, SectionTitle } from "../primitives";
 import { WordCard } from "../WordCard";
 import { MagnifyingGlass, Medal } from "../ui/icons";
-import { THEMES, fmtWord, hunger, useGame } from "../state";
+import { THEMES, fmtWord, hunger, useGame, wordUnit } from "../state";
+import { UsdLine } from "../UsdNote";
 import { DEFAULT_PARAMS } from "@/lib/params";
 
 /**
@@ -64,7 +65,9 @@ export function BountySection() {
         <div className="mt-2 flex items-end justify-between">
           <div>
             <div className="fig text-2xl text-teal-ink">{fmtWord(POOL)}</div>
-            <div className="text-xs text-ink/70">pool · fresh theme each week</div>
+            <div className="text-xs text-ink/70">{wordUnit(state)} pool · fresh theme each week</div>
+            {/* the pool at the current $WORD price, in its own words (starl3xx, 2026-11-29; decisions.md #80) */}
+            {state.potsKnown && <UsdLine word={POOL} className="mt-0.5" />}
           </div>
           {!state.chainBacked && (
             <div className="text-right">
