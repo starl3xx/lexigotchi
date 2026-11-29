@@ -39,7 +39,7 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
 - `npm run keeper -- [--resolve] [--fees] [--yield] [--bounty] [--payout] [--achievements] [--notify] [--dry]` — the
   daily operator pass, by hand. **Scheduled** by `/api/cron/keeper` (vercel.json, 00:05 UTC): same
   jobs (`src/lib/keeper/jobs.ts`, `createKeeper({ dry })`), the ones listed in `KEEPER_JOBS` (default
-  `resolve,fees,yield,bounty,payout,repeg,notify`; `fees` flushes SaleFees into the pool just before
+  `resolve,fees,yield,bounty,payout,notify`; `fees` flushes SaleFees into the pool just before
   `yield`; a KEEPER_JOBS that lists jobs must name `payout` and `fees` too;
   achievements opt-in; the bounty settles each week on the first
   day of the next, `bountyPeriodToSettle`), strictly one at a time (one key, one
@@ -51,11 +51,25 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   gitignored `contracts/answer-chain.sepolia-seed.secret.json`, so a local `--resolve` needs
   `ANSWER_CHAIN_SEED` from it). The rehearsal schedule FILE no longer matches the Sepolia chain, and
   the keeper refuses it.
-  **`repeg`** is the price keeper (`src/lib/keeper/repeg.ts`, its own key `PRICE_KEEPER_PRIVATE_KEY`):
-  moves each onchain price toward its USD target at the live GeckoTerminal price when it drifts
-  ≥5%, clamped one bps inside the contract's `maxMoveBps` (and a 25%/run cap); never on the
-  fallback price, never below $5K of $WORD in the pool (the oracle's `reserveUsd` is the $WORD side, about half the pool: so a ~$10K pool), never a zero price. A no-op until the owner wires the
-  key with `setPriceKeeper` on all five contracts. Loads `.env.local` itself (`--env-file-if-exists`); without it the chain
+  **`repeg` is the price keeper, and it runs EVERY FIVE MINUTES on its own cron** (`/api/cron/repeg`,
+  `src/lib/keeper/repegRun.ts` the run, `src/lib/keeper/repeg.ts` the rules; decisions.md #78; its
+  own key `PRICE_KEEPER_PRIVATE_KEY`, Production only, never the keeper's: two runners would race
+  one nonce, so it is NOT in the keeper's default jobs). Five minutes is the contracts' own floor
+  (`REPEG_COOLDOWN`). It moves each onchain price toward its USD target when it drifts more than
+  1%, one bps inside the contract's `maxMoveBps` per move, and at most 25% from the price 24 hours
+  before (the oldest `Repegged` of the day, read in ONE log query for every contract about to move);
+  only on a CHECKED price (`lib/oracle/repegPrice`: the WORD/WETH v4 pool's own price times
+  Chainlink's ETH/USD, read on Base mainnet by `lib/oracle/onchainWordPrice`, agreeing with
+  GeckoTerminal within 5%: GeckoTerminal alone lags ETH between $WORD trades); never below $5K of
+  $WORD in the pool (the oracle's `reserveUsd` is the $WORD side, about half the pool: so a ~$10K
+  pool), never a zero price. A cooldown that ends within 40 s is WAITED for in the same run
+  (`cooldownWait`: a move lands seconds after its run starts, so without it each contract moved
+  every other run); one further off is skipped. It simulates before sending. GeckoTerminal counts
+  as the cross-check only when its answer is under two minutes old (its reader keeps a stale one
+  on a 429), else DexScreener is asked.
+  A no-op until its key is each contract's `priceKeeper`. `scripts/repeg-fork-check.ts` proves it
+  on an Anvil fork (rerun it after touching the run or the rules). The game re-reads the prices
+  every minute (`useOnchain`), and the dollar figures' live price every minute (`useWordPrice`). Loads `.env.local` itself (`--env-file-if-exists`); without it the chain
   defaults to mainnet and dies on a missing deployment. `--notify` sends the hunger warning (Farcaster,
   then browser push for wallets Farcaster can't reach) and rides the same world scan as
   `--yield`/`--bounty`.
@@ -1362,10 +1376,35 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   `AdminGate.tsx`. Lib in `src/lib/admin/`: `metrics.ts` (memoized `runSim` → Pulse/Economy API payloads,
   served by `src/app/api/admin/{pulse,economy}`), `contracts.ts` (the typed operator surface — every
   owner/keeper fn + ctor, drives Parameters/Keeper/Access/Launch), `tx.ts` (`TxIntent` → `cast` cmd +
-  Safe batch; **no wagmi/viem** — execution is plan-only in Phase 0), `deployments.ts` (address registry,
+  Safe batch; no viem), `deployments.ts` (address registry,
   baseline `config/deployments.json` + localStorage overrides), `auth.ts` (allowlist via
   `NEXT_PUBLIC_ADMIN_*`, dev-open when unset), `format.ts` (USD↔$WORD-wei peg). Tabs in
   `src/components/admin/tabs/`.
+  **Execute in wallet** (`ExecuteButton`, `useAdminExecute`; `lib/admin/encode.ts` turns a `TxIntent`
+  into calldata, `lib/admin/execute.ts` holds the rules): every transaction form, the Treasury seed
+  (approve and seed as one batch, typed "seed" first), and the Parameters tab's **price keeper card**
+  (`PriceKeeperCard`: `setPriceKeeper` on all five `PRICED_CONTRACTS` in one send, the address filled
+  in only from the System route's `PRICE_KEEPER_PRIVATE_KEY` address, each contract read again after)
+  send from the CONNECTED wallet through `sendCallsAttributed`, never sponsored. Before the wallet
+  opens it reads the contract's `owner()` (or `keeper()`, or `pendingOwner()` for
+  `acceptOwnership`) and names the right wallet when the connected one isn't it, and dry-runs each
+  call from that wallet (`eth_call`); a call after an approve in the same batch is not dry-run and
+  the button says so. It shows every target's FULL address, marked when it isn't the committed
+  registry's, and refuses when the registry is for another chain. **One send at a time for the
+  whole console, and nothing more after a send that may still land** (pending, unseen, nobody could
+  say: `verdictOf` "unsure") until the page is reloaded; "Check again" asks the chain and sends
+  nothing. A wallet error once the send began (anything but a decline) locks too: in the
+  one-transaction-a-call fallback the first calls may be out and their hashes are lost. The records
+  live in the module, so a tab switch keeps the lock. A seed sent twice is the failure this guards.
+  A wallet without batches gets each transaction only after the one before it landed
+  (`sendCallsAttributed`'s `waitBetween`, the console's alone), so a seed is estimated after its
+  approve; a step that reverts or doesn't land in time stops the rest, and the hashes sent so far
+  are traced as usual (a revert is "failed" with its link, retry safe; one still out is "unsure").
+  A stopped batch whose sent part landed is "failed", never "done": the rest was not sent. The role read is only a view the contract has (`roleOf`: a repeg is `priceKeeper()`;
+  SaleFees.flush and Shop.sweep are anyone's), held for every registry function by the test. `tests/admin-encode.test.ts` holds every registry signature to the
+  contract's real ABI (a typo now sends a call no contract answers); `tests/admin-execute.test.tsx`
+  the button; `scripts/admin-execute-fork-check.ts` proves the price keeper batch and approve + seed
+  against the deployed contracts on an Anvil fork with 2-second blocks. The first real send is the owner's.
   **Live tabs.** Pulse and Treasury read the live game first (`/api/admin/live`: the FeeRouter's pots,
   the treasury, letters minted, words claimed, holders; public chain data, open and edge-cached) and
   label the sim below as "Projection"; Broadcast's templates quote the same live numbers and this

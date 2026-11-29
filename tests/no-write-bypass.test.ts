@@ -24,6 +24,8 @@ const ALLOWED = new Set([
   // can't route through the wallet chokepoint. Each of its writes passes `dataSuffix:
   // BUILDER_DATA_SUFFIX` instead; the test below holds it to that.
   "src/lib/keeper/jobs.ts",
+  // The price keeper's run (decisions.md #78), from its own server key, for the same reason.
+  "src/lib/keeper/repegRun.ts",
   // The roll relayer (decisions.md #14) sends Rolls.reveal from its own server key, for the same
   // reason; the test below holds its writes to the builder suffix too.
   "src/lib/onchain/relayer.ts",
@@ -86,7 +88,7 @@ describe("no on-chain write bypasses the attributed chokepoint", () => {
     expect(chokepoint).toMatch(/appendBuilderSuffix/);
   });
 
-  it.each(["lib/keeper/jobs.ts", "lib/onchain/relayer.ts"])("server-key writes in %s still carry the builder code", (file) => {
+  it.each(["lib/keeper/jobs.ts", "lib/keeper/repegRun.ts", "lib/onchain/relayer.ts"])("server-key writes in %s still carry the builder code", (file) => {
     const src = readFileSync(resolve(SRC, file), "utf8");
     const writes = src.match(/writeContract\(\{/g)?.length ?? 0;
     const suffixed = src.match(/writeContract\(\{\s*dataSuffix: BUILDER_DATA_SUFFIX/g)?.length ?? 0;

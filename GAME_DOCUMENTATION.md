@@ -397,10 +397,15 @@ in the simulation.
 
 ## 14. Pricing
 
-- **USD-pegged, auto-repegged.** Prices are USD targets; an automated **`priceKeeper`** hot key
-  re-sets the on-chain $WORD amounts within a clamped `±maxMoveBps` band as the peg moves (no
-  multisig; the owner keeps an unclamped override, and the keeper can never cross zero). The sim runs
-  in USD; `priceWord(usd)` converts at the live peg.
+- **USD-pegged, auto-repegged every five minutes** (decisions.md #78). Prices are USD targets; an
+  automated **`priceKeeper`** hot key re-sets the on-chain $WORD amounts as $WORD moves
+  (`/api/cron/repeg`, every five minutes: the contracts' own cooldown, so as close to real time as
+  they allow). It moves a price once it is more than 1% off, at most 20% a move (`maxMoveBps`) and
+  25% a day from the price 24 hours before, and only on a price two sources agree on: the
+  WORD/WETH pool's own price times Chainlink's ETH/USD, read on Base mainnet, checked against
+  GeckoTerminal within 5%. No multisig; the owner keeps an unclamped override, and the keeper can
+  never cross zero. A purchase pays the price the contract holds when it lands (no maximum price
+  in the call). The sim runs in USD; `priceWord(usd)` converts at the live peg.
 - **$WORD:** ERC-20 on Base, `0x304e649e69979298bd1aee63e175adf07885fb4b`. ~100B supply, micro-cap
   (~$23.5K FDV, ~$21K liquidity as of June 2026), paired with WETH.
 - **Price ladder:** daily **free** · pack **$1.00** · roll **$0.25** · claim **from $0.50, by

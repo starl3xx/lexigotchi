@@ -4,47 +4,21 @@
  * `TxIntent` as a copy-pasteable `cast send` command + an optional Gnosis Safe batch, with a gated
  * execute affordance. This is the shared engine behind the Parameters, Keeper, Treasury, and Access tabs.
  *
- * In Phase 0 the contracts aren't deployed, so "execute" stays disabled — the cast command IS the
- * execution path (the operator signs it from the owner/keeper wallet — the owner key is a hardware
- * wallet; the Safe batch is optional, only if you execute via a Safe). When the suite is live and a
- * wallet layer is added, the same TxIntent drives in-browser signing.
+ * "Execute in wallet" (ExecuteButton) sends the same TxIntent from the connected wallet: it checks the
+ * wallet holds the role and dry-runs the call first. The cast command stays beside it for a hardware
+ * wallet driven from a terminal, and the Safe batch for a Safe.
  */
 import { useMemo, useState } from "react";
 import type { ContractDef, ContractFn } from "@/lib/admin/contracts";
-import {
-  castCommand,
-  safeBatchJson,
-  validateIntent,
-  type TxArgValue,
-  type TxIntent,
-} from "@/lib/admin/tx";
+import { buildIntent, castCommand, safeBatchJson, validateIntent, type TxIntent } from "@/lib/admin/tx";
 import { isAddress, usdToWordWei } from "@/lib/admin/format";
 import { Banner, ConfirmButton, CopyButton, Field, StatusBadge, TextField, Toggle } from "./ui";
-import { CaretDown, Lock, Warning } from "./icons";
+import { CaretDown, Warning } from "./icons";
+import { ExecuteButton } from "./ExecuteButton";
 import { NETWORK } from "@/lib/onchain/network";
 
-export function buildIntent(
-  contract: ContractDef,
-  fn: ContractFn,
-  address: string | null | undefined,
-  values: Record<string, string>,
-): TxIntent {
-  const args: TxArgValue[] = fn.args.map((a) => {
-    if (a.type.startsWith("(") && a.components) {
-      const vals = a.components.map((c) => (values[`${a.name}.${c.name}`] ?? "").trim());
-      return { name: a.name, type: a.type, value: `(${vals.join(",")})`, components: a.components };
-    }
-    return { name: a.name, type: a.type, value: (values[a.name] ?? "").trim() };
-  });
-  return {
-    contractKey: contract.key,
-    contractName: contract.name,
-    address: address ?? null,
-    signature: fn.signature,
-    fn: fn.fn,
-    args,
-  };
-}
+/** The form's values as a TxIntent (lib/admin/tx.ts; re-exported for the tabs that import it here). */
+export { buildIntent };
 
 function initialValues(fn: ContractFn): Record<string, string> {
   const v: Record<string, string> = {};
@@ -110,20 +84,7 @@ export function TxOutput({ intent, chainId = NETWORK.id }: { intent: TxIntent; c
           </div>
         </>
       )}
-      <div className="flex items-center gap-2 pt-1">
-        <button
-          disabled
-          title="Available once the suite is deployed and a wallet is connected"
-          className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border-[3px] border-ink/40 bg-paper px-3 py-1.5 text-xs font-extrabold text-ink/40"
-        >
-          <Lock weight="bold" size={13} /> Execute in wallet
-        </button>
-        <span className="text-[11px] text-ink/45">
-          {addrOk
-            ? "live once a wallet layer is wired"
-            : "set a valid address in Deployments to target a live contract"}
-        </span>
-      </div>
+      <ExecuteButton intents={[intent]} ready={ready} />
     </div>
   );
 }
