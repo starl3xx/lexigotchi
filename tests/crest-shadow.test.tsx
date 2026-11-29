@@ -8,10 +8,10 @@
  * shadow at or below that line is drawn. On every flat floor the shadow is whole. One rule, in all
  * three places a card's front is drawn: the game, the server's pictures, and the share video.
  */
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TileCharacter } from "@/components/game/TileCharacter";
 import { FOOT_Y, SHADOW_LINES, SHADOW_LINES_CREST, VB, shadowLines } from "@/components/game/tileShapes";
@@ -27,7 +27,10 @@ import { SCENE_IDS, type SceneId } from "@/lib/scenes";
 beforeEach(() => {
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 /** A shadow line as it is drawn: "M x y H x". Its height (y), in the rig's units. */
 const LINE = /^M ([\d.]+) ([\d.]+) H ([\d.]+)$/;
@@ -129,6 +132,106 @@ describe("the game's card", () => {
       for (const l of letters) expect(l, scene).toEqual(ALL);
       cleanup();
     }
+  });
+});
+
+describe("a face change: the letters still stand on the old ground until it has ended", () => {
+  // Found in held frames of the running game (2026-11-29): on a change away from Outer Space every
+  // letter got its whole shadow at once, while the old face was still under it. The upper three
+  // lines stood in the sky above the arc until the new face had slid over the letter. So while a
+  // change is in flight (the old face is kept under the new one: SceneFrame, `was`), the shadow is
+  // a crest's if EITHER face is a crest, in the picker's slide and in the plain fade alike.
+  const frame = (scene: SceneId, change: "fade" | "slide") => <SceneFrame scene={scene} word="CRANE" upper={[true, true, true, false, false]} tier="Common" animated={false} collab={null} change={change} />;
+  const perLetter = (c: Element) => [...c.querySelectorAll(".cf-word [data-tc]")].map((t) => heights(t.querySelectorAll('[data-layer="floor"] path')));
+  const changing = (c: Element) => c.querySelector(".cf")!.classList.contains("cf-changing");
+  const every = (c: Element, want: number[], say: string) => {
+    const letters = perLetter(c);
+    expect(letters, say).toHaveLength(5);
+    for (const l of letters) expect(l, say).toEqual(want);
+  };
+  const FLAT: SceneId[] = ["darkstock", "marquee", "stage"];
+
+  for (const change of ["slide", "fade"] as const) {
+    it(`crest to flat (${change}): four lines for as long as the old face is kept, and seven once the change has ended`, () => {
+      vi.useFakeTimers();
+      for (const from of CREST_SCENES)
+        for (const to of FLAT) {
+          const say = `${from} to ${to}`;
+          const { container, rerender, unmount } = render(frame(from, change));
+          every(container, CREST, say);
+          rerender(frame(to, change));
+          expect(changing(container), say).toBe(true);
+          every(container, CREST, `${say}, at the start`);
+          act(() => void vi.advanceTimersByTime(500));
+          expect(changing(container), say).toBe(true);
+          every(container, CREST, `${say}, 500 ms in`);
+          act(() => void vi.advanceTimersByTime(100));
+          expect(changing(container), say).toBe(false);
+          every(container, ALL, `${say}, ended`);
+          unmount();
+        }
+    });
+
+    it(`flat to crest (${change}): four lines from the start, and four after`, () => {
+      vi.useFakeTimers();
+      for (const from of FLAT)
+        for (const to of CREST_SCENES) {
+          const say = `${from} to ${to}`;
+          const { container, rerender, unmount } = render(frame(from, change));
+          every(container, ALL, say);
+          rerender(frame(to, change));
+          every(container, CREST, `${say}, at the start`);
+          act(() => void vi.advanceTimersByTime(600));
+          expect(changing(container), say).toBe(false);
+          every(container, CREST, `${say}, ended`);
+          unmount();
+        }
+    });
+
+    it(`flat to flat (${change}): always seven`, () => {
+      vi.useFakeTimers();
+      const { container, rerender } = render(frame("stage", change));
+      every(container, ALL, "before");
+      rerender(frame("darkstock", change));
+      expect(changing(container)).toBe(true);
+      every(container, ALL, "at the start");
+      act(() => void vi.advanceTimersByTime(300));
+      every(container, ALL, "300 ms in");
+      act(() => void vi.advanceTimersByTime(300));
+      every(container, ALL, "ended");
+    });
+  }
+
+  it("crest to crest: four throughout", () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(frame("spring", "slide"));
+    rerender(frame("space", "slide"));
+    every(container, CREST, "at the start");
+    act(() => void vi.advanceTimersByTime(600));
+    every(container, CREST, "ended");
+  });
+
+  it("follows the faces that are DRAWN: a second pick inside the change drops the first face, and its crest with it", () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(frame("space", "slide"));
+    rerender(frame("stage", "slide"));
+    every(container, CREST, "space is still under the Stage");
+    act(() => void vi.advanceTimersByTime(200));
+    // the Stage is the old face now, and Outer Space is not drawn any more: two flat floors
+    rerender(frame("darkstock", "slide"));
+    every(container, ALL, "the Stage under Stock (dark)");
+    // and back to a crest inside a change: the crest is one of the two faces again
+    rerender(frame("space", "slide"));
+    every(container, CREST, "Stock (dark) under Outer Space");
+    act(() => void vi.advanceTimersByTime(600));
+    every(container, CREST, "ended on Outer Space");
+  });
+
+  it("the card asks both faces, from what it already keeps: the old face, for as long as it is drawn (no timer of its own)", () => {
+    const src = readFileSync(join(__dirname, "..", "src/components/scenes/SceneFrame.tsx"), "utf8");
+    expect(src).toContain("const crest = CREST_SCENES.has(scene) || (was !== null && CREST_SCENES.has(was));");
+    // one timer ends a face change, and it is the one that drops the old face
+    expect(src.match(/window\.setTimeout\(/g)).toHaveLength(1);
   });
 });
 

@@ -5141,11 +5141,60 @@ setter. All small, riding existing suite patterns.
       tab's collab preview (both with the route's answer put in by the browser, since there was
       no database: the list itself came from the branch's own `giftableFaces`). The checks in
       the running game (every face in two engines, the card's light on each face, the cost at
-      rest in WebKit, a face change, an encoded video) are not part of this entry: the pull
-      request says what they found. Not seen: a real phone, a real wallet on the test network,
+      rest, a face change, an encoded video) are the next part. Not seen: a real phone, a real
+      wallet on the test network,
       the chain game's count against a real wallet's claims, a Shop purchase of a face, a gift
       arriving in a mailbox, and a token's live card (`/w/{tokenId}`: it draws the same front
       on Stock (light), and it needs a chain read a local server can't make).
+    - **The checks in the running game, and what was fixed for them** (2026-11-29; headless
+      Chromium and WebKit on the practice game, no chain, no database, no real phone). Every
+      face was looked at on a word's share page, on Today, and on an opened word, at 390 and
+      1280 px in both engines: the art fills the window, the feet stand where each drawing
+      means them to, and WebKit draws everything Chromium draws. The server's picture of each
+      front was laid on the game's card at the same size: the same art in the same place. A
+      real share video was encoded by the game's own button in headless Chromium (H.264, 1280
+      by 720, 180 frames), on the Sea Floor and on Outer Space, and its frames were looked at:
+      the new face, the ribbon in one piece, living letters, the back. **No new face costs more
+      than Stock (light), at rest or under a moving pointer, in either engine** (Today, an awake
+      Common word, three runs a face, on a local development build). Two things were fixed, and
+      a third was tried and left as it is:
+      1. *A shadow above the arc during a face change.* On a change AWAY from a crest face
+         every letter got its whole shadow at once, while it still stood on the old ground, so
+         the three upper lines stood in the sky until the new face had slid over the letter.
+         While a change is in flight the card now asks both faces: a crest's shadow if the new
+         face or the old one still drawn under it is a crest (`SceneFrame`, from the old face
+         it already keeps; no new timer), in the picker's slide and in the plain fade. Held
+         frames in both engines, Outer Space to Stock (dark) and Spring to the Marquee: four
+         lines at every held time, seven after. At the end, in WebKit, nothing differs but a
+         strip four pixels high under the feet, where the three lines arrive. Chromium also
+         redraws a few pixels of the art when a change ends (at most 11 of them by more than
+         32 of 255), as it did before this.
+      2. *The picker's Done.* From three rows of faces (nine or more) the sheet's lower edge
+         cut the Done button on a computer. `Sheet` has a `foot` now: what stays in view under
+         the body, the title bar's mirror (paper and one rule, no shadow). The body is still
+         the sheet's one scroller, so the card and the faces scroll together as before. The
+         other reading, only the faces scrolling under a card held still, leaves the faces a
+         window 96 px tall at 1280 by 720, under one row of them. Checked with 7 and with 11
+         faces at 390 by 844, 768 by 1024, 1280 by 720, and 1280 by 900 in both engines.
+      3. *Spring's band of light was tried in the pale class, and stays in the middle one.*
+         Held over Spring's sky the band is nearly gone (a strength of 0.89, against 2.06 for
+         the same place on Stock (light), whose sky is as pale). Two tests were set, and both
+         had to hold. The first, the sky: at the pale class's 0.79 it reads as it should (1.96,
+         between Stock (dark)'s 1.52 and the Trophy Case's 3.07), and the largest change to any
+         one pixel of the card is 82 of 255 in WebKit and 83 in Chromium. The limit set was 76,
+         Stock (light)'s on an earlier run; in this run Stock (light) itself reads the same 82
+         and 83. So by the letter the first test missed, and like for like it tied. The second
+         did not hold: the same lines are stronger on the green hill and the blossom boughs
+         (4.2 to 4.5) than on the Trophy Case's wall (4.1 at its strongest in WebKit, 4.0 in
+         Chromium), the strongest face measured, and they stripe the boughs' dark bark. Only
+         the white ink (a Common word) was looked at.
+      **Seen and left for the owner:** asleep, Night Rooftop and the Marquee fade to a lighter
+      grey than Stock (dark) does (their lightest places 186 and 176 of 255, against 168), so
+      they stop reading as dark faces, while Outer Space stays darker; the turn button on Today
+      and on an opened word covers the right end of Outer Space's ring; the server's ribbon is
+      plainer than the game's (flat flags, no fine inner line: so it was before this build);
+      and on the two crest faces the server's letters stand 1 px (Spring) and 2 px (Outer
+      Space) of 1200 left of the game's.
 
 ## Pricing & launch economics (decided June 2026)
 

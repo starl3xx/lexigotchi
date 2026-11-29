@@ -205,7 +205,6 @@ export function SceneFrame({
   // share page), with nothing measured first.
   const L = wordLayout(word.length);
   const footings = wordFootings(scene, word.length);
-  const crest = CREST_SCENES.has(scene);
   const toneClass = `scene-tone ${TONE_CLASS[tone]}`;
 
   // The side a new word slides in from, as it was when the word changed: `enter` can change later
@@ -231,6 +230,16 @@ export function SceneFrame({
   // draw a face twice (same key; Bugbot on #164).
   const was = swap.was !== scene ? swap.was : null;
   const coming = was ? (change === "slide" ? `scene-slide-${swap.side}` : "scene-fade-in") : "";
+  // A letter's shadow stops at a crest (CREST_SCENES). While a face change is in flight the old
+  // face is still drawn under the new one, and the letters still stand on the OLD ground until
+  // they have glided to the new. So for as long as the old face is kept, the shadow is a crest's
+  // if EITHER face is a crest, and its three upper lines come back only when the change has ended.
+  // Asked of the new face alone, a change away from Outer Space gave every letter its whole
+  // shadow at once: its upper lines stood in the sky above the arc until the new face had slid
+  // over the letter (seen in held frames of the running game, 2026-11-29; the owner's rule is "the
+  // shadows shouldn't go above the arc"). No timer of its own: `was` is the old face, for exactly
+  // as long as it is drawn, in the picker's slide and in the plain fade alike.
+  const crest = CREST_SCENES.has(scene) || (was !== null && CREST_SCENES.has(was));
 
   // Nothing moves where it can't be seen: while the card is off screen its tiles and their finishes
   // hold still (globals.css, .scene-offscreen), which keeps a long page cheap.
