@@ -1228,9 +1228,18 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   reduced motion, or on a low-power device. A blink is the letters' own swap of two drawings.
   **Each drawing on a page has its own ids** (`prefix`): the rail's and the header's are both in the
   page, and a gradient named twice can resolve to the hidden one and paint nothing. **The phone
-  header's lockup gives way** (down to 91 px wide, the old plain name's width): at full size it
+  header's lockup gives way** (down to 91 px wide, the old plain name's width, and under 360 px to
+  its tile alone, cut from the same drawing; under 390 px in the practice game): at full size it
   pushed the profile button off a 390 px screen, so check the header at 320 to 424 px after
-  touching it, in the practice game (its header is the fullest). **The eyes never invert** (the same
+  touching it, in the practice game (its header is the fullest) AND the testnet game.
+  **The top bar** (decisions.md #77; `TopBar`, `PurseButton`, `ViewerChip` in GameApp): the page
+  (the lockup on a phone), then the player's corner, their picture standing on the end of the
+  balance's plate. The balance is a plate with small corners, never a round chip, its figure to
+  the tenth (`fmtWordTenth`: the bar's alone; `fmtWord` keeps two places for prices and pictures);
+  the picture is 44 px (48 from md) with a 3 px ring, the largest round thing in the bar; the
+  Testnet chip and the practice streak chip show from md only. A new item in the bar is measured
+  in both games at 320, 360, 390, 424, 768, and wide, with "999.9B", "$WORD (~$1.2K USD)", and
+  the longest page title ("Let’s Have A Word!"): nothing off the edge, nothing overlapping. **The eyes never invert** (the same
   day): on any ground an eye is a light eyeball with a dark pupil, so one ink has a drawing for a
   light ground and one for a dark ground, and what is clear is CUT OUT with a mask, never painted
   in a ground's colour. Where a mark must be square, use A. `tests/lockup.test.tsx` holds it.
@@ -1582,7 +1591,9 @@ bot posts). The hard rules:
   functional uses: a word's sale price on the Market and the $WORD page's own data. One exception
   (decisions.md #46): Today's three pot tiles show "about $X" beside each pot, never for test
   $WORD. A second (decisions.md #38, amended): the earnings share PICTURE says "about $X" under
-  the player's total, signed by the server at a live price, never for test $WORD. Nowhere else
+  the player's total, signed by the server at a live price, never for test $WORD. A third
+  (decisions.md #77): the top bar's balance says "85.4M $WORD (~$15 USD)" from lg (the owner's
+  line), never for test $WORD. Nowhere else
   (a post's own words, reminders, landing, docs, bot posts) gets a dollar figure for $WORD.
 - **Waking a word is an act** (decisions.md #64; `components/game/wake/`): the wake passes along
   the word a letter at a time as the card's ink comes back, the word raises its joined hands, and
