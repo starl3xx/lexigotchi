@@ -12,7 +12,8 @@
  */
 import type { ReactNode } from "react";
 import { Button, Card, Countdown, SectionTitle, TweenNumber } from "../primitives";
-import { Gift, SmileyMeh } from "../ui/icons";
+import { Gift } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { EngravedMark } from "../EngravedMark";
 import { fmtWord, hunger, jackpotEligible, useGame, wordUnit, type OwnedWord } from "../state";
 import { UsdLine } from "../UsdNote";
@@ -133,7 +134,7 @@ export function JackpotScreen() {
                   className="cel-sm press inline-flex items-center gap-1 rounded-lg bg-card px-2 py-1 text-sm font-extrabold"
                 >
                   {w.word}
-                  {hunger(w) === "peckish" && <SmileyMeh weight="fill" size={13} className="text-gold-ink" />}
+                  {hunger(w) === "peckish" && <GameIcon name="sleepy" size={14} />}
                 </button>
               ))}
             </div>

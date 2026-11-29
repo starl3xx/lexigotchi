@@ -47,7 +47,8 @@ import { X_HANDLE, X_URL } from "@/lib/site";
 import { TileWord } from "@/components/game/TileCharacter";
 import { TierMark } from "@/components/game/TierMark";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
-import { ArrowRight, Bell, Lock, SealCheck, Trophy, XLogo } from "@/components/game/ui/icons";
+import { ArrowRight, Bell, Lock, SealCheck, XLogo } from "@/components/game/ui/icons";
+import { GameIcon } from "@/components/game/GameIcon";
 import { LhawMark } from "@/components/brand/LhawMark";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
 import { illustrationOf, type Pitch } from "./collabPitches";
@@ -121,7 +122,7 @@ const MOMENTS: readonly { title: string; icon: ReactNode; body: string }[] = [
   },
   {
     title: "Open to all",
-    icon: <Trophy weight="fill" size={22} aria-hidden />,
+    icon: <GameIcon name="pot" size={22} />,
     body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word) and owns it: the one card of that word, a one-of-one NFT on Base.`,
   },
 ];

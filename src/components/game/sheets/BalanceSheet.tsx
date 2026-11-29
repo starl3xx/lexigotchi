@@ -16,7 +16,8 @@
 import { useAccount, useDisconnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button, Card, Sheet, TweenNumber } from "../primitives";
-import { CaretRight, Check, CircleNotch, Coins, Plus, Smiley, Wallet } from "../ui/icons";
+import { CaretRight, Check, CircleNotch, Plus, Wallet } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { fmtUsd, fmtWord, usdApprox, useGame } from "../state";
 import { UsdLine } from "../UsdNote";
 import { USD_NOTE } from "@/lib/usdFigure";
@@ -73,7 +74,7 @@ export function BalanceSheet() {
           <img src={me.pfpUrl} alt="" className="h-9 w-9 rounded-full border-2 border-ink object-cover" />
         ) : (
           <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink bg-paper-dark text-ink/70">
-            <Smiley weight="fill" size={18} />
+            <GameIcon name="awake" size={20} />
           </span>
         )}
         <span className="min-w-0 flex-1 leading-tight">
@@ -91,7 +92,7 @@ export function BalanceSheet() {
 
       <Card tint="gold" className="text-center">
         <div className="flex items-center justify-center gap-1.5 text-ink/70">
-          <Coins weight="fill" />
+          <GameIcon name="wordCoin" size={18} />
           <span className="text-sm font-medium">Balance</span>
         </div>
         <div className="fig mt-1 text-4xl text-gold-deep">

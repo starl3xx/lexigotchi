@@ -12,7 +12,8 @@
  */
 import type { ReactNode } from "react";
 import { Button, Sheet } from "../primitives";
-import { Alarm, DiceFive, Sparkle, TextAa } from "../ui/icons";
+import { DiceFive, Sparkle, TextAa } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { fmtWord, useGame, wordAndUsd } from "../state";
 import { UsdNote } from "../UsdNote";
 import { useOnboarding } from "../Onboarding";
@@ -97,7 +98,7 @@ export function CheatSheet() {
           <li>A collab set is five words made with a partner, on their own style of card. They count as Legendary.</li>
         </Step>
 
-        <Step n={4} icon={<Alarm weight="fill" size={18} />} title="Wake them every day">
+        <Step n={4} icon={<GameIcon name="wake" size={18} />} title="Wake them every day">
           <li>
             <strong>Stake your words and wake each one once a day.</strong> The first word you wake each day is
             free, for your whole profile; after that, waking a word costs {price("snack")}. A word you haven’t

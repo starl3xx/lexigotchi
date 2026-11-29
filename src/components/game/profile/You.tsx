@@ -9,7 +9,8 @@ import { useState } from "react";
 import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button } from "../primitives";
-import { CircleNotch, Smiley, Wallet } from "../ui/icons";
+import { CircleNotch, Wallet } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { Radio } from "../controls";
 import { useViewer } from "../useViewer";
 import { resolveIdentity, useProfile } from "../useProfile";
@@ -42,7 +43,7 @@ export function You() {
           <img src={me.pfpUrl} alt="" className="h-16 w-16 shrink-0 rounded-full border-[3px] border-ink object-cover" />
         ) : (
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-[3px] border-ink bg-paper-dark text-ink/70">
-            <Smiley weight="fill" size={30} />
+            <GameIcon name="awake" size={32} />
           </span>
         )}
         <div className="min-w-0 flex-1 leading-tight">
@@ -90,7 +91,7 @@ export function You() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={s.pfpUrl} alt="" className="h-7 w-7 rounded-full border-2 border-ink object-cover" />
                   ) : (
-                    <Smiley weight="fill" size={22} className="text-ink/40" />
+                    <GameIcon name="awake" size={22} muted />
                   )}
                   <span className="font-medium">{s.label}</span>
                   <span className="text-xs text-ink/70">{s.id === "x" ? "X" : "Farcaster"}</span>

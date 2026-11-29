@@ -17,7 +17,8 @@ import { useWordScene } from "../scenes/useWordScene";
 import type { Gild } from "../game/TileCharacter";
 import { careState, PrestigeStars } from "../game/LetterTile";
 import { Pill } from "../game/primitives";
-import { Storefront, Ticket } from "../game/ui/icons";
+import { Storefront } from "../game/ui/icons";
+import { GameIcon } from "../game/GameIcon";
 import { fmtWord, hunger, jackpotEligible, useGame, type OwnedWord } from "../game/state";
 import { payoutWhen } from "../game/earnings";
 import { StatusMarks } from "../game/StatusMarks";
@@ -107,7 +108,7 @@ export function BagWordCard({
         <StatusMarks marks={marks} compact />
         {answerReady && (
           <Pill tone="candy">
-            <Ticket weight="fill" size={11} /> today’s word?
+            <GameIcon name="pot" size={14} /> today’s word?
           </Pill>
         )}
       </div>

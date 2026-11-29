@@ -13,7 +13,8 @@
 import { useState, type ReactNode } from "react";
 import { useGame } from "../state";
 import { Button } from "../primitives";
-import { Alarm, BookOpen, Coins, EnvelopeSimple, Medal, Storefront, Trophy } from "../ui/icons";
+import { BookOpen, EnvelopeSimple, Medal, Storefront } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { LOGO, LOGO_A, logoA } from "@/lib/cardArt/logo";
 import { svgDataUri } from "@/lib/cardArt/engrave";
 import { goTarget } from "@/lib/gameLinks";
@@ -109,16 +110,16 @@ const gameMark = <img src={GAME_MARK} alt="" width={26} height={26} draggable={f
  * mark for a note from the game.
  */
 const NOTE_ICON: Record<NoteKind, ReactNode> = {
-  sold: <Coins weight="fill" size={20} />,
-  payday: <Coins weight="fill" size={20} />,
+  sold: <GameIcon name="wordCoin" size={20} />,
+  payday: <GameIcon name="wordCoin" size={20} />,
   bounty: <Medal weight="fill" size={20} />,
   deal: <Storefront weight="fill" size={20} />,
-  jackpot: <Trophy weight="fill" size={20} />,
+  jackpot: <GameIcon name="pot" size={20} />,
   sets: <BookOpen weight="fill" size={20} />,
   news: gameMark,
   gift: <EnvelopeSimple weight="fill" size={20} />,
   // never kept as notes (the To do says them as they are), but named, so none is ever a guess
-  hunger: <Alarm weight="fill" size={20} />,
+  hunger: <GameIcon name="wake" size={20} />,
   daily: <EnvelopeSimple weight="fill" size={20} />,
 };
 
@@ -227,7 +228,7 @@ function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
     case "wake": {
       // the words "Wake all" wakes, read again at the tap, so the button and the send agree
       const toWake = wordsToFeed(g.state.words);
-      pic = <Round><Alarm weight="fill" size={20} /></Round>;
+      pic = <Round><GameIcon name="wake" size={22} /></Round>;
       action = toWake.length ? (
         <Button size="sm" variant="teal" onClick={act(() => wake(toWake, { all: toWake.length > 1, focus: toWake[0].word, reduced }))}>
           {feedAllLabel(toWake)}
@@ -244,7 +245,7 @@ function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
       );
       break;
     case "collect":
-      pic = <Round><Coins weight="fill" size={20} /></Round>;
+      pic = <Round><GameIcon name="wordCoin" size={20} /></Round>;
       action = (
         <Button size="sm" variant="ghost" onClick={act(() => g.openSheet({ kind: "earnings" }))}>
           Open

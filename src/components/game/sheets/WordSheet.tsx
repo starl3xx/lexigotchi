@@ -10,7 +10,8 @@ import { markInput, moodOfWord, stageMarks } from "../stageMarks";
 import { useForSale } from "../useForSale";
 import { CaseBadge, LetterTile, PrestigeStars } from "../LetterTile";
 import { WordSheetCard } from "../../cards/WordSheetCard";
-import { CaretRight, Check, Coins } from "../ui/icons";
+import { CaretRight, Check } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { EngravedMark } from "../EngravedMark";
 import { promptAccountSwitch } from "../walletSwitch";
 import { stageName } from "@/lib/ascension";
@@ -313,7 +314,7 @@ function EarningsRow({ word, h }: { word: OwnedWord; h: Hunger }) {
       }
       className="cel-sm press mb-3 flex w-full items-center gap-2.5 rounded-xl bg-card px-3 py-2 text-left text-sm"
     >
-      <Coins weight="fill" size={18} className="shrink-0 text-gold-ink" />
+      <GameIcon name="wordCoin" size={18} className="shrink-0" />
       <span className="min-w-0 flex-1">
         {/* What it earned. Hunger's effect on earning is the care note's to say (under Feed), so
             it isn't repeated here; a word that can't earn yet gets the step that would let it. */}

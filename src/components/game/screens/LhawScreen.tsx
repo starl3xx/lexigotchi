@@ -8,7 +8,8 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, SectionTitle } from "../primitives";
-import { BookOpen, Coins, Trophy } from "../ui/icons";
+import { BookOpen } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { fmtWord } from "../state";
 import { WORD_COUNT } from "@/lib/dictionary";
 import type { LhawSummary } from "@/app/api/lhaw/route";
@@ -116,7 +117,7 @@ export function LhawScreen() {
             <strong>Same dictionary.</strong> Lexigotchi’s {WORD_COUNT.toLocaleString("en-US")} words are Let’s Have
             A Word!’s, so every word you can claim here is a word you can guess there.
           </Line>
-          <Line icon={<Coins weight="fill" size={18} />}>
+          <Line icon={<GameIcon name="wordCoin" size={18} />}>
             {/* No market cap here: the footer shows it, from our own oracle, and two sources a few
                 dollars apart on one page read as a bug. */}
             <strong>Same token.</strong> Both games run on $WORD.
@@ -124,7 +125,7 @@ export function LhawScreen() {
             {d?.token?.burned ? <>, and {fmtWord(d.token.burned)} burned</> : null}
             {d?.token?.staked || d?.token?.burned ? "." : null}
           </Line>
-          <Line icon={<Trophy weight="fill" size={18} />}>
+          <Line icon={<GameIcon name="pot" size={18} />}>
             <strong>Separate jackpots.</strong> Each game draws its own secret word and pays its own pot.
           </Line>
         </div>
