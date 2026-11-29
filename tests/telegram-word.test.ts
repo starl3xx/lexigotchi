@@ -229,9 +229,20 @@ describe("the block at a time", () => {
 
 // The keeper's price read, asked about an earlier block: both reads at THAT block, and the feed's
 // age measured from that block's time, never from now.
-const mainnet = vi.hoisted(() => ({ calls: [] as { functionName: string; blockNumber?: bigint }[] }));
+const mainnet = vi.hoisted(() => ({
+  calls: [] as { functionName: string; blockNumber?: bigint }[],
+  /** The pool's swap logs, and the widest stretch the RPC answers. */
+  logs: [] as { transactionHash: string; blockNumber: bigint; logIndex: number; args: { id: string; amount0: bigint; amount1: bigint } }[],
+  widest: 2_000n,
+  asked: [] as { from: bigint; to: bigint; id?: string }[],
+}));
 vi.mock("@/lib/onchain/mainnet", () => ({
   getMainnetClient: () => ({
+    getLogs: async (q: { fromBlock: bigint; toBlock: bigint; args?: { id?: string } }) => {
+      mainnet.asked.push({ from: q.fromBlock, to: q.toBlock, id: q.args?.id });
+      if (q.toBlock - q.fromBlock + 1n > mainnet.widest) throw new Error("query exceeds max block range 2000");
+      return mainnet.logs.filter((l) => l.blockNumber >= q.fromBlock && l.blockNumber <= q.toBlock && (!q.args?.id || l.args.id === q.args.id));
+    },
     readContract: async (q: { functionName: string; blockNumber?: bigint }) => {
       mainnet.calls.push({ functionName: q.functionName, ...("blockNumber" in q ? { blockNumber: q.blockNumber } : {}) });
       // sqrtPriceX96 for 1 WETH per WORD; ETH at $2,000, updated at 1,700,000,000.
@@ -239,6 +250,24 @@ vi.mock("@/lib/onchain/mainnet", () => ({
     },
   }),
 }));
+
+describe("the pool's swaps", () => {
+  it("are read for the pool's id only, in stretches the RPC answers, however wide the window", async () => {
+    // The real reader: the route's tests below replace it in this file's mock of the module.
+    const { readPoolSwaps } = await vi.importActual<typeof import("@/lib/telegramWord")>("@/lib/telegramWord");
+    const { WORD_WETH_POOL_ID } = await import("@/lib/oracle/onchainWordPrice");
+    const log = (tx: string, block: bigint, id: string = WORD_WETH_POOL_ID) => ({ transactionHash: tx, blockNumber: block, logIndex: 0, args: { id, amount0: 5n, amount1: -1n } });
+    mainnet.logs = [log("0xa", 10n), log("0xother", 20n, "0x" + "ab".repeat(32)), log("0xb", 8_999n)];
+    mainnet.asked = [];
+    const swaps = await readPoolSwaps(0n, 9_000n);
+    expect(swaps.map((x) => x.transactionHash)).toEqual(["0xa", "0xb"]);
+    expect(swaps[0]).toMatchObject({ blockNumber: 10n, amount0: 5n, amount1: -1n });
+    // The first ask was the whole window and was refused; every ask carried the pool's id.
+    expect(mainnet.asked[0]).toEqual({ from: 0n, to: 9_000n, id: WORD_WETH_POOL_ID });
+    expect(mainnet.asked.every((a) => a.id === WORD_WETH_POOL_ID)).toBe(true);
+    expect(mainnet.asked.at(-1)?.to).toBe(9_000n);
+  });
+});
 
 describe("the price read at an earlier block", () => {
   beforeEach(() => {

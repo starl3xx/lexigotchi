@@ -33,6 +33,7 @@ import { NETWORK } from "./onchain/network";
 import { readOnchainWordPrice } from "./oracle/onchainWordPrice";
 import { getMainnetClient } from "./onchain/mainnet";
 import { blockAtTime } from "./onchain/blockAt";
+import { getLogsAdaptive } from "./onchain/logs";
 import { getPublicClient, toWholeWord } from "./onchain/reads";
 import { addressOf } from "./onchain/addresses";
 import { lettersAbi } from "./onchain/abis";
@@ -295,8 +296,16 @@ export async function readBuyWindow(nowS: number): Promise<{ latest: bigint; flo
   return { latest, floor: floor.number };
 }
 
-/** The pool's swaps in a stretch of blocks (at most half an hour's: `BUY_WINDOW_S`). Throws when unread. */
+/**
+ * The pool's swaps in a stretch of blocks (at most half an hour's: `BUY_WINDOW_S`, about 9,000
+ * blocks). Through `getLogsAdaptive`, which halves the stretch while the RPC refuses it as too wide
+ * (Bugbot on #409: one refused wide read would fail every run the same way, and big buys would
+ * never post). Throws when unread.
+ */
 export async function readPoolSwaps(fromBlock: bigint, toBlock: bigint): Promise<PoolSwap[]> {
-  const logs = await getMainnetClient().getLogs({ address: V4_POOL_MANAGER, event: SWAP_EVENT, args: { id: WORD_WETH_POOL_ID }, fromBlock, toBlock });
+  // The mainnet client is typed for Base's own transactions (deposits), which the plain client type
+  // the helper takes doesn't list; only getLogs and getBlockNumber are used.
+  const client = getMainnetClient() as unknown as Parameters<typeof getLogsAdaptive>[0];
+  const logs = await getLogsAdaptive(client, { address: V4_POOL_MANAGER, event: SWAP_EVENT, args: { id: WORD_WETH_POOL_ID }, fromBlock, toBlock });
   return logs.map((l) => ({ transactionHash: l.transactionHash, blockNumber: l.blockNumber, logIndex: l.logIndex, amount0: l.args.amount0 ?? 0n, amount1: l.args.amount1 ?? 0n }));
 }
