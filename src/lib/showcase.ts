@@ -160,8 +160,19 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     76 (the owner, 2026-11-28: "the characters' shadow underneath the feet should be a little
  *     bit wider"; decisions.md #76). Every picture with a standing letter changes: a word's front
  *     on every face, the earnings picture's card, and a letter's own picture (`/l/{id}/card`).
+ * 20: the new card faces, and three changes to every card (the owner, 2026-11-28: "ship it!").
+ *     Raised ONCE for all of it, since it is one deploy. Five faces are redrawn on their own
+ *     layouts (the Stage, Trophy Case, Spring, Outer Space, the Bookshelf) and four are new (Sea
+ *     Floor, the Marquee, Night Rooftop, Holidays 2026). The ribbon is one piece: its band sits
+ *     higher, with round corners, a fold that joins it to each flag, the flags clear of the card's
+ *     border, graphite diamonds, and the diamonds and the rarity's mark on the middle of the
+ *     capitals. And on a crest (Spring's hill, Outer Space's world) a letter's ground shadow stops
+ *     at the line its shoes rest on. The ribbon alone changes the front's picture for EVERY word
+ *     that has a rarity, on every face; a house card (HEYOO) has no ribbon and stands on the
+ *     Stage, which is redrawn. The back's picture is as it was; its address moves with this
+ *     number all the same, as it always has.
  */
-export const CARD_LOOK = 19;
+export const CARD_LOOK = 20;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {

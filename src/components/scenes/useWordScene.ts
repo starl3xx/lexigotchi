@@ -1,8 +1,8 @@
 "use client";
 /**
- * Each word's scene, and whether the player has unlocked the scenes past the free ones (the stock
- * card and the Stage). The Shop's scenes are a third kind: a word shows one when the player's
- * profile has bought it (game/useShop, useShopScenes).
+ * Each word's scene, and how many words the player has spelled, which opens the faces past the two
+ * stock ones (lib/scenes says which face takes how many). The Shop's faces and the gift-only face
+ * are other kinds: a word shows one when the player's profile has it (game/useShop, useShopScenes).
  *
  * Where a pick lives (decisions.md #15):
  * - In this browser, always, at once: a pick works offline, before sign-in, and in practice mode.
@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "r
 import { useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useGame } from "../game/state";
 import { useProfileSession, usePublicProfile } from "../game/useProfile";
-import { DEFAULT_SCENE, SCENE_UNLOCK_WORDS, sceneShows, scenesUnlocked, type SceneId } from "@/lib/scenes";
+import { DEFAULT_SCENE, sceneShows, type SceneId } from "@/lib/scenes";
 import { useShopScenes } from "../game/useShop";
 import { MAX_PICKS_PER_SAVE, newestPick, parseStoredPick, readSavedPicks, type StoredPick } from "@/lib/sceneSaves";
 
@@ -97,17 +97,20 @@ function allLocal(): { holder: string | null; word: string; pick: StoredPick }[]
 }
 
 /**
- * The scenes unlock: how many words the player has ever held (the whole bag, linked wallets too, a
- * dissolved word still counted), and how many it takes. Once reached, it stays reached. While the
- * words are unknown (still loading, or the read failed) nothing is locked: "0 words" would be wrong.
+ * What opens the faces that open by words: how many words the player has SPELLED (`count`: claimed
+ * themselves, in any of their wallets, a dissolved or sold one still counted, a bought one never;
+ * lib/scenes says the rule), and whether that count is in (`known`). Once a face's count is
+ * reached, it stays reached. While the words are unknown (still loading, or the read failed)
+ * nothing is locked: "0 words" would be wrong.
  */
-export function useSceneUnlock() {
+export function useSceneUnlock(): { count: number; known: boolean } {
   const { state } = useGame();
   // `|| 0`: a state made before the field existed (a hot reload keeps the old one) has none, and
-  // Math.max with undefined is NaN, which locked every scene ("You're at NaN").
-  const count = Math.max(state.words.length, state.wordsEverHeld || 0);
+  // a count of undefined locked every face ("You're at NaN"). Never the bag's size: a bought word
+  // is in the bag and was not spelled.
+  const count = state.wordsSpelled || 0;
   const known = !state.wordsLoading && !state.wordsError;
-  return { count, need: SCENE_UNLOCK_WORDS, unlocked: scenesUnlocked(count) || !known };
+  return { count, known };
 }
 
 type SavedMap = Map<string, { scene: SceneId; at: number }>;
@@ -155,8 +158,8 @@ function useSaved() {
 
 /**
  * Upload picks to the server, all for one wallet. Resolves with the words whose picks were saved
- * (none when the save failed). The server leaves out a pick of a Shop scene the profile hasn't
- * bought and names its word in `refused`: that pick stays unsynced here.
+ * (none when the save failed). The server leaves out a pick of a Shop face or a gift-only face the
+ * profile doesn't have and names its word in `refused`: that pick stays unsynced here.
  */
 async function upload(token: string, picks: { word: string; scene: SceneId; at: number; wallet: string }[], forget: () => void): Promise<ReadonlySet<string>> {
   const r = await fetch("/api/scenes", {
@@ -190,7 +193,7 @@ function landed(qc: QueryClient, queryKey: QueryKey, holder: string, word: strin
  * is picked), the player's pick (`chosen`), and a setter.
  */
 export function useWordScene(word: string | undefined) {
-  const { unlocked } = useSceneUnlock();
+  const spelled = useSceneUnlock();
   const qc = useQueryClient();
   const { on, session, saved, queryKey, holderOf, canWrite } = useSaved();
   const W = word?.toUpperCase();
@@ -214,11 +217,13 @@ export function useWordScene(word: string | undefined) {
     },
     [W, holder, on, session.token, session.forget, canWrite, qc, queryKey],
   );
-  // The pick shows once the player can use it (lib/scenes, sceneShows): a free scene always, a
-  // 3-word scene once the scenes are open (`unlocked` also covers words not known yet, which a bare
-  // count would lock), a Shop scene when their profile has bought it or while that isn't known.
+  // The pick shows once the player can use it (lib/scenes, sceneShows): a free face always; a face
+  // that opens by words once they have spelled enough (or while the count isn't known yet, which a
+  // bare count would lock), or when it was given to them; a Shop face or a gift-only face when
+  // their profile has it or while that isn't known.
   const shop = useShopScenes();
-  const scene = chosen && sceneShows(chosen, { unlocked, bought: shop.bought, shopKnown: shop.known }) ? chosen : DEFAULT_SCENE;
+  const scene =
+    chosen && sceneShows(chosen, { wordsSpelled: spelled.count, wordsKnown: spelled.known, has: shop.bought, shopKnown: shop.known, giftsKnown: shop.giftsKnown }) ? chosen : DEFAULT_SCENE;
   return { scene, chosen, set };
 }
 

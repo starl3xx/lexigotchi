@@ -61,6 +61,9 @@ const PHONE = (COLLECTION_BANNER.height * 16) / 9;
  */
 const DRAWN: Record<number, { pictures: string; letters: string; words: string }> = {
   1: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "4173700d73754593497c" },
+  // 2: the Words banner's three cards wear the ribbon in one piece (CARD_LOOK 20). The marks and the
+  //    Letters banner are drawn as they were (the same bytes as look 1's files).
+  2: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "e2279a7f4e43dc89c4fd" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),

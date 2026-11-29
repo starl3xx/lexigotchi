@@ -62,22 +62,31 @@ async function main() {
   const active = await activeAccounts();
   check("active: seen in the last 30 days, one a profile (A and its linked wallet are one)", JSON.stringify(active) === JSON.stringify([A, B]), active);
 
-  // the Shop lists Outer Space: it can't be given; the Bookshelf has no row, so it can
+  // the Shop lists Outer Space: it can't be given; the Sea Floor has no row, so it can; the gift-only
+  // face (Holidays 2026) can always be given; the Bookshelf opens by words now and can't be given
   await db.execute(sql`INSERT INTO shop_items (chain_id, shop, item_id, name, kind, art) VALUES (${NETWORK.id}, ${shop}, 2, 'Outer Space', 'scene', 'space')`);
   const listed = await listedFaces();
-  check("the Shop's listed faces are read", listed.has("space") && !listed.has("bookshelf"), [...listed]);
+  check("the Shop's listed faces are read", listed.has("space") && !listed.has("seafloor"), [...listed]);
   check("a listed face is refused", mailingProblem({ sendId: "send-0001", title: "Hi", body: "A face.", face: "space" }, listed) !== null);
-  check("an unlisted face is allowed", mailingProblem({ sendId: "send-0001", title: "Hi", body: "A face.", face: "bookshelf" }, listed) === null);
+  check("an unlisted Shop face is allowed", mailingProblem({ sendId: "send-0001", title: "Hi", body: "A face.", face: "seafloor" }, listed) === null);
+  check("the gift-only face is allowed", mailingProblem({ sendId: "send-0001", title: "Hi", body: "A face.", face: "holidays2026" }, listed) === null);
+  check("a face that opens by words can't be given", mailingProblem({ sendId: "send-0001", title: "Hi", body: "A face.", face: "bookshelf" }, listed) !== null);
 
-  const gift = { sendId: "gift-0001", title: "A new card face, from Lexigotchi", body: "For everyone who played this month.", face: "bookshelf" as const };
+  const gift = { sendId: "gift-0001", title: "A new card face, from Lexigotchi", body: "For everyone who played this month.", face: "holidays2026" as const };
   const sent = await sendToMailboxes(gift);
   check("a gift goes to every active profile, a note and a face each", sent.to === 2 && sent.notes === 2 && sent.faces === 2, sent);
   const again = await sendToMailboxes(gift);
   check("the same send again keeps nothing (once, whatever presses Send twice)", again.to === 2 && again.notes === 0 && again.faces === 0, again);
-  check("the face is the profile's at once (G-A)", (await giftedFacesOf([A])).has("bookshelf") && (await giftedFacesOf([B])).has("bookshelf"));
+  check("the face is the profile's at once (G-A)", (await giftedFacesOf([A])).has("holidays2026") && (await giftedFacesOf([B])).has("holidays2026"));
   check("never for a profile that wasn't active", (await giftedFacesOf([OLD])).size === 0);
   const notesA = await readNotes([A, ALL], currentBuild());
-  check("the gift is in the profile's mail, with its face", Array.isArray(notesA) && notesA.length === 1 && notesA[0].kind === "gift" && (notesA[0].attach as { face?: string })?.face === "bookshelf", notesA);
+  check("the gift is in the profile's mail, with its face", Array.isArray(notesA) && notesA.length === 1 && notesA[0].kind === "gift" && (notesA[0].attach as { face?: string })?.face === "holidays2026", notesA);
+
+  // A Bookshelf given while it was the Shop's (until 2026-11-28) is still the profile's: the read
+  // reports any face a row names, whatever class that face is in now (lib/scenes `canUseScene`).
+  await db.execute(sql`INSERT INTO gift_faces (chain_id, account, face, note_id) VALUES (${NETWORK.id}, ${B}, 'bookshelf', 'mail-before-the-plan')`);
+  check("a Bookshelf given before the plan is still read as the profile's", (await giftedFacesOf([B])).has("bookshelf") && !(await giftedFacesOf([A])).has("bookshelf"));
+  await db.execute(sql`DELETE FROM gift_faces WHERE note_id = 'mail-before-the-plan'`);
 
   // a wallet that was its own profile when the gift went out, and later joined another: its gift comes with it
   // (a face nobody else was given, so the check can fail: Bugbot on #376)
@@ -101,10 +110,10 @@ async function main() {
   const afterNews = await readNotes([B, ALL], currentBuild());
   check("and nobody's mail has it any more", Array.isArray(afterNews) && !afterNews.some((n) => n.kind === "news"), afterNews);
   const noteOnly = await deleteMailing("mail-gift-0001", { takeBack: false });
-  check("deleting a gift's note only: its notes go, everyone keeps the face", noteOnly.notes === 2 && noteOnly.faces === 0 && (await giftedFacesOf([A])).has("bookshelf"), noteOnly);
+  check("deleting a gift's note only: its notes go, everyone keeps the face", noteOnly.notes === 2 && noteOnly.faces === 0 && (await giftedFacesOf([A])).has("holidays2026"), noteOnly);
   await sendToMailboxes({ sendId: "gift-0003", title: "The wrong face", body: "Oops.", face: "space" });
   const back = await deleteMailing("mail-gift-0003", { takeBack: true });
-  check("deleting a gift and taking the face back: the notes and the faces go", back.notes === 2 && back.faces === 2 && !(await giftedFacesOf([A])).has("space") && (await giftedFacesOf([A])).has("bookshelf"), back);
+  check("deleting a gift and taking the face back: the notes and the faces go", back.notes === 2 && back.faces === 2 && !(await giftedFacesOf([A])).has("space") && (await giftedFacesOf([A])).has("holidays2026"), back);
   // a reminder's note is never a send, even one whose id looks like a send's
   await db.execute(sql`INSERT INTO game_notes (chain_id, build, audience, kind, note_id, title, body) VALUES (${NETWORK.id}, ${currentBuild().build}, ${A}, 'sold', 'mail-looks-like-a-send', 'Sold', 'A sale.')`);
   check("a reminder's note is never deleted here, whatever its id", (await deleteMailing("mail-looks-like-a-send", { takeBack: true })).notes === 0);

@@ -2,13 +2,14 @@
 /**
  * Pick a word's scene: every scene as a still thumbnail (the card's art in its frame, in the
  * word's rarity), the word's own one marked, and the locked ones shown with what opens them
- * (lib/scenes: own SCENE_UNLOCK_WORDS words). A Shop scene the player has bought is picked like any
- * other; one they can buy shows with its price and opens that item in the Shop, shown on the word
- * being dressed (game/useShop, sheets/ShopItemSheet). Used by the scene sheet (from the Today
- * stage, or from an opened word's card).
+ * (lib/scenes: each face that opens by words, and how many words spelled it takes). A Shop scene
+ * the player has bought is picked like any other; one they can buy shows with its price and opens
+ * that item in the Shop, shown on the word being dressed (game/useShop, sheets/ShopItemSheet). The
+ * gift-only face is listed only for a player it was given to. Used by the scene sheet (from the
+ * Today stage, or from an opened word's card).
  */
 import type { Tier } from "@/lib/economy";
-import { FREE_SCENES, SCENES, UNLOCK_SCENES, isShopScene, sceneMeta } from "@/lib/scenes";
+import { SCENES, isGiftScene, isShopScene, needsRecord, wordsNotice, wordsToOpen, type SceneId } from "@/lib/scenes";
 import { usdcLabel } from "@/lib/shop/rules";
 import { shopSceneOffer } from "@/lib/shop/scenes";
 import { NETWORK } from "@/lib/onchain/network";
@@ -18,32 +19,28 @@ import { useShopScenes } from "../game/useShop";
 import { SceneThumb } from "./SceneFrame";
 import { useSceneUnlock, useWordScene } from "./useWordScene";
 
-/**
- * The scenes the 3-word unlock opens, by name ("the Trophy Case and Spring"). The line used to say
- * "every scene", which stopped being true the day the Shop listed one: owning words never opens a
- * Shop scene.
- */
-const UNLOCKED_BY_WORDS = `the ${UNLOCK_SCENES.map((id) => sceneMeta(id).name).join(" and ")}`;
-
 export function ScenePicker({ word, tier }: { word: string; tier?: Tier }) {
   const g = useGame();
   const { scene, set } = useWordScene(word);
-  const { unlocked, count, need } = useSceneUnlock();
+  const spelled = useSceneUnlock();
   const shop = useShopScenes();
-  // A Shop scene is listed only when the player has it, or can buy it now: one that nobody can get
-  // (the Shop hasn't listed it, or is switched off) isn't shown at all. Until what they have is
-  // known, none is offered for sale (lib/shop/scenes, shopSceneOffer).
-  const offerOf = (id: (typeof SCENES)[number]["id"]) =>
-    shopSceneOffer({ bought: shop.bought.has(id), known: shop.known, onSale: shop.onSale.has(id), showing: scene === id });
-  const scenes = SCENES.filter((s) => !isShopScene(s.id) || offerOf(s.id) !== null);
+  // A face that needs a record (a Shop face, or the gift-only face) is listed only when the player
+  // has it, or can buy it now: one that nobody can get (the Shop hasn't listed it, or is switched
+  // off; the gift hasn't been sent to them) isn't shown at all. Until what they have is known, none
+  // is offered for sale (lib/shop/scenes, shopSceneOffer). The gift-only face asks the gifts alone
+  // and is never for sale.
+  const offerOf = (id: SceneId) =>
+    shopSceneOffer({ bought: shop.bought.has(id), known: isGiftScene(id) ? shop.giftsKnown : shop.known, onSale: isShopScene(id) && shop.onSale.has(id), showing: scene === id });
+  const scenes = SCENES.filter((s) => !needsRecord(s.id) || offerOf(s.id) !== null);
+  // What to aim for next (lib/scenes, wordsNotice). While the count isn't known nothing is locked
+  // (useSceneUnlock), so there is nothing to say.
+  const notice = spelled.known ? wordsNotice(spelled.count, shop.bought) : null;
   return (
     <div className="space-y-2">
-      {!unlocked && (
+      {notice && (
         <p className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-ink/30 px-3 py-2 text-center text-sm text-ink/70">
           <Lock weight="fill" className="shrink-0" />
-          <span>
-            Own {need} words to unlock {UNLOCKED_BY_WORDS} for good. You’re at {count}.
-          </span>
+          <span>{notice}</span>
         </p>
       )}
       <div role="radiogroup" aria-label={`${word}’s card face`} className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -77,14 +74,19 @@ export function ScenePicker({ word, tier }: { word: string; tier?: Tier }) {
               </button>
             );
           }
-          const open = FREE_SCENES.includes(s.id) || isShopScene(s.id) || unlocked;
+          // A face that opens by words is open once the player has spelled enough, or while the
+          // count isn't known, or when it was given to them (a gift is a gift: the Bookshelf was
+          // the Shop's, and the console could give it). Every other face that reaches here is
+          // theirs: a free one, or one their profile has.
+          const need = wordsToOpen(s.id);
+          const open = need === null || !spelled.known || spelled.count >= need || shop.bought.has(s.id);
           return (
             <button
               key={s.id}
               role="radio"
               aria-checked={on}
               disabled={!open}
-              title={open ? s.blurb : `Own ${need} words to unlock`}
+              title={open ? s.blurb : `Spell ${need} words to unlock this face`}
               onClick={() => set(s.id)}
               className={`cel-sm press relative flex flex-col gap-1 rounded-xl p-1 text-left disabled:cursor-not-allowed ${on ? "bg-ink text-paper" : "bg-card"}`}
             >
@@ -93,8 +95,12 @@ export function ScenePicker({ word, tier }: { word: string; tier?: Tier }) {
               </span>
               <span className="flex items-center gap-1 truncate px-0.5 text-xs font-medium">
                 {!open && <Lock weight="fill" size={11} className="shrink-0" aria-label="locked" />}
-                {s.name}
+                <span className="truncate">{s.name}</span>
               </span>
+              {/* Each locked face says its own count: the line above names only the next one. A line
+                  of its own, because beside the name it cut "Trophy Case" short on a narrow tile
+                  (the sheet's four columns on a computer are 125 px each). */}
+              {!open && <span className="px-0.5 text-xs text-ink/70">Spell {need} words</span>}
             </button>
           );
         })}

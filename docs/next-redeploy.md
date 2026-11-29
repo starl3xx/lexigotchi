@@ -36,6 +36,11 @@ group via the bot, with upgrades that will be included"). Words can't change aft
 Staking, Rolls, Prestige, and the Jackpot hold its address, so everything goes together.
 
 - **It resets testers:** letters, words, stakes, Market listings, Shop purchases, and earnings.
+  And the count that opens card faces (decisions.md #81): it is the words a player spelled on
+  the network's current Words contract, so on the new one everybody has spelled none. Every
+  tester is back on Stock (light) and Stock (dark), and the Stage and the Bookshelf open again
+  at 3 words spelled, Spring at 5, the Trophy Case and the Marquee at 10. Tell them (section 4,
+  step 7).
 - **It keeps their test $WORD:** `WORD_TOKEN` stays the registry's `wordToken`.
 - **The bounty:** a Thursday was proposed (bounty weeks start on Thursdays), and the owner chose
   Tuesday. So the old suite's week, from Thursday 2026-11-26, ends early and is never settled
@@ -117,6 +122,7 @@ Contracts fingerprint: `fd8e8d7a8e68fc83`
 | NFT metadata, the contracts (#73): names, `contractURI`, Letters' refresh | PR | This PR (tested; audit pass in `contracts/AUDIT.md`) |
 | NFT metadata, the server (#73), part 1: `/api/letter/{id}`, `/api/collection/{words,letters}`, the square pictures (`/s/<word>/card?square=1`, `/l/{id}/card`), the lasting word traits | PR | The PR after #359; once it is live, all three URIs can be set at deploy (check each answers 200 first) |
 | NFT metadata, part 2a: the collection art (#73, part 2): each collection's picture and banner (`public/brand/collection/`, named by `/api/collection/{name}` as `image` and `banner_image`), and a letter's picture on paper (`/l/{id}/card?look=2`) | PR | Done before the deploy, so the first read of each URI gets the final art and nothing needs a refresh on the day |
+| The new card faces (decisions.md #81): nine faces, the ribbon in one piece, faces that open as a player spells | PR | This PR. No contract change, no migration, no setting. It must be live before section 5, step 10: the console can't give Holidays 2026 without it. What it owes the day: section 4, steps 3 and 7, and section 5, steps 10 to 12 |
 | NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
 
 ## 4. On the day
@@ -153,9 +159,17 @@ About half an hour. The game shows the old suite until the registry PR deploys.
 3. **The Shop.** Run `DeployShopTestnet` against the new FeeRouter and Letters (the Shop's route
    and peg name the old ones). Then list Outer Space again, in three steps: `addItem` with
    `active` false, then the `shop_items` row with the new Shop's address in lowercase, then
-   `setActive`. It is a limited edition of 5 (`maxSupply` 5). The placeholder Test item has been
+   `setActive`. It is a limited edition of 5 (`maxSupply` 5) at 5 USDC (`priceUsdc` 5000000), as
+   now. The placeholder Test item has been
    switched off since 2026-11-27 (#307): list it only if you want it back. Purchases on the old
    Shop don't carry over. Owner.
+   **The two new Shop faces (decisions.md #81), only on the owner's word:** the Sea Floor and
+   Night Rooftop, 5 USDC each (his plan, 2026-11-28: "Shop ($5 USDC each): Outer space, Sea
+   floor, Night rooftop"), each in the same three steps, its `shop_items` row of kind `scene`
+   with `art` `seafloor` or `rooftop`. His plan names a price only, so no supply limit unless he
+   gives one. Until a face is listed nobody has it and no picker shows it. Never make a row with
+   `art` `holidays2026`: that face is only ever given, and such an item would show a Buy that
+   grants nothing. Owner.
 4. **Seed the Rewards Pool with 1B test $WORD** (decision 3), on the NEW FeeRouter, before
    Wednesday's 00:05 UTC run so its first payout has it. Three owner calls:
    - `WORD.mint(owner, 400000000000000000000000000)` (400M, to top the wallet's ~653M past 1B;
@@ -184,7 +198,10 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    - `docs-site/contracts.mdx`: every address in its table (the test holds them to the registry);
    - the copy and notes in section 6;
    - `npm run derive:abis`: no diff expected (none on 2026-11-28);
-   - a `## Tester note (heads-up)`: the test build is reset and runs on the new contracts.
+   - a `## Tester note (heads-up)`: the test build is reset and runs on the new contracts. It
+     says that card faces start over too (decisions.md #81): everyone is back on the two stock
+     faces, and the others open again as they spell (3, 5, and 10 words). It names no face that
+     a player can't get yet.
    - PR.
 8. **Merge #327** (the claim fee's player docs, with its own tester note). PR.
 9. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims
@@ -254,6 +271,28 @@ chain_id = 84532;`. Owner, only if he chooses it.
    an old picture, the owner's `setContractURI` with the same address makes it read again (it
    emits `ContractURIUpdated`); for a letter's picture, `Letters.refreshMetadata(ids)`. Neither OpenSea's nor Etherscan's docs say how an explorer shows an ERC-1155's name,
    so this is checked by looking. Claude.
+10. **Send Holidays 2026 to every mailbox** (decisions.md #81; the owner's plan, 2026-11-28:
+    "Given to everyone for free (airdrop/airmail)... to be sent after Sepolia redeploy on
+    Tuesday"). From the console's Broadcast tab, "Mailbox: send to every player": a title, a
+    line, and "A card face: Holidays 2026", typed to confirm. **After the registry PR's deploy,
+    never before:** a mailbox note is kept by build (the network and the Words contract), so a
+    note sent while the registry still names the old Words goes quiet the moment it names the
+    new one, and the face would be left with no note to open it from. If the owner chooses to
+    reset the gifts (`delete from gift_faces`, section 4), that deletion comes FIRST: run after
+    the send, it takes Holidays 2026 back from everyone. It goes once to every profile
+    active in the last 30 days. Never send one to test: it reaches every active player at once.
+    Until it is sent, nothing a player reads names the face. Owner.
+11. **The player docs for what is newly listed or sent.** `docs-site/showcase-and-swap.mdx`
+    (Card faces), `docs-site/shop.mdx`, and the FAQ name only the faces a player can get today.
+    Add the Sea Floor and Night Rooftop when the Shop lists them (section 4, step 3), and
+    Holidays 2026 once it has been sent. In the same PR, take the face out of `NOT_OUT_YET` in
+    `tests/faces-not-out-yet.test.ts` (it fails on any player-facing page that names a face
+    nobody can get). With them: the "not listed" lines in `CLAUDE.md` and
+    `GAME_DOCUMENTATION.md`, and the header of `src/lib/scenes.ts`. PR.
+12. **The faces with a real wallet:** the face picker at 0, 3, 5, and 10 words spelled (the
+    count is the wallet's own claims on the new Words; a bought word must not move it), a
+    purchase of a face in the new Shop, and the gift arriving in a mailbox and going onto a
+    word. None of the three has been seen with a real wallet. Claude, with the owner.
 
 ## 6. Copy and notes that change on the day
 

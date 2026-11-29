@@ -22,9 +22,11 @@ export async function boughtScenesOf(wallets: readonly string[]): Promise<Set<Sc
 }
 
 /**
- * The faces a profile HAS: the Shop faces its wallets bought, and the faces it was given as gifts
- * (decisions.md #77, part 4; lib/db/gifts). The one question for "may this face be saved". Throws
- * on a database error, as `boughtScenesOf` does.
+ * The faces a profile HAS on a record: the Shop faces its wallets bought, and the faces it was
+ * given as gifts (decisions.md #77, part 4; lib/db/gifts). The one question for "may this face be
+ * saved". A gift is reported whatever kind of face it is: a Shop face, the gift-only face
+ * (lib/scenes GIFT_SCENES), or one that now opens by words (a profile given the Bookshelf while it
+ * was the Shop's still has it here). Throws on a database error, as `boughtScenesOf` does.
  */
 export async function facesOf(account: string, wallets: readonly string[]): Promise<Set<SceneId>> {
   const { giftedFacesOf } = await import("@/lib/db/gifts");

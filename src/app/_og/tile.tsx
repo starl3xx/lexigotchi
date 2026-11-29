@@ -24,7 +24,6 @@ import {
   MITT,
   PIP_NUDGE,
   PITCH,
-  SHADOW_LINES,
   SHADOW_LINE_OPACITY,
   SHINE_FROM,
   SHOE,
@@ -38,6 +37,7 @@ import {
   pupilOf,
   ringOuter,
   ringRects,
+  shadowLines,
   type Hand,
   type RingPart,
   haloPath,
@@ -301,6 +301,7 @@ export function OgTile({
   lean = 0,
   points,
   spark = false,
+  crest = false,
 }: {
   char: string;
   upper?: boolean;
@@ -331,6 +332,13 @@ export function OgTile({
   points?: number;
   /** A rare letter's corner twinkle (the rig's mark, `TWINKLE_LETTERS`), for a letter's own picture. */
   spark?: boolean;
+  /**
+   * The letter stands on a crest (a hill's top, a small world's horizon), with sky behind: only the
+   * part of its ground shadow at or below the line its shoes rest on is drawn, as in the game
+   * (tileShapes, SHADOW_LINES_CREST; the owner, 2026-11-28: "the shadows shouldn't go above the arc").
+   * A word's card passes it for the faces in lib/cardArt/scenes CREST_SCENES.
+   */
+  crest?: boolean;
 }): ReactElement {
   const glyph = upper ? char.toUpperCase() : char.toLowerCase();
   // crop: full character (with limbs) vs a tight tile+head box (icon)
@@ -374,8 +382,8 @@ export function OgTile({
         )}
         {limbs && (
           <g>
-            {/* the ground shadow as ruled lines (tileShapes, SHADOW_LINES): every attribute given, for Satori */}
-            {SHADOW_LINES.map((l) => (
+            {/* the ground shadow as ruled lines (tileShapes, SHADOW_LINES; on a crest, only those at or below the feet line): every attribute given, for Satori */}
+            {shadowLines(crest).map((l) => (
               <path key={l.y} d={`M ${l.x0} ${l.y} H ${l.x1}`} fill="none" stroke={INK} strokeOpacity={SHADOW_LINE_OPACITY} strokeWidth={l.w} strokeLinecap="round" />
             ))}
             <path d={SHOE} transform={foot(FOOT_LX, -1)} fill={INK} />

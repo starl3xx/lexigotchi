@@ -85,7 +85,7 @@ describe("the tile: the letter always reads", () => {
 });
 
 describe("the card's front: the lettering always reads on the paper", () => {
-  it("for any two colors: the ink on paper, the ink on the ribbon's tails, and the diamonds show", () => {
+  it("for any two colors: the ink on paper, the ink on the ribbon's tails, and the seal's line shows", () => {
     for (const [a, b] of ALL) {
       const L = collabCardLook({ a, b });
       expect(contrast(L.ink, CARD_PAPER), `ink ${a} ${b}`).toBeGreaterThanOrEqual(READS);

@@ -305,9 +305,10 @@ describe("the seal and the mark in it", () => {
     expect(rule).toContain("object-fit: contain"); // a wide or a tall mark keeps its shape
     expect(rule).not.toMatch(/filter|blend|opacity|background|border|transform|mask|clip/);
     expect(css.match(/[^{}]*\.cf-stamp[^{}]*\{/g)).toHaveLength(1); // no other rule reaches it
-    const block = og.slice(og.indexOf("{mine && stamp && ("), og.indexOf("{/* The ribbon:"));
+    const block = og.slice(og.indexOf("{collabLook && stamp && ("), og.indexOf("{/* The ribbon:"));
     expect(block).toContain('<img src={stamp} width={Math.round(COLLAB_SEAL.mark * k)} height={Math.round(COLLAB_SEAL.mark * k)} style={{ objectFit: "contain" }} />');
-    expect(block).toContain("collabSealDoc(look.ink, look.accent)");
+    // the seal's two inks are the collab look's own: only a collab look has the second (lib/collabLook, CollabCardLook)
+    expect(block).toContain("collabSealDoc(collabLook.ink, collabLook.accent)");
   });
 
   it("nothing of the card is drawn over the mark: it comes after the stock's crosshatch and the light", () => {
@@ -324,10 +325,10 @@ describe("the seal and the mark in it", () => {
   it("the seal's picture is kept like the card's other pictures: let be on hydration, and never without end", () => {
     const frame = readFileSync(join(__dirname, "..", "src/components/scenes/SceneFrame.tsx"), "utf8");
     // drawn with sines on the server and in the browser: a last digit may differ, and either is right
-    expect(frame).toMatch(/<span className="cf-seal" style=\{\{ backgroundImage: sealImage\(look\.ink, look\.accent\) \}\} suppressHydrationWarning>/);
+    expect(frame).toMatch(/<span className="cf-seal" style=\{\{ backgroundImage: sealImage\(mineLook\.ink, mineLook\.accent\) \}\} suppressHydrationWarning>/);
     // the console's preview makes a new pair of inks at every step of a color being picked
     expect(frame).toContain("if (seals.size > 120) seals.clear();");
-    expect(og.indexOf("{mine && stamp && (")).toBeGreaterThan(og.indexOf('weaveSheet("front")'));
+    expect(og.indexOf("{collabLook && stamp && (")).toBeGreaterThan(og.indexOf('weaveSheet("front")'));
   });
 });
 

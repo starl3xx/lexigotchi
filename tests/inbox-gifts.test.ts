@@ -6,7 +6,8 @@
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
-import { BODY_MAX, TITLE_MAX, giftableFaces, mailingOf, mailingProblem, noteIdOf } from "@/lib/inbox/gifts";
+import { BODY_MAX, GIVABLE_FACES, TITLE_MAX, giftableFaces, mailingOf, mailingProblem, noteIdOf } from "@/lib/inbox/gifts";
+import { GIFT_SCENES, SCENE_IDS, SHOP_SCENES, canUseScene, sceneShows, type SceneId } from "@/lib/scenes";
 import { ALL, notesForReader, parseNotes } from "@/lib/inbox/notes";
 import { newCount, noteKey, openedKey, pruneSeen, seenNow, todosOf } from "@/components/game/inbox/inbox";
 import { sceneSale, shopSceneOffer } from "@/lib/shop/scenes";
@@ -18,12 +19,36 @@ describe("what can be sent", () => {
   it("a face the Shop sells but doesn't list can be given; a listed one (Outer Space, a limited edition) can't", () => {
     const faces = giftableFaces(listed);
     expect(faces.map((f) => [f.id, f.giftable])).toEqual([
-      ["bookshelf", true],
+      ["holidays2026", true],
       ["space", false],
+      ["seafloor", true],
+      ["rooftop", true],
     ]);
     expect(faces[1].why).toMatch(/listed in the Shop/);
-    // and never a free face: everyone has those already
-    expect(faces.map((f) => f.id)).not.toContain("stock");
+    // never a free face (everyone has those already), nor one that opens by words (it is earned):
+    // the Bookshelf left the Shop's class on 2026-11-28 and can't be given any more
+    for (const id of ["stock", "darkstock", "stage", "bookshelf", "spring", "trophy", "marquee"]) expect(faces.map((f) => f.id)).not.toContain(id);
+  });
+
+  it("the gift-only face can ALWAYS be given: it is never sold, so no Buy can stand beside it", () => {
+    expect(GIVABLE_FACES).toEqual([...GIFT_SCENES, ...SHOP_SCENES]);
+    // even were a `shop_items` row to name it (such a row grants nothing: tests/shop-scenes)
+    const everything = new Set<string>(SCENE_IDS);
+    const faces = giftableFaces(everything);
+    expect(faces.find((f) => f.id === "holidays2026")).toEqual({ id: "holidays2026", name: "Holidays 2026", giftable: true, why: null });
+    for (const shop of SHOP_SCENES) expect(faces.find((f) => f.id === shop)?.giftable, shop).toBe(false);
+    const ok = { sendId: "send-0001", title: "Happy holidays", body: "A card face, from us." };
+    expect(mailingProblem({ ...ok, face: "holidays2026" }, everything)).toBeNull();
+    expect(mailingProblem({ ...ok, face: "holidays2026" }, new Set())).toBeNull();
+  });
+
+  it("a checked send KEEPS its face, for every face that can be given (a send with no face is a note to everyone)", () => {
+    // `mailingOf` once read a list of its own (the Shop's faces). A face missing from it would be
+    // dropped without a word, and the gift would give nothing.
+    for (const id of GIVABLE_FACES) expect(mailingOf({ sendId: "send-0001", title: "Hi", body: "There", face: id }).face, id).toBe(id);
+    for (const f of giftableFaces(new Set())) expect(mailingOf({ sendId: "send-0001", title: "Hi", body: "There", face: f.id }).face, f.id).toBe(f.id);
+    // and what can't be given is never kept
+    for (const id of SCENE_IDS.filter((s) => !GIVABLE_FACES.includes(s))) expect(mailingOf({ sendId: "send-0001", title: "Hi", body: "There", face: id }).face, id).toBeNull();
   });
 
   it("needs an id, a title, and words, within their lengths", () => {
@@ -38,15 +63,17 @@ describe("what can be sent", () => {
 
   it("refuses a face it can't give: a listed one, a free one, anything else", () => {
     const ok = { sendId: "send-0001", title: "A new face", body: "For you." };
-    expect(mailingProblem({ ...ok, face: "bookshelf" }, listed)).toBeNull();
+    expect(mailingProblem({ ...ok, face: "seafloor" }, listed)).toBeNull();
     expect(mailingProblem({ ...ok, face: "space" }, listed)).toMatch(/listed in the Shop/);
     expect(mailingProblem({ ...ok, face: "stock" }, listed)).toMatch(/isn't a card face the game can give/);
+    expect(mailingProblem({ ...ok, face: "bookshelf" }, listed)).toMatch(/isn't a card face the game can give/); // it opens by words now
+    expect(mailingProblem({ ...ok, face: "stage" }, listed)).toMatch(/isn't a card face the game can give/);
     expect(mailingProblem({ ...ok, face: "<script>" }, listed)).toMatch(/isn't a card face/);
   });
 
   it("is sent once: the note's id is the send's", () => {
     expect(noteIdOf("send-0001")).toBe("mail-send-0001");
-    expect(mailingOf({ sendId: "send-0001", title: " Hi ", body: " There ", face: "bookshelf" })).toEqual({ sendId: "send-0001", title: "Hi", body: "There", face: "bookshelf" });
+    expect(mailingOf({ sendId: "send-0001", title: " Hi ", body: " There ", face: "holidays2026" })).toEqual({ sendId: "send-0001", title: "Hi", body: "There", face: "holidays2026" });
     expect(mailingOf({ sendId: "send-0001", title: "Hi", body: "There", face: "nope" }).face).toBeNull();
   });
 });
@@ -126,7 +153,57 @@ describe("a gifted face is the player's wherever it is asked", () => {
     // a gift counts even where the Shop can't be read (a gift needs no Shop)
     expect([...shopScenesFrom({ chainBacked: true, registry: undefined, wardrobe: undefined, gifted: new Set(["bookshelf"] as const) }).bought]).toEqual(["bookshelf"]);
     // the practice game: nothing, and that is known
-    expect(shopScenesFrom({ chainBacked: false, registry: undefined, wardrobe: undefined, gifted: undefined })).toMatchObject({ known: true });
+    expect(shopScenesFrom({ chainBacked: false, registry: undefined, wardrobe: undefined, gifted: undefined })).toMatchObject({ known: true, giftsKnown: true });
+  });
+
+  it("a GIVEN Bookshelf is still reported, though words open it now: the profile keeps it at any count", () => {
+    // The console could give the Bookshelf while it was the Shop's (until 2026-11-28). Whether it
+    // ever did is in a database this test can't see, so the answer is held right either way.
+    const given = shopScenesFrom({ chainBacked: true, registry, wardrobe: nothing, gifted: new Set(["bookshelf"] as const) });
+    expect(given.bought.has("bookshelf")).toBe(true);
+    for (const words of [0, 2, 3]) expect(canUseScene("bookshelf", words, given.bought), `${words} words`).toBe(true);
+    expect(sceneShows("bookshelf", { wordsSpelled: 0, wordsKnown: true, has: given.bought, shopKnown: given.known, giftsKnown: given.giftsKnown })).toBe(true);
+    // a profile that was NOT given it waits for its 3 words
+    const not = shopScenesFrom({ chainBacked: true, registry, wardrobe: nothing, gifted: new Set() });
+    expect(canUseScene("bookshelf", 2, not.bought)).toBe(false);
+    expect(canUseScene("bookshelf", 3, not.bought)).toBe(true);
+    // and a gift is of ONE face: it opens no other
+    expect(canUseScene("stage", 0, given.bought)).toBe(false);
+  });
+
+  it("the gift-only face is theirs exactly when a gift row says so, and it asks the gifts alone", () => {
+    const face = "holidays2026" as const;
+    const has = (r: { bought: ReadonlySet<SceneId>; known: boolean; giftsKnown: boolean }, words = 99) =>
+      sceneShows(face, { wordsSpelled: words, wordsKnown: true, has: r.bought, shopKnown: r.known, giftsKnown: r.giftsKnown });
+    // given: theirs, with no words at all, whatever the Shop says
+    const given = shopScenesFrom({ chainBacked: true, registry, wardrobe: nothing, gifted: new Set([face]) });
+    expect(given.bought.has(face)).toBe(true);
+    expect(has(given, 0)).toBe(true);
+    expect(has(shopScenesFrom({ chainBacked: true, registry: undefined, wardrobe: undefined, gifted: new Set([face]) }), 0)).toBe(true);
+    // a positive "not given": not theirs, however many words, whatever they bought
+    const not = shopScenesFrom({ chainBacked: true, registry, wardrobe: new Map([[2, 1]]), gifted: new Set() });
+    expect(not.bought.has("space")).toBe(true);
+    expect(has(not)).toBe(false);
+    // no Shop on this network, or one that can't be read: the gifts still answer, and "no" is no
+    const noShop = shopScenesFrom({ chainBacked: true, registry: undefined, wardrobe: undefined, gifted: new Set() });
+    expect(noShop).toMatchObject({ known: false, giftsKnown: true });
+    expect(has(noShop)).toBe(false);
+    // the gifts are loading, or their read failed: unknown is not "no", so a saved pick keeps showing
+    for (const gifted of [undefined, null]) {
+      const unknown = shopScenesFrom({ chainBacked: true, registry, wardrobe: nothing, gifted });
+      expect(unknown.giftsKnown).toBe(false);
+      expect(has(unknown, 0)).toBe(true);
+      // and the picker lists it only where their word is already showing it, never as a thing to get
+      expect(shopSceneOffer({ bought: false, known: unknown.giftsKnown, onSale: false, showing: false })).toBeNull();
+      expect(shopSceneOffer({ bought: false, known: unknown.giftsKnown, onSale: false, showing: true })).toBe("pick");
+    }
+    // no item can put it on sale, so nothing ever offers to sell it
+    const sold = { ...registry, items: [...registry.items, { id: 9, priceUsdc: 5_000_000n, start: 0, end: 0, maxSupply: 0, sold: 0, active: true, meta: { name: "Holidays", kind: "scene" as const, art: face } }] };
+    const withRow = shopScenesFrom({ chainBacked: true, registry: sold, wardrobe: new Map([[9, 1]]), gifted: new Set() });
+    expect(withRow.onSale.has(face)).toBe(false);
+    expect(withRow.bought.has(face)).toBe(false); // "bought", and still not theirs
+    // the practice game has no mail: nobody has it there
+    expect(has(shopScenesFrom({ chainBacked: false, registry: undefined, wardrobe: undefined, gifted: undefined }))).toBe(false);
   });
 
   it("while the gifts read loads, the Shop says it is checking, never \"unknown\"", () => {
@@ -144,6 +221,9 @@ describe("a gifted face is the player's wherever it is asked", () => {
     const route = readFileSync("src/app/api/scenes/route.ts", "utf8");
     expect(route).toContain("await facesOf(account, [...mine])");
     expect(route).not.toContain("boughtScenesOf(");
+    // and it guards every face that needs a record, the gift-only face too (never the Shop's alone)
+    expect(route).toContain("needsRecord(p.scene)");
+    expect(route).not.toContain("isShopScene(");
   });
 });
 
@@ -184,7 +264,7 @@ describe("POST /api/admin/inbox", () => {
     const res = await POST(new Request("http://localhost/api/admin/inbox", { method: "POST", body: JSON.stringify(body) }));
     return { status: res.status, body: await res.json() };
   };
-  const good = { sendId: "send-0001", title: "A new face", body: "For you.", face: "bookshelf", confirm: "SEND" };
+  const good = { sendId: "send-0001", title: "A new face", body: "For you.", face: "holidays2026", confirm: "SEND" };
 
   it("is the operator's alone", async () => {
     gate.mockResolvedValue({ ok: false, status: 401 });
@@ -199,6 +279,8 @@ describe("POST /api/admin/inbox", () => {
 
   it("refuses a face the Shop lists, read fresh at the send", async () => {
     expect((await post({ ...good, face: "space" })).status).toBe(400);
+    // and one that can't be given at all: the Bookshelf opens by words now
+    expect((await post({ ...good, face: "bookshelf" })).status).toBe(400);
     listedFaces.mockRejectedValue(new Error("down"));
     expect((await post(good)).status).toBe(503);
     expect(sendToMailboxes).not.toHaveBeenCalled();
@@ -207,7 +289,8 @@ describe("POST /api/admin/inbox", () => {
   it("sends, and says how many it reached", async () => {
     const r = await post(good);
     expect(r.body).toEqual({ ok: true, to: 3, notes: 3, faces: 3 });
-    expect(sendToMailboxes).toHaveBeenCalledWith({ sendId: "send-0001", title: "A new face", body: "For you.", face: "bookshelf" });
+    // the face reaches the send: with none, the send would be a plain note to everyone
+    expect(sendToMailboxes).toHaveBeenCalledWith({ sendId: "send-0001", title: "A new face", body: "For you.", face: "holidays2026" });
   });
 
   it("says the migrations are owed when the tables aren't there", async () => {

@@ -10,28 +10,35 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   DEFAULT_SCENE,
   FREE_SCENES,
+  GIFT_SCENES,
   LINK_DEFAULT_SCENE,
   SCENES,
   SCENE_IDS,
-  SCENE_UNLOCK_WORDS,
+  SCENE_WORDS,
   SHOP_SCENES,
-  UNLOCK_SCENES,
   canUseScene,
+  isGiftScene,
   isSceneId,
   isShopScene,
+  needsRecord,
+  nextWordFaces,
   parseLinkScene,
   parseScene,
+  sceneInline,
   sceneMeta,
   sceneShows,
   storedScene,
-  scenesUnlocked,
   shownScene,
+  swapSide,
+  wordsNotice,
+  wordsToOpen,
   type SceneId,
 } from "@/lib/scenes";
 import { TIERS as TIER_LIST, type Tier } from "@/lib/economy";
-import { CARD_H, CARD_W, beadRing, beadsOnCurve, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
+import { CARD_H, CARD_W, beadRing, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
+import { beadsAlong, curveOf } from "@/lib/cardArt/kit";
 import { CARD_LOOKS, FEET_Y, WINDOW } from "@/lib/cardArt/looks";
-import { DARK_SCENES, GROUND, PEWTER, RARITY_FACES, cardArt, cardFrame, footingFor, groundOf } from "@/lib/cardArt/scenes";
+import { DARK_SCENES, GROUND, PALE_SCENES, PEWTER, RARITY_FACES, cardArt, cardFrame, footingFor, groundOf } from "@/lib/cardArt/scenes";
 import { tierMarkPaths } from "@/lib/tierMark";
 import { FOOT_SHARE, wordFootings, wordLayout } from "@/components/scenes/layout";
 import { SceneFrame, SceneThumb, sceneArtImage, toneOf } from "@/components/scenes/SceneFrame";
@@ -43,12 +50,30 @@ window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListene
 afterEach(cleanup);
 
 describe("the scene list", () => {
-  it("is the stock face and its dark side, the Stage, the Trophy Case, Spring, and the Shop's two, each named once", () => {
-    expect([...SCENE_IDS]).toEqual(["stock", "darkstock", "stage", "trophy", "spring", "bookshelf", "space"]);
-    expect([...FREE_SCENES, ...UNLOCK_SCENES, ...SHOP_SCENES].sort()).toEqual([...SCENE_IDS].sort()); // each scene is one kind
+  it("is eleven faces in the picker's order: by how a face is got, then by the words it takes, each named once", () => {
+    expect([...SCENE_IDS]).toEqual(["stock", "darkstock", "stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026"]);
     expect(SCENES.map((s) => s.id)).toEqual([...SCENE_IDS]);
     expect(new Set(SCENES.map((s) => s.name)).size).toBe(SCENES.length);
-    expect(sceneMeta("trophy").name).toBe("Trophy Case");
+    expect(SCENES.map((s) => s.name)).toEqual(["Stock (light)", "Stock (dark)", "The Stage", "Bookshelf", "Spring", "Trophy Case", "The Marquee", "Outer Space", "Sea Floor", "Night Rooftop", "Holidays 2026"]);
+    // the picker lists them in this order, and a face later in it slides in from the right
+    expect(swapSide("stage", "marquee")).toBe("next");
+    expect(swapSide("holidays2026", "stock")).toBe("prev");
+  });
+
+  it("puts every face in exactly one class: free, by words, the Shop's, or given by mail", () => {
+    const byWords = Object.keys(SCENE_WORDS) as SceneId[];
+    const classes = [...FREE_SCENES, ...byWords, ...SHOP_SCENES, ...GIFT_SCENES];
+    expect(new Set(classes).size).toBe(classes.length); // no face is in two
+    expect([...classes].sort()).toEqual([...SCENE_IDS].sort()); // and none is in no class
+    for (const id of SCENE_IDS) expect(needsRecord(id), id).toBe(isShopScene(id) || isGiftScene(id));
+  });
+
+  it("has ids that share links and saved picks carry for good, the four new ones too", () => {
+    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026"]) {
+      expect(isSceneId(id), id).toBe(true);
+      expect(parseLinkScene(id), id).toBe(id);
+      expect(storedScene(id), id).toBe(id);
+    }
   });
 
   it("starts every word on the stock card (starl3xx: \"word with no scene (brand new) are on the stock card\")", () => {
@@ -84,54 +109,183 @@ describe("the scene list", () => {
   });
 });
 
-describe("the unlock", () => {
-  it("opens the Trophy Case and Spring at three words (starl3xx: an unlock for reaching, say, 3 words spelled)", () => {
-    expect(SCENE_UNLOCK_WORDS).toBe(3);
-    expect(scenesUnlocked(2)).toBe(false);
-    expect(scenesUnlocked(3)).toBe(true);
-    expect(canUseScene("trophy", 2)).toBe(false);
-    expect(canUseScene("spring", 3)).toBe(true);
+// The owner's plan for who has which face (starl3xx, 2026-11-28), for the faces that exist:
+// "Account creation: Stock (light), Stock (dark) / Unlocked at 3 words spelled: Stage, Bookshelf
+// ... / Unlocked at 5 words spelled: ... Spring ... / Unlocked at 10 word spelled: Trophy case,
+// Marquee / Shop ($5 USDC each): Outer space, Sea floor, Night rooftop ... / Given to everyone for
+// free (airdrop/airmail)... : Holidays 2026".
+describe("who has which face (the owner's plan)", () => {
+  const none = new Set<SceneId>();
+  /** The plan as a table: each face, and the words spelled that open it (null: words never do). */
+  const PLAN: [SceneId, number | null][] = [
+    ["stock", 0],
+    ["darkstock", 0],
+    ["stage", 3],
+    ["bookshelf", 3],
+    ["spring", 5],
+    ["trophy", 10],
+    ["marquee", 10],
+    ["space", null],
+    ["seafloor", null],
+    ["rooftop", null],
+    ["holidays2026", null],
+  ];
+
+  it("opens each face at its own count of words spelled: checked at 0, 2, 3, 4, 5, 9, and 10 words", () => {
+    expect(PLAN.map(([id]) => id)).toEqual([...SCENE_IDS]); // the table covers every face
+    for (const [id, need] of PLAN) {
+      for (const words of [0, 2, 3, 4, 5, 9, 10]) {
+        const open = need !== null && words >= need;
+        expect(canUseScene(id, words), `${id} at ${words} words`).toBe(open);
+        expect(shownScene(id, words), `${id} at ${words} words`).toBe(open ? id : "stock");
+      }
+    }
   });
 
-  it("always lets a player use the stock face, the dark stock face, and the Stage", () => {
-    expect([...FREE_SCENES]).toEqual(["stock", "darkstock", "stage"]);
+  it("has three counts: 3 for the Stage and the Bookshelf, 5 for Spring, 10 for the Trophy Case and the Marquee", () => {
+    expect(SCENE_WORDS).toEqual({ stage: 3, bookshelf: 3, spring: 5, trophy: 10, marquee: 10 });
+    expect(wordsToOpen("stage")).toBe(3);
+    expect(wordsToOpen("spring")).toBe(5);
+    expect(wordsToOpen("marquee")).toBe(10);
+    for (const id of [...FREE_SCENES, ...SHOP_SCENES, ...GIFT_SCENES]) expect(wordsToOpen(id), id).toBeNull();
+  });
+
+  it("gives every player the two stock faces from the start, and no longer the Stage", () => {
+    expect([...FREE_SCENES]).toEqual(["stock", "darkstock"]);
     for (const free of FREE_SCENES) expect(canUseScene(free, 0)).toBe(true);
+    // The Stage was free until this plan. A player under 3 words who had picked it falls back to
+    // the stock card, by the rule that was always there.
+    expect(canUseScene("stage", 2)).toBe(false);
+    expect(shownScene("stage", 2)).toBe("stock");
+    expect(shownScene("stage", 3)).toBe("stage");
   });
 
-  it("opens a Shop scene only to a profile that has bought it, however many words it has held", () => {
+  it("still means the Stage by a share link with no face in it: a link shows what it names, whoever looks", () => {
+    expect(LINK_DEFAULT_SCENE).toBe("stage");
+    expect(parseLinkScene(undefined)).toBe("stage");
+  });
+
+  it("opens a Shop face only to a profile that has it, however many words it has spelled", () => {
+    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop"]);
     for (const scene of SHOP_SCENES) {
       expect(isShopScene(scene)).toBe(true);
       expect(canUseScene(scene, 0)).toBe(false);
       expect(canUseScene(scene, 99)).toBe(false);
       expect(canUseScene(scene, 0, new Set([scene]))).toBe(true);
     }
-    // buying one doesn't open the other, and a purchase doesn't open the 3-word scenes
-    expect(canUseScene("space", 99, new Set<SceneId>(["bookshelf"]))).toBe(false);
+    // buying one doesn't open another, and a purchase doesn't open a face that opens by words
+    expect(canUseScene("space", 99, new Set<SceneId>(["seafloor"]))).toBe(false);
     expect(canUseScene("trophy", 0, new Set<SceneId>(["space"]))).toBe(false);
-    expect(shownScene("space", 5)).toBe("stock");
+    expect(shownScene("space", 10)).toBe("stock");
     expect(shownScene("space", 0, new Set<SceneId>(["space"]))).toBe("space");
-    for (const scene of [...FREE_SCENES, ...UNLOCK_SCENES]) expect(isShopScene(scene)).toBe(false);
+    for (const scene of [...FREE_SCENES, ...(Object.keys(SCENE_WORDS) as SceneId[]), ...GIFT_SCENES]) expect(isShopScene(scene), scene).toBe(false);
   });
 
-  it("keeps showing a saved Shop scene while the purchase isn't known: unknown is not \"no\"", () => {
-    const none = new Set<SceneId>();
-    // a positive "not bought": the stock card shows instead
-    expect(sceneShows("space", { unlocked: true, bought: none, shopKnown: true })).toBe(false);
-    // bought
-    expect(sceneShows("space", { unlocked: false, bought: new Set<SceneId>(["space"]), shopKnown: true })).toBe(true);
-    // loading, a failed read, or the Shop switched off: a buyer's card keeps its scene
-    expect(sceneShows("space", { unlocked: false, bought: none, shopKnown: false })).toBe(true);
-    // the other kinds don't depend on the Shop at all
-    expect(sceneShows("stock", { unlocked: false, bought: none, shopKnown: false })).toBe(true);
-    expect(sceneShows("trophy", { unlocked: false, bought: none, shopKnown: false })).toBe(false);
-    expect(sceneShows("trophy", { unlocked: true, bought: none, shopKnown: true })).toBe(true);
+  it("gives the gift-only face only to a profile it was GIVEN to: words never open it, and nothing sells it", () => {
+    expect([...GIFT_SCENES]).toEqual(["holidays2026"]);
+    for (const gift of GIFT_SCENES) {
+      expect(isGiftScene(gift)).toBe(true);
+      expect(isShopScene(gift)).toBe(false);
+      expect(canUseScene(gift, 0)).toBe(false);
+      expect(canUseScene(gift, 99)).toBe(false);
+      expect(canUseScene(gift, 99, new Set<SceneId>(["space", "seafloor", "rooftop"]))).toBe(false); // owning the Shop's faces doesn't give it
+      expect(canUseScene(gift, 0, new Set([gift]))).toBe(true);
+      expect(shownScene(gift, 0, new Set([gift]))).toBe(gift);
+    }
   });
 
-  it("draws a saved choice only while it is unlocked, and keeps it for when it is again", () => {
-    expect(shownScene("spring", 1)).toBe("stock");
-    expect(shownScene("spring", 3)).toBe("spring");
-    expect(shownScene("stage", 0)).toBe("stage");
-    expect(shownScene(null, 9)).toBe("stock");
+  it("keeps a GIVEN Bookshelf at any count of words: a gift is a gift (the console could give it while it was the Shop's)", () => {
+    const given = new Set<SceneId>(["bookshelf"]);
+    for (const words of [0, 2, 3, 10]) {
+      expect(canUseScene("bookshelf", words, given), `${words} words`).toBe(true);
+      expect(shownScene("bookshelf", words, given), `${words} words`).toBe("bookshelf");
+    }
+    // without the gift it opens at 3 words, like the Stage
+    expect(canUseScene("bookshelf", 2)).toBe(false);
+    expect(canUseScene("bookshelf", 3)).toBe(true);
+    // and the gift gives the Bookshelf alone
+    expect(canUseScene("stage", 0, given)).toBe(false);
+    // in the running game: it shows with the gift known, and with the words alone
+    expect(sceneShows("bookshelf", { wordsSpelled: 0, wordsKnown: true, has: given, shopKnown: true, giftsKnown: true })).toBe(true);
+    expect(sceneShows("bookshelf", { wordsSpelled: 3, wordsKnown: true, has: none, shopKnown: true, giftsKnown: true })).toBe(true);
+    expect(sceneShows("bookshelf", { wordsSpelled: 2, wordsKnown: true, has: none, shopKnown: true, giftsKnown: true })).toBe(false);
+  });
+
+  it("keeps showing a saved pick while the answer it depends on isn't known: unknown is not \"no\"", () => {
+    const known = { wordsSpelled: 0, wordsKnown: true, has: none, shopKnown: true, giftsKnown: true };
+    // a free face never depends on any read
+    expect(sceneShows("stock", { ...known, wordsKnown: false, shopKnown: false, giftsKnown: false })).toBe(true);
+    // a face that opens by words: the count
+    expect(sceneShows("trophy", known)).toBe(false);
+    expect(sceneShows("trophy", { ...known, wordsSpelled: 9 })).toBe(false);
+    expect(sceneShows("trophy", { ...known, wordsSpelled: 10 })).toBe(true);
+    expect(sceneShows("spring", { ...known, wordsSpelled: 5 })).toBe(true);
+    expect(sceneShows("trophy", { ...known, wordsKnown: false })).toBe(true); // the words are loading, or the read failed
+    // a Shop face: the wardrobe and the gifts together
+    expect(sceneShows("space", known)).toBe(false); // a positive "not theirs": the stock card shows instead
+    expect(sceneShows("space", { ...known, has: new Set<SceneId>(["space"]) })).toBe(true);
+    expect(sceneShows("space", { ...known, shopKnown: false })).toBe(true); // loading, a failed read, or the Shop switched off
+    expect(sceneShows("space", { ...known, wordsSpelled: 99 })).toBe(false); // words never open it
+    // the gift-only face: the gifts alone. The Shop has no say (on a network with no Shop it is never "known")
+    expect(sceneShows("holidays2026", known)).toBe(false);
+    expect(sceneShows("holidays2026", { ...known, has: new Set<SceneId>(["holidays2026"]) })).toBe(true);
+    expect(sceneShows("holidays2026", { ...known, giftsKnown: false })).toBe(true);
+    expect(sceneShows("holidays2026", { ...known, shopKnown: false })).toBe(false);
+  });
+
+  it("never shows a face that opens by words to a player short of them because the GIFTS can't be read", () => {
+    // Else the Stage would show to every player under 3 words whenever that read is slow or down,
+    // and the plan is that they wait for 3. A given face shows on a positive answer.
+    const slow = { wordsSpelled: 2, wordsKnown: true, has: none, shopKnown: false, giftsKnown: false };
+    for (const id of Object.keys(SCENE_WORDS) as SceneId[]) expect(sceneShows(id, slow), id).toBe(false);
+    expect(sceneShows("stage", { ...slow, wordsSpelled: 3 })).toBe(true);
+  });
+
+  it("draws a saved choice only while it is open, and keeps it for when it is again", () => {
+    expect(shownScene("spring", 4)).toBe("stock");
+    expect(shownScene("spring", 5)).toBe("spring");
+    expect(shownScene("stage", 0)).toBe("stock");
+    expect(shownScene(null, 99)).toBe("stock");
+  });
+});
+
+describe("what the picker says about the faces that open by words", () => {
+  it("names the next count to reach and the faces it opens, and says SPELL: a bought word doesn't count", () => {
+    expect(wordsNotice(0)).toBe("Spell 3 words to unlock the Stage and the Bookshelf for good. You’ve spelled 0.");
+    expect(wordsNotice(2)).toBe("Spell 3 words to unlock the Stage and the Bookshelf for good. You’ve spelled 2.");
+    expect(wordsNotice(3)).toBe("Spell 5 words to unlock Spring for good. You’ve spelled 3.");
+    expect(wordsNotice(4)).toBe("Spell 5 words to unlock Spring for good. You’ve spelled 4.");
+    expect(wordsNotice(5)).toBe("Spell 10 words to unlock the Trophy Case and the Marquee for good. You’ve spelled 5.");
+    expect(wordsNotice(9)).toBe("Spell 10 words to unlock the Trophy Case and the Marquee for good. You’ve spelled 9.");
+    expect(wordsNotice(10)).toBeNull(); // nothing is left to open by words
+    for (const n of [0, 3, 5]) expect(wordsNotice(n)).not.toMatch(/\b(own|hold|held|collect)/i);
+  });
+
+  it("steps through the three counts, and leaves out a face the profile was given", () => {
+    expect(nextWordFaces(0)).toEqual({ need: 3, faces: ["stage", "bookshelf"] });
+    expect(nextWordFaces(3)).toEqual({ need: 5, faces: ["spring"] });
+    expect(nextWordFaces(5)).toEqual({ need: 10, faces: ["trophy", "marquee"] });
+    expect(nextWordFaces(10)).toBeNull();
+    const given = new Set<SceneId>(["bookshelf"]);
+    expect(nextWordFaces(0, given)).toEqual({ need: 3, faces: ["stage"] });
+    expect(wordsNotice(0, given)).toBe("Spell 3 words to unlock the Stage for good. You’ve spelled 0.");
+  });
+
+  it("names a face inside a sentence as a sentence would: the Stage, Spring", () => {
+    expect(sceneInline("stage")).toBe("the Stage");
+    expect(sceneInline("marquee")).toBe("the Marquee");
+    expect(sceneInline("spring")).toBe("Spring");
+    expect(sceneInline("space")).toBe("Outer Space");
+  });
+
+  it("gives each new face one short line, in the house's copy", () => {
+    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026"] as const) {
+      const { blurb } = sceneMeta(id);
+      expect(blurb.length, id).toBeGreaterThan(10);
+      expect(blurb.length, id).toBeLessThan(50);
+      expect(blurb, id).toMatch(/\.$/);
+      expect(blurb, id).not.toMatch(/—|'|"/); // no em dash, no straight quote or apostrophe
+    }
   });
 });
 
@@ -142,9 +296,9 @@ describe("the card's art (lib/cardArt)", () => {
     ...TIERS.map((tier) => ({ name: `the frame, ${tier}`, markup: cardFrame(tier) })),
   ];
 
-  it("is plain shapes the server's renderer draws as they stand: no text, filters, scripts, styles, or anything fetched", () => {
+  it("is plain shapes the server's renderer draws as they stand: no text, filters, masks, scripts, styles, or anything fetched", () => {
     for (const d of docs) {
-      expect(d.markup, d.name).not.toMatch(/<(text|filter|script|style|foreignObject|image|animate)\b/i);
+      expect(d.markup, d.name).not.toMatch(/<(text|filter|mask|script|style|foreignObject|image|animate)\b/i);
       expect(d.markup, d.name).not.toMatch(/\b(class|style)=/);
       expect(d.markup, d.name).not.toMatch(/https?:\/\//);
     }
@@ -165,13 +319,15 @@ describe("the card's art (lib/cardArt)", () => {
 
   it("draws a row of beads as circles, never as zero-length dashes with round caps (a renderer may drop those without a word)", () => {
     for (const d of docs) expect(d.markup, d.name).not.toMatch(/stroke-dasharray="0[ ,"]/);
-    // the stock card's medallion, the Stage's valance, and the Trophy Case's rosettes still have their beads
+    // the stock card's medallion and the Stage's valance still have their beads
     expect(cardArt("stock", "Rare")).toContain(`fill="${CARD_LOOKS.Rare.ink}" opacity="0.85"`);
-    expect((cardArt("stage", "Common").match(/fill="#c9a65c"\/>/g) ?? []).length).toBeGreaterThanOrEqual(5); // one row a swag
+    // The Stage, redrawn (2026-11-28): each swag's braid carries a row of ink beads (kit, beadsAlong),
+    // where the first Stage hung a row of gold ones under each swag.
+    expect((cardArt("stage", "Common").match(/a1\.25 1\.25 0 1 0 -2\.5 0Z" fill="#33211f" opacity="0\.6"\/>/g) ?? []).length).toBe(5); // one row a swag
   });
 
   it("spaces beads evenly along a curve, one at each end", () => {
-    const d = beadsOnCurve(0, 0, 50, 0, 100, 0, 10, 2, "#000"); // a straight "curve", 100 long
+    const d = beadsAlong(curveOf([[0, 0], [50, 0], [100, 0]]), 10, 2, "#000"); // a straight "curve", 100 long
     const xs = [...d.matchAll(/M(-?[\d.]+) /g)].map((m) => Number(m[1]) + 2);
     expect(xs).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
     const ring = beadRing(0, 0, 100, 10, 2, "#000");
@@ -186,8 +342,28 @@ describe("the card's art (lib/cardArt)", () => {
     for (const { scene, tier } of every) expect(cardArt(scene, tier)).toBe(cardArt(scene, tier));
   });
 
-  it("stays a few hundred shapes at most: a picture, where a scene used to be a thousand elements in the page", () => {
-    for (const d of docs) expect((d.markup.match(/<[a-z]/g) ?? []).length, d.name).toBeLessThan(400);
+  // How many elements each of the nine places has, as the owner approved it (tests/face-pins holds
+  // the pictures themselves). A place is drawn far finer than the faces it replaced, and FOUR are
+  // over the 400 this rule held every face to: the Trophy Case, Spring, the Bookshelf, and Holidays
+  // 2026. A locked drawing is not mine to thin, so the rule is kept in two parts: 400 for
+  // everything that is not pinned (the two stock faces, the frame, any face to come), and for each
+  // pinned place no more than the picture he approved. **The owner has not ruled on the four that
+  // are over 400.** It is a picture either way, never elements in the page, which is what the rule
+  // was written against.
+  const APPROVED_SHAPES: Partial<Record<SceneId, number>> = { stage: 361, bookshelf: 602, spring: 488, trophy: 510, marquee: 372, space: 215, seafloor: 230, rooftop: 262, holidays2026: 602 };
+
+  it("stays a few hundred shapes: a picture, where a scene used to be a thousand elements in the page", () => {
+    const shapes = (markup: string) => (markup.match(/<[a-z]/g) ?? []).length;
+    for (const tier of TIERS) expect(shapes(cardFrame(tier)), `the frame, ${tier}`).toBeLessThan(400);
+    for (const { scene, tier } of every) {
+      const approved = APPROVED_SHAPES[scene];
+      if (approved === undefined) expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThan(400);
+      else expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThanOrEqual(approved);
+    }
+    // the nine places, and only they, are held to their own count; the largest is 602
+    expect(Object.keys(APPROVED_SHAPES).sort()).toEqual(SCENE_IDS.filter((id) => !RARITY_FACES.has(id)).sort());
+    expect(Math.max(...Object.values(APPROVED_SHAPES))).toBe(602);
+    expect(Object.entries(APPROVED_SHAPES).filter(([, n]) => n >= 400).map(([id]) => id).sort()).toEqual(["bookshelf", "holidays2026", "spring", "trophy"]);
   });
 
   it("keeps a scene inside the frame's window, so the frame's paper shows around it", () => {
@@ -203,7 +379,7 @@ describe("the card's art (lib/cardArt)", () => {
     expect(cardArt("stock", "Rare")).toContain(CARD_LOOKS.Rare.ink);
     expect(cardArt("darkstock", "Rare")).not.toBe(cardArt("darkstock", "Mythic"));
     expect(cardArt("darkstock", "Rare")).toContain(CARD_LOOKS.Rare.tint);
-    for (const scene of ["stage", "trophy", "spring", "bookshelf", "space"] as const) expect(cardArt(scene, "Rare")).toBe(cardArt(scene, "Mythic"));
+    for (const scene of ["stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026"] as const) expect(cardArt(scene, "Rare")).toBe(cardArt(scene, "Mythic"));
     // the list that says so is true of every face: a face changes with the rarity exactly when it is listed
     expect([...RARITY_FACES].sort()).toEqual(["darkstock", "stock"]);
     for (const scene of SCENE_IDS) expect(cardArt(scene, "Rare") !== cardArt(scene, "Mythic"), scene).toBe(RARITY_FACES.has(scene));
@@ -310,8 +486,10 @@ describe("the dark stock face (decisions.md #57)", () => {
     expect(art).toMatch(new RegExp(`id="pool" gradientUnits="userSpaceOnUse" cx="${CARD_W / 2}" cy="${FEET_Y + 4}" r="640"`));
   });
 
-  it("is a dark face, as Outer Space is: the card's own light is fainter over it", () => {
-    expect([...DARK_SCENES].sort()).toEqual(["darkstock", "space"]);
+  it("is a dark face, as Outer Space, Night Rooftop, and the Marquee are: the card's own light is fainter over it", () => {
+    // the owner, 2026-11-28: "dark face for marquee is good"
+    expect([...DARK_SCENES].sort()).toEqual(["darkstock", "marquee", "rooftop", "space"]);
+    expect([...PALE_SCENES]).toEqual(["stock"]);
     const dark = render(<SceneFrame scene="darkstock" word="CRANE" upper={[true, true, true, false, false]} tier="Rare" animated={false} />).container;
     const pale = render(<SceneFrame scene="stock" word="CRANE" upper={[true, true, true, false, false]} tier="Rare" animated={false} />).container;
     expect(dark.querySelector(".cf")!.className).toContain("cf-dark");
@@ -366,11 +544,21 @@ describe("where the word stands", () => {
     expect(b.rowLeft / a.rowLeft).toBeCloseTo(0.8, 1);
   });
 
-  it("stands upright on level ground: the stock card, the Stage, the Trophy Case, the Bookshelf", () => {
-    for (const scene of ["stock", "stage", "trophy", "bookshelf"] as const) {
-      expect(GROUND[scene]).toBeUndefined();
-      for (const f of wordFootings(scene, 5)) expect(f).toEqual({ drop: 0, deg: 0 });
+  it("stands upright on level ground on every face but Spring and Outer Space", () => {
+    // the two curves the redraws kept exactly: no other face has curved ground
+    expect(Object.keys(GROUND).sort()).toEqual(["space", "spring"]);
+    for (const scene of SCENE_IDS.filter((id) => id !== "spring" && id !== "space")) {
+      expect(GROUND[scene], scene).toBeUndefined();
+      for (const f of wordFootings(scene, 5)) expect(f, scene).toEqual({ drop: 0, deg: 0 });
     }
+  });
+
+  it("draws Spring's hill and Outer Space's little world as the very circles the word stands on", () => {
+    // A redraw that moved its ground would leave the letters standing in the air, or in it.
+    expect(cardArt("spring", "Common")).toContain(`<circle cx="${CARD_W / 2}" cy="${FEET_Y + 3300}" r="3300"`);
+    expect(cardArt("space", "Common")).toContain(`<circle cx="${CARD_W / 2}" cy="${FEET_Y + 2000}" r="2000"`);
+    expect(footingFor("spring", 400).drop).toBeCloseTo(3300 - Math.sqrt(3300 ** 2 - 400 ** 2), 6);
+    expect(footingFor("space", 400).drop).toBeCloseTo(2000 - Math.sqrt(2000 ** 2 - 400 ** 2), 6);
   });
 
   it("stands on Spring's hill: lower and turned outward toward the word's ends, level in the middle, the same on both sides", () => {

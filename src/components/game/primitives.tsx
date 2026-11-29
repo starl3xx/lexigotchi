@@ -274,6 +274,7 @@ export function Sheet({
   title,
   children,
   wide = false,
+  foot,
 }: {
   open: boolean;
   onClose: () => void;
@@ -284,6 +285,12 @@ export function Sheet({
    * view). A phone's bottom sheet is the screen's width either way.
    */
   wide?: boolean;
+  /**
+   * What stays in view under the body while the body scrolls: the one button that ends a sheet
+   * whose list can grow past the screen (the face picker's Done). The title bar's mirror: the
+   * sheet's own paper and one rule, never a shadow. A sheet without one is drawn as it always was.
+   */
+  foot?: ReactNode;
 }) {
   const closing = useContext(SheetClosing);
   const [entered, setEntered] = useState(false);
@@ -335,6 +342,9 @@ export function Sheet({
             collapses to 0 px in WebKit builds that treat it literally (iOS WKWebView, Bugbot on #115).
             Auto basis takes the content height and shrinks only when the box hits its max-height. */}
         <div className="ink-scroll min-h-0 overflow-y-auto overscroll-contain px-4 pb-6 pt-4">{children}</div>
+        {/* The foot never scrolls and never shrinks: the body above it is the one part that gives
+            way when the box reaches its height. On a phone it keeps clear of the home indicator. */}
+        {foot && <div className="shrink-0 border-t-2 border-ink/15 bg-paper px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3 md:pb-3.5">{foot}</div>}
       </div>
     </div>
   );

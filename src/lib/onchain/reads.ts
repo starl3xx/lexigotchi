@@ -18,6 +18,7 @@ import { rpcTransport } from "./transport";
 import { ACTIVE_CHAIN } from "./chain";
 import { addressOf, wordTokenAddress, deployBlock, wordsHaveClaimTiers } from "./addresses";
 import { lettersAbi, wordsAbi, rollsAbi, stakingAbi, prestigeAbi, feeRouterAbi, erc20Abi, erc1155ApprovalAbi } from "./abis";
+import { spelledBy } from "./unionBag";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL || undefined;
@@ -786,12 +787,18 @@ export async function readOwnedWords(player: `0x${string}`): Promise<ChainWord[]
 }
 
 /**
- * The player's words now (`words`, as readOwnedWords), and the id of every word they have ever held
- * (`everHeld`): every Word transferred to them, a claim's mint included, and every one they staked.
- * The same scans readOwnedWords needs, so it costs nothing extra. A dissolved or sold word stays in
- * `everHeld`, which is what makes the scenes unlock stay open (lib/scenes: reach 3 words once).
+ * The player's words now (`words`, as readOwnedWords), and the id of every word this wallet has
+ * SPELLED (`spelled`): every word a `Claimed` event names it as the claimer of. The card faces that
+ * open by words count these (lib/scenes; the owner, 2026-11-28: "bought words shouldn't count").
+ *
+ * It costs no scan of its own: the unfiltered `Claimed` scan below is already read, for each word's
+ * letters (a token id is a one-way hash of its word), and each of its logs names who claimed. A
+ * word bought on the Market or sent by another player reaches a wallet by a transfer with no
+ * `Claimed` of its own, so it is never in `spelled`. A word that was spelled and then dissolved or
+ * sold stays in it: the event is on the chain for good. (Until this rule the count was every word
+ * ever HELD, read from the transfers in.)
  */
-export async function readWordsHeld(player: `0x${string}`): Promise<{ words: ChainWord[]; everHeld: string[] }> {
+export async function readWordsHeld(player: `0x${string}`): Promise<{ words: ChainWord[]; spelled: string[] }> {
   const words = addressOf("words");
   const staking = addressOf("staking");
   const prestige = addressOf("prestige");
@@ -807,12 +814,12 @@ export async function readWordsHeld(player: `0x${string}`): Promise<{ words: Cha
 
   const wordById = new Map<string, string>();
   for (const l of claimedAll) wordById.set(String(l.args.tokenId), String(l.args.word).toUpperCase());
+  const spelled = spelledBy(claimedAll.map((l) => ({ tokenId: String(l.args.tokenId), claimer: String(l.args.owner) })), player);
 
   const candidates = new Set<string>();
   for (const l of transfersIn) candidates.add(String(l.args.tokenId));
   for (const l of stakedByPlayer) candidates.add(String(l.args.tokenId));
-  const everHeld = [...candidates];
-  if (candidates.size === 0) return { words: [], everHeld };
+  if (candidates.size === 0) return { words: [], spelled };
 
   const ids = [...candidates].map((s) => BigInt(s));
 
@@ -840,7 +847,7 @@ export async function readWordsHeld(player: `0x${string}`): Promise<{ words: Cha
       stakedFlag.set(String(id), isStaked);
     }
   });
-  if (owned.length === 0) return { words: [], everHeld };
+  if (owned.length === 0) return { words: [], spelled };
 
   // Per-word detail. escrowLetter is 5 calls each because `escrows` is internal — there is no
   // whole-struct getter (Words.sol:44).
@@ -887,7 +894,7 @@ export async function readWordsHeld(player: `0x${string}`): Promise<{ words: Cha
       prestigePity,
     };
   });
-  return { words: held, everHeld };
+  return { words: held, spelled };
 }
 
 /** The FeeRouter's three player-facing buckets, in whole $WORD — the real pots the screens show. */

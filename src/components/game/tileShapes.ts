@@ -56,6 +56,25 @@ export const SHADOW_LINES: readonly { y: number; x0: number; x1: number; w: numb
   { y: 310.8, x0: 66.2, x1: 173.8, w: 1.15 },
 ];
 export const SHADOW_LINE_OPACITY = 0.62;
+/**
+ * The shadow of a letter that stands on a CREST: only the lines at or below the line its shoes
+ * rest on (y = FOOT_Y + 2, the feet line every layout stands a letter on: scenes/layout,
+ * FOOT_SHARE). Four of the seven.
+ *
+ * On a flat floor the floor runs on behind the feet, so the shadow's far half has something to
+ * fall on. On a crest (a hill's top, a small world's horizon: lib/cardArt/scenes, CREST_SCENES) the
+ * ground's top edge IS that line and behind it is sky (starl3xx, 2026-11-28: "the shadows shouldn't
+ * go above the arc. There's nothing for the shadow to land on."). The rule is which lines are
+ * drawn, never a clip: a kept line is straight and the ground curves away under it, so on the
+ * tighter of the two curves (Outer Space's world) the first kept line's tips stand about a third
+ * of a card unit above the arc, which is a quarter of that line's own weight.
+ *
+ * One list for everything that draws a letter on a face: the rig (and so the share video, which
+ * cuts its pieces from the rig's drawing) and the share picture's still.
+ */
+export const SHADOW_LINES_CREST = SHADOW_LINES.filter((l) => l.y >= FOOT_Y + 2);
+/** The shadow's lines for a letter: all of them, or a crest's. */
+export const shadowLines = (crest: boolean) => (crest ? SHADOW_LINES_CREST : SHADOW_LINES);
 /** Where the ground starts, a little above the shadow's top line: what stands behind a letter (the rays of a raised one) ends here. */
 export const GROUND_Y = FOOT_Y - 8;
 /**

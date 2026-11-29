@@ -121,8 +121,9 @@ export function practiceMarketStep(s: GameState, a: MarketAction): GameState {
       return {
         ...s,
         balance: s.balance - l.price,
+        // A bought word is in the bag and never in `wordsSpelled`: the card faces that open by
+        // words count the words a player spelled (the owner: "bought words shouldn't count").
         words: [...s.words, bought],
-        wordsEverHeld: s.wordsEverHeld + 1,
         market: { ...m, words: m.words.filter((x) => x !== l), sales: [sale, ...m.sales], next: m.next + 1 },
       };
     }
