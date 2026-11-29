@@ -304,7 +304,18 @@ describe("every company has a page of its own", () => {
       const { container, unmount } = render(await PitchRoute({ params: Promise.resolve({ partner: slug }) }));
       expect(container.querySelector("figure")!.firstElementChild!.textContent, slug).toBe(illustrationOf(pitch));
       expect(container.textContent, slug).toContain(`${pitch.words[0]} is a `);
-      for (const other of PITCH_SLUGS.filter((s) => s !== slug)) expect(container.textContent, `${slug} names ${other}`).not.toContain((PITCHES as Record<string, Pitch>)[other].partner);
+      for (const other of PITCH_SLUGS.filter((s) => s !== slug)) {
+        const otherPitch = (PITCHES as Record<string, Pitch>)[other];
+        // Never leak another pitch's set, disclaimer, or assets.
+        expect(container.textContent, `${slug} names ${other}'s set`).not.toContain(otherPitch.set);
+        expect(container.textContent, `${slug} has ${other}'s disclaimer`).not.toContain(illustrationOf(otherPitch));
+        expect(container.innerHTML, `${slug} uses ${other}'s stamp`).not.toContain(otherPitch.stamp);
+        expect(container.innerHTML, `${slug} uses ${other}'s back`).not.toContain(otherPitch.back);
+        // Every page mentions "Base" as the blockchain network, so only check bare partner name for others.
+        if (otherPitch.partner !== "Base") {
+          expect(container.textContent, `${slug} names ${other}`).not.toContain(otherPitch.partner);
+        }
+      }
       unmount();
     }
   });
