@@ -129,6 +129,7 @@ describe("the look number", () => {
     // 20: the nine card faces, the ribbon in one piece, and the shadow that stops at a crest (tests/card-ribbon.test.tsx, tests/face-pins.test.ts)
     // 21: the Marquee's frame in a truer red (decisions.md #82; tests/face-pins.test.ts holds the new drawing)
     // 22: the link and saved pictures lie on the share video's backgrounds (decisions.md #84; tests/picture-ground.test.ts)
-    expect(CARD_LOOK).toBe(22);
+    // 23: seven more card faces, and a letter that perches has no ground shadow (tests/face-pins.test.ts holds the drawings, tests/crest-shadow.test.tsx the shadow)
+    expect(CARD_LOOK).toBe(23);
   });
 });

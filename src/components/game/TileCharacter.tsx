@@ -161,6 +161,18 @@ export interface TileCharacterProps {
    * for the faces in lib/cardArt/scenes CREST_SCENES; a letter with no face is never on a crest.
    */
   crest?: boolean;
+  /**
+   * The letter PERCHES: it stands on a line with only air behind it and under it (the Telephone
+   * Wire's cable). So NO line of its ground shadow is drawn (tileShapes, SHADOW_LINES_PERCH): the
+   * crest's rule taken to its end, approved by the owner with that face (2026-11-29). Only the
+   * shadow goes; the shoes stand on the cable as they stand on any floor.
+   *
+   * A second prop beside `crest`, never one prop that names the ground, because both can be true
+   * of one card: during a face change the game asks the old face and the new one, and a change
+   * between a hill and the wire has both. A perch wins (tileShapes, shadowLines says why).
+   * Whoever draws a word on a face passes it for the faces in lib/cardArt/scenes PERCH_SCENES.
+   */
+  perch?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -852,6 +864,7 @@ export function TileCharacter({
   flat = false,
   armsUp = false,
   crest = false,
+  perch = false,
 }: TileCharacterProps) {
   // A still frame holds the whole character still, not only its finish: a grid of cards would
   // otherwise run each tile's idle loop, hundreds of animations (the Bag's words).
@@ -1242,10 +1255,13 @@ export function TileCharacter({
             </defs>
           )}
           {/* ground shadow: on the floor, whatever the figure does. Ruled lines, as the cards make tone (tileShapes, SHADOW_LINES).
-              On a crest only the lines at or below the feet line: one above it would fall on sky. */}
+              On a crest only the lines at or below the feet line: one above it would fall on sky.
+              On a perch none: under a wire there is only air. The group stays, empty, so the
+              layer is the same drawing less its lines, and the lines come and go inside it when a
+              face change ends. */}
           {showLimbs && (
             <g fill="none" stroke={INK} strokeLinecap="round" opacity={SHADOW_LINE_OPACITY}>
-              {shadowLines(crest).map((l) => (
+              {shadowLines(crest, perch).map((l) => (
                 <path key={l.y} d={`M ${l.x0} ${l.y} H ${l.x1}`} strokeWidth={l.w} />
               ))}
             </g>

@@ -315,9 +315,13 @@ export const CREST_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["spring", "s
  * a perch or a crest, never both (a crest keeps the shadow's lower lines; a perch keeps none), and
  * every perch has a GROUND (a wire hangs in a curve). A test holds both.
  *
- * All three renderers of a card's front must obey it, as they obey the crest: the game
- * (scenes/SceneFrame), the server's pictures (app/_og/wordCard), and the share video
- * (cards/loop/liveFront).
+ * All three renderers of a card's front ask this one list, as they ask the crest's: the game
+ * (scenes/SceneFrame, which asks it of BOTH faces while a face change is in flight, so no shadow
+ * hangs in the air or comes back under a letter still on the wire), the server's pictures
+ * (app/_og/wordCard), and the share video (cards/loop/liveFront). Each tells its letters with the
+ * `perch` prop (the rig's TileCharacter, the server's OgTile), and the lines themselves are
+ * components/game/tileShapes `shadowLines`: a perch wins over a crest. Only the shadow goes; a
+ * perched letter keeps its shoes. tests/crest-shadow.test.tsx holds all three to the list.
  */
 export const PERCH_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["telephonewire"]);
 

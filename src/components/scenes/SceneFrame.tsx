@@ -33,7 +33,7 @@ import { CARD_LOOKS, type CardLook } from "@/lib/cardArt/looks";
 import { collabSealUri } from "@/lib/cardArt/collabSeal";
 import { collabCardLook, type CollabCardLook, type CollabLook } from "@/lib/collabLook";
 import { tileTierOf, useCollabLook } from "../game/collabLooksContext";
-import { CREST_SCENES, DARK_SCENES, PALE_SCENES, RARITY_FACES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
+import { CREST_SCENES, DARK_SCENES, PALE_SCENES, PERCH_SCENES, RARITY_FACES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import { LIGHT_INK, lightLines, type LightInk } from "@/lib/cardArt/light";
 import { CardLit } from "./cardLit";
 import { useLinesBitmap } from "./useLinesBitmap";
@@ -240,6 +240,15 @@ export function SceneFrame({
   // shadows shouldn't go above the arc"). No timer of its own: `was` is the old face, for exactly
   // as long as it is drawn, in the picker's slide and in the plain fade alike.
   const crest = CREST_SCENES.has(scene) || (was !== null && CREST_SCENES.has(was));
+  // A letter that perches has no shadow at all (PERCH_SCENES: the Telephone Wire's cable, with
+  // only air behind the shoes and under them). The same rule for a change, for the same reason:
+  // while EITHER face that is drawn is a perch, no letter has a shadow, and it comes back only
+  // when the change has ended. Asked of the new face alone, a change away from the wire would
+  // hang a whole shadow in the air under each letter until the new face had slid over it; asked
+  // of the old face alone, a change to the wire would keep one under a letter already on the
+  // cable. A perch wins over a crest (a change between a hill and the wire has both): the rig
+  // draws the least shadow (tileShapes, shadowLines).
+  const perch = PERCH_SCENES.has(scene) || (was !== null && PERCH_SCENES.has(was));
 
   // Nothing moves where it can't be seen: while the card is off screen its tiles and their finishes
   // hold still (globals.css, .scene-offscreen), which keeps a long page cheap.
@@ -297,8 +306,10 @@ export function SceneFrame({
 
   // The characters hold hands (each overlaps the last, as in TileWord), sized in percent of the
   // row, each with its own small lean (leanFor: the same in the app, a still card, and a share).
-  // Where the scene's ground is curved, each stands on the curve (layout.ts, wordFootings), and
-  // where that curve is a crest with sky behind it, its shadow stops at the crest (CREST_SCENES).
+  // Where the scene's ground is curved, each stands on the curve (layout.ts, wordFootings): lowered
+  // on a hill, and LIFTED above the feet line in a hollow (a bridge's deck, a boat's, a wire), where
+  // a footing's drop is negative. Where the curve is a crest with sky behind it, a letter's shadow
+  // stops at the crest (CREST_SCENES); where it is a perch, the letter has none (PERCH_SCENES).
   const tiles = (
     <div ref={wordRow} className={`flex items-end ${moment ? "rf-moment" : ""}`} onPointerEnter={play} {...gaze}>
       {[...word].map((ch, i, all) => {
@@ -330,6 +341,7 @@ export function SceneFrame({
               index={i}
               still={!animated}
               crest={crest}
+              perch={perch}
             />
           </div>
         );

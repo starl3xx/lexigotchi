@@ -182,8 +182,20 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     be updated"). A link's picture lies on the dark one (pewter, quieter than the old navy); a
  *     saved picture on the one the player chose (`ground`), and its corner mark is the lockup's
  *     drawing for that ground. The NFT's square picture keeps the navy table, unchanged.
+ * 23: seven more card faces, and one new rule for a letter's shadow (the owner, 2026-11-29, each
+ *     face locked on its own: the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen
+ *     Garden, Synthwave, the Gondola). Raised ONCE for all of it, since it is one deploy. The
+ *     rule: a letter that PERCHES has no ground shadow (lib/cardArt/scenes, PERCH_SCENES: the
+ *     Telephone Wire's cable, with only air under the shoes), in the game, in these pictures,
+ *     and in the video. And on the three faces whose ground is a hollow (the Telephone Wire, the
+ *     Zen Garden's bridge, the Gondola's deck) the outer letters stand ABOVE the feet line and
+ *     lean in. The eleven faces that were out, the letters, the ribbon, and the back are as they
+ *     were: no picture that could be drawn before is drawn differently. The number moves for the
+ *     seven: until now an address that named one of their ids drew the stock card (a face the
+ *     game does not know reads as the stock card), and a picture is kept for a week at the edge,
+ *     so without a new number such a kept copy could stand in for the new face.
  */
-export const CARD_LOOK = 22;
+export const CARD_LOOK = 23;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {
