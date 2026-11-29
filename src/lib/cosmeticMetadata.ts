@@ -3,7 +3,37 @@
  * Pure builder: the route reads `shop_items` and (when listed) `Shop.item(id)` and hands them in.
  */
 import type { ItemMeta } from "./shop/rules";
-import { parseLinkScene } from "./scenes";
+import { GIFT_SCENES, parseLinkScene, SCENES, type SceneId } from "./scenes";
+
+/**
+ * First ERC-1155 token id reserved for gift-only cosmetics (`Cosmetics.mintGift`), kept in a
+ * high range disjoint from Shop `itemId`s (1..N) so a gift-only face can never collide with a Shop
+ * listing or be offered for sale.
+ */
+export const GIFT_COSMETIC_ID_START = 1001;
+
+/**
+ * Canonical registry of gift-only ERC-1155 cosmetics derived from `GIFT_SCENES`. Holding balance >= 1
+ * of token id `1001 + index` unlocks that gift face in both `facesOf` and `useShopScenes`.
+ */
+export const GIFT_COSMETICS: ReadonlyMap<number, ItemMeta & { scene: SceneId }> = new Map(
+  GIFT_SCENES.map((scene, i) => {
+    const entry = SCENES.find((s) => s.id === scene);
+    return [
+      GIFT_COSMETIC_ID_START + i,
+      { name: entry?.name ?? scene, kind: "scene" as const, art: scene, scene },
+    ];
+  }),
+);
+
+/** Gift-only card faces unlocked by ERC-1155 balances in `owned` (`tokenId -> balance`). */
+export function giftedCosmeticScenes(owned: ReadonlyMap<number, number>): Set<SceneId> {
+  const out = new Set<SceneId>();
+  for (const [id, gift] of GIFT_COSMETICS) {
+    if ((owned.get(id) ?? 0) > 0) out.add(gift.scene);
+  }
+  return out;
+}
 
 export interface CosmeticMetadata {
   name: string;
@@ -48,7 +78,12 @@ export function cosmeticMetadata(
 ): CosmeticMetadata {
   const category = meta.kind === "scene" ? "Card face" : meta.kind === "case" ? "Case" : "Accessory";
   const maxSupply = supply?.maxSupply ?? 0;
-  const edition = maxSupply > 0 ? `Limited edition of ${maxSupply.toLocaleString("en-US")}` : "Open edition";
+  const edition =
+    supply === null
+      ? "Gift edition"
+      : maxSupply > 0
+        ? `Limited edition of ${maxSupply.toLocaleString("en-US")}`
+        : "Open edition";
 
   const description =
     meta.kind === "scene"

@@ -12,6 +12,7 @@ import { cosmeticsAddress, shopAddress } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { itemMetadata, wardrobeOf, type OwnedItem } from "@/lib/db/shop";
+import { GIFT_COSMETICS } from "@/lib/cosmeticMetadata";
 import { MAX_ITEMS_READ } from "./registry";
 import type { ItemMeta } from "./rules";
 
@@ -86,5 +87,6 @@ export async function readWardrobe(
   const idSet = new Set<number>();
   for (let i = 1; i <= n; i++) idSet.add(i);
   for (const id of resolvedMeta.keys()) if (id > 0) idSet.add(id);
+  for (const id of GIFT_COSMETICS.keys()) idSet.add(id);
   return readCosmeticsBalances(cosmetics, [...idSet], wallets);
 }

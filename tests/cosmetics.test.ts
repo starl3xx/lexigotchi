@@ -3,7 +3,7 @@
  * ERC-7572 collection metadata (`/api/collection/cosmetics`), and ABI surface.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cosmeticMetadata, parseCosmeticId } from "@/lib/cosmeticMetadata";
+import { cosmeticMetadata, GIFT_COSMETIC_ID_START, giftedCosmeticScenes, parseCosmeticId } from "@/lib/cosmeticMetadata";
 import { cosmeticsAbi } from "@/lib/onchain/abis";
 import type { ItemMeta } from "@/lib/shop/rules";
 
@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   cosmetics: "0x00000000000000000000000000000000000000cc" as `0x${string}` | null,
   itemCount: 3,
   items: new Map<number, { maxSupply: number }>([[1, { maxSupply: 25 }], [2, { maxSupply: 0 }]]),
+  totalSupplies: new Map<number, bigint>(),
   balances: new Map<string, bigint>(),
   rpcDown: false,
   dbDown: false,
@@ -46,6 +47,10 @@ vi.mock("@/lib/onchain/reads", async (orig) => ({
         const id = Number(args?.[0]);
         return state.items.get(id) ?? { maxSupply: 0 };
       }
+      if (functionName === "totalSupply") {
+        const id = Number(args?.[0]);
+        return state.totalSupplies.get(id) ?? 0n;
+      }
       if (functionName === "balanceOfBatch") {
         const [accounts, ids] = args as [readonly string[], readonly bigint[]];
         return accounts.map((a, i) => state.balances.get(`${a.toLowerCase()}:${Number(ids[i])}`) ?? 0n);
@@ -74,6 +79,7 @@ beforeEach(() => {
   state.cosmetics = "0x00000000000000000000000000000000000000cc";
   state.itemCount = 3;
   state.items = new Map([[1, { maxSupply: 25 }], [2, { maxSupply: 0 }]]);
+  state.totalSupplies = new Map();
   state.balances = new Map();
   state.rpcDown = false;
   state.dbDown = false;
@@ -180,6 +186,36 @@ describe("readWardrobe (live ERC-1155 balanceOfBatch)", () => {
     const { readWardrobe } = await import("@/lib/shop/onchainWardrobe");
     state.rpcDown = true;
     await expect(readWardrobe(["0x0000000000000000000000000000000000000001"])).rejects.toThrow("rpc down");
+  });
+
+  it("queries gift-only ERC-1155 ids (1001+), unlocks the gift face, and hides unminted gift metadata until minted", async () => {
+    const { readWardrobe } = await import("@/lib/shop/onchainWardrobe");
+    const { GET } = await import("@/app/api/cosmetic/[id]/route");
+    const w1 = "0x0000000000000000000000000000000000000001";
+    const giftId = GIFT_COSMETIC_ID_START;
+
+    // Before mintGift runs, /api/cosmetic/1001 returns 404 so unminted gifts stay hidden.
+    const hidden = await GET(new Request(`http://localhost/api/cosmetic/${hex(giftId)}`), {
+      params: Promise.resolve({ id: hex(giftId) }),
+    });
+    expect(hidden.status).toBe(404);
+
+    // Once minted via Cosmetics.mintGift, /api/cosmetic/1001 serves Gift edition metadata and
+    // readWardrobe / giftedCosmeticScenes unlock the face from the wallet balance.
+    state.totalSupplies.set(giftId, 50n);
+    state.balances.set(`${w1}:${giftId}`, 1n);
+
+    const live = await GET(new Request(`http://localhost/api/cosmetic/${hex(giftId)}`), {
+      params: Promise.resolve({ id: hex(giftId) }),
+    });
+    expect(live.status).toBe(200);
+    const body = await live.json();
+    expect(trait(body, "Edition")).toBe("Gift edition");
+
+    const owned = await readWardrobe([w1]);
+    const ownedMap = new Map(owned.map((o) => [o.itemId, o.count]));
+    expect(ownedMap.get(giftId)).toBe(1);
+    expect(giftedCosmeticScenes(ownedMap).has("holidays2026")).toBe(true);
   });
 });
 
