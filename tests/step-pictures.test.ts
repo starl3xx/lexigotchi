@@ -45,16 +45,20 @@ describe("the step pictures", () => {
     }
   });
 
-  it("“They get hungry.” is a hungry letter and the letter fed, with nothing between them", () => {
+  it("“They nod off.” uses an interactive sleeping/awake letter with no icons between them", () => {
     const a = landing.indexOf('title="They nod off."');
     const care = landing.slice(a, landing.indexOf("</Feature>", a));
-    const visual = care.slice(care.indexOf("visual={"), care.indexOf("\n          >"));
-    expect(states(visual)).toEqual(["hungry", "celebrate"]);
-    expect(others(visual)).toEqual([]);
+    expect(care).toContain("visual={<WakeDemo />}");
+    const demo = read("src/components/landing/WakeDemo.tsx");
+    expect(demo).toContain('<TileCharacter char="y"');
+    expect(demo).toContain('"celebrate"');
+    expect(demo).toContain('"hungry"');
+    expect(others(demo)).toEqual([]);
   });
 
   it("shows no letter at its snack in these pictures", () => {
     expect(intro).not.toMatch(/state="eating"/);
     expect(landing).not.toMatch(/state="eating"/);
+    expect(read("src/components/landing/WakeDemo.tsx")).not.toMatch(/state="eating"/);
   });
 });
