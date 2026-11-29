@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+/**
+ * The console's card for the bot's $WORD posts (components/admin/tabs/TelegramWordAlerts): what
+ * it shows, that it saves only checked and changed settings, and that it says so when the
+ * migration is owed. The route (/api/admin/telegram/word) is faked at the console's API hook.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { TelegramWordState } from "@/app/api/admin/telegram/word/route";
+
+const api = vi.hoisted(() => ({
+  data: null as unknown,
+  sent: [] as unknown[],
+  reloads: 0,
+  answer: { ok: true } as { ok: boolean; error?: string },
+}));
+vi.mock("@/components/admin/useAdminApi", () => ({
+  useAdminApi: () => ({
+    data: api.data,
+    error: null,
+    refusal: null,
+    send: async (_to: string, body: unknown) => {
+      api.sent.push(body);
+      return api.answer;
+    },
+    reload: () => {
+      api.reloads++;
+    },
+  }),
+}));
+
+const DEFAULTS = { moves: true, movePct: 10, holdMinutes: 10, perDay: 3 };
+const ready = (over: Partial<TelegramWordState> = {}): TelegramWordState => ({
+  ok: true,
+  ready: true,
+  settings: DEFAULTS,
+  saved: null,
+  watch: { at: "2026-11-29T21:00:00.000Z", change: 0.042, postsToday: 1 },
+  ...over,
+});
+
+beforeEach(() => {
+  api.sent = [];
+  api.reloads = 0;
+  api.answer = { ok: true };
+});
+afterEach(cleanup);
+
+async function show(data: TelegramWordState) {
+  api.data = data;
+  const { TelegramWordAlerts } = await import("@/components/admin/tabs/TelegramWordAlerts");
+  render(<TelegramWordAlerts />);
+}
+
+describe("the $WORD posts card", () => {
+  it("shows what the bot watches and the settings it follows", async () => {
+    await show(ready());
+    expect(screen.getByText("+4.2%")).toBeTruthy();
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    expect((screen.getByLabelText(/Move \(percent\)/) as HTMLInputElement).value).toBe("10");
+    expect(screen.getByText("Nobody has saved these yet: they are the defaults.")).toBeTruthy();
+  });
+
+  it("saves only a change, and only once it checks out", async () => {
+    await show(ready());
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true); // nothing changed
+    fireEvent.change(screen.getByLabelText(/Move \(percent\)/), { target: { value: "2" } });
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText("The move must be a whole number from 3 to 50.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Move \(percent\)/), { target: { value: "15" } });
+    expect(save.disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    expect(api.sent).toEqual([{ settings: { ...DEFAULTS, movePct: 15 } }]);
+    expect(api.reloads).toBe(1);
+    expect(screen.getByText(/Saved\. The bot follows it from its next run/)).toBeTruthy();
+  });
+
+  it("says a refused save in the route's words", async () => {
+    api.answer = { ok: false, error: "The settings couldn’t be saved. Try again." };
+    await show(ready());
+    fireEvent.click(screen.getByRole("button", { name: /Post when \$WORD moves/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    expect(api.sent).toEqual([{ settings: { ...DEFAULTS, moves: false } }]);
+    expect(screen.getByText("Not saved: The settings couldn’t be saved. Try again.")).toBeTruthy();
+  });
+
+  it("says the migration is owed, and offers no form, before 0026 runs", async () => {
+    await show(ready({ ready: "no_table", watch: null }));
+    expect(screen.getByText(/Migration 0026 \(app_values\) hasn’t run/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("says when $WORD couldn't be read, never a made-up move", async () => {
+    await show(ready({ watch: { at: "2026-11-29T21:00:00.000Z", change: null, postsToday: 0 } }));
+    expect(screen.getByText("couldn’t be read")).toBeTruthy();
+  });
+});
