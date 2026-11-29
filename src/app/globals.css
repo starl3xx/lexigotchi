@@ -232,6 +232,26 @@ body {
 }
 
 /* ---------------------------------------------------------------------------------------------
+   The mailbox's flag (decisions.md #77; components/game/inbox/MailboxGlyph). One drawing turned
+   about its foot (the bottom left of its own box): lying along the box while nothing new waits,
+   standing while something does. It moves only when something arrives: the flag goes up, or,
+   already up, waves once (.ib-arrive, set for a moment by InboxButton). Never a loop; under
+   reduced motion the flag is simply up or down.
+   --------------------------------------------------------------------------------------------- */
+.ib-flag {
+  transform-box: fill-box;
+  transform-origin: 0 100%;
+  transform: rotate(-90deg);
+}
+.ib-flag.is-up {
+  transform: none;
+}
+@keyframes ib-wave {
+  0% { transform: rotate(-28deg); }
+  100% { transform: none; }
+}
+
+/* ---------------------------------------------------------------------------------------------
    The game's own tick box, radio button, and switch (decisions.md #66, part 5;
    components/game/controls.tsx). Ink and paper, and ink is "on", as on the tabs and filters. The
    real <input> lies over the drawing, invisible, so everything that works for the browser's own
@@ -482,6 +502,13 @@ body {
    element's resting transform (a selected tile's lift, the Segmented thumb's position) is never
    touched (Bugbot on #127). The shadow and color changes above still give feedback. */
 @media (prefers-reduced-motion: no-preference) {
+  /* the mailbox's flag goes up when something arrives, or, already up, waves once */
+  .ib-flag {
+    transition: transform 420ms var(--ease-hop);
+  }
+  .ib-arrive .ib-flag.is-up {
+    animation: ib-wave 560ms var(--ease-hop);
+  }
   .press:active:not(:disabled) {
     transform: translate(var(--sh, 3px), var(--sh, 3px));
   }

@@ -256,6 +256,8 @@ export type Sheet =
    *  opened from the word's own sheet, so closing it goes back there. */
   | { kind: "scene"; word: string; fromWord?: boolean }
   | { kind: "earnings" }
+  /** The mailbox on a phone (sheets/InboxSheet; decisions.md #77): on a computer it drops from the bar instead. */
+  | { kind: "inbox" }
   /** A word opened from the Dictionary (sheets/LookupSheet): what the player needs to spell it, or who has it. */
   | { kind: "lookup"; word: string }
   /** One thing in the Shop, opened from its card (sheets/ShopItemSheet): seen large, with what it
