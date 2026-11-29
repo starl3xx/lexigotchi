@@ -1,5 +1,7 @@
 /**
- * A large card shown outside the game watches the mouse (starl3xx, 2026-11-28: "the card on the
+ * A large card shown outside the game watches the mouse: a standing rule (decisions.md #79;
+ * starl3xx, 2026-11-28: "make sure this is saved as a rule moving forward so that it never gets
+ * dropped or lost again"; and before it: "the card on the
  * landing page ... and anywhere else the cards are featured outside the main game in a large format
  * need to have the letter characters' eyes be responsive to the user's mouse"). The collab pitch
  * page did it first, with SceneFrame's `watch`; the landing page's hero and a word's share page did

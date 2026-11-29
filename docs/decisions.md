@@ -4827,6 +4827,31 @@ setter. All small, riding existing suite patterns.
     and, past 40 s, skips one run and starts again on time. And GeckoTerminal's reader keeps its
     last good answer, however old, when a refresh fails: it now counts as the cross-check only
     when under two minutes old, else DexScreener is asked.
+
+79. **A large card outside the game watches the mouse, and this is a standing rule.** (starl3xx,
+    2026-11-28: "the card on the landing page at https://lexigotchi.fun and anywhere else the cards
+    are featured outside the main game in a large format need to have the letter characters' eyes
+    be responsive to the user's mouse", and "make sure this is saved as a rule moving forward so
+    that it never gets dropped or lost again".) He had done it on the collab pitch page; the audit
+    found two more cards that stared ahead.
+    - **Where:** the landing page's hero card and a word's share page (`/s/{word}`) now pass
+      SceneFrame's `watch`; the collab pitch page and a token's live card (`/w/{id}`) already did,
+      and a letter's live page (`/l/{id}`) follows the mouse on its own (`useGaze`).
+    - **What it is:** the collab page's behaviour, measured on the live site before the change: the
+      eyes follow while a mouse is over the letters, and rest when it is elsewhere on the card or
+      off it. Only the eyes: nothing on these cards can be pressed. A phone has no pointer, so
+      nothing changes there. It stops under reduced motion and while the card is off screen, as
+      the game's own does.
+    - **The rule:** any card front drawn on a page outside the game passes `watch` (or `onWord`
+      where its word is a button), unless it is drawn still on purpose (`animated={false}`).
+      `tests/watching-cards.test.ts` reads every visitor page and fails on a card without it, and
+      fails if it finds none of the four it knows, so an empty search can't pass. CLAUDE.md says
+      the same.
+    - **Not covered, each its own choice:** the earnings page (`/e/{token}`) shows its card as a
+      picture, not a live card; the landing page's loose letters (HEYOO, the large W, the step
+      pictures) are not cards; and inside the game, an opened word's card, the celebration, a Shop
+      item's view, and the jackpot winner's card do not follow the mouse (the Today stage does).
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
