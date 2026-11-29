@@ -1227,6 +1227,19 @@ body {
 .sc-flip svg { width: 58%; height: 58%; }
 .sc-flip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #1b1714; }
 .sc-flip:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
+
+/* A token's live card (app/w/[id], app/l/[id]; lib/nftCard; decisions.md #73, part 3): a page that
+   is only the card, which a marketplace shows in a frame of any size and shape. So everything is
+   measured on the frame. A word's card takes 88% of the frame's width, as on its still picture, or
+   as much as the frame's height allows. A letter takes 46% of the frame's shorter side, as on its
+   still, and its paper is drawn three times as wide as that side, so it fills a frame of any shape
+   with the medallion still behind the letter. */
+.live { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; background-position: center; background-repeat: no-repeat; }
+.live-table { background-color: #16293a; background-size: cover; }
+.live-card { width: min(88vw, 156.44vh); }
+.live-paper { background-color: #f4ead2; background-size: min(300vw, 300vh); }
+.live-letter { width: min(46vw, 46vh); }
+.live-note { max-width: 24rem; padding: 0 1.5rem; text-align: center; color: #f4ead2; font-weight: 500; }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { .sc-flip:hover { transform: translate(-1px, -1px) rotate(-18deg); box-shadow: 3px 3px 0 #1b1714; } }
 /* ---- the card's own light (SceneCard; decisions.md #34, #58): the only motion a still scene has ----
    - the lean: the card turns a few degrees toward the pointer (.sc-lean's transform, written by

@@ -162,8 +162,29 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   for a letter, 3000×3000). The owner chose 2048 for words: a cold 3000 card took 34 to 37 seconds on
   Vercel, and a marketplace's first fetch may not wait.
   A word's traits are only ones that change with an event a marketplace sees (#73: never sleep,
-  earning, or the jackpot's draw). Still to build: the live HTML card as `animation_url`. Never set
-  a URI at a route that doesn't answer yet (a 404 is cached).
+  earning, or the jackpot's draw). Never set a URI at a route that doesn't answer yet (a 404 is
+  cached).
+  **A token's live card** (#73, part 3; `lib/nftCard`): each token's metadata names a page as
+  `animation_url`, `/w/{tokenId}` for a word and `/l/{id}` for a letter, which a marketplace shows
+  in a frame. It is the game's own card and letter (`components/live/`): the front is `SceneFrame`,
+  the turn and the light are `cards/CardTurn` (the game's `SceneCard` is `CardTurn` with the
+  game's back; **change the turn there, once**), and the back is the server's picture
+  (`/s/<word>/back`), because the game's back needs a player. **A word's NFT wears Stock (light)**
+  (`NFT_SCENE`), in the still and on the live card: a face is its holder's, never the word's, and
+  a picture's address with no `scene` means the Stage, so the face is always named. **One reader**
+  (`lib/onchain/wordFacts` `readWord`) serves the metadata route and the page, so they cannot
+  disagree; the page is dynamic and kept nowhere, and a failed read shows no card. **A marketplace's
+  frame is sandboxed: a page there has no origin, no storage, and no cookies.** So nothing a live
+  page runs may touch `localStorage`, `sessionStorage`, or a cookie, or import the game's state
+  (`tests/live-card.test.tsx` scans for both), and the fonts answer `Origin: null` with leave for
+  `null` alone (next.config.mjs `headers`; never `*`). **Prove a change to a live page in a real
+  sandboxed frame:** `npx tsx scripts/live-card-check.mts <site> <a held word's token id>` loads
+  both pages in an `<iframe sandbox="allow-scripts">` on another origin, in Chromium, WebKit, and
+  Firefox, at four frame shapes, and checks from INSIDE the frame (the card turns, the back's
+  picture and the fonts load, nothing throws). The server paints the card even when the scripts
+  fail, so a picture of it proves nothing. Run it against `next start`, and against production
+  after a merge (Vercel serves the font rule, not `next start`). The layout is the still's, measured on the frame
+  (globals.css, `.live-*`): a card at 88% of the frame's width, a letter at 46% of its shorter side.
   **The collection art** (#73, part 2; the owner chose each from a page of options):
   `lib/cardArt/collectionArt` (pure) says what each picture is, and `npm run brand:art` makes the
   four files in `public/brand/collection/`: each collection's picture is a mark the game has (A for

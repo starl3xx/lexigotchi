@@ -4500,6 +4500,47 @@ setter. All small, riding existing suite patterns.
         `tests/collection-art.test.tsx` holds each number to what its picture is drawn from. No
         marketplace had read any of it: the URIs are first set at the 2026-12-01 deploy.
       - **Still to build:** the live HTML card (`animation_url`).
+    - **Part 3, the live card** (starl3xx, 2026-11-28: "great; get started on the live HTML
+      card... take a look at this before you do (for the updated stock faces)", with his page of
+      every card face). Built as he chose in part 1, "Live HTML card": a page that runs the
+      game's own card.
+      - **A word's is `/w/{tokenId}`, a letter's `/l/{id}`,** and each token's metadata names its
+        page as `animation_url`. A word's page is its card on the engraved table, laid out as its
+        still picture is: the letters breathe, blink, and look at the pointer, the card catches
+        the light and leans, and its corner button turns it over. A letter's page is its
+        character, alive, on the paper its still stands on. Nothing is drawn a second time: the
+        front is the game's (`SceneFrame`), the letter is the rig, and the turn and the light are
+        the card's own, moved out of the game's card into `cards/CardTurn` so that a card outside
+        the game turns with the same code (the game's `SceneCard` hands it the game's back).
+      - **The back is the server's picture of the back** (`/s/<word>/back`), as on the collab pitch
+        page: the game's own back tells a player's story from the player's wallet, and a
+        marketplace's frame has no player. So the back says what the back picture says about the
+        word, and nothing about hunger, earnings, or staking, as the still pictures never do.
+      - **Stock (light), on the live card and on the still.** A face is its holder's choice and
+        belongs to their profile, never to the word (#41), and a choice changes with no event a
+        marketplace sees; so a marketplace shows the face every word starts on and every account
+        has. The still had drawn the Stage since part 1, and only by accident: a picture's
+        address with no `scene` means the Stage, for the sake of old share links. Its address now
+        names `scene=stock`, and the word's link (`external_url`) does too. My reading of his
+        pointer to the stock faces, and his to change: he saw the Stage version in part 2's page.
+      - **The chain decides, read once.** The metadata's own reader (`lib/onchain/wordFacts`) is
+        the page's reader, so the JSON and the card cannot disagree. The page is read on every
+        request and kept nowhere; a failed read shows no card and says to try again; a word
+        nobody holds is a 404. The 52 letter pages read nothing and are made at build.
+      - **In a sandboxed frame.** OpenSea's page on media says an `animation_url` may be an HTML
+        page, that "scripts and relative paths within that page are supported, but browser
+        extensions are not", and nothing about the frame. So the pages were proven in the strict
+        case, an `<iframe sandbox="allow-scripts">` on another origin, in Chromium, WebKit, and
+        Firefox, by checks made INSIDE the frame (a click turns the card; the back's picture
+        loads; the fonts load; nothing throws). A page there has no origin, no storage, and no
+        cookies. One thing failed: a font may not be loaded from another origin without leave,
+        so Chromium and Firefox drew the card in fallback type. The fonts now answer
+        `Origin: null` with leave for `null` alone (next.config.mjs): an ordinary site still
+        cannot use the files from its own pages. Opening them to every origin was not needed and
+        was not done.
+      - **Not checked, because it cannot be from here:** OpenSea's own frame, and whether Base
+        Sepolia's explorer or a wallet shows the page at all. Looked at after the deploy
+        (`docs/next-redeploy.md`).
 
 74. **The share picture audit's six choices.** (starl3xx, 2026-11-28, of the audit page's
     section 4: "1A 2A 3B 4A 5A 6A". Built in parts; #71 is the audit's two fixes.)
