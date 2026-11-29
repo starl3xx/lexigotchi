@@ -1,11 +1,15 @@
 "use client";
 /** The "Do something" tile grid — shared by Home and the More page so the two can't drift. */
-import { Backpack, BookOpen, Coins, Planet, Ranking, Sparkle, Storefront, TextAa, Trophy } from "./ui/icons";
+import type { ComponentType } from "react";
+import { Backpack, BookOpen, Coins, Ranking, Sparkle, Storefront, TextAa, Trophy } from "./ui/icons";
+import { LhawMark } from "../brand/LhawMark";
 import { useGame, type View } from "./state";
 import { WORD_COUNT } from "@/lib/dictionary";
 import { useSets } from "./useSets";
 
-const TILES: { Icon: typeof Sparkle; label: string; sub: string; to: View }[] = [
+type GridIcon = ComponentType<{ size?: number; weight?: "bold"; className?: string }>;
+
+const TILES: { Icon: GridIcon; label: string; sub: string; to: View }[] = [
   { Icon: Sparkle, label: "Mint letters", sub: "packs & daily", to: "mint" },
   { Icon: TextAa, label: "Spell a word", sub: "claim it forever", to: "claim" },
   { Icon: BookOpen, label: "Dictionary", sub: `${WORD_COUNT.toLocaleString("en-US")} words`, to: "dictionary" },
@@ -18,7 +22,7 @@ const TILES: { Icon: typeof Sparkle; label: string; sub: string; to: View }[] = 
 const MORE_TILES: typeof TILES = [
   { Icon: Trophy, label: "Jackpot", sub: "daily word & bounty", to: "jackpot" },
   { Icon: Coins, label: "$WORD", sub: "price, supply, burns", to: "word" },
-  { Icon: Planet, label: "Let’s Have A Word!", sub: "the $WORD word hunt", to: "lhaw" },
+  { Icon: LhawMark, label: "Let’s Have A Word!", sub: "the $WORD word hunt", to: "lhaw" },
 ];
 
 export function QuickGrid({ extended = false }: { extended?: boolean }) {

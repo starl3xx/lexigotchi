@@ -24,6 +24,7 @@ import { markOnboardedServer, postFarcasterWalletsSync } from "./campaignClient"
 import { forgetVerifiedWallets } from "./useVerifiedWallet";
 import { SHEET_EXIT_MS, SheetClosing, Toaster, TweenNumber } from "./primitives";
 import { Lockup } from "../brand/Lockup";
+import { LhawMark } from "../brand/LhawMark";
 import { ScreenErrorBoundary, ChainGate } from "./ChainGate";
 import { WebSignInHost } from "./WebSignInHost";
 import { ChainGameProvider } from "./ChainGameProvider";
@@ -68,7 +69,7 @@ import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
 import {
-  Backpack, BookBookmark, BookOpen, Coins, DotsThree, Fire, House, IconContext, Planet, Question, Ranking,
+  Backpack, BookBookmark, BookOpen, Coins, DotsThree, Fire, House, IconContext, Question, Ranking,
   SkipForward, Smiley, Sparkle, TextAa, Trophy, XLogo,
   Storefront, ShoppingBag,
 } from "./ui/icons";
@@ -645,7 +646,9 @@ const VIEW_TITLE: Record<View, string> = {
   more: "More",
 };
 
-const RAIL: { heading: string; items: { view: View; label: string; Icon: typeof House }[] }[] = [
+type RailIcon = React.ComponentType<{ size?: number; weight?: "regular" | "fill" | "bold"; className?: string }>;
+
+const RAIL: { heading: string; items: { view: View; label: string; Icon: RailIcon }[] }[] = [
   {
     heading: "Play",
     items: [
@@ -673,7 +676,7 @@ const RAIL: { heading: string; items: { view: View; label: string; Icon: typeof 
     heading: "$WORD universe",
     items: [
       { view: "word", label: "$WORD", Icon: Coins },
-      { view: "lhaw", label: "Let’s Have A Word!", Icon: Planet },
+      { view: "lhaw", label: "Let’s Have A Word!", Icon: LhawMark },
     ],
   },
 ];
@@ -681,7 +684,7 @@ const RAIL: { heading: string; items: { view: View; label: string; Icon: typeof 
 function SideRail({ still }: { still: boolean }) {
   const { state, nav, openSheet } = useGame();
   const openUrl = useOpenUrl();
-  const item = (view: View, label: string, Icon: typeof House) => {
+  const item = (view: View, label: string, Icon: RailIcon) => {
     const active = state.view === view;
     return (
       <button

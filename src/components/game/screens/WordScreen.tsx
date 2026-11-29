@@ -9,7 +9,8 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { Button, Card, SectionTitle } from "../primitives";
-import { ArrowRight, Copy, Fire, Planet } from "../ui/icons";
+import { ArrowRight, Copy, Fire } from "../ui/icons";
+import { LhawMark } from "../../brand/LhawMark";
 import { fmtWord, useGame } from "../state";
 import { BUY_URL, useBuyWord } from "../useBuyWord";
 import { SwapCard } from "../SwapCard";
@@ -236,7 +237,7 @@ export function WordScreen() {
           Its burn count includes what its older contract sent to the dead address.
         </p>
         <Button variant="ghost" size="sm" className="mt-3" onClick={() => g.nav("lhaw")}>
-          <Planet weight="bold" /> The live round <ArrowRight weight="bold" />
+          <LhawMark size={18} /> The live round <ArrowRight weight="bold" />
         </Button>
       </Card>
 

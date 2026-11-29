@@ -38,11 +38,11 @@ import { TierMark } from "@/components/game/TierMark";
 import { WordStripLive } from "@/components/WordStrip";
 import {
   ArrowRight,
-  Planet,
   SealCheck,
   Wallet,
   XLogo,
 } from "@/components/game/ui/icons";
+import { LhawMark } from "@/components/brand/LhawMark";
 import { LandingHeroCard, type HeroPreset } from "./LandingHeroCard";
 import { LandingCardPlayground } from "./LandingCardPlayground";
 import { WakeDemo } from "./WakeDemo";
@@ -538,8 +538,8 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       {/* The $WORD universe: the same dictionary as Let's Have A Word! */}
       <section className="border-b-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-5 py-12 sm:flex-row sm:items-center sm:px-8">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-[3px] border-ink bg-tileFace">
-            <Planet weight="fill" size={24} aria-hidden />
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
+            <LhawMark size={48} rounded={false} className="h-full w-full" />
           </span>
           <p className="text-lg leading-relaxed">
             <strong className="font-display font-medium">Same dictionary as <A href={LINKS.lhaw}>Let’s Have A Word!</A></strong>{" "}
