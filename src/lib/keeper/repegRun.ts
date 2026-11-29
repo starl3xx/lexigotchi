@@ -1,5 +1,5 @@
 /**
- * One run of the price keeper (decisions.md #77): every five minutes from `/api/cron/repeg`, and by
+ * One run of the price keeper (decisions.md #78): every five minutes from `/api/cron/repeg`, and by
  * hand from the keeper CLI (`createKeeper`'s `repeg` job). The rules are lib/keeper/repeg.ts (pure);
  * this file reads the chain, applies them, and sends.
  *

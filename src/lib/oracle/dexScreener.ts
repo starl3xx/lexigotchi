@@ -1,5 +1,5 @@
 /**
- * DexScreener's $WORD price: the price keeper's SECOND cross-check (decisions.md #77), asked only
+ * DexScreener's $WORD price: the price keeper's SECOND cross-check (decisions.md #78), asked only
  * when GeckoTerminal can't answer (its free tier answers 429 to a busy address, and Vercel's
  * addresses are shared). Let's Have A Word's oracle reads DexScreener first for the same token.
  * Server-side; never cached here (the keeper asks once a run).

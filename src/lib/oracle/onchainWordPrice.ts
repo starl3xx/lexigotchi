@@ -1,5 +1,5 @@
 /**
- * The $WORD price read straight from Base MAINNET (decisions.md #77): the WORD/WETH pool's own
+ * The $WORD price read straight from Base MAINNET (decisions.md #78): the WORD/WETH pool's own
  * price (Uniswap v4, through its StateView lens) times Chainlink's ETH/USD. Real time, with no
  * third party between the pool and the price keeper.
  *

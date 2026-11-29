@@ -1,6 +1,6 @@
 /**
  * The price keeper, end to end, against the DEPLOYED Base Sepolia contracts on a local fork
- * (decisions.md #77). Unit tests can't show the contracts' cooldown, the nonce, or what a move
+ * (decisions.md #78). Unit tests can't show the contracts' cooldown, the nonce, or what a move
  * costs: this does.
  *
  *   anvil --fork-url https://sepolia.base.org --port 8612

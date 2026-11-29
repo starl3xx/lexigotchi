@@ -1,5 +1,5 @@
 /**
- * The one price the price keeper may move money on (decisions.md #77): the pool's own price times
+ * The one price the price keeper may move money on (decisions.md #78): the pool's own price times
  * Chainlink's ETH (lib/oracle/onchainWordPrice), CHECKED against a second source: GeckoTerminal
  * (lib/oracle/wordPrice), or DexScreener (lib/oracle/dexScreener) when GeckoTerminal can't answer.
  *

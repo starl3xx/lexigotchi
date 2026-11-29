@@ -3,7 +3,7 @@ import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { runRepeg } from "@/lib/keeper/repegRun";
 
 /**
- * GET /api/cron/repeg — the price keeper, every five minutes (vercel.json; decisions.md #77).
+ * GET /api/cron/repeg — the price keeper, every five minutes (vercel.json; decisions.md #78).
  *
  * Moves each onchain price (a pack, a roll, the claim fee, a snack, an ascension) toward its USD
  * target as $WORD moves: lib/keeper/repegRun.ts does the run, lib/keeper/repeg.ts holds the rules.

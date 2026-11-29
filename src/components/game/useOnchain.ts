@@ -20,7 +20,7 @@ import { NETWORK } from "@/lib/onchain/network";
 
 /**
  * Params are global and only move on a repeg, which can now come every five minutes (decisions.md
- * #77): re-read them each minute, so what a price says follows the chain within a minute.
+ * #78): re-read them each minute, so what a price says follows the chain within a minute.
  */
 const PARAMS_STALE_MS = 60_000;
 /** Player state changes with every action; keep it tight so buttons don't lie. */

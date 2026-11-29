@@ -1,7 +1,7 @@
 /**
  * The price keeper's plan: which onchain prices to move, and to what, so each stays near its USD
  * target as the $WORD price moves (decisions.md "Launch decisions" #7, `RepegKeeper` on chain).
- * Since decisions.md #77 it runs every five minutes (`/api/cron/repeg`, the contracts' own
+ * Since decisions.md #78 it runs every five minutes (`/api/cron/repeg`, the contracts' own
  * `REPEG_COOLDOWN`), so prices follow $WORD within about 1% and five minutes.
  *
  * Pure: it takes the live price and the contracts' current prices and returns the calls to make,

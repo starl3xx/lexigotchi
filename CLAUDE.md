@@ -52,7 +52,7 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   `ANSWER_CHAIN_SEED` from it). The rehearsal schedule FILE no longer matches the Sepolia chain, and
   the keeper refuses it.
   **`repeg` is the price keeper, and it runs EVERY FIVE MINUTES on its own cron** (`/api/cron/repeg`,
-  `src/lib/keeper/repegRun.ts` the run, `src/lib/keeper/repeg.ts` the rules; decisions.md #77; its
+  `src/lib/keeper/repegRun.ts` the run, `src/lib/keeper/repeg.ts` the rules; decisions.md #78; its
   own key `PRICE_KEEPER_PRIVATE_KEY`, Production only, never the keeper's: two runners would race
   one nonce, so it is NOT in the keeper's default jobs). Five minutes is the contracts' own floor
   (`REPEG_COOLDOWN`). It moves each onchain price toward its USD target when it drifts more than

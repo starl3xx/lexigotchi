@@ -24,7 +24,7 @@ const ALLOWED = new Set([
   // can't route through the wallet chokepoint. Each of its writes passes `dataSuffix:
   // BUILDER_DATA_SUFFIX` instead; the test below holds it to that.
   "src/lib/keeper/jobs.ts",
-  // The price keeper's run (decisions.md #77), from its own server key, for the same reason.
+  // The price keeper's run (decisions.md #78), from its own server key, for the same reason.
   "src/lib/keeper/repegRun.ts",
   // The roll relayer (decisions.md #14) sends Rolls.reveal from its own server key, for the same
   // reason; the test below holds its writes to the builder suffix too.

@@ -397,7 +397,7 @@ in the simulation.
 
 ## 14. Pricing
 
-- **USD-pegged, auto-repegged every five minutes** (decisions.md #77). Prices are USD targets; an
+- **USD-pegged, auto-repegged every five minutes** (decisions.md #78). Prices are USD targets; an
   automated **`priceKeeper`** hot key re-sets the on-chain $WORD amounts as $WORD moves
   (`/api/cron/repeg`, every five minutes: the contracts' own cooldown, so as close to real time as
   they allow). It moves a price once it is more than 1% off, at most 20% a move (`maxMoveBps`) and

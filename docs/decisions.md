@@ -113,7 +113,7 @@ showed; only the *decisions* changed.
    hardcoded 5-minute cooldown (`RepegKeeper`); the "~±25%/day" of the original ruling is keeper
    *policy* — the daily cadence is enforced off-chain, not by the contract. Reuses LHAW's
    off-chain $WORD price fetch (same token) but not its one-value-to-one-setter model.
-   **Since #77 it runs every five minutes, moves past 1%, and caps a day at 25% from the price 24
+   **Since #78 it runs every five minutes, moves past 1%, and caps a day at 25% from the price 24
    hours before.**
 8. **$WORD-only at launch** (`SWAP_ROUTER` blank); ETH-only players use the Buy-$WORD redirect. No
    swap-adapter build.
@@ -4566,7 +4566,7 @@ setter. All small, riding existing suite patterns.
       screenshots are remade. Not seen: a real phone, a share video, the earnings picture, and
       the ascend sheet.
 
-77. **The prices follow $WORD every five minutes: as close to real time as the contracts allow.**
+78. **The prices follow $WORD every five minutes: as close to real time as the contracts allow.**
     (starl3xx, 2026-11-28: "lexigotchi WORD → USD price should be as close to real-time as we can
     get because the entire economy is based on USD price".) What was found: the price keeper ran
     only in the daily keeper pass, moved a price only past 5% drift, read GeckoTerminal alone, and

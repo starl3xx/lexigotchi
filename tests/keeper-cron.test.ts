@@ -40,7 +40,7 @@ describe("jobsFrom", () => {
     const { jobsFrom } = await import("@/lib/keeper/jobs");
     // The bounty is on at launch (decisions.md #11, amended); payout pays what those two opened, right
     // after them (decisions.md #16); achievements stay opt-in.
-    expect(jobsFrom(undefined)).toEqual(["resolve", "fees", "yield", "bounty", "payout", "notify"]); // repeg has its own cron (decisions.md #77)
+    expect(jobsFrom(undefined)).toEqual(["resolve", "fees", "yield", "bounty", "payout", "notify"]); // repeg has its own cron (decisions.md #78)
     expect(jobsFrom("notify, payout, bounty,resolve")).toEqual(["resolve", "bounty", "payout", "notify"]);
     expect(() => jobsFrom("resolve,payday")).toThrow(/payday/);
   });

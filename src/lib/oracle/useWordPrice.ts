@@ -8,7 +8,7 @@
  * numbers side by side could disagree about the peg.
  *
  * Refreshes every minute while mounted, the server's own cache (60 s): the game's economy is priced
- * in USD, and since decisions.md #77 the onchain prices follow $WORD every five minutes, so what a
+ * in USD, and since decisions.md #78 the onchain prices follow $WORD every five minutes, so what a
  * screen says in dollars should not lag them.
  */
 import { useEffect, useState } from "react";

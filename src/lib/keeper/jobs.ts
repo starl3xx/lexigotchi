@@ -885,7 +885,7 @@ export function createKeeper(opts: { dry: boolean }) {
 
   /**
    * The price keeper by hand (`--repeg`, or `repeg` in KEEPER_JOBS): the same run the five-minute
-   * cron makes (`/api/cron/repeg`, lib/keeper/repegRun.ts; decisions.md #77). Not in the scheduled
+   * cron makes (`/api/cron/repeg`, lib/keeper/repegRun.ts; decisions.md #78). Not in the scheduled
    * defaults: the cron owns it, and two runners would race the one price key.
    */
   async function repegPrices() {

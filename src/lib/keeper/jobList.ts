@@ -11,7 +11,7 @@ export type KeeperJob = "resolve" | "fees" | "yield" | "bounty" | "payout" | "ac
 /**
  * The scheduled run's jobs, from KEEPER_JOBS. Default "resolve,fees,yield,bounty,payout,notify".
  * `repeg` is not among them: the price keeper runs every five minutes on its own cron
- * (`/api/cron/repeg`, decisions.md #77), and two runners would race its one key; it stays a job
+ * (`/api/cron/repeg`, decisions.md #78), and two runners would race its one key; it stays a job
  * so the CLI can run it by hand.
  * `fees` routes the day's word-sale fees into the Rewards Pool (SaleFees.flush, decisions.md #18)
  * just before `yield` opens the day's epoch from that pool, then does the Shop's upkeep (decisions.md

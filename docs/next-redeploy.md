@@ -113,7 +113,7 @@ Contracts fingerprint: `fd8e8d7a8e68fc83`
 | Decision 1: the seed file backed up offline | Owner | Open |
 | Decision 2: old sales filtered out (`sinceDeploy()`) | PR | Done (this PR; takes effect with the registry PR) |
 | Decision 3: the pool seed planned (section 4, step 4) | Owner | Planned for the day |
-| The price keeper's own key (decisions.md #77): a new hot key, never the owner's or the keeper's (its cron runs every five minutes); a little Sepolia ETH on it; its key in Vercel `PRICE_KEEPER_PRIVATE_KEY`, Production only. The registry's `roles.priceKeeper` is the owner's address today, so the deploy takes the NEW address as `PRICE_KEEPER` (section 4, step 2) | Owner | Open |
+| The price keeper's own key (decisions.md #78): a new hot key, never the owner's or the keeper's (its cron runs every five minutes); a little Sepolia ETH on it; its key in Vercel `PRICE_KEEPER_PRIVATE_KEY`, Production only. The registry's `roles.priceKeeper` is the owner's address today, so the deploy takes the NEW address as `PRICE_KEEPER` (section 4, step 2) | Owner | Open |
 | NFT metadata, the contracts (#73): names, `contractURI`, Letters' refresh | PR | This PR (tested; audit pass in `contracts/AUDIT.md`) |
 | NFT metadata, the server (#73), part 1: `/api/letter/{id}`, `/api/collection/{words,letters}`, the square pictures (`/s/<word>/card?square=1`, `/l/{id}/card`), the lasting word traits | PR | The PR after #359; once it is live, all three URIs can be set at deploy (check each answers 200 first) |
 | NFT metadata, part 2: the live HTML card (`animation_url`) and the collection art (the owner sees it first) | PR | Planned; neither needs the deploy |
@@ -200,7 +200,7 @@ Shop's address. The sales history was the exception, and decision 2 closes it.
 
 ## 5. After
 
-0. **The price keeper's first runs** (decisions.md #77): within five minutes of the registry PR's
+0. **The price keeper's first runs** (decisions.md #78): within five minutes of the registry PR's
    deploy, `/api/cron/repeg` runs on the new suite. Read its log (`npx vercel logs -e production
    --since <ISO> --until <ISO> --json`, lines starting "repeg:"): expect moves toward the live
    price, then "within the drift threshold". "not its priceKeeper" means `PRICE_KEEPER` at deploy

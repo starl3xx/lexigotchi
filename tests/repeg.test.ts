@@ -21,7 +21,7 @@ describe("planRepeg guards", () => {
     expect(planRepeg(live(PEG, { source: "fallback" }), [pack(1_000_000n)], 2000)).toEqual({ ok: false, reason: "fallback_price" });
   });
 
-  it("never moves money on one source alone: only a price the two sources agree on (decisions.md #77)", () => {
+  it("never moves money on one source alone: only a price the two sources agree on (decisions.md #78)", () => {
     expect(planRepeg(live(PEG, { source: "geckoterminal" }), [pack(1_000_000n)], 2000)).toEqual({ ok: false, reason: "unchecked_price" });
   });
 
@@ -86,7 +86,7 @@ describe("planRepeg moves", () => {
   });
 });
 
-describe("the rolling 24-hour cap (decisions.md #77)", () => {
+describe("the rolling 24-hour cap (decisions.md #78)", () => {
   // A day ago the pack was 1.0M $WORD; $WORD has since fallen to a quarter, so the target is 4.0M.
   const dayAgo = { pack: 1_000_000n * WEI };
 

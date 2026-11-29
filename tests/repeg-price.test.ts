@@ -1,5 +1,5 @@
 /**
- * The price keeper's price and its run (decisions.md #77): the onchain read's arithmetic, the
+ * The price keeper's price and its run (decisions.md #78): the onchain read's arithmetic, the
  * cross-check that must pass before money moves, the day's history behind the rolling cap, and the
  * five-minute cron, which does nothing without its own key.
  */
