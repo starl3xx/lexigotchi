@@ -6,9 +6,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { stringToHex } from "viem";
 import { MAX_FEED_AGE_S, wethPerWord, wordPriceFrom } from "@/lib/oracle/onchainWordPrice";
-import { AGREE_BPS, checkedPrice } from "@/lib/oracle/repegPrice";
+import { AGREE_BPS, CROSS_CHECK_MAX_AGE_MS, checkedPrice, readCrossCheck } from "@/lib/oracle/repegPrice";
 import { parseDexScreener, type CrossCheck } from "@/lib/oracle/dexScreener";
-import { PRICE_IDS, dayRefsFrom } from "@/lib/keeper/repegRun";
+import { COOLDOWN_WAIT_S, PRICE_IDS, REPEG_COOLDOWN_S, cooldownWait, dayRefsFrom } from "@/lib/keeper/repegRun";
 import { DEFAULT_JOBS, KNOWN_JOBS, jobsFrom } from "@/lib/keeper/jobList";
 import vercel from "../vercel.json";
 
@@ -115,5 +115,51 @@ describe("one runner: the five-minute cron", () => {
     const res = await GET(new Request("http://x/api/cron/repeg"));
     expect(res.status).toBe(401);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("a stale GeckoTerminal answer is no cross-check (Bugbot on #368)", () => {
+  const NOW = 1_800_000_000_000;
+  const gecko = (fetchedAt: number | null, source: "geckoterminal" | "fallback" = "geckoterminal") => async () =>
+    ({ priceUsd: 0.0001, reserveUsd: 9_000, source, fetchedAt }) as Awaited<ReturnType<typeof import("@/lib/oracle/wordPrice").fetchWordPrice>>;
+  const dex = vi.fn(async (): Promise<CrossCheck> => ({ priceUsd: 0.00011, reserveUsd: 8_000, source: "dexscreener" }));
+
+  it("uses a fresh GeckoTerminal answer and never asks DexScreener", async () => {
+    dex.mockClear();
+    const c = await readCrossCheck({ gecko: gecko(NOW - 30_000), dex, now: () => NOW });
+    expect(c?.source).toBe("geckoterminal");
+    expect(dex).not.toHaveBeenCalled();
+  });
+
+  it("asks DexScreener when GeckoTerminal's answer is a kept old one", async () => {
+    dex.mockClear();
+    const c = await readCrossCheck({ gecko: gecko(NOW - CROSS_CHECK_MAX_AGE_MS - 1), dex, now: () => NOW });
+    expect(c?.source).toBe("dexscreener");
+    expect(dex).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks DexScreener when GeckoTerminal has only the fallback constant", async () => {
+    dex.mockClear();
+    expect((await readCrossCheck({ gecko: gecko(null, "fallback"), dex, now: () => NOW }))?.source).toBe("dexscreener");
+  });
+});
+
+describe("a cooldown about to end is waited for, so a move every five minutes isn't every ten (Bugbot on #368)", () => {
+  const NOW = 1_800_000_000;
+  it("moves now when the cooldown is over or the contract never moved", () => {
+    expect(cooldownWait(0n, NOW)).toBe(0);
+    expect(cooldownWait(BigInt(NOW - REPEG_COOLDOWN_S), NOW)).toBe(0);
+  });
+  it("waits the seconds left when the last move landed just after the last run began", () => {
+    expect(cooldownWait(BigInt(NOW - REPEG_COOLDOWN_S + 12), NOW)).toBe(12);
+    expect(cooldownWait(BigInt(NOW - REPEG_COOLDOWN_S + COOLDOWN_WAIT_S), NOW)).toBe(COOLDOWN_WAIT_S);
+  });
+  it("skips a contract that moved too recently to wait for", () => {
+    expect(cooldownWait(BigInt(NOW - REPEG_COOLDOWN_S + COOLDOWN_WAIT_S + 1), NOW)).toBeNull();
+    expect(cooldownWait(BigInt(NOW - 5), NOW)).toBeNull();
+  });
+  it("fits a full wait inside the route's time", async () => {
+    const route = await import("@/app/api/cron/repeg/route");
+    expect(route.maxDuration).toBeGreaterThanOrEqual(60 + COOLDOWN_WAIT_S);
   });
 });

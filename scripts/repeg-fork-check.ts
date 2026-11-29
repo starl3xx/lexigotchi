@@ -102,11 +102,35 @@ async function main() {
   console.log(`30% shock, a run every 5 min: pack ${steps.join(", ")} $WORD (day cap ${cap}, target ${Math.round(1 / shock.live.priceUsd)})`);
   if (steps.at(-1) !== cap) throw new Error(`expected the pack to stop at the day cap ${cap}, got ${steps.at(-1)}`);
 
+  // 4. A cooldown about to end is waited for in the same run (Bugbot on #368): a move lands some
+  //    seconds after its run starts, so the next five-minute run starts just before its cooldown
+  //    ends. Move, jump to 12 s before the cooldown ends, and run again at a new price: every
+  //    contract that moved must move again in that run, after waiting, not report cooling_down.
+  await skip(301);
+  const back = await runRepeg({ dry: false, env, price: real, historyFrom });
+  if (back.status !== "ran") throw new Error(`recovery run: ${back.status}`);
+  const movedBack = back.contracts.filter((c) => c.result === "moved").map((c) => c.key);
+  if (movedBack.length === 0) throw new Error("recovery run moved nothing: the wait can't be shown");
+  await skip(300 - 12);
+  // The fork mines only on demand; a live chain makes a block every two seconds, so make them.
+  const ticker = setInterval(() => void anvil.mine({ blocks: 1 }).catch(() => {}), 1_000);
+  const t0 = Date.now();
+  const higher = { ...real, live: { ...real.live, priceUsd: real.live.priceUsd * 1.1 }, onchainUsd: real.onchainUsd * 1.1 };
+  const soon = await runRepeg({ dry: false, env, price: higher, historyFrom });
+  clearInterval(ticker);
+  const waited = (Date.now() - t0) / 1000;
+  if (soon.status !== "ran") throw new Error(`run at the cooldown's end: ${soon.status}`);
+  for (const c of soon.contracts) {
+    if (movedBack.includes(c.key) && c.result !== "moved") throw new Error(`run at the cooldown's end: ${c.key} was ${c.result}, not moved`);
+  }
+  if (waited < 8) throw new Error(`the run took ${waited} s: it can't have waited for the cooldown`);
+  console.log(`run 12 s before the cooldown ends: waited, then moved ${movedBack.join(", ")} (${waited.toFixed(1)} s)`);
+
   const gasPrice = await pub.getGasPrice();
   const most = gas.reduce((m, g) => (g > m ? g : m), 0n);
   const avg = gas.reduce((s, g) => s + g, 0n) / BigInt(gas.length || 1);
   console.log(`gas per move: ${avg} average, ${most} most (${gas.length} sends); fork gas price ${gasPrice} wei`);
-  console.log("ok: repeg on the fork moves, waits out its cooldown, and holds the day cap");
+  console.log("ok: repeg on the fork moves, waits out its cooldown, waits for one about to end, and holds the day cap");
 }
 
 main().catch((e) => {

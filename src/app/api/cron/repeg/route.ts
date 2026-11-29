@@ -14,8 +14,9 @@ import { runRepeg } from "@/lib/keeper/repegRun";
  */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-// Five contracts, each a simulation, a send, and a receipt on a 2-second chain.
-export const maxDuration = 60;
+// Five contracts, each a simulation, a send, and a receipt on a 2-second chain, plus up to
+// COOLDOWN_WAIT_S (lib/keeper/repegRun.ts) waiting for a cooldown that is about to end.
+export const maxDuration = 120;
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;

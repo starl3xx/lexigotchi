@@ -62,7 +62,11 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   Chainlink's ETH/USD, read on Base mainnet by `lib/oracle/onchainWordPrice`, agreeing with
   GeckoTerminal within 5%: GeckoTerminal alone lags ETH between $WORD trades); never below $5K of
   $WORD in the pool (the oracle's `reserveUsd` is the $WORD side, about half the pool: so a ~$10K
-  pool), never a zero price. It skips a contract inside its cooldown and simulates before sending.
+  pool), never a zero price. A cooldown that ends within 40 s is WAITED for in the same run
+  (`cooldownWait`: a move lands seconds after its run starts, so without it each contract moved
+  every other run); one further off is skipped. It simulates before sending. GeckoTerminal counts
+  as the cross-check only when its answer is under two minutes old (its reader keeps a stale one
+  on a 429), else DexScreener is asked.
   A no-op until its key is each contract's `priceKeeper`. `scripts/repeg-fork-check.ts` proves it
   on an Anvil fork (rerun it after touching the run or the rules). The game re-reads the prices
   every minute (`useOnchain`), and the dollar figures' live price every minute (`useWordPrice`). Loads `.env.local` itself (`--env-file-if-exists`); without it the chain

@@ -4709,6 +4709,13 @@ setter. All small, riding existing suite patterns.
     - **Proved on an Anvil fork** (`scripts/repeg-fork-check.ts`): it moves, a second run inside five
       minutes sends nothing, and a 30% fall in $WORD closes 20% a run and stops at the day's 25%.
 
+    **Two fixes after review (Bugbot on #368):** a move lands some seconds after its run starts, so
+    the next run began just before that contract's cooldown ended and every contract moved only
+    every other run (ten minutes, not five). A cooldown that ends within 40 s is now waited for in
+    the same run (`COOLDOWN_WAIT_S`; the route may take 120 s); the wait drifts a few seconds a run
+    and, past 40 s, skips one run and starts again on time. And GeckoTerminal's reader keeps its
+    last good answer, however old, when a refresh fails: it now counts as the cross-check only
+    when under two minutes old, else DexScreener is asked.
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

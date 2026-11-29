@@ -39,11 +39,24 @@ export function checkedPrice(onchain: OnchainWordPrice | null, check: CrossCheck
   };
 }
 
-/** GeckoTerminal first; DexScreener only when GeckoTerminal has no live answer. */
-export async function readCrossCheck(): Promise<CrossCheck | null> {
-  const gecko = await fetchWordPrice();
-  if (gecko.source === "geckoterminal") return { priceUsd: gecko.priceUsd, reserveUsd: gecko.reserveUsd, source: "geckoterminal" };
-  return fetchDexScreener();
+/**
+ * How old GeckoTerminal's answer may be and still count as a cross-check. Its reader keeps the last
+ * good answer however old when a refresh fails (a 429, say), still labelled "geckoterminal": right
+ * for a price on a page, wrong for a check that moves money (Bugbot on #368). Its cache lives a
+ * minute, so two minutes is a fresh answer or one refresh missed.
+ */
+export const CROSS_CHECK_MAX_AGE_MS = 2 * 60_000;
+
+/** GeckoTerminal first, if its answer is fresh; DexScreener when GeckoTerminal has no fresh, live answer. */
+export async function readCrossCheck(
+  deps: { gecko?: typeof fetchWordPrice; dex?: typeof fetchDexScreener; now?: () => number } = {},
+): Promise<CrossCheck | null> {
+  const gecko = await (deps.gecko ?? fetchWordPrice)();
+  const age = gecko.fetchedAt === null ? Infinity : (deps.now ?? Date.now)() - gecko.fetchedAt;
+  if (gecko.source === "geckoterminal" && age <= CROSS_CHECK_MAX_AGE_MS) {
+    return { priceUsd: gecko.priceUsd, reserveUsd: gecko.reserveUsd, source: "geckoterminal" };
+  }
+  return (deps.dex ?? fetchDexScreener)();
 }
 
 /** Read the pool, the feed, and a cross-check now, and check them. */

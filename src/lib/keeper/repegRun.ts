@@ -25,6 +25,22 @@ import { planRepeg, type DayRefs, type PriceMove, type PricePoint, type RepegIte
 
 /** The contracts' own REPEG_COOLDOWN (RepegKeeper.sol): one move per contract per five minutes. */
 export const REPEG_COOLDOWN_S = 5 * 60;
+/**
+ * A contract whose cooldown ends within this many seconds is waited for in the same run. A move
+ * lands some seconds after its run starts (the price, the reads, the log query, the simulation, the
+ * receipt), so the next five-minute run starts a little BEFORE that contract's cooldown ends, and
+ * without the wait it would move only every other run (Bugbot on #368). The wait drifts a few
+ * seconds a run; past this it skips one run and starts again on time.
+ */
+export const COOLDOWN_WAIT_S = 40;
+
+/** Seconds until a contract may move again (0 = now), or null when that is too far to wait for. */
+export function cooldownWait(lastRepegAt: bigint, now: number, maxWaitS = COOLDOWN_WAIT_S): number | null {
+  if (lastRepegAt === 0n) return 0;
+  const left = Number(lastRepegAt) + REPEG_COOLDOWN_S - now;
+  if (left <= 0) return 0;
+  return left <= maxWaitS ? left : null;
+}
 /** Base makes a block every 2 seconds, on mainnet and Sepolia: a day is 43,200 blocks. */
 export const DAY_BLOCKS = 43_200n;
 
@@ -98,6 +114,7 @@ async function readDayRefsAll(
   return out;
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const whole = (wei: bigint) => (wei / 10n ** 18n).toString();
 const moveOut = (m: PriceMove) => ({ item: m.item, from: whole(m.fromWei), to: whole(m.toWei), clamped: m.clamped });
 
@@ -124,6 +141,9 @@ export async function runRepeg(opts: {
   const client = getPublicClient() as PublicClient;
   const [params, block] = await Promise.all([readGameParams(), client.getBlock()]);
   const now = Number(block.timestamp);
+  // The wall clock when `now` was read: a wait for a cooldown is measured from here. The block's
+  // time trails the wall clock, so this errs toward waiting a little long, never too short.
+  const nowWall = Date.now();
   const P = DEFAULT_PARAMS.prices;
   const snackUsd = P.snack * DEFAULT_PARAMS.prestige.snacksPerAttempt;
 
@@ -154,7 +174,7 @@ export async function runRepeg(opts: {
   // Pass 1: who may move, and who would. A contract that would is read for its day of history in
   // pass 2, all of them in one log read, and only then planned for real and sent.
   const results: ContractResult[] = [];
-  type Candidate = (typeof targets)[number] & { address: `0x${string}`; maxMoveBps: number };
+  type Candidate = (typeof targets)[number] & { address: `0x${string}`; maxMoveBps: number; readyIn: number };
   const candidates: Candidate[] = [];
   for (const t of targets) {
     const address = addressOf(t.key);
@@ -170,7 +190,8 @@ export async function runRepeg(opts: {
         results.push({ key: t.key, result: "not_wired", moves: [] });
         continue;
       }
-      if (lastRepegAt !== 0n && now < Number(lastRepegAt) + REPEG_COOLDOWN_S) {
+      const readyIn = cooldownWait(lastRepegAt, now);
+      if (readyIn === null) {
         console.log(`repeg: ${t.key} — moved ${now - Number(lastRepegAt)} s ago; waits for its cooldown`);
         results.push({ key: t.key, result: "cooling_down", moves: [] });
         continue;
@@ -184,7 +205,7 @@ export async function runRepeg(opts: {
         results.push({ key: t.key, result: "in_band", moves: [] });
         continue;
       }
-      candidates.push({ ...t, address, maxMoveBps: Number(maxMoveBps) });
+      candidates.push({ ...t, address, maxMoveBps: Number(maxMoveBps), readyIn });
     } catch (err) {
       const error = ((err as { shortMessage?: string }).shortMessage ?? (err as Error).message ?? "error").slice(0, 200);
       console.log(`repeg: ${t.key} failed — ${error}`);
@@ -219,6 +240,13 @@ export async function runRepeg(opts: {
       if (opts.dry) {
         results.push({ key: t.key, result: "dry_run", moves: moves.map(moveOut) });
         continue;
+      }
+      if (t.readyIn > 0) {
+        // Its cooldown ends in a few seconds: wait for it, plus a block, so the simulation below
+        // runs on a block past it (the simulation stops an early send anyway).
+        const until = nowWall + (t.readyIn + 3) * 1000;
+        console.log(`repeg: ${t.key} — its cooldown ends in ${t.readyIn} s; waiting`);
+        await sleep(Math.max(0, until - Date.now()));
       }
       const next = t.points.map((p) => moves.find((m) => m.item === p.item)?.toWei ?? p.currentWei);
       const call = { address: t.address, abi, functionName: t.fn as "repegPrices", args: next as [bigint, bigint] };
