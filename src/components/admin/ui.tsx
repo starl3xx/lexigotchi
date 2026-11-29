@@ -354,11 +354,18 @@ export function ConfirmButton({
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {/* The phrase is said in full, never only as a placeholder: a narrow field cut "setPriceKeeper"
+          off, and a placeholder goes the moment the operator starts typing. */}
+      <p className="w-full text-[11px] text-ink/60">
+        Type <code className="rounded bg-ink/[0.06] px-1 font-mono text-[11px] text-ink">{phrase}</code> to confirm.
+      </p>
       <TextField
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
-        placeholder={`type ${phrase}`}
-        className="max-w-[180px]"
+        placeholder={phrase}
+        aria-label={`Type ${phrase} to confirm`}
+        style={{ width: `${Math.max(phrase.length + 6, 12)}ch` }}
+        className="max-w-full"
         autoFocus
       />
       <button
