@@ -56,7 +56,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the turn and the light are `cards/CardTurn` (the game's `SceneCard` is `CardTurn` with the
   game's back; **change the turn there, once**), and the back is the server's picture
   (`/s/<word>/back`), because the game's back needs a player. **A word's NFT wears Stock (light)**
-  (`NFT_SCENE`), in the still and on the live card: a face is its holder's, never the word's, and
+  (`NFT_SCENE`; a collab word's is the collab stock card, decisions.md #87), in the still and on the live card: a face is its holder's, never the word's, and
   a picture's address with no `scene` means the Stage, so the face is always named. **One reader**
   (`lib/onchain/wordFacts` `readWord`) serves the metadata route and the page, so they cannot
   disagree; the page is dynamic and kept nowhere, and a failed read shows no card. **A marketplace's

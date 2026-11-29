@@ -116,7 +116,8 @@ a file the rule names. Read the file before changing its area if it hasn't loade
 - `collab.md`: the collab pitch page and its limits; collab sets (a partner's name and link, two
   colors, a stamp, five words); a collab word's look. Nothing of a collab reaches a browser before
   its reveal. Never draw in its two colors as given (`collabFinish`, `collabCardLook`,
-  `collabBack`). The partner's mark is only ever scaled.
+  `collabBack`). The partner's mark is only ever scaled. A collab card's ink is its set's FIRST
+  color, and its Stock (light) is the collab stock card (`cardArt/collabStock`, LOCKED).
 - `nft.md`: the NFTs' collection metadata, a token's live card (`/w/{id}`, `/l/{id}`: a sandboxed
   frame, so no storage, cookies, or game state), the fonts' cross-site rule (`null` for `/fonts/`,
   never `*`), the collection art and its look numbers, and token metadata (`/api/word/{tokenId}`).

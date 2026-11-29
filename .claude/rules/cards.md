@@ -61,7 +61,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   letter. It is two elements sliding, the window one way and the lines the other by the same
   amount: transforms only, so nothing is painted again as it crosses (never move it by a mask's
   position). **Its strength follows the face** (0.36; `.cf-dark` 0.16; `.cf-pale`, the light
-  stock card, 0.79, where a light line shows only by breaking the engraving): a new face joins
+  stock card, 0.79, where a light line shows only by breaking the engraving; a collab word's light
+  stock card, the pinstriped collab stock, is under `.cf-pale` too, and held over its wall the band's
+  lines break the pinstripes, which look lightly dashed there: quiet, and the owner's to judge, decisions.md #87): a new face joins
   `DARK_SCENES` or `PALE_SCENES` or takes the middle, and is looked at with the band HELD
   (pause both animations with a negative delay; reduced motion removes the band, it does not
   hold it). **Judge a face's class by the largest change to any one pixel as well as by the mean** (decisions.md #86): on the seven faces of 2026-11-29 every face matched its class by the largest pixel, while by the mean Winter Hill and Bedtime were the faintest of all faces and the Zen Garden the faintest of the middle class, each because of a pale part of the picture (snow, pillows, a pale sky) where a light line hardly shows on any face. No class was changed; whether those three want more is the owner's to say. Its ink is the rarity's (`LIGHT_INK`: white, warm for Legendary, for Mythic a

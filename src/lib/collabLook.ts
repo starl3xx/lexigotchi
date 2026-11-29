@@ -88,7 +88,8 @@ export interface CollabCardLook extends CardLook {
 /**
  * The frame's ink, the stock's two-color wash, the ribbon's tails, and the seal's line.
  *
- * **THE FIRST COLOR IS THE CARD'S INK, whichever of the two is darker.** The owner, 2026-11-29:
+ * **THE FIRST COLOR IS THE CARD'S INK, whichever of the two is darker** (decisions.md #87).
+ * The owner, 2026-11-29:
  * "the brand's primary color should be the color of the border and ribbon, like
  * https://lexigotchi.fun/collab/base". So the frame's border, the ribbon's outline and lettering,
  * and the seal's rim take the set's FIRST color, the brand's primary. Until then the ink was the

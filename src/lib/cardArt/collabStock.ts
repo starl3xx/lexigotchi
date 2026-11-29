@@ -2,8 +2,8 @@
  * The collab stock card: a collab word's Stock (light) face. It is the stock card with a
  * PINSTRIPED WALL in the set's two colors, under the stock's own two-color wash.
  *
- * The owner drew the direction, was shown two drawings of it, and chose the second (starl3xx,
- * 2026-11-29): "i want a modified version of the stock card for collabs. the pinstripes one"; of
+ * The owner drew the direction, was shown two drawings of it, and chose the second (decisions.md #87;
+ * starl3xx, 2026-11-29): "i want a modified version of the stock card for collabs. the pinstripes one"; of
  * the first drawing, which had no wash, "i like C1 v1, but I'd like to see a version with the
  * color wash reintroduced"; and of this one, "C1-B is g2g". **It is LOCKED.**
  * tests/collab-stock.test.ts holds the picture for eight made-up pairs of colors to the SHA-256

@@ -10,8 +10,10 @@
  * TO ADD A COMPANY
  * 1. **Find its own brand guide first, and follow it.** The first draft of the first entry was
  *    drawn before its guide was found, and broke it in three places. Use the supplied mark, only
- *    scaled (never redrawn, recolored, or rebuilt); use the guide's own color values; and write in
- *    the entry's note any rule the card can't keep, for the owner to weigh.
+ *    scaled (never redrawn, recolored, or rebuilt); use the guide's own color values, **its primary
+ *    as `a`** (the card's border and ribbon take the FIRST color: lib/collabLook, decisions.md #87);
+ *    and write in the entry's note any rule the card can't keep, for the owner to weigh (what the
+ *    collab stock's wall does with the two colors among them: its wash and its pinstripes).
  * 2. **Its five words are words of the dictionary** (`isWord`). The first is the card on the page.
  * 3. **The stamp** is the mark as a PNG the game would take (lib/sets/rules sniffStamp, 256 KB at
  *    most), on no ground: `public/collab/{slug}-symbol.png`.
@@ -29,7 +31,7 @@ export interface Pitch {
   partner: string;
   /** The made-up set's name. */
   set: string;
-  /** Its two colors, "#rrggbb". The card never draws them as given (lib/collabLook). */
+  /** Its two colors, "#rrggbb", the brand's primary first: `a` is the card's border and ribbon. The card never draws them as given (lib/collabLook). */
   a: string;
   b: string;
   /** Its mark and its card's back, under public/. */

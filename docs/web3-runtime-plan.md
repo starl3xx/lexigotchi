@@ -263,8 +263,10 @@ To put the placeholder on the test build (the owner's steps, in this order):
    look shows from this moment), then **Build the release** and send it.
 4. Merge the two docs drafts (#286 sets, then #300 collabs). Each carries its tester note.
 
-For a real partner later: a draft with type Collab, the partner's name and link, the two colors,
-and the stamp (PNG or JPEG, **the mark made for a light background**: it stands on a pale plate).
+For a real partner later: a draft with type Collab, the partner's name and link, the two colors
+(**the brand's primary FIRST**: Color 1 is the card's border and ribbon, Color 2 the wall's bolder
+stripes and the ribbon's tails; decisions.md #87), and the stamp (PNG or JPEG, **the mark made for a
+light background**: it stands in a seal, on a disc of pale paper).
 The first day can be open to every verified player, to a pasted list of wallets, or to holders of a
 token on Base; the player claims with the wallet that qualifies. To stop every collab reveal for a
 while, set `COLLAB_LIVE` to false in `lib/sets/rules.ts`.

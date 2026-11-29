@@ -287,6 +287,10 @@ describe("the card's front", () => {
     }
     expect(cardFrame("Legendary", look)).toContain(`stroke="${look.ink}"`);
     expect(cardFrame("Legendary", look)).not.toContain(collabCardLook(LOOK).ink);
+    // So the ORDER the two colors are typed in decides the border, and the console says so where
+    // an operator types them (before this rule the order decided the wash and the back, never the border).
+    const tab = readFileSync(join(__dirname, "..", "src/components/admin/tabs/SetsTab.tsx"), "utf8");
+    expect(tab).toContain("Color 1 is the brand’s primary: the card’s border and ribbon. Color 2 is the wall’s bolder stripes and the ribbon’s tails. Neither is drawn as given.");
   });
   it("a word of no collab set has no stamp and its rarity's ink; a collab with no stamp has none either", async () => {
     const { SceneFrame } = await import("@/components/scenes/SceneFrame");

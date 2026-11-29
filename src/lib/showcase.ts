@@ -195,7 +195,7 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     seven: until now an address that named one of their ids drew the stock card (a face the
  *     game does not know reads as the stock card), and a picture is kept for a week at the edge,
  *     so without a new number such a kept copy could stand in for the new face.
- * 24: a collab word's card (the owner, 2026-11-29). Its Stock (light) face is a drawing of its
+ * 24: a collab word's card (decisions.md #87; the owner, 2026-11-29). Its Stock (light) face is a drawing of its
  *     own, the stock card with a pinstriped wall in the set's two colors under the stock's
  *     two-color wash (lib/cardArt/collabStock; "i want a modified version of the stock card for
  *     collabs. the pinstripes one", and of the drawing with the wash, "C1-B is g2g"). And on EVERY
