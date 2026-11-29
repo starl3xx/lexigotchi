@@ -88,7 +88,7 @@ export function CollabWordsExplorer({
                   role="img"
                   aria-label={`Illustration only, not a real set. Live preview of ${selected} on a collab card in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}
                 >
-                  <SceneFrame scene="stage" word={selected} upper={RAISED} tier={setTier} collab={look} watch />
+                  <SceneFrame scene="stock" word={selected} upper={RAISED} tier={setTier} collab={look} watch />
                 </div>
               </div>
             </div>

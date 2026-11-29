@@ -182,8 +182,19 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     be updated"). A link's picture lies on the dark one (pewter, quieter than the old navy); a
  *     saved picture on the one the player chose (`ground`), and its corner mark is the lockup's
  *     drawing for that ground. The NFT's square picture keeps the navy table, unchanged.
+ * 23: a collab word's card (the owner, 2026-11-29). Its Stock (light) face is a drawing of its
+ *     own, the stock card with a pinstriped wall in the set's two colors under the stock's
+ *     two-color wash (lib/cardArt/collabStock; "i want a modified version of the stock card for
+ *     collabs. the pinstripes one", and of the drawing with the wash, "C1-B is g2g"). And on EVERY
+ *     face its border, its ribbon's outline and lettering, and its seal's rim take the set's FIRST
+ *     color, where they took the darker of the two ("the brand's primary color should be the color
+ *     of the border and ribbon"). The front's picture changes for a collab word on Stock (light),
+ *     and on every face for a collab word whose set was typed lighter color first. No other word's
+ *     picture changes: a rarity's stock card, the dark stock card, every place, the letters, and
+ *     the back are as they were. Every card picture's address moves with this number all the same
+ *     (a collab word's address also names its set and stamp, `c`, which this does not change).
  */
-export const CARD_LOOK = 22;
+export const CARD_LOOK = 23;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {

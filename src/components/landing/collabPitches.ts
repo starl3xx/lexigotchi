@@ -54,6 +54,14 @@ export const PITCHES = {
    *   orange to purple", and a set's tiles blend its two colors; and its name is "never set in
    *   type", while the card spells BANKR in the game's tiles, because BANKR is a word of the
    *   dictionary and a card is its word.
+   * - **The wall of its stock card, his to weigh under the first of those.** Since 2026-11-29 the
+   *   page's card stands on the collab stock (lib/cardArt/collabStock), whose wall carries the
+   *   stock card's two-color wash and pinstripes in the set's colors. The wash DOES run from purple
+   *   to orange: the purple behind the word, the orange toward the card's corners, faint (under a
+   *   fifth of full strength everywhere). And the pinstripes are tones of the two colors, not the
+   *   guide's own values: the hairline is the purple quieted with a quarter of the orange and some
+   *   grey, and the bolder stripe, the dado's upper rule, and the seal's line are the orange taken
+   *   a tenth of the way toward the purple, so that it shows on paper.
    * - **The words:** the last is the owner's ("SMILE should be YIELD"). It is a WORD of the game
    *   here, drawn in tiles, never copy about what a word earns (tests/copy-rules.test.ts allows
    *   it in this file for that reason).
@@ -83,6 +91,14 @@ export const PITCHES = {
    *   with gradients in core comms and to keep hex values locked rather than interpolating shades,
    *   while a set's tiles and back plate blend its two colors (`collabFinish` / `collabBack`). The
    *   Square mark itself, the seal rim, and the card frame stay flat `#0000ff` / `#3c8aff`.
+   * - **The wall of its stock card, his to weigh under that same rule.** Since 2026-11-29 the
+   *   page's card stands on the collab stock (lib/cardArt/collabStock), whose wall carries the
+   *   stock card's two-color wash and pinstripes in the set's colors. The wash is a faint gradient
+   *   of the two blues: Base Blue behind the word, Cerulean toward the card's corners (under a
+   *   fifth of full strength everywhere). And the pinstripes are tints, not the locked values: the
+   *   hairline is Base Blue quieted with a quarter of Cerulean and some grey (`#1c29c2`, at about
+   *   a third of full strength), and the bolder stripe is Cerulean at about seven tenths. The
+   *   dado's two rules are the two blues at full strength, under that wash.
    */
   base: {
     partner: "Base",

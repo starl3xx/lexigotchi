@@ -1,7 +1,8 @@
 /**
  * The card scenes, as still pictures (./engrave says how; decisions.md #34), and the frame every
  * card wears. Each scene returns the art for the card's window; the frame is its own picture, drawn
- * over it. The two stock faces and the frame are drawn here; each place is a file in ./faces.
+ * over it. The two stock faces and the frame are drawn here; each place is a file in ./faces. (A
+ * collab word's light stock card has a wall of its own: ./collabStock, on the plan in ./stockParts.)
  *
  * - **The letters stand with their feet on y = FEET_Y,** or, where a scene's ground is curved
  *   (GROUND), on the curve itself.
@@ -13,6 +14,8 @@
 import type { Tier } from "../economy";
 import type { SceneId } from "../scenes";
 import { tierMarkPaths } from "../tierMark";
+import { collabStock, isCollabStockLook } from "./collabStock";
+import { stockPlan, wash } from "./stockParts";
 import { CARD_H as H, CARD_W as W, beadRing, chain, guilloche, hatch, n1, rule, sunburst } from "./engrave";
 import { CARD_LOOKS, CARD_PAPER, FEET_Y, GRAPHITE, NEUTRAL, WINDOW as WIN, type CardLook } from "./looks";
 import { KNOLL, PLANET, X0, X1, Y0, Y1, clip, dome, groundOf, lightPool, mix, type Footing, type Ground } from "./faceParts";
@@ -27,65 +30,16 @@ import { stage } from "./faces/stage";
 import { trophy } from "./faces/trophy";
 
 /**
- * What the two stock faces share: where the medallion sits, where the wall meets the floor, and
- * the floor itself. One drawing, so the dark stock face is the light one's own engraving and can
- * never drift from it.
- */
-/**
- * The stock card's wash of colour behind the word. A rarity's is one tint, fading out. A collab
- * set's is its two colors (lib/collabLook.ts `collabCardLook`): the first behind the word, the
- * second toward the card's edges, a little stronger there so both show. The card stays grey first.
- */
-function wash(L: CardLook & { tint2?: string }): string {
-  const at = (v: number) => n1(v * L.wash * 100) / 100;
-  const stops = L.tint2
-    ? [`<stop offset="0" stop-color="${L.tint}" stop-opacity="${at(0.28)}"/>`, `<stop offset="0.5" stop-color="${L.tint}" stop-opacity="${at(0.13)}"/>`, `<stop offset="0.72" stop-color="${L.tint2}" stop-opacity="${at(0.16)}"/>`, `<stop offset="1" stop-color="${L.tint2}" stop-opacity="${at(0.3)}"/>`]
-    : [`<stop offset="0" stop-color="${L.tint}" stop-opacity="${at(0.28)}"/>`, `<stop offset="0.55" stop-color="${L.tint}" stop-opacity="${at(0.11)}"/>`, `<stop offset="1" stop-color="${L.tint}" stop-opacity="${at(0.03)}"/>`];
-  return `<radialGradient id="tint" cx="0.5" cy="0.56" r="0.72">${stops.join("")}</radialGradient>`;
-}
-
-function stockPlan() {
-  const cx = W / 2;
-  // The medallion's centre. Its outer ring is 250 units, so its top is at 84: 42 units of air under
-  // the window's top edge, which is the frame's own width (the window starts 42 units in from the
-  // card's edge). At 296, where it was, the ring stood 4 units under that edge. starl3xx,
-  // 2026-11-28: "the half-circle in the background, the sunburst thing, is too close to the top
-  // edge. It needs to come down slightly so that it feels more balanced." Shown two amounts, he
-  // chose the larger for both faces: down 38 units. It is moved, never made smaller, and each
-  // face's glow behind it comes down with it (decisions.md #75).
-  const cy = 334;
-  const yh = FEET_Y - 64; // where the wall meets the floor (the floor's horizon)
-  // The floor: tiles in one-point perspective. Columns fan out from the vanishing point, so a
-  // fixed number of them covers the card's width only near the front; each row takes as many as
-  // reach both edges at its own depth (starl3xx, 2026-11-25: the checks ended at the word's ends).
-  const TILE = 128;
-  const colAt = (k: number, y: number) => cx + (k * TILE * (y - yh)) / (Y1 - yh);
-  const reach = (y: number) => Math.min(90, Math.ceil(((WIN.w / 2) * (Y1 - yh)) / (TILE * (y - yh))) + 1);
-  const rows = Array.from({ length: 13 }, (_, j) => yh + (Y1 + 34 - yh) / (1 + j * 0.52));
-  let checks = "";
-  for (let j = 0; j < rows.length - 1; j++) {
-    const ya = rows[j];
-    const yb = rows[j + 1];
-    const n = reach(yb);
-    for (let k = -n; k < n; k++) {
-      if ((k + j + 1000) % 2) continue;
-      checks += `M${n1(colAt(k, ya))} ${n1(ya)}L${n1(colAt(k + 1, ya))} ${n1(ya)}L${n1(colAt(k + 1, yb))} ${n1(yb)}L${n1(colAt(k, yb))} ${n1(yb)}Z`;
-    }
-  }
-  const far = rows[rows.length - 1];
-  let lines = "";
-  const nFar = reach(far);
-  for (let k = -nFar; k <= nFar; k++) lines += `M${n1(colAt(k, far))} ${n1(far)}L${n1(colAt(k, Y1 + 34))} ${n1(Y1 + 34)}`;
-  for (const y of rows) lines += `M${X0} ${n1(y)}H${X1}`;
-  return { cx, cy, yh, checks, lines, far };
-}
-
-/**
  * Stock: no place at all, and nearly no colour. A grey engraving (a sunburst, a woven medallion)
  * over a tiled floor drawn in perspective, with the rarity as an overtone: a wash of its tint
  * behind the word, and its ink on the medallion's beads and the line where wall meets floor.
+ *
+ * A collab word's stock card is a drawing of its own on this one's plan (./collabStock: a
+ * pinstriped wall in the set's two colors, under this card's two-color wash). The plan and the
+ * wash are in ./stockParts, which both drawings read.
  */
-export function stock(L: CardLook & { tint2?: string }): string {
+export function stock(L: CardLook & { tint2?: string; accent?: string }): string {
+  if (isCollabStockLook(L)) return collabStock(L);
   const { cx, cy, yh, checks, lines, far } = stockPlan();
   const g = GRAPHITE;
   // The white glow behind the medallion is placed as a share of the wall it fills (344 units
@@ -294,9 +248,10 @@ const ART: Record<SceneId, (L: CardLook) => string> = {
 /**
  * A scene's art (the window's picture) for a word of this rarity, as SVG markup for svgDoc. `look`
  * is a collab word's own look in place of its rarity's (lib/collabLook.ts): the stock card is then
- * the collab stock, in the set's two colors.
+ * the collab stock (./collabStock), in the set's two colors, and the dark stock card takes the
+ * set's first color where it takes a rarity's tint.
  */
-export function cardArt(scene: SceneId, tier: Tier, look?: CardLook & { tint2?: string }): string {
+export function cardArt(scene: SceneId, tier: Tier, look?: CardLook & { tint2?: string; accent?: string }): string {
   return ART[scene](look ?? CARD_LOOKS[tier]);
 }
 

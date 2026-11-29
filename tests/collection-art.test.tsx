@@ -69,7 +69,11 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   //    Corrected again, from 62ea553f3402c3eff81b, when CARD_LOOK went to 22 and the table's drawing
   //    learned to take other inks (decisions.md #84): the banner keeps the navy table, and
   //    `npm run brand:art` again left all four files byte for byte as they were.
-  2: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "8db3439fc0f1c75e4ec6" },
+  //    Corrected a third time, from 8db3439fc0f1c75e4ec6, when CARD_LOOK went to 23 for a collab word's
+  //    card (the pinstriped collab stock, and the first color as a collab card's ink): the banner's
+  //    three cards are words of no set, on Stock (light) in their own rarities, which is drawn as it
+  //    was, and `npm run brand:art` again left all four files byte for byte as they were.
+  2: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "ceb4569acf0edc65d288" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),

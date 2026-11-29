@@ -237,6 +237,38 @@ describe("the card's front", () => {
     expect(container.textContent).toContain("Legendary");
     expect(container.innerHTML.toLowerCase()).toContain(A); // the tiles on it wear the look too
   });
+  // The owner, 2026-11-29: "the brand's primary color should be the color of the border and ribbon".
+  // The ink was the darker of the two until then, whichever was typed first (lib/collabLook).
+  it("a set typed LIGHTER color first: its first color is the border, the ribbon, and the seal's rim, on every face", async () => {
+    const { SceneFrame, cardFrameImage } = await import("@/components/scenes/SceneFrame");
+    const { READS, contrast, luminance, mixHex } = await import("@/lib/contrast");
+    const { CARD_PAPER } = await import("@/lib/cardArt/looks");
+    const { svgDataUri, svgDoc } = await import("@/lib/cardArt/engrave");
+    const swapped: CollabLook = { ...LOOK, a: B, b: A, stamp: STAMP };
+    expect(luminance(B)).toBeGreaterThan(luminance(A)); // the first color IS the lighter one
+    const look = collabCardLook(swapped);
+    // the sand, darkened only until lettering reads on paper: never the teal, which was the ink before
+    expect(look.ink).toBe(mixHex(B, "#1b1714", 0.5));
+    expect(contrast(look.ink, CARD_PAPER)).toBeGreaterThanOrEqual(READS);
+    expect(look.ink).not.toBe(collabCardLook(LOOK).ink);
+    expect(look.accent).toBe(A); // the second color: the seal's line
+    const upper = [true, true, false, false, true];
+    for (const scene of ["stock", "darkstock", "stage", "space"] as const) {
+      const { container, unmount } = render(<SceneFrame scene={scene} word="CRANE" upper={upper} tier="Legendary" number={12} collab={swapped} animated={false} />);
+      const card = container.querySelector(".cf") as HTMLElement;
+      // the ribbon's outline and lettering, and its tails: the styles read these two (globals.css, .cf-ribbon)
+      expect(card.style.getPropertyValue("--cf-ink"), scene).toBe(look.ink);
+      expect(card.style.getPropertyValue("--cf-ground"), scene).toBe(look.ground);
+      // the frame's border is the picture drawn in that ink
+      expect((container.querySelector(".cf-frame") as HTMLElement).style.backgroundImage, scene).toBe(`url("${svgDataUri(svgDoc(cardFrame("Legendary", look)))}")`);
+      expect(cardFrameImage("Legendary", swapped), scene).toBe(`url("${svgDataUri(svgDoc(cardFrame("Legendary", look)))}")`);
+      // the seal's rim in the first color, its line in the second
+      expect((container.querySelector(".cf-seal") as HTMLElement).style.backgroundImage, scene).toBe(`url("${collabSealUri(look.ink, A)}")`);
+      unmount();
+    }
+    expect(cardFrame("Legendary", look)).toContain(`stroke="${look.ink}"`);
+    expect(cardFrame("Legendary", look)).not.toContain(collabCardLook(LOOK).ink);
+  });
   it("a word of no collab set has no stamp and its rarity's ink; a collab with no stamp has none either", async () => {
     const { SceneFrame } = await import("@/components/scenes/SceneFrame");
     const upper = [true, true, false, false, true];
