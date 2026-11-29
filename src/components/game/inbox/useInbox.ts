@@ -3,7 +3,7 @@
  * The mailbox's list and count, from the game as it is now (./inbox, pure). One hook for the button,
  * the panel, and the sheet, so they always agree.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { NETWORK } from "@/lib/onchain/network";
 import { useGame } from "../state";
@@ -33,9 +33,15 @@ export function useInbox(): { todos: Todo[] | null; count: number | null; markSe
   // would otherwise see "1 new" on every load until it arrived). The practice game has no count.
   const dailyReady =
     daily.checking || (state.chainBacked && !g.freeLetters) ? null : !state.dailyMinted && daily.eligible && !(g.freeLetters && (g.freeLetters.done || g.freeLetters.stop));
-  // Each source as it is known: mail and shares are read on their own after the page loads.
-  const mail = g.mailKnown === false ? null : g.pendingReveals;
-  const shares = g.sharesKnown === false ? null : g.claimables.length;
+  // Each source as it is known: mail and shares are read on their own after the page loads. While
+  // one is read again (the linked wallets arrive and its query starts over), the last count known
+  // for this wallet stands, so the row doesn't vanish and come back as new (Bugbot on #371).
+  const last = useRef<{ key: string; mail: number | null; shares: number | null }>({ key, mail: null, shares: null });
+  if (last.current.key !== key) last.current = { key, mail: null, shares: null };
+  if (g.mailKnown !== false) last.current.mail = g.pendingReveals;
+  if (g.sharesKnown !== false) last.current.shares = g.claimables.length;
+  const mail = last.current.mail;
+  const shares = last.current.shares;
   const input: TodoInput = useMemo(
     () => ({
       known: state.status === "ready" && !state.wordsLoading,

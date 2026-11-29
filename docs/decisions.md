@@ -4619,7 +4619,9 @@ setter. All small, riding existing suite patterns.
       player who has had all ten never sees "1 new" for it while the count loads. The same for the
       waiting packs and the shares, which the chain store reads on their own after the page loads
       (`mailKnown`, `sharesKnown`): while a source isn't known, its row is left out and the record
-      leaves its key alone (`heldBy`), or every reload would count it new again; and the record is
+      leaves its key alone (`heldBy`), or every reload would count it new again; once a source has
+      been known for the wallet, its last count stands while it is read again (the linked wallets
+      arrive and its query starts over), so the row never vanishes and comes back new; and the record is
       tied to the wallet it was read for, so a wallet switch never writes one wallet's record as
       another's (both Bugbot on #371). My reading: the flag stands up while something NEW
       waits, so it goes down once the player has looked, as a real mailbox's flag does. When
