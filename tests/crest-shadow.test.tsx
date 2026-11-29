@@ -20,7 +20,7 @@ import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { OgTile } from "@/app/_og/tile";
 import { wordCard } from "@/app/_og/wordCard";
 import { pieceOf } from "@/components/cards/loop/liveFront";
-import { CREST_SCENES, GROUND } from "@/lib/cardArt/scenes";
+import { CREST_SCENES, GROUND, PERCH_SCENES } from "@/lib/cardArt/scenes";
 import { NO_LOOKS } from "@/lib/collabLook";
 import { SCENE_IDS, type SceneId } from "@/lib/scenes";
 
@@ -43,8 +43,9 @@ const ALL = SHADOW_LINES.map((l) => l.y);
 const CREST = SHADOW_LINES_CREST.map((l) => l.y);
 
 describe("which faces are a crest", () => {
-  it("Spring and Outer Space, named on purpose, and no other face", () => {
-    expect([...CREST_SCENES].sort()).toEqual(["space", "spring"]);
+  it("Spring, Outer Space, and Winter Hill, named on purpose, and no other face", () => {
+    // Winter Hill (2026-11-29) is Spring's own hill under a night sky: the same circle, and sky behind it.
+    expect([...CREST_SCENES].sort()).toEqual(["space", "spring", "winterhill"]);
     for (const id of CREST_SCENES) expect(SCENE_IDS).toContain(id);
   });
 
@@ -61,12 +62,61 @@ describe("which faces are a crest", () => {
 
   it("the set is its own list, never worked out from the curved grounds (a curved deck seen from above keeps its whole shadow)", () => {
     const scenes = readFileSync(join(__dirname, "..", "src/lib/cardArt/scenes.ts"), "utf8");
-    expect(scenes).toContain('export const CREST_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["spring", "space"]);');
+    expect(scenes).toContain('export const CREST_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["spring", "space", "winterhill"]);');
     // nobody asks GROUND whether a face is a crest
     for (const file of ["src/components/scenes/SceneFrame.tsx", "src/app/_og/wordCard.tsx", "src/components/cards/loop/liveFront.tsx"]) {
       const src = readFileSync(join(__dirname, "..", file), "utf8");
       expect(src, file).toMatch(/CREST_SCENES\.has\(/);
       expect(src, file).not.toMatch(/\bGROUND\b/);
+    }
+  });
+});
+
+describe("which curved faces are NOT a crest", () => {
+  it("the Zen Garden's bridge and the Gondola's deck: a curved ground with boards behind the shoes, so the whole shadow", () => {
+    // The very case CREST_SCENES' note names: "a bridge's deck seen from above curves too, and its
+    // floor runs on behind the feet". Each of these two is drawn with a deck that has depth (its far
+    // edge 13 units above the shoes' line at the card's middle, its near edge 24 below), so every
+    // line of a letter's shadow lands on boards.
+    for (const id of ["zengarden", "gondola"] as const) {
+      expect(GROUND[id], id).toBeTypeOf("function");
+      expect(CREST_SCENES.has(id), id).toBe(false);
+      expect(PERCH_SCENES.has(id), id).toBe(false);
+      // a hollow: the ground rises to both sides of the middle, where a crest falls away
+      expect(GROUND[id]!(-300).drop, id).toBeLessThan(0);
+      expect(GROUND[id]!(300).drop, id).toBeLessThan(0);
+    }
+  });
+});
+
+describe("which faces are a perch", () => {
+  // The owner's rule for a crest, taken to its end (2026-11-28, of Spring: "the shadows shouldn't
+  // go above the arc. There's nothing for the shadow to land on."): on a wire there is only air
+  // behind the shoes AND under them, so a perched letter has no ground shadow at all. Approved with
+  // the face that needs it (2026-11-29: "omfg telephone wire is PERFECT... lock it in").
+  //
+  // These tests hold the LIST. What each of the three renderers draws on a perch face is tested
+  // beside the crest's own drawing, below, once each renderer obeys the list.
+  it("the Telephone Wire, named on purpose, and no other face", () => {
+    expect([...PERCH_SCENES]).toEqual(["telephonewire"]);
+    for (const id of PERCH_SCENES) expect(SCENE_IDS).toContain(id);
+    const scenes = readFileSync(join(__dirname, "..", "src/lib/cardArt/scenes.ts"), "utf8");
+    expect(scenes).toContain('export const PERCH_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["telephonewire"]);');
+  });
+
+  it("a face is a crest or a perch, never both: a crest keeps the lower lines of the shadow, a perch keeps none", () => {
+    for (const id of PERCH_SCENES) expect(CREST_SCENES.has(id), id).toBe(false);
+    for (const id of CREST_SCENES) expect(PERCH_SCENES.has(id), id).toBe(false);
+  });
+
+  it("every perch has a ground of its own, and it is a hollow: a wire hangs in a curve, lowest in the middle", () => {
+    for (const id of PERCH_SCENES) {
+      const ground = GROUND[id];
+      expect(ground, id).toBeTypeOf("function");
+      expect(ground!(0).drop, id).toBeCloseTo(0, 9); // the middle letter is on the feet line (a hollow gives -0 there)
+      expect(ground!(0).deg, id).toBeCloseTo(0, 9);
+      expect(ground!(-300).drop, id).toBeLessThan(0);
+      expect(ground!(300).drop, id).toBeLessThan(0);
     }
   });
 });

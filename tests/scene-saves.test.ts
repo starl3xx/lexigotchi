@@ -264,6 +264,27 @@ describe("/api/scenes", () => {
     expect(askedFor).toEqual([]); // nothing to look up: the game's own count decides whether it shows
   });
 
+  it("guards the seven faces of 2026-11-29 by their class: a Shop face needs its purchase, a face that opens by words is saved unchecked", async () => {
+    const { PUT } = await import("@/app/api/scenes/route");
+    // the Zen Garden, Synthwave, and the Gondola are the Shop's: each needs a record of its own
+    const shop = { picks: [{ word: "CRANE", scene: "zengarden", at: NOW }, { word: "VIVID", scene: "synthwave", at: NOW }, { word: "MOTEL", scene: "gondola", at: NOW }] };
+    let res = await PUT(put(shop));
+    expect(await res.json()).toEqual({ ok: true, refused: ["CRANE", "VIVID", "MOTEL"] });
+    expect(saved).toEqual([]);
+    bought = ["synthwave"]; // one bought: that one alone is saved
+    res = await PUT(put(shop));
+    expect(await res.json()).toEqual({ ok: true, refused: ["CRANE", "MOTEL"] });
+    expect((saved[0].picks as { word: string }[]).map((p) => p.word)).toEqual(["VIVID"]);
+    // the Writer's Desk, Bedtime, Winter Hill, and the Telephone Wire open by words: nothing to look up
+    saved.length = 0;
+    askedFor.length = 0;
+    bought = [];
+    res = await PUT(put({ picks: [{ word: "CRANE", scene: "writersdesk", at: NOW }, { word: "VIVID", scene: "bedtime", at: NOW }, { word: "MOTEL", scene: "winterhill", at: NOW }, { word: "TEASE", scene: "telephonewire", at: NOW }] }));
+    expect(await res.json()).toEqual({ ok: true });
+    expect((saved[0].picks as { scene: string }[]).map((p) => p.scene)).toEqual(["writersdesk", "bedtime", "winterhill", "telephonewire"]);
+    expect(askedFor).toEqual([]);
+  });
+
   it("when it can't check the purchase, it saves no Shop scene and still saves the rest", async () => {
     const { PUT } = await import("@/app/api/scenes/route");
     bought = "down";
