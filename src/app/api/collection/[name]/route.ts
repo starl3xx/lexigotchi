@@ -3,12 +3,13 @@
  * at on Words and Letters (ERC-7572; decisions.md #73). A marketplace shows it at the top of the
  * collection's page: the name, the description, the picture, the link.
  *
- * The picture is the game's icon until the owner approves each collection's own picture and banner
- * (decisions.md #73: "I draw them from the brand", shown to him before they go live); `banner_image`
- * is left out until then. After a change here, the owner's `setContractURI` (or a re-set of the same
- * address) emits `ContractURIUpdated()`, which tells marketplaces to read it again.
+ * The picture and the banner are files the site serves (lib/cardArt/collectionArt says what each
+ * one is and why; decisions.md #73, part 2), each with its look's number in its name: a marketplace
+ * keeps a picture by its address. After a change here, the owner's `setContractURI` (or a re-set of
+ * the same address) emits `ContractURIUpdated()`, which tells marketplaces to read it again.
  */
 import { NextResponse } from "next/server";
+import { collectionArtPath } from "@/lib/cardArt/collectionArt";
 import { SITE_URL } from "@/lib/site";
 
 export const runtime = "nodejs";
@@ -37,7 +38,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ name: string }
   }
   const c = COLLECTIONS[name];
   return NextResponse.json(
-    { name: c.name, symbol: c.symbol, description: c.description, image: `${SITE_URL}/icon-image`, external_link: SITE_URL },
+    {
+      name: c.name,
+      symbol: c.symbol,
+      description: c.description,
+      image: `${SITE_URL}${collectionArtPath(name, "picture")}`,
+      banner_image: `${SITE_URL}${collectionArtPath(name, "banner")}`,
+      external_link: SITE_URL,
+    },
     { headers: { ...OPEN, "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } },
   );
 }

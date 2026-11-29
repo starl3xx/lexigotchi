@@ -70,3 +70,16 @@ export function weaveSheet(side: StockSide): string {
   const share = WEAVE[side].share;
   return `<defs><pattern id="weave" width="${pitch}" height="${pitch}" patternUnits="userSpaceOnUse">${lines(side, pitch, weight, gap, '"')}</pattern></defs><rect width="${CARD_W}" height="${CARD_H}" fill="url(#weave)"${share < 1 ? ` opacity="${share}"` : ""}/>`;
 }
+
+/**
+ * The same weave over a picture that is NOT a card: the game's paper as a banner or as the ground
+ * of a letter's picture (decisions.md #73; the owner, of the Letters banner on engraved paper: "it
+ * should have the card crosshatch overlay"). Any size, at the repeat given, its hairlines scaled
+ * with the repeat. The inside of an SVG document `w` by `h`. Lay it over the paper and its
+ * engraving and UNDER the letters, as on a card.
+ */
+export function weaveOver(side: StockSide, w: number, h: number, pitch: number, id = "weave"): string {
+  const k = pitch / WEAVE.pitch;
+  const share = WEAVE[side].share;
+  return `<defs><pattern id="${id}" width="${pitch}" height="${pitch}" patternUnits="userSpaceOnUse">${lines(side, pitch, r2(WEAVE.weight * k), r2(WEAVE.gap * k), '"')}</pattern></defs><rect width="${w}" height="${h}" fill="url(#${id})"${share < 1 ? ` opacity="${share}"` : ""}/>`;
+}

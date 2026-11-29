@@ -8,6 +8,7 @@
  * 240 × 340 space (design handoff §1): the tile is 150 × 150 at (45, 100).
  */
 import { LINK_OVERLAP } from "@/components/scenes/layout";
+import { LETTERS_BY_FREQUENCY } from "@/lib/economy";
 
 export const VB = { w: 240, h: 340 };
 export const T = { x: 45, y: 100, w: 150, h: 150, r: 20 };
@@ -371,4 +372,27 @@ export function leanFor(word: string, i: number, max = WORD_LEAN): number {
   h ^= h >>> 16;
   const unit = ((h >>> 0) / 4294967295) * 2 - 1;
   return Number((unit * max).toFixed(2));
+}
+
+/**
+ * The letters that wear a twinkle in their tile's corner: the six rarest. One more than the grails
+ * (lib/economy `GRAILS`, the five rarest), so W has the twinkle and is not a grail. One set for the
+ * rig and for a letter's own picture (app/_og/letterPicture).
+ */
+export const TWINKLE_LETTERS: ReadonlySet<string> = new Set(LETTERS_BY_FREQUENCY.slice(-6));
+
+/**
+ * The four-point star, as a path: the letters' twinkle (a rare letter's corner mark, a gilded
+ * ring's glint, a piece of confetti). Here because the rig and the share letter both draw it.
+ */
+export function star4(cx: number, cy: number, R = 7, r = 2.6) {
+  const p: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const ang = (Math.PI / 4) * i - Math.PI / 2;
+    const rad = i % 2 === 0 ? R : r;
+    // rounded: the server draws these too, and engines differ in the last digit of a sine, which
+    // React then reports as a mismatch when the browser takes the page over
+    p.push(`${(cx + rad * Math.cos(ang)).toFixed(2)} ${(cy + rad * Math.sin(ang)).toFixed(2)}`);
+  }
+  return `M ${p.join(" L ")} Z`;
 }

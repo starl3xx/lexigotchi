@@ -4459,6 +4459,47 @@ setter. All small, riding existing suite patterns.
       URI and the refresh tells marketplaces.
     - **Known and not changed:** a staked word is held by the Staking contract, so a marketplace
       and an explorer name Staking as its owner. That is how custodial staking works.
+    - **Part 2, the collection art** (starl3xx, 2026-11-28, of a page of options with one
+      recommended for each: "your proposals are great: note that we just widened the shadow
+      underneath letters slightly", and "2A is good, but it should have the card crosshatch
+      overlay"). What he was shown, and what he chose:
+      - **Each collection's picture is a mark the game has:** A for Letters, B for Words. Each
+        candidate was shown at 24, 48, and 96 pixels, in a circle and in a rounded square, on a
+        light page and a dark one, because that is how a marketplace shows a collection's picture.
+        Pictures drawn for the collections (a raised A; a card) turned to mush at those sizes, and
+        the two marks stayed bold.
+      - **The Letters banner (his 2A, "On a stage"):** seven loose letters spell "Letters", the L
+        raised in its engraved gold glory and the rest lowercase. They stand apart: letters that
+        hold hands are a word. The ground is the game's paper drawn as the stock face's stage (a
+        sunburst, the woven medallion, a tiled floor), under the card stock's crosshatch, which was
+        his addition (`lib/cardArt/stock` `weaveOver`: the game's six pixels a repeat when the
+        banner is shown 1,400 wide). The letters are drawn by the rig as it stands, so they wear
+        the wider shadow (#76).
+      - **The Words banner ("Three fronts"):** three whole cards on the engraved table: QUILL
+        (Legendary), WORDS (Uncommon), JAZZY (Mythic), real words at their true rarities, with no
+        number and no gilding. Put to him as his to strike, and accepted with the rest: whoever
+        claims one of the three owns a card that is on the banner. Neither banner carries the
+        lockup (a collection's page prints its name itself).
+      - **A letter's own picture moves from the dark table to the same engraved paper,** for all
+        52. On the dark table its ink arms, legs, and shoes were hard to see, the rule a dark card
+        face already follows (#57). It shows a lowercase letter's points and a rare letter's
+        corner twinkle, as the game does. The twinkle keeps the game's own rule, the six rarest
+        letters (`tileShapes` `TWINKLE_LETTERS`): one more than the five grails, so W's picture
+        has a twinkle beside the trait "Grail: No". Two readings of mine, not his words, and his
+        to change: that rule for the twinkle, and that the letter's paper carries the crosshatch
+        too, since it is the same paper as the banner's.
+      - **Sizes.** A banner is 2800×1050 (8:3, what a computer shows). A phone shows the middle
+        16:9, so what matters stands inside it: all seven letters with room for the glory, and on
+        the Words banner the middle card whole.
+      - **Built.** `lib/cardArt/collectionArt` and `lib/cardArt/paper` (pure); `npm run brand:art`
+        photographs the four files into `public/brand/collection/`, each with its look's number in
+        its name (`COLLECTION_ART_LOOK`), since a marketplace keeps a picture by its address;
+        `/api/collection/{name}` names them as `image` and `banner_image`; and a letter's picture
+        has a look number of its own in its address (`LETTER_LOOK`, 2; it carried the word cards'
+        `CARD_LOOK`, which would have moved 52 unchanged pictures with every change to a card).
+        `tests/collection-art.test.tsx` holds each number to what its picture is drawn from. No
+        marketplace had read any of it: the URIs are first set at the 2026-12-01 deploy.
+      - **Still to build:** the live HTML card (`animation_url`).
 
 74. **The share picture audit's six choices.** (starl3xx, 2026-11-28, of the audit page's
     section 4: "1A 2A 3B 4A 5A 6A". Built in parts; #71 is the audit's two fixes.)

@@ -42,6 +42,7 @@ import {
   type RingPart,
   haloPath,
   tileOuter,
+  star4,
 } from "@/components/game/tileShapes";
 
 /**
@@ -298,6 +299,8 @@ export function OgTile({
   linkLeft = false,
   linkRight = false,
   lean = 0,
+  points,
+  spark = false,
 }: {
   char: string;
   upper?: boolean;
@@ -320,6 +323,14 @@ export function OgTile({
   linkRight?: boolean;
   /** Its resting lean in degrees, about its feet (tileShapes, leanFor). */
   lean?: number;
+  /**
+   * A lowercase letter's point value, printed in the tile's lower right corner as the rig prints
+   * it. Only a letter's own picture passes it (decisions.md #73): a word's share picture has
+   * never carried the points, and leaving it out keeps every one of those as it was.
+   */
+  points?: number;
+  /** A rare letter's corner twinkle (the rig's mark, `TWINKLE_LETTERS`), for a letter's own picture. */
+  spark?: boolean;
 }): ReactElement {
   const glyph = upper ? char.toUpperCase() : char.toLowerCase();
   // crop: full character (with limbs) vs a tight tile+head box (icon)
@@ -408,6 +419,8 @@ export function OgTile({
           {/* pie-eyes on the top edge, wide open */}
           {eye("eye-l", CX - eyes.dx, eyes.y, eyes.rx, eyes.ry, -1)}
           {eye("eye-r", CX + eyes.dx, eyes.y, eyes.rx, eyes.ry, 1)}
+          {/* a rare letter's twinkle in the tile's corner, where the rig draws it */}
+          {spark && g === 0 ? <path d={star4(T.x + T.w - 6, T.y + 6, 6, 2.2)} fill={GOLD} stroke={INK} strokeWidth={0.8} /> : null}
         </g>
 
         {/* the held hands, on top (claspHalf says why each letter draws its own) */}
@@ -438,6 +451,28 @@ export function OgTile({
       >
         {glyph}
       </div>
+
+      {/* a lowercase letter's points, where the rig prints them: right-aligned 14 units in from the
+          face's right edge, their baseline 13 units above its bottom, 20 units tall */}
+      {points !== undefined && !upper && (
+        <div
+          style={{
+            position: "absolute",
+            left: faceLeft,
+            top: (BOT - 13 - 20 * 0.85 - vb.y) * sy,
+            width: (T.w - 14) * sx,
+            height: 20 * sy,
+            display: "flex",
+            justifyContent: "flex-end",
+            fontSize: 20 * sy,
+            lineHeight: 1,
+            fontWeight: 800,
+            color: INK,
+          }}
+        >
+          {String(points)}
+        </div>
+      )}
 
       {/* The glints, over the letter as in the app, and then the stage's pips OVER the glints, as the
           rig paints them (its pips come after its shine): a Mythic word's glint sits on the lower
