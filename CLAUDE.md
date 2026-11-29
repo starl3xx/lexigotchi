@@ -1232,7 +1232,7 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   its tile alone, cut from the same drawing; under 390 px in the practice game): at full size it
   pushed the profile button off a 390 px screen, so check the header at 320 to 424 px after
   touching it, in the practice game (its header is the fullest) AND the testnet game.
-  **The top bar** (decisions.md #76; `TopBar`, `PurseButton`, `ViewerChip` in GameApp): the page
+  **The top bar** (decisions.md #77; `TopBar`, `PurseButton`, `ViewerChip` in GameApp): the page
   (the lockup on a phone), then the player's corner, their picture standing on the end of the
   balance's plate. The balance is a plate with small corners, never a round chip, its figure to
   the tenth (`fmtWordTenth`: the bar's alone; `fmtWord` keeps two places for prices and pictures);
@@ -1592,7 +1592,7 @@ bot posts). The hard rules:
   (decisions.md #46): Today's three pot tiles show "about $X" beside each pot, never for test
   $WORD. A second (decisions.md #38, amended): the earnings share PICTURE says "about $X" under
   the player's total, signed by the server at a live price, never for test $WORD. A third
-  (decisions.md #76): the top bar's balance says "85.4M $WORD (~$15 USD)" from lg (the owner's
+  (decisions.md #77): the top bar's balance says "85.4M $WORD (~$15 USD)" from lg (the owner's
   line), never for test $WORD. Nowhere else
   (a post's own words, reminders, landing, docs, bot posts) gets a dollar figure for $WORD.
 - **Waking a word is an act** (decisions.md #64; `components/game/wake/`): the wake passes along

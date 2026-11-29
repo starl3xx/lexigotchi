@@ -15,7 +15,7 @@ import { beforeEach, describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import config from "../tailwind.config";
 import { TileCharacter } from "@/components/game/TileCharacter";
-import { SHADOW_LINES } from "@/components/game/tileShapes";
+import { PITCH, SHADOW, SHADOW_LINES, VB } from "@/components/game/tileShapes";
 
 beforeEach(() => {
   // jsdom has no matchMedia; this viewer does not ask for reduced motion
@@ -102,6 +102,29 @@ describe("what is around a letter is drawn like the cards", () => {
       expect(l.x1 - l.x0).toBeLessThanOrEqual(mid.x1 - mid.x0);
       expect(l.w).toBeLessThanOrEqual(mid.w);
     }
+  });
+
+  it("the shadow reaches 86 units to each side, and each typed line ends on that oval", () => {
+    // starl3xx, 2026-11-28: "the characters' shadow underneath the feet should be a little bit
+    // wider"; of two wider amounts he chose the smaller, everywhere (decisions.md #76). It was 76.
+    expect(SHADOW.rx).toBe(86);
+    // wider only: its depth and its place are as they were
+    expect(SHADOW).toMatchObject({ cx: 120, cy: 303, ry: 10 });
+    // The list is typed, never computed where it is drawn, so this is what holds it to the oval: a
+    // line's ends are the oval's width at its height, to one decimal.
+    const tenth = (n: number) => Math.round(n * 10) / 10;
+    for (const l of SHADOW_LINES) {
+      const half = SHADOW.rx * Math.sqrt(1 - ((l.y - SHADOW.cy) / SHADOW.ry) ** 2);
+      expect(l.x0, `the line at ${l.y}`).toBe(tenth(SHADOW.cx - half));
+      expect(l.x1, `the line at ${l.y}`).toBe(tenth(SHADOW.cx + half));
+    }
+    // nothing is cut and nothing touches: with its round ends, the widest line is inside the
+    // letter's own box, and clear of the shadow of the next letter in a word
+    const left = Math.min(...SHADOW_LINES.map((l) => l.x0 - l.w / 2));
+    const right = Math.max(...SHADOW_LINES.map((l) => l.x1 + l.w / 2));
+    expect(left).toBeGreaterThan(0);
+    expect(right).toBeLessThan(VB.w);
+    expect(PITCH - (right - left), "the gap between two neighbours' shadows, in units").toBeGreaterThan(30);
   });
 
   it("a raised letter's rays are one still drawing on a layer of their own, cut off at the ground", () => {

@@ -172,7 +172,7 @@ describe("where the name is drawn", () => {
     expect(app).toContain("<TopBar still={!onboarded} />");
     // The phone header's lockup gives way when the row is tight, down to the old plain name's width
     // (at its full 132 px it pushed the profile button off a 390 px screen), and under 360 px (390 px
-    // in the practice game) to its tile alone, cut from the same living drawing (decisions.md #76).
+    // in the practice game) to its tile alone, cut from the same living drawing (decisions.md #77).
     expect(app).toMatch(/<span className=\{state\.chainBacked \? TILE_UNDER_360 : TILE_UNDER_390\}>\s*<Lockup alive=\{!still\} height=\{28\} className=\{state\.chainBacked \? LOCKUP_UNDER_360 : LOCKUP_UNDER_390\} \/>/);
     for (const [w, below] of [["TILE_UNDER_360", 359], ["TILE_UNDER_390", 389]] as const) {
       const cls = new RegExp(`const ${w} = "([^"]+)"`).exec(app)?.[1] ?? "";

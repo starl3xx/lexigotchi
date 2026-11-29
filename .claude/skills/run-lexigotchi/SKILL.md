@@ -53,7 +53,7 @@ The Bag shows the seeded mock letters (`i l n o r s t u×2`, UPPERCASE `E R`). S
 
 **Quickest way to tell the modes apart:** the header's "Skip a day" button, which only the mock
 renders (onchain, time moves on its own). The mock's daily streak chip shows from 768 px only
-(decisions.md #76), so the driver's 430 px page doesn't print it; the chain store never draws it (it
+(decisions.md #77), so the driver's 430 px page doesn't print it; the chain store never draws it (it
 has no streak concept, and a hardcoded `0` would read as a streak you just lost). On a phone the
 balance's second line is "$WORD" (or "test $WORD" on Base Sepolia); the dollar figure is from 1024 px.
 
@@ -91,7 +91,7 @@ HEADER     : "–\n$WORD"        ← "–" (en dash), never 0. See Gotchas.
 
 # --wallet
 wallet     : 0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3
-HEADER     : "90.7M\ntest $WORD"      ← the format since decisions.md #76; not re-run with a wallet
+HEADER     : "90.7M\ntest $WORD"      ← the format since decisions.md #77; not re-run with a wallet
 --- CONSOLE ERRORS: 0 ---
 ```
 

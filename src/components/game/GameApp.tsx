@@ -385,7 +385,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
 // ---------------------------------------------------------------------------
 
 /**
- * The top bar (decisions.md #76; starl3xx, 2026-11-28, choosing H2, T-B, and L-A on the "Top Bar and
+ * The top bar (decisions.md #77; starl3xx, 2026-11-28, choosing H2, T-B, and L-A on the "Top Bar and
  * Mailbox" page). At the right is the player's own corner: their picture stands on the end of the
  * balance's plate, one object, like a name badge. The figure opens Your $WORD and the picture opens
  * the profile.

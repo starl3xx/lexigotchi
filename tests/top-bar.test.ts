@@ -1,5 +1,5 @@
 /**
- * The top bar (decisions.md #76; starl3xx, 2026-11-28, choosing H2, T-B, and L-A on the "Top Bar and
+ * The top bar (decisions.md #77; starl3xx, 2026-11-28, choosing H2, T-B, and L-A on the "Top Bar and
  * Mailbox" page): the player's corner is their picture standing on the end of the balance's plate.
  *
  * The bar's fit was measured in a browser at 320, 360, 390, 424, 768, and 1280 px, in Chromium and
