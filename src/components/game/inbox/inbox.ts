@@ -71,7 +71,8 @@ export function todosOf(input: TodoInput): Todo[] | null {
 
 /**
  * What the player saw when they last opened the mailbox: each thing's key, and its count then. A
- * word to wake is kept by the word, so another word falling asleep beside it is new by one word.
+ * word to wake is kept by the word (and how deep it sleeps) so a newly tired word or a sleepy word
+ * falling asleep makes the wake row new again, while `newIn` caps the whole wake row at 1.
  */
 export type Seen = Record<string, number>;
 
@@ -100,9 +101,14 @@ const isGift = (n: CountedNote) => n.kind === "gift";
 /** What the notes add to the seen record (an id is all a note needs: it never changes). */
 const noteKeys = (notes: readonly { id: number }[]): [string, number][] => notes.map((n) => [noteKey(n.id), 1]);
 
-/** How many new things a to-do holds, against what was seen. */
+/**
+ * How many new things a to-do holds, against what was seen.
+ * Words to wake appear as one row ("5 words are sleepy"), so any number of newly sleepy or asleep
+ * words counts as at most 1 notification on the mailbox badge.
+ */
 export function newIn(t: Todo, seen: Seen): number {
-  return seenKeys(t).reduce((sum, [k, n]) => sum + Math.max(0, n - (seen[k] ?? 0)), 0);
+  const diff = seenKeys(t).reduce((sum, [k, n]) => sum + Math.max(0, n - (seen[k] ?? 0)), 0);
+  return t.kind === "wake" ? Math.min(1, diff) : diff;
 }
 
 /**

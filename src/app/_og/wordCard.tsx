@@ -14,7 +14,7 @@ import { CARD_H, CARD_W, svgDoc } from "@/lib/cardArt/engrave";
 import { COLLAB_SEAL, collabSealDoc } from "@/lib/cardArt/collabSeal";
 import { CARD_CORNER, CARD_LOOKS, CARD_PAPER, RIBBON_DIAMOND } from "@/lib/cardArt/looks";
 import { mix } from "@/lib/cardArt/faceParts";
-import { CREST_SCENES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
+import { CREST_SCENES, PERCH_SCENES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import { weaveSheet } from "@/lib/cardArt/stock";
 
 /**
@@ -178,6 +178,8 @@ export function wordCard({
   const footings = wordFootings(scene, tiles.length, k);
   // on a crest (Spring's hill, Outer Space's world) a letter's shadow stops at the line its shoes rest on, as in the game
   const crest = CREST_SCENES.has(scene);
+  // on a perch (the Telephone Wire's cable) a letter has no ground shadow at all, as in the game: under a wire there is only air
+  const perch = PERCH_SCENES.has(scene);
   // the ribbon's measures at this card's width (ribbonMeasures, above, says what each is)
   const { font, line, up, inner, bandH, hang, round, under, out } = ribbonMeasures(cardW);
 
@@ -273,11 +275,13 @@ export function wordCard({
               style={{
                 display: "flex",
                 marginLeft: i ? -L.overlap : 0,
-                // on a scene whose ground is curved, the letter stands on the curve, turned to it about its feet
+                // on a scene whose ground is curved, the letter stands on the curve, turned to it about its feet.
+                // The drop is written as it comes, with its sign: on a hill it is down, and in a hollow (a
+                // bridge's deck, a boat's, a wire) it is UP, the letter lifted above the feet line.
                 ...(f.drop || f.deg ? { transform: `translateY(${f.drop.toFixed(1)}px) rotate(${f.deg.toFixed(2)}deg)`, transformOrigin: `50% ${(FOOT_SHARE * 100).toFixed(2)}%` } : {}),
               }}
             >
-              <OgTile char={t.char} upper={t.upper} w={L.tileW} tier={tileTier} gild={gild} index={i} uid={`t${i}`} linkLeft={i > 0} linkRight={i < tiles.length - 1} lean={leanFor(word, i)} crest={crest} />
+              <OgTile char={t.char} upper={t.upper} w={L.tileW} tier={tileTier} gild={gild} index={i} uid={`t${i}`} linkLeft={i > 0} linkRight={i < tiles.length - 1} lean={leanFor(word, i)} crest={crest} perch={perch} />
             </div>
           );
         })}

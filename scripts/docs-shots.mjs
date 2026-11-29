@@ -69,8 +69,9 @@ for (const [name, file] of [["Today", "today"], ["Bag", "cards"], ["Bag", "bag"]
 // Sharing a word: CRANE, three letters raised, opened from the Bag, its card face set to the
 // Bookshelf, with Share open under its card. (Picking the face from the opened word comes back to
 // it on Done.) The face must be one the practice player HAS: the practice game starts with 4 words
-// spelled, so the Stage and the Bookshelf are open (3 words) and Spring is not (5: lib/scenes
-// SCENE_WORDS). A locked face's radio is disabled, and the click would wait for it until it timed out.
+// spelled, so the Stage, the Bookshelf, and the Writer's Desk are open (3 words) and Bedtime,
+// Spring, and Winter Hill are not (5: lib/scenes SCENE_WORDS). A locked face's radio is disabled,
+// and the click would wait for it until it timed out.
 if (want("share")) {
   await page.locator("nav").getByRole("button", { name: "Bag", exact: true }).first().click();
   await page.waitForTimeout(800);

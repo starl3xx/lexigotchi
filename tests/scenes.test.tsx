@@ -34,11 +34,14 @@ import {
   wordsToOpen,
   type SceneId,
 } from "@/lib/scenes";
+import { WORDS } from "@/lib/dictionary";
 import { TIERS as TIER_LIST, type Tier } from "@/lib/economy";
+import { HOUSE_CARDS } from "@/lib/showcase";
 import { CARD_H, CARD_W, beadRing, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { beadsAlong, curveOf } from "@/lib/cardArt/kit";
 import { CARD_LOOKS, FEET_Y, WINDOW } from "@/lib/cardArt/looks";
-import { DARK_SCENES, GROUND, PALE_SCENES, PEWTER, RARITY_FACES, cardArt, cardFrame, footingFor, groundOf } from "@/lib/cardArt/scenes";
+import { KNOLL, PLANET, SAG, WIRE, dome, hollow } from "@/lib/cardArt/faceParts";
+import { CREST_SCENES, DARK_SCENES, GROUND, PALE_SCENES, PERCH_SCENES, PEWTER, RARITY_FACES, cardArt, cardFrame, footingFor, groundOf } from "@/lib/cardArt/scenes";
 import { tierMarkPaths } from "@/lib/tierMark";
 import { FOOT_SHARE, wordFootings, wordLayout } from "@/components/scenes/layout";
 import { SceneFrame, SceneThumb, sceneArtImage, toneOf } from "@/components/scenes/SceneFrame";
@@ -51,14 +54,61 @@ window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListene
 afterEach(cleanup);
 
 describe("the scene list", () => {
-  it("is eleven faces in the picker's order: by how a face is got, then by the words it takes, each named once", () => {
-    expect([...SCENE_IDS]).toEqual(["stock", "darkstock", "stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026"]);
+  it("is eighteen faces in the picker's order: by how a face is got, then by the words it takes, each named once", () => {
+    // Within one count, the order the owner's plan names them (2026-11-29): "3 words spelled: Stage,
+    // Bookshelf, Writer’s desk / 5 words spelled: Bedtime, Spring, Winter hill / 10 words spelled:
+    // Trophy case, Marquee, Telephone wire / Shop: Outer space, Sea floor, Night rooftop, Zen garden,
+    // Synthwave, Gondola".
+    expect([...SCENE_IDS]).toEqual([
+      "stock",
+      "darkstock",
+      "stage",
+      "bookshelf",
+      "writersdesk",
+      "bedtime",
+      "spring",
+      "winterhill",
+      "trophy",
+      "marquee",
+      "telephonewire",
+      "space",
+      "seafloor",
+      "rooftop",
+      "zengarden",
+      "synthwave",
+      "gondola",
+      "holidays2026",
+    ]);
+    expect(SCENE_IDS).toHaveLength(18);
     expect(SCENES.map((s) => s.id)).toEqual([...SCENE_IDS]);
     expect(new Set(SCENES.map((s) => s.name)).size).toBe(SCENES.length);
-    expect(SCENES.map((s) => s.name)).toEqual(["Stock (light)", "Stock (dark)", "The Stage", "Bookshelf", "Spring", "Trophy Case", "The Marquee", "Outer Space", "Sea Floor", "Night Rooftop", "Holidays 2026"]);
+    expect(SCENES.map((s) => s.name)).toEqual([
+      "Stock (light)",
+      "Stock (dark)",
+      "The Stage",
+      "Bookshelf",
+      "Writer’s Desk",
+      "Bedtime",
+      "Spring",
+      "Winter Hill",
+      "Trophy Case",
+      "The Marquee",
+      "Telephone Wire",
+      "Outer Space",
+      "Sea Floor",
+      "Night Rooftop",
+      "Zen Garden",
+      "Synthwave",
+      "Gondola",
+      "Holidays 2026",
+    ]);
     // the picker lists them in this order, and a face later in it slides in from the right
     expect(swapSide("stage", "marquee")).toBe("next");
     expect(swapSide("holidays2026", "stock")).toBe("prev");
+    // three faces share each count, and the rule follows the picker's order among them too
+    expect(swapSide("bedtime", "winterhill")).toBe("next");
+    expect(swapSide("telephonewire", "trophy")).toBe("prev");
+    expect(swapSide("gondola", "zengarden")).toBe("prev");
   });
 
   it("puts every face in exactly one class: free, by words, the Shop's, or given by mail", () => {
@@ -69,12 +119,27 @@ describe("the scene list", () => {
     for (const id of SCENE_IDS) expect(needsRecord(id), id).toBe(isShopScene(id) || isGiftScene(id));
   });
 
-  it("has ids that share links and saved picks carry for good, the four new ones too", () => {
-    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026"]) {
+  it("has ids that share links and saved picks carry for good, the newer ones too", () => {
+    // four came on 2026-11-28, seven on 2026-11-29 (the owner, of the seven's names and ids: "names are good")
+    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"]) {
       expect(isSceneId(id), id).toBe(true);
       expect(parseLinkScene(id), id).toBe(id);
       expect(storedScene(id), id).toBe(id);
     }
+  });
+
+  it("keeps Winter Hill apart from the retired Winter: \"winter\" still reads as the stock card", () => {
+    // Winter was a free face, retired with Picture Day, Summer, and Fall. Picks and links that name
+    // it are still out there, and none of them may wake up on the new face.
+    expect(isSceneId("winter")).toBe(false);
+    expect(parseScene("winter")).toBe("stock");
+    expect(storedScene("winter")).toBe("stock");
+    expect(parseLinkScene("winter")).toBe("stock");
+    expect(isSceneId("winterhill")).toBe(true);
+    expect(parseScene("winterhill")).toBe("winterhill");
+    expect(storedScene("winterhill")).toBe("winterhill");
+    expect(parseLinkScene("winterhill")).toBe("winterhill");
+    expect(sceneMeta("winterhill").name).toBe("Winter Hill");
   });
 
   it("starts every word on the stock card (starl3xx: \"word with no scene (brand new) are on the stock card\")", () => {
@@ -110,11 +175,12 @@ describe("the scene list", () => {
   });
 });
 
-// The owner's plan for who has which face (starl3xx, 2026-11-28), for the faces that exist:
-// "Account creation: Stock (light), Stock (dark) / Unlocked at 3 words spelled: Stage, Bookshelf
-// ... / Unlocked at 5 words spelled: ... Spring ... / Unlocked at 10 word spelled: Trophy case,
-// Marquee / Shop ($5 USDC each): Outer space, Sea floor, Night rooftop ... / Given to everyone for
-// free (airdrop/airmail)... : Holidays 2026".
+// The owner's plan for who has which face (starl3xx, 2026-11-29, with every face drawn):
+// "Account creation: Stock (light), Stock (dark) / Unlocked at 3 words spelled: Stage, Bookshelf,
+// Writer’s desk / Unlocked at 5 words spelled: Bedtime, Spring, Winter hill / Unlocked at 10 words
+// spelled: Trophy case, Marquee, Telephone wire / Shop ($5 USDC each): Outer space, Sea floor, Night
+// rooftop, Zen garden, Synthwave, Gondola". And of Holidays 2026, the day before: "Given to
+// everyone for free (airdrop/airmail)".
 describe("who has which face (the owner's plan)", () => {
   const none = new Set<SceneId>();
   /** The plan as a table: each face, and the words spelled that open it (null: words never do). */
@@ -123,12 +189,19 @@ describe("who has which face (the owner's plan)", () => {
     ["darkstock", 0],
     ["stage", 3],
     ["bookshelf", 3],
+    ["writersdesk", 3],
+    ["bedtime", 5],
     ["spring", 5],
+    ["winterhill", 5],
     ["trophy", 10],
     ["marquee", 10],
+    ["telephonewire", 10],
     ["space", null],
     ["seafloor", null],
     ["rooftop", null],
+    ["zengarden", null],
+    ["synthwave", null],
+    ["gondola", null],
     ["holidays2026", null],
   ];
 
@@ -143,11 +216,18 @@ describe("who has which face (the owner's plan)", () => {
     }
   });
 
-  it("has three counts: 3 for the Stage and the Bookshelf, 5 for Spring, 10 for the Trophy Case and the Marquee", () => {
-    expect(SCENE_WORDS).toEqual({ stage: 3, bookshelf: 3, spring: 5, trophy: 10, marquee: 10 });
+  it("has three counts, three faces at each: 3 for the Stage, the Bookshelf, and the Writer's Desk; 5 for Bedtime, Spring, and Winter Hill; 10 for the Trophy Case, the Marquee, and the Telephone Wire", () => {
+    expect(SCENE_WORDS).toEqual({ stage: 3, bookshelf: 3, writersdesk: 3, bedtime: 5, spring: 5, winterhill: 5, trophy: 10, marquee: 10, telephonewire: 10 });
     expect(wordsToOpen("stage")).toBe(3);
+    expect(wordsToOpen("writersdesk")).toBe(3);
     expect(wordsToOpen("spring")).toBe(5);
+    expect(wordsToOpen("bedtime")).toBe(5);
+    expect(wordsToOpen("winterhill")).toBe(5);
     expect(wordsToOpen("marquee")).toBe(10);
+    expect(wordsToOpen("telephonewire")).toBe(10);
+    // each count opens exactly three faces
+    for (const n of [3, 5, 10]) expect(Object.values(SCENE_WORDS).filter((v) => v === n), `${n} words`).toHaveLength(3);
+    expect(new Set(Object.values(SCENE_WORDS))).toEqual(new Set([3, 5, 10]));
     for (const id of [...FREE_SCENES, ...SHOP_SCENES, ...GIFT_SCENES]) expect(wordsToOpen(id), id).toBeNull();
   });
 
@@ -167,7 +247,7 @@ describe("who has which face (the owner's plan)", () => {
   });
 
   it("opens a Shop face only to a profile that has it, however many words it has spelled", () => {
-    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop"]);
+    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola"]);
     for (const scene of SHOP_SCENES) {
       expect(isShopScene(scene)).toBe(true);
       expect(canUseScene(scene, 0)).toBe(false);
@@ -189,7 +269,7 @@ describe("who has which face (the owner's plan)", () => {
       expect(isShopScene(gift)).toBe(false);
       expect(canUseScene(gift, 0)).toBe(false);
       expect(canUseScene(gift, 99)).toBe(false);
-      expect(canUseScene(gift, 99, new Set<SceneId>(["space", "seafloor", "rooftop"]))).toBe(false); // owning the Shop's faces doesn't give it
+      expect(canUseScene(gift, 99, new Set<SceneId>(SHOP_SCENES))).toBe(false); // owning every one of the Shop's faces doesn't give it
       expect(canUseScene(gift, 0, new Set([gift]))).toBe(true);
       expect(shownScene(gift, 0, new Set([gift]))).toBe(gift);
     }
@@ -252,24 +332,28 @@ describe("who has which face (the owner's plan)", () => {
 
 describe("what the picker says about the faces that open by words", () => {
   it("names the next count to reach and the faces it opens, and says SPELL: a bought word doesn't count", () => {
-    expect(wordsNotice(0)).toBe("Spell 3 words to unlock the Stage and the Bookshelf for good. You’ve spelled 0.");
-    expect(wordsNotice(2)).toBe("Spell 3 words to unlock the Stage and the Bookshelf for good. You’ve spelled 2.");
-    expect(wordsNotice(3)).toBe("Spell 5 words to unlock Spring for good. You’ve spelled 3.");
-    expect(wordsNotice(4)).toBe("Spell 5 words to unlock Spring for good. You’ve spelled 4.");
-    expect(wordsNotice(5)).toBe("Spell 10 words to unlock the Trophy Case and the Marquee for good. You’ve spelled 5.");
-    expect(wordsNotice(9)).toBe("Spell 10 words to unlock the Trophy Case and the Marquee for good. You’ve spelled 9.");
+    expect(wordsNotice(0)).toBe("Spell 3 words to unlock the Stage, the Bookshelf, and the Writer’s Desk for good. You’ve spelled 0.");
+    expect(wordsNotice(2)).toBe("Spell 3 words to unlock the Stage, the Bookshelf, and the Writer’s Desk for good. You’ve spelled 2.");
+    expect(wordsNotice(3)).toBe("Spell 5 words to unlock Bedtime, Spring, and Winter Hill for good. You’ve spelled 3.");
+    expect(wordsNotice(4)).toBe("Spell 5 words to unlock Bedtime, Spring, and Winter Hill for good. You’ve spelled 4.");
+    expect(wordsNotice(5)).toBe("Spell 10 words to unlock the Trophy Case, the Marquee, and the Telephone Wire for good. You’ve spelled 5.");
+    expect(wordsNotice(9)).toBe("Spell 10 words to unlock the Trophy Case, the Marquee, and the Telephone Wire for good. You’ve spelled 9.");
     expect(wordsNotice(10)).toBeNull(); // nothing is left to open by words
     for (const n of [0, 3, 5]) expect(wordsNotice(n)).not.toMatch(/\b(own|hold|held|collect)/i);
   });
 
   it("steps through the three counts, and leaves out a face the profile was given", () => {
-    expect(nextWordFaces(0)).toEqual({ need: 3, faces: ["stage", "bookshelf"] });
-    expect(nextWordFaces(3)).toEqual({ need: 5, faces: ["spring"] });
-    expect(nextWordFaces(5)).toEqual({ need: 10, faces: ["trophy", "marquee"] });
+    expect(nextWordFaces(0)).toEqual({ need: 3, faces: ["stage", "bookshelf", "writersdesk"] });
+    expect(nextWordFaces(3)).toEqual({ need: 5, faces: ["bedtime", "spring", "winterhill"] });
+    expect(nextWordFaces(5)).toEqual({ need: 10, faces: ["trophy", "marquee", "telephonewire"] });
     expect(nextWordFaces(10)).toBeNull();
     const given = new Set<SceneId>(["bookshelf"]);
-    expect(nextWordFaces(0, given)).toEqual({ need: 3, faces: ["stage"] });
-    expect(wordsNotice(0, given)).toBe("Spell 3 words to unlock the Stage for good. You’ve spelled 0.");
+    expect(nextWordFaces(0, given)).toEqual({ need: 3, faces: ["stage", "writersdesk"] });
+    expect(wordsNotice(0, given)).toBe("Spell 3 words to unlock the Stage and the Writer’s Desk for good. You’ve spelled 0.");
+    // two of a count's three given: the line names the one that is left, with no comma
+    expect(wordsNotice(4, new Set<SceneId>(["bedtime", "spring"]))).toBe("Spell 5 words to unlock Winter Hill for good. You’ve spelled 4.");
+    // all three of a count given: the line steps on to the next count
+    expect(nextWordFaces(4, new Set<SceneId>(["bedtime", "spring", "winterhill"]))).toEqual({ need: 10, faces: ["trophy", "marquee", "telephonewire"] });
   });
 
   it("names a face inside a sentence as a sentence would: the Stage, Spring", () => {
@@ -277,16 +361,42 @@ describe("what the picker says about the faces that open by words", () => {
     expect(sceneInline("marquee")).toBe("the Marquee");
     expect(sceneInline("spring")).toBe("Spring");
     expect(sceneInline("space")).toBe("Outer Space");
+    // the seven of 2026-11-29: a thing takes "the", a time or a kind of picture does not
+    expect(sceneInline("writersdesk")).toBe("the Writer’s Desk");
+    expect(sceneInline("telephonewire")).toBe("the Telephone Wire");
+    expect(sceneInline("zengarden")).toBe("the Zen Garden");
+    expect(sceneInline("gondola")).toBe("the Gondola");
+    expect(sceneInline("bedtime")).toBe("Bedtime");
+    expect(sceneInline("winterhill")).toBe("Winter Hill");
+    expect(sceneInline("synthwave")).toBe("Synthwave");
   });
 
   it("gives each new face one short line, in the house's copy", () => {
-    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026"] as const) {
+    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"] as const) {
       const { blurb } = sceneMeta(id);
       expect(blurb.length, id).toBeGreaterThan(10);
       expect(blurb.length, id).toBeLessThan(50);
       expect(blurb, id).toMatch(/\.$/);
       expect(blurb, id).not.toMatch(/—|'|"/); // no em dash, no straight quote or apostrophe
     }
+  });
+
+  it("names the seven faces of 2026-11-29 and gives each the line the owner confirmed (\"names are good\")", () => {
+    const LINES: [SceneId, string, string][] = [
+      ["writersdesk", "Writer’s Desk", "On the blotter, under the lamp."],
+      ["bedtime", "Bedtime", "On the quilt, by the bedside lamp."],
+      ["winterhill", "Winter Hill", "A snowy hill under the northern lights."],
+      ["telephonewire", "Telephone Wire", "Perched on the line at sunset."],
+      ["zengarden", "Zen Garden", "A rope bridge over raked sand."],
+      ["synthwave", "Synthwave", "A grid road into a setting sun."],
+      ["gondola", "Gondola", "Along a gondola, on a Venetian canal."],
+    ];
+    for (const [id, name, blurb] of LINES) {
+      expect(sceneMeta(id).name, id).toBe(name);
+      expect(sceneMeta(id).blurb, id).toBe(blurb);
+    }
+    // a player reads "card face", never "scene", and a name has a curly apostrophe
+    for (const s of SCENES) expect(`${s.name} ${s.blurb} ${s.inline ?? ""}`, s.id).not.toMatch(/scene|'/i);
   });
 });
 
@@ -352,15 +462,33 @@ describe("the card's art (lib/cardArt)", () => {
     for (const { scene, tier } of every) expect(cardArt(scene, tier)).toBe(cardArt(scene, tier));
   });
 
-  // How many elements each of the nine places has, as the owner approved it (tests/face-pins holds
-  // the pictures themselves). A place is drawn far finer than the faces it replaced, and FOUR are
-  // over the 400 this rule held every face to: the Trophy Case, Spring, the Bookshelf, and Holidays
-  // 2026. A locked drawing is not mine to thin, so the rule is kept in two parts: 400 for
-  // everything that is not pinned (the two stock faces, the frame, any face to come), and for each
-  // pinned place no more than the picture he approved. **The owner has not ruled on the four that
-  // are over 400.** It is a picture either way, never elements in the page, which is what the rule
-  // was written against.
-  const APPROVED_SHAPES: Partial<Record<SceneId, number>> = { stage: 361, bookshelf: 602, spring: 488, trophy: 510, marquee: 372, space: 215, seafloor: 230, rooftop: 262, holidays2026: 602 };
+  // How many elements each of the sixteen places has, as the owner approved it (tests/face-pins
+  // holds the pictures themselves). A place is drawn far finer than the faces it replaced, and FIVE
+  // are over the 400 this rule held every face to: the Trophy Case, Spring, the Bookshelf, Holidays
+  // 2026, and, of the seven locked on 2026-11-29, Bedtime (403: three over). A locked drawing is
+  // not mine to thin, so the rule is kept in two parts: 400 for everything that is not pinned (the
+  // two stock faces, the frame, any face to come), and for each pinned place no more than the
+  // picture he approved. **The owner has not ruled on the five that are over 400.** It is a picture
+  // either way, never elements in the page, which is what the rule was written against.
+  const APPROVED_SHAPES: Partial<Record<SceneId, number>> = {
+    stage: 361,
+    bookshelf: 602,
+    spring: 488,
+    trophy: 510,
+    marquee: 372,
+    space: 215,
+    seafloor: 230,
+    rooftop: 262,
+    holidays2026: 602,
+    // the seven of 2026-11-29
+    writersdesk: 334,
+    bedtime: 403,
+    winterhill: 279,
+    telephonewire: 311,
+    zengarden: 331,
+    synthwave: 346,
+    gondola: 203,
+  };
 
   it("stays a few hundred shapes: a picture, where a scene used to be a thousand elements in the page", () => {
     const shapes = (markup: string) => (markup.match(/<[a-z]/g) ?? []).length;
@@ -370,18 +498,51 @@ describe("the card's art (lib/cardArt)", () => {
       if (approved === undefined) expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThan(400);
       else expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThanOrEqual(approved);
     }
-    // the nine places, and only they, are held to their own count; the largest is 602
+    // the sixteen places, and only they, are held to their own count; the largest is 602
     expect(Object.keys(APPROVED_SHAPES).sort()).toEqual(SCENE_IDS.filter((id) => !RARITY_FACES.has(id)).sort());
+    expect(Object.keys(APPROVED_SHAPES)).toHaveLength(16);
     expect(Math.max(...Object.values(APPROVED_SHAPES))).toBe(602);
-    expect(Object.entries(APPROVED_SHAPES).filter(([, n]) => n >= 400).map(([id]) => id).sort()).toEqual(["bookshelf", "holidays2026", "spring", "trophy"]);
+    expect(Object.entries(APPROVED_SHAPES).filter(([, n]) => n >= 400).map(([id]) => id).sort()).toEqual(["bedtime", "bookshelf", "holidays2026", "spring", "trophy"]);
+    // each count is the picture's own, exactly: a face that lost a shape changed too
+    for (const [id, n] of Object.entries(APPROVED_SHAPES) as [SceneId, number][]) expect(shapes(cardArt(id, "Rare")), id).toBe(n);
   });
 
   it("keeps a scene inside the frame's window, so the frame's paper shows around it", () => {
+    // Every face clips its art to the window with the kit's own clip (faceParts `clip`): a clip
+    // path that is the window's box, corner and all. The first eleven faces name it "w"; each of
+    // the seven of 2026-11-29 names it after itself ("wdw", "bdw", "whw", "tww", "zgw", "sww",
+    // "gdw"), as it names all its ids. The name is the drawing's own; what is held is that such a
+    // clip is there, exactly once, and that the art's outermost group is drawn through it.
+    const window = new RegExp(`<clipPath id="([^"]+)"><rect x="${WINDOW.x}" y="${WINDOW.y}" width="${WINDOW.w}" height="${WINDOW.h}" rx="${WINDOW.r}"/></clipPath>`, "g");
+    const names: Partial<Record<SceneId, string>> = {};
     for (const scene of SCENE_IDS) {
       const art = cardArt(scene, "Common");
-      expect(art).toContain(`<clipPath id="w"><rect x="${WINDOW.x}" y="${WINDOW.y}" width="${WINDOW.w}" height="${WINDOW.h}"`);
-      expect(art).toContain('clip-path="url(#w)"');
+      const clips = [...art.matchAll(window)].map((m) => m[1]);
+      expect(clips, scene).toHaveLength(1);
+      names[scene] = clips[0];
+      // the first group after the definitions is the whole picture, and it is the one that is clipped
+      expect(art.slice(art.indexOf("</defs>")).match(/<g\b[^>]*>/)?.[0], scene).toBe(`<g clip-path="url(#${clips[0]})">`);
     }
+    expect(names).toEqual({
+      stock: "w",
+      darkstock: "w",
+      stage: "w",
+      bookshelf: "w",
+      writersdesk: "wdw",
+      bedtime: "bdw",
+      spring: "w",
+      winterhill: "whw",
+      trophy: "w",
+      marquee: "w",
+      telephonewire: "tww",
+      space: "w",
+      seafloor: "w",
+      rooftop: "w",
+      zengarden: "zgw",
+      synthwave: "sww",
+      gondola: "gdw",
+      holidays2026: "w",
+    });
   });
 
   it("prints only the two stock faces in the word's rarity: a place has inks of its own", () => {
@@ -389,7 +550,8 @@ describe("the card's art (lib/cardArt)", () => {
     expect(cardArt("stock", "Rare")).toContain(CARD_LOOKS.Rare.ink);
     expect(cardArt("darkstock", "Rare")).not.toBe(cardArt("darkstock", "Mythic"));
     expect(cardArt("darkstock", "Rare")).toContain(CARD_LOOKS.Rare.tint);
-    for (const scene of ["stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026"] as const) expect(cardArt(scene, "Rare")).toBe(cardArt(scene, "Mythic"));
+    for (const scene of ["stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"] as const)
+      expect(cardArt(scene, "Rare")).toBe(cardArt(scene, "Mythic"));
     // the list that says so is true of every face: a face changes with the rarity exactly when it is listed
     expect([...RARITY_FACES].sort()).toEqual(["darkstock", "stock"]);
     for (const scene of SCENE_IDS) expect(cardArt(scene, "Rare") !== cardArt(scene, "Mythic"), scene).toBe(RARITY_FACES.has(scene));
@@ -496,9 +658,20 @@ describe("the dark stock face (decisions.md #57)", () => {
     expect(art).toMatch(new RegExp(`id="pool" gradientUnits="userSpaceOnUse" cx="${CARD_W / 2}" cy="${FEET_Y + 4}" r="640"`));
   });
 
-  it("is a dark face, as Outer Space, Night Rooftop, and the Marquee are: the card's own light is fainter over it", () => {
-    // the owner, 2026-11-28: "dark face for marquee is good"
-    expect([...DARK_SCENES].sort()).toEqual(["darkstock", "marquee", "rooftop", "space"]);
+  it("is a dark face, as Outer Space, Night Rooftop, the Marquee, Bedtime, Winter Hill, and Synthwave are: the card's own light is fainter over it", () => {
+    // the owner, 2026-11-28: "dark face for marquee is good". Bedtime, Winter Hill, and Synthwave
+    // (2026-11-29) are night pictures, each drawn as a dark face: its file says where the word's light is.
+    expect([...DARK_SCENES].sort()).toEqual(["bedtime", "darkstock", "marquee", "rooftop", "space", "synthwave", "winterhill"]);
+    for (const scene of ["bedtime", "winterhill", "synthwave"] as const) {
+      expect(render(<SceneFrame scene={scene} word="CRANE" upper={[true, true, true, false, false]} tier="Rare" animated={false} />).container.querySelector(".cf")!.className, scene).toContain("cf-dark");
+      cleanup();
+    }
+    // the four other faces of that day have colour and take the middle strength: neither dark nor pale
+    for (const scene of ["writersdesk", "telephonewire", "zengarden", "gondola"] as const) {
+      expect(DARK_SCENES.has(scene) || PALE_SCENES.has(scene), scene).toBe(false);
+      expect(render(<SceneFrame scene={scene} word="CRANE" upper={[true, true, true, false, false]} tier="Rare" animated={false} />).container.querySelector(".cf")!.className, scene).not.toMatch(/cf-dark|cf-pale/);
+      cleanup();
+    }
     expect([...PALE_SCENES]).toEqual(["stock"]);
     const dark = render(<SceneFrame scene="darkstock" word="CRANE" upper={[true, true, true, false, false]} tier="Rare" animated={false} />).container;
     const pale = render(<SceneFrame scene="stock" word="CRANE" upper={[true, true, true, false, false]} tier="Rare" animated={false} />).container;
@@ -554,10 +727,13 @@ describe("where the word stands", () => {
     expect(b.rowLeft / a.rowLeft).toBeCloseTo(0.8, 1);
   });
 
-  it("stands upright on level ground on every face but Spring and Outer Space", () => {
-    // the two curves the redraws kept exactly: no other face has curved ground
-    expect(Object.keys(GROUND).sort()).toEqual(["space", "spring"]);
-    for (const scene of SCENE_IDS.filter((id) => id !== "spring" && id !== "space")) {
+  it("stands upright on level ground on every face but the six with a curved ground", () => {
+    // Three domes the word stands on top of (Spring's hill, Winter Hill's, Outer Space's little
+    // world) and three hollows it stands in (the Zen Garden's bridge, the Gondola's deck, the
+    // Telephone Wire's cable). No other face has curved ground.
+    const curved = ["gondola", "space", "spring", "telephonewire", "winterhill", "zengarden"];
+    expect(Object.keys(GROUND).sort()).toEqual(curved);
+    for (const scene of SCENE_IDS.filter((id) => !curved.includes(id))) {
       expect(GROUND[scene], scene).toBeUndefined();
       for (const f of wordFootings(scene, 5)) expect(f, scene).toEqual({ drop: 0, deg: 0 });
     }
@@ -569,6 +745,61 @@ describe("where the word stands", () => {
     expect(cardArt("space", "Common")).toContain(`<circle cx="${CARD_W / 2}" cy="${FEET_Y + 2000}" r="2000"`);
     expect(footingFor("spring", 400).drop).toBeCloseTo(3300 - Math.sqrt(3300 ** 2 - 400 ** 2), 6);
     expect(footingFor("space", 400).drop).toBeCloseTo(2000 - Math.sqrt(2000 ** 2 - 400 ** 2), 6);
+  });
+
+  it("stands the word on the circle each newer curved face draws its ground as: one measure for the drawing and the footing", () => {
+    // Each drawing takes its circle from lib/cardArt/faceParts, and GROUND stands the word on the
+    // same number, so a letter's shoes rest on the drawn line wherever it stands.
+    expect([KNOLL, PLANET, SAG, WIRE]).toEqual([3300, 2000, 2000, 1600]);
+    const faces = (id: string) => readFileSync(`src/lib/cardArt/faces/${id}.ts`, "utf8");
+    // Winter Hill is Spring's own hill, the same circle
+    expect(faces("winterhill")).toMatch(/import \{[^}]*\bKNOLL\b[^}]*\} from "\.\.\/faceParts"/);
+    expect(cardArt("winterhill", "Common")).toContain(`<circle cx="${CARD_W / 2}" cy="${FEET_Y + KNOLL}" r="${KNOLL}"`);
+    for (const s of [-400, -150, 0, 150, 400]) expect(footingFor("winterhill", s).drop, `winterhill at ${s}`).toBeCloseTo(footingFor("spring", s).drop, 9);
+    // the two decks sag as one circle, and the wire as a tighter one
+    expect(faces("zengarden")).toMatch(/import \{[^}]*\bSAG\b[^}]*\} from "\.\.\/faceParts"/);
+    expect(faces("gondola")).toMatch(/import \{[^}]*\bSAG\b[^}]*\} from "\.\.\/faceParts"/);
+    expect(faces("telephonewire")).toMatch(/import \{[^}]*\bWIRE\b[^}]*\} from "\.\.\/faceParts"/);
+    for (const s of [-400, -150, 150, 400]) {
+      expect(footingFor("zengarden", s).drop, `zengarden at ${s}`).toBeCloseTo(-(SAG - Math.sqrt(SAG ** 2 - s ** 2)), 6);
+      expect(footingFor("gondola", s).drop, `gondola at ${s}`).toBeCloseTo(footingFor("zengarden", s).drop, 9);
+      expect(footingFor("telephonewire", s).drop, `telephonewire at ${s}`).toBeCloseTo(-(WIRE - Math.sqrt(WIRE ** 2 - s ** 2)), 6);
+    }
+    // a hollow is a dome turned over: the same circle, the other way up
+    for (const s of [-300, 0, 300]) expect(hollow(SAG)(s) + dome(SAG)(s)).toBeCloseTo(0, 9);
+  });
+
+  it("stands in a hollow: the middle letter lowest, on the feet line, and the others LIFTED and leaning in, the same on both sides", () => {
+    // The opposite of a hill. A letter in a hollow is raised above the feet line: its drop is
+    // negative. Everything that stands a letter on a face has to take that as it takes a drop.
+    for (const scene of ["zengarden", "gondola", "telephonewire"] as const) {
+      const f = wordFootings(scene, 5);
+      expect(f[2].drop, scene).toBeCloseTo(0, 9); // -0 is on the feet line too
+      expect(f[2].deg, scene).toBeCloseTo(0, 9);
+      expect(f[1].drop, scene).toBeLessThan(0);
+      expect(f[0].drop, scene).toBeLessThan(f[1].drop); // the end letter stands highest
+      expect(f[0].deg, scene).toBeGreaterThan(0); // the left end leans right, in toward the middle
+      expect(f[4].deg, scene).toBeCloseTo(-f[0].deg, 5);
+      expect(f[4].drop, scene).toBeCloseTo(f[0].drop, 5);
+    }
+    // a wire sags more than a deck: its end letters stand higher and lean more
+    const [wire, deck] = [wordFootings("telephonewire", 5), wordFootings("zengarden", 5)];
+    expect(wire[0].drop).toBeLessThan(deck[0].drop);
+    expect(wire[0].deg).toBeGreaterThan(deck[0].deg);
+    // the Telephone Wire's drawing says its outer letters stand 30 units higher than the middle one
+    expect(wire[0].drop).toBeCloseTo(-30.3, 1);
+    expect(deck[0].drop).toBeCloseTo(-24.2, 1);
+    // and the hollows are exactly as deep as Outer Space's little world is high, turned over
+    expect(deck[0].drop).toBeCloseTo(-wordFootings("space", 5)[0].drop, 9);
+  });
+
+  it("sorts each curved face by what is behind the shoes: a crest, a perch, or a deck that takes the whole shadow", () => {
+    // Named lists, never worked out from GROUND (lib/cardArt/scenes says why at each). This holds
+    // the three sorts apart; tests/crest-shadow.test.tsx holds the shadow a renderer draws for one.
+    expect([...CREST_SCENES].sort()).toEqual(["space", "spring", "winterhill"]);
+    expect([...PERCH_SCENES]).toEqual(["telephonewire"]);
+    const decks = Object.keys(GROUND).filter((id) => !CREST_SCENES.has(id as SceneId) && !PERCH_SCENES.has(id as SceneId));
+    expect(decks.sort()).toEqual(["gondola", "zengarden"]);
   });
 
   it("stands on Spring's hill: lower and turned outward toward the word's ends, level in the middle, the same on both sides", () => {
@@ -592,7 +823,25 @@ describe("where the word stands", () => {
   });
 
   it("keeps any curve gentle enough for held hands: a slope under 12 degrees along a full-width word", () => {
-    for (const scene of SCENE_IDS) for (const f of wordFootings(scene, 8)) expect(Math.abs(f.deg)).toBeLessThan(12);
+    // Checked on an eight-letter row, which no card has: its end letters stand farther out than a
+    // real word's, so it leaves room to spare. Every face passes it but one.
+    for (const scene of SCENE_IDS.filter((id) => id !== "telephonewire")) for (const f of wordFootings(scene, 8)) expect(Math.abs(f.deg), scene).toBeLessThan(12);
+    // THE TELEPHONE WIRE is the one face without that room, and it is a locked drawing (the owner,
+    // 2026-11-29: "omfg telephone wire is PERFECT... lock it in"; tests/face-pins holds it). Its
+    // cable is a circle of 1,600 units, the tightest any face has. A five-letter word's end letters
+    // lean 11.17 degrees on it: under the limit. An eight-letter row's would lean 12.38: over it.
+    // So the wire is held at the length a word HAS, and the lines after it fail the day a word can
+    // be any other length, which is the day the wire's curve has to be looked at again.
+    const wire5 = wordFootings("telephonewire", 5).map((f) => Math.abs(f.deg));
+    for (const deg of wire5) expect(deg).toBeLessThan(12);
+    expect(Math.max(...wire5)).toBeCloseTo(11.17, 2);
+    expect(Math.max(...wordFootings("telephonewire", 8).map((f) => Math.abs(f.deg)))).toBeCloseTo(12.38, 2);
+    // every word that can stand on a card has five letters: the dictionary's, and the house cards
+    for (const w of [...WORDS, ...HOUSE_CARDS]) if (w.length !== 5) throw new Error(`"${w}" is not five letters: check the Telephone Wire's slope at its length`);
+    expect(WORDS.length).toBeGreaterThan(4000);
+    // and no face is tighter than the wire, whose bend is inside the limit faceParts gives (about 1,500 units)
+    expect(Math.min(KNOLL, PLANET, SAG, WIRE)).toBe(WIRE);
+    expect(WIRE).toBeGreaterThanOrEqual(1500);
   });
 
   it("takes a new curved scene as one height curve: a dip lowers the middle and turns the ends inward", () => {
@@ -643,6 +892,23 @@ describe("the front of a word's card (SceneFrame)", () => {
   it("has no ribbon on a thumbnail, nor on a card with no word's rarity to state", () => {
     expect(card({ small: true }).querySelector(".cf-ribbon")).toBeNull();
     expect(card({ tier: undefined, word: "" }).querySelector(".cf-ribbon")).toBeNull();
+  });
+
+  it("lifts each letter of a word in a hollow above the feet line and leans it in: a negative drop is a rise", () => {
+    for (const scene of ["zengarden", "gondola", "telephonewire"] as const) {
+      const stands = Array.from(card({ scene }).querySelectorAll<HTMLElement>(".cf-word [data-tc]")).map((t) => t.parentElement!.style);
+      expect(stands, scene).toHaveLength(5);
+      expect(stands[0].transform, scene).toMatch(/^translateY\(-[\d.]+cqw\) rotate\([\d.]+deg\)$/); // up, and leaning right
+      expect(stands[1].transform, scene).toMatch(/^translateY\(-[\d.]+cqw\) rotate\([\d.]+deg\)$/);
+      expect(stands[2].transform, scene).toBe(""); // the middle letter is on the feet line, upright
+      expect(stands[4].transform, scene).toMatch(/^translateY\(-[\d.]+cqw\) rotate\(-[\d.]+deg\)$/); // up, and leaning left
+      expect(stands[0].transformOrigin, scene).toBe("50% 88.82%"); // about its own feet, as on a hill
+      cleanup();
+    }
+    // the Telephone Wire's end letter is lifted 30.32 units of the card's 1,200: 2.527% of its width
+    const wire = Array.from(card({ scene: "telephonewire" }).querySelectorAll<HTMLElement>(".cf-word [data-tc]")).map((t) => t.parentElement!.style.transform);
+    expect(wire[0]).toBe("translateY(-2.527cqw) rotate(11.17deg)");
+    expect(wire[4]).toBe("translateY(-2.527cqw) rotate(-11.17deg)");
   });
 
   it("stands each letter on the feet line, and on Spring's hill turns it to the slope", () => {

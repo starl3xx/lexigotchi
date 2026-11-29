@@ -87,11 +87,22 @@ describe("what is new (C-A: only what came since the mailbox was last opened)", 
     expect(newCount(todosOf({ ...base, mail: 1, daily: true, day: "2026-11-29", words: [w("VIVID", { daysUnfed: 4 })] }), seen)).toBe(1);
   });
 
-  it("a word that falls asleep beside one already seen is new by one, and a sleepy word that falls asleep is new again", () => {
+  it("multiple sleepy or asleep words count as a single notification, even as the number climbs", () => {
+    const five = ["ABODE", "ACORN", "BLAZE", "CRANE", "TEASE"].map((x) => w(x, { daysUnfed: 1 }));
+    const todos = todosOf({ ...base, words: five })!;
+    expect(newIn(todos[0], {})).toBe(1);
+    expect(newCount(todos, {})).toBe(1);
+
+    // climbing from 5 to 7 tired words before opening is still 1 notification
+    const seven = [...five, w("VIVID", { daysUnfed: 1 }), w("MOTEL", { daysUnfed: 4 })];
+    expect(newCount(todosOf({ ...base, words: seven }), {})).toBe(1);
+
+    // opening clears the badge; another word getting sleepy or falling asleep brings back 1 (not 2)
     const sleepy = todosOf({ ...base, words: [w("CRANE", { daysUnfed: 1 }), w("VIVID", { daysUnfed: 4 })] })!;
     const seen = seenNow(sleepy);
+    expect(newCount(sleepy, seen)).toBe(0);
     const later = todosOf({ ...base, words: [w("CRANE", { daysUnfed: 4 }), w("VIVID", { daysUnfed: 4 }), w("TEASE", { daysUnfed: 1 })] })!;
-    expect(newIn(later[0], seen)).toBe(2); // CRANE now asleep, TEASE now sleepy
+    expect(newIn(later[0], seen)).toBe(1); // CRANE now asleep + TEASE now sleepy -> still one wake notification
   });
 
   it("mail opened elsewhere is forgotten, so the next piece is new (the record follows the list, not only the opening)", () => {

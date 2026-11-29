@@ -76,6 +76,7 @@ Page title and share description: "Lexigotchi: a word-pet game on Base. Collect 
 - Empty states: an empty bag says "No letters yet. Your free pack is waiting." An empty word list says "No words yet. Five letters make one."
 - Card backs keep "1 of 1" and "One of 46 Mythic words".
 - Bot posts write like the game, not like a changelog: short, using the letter's case.
+- When $WORD moves (owner, 2026-11-29, decisions.md #85, his choice A), the bot's post gives the move as a percent over the time it took ("$WORD is up 12% in the last 3 days") and what it did to a pack's cost in the game, in (test) $WORD. Never a dollar figure for $WORD there, and never the word "price". A big buy says what was bought and what was paid ("Someone just bought 115.01M $WORD for 0.018 ETH"), names nobody, and gives no dollar figure either.
 
 ## Social (reference only; nothing to build)
 Letter reveal: "Meet q. Rarest letter in the game. Only 138 will ever exist. Most players will never hold one."

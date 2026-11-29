@@ -947,3 +947,24 @@ export const setVouchers = pgTable(
     index("set_vouchers_wallet_idx").on(t.chainId, t.setId, t.wallet),
   ],
 );
+
+/**
+ * Small values the app keeps by name (migration 0026): the operator console's settings, and what a
+ * sender has to remember between runs. One row a name; `value` is JSON, read and checked by the
+ * code that owns the name (never trusted as stored).
+ *
+ * `rev` counts the writes, so a writer can change a value only if nobody changed it since it read
+ * it (`swapValue` in lib/db/appValues.ts): the $WORD alert (lib/telegramWord.ts) moves its
+ * remembered price this way, as its send-once claim, before it posts.
+ *
+ * Names in use: `telegram.word.settings` (the console's $WORD alert settings) and
+ * `telegram.word.watch` (the alert's remembered price).
+ */
+export const appValues = pgTable("app_values", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  rev: integer("rev").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Who wrote it last: the console's admin (a wallet or a FID), or null for the app itself. */
+  updatedBy: text("updated_by"),
+});

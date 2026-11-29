@@ -1,10 +1,14 @@
 /**
- * The nine places, each pinned to the picture the owner approved (lib/cardArt/faces).
+ * The sixteen places, each pinned to the picture the owner approved (lib/cardArt/faces).
  *
- * Over one long review starl3xx locked each of these as a final design (2026-11-28: "lock it in",
- * "is locked!", "is perfect; lock it in"), and then said "ship it!". Five replace the faces the
- * game had (the Stage, the Bookshelf, Spring, the Trophy Case, Outer Space); four are new (the
+ * Over one long review starl3xx locked each of the first nine as a final design (2026-11-28: "lock
+ * it in", "is locked!", "is perfect; lock it in"), and then said "ship it!". Five replace the faces
+ * the game had (the Stage, the Bookshelf, Spring, the Trophy Case, Outer Space); four are new (the
  * Marquee, the Sea Floor, Night Rooftop, Holidays 2026).
+ *
+ * A day later he locked seven more, one at a time, each with the words quoted beside its pin
+ * (2026-11-29): the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden,
+ * Synthwave, and the Gondola.
  *
  * Each pin is the SHA-256, and the length, of `cardArt(id, "Rare")` as he approved it: the whole
  * picture, character for character. So nothing in a drawing can be tidied, rounded, reordered, or
@@ -33,11 +37,26 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   seafloor: { sha256: "2bb6712395e19f1b32ca93b116763c4cf356c004ef135c6a13fcff823e71ce33", length: 133963 },
   rooftop: { sha256: "019df0bcc4420b8c85e1a546a12a72237d7c3a435eb86c498f6619a37d67a1b0", length: 51716 },
   holidays2026: { sha256: "d6bba33dd967ca6eda60a165db56080a2b58cdf73f4f1043281047c3071fee65", length: 150268 },
+  // The seven of 2026-11-29, each as he locked it that day, in his words.
+  // "N6-C! Lock it in!" (N6-C was the petrol blue wall, one of three walls he was shown in place of the green.)
+  writersdesk: { sha256: "cde313ffb6dfe387d8dd8c3f1a7af93dfc4421273920dcdc373cf4b9ed154b5c", length: 90649 },
+  // "Bedtime is great; lock it in!"
+  bedtime: { sha256: "a8cc4cfd4bb695a6d86b0a4144eb7cc306be055d597a3588f80918533ec1b821", length: 110826 },
+  // "winter hill is literally perfect; lock it in"
+  winterhill: { sha256: "4859835354bb29b5f0d7ea352d0fb7eb4e1c56ab46ef112add2e4e26dba6060a", length: 95079 },
+  // "Zen garden is SO GOOD. Lock it in"
+  zengarden: { sha256: "dde87b8b6a95427502ac8264f0c93d8164ccc0035d116160c0dd3bcecc9f4025", length: 100381 },
+  // "synthwave is good; lock it in"
+  synthwave: { sha256: "6b7da46e92ecfb7594097e5b0f553c36d2f38876ab14cbf60c1e6219e0305e47", length: 80863 },
+  // "omfg telephone wire is PERFECT... lock it in"
+  telephonewire: { sha256: "ca74feb65b8c542bfa76e3195e68569921a4ecb2156d67a6e12eed604774429f", length: 60404 },
+  // "Gondola is G2g... lock it in!"
+  gondola: { sha256: "bf028632489bab431410f1ed6d7a1d4308204505e78b79f44d792ec08fe06662", length: 83867 },
 };
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-describe("the nine places are the pictures the owner approved", () => {
+describe("the sixteen places are the pictures the owner approved", () => {
   for (const [id, want] of Object.entries(APPROVED) as [SceneId, { sha256: string; length: number }][]) {
     it(`${id} is its approved drawing, character for character`, () => {
       const art = cardArt(id, "Rare");
@@ -49,7 +68,7 @@ describe("the nine places are the pictures the owner approved", () => {
 
   it("pins every face that is a place, and only those: the two stock faces are printed in the word's rarity", () => {
     expect(Object.keys(APPROVED).sort()).toEqual(SCENE_IDS.filter((id) => !RARITY_FACES.has(id)).sort());
-    expect(Object.keys(APPROVED)).toHaveLength(9);
+    expect(Object.keys(APPROVED)).toHaveLength(16);
   });
 
   it("is the same picture for every rarity, so one pin holds a place whatever word stands on it", () => {

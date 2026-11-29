@@ -340,16 +340,27 @@ A staked word's care state is a function of days since last fed:
   and on the share picture (`src/lib/scenes.ts`, `src/lib/cardArt/`, `src/components/scenes/`).
   Every word starts on the light stock face ("Stock (light)": pale grey, the rarity as an overtone),
   and every player has the dark stock face too ("Stock (dark)", decisions.md #57: the same engraving
-  on a pewter plate). The other faces open as a player spells (decisions.md #81): the Stage and the
-  Bookshelf at 3 words, Spring at 5, the Trophy Case and the Marquee at 10, and they stay open. The
+  on a pewter plate). The other faces open as a player spells (decisions.md #81, #86): the Stage, the
+  Bookshelf, and the Writer's Desk at 3 words; Bedtime, Spring, and Winter Hill at 5; the Trophy
+  Case, the Marquee, and the Telephone Wire at 10; and they stay open. The
   count is the words the player spelled themselves, across their profile's wallets, each word once:
   a bought word never counts, and a spelled word still counts after it is dissolved or sold.
-  Picture Day, Summer, Fall, and Winter are retired. Outer Space, the Sea Floor, and Night Rooftop are the Shop's
-  (decisions.md #41): a player's only once their profile buys one, for every word they hold, and never the word's (a
-  sold word reaches its buyer on the stock face). Outer Space is listed on Base Sepolia; the
-  other two are not listed yet. Holidays 2026 is only ever given: sent to players' mailboxes from the
-  operator console (decisions.md #77), never sold. The nine faces that are places are locked
-  drawings, each held to the picture the owner approved (`tests/face-pins.test.ts`). The Shop is a screen of its own (decisions.md #55), with two categories
+  Picture Day, Summer, Fall, and Winter are retired (the retired id `winter` is not Winter Hill's
+  `winterhill`). Six faces are the Shop's (decisions.md #41, #86): Outer Space, the Sea Floor, Night
+  Rooftop, the Zen Garden, Synthwave, and the Gondola. One is a player's only once their profile buys
+  it, for every word they hold, and never the word's (a sold word reaches its buyer on the stock
+  face). Outer Space is listed on Base Sepolia (a limited edition of 5); the Sea Floor and Synthwave
+  are listed there right after the deploy that ships them (5 test USDC each, no supply limit: the
+  owner, 2026-11-29); Night Rooftop, the Zen Garden, and the Gondola are in the code and not listed,
+  so nobody can get them and nothing a player reads names them
+  (`tests/faces-not-out-yet.test.ts`; `docs/next-redeploy.md` says when that changes). Holidays 2026
+  is only ever given: sent to players' mailboxes from the
+  operator console (decisions.md #77), never sold, and not sent yet. The sixteen faces that are
+  places are locked drawings, each held to the picture the owner approved
+  (`tests/face-pins.test.ts`). Three of them have ground that curves UP to both sides (the Zen
+  Garden's bridge, the Gondola's deck, the Telephone Wire's cable), so the outer letters stand
+  above the feet line and lean in; and on the Telephone Wire the letters perch, so they have no
+  ground shadow at all (decisions.md #86). The Shop is a screen of its own (decisions.md #55), with two categories
   (Card faces, Accessories), and an item with a supply limit is a limited edition: its card says
   how many were made and how many are left. The Shop can
   also sell a plastic case for a word's card (decisions.md #42): one case holds one word, the word
@@ -358,7 +369,8 @@ A staked word's care state is a function of days since last fed:
   never moves; the card in focus catches a faint light and leans a little toward a pointer.
   A face fades toward the card's paper as its word gets sleepy, and most of the way when it is
   asleep (decisions.md #61: there is no fog; it fades less on the dark faces, the dark stock face,
-  Outer Space, Night Rooftop, and the Marquee, so the plate stays dark). Cosmetic and offchain: each word's pick
+  Outer Space, Night Rooftop, the Marquee, Bedtime, Winter Hill, and Synthwave, so the plate stays
+  dark). Cosmetic and offchain: each word's pick
   is saved in the browser, and to the player's profile when they're signed in (table `word_scenes`,
   keyed by the wallet holding the word; decisions.md #15).
 - **The Market** (decisions.md #18, #30): words and letters sell for $WORD through Seaport orders

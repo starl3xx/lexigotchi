@@ -157,15 +157,19 @@ a file the rule names. Read the file before changing its area if it hasn't loade
   tags @lexigotchi and carries a card), the site's link picture (raise `SITE_CARD_LOOK`), link
   titles, the docs' link picture, and `/favicon.ico`.
 - `faces.md`: a card's words (front, face, back; "scene" only in code), the card faces (the list,
-  unlocks, dark faces, the Shop's faces: a face is the buyer's profile's, never the word's), the
-  corner (`CARD_CORNER`) and `.card-stand`, the plastic case, a face change, sleepy and asleep
-  cards, and saved picks.
+  unlocks, dark faces, the Shop's faces: a face is the buyer's profile's, never the word's; the
+  faces nobody can get yet), curved ground (a hollow lifts letters; a crest and a perch cut the
+  shadow), the corner (`CARD_CORNER`) and `.card-stand`, the plastic case, a face change, sleepy
+  and asleep cards, and saved picks.
+- `drawing-faces.md`: the guide for drawing a NEW card face: the card's measures, the owner's
+  rules for the picture in his own words, what the server's renderer cannot draw, and the checks
+  that prove a face. Read it before you brief or draw one.
 - `cards.md`: the matte rule (a card is paper and ink; light is drawn in lines; the same in the
   game, the video, and every picture), the stock's crosshatch, word cards and their backs, and the
   share video. A card's look is done only when the game, both pictures, and a real video show it.
 - `telegram.md`: the bot: the welcome, commands, `/bug` reports (PRIVATE: never sent to GitHub by
-  themselves), Telegram links and reminders, the console's broadcasts, the daily recap, and the
-  Mythic alert. The bot acts only on a join and a command, and keeps only a report's words.
+  themselves), Telegram links and reminders, the console's broadcasts, the daily recap, the
+  Mythic alert, and the $WORD posts (moves and big buys; their settings in the console). The bot acts only on a join and a command, and keeps only a report's words.
 - `brand.md`: the lockup (A's tile, then EXIGOTCHI as outlines; alive in moments; the eyes never
   invert; never set LEXIGOTCHI in type again), every place it is drawn (`docs/brand/README.md`), and
   the logos A and B (made by `npm run brand:art`; never edit those files by hand).

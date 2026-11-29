@@ -302,6 +302,7 @@ export function OgTile({
   points,
   spark = false,
   crest = false,
+  perch = false,
 }: {
   char: string;
   upper?: boolean;
@@ -339,6 +340,13 @@ export function OgTile({
    * A word's card passes it for the faces in lib/cardArt/scenes CREST_SCENES.
    */
   crest?: boolean;
+  /**
+   * The letter perches (the Telephone Wire's cable: only air behind the shoes and under them): no
+   * line of its ground shadow is drawn, as in the game (tileShapes, SHADOW_LINES_PERCH; the owner,
+   * 2026-11-29, with that face). The shoes stay. A word's card passes it for the faces in
+   * lib/cardArt/scenes PERCH_SCENES, and a perch wins over a crest, as in the rig.
+   */
+  perch?: boolean;
 }): ReactElement {
   const glyph = upper ? char.toUpperCase() : char.toLowerCase();
   // crop: full character (with limbs) vs a tight tile+head box (icon)
@@ -382,8 +390,8 @@ export function OgTile({
         )}
         {limbs && (
           <g>
-            {/* the ground shadow as ruled lines (tileShapes, SHADOW_LINES; on a crest, only those at or below the feet line): every attribute given, for Satori */}
-            {shadowLines(crest).map((l) => (
+            {/* the ground shadow as ruled lines (tileShapes, SHADOW_LINES; on a crest, only those at or below the feet line; on a perch, none): every attribute given, for Satori */}
+            {shadowLines(crest, perch).map((l) => (
               <path key={l.y} d={`M ${l.x0} ${l.y} H ${l.x1}`} fill="none" stroke={INK} strokeOpacity={SHADOW_LINE_OPACITY} strokeWidth={l.w} strokeLinecap="round" />
             ))}
             <path d={SHOE} transform={foot(FOOT_LX, -1)} fill={INK} />
