@@ -125,7 +125,7 @@ Contracts fingerprint: `32dae1b9d951b862`
 | NFT metadata, the server (#73), part 1: `/api/letter/{id}`, `/api/collection/{words,letters}`, the square pictures (`/s/<word>/card?square=1`, `/l/{id}/card`), the lasting word traits | PR | The PR after #359; once it is live, all three URIs can be set at deploy (check each answers 200 first) |
 | NFT metadata, part 2a: the collection art (#73, part 2): each collection's picture and banner (`public/brand/collection/`, named by `/api/collection/{name}` as `image` and `banner_image`), and a letter's picture on paper (`/l/{id}/card?look=2`) | PR | Done before the deploy, so the first read of each URI gets the final art and nothing needs a refresh on the day |
 | The new card faces (decisions.md #81): nine faces, the ribbon in one piece, faces that open as a player spells | PR | Done (#392). No contract change, no migration, no setting. It must be live before section 5, step 10: the console can't give Holidays 2026 without it. What it owes the day: section 4, steps 3 and 7, and section 5, steps 10 to 12 |
-| Seven more card faces (decisions.md #86): the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the Gondola; a ground that lifts letters; no shadow under a letter that perches | PR | This PR. No contract change, no migration, no setting. Right after its deploy the Sea Floor and Synthwave are listed on the OLD Shop, by hand, on the owner's word of 2026-11-29 (5 test USDC each, no supply limit). What it owes the day: section 4, steps 3 and 7, and section 5, steps 11 and 12 |
+| Seven more card faces (decisions.md #86): the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the Gondola; a ground that lifts letters; no shadow under a letter that perches | PR | Done (#410). No contract change, no migration, no setting. Right after its deploy, on 2026-11-29, the Sea Floor and Synthwave were listed on the OLD Shop as its items 3 and 4, by hand, on the owner's word of that day (5 test USDC each, no supply limit). What it owes the day: section 4, steps 3 and 7, and section 5, steps 11 and 12 |
 | NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
 | Shop cosmetics as ERC-1155 NFTs (owner, 2026-11-29): thin `Cosmetics.sol` (ERC-1155 + ERC-1155Supply + ERC-2981 royalties to `REVENUE_WALLET` at 2.5% + ERC-7572 `contractURI`, minted by `Shop._buy()` on `itemId` 1:1, plus owner `mintGift` for gift-only faces like Holidays 2026); `wardrobeOf` reads live onchain `balanceOfBatch` across linked wallets (equipping stays offchain); metadata routes `/api/cosmetic/{id}` and `/api/collection/cosmetics` | PR | Done (this PR: `Cosmetics.sol`, `Shop.sol`, deploy scripts, Foundry + Vitest suites, metadata routes) |
 
@@ -179,10 +179,12 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      5 since 2026-11-27 ("keep Outer space in the shop as it is (5 only)"). On the new Shop it
      has no limit, like the other five.
    - **Nothing on the old Shop carries over: no purchase, and no listing.** The Sea Floor and
-     Synthwave are listed on the OLD Shop right after decisions.md #86 deploys (the owner,
-     2026-11-29: "only add Sea floor and Synthwave for $5 USDC but don't cap them at 5 each;
-     they should be unlimited"). Those two listings end with the old Shop, and both faces are
-     listed again here with the other four.
+     Synthwave are the OLD Shop's items 3 and 4 since 2026-11-29, listed right after
+     decisions.md #86 deployed (the owner, that day: "only add Sea floor and Synthwave for $5
+     USDC but don't cap them at 5 each; they should be unlimited"). Those two listings end
+     with the old Shop, and both faces are listed again here with the other four. The new
+     Shop numbers its items from 1 again, so an item number from the old Shop means nothing
+     there.
    - Each purchase on the new Shop also mints the item's Cosmetics token. A face's token picture
      is the house card HEYOO standing on that face (`lib/cosmeticMetadata`), so look at
      `/api/cosmetic/{id}` and its picture for each of the six once it is listed.
