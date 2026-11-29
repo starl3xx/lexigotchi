@@ -42,9 +42,9 @@ export function LeaderboardScreen() {
   return (
     <div className="space-y-3">
       <h1 className="font-display text-2xl font-extrabold md:hidden">Leaderboard</h1>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Leaderboard category">
         {BOARDS.map((b) => (
-          <button key={b.key} onClick={() => setBoard(b.key)} className="group round-btn rounded-full">
+          <button key={b.key} type="button" aria-pressed={board === b.key} onClick={() => setBoard(b.key)} className="group round-btn rounded-full">
             <Pill className={board === b.key ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>{b.label}</Pill>
           </button>
         ))}

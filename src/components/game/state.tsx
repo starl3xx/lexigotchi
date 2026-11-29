@@ -55,7 +55,7 @@ for (const w of WORDS) {
 /** Dictionary words that are exact anagrams of the given letters (any order). */
 export function anagramsOf(letters: string[]): string[] {
   if (letters.length !== 5) return [];
-  return ANAGRAM.get([...letters].sort().join("")) ?? [];
+  return ANAGRAM.get(letters.toSorted().join("")) ?? [];
 }
 const A = 65;
 export const idxToChar = (i: number) => ALPHABET[i];

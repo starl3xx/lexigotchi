@@ -175,6 +175,11 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
     main.scrollTo({ top: offset > main.clientHeight / 3 ? offset - pad : 0 });
   }, [state.view, state.section]);
 
+  // Keep the browser tab title in sync with the active SPA screen (WCAG 2.4.2).
+  useEffect(() => {
+    document.title = `${VIEW_TITLE[state.view]} | Lexigotchi`;
+  }, [state.view]);
+
   return (
     <IconContext.Provider value={{ weight: "bold", size: 18 }}>
       {/* The outer box is the overlay host: fixed to the viewport, so the sheets, onboarding and
@@ -188,7 +193,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
             style={{ backgroundImage: "radial-gradient(#e7d7b0 0.5px, transparent 0.5px)", backgroundSize: "14px 14px" }}
           />
           <TopBar still={!onboarded} />
-          <main ref={mainRef} className="relative flex-1 overflow-y-auto px-4 pb-28 pt-3 md:px-8 md:pb-12 md:pt-6">
+          <main ref={mainRef} className="relative flex-1 overflow-y-auto px-4 pb-28 pt-3 scroll-pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:px-8 md:pb-12 md:pt-6 md:scroll-pb-6">
             {/* Phones: the full width (as before). Desktop: a readable column the screens fill
                 with their own grids. Tablets in portrait get a centered phone-width column. */}
             {/* A column at least as tall as the page, so the $WORD line sits at the bottom of a short
@@ -219,7 +224,6 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
           </main>
           <BottomNav />
         </div>
-        <Toaster />
         <SheetHost />
         <AddAppHost />
         {/* Sign In With Farcaster for web players. Listens for the event useViewer().signIn()
@@ -230,6 +234,9 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
         <GoHost />
         <FarcasterWalletsHost />
         {!onboarded && <Onboarding onDone={onFinishOnboarding} />}
+        {/* Last in the tree so Toaster's popover="manual" effect runs after any modal <dialog>
+            showModal() call and stays stacked above sheets in the top layer. */}
+        <Toaster />
       </div>
     </IconContext.Provider>
   );
@@ -416,6 +423,7 @@ function TopBar({ still }: { still: boolean }) {
   const mdUp = useMdUp();
   const [inboxOpen, setInboxOpen] = useState(false);
   const inboxBtn = useRef<HTMLButtonElement>(null);
+  const skipNextInboxClick = useRef(false);
   const closeInbox = useCallback((returnFocus: boolean) => {
     setInboxOpen(false);
     if (returnFocus) inboxBtn.current?.focus();
@@ -479,7 +487,24 @@ function TopBar({ still }: { still: boolean }) {
             <SkipForward weight="fill" size={14} />
           </button>
         )}
-        <InboxButton ref={inboxBtn} count={inbox.count} open={inboxOpen && mdUp} onClick={() => (mdUp ? setInboxOpen((o) => !o) : openSheet({ kind: "inbox" }))} />
+        <InboxButton
+          ref={inboxBtn}
+          count={inbox.count}
+          open={inboxOpen && mdUp}
+          onPointerDown={() => {
+            if (mdUp && inboxOpen && typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover")) {
+              skipNextInboxClick.current = true;
+            }
+          }}
+          onClick={() => {
+            if (skipNextInboxClick.current) {
+              skipNextInboxClick.current = false;
+              return;
+            }
+            if (mdUp) setInboxOpen((o) => !o);
+            else openSheet({ kind: "inbox" });
+          }}
+        />
         {/* The player's corner, at the far right, where players look for their account. */}
         <div className="flex shrink-0 items-center">
           <PurseButton />
@@ -707,7 +732,7 @@ function BottomNav() {
   const { state, nav } = useGame();
   const onMore = MORE.includes(state.view);
   return (
-    <nav className="absolute inset-x-0 bottom-0 z-20 flex items-stretch justify-around border-t-[3px] border-ink bg-paper-dark/95 px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden">
+    <nav aria-label="Primary" className="absolute inset-x-0 bottom-0 z-20 flex items-stretch justify-around border-t-[3px] border-ink bg-paper-dark/95 px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden">
       {TABS.map((t) => (
         <NavBtn key={t.view} active={state.view === t.view} Icon={t.Icon} label={t.label} onClick={() => nav(t.view)} />
       ))}
@@ -730,11 +755,12 @@ function NavBtn({
   return (
     <button
       onClick={onClick}
+      aria-current={active ? "page" : undefined}
       className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs font-medium transition-colors ${
         active ? "bg-ink text-paper" : "text-ink/70"
       }`}
     >
-      <Icon size={22} weight={active ? "fill" : "regular"} />
+      <Icon size={22} weight={active ? "fill" : "regular"} aria-hidden />
       {label}
     </button>
   );

@@ -210,8 +210,8 @@ export function BagScreen() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 lg:col-span-2 lg:grid-cols-3">
-              {shown.map((w) => (
-                <BagWordCard key={w.word} word={w} price={forSale.get(w.word)} cased={cases.cased.has(w.word)} />
+              {shown.map((w, idx) => (
+                <BagWordCard key={w.word} word={w} price={forSale.get(w.word)} cased={cases.cased.has(w.word)} deferred={idx >= 12} />
               ))}
             </div>
           )}

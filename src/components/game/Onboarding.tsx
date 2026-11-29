@@ -4,7 +4,7 @@
  * Collect → Create → Roll → Feed & Win. Shown once (persisted in localStorage by the OnboardingHost in
  * GameApp); replayable from the FAQ. Matches the cel / rubber-hose aesthetic of the game.
  */
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { HOW_IT_WORKS, type HowItWorksStep } from "@/lib/howItWorks";
 import { Button } from "./primitives";
 import { Lockup } from "../brand/Lockup";
@@ -57,61 +57,97 @@ const STEPS: Step[] = HOW_IT_WORKS.map((s) => ({ ...s, visual: VISUALS[s.id] }))
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const doneRef = useRef(false);
+  const titleId = useId();
   const s = STEPS[step];
   const last = step === STEPS.length - 1;
 
+  const finish = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    onDone();
+  }, [onDone]);
+
+  // Open as a native top-layer modal so the game behind it is inert and Esc dismisses cleanly.
+  useEffect(() => {
+    const el = dialogRef.current;
+    if (!el) return;
+    if (!el.hasAttribute("open")) {
+      if (typeof el.showModal === "function") el.showModal();
+      else el.setAttribute("open", "");
+    }
+    return () => {
+      if (el.hasAttribute("open")) {
+        if (typeof el.close === "function") el.close();
+        else el.removeAttribute("open");
+      }
+    };
+  }, []);
+
   return (
     // Full screen below md; from md a centered card over the dimmed game, not a page-wide wall.
-    <div className="absolute inset-0 z-[60] flex md:items-center md:justify-center md:bg-ink/60 md:p-6">
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-paper md:h-[min(780px,90vh)] md:max-w-[520px] md:rounded-[2rem] md:border-[3px] md:border-ink md:shadow-[0_10px_0_#1b1714]">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-60"
-        style={{ backgroundImage: "radial-gradient(#e7d7b0 0.5px, transparent 0.5px)", backgroundSize: "14px 14px" }}
-      />
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        finish();
+      }}
+      onClose={finish}
+      className="onboarding-dialog"
+    >
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-paper md:h-[min(780px,90dvh)] md:rounded-[2rem] md:border-[3px] md:border-ink md:shadow-[0_10px_0_#1b1714]">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-60"
+          style={{ backgroundImage: "radial-gradient(#e7d7b0 0.5px, transparent 0.5px)", backgroundSize: "14px 14px" }}
+        />
 
-      <div className="relative flex items-center justify-between px-4 pt-5">
-        <Lockup alive height={32} />
-        {!last && (
-          <button onClick={onDone} className="round-btn rounded-lg px-2 py-1 text-sm font-medium text-ink/70 hover:text-ink">
-            Skip
-          </button>
-        )}
-      </div>
-
-      <div key={step} className="relative flex flex-1 flex-col items-center justify-center gap-7 px-6 text-center animate-drop">
-        <div className="flex min-h-[180px] items-center justify-center">{s.visual}</div>
-        <div>
-          <div className="mb-2 inline-flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-candy-deep text-sm font-medium text-paper">
-              {s.n}
-            </span>
-            <h2 className="font-display text-2xl font-extrabold">{s.title}</h2>
-          </div>
-          <p className="mx-auto max-w-[20rem] leading-relaxed text-ink/70">{s.body}</p>
-        </div>
-      </div>
-
-      <div className="relative px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2">
-        <div className="mb-4 flex justify-center gap-1.5">
-          {STEPS.map((_, i) => (
-            <span
-              key={i}
-              className={`h-2 rounded-full transition-[width] ${i === step ? "w-5 bg-ink" : "w-2 bg-ink/20"}`}
-            />
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          {step > 0 && (
-            <Button variant="ghost" onClick={() => setStep((p) => p - 1)}>
-              Back
-            </Button>
+        <div className="relative flex items-center justify-between px-4 pt-5">
+          <Lockup alive height={32} />
+          {!last && (
+            <button type="button" onClick={finish} className="round-btn rounded-lg px-2 py-1 text-sm font-medium text-ink/70 hover:text-ink">
+              Skip
+            </button>
           )}
-          <Button full size="lg" variant="primary" onClick={() => (last ? onDone() : setStep((p) => p + 1))}>
-            {last ? "Start collecting →" : "Next"}
-          </Button>
+        </div>
+
+        <div key={step} className="relative flex flex-1 flex-col items-center justify-center gap-7 px-6 text-center animate-drop">
+          <div className="flex min-h-[180px] items-center justify-center">{s.visual}</div>
+          <div>
+            <div className="mb-2 inline-flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-candy-deep text-sm font-medium text-paper">
+                {s.n}
+              </span>
+              <h1 id={titleId} className="font-display text-2xl font-extrabold">
+                {s.title}
+              </h1>
+            </div>
+            <p className="mx-auto max-w-[20rem] leading-relaxed text-ink/70">{s.body}</p>
+          </div>
+        </div>
+
+        <div className="relative px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2">
+          <div className="mb-4 flex justify-center gap-1.5">
+            {STEPS.map((_, i) => (
+              <span
+                key={i}
+                className={`h-2 rounded-full transition-[width] ${i === step ? "w-5 bg-ink" : "w-2 bg-ink/20"}`}
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            {step > 0 && (
+              <Button type="button" variant="ghost" onClick={() => setStep((p) => p - 1)}>
+                Back
+              </Button>
+            )}
+            <Button type="button" full size="lg" variant="primary" onClick={() => (last ? finish() : setStep((p) => p + 1))}>
+              {last ? "Start collecting →" : "Next"}
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
-    </div>
+    </dialog>
   );
 }
