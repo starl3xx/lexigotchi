@@ -1239,7 +1239,15 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   the picture is 44 px (48 from md) with a 3 px ring, the largest round thing in the bar; the
   Testnet chip and the practice streak chip show from md only. A new item in the bar is measured
   in both games at 320, 360, 390, 424, 768, and wide, with "999.9B", "$WORD (~$1.2K USD)", and
-  the longest page title ("Let’s Have A Word!"): nothing off the edge, nothing overlapping. **The eyes never invert** (the same
+  the longest page title ("Let’s Have A Word!"): nothing off the edge, nothing overlapping.
+  **The mailbox** (decisions.md #77, parts 2 to 4; `components/game/inbox/`, called "inbox" in
+  the code because `mail` and `lib/mailbox` are a pack's envelope): our own drawn mailbox in the
+  bar, its count in ink, a panel from md and the `inbox` sheet on a phone. Its To do is worked
+  out live from the game (`inbox.ts` `todosOf`, pure), never stored: a new kind of thing a player
+  must act on joins `todosOf`, `todoText`, and a row in `InboxList`, and acts through the game's
+  own action (never a second copy of it). The count is only what is new since the player last
+  opened it (`newCount`, a record in the browser), and there is no count while anything it reads
+  is unknown, never a 0. **The eyes never invert** (the same
   day): on any ground an eye is a light eyeball with a dark pupil, so one ink has a drawing for a
   light ground and one for a dark ground, and what is clear is CUT OUT with a mask, never painted
   in a ground's colour. Where a mark must be square, use A. `tests/lockup.test.tsx` holds it.

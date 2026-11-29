@@ -4594,14 +4594,31 @@ setter. All small, riding existing suite patterns.
       Measured: 320, 360, 390, 424, 768, and 1280 px, Chromium and WebKit, the practice and the
       testnet game, with "999.9B", "$WORD (~$1.2K USD)", the longest page title, and a 36 px slot
       for the mailbox button with "9+": nothing off the edge, nothing overlapping.
-    - **The mailbox (chosen, to build next).** M-B: our own drawn mailbox, whose flag stands up
-      while something waits, drawn facing left so the count never covers the flag. B-A: the count
-      in ink with a paper figure (ink is "on"; candy stays for spending). C-A: the count is only
-      what is new (a gift not opened, a note not read, a to-do that came since the mailbox was last
-      opened); no count while it isn't known, never 0; "9+". P-A: a panel that drops from the bar
-      on a computer, the game's sheet on a phone. One mailbox, never two kinds of mail: pack
-      envelopes are in it, with three groups, a gift, to do (worked out live, never stored), and
-      notes (the reminders' own messages, kept). A note is never a "letter", mail never "post".
+    - **The mailbox (chosen).** M-B: our own drawn mailbox, whose flag stands up while something
+      waits, drawn facing left so the count never covers the flag. B-A: the count in ink with a
+      paper figure (ink is "on"; candy stays for spending). C-A: the count is only what is new (a
+      gift not opened, a note not read, a to-do that came since the mailbox was last opened); no
+      count while it isn't known, never 0; "9+". P-A: a panel that drops from the bar on a
+      computer, the game's sheet on a phone. One mailbox, never two kinds of mail: pack envelopes
+      are in it, with three groups, a gift, to do (worked out live, never stored), and notes (the
+      reminders' own messages, kept). A note is never a "letter", mail never "post".
+    - **Part 2, the mailbox with its to-dos (built; `components/game/inbox/`).** The code says
+      "inbox": `mail` and `lib/mailbox` were taken. To do is worked out from the game as it is
+      (`inbox.ts` `todosOf`, pure): mail to open (`pendingReveals`, Open), today's free letter
+      (as Today's letters card decides it, Pull), the words to wake (exactly Wake all's words,
+      asleep first, one row and one button, through `useWake`), an unfinished ascension try
+      (Finish, the ascend sheet), and shares the keeper missed (the Earnings sheet). The count is
+      `newCount`: a thing's key and its count against what this browser saw when the mailbox was
+      last opened, so more mail is new by the pieces that came, and a sleepy word that falls
+      asleep is new again; opening the mailbox (the panel or the sheet) clears it and the list
+      stays. The record is kept in the browser by network and wallet (`seenKey`), and a lost
+      record shows everything new once. My reading: the flag stands up while something NEW
+      waits, so it goes down once the player has looked, as a real mailbox's flag does. When
+      something arrives while the page is open, the flag goes up or waves once (`.ib-arrive`):
+      never on the page's first count, never a loop, nothing under reduced motion. The panel
+      closes on Escape (focus back to the button), a click outside it, another page, or a sheet
+      opening; every row's button closes it first. Today's "Your next steps" stays: it
+      suggests, and the mailbox lists what waits. Not yet: notes and gifts (parts 3 and 4).
     - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening
       is the ceremony, as with a pack's envelope, so a lost browser never loses a face. A-A: "active"
       is a profile that connected in the last 30 days (the wallet sightings, unsigned and per
