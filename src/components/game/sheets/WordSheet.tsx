@@ -18,14 +18,17 @@ import { MISS_POINTS, STAGE_SHARE } from "@/lib/howItWorks";
 import { useAccount } from "wagmi";
 import { usePublicProfile } from "../useProfile";
 import { UsdNote } from "../UsdNote";
+import { USD_NOTE } from "@/lib/usdFigure";
 import {
   fmtWord,
   hunger,
   idxToChar,
   jackpotEligible,
+  usdApprox,
   useGame,
   wordAndUsd,
   wordCase,
+  wordUnit,
   type Hunger,
   type OwnedWord,
 } from "../state";
@@ -82,7 +85,9 @@ export function WordSheet({ word: wordKey }: { word: string }) {
   const snack = g.price("snack");
   const snackShort =
     word.staked && word.daysUnfed > 0 && state.freeSnackUsed && !g.canAfford(snack)
-      ? ` Waking it costs ${wordAndUsd(state, snack)}, and you don’t have enough.`
+      ? // the sentence carries its figure's words itself: no note may be on this sheet (a caretaker's
+        // view of a word at the top stage shows neither the roll nor the ascension; Bugbot on #386)
+        ` Waking it costs ${fmtWord(snack)} ${wordUnit(state)}${usdApprox(snack) ? ` (${usdApprox(snack)} ${USD_NOTE})` : ""}, and you don’t have enough.`
       : null;
   const { note, feedOff } = careNote(word, h, { snackShort, nowSec: Math.floor(Date.now() / 1000) });
 

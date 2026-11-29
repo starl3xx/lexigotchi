@@ -46,6 +46,7 @@ export function DictionaryEntry({
   ahead = false,
   compact = false,
   usd,
+  unit = "$WORD",
 }: {
   word: string;
   d: Dict;
@@ -62,6 +63,11 @@ export function DictionaryEntry({
    * it is read with (UsdNote). Left out of a `compact` entry: five small tiles must fit its card.
    */
   usd?: (word: number) => string | null;
+  /**
+   * "test $WORD" in the test game (the game's wordUnit), handed in with `usd`: a dollar figure is
+   * never drawn beside a bare "$WORD" in the test game (Bugbot on #386).
+   */
+  unit?: string;
 }) {
   const usdOf = (n: number) => (!compact && usd ? usd(n) : null);
   const status = d.statusOf(w);
@@ -113,7 +119,7 @@ export function DictionaryEntry({
           <span className="font-medium text-teal-ink">{status === "mine" ? "Yours" : "Yours, in another wallet"}</span>
         ) : status === "sale" && listing ? (
           <span className="font-medium text-gold-ink">
-            For sale · {fmtWord(listing.price)} $WORD{usdOf(listing.price) ? ` · ${usdOf(listing.price)}` : ""}
+            For sale · {fmtWord(listing.price)} {unit}{usdOf(listing.price) ? ` · ${usdOf(listing.price)}` : ""}
           </span>
         ) : (status === "taken" || status === "sale") && holder ? (
           // a flex box, so a long name is cut short before it reaches the card number
