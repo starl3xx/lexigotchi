@@ -287,8 +287,9 @@ chain_id = 84532;`. Owner, only if he chooses it.
     Add the Sea Floor and Night Rooftop when the Shop lists them (section 4, step 3), and
     Holidays 2026 once it has been sent. In the same PR, take the face out of `NOT_OUT_YET` in
     `tests/faces-not-out-yet.test.ts` (it fails on any player-facing page that names a face
-    nobody can get). With them: the "not listed" lines in `CLAUDE.md` and
-    `GAME_DOCUMENTATION.md`, and the header of `src/lib/scenes.ts`. PR.
+    nobody can get). With them: the "not listed" lines in `.claude/rules/faces.md` (the card
+    faces' notes, moved out of `CLAUDE.md` on 2026-11-29) and `GAME_DOCUMENTATION.md`, and the
+    header of `src/lib/scenes.ts`. PR.
 12. **The faces with a real wallet:** the face picker at 0, 3, 5, and 10 words spelled (the
     count is the wallet's own claims on the new Words; a bought word must not move it), a
     purchase of a face in the new Shop, and the gift arriving in a mailbox and going onto a
@@ -304,8 +305,13 @@ for any file that names the redeploy and isn't here.
 - `docs-site/sets.mdx`: "On the test build, the first-day limit starts with the next test reset…"
   goes.
 - `src/components/admin/tabs/SupplyTab.tsx`: "(mainnet; Sepolia keeps 2.5×)" goes.
-- `CLAUDE.md`: the notes that Sepolia's Words predates the gate and the ladder, that Sepolia's
-  AnswerChain predates `wasRevealed`, and that Sepolia's Letters keeps 2.5×.
+- `CLAUDE.md`: the notes that Sepolia's Words predates the claim ladder and that Sepolia's
+  Letters keeps 2.5×. Since 2026-11-29 the other two of these notes are in the area rule files
+  (`.claude/rules/`, which `CLAUDE.md` indexes):
+- `.claude/rules/sets.md`: the first-day gate "Built, merged, and NOT deployed: Base Sepolia's
+  Words predates it", "Until the redeploy the voucher route answers `not_gated`", and the docs
+  sentence "the redeploy's PR removes".
+- `.claude/rules/keeper.md`: "mainnet's AnswerChain; Sepolia's predates it" (`wasRevealed`).
 - `GAME_DOCUMENTATION.md`: the same three notes (supply, the claim fee, the parameter reference).
 - `docs/messaging.md`: "deployed Letters keeps 2.5×".
 - `src/lib/economy.ts`: "Sepolia keeps 2.5×" in two comments.

@@ -59,7 +59,7 @@ const NOT_SCANNED = ["docs/decisions.md", "docs/web3-runtime-plan.md", LIST, "te
 
 const TEXT = /\.(ts|tsx|mjs|js|md|mdx|sol)$/;
 function scanned(): string[] {
-  const roots = ["src", "docs-site", "docs", "scripts", "tests", "contracts/src", "contracts/script"];
+  const roots = ["src", "docs-site", "docs", "scripts", "tests", "contracts/src", "contracts/script", ".claude/rules"];
   const files = roots.flatMap((r) => walk(r, (p) => TEXT.test(p)));
   files.push("CLAUDE.md", "GAME_DOCUMENTATION.md", "README.md", "contracts/README.md", "contracts/AUDIT.md");
   return files.filter((f) => !NOT_SCANNED.includes(f) && !f.startsWith("docs/spec/"));

@@ -1,0 +1,96 @@
+---
+paths:
+  - "src/components/game/mail/**/*"
+  - "src/components/game/sheets/MailSheet.tsx"
+  - "src/components/game/PendingReveal.tsx"
+  - "src/components/game/useSound.ts"
+  - "src/components/game/SoundToggle.tsx"
+  - "src/lib/cardArt/mail.ts"
+  - "src/lib/mailbox.ts"
+  - "src/lib/dailyNote.ts"
+  - "src/lib/sound.ts"
+  - "src/lib/onchain/dailySend.ts"
+  - "src/lib/onchain/packReveal.ts"
+  - "public/sfx/**/*"
+  - "next.config.mjs"
+  - "tests/mail-*"
+  - "tests/mailbox*"
+  - "tests/sound*"
+  - "tests/daily-*"
+---
+
+# Packs by mail: the envelope, the daily letter, sound, and unopened mail
+
+Moved word for word from the root CLAUDE.md on 2026-11-29, when it was split to load less at
+launch. Claude Code loads this file only when a session reads or edits a file that matches
+`paths` above, so the root's index names it too. **Add new notes about this area here, not to
+the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
+one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
+another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+  **A pack comes by mail** (decisions.md #49,
+  part 2; `sheets/MailSheet.tsx`, sheet kind `mail`; rules in `mail/mailFlow.ts`, pure, tested; art
+  in `lib/cardArt/mail.ts`, the cards' engraving, each piece a still picture moved whole): a paid
+  pack, the free pack, and the daily letter (one letter: "Contents: 1 letter", never "Paid"). The
+  piece in hand is `g.mail` (both stores), because the purchase outlives the sheet. **The daily
+  letter is NOT the pack's flow with a count of one** (part 3): its commit and reveal ride one send
+  with a PREDICTED commit id, and the wallet's "sent" can't say which of them landed. Its marks
+  follow `lib/onchain/dailySend` (`dailyPlan`, pure, tested): the number only once the chain says
+  that id is this wallet's one-letter commit (never print the predicted id), the tear only once
+  the chain says "revealed", the letter from the route's "already" answer (the chain's), the
+  server asked to open it only when the wallet's own reveal can no longer land (two reveals for
+  one commit means one reverts), and the envelope leaves only when `dailyUsed` says nothing was
+  committed AND the send is known to have failed (a send that is only slow is "unsure": the note
+  stays). **Hiding the daily's letter is a DISPLAY rule** (`lib/dailyNote` `dailySealed`, pure,
+  tested): the letter goes on the stored note at the send, and the tile beside "claimed" is
+  hidden only while a sealed one-letter envelope stands in this browser (in hand, kept as mail,
+  or a one-letter commit still to be opened). Never bring back "a note with no letter must find
+  its envelope": it took five rounds of fixes and was removed. An envelope lost to a reload costs
+  the ceremony only. **Mail opened late says
+  less** (`Mail.plain`, `hadFor`): a commit that was already revealed when the card opened it, or
+  letters that went to a linked wallet, get no tags, no "new", and no word named. **Sound**
+  (part 4; `lib/sound.ts`, `mail/mailCues.ts`, `useSound.ts`, `SoundToggle.tsx`): off until the
+  player turns it on (More, the profile, since the desktop rail has no More, or the small switch
+  under an envelope), kept per browser, and off
+  means off (no file fetched, no AudioContext). **The eight files are in the repository**
+  (`public/sfx/mail/`; starl3xx, 2026-11-27: "you can incorporate the sounds"), each the take he
+  chose, held to its hash by `tests/sound-files.test.ts`: a changed or new cue changes that test
+  in the same PR. `SOUND_READY` is worked out at build time (next.config.mjs:
+  `public/sfx/mail/drop.mp3` exists, or `NEXT_PUBLIC_SOUND_BASE` is set), so a build without
+  them is dark. **A new sound is the owner's to hear and approve first**, and its terms are read
+  before it is committed (the sound-effects terms forbid making output available as isolated audio
+  files, and this repository is public: he accepted that for these eight). A cue comes from a
+  STEP (`cuesForStep`, pure),
+  never from what the envelope shows when it appears, and letters make one cue a step. A new
+  sound goes through `play` from a step function like that one. A browser plays only after a
+  tap: `useSoundGestures` wakes the context on every tap while sound is on, and anything that
+  plays cues by itself later (an envelope: its stamp lands when the chain says so) keeps it
+  awake with `holdSound` while it is on screen, then lets it rest. To check sound without ears,
+  record `AudioBufferSourceNode.start` in Playwright, naming each buffer by the file it was
+  decoded from (two cues are the same length).
+  **Each mark on the envelope is a true step:** the sheet opens with the wallet, the stamp when the
+  commit is sent, the postmark and its number (`mailNumber`: the commit id plus one, one series for
+  packs, free packs, and daily letters) when the commit is on chain, and the strip tears only when
+  the chain says the pack is revealed. Never show a mark early, and never print a predicted number.
+  The best letter comes out last (`revealOrder`); the count names newly spellable words with
+  `newlySpellableWith` (the bought-letters rule: nothing named until the bag shows every letter).
+  **Unopened mail is two things** (`pendingReveals`, the "Your mail is waiting" card on Today and
+  Mint): a commit the server still has to open, and an envelope that arrived and was never torn,
+  which is a record in the browser only (`lib/mailbox`, per chain, Letters address, and wallet):
+  ceremony, never state, since those letters are in the bag. `settleMail` takes each pack's own
+  `had` and `mine` (another envelope may be in hand when it lands) and writes to the box of the
+  wallet that bought it. **Every flow that opens an envelope runs inside `mailGuard`**: a throw
+  before the commit is sent drops the envelope ("nothing was spent"); after, the envelope says the
+  pack is safe and waits, and the open commits are re-read on a stagger so the card shows it. An
+  envelope left on "Minting your letters…" is the bug it prevents. **The bag's read lags a reveal
+  by seconds**, so the order and tags come from `bagWithMail` (what the bag held plus the piece's
+  letters), the next piece's `had` from `bagBefore` (never less than the last piece left, for
+  60 s), and only the count's claim waits for the bag itself. To run the real-wallet path with no
+  real key or database: an Anvil fork, the fork's Letters told to trust a test signer (as
+  `scripts/pack-relay-fork-check.ts` does), a dev server with `NEXT_PUBLIC_RPC_URL` at the fork and
+  every `.env.local` secret overridden EMPTY on the command line (`/api/health/db` must answer
+  `ok: false`), and a browser wallet that forwards to the fork; `evm_setIntervalMining` makes
+  the steps slow enough to see. Say "mail", never "post" (docs/messaging.md). Letters from the Market
+  never come by mail. Its styles sit ABOVE the cards' section in globals.css (a card test reads the
+  file's tail), and `tests/mail-sheet.test.tsx` fails on a scale, on travel outside the
+  no-preference block, and on any loop but the pull tab's nudge and the blink. 
