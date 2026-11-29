@@ -4,7 +4,8 @@
  * Earnings sheet. Under the Today stage (on its night footer) and over the Bag's words. Silent for
  * a player with nothing earned and no word that could earn yet: Next steps tells them how.
  */
-import { CaretRight, Coins } from "./ui/icons";
+import { CaretRight } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import { fmtWord, hunger, useGame } from "./state";
 import { earningsLineText, payoutTimeLocal } from "./earnings";
 
@@ -22,7 +23,7 @@ export function EarningsLine({ onDark = false }: { onDark?: boolean }) {
       onClick={() => g.openSheet({ kind: "earnings" })}
       className={`press-icon flex w-full items-center gap-2 rounded-xl px-1 text-left text-sm ${onDark ? "text-paper" : "text-ink"}`}
     >
-      <Coins weight="fill" size={16} className={`shrink-0 ${onDark ? "text-gold" : "text-gold-ink"}`} />
+      <GameIcon name="wordCoin" size={16} surface={onDark ? "dark" : "light"} className="shrink-0" />
       <span className="min-w-0 flex-1">
         {text.lead}
         {text.amount && <strong className={onDark ? "text-gold" : "text-gold-ink"}>{text.amount}</strong>}

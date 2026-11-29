@@ -2,7 +2,8 @@
 /** A claimed Word as a tappable list row → opens the word detail sheet. */
 import { HungerBadge, Pill, TierBadge } from "./primitives";
 import { CaseBadge, PrestigeStars, WordTiles, careState } from "./LetterTile";
-import { Coins, Storefront, Ticket } from "./ui/icons";
+import { Storefront } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import { useForSale } from "./useForSale";
 import { fmtWord, hunger, jackpotEligible, useGame, wordCase, type OwnedWord } from "./state";
 
@@ -43,7 +44,7 @@ export function WordCard({ word }: { word: OwnedWord }) {
                 title={latest > 0 ? `earned ${fmtWord(latest)} $WORD at the latest payout` : "earning $WORD"}
                 className="inline-flex items-center gap-0.5 text-xs font-medium text-gold-ink"
               >
-                <Coins weight="fill" size={14} />
+                <GameIcon name="wordCoin" size={15} />
                 {latest > 0 && `+${fmtWord(latest)}`}
               </span>
             )}
@@ -62,13 +63,13 @@ export function WordCard({ word }: { word: OwnedWord }) {
             <CaseBadge word={word} />
             {answerReady && (
               <Pill tone="candy">
-                <Ticket weight="fill" size={11} /> today’s word?
+                <GameIcon name="pot" size={14} /> today’s word?
               </Pill>
             )}
             {isAnswer && !answerReady && <Pill tone="candy">today’s word: stake and wake it!</Pill>}
             {word.staked && jackpotEligible(word) && !isAnswer && (
               <Pill tone="teal">
-                <Ticket weight="fill" size={11} /> jackpot-eligible
+                <GameIcon name="pot" size={14} /> jackpot-eligible
               </Pill>
             )}
           </div>

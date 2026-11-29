@@ -11,7 +11,6 @@ import { HOW_IT_WORKS, type HowItWorksStep } from "@/lib/howItWorks";
 import { Button, popModalDialog, pushModalDialog } from "./primitives";
 import { Lockup } from "../brand/Lockup";
 import { TileCharacter, TileWord } from "./TileCharacter";
-import { Alarm, Confetti, Sparkle, Trophy } from "./ui/icons";
 
 /** Lets any screen (e.g. the FAQ) replay the intro. Provided by GameApp's OnboardingHost. */
 export const OnboardingContext = createContext<{ replay: () => void }>({ replay: () => {} });
@@ -43,14 +42,11 @@ const VISUALS: Record<HowItWorksStep["id"], ReactNode> = {
     </div>
   ),
   spell: <TileWord word="CRANE" upper={[false, false, false, false, false]} detail="full" size={60} />,
+  // Choice 5F: the same living letter asleep beside itself wide awake & gilded, matching the landing page.
   feed: (
-    <div className="relative flex items-center justify-center">
-      <Confetti weight="fill" size={150} className="absolute text-candy/30" />
-      <Trophy weight="fill" size={104} className="relative text-gold-ink" />
-      <span className="absolute -left-3 bottom-1 flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-ink bg-card text-candy-ink shadow-[2px_2px_0_#1b1714]">
-        <Alarm weight="fill" size={22} />
-      </span>
-      <Sparkle weight="fill" size={24} className="absolute -right-1 -top-1 text-gold" />
+    <div className="flex items-end justify-center gap-3">
+      <TileCharacter char="w" detail="full" state="hungry" size={70} />
+      <TileCharacter char="w" upper gild={4} detail="full" state="celebrate" size={90} />
     </div>
   ),
 };

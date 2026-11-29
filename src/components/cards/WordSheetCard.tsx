@@ -18,7 +18,8 @@ import { useWordScene } from "../scenes/useWordScene";
 import type { Gild } from "../game/TileCharacter";
 import { careState } from "../game/LetterTile";
 import { Button } from "../game/primitives";
-import { CircleNotch, DownloadSimple, Package, Palette, ShareNetwork, XLogo } from "../game/ui/icons";
+import { CircleNotch, DownloadSimple, Package, ShareNetwork, XLogo } from "../game/ui/icons";
+import { GameIcon } from "../game/GameIcon";
 import { useGame, type OwnedWord } from "../game/state";
 import { usePostToX, useSaveImage, useShare } from "../game/useShare";
 import { showcaseCardPath, showcasePostText, showcaseUrl, showcaseWordText, showcaseXText } from "@/lib/showcase";
@@ -80,7 +81,7 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
       {back && <CardMore word={word} />}
       <div className={`sc-actions ${caseDoor ? "sc-actions-3" : ""}`}>
         <Button variant="ghost" onClick={() => g.openSheet({ kind: "scene", word: word.word, fromWord: true })}>
-          <Palette weight="fill" /> Face
+          <GameIcon name="cardFace" size={18} /> Face
         </Button>
         <Button variant={sharing ? "ink" : "ghost"} aria-expanded={sharing} onClick={() => setSharing((s) => !s)}>
           <ShareNetwork weight="fill" /> Share

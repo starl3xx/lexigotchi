@@ -5,7 +5,9 @@ import { createPortal } from "react-dom";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import type { Tier } from "@/lib/economy";
-import { Basket, CheckCircle, CircleNotch, Info, Smiley, SmileyMeh, SmileyXEyes, WarningCircle, X } from "./ui/icons";
+import { Basket, CheckCircle, CircleNotch, Info, WarningCircle, X } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
+import type { GameIconName } from "@/lib/gameIcons";
 import { useGame, type Hunger, type Toast } from "./state";
 import { useTween } from "./useTween";
 import { TierMark } from "./TierMark";
@@ -155,17 +157,17 @@ export function TierBadge({ tier }: { tier: Tier }) {
   );
 }
 
-const HUNGER_STYLE: Record<Hunger, { bg: string; Icon: typeof Smiley; label: string }> = {
+const HUNGER_STYLE: Record<Hunger, { bg: string; icon: GameIconName; label: string }> = {
   // The player's words for the code's three states (decisions.md #63): awake, sleepy, asleep.
-  fed: { bg: "border-teal-ink/40 bg-teal/20 text-teal-ink", Icon: Smiley, label: "awake" },
-  peckish: { bg: "border-gold-ink/40 bg-gold/25 text-gold-ink", Icon: SmileyMeh, label: "sleepy" },
-  hungry: { bg: "border-candy-ink/35 bg-candy/15 text-candy-ink", Icon: SmileyXEyes, label: "asleep" },
+  fed: { bg: "border-teal-ink/40 bg-teal/20 text-teal-ink", icon: "awake", label: "awake" },
+  peckish: { bg: "border-gold-ink/40 bg-gold/25 text-gold-ink", icon: "sleepy", label: "sleepy" },
+  hungry: { bg: "border-candy-ink/35 bg-candy/15 text-candy-ink", icon: "asleep", label: "asleep" },
 };
 export function HungerBadge({ state }: { state: Hunger }) {
   const s = HUNGER_STYLE[state];
   return (
     <Pill className={s.bg}>
-      <s.Icon weight="fill" size={12} /> {s.label}
+      <GameIcon name={s.icon} size={14} /> {s.label}
     </Pill>
   );
 }

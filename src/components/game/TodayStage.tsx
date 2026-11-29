@@ -19,7 +19,8 @@ import type { Gild } from "./TileCharacter";
 import { WordTiles, careState } from "./LetterTile";
 import { Button, HungerBadge, Pill } from "./primitives";
 import { ReminderToggle } from "./ReminderToggle";
-import { Backpack, CaretLeft, CaretRight, Palette } from "./ui/icons";
+import { Backpack, CaretLeft, CaretRight } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import { fmtWord, hunger, useGame } from "./state";
 import { payoutWhen } from "./earnings";
 import { EarningsLine } from "./EarningsLine";
@@ -265,7 +266,7 @@ export function TodayStage() {
               title="Pick a card face"
               onClick={() => g.openSheet({ kind: "scene", word: W })}
             >
-              <Palette weight="fill" size={18} />
+              <GameIcon name="cardFace" size={20} />
             </Button>
           </div>
           {/* What the words earned at the latest payout (decisions.md #16); opens Your earnings. */}

@@ -5,7 +5,8 @@
  */
 import { useState, type ReactNode } from "react";
 import { Button, Card, SectionTitle } from "./primitives";
-import { Coins, Sparkle, Ticket, TextAa } from "./ui/icons";
+import { Sparkle, TextAa } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import { EngravedMark } from "./EngravedMark";
 import { fmtWord, hunger, mineLower, mineUpper, useGame } from "./state";
 import { pickStage } from "./stagePick";
@@ -136,7 +137,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
   switch (s.kind) {
     case "rewards":
       return {
-        icon: <Coins weight="fill" size={20} />,
+        icon: <GameIcon name="wordCoin" size={20} />,
         text: (
           <>
             <strong>{fmtWord(s.amount)} $WORD</strong> your words earned hasn’t been paid out yet.
@@ -145,7 +146,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
       };
     case "stake":
       return {
-        icon: <Ticket weight="fill" size={20} />,
+        icon: <GameIcon name="pot" size={20} />,
         text: (
           <>
             {s.word} isn’t staked. Stake it to enter the daily jackpot

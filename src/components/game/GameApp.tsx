@@ -69,10 +69,12 @@ import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
 import {
-  Backpack, BookBookmark, BookOpen, Coins, DotsThree, Fire, House, IconContext, Question, Ranking,
-  SkipForward, Smiley, Sparkle, TextAa, Trophy, XLogo,
+  Backpack, BookBookmark, BookOpen, DotsThree, Fire, House, IconContext, Question, Ranking,
+  SkipForward, Sparkle, TextAa, XLogo,
   Storefront, ShoppingBag,
 } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
+import type { GameIconName } from "@/lib/gameIcons";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
 import { useWalletSighting } from "./useWalletSighting";
 import { WordStripLive } from "@/components/WordStrip";
@@ -609,7 +611,7 @@ function ViewerChip() {
         <img src={me.pfpUrl} alt="" className={`rounded-full border-[3px] border-ink object-cover ${size}`} />
       ) : (
         <span className={`flex items-center justify-center rounded-full border-[3px] border-ink text-ink/70 ${size}`}>
-          <Smiley weight="fill" size={22} />
+          <GameIcon name="awake" size={22} />
         </span>
       )}
     </button>
@@ -647,8 +649,9 @@ const VIEW_TITLE: Record<View, string> = {
 };
 
 type RailIcon = React.ComponentType<{ size?: number; weight?: "regular" | "fill" | "bold"; className?: string }>;
+type RailItem = { view: View; label: string; Icon?: RailIcon; gameIcon?: GameIconName };
 
-const RAIL: { heading: string; items: { view: View; label: string; Icon: RailIcon }[] }[] = [
+const RAIL: { heading: string; items: RailItem[] }[] = [
   {
     heading: "Play",
     items: [
@@ -661,7 +664,7 @@ const RAIL: { heading: string; items: { view: View; label: string; Icon: RailIco
   {
     heading: "Win",
     items: [
-      { view: "jackpot", label: "Jackpot", Icon: Trophy },
+      { view: "jackpot", label: "Jackpot", gameIcon: "pot" },
       { view: "leaderboard", label: "Leaderboard", Icon: Ranking },
     ],
   },
@@ -675,7 +678,7 @@ const RAIL: { heading: string; items: { view: View; label: string; Icon: RailIco
   {
     heading: "$WORD universe",
     items: [
-      { view: "word", label: "$WORD", Icon: Coins },
+      { view: "word", label: "$WORD", gameIcon: "wordCoin" },
       { view: "lhaw", label: "Let’s Have A Word!", Icon: LhawMark },
     ],
   },
@@ -684,19 +687,24 @@ const RAIL: { heading: string; items: { view: View; label: string; Icon: RailIco
 function SideRail({ still }: { still: boolean }) {
   const { state, nav, openSheet } = useGame();
   const openUrl = useOpenUrl();
-  const item = (view: View, label: string, Icon: RailIcon) => {
-    const active = state.view === view;
+  const item = (it: RailItem) => {
+    const active = state.view === it.view;
+    const Icon = it.Icon;
     return (
       <button
-        key={view}
-        onClick={() => nav(view)}
+        key={it.view}
+        onClick={() => nav(it.view)}
         aria-current={active ? "page" : undefined}
         className={`group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 transition-[background-color,color,transform] duration-150 active:scale-[0.98] text-left text-sm font-medium ${
           active ? "bg-ink text-paper" : "text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
         }`}
       >
-        <Icon size={20} weight={active ? "fill" : "regular"} className="transition-transform duration-200 group-hover:translate-x-0.5" />
-        {label}
+        {it.gameIcon ? (
+          <GameIcon name={it.gameIcon} size={20} surface={active ? "dark" : "light"} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+        ) : (
+          Icon && <Icon size={20} weight={active ? "fill" : "regular"} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+        )}
+        {it.label}
       </button>
     );
   };
@@ -711,10 +719,10 @@ function SideRail({ still }: { still: boolean }) {
           <div key={group.heading}>
             <div className="px-3 pb-1.5 text-xs font-medium text-ink/70">{group.heading}</div>
             <div className="space-y-1">
-              {group.items.map((i) => item(i.view, i.label, i.Icon))}
+              {group.items.map((i) => item(i))}
               {/* The Shop is a screen of its own (decisions.md #55), behind SHOP_ENABLED: no entry while
                   it's off, nor in the practice game, which has no chain. */}
-              {group.heading === "Collect" && state.chainBacked && shopEnabled() && item("shop", "Shop", ShoppingBag)}
+              {group.heading === "Collect" && state.chainBacked && shopEnabled() && item({ view: "shop", label: "Shop", Icon: ShoppingBag })}
             </div>
           </div>
         ))}
@@ -749,11 +757,11 @@ function SideRail({ still }: { still: boolean }) {
 // Bottom nav (below md)
 // ---------------------------------------------------------------------------
 
-const TABS: { view: View; label: string; Icon: typeof House }[] = [
+const TABS: RailItem[] = [
   { view: "home", label: "Today", Icon: House },
   { view: "bag", label: "Bag", Icon: Backpack },
   { view: "mint", label: "Mint", Icon: Sparkle },
-  { view: "jackpot", label: "Win", Icon: Trophy },
+  { view: "jackpot", label: "Win", gameIcon: "pot" },
 ];
 
 const MORE: View[] = ["more", "claim", "dictionary", "leaderboard", "word", "lhaw", "swap", "shop"];
@@ -764,7 +772,7 @@ function BottomNav() {
   return (
     <nav aria-label="Primary" className="absolute inset-x-0 bottom-0 z-20 flex items-stretch justify-around border-t-[3px] border-ink bg-paper-dark/95 px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden">
       {TABS.map((t) => (
-        <NavBtn key={t.view} active={state.view === t.view} Icon={t.Icon} label={t.label} onClick={() => nav(t.view)} />
+        <NavBtn key={t.view} active={state.view === t.view} Icon={t.Icon} gameIcon={t.gameIcon} label={t.label} onClick={() => nav(t.view)} />
       ))}
       <NavBtn active={onMore} Icon={DotsThree} label="More" onClick={() => nav("more")} />
     </nav>
@@ -774,11 +782,13 @@ function BottomNav() {
 function NavBtn({
   active,
   Icon,
+  gameIcon,
   label,
   onClick,
 }: {
   active: boolean;
-  Icon: typeof House;
+  Icon?: RailIcon;
+  gameIcon?: GameIconName;
   label: string;
   onClick: () => void;
 }) {
@@ -790,7 +800,11 @@ function NavBtn({
         active ? "bg-ink text-paper" : "text-ink/70"
       }`}
     >
-      <Icon size={22} weight={active ? "fill" : "regular"} aria-hidden />
+      {gameIcon ? (
+        <GameIcon name={gameIcon} size={22} surface={active ? "dark" : "light"} />
+      ) : (
+        Icon && <Icon size={22} weight={active ? "fill" : "regular"} aria-hidden />
+      )}
       {label}
     </button>
   );

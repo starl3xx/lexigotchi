@@ -10,7 +10,8 @@
 import { useMemo, useState } from "react";
 import { Button, Card, Pill, Sheet, TweenNumber } from "../primitives";
 import { WordTiles, careState } from "../LetterTile";
-import { Coins, DownloadSimple, ShareNetwork, XLogo } from "../ui/icons";
+import { DownloadSimple, ShareNetwork, XLogo } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { fmtWord, hunger, usdApprox, useGame, wordUnit, type OwnedWord } from "../state";
 import { USD_NOTE } from "@/lib/usdFigure";
 import { earningStatus, payoutPhrase, payoutTimeLocal, payoutWhen, type EarningStatus } from "../earnings";
@@ -58,7 +59,7 @@ export function EarningsSheet() {
     <Sheet open onClose={g.closeSheet} title="Your earnings">
       <Card tint="gold" className="text-center">
         <div className="flex items-center justify-center gap-1.5 text-ink/70">
-          <Coins weight="fill" />
+          <GameIcon name="wordCoin" size={18} />
           <span className="text-sm font-medium">Earned by your words</span>
         </div>
         {e ? (

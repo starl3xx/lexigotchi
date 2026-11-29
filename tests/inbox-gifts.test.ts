@@ -140,9 +140,9 @@ describe("each kind of note has its own picture", () => {
     // every kind is named: a new kind fails the typecheck instead of borrowing another kind's picture
     expect(src).toContain("const NOTE_ICON: Record<NoteKind, ReactNode> = {");
     expect(src).toMatch(/\n {2}news: gameMark,/);
-    expect(src).not.toMatch(/\?\? <Coins/);
-    // coins only where the note is about $WORD
-    const coins = [...src.matchAll(/\n {2}(\w+): <Coins/g)].map((m) => m[1]);
+    expect(src).not.toMatch(/\?\? <(?:Coins|GameIcon name="wordCoin")/);
+    // wordCoin only where the note is about $WORD
+    const coins = [...src.matchAll(/\n {2}(\w+): <GameIcon name="wordCoin"/g)].map((m) => m[1]);
     expect(coins.sort()).toEqual(["payday", "sold"]);
   });
 });
