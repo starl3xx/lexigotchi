@@ -8,12 +8,24 @@ import { useAccount } from "wagmi";
 import { NETWORK } from "@/lib/onchain/network";
 import { useGame } from "../state";
 import { useDailyEligibility } from "../DailyUnlock";
-import { heldBy, newCount, parseSeen, pruneSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
+import { heldBy, newCount, noteKey, parseSeen, pruneSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
+import { parseNotes, type NoteView } from "@/lib/inbox/notes";
 
-/** Seen records changed in this tab: every hook reading that key takes the new record (the button and the sheet). */
+/** How often the notes are asked for again while the game is open (and whenever the tab comes back). */
+const NOTES_EVERY_MS = 5 * 60_000;
+
+/**
+ * One store for the tab: the seen records and the notes, by key, shared by every hook (the bar's
+ * button, and the sheet a phone opens). A sheet that opens starts from what the bar already has,
+ * so the notes that were new are marked from its first frame.
+ */
+const seenCache = new Map<string, Seen>();
+const notesCache = new Map<string, NoteView[] | "failed">();
 const listeners = new Set<(key: string, seen: Seen) => void>();
+const noteListeners = new Set<(key: string, notes: NoteView[] | "failed") => void>();
 
 const write = (key: string, seen: Seen) => {
+  seenCache.set(key, seen);
   try {
     window.localStorage.setItem(key, JSON.stringify(seen));
   } catch {
@@ -21,7 +33,18 @@ const write = (key: string, seen: Seen) => {
   }
 };
 
-export function useInbox(): { todos: Todo[] | null; count: number | null; markSeen: () => void } {
+export interface Inbox {
+  todos: Todo[] | null;
+  /** The notes (lib/inbox/notes), "failed" when they couldn't be read (the last good list stays when it can), null while the first read is on its way. */
+  notes: NoteView[] | "failed" | null;
+  /** The notes not seen yet, by id: the mailbox marks them new for as long as it is open. */
+  unread: ReadonlySet<number>;
+  count: number | null;
+  markSeen: () => void;
+  reloadNotes: () => void;
+}
+
+export function useInbox(): Inbox {
   const g = useGame();
   const { state } = g;
   const daily = useDailyEligibility();
@@ -56,17 +79,67 @@ export function useInbox(): { todos: Todo[] | null; count: number | null; markSe
   );
   const todos = useMemo(() => todosOf(input), [input]);
 
+  // The notes: this wallet's account's, from the server (/api/inbox/notes). The practice game has
+  // none, and nor does a game with no wallet. Tied to the wallet they were read for, like the record.
+  const wallet = state.chainBacked ? (address?.toLowerCase() ?? null) : null;
+  const notesFor = `${NETWORK.id}:${wallet ?? "none"}`;
+  const [noteState, setNoteState] = useState<{ key: string; notes: NoteView[] | "failed" } | null>(() => {
+    const kept = notesCache.get(notesFor);
+    return kept ? { key: notesFor, notes: kept } : null;
+  });
+  useEffect(() => {
+    const take = (k: string, notes: NoteView[] | "failed") => k === notesFor && setNoteState({ key: notesFor, notes });
+    noteListeners.add(take);
+    return () => void noteListeners.delete(take);
+  }, [notesFor]);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    if (!wallet) return;
+    let alive = true;
+    const load = async () => {
+      let read: NoteView[] | null = null;
+      try {
+        const res = await fetch(`/api/inbox/notes?wallet=${wallet}`, { cache: "no-store" });
+        read = parseNotes(await res.json().catch(() => null));
+      } catch {
+        read = null;
+      }
+      if (!alive) return;
+      // a failed read keeps the last good list; with none, it says so (never "no notes")
+      const kept = notesCache.get(notesFor);
+      const next = read ?? (kept && kept !== "failed" ? kept : "failed");
+      notesCache.set(notesFor, next);
+      noteListeners.forEach((fn) => fn(notesFor, next));
+    };
+    void load();
+    const every = window.setInterval(load, NOTES_EVERY_MS);
+    const onShow = () => document.visibilityState === "visible" && void load();
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      alive = false;
+      window.clearInterval(every);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, [wallet, notesFor, reload]);
+  const notes: NoteView[] | "failed" | null = !wallet ? [] : noteState?.key === notesFor ? noteState.notes : null;
+
   // What was seen, read from this browser after mount, and tied to the key it was read from: on a
   // wallet switch the old wallet's record is never read, pruned, or written as the new one's
   // (Bugbot on #371). Null until then: no count, never a guess.
-  const [stored, setStored] = useState<{ key: string; seen: Seen } | null>(null);
+  const [stored, setStored] = useState<{ key: string; seen: Seen } | null>(() => {
+    const kept = seenCache.get(key);
+    return kept ? { key, seen: kept } : null;
+  });
   const seen = stored?.key === key ? stored.seen : null;
   useEffect(() => {
-    let read: Seen;
-    try {
-      read = parseSeen(window.localStorage.getItem(key));
-    } catch {
-      read = {}; // a private window or blocked storage: everything is new, which is true enough
+    let read = seenCache.get(key);
+    if (!read) {
+      try {
+        read = parseSeen(window.localStorage.getItem(key));
+      } catch {
+        read = {}; // a private window or blocked storage: everything is new, which is true enough
+      }
+      seenCache.set(key, read);
     }
     setStored({ key, seen: read });
     const take = (k: string, next: Seen) => k === key && setStored({ key, seen: next });
@@ -78,19 +151,22 @@ export function useInbox(): { todos: Todo[] | null; count: number | null; markSe
   // new. A source not known yet is left alone (heldBy).
   useEffect(() => {
     if (!todos || !seen) return;
-    const next = pruneSeen(seen, todos, heldBy(input));
+    const next = pruneSeen(seen, todos, heldBy(input), notes);
     if (next === seen) return;
     write(key, next);
     listeners.forEach((fn) => fn(key, next));
-  }, [todos, seen, key, input]);
+  }, [todos, seen, key, input, notes]);
 
   const markSeen = useCallback(() => {
     if (!todos || !seen) return;
     // what can't be read yet stays as it was seen; everything in the list is seen now
-    const next = { ...pruneSeen(seen, [], heldBy(input)), ...seenNow(todos) };
+    const next = { ...pruneSeen(seen, [], heldBy(input), Array.isArray(notes) ? [] : notes), ...seenNow(todos, Array.isArray(notes) ? notes : []) };
     write(key, next);
     listeners.forEach((fn) => fn(key, next));
-  }, [todos, seen, key, input]);
+  }, [todos, seen, key, input, notes]);
 
-  return { todos, count: newCount(todos, seen), markSeen };
+  const unread = useMemo(() => new Set(Array.isArray(notes) && seen ? notes.filter((n) => !seen[noteKey(n.id)]).map((n) => n.id) : []), [notes, seen]);
+  const reloadNotes = useCallback(() => setReload((n) => n + 1), []);
+
+  return { todos, notes, unread, count: newCount(todos, seen, notes), markSeen, reloadNotes };
 }

@@ -4670,7 +4670,28 @@ setter. All small, riding existing suite patterns.
       never on the page's first count, never a loop, nothing under reduced motion. The panel
       closes on Escape (focus back to the button), a click outside it, another page, or a sheet
       opening; every row's button closes it first. Today's "Your next steps" stays: it
-      suggests, and the mailbox lists what waits. Not yet: notes and gifts (parts 3 and 4).
+      suggests, and the mailbox lists what waits.
+    - **Part 3, notes (built; `lib/inbox/notes.ts`, `lib/db/gameNotes.ts`, table `game_notes`,
+      migration 0024, `/api/inbox/notes`).** News about a player's things, kept so they can read
+      it in the game: the reminders write them as one more channel, for the kinds that are news
+      (`KEPT_KINDS`: a sale, a payday, a bounty share, the deal alert, and a jackpot win to one
+      account; a set's moments to everyone, "all"), and never sleep or today's letter, which the
+      To do says as they are. Written once, by the sender's own id for the event, whatever else
+      is armed (`notifyPlayers` keeps it before it pushes). A note newly kept has reached its
+      player: the deal alert's once-a-week marks are then kept, where a note that didn't count
+      would have had them given back and the same deal kept again the next day under the next
+      day's id (Bugbot on #373). **A note follows "What to tell me"** (my
+      reading of the written rule that a choice covers every channel): a player's own note is
+      kept only while they keep its kind on, and a note to everyone is left out, when read, for
+      a player who turned its kind off. **Kept by build** (the network and the Words contract),
+      so a redeploy's old notes stop showing by themselves (docs/next-redeploy.md). **Reading is
+      unsigned** (any visitor can ask for any wallet's notes), so a note says only what anyone
+      could work out from the chain or what every player is told; rate-limited by IP. The game
+      asks on load, every five minutes, and when the tab comes back; a failed read keeps the last
+      good list, and with none the mailbox says it couldn't read the notes and offers Try again,
+      never "no notes"; the count goes on with the to-dos alone. No table (before the migration
+      runs) is a true empty list: nothing was ever kept. `scripts/notes-db-check.ts` proves the
+      SQL on a throwaway local Postgres. Not yet: gifts and the console (part 4).
     - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening
       is the ceremony, as with a pack's envelope, so a lost browser never loses a face. A-A: "active"
       is a profile that connected in the last 30 days (the wallet sightings, unsigned and per

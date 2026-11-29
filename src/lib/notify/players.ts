@@ -13,6 +13,8 @@
  *     BEFORE the send and given back if the send fails; with no mark table nothing is emailed.
  *   - **And by Telegram,** to an account that linked its Telegram account (./telegram.ts), whatever
  *     else reached it, under the same send-once rule with a mark of its own.
+ *   - **And in the game's mailbox,** for the kinds that are news (lib/inbox/notes `KEPT_KINDS`),
+ *     kept by event once, whatever else is armed (decisions.md #77, part 3).
  *   - **It can't hurt its caller.** Nothing is loaded while every channel is dark; the push senders
  *     are imported only here, at the moment of use (each THROWS at import when armed without its
  *     keys, which must never take a public route or a keeper job down); and it never throws.
@@ -22,6 +24,7 @@
 import type { ReminderKind } from "./kinds";
 import type { Notification } from "./templates";
 import { webPushWinnerSubs, type FidLookup, type PushSub } from "./triggers";
+import { KEPT_KINDS, noteRowsOf } from "@/lib/inbox/notes";
 
 /** One message for one player. */
 export interface PlayerNote {
@@ -181,7 +184,10 @@ export async function notifyPlayers(
     // Telegram has its own switch too, and its module is as safe to load.
     const telegram = await import("./telegram");
     const byTelegram = telegram.telegramRemindersOn();
-    if (!on.farcaster && !on.browser && !email && !byTelegram) return null;
+    // The game's own mailbox keeps the kinds that are news (decisions.md #77, part 3), whatever
+    // else is armed: it needs only the database.
+    const keep = KEPT_KINDS.includes(kind) && !!process.env.DATABASE_URL;
+    if (!on.farcaster && !on.browser && !email && !byTelegram && !keep) return null;
 
     const [{ loadLinkMap }, { notifiableFids }, { fidsByAddresses }, { allWebPushSubscriptions }, { loadPrefs }] = await Promise.all([
       import("@/lib/db/walletLinks"),
@@ -196,6 +202,10 @@ export async function notifyPlayers(
     const wants = (account: string) => prefs.wants(account, kind);
     const notes = build(links.accountOf).filter((n) => wants(n.account));
     if (notes.length === 0) return null;
+    // Kept in the mailbox first. A note newly kept there has reached its player: a sender that gives
+    // its marks back when nobody was reached (the deal alert's once-a-week rule) then keeps them, or
+    // the same deal would come again the next day under the next day's id (Bugbot on #373).
+    if (keep) for (const account of await (await import("@/lib/db/gameNotes")).keepNotes(noteRowsOf(kind, notes))) opts.onReached?.(account);
 
     let res: TellResult = { players: 0, farcaster: 0, browsers: 0, unreached: 0, emailed: 0 };
     if (on.farcaster || on.browser) {

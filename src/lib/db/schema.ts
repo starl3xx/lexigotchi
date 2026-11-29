@@ -360,6 +360,38 @@ export const reminderMarks = pgTable(
 );
 
 /**
+ * The mailbox's notes (decisions.md #77, part 3; lib/inbox/notes.ts, lib/db/gameNotes.ts): news
+ * about a player's things, kept so they can read it in the game. The reminders write them, as a
+ * channel of their own: a sale, a payday, a bounty share, the deal alert, and a jackpot win to one
+ * account; a set's moments to everyone ("all").
+ *
+ * - **Written once:** the sender's own id for the event (`note_id`, the reminder's
+ *   notificationId or send-once mark), unique by build and audience, so a rerun writes nothing twice.
+ * - **By build:** `chain_id` and `build` (the Words contract, lowercase) say which deployment a
+ *   note is about. A redeploy resets the test build, and the game reads only the current one.
+ * - **Public facts only:** reading is unsigned, so a note says only what anyone could work out
+ *   from the chain (a sale, a payout, a win) or what every player is told (a set).
+ * - `attach`: what a note carries (a gift, part 4), or null.
+ */
+export const gameNotes = pgTable(
+  "game_notes",
+  {
+    id: serial("id").primaryKey(),
+    chainId: integer("chain_id").notNull(),
+    build: text("build").notNull(),
+    audience: text("audience").notNull(),
+    kind: text("kind").notNull(),
+    noteId: text("note_id").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    link: text("link"),
+    attach: jsonb("attach"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("game_notes_once").on(t.chainId, t.build, t.audience, t.noteId), index("game_notes_by_reader").on(t.chainId, t.build, t.audience, t.at)],
+);
+
+/**
  * One "Link another wallet" attempt: a code made under the account's session, then signed (inside a
  * Sign-In with Ethereum message that names the account) by the wallet joining. Kept on the server so
  * the second wallet can sign anywhere: the same browser after a wallet switch, another device, or a

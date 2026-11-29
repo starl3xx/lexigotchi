@@ -1,41 +1,118 @@
 "use client";
 /**
  * What is in the mailbox (decisions.md #77): the same list in the panel that drops from the bar on
- * a computer and in the sheet on a phone. One group for now, To do: what waits for the player, worked
- * out from the game as it is (./inbox). Each row's one button does the thing, through the game's own
- * action (the mail's `openPending`, the wake's `useWake`, the ascend sheet), and closes the mailbox.
+ * a computer and in the sheet on a phone.
+ *
+ * - **To do:** what waits for the player, worked out from the game as it is (./inbox). Each row's
+ *   one button does the thing, through the game's own action (the mail's `openPending`, the wake's
+ *   `useWake`, the ascend sheet), and closes the mailbox.
+ * - **Notes:** news about the player's things, kept by the reminders (lib/inbox/notes), newest
+ *   first, each new one marked while the mailbox is open. A note that names a place in the game
+ *   opens it. Notes that couldn't be read say so, never "no notes".
  */
 import type { ReactNode } from "react";
 import { useGame } from "../state";
 import { Button } from "../primitives";
-import { Alarm, Coins } from "../ui/icons";
+import { Alarm, BookOpen, Coins, Medal, Storefront, Trophy } from "../ui/icons";
+import { goTarget } from "@/lib/gameLinks";
+import type { NoteView } from "@/lib/inbox/notes";
 import { MailThumb } from "../mail/MailThumb";
 import { EngravedMark } from "../EngravedMark";
 import { useWake } from "../wake/wakeRun";
 import { wordsToFeed, feedAllLabel } from "../feedAll";
 import { usePrefersReducedMotion } from "../motionPrefs";
-import { todoText, type Todo } from "./inbox";
+import { ago, todoText, type Todo } from "./inbox";
+import type { Inbox } from "./useInbox";
 
-export function InboxList({ todos, onDone }: { todos: Todo[] | null; onDone: () => void }) {
+/** `fresh`: the notes that were new when the mailbox opened (they stay marked while it is open). */
+export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: ReadonlySet<number>; onDone: () => void }) {
+  const { todos, notes } = inbox;
   if (!todos) return <p className="py-4 text-sm text-ink/70">Checking what waits for you…</p>;
-  if (todos.length === 0)
+  const noteList = Array.isArray(notes) ? notes : [];
+  if (todos.length === 0 && noteList.length === 0 && notes !== "failed")
     return (
       <div className="py-4">
-        <p className="text-sm font-medium">Nothing is waiting for you.</p>
-        <p className="text-xs text-ink/70">Mail to open and words to wake come here.</p>
+        <p className="text-sm font-medium">{notes === null ? "Checking your notes…" : "Nothing is waiting for you."}</p>
+        <p className="text-xs text-ink/70">Mail to open, words to wake, and news about your words come here.</p>
       </div>
     );
   return (
-    <section aria-label="To do">
-      <h3 className="mb-2 text-sm font-medium text-ink/70">To do</h3>
-      <ul className="flex flex-col gap-3">
-        {todos.map((t) => (
-          <li key={t.key}>
-            <TodoRow todo={t} onDone={onDone} />
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="flex flex-col gap-4">
+      {todos.length > 0 && (
+        <section aria-label="To do">
+          <h3 className="mb-2 text-sm font-medium text-ink/70">To do</h3>
+          <ul className="flex flex-col gap-3">
+            {todos.map((t) => (
+              <li key={t.key}>
+                <TodoRow todo={t} onDone={onDone} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {(noteList.length > 0 || notes === "failed") && (
+        <section aria-label="Notes" className={todos.length > 0 ? "border-t-2 border-ink/15 pt-3" : ""}>
+          <h3 className="mb-2 text-sm font-medium text-ink/70">Notes</h3>
+          {notes === "failed" ? (
+            <p className="text-sm text-ink/70">
+              Your notes couldn’t be read just now.{" "}
+              <button onClick={inbox.reloadNotes} className="font-medium text-ink underline">
+                Try again
+              </button>
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {noteList.map((n) => (
+                <li key={n.id}>
+                  <NoteRow note={n} fresh={fresh.has(n.id)} onDone={onDone} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+const NOTE_ICON: Record<string, ReactNode> = {
+  sold: <Coins weight="fill" size={20} />,
+  payday: <Coins weight="fill" size={20} />,
+  bounty: <Medal weight="fill" size={20} />,
+  deal: <Storefront weight="fill" size={20} />,
+  jackpot: <Trophy weight="fill" size={20} />,
+  sets: <BookOpen weight="fill" size={20} />,
+};
+
+function NoteRow({ note: n, fresh, onDone }: { note: NoteView; fresh: boolean; onDone: () => void }) {
+  const g = useGame();
+  const to = goTarget(n.go);
+  const body = (
+    <>
+      <div className="flex w-[60px] shrink-0 justify-center">
+        <Round>{NOTE_ICON[n.kind] ?? <Coins size={20} />}</Round>
+      </div>
+      <div className="min-w-0 flex-1 text-left">
+        <div className="text-sm font-medium leading-snug">
+          {fresh && <span className="mb-[2px] mr-1.5 inline-block h-2 w-2 rounded-full bg-ink align-middle" aria-label="New" />}
+          {n.title}
+        </div>
+        <div className="text-xs leading-snug text-ink/70">{n.body}</div>
+        <div className="mt-0.5 text-xs text-ink/70">{ago(n.at, Date.now())}</div>
+      </div>
+    </>
+  );
+  if (!to) return <div className="flex items-start gap-3">{body}</div>;
+  return (
+    <button
+      onClick={() => {
+        onDone();
+        g.nav(to.view, to.section);
+      }}
+      className="flex w-full items-start gap-3 rounded-xl text-left"
+    >
+      {body}
+    </button>
   );
 }
 
