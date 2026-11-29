@@ -392,6 +392,26 @@ export const gameNotes = pgTable(
 );
 
 /**
+ * Card faces given as gifts (decisions.md #77, part 4; lib/db/gifts.ts): a face is the profile's
+ * from the moment it is sent (G-A), whether or not the player ever opens the mail it came in, which
+ * is ceremony in their browser. One row per profile account and face, by network: a test build's
+ * reset doesn't take a gift back (it isn't the chain's). Read beside the wardrobe wherever a face's
+ * owner is asked (lib/shop/owned `facesOf`, the game's `useShopScenes`).
+ */
+export const giftFaces = pgTable(
+  "gift_faces",
+  {
+    chainId: integer("chain_id").notNull(),
+    account: text("account").notNull(),
+    face: text("face").notNull(),
+    /** The mailbox note it came in (`game_notes.note_id`). */
+    noteId: text("note_id").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.chainId, t.account, t.face] })],
+);
+
+/**
  * One "Link another wallet" attempt: a code made under the account's session, then signed (inside a
  * Sign-In with Ethereum message that names the account) by the wallet joining. Kept on the server so
  * the second wallet can sign anywhere: the same browser after a wallet switch, another device, or a

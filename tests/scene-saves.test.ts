@@ -139,14 +139,16 @@ vi.mock("@/lib/profile/session", async (orig) => ({
 vi.mock("@/lib/profile/account", () => ({ sessionAccountOf: async () => account }));
 vi.mock("@/lib/db/walletLinks", () => ({ walletsOfAccount: async () => accountWallets }));
 vi.mock("@/lib/ratelimit", () => ({ allow: async () => true }));
-// What the session's profile has bought in the Shop (lib/shop/owned); "down" is a database error.
+// The faces the session's profile has (lib/shop/owned `facesOf`): bought in the Shop, or given as a
+// gift (decisions.md #77, part 4); "down" is a database error.
 let bought: string[] | "down" = [];
+let gifted: string[] = [];
 const askedFor: string[][] = [];
 vi.mock("@/lib/shop/owned", () => ({
-  boughtScenesOf: async (wallets: string[]) => {
+  facesOf: async (_account: string, wallets: string[]) => {
     askedFor.push(wallets);
     if (bought === "down") throw new Error("db down");
-    return new Set(bought);
+    return new Set([...bought, ...gifted]);
   },
 }));
 vi.mock("@/lib/db/wordPicks", () => ({
