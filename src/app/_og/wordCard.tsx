@@ -12,8 +12,9 @@ import { collabCardLook, tintOf, type CollabLooks } from "@/lib/collabLook";
 import { tierMarkPaths } from "@/lib/tierMark";
 import { CARD_H, CARD_W, svgDoc } from "@/lib/cardArt/engrave";
 import { COLLAB_SEAL, collabSealDoc } from "@/lib/cardArt/collabSeal";
-import { CARD_CORNER, CARD_LOOKS, CARD_PAPER } from "@/lib/cardArt/looks";
-import { cardArt, cardFrame } from "@/lib/cardArt/scenes";
+import { CARD_CORNER, CARD_LOOKS, CARD_PAPER, RIBBON_DIAMOND } from "@/lib/cardArt/looks";
+import { mix } from "@/lib/cardArt/faceParts";
+import { CREST_SCENES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import { weaveSheet } from "@/lib/cardArt/stock";
 
 /**
@@ -60,6 +61,67 @@ export function cornerMark(tall: boolean) {
 }
 /** The file every picture loads for it: a plain TTF, because the renderer can't read the game's woff2. */
 export const CARD_SERIF_FILE = "public/fonts/sourceserif4-bold.ttf";
+/**
+ * That file's own measures, as shares of the type's size: what the ribbon needs to put a small mark
+ * on the middle of its capitals (`ribbonCapsMiddle`).
+ * - `ascent` and `descent` are the file's (its `hhea` table: 1036 and -335 of 1000), which the
+ *   picture renderer sets a line by. tests/card-ribbon.test.tsx reads them from the file.
+ * - `caps` is the height of a flat capital. MEASURED on this renderer's own drawing (2026-11-28:
+ *   "HEFT" at 400 px covered 262.75 rows, 0.6569 of the size), and the same number the game's
+ *   ribbon is built on (globals.css, --rb-cap). The file's own table says 670, which is not what
+ *   its bold capitals measure. A round capital overshoots by the same 0.017 above and below, so
+ *   its middle is a flat capital's.
+ */
+export const CARD_SERIF_MEASURES = { ascent: 1.036, descent: -0.335, caps: 0.657 } as const;
+/**
+ * Where the middle of a line of capitals falls, from the top of a line `line` pixels tall set in
+ * the card's serif at `size` pixels, AS THIS RENDERER DRAWS IT. It puts the baseline at the line's
+ * middle plus half of (ascent + descent), and ROUNDS that to a whole pixel. The rounding is the one
+ * step here that is the renderer's own. It was found by measuring (on pictures 680 to 1802 pixels
+ * wide the baseline came out on a whole pixel every time, as far as half a pixel from where the
+ * font alone puts it) and then read in the renderer's code, which rounds each line's baseline. A
+ * later version could round another way: tests/card-ribbon-picture.test.ts measures a real
+ * picture, so that would fail there. The capitals' middle is half a capital above the baseline.
+ */
+export function ribbonCapsMiddle(line: number, size: number): number {
+  const { ascent, descent, caps } = CARD_SERIF_MEASURES;
+  return Math.round(line / 2 + ((ascent + descent) / 2) * size) - (caps / 2) * size;
+}
+
+/**
+ * THE RIBBON'S MEASURES on a picture whose card is `cardW` pixels wide: the game's own (globals.css,
+ * "The ribbon's measures"), in this picture's pixels. The game's are shares of the card's width
+ * with floors in pixels for a small card; a picture's card is 680 pixels wide or more, where no
+ * floor binds, so the shares are all there is. Whole pixels wherever an edge shows, so the
+ * renderer draws it crisp. Pure, so tests/card-ribbon.test.tsx can hold the rules at every width
+ * a route draws a card at.
+ *
+ * - `font`, `line`: the ribbon's type size and the weight of its outline. Both as they always were
+ *   (the picture's ribbon is set a little larger for its card than the game's, 2.3% of the width).
+ * - `up` (the game's --rb-b): how far the band sits above the card's lower edge. It sat `was` above
+ *   it until 2026-11-28. The band is slimmer by exactly the difference, so its TOP EDGE IS WHERE IT
+ *   WAS and no face loses room under it.
+ * - `inner`, `bandH`: the band's inside height and its whole height. The inside was what its padding
+ *   (0.46em above and below) and its tallest item (the mark, 1.15em) made it; now it is given, as in
+ *   the game, so nothing hangs on a font's box.
+ * - `low`: how far the flags' lowest ink is below the band: the room under the band, less the gap
+ *   that is ALWAYS left between the flags and the card's border (--rb-g, 0.3% of the width; the
+ *   owner, 2026-11-28: "the flags under the ribbon should *always* be slightly higher than the
+ *   card's border, in every size"), rounded DOWN, so the gap is never less than the game's.
+ * - `hang` (--rb-d): the flags' own lower edge below the band, half an outline above their lowest
+ *   ink; never more than 0.52em, as in the game.
+ * - `round`: the band's corners, a little round (0.26em). `under`, `out`: each flag reaches 0.85em
+ *   under the band and 1.05em out of it.
+ */
+export function ribbonMeasures(cardW: number) {
+  const font = Math.round(cardW * 0.023);
+  const line = Math.max(2, Math.round(cardW * 0.0026));
+  const was = Math.round(cardW * 0.0105);
+  const up = Math.round(cardW * 0.012);
+  const inner = Math.round(font * 2.07) - (up - was);
+  const low = Math.min(Math.floor(up - cardW * 0.003), Math.floor(font * 0.52 + line / 2));
+  return { font, line, was, up, inner, bandH: inner + 2 * line, low, hang: low - line / 2, round: font * 0.26, under: Math.round(font * 0.85), out: Math.round(font * 1.05) };
+}
 
 /**
  * The word's rarity, from the word itself: a link can't claim a tier. A house card (HEYOO) isn't a
@@ -109,26 +171,75 @@ export function wordCard({
   // The same layout the game uses (scenes/layout.ts), at this card's scale.
   const L = wordLayout(tiles.length, k);
   const footings = wordFootings(scene, tiles.length, k);
-  const font = Math.round(cardW * 0.023);
-  const line = Math.max(2, Math.round(cardW * 0.0026));
-  const caps = { display: "flex", textTransform: "uppercase" as const, letterSpacing: font * 0.09, fontSize: font * 0.9 };
-  // a small diamond between the ribbon's words, drawn (a turned box sat low in this renderer)
+  // on a crest (Spring's hill, Outer Space's world) a letter's shadow stops at the line its shoes rest on, as in the game
+  const crest = CREST_SCENES.has(scene);
+  // the ribbon's measures at this card's width (ribbonMeasures, above, says what each is)
+  const { font, line, up, inner, bandH, hang, round, under, out } = ribbonMeasures(cardW);
+
+  // THE LETTERING'S MIDDLE. The diamonds and the rarity's mark are centred on the CAPITALS, never on
+  // the text's box (the owner, 2026-11-28: the rarity's icon "always needs to be lined up vertically
+  // with the rarity itself"; the game does it from the baseline, globals.css --rb-cap). Here each
+  // run of capitals is a box as tall as the band's inside, with a line as tall as that box, so
+  // where its baseline falls is known (`ribbonCapsMiddle`, above: the font's own measures and this
+  // renderer's one rounding), and `mid` is the capitals' middle from the top of the band's inside.
+  // The lettering was centred by its box, and the diamonds and the mark by theirs. MEASURED on the
+  // pictures as they were (the rows each thing's ink covers, found by colour, on cards 680, 800,
+  // 960, 1080, 1200, and 1802 pixels wide in every rarity): a diamond sat up to 0.8 px above the
+  // capitals' middle and the mark's box up to 1.1 px off it, by a different amount at every width,
+  // and the runs of lettering themselves stood up to 1.2 px apart (each box was rounded on its own).
+  // Measured the same way now: every diamond is within 0.15 px of the capitals' middle at every one
+  // of those widths, and the mark's box within 0.2 px on a card 800 pixels wide or more (within
+  // 0.45 px on the 680 pixel card, where the whole mark is 18 pixels and its edge is harder to
+  // read). tests/card-ribbon-picture.test.ts draws a real picture and measures it again.
+  const capsSize = font * 0.9;
+  const mid = ribbonCapsMiddle(inner, capsSize);
+  const caps = { display: "flex", height: inner, textTransform: "uppercase" as const, letterSpacing: font * 0.09, fontSize: capsSize, lineHeight: inner / capsSize };
+  // A small diamond between the ribbon's words, drawn (a turned box sat low in this renderer), in a
+  // box as tall as the band's inside so that its middle can be put on the capitals' middle to a
+  // part of a pixel. One graphite on every card (lib/cardArt/looks, RIBBON_DIAMOND).
+  const dw = font * 0.46;
   const diamond = (
-    <svg width={font * 0.46} height={font * 0.46} viewBox="0 0 10 10">
-      <polygon points="5,0 10,5 5,10 0,5" fill={look.accent} />
+    <svg width={dw} height={inner} viewBox={`0 0 ${dw} ${inner}`}>
+      <polygon points={`${dw / 2},${mid - dw / 2} ${dw},${mid} ${dw / 2},${mid + dw / 2} 0,${mid}`} fill={RIBBON_DIAMOND} />
     </svg>
   );
-  const tail = (side: "l" | "r") => (
-    <svg
-      width={font * 1.5}
-      height={font * 2.2}
-      viewBox="0 0 30 40"
-      preserveAspectRatio="none"
-      style={{ position: "absolute", top: font * 0.36, ...(side === "l" ? { left: -font * 0.9 } : { right: -font * 0.9 }) }}
-    >
-      <polygon points={side === "l" ? "1,1 30,1 30,39 1,39 11,20" : "0,1 29,1 19,20 29,39 0,39"} fill={look.ground} stroke={look.ink} strokeWidth={2.4} strokeLinejoin="round" />
-    </svg>
-  );
+  // The rarity's mark (20 units square), in a box as tall as the band's inside for the same reason:
+  // its own box's middle goes on the capitals' middle, for every rarity alike.
+  const mw = font * 1.15;
+  const mu = mw / 20; // pixels a unit of the mark
+  // A flag, drawn in this picture's own pixels (so its outline is one weight all round, as the
+  // game's is): from `under` beneath the band to `out` beyond it, as tall as the band, `hang`
+  // lower. Its box has a line's room on every side, because this renderer cuts a drawing at its box.
+  const fw = under + out;
+  const fy = hang - Math.floor(hang) + line; // the flag's top edge inside its box
+  const flag = (side: "l" | "r") => {
+    const x = (v: number) => (side === "l" ? line + v : line + fw - v); // v: from the flag's outer end
+    const pts = [[0, 0], [fw, 0], [fw, bandH], [0, bandH], [(fw * 11) / 30, bandH / 2]].map(([px, py]) => `${x(px)},${fy + py}`).join(" ");
+    return (
+      <svg
+        width={fw + 2 * line}
+        height={Math.ceil(fy + bandH + line)}
+        viewBox={`0 0 ${fw + 2 * line} ${Math.ceil(fy + bandH + line)}`}
+        style={{ position: "absolute", top: Math.floor(hang) - line, ...(side === "l" ? { left: -(out + line) } : { right: -(out + line) }) }}
+      >
+        <polygon points={pts} fill={look.ground} stroke={look.ink} strokeWidth={line} strokeLinejoin="round" />
+      </svg>
+    );
+  };
+  // THE FOLD: the ribbon's underside where the band turns back into a flag, which makes the ribbon
+  // one piece (the owner, 2026-11-28). A dark triangle from where the band's round corner ends down
+  // to the flag's lower edge, with NO outline of its own, so it can never poke out past the band or
+  // the flag; one pixel of it is tucked up under the band. The rarity's ink, 66% into the ribbon's
+  // ground (the game's own mix: globals.css, .cf-fold).
+  const foldInk = mix(look.ground, look.ink, 0.66);
+  const fold = (side: "l" | "r") => {
+    const x = (v: number) => (side === "l" ? v : under - v); // v: from the band's outer edge
+    return (
+      <svg width={under} height={Math.ceil(hang + 1)} viewBox={`0 0 ${under} ${Math.ceil(hang + 1)}`} style={{ position: "absolute", top: bandH - 1, ...(side === "l" ? { left: 0 } : { right: 0 }) }}>
+        <polygon points={`${x(round)},0 ${x(under)},0 ${x(under)},${hang + 1} ${x(round)},1`} fill={foldInk} />
+      </svg>
+    );
+  };
 
   return (
     <div
@@ -161,7 +272,7 @@ export function wordCard({
                 ...(f.drop || f.deg ? { transform: `translateY(${f.drop.toFixed(1)}px) rotate(${f.deg.toFixed(2)}deg)`, transformOrigin: `50% ${(FOOT_SHARE * 100).toFixed(2)}%` } : {}),
               }}
             >
-              <OgTile char={t.char} upper={t.upper} w={L.tileW} tier={tileTier} gild={gild} index={i} uid={`t${i}`} linkLeft={i > 0} linkRight={i < tiles.length - 1} lean={leanFor(word, i)} />
+              <OgTile char={t.char} upper={t.upper} w={L.tileW} tier={tileTier} gild={gild} index={i} uid={`t${i}`} linkLeft={i > 0} linkRight={i < tiles.length - 1} lean={leanFor(word, i)} crest={crest} />
             </div>
           );
         })}
@@ -169,7 +280,7 @@ export function wordCard({
       {/* The set's seal, where the game draws it (globals.css, .cf-seal; lib/cardArt/collabSeal): the
           card's own drawing in the frame's ink, and in it the set's mark, in its own colors and only
           ever scaled. After the stock's crosshatch, so nothing of the card is drawn over the mark. */}
-      {mine && stamp && (
+      {collabLook && stamp && (
         <div
           style={{
             position: "absolute",
@@ -182,25 +293,29 @@ export function wordCard({
             justifyContent: "center",
           }}
         >
-          <img src={`data:image/svg+xml;base64,${Buffer.from(collabSealDoc(look.ink, look.accent)).toString("base64")}`} width={Math.round(COLLAB_SEAL.size * k)} height={Math.round(COLLAB_SEAL.size * k)} style={{ position: "absolute", left: 0, top: 0 }} />
+          <img src={`data:image/svg+xml;base64,${Buffer.from(collabSealDoc(collabLook.ink, collabLook.accent)).toString("base64")}`} width={Math.round(COLLAB_SEAL.size * k)} height={Math.round(COLLAB_SEAL.size * k)} style={{ position: "absolute", left: 0, top: 0 }} />
           <img src={stamp} width={Math.round(COLLAB_SEAL.mark * k)} height={Math.round(COLLAB_SEAL.mark * k)} style={{ objectFit: "contain" }} />
         </div>
       )}
-      {/* The ribbon: "one of one", the number when the chain has given one, the rarity. Never the word. */}
+      {/* The ribbon: "one of one", the number when the chain has given one, the rarity. Never the word.
+          One piece, as in the game: the two flags, the folds that join the band to them, then the band. */}
       {tier && (
-        <div style={{ position: "absolute", left: 0, bottom: Math.round(cardW * 0.0105), width: cardW, display: "flex", justifyContent: "center" }}>
+        <div style={{ position: "absolute", left: 0, bottom: up, width: cardW, display: "flex", justifyContent: "center" }}>
           <div style={{ position: "relative", display: "flex" }}>
-            {tail("l")}
-            {tail("r")}
+            {flag("l")}
+            {flag("r")}
+            {fold("l")}
+            {fold("r")}
             <div
               style={{
                 position: "relative",
                 display: "flex",
                 alignItems: "center",
                 gap: font * 0.55,
-                padding: `${font * 0.46}px ${font * 1.1}px`,
+                height: bandH,
+                padding: `0 ${font * 1.1}px`,
                 border: `${line}px solid ${look.ink}`,
-                borderRadius: 2,
+                borderRadius: round,
                 backgroundColor: CARD_PAPER,
                 // fine ruled lines in the rarity's ink, as on the game's ribbon
                 backgroundImage: `linear-gradient(to bottom, ${look.ink}1f 0px, ${look.ink}1f 1px, transparent 1px, transparent 4px)`,
@@ -218,10 +333,12 @@ export function wordCard({
               {no ? diamond : null}
               <div style={{ display: "flex", alignItems: "center", gap: font * 0.4 }}>
                 {/* the tier's mark, the game's own (lib/tierMark): plain paths, every attribute given (Satori's rules) */}
-                <svg width={font * 1.15} height={font * 1.15} viewBox="0 0 20 20">
-                  {tierMarkPaths(tier).map((p, i) => (
-                    <path key={i} d={p.d} fill={p.fill} opacity={p.opacity} stroke={p.stroke} strokeWidth={p.strokeWidth} strokeLinejoin="round" />
-                  ))}
+                <svg width={mw} height={inner} viewBox={`0 0 20 ${inner / mu}`}>
+                  <g transform={`translate(0 ${mid / mu - 10})`}>
+                    {tierMarkPaths(tier).map((p, i) => (
+                      <path key={i} d={p.d} fill={p.fill} opacity={p.opacity} stroke={p.stroke} strokeWidth={p.strokeWidth} strokeLinejoin="round" />
+                    ))}
+                  </g>
                 </svg>
                 <div style={caps}>{tier}</div>
               </div>

@@ -73,16 +73,22 @@ export function collabLooksOf(sets: readonly ({ kind: "locked" } | { kind: "reve
 
 // --- the card's front -------------------------------------------------------------------------
 
-/** A collab card's front: the stock card's look in the set's two colors (`tint2` is the wash's second color). */
+/**
+ * A collab card's front: the stock card's look in the set's two colors (`tint2` is the wash's
+ * second color). `accent` is the set's second ink, for the line round its seal
+ * (lib/cardArt/collabSeal). Only a collab look has one: a rarity's look had an accent for the
+ * ribbon's diamonds, which are one graphite on every card now (lib/cardArt/looks, RIBBON_DIAMOND).
+ */
 export interface CollabCardLook extends CardLook {
   tint2: string;
+  accent: string;
 }
 
 /**
- * The frame's ink, the stock's two-color wash, the ribbon's tails, and its diamonds. The ink is
+ * The frame's ink, the stock's two-color wash, the ribbon's tails, and the seal's line. The ink is
  * printed on the card's paper and letters the ribbon, so it must READ there: the darker color,
  * darkened until it does, and graphite if it never does. The tails are a pale shade the ink reads
- * on. The diamonds only have to show.
+ * on. The seal's line (`accent`, drawn on the seal's paper disc) only has to show.
  */
 export function collabCardLook(look: Pick<CollabLook, "a" | "b">): CollabCardLook {
   const [dark, light] = luminance(look.a) <= luminance(look.b) ? [look.a, look.b] : [look.b, look.a];

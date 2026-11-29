@@ -249,6 +249,25 @@ export const DARK_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["darkstock", 
 export const PALE_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["stock"]);
 
 /**
+ * Faces where the word stands on a CREST: the ground's top edge is the very line the shoes rest
+ * on, and behind it is sky (Spring's hill, Outer Space's little world). There only the part of a
+ * letter's ground shadow at or below that line is drawn (components/game/tileShapes,
+ * SHADOW_LINES_CREST), because the rest would lie on the sky. The owner, 2026-11-28, of Spring:
+ * "the shadows shouldn't go above the arc. There's nothing for the shadow to land on."; and "It's
+ * the same for anything else that's curved, like the outer space one".
+ *
+ * **Named on purpose, never worked out from GROUND.** A curved ground is not always a crest: a
+ * bridge's deck seen from above curves too, and its floor runs on behind the feet, so there the
+ * shadow stays whole, as it does on every flat floor. A new face joins this list only when its
+ * ground ends at the feet line with nothing behind it to take a shadow. Every face here has a
+ * GROUND (a crest is a curve), and a test holds that.
+ *
+ * All three renderers of a card's front ask this one list: the game (scenes/SceneFrame), the
+ * server's pictures (app/_og/wordCard), and the share video (cards/loop/liveFront).
+ */
+export const CREST_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["spring", "space"]);
+
+/**
  * The faces printed in the word's rarity: the two stock faces. Every other face is a place with
  * inks of its own, the same picture for every word. **Anything that keeps a face's picture must
  * keep these per rarity** (SceneFrame's `sceneArtImage` does): the cache once named the light stock

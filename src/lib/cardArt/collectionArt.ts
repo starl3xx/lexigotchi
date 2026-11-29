@@ -36,8 +36,17 @@ import { LOGO, logoA, logoB } from "./logo";
 import { paperStage } from "./paper";
 import { tableDoc } from "./table";
 
-/** Raise when any of the four pictures changes (see above). 1 = the two marks, the letters on the paper stage, three card fronts on the table. */
-export const COLLECTION_ART_LOOK = 1;
+/**
+ * Raise when any of the four pictures changes (see above).
+ * 1 = the two marks, the letters on the paper stage, three card fronts on the table.
+ * 2 = the Words banner's three cards wear the ribbon in one piece (lib/showcase, CARD_LOOK 20: the
+ *     band higher with round corners, a fold to each flag, graphite diamonds, the mark on the
+ *     capitals' middle). The banner's cards are the server's own pictures of the game's cards, so
+ *     it follows them. The other three pictures are drawn as they were (the same bytes); they take
+ *     the new number because all four share it. Look 1's four files are left where they were: an
+ *     address this site has served keeps what it served.
+ */
+export const COLLECTION_ART_LOOK = 2;
 
 export type CollectionName = "letters" | "words";
 

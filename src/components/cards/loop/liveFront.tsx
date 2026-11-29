@@ -25,6 +25,7 @@ import { TileCharacter, type Gild } from "../../game/TileCharacter";
 import { FOOT_Y, VB, leanFor } from "../../game/tileShapes";
 import { FOOT_SHARE, wordFootings, wordLayout } from "../../scenes/layout";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
+import { CREST_SCENES } from "@/lib/cardArt/scenes";
 import type { SceneId } from "@/lib/scenes";
 import type { Tier } from "@/lib/economy";
 import { BREATH_UNITS, GLANCE_UNITS, LEG_STRETCH, breathAt, eyesAt, type Eyes } from "./score";
@@ -153,8 +154,12 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
     return diff > px * py * 0.004;
   };
 
+  // On a crest face (Spring's hill, Outer Space's world) the rig draws only the part of each
+  // letter's shadow at or below its feet line, and the floor piece is cut from that drawing: so
+  // the video's shadow stops at the crest as the game's and the server's picture's do.
+  const crest = CREST_SCENES.has(spec.scene);
   const drawings = [...spec.word].map((ch, i) =>
-    drawLetter(<TileCharacter char={ch} upper={spec.upper[i] ?? false} gild={gild} tier={spec.tier} index={i} linkLeft={i > 0} linkRight={i < n - 1} lean={leanFor(spec.word, i)} size={L.tileW} detail="full" flat still />),
+    drawLetter(<TileCharacter char={ch} upper={spec.upper[i] ?? false} gild={gild} tier={spec.tier} index={i} linkLeft={i > 0} linkRight={i < n - 1} lean={leanFor(spec.word, i)} size={L.tileW} detail="full" flat still crest={crest} />),
   );
   const build = async (): Promise<Sprite[]> => {
     const sprites: Sprite[] = [];

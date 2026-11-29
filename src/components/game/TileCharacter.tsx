@@ -65,7 +65,6 @@ import {
   MID,
   MITT,
   PIP_NUDGE,
-  SHADOW_LINES,
   SHADOW_LINE_OPACITY,
   SHINE_FROM,
   SHOE,
@@ -81,6 +80,7 @@ import {
   pupilOf,
   ringOuter,
   ringRects,
+  shadowLines,
   type Arm,
   ARM_UP_L,
   ARM_UP_R,
@@ -153,6 +153,14 @@ export interface TileCharacterProps {
   /** One <svg> instead of four stacked layers, for a picture that must be a single file (the docs'
    *  art). The loops then run on groups inside it, which costs a redraw a frame: never in the app. */
   flat?: boolean;
+  /**
+   * The letter stands on a crest: the ground's top edge is the line its shoes rest on (a hill, a
+   * small world), with sky behind. So only the part of its ground shadow at or below that line is
+   * drawn (tileShapes, SHADOW_LINES_CREST). starl3xx, 2026-11-28: "the shadows shouldn't go above
+   * the arc. There's nothing for the shadow to land on." Whoever draws a word on a face passes it
+   * for the faces in lib/cardArt/scenes CREST_SCENES; a letter with no face is never on a crest.
+   */
+  crest?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -843,6 +851,7 @@ export function TileCharacter({
   lean = 0,
   flat = false,
   armsUp = false,
+  crest = false,
 }: TileCharacterProps) {
   // A still frame holds the whole character still, not only its finish: a grid of cards would
   // otherwise run each tile's idle loop, hundreds of animations (the Bag's words).
@@ -1232,10 +1241,11 @@ export function TileCharacter({
               </filter>
             </defs>
           )}
-          {/* ground shadow: on the floor, whatever the figure does. Ruled lines, as the cards make tone (tileShapes, SHADOW_LINES). */}
+          {/* ground shadow: on the floor, whatever the figure does. Ruled lines, as the cards make tone (tileShapes, SHADOW_LINES).
+              On a crest only the lines at or below the feet line: one above it would fall on sky. */}
           {showLimbs && (
             <g fill="none" stroke={INK} strokeLinecap="round" opacity={SHADOW_LINE_OPACITY}>
-              {SHADOW_LINES.map((l) => (
+              {shadowLines(crest).map((l) => (
                 <path key={l.y} d={`M ${l.x0} ${l.y} H ${l.x1}`} strokeWidth={l.w} />
               ))}
             </g>

@@ -935,19 +935,51 @@ body {
    words. Its paper has fine ruled lines in the rarity's ink (no random grain: that went with the fog), and a second hairline
    inside its edge. Its two folded tails are drawn shapes (SceneFrame), so the notch carries the
    ink line too. */
-.cf-ribbon { left: 50%; bottom: max(3px, 1.05cqw); transform: translateX(-50%); font-family: var(--font-card); font-weight: 700; color: var(--cf-ink); line-height: 1; white-space: nowrap; pointer-events: none; font-size: clamp(12px, 2.05cqw, 16px); }
-.cf-ribbon-in { position: relative; display: flex; align-items: center; gap: 0.55em; padding: 0.45em 1.1em; border: max(1.5px, 0.22cqw) solid var(--cf-ink); border-radius: 2px; background-color: #fcf7ea;
+/* The ribbon's measures. --rb-b: how far its band sits above the card's lower edge. --rb-g: the gap
+   that is ALWAYS left between the flags (the tails) and the card's border, at every size (starl3xx,
+   2026-11-28: "the flags under the ribbon should *always* be slightly higher than the card's
+   border, in every size"). --rb-d: how far the flags hang below the band, which is whatever room
+   is left. The band is slimmer by exactly what it was raised (its padding, below), so its top edge
+   is where it always was and no face loses room under it. */
+.cf-ribbon { left: 50%; --rb-cap: 0.283em; --cf-diamond: #3a3734; --rb-sw: max(1.5px, 0.22cqw); --rb-b: max(5.5px, 1.2cqw); --rb-g: max(1.6px, 0.3cqw); --rb-d: min(0.52em, calc(var(--rb-b) - var(--rb-g) - var(--rb-sw) / 2)); bottom: var(--rb-b); transform: translateX(-50%); font-family: var(--font-card); font-weight: 700; color: var(--cf-ink); line-height: 1; white-space: nowrap; pointer-events: none; font-size: clamp(12px, 2.05cqw, 16px); }
+/* The band's lettering, diamonds, and rarity mark share ONE baseline, and the diamonds and the mark
+   are centred on the CAPITALS from it (--rb-cap: half the capitals' height; Source Serif 4's bold
+   capitals are 0.657 of the type's size, and the ribbon's capitals are set at 0.86em). They were
+   centred on the text's box, and a browser rounds a font's box to whole pixels: measured in the game,
+   the diamonds sat 0.9 px low on a card 610 px wide and 0.45 px high on one 352 px wide (starl3xx,
+   2026-11-28: "too low on some of the renderings ... not centered vertically with the text"). The
+   band's height is given, and an empty first item (::before) says where the baseline is, so nothing
+   here depends on that rounding: measured again in two browser engines on cards 352 to 1200 px
+   wide, in every rarity, each diamond and the mark's box are within 0.005em of the capitals' middle. */
+.cf-ribbon-in { position: relative; display: flex; align-items: baseline; gap: 0.55em; box-sizing: content-box; --rb-h: calc(2.05em - (var(--rb-b) - max(3px, 1.05cqw))); height: var(--rb-h); padding: 0 1.1em; border: var(--rb-sw) solid var(--cf-ink); border-radius: 0.26em; background-color: #fcf7ea;
   background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--cf-ink) 11%, transparent) 0 1px, transparent 1px 3px);
   box-shadow: inset 0 0 0 1.5px #fcf7ea, inset 0 0 0 2.5px color-mix(in srgb, var(--cf-ink) 34%, transparent); }
-.cf-rarity { display: flex; align-items: center; gap: 0.4em; }
-.cf-mark { width: 1.15em; height: 1.15em; }
-.cf-tail { position: absolute; top: 15%; height: 100%; width: 1.5em; overflow: visible; }
-.cf-tail-l { right: calc(100% - 0.6em); }
-.cf-tail-r { left: calc(100% - 0.6em); }
-.cf-tail polygon { fill: var(--cf-ground); stroke: var(--cf-ink); stroke-width: max(1.5px, 0.22cqw); stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cf-ribbon-in::before { content: ""; flex: none; width: 0; height: calc(var(--rb-h) / 2 + var(--rb-cap)); margin-right: -0.55em; }
+.cf-rarity { display: flex; align-items: baseline; gap: 0.4em; }
+/* The rarity's mark stands on the baseline and is lowered until its middle is the capitals' middle
+   (starl3xx, 2026-11-28: the rarity's icon "always needs to be lined up vertically with the rarity itself"). */
+.cf-mark { flex: none; width: 1.15em; height: 1.15em; transform: translateY(calc(0.575em - var(--rb-cap))); }
+/* The ribbon is ONE piece (starl3xx, 2026-11-28: "make it so that the ribbon is actually connected to
+   the part underneath (rather than just floating on top ...)"). The band's ends turn back and run on
+   behind it as the two flags, which hang a little lower (--rb-d). */
+.cf-tail { position: absolute; top: var(--rb-d); height: 100%; width: calc(0.85em + 1.05em); overflow: visible; }
+.cf-tail-l { right: calc(100% - 0.85em); }
+.cf-tail-r { left: calc(100% - 0.85em); }
+.cf-tail polygon { fill: var(--cf-ground); stroke: var(--cf-ink); stroke-width: var(--rb-sw); stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .cf-tail polygon.cf-tail-shade { stroke: none; }
+/* The FOLD is the ribbon's underside where the band turns back into a flag: a dark triangle from the
+   band's lower corner (where its round corner ends) down to the flag's lower edge. It has NO outline
+   of its own: its top is the band's edge, its outer side is the flag's edge, and its third side is a
+   clean diagonal, so it can never poke out past either ("it overshoots"). One pixel of it is tucked
+   up under the band, so no seam opens between them. */
+.cf-fold { position: absolute; top: calc(100% - 1px); height: calc(var(--rb-d) + 1px); width: 0.85em; background: color-mix(in srgb, var(--cf-ink) 66%, var(--cf-ground)); }
+.cf-fold-l { left: 0; clip-path: polygon(0.26em 0, 100% 0, 100% 100%, 0.26em 1px); }
+.cf-fold-r { right: 0; clip-path: polygon(calc(100% - 0.26em) 0, 0 0, 0 100%, calc(100% - 0.26em) 1px); }
 /* the small diamonds between the ribbon's words */
-.cf-ribbon-in > i { width: 0.3em; height: 0.3em; background: var(--cf-accent); transform: rotate(45deg); flex: none; }
+/* One neutral grey on every card (starl3xx, 2026-11-28: "The colors of these seem arbitrary to me
+   ... a dark gray or a slate gray"; of the two shown he chose the graphite): the rarity's ink is for
+   the lettering. Each stands on the baseline and is raised until its middle is the capitals' middle. */
+.cf-ribbon-in > i { width: 0.3em; height: 0.3em; background: var(--cf-diamond); transform: translateY(calc(0.15em - var(--rb-cap))) rotate(45deg); flex: none; }
 /* Capitals here are an engraver's lettering on the card's frame, never a game letter (in the game,
    a capital on a tile means a raised letter; nothing on the ribbon is a tile). */
 .cf-caps { text-transform: uppercase; letter-spacing: 0.09em; font-size: 0.86em; }
