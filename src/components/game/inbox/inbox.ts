@@ -149,6 +149,12 @@ export function pruneSeen(seen: Seen, todos: readonly Todo[], held: (key: string
   return changed ? out : seen;
 }
 
+/** Whether two records say the same: a write that changes nothing is never made (it would wake every reader again). */
+export function sameSeen(a: Seen, b: Seen): boolean {
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
+}
+
 /** The record as stored: anything that isn't a map of keys to whole counts is nothing seen. */
 export function parseSeen(raw: string | null | undefined): Seen {
   if (!raw) return {};
