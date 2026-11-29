@@ -59,11 +59,28 @@ describe("reading a stored value", () => {
     expect(parseMailbox(JSON.stringify([piece(4), piece(4, [1])]))).toEqual([piece(4)]);
   });
 
-  it("keeps the newest few", () => {
+  it("keeps the newest, up to a bound only a runaway browser reaches", () => {
     const many = Array.from({ length: MAILBOX_MAX + 5 }, (_, i) => piece(i + 1));
     const kept = parseMailbox(JSON.stringify(many));
     expect(kept).toHaveLength(MAILBOX_MAX);
     expect(kept[0].number).toBe(6);
+  });
+
+  it("never drops untorn mail a player could leave by playing: the card counts this list", () => {
+    // A tester left 13 packs untorn, and the card stuck at "12 pieces of mail are waiting" (the cap
+    // was 12). Every envelope a player could plausibly leave must be kept, read back, and counted.
+    expect(MAILBOX_MAX).toBeGreaterThanOrEqual(500);
+    let box: UnopenedMail[] = [];
+    for (let n = 1; n <= 40; n++) box = withMail(box, piece(n));
+    expect(box).toHaveLength(40);
+    expect(parseMailbox(JSON.stringify(box))).toHaveLength(40);
+    expect(box[0].number).toBe(1); // the oldest is still there, first in line to be torn
+  });
+
+  it("the whole box fits easily in a browser's storage", () => {
+    const fullBag = Array.from({ length: 26 }, () => 999);
+    const full = Array.from({ length: MAILBOX_MAX }, (_, i) => ({ ...piece(i + 1), letters: [0, 1, 2, 3, 4], had: fullBag, plain: true as const }));
+    expect(JSON.stringify(full).length).toBeLessThan(250_000);
   });
 });
 

@@ -31,8 +31,16 @@ export interface UnopenedMail {
   plain?: true;
 }
 
-/** No more than this many are kept: the oldest are dropped (their letters are in the bag all the same). */
-export const MAILBOX_MAX = 12;
+/**
+ * No more than this many are kept: the oldest are dropped (their letters are in the bag all the same).
+ *
+ * A bound on what one browser stores, never a number a player reaches by playing: a piece is about
+ * 150 bytes, so the whole box stays under 150 KB of the origin's 5 MB. It was 12, and a tester who
+ * left 13 packs untorn saw "12 pieces of mail are waiting" stop there while the oldest envelope
+ * fell off the end (2026-11-29). The card counts this list, so a cap a player can reach is a count
+ * that lies.
+ */
+export const MAILBOX_MAX = 1000;
 
 export const mailboxKey = (chainId: number, letters: string, wallet: string): string => `lexi-mail:${chainId}:${letters.toLowerCase()}:${wallet.toLowerCase()}`;
 
