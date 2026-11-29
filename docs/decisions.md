@@ -4526,6 +4526,44 @@ setter. All small, riding existing suite patterns.
       and share screenshots are remade. Not seen: WebKit, a real phone, a share video (it is
       made of the server's pictures), and a collab word's card.
 
+76. **The shadow under each letter's shoes is wider: 86 units to each side, where it was 76.**
+    (starl3xx, 2026-11-28: "For all the cards, the characters, I think the characters' shadow
+    underneath the feet should be a little bit wider. That goes for the letters on the cards and
+    it goes for anywhere else there are letter animations or letters that show the shadow like
+    that".) Shown two wider amounts on a review page, he chose the smaller: "let's go L1-A
+    globally".
+    - **What changed.** The oval the shadow is drawn in (`tileShapes`, `SHADOW`) is 86 units to
+      each side of the letter's middle, about 13% wider, and each of the seven typed lines
+      (`SHADOW_LINES`) ends on the wider oval. Wider only: its depth, the lines' heights, and
+      their weights are as they were. The shadow shows about 23 units past each shoe, where it
+      showed about 13.
+    - **Where it shows.** Everywhere a letter stands on its legs, because one list draws them
+      all. The game's rig: the cards (Today, the Bag, an opened word), the ascend sheet, the
+      step pictures in the intro and on the landing page, and the docs' pictures. The share
+      letter: a word's front picture on every face, the earnings picture's card, and a letter's
+      own picture. The share video is made of the rig and those pictures. No other drawing has
+      a shadow under a letter: a small tile with no legs has none, the rack on a card's back
+      draws its tiles without legs, the lockup and the logos have no feet, and the envelope
+      shows only eyes.
+    - **Nothing is cut and nothing touches.** The widest line runs from 34 to 206 of the
+      letter's own 240 units. In a word the letters stand 206.4 units apart, so two neighbours'
+      shadows are about 34 apart, where they were about 54. `tests/tile-size.test.tsx` holds the
+      width, holds each typed line to the oval, and fails if a line leaves the letter's box or
+      comes within 30 units of a neighbour's shadow.
+    - **`CARD_LOOK` is 19.** Every card picture shows letters. The earnings picture's address
+      and a letter's picture's address already carry `CARD_LOOK`. `EARNINGS_CARD_LOOK`,
+      `SITE_CARD_LOOK`, and `DOCS_CARD_LOOK` stay: the earnings tag and its table did not
+      change, and the other two pictures are the lockup, which has no feet.
+    - **Seen and not seen.** Seen, before and after: the practice game's Today at 390 px (the
+      word on stage was asleep) and the Bag's cards, in Chromium and in WebKit (the shadow
+      measured from 34 to 206 units in each, and 34.7 between neighbours), and the server's
+      picture of a front on Stock (light). Seen after only: Today with motion on, an awake word
+      on stage, and its card leaning toward the pointer (the lean read from the page), in both
+      engines, and a letter's own picture (`/l/6/card`). The docs' ten pictures with standing
+      letters are redrawn (only the shadows' ends differ), and its Today, Bag, and share
+      screenshots are remade. Not seen: a real phone, a share video, the earnings picture, and
+      the ascend sheet.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

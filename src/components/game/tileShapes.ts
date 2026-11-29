@@ -20,23 +20,39 @@ export const MID = T.y + T.h / 2; // 175
 export const FOOT_Y = 300;
 export const FOOT_LX = CX - 30; // 90
 export const FOOT_RX = CX + 30; // 150
-/** The ground shadow under the shoes: its place and size. */
-export const SHADOW = { cx: CX, cy: FOOT_Y + 3, rx: 76, ry: 10 };
+/**
+ * The ground shadow under the shoes: its place and size, an oval.
+ *
+ * It reaches 86 units to each side of the letter's middle. It reached 76 (starl3xx, 2026-11-28:
+ * "the characters' shadow underneath the feet should be a little bit wider. That goes for the
+ * letters on the cards and it goes for anywhere else there are letter animations or letters that
+ * show the shadow like that"; shown two wider amounts, he chose the smaller, "globally":
+ * decisions.md #76). Wider only: its depth, its place, and its lines' heights and weights are as
+ * they were. The shoes end about 63 units from the middle, so the shadow shows about 23 units past
+ * each shoe, where it showed about 13. In a word the letters stand 206.4 units apart (PITCH), so
+ * two neighbours' shadows are 34.4 apart and never touch, and the widest line (34 to 206) is well
+ * inside the rig's own 240 units.
+ */
+export const SHADOW = { cx: CX, cy: FOOT_Y + 3, rx: 86, ry: 10 };
 /**
  * The shadow as it is drawn (decisions.md #48): ruled lines in the shape of the shadow, heavier
  * toward its middle, the way an engraving makes tone. What is on a letter is flat and colourful;
  * what is around a letter is drawn like the cards, and the shadow is the one such thing under every
  * letter. It was a grey oval. One list for the rig and the share card's still, typed out (not
  * computed with a square root at run time) so the server and the browser can't differ in a digit.
+ *
+ * A line's ends are the oval's width at its height: SHADOW.cx ∓ SHADOW.rx × sqrt(1 − ((y −
+ * SHADOW.cy) / SHADOW.ry)²), to one decimal. So a change to SHADOW is typed here again, and
+ * tests/tile-size.test.tsx holds the two together.
  */
 export const SHADOW_LINES: readonly { y: number; x0: number; x1: number; w: number }[] = [
-  { y: 295.2, x0: 72.4, x1: 167.6, w: 1.15 },
-  { y: 297.8, x0: 55.1, x1: 184.9, w: 1.34 },
-  { y: 300.4, x0: 46.6, x1: 193.4, w: 1.52 },
-  { y: 303, x0: 44, x1: 196, w: 1.7 },
-  { y: 305.6, x0: 46.6, x1: 193.4, w: 1.52 },
-  { y: 308.2, x0: 55.1, x1: 184.9, w: 1.34 },
-  { y: 310.8, x0: 72.4, x1: 167.6, w: 1.15 },
+  { y: 295.2, x0: 66.2, x1: 173.8, w: 1.15 },
+  { y: 297.8, x0: 46.5, x1: 193.5, w: 1.34 },
+  { y: 300.4, x0: 37, x1: 203, w: 1.52 },
+  { y: 303, x0: 34, x1: 206, w: 1.7 },
+  { y: 305.6, x0: 37, x1: 203, w: 1.52 },
+  { y: 308.2, x0: 46.5, x1: 193.5, w: 1.34 },
+  { y: 310.8, x0: 66.2, x1: 173.8, w: 1.15 },
 ];
 export const SHADOW_LINE_OPACITY = 0.62;
 /** Where the ground starts, a little above the shadow's top line: what stands behind a letter (the rays of a raised one) ends here. */

@@ -114,6 +114,6 @@ describe("the shadow under the video's card", () => {
 
 describe("the look number", () => {
   it("was raised with these pictures, so no kept copy of an old one is shown", () => {
-    expect(CARD_LOOK).toBe(18); // 18: the stock faces' medallion sits lower (tests/scenes.test.tsx)
+    expect(CARD_LOOK).toBe(19); // 19: the letters' ground shadow is wider (tests/tile-size.test.tsx)
   });
 });

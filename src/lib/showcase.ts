@@ -156,8 +156,12 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  * 18: the medallion behind the word on the two stock faces sits 38 units lower (the owner,
  *     2026-11-28: "too close to the top edge"; decisions.md #75). The front's picture changes for
  *     every word on Stock (light) or Stock (dark).
+ * 19: the ground shadow under each letter's shoes is wider: 86 units to each side, where it was
+ *     76 (the owner, 2026-11-28: "the characters' shadow underneath the feet should be a little
+ *     bit wider"; decisions.md #76). Every picture with a standing letter changes: a word's front
+ *     on every face, the earnings picture's card, and a letter's own picture (`/l/{id}/card`).
  */
-export const CARD_LOOK = 18;
+export const CARD_LOOK = 19;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {
