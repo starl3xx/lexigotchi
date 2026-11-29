@@ -53,8 +53,8 @@ describe("interactive landing modules", () => {
     fireEvent.click(screen.getByRole("button", { name: "JAZZY" }));
     expect((input as HTMLInputElement).value).toBe("JAZZY");
 
-    // Switching face and finish updates aria-pressed
-    const spaceBtn = screen.getByRole("button", { name: "Outer Space" });
+    // Switching face and finish updates aria-pressed (Shop face is clearly marked)
+    const spaceBtn = screen.getByRole("button", { name: /Outer Space · Shop/ });
     fireEvent.click(spaceBtn);
     expect(spaceBtn.getAttribute("aria-pressed")).toBe("true");
 

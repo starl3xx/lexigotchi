@@ -16,7 +16,7 @@ import type { Gild } from "@/components/game/TileCharacter";
 import { ArrowRight } from "@/components/game/ui/icons";
 import { isWord } from "@/lib/dictionary";
 import { NO_COLLAB, tierCountsWith, tierWith } from "@/lib/rarity";
-import type { SceneId } from "@/lib/scenes";
+import { isShopScene, type SceneId } from "@/lib/scenes";
 import { showcaseBackPath, showcaseWordText } from "@/lib/showcase";
 import { cleanQuery, searchWords } from "./WordSearch";
 
@@ -198,11 +198,12 @@ export function LandingCardPlayground() {
 
         <div>
           <h3 className="font-display text-sm font-extrabold">
-            Choose a card face <span className="font-body text-xs font-normal text-ink/70">(unlock as you spell)</span>
+            Choose a card face <span className="font-body text-xs font-normal text-ink/70">(unlock as you spell, or grab in the Shop)</span>
           </h3>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Card faces">
             {PLAYGROUND_FACES.map((f) => {
               const active = face === f.id;
+              const shop = isShopScene(f.id);
               return (
                 <button
                   key={f.id}
@@ -217,6 +218,12 @@ export function LandingCardPlayground() {
                   }`}
                 >
                   {f.name}
+                  {shop && (
+                    <>
+                      {" "}
+                      <span className={active ? "text-paper/70" : "text-ink/70"}>· Shop</span>
+                    </>
+                  )}
                 </button>
               );
             })}
