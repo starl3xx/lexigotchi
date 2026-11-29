@@ -75,7 +75,8 @@ function ClaimedWord({ w }: { w: OwnedWord }) {
     <Sheet open onClose={g.closeSheet} title="A new word">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
         <div className="pt-2">
-          <TileWord word={w.word} upper={w.upper} state="celebrate" size={54} detail="full" tier={w.tier} />
+          {/* `watch`: the new word looks at a mouse over it, as a card's letters do (decisions.md #79) */}
+          <TileWord word={w.word} upper={w.upper} state="celebrate" size={54} detail="full" tier={w.tier} watch />
         </div>
         <div className="font-display text-2xl font-extrabold">{w.word} is yours.</div>
         {/* The practice store stakes a word as it is claimed, so ask only when it isn't staked:
@@ -113,7 +114,7 @@ function BoughtWord({ w, price }: { w: OwnedWord; price: number }) {
         {/* its block shadow falls straight down (globals.css, .card-stand, says why the shadow is on a box of its own) */}
         <div className="card-stand animate-drop w-full" style={{ "--card-sx": "0px" } as CSSProperties}>
           <div className="card-corner overflow-hidden border-[3px] border-ink">
-            <SceneFrame scene={scene} word={w.word} upper={w.upper} state="celebrate" gild={gild} tier={w.tier} />
+            <SceneFrame scene={scene} word={w.word} upper={w.upper} state="celebrate" gild={gild} tier={w.tier} watch />
           </div>
         </div>
         <div className="pt-1 font-display text-2xl font-extrabold">{w.word} is yours.</div>

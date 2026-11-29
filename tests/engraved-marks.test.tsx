@@ -157,7 +157,8 @@ describe("the bought star, crown, and burst are gone from the game", () => {
     const jackpot = readFileSync("src/components/game/screens/JackpotScreen.tsx", "utf8");
     expect(jackpot).not.toMatch(/<Confetti|animate-pop/);
     // the winner's card is shown with its letters cheering: their confetti is the celebration
-    expect(jackpot).toContain('<SceneFrame scene={scene} word={word.word} upper={word.upper} state="celebrate" gild={gild} tier={word.tier} />');
+    // `watch`: its letters look at a mouse over them (decisions.md #79, part 2)
+    expect(jackpot).toContain('<SceneFrame scene={scene} word={word.word} upper={word.upper} state="celebrate" gild={gild} tier={word.tier} watch />');
     expect(jackpot).toContain("{ownedAnswer && <WonCard word={ownedAnswer} />}");
   });
 });

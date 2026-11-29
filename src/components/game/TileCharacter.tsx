@@ -1496,11 +1496,25 @@ const PUPIL_X = 5.5;
 const PUPIL_Y = 4;
 
 /**
+ * The narrowest letter whose eyes follow the pointer, in CSS pixels (decisions.md #79, part 2;
+ * starl3xx, 2026-11-28, of the cards in the game: "they should, if the card is big enough;
+ * whatever you decide that threshold should be"). A pupil travels PUPIL_X of the rig's 240 units
+ * at full look, so a letter this wide moves it one whole pixel, and a narrower one less than a
+ * pixel, which nobody sees. It is the LETTER's size, not the card's: that is what the eye is
+ * drawn at. A five-letter word's card passes it from about 293 px wide. Measured in the game at
+ * 768 to 1440 px wide: Today's letters 52 to 75 px, an opened word's 77, the jackpot winner's
+ * 46 to 47; the Bag's thumbnails (34 to 50) are still pictures and never follow.
+ */
+export const GAZE_MIN_TILE_PX = Math.ceil(VB.w / PUPIL_X);
+
+/**
  * While the pointer is over a word, its letters look at it. At most once a frame, each pupil's
  * place is written straight onto it (its `transform`, with no transition while it follows), and
  * taken off again when the pointer leaves, so the pupil eases back to where a glance or nothing
  * puts it (globals.css, .tc-pupil). Returns the handlers for the word's row; none when `active`
- * is false. Only a mouse has a pointer to follow: a phone never runs this.
+ * is false. Only a mouse has a pointer to follow: a phone never runs this. A word whose letters
+ * are drawn narrower than GAZE_MIN_TILE_PX doesn't follow (its pupils couldn't move a pixel):
+ * the size is read where the letters are measured anyway, so it costs nothing more.
  *
  * Why not custom properties on the tile (as this was first built, --gx / --gy): a custom property
  * is inherited, so every shape in all four of the letter's layers had its style worked out again
@@ -1513,6 +1527,13 @@ const PUPIL_Y = 4;
 export function useGaze(ref: RefObject<HTMLElement | null>, active: boolean) {
   const frame = useRef(0);
   const at = useRef<{ x: number; y: number } | null>(null);
+  // the pupils go back to where a glance or nothing puts them
+  const letGo = useCallback(() => {
+    ref.current?.querySelectorAll<SVGElement>(".tc-pupil").forEach((pupil) => {
+      pupil.style.removeProperty("transition");
+      pupil.style.removeProperty("transform");
+    });
+  }, [ref]);
   const apply = useCallback(() => {
     frame.current = 0;
     const row = ref.current;
@@ -1521,6 +1542,9 @@ export function useGaze(ref: RefObject<HTMLElement | null>, active: boolean) {
     const tiles = Array.from(row.querySelectorAll<HTMLElement>("[data-tc]"));
     // every read before any write: a write between two reads makes the browser lay the page out again
     const rects = tiles.map((el) => el.getBoundingClientRect());
+    // too small to see a pupil move (GAZE_MIN_TILE_PX): no following, and a word that shrank
+    // under the pointer (a window made narrower) lets go of the place it was given
+    if (!rects.length || rects.some((r) => r.width < GAZE_MIN_TILE_PX)) return letGo();
     tiles.forEach((el, i) => {
       const r = rects[i];
       const dx = p.x - (r.left + r.width / 2);
@@ -1533,14 +1557,11 @@ export function useGaze(ref: RefObject<HTMLElement | null>, active: boolean) {
         pupil.style.transform = to;
       });
     });
-  }, [ref]);
+  }, [ref, letGo]);
   const clear = useCallback(() => {
     at.current = null;
-    ref.current?.querySelectorAll<SVGElement>(".tc-pupil").forEach((pupil) => {
-      pupil.style.removeProperty("transition");
-      pupil.style.removeProperty("transform");
-    });
-  }, [ref]);
+    letGo();
+  }, [letGo]);
   useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
   // a word that stops being watched (it went still, or off screen) lets go of the pointer
   useEffect(() => {
@@ -1591,7 +1612,14 @@ export function TileWord({
   states,
   gilds,
   look,
+  watch = false,
 }: {
+  /**
+   * The letters look at a mouse that is over them (useGaze), as a card's do (SceneFrame `watch`):
+   * a large word that stands on a page by itself (the landing page's HEYOO; decisions.md #79).
+   * Only a full-size word, alive, on screen, with motion welcome, and drawn big enough.
+   */
+  watch?: boolean;
   word: string;
   upper: boolean[];
   state?: TileState;
@@ -1635,12 +1663,14 @@ export function TileWord({
   const onScreen = useOnScreen(row, alive);
   const [moment, play] = useFinishMoment(tier, alive && onScreen && state !== "hungry" && !!finishFor(tier), word);
   useWordLife(row, alive && onScreen && !reduced && calm);
+  const gaze = useGaze(row, watch && alive && onScreen && !reduced);
   return (
     <div
       ref={row}
       className={`flex items-end justify-center ${moment ? "rf-moment" : ""} ${className}`}
       style={full ? undefined : { gap: Math.max(2, Math.round(size * 0.08)) }}
       onPointerEnter={full ? play : undefined}
+      {...gaze}
     >
       {letters.map((ch, i) => (
         <div key={i} style={full ? { marginLeft: i ? -size * LINK_OVERLAP : 0 } : undefined}>
