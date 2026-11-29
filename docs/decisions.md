@@ -2099,7 +2099,10 @@ setter. All small, riding existing suite patterns.
       - **Where unopened mail lives** (my reading; nothing depends on it). The server now reveals
         at once, so the chain has no "unopened" state for a pack that arrived. An envelope that
         was never torn is a record in the browser (`lib/mailbox`: the chain, the Letters address,
-        the wallet; the newest 12), written when the pack can be torn and removed at the tear.
+        the wallet; the newest 1,000, a bound on storage that no player reaches: it was the newest
+        12 until 2026-11-29, when a tester left 13 packs untorn and the card stopped counting at
+        12 while the oldest envelope fell off), written when the pack can be torn and removed at
+        the tear.
         Its letters are in the bag whatever the record says; another browser shows no envelope.
         The card on Today and Mint ("Your mail is waiting") counts these with the commits the
         server still has to open, and opens an envelope that only needs tearing first.
