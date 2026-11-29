@@ -33,7 +33,9 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
 - `npm run dev` — the app; `/` is the landing page, `/play` is the game (and the mini app).
 - `npm run sim -- --days 365 --population 1500 --seed 7` — economy/solvency report
 - `npm run derive` — regenerate `docs/economy.md`; `npm run derive:contracts` — `contracts/config/economy.json`
-- `npm test` — the vitest suite: economy + solvency invariants, the game, the routes
+- `npm test` — the vitest suite: economy + solvency invariants, the game, the routes. It runs on
+  Node 24 and 26 alike: `vitest.config.ts` turns off Node's own `localStorage` in the test workers
+  (`--no-experimental-webstorage`), which on Node 25 and later hid jsdom's and failed 50 tests.
 - `npm run build` / `npm run typecheck`
 - `npm run contracts:setup` (vendor deps) → `npm run contracts:build` / `npm run contracts:test` (forge)
 - `npm run keeper -- [--resolve] [--fees] [--yield] [--bounty] [--payout] [--achievements] [--notify] [--dry]` — the
