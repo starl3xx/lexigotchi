@@ -20,7 +20,8 @@
  *   view never falls back to the test network's placeholder card.
  */
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Button, Pill, Sheet } from "../primitives";
+import { Button, Sheet } from "../primitives";
+import { FilterChip } from "../controls";
 import { careState } from "../LetterTile";
 import { CircleNotch, MagnifyingGlass } from "../ui/icons";
 import { useGame, type OwnedWord } from "../state";
@@ -101,16 +102,14 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
               {[null, ...words].map((w) => {
                 const picked = (w?.word ?? null) === (on?.word ?? null);
                 return (
-                  <button
+                  <FilterChip
                     key={w?.word ?? ""}
-                    type="button"
                     role="radio"
-                    aria-checked={picked}
+                    active={picked}
                     onClick={() => setChoice({ word: w?.word ?? null })}
-                    className="group round-btn shrink-0 rounded-full"
                   >
-                    <Pill className={picked ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>{w ? w.word : "No word"}</Pill>
-                  </button>
+                    {w ? w.word : "No word"}
+                  </FilterChip>
                 );
               })}
             </div>

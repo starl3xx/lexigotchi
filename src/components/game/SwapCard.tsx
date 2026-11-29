@@ -12,6 +12,7 @@ import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { encodeFunctionData, erc20Abi, formatUnits, parseUnits, toHex } from "viem";
 import { Button, Card, SectionTitle, Segmented } from "./primitives";
+import { FilterChip } from "./controls";
 import { fmtWord, useGame } from "./state";
 import { sendCallsAttributed, type Call, type Eip1193Provider } from "@/lib/onchain/sendCalls";
 import { BASE } from "@/lib/onchain/network";
@@ -264,7 +265,7 @@ export function SwapCard() {
             placeholder="0.0"
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-            className="mt-1 w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2.5 fig text-xl placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-candy"
+            className="mt-1 w-full rounded-xl border-2 border-ink bg-card px-3 py-2.5 fig text-xl placeholder:text-ink/40"
           />
         </label>
 
@@ -294,14 +295,9 @@ export function SwapCard() {
         <div className="flex items-center gap-1.5 text-xs font-medium text-ink/70">
           <span className="mr-1">Max slippage</span>
           {SLIPPAGES.map((bps) => (
-            <button
-              key={bps}
-              type="button"
-              onClick={() => setSlippage(bps)}
-              className={`round-btn rounded-full border-2 border-ink px-2 py-0.5 ${slippage === bps ? "bg-ink text-paper" : "bg-card text-ink"}`}
-            >
+            <FilterChip key={bps} size="sm" active={slippage === bps} onClick={() => setSlippage(bps)}>
               {bps / 100}%
-            </button>
+            </FilterChip>
           ))}
         </div>
         </fieldset>

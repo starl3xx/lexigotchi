@@ -12,7 +12,7 @@
  */
 import type { ReactNode } from "react";
 import { Button, Card, Countdown, SectionTitle, TweenNumber } from "../primitives";
-import { DiceFive, Gift, SmileyMeh } from "../ui/icons";
+import { Gift, SmileyMeh } from "../ui/icons";
 import { EngravedMark } from "../EngravedMark";
 import { fmtWord, hunger, jackpotEligible, useGame, wordUnit, type OwnedWord } from "../state";
 import { UsdLine } from "../UsdNote";
@@ -86,7 +86,7 @@ export function JackpotScreen() {
                     );
                 }}
               >
-                <DiceFive weight="fill" /> Reveal today’s word
+                Reveal today’s word
               </Button>
             </>
           ) : won ? (

@@ -16,7 +16,7 @@
 import { useAccount, useDisconnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button, Card, Sheet, TweenNumber } from "../primitives";
-import { ArrowsLeftRight, CaretRight, Check, CircleNotch, Coins, Plus, Smiley, Wallet } from "../ui/icons";
+import { CaretRight, Check, CircleNotch, Coins, Plus, Smiley, Wallet } from "../ui/icons";
 import { fmtUsd, fmtWord, usdApprox, useGame } from "../state";
 import { UsdLine } from "../UsdNote";
 import { USD_NOTE } from "@/lib/usdFigure";
@@ -123,14 +123,14 @@ export function BalanceSheet() {
             <TestFaucets />
           </div>
           <Button full variant="ghost" className="mt-3" disabled={env === "loading"} onClick={buy}>
-            <ArrowsLeftRight weight="bold" /> Buy real $WORD
+            Buy real $WORD
           </Button>
           <p className="mt-1.5 text-center text-xs text-ink/70">The real token on Base, for when the game launches there.</p>
         </>
       ) : (
         <>
           <Button full size="lg" variant="primary" className="mt-3" disabled={env === "loading"} onClick={buy}>
-            <ArrowsLeftRight weight="bold" /> Buy $WORD
+            Buy $WORD
           </Button>
           <p className="mt-1.5 text-center text-xs text-ink/70">
             Opens your wallet’s swap in Farcaster, or the $WORD swap page on the web.

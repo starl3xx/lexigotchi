@@ -313,12 +313,14 @@ body {
   border: 2.5px solid theme(colors.ink);
   background: theme(colors.card);
   color: theme(colors.paper.DEFAULT);
+  transition:
+    transform 120ms var(--ease-out),
+    background-color 140ms ease;
 }
 .ctl-tick .ctl-mark,
 .ctl-radio .ctl-mark {
   width: 20px;
   height: 20px;
-  box-shadow: 2px 2px 0 theme(colors.ink);
 }
 .ctl-tick .ctl-mark {
   border-radius: 5px;
@@ -671,11 +673,46 @@ dialog.inbox-popover:popover-open {
     }
   }
 }
+/* Bouncier FilterChip (Part 6): clean flat at rest, straight-up lift on hover with a muted shadow
+   under active solid-ink chips (Ink-on-Ink Shadow Law: solid ink never casts a solid ink shadow). */
+.chip-bounce {
+  position: relative;
+  transition:
+    transform 150ms var(--ease-out),
+    box-shadow 150ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.chip-bounce:active:not(:disabled) {
+  box-shadow: none;
+  transition-duration: 70ms;
+}
+
+/* Ink-on-Ink Shadow Law: stateful cel buttons and tiles that turn bg-ink when open/selected latch
+   down flat instead of fusing a black shadow into a black fill. */
+.ink-latch {
+  box-shadow: none !important;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 150ms ease;
+}
+
 @media (hover: hover) and (pointer: fine) {
   /* The shadow deepens downward only: the lift is straight up (below), never sideways, which read as
      the button being shoved left (starl3xx, 2026-11-24). */
-  .press:hover:not(:disabled):not(:active) {
+  .press:hover:not(:disabled):not(:active):not(.ink-latch) {
     box-shadow: var(--sh, 3px) calc(var(--sh, 3px) + 2px) 0 theme(colors.ink);
+  }
+  .chip-bounce:hover:not(:disabled):not(:active) {
+    box-shadow: 0 2px 0 theme(colors.ink);
+  }
+  .chip-bounce[aria-pressed="true"]:hover:not(:disabled):not(:active),
+  .chip-bounce[aria-checked="true"]:hover:not(:disabled):not(:active) {
+    box-shadow: 0 3px 0 rgb(27 23 20 / 0.28);
+  }
+  .ink-latch:hover:not(:disabled) {
+    background-color: #2f2924;
+    box-shadow: none !important;
   }
   .round-btn:hover {
     background-color: theme(colors.paper.dark);
@@ -708,6 +745,14 @@ dialog.inbox-popover:popover-open {
   .press:active:not(:disabled) {
     transform: translate(var(--sh, 3px), var(--sh, 3px));
   }
+  .ink-latch,
+  .ink-latch:hover:not(:disabled),
+  .ink-latch:active:not(:disabled) {
+    transform: translate(2px, 2px);
+  }
+  .ctl-input:active:not(:disabled) + .ctl-mark {
+    transform: scale(0.9);
+  }
   /* a press inside a press: the outer one holds still */
   .press:has(.press:active):active:not(:disabled) {
     transform: none;
@@ -724,8 +769,16 @@ dialog.inbox-popover:popover-open {
     transform: scale(0.92);
   }
   @media (hover: hover) and (pointer: fine) {
-    .press:hover:not(:disabled):not(:active) {
+    .press:hover:not(:disabled):not(:active):not(.ink-latch) {
       transform: translateY(-2px);
+    }
+    .chip-bounce:hover:not(:disabled):not(:active) {
+      transform: translateY(-2px);
+    }
+    .chip-bounce:hover:not(:disabled)::before {
+      content: "";
+      position: absolute;
+      inset: -2px -2px -6px -2px;
     }
     /* a press inside a press: the outer one stays lifted under the pointer */
     .press:has(.press:active):hover:active:not(:disabled) {
@@ -763,6 +816,8 @@ dialog.inbox-popover:popover-open {
 @media (prefers-reduced-motion: reduce) {
   /* The two controls are named as their own rules name them: a plainer selector loses to those. */
   .seg-thumb,
+  .chip-bounce,
+  .ctl-mark,
   .ctl-radio .ctl-mark::after,
   .ctl-switch .ctl-mark::after {
     transition: none;

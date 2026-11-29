@@ -53,21 +53,21 @@ export function WordCard({ word }: { word: OwnedWord }) {
             {word.staked ? (
               <HungerBadge state={h} />
             ) : price !== undefined ? (
-              <Pill className="bg-gold/25 text-gold-ink">
+              <Pill tone="gold">
                 <Storefront weight="fill" size={11} /> for sale · {fmtWord(price)}
               </Pill>
             ) : (
-              <Pill className="bg-card text-ink/70">unstaked</Pill>
+              <Pill tone="neutral" className="text-ink/70">unstaked</Pill>
             )}
             <CaseBadge word={word} />
             {answerReady && (
-              <Pill className="bg-candy/15 text-candy-ink">
+              <Pill tone="candy">
                 <Ticket weight="fill" size={11} /> today’s word?
               </Pill>
             )}
-            {isAnswer && !answerReady && <Pill className="bg-candy/15 text-candy-ink">today’s word: stake and wake it!</Pill>}
+            {isAnswer && !answerReady && <Pill tone="candy">today’s word: stake and wake it!</Pill>}
             {word.staked && jackpotEligible(word) && !isAnswer && (
-              <Pill className="bg-teal/20 text-teal-ink">
+              <Pill tone="teal">
                 <Ticket weight="fill" size={11} /> jackpot-eligible
               </Pill>
             )}

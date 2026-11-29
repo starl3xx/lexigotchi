@@ -32,7 +32,7 @@
  */
 import { useEffect, useState } from "react";
 import { Button, Segmented } from "../primitives";
-import { CircleNotch, Plus, ShoppingBag } from "../ui/icons";
+import { CircleNotch, ShoppingBag } from "../ui/icons";
 import { useGame } from "../state";
 import { useShopView } from "../useShop";
 import { ShopBuy, itemWords } from "../shop/ShopBuy";
@@ -179,7 +179,7 @@ export function ShopScreen() {
             <span className="fig">{balance === undefined ? "–" : usdcLabel(balance, testnet)}</span>
             {testnet && tooLow && (
               <Button variant="teal" size="sm" onClick={() => void getUsdc()}>
-                <Plus weight="bold" /> Get test USDC
+                Get test USDC
               </Button>
             )}
           </span>

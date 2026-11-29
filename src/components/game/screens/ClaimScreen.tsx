@@ -26,7 +26,8 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState, type React
 import { TIERS, type Tier } from "@/lib/economy";
 import { claimAction, claimLadderLive } from "@/lib/claimFee";
 import { cantClaim } from "@/lib/dictionaryList";
-import { Button, Card, EmptyState, Pill, SectionTitle, TierBadge, Segmented } from "../primitives";
+import { Button, Card, EmptyState, SectionTitle, TierBadge, Segmented } from "../primitives";
+import { FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
 import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
@@ -422,7 +423,7 @@ export function ClaimScreen() {
             aria-label="Search the words you can spell"
             autoComplete="off"
             spellCheck={false}
-            className="mt-3 w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2.5 font-display text-sm font-medium placeholder:font-body placeholder:font-normal placeholder:text-ink/40"
+            className={`${INPUT_CLS} mt-3 w-full font-display placeholder:font-body placeholder:font-normal`}
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Segmented
@@ -436,13 +437,11 @@ export function ClaimScreen() {
             />
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rarity">
               {SPELL_TIERS.filter((t) => t === "All" || tierCounts[t]).map((t) => (
-                <button key={t} type="button" aria-pressed={activeTier === t} onClick={() => setTier(t)} className="group round-btn rounded-full">
-                  <Pill className={activeTier === t ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
-                    {t !== "All" && <TierMark tier={t} size={12} />}
-                    {t}
-                    <span className={activeTier === t ? "text-paper/70" : "text-ink/70"}>·{t === "All" ? spellable.length : tierCounts[t]}</span>
-                  </Pill>
-                </button>
+                <FilterChip key={t} active={activeTier === t} onClick={() => setTier(t)}>
+                  {t !== "All" && <TierMark tier={t} size={12} />}
+                  {t}
+                  <span className={activeTier === t ? "text-paper/70" : "text-ink/70"}>·{t === "All" ? spellable.length : tierCounts[t]}</span>
+                </FilterChip>
               ))}
             </div>
           </div>

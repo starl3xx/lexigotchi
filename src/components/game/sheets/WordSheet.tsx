@@ -10,7 +10,7 @@ import { markInput, moodOfWord, stageMarks } from "../stageMarks";
 import { useForSale } from "../useForSale";
 import { CaseBadge, LetterTile, PrestigeStars } from "../LetterTile";
 import { WordSheetCard } from "../../cards/WordSheetCard";
-import { CaretRight, Check, Coins, Alarm } from "../ui/icons";
+import { CaretRight, Check, Coins } from "../ui/icons";
 import { EngravedMark } from "../EngravedMark";
 import { promptAccountSwitch } from "../walletSwitch";
 import { stageName } from "@/lib/ascension";
@@ -178,7 +178,7 @@ export function WordSheet({ word: wordKey }: { word: string }) {
           title={feedOff ?? undefined}
           onClick={() => wake([word], { focus: word.word, reduced })}
         >
-          <Alarm weight="fill" /> Wake {word.staked && h === "fed" && <Check weight="bold" size={14} />}
+          Wake {word.staked && h === "fed" && <Check weight="bold" size={14} />}
         </Button>
       </div>
       {word.mine && !word.staked && offGameWallet && (

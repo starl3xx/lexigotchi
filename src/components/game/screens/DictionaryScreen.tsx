@@ -25,7 +25,8 @@ import { WORDS, WORD_COUNT } from "@/lib/dictionary";
 import { ALPHABET, type Tier } from "@/lib/economy";
 import { DICT_SORTS, listDictionary, type DictFilter, type DictSort, type EntryStatus } from "@/lib/dictionaryList";
 import { article, bagTotals, distanceOf, elsewhereTotals, wordNeed } from "@/lib/wordNeed";
-import { Button, Pill, Segmented } from "../primitives";
+import { Button, Segmented } from "../primitives";
+import { FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
 import { sectionLetter, usdApprox, useGame, wordUnit } from "../state";
 import { UsdNote } from "../UsdNote";
@@ -120,12 +121,10 @@ export function DictionaryScreen() {
     status === "mine" ? g.openSheet({ kind: "word", word }) : g.openSheet({ kind: "lookup", word });
 
   const chip = (value: DictFilter, label: ReactNode, count?: number, off = false) => (
-    <button key={value} type="button" aria-pressed={activeFilter === value} onClick={() => setFilter(value)} disabled={off} className="group round-btn rounded-full disabled:opacity-40">
-      <Pill className={activeFilter === value ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
-        {label}
-        {count !== undefined && <span className={activeFilter === value ? "text-paper/70" : "text-ink/70"}>·{count.toLocaleString("en-US")}</span>}
-      </Pill>
-    </button>
+    <FilterChip key={value} active={activeFilter === value} onClick={() => setFilter(value)} disabled={off}>
+      {label}
+      {count !== undefined && <span className={activeFilter === value ? "text-paper/70" : "text-ink/70"}>·{count.toLocaleString("en-US")}</span>}
+    </FilterChip>
   );
 
   return (
@@ -148,7 +147,7 @@ export function DictionaryScreen() {
         aria-label="Search the dictionary"
         autoComplete="off"
         spellCheck={false}
-        className="w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2.5 font-display text-sm font-medium placeholder:font-body placeholder:font-normal placeholder:text-ink/40"
+        className={`${INPUT_CLS} w-full font-display placeholder:font-body placeholder:font-normal`}
       />
 
       {counting && (
@@ -183,14 +182,12 @@ export function DictionaryScreen() {
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rarity">
         {TIERS.map((t) => (
-          <button key={t} type="button" aria-pressed={tier === t} onClick={() => setTier(t)} className="group round-btn rounded-full">
-            <Pill className={tier === t ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
-              {t !== "All" && <TierMark tier={t} size={12} />}
-              {t}
-              {/* the count stays readable on the selected (ink) chip, as Spell's does */}
-              {t !== "All" && <span className={tier === t ? "text-paper/70" : "text-ink/70"}>·{tierCounts[t as Tier]}</span>}
-            </Pill>
-          </button>
+          <FilterChip key={t} active={tier === t} onClick={() => setTier(t)}>
+            {t !== "All" && <TierMark tier={t} size={12} />}
+            {t}
+            {/* the count stays readable on the selected (ink) chip, as Spell's does */}
+            {t !== "All" && <span className={tier === t ? "text-paper/70" : "text-ink/70"}>·{tierCounts[t as Tier]}</span>}
+          </FilterChip>
         ))}
       </div>
 

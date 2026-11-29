@@ -14,7 +14,6 @@ import { SceneFrame } from "../../scenes/SceneFrame";
 import { useWordScene } from "../../scenes/useWordScene";
 import { TileWord, type Gild } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
-import { Eye, Ticket } from "../ui/icons";
 import { hunger, useGame, type OwnedWord } from "../state";
 import { useWorld } from "../useWorld";
 import { useCostToMake } from "../WordValue";
@@ -64,7 +63,7 @@ function StakeButton({ w, className = "" }: { w: OwnedWord; className?: string }
         g.toggleStake(w.word);
       }}
     >
-      <Ticket weight="fill" /> Stake it
+      Stake it
     </Button>
   );
 }
@@ -127,7 +126,7 @@ function BoughtWord({ w, price }: { w: OwnedWord; price: number }) {
         <p className="max-w-[36ch] text-balance text-sm text-ink/70">One of one: nobody else can own it while you do. {step.line}</p>
         <div className="flex w-full gap-2 pt-1">
           <Button variant="ghost" className="flex-1" onClick={seeCard}>
-            <Eye weight="fill" /> See its card
+            See its card
           </Button>
           {step.offer && <StakeButton w={w} className="flex-1" />}
         </div>

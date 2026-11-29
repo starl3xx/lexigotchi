@@ -117,7 +117,7 @@ export function PriceInput({ id, value, onChange, placeholder }: { id: string; v
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="min-w-0 flex-1 rounded-xl border-2 border-ink bg-card px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-candy"
+      className="min-h-10 min-w-0 flex-1 rounded-xl border-2 border-ink bg-card px-3 text-sm font-medium tabular-nums text-ink placeholder:text-ink/40"
     />
   );
 }

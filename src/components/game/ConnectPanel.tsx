@@ -132,7 +132,7 @@ export function ConnectPanel() {
               <button
                 onClick={connectHostWallet}
                 disabled={!farcasterWallet || hostPending || hostChains === undefined}
-                className="cel flex w-full items-center justify-center gap-2 rounded-xl bg-[#855DCD] px-4 py-3 font-display text-base font-extrabold text-white press disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-[#855DCD] px-4 py-3 font-display text-base font-extrabold text-white press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/fc-arch-icon.png" alt="" className="h-3.5 w-auto" />
@@ -153,7 +153,7 @@ export function ConnectPanel() {
         onClick={openConnectModal}
         // Undefined until RainbowKit has mounted — never a dead button that looks alive.
         disabled={!openConnectModal}
-        className="cel mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-candy-deep px-4 py-3 font-display text-base font-extrabold text-paper press disabled:opacity-50"
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-4 py-3 font-display text-base font-extrabold text-paper press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none"
       >
         <Wallet weight="bold" size={18} />
         {connectModalOpen ? "Pick a wallet…" : "Connect wallet"}

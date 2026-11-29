@@ -98,7 +98,7 @@ export function EarningsSheet() {
 
       {g.earningsShare && hero && (
         <>
-          <Button full variant={sharing ? "primary" : "ghost"} className="mt-3" aria-expanded={sharing} onClick={() => setSharing((on) => !on)}>
+          <Button full variant={sharing ? "ink" : "ghost"} className="mt-3" aria-expanded={sharing} onClick={() => setSharing((on) => !on)}>
             <ShareNetwork weight="fill" /> Share
           </Button>
           {/* Mounted only when asked for: it draws the card, and saving fetches it ahead on phones. */}
@@ -113,7 +113,7 @@ export function EarningsSheet() {
             <strong>{fmtWord(waiting)} $WORD</strong> hasn’t been paid out yet. It goes out by itself with the next payout, or you can collect it now.
           </p>
           <Button full variant="teal" className="mt-2" onClick={() => g.claimEarnings()}>
-            <Coins weight="fill" /> Collect {fmtWord(waiting)}
+            Collect {fmtWord(waiting)}
           </Button>
         </Card>
       )}

@@ -72,7 +72,7 @@ export const BTN =
   "inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink font-display font-extrabold " +
   // The game's shared hover-lift and press (globals.css, .press), so the site and the game click alike.
   "press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] " +
-  "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy";
+  "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep";
 
 function PlayButton({
   size = "md",
@@ -84,7 +84,7 @@ function PlayButton({
   label?: string;
 }) {
   const pad = size === "lg" ? "px-6 py-3.5 text-lg" : "px-4 py-2 text-sm";
-  const color = tone === "gold" ? "bg-gold text-ink" : "bg-candy text-paper";
+  const color = tone === "gold" ? "bg-gold text-ink" : "bg-candy-deep text-paper";
   return (
     <Link href="/play" className={`${BTN} ${pad} ${color}`}>
       {label}

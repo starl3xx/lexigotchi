@@ -488,7 +488,7 @@ function MailStage({ mail }: { mail: Mail }) {
                 if (!tag) return null;
                 return (
                   <span key={i} className="mail-tag absolute flex justify-center" style={{ left: slotX(i, n) - 14, width: size + 28, top: FEET + 8, zIndex: 4, animationDelay: `${i * 70}ms` }}>
-                    <span className={cx("rounded-full border-2 border-ink px-1.5 text-[11px] font-medium leading-[1.35]", tag.kind === "word" ? "bg-teal/25 text-teal-ink" : tag.kind === "rare" ? "bg-gold/30 text-gold-ink" : "bg-card text-ink")}>{tag.text}</span>
+                    <span className={cx("rounded-full border-[1.25px] px-1.5 text-[11px] font-medium leading-[1.35]", tag.kind === "word" ? "border-teal-ink/40 bg-teal/20 text-teal-ink" : tag.kind === "rare" ? "border-gold-ink/40 bg-gold/30 text-gold-ink" : "border-ink/25 bg-card text-ink")}>{tag.text}</span>
                   </span>
                 );
               })}

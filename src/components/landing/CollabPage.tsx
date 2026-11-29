@@ -83,7 +83,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function ContactButton({ size = "md", tone = "candy", className = "" }: { size?: "md" | "lg"; tone?: "candy" | "gold"; className?: string }) {
   const pad = size === "lg" ? "px-6 py-3.5 text-lg" : "px-4 py-2 text-sm";
-  const color = tone === "gold" ? "bg-gold text-ink" : "bg-candy text-paper";
+  const color = tone === "gold" ? "bg-gold text-ink" : "bg-candy-deep text-paper";
   return (
     <a href={X_URL} target="_blank" rel="noopener noreferrer" className={`${BTN} ${pad} ${color} ${className}`}>
       {size === "lg" ? CONTACT : "Start a set"}

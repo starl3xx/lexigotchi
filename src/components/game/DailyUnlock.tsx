@@ -9,7 +9,7 @@
  */
 import { useAccount } from "wagmi";
 import { Button } from "./primitives";
-import { Ticket, SealCheck, XLogo } from "./ui/icons";
+import { SealCheck, XLogo } from "./ui/icons";
 import { useGame } from "./state";
 import { useViewer } from "./useViewer";
 import { useVerifiedWallet } from "./useVerifiedWallet";
@@ -50,8 +50,19 @@ export function DailyUnlock() {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="teal" disabled={viewer.environment === "loading"} onClick={viewer.signIn}>
-          <Ticket weight="fill" /> Connect Farcaster
+        <Button
+          variant="primary"
+          className="enabled:bg-[#855DCD] enabled:text-white"
+          disabled={viewer.environment === "loading"}
+          onClick={viewer.signIn}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/fc-arch-icon.png"
+            alt=""
+            className={`h-3.5 w-auto ${viewer.environment === "loading" ? "invert opacity-40" : ""}`}
+          />{" "}
+          Connect Farcaster
         </Button>
         {/* Linking X needs a wallet signature and a trip to X, which the Profile sheet runs. */}
         {xEnabled && (

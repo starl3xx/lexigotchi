@@ -19,6 +19,7 @@ import { cardNumber } from "@/lib/cardFacts";
 import { costToMake, type CostPrices } from "@/lib/wordCost";
 import { filterWords, sortWords, type CaseFilter, type WordSort } from "@/lib/market/deals";
 import { Button, Pill, TierBadge } from "../primitives";
+import { FilterChip, INPUT_CLS, Select } from "../controls";
 import { PrestigeStars, WordTiles } from "../LetterTile";
 import { PlayerChip } from "../PlayerChip";
 import { TierMark } from "../TierMark";
@@ -41,8 +42,6 @@ const SORT_LABEL: Record<WordSort, string> = {
 };
 const PAGE = 20;
 
-const chip = (on: boolean) =>
-  `press inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-ink px-3 text-xs font-medium ${on ? "bg-ink text-paper" : "bg-card text-ink/70"}`;
 /** A chip's count, stepped back from its name (as the Dictionary's and Spell's are). */
 const count = (on: boolean) => (on ? "text-paper/70" : "text-ink/70");
 
@@ -110,40 +109,40 @@ export function WordsBoard() {
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          className="min-h-9 min-w-0 flex-1 rounded-xl border-2 border-ink bg-card px-3 text-sm font-medium uppercase tracking-wide placeholder:normal-case placeholder:tracking-normal placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-candy"
+          className={`${INPUT_CLS} min-w-0 flex-1 uppercase tracking-wide placeholder:normal-case placeholder:tracking-normal`}
         />
         <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-ink/70">
           Sort
-          <select value={sort} onChange={(e) => setSort(e.target.value as WordSort)} className="min-h-9 rounded-lg border-2 border-ink bg-card px-2 text-xs font-medium text-ink">
+          <Select value={sort} onChange={(e) => setSort(e.target.value as WordSort)}>
             {SORTS.map((s) => (
               <option key={s} value={s}>
                 {SORT_LABEL[s]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
-      {/* The chips lift on hover and deepen their shadow (.press), and a box that scrolls sideways clips
+      {/* The chips lift on hover and deepen their shadow (.chip-bounce), and a box that scrolls sideways clips
           up and down too: the row cut the lifted chip off and grew a scrollbar (starl3xx, 2026-11-25).
           So: room above and below the chips, no vertical scrolling, and from md the chips wrap in a
           plain row that clips nothing. */}
       <div className="-mx-1 mt-1 flex gap-1.5 overflow-x-auto overflow-y-hidden px-1 pb-2 pt-1 md:flex-wrap md:overflow-visible" role="group" aria-label="Show">
-        <button type="button" aria-pressed={tier === "all"} onClick={() => setTier("all")} className={chip(tier === "all")}>
+        <FilterChip active={tier === "all"} onClick={() => setTier("all")}>
           All <span className={count(tier === "all")}>·{listings.length}</span>
-        </button>
+        </FilterChip>
         {TIERS.toReversed().filter((t) => tierCounts.has(t.name)).map((t) => (
-          <button key={t.name} type="button" aria-pressed={tier === t.name} onClick={() => { setTier(tier === t.name ? "all" : t.name); setLimit(PAGE); }} className={chip(tier === t.name)}>
+          <FilterChip key={t.name} active={tier === t.name} onClick={() => { setTier(tier === t.name ? "all" : t.name); setLimit(PAGE); }}>
             <TierMark tier={t.name} size={12} />
             {t.name} <span className={count(tier === t.name)}>·{tierCounts.get(t.name)}</span>
-          </button>
+          </FilterChip>
         ))}
         <span aria-hidden className="mx-0.5 w-px shrink-0 self-stretch bg-ink/20" />
-        <button type="button" aria-pressed={cases === "upper"} onClick={() => setCases(cases === "upper" ? "all" : "upper")} className={chip(cases === "upper")}>
+        <FilterChip active={cases === "upper"} onClick={() => setCases(cases === "upper" ? "all" : "upper")}>
           All UPPERCASE
-        </button>
-        <button type="button" aria-pressed={mine} onClick={() => setMine(!mine)} className={chip(mine)}>
+        </FilterChip>
+        <FilterChip active={mine} onClick={() => setMine(!mine)}>
           Within my $WORD
-        </button>
+        </FilterChip>
       </div>
 
       {rows.length === 0 ? (
@@ -198,7 +197,7 @@ function WordRow({ listing: l, cost, prices, number }: { listing: WordListing; c
           <TierBadge tier={tier} />
           <PrestigeStars level={l.prestigeLevel} />
           {number ? <span className="fact text-xs text-ink/70">{cardNumber(number)}</span> : null}
-          {mine && <Pill className="bg-card">Yours</Pill>}
+          {mine && <Pill tone="neutral">Yours</Pill>}
         </div>
         <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-ink/70">
           <Versus price={l.price} reference={cost} />
@@ -229,7 +228,7 @@ function WordRow({ listing: l, cost, prices, number }: { listing: WordListing; c
             <span className="max-w-28 text-right text-xs leading-tight text-ink/70">From {shortAddress(l.maker)}. Switch to it to take it off sale.</span>
           )
         ) : (
-          <Button size="sm" variant="teal" onClick={() => g.buyWord(l.orderHash)}>
+          <Button size="sm" variant="primary" onClick={() => g.buyWord(l.orderHash)}>
             Buy
           </Button>
         )}

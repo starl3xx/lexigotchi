@@ -65,7 +65,7 @@ export function ScenePicker({ word, tier }: { word: string; tier?: Tier }) {
               disabled={!open}
               title={open ? s.blurb : `Spell ${need} words to unlock this face`}
               onClick={() => set(s.id)}
-              className={`cel-sm press relative flex flex-col gap-1 rounded-xl p-1 text-left disabled:cursor-not-allowed ${on ? "bg-ink text-paper" : "bg-card"}`}
+              className={`cel-sm relative flex flex-col gap-1 rounded-xl p-1 text-left disabled:cursor-not-allowed ${on ? "bg-ink text-paper ink-latch" : "press bg-card"}`}
             >
               <span className={`card-corner block overflow-hidden border-2 border-ink ${open ? "" : "opacity-45 grayscale"}`}>
                 <SceneThumb scene={s.id} tier={tier} word={word} />

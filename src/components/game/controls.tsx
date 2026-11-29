@@ -16,7 +16,8 @@
  * screen reader, and a wrapping <label> all work as they do for the browser's own. The drawing is
  * `.ctl-*` in globals.css. `tests/own-controls.test.tsx` holds that nothing else draws one.
  */
-import type { InputHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { CaretDown } from "./ui/icons";
 
 type ControlProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "role" | "children">;
 
@@ -52,4 +53,63 @@ export function Switch({ className = "", ...input }: ControlProps) {
       <span className="ctl-mark" aria-hidden />
     </span>
   );
+}
+
+/** An interactive filter or choice chip: 2 px ink border at rest, vertical bounce on hover. */
+export function FilterChip({
+  active,
+  size = "md",
+  className = "",
+  children,
+  ...rest
+}: {
+  active: boolean;
+  size?: "sm" | "md";
+  children: ReactNode;
+} & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const pad = size === "sm" ? "min-h-7 px-2.5 text-xs" : "min-h-8 px-3 text-xs";
+  const ariaState = rest.role === "radio" ? { "aria-checked": active } : { "aria-pressed": active };
+  return (
+    <button
+      type="button"
+      {...ariaState}
+      className={`chip-bounce inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-ink font-medium disabled:cursor-not-allowed disabled:opacity-40 ${pad} ${
+        active ? "bg-ink text-paper" : "bg-card text-ink/70 hover:text-ink"
+      } ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A styled native select: keeps mobile wheel pickers and browser accessibility with ink-and-paper chrome. */
+export function Select({
+  className = "",
+  wrapperClassName = "",
+  children,
+  ...rest
+}: {
+  wrapperClassName?: string;
+} & SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className={`relative inline-flex items-center ${wrapperClassName}`}>
+      <select
+        className={`min-h-9 cursor-pointer appearance-none rounded-xl border-2 border-ink bg-card pl-3 pr-8 text-xs font-medium text-ink disabled:cursor-not-allowed disabled:opacity-40 ${className}`}
+        {...rest}
+      >
+        {children}
+      </select>
+      <CaretDown weight="bold" size={14} aria-hidden className="pointer-events-none absolute right-2.5 text-ink" />
+    </span>
+  );
+}
+
+/** Shared ink-and-paper styling for text, search, email, and amount inputs (uses the single global :focus-visible ring). */
+export const INPUT_CLS =
+  "min-h-10 rounded-xl border-2 border-ink bg-card px-3 text-sm font-medium text-ink placeholder:text-ink/40 disabled:cursor-not-allowed disabled:bg-paper-dark disabled:text-ink/40";
+
+/** A text, search, email, or amount input sharing the game's ink border and global focus ring. */
+export function TextInput({ className = "", ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={`${INPUT_CLS} ${className}`} {...rest} />;
 }
