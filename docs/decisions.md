@@ -4489,7 +4489,8 @@ setter. All small, riding existing suite patterns.
         letters (`tileShapes` `TWINKLE_LETTERS`): one more than the five grails, so W's picture
         has a twinkle beside the trait "Grail: No". Two readings of mine, not his words, and his
         to change: that rule for the twinkle, and that the letter's paper carries the crosshatch
-        too, since it is the same paper as the banner's.
+        too, since it is the same paper as the banner's. Put to him as two open points, and
+        confirmed (starl3xx, 2026-11-28: "both are good").
       - **Sizes.** A banner is 2800×1050 (8:3, what a computer shows). A phone shows the middle
         16:9, so what matters stands inside it: all seven letters with room for the glory, and on
         the Words banner the middle card whole.
@@ -4528,6 +4529,7 @@ setter. All small, riding existing suite patterns.
         address with no `scene` means the Stage, for the sake of old share links. Its address now
         names `scene=stock`, and the word's link (`external_url`) does too. My reading of his
         pointer to the stock faces, and his to change: he saw the Stage version in part 2's page.
+        Put to him once it was live, and confirmed (starl3xx, 2026-11-28: "good choice").
       - **The chain decides, read once.** The metadata's own reader (`lib/onchain/wordFacts`) is
         the page's reader, so the JSON and the card cannot disagree. The page is read on every
         request and kept nowhere; a failed read shows no card and says to try again; a word
@@ -4557,7 +4559,8 @@ setter. All small, riding existing suite patterns.
         shows a blank back until the picture arrives.
       - **Not checked, because it cannot be from here:** OpenSea's own frame, and whether Base
         Sepolia's explorer or a wallet shows the page at all. Looked at after the deploy
-        (`docs/next-redeploy.md`).
+        (`docs/next-redeploy.md`). Told to him as an open point, and accepted (the same day:
+        "okay").
 
 74. **The share picture audit's six choices.** (starl3xx, 2026-11-28, of the audit page's
     section 4: "1A 2A 3B 4A 5A 6A". Built in parts; #71 is the audit's two fixes.)
