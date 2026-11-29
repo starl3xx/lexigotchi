@@ -131,6 +131,7 @@ describe("3. a 12 px floor for running text", () => {
       "game/GameApp.tsx": 3, // the header's streak chip, its test chip, and the balance's second line
       "game/sheets/MailSheet.tsx": 2, // the envelope's own lettering, and a letter's tag
       "game/market/LettersBoard.tsx": 3, // the shelf: a count badge, the lowest price, how many
+      "game/inbox/InboxButton.tsx": 1, // the mailbox's count
     };
     for (const [file, n] of Object.entries(ALLOWED)) expect(count(file), file).toBe(n);
     expect(small.length).toBe(Object.values(ALLOWED).reduce((a, b) => a + b, 0));

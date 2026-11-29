@@ -256,6 +256,8 @@ export type Sheet =
    *  opened from the word's own sheet, so closing it goes back there. */
   | { kind: "scene"; word: string; fromWord?: boolean }
   | { kind: "earnings" }
+  /** The mailbox on a phone (sheets/InboxSheet; decisions.md #77): on a computer it drops from the bar instead. */
+  | { kind: "inbox" }
   /** A word opened from the Dictionary (sheets/LookupSheet): what the player needs to spell it, or who has it. */
   | { kind: "lookup"; word: string }
   /** One thing in the Shop, opened from its card (sheets/ShopItemSheet): seen large, with what it
@@ -898,6 +900,14 @@ export interface GameApi {
    *   the bag: this is ceremony, and nothing may depend on it (lib/mailbox).
    */
   pendingReveals: number;
+  /**
+   * Whether `pendingReveals` is known yet: the chain store reads waiting packs and this browser's
+   * unopened envelopes after it mounts, and counts 0 until then. Absent (the practice store): known.
+   * The mailbox's count leaves mail alone while it isn't (inbox/inbox.ts; Bugbot on #371).
+   */
+  mailKnown?: boolean;
+  /** Whether `claimables` is known yet (the chain store reads it from the server). Absent: known. */
+  sharesKnown?: boolean;
   /** How many letters the piece `openPending` would open holds (the card draws it), or null: none waits. */
   nextMail: 1 | 5 | null;
   /**

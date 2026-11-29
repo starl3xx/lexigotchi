@@ -1060,12 +1060,15 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     }
   }, [address, chain.deployed]);
   const [untorn, setUntorn] = useState<UnopenedMail[]>([]);
+  // Which wallet's box `untorn` was read from: until it is this one, the waiting mail isn't known.
+  const [untornFor, setUntornFor] = useState<string | null | undefined>(undefined);
   const boxKeyNow = useRef(boxKey);
   useEffect(() => {
     // Another wallet (or none): its own mailbox, and the envelope in hand was the old wallet's.
     const changed = boxKeyNow.current !== boxKey;
     boxKeyNow.current = boxKey;
     setUntorn(boxKey ? readMailbox(boxKey) : []);
+    setUntornFor(boxKey);
     if (!changed) return;
     // A pack on its way was the old wallet's too: it must not decide what waits for this one.
     setFlight(null);
@@ -2718,6 +2721,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       // revealed is never counted, whatever a lagging node says), and envelopes that arrived and
       // were never torn open. The second kind is ceremony: those letters are in the bag already.
       pendingReveals: waitingPacks.length + waitingMail.length,
+      mailKnown: pendingQ.data !== undefined && untornFor === boxKey,
+      sharesKnown: claimablesQ.data !== undefined,
       nextMail: waitingMail[0] ? (waitingMail[0].letters.length === 1 ? 1 : 5) : waitingPacks[0] ? (waitingPacks[0].count === 1 ? 1 : 5) : null,
       mail,
       mailTorn,
@@ -2875,7 +2880,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         );
       },
     }),
-    [tierOf, state, chain, address, connector, qc, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, runFaucet, traceSent],
+    [tierOf, state, chain, address, connector, qc, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, runFaucet, traceSent],
   );
 
   return <GameCtx.Provider value={api}>{children}</GameCtx.Provider>;
