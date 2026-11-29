@@ -1,5 +1,5 @@
 /**
- * Four card faces are in the game's code and can't be had by anyone yet (decisions.md #81):
+ * Four card faces are in the game's code and can't be had by anyone yet (decisions.md #81, #86):
  *
  * - **Holidays 2026** is a surprise. The owner sends it to every mailbox himself, after the
  *   redeploy, and until then nothing a player reads may name it or hint at it.

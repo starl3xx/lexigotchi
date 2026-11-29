@@ -182,9 +182,10 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     be updated"). A link's picture lies on the dark one (pewter, quieter than the old navy); a
  *     saved picture on the one the player chose (`ground`), and its corner mark is the lockup's
  *     drawing for that ground. The NFT's square picture keeps the navy table, unchanged.
- * 23: seven more card faces, and one new rule for a letter's shadow (the owner, 2026-11-29, each
- *     face locked on its own: the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen
- *     Garden, Synthwave, the Gondola). Raised ONCE for all of it, since it is one deploy. The
+ * 23: seven more card faces, and one new rule for a letter's shadow (decisions.md #86; the
+ *     owner, 2026-11-29, each face locked on its own: the Writer's Desk, Bedtime, Winter Hill,
+ *     the Telephone Wire, the Zen Garden, Synthwave, the Gondola). Raised ONCE for all of it,
+ *     since it is one deploy. The
  *     rule: a letter that PERCHES has no ground shadow (lib/cardArt/scenes, PERCH_SCENES: the
  *     Telephone Wire's cable, with only air under the shoes), in the game, in these pictures,
  *     and in the video. And on the three faces whose ground is a hollow (the Telephone Wire, the

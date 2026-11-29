@@ -52,7 +52,7 @@
  *   its height, never darker than a mid tone: the letters' dark arms stand before the low gaps.
  * - under it, the horizon's glow on the plane (the word stands only 45 units under the horizon)
  *   and the sun's lane. The floor beside the first and last letters' shoes is measured against
- *   version 1 and is no darker (out/facelab/shots/synthwave/greys.sh, while the lab's folder lasts).
+ *   version 1 and is no darker (the mean grey of the same patch of floor in a picture of each).
  * The dark things (the palms, the near hills) stand at the two sides, outside the word's width.
  *
  * THE MOUNTAINS are two planes: the tall range is far (lighter, hazed toward the sun), the low
@@ -91,7 +91,8 @@ const poly = (p: readonly Pt[]) => `${pathD(p)}Z`;
  * The caller clips them to the shape. Never a turned `<pattern>` in this face: the server's renderer
  * (resvg, which draws the share pictures and the video's card) breaks each line of a turned pattern
  * into dots at every tile, so a hatch came out as a woven mesh there while a browser drew it whole.
- * out/facelab/gate.mjs did not show it (it printed 0.00%); a plain count of pixels did.
+ * The first comparison of the two renderers did not show it (it printed 0.00% for every face,
+ * whatever was drawn); a plain count of the pixels that differ did.
  */
 function ruled(pts: readonly Pt[], deg: number, gap: number): string {
   const xs = pts.map((p) => p[0]);

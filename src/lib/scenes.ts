@@ -2,9 +2,10 @@
  * Scenes: what a word's card shows behind it. A word stands in its scene on the Today stage, on
  * its card in the Bag, and on the picture a share links to (`/s/<word>?scene=<id>`).
  *
- * The line-up, and how a player gets each face. This is the owner's plan, in his words (starl3xx,
- * 2026-11-29, with every face now drawn; he first set it out on 2026-11-28, when seven of these
- * faces did not exist yet): "Account creation: Stock (light), Stock (dark) / Unlocked at 3 words
+ * The line-up, and how a player gets each face (decisions.md #81 and #86). This is the owner's
+ * plan, in his words (starl3xx, 2026-11-29, with every face now drawn; he first set it out on
+ * 2026-11-28, when seven of these faces did not exist yet): "Account creation: Stock (light),
+ * Stock (dark) / Unlocked at 3 words
  * spelled: Stage, Bookshelf, Writer’s desk / Unlocked at 5 words spelled: Bedtime, Spring, Winter
  * hill / Unlocked at 10 words spelled: Trophy case, Marquee, Telephone wire / Shop ($5 USDC each):
  * Outer space, Sea floor, Night rooftop, Zen garden, Synthwave, Gondola". Holidays 2026 is the one

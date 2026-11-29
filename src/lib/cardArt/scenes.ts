@@ -302,9 +302,10 @@ export const PALE_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["stock"]);
 export const CREST_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["spring", "space", "winterhill"]);
 
 /**
- * Faces where the word PERCHES: the letters stand on a line with only air behind it and under it
- * (the Telephone Wire's cable between two poles). **A letter that perches has NO ground shadow at
- * all.** It is the crest's rule taken to its end. On a crest the owner cut the shadow at the line
+ * Faces where the word PERCHES (decisions.md #86): the letters stand on a line with only air
+ * behind it and under it (the Telephone Wire's cable between two poles). **A letter that
+ * perches has NO ground shadow at all.** It is the crest's rule taken to its end. On a crest
+ * the owner cut the shadow at the line
  * the shoes rest on ("the shadows shouldn't go above the arc. There's nothing for the shadow to
  * land on.", 2026-11-28); under a wire there is nothing for any part of it to land on. He approved
  * the rule with the face that needs it (2026-11-29: "omfg telephone wire is PERFECT... lock it

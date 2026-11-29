@@ -47,8 +47,8 @@
  *
  * VERSION 2 (the owner's four notes on version 1, 2026-11-29: "good first pass"). Everything he did
  * not name is as it was: the deck and its boards, the hull's ink, highlights, and red line, the
- * water, the houses' colours and their paleness, the sky, the left pole. (`compare.mjs` in the lab
- * lists every element of version 1 that changed: 52 of 155, each under one of the four notes. The
+ * water, the houses' colours and their paleness, the sky, the left pole. (The two versions were
+ * compared element by element: 52 of version 1's 155 changed, each under one of the four notes. The
  * water's strokes and smears are drawn from the same random numbers as before: no new number is
  * taken from the old generators, and the houses' widths did not change. Three of the changes are
  * small ones that follow from a note: the hull's long lines, its dark strakes, its sheen, and its
@@ -69,8 +69,8 @@
  *    middle, which is the card's (x 600): only the left end's points are written down, and the
  *    right end is those points mirrored (`mirAll`, `mir`), so the two cannot differ: the hull's
  *    sweep, the end deck, and the curl. **The steel ferro with its comb, which stood on the right
- *    end in version 1, is gone on his word** (it was the round's notes' "signature"; if he asks for
- *    it back, version 1's file is kept in the lab, `shots/gondola/v1/gondola.ts.txt`).
+ *    end in version 1, is gone on his word** (it was the round's notes' "signature"; version 1's
+ *    drawing was kept with the review's working files, outside the repository, if he asks for it back).
  * 3. "the sidewalk at the base of the buildings should be more recognizable as a sidewalk". Version
  *    1's quay was a pale strip 11 units tall. Now it is a walkway seen from a little above (see THE
  *    SIDEWALK below): a paved surface 23 units deep from the houses' foot (y 345) to the kerb

@@ -508,7 +508,8 @@ export function seedState(): GameState {
     pity: new Array(26).fill(0),
     words,
     // The starter words stand in for words the player made, so they count as spelled: a practice
-    // player starts with the 3-word faces open and Spring one word away.
+    // player starts with the three 3-word faces open (the Stage, the Bookshelf, the Writer's Desk)
+    // and the three 5-word faces one word away (Bedtime, Spring, Winter Hill).
     wordsSpelled: words.length,
     spelledWords: words.map((w) => w.word),
     streak: 6,
