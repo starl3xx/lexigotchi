@@ -4664,7 +4664,11 @@ setter. All small, riding existing suite patterns.
       been known for the wallet, its last count stands while it is read again (the linked wallets
       arrive and its query starts over), so the row never vanishes and comes back new; and the record is
       tied to the wallet it was read for, so a wallet switch never writes one wallet's record as
-      another's (both Bugbot on #371). My reading: the flag stands up while something NEW
+      another's (both Bugbot on #371). A write that changes nothing is never made (`sameSeen`), and
+      every write starts from the tab's newest record: an open mailbox marked what it showed as
+      seen, the write woke it, and it marked it again, so it rewrote its record and re-rendered
+      the game for as long as it stayed open (shipped in #371; found while building gifts;
+      `tests/inbox-open.test.tsx`). My reading: the flag stands up while something NEW
       waits, so it goes down once the player has looked, as a real mailbox's flag does. When
       something arrives while the page is open, the flag goes up or waves once (`.ib-arrive`):
       never on the page's first count, never a loop, nothing under reduced motion. The panel

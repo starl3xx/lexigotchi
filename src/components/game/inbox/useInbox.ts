@@ -8,7 +8,7 @@ import { useAccount } from "wagmi";
 import { NETWORK } from "@/lib/onchain/network";
 import { useGame } from "../state";
 import { useDailyEligibility } from "../DailyUnlock";
-import { heldBy, newCount, noteKey, parseSeen, pruneSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
+import { heldBy, newCount, noteKey, parseSeen, pruneSeen, sameSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
 import { parseNotes, type NoteView } from "@/lib/inbox/notes";
 
 /** How often the notes are asked for again while the game is open (and whenever the tab comes back). */
@@ -149,18 +149,24 @@ export function useInbox(): Inbox {
 
   // Forget what left the list, whenever the list is known (pruneSeen): done elsewhere, then back, is
   // new. A source not known yet is left alone (heldBy).
+  // Both read the newest record (the tab's store), never a copy one render old, and write only a
+  // record that changes something: an open mailbox marks what it shows as seen, and an unchanged
+  // write would wake every reader and mark it again, for ever.
   useEffect(() => {
-    if (!todos || !seen) return;
-    const next = pruneSeen(seen, todos, heldBy(input), notes);
-    if (next === seen) return;
+    const cur = seenCache.get(key) ?? seen;
+    if (!todos || !cur) return;
+    const next = pruneSeen(cur, todos, heldBy(input), notes);
+    if (next === cur || sameSeen(next, cur)) return;
     write(key, next);
     listeners.forEach((fn) => fn(key, next));
   }, [todos, seen, key, input, notes]);
 
   const markSeen = useCallback(() => {
-    if (!todos || !seen) return;
+    const cur = seenCache.get(key) ?? seen;
+    if (!todos || !cur) return;
     // what can't be read yet stays as it was seen; everything in the list is seen now
-    const next = { ...pruneSeen(seen, [], heldBy(input), Array.isArray(notes) ? [] : notes), ...seenNow(todos, Array.isArray(notes) ? notes : []) };
+    const next = { ...pruneSeen(cur, [], heldBy(input), Array.isArray(notes) ? [] : notes), ...seenNow(todos, Array.isArray(notes) ? notes : []) };
+    if (sameSeen(next, cur)) return;
     write(key, next);
     listeners.forEach((fn) => fn(key, next));
   }, [todos, seen, key, input, notes]);
