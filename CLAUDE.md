@@ -1320,7 +1320,9 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   a card face to every ACTIVE profile (a wallet seen in the last 30 days, grouped by profile with
   the strict link read), in one transaction, once per send id. A face the Shop lists is refused. The
   face is the profile's from the send (G-A); opening it in the mailbox is ceremony in the browser
-  (an "opened" mark beside the seen record). `scripts/gifts-db-check.ts` proves the SQL. Never send
+  (an "opened" mark beside the seen record). The tab lists what was sent and deletes one
+  (typed-to-confirm; a gift's faces stay given unless taken back; never a reminder's note).
+  `scripts/gifts-db-check.ts` proves the SQL. Never send
   a real one to test: the send reaches every active player at once. **Migrations 0024 and 0025 ran
   in production (the Sepolia build) on 2026-11-28** (both tables checked with a read-only query,
   and drizzle's own table holds 26 entries, as the journal does). Notes follow "What to tell me",

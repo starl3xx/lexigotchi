@@ -152,12 +152,15 @@ const gate = vi.fn();
 const sendToMailboxes = vi.fn();
 const listedFaces = vi.fn();
 const activeAccounts = vi.fn();
+const deleteMailing = vi.fn();
 class MailboxNotReady extends Error {}
 vi.mock("@/lib/admin/serverAuth", () => ({ checkAdmin: () => gate(), refusalBody: () => ({ ok: false, error: "not_admin" }) }));
 vi.mock("@/lib/db/gifts", () => ({
   activeAccounts: () => activeAccounts(),
   listedFaces: () => listedFaces(),
   sendToMailboxes: (m: unknown) => sendToMailboxes(m),
+  deleteMailing: (id: string, o: unknown) => deleteMailing(id, o),
+  sentMailings: async () => [],
   MailboxNotReady,
   giftedFacesOf: async (keys: string[]) => new Set(keys.includes("0x00000000000000000000000000000000000000aa") ? ["bookshelf"] : []),
   accountsOfStrict: async (ws: string[]) => {
@@ -212,6 +215,46 @@ describe("POST /api/admin/inbox", () => {
     const r = await post(good);
     expect(r.status).toBe(503);
     expect(r.body.error).toMatch(/migrations 0024 and 0025/);
+  });
+});
+
+describe("deleting a send (the owner: \"in case there's a typo or mistake or something\")", () => {
+  beforeEach(() => {
+    gate.mockReset().mockResolvedValue({ ok: true });
+    deleteMailing.mockReset().mockResolvedValue({ notes: 3, faces: 0 });
+    process.env.DATABASE_URL = "postgresql://localhost/nothing";
+  });
+  const del = async (body: unknown) => {
+    const { POST } = await import("@/app/api/admin/inbox/route");
+    const res = await POST(new Request("http://localhost/api/admin/inbox", { method: "POST", body: JSON.stringify({ action: "delete", ...(body as object) }) }));
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("is the operator's alone, and asks for the typed word", async () => {
+    gate.mockResolvedValue({ ok: false, status: 401 });
+    expect((await del({ noteId: "mail-send-0001", confirm: "DELETE" })).status).toBe(401);
+    gate.mockResolvedValue({ ok: true });
+    expect((await del({ noteId: "mail-send-0001" })).body.error).toMatch(/Type delete/);
+    expect(deleteMailing).not.toHaveBeenCalled();
+  });
+
+  it("deletes only one of the owner's sends, never a reminder's note", async () => {
+    expect((await del({ noteId: "sold-0xabc-3", confirm: "DELETE" })).body.error).toMatch(/isn’t one of your sends/);
+    expect(deleteMailing).not.toHaveBeenCalled();
+  });
+
+  it("keeps a gift's faces unless asked to take them back", async () => {
+    expect((await del({ noteId: "mail-send-0001", confirm: "DELETE" })).body).toEqual({ ok: true, notes: 3, faces: 0 });
+    expect(deleteMailing).toHaveBeenLastCalledWith("mail-send-0001", { takeBack: false });
+    await del({ noteId: "mail-send-0001", confirm: "DELETE", takeBack: true });
+    expect(deleteMailing).toHaveBeenLastCalledWith("mail-send-0001", { takeBack: true });
+  });
+
+  it("a send id is a send's own (mail-…), and only that", async () => {
+    const { isSendNoteId } = await import("@/lib/inbox/gifts");
+    expect(isSendNoteId(noteIdOf("send-0001"))).toBe(true);
+    expect(isSendNoteId("won-20785")).toBe(false);
+    expect(isSendNoteId("mail-<x>")).toBe(false);
   });
 });
 

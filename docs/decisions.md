@@ -4799,7 +4799,14 @@ setter. All small, riding existing suite patterns.
       the game's mark** (logo A's tile, with the letters' eyes), every kind of note names its own
       picture (`NOTE_ICON` is a record of every kind), and coins mean $WORD only (a sale, a
       payday): the owner's first test note fell back to the coins ("why on earth is this the
-      accompanying icon?!"). No reminder kind
+      accompanying icon?!"). **A send can be deleted** (the owner, 2026-11-28: "make it so I can
+      delete sent mailbox messages? in case there's a typo or mistake or something"): the tab
+      lists what was sent on this build (`sentMailings`: one line a send, to whom, and how many
+      of a gift's faces are still given), and each line deletes it, typed-to-confirm, in one
+      transaction (`deleteMailing`): its notes leave every mailbox at the game's next read
+      (within five minutes). A gift's faces stay given unless "take the face back" is chosen (my
+      reading: a typo is no reason to take a face back; the wrong face is). Only the owner's
+      sends (`mail-…` ids of kind news or gift): a reminder's note can't be deleted there. No reminder kind
       for gifts yet, no sound, no motion (still his: whether one is on by default, and which face
       to send first). `scripts/gifts-db-check.ts` proves the SQL.
     - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening

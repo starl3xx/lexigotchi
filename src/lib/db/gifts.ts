@@ -12,7 +12,7 @@
  * - **A face's owner** is asked here as well as in the wardrobe (lib/shop/owned `facesOf`). A
  *   database error throws there, as the wardrobe's does: the caller must not guess.
  */
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { gameNotes, giftFaces, walletLinks, walletSightings } from "./schema";
 import { isMissingTable } from "./profiles";
@@ -23,7 +23,8 @@ import { NETWORK } from "@/lib/onchain/network";
 import { shopAddress } from "@/lib/onchain/addresses";
 import { SCENE_IDS, type SceneId } from "@/lib/scenes";
 import { ALL } from "@/lib/inbox/notes";
-import { ACTIVE_DAYS, GIFT, NEWS, noteIdOf, type Mailing } from "@/lib/inbox/gifts";
+import { ACTIVE_DAYS, GIFT, NEWS, isSendNoteId, noteIdOf, type Mailing, type SentMailing } from "@/lib/inbox/gifts";
+import { faceOf } from "@/lib/inbox/notes";
 
 /** The profiles active in the last `days` (their accounts, lowercase, sorted). Throws on a database error. */
 export async function activeAccounts(days = ACTIVE_DAYS): Promise<string[]> {
@@ -139,6 +140,91 @@ export async function sendToMailboxes(m: Mailing): Promise<SendResult> {
       }
     });
     return { to: accounts.length, notes, faces };
+  } catch (err) {
+    if (isMissingTable(err)) throw new MailboxNotReady();
+    throw err;
+  }
+}
+
+/**
+ * The owner's sends on this build, newest first: one line per send (a gift's many notes are one
+ * send), how many it went to, and how many of its faces are still given. For the console to delete
+ * one. No table yet: none. Throws on any other database error.
+ */
+export async function sentMailings(limit = 50): Promise<SentMailing[]> {
+  const where = currentBuild();
+  try {
+    const rows = await getDb()
+      .select({
+        noteId: gameNotes.noteId,
+        kind: sql<string>`min(${gameNotes.kind})`,
+        title: sql<string>`min(${gameNotes.title})`,
+        body: sql<string>`min(${gameNotes.body})`,
+        attach: sql<unknown>`(array_agg(${gameNotes.attach}))[1]`,
+        at: sql<Date>`min(${gameNotes.at})`,
+        audience: sql<string>`min(${gameNotes.audience})`,
+        notes: sql<number>`count(*)::int`,
+      })
+      .from(gameNotes)
+      .where(and(eq(gameNotes.chainId, where.chainId), eq(gameNotes.build, where.build), inArray(gameNotes.kind, [NEWS, GIFT])))
+      .groupBy(gameNotes.noteId)
+      .orderBy(desc(sql`min(${gameNotes.at})`))
+      .limit(limit);
+    const gifts = rows.filter((r) => r.kind === GIFT).map((r) => r.noteId);
+    const faces = new Map<string, number>();
+    if (gifts.length) {
+      const counted = await getDb()
+        .select({ noteId: giftFaces.noteId, n: sql<number>`count(*)::int` })
+        .from(giftFaces)
+        .where(and(eq(giftFaces.chainId, where.chainId), inArray(giftFaces.noteId, gifts)))
+        .groupBy(giftFaces.noteId);
+      for (const c of counted) faces.set(c.noteId, c.n);
+    }
+    return rows
+      .filter((r) => isSendNoteId(r.noteId))
+      .map((r) => ({
+        noteId: r.noteId,
+        kind: r.kind === GIFT ? GIFT : NEWS,
+        title: r.title,
+        body: r.body,
+        face: r.kind === GIFT ? faceOf(r.attach) : null,
+        at: new Date(r.at).toISOString(),
+        to: r.audience === ALL ? "all" : r.notes,
+        faces: faces.get(r.noteId) ?? 0,
+      }));
+  } catch (err) {
+    if (isMissingTable(err)) return [];
+    throw err;
+  }
+}
+
+export interface DeleteResult {
+  /** Notes taken out of mailboxes (a gift's, one a profile). */
+  notes: number;
+  /** Faces taken back (only when asked). */
+  faces: number;
+}
+
+/**
+ * Delete one of the owner's sends: its notes leave every mailbox (each game drops it at its next
+ * read, within five minutes). A gift's faces stay given unless `takeBack` (a typo in the words is
+ * no reason to take a face back; the wrong face is). Only a send's own id (`mail-…`) and its own
+ * kinds: a reminder's note can never be deleted here. One transaction.
+ */
+export async function deleteMailing(noteId: string, opts: { takeBack: boolean }): Promise<DeleteResult> {
+  if (!isSendNoteId(noteId)) throw new Error("not_a_send");
+  const where = currentBuild();
+  try {
+    return await getDb().transaction(async (tx) => {
+      const notes = await tx
+        .delete(gameNotes)
+        .where(and(eq(gameNotes.chainId, where.chainId), eq(gameNotes.build, where.build), eq(gameNotes.noteId, noteId), inArray(gameNotes.kind, [NEWS, GIFT])))
+        .returning({ id: gameNotes.id });
+      const faces = opts.takeBack
+        ? await tx.delete(giftFaces).where(and(eq(giftFaces.chainId, where.chainId), eq(giftFaces.noteId, noteId))).returning({ account: giftFaces.account })
+        : [];
+      return { notes: notes.length, faces: faces.length };
+    });
   } catch (err) {
     if (isMissingTable(err)) throw new MailboxNotReady();
     throw err;
