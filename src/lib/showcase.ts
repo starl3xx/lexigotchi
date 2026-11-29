@@ -171,8 +171,13 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     that has a rarity, on every face; a house card (HEYOO) has no ribbon and stands on the
  *     Stage, which is redrawn. The back's picture is as it was; its address moves with this
  *     number all the same, as it always has.
+ * 21: the Marquee's frame is a truer red (the owner, 2026-11-29: "it doesn't look red enough to
+ *     me"; of three reds shown, "N2-A is much better, yeah"; decisions.md #82). The front's
+ *     picture changes for a word on the Marquee, and for no other word: the other ten faces, the
+ *     letters, the ribbon, and the back are as they were. Every card picture's address moves with
+ *     this number all the same.
  */
-export const CARD_LOOK = 20;
+export const CARD_LOOK = 21;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {

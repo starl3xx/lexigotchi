@@ -39,8 +39,21 @@ const W = 1200;
 const CX = W / 2;
 
 const ink = "#33211f";
+/** the house red (the Stage's curtains and the Holidays room have the same): here it only tints a brick now and then */
 const red = "#a9564f";
-const redLite = "#c98278";
+/**
+ * The sign's frame has a red of its own, truer than the house red above. The owner, 2026-11-29, of
+ * the live face: "I wish that the border of the top part of the marquee was more of a true red. I
+ * understand that we need to have a little bit of desaturation for the palette that we're going for
+ * but it doesn't look red enough to me". Shown three reds beside the live one, he chose this, the
+ * first: "N2-A is much better, yeah" (decisions.md #82). It is the frame, its two lit strokes
+ * (`frameLite`), and the small half-disc in the crest. Before, the frame and the half-disc were the
+ * house red, and the two strokes the house's lit tint, #c98278, which had no other use in this
+ * drawing and is gone from this file. The house red stays for the tint on the brick: the wall was
+ * not asked about.
+ */
+const frameRed = "#bc362f";
+const frameLite = "#d8756b";
 const gold = "#c9a65c";
 const goldDeep = "#a8853f";
 const goldLite = "#ecd9a0";
@@ -286,9 +299,9 @@ export function marquee(): string {
   const p3 = o3(PEARL * 3 - 7.5); // where a row starts, three pearls in from the corner
   const topPearls = o3((Math.round((px1 - px0 + 9) / PEARL) - 5) * PEARL);
   const sidePearls = o3(Math.floor((yb - py0 - p3) / PEARL) * PEARL);
-  const frame = `<path d="${outer}" fill="${red}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+  const frame = `<path d="${outer}" fill="${frameRed}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
     <path d="${outer}" fill="url(#fsh)"/><path d="${shadeD}" fill="url(#rh)"/>
-    <path d="${left(14)}H${bx1 - band}" fill="none" stroke="${redLite}" stroke-width="4.4" opacity="0.36"/><path d="M${bx1 - 31} ${top + band + 4}V${yb}" fill="none" stroke="${redLite}" stroke-width="4" opacity="0.3"/>
+    <path d="${left(14)}H${bx1 - band}" fill="none" stroke="${frameLite}" stroke-width="4.4" opacity="0.36"/><path d="M${bx1 - 31} ${top + band + 4}V${yb}" fill="none" stroke="${frameLite}" stroke-width="4" opacity="0.3"/>
     <path d="${shadeL}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.24"/><path d="${shadeR}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.26"/>
     <path d="${run(10)}" fill="none" stroke="${ink}" stroke-width="1.4" opacity="0.3"/>
     ${rope}<path d="${run(r0)}${run(r1)}" fill="none" stroke="${ink}" stroke-width="1.2"/>
@@ -380,7 +393,7 @@ export function marquee(): string {
     <path d="${rimD}" fill="${gold}" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
     <path d="M${polar(CX, fy, R + 2.3, 188)}A${n1(R + 2.3)} ${n1(R + 2.3)} 0 0 1 ${polar(CX, fy, R + 2.3, 276)}" fill="none" stroke="${goldLite}" stroke-width="1.2" stroke-linecap="round"/><path d="M${polar(CX, fy, R + 2.3, 304)}A${n1(R + 2.3)} ${n1(R + 2.3)} 0 0 1 ${polar(CX, fy, R + 2.3, 357)}" fill="none" stroke="${goldDeep}" stroke-width="1.8"/>
     <path d="M${CX - 21} ${fy}A21 21 0 0 1 ${CX + 21} ${fy}Z" fill="${gold}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/><path d="${pips}" fill="${ink}" opacity="0.6"/>
-    <path d="M${CX - 16.4} ${fy}A16.4 16.4 0 0 1 ${CX + 16.4} ${fy}Z" fill="${red}" stroke="${ink}" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M${CX - 16.4} ${fy}A16.4 16.4 0 0 1 ${CX + 16.4} ${fy}Z" fill="${frameRed}" stroke="${ink}" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="${lobes}" fill="${goldLite}" stroke="${ink}" stroke-width="0.9" stroke-linejoin="round"/><path d="M${CX - 5} ${fy}A5 5 0 0 1 ${CX + 5} ${fy}Z" fill="${gold}" stroke="${ink}" stroke-width="1.1"/>
     ${sockets("sk2", rimRow, 18)}</g>`;
 
