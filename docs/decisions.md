@@ -3694,6 +3694,15 @@ setter. All small, riding existing suite patterns.
         one yet; it is on the redeploy's list), another player's claimed word in a set, a
         collab set's own colors on tiles with empty slots (the practice game has no collab
         looks), and a real phone.
+      - **A row answers the pointer with a tint, never a lift** (starl3xx, 2026-11-28, of Today's
+        Sets card: "the sets card is broken on hover on the Today tab, too"). Its rows carried
+        `.press`, the game's clickable cel, which lifts the element and gives it a block shadow
+        in ink. A row has no edge, so the shadow stood alone as a black corner inside the card.
+        A row is now tinted under the pointer, as the rail's items are, and reaches 8 px past its
+        text each side so the tint has room while the text stays where it was. A Dictionary word
+        that isn't unlocked yet (a faint dashed outline) had the same fault, a solid slab under
+        it, and is tinted too. `tests/press-box.test.ts`: every line that writes `press` names
+        its box (a cel, a border, or a shadow of its own). Seen hovered in Chromium and WebKit.
 
 63. **Care is sleep: a word falls asleep, and the player wakes it. There is no snack.** (starl3xx,
     2026-11-27, on a page of ways to make feeding a moment: "what if instead of *feeding* them, we
@@ -4809,7 +4818,9 @@ setter. All small, riding existing suite patterns.
       the game's mark** (logo A's tile, with the letters' eyes), every kind of note names its own
       picture (`NOTE_ICON` is a record of every kind), and coins mean $WORD only (a sale, a
       payday): the owner's first test note fell back to the coins ("why on earth is this the
-      accompanying icon?!"). **A send can be deleted** (the owner, 2026-11-28: "make it so I can
+      accompanying icon?!"). A note's time stands on its title's line, at the right, in the card's
+      serif (a fact), short ("15 min ago"): under the words, in their size and grey, it read as
+      their last line (the owner: "too close to the message text"). **A send can be deleted** (the owner, 2026-11-28: "make it so I can
       delete sent mailbox messages? in case there's a typo or mistake or something"): the tab
       lists what was sent on this build (`sentMailings`: one line a send, to whom, and how many
       of a gift's faces are still given), and each line deletes it, typed-to-confirm, in one
@@ -4926,9 +4937,10 @@ setter. All small, riding existing suite patterns.
       now records the read time, `liveWordPrice`) or with one over ten minutes old. The game's
       `usdApprox` / `wordAndUsd` / `UsdNote` / `UsdLine` / `UsdFig` draw it.
     - **The words are on the screen, never only in a title** (a phone and a mini-app host show no
-      title): a figure carries "at current $WORD price" itself (`UsdLine`: "A roll is ≈$0.25 at
-      current $WORD price."), or the view shows `UsdNote` once ("Dollar figures (≈) are at current
-      $WORD price.") for figures shown short.
+      title): a figure carries "at current $WORD price" itself (`UsdLine`: "≈$0.25 at current $WORD
+      price", no lead words and no period: starl3xx, 2026-11-29, "we probably don't need the
+      'That's' and the period at the end"), or the view shows `UsdNote` once ("Dollar figures (≈)
+      are at current $WORD price.") for figures shown short.
     - **The unit stays "test $WORD" in the test game** (`isTestWord`, `wordUnit`: the old
       `showsUsd` answered the unit question and the dollar question at once, and is gone). Your
       $WORD's test balance keeps "Your real $WORD stays on Base. It doesn’t count in the test
@@ -4943,9 +4955,11 @@ setter. All small, riding existing suite patterns.
       the purchase receipts, and the pack mail.
     - **Left as they were:** the real-token screens inside the test build (the $WORD page, Let’s
       Have A Word, the swap, Buy real $WORD), and everything outside the game (share pictures and
-      posts, Telegram, email, reminders: docs/messaging.md). The jackpot and the bounty on their
-      own pages wait for the owner's word: the messaging guide allows a dollar figure for the
-      jackpot only on Today's tiles.
+      posts, Telegram, email, reminders: docs/messaging.md).
+    - **The jackpot and the bounty on their own pages too** (starl3xx, 2026-11-29: "yes add them to
+      the jackpot and bounty pages too"; the guide had allowed a jackpot dollar figure only on
+      Today's tiles): under each pot, "≈$X at current $WORD price" (`UsdLine`), only once
+      the pots are read, and the pot names its unit ("test $WORD" in the test game).
     - **The figure is GeckoTerminal's** (the game's oracle), and the price keeper pegs to the pool
       times Chainlink, checked against GeckoTerminal within 5%: so a pack reads about $0.97 to
       $1.03, and no test pins "$1.00".

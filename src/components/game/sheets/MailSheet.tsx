@@ -551,7 +551,7 @@ function MailStage({ mail }: { mail: Mail }) {
               <button type="button" className="mt-2.5 w-full text-center text-xs font-medium text-candy-ink underline" onClick={again}>
                 or rip {n === 1 ? "a" : "another"} pack · {fmtWord(packPrice)} $WORD
               </button>
-              <UsdLine word={packPrice} lead="A pack is" className="mt-1 text-center" />
+              <UsdLine word={packPrice} className="mt-1 text-center" />
             </div>
           ) : (
             <>
@@ -568,7 +568,7 @@ function MailStage({ mail }: { mail: Mail }) {
                   {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
                 </Button>
               </div>
-              <UsdLine word={packPrice} lead="A pack is" className="mt-1.5 text-center" />
+              <UsdLine word={packPrice} className="mt-1.5 text-center" />
             </>
           )}
         </div>

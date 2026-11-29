@@ -179,7 +179,7 @@ export function RollSheet({ target }: { target: RollTarget }) {
         )}
         {/* the roll's price in dollars, under the button (a priced label must still fit on a phone) */}
         {(phase === "ready" || ((phase === "win" || phase === "miss") && canRollAgain)) && (
-          <UsdLine word={g.price("roll")} lead="A roll is" className="mt-1.5 text-center" />
+          <UsdLine word={g.price("roll")} className="mt-1.5 text-center" />
         )}
       </div>
     </Sheet>
