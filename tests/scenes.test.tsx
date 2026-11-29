@@ -45,6 +45,7 @@ import { CREST_SCENES, DARK_SCENES, GROUND, PALE_SCENES, PERCH_SCENES, PEWTER, R
 import { tierMarkPaths } from "@/lib/tierMark";
 import { FOOT_SHARE, wordFootings, wordLayout } from "@/components/scenes/layout";
 import { SceneFrame, SceneThumb, sceneArtImage, toneOf } from "@/components/scenes/SceneFrame";
+import { collabCardLook } from "@/lib/collabLook";
 
 const TIERS: Tier[] = TIER_LIST.map((t) => t.name);
 // jsdom has no matchMedia; this viewer doesn't ask for reduced motion
@@ -401,9 +402,18 @@ describe("what the picker says about the faces that open by words", () => {
 
 describe("the card's art (lib/cardArt)", () => {
   const every = SCENE_IDS.flatMap((scene) => TIERS.map((tier) => ({ scene, tier })));
+  // A collab word's card is drawn in its set's two colors in place of its rarity (lib/collabLook):
+  // the collab stock (lib/cardArt/collabStock), the dark stock, and the frame keep every rule here
+  // too. Made-up pairs: one pair both ways round, one color twice, black and white, two pastels.
+  const collabs = ([["#2f46a6", "#de6b48"], ["#de6b48", "#2f46a6"], ["#d9381e", "#d9381e"], ["#000000", "#ffffff"], ["#ffe9a8", "#cfe8ff"]] as const).map(([a, b]) => ({ pair: `${a} ${b}`, look: collabCardLook({ a, b }) }));
   const docs = [
     ...every.map(({ scene, tier }) => ({ name: `${scene} art, ${tier}`, markup: cardArt(scene, tier) })),
     ...TIERS.map((tier) => ({ name: `the frame, ${tier}`, markup: cardFrame(tier) })),
+    ...collabs.flatMap(({ pair, look }) => [
+      { name: `the collab stock art, ${pair}`, markup: cardArt("stock", "Legendary", look) },
+      { name: `the dark stock art with a collab look, ${pair}`, markup: cardArt("darkstock", "Legendary", look) },
+      { name: `the frame with a collab look, ${pair}`, markup: cardFrame("Legendary", look) },
+    ]),
   ];
 
   it("is plain shapes the server's renderer draws as they stand: no text, filters, masks, scripts, styles, or anything fetched", () => {

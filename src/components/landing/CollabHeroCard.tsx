@@ -58,7 +58,7 @@ export function CollabHeroCard({
         <p className="min-w-0 flex-1 text-sm text-ink/70">
           {flipped
             ? "The back: your name on every card of the set, in the same two colors."
-            : "The front: your colors on the frame and the tiles, and your mark in a seal."}
+            : "The front: your colors on the frame, the wall, and the tiles, and your mark in a seal."}
         </p>
         <div
           role="group"

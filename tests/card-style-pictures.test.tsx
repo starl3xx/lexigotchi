@@ -130,6 +130,7 @@ describe("the look number", () => {
     // 21: the Marquee's frame in a truer red (decisions.md #82; tests/face-pins.test.ts holds the new drawing)
     // 22: the link and saved pictures lie on the share video's backgrounds (decisions.md #84; tests/picture-ground.test.ts)
     // 23: seven more card faces, and a letter that perches has no ground shadow (tests/face-pins.test.ts holds the drawings, tests/crest-shadow.test.tsx the shadow)
-    expect(CARD_LOOK).toBe(23);
+    // 24: a collab word's stock card has a pinstriped wall, and a collab card's ink is its set's first color (decisions.md #87; tests/collab-stock.test.ts, tests/collab-look.test.ts)
+    expect(CARD_LOOK).toBe(24);
   });
 });

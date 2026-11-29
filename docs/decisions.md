@@ -5596,6 +5596,227 @@ setter. All small, riding existing suite patterns.
       Over the 8 days before 2026-11-29 there were 20 buys and the largest was 0.49 ETH (about
       $811): at $250, about one post that week.
     - **Not yet seen:** a real big-buy post.
+87. **Collab words have a stock card of their own, with a pinstriped wall; a collab card's
+    border and ribbon take the set's first color.** (starl3xx, 2026-11-29, in this order: "last
+    face update: i want a modified version of the stock card for collabs. the pinstripes one".
+    Of the first drawing, which had no wash: "i like C1 v1, but I'd like to see a version with
+    the color wash reintroduced". "and the brand's primary color should be the color of the
+    border and ribbon, like [the second entry's collab pitch page]". "maybe the tails should
+    take secondary?" And of the drawing with the wash: "C1-B is g2g... make sure the collab
+    pages are updates as well! excellent work".) Three things ship, and nothing else of the
+    review page they were drawn on. Built in two stages on one branch, with main merged in
+    twice (#410, the seven faces of #86, and #411).
+    - **The drawing, C1-B.** A collab word's Stock (light) art is the stock card with a
+      PINSTRIPED WALL in the set's two colors, under the stock card's own two-color wash
+      (`lib/cardArt/collabStock`). Until now it was the plain stock card under that wash (#53:
+      "one collab stock tinted with the set's two colors"; #75: "the same drawing").
+      - **Kept from the stock card, call for call:** the plan (where the medallion sits, where
+        the wall meets the floor, the floor's tiles), the whole floor, the medallion (two woven
+        rings, two ring lines, the beads in the look's ink), the two lines where the wall meets
+        the floor, and the wash, in the same place in the drawing. So #75's move of the
+        medallion still reaches all three stock drawings.
+      - **Gone:** the sunburst's rays (the stripes are the wall's pattern now), and the white
+        glow outside the medallion's ring. On the stock card the glow lies over the rays and
+        fades them near the medallion. Left whole here it bleached the stripes over the first
+        and last letters, so it is cut to the medallion's disc and the stripes are one even
+        strength up to the disc's edge.
+      - **New:** pinstripes from the window's top to the wall's foot, two kinds in turn, 27
+        units apart and mirrored about the card's centre line: a hairline in a quiet tone of
+        the first color, then a bolder stripe in the second. A pale disc behind the medallion,
+        out to its outer ring, so its woven rings stand on clean paper. A dado at the wall's
+        foot: two level rules, the second color 12 units above the line where wall meets floor
+        and the ink 6 above it.
+      - **The measures are the card's, not the draft's.** His draft's hairline is 1.4 units
+        wide and its stripes 27.5 apart. The game's hairline is 2.2 units and its bolder stripe
+        3, each a step stronger, because a phone shows the card about 358 px wide (the
+        drawing's own figure; `drawing-faces.md` measures Today's card on a phone at 352) and
+        the game lays its paper's weave over every card: at the draft's measures the hairlines
+        were hard to find among the weave's lines. At 27 units no stripe is nearer than 7 units to the
+        medallion's ring, the seal's rim, or a side of the first or last tile, and every stripe
+        is on a whole unit, so at 1,200 px each kind is drawn the same from stripe to stripe.
+    - **Why the stripes are solved under the wash.** A partner's two colors are whatever an
+      operator types (two near-blacks, two pastels, one color twice, black and white), so no
+      stripe is drawn in them as given, and a stripe's strength is its contrast against the
+      wall as it is drawn. The wash is not one color on the wall: the first color behind the
+      word, thinning outward, then the second, strongest in the top corners. A stripe at one
+      opacity under it changed strength across the wall (the hairline by up to 0.16 of contrast,
+      where its whole window is 0.07 wide), and the bolder stripe faded most in the corners,
+      under its own color. So each kind is stroked with a gradient of the wash's own shape, its
+      ink at the opacity that gives it its strength under the wash at each stop
+      (`collabStockInks`). For any two colors the hairline stands on the wall at 1.68 to 1.75
+      and the bolder stripe at 1.9 to 2.15, the dado's rules at no more than 3.15 and 7.9, the
+      letters' dark ink at 10 or more on the wall and 4.9 or more on a bolder stripe, and the
+      bolder stripe carries 1.7 times the hairline's weight or more (2.1 times where the two
+      inks are one color, so weight alone still tells them apart).
+      `tests/collab-look.test.ts` holds those bounds over its own pairs, with arithmetic of its
+      own, as worked out and as 8-bit colors. A sweep of 92,590 pairs, run once outside the
+      repository on the shipped code, held every one.
+    - **Where it lives.** It is not a file in `lib/cardArt/faces/`: a face there is a place,
+      has a `SceneId`, takes no look, and is one picture for every rarity. The collab stock is
+      the stock face's own collab branch: `scenes.ts` `stock(L)` hands a look that has a second
+      color to `collabStock(L)`, beside `collabSeal.ts`. What the stock drawings share is in
+      `cardArt/stockParts`, which neither imports back: `stockPlan()`, moved there unedited,
+      and the wash as NUMBERS (`WASH`, `washStops`) with `wash(L)` writing the markup from
+      them. The review page's code read the wash's numbers back out of the markup, and its
+      drawing and `scenes.ts` imported each other: both are gone, and not one byte of any
+      picture moved. Only C1-B shipped: the drawing with no wash and the review page's other
+      options did not. The first drawing's plain wall is kept as a private function, because
+      C1-B weighs its two inks on it to decide the bolder stripe's width and strength.
+    - **It is LOCKED.** `tests/collab-stock.test.ts` holds
+      `cardArt("stock", "Legendary", collabCardLook({ a, b }))` to the SHA-256 and the length
+      of the picture he approved, for eight made-up pairs:
+      - the pair he was shown, `#2f46a6` and `#de6b48`:
+        `8cc94f566ad3353dc97cce034b62a4e22f9ac3c5494dd182ecb5fdb6374c2a16`, 34,033
+      - the same pair the other way round:
+        `854cc066603bf23bb1b9aedf23b27d373cfdd483e9f448871de9f3db708b87dd`, 34,041
+      - two near-blacks, `#14213d` and `#3b1d5e`:
+        `e82bab3d8c9f08cf90c6f5df12894f95ff02a6eb628e8041c2ea90777816d72c`, 34,046
+      - two pastels, `#ffe9a8` and `#cfe8ff`:
+        `796531710414209838aab5f5fa21383897b7a954c67f9fa939f9d3468dedbb87`, 34,038
+      - one color twice, `#d9381e`:
+        `124a9856fd347504876e2626e1b4968c4c3428b8cd4054545382dbc605a13184`, 34,041
+      - black and white:
+        `781a24babe6c27af10aa3f6d787551eb4d6ab08d81f9c3ce3c4bc8c82deea6e2`, 34,044
+      - `#ffd400` and white:
+        `08b419ced3f1cc737517fb84b7d23a89f580ff2d81c5972cf257831699468a25`, 34,035
+      - two that fight, `#0a9f5c` and `#e0218a`:
+        `672cf4240931e575eb9cd5c70c56750ebd74cbaeeb3468da045918a9f6ab919b`, 34,040
+
+      A ninth pair he was shown matches too. It is pinned in no file, because one of its colors
+      is a real company's: a test pins only made-up pairs, and one that needs real ones iterates
+      the pitch entries. The comments inside the picture's markup are part of the locked bytes.
+      One still says "(as on today's card)": it stays, since nobody sees it and changing it
+      moves all eight pins. A change to the stock card's wash, plan, floor, or medallion moves
+      these pins too, because this card is the stock card with another wall.
+    - **The first-color rule** (`lib/collabLook` `collabCardLook`). A collab card's border, its
+      ribbon's outline and lettering, and its seal's rim take the set's FIRST color, the
+      brand's primary, darkened only as far as lettering needs to read on the card's paper
+      (graphite if it never reads). The ribbon's tails are a pale shade of the second color,
+      as they were, and the seal's line is the second color. **What it replaced** (#53: "the
+      INK is the darker color"): the ink was the DARKER of the two, whichever was typed first,
+      so a brand whose primary is its lighter color got its second color as its border. It is
+      one function, so the rule reaches a collab word's card on EVERY face, in the game, the
+      server's pictures, the plastic case, the pitch page, and the console's preview. The back
+      is not under it: its field is the first color and its border band the second, by order,
+      and its line ink is the lighter of the two. A tile's glow and shade pick by lightness
+      too. Neither changed.
+    - **What changes for sets that already exist.** A set whose first color is its lighter one
+      changes its border, its ribbon, and its seal's rim at the deploy. The Test collab's first
+      color is its darker one, so it does not. The real sets in the database are private and
+      were not looked at: the owner should look at any revealed one. So the ORDER of the two
+      fields now matters to an operator, and the console's Sets tab says so under them: "Color
+      1 is the brand's primary: the card's border and ribbon. Color 2 is the wall's bolder
+      stripes and the ribbon's tails. Neither is drawn as given." And a collab word's token
+      picture changes: its still and its live card stand on Stock (light) (`NFT_SCENE`), so
+      they show the collab stock now. The still's address carries the look's number, so the
+      metadata names a new picture, and a marketplace shows it only once it reads the metadata
+      again.
+    - **The collab pitch pages** (#69) show the new card: both live fronts, the hero's and the
+      words' preview, stand on Stock (light), the face every word starts on, where they stood
+      on the Stage (#82 says so of its day). Nothing else on those pages could change: each
+      entry's first color is its darker one, so its look, its frame, and its seal are byte for
+      byte what they were, and a page's back is one kept picture, which the rule does not
+      reach. Three sentences changed, and are his to read: the hero picture's description
+      ("in front of a pinstriped wall", where it said "on a stage"), the caption beside the
+      card ("your colors on the frame, the wall, and the tiles"), and the first box of "What
+      you get" ("each card starts on a wall pinstriped in them": "starts on", because a player
+      may pick another face, and then the wall is not there).
+    - **What each company's guide says that the wall does not keep, his to weigh.** Each
+      entry's note in `components/landing/collabPitches.ts` now says it in full, and that file
+      alone names the company and its colors.
+      - **The first entry.** Its guide forbids a gradient from one of its two colors to the
+        other. The wall carries the stock card's wash, which does run between them: the first
+        color behind the word, the second toward the card's corners, faint (under a fifth of
+        full strength everywhere). And the pinstripes are tones of the two colors, not the
+        guide's own values: the hairline is the first color quieted with a quarter of the
+        second and some grey, and the bolder stripe, the dado's upper rule, and the seal's line
+        are the second color taken a tenth of the way toward the first, so that it shows on
+        paper.
+      - **The second entry.** Its guide says not to lead with gradients in core communications
+        and to keep its color values locked, never interpolating shades. The wash is a faint
+        gradient of its two colors, under a fifth of full strength everywhere. And the
+        pinstripes are tints, not the locked values: the hairline is the first color quieted
+        with a quarter of the second and some grey, at about a third of full strength, and the
+        bolder stripe is the second color at about seven tenths. The dado's two rules are the
+        two colors at full strength, under that wash. Its two colors are close, so its card is
+        one hue all over: the two stripes are still two, the word reads, and the tiles stand
+        off the wall less than on the first entry's card. Not retuned.
+    - **`CARD_LOOK` is 24.** The front's picture changes for a collab word on Stock (light),
+      and on every face for a collab word whose set was typed lighter color first. No other
+      word's picture changes, and every card picture gets a new address all the same.
+      `COLLECTION_ART_LOOK` stays 2: the Words banner's three cards are words of no set, and
+      `npm run brand:art` left all four of that look's files byte for byte as they were. That
+      look's recorded source names the card look, so its line is corrected, as its test says
+      to do when no file changed. `EARNINGS_CARD_LOOK`, `LETTER_LOOK`, `SITE_CARD_LOOK`, and
+      `DOCS_CARD_LOOK` stay.
+    - **The proof that nothing else moved.** One script hashes every picture a front is drawn
+      from, on main and on this branch: all eighteen faces at every rarity, the frame at every
+      rarity, and, for eleven pairs of colors (the eight above, the ninth, and the two pitch
+      entries), the look, every face, the frame at every rarity, the seal, and the back's
+      colors and plate. After the last merge, of 392 lines: the light stock card with a collab
+      look differs for all eleven pairs (the new drawing); the look, the frame, and the seal
+      differ for the three pairs whose first color is the lighter one (the rule); and
+      everything else is the same, byte for byte: 90 pictures with no collab look, the 5
+      frames, the dark stock card with a look, the sixteen places with a look (176 pictures),
+      and every back. `tests/face-pins.test.ts` passes as main has it. And over the whole
+      sweep's 92,590 pairs, the shipped code and the review page's code draw the same look and
+      the same picture, with no pair differing.
+    - **Every surface.** The rule files (`collab.md`, with the drawing's and the rule's note;
+      `faces.md`, `cards.md`, `nft.md`) and the root's index. The player docs' collab section
+      (`docs-site/sets.mdx`: the wall, and the first color) and the line on the card every word
+      starts on (`showcase-and-swap.mdx`). `GAME_DOCUMENTATION.md`, which still said the stamp
+      stands "on a small plate": it is a seal. `docs/web3-runtime-plan.md`'s steps for a real
+      partner: the primary color goes first. The console's Sets tab. The pitch entries' own
+      instructions for a new entry. Nothing else described a collab card's look: the FAQ's
+      line is true as it stands, and the cheat sheet, the intro, the landing page, the
+      reminders, the emails, the bot's posts, and a token's metadata say nothing of it.
+      `npm run docs:art` and `npm run brand:art` changed no file, and no docs screenshot shows
+      a collab card (the practice game draws none).
+    - **Seen.** The first stage ran the real routes against a throwaway local database with
+      two made-up sets (the pair above, each way round), in headless Chromium and WebKit:
+      - Every size the server draws a card at (the link picture, 3:2, the front alone, both
+        saved pictures, the token's square, the front without letters, and the back), each
+        answering at its size.
+      - Every stripe, counted and read off the pictures: all 41 in three bands of the wall,
+        in every server size and on the game's card at 1,200, 1,080, and 1,802 px, in both
+        engines. None is missing, flat, dotted, or banded. In the server's pictures the stripes
+        of a kind read within 0.04 of one another at their darkest. The dado's two rules are in
+        every picture.
+      - The game's card on the share page at 390 and 1280 px; at the Bag's 176 px and at 240;
+        sleepy and asleep; and with the card's band of light held.
+      - The frames a share video's living front is made of, at three times.
+      - Both pitch pages at 390, 768, and 1280 px.
+
+      After the merges, on a practice server with no database, with a made-up look and the
+      placeholder stamp:
+      - A collab word on three of the seven faces of #86, a dark one (Synthwave), the hollow
+        with a perch (the Telephone Wire), and a dark crest (Winter Hill), beside the collab
+        stock itself: through the server's renderer at 1,200 px, and on the game's card in both
+        engines at 610 px. The frame, the ribbon and its tails, and the seal draw on each, in
+        the first color when it is the darker one and when it is the lighter one. On the wire
+        the letters perch and lean in with no shadow. Synthwave and the wire were also drawn at
+        352 px (Today's card on a phone), and as the Bag's small card at 176 px, which has the
+        frame and, as every small card, no ribbon and no seal.
+      - The console's Sets tab (Chromium only), its one read answered with a made-up draft
+        set: the line under the two color fields is one line at 1440, 1024, and 768 px and
+        three on a phone, and the preview's border follows Color 1.
+      - Both pitch pages' hero cards again, at 1280 and 390 px, in both engines.
+    - **Two things seen, for him to judge or to know.** (1) Held over the wall, the card's
+      band of light breaks the pinstripes, which look lightly dashed under it: the band's
+      lines lean only a little from upright, so one crosses a stripe over a longer stretch
+      than it crosses a ray's edge on the plain stock card. It is quiet. The collab stock is
+      still a pale face, at the pale strength. (2) Measured, not seen: at the link picture's
+      size a card is 960 px wide, a stripe falls on 0.8 of a pixel a unit, and one hairline in
+      five lies between two pixels. A browser draws that one a little paler and the server's
+      renderer a little heavier, by about a tenth. Enlarged five times, neither shows.
+    - **Seen, and not this build's.** In a link, saved, 3:2, or square picture the card's
+      frame sits about 3 px right of centre and 3 px low in its box. `app/_og/wordCard.tsx` is
+      untouched here, so every card on main has it. Not changed.
+    - **Not seen by anyone.** A real phone, and Firefox. An encoded share video (its frames
+      were drawn). The chain game's own screens with a collab word (the same card was drawn in
+      those states through a harness). A token's live card. The plastic case with a collab
+      word (read in code only). The console with a real sign-in and a real set. Any real set
+      in production. The player docs as Mintlify renders them.
 
 ## Pricing & launch economics (decided June 2026)
 

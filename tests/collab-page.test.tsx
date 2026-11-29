@@ -23,6 +23,8 @@ import { claimFeeUsd } from "@/lib/params";
 import { COLLAB_TIER, tierWith } from "@/lib/rarity";
 import { collabCardLook } from "@/lib/collabLook";
 import { collabSealUri } from "@/lib/cardArt/collabSeal";
+import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
+import { cardArt } from "@/lib/cardArt/scenes";
 import { collabFinish } from "@/lib/rarityFinish";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, STAMP_MAX_BYTES, sniffStamp } from "@/lib/sets/rules";
 
@@ -109,11 +111,38 @@ describe("the illustration stays an illustration", () => {
   it("the card's letters look at the pointer, as on Today, with nothing to press", () => {
     const { container } = render(<CollabPage pitch={MOCK} />);
     const src = readFileSync(join(ROOT, "src/components/landing/CollabPage.tsx"), "utf8");
-    expect(src).toContain("<SceneFrame scene=\"stage\" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />");
+    expect(src).toContain("<SceneFrame scene=\"stock\" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />");
     // the word is not a button here: there is nothing to open
     expect(container.querySelector("figure .cf-word button")).toBeNull();
     const frame = readFileSync(join(ROOT, "src/components/scenes/SceneFrame.tsx"), "utf8");
     expect(frame).toContain("const gaze = useGaze(wordRow, lively && (!!onWord || watch));");
+  });
+
+  // The owner, 2026-11-29, of the collab stock card (lib/cardArt/collabStock: the stock card with a
+  // pinstriped wall in the set's two colors): "make sure the collab pages are updates as well".
+  it("shows every company the collab stock card: both live fronts stand on Stock (light), the face every word starts on", () => {
+    for (const slug of PITCH_SLUGS) {
+      const pitch = pitchOf(slug)!;
+      const { container, unmount } = render(<CollabPage pitch={pitch} />);
+      // the picture the game's own card draws for this pair of colors, on the stock face
+      const art = `url("${svgDataUri(svgDoc(cardArt("stock", COLLAB_TIER, collabCardLook({ a: pitch.a, b: pitch.b }))))}")`;
+      expect(art, slug).toContain(encodeURIComponent('id="csh"')); // the collab stock's own pinstripes, not the plain stock's rays
+      const fronts = [...container.querySelectorAll<HTMLElement>(".cf")];
+      expect(fronts, slug).toHaveLength(2); // the hero's card, and the live preview of any word
+      for (const front of fronts) {
+        const arts = [...front.querySelectorAll<HTMLElement>(".cf-art")];
+        expect(arts.map((a) => a.style.backgroundImage), slug).toEqual([art]);
+        expect(front.className, slug).toContain("cf-pale"); // Stock (light) is the pale face (lib/cardArt/scenes PALE_SCENES)
+      }
+      // the hero's own description says what it shows, and still begins as every picture here does
+      const label = within(container.querySelector("figure")!).getByRole("img", { name: /The front of a collab card/ }).getAttribute("aria-label")!;
+      expect(label, slug).toBe(`Illustration only, not a real set. The front of a collab card: the word ${pitch.words[0]} in front of a pinstriped wall, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`);
+      expect(container.querySelector("figure")!.textContent, slug).toContain("The front: your colors on the frame, the wall, and the tiles, and your mark in a seal.");
+      unmount();
+    }
+    // neither front is left on the Stage, where the page's card stood before
+    for (const file of ["CollabPage.tsx", "CollabWordsExplorer.tsx", "CollabHeroCard.tsx"]) expect(readFileSync(join(ROOT, "src/components/landing", file), "utf8"), file).not.toMatch(/scene="stage"|on a stage/);
+    expect(readFileSync(join(ROOT, "src/components/landing/CollabWordsExplorer.tsx"), "utf8")).toContain('<SceneFrame scene="stock" word={selected} upper={RAISED} tier={setTier} collab={look} watch />');
   });
 
   it("counts the set's five on the back: draw the back again if this number moves", () => {

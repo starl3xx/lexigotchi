@@ -22,7 +22,10 @@
  * - It follows the company's own brand guide where there is one (the entry says how).
  *
  * The front is the game's own card (SceneFrame with a look built by hand, as the console's preview
- * does), so it follows the card wherever its design goes. The back is ONE picture from the game's
+ * does), so it follows the card wherever its design goes. It stands on Stock (light), the face
+ * every word starts on, which for a collab word is the collab stock (lib/cardArt/collabStock: a
+ * pinstriped wall in the set's two colors; the owner, 2026-11-29: "make sure the collab pages are
+ * updates as well"). The back is ONE picture from the game's
  * own back renderer, because the game's back needs a player's word (./collabPitches says how to
  * make one).
  *
@@ -204,8 +207,9 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           disclaimer={illustrationOf(pitch)}
           backSrc={pitch.back}
           front={
-            <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} on a stage, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}>
-              <SceneFrame scene="stage" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />
+            <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} in front of a pinstriped wall, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}>
+              {/* Stock (light), the face every word starts on: a collab word's is the collab stock (lib/cardArt/collabStock) */}
+              <SceneFrame scene="stock" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />
             </div>
           }
           back={
@@ -247,7 +251,8 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
         <SectionHead kicker="What you get" title="Your look, built to stay in front of players." />
         <div className="mt-12 grid gap-6 md:grid-cols-2">
           <Feature title="Daily presence, not a one-day drop." visual={<TileWord word={pitch.words[1]} upper={[true, false, true, false, false]} detail="full" size={44} tier={COLLAB_TIER} look={look} />}>
-            The frame and tiles of all {spelled(COLLAB_WORDS)} cards wear your two colors, tuned so every letter reads cleanly. Because
+            The frame and tiles of all {spelled(COLLAB_WORDS)} cards wear your two colors, tuned so every letter reads cleanly, and each card
+            starts on a wall pinstriped in them. Because
             players wake staked words every day to earn $WORD and stay in the daily jackpot, your set stays in their daily routine, on X
             and Farcaster share cards, and on the Market.
           </Feature>

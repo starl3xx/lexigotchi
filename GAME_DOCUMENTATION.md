@@ -176,9 +176,15 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   to filters, sort order, and tier counts, and to the tier a sale is recorded at. It does not
   change letter supply, mint odds, or the word’s rank. It takes effect from the next daily yield
   and bounty the keeper opens after the reveal. A collab word’s card wears its set’s look in place of its rarity’s: its two colors on the tiles,
-  the frame, the stock card, and the back, and the set’s stamp on a small plate at the front’s
-  upper left. The colors are thinned, darkened, or deepened where needed so letters and type
-  always read. Case still owns a tile’s border, and ascension its rings and rainbow.
+  the frame, the stock card, and the back, and the set’s stamp in a seal at the front’s
+  upper left. The frame’s border, the ribbon’s outline and lettering, and the seal’s rim take the
+  set’s FIRST color, the brand’s primary, on every face (decisions.md #87; it was the darker of the two
+  before), and the ribbon’s tails and the seal’s line come from the second. A collab word’s
+  Stock (light) is a drawing of its own, the collab stock card: the stock card with a pinstriped
+  wall in the set’s two colors, under the stock card’s two-color wash (`lib/cardArt/collabStock`,
+  held to the picture the owner approved by `tests/collab-stock.test.ts`). The colors are thinned,
+  darkened, or deepened where needed so letters and type always read. Case still owns a tile’s
+  border, and ascension its rings and rainbow.
 
 ---
 
