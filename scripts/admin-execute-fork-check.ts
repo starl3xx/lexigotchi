@@ -6,9 +6,11 @@
  * checks (the owner read and the dry run) from the impersonated owner, sends the price keeper batch
  * through the app's write chokepoint (Anvil has no wallet_sendCalls, so this takes the
  * eth_sendTransaction path with the builder suffix), traces it as the button does, and reads
- * `priceKeeper` on all five contracts. It also proves a wrong wallet is refused before any send.
+ * `priceKeeper` on all five contracts. It also proves a wrong wallet is refused before any send, and
+ * sends the Treasury tab's approve + seed, the seed only after the approve's receipt. Run the fork
+ * with block times (`--block-time 2`): with every transaction mined at once, the order can't fail.
  *
- *   anvil --fork-url https://sepolia.base.org --port 8612
+ *   anvil --fork-url https://sepolia.base.org --port 8612 --block-time 2
  *   NEXT_PUBLIC_CHAIN_ID=84532 NEXT_PUBLIC_RPC_URL=http://127.0.0.1:8612 npx tsx scripts/admin-execute-fork-check.ts
  *
  * Nothing reaches the real chain, and no real key is used. It refuses an RPC that isn't on this machine.
@@ -58,7 +60,7 @@ async function main() {
   const calls = intents.map(encodeIntent);
   const steps = intents.map((intent, i) => ({ intent, call: calls[i], abi: ABI_BY_KEY[intent.contractKey] }));
   const reader = {
-    role: async (to: Hex, view: "owner" | "keeper" | "pendingOwner") =>
+    role: async (to: Hex, view: string) =>
       String(await pub.readContract({ address: to, abi: [{ type: "function", name: view, inputs: [], outputs: [{ type: "address" }], stateMutability: "view" }], functionName: view })),
     dryRun: async (from: Hex, call: { to: Hex; data: Hex }) => {
       await pub.call({ account: from, to: call.to, data: call.data });
@@ -77,7 +79,11 @@ async function main() {
   await anvil.impersonateAccount({ address: owner });
   await anvil.setBalance({ address: owner, value: 10n ** 18n });
   const provider = { request: (args: { method: string; params?: unknown[] }) => pub.request(args as never) as Promise<unknown> };
-  const sent = await sendCallsAttributed(provider, owner, calls, { sponsored: false });
+  const waitBetween = async (hash: string) => {
+    const r = await pub.waitForTransactionReceipt({ hash: hash as Hex, timeout: 60_000 });
+    if (r.status !== "success") throw new Error(`${hash} reverted`);
+  };
+  const sent = await sendCallsAttributed(provider, owner, calls, { sponsored: false, waitBetween });
   check("Anvil has no wallet_sendCalls, so it went one transaction a call", sent.via === "sendTransaction" && sent.hashes.length === 5, sent);
   if (sent.via === "sendTransaction") {
     const tx = await pub.getTransaction({ hash: sent.hashes[0] as Hex });
@@ -92,7 +98,7 @@ async function main() {
       known: async (hash) => pub.getTransaction({ hash }).then(() => true, () => false),
       callsStatus: async () => Promise.reject(new Error("no batch")),
     },
-    { offsetsMs: [0, 500, 1_000, 2_000] },
+    { offsetsMs: [0, 1_000, 2_000, 4_000, 8_000] },
   );
   check("the button would say done", verdictOf(trace) === "done", trace);
 
@@ -100,6 +106,36 @@ async function main() {
     const now = String(await pub.readContract({ address: at(k), abi: keeperAbi, functionName: "priceKeeper" }));
     check(`${k}.priceKeeper is the new keeper`, now.toLowerCase() === NEW_KEEPER.toLowerCase(), now);
   }
+
+  // The Treasury tab's approve + seed, as one batch through the chokepoint. Without batches the
+  // seed must wait for the approve's receipt, or a real wallet estimates it against no allowance.
+  const word = BASE_DEPLOYMENTS.wordToken as Hex;
+  const feeRouter = BASE_DEPLOYMENTS.contracts.feeRouter as Hex;
+  const { feeRouterAbi, erc20Abi } = await import("../src/lib/onchain/abis");
+  const amount = 1_000n * 10n ** 18n;
+  const held = (await pub.readContract({ address: word, abi: erc20Abi, functionName: "balanceOf", args: [owner] })) as bigint;
+  check("the owner holds the test $WORD to seed with", held >= amount, String(held));
+  const before = (await pub.readContract({ address: feeRouter, abi: feeRouterAbi, functionName: "bountyBalance" })) as bigint;
+  const seedIntents = [
+    {
+      contractKey: "word", contractName: "$WORD", address: word, signature: "approve(address,uint256)", fn: "approve",
+      args: [{ name: "spender", type: "address", value: feeRouter }, { name: "amount", type: "uint256", value: String(amount) }],
+    },
+    {
+      contractKey: "feeRouter", contractName: "FeeRouter", address: feeRouter, signature: "seed(uint8,uint256)", fn: "seed",
+      args: [{ name: "bucket", type: "uint8", value: "2" }, { name: "amount", type: "uint256", value: String(amount) }],
+    },
+  ];
+  const seedCalls = seedIntents.map(encodeIntent);
+  const seedChecks = await checkSteps(owner, seedIntents.map((intent, i) => ({ intent, call: seedCalls[i], abi: ABI_BY_KEY[intent.contractKey] })), reader);
+  check("approve is dry-run, seed is not (it needs the approve first)", seedChecks.map((c) => c.status).join() === "ok,skipped", seedChecks);
+  const seedSent = await sendCallsAttributed(provider, owner, seedCalls, { sponsored: false, waitBetween });
+  const seedLast = seedSent.via === "sendTransaction" ? seedSent.hashes[1] : undefined;
+  const seedReceipt = seedLast ? await pub.waitForTransactionReceipt({ hash: seedLast as Hex, timeout: 60_000 }) : null;
+  check("the seed landed after its approve", seedReceipt?.status === "success", seedReceipt?.status);
+  const after = (await pub.readContract({ address: feeRouter, abi: feeRouterAbi, functionName: "bountyBalance" })) as bigint;
+  check("the bounty pool grew by the seed", after - before === amount, { before: String(before), after: String(after) });
+
   await anvil.stopImpersonatingAccount({ address: owner });
 
   console.log(failed ? `\n${failed} FAILED` : "\nall passed");

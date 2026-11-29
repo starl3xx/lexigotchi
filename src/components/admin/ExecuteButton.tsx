@@ -27,7 +27,7 @@ const btn =
   "inline-flex items-center gap-1.5 rounded-xl border-[3px] border-ink bg-paper px-3 py-1.5 text-xs font-extrabold shadow-[3px_3px_0_#1b1714] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:border-ink/40 disabled:text-ink/40 disabled:shadow-none";
 
 function TxLinks({ record, from }: { record: Extract<ExecRecord, { sent: unknown }>; from: string | null }) {
-  const hashes = hashesOf(record.trace, record.sent as { via: string; hashes?: string[] });
+  const hashes = hashesOf(record.trace, record.sent as { via: string; hashes?: string[] } | null);
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
       {hashes.map((h) => (
@@ -65,7 +65,8 @@ export function ExecuteButton({
   const { record, lockedBy } = x;
   const settledRef = useRef<ExecRecord | null>(null);
   useEffect(() => {
-    if (record && record !== settledRef.current && (record.step === "done" || record.step === "failed" || record.step === "unsure")) {
+    const settled = record?.step === "done" || record?.step === "failed" || record?.step === "unsure" || (record?.step === "error" && record.partial);
+    if (record && settled && record !== settledRef.current) {
       settledRef.current = record;
       onSettled?.();
     }
@@ -122,7 +123,7 @@ export function ExecuteButton({
             {step === "checking" ? "Checking…" : step === "wallet" ? "Confirm in your wallet…" : step === "waiting" ? `Waiting for ${NETWORK.name}…` : step === "done" ? "Done" : action}
           </button>
         )}
-        {step === "unsure" && (
+        {record?.step === "unsure" && record.sent && (
           <button onClick={() => void x.recheck()} className={btn}>
             Check again
           </button>
@@ -157,7 +158,9 @@ export function ExecuteButton({
       {record && "sent" in record && (
         <div className="space-y-1">
           <p className={`text-[11px] ${record.step === "done" ? "text-teal" : record.step === "waiting" ? "text-ink/60" : "text-candy"}`}>
-            {traceLine(record.trace, NETWORK.name)}
+            {record.trace
+              ? traceLine(record.trace, NETWORK.name)
+              : `The wallet answered with an error after the send began (${"message" in record ? record.message : ""}), so part of it may be out.`}
             {record.step === "unsure" && " Nothing more will be sent from this console until the page is reloaded."}
             {record.step === "failed" && " Sending again is safe."}
           </p>

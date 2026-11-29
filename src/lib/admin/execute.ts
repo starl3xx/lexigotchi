@@ -14,24 +14,33 @@
 import { BaseError, ContractFunctionRevertedError, decodeErrorResult, type Abi } from "viem";
 import { CONTRACT_BY_KEY, type FnKind } from "./contracts";
 import type { ContractKey } from "./deployments";
+import { ABI_BY_KEY } from "./abiByKey";
 import type { TxIntent } from "./tx";
 import type { EncodedCall } from "./encode";
 import type { SendTrace } from "@/lib/onchain/traceSend";
 
 /** The view that names who may call a function, or null when the function has no single caller. */
-export type RoleView = "owner" | "keeper" | "pendingOwner";
+export type RoleView = "owner" | "keeper" | "priceKeeper" | "pendingOwner";
 
-/** The role an intent needs, from the console's registry (an off-registry target such as $WORD has none). */
+/**
+ * The role an intent needs, from the console's registry, and only a view its contract really has
+ * (tests/admin-execute.test.tsx holds every registry function to that). A repeg is the price
+ * keeper's; a "keeper" call on a contract with no keeper (SaleFees.flush, Shop.sweep) is anyone's,
+ * and an off-registry target such as $WORD has no role: the dry run alone checks those.
+ */
 export function roleOf(intent: TxIntent): RoleView | null {
   const def = CONTRACT_BY_KEY[intent.contractKey as ContractKey];
   const fn = def?.fns.find((f) => f.signature === intent.signature);
   if (!fn) return null;
-  if (fn.fn === "acceptOwnership") return "pendingOwner";
   const byKind: Partial<Record<FnKind, RoleView>> = { owner: "owner", lifecycle: "owner", keeper: "keeper" };
-  return byKind[fn.kind] ?? null;
+  const want: RoleView | null =
+    fn.fn === "acceptOwnership" ? "pendingOwner" : fn.kind === "keeper" && /^repeg/.test(fn.fn) ? "priceKeeper" : (byKind[fn.kind] ?? null);
+  const abi = ABI_BY_KEY[def.key];
+  const has = abi?.some((x) => x.type === "function" && x.name === want && x.inputs.length === 0);
+  return want && has ? want : null;
 }
 
-const ROLE_NAME: Record<RoleView, string> = { owner: "owner", keeper: "keeper", pendingOwner: "pending owner" };
+const ROLE_NAME: Record<RoleView, string> = { owner: "owner", keeper: "keeper", priceKeeper: "price keeper", pendingOwner: "pending owner" };
 
 /** Reads the checks need: injected, so the rules run without a chain. */
 export interface CheckReader {
@@ -157,10 +166,10 @@ export function traceLine(trace: SendTrace, chainName: string): string {
   }
 }
 
-/** The hashes a trace or a send names, for explorer links. */
+/** The hashes a send names, for explorer links: every one of a one-at-a-time send, else the trace's. */
 export function hashesOf(trace: SendTrace | null, sent: { via: string; hashes?: string[] } | null): string[] {
-  if (trace && "hash" in trace) return [trace.hash];
-  return sent?.via === "sendTransaction" ? (sent.hashes ?? []) : [];
+  if (sent?.via === "sendTransaction" && sent.hashes?.length) return sent.hashes;
+  return trace && "hash" in trace ? [trace.hash] : [];
 }
 
 /** The key one batch is known by: the exact calls, in order. */

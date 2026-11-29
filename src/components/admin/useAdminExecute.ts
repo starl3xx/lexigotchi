@@ -16,7 +16,7 @@ import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { NETWORK } from "@/lib/onchain/network";
-import { sendCallsAttributed, WrongChainError, type Eip1193Provider, type SendResult } from "@/lib/onchain/sendCalls";
+import { ensureChain, sendCallsAttributed, WrongChainError, type Eip1193Provider, type SendResult } from "@/lib/onchain/sendCalls";
 import { orThrowAfter, settleSend, withTimeout, type SendTrace, type TraceDeps } from "@/lib/onchain/traceSend";
 import { encodeIntent, type EncodedCall } from "@/lib/admin/encode";
 import { ABI_BY_KEY } from "@/lib/admin/abiByKey";
@@ -28,7 +28,13 @@ export type ExecRecord =
   | { step: "blocked"; checks: StepCheck[] }
   | { step: "wallet"; checks: StepCheck[] }
   | { step: "waiting" | "done" | "failed" | "unsure"; checks: StepCheck[]; sent: SendResult; trace: SendTrace }
-  | { step: "error"; message: string };
+  /**
+   * The wallet threw after the send began (not a decline): part of the batch may be out, and its
+   * hashes are lost with the throw. Locked like "unsure", with nothing to trace.
+   */
+  | { step: "unsure"; checks: StepCheck[]; sent: null; trace: null; message: string }
+  /** Nothing was sent (or, for a declined batch of several calls, see `partial`): a retry is safe. */
+  | { step: "error"; message: string; partial?: boolean };
 
 /** Steps during which nothing else may start. */
 const BUSY = new Set<ExecRecord["step"]>(["checking", "wallet", "waiting", "unsure"]);
@@ -119,11 +125,22 @@ async function follow(key: string, checks: StepCheck[], sent: SendResult, provid
   put(key, { step: verdictOf(trace), checks, sent, trace });
 }
 
+function declined(e: unknown): boolean {
+  const err = e as { code?: number; data?: { originalError?: { code?: number } } };
+  return err?.code === 4001 || err?.data?.originalError?.code === 4001;
+}
+
 function errorText(e: unknown): string {
-  const err = e as { code?: number; message?: string; shortMessage?: string; data?: { originalError?: { code?: number } } };
-  if (err?.code === 4001 || err?.data?.originalError?.code === 4001) return "You declined in the wallet. Nothing was sent.";
+  if (declined(e)) return "You declined in the wallet. Nothing was sent.";
   if (e instanceof WrongChainError) return e.message;
+  const err = e as { message?: string; shortMessage?: string };
   return (err?.shortMessage ?? err?.message ?? String(e)).slice(0, 200);
+}
+
+/** Wait for a transaction of the fallback to land; throw when it reverts or doesn't land in time. */
+async function landed(hash: string): Promise<void> {
+  const r = await getPublicClient().waitForTransactionReceipt({ hash: hash as `0x${string}`, timeout: 180_000 });
+  if (r.status !== "success") throw new Error(`Transaction ${hash} reverted, so the rest of the batch was not sent.`);
 }
 
 /** Encode a batch, or say what is wrong with it. */
@@ -169,13 +186,40 @@ export function useAdminExecute(intents: readonly TxIntent[]) {
     }
     put(k, { step: "wallet", checks });
     let provider: Eip1193Provider;
-    let sent: SendResult;
     try {
+      // Everything that can fail BEFORE anything is sent fails here: no provider, the wrong chain.
       provider = (await connector?.getProvider?.()) as Eip1193Provider;
       if (!provider) throw new Error("The wallet has no provider: reconnect it.");
-      sent = await sendCallsAttributed(provider, address, batch.calls, { sponsored: false });
+      await ensureChain(provider);
     } catch (e) {
       put(k, { step: "error", message: errorText(e) });
+      return;
+    }
+    let sent: SendResult;
+    try {
+      sent = await sendCallsAttributed(provider, address, batch.calls, {
+        sponsored: false,
+        // A wallet without batches gets one transaction a call: wait for each to land before the
+        // next, so the wallet estimates a seed after its approve, and a reverted approve stops it.
+        waitBetween: (hash) => landed(hash),
+      });
+    } catch (e) {
+      if (declined(e)) {
+        // A decline of the first prompt sends nothing. In the one-at-a-time fallback, a decline of a
+        // later prompt leaves the earlier calls out: an approve or a setter, which may go again.
+        const several = batch.calls.length > 1;
+        put(k, {
+          step: "error",
+          partial: several,
+          message: several
+            ? "You declined in the wallet. If the wallet had already sent the first calls, they stand: check the list below before sending again."
+            : "You declined in the wallet. Nothing was sent.",
+        });
+        return;
+      }
+      // Any other throw once the send began may follow a broadcast (a relay timeout, or a later
+      // call of the fallback failing after the first went out). Lock, and say where to look.
+      put(k, { step: "unsure", checks, sent: null, trace: null, message: errorText(e) });
       return;
     }
     await follow(k, checks, sent, provider);
@@ -183,7 +227,7 @@ export function useAdminExecute(intents: readonly TxIntent[]) {
 
   /** Ask the chain again about an unsure send. Sends nothing. */
   const recheck = useCallback(async () => {
-    if (!key || !record || record.step !== "unsure") return;
+    if (!key || !record || record.step !== "unsure" || !record.sent) return;
     // A hash is traced on the chain alone; only a batch id needs the wallet, and without one it
     // stays "unsure" (never "failed": that would unlock a resend).
     const provider = ((await connector?.getProvider?.().catch(() => undefined)) as Eip1193Provider | undefined) ?? {

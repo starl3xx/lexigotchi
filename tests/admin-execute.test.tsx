@@ -13,7 +13,8 @@ import { encodeFunctionData } from "viem";
 import { NETWORK } from "@/lib/onchain/network";
 import { lettersAbi } from "@/lib/onchain/abis";
 import { BUILDER_DATA_SUFFIX } from "@/lib/onchain/builderCode";
-import { CONTRACT_BY_KEY } from "@/lib/admin/contracts";
+import { CONTRACTS, CONTRACT_BY_KEY } from "@/lib/admin/contracts";
+import { ABI_BY_KEY } from "@/lib/admin/abiByKey";
 import { batchKey, checkSteps, roleOf, verdictOf, type CheckReader } from "@/lib/admin/execute";
 import type { TxIntent } from "@/lib/admin/tx";
 import { buildIntent } from "@/lib/admin/tx";
@@ -30,11 +31,24 @@ const HASH = `0x${"ab".repeat(32)}`;
 let account: { address?: string; isConnected: boolean } = { address: OWNER, isConnected: true };
 const requests: { method: string; params?: unknown[] }[] = [];
 let callsStatus: unknown = { status: 200, receipts: [{ transactionHash: HASH, status: "0x1" }] };
+/** "batch": an ERC-5792 wallet. "fallback": no wallet_sendCalls, so one transaction a call. */
+let walletMode: "batch" | "fallback" = "batch";
+/** In the fallback, how the second eth_sendTransaction answers. */
+let secondSend: "ok" | "throws" | "declined" = "ok";
 const provider = {
   request: vi.fn(async ({ method, params }: { method: string; params?: unknown[] }) => {
     requests.push({ method, params });
     if (method === "eth_chainId") return NETWORK.idHex;
-    if (method === "wallet_sendCalls") return { id: "batch-1" };
+    if (method === "wallet_sendCalls") {
+      if (walletMode === "fallback") throw Object.assign(new Error("Method not found"), { code: -32601 });
+      return { id: "batch-1" };
+    }
+    if (method === "eth_sendTransaction") {
+      const n = requests.filter((r) => r.method === "eth_sendTransaction").length;
+      if (n === 2 && secondSend === "throws") throw Object.assign(new Error("relay timed out"), { code: -32603 });
+      if (n === 2 && secondSend === "declined") throw Object.assign(new Error("User rejected"), { code: 4001 });
+      return `0x${String(n).repeat(64)}`;
+    }
     if (method === "wallet_getCallsStatus") return callsStatus;
     throw new Error(`unexpected ${method}`);
   }),
@@ -62,6 +76,7 @@ const client = {
   getTransaction: vi.fn(async () => {
     throw Object.assign(new Error("none"), { name: "TransactionNotFoundError" });
   }),
+  waitForTransactionReceipt: vi.fn(async () => ({ status: "success" })),
 };
 vi.mock("@/lib/onchain/reads", async (orig) => ({ ...(await orig<object>()), getPublicClient: () => client }));
 // Two reads, no waiting: the schedule's length is not what is tested here.
@@ -82,12 +97,15 @@ beforeEach(() => {
   roleHolder = OWNER;
   dryRunReverts = false;
   receipt = { status: "success" };
+  walletMode = "batch";
+  secondSend = "ok";
   vi.clearAllMocks();
   resetExecuteStore();
 });
 afterEach(cleanup);
 
 const sends = () => requests.filter((r) => r.method === "wallet_sendCalls");
+const txSends = () => requests.filter((r) => r.method === "eth_sendTransaction");
 const click = async (name: RegExp) => {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name }));
@@ -97,11 +115,25 @@ const click = async (name: RegExp) => {
 // --- the rules -----------------------------------------------------------------------------------
 
 describe("the checks before a send", () => {
+  it("reads only a role view the contract really has, for every function in the console", () => {
+    for (const c of CONTRACTS) {
+      const views = new Set(ABI_BY_KEY[c.key].filter((x) => x.type === "function" && x.inputs.length === 0).map((x) => (x as { name: string }).name));
+      for (const fn of c.fns) {
+        const view = roleOf(buildIntent(c, fn, LETTERS, {}));
+        if (view) expect(views.has(view), `${c.name}.${fn.fn} reads ${view}()`).toBe(true);
+      }
+    }
+  });
+
   it("knows which role each call needs", () => {
     expect(roleOf(keeperIntent(LETTERS))).toBe("owner");
     const jackpot = CONTRACT_BY_KEY.jackpot;
-    const keeperFn = jackpot.fns.find((f) => f.kind === "keeper");
-    if (keeperFn) expect(roleOf(buildIntent(jackpot, keeperFn, LETTERS, {}))).toBe("keeper");
+    const keeperFn = jackpot.fns.find((f) => f.kind === "keeper")!;
+    expect(roleOf(buildIntent(jackpot, keeperFn, LETTERS, {}))).toBe("keeper");
+    const repeg = CONTRACT_BY_KEY.letters.fns.find((f) => f.fn === "repegPrices")!;
+    expect(roleOf(buildIntent(CONTRACT_BY_KEY.letters, repeg, LETTERS, {}))).toBe("priceKeeper");
+    const flush = CONTRACT_BY_KEY.saleFees.fns.find((f) => f.fn === "flush")!;
+    expect(roleOf(buildIntent(CONTRACT_BY_KEY.saleFees, flush, LETTERS, {}))).toBeNull();
     const accept = CONTRACT_BY_KEY.letters.fns.find((f) => f.fn === "acceptOwnership")!;
     expect(roleOf(buildIntent(CONTRACT_BY_KEY.letters, accept, LETTERS, {}))).toBe("pendingOwner");
     expect(roleOf({ contractKey: "word", contractName: "$WORD", signature: "approve(address,uint256)", fn: "approve", args: [] })).toBeNull();
@@ -210,6 +242,45 @@ describe("Execute in wallet", () => {
     await screen.findByText(/Landed on/);
     expect(sends()).toHaveLength(1);
     expect(screen.getByRole("button", { name: /Send two/ })).toHaveProperty("disabled", false);
+  });
+
+  it("waits for each transaction to land before the next, on a wallet with no batches", async () => {
+    walletMode = "fallback";
+    render(<ExecuteButton intents={[keeperIntent(LETTERS), keeperIntent(WORDS)]} ready />);
+    await click(/Execute in wallet/);
+    await screen.findByText(/Landed on/);
+    expect(txSends()).toHaveLength(2);
+    expect(client.waitForTransactionReceipt).toHaveBeenCalledTimes(1);
+    expect(client.waitForTransactionReceipt).toHaveBeenCalledWith(expect.objectContaining({ hash: `0x${"1".repeat(64)}` }));
+    expect(screen.getAllByRole("link")).toHaveLength(2); // both transactions, on the explorer
+  });
+
+  it("locks when the wallet throws after the first transaction went out", async () => {
+    walletMode = "fallback";
+    secondSend = "throws";
+    render(
+      <>
+        <ExecuteButton intents={[keeperIntent(LETTERS), keeperIntent(WORDS)]} ready label="Send both" />
+        <ExecuteButton intents={[keeperIntent(WORDS, OTHER)]} ready label="Send other" />
+      </>,
+    );
+    await click(/Send both/);
+    await screen.findByText(/part of it may be out/);
+    expect(screen.getByRole("button", { name: /Send both/ })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: /Send other/ })).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("button", { name: /Check again/ })).toBeNull(); // nothing to trace
+    await click(/Send both/);
+    await click(/Send other/);
+    expect(txSends()).toHaveLength(2);
+  });
+
+  it("lets a declined batch go again, and says the first calls may stand", async () => {
+    walletMode = "fallback";
+    secondSend = "declined";
+    render(<ExecuteButton intents={[keeperIntent(LETTERS), keeperIntent(WORDS)]} ready />);
+    await click(/Execute in wallet/);
+    await screen.findByText(/If the wallet had already sent the first calls, they stand/);
+    expect(screen.getByRole("button", { name: /Try again/ })).toHaveProperty("disabled", false);
   });
 
   it("lets a failed send be sent again", async () => {

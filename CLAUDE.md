@@ -1340,11 +1340,16 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   registry's, and refuses when the registry is for another chain. **One send at a time for the
   whole console, and nothing more after a send that may still land** (pending, unseen, nobody could
   say: `verdictOf` "unsure") until the page is reloaded; "Check again" asks the chain and sends
-  nothing. The records live in the module, so a tab switch keeps the lock. A seed sent twice is the
-  failure this guards. `tests/admin-encode.test.ts` holds every registry signature to the
+  nothing. A wallet error once the send began (anything but a decline) locks too: in the
+  one-transaction-a-call fallback the first calls may be out and their hashes are lost. The records
+  live in the module, so a tab switch keeps the lock. A seed sent twice is the failure this guards.
+  A wallet without batches gets each transaction only after the one before it landed
+  (`sendCallsAttributed`'s `waitBetween`, the console's alone), so a seed is estimated after its
+  approve. The role read is only a view the contract has (`roleOf`: a repeg is `priceKeeper()`;
+  SaleFees.flush and Shop.sweep are anyone's), held for every registry function by the test. `tests/admin-encode.test.ts` holds every registry signature to the
   contract's real ABI (a typo now sends a call no contract answers); `tests/admin-execute.test.tsx`
-  the button; `scripts/admin-execute-fork-check.ts` proves the price keeper batch against the
-  deployed contracts on an Anvil fork. The first real send is the owner's.
+  the button; `scripts/admin-execute-fork-check.ts` proves the price keeper batch and approve + seed
+  against the deployed contracts on an Anvil fork with 2-second blocks. The first real send is the owner's.
   **Live tabs.** Pulse and Treasury read the live game first (`/api/admin/live`: the FeeRouter's pots,
   the treasury, letters minted, words claimed, holders; public chain data, open and edge-cached) and
   label the sim below as "Projection"; Broadcast's templates quote the same live numbers and this

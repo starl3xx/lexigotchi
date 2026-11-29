@@ -16,7 +16,7 @@ import { orThrowAfter } from "@/lib/onchain/traceSend";
 import { CONTRACT_BY_KEY, PRICED_CONTRACTS } from "@/lib/admin/contracts";
 import type { ContractKey } from "@/lib/admin/deployments";
 import { isAddress } from "@/lib/admin/format";
-import { buildIntent, validateIntent } from "@/lib/admin/tx";
+import { buildIntent, validateIntent, type TxIntent } from "@/lib/admin/tx";
 import type { SystemPayload } from "@/lib/admin/systemStatus";
 import { ExecuteButton } from "./ExecuteButton";
 import { useDeployments } from "./useDeployments";
@@ -44,6 +44,7 @@ export function PriceKeeperCard() {
   }, [serverKey, edited]);
 
   const [reads, setReads] = useState<Reads>({});
+  const [sentIntents, setSentIntents] = useState<TxIntent[] | null>(null);
   const [reading, setReading] = useState(false);
   const readAll = useCallback(async () => {
     if (!d) return;
@@ -169,14 +170,21 @@ export function PriceKeeperCard() {
 
       <div className="mt-3">
         {target && deployed.length > 0 && todo.length === 0 ? (
-          <p className="text-[11px] text-teal">All {deployed.length} contracts already name this address.</p>
+          <>
+            <p className="text-[11px] text-teal">All {deployed.length} contracts already name this address.</p>
+            {/* The send that did it, with its transactions, stays in view. */}
+            {sentIntents && <ExecuteButton intents={sentIntents} ready />}
+          </>
         ) : (
           <ExecuteButton
             intents={intents}
             ready={ready}
             confirmPhrase="setPriceKeeper"
             label={`Set on ${intents.length} contract${intents.length === 1 ? "" : "s"} in wallet`}
-            onSettled={() => void readAll()}
+            onSettled={() => {
+              setSentIntents(intents);
+              void readAll();
+            }}
           />
         )}
       </div>

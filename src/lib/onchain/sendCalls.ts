@@ -126,8 +126,11 @@ export async function sendCallsAttributed(
    * to allow ask for it: when the policy refuses, Coinbase Wallet fails the whole send instead of
    * paying its own gas (web3-runtime-plan.md). Move here asks (starl3xx: "moves should be free");
    * the rest join as the policy grows to cover them. The swap never does (a third-party router).
+   * `waitBetween`: in the one-transaction-a-call fallback only, awaited after each transaction is
+   * sent and before the next (the operator console waits for an approve's receipt, so the wallet
+   * estimates the seed after it; throwing stops the rest). Unset, the calls go out back to back.
    */
-  opts: { network?: NetworkDef; sponsored?: boolean } = {},
+  opts: { network?: NetworkDef; sponsored?: boolean; waitBetween?: (hash: string) => Promise<void> } = {},
 ): Promise<SendResult> {
   const net = opts.network ?? NETWORK;
   await ensureChain(provider, net);
@@ -156,12 +159,13 @@ export async function sendCallsAttributed(
     // Wallet lacks ERC-5792 — fall back to plain transactions, the builder suffix appended to each
     // call's calldata so attribution still rides along.
     const hashes: string[] = [];
-    for (const c of calls) {
+    for (const [i, c] of calls.entries()) {
       const hash = await provider.request({
         method: "eth_sendTransaction",
         params: [{ from, to: c.to, data: appendBuilderSuffix(c.data), value: c.value }],
       });
       hashes.push(String(hash));
+      if (opts.waitBetween && i < calls.length - 1) await opts.waitBetween(String(hash));
     }
     return { via: "sendTransaction", hashes };
   }
