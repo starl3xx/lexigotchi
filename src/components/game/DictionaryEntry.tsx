@@ -47,6 +47,7 @@ export function DictionaryEntry({
   compact = false,
   usd,
   unit = "$WORD",
+  deferred = false,
 }: {
   word: string;
   d: Dict;
@@ -68,6 +69,8 @@ export function DictionaryEntry({
    * never drawn beside a bare "$WORD" in the test game (Bugbot on #386).
    */
   unit?: string;
+  /** Below-the-fold list entries defer off-screen layout/paint with content-visibility: auto. */
+  deferred?: boolean;
 }) {
   const usdOf = (n: number) => (!compact && usd ? usd(n) : null);
   const status = d.statusOf(w);
@@ -87,6 +90,7 @@ export function DictionaryEntry({
   const unclaimed = status === "open" || waiting;
   return (
     <button
+      type="button"
       onClick={() => onOpen(w, status)}
       // A word that isn't unlocked yet is a faint dashed outline, not a cel: it answers the pointer
       // with a tint, never `press`, whose block shadow stood out under it as a solid black slab
@@ -97,7 +101,7 @@ export function DictionaryEntry({
           : waiting
             ? "border-2 border-dashed border-ink/25 transition-colors duration-150 hover:border-ink/40 hover:bg-ink/[0.06] active:bg-ink/10"
             : "press cel-sm bg-card"
-      }`}
+      } ${deferred ? "cv-entry" : ""}`}
     >
       {/* the word in flat tiles, still: as it would be claimed (a dashed slot for a letter
           the player lacks), in its owner's case when it's the player's or for sale, and

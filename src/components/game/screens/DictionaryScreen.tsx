@@ -120,7 +120,7 @@ export function DictionaryScreen() {
     status === "mine" ? g.openSheet({ kind: "word", word }) : g.openSheet({ kind: "lookup", word });
 
   const chip = (value: DictFilter, label: ReactNode, count?: number, off = false) => (
-    <button key={value} onClick={() => setFilter(value)} disabled={off} className="group round-btn rounded-full disabled:opacity-40">
+    <button key={value} type="button" aria-pressed={activeFilter === value} onClick={() => setFilter(value)} disabled={off} className="group round-btn rounded-full disabled:opacity-40">
       <Pill className={activeFilter === value ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
         {label}
         {count !== undefined && <span className={activeFilter === value ? "text-paper/70" : "text-ink/70"}>·{count.toLocaleString("en-US")}</span>}
@@ -141,10 +141,14 @@ export function DictionaryScreen() {
       <SetsSection dict={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} />
 
       <input
+        type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="search the dictionary…"
-        className="w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2.5 font-display text-sm font-medium placeholder:font-body placeholder:font-normal placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-candy"
+        aria-label="Search the dictionary"
+        autoComplete="off"
+        spellCheck={false}
+        className="w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2.5 font-display text-sm font-medium placeholder:font-body placeholder:font-normal placeholder:text-ink/40"
       />
 
       {counting && (
@@ -159,7 +163,7 @@ export function DictionaryScreen() {
         />
       )}
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter words">
         {chip("all", "All")}
         {counting && chip("can", "Can spell", list.counts.can)}
         {counting && chip("one", "One away", list.counts.one)}
@@ -177,9 +181,9 @@ export function DictionaryScreen() {
         {chip("claimed", "Claimed", undefined, !d.ownersKnown)}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rarity">
         {TIERS.map((t) => (
-          <button key={t} onClick={() => setTier(t)} className="group round-btn rounded-full">
+          <button key={t} type="button" aria-pressed={tier === t} onClick={() => setTier(t)} className="group round-btn rounded-full">
             <Pill className={tier === t ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
               {t !== "All" && <TierMark tier={t} size={12} />}
               {t}
@@ -195,10 +199,10 @@ export function DictionaryScreen() {
       <UsdNote />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-        {list.words.slice(0, shown).map((w) => (
+        {list.words.slice(0, shown).map((w, idx) => (
           // one entry, shared with the Sets section above (../DictionaryEntry)
           // (a word of a REVEALED set is counted here as in its set's box: `ahead`)
-          <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} usd={usdApprox} unit={wordUnit(g.state)} />
+          <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} usd={usdApprox} unit={wordUnit(g.state)} deferred={idx >= 12} />
         ))}
       </div>
       {list.words.length > shown && (

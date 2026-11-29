@@ -16,6 +16,8 @@
 @font-face { font-family: "Source Serif 4"; src: url("/fonts/sourceserif4-italic.woff2") format("woff2"); font-weight: 200 900; font-style: italic; font-display: swap; }
 
 :root {
+  color-scheme: light;
+  accent-color: theme(colors.candy.deep);
   /* Motion. Strong ease-out for things responding to the player; a gentle overshoot only for the
      playful bits (a tile hopping, an icon wiggling). Nothing here runs longer than ~300 ms. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -80,6 +82,23 @@ strong {
   font-weight: 700;
 }
 
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+}
+
+::selection {
+  background-color: theme(colors.gold.DEFAULT / 45%);
+  color: theme(colors.ink);
+}
+
 body {
   background-color: theme(colors.paper.DEFAULT);
   color: theme(colors.ink);
@@ -89,21 +108,21 @@ body {
 }
 
 /* Halftone/cel feel for cards */
-/* A thin ink scrollbar on a transparent track, for scroll areas inside the game's bordered boxes
-   (the Sheet body). Standard properties for Chromium 121+ and Firefox; ::-webkit-scrollbar for
-   Safari, which Chromium ignores once scrollbar-color is set. */
+/* Accessible ink scrollbar on a transparent track, for scroll areas inside the game's bordered
+   boxes (the Sheet body). Standard properties use scrollbar-width: auto (never thin, whose thumb
+   target can be too small to grab) and >= 3:1 thumb contrast against paper. */
 .ink-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgb(27 23 20 / 0.3) transparent;
+  scrollbar-width: auto;
+  scrollbar-color: rgb(27 23 20 / 0.55) transparent;
 }
 .ink-scroll::-webkit-scrollbar {
-  width: 10px;
+  width: 12px;
 }
 .ink-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 .ink-scroll::-webkit-scrollbar-thumb {
-  background: rgb(27 23 20 / 0.3);
+  background: rgb(27 23 20 / 0.55);
   border-radius: 9999px;
   border: 3px solid transparent;
   background-clip: padding-box;
@@ -124,8 +143,8 @@ body {
   display: none;
 }
 /* The row of the player's words under it. On a phone it is one line that a finger slides, with no
-   scrollbar; from md it wraps to a few lines and scrolls down, with the thin ink scrollbar, so a
-   mouse can see there is more. */
+   scrollbar; from md it wraps to a few lines and scrolls down, with an accessible ink scrollbar,
+   so a mouse can see there is more. */
 .shop-words {
   scrollbar-width: none;
 }
@@ -134,19 +153,30 @@ body {
 }
 @media (min-width: 768px) {
   .shop-words {
-    scrollbar-width: thin;
-    scrollbar-color: rgb(27 23 20 / 0.3) transparent;
+    scrollbar-width: auto;
+    scrollbar-color: rgb(27 23 20 / 0.55) transparent;
   }
   .shop-words::-webkit-scrollbar {
     display: block;
-    width: 10px;
+    width: 12px;
   }
   .shop-words::-webkit-scrollbar-thumb {
-    background: rgb(27 23 20 / 0.3);
+    background: rgb(27 23 20 / 0.55);
     border-radius: 9999px;
     border: 3px solid transparent;
     background-clip: padding-box;
   }
+}
+
+/* Below-the-fold grid cards only (never above the fold): defer off-screen layout/paint while
+   reserving an estimated block size so scrollbar length never jumps as cards scroll in. */
+.cv-entry {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 116px;
+}
+.cv-bag-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 190px;
 }
 
 /* A 44 × 44 px tap area centered on a smaller round control, so the 28–32 px header circles keep
@@ -373,55 +403,212 @@ body {
    Exits are quicker and smaller than entrances. Under prefers-reduced-motion only opacity moves.
    --------------------------------------------------------------------------------------------- */
 
-/* Sheets: a phone sheet slides up from the bottom edge; a desktop dialog settles in from just
-   below. Closing is faster (SHEET_EXIT_MS in primitives.tsx keeps it mounted for this long). */
-.sheet-backdrop {
-  transition: opacity 260ms var(--ease-out);
+/* Modal scroll containment: stop scroll chaining from inside a modal <dialog> or over its
+   ::backdrop to the page underneath without locking html/body overflow. */
+dialog:modal {
+  overscroll-behavior: contain;
 }
-.sheet-panel {
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Sheets: native modal <dialog> in the top layer. Below md a bottom sheet that slides up from the
+   bottom edge; from md a centered dialog that settles in. Never set display unconditionally on
+   dialog — scope it to dialog[open] so the closed state stays hidden. */
+dialog.sheet-dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  width: 100%;
+  max-width: 100%;
+  max-height: 88dvh;
+  margin: auto 0 0 0;
   transition:
     transform 340ms var(--ease-drawer),
-    opacity 220ms var(--ease-out);
+    opacity 220ms var(--ease-out),
+    display 220ms,
+    overlay 220ms;
+  transition-behavior: allow-discrete;
 }
-[data-sheet="enter"] .sheet-backdrop,
-[data-sheet="closing"] .sheet-backdrop {
-  opacity: 0;
+dialog.sheet-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: none;
 }
-[data-sheet="enter"] .sheet-panel {
-  transform: translateY(100%);
+dialog.sheet-dialog::backdrop {
+  background-color: rgb(27 23 20 / 0);
+  transition:
+    background-color 260ms var(--ease-out),
+    display 260ms,
+    overlay 260ms;
+  transition-behavior: allow-discrete;
 }
-[data-sheet="closing"] {
+dialog.sheet-dialog[open]::backdrop {
+  background-color: rgb(27 23 20 / 0.5);
+}
+@starting-style {
+  dialog.sheet-dialog[open] {
+    transform: translateY(100%);
+  }
+  dialog.sheet-dialog[open]::backdrop {
+    background-color: rgb(27 23 20 / 0);
+  }
+}
+dialog.sheet-dialog[data-closing] {
   pointer-events: none;
-}
-[data-sheet="closing"] .sheet-panel {
   transform: translateY(100%);
   transition-duration: 220ms;
 }
-[data-sheet="closing"] .sheet-backdrop {
+dialog.sheet-dialog[data-closing]::backdrop {
+  background-color: rgb(27 23 20 / 0);
   transition-duration: 200ms;
 }
 @media (min-width: 768px) {
-  [data-sheet="enter"] .sheet-panel {
-    transform: translateY(10px) scale(0.97);
-    opacity: 0;
+  dialog.sheet-dialog {
+    margin: auto;
+    width: calc(100% - 3rem);
+    max-width: 560px;
+    max-height: 85dvh;
   }
-  [data-sheet="closing"] .sheet-panel {
-    transform: scale(0.98);
+  dialog.sheet-dialog[data-wide="true"] {
+    max-width: 720px;
+  }
+  @starting-style {
+    dialog.sheet-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+  dialog.sheet-dialog[data-closing] {
     opacity: 0;
+    transform: scale(0.98);
     transition-duration: 160ms;
   }
 }
+@media (min-width: 1024px) {
+  dialog.sheet-dialog[data-wide="true"] {
+    max-width: 1000px;
+  }
+}
 
-/* Toasts drop in from the top, where they live, and leave upward with a little blur. */
+/* First-run onboarding modal <dialog>: full viewport on phones, centered card on md+. */
+dialog.onboarding-dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  width: 100%;
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: 0;
+}
+dialog.onboarding-dialog[open] {
+  display: flex;
+}
+dialog.onboarding-dialog::backdrop {
+  background-color: rgb(27 23 20 / 0.6);
+}
+@media (min-width: 768px) {
+  dialog.onboarding-dialog {
+    margin: auto;
+    width: calc(100% - 3rem);
+    max-width: 520px;
+    height: min(780px, 90dvh);
+    max-height: 90dvh;
+  }
+}
+
+/* Desktop mailbox panel: non-modal top-layer <dialog popover="auto"> anchored below the top bar. */
+dialog.inbox-popover {
+  margin: 0;
+  padding: 0;
+  inset: auto 1rem auto auto;
+  color: inherit;
+  overflow: visible;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    display 180ms,
+    overlay 180ms;
+  transition-behavior: allow-discrete;
+}
+dialog.inbox-popover:popover-open {
+  display: block;
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog.inbox-popover:popover-open {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@media (min-width: 768px) {
+  dialog.inbox-popover {
+    right: 2rem;
+  }
+}
+@supports not selector(:popover-open) {
+  dialog.inbox-popover[open] {
+    position: fixed;
+    z-index: 30;
+    display: block;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Top-layer toast host (popover="manual"): sits above modal <dialog> sheets without z-index wars. */
+.toast-host {
+  margin: 0;
+  padding: 0 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  inset: 0.5rem 0 auto 0;
+  width: 100%;
+  pointer-events: none;
+}
+.toast-host:popover-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+@supports not selector(:popover-open) {
+  .toast-host {
+    position: fixed;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+/* Toasts drop in from the top (@starting-style), where they live, and leave upward with a little blur. */
 .toast {
+  opacity: 1;
+  transform: none;
   transition:
     transform 280ms var(--ease-out),
     opacity 220ms var(--ease-out),
     filter 180ms ease;
 }
-[data-toast="enter"] {
-  opacity: 0;
-  transform: translateY(-14px) scale(0.96);
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
 }
 [data-toast="exit"] {
   opacity: 0;
@@ -464,10 +651,19 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-sheet] .sheet-panel,
+  dialog.sheet-dialog,
+  dialog.inbox-popover,
   [data-toast] {
     transform: none !important;
     filter: none !important;
+  }
+  dialog.sheet-dialog[data-closing] {
+    opacity: 0;
+  }
+  @starting-style {
+    dialog.sheet-dialog[open] {
+      opacity: 0;
+    }
   }
   @keyframes view-in {
     from {

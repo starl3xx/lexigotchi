@@ -131,7 +131,7 @@ export function WordsBoard() {
         <button type="button" aria-pressed={tier === "all"} onClick={() => setTier("all")} className={chip(tier === "all")}>
           All <span className={count(tier === "all")}>·{listings.length}</span>
         </button>
-        {[...TIERS].reverse().filter((t) => tierCounts.has(t.name)).map((t) => (
+        {TIERS.toReversed().filter((t) => tierCounts.has(t.name)).map((t) => (
           <button key={t.name} type="button" aria-pressed={tier === t.name} onClick={() => { setTier(tier === t.name ? "all" : t.name); setLimit(PAGE); }} className={chip(tier === t.name)}>
             <TierMark tier={t.name} size={12} />
             {t.name} <span className={count(tier === t.name)}>·{tierCounts.get(t.name)}</span>

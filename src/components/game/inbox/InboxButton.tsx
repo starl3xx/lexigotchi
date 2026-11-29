@@ -12,12 +12,17 @@ import { forwardRef, useEffect, useRef, useState } from "react";
 import { MailboxGlyph } from "./MailboxGlyph";
 import { countLabel } from "./inbox";
 
-export const InboxButton = forwardRef<HTMLButtonElement, { count: number | null; open: boolean; onClick: () => void }>(function InboxButton({ count, open, onClick }, ref) {
+export const InboxButton = forwardRef<
+  HTMLButtonElement,
+  { count: number | null; open: boolean; onClick: () => void; onPointerDown?: () => void }
+>(function InboxButton({ count, open, onClick, onPointerDown }, ref) {
   const arriving = useArrival(count);
   const n = count ?? 0;
   return (
     <button
       ref={ref}
+      type="button"
+      onPointerDown={onPointerDown}
       onClick={onClick}
       title="Your mail"
       aria-label={n > 0 ? `Your mail: ${n} new` : "Your mail"}
