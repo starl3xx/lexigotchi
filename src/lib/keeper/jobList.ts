@@ -9,7 +9,10 @@
 export type KeeperJob = "resolve" | "fees" | "yield" | "bounty" | "payout" | "achievements" | "repeg" | "notify";
 
 /**
- * The scheduled run's jobs, from KEEPER_JOBS. Default "resolve,fees,yield,bounty,payout,repeg,notify".
+ * The scheduled run's jobs, from KEEPER_JOBS. Default "resolve,fees,yield,bounty,payout,notify".
+ * `repeg` is not among them: the price keeper runs every five minutes on its own cron
+ * (`/api/cron/repeg`, decisions.md #78), and two runners would race its one key; it stays a job
+ * so the CLI can run it by hand.
  * `fees` routes the day's word-sale fees into the Rewards Pool (SaleFees.flush, decisions.md #18)
  * just before `yield` opens the day's epoch from that pool, then does the Shop's upkeep (decisions.md
  * #22: sweep its waiting USDC into the pool, catch the wardrobe up, clear picks off words that left
@@ -18,7 +21,7 @@ export type KeeperJob = "resolve" | "fees" | "yield" | "bounty" | "payout" | "ac
  * two just opened (decisions.md #16), so it runs right after them. Achievements need the network's
  * EAS schema, so they stay opt-in. A KEEPER_JOBS that lists its jobs must name `payout` too.
  */
-export const DEFAULT_JOBS: KeeperJob[] = ["resolve", "fees", "yield", "bounty", "payout", "repeg", "notify"];
+export const DEFAULT_JOBS: KeeperJob[] = ["resolve", "fees", "yield", "bounty", "payout", "notify"];
 
 export const KNOWN_JOBS: readonly KeeperJob[] = ["resolve", "fees", "yield", "bounty", "payout", "achievements", "repeg", "notify"];
 

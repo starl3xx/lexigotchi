@@ -113,6 +113,8 @@ showed; only the *decisions* changed.
    hardcoded 5-minute cooldown (`RepegKeeper`); the "~±25%/day" of the original ruling is keeper
    *policy* — the daily cadence is enforced off-chain, not by the contract. Reuses LHAW's
    off-chain $WORD price fetch (same token) but not its one-value-to-one-setter model.
+   **Since #78 it runs every five minutes, moves past 1%, and caps a day at 25% from the price 24
+   hours before.**
 8. **$WORD-only at launch** (`SWAP_ROUTER` blank); ETH-only players use the Buy-$WORD redirect. No
    swap-adapter build.
 9. **Mini-app AND general web wallet** play (two connector paths); the free daily stays FID-gated
@@ -4743,6 +4745,43 @@ setter. All small, riding existing suite patterns.
       wallet, so grouped by profile first), taken when he sends, once per profile. Still his: which
       face to send first, and whether a "Gifts from the game" reminder kind is on by default.
 
+78. **The prices follow $WORD every five minutes: as close to real time as the contracts allow.**
+    (starl3xx, 2026-11-28: "lexigotchi WORD → USD price should be as close to real-time as we can
+    get because the entire economy is based on USD price".) What was found: the price keeper ran
+    only in the daily keeper pass, moved a price only past 5% drift, read GeckoTerminal alone, and
+    had never run at all (no `PRICE_KEEPER_PRIVATE_KEY` in production; `lastRepegAt` 0 on every
+    Sepolia contract), so a $1 pack cost $1.086 that day. Let's Have A Word's 15-minute oracle
+    pushes a market cap for its free-guess tier, not prices, so there was nothing to reuse.
+    - **Every five minutes** (`/api/cron/repeg`), the floor the contracts set (`REPEG_COOLDOWN`).
+      Faster would need new contracts; so would a purchase that names a maximum price (a player
+      pays what the contract holds when the transaction lands).
+    - **A 1% drift threshold** (was 5%), the contract's 20% per move, and **a rolling 25% a day**
+      from the price 24 hours before (the oldest `Repegged` of the day). At one move every five
+      minutes, 20% a move alone would let a pushed or broken price compound about 9× in an hour, and
+      the pool is thin ($WORD side about $13.6K): tighter tracking is also easier to push, which the
+      day cap bounds.
+    - **The price is read onchain and checked.** The WORD/WETH Uniswap v4 pool's own price times
+      Chainlink's ETH/USD on Base mainnet (`lib/oracle/onchainWordPrice`). GeckoTerminal's price is
+      the last trade's ratio times the ETH price it saw then ($WORD trades a few times a day: that
+      day it had ETH at $1,645.71 while Chainlink read $1,638.87), so it lags every ETH move between
+      trades. It stays as the cross-check (within 5%) and the pool's depth; with only one source, or
+      when they disagree, nothing moves.
+    - **One runner, its own key.** `repeg` left the daily keeper's defaults (two runners would race
+      one nonce), and the key is never the owner's or the keeper's. It skips a contract inside its
+      cooldown and simulates before sending. The game re-reads the prices every minute, and the
+      dollar figures' live price every minute (was five).
+    - **Owner steps** (`docs/next-redeploy.md`): a new hot key, funded, in Vercel (Production only),
+      and its address as `PRICE_KEEPER` at the 2026-12-01 deploy.
+    - **Proved on an Anvil fork** (`scripts/repeg-fork-check.ts`): it moves, a second run inside five
+      minutes sends nothing, and a 30% fall in $WORD closes 20% a run and stops at the day's 25%.
+
+    **Two fixes after review (Bugbot on #368):** a move lands some seconds after its run starts, so
+    the next run began just before that contract's cooldown ended and every contract moved only
+    every other run (ten minutes, not five). A cooldown that ends within 40 s is now waited for in
+    the same run (`COOLDOWN_WAIT_S`; the route may take 120 s); the wait drifts a few seconds a run
+    and, past 40 s, skips one run and starts again on time. And GeckoTerminal's reader keeps its
+    last good answer, however old, when a refresh fails: it now counts as the cross-check only
+    when under two minutes old, else DexScreener is asked.
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
