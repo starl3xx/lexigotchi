@@ -169,6 +169,13 @@
       "when": 1795814916169,
       "tag": "0023_collab_sets",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795917086889,
+      "tag": "0024_game_notes",
+      "breakpoints": true
     }
   ]
 }

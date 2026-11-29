@@ -84,21 +84,35 @@ function seenKeys(t: Todo): [string, number][] {
   return [[t.key, t.n]];
 }
 
+/** A note's key in the seen record: a note is new until the mailbox is opened with it in it. */
+export const noteKey = (id: number): string => `note:${id}`;
+
+/** What the notes add to the seen record (an id is all a note needs: it never changes). */
+const noteKeys = (notes: readonly { id: number }[]): [string, number][] => notes.map((n) => [noteKey(n.id), 1]);
+
 /** How many new things a to-do holds, against what was seen. */
 export function newIn(t: Todo, seen: Seen): number {
   return seenKeys(t).reduce((sum, [k, n]) => sum + Math.max(0, n - (seen[k] ?? 0)), 0);
 }
 
-/** The number on the button: what is new. Null (no number, never 0) while it isn't known. */
-export function newCount(todos: readonly Todo[] | null, seen: Seen | null): number | null {
-  if (!todos || !seen) return null;
-  return todos.reduce((sum, t) => sum + newIn(t, seen), 0);
+/**
+ * The notes as the count reads them: the list, or "failed" (the read failed: the count goes on
+ * without them, and the mailbox says so), or null while the first read is still on its way.
+ */
+export type NotesState = readonly { id: number }[] | "failed" | null;
+
+/** The number on the button: what is new. Null (no number, never 0) while anything it reads isn't known. */
+export function newCount(todos: readonly Todo[] | null, seen: Seen | null, notes: NotesState = []): number | null {
+  if (!todos || !seen || notes === null) return null;
+  const fromNotes = notes === "failed" ? 0 : notes.filter((n) => !seen[noteKey(n.id)]).length;
+  return todos.reduce((sum, t) => sum + newIn(t, seen), 0) + fromNotes;
 }
 
 /** What the player has now seen: everything in the list, and nothing older (the record stays small). */
-export function seenNow(todos: readonly Todo[]): Seen {
+export function seenNow(todos: readonly Todo[], notes: readonly { id: number }[] = []): Seen {
   const out: Seen = {};
   for (const t of todos) for (const [k, n] of seenKeys(t)) out[k] = n;
+  for (const [k, n] of noteKeys(notes)) out[k] = n;
   return out;
 }
 
@@ -117,13 +131,15 @@ export function heldBy(input: Pick<TodoInput, "mail" | "shares" | "daily">): (ke
  * whenever the list is known, not only when the mailbox opens. A count that fell keeps the lower
  * number, so the pieces that come after are new. The same object when nothing changed.
  */
-export function pruneSeen(seen: Seen, todos: readonly Todo[], held: (key: string) => boolean = () => false): Seen {
-  const now = seenNow(todos);
+export function pruneSeen(seen: Seen, todos: readonly Todo[], held: (key: string) => boolean = () => false, notes: readonly { id: number }[] | "failed" | null = null): Seen {
+  const now = seenNow(todos, Array.isArray(notes) ? notes : []);
   const out: Seen = {};
   let changed = false;
   for (const [k, n] of Object.entries(seen)) {
-    if (held(k)) {
-      out[k] = n; // its source isn't known yet: it may well still be there
+    // a source not known yet (heldBy), or notes that couldn't be read or aren't yet: left as they
+    // were, since they may well still be there
+    if (held(k) || (k.startsWith("note:") && !Array.isArray(notes))) {
+      out[k] = n;
       continue;
     }
     const keep = Math.min(n, now[k] ?? 0);
@@ -187,4 +203,16 @@ export function todoText(t: Todo): { title: string; sub: string } {
     case "collect":
       return t.n === 1 ? { title: "A share of your earnings is waiting", sub: "The game pays it each morning, or collect it now." } : { title: `${t.n} shares of your earnings are waiting`, sub: "The game pays them each morning, or collect them now." };
   }
+}
+
+/** When a note came, as the mailbox says it: "just now", "5 minutes ago", "3 hours ago", "Yesterday", "4 days ago". */
+export function ago(atIso: string, nowMs: number): string {
+  const ms = nowMs - Date.parse(atIso);
+  if (!Number.isFinite(ms) || ms < 60_000) return "just now";
+  const min = Math.floor(ms / 60_000);
+  if (min < 60) return min === 1 ? "1 minute ago" : `${min} minutes ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return h === 1 ? "1 hour ago" : `${h} hours ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "Yesterday" : `${d} days ago`;
 }
