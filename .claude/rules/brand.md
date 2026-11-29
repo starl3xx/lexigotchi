@@ -44,7 +44,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   light ground and one for a dark ground, and what is clear is CUT OUT with a mask, never painted
   in a ground's colour. Where a mark must be square, use A. `tests/lockup.test.tsx` holds it.
   **It is also everywhere the name was set in type** (part 2; `tests/lockup-everywhere.test.ts`): the
-  share video's corner (four still pictures, `lockup({ pose })`, picked by `score.ts` `markEyes`),
+  share video's corner (four still pictures, `lockup({ pose })`, picked by `score.ts` `markEyes`; on the video's dark background, the dark-ground drawing: decisions.md #83),
   a SAVED picture's corner (`cornerMark`; a link card still carries no name), the game's link
   picture (`/embed-image`: the lockup alone, since under the LEXI letters the L tile showed twice),
   the emails' header (a picture, see the email notes), the docs' logo (`docs-site/logo`, still

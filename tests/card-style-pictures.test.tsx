@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { rackPaths } from "@/lib/cardArt/rack";
 import { TABLE, tableDoc, tableImage } from "@/lib/cardArt/table";
-import { SHADOW_INK, SHADOW_ROWS, SHADOW_WEIGHT } from "@/components/cards/loop/loopRenderer";
+import { SHADOWS, SHADOW_DARK, SHADOW_INK, SHADOW_ROWS, SHADOW_WEIGHT } from "@/components/cards/loop/loopRenderer";
 import { CARD_LOOK } from "@/lib/showcase";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -102,13 +102,24 @@ describe("the shadow under the video's card", () => {
   it("is faint: a few light lines, never a dark band", () => {
     const src = read("src/components/cards/loop/loopRenderer.ts");
     const frag = src.slice(src.indexOf("const SHADOW_FRAG"), src.indexOf("`;", src.indexOf("const SHADOW_FRAG")));
-    // the shader draws with the two numbers, and with nothing beside them that would darken it again
+    // the shader draws with the weight and the ink's strength, and with nothing beside them that would darken it again
     expect(frag).toContain("float w = tone * ${SHADOW_WEIGHT};");
-    expect(frag).toContain("line * ${SHADOW_INK} * smoothstep(");
+    expect(frag).toContain("line * uInkA * smoothstep(");
+    // the ink's strength on paper (the light background, and the video with none) is SHADOW_INK
+    expect(src).toContain("uInkA: { value: ground?.shadow.ink ?? SHADOW_INK }");
+    expect(SHADOWS.light.ink).toBe(SHADOW_INK);
     expect(SHADOW_INK).toBeGreaterThan(0);
     expect(SHADOW_INK).toBeLessThanOrEqual(0.2);
     expect(SHADOW_WEIGHT).toBeGreaterThan(0);
     expect(SHADOW_WEIGHT).toBeLessThanOrEqual(0.5);
+  });
+
+  // decisions.md #83: on pewter the game's ink at SHADOW_INK all but vanishes. A deeper, stronger
+  // ink there reads about as faint as SHADOW_INK does on paper; it must never become the dark band.
+  it("on the dark background is a deeper ink, stronger, and still never a dark band", () => {
+    expect(SHADOWS.dark).toBe(SHADOW_DARK);
+    expect(SHADOW_DARK.ink).toBeGreaterThan(SHADOW_INK);
+    expect(SHADOW_DARK.ink).toBeLessThanOrEqual(0.45);
   });
 });
 

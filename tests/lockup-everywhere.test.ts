@@ -59,11 +59,12 @@ describe("the share video's corner", () => {
 
   it("draws the lockup's own pictures, and sets the name in type only if they fail: a video is always made", () => {
     const src = read("src/components/cards/loop/makeLoop.ts");
-    expect(src).toContain("lockupDoc({ pose })");
+    // in its dark-ground drawing on the dark background (decisions.md #83): the eyes never invert
+    expect(src).toContain('lockupDoc({ pose, tone: ground === "dark" ? "dark" : "paper" })');
     expect(src).toMatch(/drawImage\(mark\.eyes\[markEyes\(t\)\]/);
     expect(src).toMatch(/catch \(err\) \{\s*if \(err instanceof LoopCancelled\) throw err;\s*return null;/);
     expect(src).toMatch(/if \(mark\) \{[\s\S]*?return;\s*\}\s*g\.save\(\);[\s\S]*?fillText\("LEXIGOTCHI"/);
-    expect(src).toContain("drawMark(g, mark, i / VIDEO_FPS)");
+    expect(src).toContain("drawMark(g, mark, i / VIDEO_FPS, ground)");
   });
 });
 

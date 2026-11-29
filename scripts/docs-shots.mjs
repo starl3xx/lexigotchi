@@ -85,6 +85,9 @@ if (want("share")) {
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.waitForTimeout(1200);
+  // the whole share panel in view, down to the video's background and its button (decisions.md #83)
+  await page.getByRole("button", { name: /Make a video of the card/ }).evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await page.waitForTimeout(400);
   await shot("share");
   console.log("wrote docs-site/images/screen-share.jpg");
   await page.keyboard.press("Escape");
