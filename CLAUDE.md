@@ -191,7 +191,11 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   frame is sandboxed: a page there has no origin, no storage, and no cookies.** So nothing a live
   page runs may touch `localStorage`, `sessionStorage`, or a cookie, or import the game's state
   (`tests/live-card.test.tsx` scans for both), and the fonts answer `Origin: null` with leave for
-  `null` alone (next.config.mjs `headers`; never `*`). **Prove a change to a live page in a real
+  `null` (next.config.mjs `headers`: the rule a host with no default needs, `next start` among
+  them). **That rule closes nothing: Vercel sends every static file, the fonts too, with
+  `Access-Control-Allow-Origin: *`** (its own default, measured on production), so never write
+  that the fonts are closed to other sites; closing them would be a rule of its own, on the
+  owner's word. **Prove a change to a live page in a real
   sandboxed frame:** `npx tsx scripts/live-card-check.mts <site> <a held word's token id>` loads
   both pages in an `<iframe sandbox="allow-scripts">` on another origin, in Chromium, WebKit, and
   Firefox, at four frame shapes, and checks from INSIDE the frame (the card turns, the back's
@@ -1314,11 +1318,10 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   the strict link read), in one transaction, once per send id. A face the Shop lists is refused. The
   face is the profile's from the send (G-A); opening it in the mailbox is ceremony in the browser
   (an "opened" mark beside the seen record). `scripts/gifts-db-check.ts` proves the SQL. Never send
-  a real one to test: the send reaches every active player at once. **Migrations 0024 and 0025 are
-  owed** (merged 2026-11-28; the owner runs them): until then nothing is kept and a send is refused
-  ("run migrations 0024 and 0025 first"). Once they run, check both tables exist (`migrate` can say
-  "applied" and skip one) and remove this sentence. Notes follow "What to tell me", so payday and
-  the deal alert, OFF by default, are kept only for players who turned them on. **The eyes never invert** (the same
+  a real one to test: the send reaches every active player at once. **Migrations 0024 and 0025 ran
+  in production (the Sepolia build) on 2026-11-28** (both tables checked with a read-only query,
+  and drizzle's own table holds 26 entries, as the journal does). Notes follow "What to tell me",
+  so payday and the deal alert, OFF by default, are kept only for players who turned them on. **The eyes never invert** (the same
   day): on any ground an eye is a light eyeball with a dark pupil, so one ink has a drawing for a
   light ground and one for a dark ground, and what is clear is CUT OUT with a mask, never painted
   in a ground's colour. Where a mark must be square, use A. `tests/lockup.test.tsx` holds it.

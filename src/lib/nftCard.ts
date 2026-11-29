@@ -15,9 +15,11 @@
  * travel with a card"), and a choice changes with no event a marketplace sees. So a marketplace
  * shows the face every word starts on and every account has. The still drew the Stage until this
  * was built, only because a picture's address with no `scene` means the Stage (lib/scenes
- * LINK_DEFAULT_SCENE); the owner pointed at the stock faces for the live card (2026-11-28).
+ * LINK_DEFAULT_SCENE); the owner pointed at the stock faces for the live card, and of the still
+ * moving to Stock (light) with it said "good choice" (2026-11-28).
  *
- * A live page shows nothing the pictures never show: no hunger, no earnings, nothing of a draft set.
+ * A live page shows nothing the pictures never show: no hunger, nothing its holder has earned,
+ * no "staked", nothing of a draft set.
  *
  * Pure.
  */
