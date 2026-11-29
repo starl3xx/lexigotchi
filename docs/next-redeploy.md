@@ -193,7 +193,10 @@ The other tables that name the old contracts go quiet by themselves (checked 202
 Market's boards drop orders signed for other contracts (`ours` in `/api/swap/words`, `foreign` in
 `lib/market/letterBoard.ts`), earnings count a stored share only while the current contract has
 its epoch open with the same root (`lib/rewards/load.ts`), and the Shop's tables are keyed by the
-Shop's address. The sales history was the exception, and decision 2 closes it.
+Shop's address. The sales history was the exception, and decision 2 closes it. The mailbox's notes
+(`game_notes`, decisions.md #77, part 3) are kept by the network and the Words contract
+(`lib/db/gameNotes` `currentBuild`), so the old build's sales, paydays, and wins stop showing the
+moment the registry names the new Words: nothing to delete (they are history, never state).
 
 ## 5. After
 

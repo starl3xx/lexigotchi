@@ -38,7 +38,8 @@ export type RateKind =
   | "telegram-report"
   | "proof"
   | "set-voucher"
-  | "set-voucher-ip";
+  | "set-voucher-ip"
+  | "inbox-read";
 
 // Limits are generous: the splash retries verify-cast a few times per share, and players re-tap.
 // `verify-cast` is the Neynar-bound one, so it gets a wider window; the rest just deter abuse.
@@ -112,6 +113,9 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
     case "usdc-faucet-ip":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "10 m"), prefix: "rl:usdc-faucet:ip" });
     // Wardrobe reads, keyed by IP: one per Shop open, and each may read the chain's new events.
+    // The mailbox's notes (decisions.md #77, part 3), by IP: the game asks every few minutes.
+    case "inbox-read":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, "1 m"), prefix: "rl:inbox:read" });
     case "wardrobe-read":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, "1 m"), prefix: "rl:wardrobe:read" });
     // Purchase records, keyed by IP: a buyer's app asks a few times while the transaction lands.

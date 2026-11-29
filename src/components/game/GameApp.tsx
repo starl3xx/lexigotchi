@@ -55,6 +55,10 @@ import { SceneSheet } from "./sheets/SceneSheet";
 import { ShopScreen } from "./screens/ShopScreen";
 import { shopEnabled } from "@/lib/shop/config";
 import { EarningsSheet } from "./sheets/EarningsSheet";
+import { InboxSheet } from "./sheets/InboxSheet";
+import { InboxButton } from "./inbox/InboxButton";
+import { InboxPanel, useMdUp } from "./inbox/InboxPanel";
+import { useInbox } from "./inbox/useInbox";
 import { LookupSheet } from "./sheets/LookupSheet";
 import { ShopItemSheet } from "./sheets/ShopItemSheet";
 import { useEarningsNote } from "./useEarningsNote";
@@ -375,6 +379,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "boughtLetters") return <BoughtLettersSheet letterId={state.sheet.letterId} count={state.sheet.count} unitPrice={state.sheet.unitPrice} had={state.sheet.had} />;
   if (state.sheet?.kind === "scene") return <SceneSheet word={state.sheet.word} fromWord={state.sheet.fromWord} />;
   if (state.sheet?.kind === "earnings") return <EarningsSheet />;
+  if (state.sheet?.kind === "inbox") return <InboxSheet />;
   if (state.sheet?.kind === "lookup") return <LookupSheet word={state.sheet.word} />;
   if (state.sheet?.kind === "shopItem") return <ShopItemSheet id={state.sheet.id} word={state.sheet.word} />;
   return null;
@@ -406,6 +411,15 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
  */
 function TopBar({ still }: { still: boolean }) {
   const { state, skipDay, openSheet } = useGame();
+  // The mailbox: on a computer a panel drops from the bar; on a phone it is a sheet (decisions.md #77).
+  const inbox = useInbox();
+  const mdUp = useMdUp();
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const inboxBtn = useRef<HTMLButtonElement>(null);
+  const closeInbox = useCallback((returnFocus: boolean) => {
+    setInboxOpen(false);
+    if (returnFocus) inboxBtn.current?.focus();
+  }, []);
   const helpBtn = (
     <button
       onClick={() => openSheet({ kind: "cheatsheet" })}
@@ -465,12 +479,14 @@ function TopBar({ still }: { still: boolean }) {
             <SkipForward weight="fill" size={14} />
           </button>
         )}
+        <InboxButton ref={inboxBtn} count={inbox.count} open={inboxOpen && mdUp} onClick={() => (mdUp ? setInboxOpen((o) => !o) : openSheet({ kind: "inbox" }))} />
         {/* The player's corner, at the far right, where players look for their account. */}
         <div className="flex shrink-0 items-center">
           <PurseButton />
           <ViewerChip />
         </div>
       </div>
+      {inboxOpen && mdUp && <InboxPanel inbox={inbox} button={inboxBtn} onClose={closeInbox} />}
     </header>
   );
 }

@@ -4676,14 +4676,67 @@ setter. All small, riding existing suite patterns.
       Measured: 320, 360, 390, 424, 768, and 1280 px, Chromium and WebKit, the practice and the
       testnet game, with "999.9B", "$WORD (~$1.2K USD)", the longest page title, and a 36 px slot
       for the mailbox button with "9+": nothing off the edge, nothing overlapping.
-    - **The mailbox (chosen, to build next).** M-B: our own drawn mailbox, whose flag stands up
-      while something waits, drawn facing left so the count never covers the flag. B-A: the count
-      in ink with a paper figure (ink is "on"; candy stays for spending). C-A: the count is only
-      what is new (a gift not opened, a note not read, a to-do that came since the mailbox was last
-      opened); no count while it isn't known, never 0; "9+". P-A: a panel that drops from the bar
-      on a computer, the game's sheet on a phone. One mailbox, never two kinds of mail: pack
-      envelopes are in it, with three groups, a gift, to do (worked out live, never stored), and
-      notes (the reminders' own messages, kept). A note is never a "letter", mail never "post".
+    - **The mailbox (chosen).** M-B: our own drawn mailbox, whose flag stands up while something
+      waits, drawn facing left so the count never covers the flag. B-A: the count in ink with a
+      paper figure (ink is "on"; candy stays for spending). C-A: the count is only what is new (a
+      gift not opened, a note not read, a to-do that came since the mailbox was last opened); no
+      count while it isn't known, never 0; "9+". P-A: a panel that drops from the bar on a
+      computer, the game's sheet on a phone. One mailbox, never two kinds of mail: pack envelopes
+      are in it, with three groups, a gift, to do (worked out live, never stored), and notes (the
+      reminders' own messages, kept). A note is never a "letter", mail never "post".
+    - **Part 2, the mailbox with its to-dos (built; `components/game/inbox/`).** The code says
+      "inbox": `mail` and `lib/mailbox` were taken. To do is worked out from the game as it is
+      (`inbox.ts` `todosOf`, pure): mail to open (`pendingReveals`, Open), today's free letter
+      (as Today's letters card decides it, Pull), the words to wake (exactly Wake all's words,
+      asleep first, one row and one button, through `useWake`), an unfinished ascension try
+      (Finish, the ascend sheet), and shares the keeper missed (the Earnings sheet). The count is
+      `newCount`: a thing's key and its count against what this browser saw when the mailbox was
+      last opened, so more mail is new by the pieces that came, and a sleepy word that falls
+      asleep is new again; opening the mailbox (the panel or the sheet) clears it and the list
+      stays. The record is kept in the browser by network and wallet (`seenKey`), and a lost
+      record shows everything new once. It follows the list whenever the list is known, not only
+      when the mailbox opens (`pruneSeen`): mail opened from Today, or a word woken on its card,
+      is forgotten, so when it comes back it is new (the advisor caught it before the merge).
+      Today's free letter is unknown in the chain game until the free-letter count is read, so a
+      player who has had all ten never sees "1 new" for it while the count loads. The same for the
+      waiting packs and the shares, which the chain store reads on their own after the page loads
+      (`mailKnown`, `sharesKnown`): while a source isn't known, its row is left out and the record
+      leaves its key alone (`heldBy`), or every reload would count it new again; once a source has
+      been known for the wallet, its last count stands while it is read again (the linked wallets
+      arrive and its query starts over), so the row never vanishes and comes back new; and the record is
+      tied to the wallet it was read for, so a wallet switch never writes one wallet's record as
+      another's (both Bugbot on #371). A write that changes nothing is never made (`sameSeen`), and
+      every write starts from the tab's newest record: an open mailbox marked what it showed as
+      seen, the write woke it, and it marked it again, so it rewrote its record and re-rendered
+      the game for as long as it stayed open (shipped in #371; found while building gifts;
+      `tests/inbox-open.test.tsx`). My reading: the flag stands up while something NEW
+      waits, so it goes down once the player has looked, as a real mailbox's flag does. When
+      something arrives while the page is open, the flag goes up or waves once (`.ib-arrive`):
+      never on the page's first count, never a loop, nothing under reduced motion. The panel
+      closes on Escape (focus back to the button), a click outside it, another page, or a sheet
+      opening; every row's button closes it first. Today's "Your next steps" stays: it
+      suggests, and the mailbox lists what waits.
+    - **Part 3, notes (built; `lib/inbox/notes.ts`, `lib/db/gameNotes.ts`, table `game_notes`,
+      migration 0024, `/api/inbox/notes`).** News about a player's things, kept so they can read
+      it in the game: the reminders write them as one more channel, for the kinds that are news
+      (`KEPT_KINDS`: a sale, a payday, a bounty share, the deal alert, and a jackpot win to one
+      account; a set's moments to everyone, "all"), and never sleep or today's letter, which the
+      To do says as they are. Written once, by the sender's own id for the event, whatever else
+      is armed (`notifyPlayers` keeps it before it pushes). A note newly kept has reached its
+      player: the deal alert's once-a-week marks are then kept, where a note that didn't count
+      would have had them given back and the same deal kept again the next day under the next
+      day's id (Bugbot on #373). **A note follows "What to tell me"** (my
+      reading of the written rule that a choice covers every channel): a player's own note is
+      kept only while they keep its kind on, and a note to everyone is left out, when read, for
+      a player who turned its kind off. **Kept by build** (the network and the Words contract),
+      so a redeploy's old notes stop showing by themselves (docs/next-redeploy.md). **Reading is
+      unsigned** (any visitor can ask for any wallet's notes), so a note says only what anyone
+      could work out from the chain or what every player is told; rate-limited by IP. The game
+      asks on load, every five minutes, and when the tab comes back; a failed read keeps the last
+      good list, and with none the mailbox says it couldn't read the notes and offers Try again,
+      never "no notes"; the count goes on with the to-dos alone. No table (before the migration
+      runs) is a true empty list: nothing was ever kept. `scripts/notes-db-check.ts` proves the
+      SQL on a throwaway local Postgres. Not yet: gifts and the console (part 4).
     - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening
       is the ceremony, as with a pack's envelope, so a lost browser never loses a face. A-A: "active"
       is a profile that connected in the last 30 days (the wallet sightings, unsigned and per

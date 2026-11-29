@@ -6,6 +6,7 @@
  * The job code below moved here unchanged from scripts/keeper.ts; see that file's header for what
  * each job does and the environment it needs.
  */
+import { noteRowsOf } from "@/lib/inbox/notes";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { createWalletClient, publicActions } from "viem";
 import { rpcTransport } from "@/lib/onchain/transport";
@@ -200,6 +201,8 @@ export function createKeeper(opts: { dry: boolean }) {
       if (!(await loadPrefs()).wants(links.accountOf(winner), "jackpot")) {
         return void console.log(`resolve: winner ${winner.slice(0, 10)} isn't told (turned off, or choices unreadable)`);
       }
+      // Kept in the game's mailbox first (decisions.md #77, part 3), by the day's id: once.
+      await (await import("@/lib/db/gameNotes")).keepNotes(noteRowsOf("jackpot", [{ account: links.accountOf(winner), note: jackpotWon(word, `${(amount / 10n ** 18n).toLocaleString("en-US")} $WORD`) }]));
       // Email first and independently: a player who opted in hears about a win however else we reach them.
       await notifyWinnerEmail(links.accountOf(winner), jackpotWon(word, `${(amount / 10n ** 18n).toLocaleString("en-US")} $WORD`));
       // And by Telegram, as independently: a winner who linked it hears there too.
