@@ -104,7 +104,7 @@ describe("parseCosmeticId", () => {
 
 describe("cosmeticMetadata", () => {
   it("builds limited-edition card face metadata pointing at the house card square preview", () => {
-    const m = cosmeticMetadata(1, { name: "Outer Space", kind: "scene", art: "space" }, { maxSupply: 25 }, SITE);
+    const m = cosmeticMetadata(1, { name: "Outer Space", kind: "scene", art: "space" }, { kind: "shop", maxSupply: 25 }, SITE);
     expect(m.name).toBe("Outer Space");
     expect(m.image).toBe(`${SITE}/s/HEYOO/card?square=1&scene=space`);
     expect(trait(m, "Category")).toBe("Card face");
@@ -114,7 +114,7 @@ describe("cosmeticMetadata", () => {
   });
 
   it("builds open-edition case metadata without a supply cap trait", () => {
-    const m = cosmeticMetadata(2, { name: "Plastic Case", kind: "case", art: null }, { maxSupply: 0 }, SITE);
+    const m = cosmeticMetadata(2, { name: "Plastic Case", kind: "case", art: null }, { kind: "shop", maxSupply: 0 }, SITE);
     expect(m.image).toBe(`${SITE}/icon-512.png`);
     expect(trait(m, "Category")).toBe("Case");
     expect(trait(m, "Edition")).toBe("Open edition");
@@ -138,6 +138,13 @@ describe("GET /api/cosmetic/{id} and /api/collection/cosmetics", () => {
       params: Promise.resolve({ id: hex(99) }),
     });
     expect(missing.status).toBe(404);
+
+    // A DB shop_items row whose id exceeds onchain Shop.itemCount() is 404, never mislabeled Gift edition.
+    state.meta.set(9, { name: "Unlisted Face", kind: "scene", art: "space" });
+    const unlisted = await GET(new Request(`http://localhost/api/cosmetic/${hex(9)}`), {
+      params: Promise.resolve({ id: hex(9) }),
+    });
+    expect(unlisted.status).toBe(404);
 
     state.rpcDown = true;
     const down = await GET(new Request(`http://localhost/api/cosmetic/${hex(1)}`), {
@@ -216,6 +223,13 @@ describe("readWardrobe (live ERC-1155 balanceOfBatch)", () => {
     const ownedMap = new Map(owned.map((o) => [o.itemId, o.count]));
     expect(ownedMap.get(giftId)).toBe(1);
     expect(giftedCosmeticScenes(ownedMap).has("holidays2026")).toBe(true);
+
+    // readGiftCosmeticScenes works even when Shop is null/hidden and throws on RPC outage.
+    const { readGiftCosmeticScenes } = await import("@/lib/shop/onchainWardrobe");
+    state.shop = null;
+    expect((await readGiftCosmeticScenes([w1])).has("holidays2026")).toBe(true);
+    state.rpcDown = true;
+    await expect(readGiftCosmeticScenes([w1])).rejects.toThrow("rpc down");
   });
 });
 

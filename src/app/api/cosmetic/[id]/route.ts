@@ -46,7 +46,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     } catch {
       return no("try_again", 503);
     }
-    return NextResponse.json(cosmeticMetadata(id, gift, null, SITE_URL), {
+    return NextResponse.json(cosmeticMetadata(id, gift, { kind: "gift" }, SITE_URL), {
       headers: { ...OPEN, "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
     });
   }
@@ -60,24 +60,23 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const meta = metaMap.get(id);
   if (!meta) return no("not_a_cosmetic", 404);
 
-  let supply: { maxSupply: number } | null = null;
+  let maxSupply: number;
   try {
     const client = getPublicClient();
     const count = Number(await client.readContract({ address: shop, abi: shopAbi, functionName: "itemCount" }));
-    if (id <= count) {
-      const it = (await client.readContract({
-        address: shop,
-        abi: shopAbi,
-        functionName: "item",
-        args: [BigInt(id)],
-      })) as { maxSupply: number };
-      supply = { maxSupply: Number(it.maxSupply) };
-    }
+    if (id > count) return no("not_a_cosmetic", 404);
+    const it = (await client.readContract({
+      address: shop,
+      abi: shopAbi,
+      functionName: "item",
+      args: [BigInt(id)],
+    })) as { maxSupply: number };
+    maxSupply = Number(it.maxSupply);
   } catch {
     return no("try_again", 503);
   }
 
-  return NextResponse.json(cosmeticMetadata(id, meta, supply, SITE_URL), {
+  return NextResponse.json(cosmeticMetadata(id, meta, { kind: "shop", maxSupply }, SITE_URL), {
     headers: { ...OPEN, "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
   });
 }

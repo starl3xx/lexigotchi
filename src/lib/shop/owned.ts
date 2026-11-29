@@ -13,7 +13,7 @@ import { itemMetadata } from "@/lib/db/shop";
 import { giftedCosmeticScenes } from "@/lib/cosmeticMetadata";
 import type { SceneId } from "@/lib/scenes";
 import { casesBought } from "./cases";
-import { readWardrobe } from "./onchainWardrobe";
+import { readGiftCosmeticScenes, readWardrobe } from "./onchainWardrobe";
 import { boughtScenes } from "./scenes";
 
 export async function boughtScenesOf(wallets: readonly string[]): Promise<Set<SceneId>> {
@@ -38,13 +38,17 @@ export async function facesOf(account: string, wallets: readonly string[]): Prom
     shop && wallets.length > 0 ? itemMetadata(NETWORK.id, shop) : Promise.resolve(new Map()),
     giftedFacesOf([account, ...wallets]),
   ]);
-  const owned = shop && wallets.length > 0 ? await readWardrobe(wallets, meta) : [];
-  const ownedMap = new Map(owned.map((o) => [o.itemId, o.count]));
-  return new Set([
-    ...boughtScenes(ownedMap, (id) => meta.get(id) ?? null),
-    ...giftedCosmeticScenes(ownedMap),
-    ...gifted,
-  ]);
+  if (shop && wallets.length > 0) {
+    const owned = await readWardrobe(wallets, meta);
+    const ownedMap = new Map(owned.map((o) => [o.itemId, o.count]));
+    return new Set([
+      ...boughtScenes(ownedMap, (id) => meta.get(id) ?? null),
+      ...giftedCosmeticScenes(ownedMap),
+      ...gifted,
+    ]);
+  }
+  const giftTokens = await readGiftCosmeticScenes(wallets);
+  return new Set([...giftTokens, ...gifted]);
 }
 
 /** How many cases these wallets' profile has bought (lib/shop/cases). Throws on a database error. */

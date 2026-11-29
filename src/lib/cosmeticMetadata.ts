@@ -70,16 +70,18 @@ export function cosmeticPictureUrl(meta: ItemMeta, site: string): string {
   return `${site}/icon-512.png`;
 }
 
+export type CosmeticEdition = { kind: "gift" } | { kind: "shop"; maxSupply: number };
+
 export function cosmeticMetadata(
   id: number,
   meta: ItemMeta,
-  supply: { maxSupply: number } | null,
+  editionInfo: CosmeticEdition,
   site: string,
 ): CosmeticMetadata {
   const category = meta.kind === "scene" ? "Card face" : meta.kind === "case" ? "Case" : "Accessory";
-  const maxSupply = supply?.maxSupply ?? 0;
+  const maxSupply = editionInfo.kind === "shop" ? editionInfo.maxSupply : 0;
   const edition =
-    supply === null
+    editionInfo.kind === "gift"
       ? "Gift edition"
       : maxSupply > 0
         ? `Limited edition of ${maxSupply.toLocaleString("en-US")}`

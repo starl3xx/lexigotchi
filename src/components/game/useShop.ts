@@ -20,7 +20,6 @@ import { SHOP_BUY_LABEL } from "@/lib/shop/buy";
 import { buyOffer, type BuyOffer } from "@/lib/shop/offer";
 import { availability, edition, shopCards, type Availability, type ItemMeta, type RegistryItem, type ShopCard } from "@/lib/shop/rules";
 import { boughtScenes, sceneOfItem, sceneSale, scenesOnSale } from "@/lib/shop/scenes";
-import { giftedCosmeticScenes } from "@/lib/cosmeticMetadata";
 import { SCENE_IDS, type SceneId } from "@/lib/scenes";
 import { useGame } from "./state";
 import { usePlayerWallets } from "./usePlayerWallets";
@@ -159,8 +158,7 @@ export function shopScenesFrom(a: {
 }): ShopScenes {
   if (!a.chainBacked) return { bought: NO_SCENES, known: true, giftsKnown: true, onSale: NONE_ON_SALE };
   // What was given counts whatever the Shop says (a gift needs no Shop); unknown while it loads or failed.
-  const giftTokens = a.wardrobe ? giftedCosmeticScenes(a.wardrobe) : NO_SCENES;
-  const given = giftTokens.size > 0 ? new Set([...(a.gifted ?? NO_SCENES), ...giftTokens]) : (a.gifted ?? NO_SCENES);
+  const given = a.gifted ?? NO_SCENES;
   const giftsKnown = a.gifted != null;
   const registry = a.registry;
   // No registry, or one that couldn't say what its items are: nothing is known, and nothing is

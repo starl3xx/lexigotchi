@@ -12,7 +12,8 @@ import { cosmeticsAddress, shopAddress } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { itemMetadata, wardrobeOf, type OwnedItem } from "@/lib/db/shop";
-import { GIFT_COSMETICS } from "@/lib/cosmeticMetadata";
+import { GIFT_COSMETICS, giftedCosmeticScenes } from "@/lib/cosmeticMetadata";
+import type { SceneId } from "@/lib/scenes";
 import { MAX_ITEMS_READ } from "./registry";
 import type { ItemMeta } from "./rules";
 
@@ -89,4 +90,16 @@ export async function readWardrobe(
   for (const id of resolvedMeta.keys()) if (id > 0) idSet.add(id);
   for (const id of GIFT_COSMETICS.keys()) idSet.add(id);
   return readCosmeticsBalances(cosmetics, [...idSet], wallets);
+}
+
+/**
+ * Read gift-only ERC-1155 card faces held by `wallets` directly from `Cosmetics` (independent of
+ * whether the Shop UI is enabled). Returns an empty set when no `Cosmetics` contract is deployed;
+ * throws on RPC outage so callers treat gifts as unknown rather than "none".
+ */
+export async function readGiftCosmeticScenes(wallets: readonly string[]): Promise<Set<SceneId>> {
+  const cosmetics = cosmeticsAddress();
+  if (!cosmetics || wallets.length === 0 || GIFT_COSMETICS.size === 0) return new Set();
+  const owned = await readCosmeticsBalances(cosmetics, [...GIFT_COSMETICS.keys()], wallets);
+  return giftedCosmeticScenes(new Map(owned.map((o) => [o.itemId, o.count])));
 }
