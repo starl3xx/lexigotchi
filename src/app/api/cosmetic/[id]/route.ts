@@ -1,0 +1,61 @@
+/**
+ * `GET /api/cosmetic/{id}`: a Shop cosmetic's ERC-1155 token metadata (`Cosmetics.uri`).
+ * Accepts ERC-1155's 64 lowercase hex digits or plain positive decimal digits. Returns 404 for
+ * unknown ids, 503 (`no-store`) when the database or chain can't be read so marketplaces never
+ * cache a wrong answer.
+ */
+import { NextResponse } from "next/server";
+import { shopAbi } from "@/lib/onchain/abis";
+import { shopAddress } from "@/lib/onchain/addresses";
+import { NETWORK } from "@/lib/onchain/network";
+import { getPublicClient } from "@/lib/onchain/reads";
+import { itemMetadata } from "@/lib/db/shop";
+import { SITE_URL } from "@/lib/site";
+import { cosmeticMetadata, parseCosmeticId } from "@/lib/cosmeticMetadata";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const OPEN = { "Access-Control-Allow-Origin": "*" };
+const no = (error: string, status: number) =>
+  NextResponse.json(
+    { error },
+    { status, headers: { ...OPEN, "Cache-Control": status === 503 ? "no-store" : "public, s-maxage=60" } },
+  );
+
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const id = parseCosmeticId((await ctx.params).id);
+  if (id === null) return no("not_a_cosmetic", 404);
+  const shop = shopAddress();
+  if (!shop) return no("not_deployed", 404);
+
+  let metaMap;
+  try {
+    metaMap = await itemMetadata(NETWORK.id, shop);
+  } catch {
+    return no("try_again", 503);
+  }
+  const meta = metaMap.get(id);
+  if (!meta) return no("not_a_cosmetic", 404);
+
+  let supply: { maxSupply: number } | null = null;
+  try {
+    const client = getPublicClient();
+    const count = Number(await client.readContract({ address: shop, abi: shopAbi, functionName: "itemCount" }));
+    if (id <= count) {
+      const it = (await client.readContract({
+        address: shop,
+        abi: shopAbi,
+        functionName: "item",
+        args: [BigInt(id)],
+      })) as { maxSupply: number };
+      supply = { maxSupply: Number(it.maxSupply) };
+    }
+  } catch {
+    return no("try_again", 503);
+  }
+
+  return NextResponse.json(cosmeticMetadata(id, meta, supply, SITE_URL), {
+    headers: { ...OPEN, "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
+  });
+}

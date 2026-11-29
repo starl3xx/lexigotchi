@@ -9,6 +9,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {FeeCollector} from "./FeeCollector.sol";
+import {ICosmetics} from "./interfaces/ICosmetics.sol";
 import {IFeeRouter, FeeSource} from "./interfaces/IFeeRouter.sol";
 import {IUsdcSwapAdapter} from "./interfaces/IUsdcSwapAdapter.sol";
 
@@ -93,6 +94,8 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
     }
 
     IERC20 public immutable usdc;
+    /// @notice The ERC-1155 Cosmetics collection minted on every purchase (`itemId` = token id).
+    ICosmetics public immutable cosmetics;
 
     /// @notice Items are numbered 1..itemCount, in the order they were added.
     uint256 public itemCount;
@@ -171,6 +174,7 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
         IERC20 _word,
         IFeeRouter _feeRouter,
         IERC20 _usdc,
+        ICosmetics _cosmetics,
         IUsdcSwapAdapter _adapter,
         address _revenueWallet,
         IPackPricePeg _pegSource,
@@ -178,11 +182,15 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
         uint16 _maxSlippageBps,
         address initialOwner
     ) FeeCollector(_word, _feeRouter) Ownable(initialOwner) {
-        if (address(_usdc) == address(0) || address(_adapter) == address(0) || _revenueWallet == address(0)) {
+        if (
+            address(_usdc) == address(0) || address(_cosmetics) == address(0) || address(_adapter) == address(0)
+                || _revenueWallet == address(0)
+        ) {
             revert ZeroAddress();
         }
         if (_maxSlippageBps > MAX_SLIPPAGE_BPS) revert SlippageTooHigh();
         usdc = _usdc;
+        cosmetics = _cosmetics;
         // The first adapter takes effect at once: the Shop holds nothing yet.
         adapter = _adapter;
         revenueWallet = _revenueWallet;
@@ -250,6 +258,7 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
             deferred = toSwap;
             emit SwapDeferred(itemId, toSwap, reason);
         }
+        cosmetics.mint(recipient, itemId, 1);
         emit Purchased(msg.sender, recipient, itemId, price, toStudio, wordOut, deferred);
     }
 

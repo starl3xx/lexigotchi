@@ -9,15 +9,17 @@
  */
 import { NETWORK } from "@/lib/onchain/network";
 import { shopAddress } from "@/lib/onchain/addresses";
-import { itemMetadata, wardrobeOf } from "@/lib/db/shop";
+import { itemMetadata } from "@/lib/db/shop";
 import type { SceneId } from "@/lib/scenes";
 import { casesBought } from "./cases";
+import { readWardrobe } from "./onchainWardrobe";
 import { boughtScenes } from "./scenes";
 
 export async function boughtScenesOf(wallets: readonly string[]): Promise<Set<SceneId>> {
   const shop = shopAddress();
   if (!shop || wallets.length === 0) return new Set();
-  const [owned, meta] = await Promise.all([wardrobeOf(NETWORK.id, shop, wallets), itemMetadata(NETWORK.id, shop)]);
+  const meta = await itemMetadata(NETWORK.id, shop);
+  const owned = await readWardrobe(wallets, meta);
   return boughtScenes(new Map(owned.map((o) => [o.itemId, o.count])), (id) => meta.get(id) ?? null);
 }
 
@@ -38,6 +40,7 @@ export async function facesOf(account: string, wallets: readonly string[]): Prom
 export async function casesBoughtBy(wallets: readonly string[]): Promise<number> {
   const shop = shopAddress();
   if (!shop || wallets.length === 0) return 0;
-  const [owned, meta] = await Promise.all([wardrobeOf(NETWORK.id, shop, wallets), itemMetadata(NETWORK.id, shop)]);
+  const meta = await itemMetadata(NETWORK.id, shop);
+  const owned = await readWardrobe(wallets, meta);
   return casesBought(new Map(owned.map((o) => [o.itemId, o.count])), (id) => meta.get(id) ?? null);
 }
