@@ -5241,6 +5241,47 @@ setter. All small, riding existing suite patterns.
       game in a browser (Chromium or WebKit), the picker's tile, an asleep word on the Marquee,
       a share video, a saved or 3:2 picture, and a real phone. All of them draw this one
       picture, which is why the fingerprint is the proof.
+83. **The share video turns the card in front of the engraved table, light or dark, as the player
+    chooses.** (starl3xx, 2026-11-29, of a player's GIZMO video on X: "I wish the background on the
+    video had subtle linework/texture like the static images do... and that users could choose
+    light or dark background when they share them".) Chosen over two rounds on a review page of
+    videos made by the game's own code.
+    - **The drawing is the link picture's own** (`lib/cardArt/table` `tableArt`, one function for
+      both; `lib/cardArt/videoGround`). The first round fitted the woven bands to the frame as
+      ovals; he turned that down: "the line work (especially the circle and the way the rays work)
+      goes beyond the edges of the frame. It looks like it's framing the card that's in front of
+      it, as opposed to being squashed to fit". So the video's table is the link picture's,
+      scaled by how wide the video's card is at rest against the link picture's card (901 px
+      against 960, from the camera: `cards/loop/camera`), its middle the same share of a card above
+      the card's middle, its circles running off the top and the bottom of the frame. The link
+      picture's own table is byte for byte what it was.
+    - **Quieter than the link picture** ("it can be even more subtle"; of two strengths, "i like
+      quieter on both"): each line at 0.19 of the link picture's strength on light and 0.32 on
+      dark. The two numbers differ because the inks do: cream on pewter shows a line more than
+      blue on navy, and graphite on paper most of all.
+    - **Dark is pewter**, the Stock (dark) face's plate, his pick over the link picture's navy.
+      **Light is the game's paper** in graphite: he named no light drawing, so it is the same
+      drawing in pencil, which he then chose a strength for. On pewter the shadow under the card
+      is a deeper ink at 0.42 (`SHADOW_DARK`; on paper it stays `SHADOW_INK`, 0.16): at 0.16 it
+      vanished there. The corner mark is the lockup's dark-ground drawing, in its four eye poses.
+    - **How the player chooses: "C1"** (`cards/ShareVideo`). Above "Make a video of the card",
+      "Video background" with two small pictures of the player's own card on each, the game's
+      radio button under each. Kept per browser (`lexigotchi:video-ground`); a new player starts
+      on Light, what every video was before. Changing it lets a made video go, as a new face
+      does. He was also shown two make buttons and "choose after".
+    - **Drawn pixel for pixel.** The background is one still picture the frame's size, drawn into
+      a canvas once and laid behind every frame as a full-frame square (never a plane in the
+      scene, which would resample its lines). The file is the same size (the bit rate is fixed).
+      Checked on video made by the real code in Chrome's encoder: at the size X shows a video
+      (about 1,035 px wide) after a harsher re-encode, the rays and circles stay and the fine
+      ruled lines melt into a faint even tone, with no moiré; where the turning card uncovers
+      the background the encoder redraws it a shade softer (one or two levels of 255), which
+      can't be told apart at real size. WebKit draws the picture into a canvas as it draws it
+      as a picture.
+    - **Left as they were, until he says otherwise** (asked, not yet answered): Save image keeps
+      the navy table and has no choice; the link picture and the saved picture stay navy; a new
+      player starts on Light. Not seen: an iPhone or an Android phone making the video (Safari
+      makes it with its own encoder), and the holder's stamp on a back over the new background.
 
 ## Pricing & launch economics (decided June 2026)
 
