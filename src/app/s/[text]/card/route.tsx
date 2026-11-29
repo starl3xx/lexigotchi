@@ -6,7 +6,8 @@ import { cardPictureCache, parseLinkMark, parseLinkStage, parseShowcase } from "
 import { parseLinkScene } from "@/lib/scenes";
 import { cardNo } from "@/lib/cardFacts";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
-import { TABLE, tableImage } from "@/lib/cardArt/table";
+import { NAVY_TABLE, tableImage } from "@/lib/cardArt/table";
+import { GROUND_INK, LINK_GROUND, parseGround } from "@/lib/cardArt/videoGround";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { collabSoonRead } from "@/lib/raritySoon";
 import { stampDataOf } from "@/lib/sets/stampData";
@@ -77,6 +78,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   const W = square ? SQUARE : CARD_W;
   const H = square ? SQUARE : face ? CARD_H : tall ? 800 : 630;
   const cardW = square ? Math.round(SQUARE * 0.88) : face ? CARD_W : tall ? 1080 : 960;
+  // The table under the card (decisions.md #84): the NFT's square keeps the navy table; a saved
+  // picture lies on the background the player chose (the dark one if the address names none, as
+  // the Telegram welcome's does); a link's picture on the dark one, as the share video's dark one.
+  const ground = saved ? (parseGround(url.searchParams.get("ground")) ?? LINK_GROUND) : LINK_GROUND;
+  const ink = square ? NAVY_TABLE : GROUND_INK[ground];
 
   // The word's rarity, from the word itself: a link can't claim a tier. A house card (HEYOO) isn't
   // a dictionary word, so it has none and stays plain.
@@ -125,13 +131,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
           width: W,
           height: H,
           fontFamily: "Soehne",
-          backgroundColor: TABLE.ground,
+          backgroundColor: ink.ground,
         }}
       >
         {/* the table, engraved (lib/cardArt/table): a still picture under the card, placed as a scene is */}
-        <img src={tableImage(W, H)} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
+        <img src={tableImage(W, H, ink)} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
         {card}
-        {saved && cornerMark(tall)}
+        {saved && cornerMark(tall, ground)}
       </div>
     ),
     {

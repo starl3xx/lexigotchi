@@ -6,7 +6,7 @@
  * word's scene, and share it. A word in a case (./CardCase, decisions.md #42) shows in it, and the
  * Case button puts a word in a case or takes it out.
  */
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { NETWORK } from "@/lib/onchain/network";
 import { caseOffer, type CaseOffer } from "@/lib/shop/cases";
 import { usdcLabel } from "@/lib/shop/rules";
@@ -25,6 +25,7 @@ import { showcaseCardPath, showcasePostText, showcaseUrl, showcaseWordText, show
 import { SceneCard } from "./SceneCard";
 import { CardMore } from "./CardBack";
 import { ShareVideo } from "./ShareVideo";
+import { GroundChooser, useGround } from "./GroundChooser";
 import { useCardNumber } from "./useCardNumber";
 import { flipKey, useFlipOf } from "./useFlipOf";
 import { useCollabLook } from "@/components/game/collabLooksContext";
@@ -100,6 +101,8 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
 /**
  * Share the word in its scene: X first, Farcaster second (lib/showcase), or keep the picture. The
  * link's card draws the word in this scene; a saved picture carries the game's name in a corner.
+ * What the player keeps (the saved picture and the video) lies on the background they pick
+ * (./GroundChooser; decisions.md #84); a link's picture lies on the dark one.
  */
 function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boolean) => void }) {
   const share = useShare();
@@ -107,7 +110,20 @@ function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boo
   const { scene } = useWordScene(word.word);
   const text = showcaseWordText(word.word, word.upper);
   const look = useCollabLook(word.word);
-  const saveImage = useSaveImage(showcaseCardPath(text, "x", scene, true, word.prestigeLevel, look?.mark), `lexigotchi-${word.word.toLowerCase()}-${scene}.png`);
+  const [ground, setGround] = useGround();
+  // the choice holds still while a video is made (the video would be let go)
+  const [making, setMakingHere] = useState(false);
+  const videoMaking = useCallback(
+    (m: boolean) => {
+      setMakingHere(m);
+      onMaking(m);
+    },
+    [onMaking],
+  );
+  const saveImage = useSaveImage(
+    showcaseCardPath(text, "x", scene, true, word.prestigeLevel, look?.mark, ground),
+    `lexigotchi-${word.word.toLowerCase()}-${scene}${ground === "dark" ? "-dark" : ""}.png`,
+  );
   return (
     <div className="space-y-2 rounded-2xl border-2 border-ink bg-card p-2.5">
       <Button full variant="primary" onClick={() => postToX({ text: showcaseXText(text), url: showcaseUrl(text, scene, word.prestigeLevel) })}>
@@ -116,6 +132,7 @@ function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boo
       {/* X's composer shows no card for a link it hasn't read yet, and each new word or scene is a
           new link: the card comes once X has read it (tested 2026-11-24, even with a fast image). */}
       <p className="text-center text-xs text-ink/70">X adds the picture once it reads the link.</p>
+      <GroundChooser word={word} scene={scene} ground={ground} disabled={making} onPick={setGround} />
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" onClick={() => share({ text: showcasePostText(text), embed: showcaseUrl(text, scene, word.prestigeLevel) })}>
           <ShareNetwork weight="fill" /> Cast
@@ -125,7 +142,7 @@ function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boo
         </Button>
       </div>
       {/* the card turning over, as a video to post or keep (made only when asked: ./ShareVideo) */}
-      <ShareVideo word={word} text={text} scene={scene} onMaking={onMaking} />
+      <ShareVideo word={word} text={text} scene={scene} ground={ground} onMaking={videoMaking} />
     </div>
   );
 }

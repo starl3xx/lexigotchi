@@ -13,16 +13,15 @@
  *
  * The preview plays twice and rests: a video that loops forever is a page that never rests.
  *
- * The player picks the background the card turns in front of, light or dark, before making it
- * (decisions.md #83, the owner's "C1"): two small pictures of their own card on each, with the
- * game's radio button. The choice is kept on the device, and a new player starts on Light (what
- * every video had before). Picking the other one lets a made video go, as picking another face does.
+ * The card turns in front of the background the player picked above it, light or dark
+ * (./GroundChooser; decisions.md #83). Picking the other one lets a made video go, as picking
+ * another face does.
  */
-import { memo, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../game/primitives";
 import { DownloadSimple, FilmStrip, ShareNetwork } from "../game/ui/icons";
 import { useGame, type OwnedWord } from "../game/state";
-import { useLowPower, usePrefersReducedMotion, type Gild } from "../game/TileCharacter";
+import { useLowPower, usePrefersReducedMotion } from "../game/TileCharacter";
 import { showcaseBackPath, showcaseFacePath, showcasePostText, showcaseStagePath, showcaseUrl } from "@/lib/showcase";
 import type { SceneId } from "@/lib/scenes";
 import { canMakeLoop } from "./live/support";
@@ -30,23 +29,7 @@ import { MATERIAL_LINE, materialOf } from "./material";
 import { useMyStamp } from "./CardStamp";
 import { tileTierOf, useCollabLook } from "@/components/game/collabLooksContext";
 import { collabBack } from "@/lib/collabLook";
-import { Radio } from "../game/controls";
-import { useStoredChoice } from "../game/useStoredChoice";
-import { SceneFrame } from "../scenes/SceneFrame";
-import { svgDataUri } from "@/lib/cardArt/engrave";
-import { VIDEO_GROUND, VIDEO_GROUNDS, videoGroundDoc, type VideoGround } from "@/lib/cardArt/videoGround";
-import { restingCardWidth } from "./loop/camera";
-
-/** Where the player's choice of background is kept (per browser, as every look choice is). */
-export const VIDEO_GROUND_KEY = "lexigotchi:video-ground";
-const GROUND_NAME: Record<VideoGround, string> = { light: "Light", dark: "Dark" };
-/** How wide the video's card is at rest, as a share of the frame: the thumbnails place it the same. */
-const CARD_SHARE = `${((restingCardWidth(720) / 1280) * 100).toFixed(1)}%`;
-/** Each background as a picture for its thumbnail: the video's own, made once a page. */
-const thumbs: Partial<Record<VideoGround, string>> = {};
-function groundThumb(ground: VideoGround): string {
-  return (thumbs[ground] ??= `url("${svgDataUri(videoGroundDoc(ground, 1280, 720, restingCardWidth(720)))}")`);
-}
+import { GROUND_INK, type Ground } from "@/lib/cardArt/videoGround";
 
 /** A phone's share sheet that takes a video file. */
 function canShareVideo(): boolean {
@@ -81,54 +64,7 @@ function useInHost(): boolean | null {
 
 type Made = { blob: Blob; url: string };
 
-/**
- * The two backgrounds, each a small picture of this card on it (still: a thumbnail), with the
- * game's radio button. Its own component, kept as it is while the video is made: the progress
- * changes about 180 times a video, and ten letters drawn again each time would slow the phone
- * that is encoding it.
- */
-const GroundChooser = memo(function GroundChooser({
-  word,
-  scene,
-  ground,
-  disabled,
-  onPick,
-}: {
-  word: OwnedWord;
-  scene: SceneId;
-  ground: VideoGround;
-  disabled: boolean;
-  onPick: (g: VideoGround) => void;
-}) {
-  const name = useId();
-  const gild = Math.max(0, Math.min(5, Math.round(word.prestigeLevel))) as Gild;
-  return (
-    <fieldset className="space-y-1.5" disabled={disabled}>
-      <legend className="mb-1.5 text-sm font-medium">Video background</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {VIDEO_GROUNDS.map((gr) => (
-          <label key={gr} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border-2 border-ink bg-card p-1.5 transition-colors hover:bg-paper">
-            <span
-              aria-hidden
-              className="relative block aspect-video overflow-hidden rounded-lg border-[1.5px] border-ink"
-              style={{ backgroundColor: VIDEO_GROUND[gr].ground, backgroundImage: groundThumb(gr), backgroundSize: "100% 100%" }}
-            >
-              <span className="card-corner absolute left-1/2 top-1/2 block -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-ink" style={{ width: CARD_SHARE }}>
-                <SceneFrame scene={scene} word={word.word} upper={word.upper} gild={gild} tier={word.tier} animated={false} small />
-              </span>
-            </span>
-            <span className="flex items-center gap-2 px-0.5 pb-0.5 text-sm font-medium">
-              <Radio name={name} value={gr} checked={ground === gr} onChange={() => onPick(gr)} />
-              {GROUND_NAME[gr]}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-});
-
-export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; text: string; scene: SceneId; onMaking?: (making: boolean) => void }) {
+export function ShareVideo({ word, text, scene, ground, onMaking }: { word: OwnedWord; text: string; scene: SceneId; ground: Ground; onMaking?: (making: boolean) => void }) {
   // The word's collab look, if it has one: its pictures' addresses name it, and its living letters wear its colors.
   const look = useCollabLook(word.word);
   const g = useGame();
@@ -141,8 +77,6 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
   const plays = useRef(0);
   // the holder's stamp on the video's back, as on the game's (./CardStamp): their own picture, unless they turned it off
   const stampSrc = useMyStamp();
-  // the background the card turns in front of: the player's choice, kept on the device
-  const [ground, setGround] = useStoredChoice<VideoGround>(VIDEO_GROUND_KEY, VIDEO_GROUNDS, "light");
 
   // the made video belongs to this word, scene, and background; a new pick starts over, and leaving lets it go
   const madeUrl = useRef<string | null>(null);
@@ -226,22 +160,16 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
     }
   };
 
-  const chooser = <GroundChooser word={word} scene={scene} ground={ground} disabled={progress !== null} onPick={setGround} />;
-
   if (!made) {
     return (
-      <div className="space-y-2">
-        {chooser}
-        <Button full variant="ghost" disabled={progress !== null} onClick={() => void make()}>
-          <FilmStrip weight="bold" />
-          {progress !== null ? ` Making the video… ${Math.round(progress * 100)}%` : " Make a video of the card"}
-        </Button>
-      </div>
+      <Button full variant="ghost" disabled={progress !== null} onClick={() => void make()}>
+        <FilmStrip weight="bold" />
+        {progress !== null ? ` Making the video… ${Math.round(progress * 100)}%` : " Make a video of the card"}
+      </Button>
     );
   }
   return (
     <div className="space-y-2">
-      {chooser}
       {/* plays twice, then rests on its last frame (no loop: a page that never rests) */}
       <video
         src={made.url}
@@ -255,7 +183,7 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
         }}
         className="aspect-video w-full rounded-xl border-2 border-ink"
         // the frame follows the background, so a dark video doesn't flash on paper while it loads
-        style={{ backgroundColor: VIDEO_GROUND[ground].ground }}
+        style={{ backgroundColor: GROUND_INK[ground].ground }}
         aria-label={`${word.word}’s card turning over`}
       />
       <div className="grid grid-cols-2 gap-2">

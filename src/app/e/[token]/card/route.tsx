@@ -8,7 +8,11 @@ import { collabSoonRead } from "@/lib/raritySoon";
 import { CARD_CACHE_LONG, CARD_CACHE_SHORT, parseShowcase, type ShowcaseTile } from "@/lib/showcase";
 import { parseLinkScene } from "@/lib/scenes";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
-import { TABLE, tableImage } from "@/lib/cardArt/table";
+import { tableImage } from "@/lib/cardArt/table";
+import { GROUND_INK, LINK_GROUND } from "@/lib/cardArt/videoGround";
+
+/** The table a word's own link picture lies on (decisions.md #84): the share video's dark background. */
+const TABLE_INK = GROUND_INK[LINK_GROUND];
 import { CARD_PAPER } from "@/lib/cardArt/looks";
 import { NETWORK } from "@/lib/onchain/network";
 import { earningsCardText, heroStage, parseTz, type EarningsCardText } from "@/lib/earningsShare";
@@ -131,7 +135,7 @@ function tag(text: EarningsCardText, w: number, wide: boolean) {
           height: 24,
           borderRadius: 12,
           border: `4px solid ${INK}`,
-          background: TABLE.ground,
+          background: TABLE_INK.ground,
           display: "flex",
         }}
       />
@@ -184,11 +188,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
           fontFamily: "Soehne",
           color: INK,
           // the table a word's own share picture lies on
-          backgroundColor: TABLE.ground,
+          backgroundColor: TABLE_INK.ground,
         }}
       >
         {/* the same engraved table (lib/cardArt/table) */}
-        <img src={tableImage(CARD_W, H)} width={CARD_W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
+        <img src={tableImage(CARD_W, H, TABLE_INK)} width={CARD_W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
         {tiles && wordCard({ tiles, scene, cardW, collab, stamp, gild: heroStage(snapshot, word) ?? 0 })}
         {tag(text, tagW, tall && !!tiles)}
         {saved && cornerMark(tall)}

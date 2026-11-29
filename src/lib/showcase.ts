@@ -20,6 +20,7 @@
 import { isWord } from "./dictionary";
 import { LINK_DEFAULT_SCENE, type SceneId } from "./scenes";
 import { SITE_URL, X_HANDLE } from "./site";
+import type { Ground } from "./cardArt/videoGround";
 
 /**
  * The game's own cards, drawn though they are not dictionary words: the beta group's welcome
@@ -176,8 +177,13 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     picture changes for a word on the Marquee, and for no other word: the other ten faces, the
  *     letters, the ribbon, and the back are as they were. Every card picture's address moves with
  *     this number all the same.
+ * 22: the table under the card is the share video's background (decisions.md #84; the owner,
+ *     2026-11-29: "yes, save image should have the choice / yes the link and saved pictures should
+ *     be updated"). A link's picture lies on the dark one (pewter, quieter than the old navy); a
+ *     saved picture on the one the player chose (`ground`), and its corner mark is the lockup's
+ *     drawing for that ground. The NFT's square picture keeps the navy table, unchanged.
  */
-export const CARD_LOOK = 21;
+export const CARD_LOOK = 22;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {
@@ -191,9 +197,13 @@ export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: S
  * `saved`: the picture travels alone (Save image, and later the share video), so it carries a
  * quiet wordmark in its corner. A link card carries no name: X shows the site under it and the
  * post names @lexigotchi, and Farcaster's card has the game's button (decisions.md #23).
+ *
+ * `ground`: a saved picture's background, the player's choice (decisions.md #84; the share video's
+ * two, lib/cardArt/videoGround). Named in the address, since a picture is kept by its address. A
+ * link's picture has no choice (it is on the dark one), so the address names none.
  */
-export function showcaseCardPath(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {
-  return `/s/${text}/card${sceneQuery(scene, { ...(ratio === "fc" ? { ratio: "3x2" } : {}), ...(saved ? { saved: "1" } : {}), v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
+export function showcaseCardPath(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, ground?: Ground | null): string {
+  return `/s/${text}/card${sceneQuery(scene, { ...(ratio === "fc" ? { ratio: "3x2" } : {}), ...(saved ? { saved: "1" } : {}), ...(saved && ground ? { ground } : {}), v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
 }
 
 /** How long a card's picture is kept: a day in browsers and a week at the edge, or five minutes. */

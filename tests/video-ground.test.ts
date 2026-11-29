@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
-import { VIDEO_GROUND, VIDEO_GROUNDS, rgbOf, videoGroundDoc } from "@/lib/cardArt/videoGround";
+import { GROUND_INK, GROUNDS, rgbOf, videoGroundDoc } from "@/lib/cardArt/videoGround";
 import { LINK_PICTURE, TABLE, TABLE_MIDDLE, tableArt, tableDoc } from "@/lib/cardArt/table";
 import { PAPER } from "@/lib/cardArt/paper";
 import { PEWTER } from "@/lib/cardArt/scenes";
@@ -22,18 +22,18 @@ const circles = (doc: string) => [...doc.matchAll(/<path id="tb-g\d" d="M([\d.]+
 describe("the share video's background", () => {
   it("is the owner's pick: pewter for dark, the game's paper for light, both at the quieter strength", () => {
     // "i like quieter on both" (2026-11-29); the dark one is the Stock (dark) face's plate ("I prefer pewter")
-    expect(VIDEO_GROUNDS).toEqual(["light", "dark"]);
-    expect(VIDEO_GROUND.dark).toEqual({ ground: PEWTER.field, line: PEWTER.line, strength: 0.32 });
-    expect(VIDEO_GROUND.light).toEqual({ ground: PAPER, line: GRAPHITE, strength: 0.19 });
+    expect(GROUNDS).toEqual(["light", "dark"]);
+    expect(GROUND_INK.dark).toEqual({ ground: PEWTER.field, line: PEWTER.line, strength: 0.32 });
+    expect(GROUND_INK.light).toEqual({ ground: PAPER, line: GRAPHITE, strength: 0.19 });
   });
 
   it("is quieter than the link picture: every line weaker than the link picture's", () => {
     // "it can be even more subtle"
-    for (const g of VIDEO_GROUNDS) {
-      expect(VIDEO_GROUND[g].strength).toBeGreaterThan(0);
-      expect(VIDEO_GROUND[g].strength).toBeLessThan(1);
+    for (const g of GROUNDS) {
+      expect(GROUND_INK[g].strength).toBeGreaterThan(0);
+      expect(GROUND_INK[g].strength).toBeLessThan(1);
       const doc = videoGroundDoc(g, W, H, CARD);
-      const s = VIDEO_GROUND[g].strength;
+      const s = GROUND_INK[g].strength;
       expect(doc).toContain(`stroke-opacity="${+(0.2 * s).toFixed(3)}"`);
       expect(doc).toContain(`opacity="${+(0.4 * s).toFixed(3)}"`);
     }
@@ -52,7 +52,7 @@ describe("the share video's background", () => {
   // (especially the circle and the way the rays work) goes beyond the edges of the frame. It looks
   // like it's framing the card that's in front of it, as opposed to being squashed to fit".
   it("runs past the frame's edges, framing the card: full circles, never squashed to fit", () => {
-    for (const g of VIDEO_GROUNDS) {
+    for (const g of GROUNDS) {
       const doc = videoGroundDoc(g, W, H, CARD);
       expect(doc).not.toMatch(/scale\(|<ellipse|preserveAspectRatio/);
       // each woven band is a circle round the table's middle, and reaches past the top and the bottom
@@ -85,7 +85,7 @@ describe("the share video's background", () => {
   });
 
   it("follows the engraving rules: no text, filter, mask, or anything fetched", () => {
-    for (const g of VIDEO_GROUNDS) {
+    for (const g of GROUNDS) {
       const doc = videoGroundDoc(g, W, H, CARD);
       expect(doc).not.toMatch(/<text|<filter|filter=|<mask|mask=|<image|https?:\/\/(?!www\.w3\.org)/);
       expect(doc).not.toMatch(/NaN|Infinity/);
@@ -116,27 +116,8 @@ describe("the video drawn on it", () => {
 
   it("is always made: a background that doesn't load leaves its flat colour", () => {
     expect(maker).toMatch(/async function loadGround[\s\S]*?catch \(err\) \{\s*if \(err instanceof LoopCancelled\) throw err;\s*return null;/);
-    expect(maker).toContain("ground: { picture: groundPicture, paper: rgbOf(VIDEO_GROUND[ground].ground), shadow: SHADOWS[ground] }");
+    expect(maker).toContain("ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground] }");
   });
 });
 
-describe("the player's choice (the owner's C1)", () => {
-  const share = read("src/components/cards/ShareVideo.tsx");
-
-  it("is two pictures with the game's radio button, kept on the device, Light first", () => {
-    expect(share).toContain('useStoredChoice<VideoGround>(VIDEO_GROUND_KEY, VIDEO_GROUNDS, "light")');
-    expect(share).toContain("<Radio name={name} value={gr} checked={ground === gr} onChange={() => onPick(gr)} />");
-    // kept as it is while the video is made: ten letters drawn again on each progress tick would slow the phone
-    expect(share).toContain("const GroundChooser = memo(function GroundChooser(");
-    expect(share).toContain(">Video background</legend>");
-  });
-
-  it("makes the video on it, and lets a made video go when it changes", () => {
-    expect(share).toMatch(/makeLoop\(\{[\s\S]*?\n\s+ground,\n/);
-    expect(share).toContain("}, [text, scene, ground]);");
-  });
-
-  it("shows each picture as a thumbnail: the card still, so it doesn't watch the mouse", () => {
-    expect(share).toMatch(/<SceneFrame [^>]*animated=\{false\} small \/>/);
-  });
-});
+// The player's choice (C1) is held in tests/picture-ground.test.ts, since it is Save image's too (decisions.md #84).

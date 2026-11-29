@@ -1,6 +1,8 @@
 /**
- * The dark table a card lies on in a link picture, a saved picture, the Telegram welcome, and the
- * earnings picture, engraved (decisions.md #48, part 9). It was a soft pool of light: a radial
+ * The table a card lies on in its pictures, engraved (decisions.md #48, part 9). Its colours are
+ * given by whoever draws it: the navy here (TABLE) for the NFT's pictures, and the share video's
+ * two backgrounds (./videoGround: pewter or paper, quieter) for a word's link and saved pictures,
+ * the Telegram welcome, the earnings picture, and the video itself (decisions.md #83, #84). It was a soft pool of light: a radial
  * gradient. The table is around the card, so it is drawn like the cards: a ruled ground, fine rays
  * from behind the card, and two bands of guilloche, in one lighter ink on the dark.
  *
@@ -66,19 +68,26 @@ export function tableArt(w: number, h: number, at: TablePlace, ink: TableInk): s
   );
 }
 
-/** The table, `w` by `h`. The card lies a little below its middle (TABLE_MIDDLE). */
-export function tableDoc(w: number, h: number): string {
+/** The navy table at the link picture's own strength: what the NFT's pictures lie on. */
+export const NAVY_TABLE: TableInk = { ...TABLE, strength: 1 };
+
+/**
+ * The table, `w` by `h`, printed in `ink` (the navy table unless another is given; a word's link
+ * and saved pictures pass one of ./videoGround's, decisions.md #84). The card lies a little below
+ * its middle (TABLE_MIDDLE).
+ */
+export function tableDoc(w: number, h: number, ink: TableInk = NAVY_TABLE): string {
   const reach = Math.hypot(w, h); // past every corner
-  return tableArt(w, h, { cx: n1(w / 2), cy: n1(h * TABLE_MIDDLE), size: w, r0: 120, reach, near: n1(reach * 0.46) }, { ...TABLE, strength: 1 });
+  return tableArt(w, h, { cx: n1(w / 2), cy: n1(h * TABLE_MIDDLE), size: w, r0: 120, reach, near: n1(reach * 0.46) }, ink);
 }
 
 const kept = new Map<string, string>();
-/** The table as an address a server picture's `<img>` takes (Satori), kept per size. Server only: it uses Buffer. */
-export function tableImage(w: number, h: number): string {
-  const key = `${w}x${h}`;
+/** The table as an address a server picture's `<img>` takes (Satori), kept per size and ink. Server only: it uses Buffer. */
+export function tableImage(w: number, h: number, ink: TableInk = NAVY_TABLE): string {
+  const key = `${w}x${h}:${ink.ground}:${ink.line}:${ink.strength}`;
   let img = kept.get(key);
   if (!img) {
-    img = `data:image/svg+xml;base64,${Buffer.from(tableDoc(w, h)).toString("base64")}`;
+    img = `data:image/svg+xml;base64,${Buffer.from(tableDoc(w, h, ink)).toString("base64")}`;
     kept.set(key, img);
   }
   return img;

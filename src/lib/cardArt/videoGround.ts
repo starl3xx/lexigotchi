@@ -27,20 +27,33 @@ import { PAPER } from "./paper";
 import { PEWTER } from "./scenes";
 import { LINK_PICTURE, TABLE_MIDDLE, tableArt, type TableInk } from "./table";
 
-export const VIDEO_GROUNDS = ["light", "dark"] as const;
-export type VideoGround = (typeof VIDEO_GROUNDS)[number];
+export const GROUNDS = ["light", "dark"] as const;
+export type Ground = (typeof GROUNDS)[number];
 
-/** Each background's inks, and its lines' strength against the link picture's (1): the owner's "Quieter". */
-export const VIDEO_GROUND: Record<VideoGround, TableInk> = {
+/**
+ * Each background's inks, and its lines' strength against the link picture's (1): the owner's
+ * "Quieter". The pictures use them too (decisions.md #84): a saved picture is on the background the
+ * player chose, and a link's picture (a word's and the earnings share's) is on the dark one, so
+ * every dark picture matches (LINK_GROUND). The NFT's pictures keep the navy table (./table, TABLE).
+ */
+export const GROUND_INK: Record<Ground, TableInk> = {
   light: { ground: PAPER, line: GRAPHITE, strength: 0.19 },
   dark: { ground: PEWTER.field, line: PEWTER.line, strength: 0.32 },
 };
+
+/** The background a link's picture lies on: the dark one, which a saved picture also starts on (the owner, 2026-11-29). */
+export const LINK_GROUND: Ground = "dark";
+
+/** A background named in a picture's address, or null for anything else. */
+export function parseGround(v: string | null | undefined): Ground | null {
+  return v === "light" || v === "dark" ? v : null;
+}
 
 /**
  * The background, `w` by `h`, for a card `cardW` pixels wide at rest in the frame's middle
  * (cards/loop/camera, restingCardWidth).
  */
-export function videoGroundDoc(ground: VideoGround, w: number, h: number, cardW: number): string {
+export function videoGroundDoc(ground: Ground, w: number, h: number, cardW: number): string {
   const k = cardW / LINK_PICTURE.card;
   const linkCardH = (LINK_PICTURE.card * CARD_H) / CARD_W;
   // how far the table's middle sits above the card's middle on the link picture, in card heights
@@ -57,7 +70,7 @@ export function videoGroundDoc(ground: VideoGround, w: number, h: number, cardW:
       reach: Math.hypot(w, h),
       near: n1(Math.hypot(LINK_PICTURE.w, LINK_PICTURE.h) * 0.46 * k),
     },
-    VIDEO_GROUND[ground],
+    GROUND_INK[ground],
   );
 }
 
