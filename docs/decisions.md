@@ -4781,7 +4781,11 @@ setter. All small, riding existing suite patterns.
       under the account a wallet had when it was sent, so a wallet that joins a profile later
       brings its gift, and a failed link read is "unknown", never "none" (both Bugbot on #376).
       While the gifts read is on its way the Shop says "checking", never "unknown"
-      (`shopScenesFrom`, pure, tested loading, empty, and failed). No reminder kind
+      (`shopScenesFrom`, pure, tested loading, empty, and failed). **A note from the game wears
+      the game's mark** (logo A's tile, with the letters' eyes), every kind of note names its own
+      picture (`NOTE_ICON` is a record of every kind), and coins mean $WORD only (a sale, a
+      payday): the owner's first test note fell back to the coins ("why on earth is this the
+      accompanying icon?!"). No reminder kind
       for gifts yet, no sound, no motion (still his: whether one is on by default, and which face
       to send first). `scripts/gifts-db-check.ts` proves the SQL.
     - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening

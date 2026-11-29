@@ -13,9 +13,11 @@
 import { useState, type ReactNode } from "react";
 import { useGame } from "../state";
 import { Button } from "../primitives";
-import { Alarm, BookOpen, Coins, Medal, Storefront, Trophy } from "../ui/icons";
+import { Alarm, BookOpen, Coins, EnvelopeSimple, Medal, Storefront, Trophy } from "../ui/icons";
+import { LOGO, LOGO_A, logoA } from "@/lib/cardArt/logo";
+import { svgDataUri } from "@/lib/cardArt/engrave";
 import { goTarget } from "@/lib/gameLinks";
-import type { NoteView } from "@/lib/inbox/notes";
+import type { NoteKind, NoteView } from "@/lib/inbox/notes";
 import { MailThumb } from "../mail/MailThumb";
 import { EngravedMark } from "../EngravedMark";
 import { useWake } from "../wake/wakeRun";
@@ -92,13 +94,32 @@ export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: Reado
   );
 }
 
-const NOTE_ICON: Record<string, ReactNode> = {
+/**
+ * The game's own mark (logo A: its tile, with the letters' eyes, without the paper square), for a
+ * note FROM the game: the owner's own notes ("news", decisions.md #77, part 4). A still picture.
+ */
+// The box takes in the eyes, which stand above the tile, and the tile's shadow at its bottom right.
+const GAME_MARK = svgDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${LOGO_A.ring.x - 10} ${LOGO_A.ring.y - 24} ${LOGO_A.ring.s + 28} ${LOGO_A.ring.s + 28}">${logoA().replace(`<rect width="${LOGO}" height="${LOGO}" fill="${LOGO_A.paper}"/>`, "")}</svg>`);
+// eslint-disable-next-line @next/next/no-img-element -- a still picture made here, not a file to optimise
+const gameMark = <img src={GAME_MARK} alt="" width={26} height={26} draggable={false} />;
+
+/**
+ * Each kind of note's picture. Every kind is named (a new kind fails the typecheck here, never
+ * falls back to another kind's picture): coins only for $WORD (a sale, a payday), and the game's
+ * mark for a note from the game.
+ */
+const NOTE_ICON: Record<NoteKind, ReactNode> = {
   sold: <Coins weight="fill" size={20} />,
   payday: <Coins weight="fill" size={20} />,
   bounty: <Medal weight="fill" size={20} />,
   deal: <Storefront weight="fill" size={20} />,
   jackpot: <Trophy weight="fill" size={20} />,
   sets: <BookOpen weight="fill" size={20} />,
+  news: gameMark,
+  gift: <EnvelopeSimple weight="fill" size={20} />,
+  // never kept as notes (the To do says them as they are), but named, so none is ever a guess
+  hunger: <Alarm weight="fill" size={20} />,
+  daily: <EnvelopeSimple weight="fill" size={20} />,
 };
 
 /** A gift: sealed until it is opened (the face was theirs already: opening is the ceremony). */
@@ -131,7 +152,7 @@ function NoteRow({ note: n, fresh, onDone }: { note: NoteView; fresh: boolean; o
   const body = (
     <>
       <div className="flex w-[60px] shrink-0 justify-center">
-        <Round>{NOTE_ICON[n.kind] ?? <Coins size={20} />}</Round>
+        <Round>{NOTE_ICON[n.kind] ?? gameMark}</Round>
       </div>
       <div className="min-w-0 flex-1 text-left">
         <div className="text-sm font-medium leading-snug">
