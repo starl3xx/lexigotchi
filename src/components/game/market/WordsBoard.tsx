@@ -23,7 +23,8 @@ import { PrestigeStars, WordTiles } from "../LetterTile";
 import { PlayerChip } from "../PlayerChip";
 import { TierMark } from "../TierMark";
 import { useOpenWord } from "../useDictionary";
-import { fmtWord, useGame, type WordListing } from "../state";
+import { fmtWord, useGame, wordUnit, type WordListing } from "../state";
+import { UsdFig } from "../UsdNote";
 import { useStoredChoice } from "../useStoredChoice";
 import { WordValue } from "../WordValue";
 import { shortAddress, useWorld } from "../useWorld";
@@ -216,7 +217,8 @@ function WordRow({ listing: l, cost, prices, number }: { listing: WordListing; c
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <div className="text-right" title={amount(l.price)}>
           <div className="fig text-lg leading-none">{fmtWord(l.price)}</div>
-          <div className="text-xs text-ink/70">$WORD</div>
+          <div className="text-xs text-ink/70">{wordUnit(g.state)}</div>
+          <UsdFig word={l.price} />
         </div>
         {mine ? (
           here ? (

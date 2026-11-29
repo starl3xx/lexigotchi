@@ -27,7 +27,7 @@ export function useWordPrice(): { wordUsd: number; live: WordPrice | null } {
         const res = await fetch("/api/oracle/word");
         const data = (await res.json()) as { ok?: boolean } & WordPrice;
         if (!cancelled && data?.ok && data.source === "geckoterminal") {
-          setLiveWordUsd(data.priceUsd); // guarded in params.ts — garbage is ignored
+          setLiveWordUsd(data.priceUsd, data.fetchedAt); // guarded in params.ts — garbage is ignored
           setLive(data);
         }
         // source: "fallback" changes nothing — the cell already holds the same constant.

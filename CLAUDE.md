@@ -679,6 +679,16 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   (`currentWordUsd`/`setLiveWordUsd`, mounted via `useWordPrice` in GameApp + AdminConsole).
   USD↔$WORD conversions read the cell at call time; the **sim stays on the constant** for
   determinism. Never let the cell feed the sim.
+  **Dollar figures** (decisions.md #80; starl3xx, 2026-11-29): "≈$1.00" beside a $WORD amount, in
+  the test game too, ALWAYS read "at current $WORD price" on the same screen (`lib/usdFigure`:
+  `approxUsd`, `USD_NOTE`; the game's `usdApprox`, `wordAndUsd`, and `UsdNote` / `UsdLine` /
+  `UsdFig` in `components/game/UsdNote.tsx`). No figure without the oracle's LIVE price
+  (`liveWordPrice`: the cell starts at June's constant) or with one over ten minutes old. The words
+  are drawn, never a title (phones show none): a figure says them itself (`UsdLine`) or its view
+  shows `UsdNote` once. The UNIT is a separate question (`isTestWord`, `wordUnit`: "test $WORD"
+  in the test game); `showsUsd` answered both and is gone. A new screen that shows a $WORD amount
+  uses these, and the real-token screens (the $WORD page, the swap, Buy real $WORD) and everything
+  outside the game (share pictures, posts, Telegram, email) keep docs/messaging.md's rule.
 - `src/lib/rng.ts` → seeded mulberry32 (determinism).
 - `src/lib/sim/` → `ledger.ts` (4-bucket solvency core), `simulate.ts` (agents + day loop),
   `types.ts`. `runSim(config)` returns daily metrics + ROI + findings.
@@ -1122,7 +1132,8 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   UPPERCASE first to a limit, Spell, Mint) top right, next steps under the letters, then **the three
   pots** in one row of equal tiles across both columns (decisions.md #46; `TodayPots`, rules in
   `todayPots.ts`): the jackpot, the bounty, and the Rewards Pool, each its $WORD amount, "about $X"
-  (only where `showsUsd`: never for test $WORD), and a line of its own; a pot not read yet is a dash
+  (the test game: "≈$X" in "test $WORD", under the row's `UsdNote`; neither without a live price:
+  decisions.md #80, see "Dollar figures" below), and a line of its own; a pot not read yet is a dash
   (`potsKnown`). Then the quick actions. Two free-flowing columns on lg; a phone stacks them in that
   order, the pots still three across (two layouts picked by `useWide`, each in reading order). Every card speaks to the player in
   front of it: the empty stage per `emptyStageCase` (loading, words only in a linked wallet, can

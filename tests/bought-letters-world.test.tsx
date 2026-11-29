@@ -25,7 +25,6 @@ vi.mock("@/components/game/state", async (orig) => {
   const real = await orig<typeof import("@/components/game/state")>();
   return {
     ...real,
-    showsUsd: () => false,
     useGame: () => ({
       // "unbo" held, and the x that was just bought
       state: { chainBacked: true, lower: bag("unbox"), upper: bag(""), words: [] },

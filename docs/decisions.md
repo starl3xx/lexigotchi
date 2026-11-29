@@ -1539,7 +1539,8 @@ setter. All small, riding existing suite patterns.
       figure is "about", in the $WORD page's short format (`fmtUsdShort`, now shared).
     - **Still no dollars for test $WORD** (`showsUsd`, #172: a dollar figure beside test $WORD
       made a tester expect their real $WORD to count). So the live test game shows three amounts
-      in "test $WORD" and no dollars; practice mode and mainnet show the dollars.
+      in "test $WORD" and no dollars; practice mode and mainnet show the dollars. (Changed by #80:
+      the test game shows "≈$X", read "at current $WORD price", and still says "test $WORD".)
     - **Seen:** practice mode in Chromium and WebKit at 360, 390, 768, 820, 1024, and 1280 px,
       also with the longest likely text ("888.88M", "about $888.8K", the longest theme; the test
       game's Rewards Pool read 776.74M that day): equal tiles, nothing under 12 px, nothing
@@ -4912,6 +4913,42 @@ setter. All small, riding existing suite patterns.
       in `src` (a thumbnail, a still card, and the empty stage excepted) and both HEYOOs.
     - **Still not covered:** the earnings page's picture, the landing page's large W and its step
       pictures, and the ascend sheet's word (a word alone, not a card).
+
+80. **Dollar figures beside $WORD amounts, in the test game too: "≈$1.00 at current $WORD price."**
+    (starl3xx, 2026-11-29: "now we should be able to show 'real' WORD → USD conversions throughout
+    the app, even though it's on testnet, right? obviously it should still say test $WORD and
+    stuff"; then the label "≈$1.00 at current $WORD price", and the scope "also add dollars to
+    list 1–5 (on mainnet too)".) Since #78 the price keeper holds every game price to its USD
+    target at the real $WORD price, so a pack's 3.9M test $WORD is what $1 of real $WORD buys. The
+    figure says what an amount is at that price. It never says test $WORD has a value.
+    - **One rule, `lib/usdFigure`:** "≈$X" (`fmtUsdShort`; under a cent is "<$0.01"), and NO
+      figure without the oracle's LIVE price (the cell starts at June's constant: `setLiveWordUsd`
+      now records the read time, `liveWordPrice`) or with one over ten minutes old. The game's
+      `usdApprox` / `wordAndUsd` / `UsdNote` / `UsdLine` / `UsdFig` draw it.
+    - **The words are on the screen, never only in a title** (a phone and a mini-app host show no
+      title): a figure carries "at current $WORD price" itself (`UsdLine`: "A roll is ≈$0.25 at
+      current $WORD price."), or the view shows `UsdNote` once ("Dollar figures (≈) are at current
+      $WORD price.") for figures shown short.
+    - **The unit stays "test $WORD" in the test game** (`isTestWord`, `wordUnit`: the old
+      `showsUsd` answered the unit question and the dollar question at once, and is gone). Your
+      $WORD's test balance keeps "Your real $WORD stays on Base. It doesn’t count in the test
+      game." under its figure: a dollar figure beside test $WORD is what made a tester expect
+      their real $WORD to count (#46).
+    - **Where:** the top bar from lg ("test $WORD (≈$15)"; the real game keeps the owner's
+      "$WORD (~$15 USD)"), Your $WORD, Today's pots (the test game's "≈$X" under the row's note;
+      the real game keeps "about $X", #46), Mint's pack, Spell's claim fee, the word sheet's roll,
+      ascension, and waking costs, the roll and ascend sheets, the word view's facts and each
+      Dictionary entry's claim fee and sale price (not in a set's compact box), the Market's
+      listings, sales, and your own listings, cost to make, the cheat sheet, the earnings total,
+      the purchase receipts, and the pack mail.
+    - **Left as they were:** the real-token screens inside the test build (the $WORD page, Let’s
+      Have A Word, the swap, Buy real $WORD), and everything outside the game (share pictures and
+      posts, Telegram, email, reminders: docs/messaging.md). The jackpot and the bounty on their
+      own pages wait for the owner's word: the messaging guide allows a dollar figure for the
+      jackpot only on Today's tiles.
+    - **The figure is GeckoTerminal's** (the game's oracle), and the price keeper pegs to the pool
+      times Chainlink, checked against GeckoTerminal within 5%: so a pack reads about $0.97 to
+      $1.03, and no test pins "$1.00".
 
 ## Pricing & launch economics (decided June 2026)
 

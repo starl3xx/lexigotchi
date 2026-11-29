@@ -13,7 +13,8 @@ import type { MarketSale } from "@/lib/market/types";
 import { TierBadge } from "../primitives";
 import { LetterTile } from "../LetterTile";
 import { PlayerChip } from "../PlayerChip";
-import { fmtWord, useGame } from "../state";
+import { fmtWord, useGame, wordUnit } from "../state";
+import { UsdFig } from "../UsdNote";
 import { useOpenUrl } from "../useShare";
 import { useOpenWord } from "../useDictionary";
 import { timeAgo } from "./bits";
@@ -51,8 +52,10 @@ export function SoldList() {
           <div className="shrink-0 text-right">
             <div className="fig text-base leading-none">{fmtWord(s.price)}</div>
             <div className="text-xs text-ink/70">
-              {s.kind === "letter" && s.qty > 1 ? `${fmtWord(s.unitPrice)} each` : "$WORD"}
+              {s.kind === "letter" && s.qty > 1 ? `${fmtWord(s.unitPrice)} each` : wordUnit(g.state)}
             </div>
+            {/* the sale at today's price: it says what the amount is now, never what it was then */}
+            <UsdFig word={s.price} />
             {/^0x[0-9a-f]{64}$/.test(s.tx) ? (
               <button type="button" onClick={() => openUrl(explorerTx(s.tx))} className="text-xs text-ink/70 underline">
                 {timeAgo(s.at)}

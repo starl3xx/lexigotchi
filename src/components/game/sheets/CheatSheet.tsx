@@ -13,7 +13,8 @@
 import type { ReactNode } from "react";
 import { Button, Sheet } from "../primitives";
 import { Alarm, DiceFive, Sparkle, TextAa } from "../ui/icons";
-import { fmtUsd, fmtWord, showsUsd, useGame } from "../state";
+import { fmtWord, useGame, wordAndUsd } from "../state";
+import { UsdNote } from "../UsdNote";
 import { useOnboarding } from "../Onboarding";
 import { useOpenUrl } from "../useShare";
 import { usePublicProfile } from "../useProfile";
@@ -29,7 +30,7 @@ export function CheatSheet() {
   const { replay } = useOnboarding();
   // Each way into the daily (and each way to be reminded) shows only while the server has it switched on.
   const { xEnabled, emailEnabled, telegramEnabled, profilesEnabled } = usePublicProfile();
-  const amount = (w: number) => (showsUsd(g.state) ? `${fmtWord(w)} $WORD (${fmtUsd(w)})` : `${fmtWord(w)} $WORD`);
+  const amount = (w: number) => wordAndUsd(g.state, w);
   const price = (item: Parameters<typeof g.price>[0]) => amount(g.price(item));
   // The claim fee by rarity (decisions.md #60), where this network charges it.
   const ladder = claimLadderLive();
@@ -40,6 +41,7 @@ export function CheatSheet() {
       <p className="mb-4 text-sm text-ink/70">
         The whole game in four steps: collect letters, raise them, spell words only you can own, and wake them every day.
       </p>
+      <UsdNote className="-mt-3 mb-4" />
 
       <div className="space-y-3">
         <Step n={1} icon={<Sparkle weight="fill" size={18} />} title="Collect letters">

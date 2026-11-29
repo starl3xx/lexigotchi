@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PRELAUNCH, DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
-import { GameProvider, useGame, showsUsd, usdOf, type Sheet, type View } from "./state";
+import { GameProvider, useGame, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
 import { fmtUsdShort, fmtWordTenth } from "@/lib/wordAmount";
 import { useViewer } from "./useViewer";
 import { useOpenUrl } from "./useShare";
@@ -504,13 +504,15 @@ const LOCKUP_UNDER_390 = "h-auto w-full max-[389px]:h-7 max-[389px]:w-auto max-[
 function PurseButton() {
   const { state, openSheet } = useGame();
   const ready = state.status === "ready";
-  // Test $WORD has no value, so the testnet game shows no dollar figure for it. The dollar figure is
-  // in the bar from lg, the owner's "85.4M $WORD (~$15 USD)": a phone's row has no room for it, and
-  // at md it wrapped the longest page title ("Let’s Have A Word!") onto two lines.
+  // The dollar figure is in the bar from lg, the owner's "85.4M $WORD (~$15 USD)": a phone's row has
+  // no room for it, and at md it wrapped the longest page title ("Let’s Have A Word!") onto two lines.
+  // The test game says "test $WORD (≈$15)" (starl3xx, 2026-11-29): what the balance is at the current
+  // $WORD price, which Your $WORD (the sheet this opens) says in words. Only with a live price.
   // The test network's mark holds from the first frame, before the balance is known: on a phone the
   // Testnet chip is gone, and this line is what says it (Bugbot on #369).
-  const unit = showsUsd(state) ? "$WORD" : "test $WORD";
-  const wide = ready && showsUsd(state) ? `$WORD (~${fmtUsdShort(usdOf(state.balance))} USD)` : unit;
+  const unit = wordUnit(state);
+  const usd = ready ? usdApprox(state.balance) : null;
+  const wide = !usd ? unit : isTestWord(state) ? `test $WORD (${usd})` : `$WORD (~${fmtUsdShort(usdOf(state.balance))} USD)`;
   return (
     <button
       onClick={() => openSheet({ kind: "balance" })}

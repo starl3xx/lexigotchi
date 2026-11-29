@@ -27,7 +27,8 @@ import { DICT_SORTS, listDictionary, type DictFilter, type DictSort, type EntryS
 import { article, bagTotals, distanceOf, elsewhereTotals, wordNeed } from "@/lib/wordNeed";
 import { Button, Pill, Segmented } from "../primitives";
 import { TierMark } from "../TierMark";
-import { sectionLetter, useGame } from "../state";
+import { sectionLetter, usdApprox, useGame, wordUnit } from "../state";
+import { UsdNote } from "../UsdNote";
 import { useDictionary } from "../useDictionary";
 import { SetsSection } from "../SetsSection";
 import { DictionaryEntry } from "../DictionaryEntry";
@@ -190,12 +191,14 @@ export function DictionaryScreen() {
       </div>
 
       <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} />
+      {/* the words the entries' "≈$" figures are read with */}
+      <UsdNote />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
         {list.words.slice(0, shown).map((w) => (
           // one entry, shared with the Sets section above (../DictionaryEntry)
           // (a word of a REVEALED set is counted here as in its set's box: `ahead`)
-          <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} />
+          <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} usd={usdApprox} unit={wordUnit(g.state)} />
         ))}
       </div>
       {list.words.length > shown && (

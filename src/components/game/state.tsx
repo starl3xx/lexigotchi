@@ -27,10 +27,12 @@ import { PRACTICE_TIER_BPS, claimFeeWord } from "@/lib/claimFee";
 import {
   DEFAULT_PARAMS,
   currentWordUsd,
+  liveWordPrice,
   priceWord,
   rollSuccessProbability,
   prestigeSuccessProbability,
 } from "@/lib/params";
+import { approxUsd } from "@/lib/usdFigure";
 import { Rng } from "@/lib/rng";
 import { NETWORK } from "@/lib/onchain/network";
 
@@ -425,11 +427,27 @@ import { fmtWord } from "@/lib/wordAmount";
 export { fmtWord };
 export const fmtUsd = (word: number) => `$${usdOf(word).toFixed(2)}`;
 /**
- * Whether $WORD amounts get a dollar figure. Not in the chain game on a testnet: test $WORD has no
- * value, and a dollar figure beside it is what made a tester expect their real $WORD to count. The
- * practice game keeps them (it previews the real prices).
+ * The chain game on a test network: its $WORD is test $WORD, and every amount says so ("test $WORD").
+ * This is the UNIT question only. Whether a dollar figure shows is `usdApprox`'s: since 2026-11-29
+ * (starl3xx) the test game shows one too, read "at current $WORD price" (lib/usdFigure), because a
+ * dollar figure beside a bare "$WORD" is what once made a tester expect their real $WORD to count.
  */
-export const showsUsd = (state: Pick<GameState, "chainBacked">) => !(state.chainBacked && NETWORK.isTestnet);
+export const isTestWord = (state: Pick<GameState, "chainBacked">) => state.chainBacked && NETWORK.isTestnet;
+/** "test $WORD" in the test game, else "$WORD". */
+export const wordUnit = (state: Pick<GameState, "chainBacked">) => (isTestWord(state) ? "test $WORD" : "$WORD");
+/**
+ * "≈$1.00": a whole-$WORD amount at the live price, or null (unknown amount, no live price yet, or a
+ * stale one). Read at call time, like `usdOf`; GameApp's useWordPrice re-renders on a new price.
+ * Never shown without `USD_NOTE` ("at current $WORD price") visible in the same view (`UsdNote`).
+ */
+export const usdApprox = (word: number | null | undefined) => (word === 0 ? null : approxUsd(word, liveWordPrice()));
+// (Nothing beside nothing: a 0 balance's "≈$0.00" says nothing. A pot's 0 keeps its "about $0.00",
+// todayPots' own call, where an empty pot is a real answer.)
+/** "3.88M test $WORD (≈$1.00)": an amount in its unit, with its dollar figure when there is one. */
+export const wordAndUsd = (state: Pick<GameState, "chainBacked">, word: number) => {
+  const usd = usdApprox(word);
+  return `${fmtWord(word)} ${wordUnit(state)}${usd ? ` (${usd})` : ""}`;
+};
 
 // ---------------------------------------------------------------------------
 // Seed (a populated starting save so every screen has life)

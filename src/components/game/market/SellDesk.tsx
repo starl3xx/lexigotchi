@@ -19,7 +19,8 @@ import { roundPrice } from "@/lib/wordCost";
 import { isUpperId, letterLabel, letterMakeCost, letterPriceIdeas, lowestOtherAsk } from "@/lib/market/deals";
 import { Button, Segmented } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
-import { fmtWord, idxToChar, mineLower, mineUpper, useGame } from "../state";
+import { fmtWord, idxToChar, mineLower, mineUpper, useGame, wordUnit } from "../state";
+import { UsdFig } from "../UsdNote";
 import { shortAddress } from "../useWorld";
 import { byBest } from "../stagePick";
 import { SellWord } from "./SellWord";
@@ -163,7 +164,8 @@ export function SellDesk({
                 <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                   <WordTiles word={l.word} upper={l.upper} size={22} still />
                   <span className="text-sm">
-                    <span className="fig">{fmtWord(l.price)}</span> <span className="text-xs text-ink/70">$WORD</span>
+                    <span className="fig">{fmtWord(l.price)}</span> <span className="text-xs text-ink/70">{wordUnit(g.state)}</span>{" "}
+                    <UsdFig word={l.price} inline />
                   </span>
                 </span>
                 {g.market.isHere(l.maker) ? (
@@ -180,7 +182,8 @@ export function SellDesk({
                 <span className="flex min-w-0 items-center gap-3">
                   <LetterTile char={letterLabel(l.letterId)} upper={isUpperId(l.letterId)} size={34} count={l.unsold} dim={l.state === "paused"} />
                   <span className="min-w-0 text-sm">
-                    <span className="fig">{fmtWord(l.unitPrice)}</span> <span className="text-xs text-ink/70">$WORD each</span>
+                    <span className="fig">{fmtWord(l.unitPrice)}</span> <span className="text-xs text-ink/70">{wordUnit(g.state)} each</span>{" "}
+                    <UsdFig word={l.unitPrice} inline />
                     <span className="block text-xs text-ink/70">
                       {l.state === "live"
                         ? l.available < l.unsold

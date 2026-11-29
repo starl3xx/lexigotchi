@@ -22,6 +22,7 @@ import { TileWord, usePrefersReducedMotion, type Gild, type TileState } from "..
 import { Button, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
 import { fmtWord, useGame, wordCase, type ActionOutcome } from "../state";
+import { UsdLine } from "../UsdNote";
 import { nextTry, phaseAfter, resultToast, shownStage, stageAfter, waveOf, type AscendPhase } from "../ascendFlow";
 
 /** The practice game has no chain to wait for: its letters still get a moment to be nervous in. */
@@ -329,6 +330,7 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
                 ? "Stake it first to ascend."
                 : `The price includes ${fmtWord(g.price("prestigeSnack"))} $WORD that is burned with each try.`}
         </p>
+        {offered && !unfinished && word.staked && <UsdLine word={total} lead="A try is" className="mt-0.5 text-center" />}
         {offered && !waiting && !unfinished && word.staked && short && <GetMore amount={total} />}
       </div>
     </Sheet>

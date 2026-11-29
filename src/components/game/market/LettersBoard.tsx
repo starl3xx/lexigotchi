@@ -24,7 +24,8 @@ import { LetterTile } from "../LetterTile";
 import { MiniTiles } from "../MiniTiles";
 import { NeedText } from "../NeedText";
 import { PlayerChip } from "../PlayerChip";
-import { fmtWord, mineLower, mineUpper, useGame } from "../state";
+import { fmtWord, mineLower, mineUpper, useGame, wordUnit } from "../state";
+import { UsdFig } from "../UsdNote";
 import { useOpenWord } from "../useDictionary";
 import { Qty, Versus, timeAgo, useAmount } from "./bits";
 import { useTierOf } from "../useRarity";
@@ -264,7 +265,8 @@ function AskRow({ ask, make, best, amount }: { ask: LetterAsk; make: number; bes
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="fig text-base">{fmtWord(ask.unitPrice)}</span>
-          <span className="text-xs text-ink/70">$WORD each</span>
+          <span className="text-xs text-ink/70">{wordUnit(g.state)} each</span>
+          <UsdFig word={ask.unitPrice} inline />
           {best && <span className="rounded-full bg-teal/25 px-2 py-0.5 text-xs font-medium text-teal-ink">Lowest</span>}
           {mine && <Pill className="bg-gold/30">Yours</Pill>}
         </div>

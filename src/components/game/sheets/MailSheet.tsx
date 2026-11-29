@@ -31,6 +31,7 @@ import { TileCharacter, usePrefersReducedMotion, useWordLife, type TileState } f
 import { Button, Sheet, TierBadge } from "../primitives";
 import { WordTiles } from "../LetterTile";
 import { fmtWord, mineLower, mineUpper, useGame } from "../state";
+import { UsdLine } from "../UsdNote";
 import { useTakenWords } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useLetterSupply } from "../useLetterSupply";
@@ -550,6 +551,7 @@ function MailStage({ mail }: { mail: Mail }) {
               <button type="button" className="mt-2.5 w-full text-center text-xs font-medium text-candy-ink underline" onClick={again}>
                 or rip {n === 1 ? "a" : "another"} pack · {fmtWord(packPrice)} $WORD
               </button>
+              <UsdLine word={packPrice} lead="A pack is" className="mt-1 text-center" />
             </div>
           ) : (
             <>
@@ -566,6 +568,7 @@ function MailStage({ mail }: { mail: Mail }) {
                   {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
                 </Button>
               </div>
+              <UsdLine word={packPrice} lead="A pack is" className="mt-1.5 text-center" />
             </>
           )}
         </div>

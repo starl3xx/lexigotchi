@@ -19,6 +19,7 @@ import { hunger, useGame, type OwnedWord } from "../state";
 import { useWorld } from "../useWorld";
 import { useCostToMake } from "../WordValue";
 import { Versus, useAmount } from "../market/bits";
+import { UsdNote } from "../UsdNote";
 
 export function CelebrateSheet({ word, bought }: { word: string; bought?: { price: number } }) {
   const g = useGame();
@@ -122,6 +123,7 @@ function BoughtWord({ w, price }: { w: OwnedWord; price: number }) {
           Bought for <strong className="font-display text-ink">{amount(price)}</strong>
           <BoughtUnder price={price} reference={cost?.total} />
         </p>
+        <UsdNote className="-mt-1" />
         <p className="max-w-[36ch] text-balance text-sm text-ink/70">One of one: nobody else can own it while you do. {step.line}</p>
         <div className="flex w-full gap-2 pt-1">
           <Button variant="ghost" className="flex-1" onClick={seeCard}>

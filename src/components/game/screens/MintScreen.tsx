@@ -6,7 +6,8 @@
 import { Button, Card, Countdown, SectionTitle } from "../primitives";
 import { LetterTile } from "../LetterTile";
 import { Check, Package, Ticket } from "../ui/icons";
-import { fmtUsd, fmtWord, idxToChar, showsUsd, useGame } from "../state";
+import { fmtWord, idxToChar, useGame, wordAndUsd } from "../state";
+import { UsdNote } from "../UsdNote";
 import { DailyUnlock, useDailyEligibility } from "../DailyUnlock";
 import { useState } from "react";
 import { PendingReveal } from "../PendingReveal";
@@ -112,7 +113,8 @@ export function MintScreen() {
         <div className="flex items-start justify-between">
           <div>
             <div className="font-display text-xl font-extrabold">Pack of 5</div>
-            <div className="text-xs text-ink/70">{showsUsd(state) ? `${fmtWord(packPrice)} $WORD · ${fmtUsd(packPrice)}` : `${fmtWord(packPrice)} $WORD`}</div>
+            <div className="text-xs text-ink/70">{wordAndUsd(state, packPrice)}</div>
+            <UsdNote className="mt-0.5" />
           </div>
           <Package weight="fill" size={40} className="text-candy-ink" />
         </div>

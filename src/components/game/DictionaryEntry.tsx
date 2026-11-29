@@ -45,6 +45,8 @@ export function DictionaryEntry({
   onOpen,
   ahead = false,
   compact = false,
+  usd,
+  unit = "$WORD",
 }: {
   word: string;
   d: Dict;
@@ -56,7 +58,18 @@ export function DictionaryEntry({
   onOpen: (word: string, status: EntryStatus) => void;
   ahead?: boolean;
   compact?: boolean;
+  /**
+   * "≈$0.50" for an amount (the game's usdApprox), handed in like the fee; the screen shows the words
+   * it is read with (UsdNote). Left out of a `compact` entry: five small tiles must fit its card.
+   */
+  usd?: (word: number) => string | null;
+  /**
+   * "test $WORD" in the test game (the game's wordUnit), handed in with `usd`: a dollar figure is
+   * never drawn beside a bare "$WORD" in the test game (Bugbot on #386).
+   */
+  unit?: string;
 }) {
+  const usdOf = (n: number) => (!compact && usd ? usd(n) : null);
   const status = d.statusOf(w);
   const wTier = tierOf(w);
   const holder = d.holderOf(w);
@@ -95,13 +108,19 @@ export function DictionaryEntry({
         <TierBadge tier={wTier} />
         {/* A word nobody has says what it costs to claim, whatever the player holds: its
             tier's fee (decisions.md #60). */}
-        {unclaimed && <span className="text-xs tabular-nums text-ink/70">{fmtWord(claimFee(w))} to claim</span>}
+        {unclaimed && (
+          <span className="text-xs tabular-nums text-ink/70">
+            {fmtWord(claimFee(w))} to claim{usdOf(claimFee(w)) ? ` · ${usdOf(claimFee(w))}` : ""}
+          </span>
+        )}
       </span>
       <span className="flex w-full min-w-0 items-center gap-1.5 text-[13px] leading-snug">
         {status === "mine" || status === "mineAway" ? (
           <span className="font-medium text-teal-ink">{status === "mine" ? "Yours" : "Yours, in another wallet"}</span>
         ) : status === "sale" && listing ? (
-          <span className="font-medium text-gold-ink">For sale · {fmtWord(listing.price)} $WORD</span>
+          <span className="font-medium text-gold-ink">
+            For sale · {fmtWord(listing.price)} {unit}{usdOf(listing.price) ? ` · ${usdOf(listing.price)}` : ""}
+          </span>
         ) : (status === "taken" || status === "sale") && holder ? (
           // a flex box, so a long name is cut short before it reaches the card number
           <span className="flex min-w-0 text-ink/70">
