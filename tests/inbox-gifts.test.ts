@@ -90,6 +90,19 @@ describe("in the mail", () => {
   });
 });
 
+describe("each kind of note has its own picture", () => {
+  it("a note from the game wears the game's mark, never the coins that mean $WORD (the owner: \"why on earth is this the accompanying icon?!\")", () => {
+    const src = readFileSync("src/components/game/inbox/InboxList.tsx", "utf8");
+    // every kind is named: a new kind fails the typecheck instead of borrowing another kind's picture
+    expect(src).toContain("const NOTE_ICON: Record<NoteKind, ReactNode> = {");
+    expect(src).toMatch(/\n {2}news: gameMark,/);
+    expect(src).not.toMatch(/\?\? <Coins/);
+    // coins only where the note is about $WORD
+    const coins = [...src.matchAll(/\n {2}(\w+): <Coins/g)].map((m) => m[1]);
+    expect(coins.sort()).toEqual(["payday", "sold"]);
+  });
+});
+
 describe("a gifted face is the player's wherever it is asked", () => {
   // the test network's Shop: Outer Space listed and on sale (item 2), nothing bought
   const registry = { paused: false, metaKnown: true, items: [{ id: 2, priceUsdc: 5_000_000n, start: 0, end: 0, maxSupply: 5, sold: 1, active: true, meta: { name: "Outer Space", kind: "scene" as const, art: "space" } }] };
