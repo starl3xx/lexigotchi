@@ -106,7 +106,7 @@ describe("the card's front: the lettering always reads on the paper", () => {
   });
 
   // The owner, 2026-11-29: "the brand's primary color should be the color of the border and
-  // ribbon, like https://lexigotchi.fun/collab/base". Until then the ink was the DARKER of the
+  // ribbon, like [the second entry's collab pitch page]". Until then the ink was the DARKER of the
   // two, whichever was typed first, so a brand whose primary is its lighter color got its second
   // color as its border.
   describe("the first color is the card's ink, whichever of the two is darker", () => {
@@ -153,16 +153,52 @@ describe("the card's front: the lettering always reads on the paper", () => {
       }
     });
 
-    it("changes nothing for a set whose first color was already the darker one", () => {
-      // What the rule was, kept here to say exactly which sets it moves: the darker color as the ink.
-      const before = (a: string, b: string) => (luminance(a) <= luminance(b) ? collabCardLook({ a, b }) : { ...collabCardLook({ a: b, b: a }), tint: a, tint2: b });
-      let moved = 0;
-      for (const [a, b] of ALL) {
-        const [now, was] = [collabCardLook({ a, b }), before(a, b)];
-        if (luminance(a) <= luminance(b)) expect(now, `${a} ${b}`).toEqual(was);
-        else if (JSON.stringify(now) !== JSON.stringify(was)) moved++;
+    // THE TWO RULES, WRITTEN HERE, never taken from lib/collabLook. This test first built "what
+    // the rule was" by calling the shipped function, so for a set typed darker color first it
+    // compared the function with itself and could not fail (Cursor Bugbot on #414). That is the
+    // guarantee the change leans on: a set whose first color is its darker one does not move.
+    // The old rule below is main's own arithmetic from before 2026-11-29 (the darker of the two
+    // by luminance gave the ink, the lighter the tails and the seal's line), and the walk is
+    // lib/contrast's `moved`, written again.
+    /** `color` taken toward `toward` a tenth at a time until `ok(color)`; null when it never is. */
+    const walk = (color: string, toward: string, ok: (c: string) => boolean): string | null => {
+      for (let i = 0; i <= 10; i++) {
+        const c = mixHex(color, toward, i / 10);
+        if (ok(c)) return c;
       }
-      expect(moved).toBeGreaterThan(100); // and it does move the sets typed lighter color first
+      return null;
+    };
+    /** A card's look when `inkFrom` gives the ink and `restFrom` the ribbon's tails and the seal's line. The wash is the two colors as typed, under either rule. */
+    const lookFrom = (inkFrom: string, restFrom: string, a: string, b: string) => {
+      const ink = walk(inkFrom, "#1b1714", (c) => contrast(c, CARD_PAPER) >= READS) ?? GRAPHITE;
+      const ground = walk(mixHex(restFrom, "#ffffff", 0.6), "#ffffff", (c) => contrast(ink, c) >= READS) ?? "#ffffff";
+      const accent = walk(restFrom === inkFrom ? ink : restFrom, ink, (c) => contrast(c, CARD_PAPER) >= SHOWS) ?? ink;
+      return { ink, tint: a, tint2: b, wash: 0.6, ground, accent };
+    };
+    /** THE OLD RULE: the DARKER of the two gives the ink and the lighter the tails and the seal's line, whichever was typed first. */
+    const oldRule = (a: string, b: string) => (luminance(a) <= luminance(b) ? lookFrom(a, b, a, b) : lookFrom(b, a, a, b));
+    /** THE NEW RULE: the FIRST color gives the ink, and the second the tails and the seal's line. */
+    const newRule = (a: string, b: string) => lookFrom(a, b, a, b);
+    /** The first color is the darker one, or the two are equally light: the sets the new rule must not move. */
+    const darkerFirst = ([a, b]: [string, string]) => luminance(a) <= luminance(b);
+
+    it("changes nothing for a set whose first color was already the darker one: every field is what the old rule gave", () => {
+      const kept = ALL.filter(darkerFirst);
+      for (const [a, b] of kept) expect(collabCardLook({ a, b }), `${a} ${b}`).toEqual(oldRule(a, b));
+      expect(kept.length).toBeGreaterThan(300); // more than half of the sweep, not a handful
+    });
+
+    it("moves a set typed lighter color first, to what the new rule says: the ink from the first color, the tails and the seal's line from the second", () => {
+      const turned = ALL.filter((p) => !darkerFirst(p));
+      let moved = 0;
+      for (const [a, b] of turned) {
+        const now = collabCardLook({ a, b });
+        expect(now, `${a} ${b}`).toEqual(newRule(a, b));
+        if (now.ink !== oldRule(a, b).ink) moved++;
+      }
+      expect(turned.length).toBeGreaterThan(300);
+      // under the old rule each of these had its SECOND color as its border (today every one of them gets another ink)
+      expect(moved).toBeGreaterThan(300);
     });
   });
 });
