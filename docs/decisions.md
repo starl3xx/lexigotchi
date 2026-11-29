@@ -4461,6 +4461,47 @@ setter. All small, riding existing suite patterns.
       URI and the refresh tells marketplaces.
     - **Known and not changed:** a staked word is held by the Staking contract, so a marketplace
       and an explorer name Staking as its owner. That is how custodial staking works.
+    - **Part 2, the collection art** (starl3xx, 2026-11-28, of a page of options with one
+      recommended for each: "your proposals are great: note that we just widened the shadow
+      underneath letters slightly", and "2A is good, but it should have the card crosshatch
+      overlay"). What he was shown, and what he chose:
+      - **Each collection's picture is a mark the game has:** A for Letters, B for Words. Each
+        candidate was shown at 24, 48, and 96 pixels, in a circle and in a rounded square, on a
+        light page and a dark one, because that is how a marketplace shows a collection's picture.
+        Pictures drawn for the collections (a raised A; a card) turned to mush at those sizes, and
+        the two marks stayed bold.
+      - **The Letters banner (his 2A, "On a stage"):** seven loose letters spell "Letters", the L
+        raised in its engraved gold glory and the rest lowercase. They stand apart: letters that
+        hold hands are a word. The ground is the game's paper drawn as the stock face's stage (a
+        sunburst, the woven medallion, a tiled floor), under the card stock's crosshatch, which was
+        his addition (`lib/cardArt/stock` `weaveOver`: the game's six pixels a repeat when the
+        banner is shown 1,400 wide). The letters are drawn by the rig as it stands, so they wear
+        the wider shadow (#76).
+      - **The Words banner ("Three fronts"):** three whole cards on the engraved table: QUILL
+        (Legendary), WORDS (Uncommon), JAZZY (Mythic), real words at their true rarities, with no
+        number and no gilding. Put to him as his to strike, and accepted with the rest: whoever
+        claims one of the three owns a card that is on the banner. Neither banner carries the
+        lockup (a collection's page prints its name itself).
+      - **A letter's own picture moves from the dark table to the same engraved paper,** for all
+        52. On the dark table its ink arms, legs, and shoes were hard to see, the rule a dark card
+        face already follows (#57). It shows a lowercase letter's points and a rare letter's
+        corner twinkle, as the game does. The twinkle keeps the game's own rule, the six rarest
+        letters (`tileShapes` `TWINKLE_LETTERS`): one more than the five grails, so W's picture
+        has a twinkle beside the trait "Grail: No". Two readings of mine, not his words, and his
+        to change: that rule for the twinkle, and that the letter's paper carries the crosshatch
+        too, since it is the same paper as the banner's.
+      - **Sizes.** A banner is 2800×1050 (8:3, what a computer shows). A phone shows the middle
+        16:9, so what matters stands inside it: all seven letters with room for the glory, and on
+        the Words banner the middle card whole.
+      - **Built.** `lib/cardArt/collectionArt` and `lib/cardArt/paper` (pure); `npm run brand:art`
+        photographs the four files into `public/brand/collection/`, each with its look's number in
+        its name (`COLLECTION_ART_LOOK`), since a marketplace keeps a picture by its address;
+        `/api/collection/{name}` names them as `image` and `banner_image`; and a letter's picture
+        has a look number of its own in its address (`LETTER_LOOK`, 2; it carried the word cards'
+        `CARD_LOOK`, which would have moved 52 unchanged pictures with every change to a card).
+        `tests/collection-art.test.tsx` holds each number to what its picture is drawn from. No
+        marketplace had read any of it: the URIs are first set at the 2026-12-01 deploy.
+      - **Still to build:** the live HTML card (`animation_url`).
 
 74. **The share picture audit's six choices.** (starl3xx, 2026-11-28, of the audit page's
     section 4: "1A 2A 3B 4A 5A 6A". Built in parts; #71 is the audit's two fixes.)
@@ -4565,6 +4606,78 @@ setter. All small, riding existing suite patterns.
       letters are redrawn (only the shadows' ends differ), and its Today, Bag, and share
       screenshots are remade. Not seen: a real phone, a share video, the earnings picture, and
       the ascend sheet.
+
+77. **The top bar is the page, then the player's corner; a mailbox comes into it.** (starl3xx,
+    2026-11-28: "what I don't like is the PFP. The player profile settings picture feels too small.
+    The [$WORD] thing feels not quite right ... Maybe it's because it's too rounded or something, or
+    it doesn't look different enough from the rest of the UI. I also want there to be a new thing
+    that is like a mailbox, where users can receive notifications, like in-game actions that they
+    need to do, and also I can send notifications to everyone ... send every active player a new
+    free face for their cards".) Shown three directions on the "Top Bar and Mailbox" page, drawn
+    from the real game, he answered "H2 ... M-B B-A C-A / P-A / G-A / A-A / T-B / L-A", with a note
+    on H2: "it'll eventually say '85.4M $WORD (~$15 USD)' -- we should round values to the tenth
+    like we do in LHAW". Every answer was my pick.
+    - **Part 1, the bar (built).** H2, Purse and portrait: at the right, the player's picture stands
+      on the end of the balance's plate, one object, like a name badge. The figure opens Your $WORD;
+      the picture opens the profile. The balance is a plate with small corners (6 px), never a round
+      chip, so it no longer reads as a filter; the picture is 44 px (48 from md) with the main
+      card's 3 px ring, the largest round thing in the bar. The figure is to the tenth
+      (`lib/wordAmount` `fmtWordTenth`: "85.4M", "1.0M" never "1000.0K"; Let's Have A Word keeps
+      the ".0" too). My reading: "values" means the bar's balance, because `fmtWord` also sets the
+      prices a player pays and the server's pictures; the rest of the game keeps two places until
+      he says otherwise. From lg the plate says his line, "85.4M $WORD (~$15 USD)" (never a dollar
+      figure for test $WORD); from md "85.4M $WORD"; a phone puts "$WORD" under the figure. That
+      is my reading too: at md the dollar line wrapped "Let’s Have A Word!" onto two lines, and a
+      phone's row has no room for it.
+    - **T-B and L-A.** The Testnet chip shows from md only: on a phone, "test $WORD" beside the
+      figure says it. Under 360 px the phone's lockup gives way to its tile alone (logo A), cut
+      from the same living drawing. Before, at 320 px the picture went off the screen's edge. The
+      practice game's row also has Skip a day, so there the tile shows under 390 px and the streak
+      chip from md only (my reading: the practice bar didn't fit a phone with the mailbox's slot).
+      Measured: 320, 360, 390, 424, 768, and 1280 px, Chromium and WebKit, the practice and the
+      testnet game, with "999.9B", "$WORD (~$1.2K USD)", the longest page title, and a 36 px slot
+      for the mailbox button with "9+": nothing off the edge, nothing overlapping.
+    - **The mailbox (chosen).** M-B: our own drawn mailbox, whose flag stands up while something
+      waits, drawn facing left so the count never covers the flag. B-A: the count in ink with a
+      paper figure (ink is "on"; candy stays for spending). C-A: the count is only what is new (a
+      gift not opened, a note not read, a to-do that came since the mailbox was last opened); no
+      count while it isn't known, never 0; "9+". P-A: a panel that drops from the bar on a
+      computer, the game's sheet on a phone. One mailbox, never two kinds of mail: pack envelopes
+      are in it, with three groups, a gift, to do (worked out live, never stored), and notes (the
+      reminders' own messages, kept). A note is never a "letter", mail never "post".
+    - **Part 2, the mailbox with its to-dos (built; `components/game/inbox/`).** The code says
+      "inbox": `mail` and `lib/mailbox` were taken. To do is worked out from the game as it is
+      (`inbox.ts` `todosOf`, pure): mail to open (`pendingReveals`, Open), today's free letter
+      (as Today's letters card decides it, Pull), the words to wake (exactly Wake all's words,
+      asleep first, one row and one button, through `useWake`), an unfinished ascension try
+      (Finish, the ascend sheet), and shares the keeper missed (the Earnings sheet). The count is
+      `newCount`: a thing's key and its count against what this browser saw when the mailbox was
+      last opened, so more mail is new by the pieces that came, and a sleepy word that falls
+      asleep is new again; opening the mailbox (the panel or the sheet) clears it and the list
+      stays. The record is kept in the browser by network and wallet (`seenKey`), and a lost
+      record shows everything new once. It follows the list whenever the list is known, not only
+      when the mailbox opens (`pruneSeen`): mail opened from Today, or a word woken on its card,
+      is forgotten, so when it comes back it is new (the advisor caught it before the merge).
+      Today's free letter is unknown in the chain game until the free-letter count is read, so a
+      player who has had all ten never sees "1 new" for it while the count loads. The same for the
+      waiting packs and the shares, which the chain store reads on their own after the page loads
+      (`mailKnown`, `sharesKnown`): while a source isn't known, its row is left out and the record
+      leaves its key alone (`heldBy`), or every reload would count it new again; once a source has
+      been known for the wallet, its last count stands while it is read again (the linked wallets
+      arrive and its query starts over), so the row never vanishes and comes back new; and the record is
+      tied to the wallet it was read for, so a wallet switch never writes one wallet's record as
+      another's (both Bugbot on #371). My reading: the flag stands up while something NEW
+      waits, so it goes down once the player has looked, as a real mailbox's flag does. When
+      something arrives while the page is open, the flag goes up or waves once (`.ib-arrive`):
+      never on the page's first count, never a loop, nothing under reduced motion. The panel
+      closes on Escape (focus back to the button), a click outside it, another page, or a sheet
+      opening; every row's button closes it first. Today's "Your next steps" stays: it
+      suggests, and the mailbox lists what waits. Not yet: notes and gifts (parts 3 and 4).
+    - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening
+      is the ceremony, as with a pack's envelope, so a lost browser never loses a face. A-A: "active"
+      is a profile that connected in the last 30 days (the wallet sightings, unsigned and per
+      wallet, so grouped by profile first), taken when he sends, once per profile. Still his: which
+      face to send first, and whether a "Gifts from the game" reminder kind is on by default.
 
 78. **The prices follow $WORD every five minutes: as close to real time as the contracts allow.**
     (starl3xx, 2026-11-28: "lexigotchi WORD → USD price should be as close to real-time as we can

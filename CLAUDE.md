@@ -172,9 +172,25 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   for a letter, 3000×3000). The owner chose 2048 for words: a cold 3000 card took 34 to 37 seconds on
   Vercel, and a marketplace's first fetch may not wait.
   A word's traits are only ones that change with an event a marketplace sees (#73: never sleep,
-  earning, or the jackpot's draw). Still to build: the live HTML card as `animation_url`, and the
-  collection art (the owner sees it first). Never set a URI at a route that doesn't answer yet (a
-  404 is cached).
+  earning, or the jackpot's draw). Still to build: the live HTML card as `animation_url`. Never set
+  a URI at a route that doesn't answer yet (a 404 is cached).
+  **The collection art** (#73, part 2; the owner chose each from a page of options):
+  `lib/cardArt/collectionArt` (pure) says what each picture is, and `npm run brand:art` makes the
+  four files in `public/brand/collection/`: each collection's picture is a mark the game has (A for
+  Letters, B for Words: drawn pictures turned to mush at the 24 to 96 pixels a marketplace shows),
+  the Letters banner is seven LOOSE letters spelling "Letters" (letters that hold hands are a
+  word) on the game's paper as a stage under the card's crosshatch, and the Words banner is three
+  whole card fronts on the table (QUILL, WORDS, JAZZY: real words at their true rarities). A banner
+  is 2800×1050, and what matters stands in the middle 16:9, which is all a phone shows.
+  **A letter stands on paper, never the dark table** (`lib/cardArt/paper`, `app/_og/letterPicture`):
+  its limbs are dark ink. **Every one of these pictures has its look's number in its address**
+  (`COLLECTION_ART_LOOK` in the file names; `LETTER_LOOK` as `?look=` on `/l/{id}/card`, its own
+  number and never `CARD_LOOK`), and `tests/collection-art.test.tsx` holds each number to what the
+  picture is drawn from: when it fails, raise the number and follow its message, never put new
+  bytes at an old address. After a new look goes live, marketplaces read it again only when told:
+  the owner's `setContractURI` (the collection's art) or `Letters.refreshMetadata` / `setURI` (the
+  letters). A change to the letters' rig, the stock crosshatch, the card's look, or the three
+  words' rarities can fail that test.
 - **Token metadata** is `GET /api/word/{tokenId}` (`lib/wordMetadata.ts`; decisions.md #53):
   `Words.tokenURI` = base URI + decimal id. It follows the chain's live state (case, ascension)
   and says of a set only what any visitor may see: "Set" once released, "Collab" from the reveal,
@@ -1238,9 +1254,26 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   reduced motion, or on a low-power device. A blink is the letters' own swap of two drawings.
   **Each drawing on a page has its own ids** (`prefix`): the rail's and the header's are both in the
   page, and a gradient named twice can resolve to the hidden one and paint nothing. **The phone
-  header's lockup gives way** (down to 91 px wide, the old plain name's width): at full size it
+  header's lockup gives way** (down to 91 px wide, the old plain name's width, and under 360 px to
+  its tile alone, cut from the same drawing; under 390 px in the practice game): at full size it
   pushed the profile button off a 390 px screen, so check the header at 320 to 424 px after
-  touching it, in the practice game (its header is the fullest). **The eyes never invert** (the same
+  touching it, in the practice game (its header is the fullest) AND the testnet game.
+  **The top bar** (decisions.md #77; `TopBar`, `PurseButton`, `ViewerChip` in GameApp): the page
+  (the lockup on a phone), then the player's corner, their picture standing on the end of the
+  balance's plate. The balance is a plate with small corners, never a round chip, its figure to
+  the tenth (`fmtWordTenth`: the bar's alone; `fmtWord` keeps two places for prices and pictures);
+  the picture is 44 px (48 from md) with a 3 px ring, the largest round thing in the bar; the
+  Testnet chip and the practice streak chip show from md only. A new item in the bar is measured
+  in both games at 320, 360, 390, 424, 768, and wide, with "999.9B", "$WORD (~$1.2K USD)", and
+  the longest page title ("Let’s Have A Word!"): nothing off the edge, nothing overlapping.
+  **The mailbox** (decisions.md #77, parts 2 to 4; `components/game/inbox/`, called "inbox" in
+  the code because `mail` and `lib/mailbox` are a pack's envelope): our own drawn mailbox in the
+  bar, its count in ink, a panel from md and the `inbox` sheet on a phone. Its To do is worked
+  out live from the game (`inbox.ts` `todosOf`, pure), never stored: a new kind of thing a player
+  must act on joins `todosOf`, `todoText`, and a row in `InboxList`, and acts through the game's
+  own action (never a second copy of it). The count is only what is new since the player last
+  opened it (`newCount`, a record in the browser), and there is no count while anything it reads
+  is unknown, never a 0. **The eyes never invert** (the same
   day): on any ground an eye is a light eyeball with a dark pupil, so one ink has a drawing for a
   light ground and one for a dark ground, and what is clear is CUT OUT with a mask, never painted
   in a ground's colour. Where a mark must be square, use A. `tests/lockup.test.tsx` holds it.
@@ -1592,7 +1625,9 @@ bot posts). The hard rules:
   functional uses: a word's sale price on the Market and the $WORD page's own data. One exception
   (decisions.md #46): Today's three pot tiles show "about $X" beside each pot, never for test
   $WORD. A second (decisions.md #38, amended): the earnings share PICTURE says "about $X" under
-  the player's total, signed by the server at a live price, never for test $WORD. Nowhere else
+  the player's total, signed by the server at a live price, never for test $WORD. A third
+  (decisions.md #77): the top bar's balance says "85.4M $WORD (~$15 USD)" from lg (the owner's
+  line), never for test $WORD. Nowhere else
   (a post's own words, reminders, landing, docs, bot posts) gets a dollar figure for $WORD.
 - **Waking a word is an act** (decisions.md #64; `components/game/wake/`): the wake passes along
   the word a letter at a time as the card's ink comes back, the word raises its joined hands, and

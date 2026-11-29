@@ -67,6 +67,9 @@ card carries no name. New places draw the lockup; none sets the name in type.
 | `public/brand/lockup-email.png` | The emails' header. The card's paper is IN the picture (a clear ground would vanish in a mail program that turns a page dark). 507 × 108, shown at 169 × 36. |
 | `docs-site/logo/lockup.svg`, `lockup-on-dark.svg` | The player docs' logo, for light and dark. The same drawings as the two files above. |
 | `public/favicon.ico` | The site's `/favicon.ico`, for a robot or an old app that asks for that address by habit (every page names `/icon-192.png` in a tag, so a browser does not need it). A at 16, 32, and 48 pixels, as uncompressed bitmaps (`lib/cardArt/ico`). |
+| `public/brand/collection/letters-1.png`, `words-1.png` | The NFT collections' own pictures, 1,024 square: A for "Lexigotchi Letters" and B for "Lexigotchi Words" (`lib/cardArt/collectionArt`; decisions.md #73, part 2). A marketplace shows them at 24 to 96 pixels, in a circle or a rounded square. The number in each name is the look's (`COLLECTION_ART_LOOK`): a new look is a new file. |
+| `public/brand/collection/letters-banner-1.png` | The Letters collection's banner, 2,800 × 1,050: seven loose letters spell "Letters" (the L raised, in its glory) on the game's paper as a stage, under the card stock's crosshatch. Drawn by the game's own letter rig. A phone shows the middle 16:9. |
+| `public/brand/collection/words-banner-1.png` | The Words collection's banner, 2,800 × 1,050: three card fronts on the engraved table (a Legendary, an Uncommon, and a Mythic word), each the server's own picture of that card. |
 | `docs-site/images/docs-card-1.png` | The player docs' link picture: what an app shows under a link to any docs page. Paper, the lockup, and "Docs" on an ink pill, 1,200 × 630 (`lib/cardArt/docsCard`; `docs-site/docs.json` names it). **Its look's number is in its name:** a new look is a new file, never new bytes in this one. |
 
 ## Where B is used in the game

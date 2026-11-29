@@ -14,10 +14,12 @@
  * Pictures are drawn by Playwright's Chromium, each at its own size (a small icon is drawn small,
  * not shrunk from a big one). No font is needed: the letter is its own outline.
  */
+import React from "react";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { BANNER_WORDS, COLLECTION_BANNER, COLLECTION_PICTURE, collectionArtFile, collectionPicture, lettersBannerPage, wordsBannerPage } from "../src/lib/cardArt/collectionArt";
 import { DOCS_CARD, DOCS_CARD_FILE, docsCardPage } from "../src/lib/cardArt/docsCard";
 import { svgDoc } from "../src/lib/cardArt/engrave";
 import { FAVICON_FILE, FAVICON_SIZES, icoOf } from "../src/lib/cardArt/ico";
@@ -107,6 +109,48 @@ async function main() {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.fonts.check("800 54px Soehne") && Array.from(document.images).every((i) => i.complete && i.naturalWidth > 0));
     await page.screenshot({ path: join(ROOT, DOCS_CARD_FILE), clip: { x: 0, y: 0, width: DOCS_CARD.width, height: DOCS_CARD.height } });
+  }
+
+  // The NFT collections' pictures and banners (lib/cardArt/collectionArt; `/api/collection/{name}` names them).
+  // Each look's number is in its file's name, so a new look is a new file.
+  {
+    const dir = join(ROOT, "public", "brand", "collection");
+    mkdirSync(dir, { recursive: true });
+    // Each collection's picture is a mark the game has: A for Letters (with its grain), B for Words.
+    for (const name of ["letters", "words"] as const) {
+      const mark = collectionPicture(name);
+      await shot(mark.svg, COLLECTION_PICTURE, join(ROOT, collectionArtFile(name, "picture")), mark.grain);
+    }
+    const { width, height } = COLLECTION_BANNER;
+    const photograph = async (html: string, file: string, font: boolean) => {
+      await page.setViewportSize({ width, height });
+      await page.setContent(html, { waitUntil: "load" });
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForFunction((needsFont) => (!needsFont || document.fonts.check("800 54px Soehne")) && Array.from(document.images).every((i) => i.complete && i.naturalWidth > 0), font);
+      await page.screenshot({ path: file, clip: { x: 0, y: 0, width, height } });
+    };
+    const fettFile = readFileSync(join(ROOT, "public", "fonts", "soehne-fett.ttf"));
+    // The rig and the card are the game's own components: React must be in scope before they load.
+    (globalThis as unknown as { React: typeof React }).React = React;
+    // The Letters banner: the rig's own letters, still, on the paper stage.
+    const { bannerLetters } = await import("../src/components/brand/bannerLetters");
+    await photograph(lettersBannerPage(bannerLetters(), `data:font/ttf;base64,${fettFile.toString("base64")}`), join(ROOT, collectionArtFile("letters", "banner")), true);
+    // The Words banner: three fronts, each the server's own picture of that card (no number, no gilding).
+    const { ImageResponse } = await import("next/og");
+    const { wordCard, CARD_SERIF, CARD_SERIF_FILE } = await import("../src/app/_og/wordCard");
+    const { parseShowcase } = await import("../src/lib/showcase");
+    const { NO_LOOKS } = await import("../src/lib/collabLook");
+    const { CARD_W, CARD_H } = await import("../src/lib/cardArt/engrave");
+    const fonts = [
+      { name: "Soehne", data: fettFile, weight: 800 as const, style: "normal" as const },
+      { name: CARD_SERIF, data: readFileSync(CARD_SERIF_FILE), weight: 700 as const, style: "normal" as const },
+    ];
+    const fronts: string[] = [];
+    for (const word of BANNER_WORDS) {
+      const res = new ImageResponse(wordCard({ tiles: parseShowcase(word)!, scene: "stock", cardW: CARD_W, collab: NO_LOOKS, bare: true }), { width: CARD_W, height: CARD_H, fonts });
+      fronts.push(`data:image/png;base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`);
+    }
+    await photograph(wordsBannerPage(fronts), join(ROOT, collectionArtFile("words", "banner")), false);
   }
 
   // The lockup and the name alone as pictures, on a clear ground: every drawing, at each height.

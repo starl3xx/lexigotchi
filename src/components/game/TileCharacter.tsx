@@ -32,7 +32,7 @@
  * twinkle. Reduced-motion (spec §7) drops to the still pose carried by eyes, lids, brows, and lean.
  */
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { LETTERS_BY_FREQUENCY, scrabbleValue, type Tier } from "@/lib/economy";
+import { scrabbleValue, type Tier } from "@/lib/economy";
 import { finishFor, mixHex, type TileTier } from "@/lib/rarityFinish";
 import type { CollabLook } from "@/lib/collabLook";
 import { useLowPower, usePrefersReducedMotion } from "./motionPrefs";
@@ -90,6 +90,8 @@ import {
   type Hand,
   type RingPart,
   tileOuter,
+  star4,
+  TWINKLE_LETTERS,
 } from "./tileShapes";
 
 export { WORD_LEAN, leanFor } from "./tileShapes";
@@ -172,7 +174,7 @@ const LHAW_INK = "#111827";
 // the viewer prefers reduced motion.
 
 // the 6 rarest letters earn a little glint regardless of state
-const RAREST = new Set(LETTERS_BY_FREQUENCY.slice(-6));
+const RAREST = TWINKLE_LETTERS;
 
 // ---------------------------------------------------------------------------
 // Expression + motion presets, keyed by state.
@@ -509,17 +511,6 @@ function browPath(ex: number, y: number, brow: Brow, side: -1 | 1): string {
 // ===========================================================================
 // Gild layers (UPPERCASE only, spec §6; decisions.md #48): slim rings, twinkles, black pips, laurels.
 // ===========================================================================
-function star4(cx: number, cy: number, R = 7, r = 2.6) {
-  const p: string[] = [];
-  for (let i = 0; i < 8; i++) {
-    const ang = (Math.PI / 4) * i - Math.PI / 2;
-    const rad = i % 2 === 0 ? R : r;
-    // rounded: the server draws these too, and engines differ in the last digit of a sine, which
-    // React then reports as a mismatch when the browser takes the page over
-    p.push(`${(cx + rad * Math.cos(ang)).toFixed(2)} ${(cy + rad * Math.sin(ang)).toFixed(2)}`);
-  }
-  return `M ${p.join(" L ")} Z`;
-}
 
 /** The rings outside the blue tile border (tileShapes, ringRects): the pale-blue LHAW skin at
  *  gild 0; once gilded, GOLD REPLACES it. Holographic paints the gold rings with the foil (`holo`,
