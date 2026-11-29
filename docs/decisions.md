@@ -5340,6 +5340,234 @@ setter. All small, riding existing suite patterns.
       about every 0.2 s, so the block for a time is found by reading blocks, never by a typed pace.
     - **Proved by tests only, and by the real reads from this Mac;** not yet seen: a real post in
       the group (a 10% move came about once in nine days), and the production cron's first log.
+86. **Seven more card faces; a ground that lifts letters; a letter that perches has no shadow.**
+    (starl3xx, 2026-11-29, locking each face as a final design, one at a time: "N6-C! Lock it
+    in!", "Bedtime is great; lock it in!", "winter hill is literally perfect; lock it in", "omfg
+    telephone wire is PERFECT... lock it in", "Zen garden is SO GOOD. Lock it in", "synthwave is
+    good; lock it in", "Gondola is G2g... lock it in!". Of their names and ids: "names are good".)
+    Two days after the nine faces of #81, and under its rule that a face is updated everywhere.
+    Built in three stages on one branch.
+    - **The seven faces**, one file each in `lib/cardArt/faces/`. Their ids are forever (share
+      links and saved picks carry them).
+      - **Writer's Desk** (`writersdesk`), open at 3 words spelled. A close view of a writing
+        desk: the word stands on the blotter, under a banker's lamp, with a quill in its inkwell
+        and a framed sea chart on the wall. The wall is a petrol blue, his pick of three shown in
+        place of a green one ("i'm thinking in context of the other faces and having variety").
+        In the game the drawing takes no argument: the three walls he did not choose are not kept.
+      - **Bedtime** (`bedtime`), at 5 words. A bed seen from its foot: the word stands on a padded
+        patchwork quilt, by a bedside lamp, with the moon in the window. Three versions. Of the
+        second: "the light coming from it is too intense", and the bed's top "looks incredibly
+        flat, not like a soft bed". A dark face.
+      - **Winter Hill** (`winterhill`), at 5 words. A snowy hill at night under the northern
+        lights. Its hill is Spring's own circle, so it is a crest, and a dark face. (`winter` is
+        a RETIRED id that still reads as the stock card. It is not this face.)
+      - **Telephone Wire** (`telephonewire`), at 10 words. A country line at sunset: two poles,
+        and between them one heavy cable that sags under the word. The letters perch on it.
+      - **Zen Garden** (`zengarden`), a Shop face. A rope bridge hangs between two posts over
+        raked sand, and the word stands on its deck, which sags.
+      - **Synthwave** (`synthwave`), a Shop face. A striped sun going down behind the word, a neon
+        grid to the horizon, palms at the sides, in a print's inks ("For Synthwave I like it a lot
+        actually", then five notes that point one way: more plainly its genre, and still a print).
+        A dark face.
+      - **Gondola** (`gondola`), a Shop face. A black gondola lies across a Venetian canal, and
+        the word stands along its deck. Of version 1: "the pole on the right should be the same
+        as the pole on the left"; "the gondola's ends should both look like the left one".
+    - **Who has which face: his plan, verbatim** (2026-11-29, with every face drawn): "Account
+      creation: Stock (light), Stock (dark) / Unlocked at 3 words spelled: Stage, Bookshelf,
+      Writer’s desk / Unlocked at 5 words spelled: Bedtime, Spring, Winter hill / Unlocked at 10
+      words spelled: Trophy case, Marquee, Telephone wire / Shop ($5 USDC each): Outer space, Sea
+      floor, Night rooftop, Zen garden, Synthwave, Gondola". Holidays 2026 stays outside it: only
+      ever given (#81). So `lib/scenes.ts` has three faces at each count (`SCENE_WORDS`), six Shop
+      faces (`SHOP_SCENES`), and eighteen faces in the picker's order (`SCENE_IDS`: by how a face
+      is got, then by words, in his plan's own order). No function changed: the picker, the save
+      check, the Shop's readers, and the console's list of faces it can give all walk the lists.
+    - **The Shop, verbatim** (the same day): "When we redeploy on Sepolia on Tuesday, cosmetics
+      will be NFTs on a new contract. When you implement these new faces when they're done, keep
+      Outer space in the shop as it is (5 only), and only add Sea floor and Synthwave for $5 USDC
+      but don't cap them at 5 each; they should be unlimited. Then on Tuesday we'll redeploy with
+      all 6 in the shop ($5, unlimited)." What that means until Tuesday 2026-12-01:
+      - Outer Space stays listed as it is: 5 test USDC, a limited edition of 5.
+      - The Sea Floor and Synthwave are listed by hand right after this build's deploy, 5 test
+        USDC each, with no supply limit. That is an onchain step with his word, and not part of
+        the pull request. The player docs and the tester note speak as of that listing.
+      - **Night Rooftop, the Zen Garden, and the Gondola are in the code and nobody can get
+        them,** and Holidays 2026 has not been sent. Nothing a player reads names one of the
+        four. `tests/faces-not-out-yet.test.ts` holds its `NOT_OUT_YET` list to exactly those
+        four: the Sea Floor left it here, and Synthwave was never on it.
+      - On Tuesday the new Shop lists all six with no limit, which ends Outer Space's edition.
+        The two listings made on the old Shop do not carry over. `docs/next-redeploy.md` has the
+        steps, and says when each of the four leaves `NOT_OUT_YET`.
+    - **A ground that lifts letters.** Until now every curved ground was a dome: a hill or a
+      small world, where the outer letters stand lower and lean out. Three of the seven are the
+      opposite, a HOLLOW (`faceParts` `hollow(r)`): the middle letter is the lowest, on the feet
+      line, and the ground rises to both sides, so every other letter stands ABOVE the feet line
+      and leans in. The Zen Garden's bridge and the Gondola's deck are a circle of 2,000 units
+      (`SAG`): a five-letter word's end letters stand 24.2 units up and lean 8.92°. The
+      Telephone Wire's cable is a circle of 1,600 (`WIRE`), the tightest curve any face has: 30.3
+      units up and 11.17°. A footing's `drop` is negative there. **No renderer needed a change
+      for it:** the game's card, the server's picture, and the video's front each wrote the drop
+      signed already, with no clamp and no clip at the feet line. Three comments now say a drop
+      can be a rise.
+    - **Why two hollows keep a whole shadow and the third has none.** His rule for a crest (#81,
+      of Spring: "the shadows shouldn't go above the arc. There's nothing for the shadow to land
+      on.") is about a ground that ENDS at the line the shoes rest on, with sky behind it. The
+      Zen Garden's bridge and the Gondola's boat are decks drawn with depth: the far edge is 13
+      units above the shoes' line and the near edge 24 below it, so a letter's whole shadow lies
+      on boards. Neither is in `CREST_SCENES`, and neither is to join it. Winter Hill is, as
+      Spring is. **The Telephone Wire is the crest's rule taken to its end:** under a wire there
+      is only air, behind the shoes and below them, so a letter that perches has NO ground shadow
+      at all. He approved the rule with the face that needs it. It is a named set of faces,
+      `PERCH_SCENES` (today the wire alone), never worked out from the curve, and all three
+      renderers of a front obey it:
+      - `tileShapes` `SHADOW_LINES_PERCH` is an empty list, and `shadowLines(crest, perch)` gives a
+        letter its lines. **A perch wins over a crest.** They are two yes-or-no questions, never
+        one name, because both can be true of one card while a face changes.
+      - The rig (`TileCharacter`) and the server's letter (`OgTile`) take a `perch` prop. Only the
+        lines go: the shoes stay, and the shadow's group stays in the drawing, empty, so a letter
+        on every other face is byte for byte what it was.
+      - The game (`SceneFrame`), the server's pictures (`wordCard`), and the share video
+        (`liveFront`) each ask `PERCH_SCENES.has(scene)`. While a face change is in flight the
+        game asks both faces, as it does for a crest. In a change TO the wire the shadow goes at
+        once. In a change AWAY from the wire each letter stands on the new floor with no shadow
+        until the change ends (540 ms), and then has its whole shadow at once: the rule as asked,
+        and what the crest's rule does. Neither is a shadow in the air.
+    - **Each drawing is held to the picture he approved.** `tests/face-pins.test.ts` pins
+      `cardArt(id, "Rare")` for all sixteen places to a SHA-256 and a length. The seven:
+      - `writersdesk`: `cde313ffb6dfe387d8dd8c3f1a7af93dfc4421273920dcdc373cf4b9ed154b5c`, 90,649
+      - `bedtime`: `a8cc4cfd4bb695a6d86b0a4144eb7cc306be055d597a3588f80918533ec1b821`, 110,826
+      - `winterhill`: `4859835354bb29b5f0d7ea352d0fb7eb4e1c56ab46ef112add2e4e26dba6060a`, 95,079
+      - `telephonewire`: `ca74feb65b8c542bfa76e3195e68569921a4ecb2156d67a6e12eed604774429f`, 60,404
+      - `zengarden`: `dde87b8b6a95427502ac8264f0c93d8164ccc0035d116160c0dd3bcecc9f4025`, 100,381
+      - `synthwave`: `6b7da46e92ecfb7594097e5b0f553c36d2f38876ab14cbf60c1e6219e0305e47`, 80,863
+      - `gondola`: `bf028632489bab431410f1ed6d7a1d4308204505e78b79f44d792ec08fe06662`, 83,867
+
+      Six are the approved files byte for byte. The Writer's Desk lost its trial walls and its
+      argument, and its picture did not change by one character. Four comments in two drawings
+      named working files that are not in the repository and were reworded: a comment is not in
+      the picture, and no pin moved.
+    - **The lists.** `DARK_SCENES` gains Bedtime, Winter Hill, and Synthwave (three night
+      pictures, each drawn with the word standing in light). `CREST_SCENES` gains Winter Hill.
+      `GROUND` has six entries.
+    - **Three rules of the art's own test changed, and no drawing did** (`tests/scenes.test.tsx`).
+      (1) The slope rule checked every face on an eight-letter row. The wire leans 12.38° there
+      and 11.17° under a five-letter word, and every word has five letters. So the wire is held
+      under 12° at five letters, every other face still passes at eight, and the test throws the
+      day a word is any other length. (2) Bedtime has 403 shapes. It is held at its own count
+      with the other six (`APPROVED_SHAPES`), so five locked faces are now over the 400 that the
+      stock faces, the frame, and any face not yet locked still keep. He has not ruled on the
+      five. (3) The window's clip is held by its box, not by the name `w`: each of the seven
+      names its ids after itself.
+    - **`CARD_LOOK` is 23.** No picture that could be drawn before is drawn differently. The
+      number moves for the seven: until this deploy an address that named one of their ids drew
+      the stock card, and a picture is kept a week at the edge. `COLLECTION_ART_LOOK` stays 2:
+      `npm run brand:art` left its four files byte for byte, and that look's recorded source
+      line is corrected, as its test says to do when no file changed. `EARNINGS_CARD_LOOK`,
+      `LETTER_LOOK`, `SITE_CARD_LOOK`, and `DOCS_CARD_LOOK` stay.
+    - **The guide for a new face is in the repository** (the owner, the same day: "have you
+      saved all these rules and insights for future reference on any new faces?"). It was in
+      private notes. `.claude/rules/drawing-faces.md` has the card's measures, his rules for a
+      face's picture in his own words, what the server's renderer cannot draw, and the checks
+      that prove a face. Each measure and each claim about the code was checked against the
+      code. Corrected there: the letters' shadow runs from about y 445 to y 457 (three of its
+      seven lines above the feet line), where the notes had y 452 to 460; a tile's top is at
+      about y 299; the sizes are the game's own, measured (a phone's card is 352 px wide); and
+      two of the notes' laws are written as what was seen, because locked faces break them and
+      draw correctly (a shared bounding-box gradient, and, in older faces, a `<pattern>`).
+    - **Every surface.** The game and the practice game; a word's share page and every picture
+      of a card the server draws; the share video's front; the player docs (the list of faces,
+      the dark faces' sentence, one FAQ entry, and the Shop page's faces); `GAME_DOCUMENTATION.md`;
+      the rule files; `docs/next-redeploy.md`. Nothing else stated the line-up: the cheat sheet,
+      the intro, the reminders, the emails, the bot's posts, and a token's metadata say nothing
+      of how a face is got, and the picker's and the Shop's words come from the lists. The
+      landing page's playground and its hero are hand lists of faces a player can get: none of
+      the seven was added, and no sentence there became untrue. No docs screenshot shows the
+      picker, the Shop, or one of the seven (four were made again to check, and none was kept).
+      `npm run docs:art` and `npm run brand:art` changed no file.
+    - **Seen**, on a local practice server with no database, in headless Chromium and WebKit:
+      - All seven on the game's card, each beside the picture he approved at the same size: in
+        the window above the word they differ in 0.000% to 0.130% of pixels in Chromium.
+      - The picker at 4 words spelled, at 390 and 1280 px: eleven tiles, five open (the two stock
+        faces, The Stage, Bookshelf, Writer's Desk), three locked at "Spell 5 words", three at
+        "Spell 10 words", no name cut short, and the line "Spell 5 words to unlock Bedtime,
+        Spring, and Winter Hill for good. You’ve spelled 4." A real pick of the Writer's Desk.
+      - The three hollows in four renderers (the server, the game in both engines, and the
+        video's front, drawn and not encoded), with words in capitals and in lowercase, a Mythic word, and a Holographic one:
+        every shoe on the deck or the cable from the first letter to the last, hands joined,
+        nothing cut at a tile's top or at the feet line; the whole shadow on boards on the two
+        decks; no shadow line on the wire in any of the four.
+      - The wire in the practice game itself (Today, an opened word, the Bag's small cards, both
+        engines, two widths): no shadow line and two shoes a letter, counted from the page.
+      - Face changes in the real picker, in held frames, both engines. Shadow lines a letter,
+        before, held from 0 to 520 ms, and after: Stock (light) to the wire 7, 0, 0; the wire to
+        Stock (light) 0, 0, 7; the Zen Garden to the wire 7, 0, 0; the wire to Winter Hill 0, 0,
+        4; Winter Hill to the wire 4, 0, 0; Stock (light) to the Zen Garden 7, 7, 7.
+      - Every size the server draws a card at (680, 800, 960, 1080, 1200, and 1802 px wide), on
+        real routes, and each face's art in the server's renderer against a browser at all six
+        widths, by a count of pixels and a count of tone in small blocks: nothing ruled or
+        hatched in a browser was flat, dotted, or missing in a server picture of the seven. The
+        comparison was shown to fail first (it flags the card's frame).
+      - A sleeping word on the three new dark faces: each stays a mid grey picture, darker than
+        a light face asleep, and the letters' arms, legs, and shoes read.
+      - Each of seven ways of breaking the perch rule makes `tests/crest-shadow.test.tsx` fail.
+    - **The card's band of light, as measured; his to judge.** Held on each face (Today's card,
+      474 px wide, the word TEASE, both engines). By the largest change to any one pixel, every face matches its
+      class: 16 to 17 of 255 on the three dark faces against Stock (dark)'s 14, and 34 to 37 on
+      the four others against the Stage's 37. By the mean, Winter Hill (1.06) and Bedtime (1.09)
+      are the two faintest of all ten faces measured, about two thirds of Stock (dark)'s 1.65,
+      and the Zen Garden (1.30) is the faintest of the middle class, under half of the Stage's
+      2.81. Each low mean comes from a pale part of the picture (snow, pillows and quilt, a
+      peach sky), where a light line hardly shows on any face. None is a glare, and no class was
+      changed.
+    - **Seen, and not this build's.** (1) In the server's pictures the card's frame and several
+      faces that already ship start a repeating ornament at another point of its repeat than a
+      browser does. Nothing is missing there. Those drawings use `<pattern>`; the seven use
+      none; the cause was not proved. (2) A share link draws whatever face it names, and its
+      page names the face in its picture's alt text, so a hand-typed link to a face nobody can
+      get names it. It was so for two faces after #81. Nobody can make such a link from the
+      game. (3) On a `next dev` server every sheet shuts about 300 ms after it opens (on main
+      since the sheet became a native dialog); a production build is fine. None was changed.
+    - **The checks in the running game** are a separate pass, on the commit before the docs
+      and notes, and were still running when this was written. Done by then:
+      - The picker as the practice player has it, in both engines at 390 and 1280 px: the
+        eleven tiles and the line as above, no name cut, and Done in view and reached by a
+        tap, with the last tile ending above it.
+      - The four faces nobody can get are named on none of 37 surfaces read at 1280 and 390
+        px: the intro's four steps, Today, the Bag, Mint, Spell, the Jackpot, the Leaderboard,
+        the Dictionary, the Market, the $WORD page, the Let's Have A Word! page, More, the
+        cheat sheet, the mailbox, the profile, an opened word, and the face picker (each
+        surface's text, and every label, title, and alt text in it). Nor on the landing page
+        or the collab pitch page. The Shop screen was not seen live: the practice game has
+        no Shop.
+      - The landing page and the collab pitch page are unchanged by this build: every fact
+        read from them is the same, and 68 pictures are the same in every pixel, on this
+        build's commit and on the main commit it had merged.
+      - A word's share page on each of the seven, in both engines at 390 and 1280 px: 32
+        loads with no page or console error; the dark class on Bedtime, Winter Hill, and
+        Synthwave and on no other; shadow lines a letter 7 on the flat faces and the two
+        decks, 4 on Winter Hill, and 0 on the wire; two shoes a letter everywhere.
+      - The server's picture of a front beside the game's card at 1200 px, all seven: the
+        same picture in what matters (the art, the letters' lean, the ribbon, and the
+        shadow). By numbers, on the flat faces every letter is within 1 px of the server's.
+        On every curved face the outer letters are 2 to 6 px of 1200 from where the game has
+        them, and the curved faces that already ship measure the same (Spring and Winter
+        Hill are identical), so it is not new with this build. Enlarged four times, every
+        shoe is still on its cable, deck, or hill.
+      - **Two things it found.** (1) Small, and new with this line-up: in the picker on a
+        phone (two columns), an open tile that shares a row with a locked one (the Writer's
+        Desk beside Bedtime, with 4 words spelled) is stretched to the locked tile's height,
+        with an empty band under its name. Before this build no row mixed the two. Left as
+        it is. (2) Not this build's, and live already: on a phone the landing page's hero is
+        wider than the page, so its card runs off the right edge. No file of the landing
+        page differs between main and this build.
+      - Not written up by then: the practice game's Today and an opened word on each new
+        face, the band of light held, the cost at rest and under a pointer, the face
+        changes, the picker with all eighteen tiles, and a real share video made by the
+        game's button.
+    - **Not seen by anyone.** A real phone. A real wallet on the test network. The Sea Floor
+      and Synthwave in the Shop, and a purchase of either: they are listed after the deploy.
+      The turning card and the back in a video. The band of light in the warm ink (Legendary)
+      and the printed spectrum (Mythic). The player docs as Mintlify renders them. A token's
+      live card, which always wears Stock (light).
 
     **Part 2, the same day: big buys.** The same route and the same settings card: a post when one
     transaction buys at least `bigBuyUsd` of $WORD (the ETH it paid, at Chainlink's ETH/USD now;

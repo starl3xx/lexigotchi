@@ -64,7 +64,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   stock card, 0.79, where a light line shows only by breaking the engraving): a new face joins
   `DARK_SCENES` or `PALE_SCENES` or takes the middle, and is looked at with the band HELD
   (pause both animations with a negative delay; reduced motion removes the band, it does not
-  hold it). Its ink is the rarity's (`LIGHT_INK`: white, warm for Legendary, for Mythic a
+  hold it). **Judge a face's class by the largest change to any one pixel as well as by the mean** (decisions.md #86): on the seven faces of 2026-11-29 every face matched its class by the largest pixel, while by the mean Winter Hill and Bedtime were the faintest of all faces and the Zen Garden the faintest of the middle class, each because of a pale part of the picture (snow, pillows, a pale sky) where a light line hardly shows on any face. No class was changed; whether those three want more is the owner's to say. Its ink is the rarity's (`LIGHT_INK`: white, warm for Legendary, for Mythic a
   spectrum printed across the card). Measured against the old white band, made to pass again and
   again: a few points of a core more while it passes, in both engines, and under one point on
   average. **The pointer moves the band, and there is no glare** (decisions.md #65; starl3xx,

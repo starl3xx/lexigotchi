@@ -57,7 +57,20 @@ export function groundOf(y: (s: number) => number): Ground {
 export const dome = (r: number) => (s: number) => r - Math.sqrt(r * r - s * s);
 
 /** Spring's knoll, and Outer Space's little planet: each face draws its ground as this circle, and
- *  ./scenes GROUND stands the word on the same one. (A rope bridge's sag was drawn the same way in
- *  the proposal, as a proof that a dip works too; it comes with its scene, if it ever does.) */
+ *  ./scenes GROUND stands the word on the same one. Winter Hill's hill of snow is Spring's knoll,
+ *  the same circle exactly (./faces/winterhill says so, and draws it with KNOLL). */
 export const KNOLL = 3300;
 export const PLANET = 2000;
+
+/** The bottom of a circle of radius r, the opposite of a dome: a HOLLOW. The middle letter is the
+ *  lowest and stands on the feet line, upright, and the ground RISES to both sides, so every other
+ *  letter is lifted above the feet line (its `drop` is negative) and leans in toward the middle. A
+ *  rope bridge's sag, a boat's deck, a wire between two poles. */
+export const hollow = (r: number) => (s: number) => -(r - Math.sqrt(r * r - s * s));
+/** The sag of a deck: the Zen Garden's rope bridge and the Gondola's boat each draw the line the
+ *  shoes rest on as this circle, and ./scenes GROUND stands the word on the same one. */
+export const SAG = 2000;
+/** A wire between two poles sags more than a deck does: the Telephone Wire draws its line as this
+ *  circle. It is the tightest bend any face has, and near the limit the note above gives (a circle
+ *  of about 1,500 units): a five-letter word's end letters lean a little over 11° on it. */
+export const WIRE = 1600;

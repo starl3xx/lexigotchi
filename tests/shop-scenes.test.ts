@@ -16,8 +16,13 @@ describe("what a Shop item is", () => {
     expect(sceneOfItem(meta("scene", "space"))).toBe("space");
     expect(sceneOfItem(meta("scene", "seafloor"))).toBe("seafloor");
     expect(sceneOfItem(meta("scene", "rooftop"))).toBe("rooftop");
-    // the owner's plan, 2026-11-28: "Shop ($5 USDC each): Outer space, Sea floor, Night rooftop"
-    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop"]);
+    expect(sceneOfItem(meta("scene", "zengarden"))).toBe("zengarden");
+    expect(sceneOfItem(meta("scene", "synthwave"))).toBe("synthwave");
+    expect(sceneOfItem(meta("scene", "gondola"))).toBe("gondola");
+    // the owner's plan, 2026-11-29: "Shop ($5 USDC each): Outer space, Sea floor, Night rooftop, Zen
+    // garden, Synthwave, Gondola". Which of the six the Shop LISTS is a `shop_items` row and his
+    // transaction, never this list: an unlisted face is on sale to nobody (scenesOnSale, below).
+    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola"]);
   });
 
   it("is no scene with no row (the test network's placeholder item), another kind, or no art", () => {
@@ -29,7 +34,8 @@ describe("what a Shop item is", () => {
   });
 
   it("can't sell a free face, one that opens by words, a retired one, or a name that isn't a face", () => {
-    for (const art of ["stock", "darkstock", "stage", "bookshelf", "trophy", "marquee", "spring", "winter", "portrait", "Space", "space ", "moonbase"]) expect(sceneOfItem(meta("scene", art)), art).toBeNull();
+    for (const art of ["stock", "darkstock", "stage", "bookshelf", "writersdesk", "bedtime", "winterhill", "trophy", "marquee", "telephonewire", "spring", "winter", "portrait", "Space", "space ", "Zen Garden", "moonbase"])
+      expect(sceneOfItem(meta("scene", art)), art).toBeNull();
   });
 
   it("never sells the gift-only face: a row that names it grants nothing and puts nothing on sale", () => {

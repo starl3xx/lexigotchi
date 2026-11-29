@@ -157,9 +157,13 @@ a file the rule names. Read the file before changing its area if it hasn't loade
   tags @lexigotchi and carries a card), the site's link picture (raise `SITE_CARD_LOOK`), link
   titles, the docs' link picture, and `/favicon.ico`.
 - `faces.md`: a card's words (front, face, back; "scene" only in code), the card faces (the list,
-  unlocks, dark faces, the Shop's faces: a face is the buyer's profile's, never the word's), the
-  corner (`CARD_CORNER`) and `.card-stand`, the plastic case, a face change, sleepy and asleep
-  cards, and saved picks.
+  unlocks, dark faces, the Shop's faces: a face is the buyer's profile's, never the word's; the
+  faces nobody can get yet), curved ground (a hollow lifts letters; a crest and a perch cut the
+  shadow), the corner (`CARD_CORNER`) and `.card-stand`, the plastic case, a face change, sleepy
+  and asleep cards, and saved picks.
+- `drawing-faces.md`: the guide for drawing a NEW card face: the card's measures, the owner's
+  rules for the picture in his own words, what the server's renderer cannot draw, and the checks
+  that prove a face. Read it before you brief or draw one.
 - `cards.md`: the matte rule (a card is paper and ink; light is drawn in lines; the same in the
   game, the video, and every picture), the stock's crosshatch, word cards and their backs, and the
   share video. A card's look is done only when the game, both pictures, and a real video show it.

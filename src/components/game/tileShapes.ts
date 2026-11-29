@@ -73,8 +73,29 @@ export const SHADOW_LINE_OPACITY = 0.62;
  * cuts its pieces from the rig's drawing) and the share picture's still.
  */
 export const SHADOW_LINES_CREST = SHADOW_LINES.filter((l) => l.y >= FOOT_Y + 2);
-/** The shadow's lines for a letter: all of them, or a crest's. */
-export const shadowLines = (crest: boolean) => (crest ? SHADOW_LINES_CREST : SHADOW_LINES);
+/**
+ * The shadow of a letter that PERCHES: no line at all.
+ *
+ * A perch is a line with air behind it AND under it (a wire between two poles: lib/cardArt/scenes,
+ * PERCH_SCENES). It is the crest's rule taken to its end: on a crest the lines above the feet line
+ * would fall on sky; under a wire the lines below it would too, so nothing is left to draw. The
+ * owner approved it with the face that needs it, the Telephone Wire (2026-11-29: "omfg telephone
+ * wire is PERFECT... lock it in"). Only the shadow goes: the shoes stay, on the cable.
+ *
+ * A list of its own, empty, so that "no shadow" is said here beside the other two shadows and
+ * every renderer takes its lines from this one file.
+ */
+export const SHADOW_LINES_PERCH: typeof SHADOW_LINES = [];
+/**
+ * The shadow's lines for a letter: all of them, a crest's, or a perch's none.
+ *
+ * Two yes-or-no questions, never one name, because a card can truly answer yes to both: while a
+ * face change is in flight the game asks the old face and the new one (scenes/SceneFrame), and a
+ * change from a hill to the wire has a crest and a perch on the card at once. **A perch wins:**
+ * the least shadow is the safe side, since a line left hanging in the air is the fault both rules
+ * exist to prevent.
+ */
+export const shadowLines = (crest: boolean, perch = false) => (perch ? SHADOW_LINES_PERCH : crest ? SHADOW_LINES_CREST : SHADOW_LINES);
 /** Where the ground starts, a little above the shadow's top line: what stands behind a letter (the rays of a raised one) ends here. */
 export const GROUND_Y = FOOT_Y - 8;
 /**

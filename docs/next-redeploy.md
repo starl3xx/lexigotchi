@@ -36,11 +36,12 @@ group via the bot, with upgrades that will be included"). Words can't change aft
 Staking, Rolls, Prestige, and the Jackpot hold its address, so everything goes together.
 
 - **It resets testers:** letters, words, stakes, Market listings, Shop purchases, and earnings.
-  And the count that opens card faces (decisions.md #81): it is the words a player spelled on
-  the network's current Words contract, so on the new one everybody has spelled none. Every
-  tester is back on Stock (light) and Stock (dark), and the Stage and the Bookshelf open again
-  at 3 words spelled, Spring at 5, the Trophy Case and the Marquee at 10. Tell them (section 4,
-  step 7).
+  And the count that opens card faces (decisions.md #81, #86): it is the words a player spelled
+  on the network's current Words contract, so on the new one everybody has spelled none. Every
+  tester is back on Stock (light) and Stock (dark), and the nine faces that open by words open
+  again: the Stage, the Bookshelf, and the Writer's Desk at 3 words spelled; Bedtime, Spring,
+  and Winter Hill at 5; the Trophy Case, the Marquee, and the Telephone Wire at 10. A face
+  bought on the old Shop goes with it (section 4, step 3). Tell them (section 4, step 7).
 - **It keeps their test $WORD:** `WORD_TOKEN` stays the registry's `wordToken`.
 - **The bounty:** a Thursday was proposed (bounty weeks start on Thursdays), and the owner chose
   Tuesday. So the old suite's week, from Thursday 2026-11-26, ends early and is never settled
@@ -123,7 +124,8 @@ Contracts fingerprint: `32dae1b9d951b862`
 | NFT metadata, the contracts (#73): names, `contractURI`, Letters' refresh | PR | This PR (tested; audit pass in `contracts/AUDIT.md`) |
 | NFT metadata, the server (#73), part 1: `/api/letter/{id}`, `/api/collection/{words,letters}`, the square pictures (`/s/<word>/card?square=1`, `/l/{id}/card`), the lasting word traits | PR | The PR after #359; once it is live, all three URIs can be set at deploy (check each answers 200 first) |
 | NFT metadata, part 2a: the collection art (#73, part 2): each collection's picture and banner (`public/brand/collection/`, named by `/api/collection/{name}` as `image` and `banner_image`), and a letter's picture on paper (`/l/{id}/card?look=2`) | PR | Done before the deploy, so the first read of each URI gets the final art and nothing needs a refresh on the day |
-| The new card faces (decisions.md #81): nine faces, the ribbon in one piece, faces that open as a player spells | PR | This PR. No contract change, no migration, no setting. It must be live before section 5, step 10: the console can't give Holidays 2026 without it. What it owes the day: section 4, steps 3 and 7, and section 5, steps 10 to 12 |
+| The new card faces (decisions.md #81): nine faces, the ribbon in one piece, faces that open as a player spells | PR | Done (#392). No contract change, no migration, no setting. It must be live before section 5, step 10: the console can't give Holidays 2026 without it. What it owes the day: section 4, steps 3 and 7, and section 5, steps 10 to 12 |
+| Seven more card faces (decisions.md #86): the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the Gondola; a ground that lifts letters; no shadow under a letter that perches | PR | This PR. No contract change, no migration, no setting. Right after its deploy the Sea Floor and Synthwave are listed on the OLD Shop, by hand, on the owner's word of 2026-11-29 (5 test USDC each, no supply limit). What it owes the day: section 4, steps 3 and 7, and section 5, steps 11 and 12 |
 | NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
 | Shop cosmetics as ERC-1155 NFTs (owner, 2026-11-29): thin `Cosmetics.sol` (ERC-1155 + ERC-1155Supply + ERC-2981 royalties to `REVENUE_WALLET` at 2.5% + ERC-7572 `contractURI`, minted by `Shop._buy()` on `itemId` 1:1, plus owner `mintGift` for gift-only faces like Holidays 2026); `wardrobeOf` reads live onchain `balanceOfBatch` across linked wallets (equipping stays offchain); metadata routes `/api/cosmetic/{id}` and `/api/collection/cosmetics` | PR | Done (this PR: `Cosmetics.sol`, `Shop.sol`, deploy scripts, Foundry + Vitest suites, metadata routes) |
 
@@ -162,20 +164,34 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    and peg name the old ones). `DeployShopTestnet` deploys `Cosmetics` alongside `Shop` (setting
    `Shop` as minter, default 2.5% EIP-2981 royalties to `REVENUE_WALLET` unless `ROYALTY_RECEIVER` /
    `ROYALTY_BPS` override, and `COSMETICS_URI=https://lexigotchi.fun/api/cosmetic/{id}` +
-   `COSMETICS_CONTRACT_URI=https://lexigotchi.fun/api/collection/cosmetics` once both routes answer 200). Then list
-   Outer Space again, in three steps: `addItem` with
-   `active` false, then the `shop_items` row with the new Shop's address in lowercase, then
-   `setActive`. It is a limited edition of 5 (`maxSupply` 5) at 5 USDC (`priceUsdc` 5000000), as
-   now. The placeholder Test item has been
-   switched off since 2026-11-27 (#307): list it only if you want it back. Purchases on the old
-   Shop don't carry over. Owner.
-   **The two new Shop faces (decisions.md #81), only on the owner's word:** the Sea Floor and
-   Night Rooftop, 5 USDC each (his plan, 2026-11-28: "Shop ($5 USDC each): Outer space, Sea
-   floor, Night rooftop"), each in the same three steps, its `shop_items` row of kind `scene`
-   with `art` `seafloor` or `rooftop`. His plan names a price only, so no supply limit unless he
-   gives one. Until a face is listed nobody has it and no picker shows it. Never make a row with
-   `art` `holidays2026`: that face is only ever given, and such an item would show a Buy that
-   grants nothing. Owner.
+   `COSMETICS_CONTRACT_URI=https://lexigotchi.fun/api/collection/cosmetics` once both routes answer 200). Then
+   **list all six Shop faces, 5 USDC each, with NO supply limit** (decisions.md #86; the owner,
+   2026-11-29: "Then on Tuesday we'll redeploy with all 6 in the shop ($5, unlimited)"; his
+   plan of the same day: "Shop ($5 USDC each): Outer space, Sea floor, Night rooftop, Zen
+   garden, Synthwave, Gondola"). He has given his word for all six, with these terms.
+   - **Each face in three steps:** `addItem` with `priceUsdc` 5000000, `maxSupply` 0 (in
+     `Shop.sol` a `maxSupply` of 0 is unlimited), and `active` false (take the id from
+     `ItemAdded`); then its `shop_items` row with the new Shop's address in lowercase, kind
+     `scene`, and `art` the face's id; then `setActive`. Check `/api/shop` after each step.
+   - **The six `art` ids:** `space` (Outer Space), `seafloor` (the Sea Floor), `rooftop` (Night
+     Rooftop), `zengarden` (the Zen Garden), `synthwave` (Synthwave), `gondola` (the Gondola).
+   - **This ENDS Outer Space's limited edition of 5.** On the old Shop it has been `maxSupply`
+     5 since 2026-11-27 ("keep Outer space in the shop as it is (5 only)"). On the new Shop it
+     has no limit, like the other five.
+   - **Nothing on the old Shop carries over: no purchase, and no listing.** The Sea Floor and
+     Synthwave are listed on the OLD Shop right after decisions.md #86 deploys (the owner,
+     2026-11-29: "only add Sea floor and Synthwave for $5 USDC but don't cap them at 5 each;
+     they should be unlimited"). Those two listings end with the old Shop, and both faces are
+     listed again here with the other four.
+   - Each purchase on the new Shop also mints the item's Cosmetics token. A face's token picture
+     is the house card HEYOO standing on that face (`lib/cosmeticMetadata`), so look at
+     `/api/cosmetic/{id}` and its picture for each of the six once it is listed.
+   - Until a face is listed nobody has it and no picker shows it. Never make a row with `art`
+     `holidays2026`: that face is only ever given, and such an item would show a Buy that
+     grants nothing.
+   - The placeholder Test item has been switched off since 2026-11-27 (#307): list it only if
+     you want it back.
+   - Owner.
 4. **Seed the Rewards Pool with 1B test $WORD** (decision 3), on the NEW FeeRouter, before
    Wednesday's 00:05 UTC run so its first payout has it. Three owner calls:
    - `WORD.mint(owner, 400000000000000000000000000)` (400M, to top the wallet's ~653M past 1B;
@@ -206,9 +222,12 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    - the copy and notes in section 6;
    - `npm run derive:abis`: no diff expected (none on 2026-11-28);
    - a `## Tester note (heads-up)`: the test build is reset and runs on the new contracts. It
-     says that card faces start over too (decisions.md #81): everyone is back on the two stock
-     faces, and the others open again as they spell (3, 5, and 10 words). It names no face that
-     a player can't get yet.
+     says that card faces start over too (decisions.md #81, #86): everyone is back on the two
+     stock faces, the others open again as they spell (three faces each at 3, 5, and 10 words),
+     and a face bought in the old Shop must be bought again. It names no face that a player
+     can't get yet: Night Rooftop, the Zen Garden, and the Gondola only if the same PR adds
+     them to the docs and takes them out of `NOT_OUT_YET` (section 5, step 11), and never
+     Holidays 2026 before it is sent.
    - PR.
 8. **Merge #327** (the claim fee's player docs, with its own tester note). PR.
 9. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims
@@ -291,16 +310,28 @@ chain_id = 84532;`. Owner, only if he chooses it.
     Until it is sent, nothing a player reads names the face. Owner.
 11. **The player docs for what is newly listed or sent.** `docs-site/showcase-and-swap.mdx`
     (Card faces), `docs-site/shop.mdx`, and the FAQ name only the faces a player can get today.
-    Add the Sea Floor and Night Rooftop when the Shop lists them (section 4, step 3), and
-    Holidays 2026 once it has been sent. In the same PR, take the face out of `NOT_OUT_YET` in
-    `tests/faces-not-out-yet.test.ts` (it fails on any player-facing page that names a face
-    nobody can get). With them: the "not listed" lines in `.claude/rules/faces.md` (the card
-    faces' notes, moved out of `CLAUDE.md` on 2026-11-29) and `GAME_DOCUMENTATION.md`, and the
-    header of `src/lib/scenes.ts`. PR.
+    Since decisions.md #86 that is the nine faces that open by words, and Outer Space, the Sea
+    Floor, and Synthwave in the Shop.
+    - **Night Rooftop, the Zen Garden, and the Gondola:** add them to those three pages once
+      the new Shop lists them (section 4, step 3). In the SAME PR, take the three out of
+      `NOT_OUT_YET` in `tests/faces-not-out-yet.test.ts`. That test fails on any player-facing
+      page that names a face nobody can get, and it holds the list to exactly four names, so
+      its "are exactly four" case and its header change with the list.
+    - **Holidays 2026 stays on `NOT_OUT_YET` until it has been sent** (step 10). It leaves the
+      list in the PR that adds it to the docs.
+    - **With them, the notes that say what is listed:** the "not listed" and "limited edition
+      of 5" lines in `.claude/rules/faces.md` and `.claude/rules/shop.md`, the card faces'
+      paragraph of `GAME_DOCUMENTATION.md`, and the header of `src/lib/scenes.ts`. Each says
+      today that Outer Space is a limited edition of 5 and that three Shop faces are not
+      listed. The player docs never type the edition's size, so they need no change for it.
+    - PR.
 12. **The faces with a real wallet:** the face picker at 0, 3, 5, and 10 words spelled (the
-    count is the wallet's own claims on the new Words; a bought word must not move it), a
-    purchase of a face in the new Shop, and the gift arriving in a mailbox and going onto a
-    word. None of the three has been seen with a real wallet. Claude, with the owner.
+    count is the wallet's own claims on the new Words; a bought word must not move it; three
+    faces open at each count), a purchase of a face in the new Shop, and the gift arriving in a
+    mailbox and going onto a word. None of the three has been seen with a real wallet. On a
+    real phone, look at two of the faces of decisions.md #86 as well: one whose ground lifts
+    the letters (the Zen Garden or the Gondola, once bought) and the Telephone Wire, where the
+    letters have no shadow. Claude, with the owner.
 
 ## 6. Copy and notes that change on the day
 

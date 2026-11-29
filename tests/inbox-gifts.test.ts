@@ -23,11 +23,27 @@ describe("what can be sent", () => {
       ["space", false],
       ["seafloor", true],
       ["rooftop", true],
+      ["zengarden", true],
+      ["synthwave", true],
+      ["gondola", true],
     ]);
     expect(faces[1].why).toMatch(/listed in the Shop/);
     // never a free face (everyone has those already), nor one that opens by words (it is earned):
     // the Bookshelf left the Shop's class on 2026-11-28 and can't be given any more
-    for (const id of ["stock", "darkstock", "stage", "bookshelf", "spring", "trophy", "marquee"]) expect(faces.map((f) => f.id)).not.toContain(id);
+    for (const id of ["stock", "darkstock", "stage", "bookshelf", "writersdesk", "bedtime", "spring", "winterhill", "trophy", "marquee", "telephonewire"]) expect(faces.map((f) => f.id)).not.toContain(id);
+  });
+
+  it("stops offering a Shop face the day the Shop lists it: the Sea Floor and Synthwave are next (the owner, 2026-11-29)", () => {
+    // "keep Outer space in the shop as it is (5 only), and only add Sea floor and Synthwave for $5
+    // USDC ... Then on Tuesday we'll redeploy with all 6 in the shop". The console reads what is
+    // listed from the `shop_items` rows, so nothing here changes on either day.
+    const threeListed = new Set(["space", "seafloor", "synthwave"]);
+    expect(giftableFaces(threeListed).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026", "rooftop", "zengarden", "gondola"]);
+    const ok = { sendId: "send-0001", title: "A new face", body: "For you." };
+    for (const face of ["seafloor", "synthwave"]) expect(mailingProblem({ ...ok, face }, threeListed), face).toMatch(/listed in the Shop/);
+    for (const face of ["rooftop", "zengarden", "gondola"]) expect(mailingProblem({ ...ok, face }, threeListed), face).toBeNull();
+    const allSix = new Set<string>(SHOP_SCENES);
+    expect(giftableFaces(allSix).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026"]);
   });
 
   it("the gift-only face can ALWAYS be given: it is never sold, so no Buy can stand beside it", () => {
@@ -68,6 +84,7 @@ describe("what can be sent", () => {
     expect(mailingProblem({ ...ok, face: "stock" }, listed)).toMatch(/isn't a card face the game can give/);
     expect(mailingProblem({ ...ok, face: "bookshelf" }, listed)).toMatch(/isn't a card face the game can give/); // it opens by words now
     expect(mailingProblem({ ...ok, face: "stage" }, listed)).toMatch(/isn't a card face the game can give/);
+    for (const face of ["writersdesk", "bedtime", "winterhill", "telephonewire"]) expect(mailingProblem({ ...ok, face }, listed), face).toMatch(/isn't a card face the game can give/); // each opens by words
     expect(mailingProblem({ ...ok, face: "<script>" }, listed)).toMatch(/isn't a card face/);
   });
 

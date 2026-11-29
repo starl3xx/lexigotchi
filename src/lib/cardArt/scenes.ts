@@ -15,8 +15,10 @@ import type { SceneId } from "../scenes";
 import { tierMarkPaths } from "../tierMark";
 import { CARD_H as H, CARD_W as W, beadRing, chain, guilloche, hatch, n1, rule, sunburst } from "./engrave";
 import { CARD_LOOKS, CARD_PAPER, FEET_Y, GRAPHITE, NEUTRAL, WINDOW as WIN, type CardLook } from "./looks";
-import { KNOLL, PLANET, X0, X1, Y0, Y1, clip, dome, groundOf, lightPool, mix, type Footing, type Ground } from "./faceParts";
+import { KNOLL, PLANET, SAG, WIRE, X0, X1, Y0, Y1, clip, dome, groundOf, hollow, lightPool, mix, type Footing, type Ground } from "./faceParts";
+import { bedtime } from "./faces/bedtime";
 import { bookshelf } from "./faces/bookshelf";
+import { gondola } from "./faces/gondola";
 import { holidays2026 } from "./faces/holidays2026";
 import { marquee } from "./faces/marquee";
 import { rooftop } from "./faces/rooftop";
@@ -24,7 +26,12 @@ import { seafloor } from "./faces/seafloor";
 import { space } from "./faces/space";
 import { spring } from "./faces/spring";
 import { stage } from "./faces/stage";
+import { synthwave } from "./faces/synthwave";
+import { telephonewire } from "./faces/telephonewire";
 import { trophy } from "./faces/trophy";
+import { winterhill } from "./faces/winterhill";
+import { writersdesk } from "./faces/writersdesk";
+import { zengarden } from "./faces/zengarden";
 
 /**
  * What the two stock faces share: where the medallion sits, where the wall meets the floor, and
@@ -186,20 +193,39 @@ export function darkStock(L: CardLook): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The places: nine faces, each a drawing of its own in ./faces. The owner locked each as a final
-// design (starl3xx, 2026-11-28: "lock it in", "is locked!", "is perfect; lock it in"), and
-// tests/face-pins.test.ts holds each to the picture he approved, character for character. So a
-// drawing there changes only with his word, and then its pin changes in the same commit.
+// The places: sixteen faces, each a drawing of its own in ./faces. The owner locked each as a
+// final design, and tests/face-pins.test.ts holds each to the picture he approved, character for
+// character. So a drawing there changes only with his word, and then its pin changes in the same
+// commit.
 //
-// Five replaced the faces the game had (the Stage, the Trophy Case, Spring, Outer Space, the
-// Bookshelf: each redrawn on its own layout, every big outline where it was). Four are new: the
-// Sea Floor, the Marquee, Night Rooftop, Holidays 2026. lib/scenes says who has which.
+// The first nine (starl3xx, 2026-11-28: "lock it in", "is locked!", "is perfect; lock it in"):
+// five replaced the faces the game had (the Stage, the Trophy Case, Spring, Outer Space, the
+// Bookshelf: each redrawn on its own layout, every big outline where it was), and four were new
+// (the Sea Floor, the Marquee, Night Rooftop, Holidays 2026).
+//
+// Seven more, each locked on its own a day later (2026-11-29; the pins quote him face by face):
+// the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the
+// Gondola. lib/scenes says who has which.
 // ---------------------------------------------------------------------------------------------
 
-// Standing on a curve (./faceParts says how): Spring's knoll and Outer Space's little planet, the
-// same two circles the two redraws draw their ground as. No other face has curved ground.
+// Standing on a curve (./faceParts says how). Each face draws its ground as the very circle the
+// word stands on here, so a letter's shoes rest on the drawn line wherever it stands.
+// - Two DOMES the word stands on top of: Spring's knoll, which Winter Hill's snow shares exactly,
+//   and Outer Space's little planet. The middle letter is highest; the others are lowered.
+// - Two HOLLOWS the word stands in: the sag of a deck (the Zen Garden's rope bridge, the
+//   Gondola's boat) and the deeper sag of a wire (the Telephone Wire). The middle letter is
+//   lowest, on the feet line, and the others are LIFTED above it: a hollow's `drop` is negative.
+//   Everything that stands a letter on a face must take a negative drop as it takes a positive one.
+// No other face has curved ground.
 export { groundOf, type Footing, type Ground } from "./faceParts";
-export const GROUND: Partial<Record<SceneId, Ground>> = { spring: groundOf(dome(KNOLL)), space: groundOf(dome(PLANET)) };
+export const GROUND: Partial<Record<SceneId, Ground>> = {
+  spring: groundOf(dome(KNOLL)),
+  space: groundOf(dome(PLANET)),
+  winterhill: groundOf(dome(KNOLL)),
+  zengarden: groundOf(hollow(SAG)),
+  telephonewire: groundOf(hollow(WIRE)),
+  gondola: groundOf(hollow(SAG)),
+};
 
 
 /**
@@ -239,8 +265,12 @@ export function frame(L: CardLook, tier: Tier): string {
  *  more on navy or pewter than on a pale face), and a hungry word's face fades less (at the full
  *  amount a dark plate would stop being dark): globals.css, .cf-dark. Night Rooftop is a night sky.
  *  The Marquee is a lit sign on a dark wall: faded as a plain face is, its wall and its sign washed
- *  out to one pale fog (the owner, 2026-11-28: "dark face for marquee is good"). */
-export const DARK_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["darkstock", "space", "rooftop", "marquee"]);
+ *  out to one pale fog (the owner, 2026-11-28: "dark face for marquee is good"). Three of the seven
+ *  faces of 2026-11-29 are night pictures, each drawn as a dark face with the word standing in
+ *  light (its own file says where the light is): Bedtime (a night-blue wall and a window with the
+ *  moon in it), Winter Hill (a navy sky under the northern lights), and Synthwave (an aubergine
+ *  dusk over a dark plane). */
+export const DARK_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["darkstock", "space", "rooftop", "marquee", "bedtime", "winterhill", "synthwave"]);
 
 /** Faces that are pale all over (the light stock card: grey engraving on paper). The card's light
  *  is drawn in light lines (./light), which show on such a face only by breaking the engraving
@@ -250,22 +280,51 @@ export const PALE_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["stock"]);
 
 /**
  * Faces where the word stands on a CREST: the ground's top edge is the very line the shoes rest
- * on, and behind it is sky (Spring's hill, Outer Space's little world). There only the part of a
- * letter's ground shadow at or below that line is drawn (components/game/tileShapes,
- * SHADOW_LINES_CREST), because the rest would lie on the sky. The owner, 2026-11-28, of Spring:
- * "the shadows shouldn't go above the arc. There's nothing for the shadow to land on."; and "It's
- * the same for anything else that's curved, like the outer space one".
+ * on, and behind it is sky (Spring's hill, Outer Space's little world, Winter Hill's hill of snow,
+ * which is Spring's own circle under a night sky). There only the part of a letter's ground shadow
+ * at or below that line is drawn (components/game/tileShapes, SHADOW_LINES_CREST), because the
+ * rest would lie on the sky. The owner, 2026-11-28, of Spring: "the shadows shouldn't go above the
+ * arc. There's nothing for the shadow to land on."; and "It's the same for anything else that's
+ * curved, like the outer space one".
  *
  * **Named on purpose, never worked out from GROUND.** A curved ground is not always a crest: a
  * bridge's deck seen from above curves too, and its floor runs on behind the feet, so there the
- * shadow stays whole, as it does on every flat floor. A new face joins this list only when its
- * ground ends at the feet line with nothing behind it to take a shadow. Every face here has a
- * GROUND (a crest is a curve), and a test holds that.
+ * shadow stays whole, as it does on every flat floor. **The Zen Garden and the Gondola are exactly
+ * that:** each has a curved GROUND (the sag of a rope bridge, and of a boat) and a deck drawn with
+ * depth, its far edge above the shoes' line and its near edge below it, so a letter's whole shadow
+ * lies on boards. Neither is in this list, and neither is to join it. A new face joins this list
+ * only when its ground ends at the feet line with nothing behind it to take a shadow. Every face
+ * here has a GROUND (a crest is a curve), and a test holds that.
  *
  * All three renderers of a card's front ask this one list: the game (scenes/SceneFrame), the
  * server's pictures (app/_og/wordCard), and the share video (cards/loop/liveFront).
  */
-export const CREST_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["spring", "space"]);
+export const CREST_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["spring", "space", "winterhill"]);
+
+/**
+ * Faces where the word PERCHES (decisions.md #86): the letters stand on a line with only air
+ * behind it and under it (the Telephone Wire's cable between two poles). **A letter that
+ * perches has NO ground shadow at all.** It is the crest's rule taken to its end. On a crest
+ * the owner cut the shadow at the line
+ * the shoes rest on ("the shadows shouldn't go above the arc. There's nothing for the shadow to
+ * land on.", 2026-11-28); under a wire there is nothing for any part of it to land on. He approved
+ * the rule with the face that needs it (2026-11-29: "omfg telephone wire is PERFECT... lock it
+ * in").
+ *
+ * **Named on purpose, as CREST_SCENES is, and never worked out from GROUND:** the Zen Garden's
+ * bridge and the Gondola's boat are hollows too, and their letters keep a whole shadow. A face is
+ * a perch or a crest, never both (a crest keeps the shadow's lower lines; a perch keeps none), and
+ * every perch has a GROUND (a wire hangs in a curve). A test holds both.
+ *
+ * All three renderers of a card's front ask this one list, as they ask the crest's: the game
+ * (scenes/SceneFrame, which asks it of BOTH faces while a face change is in flight, so no shadow
+ * hangs in the air or comes back under a letter still on the wire), the server's pictures
+ * (app/_og/wordCard), and the share video (cards/loop/liveFront). Each tells its letters with the
+ * `perch` prop (the rig's TileCharacter, the server's OgTile), and the lines themselves are
+ * components/game/tileShapes `shadowLines`: a perch wins over a crest. Only the shadow goes; a
+ * perched letter keeps its shoes. tests/crest-shadow.test.tsx holds all three to the list.
+ */
+export const PERCH_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["telephonewire"]);
 
 /**
  * The faces printed in the word's rarity: the two stock faces. Every other face is a place with
@@ -282,12 +341,19 @@ const ART: Record<SceneId, (L: CardLook) => string> = {
   darkstock: darkStock,
   stage: () => stage(),
   bookshelf: () => bookshelf(),
+  writersdesk: () => writersdesk(),
+  bedtime: () => bedtime(),
   spring: () => spring(),
+  winterhill: () => winterhill(),
   trophy: () => trophy(),
   marquee: () => marquee(),
+  telephonewire: () => telephonewire(),
   space: () => space(),
   seafloor: () => seafloor(),
   rooftop: () => rooftop(),
+  zengarden: () => zengarden(),
+  synthwave: () => synthwave(),
+  gondola: () => gondola(),
   holidays2026: () => holidays2026(),
 };
 
