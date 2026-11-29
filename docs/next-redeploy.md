@@ -232,8 +232,10 @@ moment the registry names the new Words: nothing to delete (they are history, ne
    and whether the explorer now names the Letters collection. **The live card too:** open a word
    and a letter where a marketplace shows an item, and check the card is alive (its corner button
    turns it; its lettering is the game's type, not a fallback). It was proven in a strictly
-   sandboxed frame in three browser engines, but no marketplace says how its own frame is set up,
-   so this is checked by looking. If a marketplace shows no banner or
+   sandboxed frame in three browser engines, locally and on production
+   (`npx tsx scripts/live-card-check.mts https://lexigotchi.fun <a held word's token id>`: run it
+   again against the new suite), but no marketplace says how its own frame is set up, so this is
+   checked by looking. If a marketplace shows no banner or
    an old picture, the owner's `setContractURI` with the same address makes it read again (it
    emits `ContractURIUpdated`); for a letter's picture, `Letters.refreshMetadata(ids)`. Neither OpenSea's nor Etherscan's docs say how an explorer shows an ERC-1155's name,
    so this is checked by looking. Claude.

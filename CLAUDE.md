@@ -177,7 +177,11 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   frame is sandboxed: a page there has no origin, no storage, and no cookies.** So nothing a live
   page runs may touch `localStorage`, `sessionStorage`, or a cookie, or import the game's state
   (`tests/live-card.test.tsx` scans for both), and the fonts answer `Origin: null` with leave for
-  `null` alone (next.config.mjs `headers`; never `*`). **Prove a change to a live page in a real
+  `null` (next.config.mjs `headers`: the rule a host with no default needs, `next start` among
+  them). **That rule closes nothing: Vercel sends every static file, the fonts too, with
+  `Access-Control-Allow-Origin: *`** (its own default, measured on production), so never write
+  that the fonts are closed to other sites; closing them would be a rule of its own, on the
+  owner's word. **Prove a change to a live page in a real
   sandboxed frame:** `npx tsx scripts/live-card-check.mts <site> <a held word's token id>` loads
   both pages in an `<iframe sandbox="allow-scripts">` on another origin, in Chromium, WebKit, and
   Firefox, at four frame shapes, and checks from INSIDE the frame (the card turns, the back's

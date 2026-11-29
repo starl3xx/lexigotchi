@@ -17,7 +17,8 @@
  * was built, only because a picture's address with no `scene` means the Stage (lib/scenes
  * LINK_DEFAULT_SCENE); the owner pointed at the stock faces for the live card (2026-11-28).
  *
- * A live page shows nothing the pictures never show: no hunger, no earnings, nothing of a draft set.
+ * A live page shows nothing the pictures never show: no hunger, nothing its holder has earned,
+ * no "staked", nothing of a draft set.
  *
  * Pure.
  */

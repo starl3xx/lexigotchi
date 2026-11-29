@@ -215,7 +215,9 @@ describe("the layout is the still picture's, measured on the frame (globals.css)
 
 describe("the rules of a sandboxed frame", () => {
   // A marketplace's frame gives a page no origin: storage and cookies throw there, and a font is
-  // refused unless its answer gives leave.
+  // refused unless its answer gives leave. (Vercel gives every static file that leave by its own
+  // default, for every origin: the rule below is what a host without that default needs, and it
+  // closes nothing. next.config.mjs says so.)
   const LIVE = [
     "src/components/live/LiveWordCard.tsx",
     "src/components/live/LiveLetter.tsx",
@@ -240,7 +242,7 @@ describe("the rules of a sandboxed frame", () => {
     }
   });
 
-  it("the fonts answer a page with no origin, and only such a page", async () => {
+  it("the app's own rule gives the fonts' leave to a page with no origin, and to nothing else", async () => {
     const config = (await import("../next.config.mjs")).default as { headers: () => Promise<{ source: string; has?: { type: string; key: string; value: string }[]; headers: { key: string; value: string }[] }[]> };
     const rules = (await config.headers()).filter((r) => r.source === "/fonts/:path*");
     const leave = rules.filter((r) => r.headers.some((h) => h.key === "Access-Control-Allow-Origin"));
@@ -249,7 +251,7 @@ describe("the rules of a sandboxed frame", () => {
     expect(leave[0].headers).toEqual([{ key: "Access-Control-Allow-Origin", value: "null" }]);
     // every answer says it depends on who asked, so a cache never hands one request the other's
     expect(rules.some((r) => !r.has && r.headers.some((h) => h.key === "Vary" && h.value === "Origin"))).toBe(true);
-    // and no rule anywhere opens the fonts to every site
+    // and no rule of the app's own opens anything to every site (what the host adds is the host's)
     expect(JSON.stringify(await config.headers())).not.toContain('"*"');
   });
 });

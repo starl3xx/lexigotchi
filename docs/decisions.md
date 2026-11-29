@@ -4515,7 +4515,10 @@ setter. All small, riding existing suite patterns.
       - **The back is the server's picture of the back** (`/s/<word>/back`), as on the collab pitch
         page: the game's own back tells a player's story from the player's wallet, and a
         marketplace's frame has no player. So the back says what the back picture says about the
-        word, and nothing about hunger, earnings, or staking, as the still pictures never do.
+        word (#48, part 5): its number, case, and ascension, "Held since", what it earns a day
+        staked, about what it costs to make, its points, who found it, and whether the jackpot
+        drew it. Never hunger, what its holder has earned, or whether it is staked. The picture
+        is kept five minutes, so a word that changes hands shows its new holder's date soon after.
       - **Stock (light), on the live card and on the still.** A face is its holder's choice and
         belongs to their profile, never to the word (#41), and a choice changes with no event a
         marketplace sees; so a marketplace shows the face every word starts on and every account
@@ -4534,10 +4537,22 @@ setter. All small, riding existing suite patterns.
         Firefox, by checks made INSIDE the frame (a click turns the card; the back's picture
         loads; the fonts load; nothing throws). A page there has no origin, no storage, and no
         cookies. One thing failed: a font may not be loaded from another origin without leave,
-        so Chromium and Firefox drew the card in fallback type. The fonts now answer
-        `Origin: null` with leave for `null` alone (next.config.mjs): an ordinary site still
-        cannot use the files from its own pages. Opening them to every origin was not needed and
-        was not done.
+        so under `next start` Chromium and Firefox drew the card in fallback type. The fonts now
+        answer `Origin: null` with leave for `null` (next.config.mjs).
+      - **Corrected the same night, from production:** I wrote here, and told him, that this rule
+        left the fonts closed to ordinary sites. That is true of `next start` and false of
+        production. Vercel sends every static file with `Access-Control-Allow-Origin: *` (the
+        icons, the pictures, the sounds, the script files, and the fonts: its own default, and so
+        before this change), so the fonts were already usable from any site, and the rule only
+        changes what a sandboxed frame is told. It is still the rule that makes the card right on
+        a host with no such default. Found, and not changed: closing the font files to other
+        sites would be a rule of its own, and is his to ask for.
+      - **On production (Base Sepolia), after the merge:** the kept check
+        (`scripts/live-card-check.mts`) passed all 24 frames (a word and a letter, four frame
+        shapes, three engines, strictly sandboxed). A word's page answered in 1.4 seconds cold and
+        about 0.3 warm; a letter's in 0.25. The back's picture took 6.3 seconds to draw cold and
+        is asked for a moment after the front settles, so a card turned in its first seconds
+        shows a blank back until the picture arrives.
       - **Not checked, because it cannot be from here:** OpenSea's own frame, and whether Base
         Sepolia's explorer or a wallet shows the page at all. Looked at after the deploy
         (`docs/next-redeploy.md`).
