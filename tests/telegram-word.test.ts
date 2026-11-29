@@ -349,7 +349,7 @@ describe("the route", () => {
   it("posts nothing for a move under the line, or one that didn't hold", async () => {
     reads.now = 1.08;
     expect((await run()).sent).toEqual([]);
-    expect(reads.agoAsked).toEqual([]); // under the line now: the earlier reading isn’t taken
+    expect(reads.agoAsked).toEqual([10]); // taken on every run, quiet ones too: a refused read shows at once
     reads.now = 1.15;
     reads.ago = { usd: 1.0, at: Math.floor(Date.now() / 1000) - 600 };
     expect((await run()).sent).toEqual([]);

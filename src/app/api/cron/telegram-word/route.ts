@@ -82,15 +82,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: swap !== "unavailable", started: swap === "swapped" });
   }
 
-  // The earlier reading only when the one now is past the line: most runs need just the two reads.
-  const pastNow = moveOf(watch, usd, null, settings.movePct).due;
-  const held = pastNow && settings.holdMinutes > 0 ? await readWordUsdAgo(nowS, settings.holdMinutes) : null;
-  if (pastNow && settings.holdMinutes > 0 && !held) {
+  // The earlier reading on EVERY run, though most runs are quiet: a move comes about once in nine
+  // days, and a past-block read that production's RPC refused would otherwise first show then.
+  const held = settings.holdMinutes > 0 ? await readWordUsdAgo(nowS, settings.holdMinutes) : null;
+  if (settings.holdMinutes > 0 && !held) {
     console.error(`[cron/telegram-word] $WORD ${settings.holdMinutes} minutes ago couldn’t be read: nothing is posted`);
     return NextResponse.json({ ok: false, error: "unread" }, { status: 503 });
   }
-  // Not past the line now: quiet, whatever the earlier reading would say.
-  const move = pastNow ? moveOf(watch, usd, held, settings.movePct) : moveOf(watch, usd, null, settings.movePct);
+  const move = moveOf(watch, usd, held, settings.movePct);
   const recent = postsInDay(watch, nowS);
   const outcome = !move.due ? "quiet" : recent.length >= settings.perDay ? "capped" : "due";
   console.log(
