@@ -4,7 +4,7 @@
  * it shows, that it saves only checked and changed settings, and that it says so when the
  * migration is owed. The route (/api/admin/telegram/word) is faked at the console's API hook.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { TelegramWordState } from "@/app/api/admin/telegram/word/route";
 
@@ -29,15 +29,24 @@ vi.mock("@/components/admin/useAdminApi", () => ({
   }),
 }));
 
-const DEFAULTS = { moves: true, movePct: 10, holdMinutes: 10, perDay: 3 };
+const DEFAULTS = { moves: true, movePct: 10, holdMinutes: 10, perDay: 3, bigBuys: true, bigBuyUsd: 250, buysPerDay: 5 };
 const ready = (over: Partial<TelegramWordState> = {}): TelegramWordState => ({
   ok: true,
   ready: true,
   settings: DEFAULTS,
   saved: null,
   watch: { at: "2026-11-29T21:00:00.000Z", change: 0.042, postsToday: 1 },
+  buys: { at: "2026-11-29T21:05:00.000Z", postsToday: 2 },
   ...over,
 });
+
+// The card's module is loaded once, before the tests, with time to spare: loaded cold inside the
+// first test under the full suite's load it took over 6 s, past the 5 s a test gets, and its late
+// render leaked into the next test.
+let TelegramWordAlerts: typeof import("@/components/admin/tabs/TelegramWordAlerts").TelegramWordAlerts;
+beforeAll(async () => {
+  ({ TelegramWordAlerts } = await import("@/components/admin/tabs/TelegramWordAlerts"));
+}, 60_000);
 
 beforeEach(() => {
   api.sent = [];
@@ -46,23 +55,24 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-async function show(data: TelegramWordState) {
+function show(data: TelegramWordState) {
   api.data = data;
-  const { TelegramWordAlerts } = await import("@/components/admin/tabs/TelegramWordAlerts");
   render(<TelegramWordAlerts />);
 }
 
 describe("the $WORD posts card", () => {
   it("shows what the bot watches and the settings it follows", async () => {
-    await show(ready());
+    show(ready());
     expect(screen.getByText("+4.2%")).toBeTruthy();
     expect(screen.getByText("1 of 3")).toBeTruthy();
+    expect(screen.getByText("2 of 5")).toBeTruthy(); // big-buy posts today
+    expect((screen.getByLabelText(/A big buy is at least/) as HTMLInputElement).value).toBe("250");
     expect((screen.getByLabelText(/Move \(percent\)/) as HTMLInputElement).value).toBe("10");
     expect(screen.getByText("Nobody has saved these yet: they are the defaults.")).toBeTruthy();
   });
 
   it("saves only a change, and only once it checks out", async () => {
-    await show(ready());
+    show(ready());
     const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true); // nothing changed
     fireEvent.change(screen.getByLabelText(/Move \(percent\)/), { target: { value: "2" } });
@@ -74,13 +84,15 @@ describe("the $WORD posts card", () => {
       fireEvent.click(save);
     });
     expect(api.sent).toEqual([{ settings: { ...DEFAULTS, movePct: 15 } }]);
+    fireEvent.change(screen.getByLabelText(/A big buy is at least/), { target: { value: "10" } });
+    expect(screen.getByText("A big buy must be a whole number from 25 to 100,000.")).toBeTruthy();
     expect(api.reloads).toBe(1);
     expect(screen.getByText(/Saved\. The bot follows it from its next run/)).toBeTruthy();
   });
 
   it("says a refused save in the route's words", async () => {
     api.answer = { ok: false, error: "The settings couldn’t be saved. Try again." };
-    await show(ready());
+    show(ready());
     fireEvent.click(screen.getByRole("button", { name: /Post when \$WORD moves/ }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -90,13 +102,13 @@ describe("the $WORD posts card", () => {
   });
 
   it("says the migration is owed, and offers no form, before 0026 runs", async () => {
-    await show(ready({ ready: "no_table", watch: null }));
+    show(ready({ ready: "no_table", watch: null }));
     expect(screen.getByText(/Migration 0026 \(app_values\) hasn’t run/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("says when $WORD couldn't be read, never a made-up move", async () => {
-    await show(ready({ watch: { at: "2026-11-29T21:00:00.000Z", change: null, postsToday: 0 } }));
+    show(ready({ watch: { at: "2026-11-29T21:00:00.000Z", change: null, postsToday: 0 } }));
     expect(screen.getByText("couldn’t be read")).toBeTruthy();
   });
 });

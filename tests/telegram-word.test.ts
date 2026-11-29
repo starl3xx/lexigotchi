@@ -1,6 +1,6 @@
 /**
- * The beta group's post when $WORD moves (lib/telegramWord, /api/cron/telegram-word) and its
- * settings in the console (lib/telegramWordSettings, /api/admin/telegram/word).
+ * The beta group's posts when $WORD moves and when someone makes a big buy (lib/telegramWord,
+ * /api/cron/telegram-word), and their settings in the console (lib/telegramWordSettings, /api/admin/telegram/word).
  *
  * It posts to real people unasked, so the route's guards are tested as the Mythic alert's are:
  * production only, nothing without readable settings, once per move (the watch is swapped in
@@ -13,30 +13,41 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // The settings (pure)
 // ---------------------------------------------------------------------------
 
+/** Every setting at its default. */
+const ALL = { moves: true, movePct: 10, holdMinutes: 10, perDay: 3, bigBuys: true, bigBuyUsd: 250, buysPerDay: 5 };
+
 describe("the settings", () => {
-  it("start at +/-10%, held 10 minutes, at most 3 posts a day", async () => {
+  it("start at +/-10%, held 10 minutes, 3 move posts a day; big buys from $250, 5 a day", async () => {
     const { WORD_ALERT_DEFAULTS, wordAlertSettingsOf } = await import("@/lib/telegramWordSettings");
-    expect(WORD_ALERT_DEFAULTS).toEqual({ moves: true, movePct: 10, holdMinutes: 10, perDay: 3 });
-    expect(wordAlertSettingsOf(null)).toEqual(WORD_ALERT_DEFAULTS);
+    expect(WORD_ALERT_DEFAULTS).toEqual(ALL);
+    expect(wordAlertSettingsOf(null)).toEqual(ALL);
   });
 
   it("read from what is stored, each bad field falling back to its default", async () => {
     const { wordAlertSettingsOf } = await import("@/lib/telegramWordSettings");
-    expect(wordAlertSettingsOf({ moves: false, movePct: 15, holdMinutes: 0, perDay: 12 })).toEqual({ moves: false, movePct: 15, holdMinutes: 0, perDay: 12 });
-    expect(wordAlertSettingsOf({ moves: "no", movePct: 2, holdMinutes: 7.5, perDay: 99 })).toEqual({ moves: true, movePct: 10, holdMinutes: 10, perDay: 3 });
-    expect(wordAlertSettingsOf("garbage")).toMatchObject({ movePct: 10 });
+    const mine = { moves: false, movePct: 15, holdMinutes: 0, perDay: 12, bigBuys: false, bigBuyUsd: 1000, buysPerDay: 24 };
+    expect(wordAlertSettingsOf(mine)).toEqual(mine);
+    // Saved before big buys existed: they read as their defaults.
+    expect(wordAlertSettingsOf({ moves: false, movePct: 15, holdMinutes: 0, perDay: 12 })).toEqual({ ...ALL, moves: false, movePct: 15, holdMinutes: 0, perDay: 12 });
+    expect(wordAlertSettingsOf({ moves: "no", movePct: 2, holdMinutes: 7.5, perDay: 99, bigBuys: 1, bigBuyUsd: 10, buysPerDay: 0 })).toEqual(ALL);
+    expect(wordAlertSettingsOf("garbage")).toEqual(ALL);
   });
 
   it("are checked whole before they are saved, with the reason", async () => {
     const { checkWordAlertSettings } = await import("@/lib/telegramWordSettings");
-    expect(checkWordAlertSettings({ moves: true, movePct: 12, holdMinutes: 5, perDay: 2 })).toEqual({ ok: true, settings: { moves: true, movePct: 12, holdMinutes: 5, perDay: 2 } });
+    expect(checkWordAlertSettings({ ...ALL, movePct: 12, holdMinutes: 5, perDay: 2 })).toEqual({ ok: true, settings: { ...ALL, movePct: 12, holdMinutes: 5, perDay: 2 } });
     expect(checkWordAlertSettings(null)).toMatchObject({ ok: false });
-    expect(checkWordAlertSettings({ movePct: 12, holdMinutes: 5, perDay: 2 })).toMatchObject({ ok: false, why: "Say whether $WORD moves are posted." });
+    const { moves: _m, ...noMoves } = ALL;
+    expect(checkWordAlertSettings(noMoves)).toEqual({ ok: false, why: "Say whether $WORD moves are posted." });
+    const { bigBuys: _b, ...noBuys } = ALL;
+    expect(checkWordAlertSettings(noBuys)).toEqual({ ok: false, why: "Say whether big buys are posted." });
     // The floor: a few percent in a pool this thin is noise.
-    expect(checkWordAlertSettings({ moves: true, movePct: 2, holdMinutes: 5, perDay: 2 })).toEqual({ ok: false, why: "The move must be a whole number from 3 to 50." });
-    expect(checkWordAlertSettings({ moves: true, movePct: 10, holdMinutes: 2.5, perDay: 2 })).toEqual({ ok: false, why: "The hold must be a whole number from 0 to 60." });
-    expect(checkWordAlertSettings({ moves: true, movePct: 10, holdMinutes: 5, perDay: 0 })).toEqual({ ok: false, why: "Posts a day must be a whole number from 1 to 12." });
-    expect(checkWordAlertSettings({ moves: true, movePct: "10", holdMinutes: 5, perDay: 2 })).toMatchObject({ ok: false });
+    expect(checkWordAlertSettings({ ...ALL, movePct: 2 })).toEqual({ ok: false, why: "The move must be a whole number from 3 to 50." });
+    expect(checkWordAlertSettings({ ...ALL, holdMinutes: 2.5 })).toEqual({ ok: false, why: "The hold must be a whole number from 0 to 60." });
+    expect(checkWordAlertSettings({ ...ALL, perDay: 0 })).toEqual({ ok: false, why: "Posts a day must be a whole number from 1 to 12." });
+    expect(checkWordAlertSettings({ ...ALL, bigBuyUsd: 10 })).toEqual({ ok: false, why: "A big buy must be a whole number from 25 to 100,000." });
+    expect(checkWordAlertSettings({ ...ALL, buysPerDay: 25 })).toEqual({ ok: false, why: "Big-buy posts a day must be a whole number from 1 to 24." });
+    expect(checkWordAlertSettings({ ...ALL, movePct: "10" })).toMatchObject({ ok: false });
   });
 });
 
@@ -128,6 +139,46 @@ describe("the words", () => {
   });
 });
 
+describe("big buys", () => {
+  const sw = (tx: string, block: bigint, amount0: bigint, amount1: bigint, logIndex = 0) => ({ transactionHash: tx, blockNumber: block, logIndex, amount0, amount1 });
+  const E = 10n ** 18n;
+
+  it("are the transactions whose swaps of the pool, added up, took $WORD out for ETH", async () => {
+    const { buysOf } = await import("@/lib/telegramWord");
+    const buys = buysOf([
+      sw("0xsell", 10n, -5n * E, E / 100n), // a sell: $WORD in, ETH out
+      sw("0xbuy", 12n, 115n * 10n ** 24n, -(E / 50n), 3), // 115M $WORD for 0.02 ETH
+      sw("0xbuy", 12n, 4_000n * E, 0n, 4), // a hook's small swap in the same purchase
+      sw("0xround", 11n, 10n * E, -(E / 100n)), // a buy and a sell in one transaction
+      sw("0xround", 11n, -10n * E, E / 100n),
+      sw("0xfirst", 9n, 2n * 10n ** 24n, -(E / 1000n)),
+    ]);
+    expect(buys.map((b) => b.transactionHash)).toEqual(["0xfirst", "0xbuy"]);
+    expect(buys[1]).toMatchObject({ blockNumber: 12n, eth: 0.02 });
+    expect(buys[1].word).toBeCloseTo(115_004_000, 0);
+  });
+
+  it("write ETH to two figures, never in exponent form", async () => {
+    const { fmtEth } = await import("@/lib/telegramWord");
+    expect([0.0179, 0.0999, 0.25, 0.00123, 1.256, 12.34, 250.4].map(fmtEth)).toEqual(["0.018", "0.10", "0.25", "0.0012", "1.26", "12.3", "250"]);
+  });
+
+  it("are posted with what was bought and what was paid, naming nobody, under a bold heading", async () => {
+    const { buyPost, BUY_HEADING } = await import("@/lib/telegramWord");
+    const p = buyPost({ word: 115_009_594, eth: 0.0179 });
+    expect(p.text).toBe("🐋 Big buy\n-----------\nSomeone just bought 115.01M $WORD for 0.018 ETH.");
+    expect(p.text.slice(p.bold[0].offset, p.bold[0].offset + p.bold[0].length)).toBe("Big buy");
+    expect(BUY_HEADING.rule).toBe(11); // measured in SF Pro
+    expect(p.text).not.toMatch(/\$\s?\d|USD|dollar|\bprices?\b|0x[0-9a-f]/i);
+  });
+
+  it("read a stored cursor, and nothing usable as none", async () => {
+    const { buysCursorOf } = await import("@/lib/telegramWord");
+    expect(buysCursorOf({ block: "64000000", at: NOW, posts: [NOW, "x"] })).toEqual({ block: "64000000", at: NOW, posts: [NOW] });
+    for (const bad of [null, { block: 64000000 }, { block: "-1" }, { block: "12a" }]) expect(buysCursorOf(bad)).toBeNull();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // The chain reads
 // ---------------------------------------------------------------------------
@@ -178,9 +229,20 @@ describe("the block at a time", () => {
 
 // The keeper's price read, asked about an earlier block: both reads at THAT block, and the feed's
 // age measured from that block's time, never from now.
-const mainnet = vi.hoisted(() => ({ calls: [] as { functionName: string; blockNumber?: bigint }[] }));
+const mainnet = vi.hoisted(() => ({
+  calls: [] as { functionName: string; blockNumber?: bigint }[],
+  /** The pool's swap logs, and the widest stretch the RPC answers. */
+  logs: [] as { transactionHash: string; blockNumber: bigint; logIndex: number; args: { id: string; amount0: bigint; amount1: bigint } }[],
+  widest: 2_000n,
+  asked: [] as { from: bigint; to: bigint; id?: string }[],
+}));
 vi.mock("@/lib/onchain/mainnet", () => ({
   getMainnetClient: () => ({
+    getLogs: async (q: { fromBlock: bigint; toBlock: bigint; args?: { id?: string } }) => {
+      mainnet.asked.push({ from: q.fromBlock, to: q.toBlock, id: q.args?.id });
+      if (q.toBlock - q.fromBlock + 1n > mainnet.widest) throw new Error("query exceeds max block range 2000");
+      return mainnet.logs.filter((l) => l.blockNumber >= q.fromBlock && l.blockNumber <= q.toBlock && (!q.args?.id || l.args.id === q.args.id));
+    },
     readContract: async (q: { functionName: string; blockNumber?: bigint }) => {
       mainnet.calls.push({ functionName: q.functionName, ...("blockNumber" in q ? { blockNumber: q.blockNumber } : {}) });
       // sqrtPriceX96 for 1 WETH per WORD; ETH at $2,000, updated at 1,700,000,000.
@@ -188,6 +250,24 @@ vi.mock("@/lib/onchain/mainnet", () => ({
     },
   }),
 }));
+
+describe("the pool's swaps", () => {
+  it("are read for the pool's id only, in stretches the RPC answers, however wide the window", async () => {
+    // The real reader: the route's tests below replace it in this file's mock of the module.
+    const { readPoolSwaps } = await vi.importActual<typeof import("@/lib/telegramWord")>("@/lib/telegramWord");
+    const { WORD_WETH_POOL_ID } = await import("@/lib/oracle/onchainWordPrice");
+    const log = (tx: string, block: bigint, id: string = WORD_WETH_POOL_ID) => ({ transactionHash: tx, blockNumber: block, logIndex: 0, args: { id, amount0: 5n, amount1: -1n } });
+    mainnet.logs = [log("0xa", 10n), log("0xother", 20n, "0x" + "ab".repeat(32)), log("0xb", 8_999n)];
+    mainnet.asked = [];
+    const swaps = await readPoolSwaps(0n, 9_000n);
+    expect(swaps.map((x) => x.transactionHash)).toEqual(["0xa", "0xb"]);
+    expect(swaps[0]).toMatchObject({ blockNumber: 10n, amount0: 5n, amount1: -1n });
+    // The first ask was the whole window and was refused; every ask carried the pool's id.
+    expect(mainnet.asked[0]).toEqual({ from: 0n, to: 9_000n, id: WORD_WETH_POOL_ID });
+    expect(mainnet.asked.every((a) => a.id === WORD_WETH_POOL_ID)).toBe(true);
+    expect(mainnet.asked.at(-1)?.to).toBe(9_000n);
+  });
+});
 
 describe("the price read at an earlier block", () => {
   beforeEach(() => {
@@ -256,13 +336,45 @@ vi.mock("@/lib/db/appValues", () => ({
 const reads = vi.hoisted(() => ({ now: 1.12 as number | null, ago: { usd: 1.11, at: 0 } as { usd: number; at: number } | null, pack: 3_441_000 as number | null, agoAsked: [] as number[] }));
 vi.mock("@/lib/telegramWord", async (orig) => ({
   ...(await orig<typeof import("@/lib/telegramWord")>()),
-  readWordUsdNow: async () => reads.now,
+  readWordNow: async () => (reads.now === null ? null : { usd: reads.now, ethUsd: 2000 }),
+  readBuyWindow: async () => {
+    if (pool.down) throw new Error("rpc down");
+    return { latest: pool.latest, floor: pool.floor };
+  },
+  readPoolSwaps: async (from: bigint, to: bigint) => {
+    if (pool.down) throw new Error("rpc down");
+    pool.asked.push([from, to]);
+    return pool.swaps.filter((x) => x.blockNumber >= from && x.blockNumber <= to);
+  },
   readWordUsdAgo: async (_nowS: number, minutes: number) => {
     reads.agoAsked.push(minutes);
     return reads.ago;
   },
   readPackCost: async () => reads.pack,
   testnetGame: () => true,
+}));
+
+// The pool on Base mainnet: its latest block, the block half an hour back, and its swaps.
+const pool = vi.hoisted(() => ({
+  latest: 1_000n,
+  floor: 100n,
+  down: false,
+  swaps: [] as { transactionHash: string; blockNumber: bigint; logIndex: number; amount0: bigint; amount1: bigint }[],
+  asked: [] as [bigint, bigint][],
+}));
+const marks = vi.hoisted(() => ({ taken: new Set<string>(), unavailable: false, log: [] as string[] }));
+vi.mock("@/lib/db/reminderMarks", () => ({
+  claimMark: async (_account: string, _kind: string, mark: string) => {
+    if (marks.unavailable) return "unavailable";
+    if (marks.taken.has(mark)) return "taken";
+    marks.taken.add(mark);
+    marks.log.push(`claim ${mark}`);
+    return "claimed";
+  },
+  releaseMark: async (_account: string, _kind: string, mark: string) => {
+    marks.taken.delete(mark);
+    marks.log.push(`release ${mark}`);
+  },
 }));
 
 const gate = vi.hoisted(() => ({ ok: true }));
@@ -273,8 +385,9 @@ vi.mock("@/lib/admin/serverAuth", () => ({
 
 const SETTINGS = "telegram.word.settings";
 const WATCH = "telegram.word.watch";
+const BUYS = "telegram.word.buys";
 
-describe("the route", () => {
+describe("the route: moves", () => {
   const env = { TELEGRAM_BOT_TOKEN: "123:test", TELEGRAM_CHAT_ID: "-5000000001", TELEGRAM_WEBHOOK_SECRET: "hook-secret", CRON_SECRET: "s3cret" };
 
   async function run(opts: { telegram?: () => { ok: boolean; description?: string } | Error; auth?: string | null } = {}) {
@@ -316,7 +429,7 @@ describe("the route", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("VERCEL_ENV", "production");
     store.rows.clear();
-    store.rows.set(SETTINGS, { value: { moves: true, movePct: 10, holdMinutes: 10, perDay: 3 }, rev: 1 });
+    store.rows.set(SETTINGS, { value: { ...ALL, bigBuys: false }, rev: 1 });
     store.missing = false;
     store.broken = false;
     store.race = false;
@@ -330,7 +443,7 @@ describe("the route", () => {
 
   it("posts a held move once, swapping in the new watch BEFORE the send", async () => {
     const first = await run();
-    expect(first).toMatchObject({ status: 200, body: { ok: true, posted: true } });
+    expect(first).toMatchObject({ status: 200, body: { ok: true, moves: { posted: true }, buys: { skipped: "off" } } });
     expect(first.sent).toEqual([
       {
         text: "📈 $WORD moved\n-------------------\n$WORD is up 12% in the last 3 days. A pack in the game now costs 3.44M test $WORD (it was 3.85M).",
@@ -343,7 +456,7 @@ describe("the route", () => {
     // Five minutes on, measured from the new watch: nothing has moved since the post.
     const again = await run();
     expect(again.sent).toEqual([]);
-    expect(again.body).toMatchObject({ posted: false, outcome: "quiet" });
+    expect(again.body).toMatchObject({ moves: { posted: false, outcome: "quiet" } });
   });
 
   it("posts nothing for a move under the line, or one that didn't hold", async () => {
@@ -360,7 +473,7 @@ describe("the route", () => {
     keep(1, 3 * 86400, [3600, 7200, 10_800]);
     const r = await run();
     expect(r.sent).toEqual([]);
-    expect(r.body).toMatchObject({ outcome: "capped" });
+    expect(r.body).toMatchObject({ moves: { outcome: "capped" } });
     expect(store.log).toEqual([]);
   });
 
@@ -368,7 +481,7 @@ describe("the route", () => {
     store.race = true;
     const r = await run();
     expect(r.sent).toEqual([]);
-    expect(r.body).toMatchObject({ posted: false, outcome: "lost" });
+    expect(r.body).toMatchObject({ moves: { posted: false, outcome: "lost" } });
   });
 
   it("puts the old watch back when Telegram clearly refuses, and keeps the new one after a timeout", async () => {
@@ -390,7 +503,7 @@ describe("the route", () => {
     store.rows.delete(WATCH);
     const r = await run();
     expect(r.sent).toEqual([]);
-    expect(r.body).toMatchObject({ ok: true, started: true });
+    expect(r.body).toMatchObject({ ok: true, moves: { started: true } });
     expect(store.log).toEqual([`swap ${WATCH}@0`]);
     expect(store.rows.get(WATCH)?.value).toMatchObject({ usd: 1.12, pack: 3_441_000, posts: [] });
   });
@@ -402,9 +515,9 @@ describe("the route", () => {
     store.broken = true;
     expect(await run()).toMatchObject({ body: { skipped: "settings_unread" }, sent: [] });
     store.broken = false;
-    store.rows.set(SETTINGS, { value: { moves: false, movePct: 10, holdMinutes: 10, perDay: 3 }, rev: 2 });
+    store.rows.set(SETTINGS, { value: { ...ALL, moves: false, bigBuys: false }, rev: 2 });
     expect(await run()).toMatchObject({ body: { skipped: "off" }, sent: [] });
-    store.rows.set(SETTINGS, { value: { moves: true, movePct: 10, holdMinutes: 10, perDay: 3 }, rev: 3 });
+    store.rows.set(SETTINGS, { value: { ...ALL, bigBuys: false }, rev: 3 });
     reads.now = null;
     expect(await run()).toMatchObject({ status: 503, sent: [] });
     reads.now = 1.12;
@@ -414,7 +527,7 @@ describe("the route", () => {
   });
 
   it("follows the saved settings: a 15% line, no hold", async () => {
-    store.rows.set(SETTINGS, { value: { moves: true, movePct: 15, holdMinutes: 0, perDay: 3 }, rev: 2 });
+    store.rows.set(SETTINGS, { value: { ...ALL, movePct: 15, holdMinutes: 0, bigBuys: false }, rev: 2 });
     expect((await run()).sent).toEqual([]); // 12% is under 15%
     reads.now = 1.16;
     const r = await run();
@@ -428,6 +541,137 @@ describe("the route", () => {
     vi.stubEnv("VERCEL_ENV", "production");
     expect(await run({ auth: "Bearer nope" })).toMatchObject({ status: 401, sent: [] });
     expect(store.log).toEqual([]);
+  });
+});
+
+describe("the route: big buys", () => {
+  const env = { TELEGRAM_BOT_TOKEN: "123:test", TELEGRAM_CHAT_ID: "-5000000001", TELEGRAM_WEBHOOK_SECRET: "hook-secret", CRON_SECRET: "s3cret" };
+  const E = 10n ** 18n;
+  /** A buy of `word` whole $WORD for `milliEth` thousandths of an ETH (ETH is $2,000 here, so $250 is 125). */
+  const buy = (tx: string, block: bigint, word: bigint, milliEth: bigint) => ({ transactionHash: tx, blockNumber: block, logIndex: 0, amount0: word * E, amount1: -(milliEth * E) / 1000n });
+
+  async function run(telegram?: () => { ok: boolean; description?: string } | Error) {
+    const sent: string[] = [];
+    const real = { fetch: globalThis.fetch, error: console.error, warn: console.warn, log: console.log };
+    console.error = () => {};
+    console.warn = () => {};
+    console.log = () => {};
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      if (!String(url).includes("api.telegram.org")) throw new Error(`unexpected fetch: ${String(url)}`);
+      sent.push(JSON.parse(String(init?.body)).text);
+      const answer = telegram?.() ?? { ok: true };
+      if (answer instanceof Error) throw answer;
+      return new Response(JSON.stringify(answer));
+    }) as typeof fetch;
+    try {
+      const { GET } = await import("@/app/api/cron/telegram-word/route");
+      const res = await GET(new Request("http://localhost/api/cron/telegram-word", { headers: { authorization: "Bearer s3cret" } }));
+      return { status: res.status, body: (await res.json()) as { buys: Record<string, unknown>; moves: Record<string, unknown> }, sent };
+    } finally {
+      globalThis.fetch = real.fetch;
+      console.error = real.error;
+      console.warn = real.warn;
+      console.log = real.log;
+    }
+  }
+  const cursor = () => store.rows.get(BUYS)?.value as { block: string; posts: number[] } | undefined;
+
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "production");
+    store.rows.clear();
+    store.rows.set(SETTINGS, { value: { ...ALL, moves: false }, rev: 1 });
+    store.missing = false;
+    store.broken = false;
+    store.race = false;
+    store.log = [];
+    reads.now = 1;
+    marks.taken.clear();
+    marks.unavailable = false;
+    marks.log = [];
+    pool.latest = 1_000n;
+    pool.floor = 100n;
+    pool.down = false;
+    pool.asked = [];
+    pool.swaps = [buy("0xbig", 600n, 52_300_000n, 250n), buy("0xsmall", 700n, 1_000_000n, 20n)];
+  });
+
+  it("posts a buy worth at least the set amount once, naming nobody, and reads on from where it stopped", async () => {
+    const first = await run();
+    expect(first).toMatchObject({ status: 200, body: { buys: { posted: 1 }, moves: { skipped: "off" } } });
+    expect(first.sent).toEqual(["🐋 Big buy\n-----------\nSomeone just bought 52.30M $WORD for 0.25 ETH."]);
+    expect(marks.log).toEqual(["claim 0xbig"]);
+    expect(pool.asked).toEqual([[100n, 1_000n]]); // a first read: the last half hour
+    expect(cursor()).toMatchObject({ block: "1000", posts: [expect.any(Number)] });
+    // The next run: nothing new since block 1,000.
+    const again = await run();
+    expect(again.sent).toEqual([]);
+    pool.latest = 1_200n;
+    pool.swaps.push(buy("0xnext", 1_100n, 60_000_000n, 300n));
+    const third = await run();
+    expect(third.sent).toHaveLength(1);
+    expect(pool.asked.at(-1)).toEqual([1_001n, 1_200n]);
+  });
+
+  it("never reads further back than half an hour, so nothing is posted late", async () => {
+    store.rows.set(BUYS, { value: { block: "40", at: 1, posts: [] }, rev: 2 });
+    await run();
+    expect(pool.asked).toEqual([[100n, 1_000n]]);
+  });
+
+  it("follows the set amount", async () => {
+    store.rows.set(SETTINGS, { value: { ...ALL, moves: false, bigBuyUsd: 1000 }, rev: 2 });
+    expect((await run()).sent).toEqual([]); // 0.25 ETH is $500
+    expect(cursor()).toMatchObject({ block: "1000" });
+  });
+
+  it("gives the mark back when Telegram clearly refuses, and reads that buy again next time", async () => {
+    const refused = await run(() => ({ ok: false, description: "Too Many Requests: retry after 5" }));
+    expect(refused.status).toBe(500);
+    expect(marks.log).toEqual(["claim 0xbig", "release 0xbig"]);
+    expect(cursor()).toMatchObject({ block: "599" });
+    const retry = await run();
+    expect(retry.sent).toHaveLength(1);
+    expect(pool.asked.at(-1)).toEqual([600n, 1_000n]);
+  });
+
+  it("keeps the mark after a timeout (the post may be in the group), and still posts a later buy of the same read", async () => {
+    pool.swaps.push(buy("0xlater", 800n, 70_000_000n, 400n));
+    const lost = await run(() => new Error("The operation was aborted due to timeout"));
+    expect(lost.status).toBe(500);
+    expect(lost.sent).toHaveLength(1); // the loop stopped at the first
+    expect(marks.log).toEqual(["claim 0xbig"]);
+    expect(cursor()).toMatchObject({ block: "599" });
+    // The next run reads from that buy again: its mark is kept, so it isn't posted twice, and the later one is posted.
+    const next = await run();
+    expect(next.sent).toEqual(["🐋 Big buy\n-----------\nSomeone just bought 70.00M $WORD for 0.40 ETH."]);
+    expect(marks.log).toEqual(["claim 0xbig", "claim 0xlater"]);
+    expect(cursor()).toMatchObject({ block: "1000" });
+  });
+
+  it("posts nothing past the day's limit, nor without a mark to keep", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    store.rows.set(BUYS, { value: { block: "99", at: now, posts: [now - 60, now - 120, now - 180, now - 240, now - 300] }, rev: 2 });
+    const capped = await run();
+    expect(capped.sent).toEqual([]);
+    expect(capped.body.buys).toMatchObject({ posted: 0, capped: 1 });
+
+    store.rows.delete(BUYS);
+    marks.unavailable = true;
+    const unmarked = await run();
+    expect(unmarked.sent).toEqual([]);
+    expect(cursor()).toMatchObject({ block: "599" });
+  });
+
+  it("says when the pool couldn't be read, and still runs the move post", async () => {
+    store.rows.set(SETTINGS, { value: { ...ALL }, rev: 2 });
+    pool.down = true;
+    const r = await run();
+    expect(r.status).toBe(503);
+    expect(r.body).toMatchObject({ buys: { error: "unread" }, moves: { started: true } });
+    expect(r.sent).toEqual([]);
   });
 });
 
@@ -451,7 +695,7 @@ describe("the console's settings route", () => {
     gate.ok = false;
     const { GET, POST } = await import("@/app/api/admin/telegram/word/route");
     expect((await GET(new Request("http://localhost/api/admin/telegram/word"))).status).toBe(401);
-    expect((await POST(post({ settings: { moves: false, movePct: 10, holdMinutes: 10, perDay: 3 } }))).status).toBe(401);
+    expect((await POST(post({ settings: { ...ALL, moves: false } }))).status).toBe(401);
     expect(store.log).toEqual([]);
   });
 
@@ -459,13 +703,13 @@ describe("the console's settings route", () => {
     store.rows.set(WATCH, { value: { usd: 1, at: Math.floor(Date.now() / 1000) - 60, pack: null, posts: [Math.floor(Date.now() / 1000) - 60] }, rev: 1 });
     const { GET } = await import("@/app/api/admin/telegram/word/route");
     const body = await (await GET(new Request("http://localhost/api/admin/telegram/word"))).json();
-    expect(body).toMatchObject({ ok: true, ready: true, settings: { moves: true, movePct: 10, holdMinutes: 10, perDay: 3 }, saved: null, watch: { postsToday: 1 } });
+    expect(body).toMatchObject({ ok: true, ready: true, settings: ALL, saved: null, watch: { postsToday: 1 }, buys: null });
     expect(body.watch.change).toBeCloseTo(0.05, 9);
   });
 
   it("saves checked settings whole, and refuses the rest with the reason", async () => {
     const { POST } = await import("@/app/api/admin/telegram/word/route");
-    const bad = await POST(post({ settings: { moves: true, movePct: 1, holdMinutes: 10, perDay: 3 } }));
+    const bad = await POST(post({ settings: { ...ALL, movePct: 1 } }));
     expect(bad.status).toBe(400);
     expect(await bad.json()).toMatchObject({ error: "The move must be a whole number from 3 to 50." });
     expect(store.log).toEqual([]);
@@ -473,19 +717,19 @@ describe("the console's settings route", () => {
     const log = console.log;
     console.log = () => {};
     try {
-      const good = await POST(post({ settings: { moves: false, movePct: 20, holdMinutes: 0, perDay: 5, extra: "dropped" } }));
+      const good = await POST(post({ settings: { ...ALL, moves: false, movePct: 20, holdMinutes: 0, perDay: 5, bigBuyUsd: 500, extra: "dropped" } }));
       expect(good.status).toBe(200);
     } finally {
       console.log = log;
     }
-    expect(store.rows.get(SETTINGS)?.value).toEqual({ moves: false, movePct: 20, holdMinutes: 0, perDay: 5 });
+    expect(store.rows.get(SETTINGS)?.value).toEqual({ ...ALL, moves: false, movePct: 20, holdMinutes: 0, perDay: 5, bigBuyUsd: 500 });
   });
 
   it("says the migration is owed before 0026 runs, and saves nothing", async () => {
     store.missing = true;
     const { GET, POST } = await import("@/app/api/admin/telegram/word/route");
     expect(await (await GET(new Request("http://localhost/api/admin/telegram/word"))).json()).toMatchObject({ ready: "no_table" });
-    expect((await POST(post({ settings: { moves: true, movePct: 10, holdMinutes: 10, perDay: 3 } }))).status).toBe(503);
+    expect((await POST(post({ settings: ALL }))).status).toBe(503);
     expect(store.log).toEqual([]);
   });
 });

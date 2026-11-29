@@ -1,8 +1,8 @@
 "use client";
 /**
  * The settings of the bot's $WORD posts in the beta group (lib/telegramWord.ts says the rule), in the
- * Broadcast tab: whether it posts, how far $WORD must move, how long the move must hold, and how
- * many posts a day at most. Gated on the server (`/api/admin/telegram/word`). The bot's next run,
+ * Broadcast tab: whether it posts moves, how far $WORD must move, how long the move must hold, and
+ * how many move posts a day at most; and whether it posts big buys, from what size, and how many a day. Gated on the server (`/api/admin/telegram/word`). The bot's next run,
  * within five minutes, follows what is saved here.
  *
  * It also shows what the bot is watching: where $WORD stood at its last post and how far it has
@@ -20,9 +20,17 @@ import { when } from "../time";
 import { AdminCard, Banner, Field, KeyVal, Spinner, TextField, Toggle, type Tone } from "../ui";
 import { Info, TrendUp, Warning } from "../icons";
 
-type Draft = { moves: boolean; movePct: string; holdMinutes: string; perDay: string };
+type Draft = { moves: boolean; movePct: string; holdMinutes: string; perDay: string; bigBuys: boolean; bigBuyUsd: string; buysPerDay: string };
 
-const draftOf = (s: WordAlertSettings): Draft => ({ moves: s.moves, movePct: String(s.movePct), holdMinutes: String(s.holdMinutes), perDay: String(s.perDay) });
+const draftOf = (s: WordAlertSettings): Draft => ({
+  moves: s.moves,
+  movePct: String(s.movePct),
+  holdMinutes: String(s.holdMinutes),
+  perDay: String(s.perDay),
+  bigBuys: s.bigBuys,
+  bigBuyUsd: String(s.bigBuyUsd),
+  buysPerDay: String(s.buysPerDay),
+});
 const asNumber = (v: string): number => (v.trim() === "" ? NaN : Number(v));
 const signed = (c: number) => `${c >= 0 ? "+" : ""}${(c * 100).toFixed(1)}%`;
 
@@ -40,7 +48,7 @@ export function TelegramWordAlerts() {
 
   const title = (
     <span className="inline-flex items-center gap-1.5">
-      <TrendUp weight="bold" size={14} /> Telegram: $WORD posts
+      <TrendUp weight="bold" size={14} /> Telegram: $WORD moves and big buys
     </span>
   );
   if (api.refusal) {
@@ -68,7 +76,15 @@ export function TelegramWordAlerts() {
     );
   }
 
-  const candidate = { moves: draft.moves, movePct: asNumber(draft.movePct), holdMinutes: asNumber(draft.holdMinutes), perDay: asNumber(draft.perDay) };
+  const candidate: WordAlertSettings = {
+    moves: draft.moves,
+    movePct: asNumber(draft.movePct),
+    holdMinutes: asNumber(draft.holdMinutes),
+    perDay: asNumber(draft.perDay),
+    bigBuys: draft.bigBuys,
+    bigBuyUsd: asNumber(draft.bigBuyUsd),
+    buysPerDay: asNumber(draft.buysPerDay),
+  };
   const checked = checkWordAlertSettings(candidate);
   const changed = JSON.stringify(candidate) !== JSON.stringify(data.settings);
 
@@ -86,8 +102,8 @@ export function TelegramWordAlerts() {
     }
   };
 
-  const set = (k: keyof Omit<Draft, "moves">) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
-  const range = (k: keyof typeof WORD_ALERT_LIMITS) => `${WORD_ALERT_LIMITS[k].min} to ${WORD_ALERT_LIMITS[k].max}`;
+  const set = (k: keyof Omit<Draft, "moves" | "bigBuys">) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
+  const range = (k: keyof typeof WORD_ALERT_LIMITS) => `${WORD_ALERT_LIMITS[k].min.toLocaleString("en-US")} to ${WORD_ALERT_LIMITS[k].max.toLocaleString("en-US")}`;
 
   return (
     <AdminCard title={title}>
@@ -95,7 +111,8 @@ export function TelegramWordAlerts() {
         <span className="text-xs">
           The bot remembers where $WORD stood at its last post, and posts in the beta group when $WORD has moved this far from there and stayed past
           it this long. Each post starts the count again. It gives the move as a percent and what it did to a pack&apos;s cost in the game, never a dollar
-          figure (docs/messaging.md).
+          figure (docs/messaging.md). A big buy is posted when the ETH paid is worth at least the amount below at ETH&apos;s rate now; the post gives
+          the $WORD bought and the ETH paid, and names nobody.
         </span>
       </Banner>
 
@@ -104,12 +121,23 @@ export function TelegramWordAlerts() {
           <>
             <KeyVal k="Watching since" v={when(data.watch.at)} />
             <KeyVal k="$WORD since then" v={data.watch.change === null ? "couldn’t be read" : signed(data.watch.change)} mono />
-            <KeyVal k="Posts in the last 24 hours" v={`${data.watch.postsToday} of ${data.settings.perDay}`} mono />
+            <KeyVal k="Move posts in the last 24 hours" v={`${data.watch.postsToday} of ${data.settings.perDay}`} mono />
           </>
         ) : (
           <span className="text-xs text-ink/60">
             {data.settings.moves ? "The bot starts watching $WORD on its next run (every five minutes)." : "Not watching: $WORD posts are off."}
           </span>
+        )}
+      </div>
+
+      <div className="mt-1 space-y-1">
+        {data.buys ? (
+          <>
+            <KeyVal k="Big buys read through" v={when(data.buys.at)} />
+            <KeyVal k="Big-buy posts in the last 24 hours" v={`${data.buys.postsToday} of ${data.settings.buysPerDay}`} mono />
+          </>
+        ) : (
+          <span className="text-xs text-ink/60">{data.settings.bigBuys ? "The bot reads the pool for big buys from its next run." : "Big-buy posts are off."}</span>
         )}
       </div>
 
@@ -124,6 +152,15 @@ export function TelegramWordAlerts() {
           </Field>
           <Field label="At most (posts a day)" hint={range("perDay")}>
             <TextField inputMode="numeric" value={draft.perDay} onChange={set("perDay")} invalid={!Number.isInteger(candidate.perDay)} />
+          </Field>
+        </div>
+        <Toggle checked={draft.bigBuys} onChange={(bigBuys) => setDraft({ ...draft, bigBuys })} label="Post big buys" />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="A big buy is at least (US dollars)" hint={range("bigBuyUsd")}>
+            <TextField inputMode="numeric" value={draft.bigBuyUsd} onChange={set("bigBuyUsd")} invalid={!Number.isInteger(candidate.bigBuyUsd)} />
+          </Field>
+          <Field label="At most (big-buy posts a day)" hint={range("buysPerDay")}>
+            <TextField inputMode="numeric" value={draft.buysPerDay} onChange={set("buysPerDay")} invalid={!Number.isInteger(candidate.buysPerDay)} />
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-3">

@@ -144,3 +144,16 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the watch and how far $WORD has moved since, and every run logs what it measured, because a 10%
   move came about once in nine days (2026-10 to 2026-11): a quiet group must be told apart from a
   broken read in the log (`npx vercel logs`; the lines start `[cron/telegram-word]`).
+  **And when someone makes a big buy** (decisions.md #85, part 2; the same route, the same
+  settings card): each buy of the pool since the last read whose ETH is worth at least
+  `bigBuyUsd` at Chainlink's ETH/USD now, at most `buysPerDay` a day: "Someone just bought
+  115.01M $WORD for 0.018 ETH." It names NOBODY (a buyer is an address, and a purchase is theirs),
+  and gives no dollar figure. The swaps are the v4 PoolManager's `Swap` logs filtered by the
+  pool's id (`readPoolSwaps`; `getLogsAdaptive` takes no filter, so it isn't used), whose amounts
+  are the SWAPPER's side: a buy is amount0 > 0 with amount1 < 0 (checked against real
+  transactions' $WORD transfers). A transaction's swaps are ADDED UP first (`buysOf`): a purchase
+  carries a hook's small fee swap too. The cursor (`telegram.word.buys` in `app_values`: the last
+  block read and the day's posts) never reaches back past half an hour (`BUY_WINDOW_S`), so
+  nothing is posted late; each buy's send-once mark is its transaction (`reminder_marks`, kind
+  "word-buy"), and a send Telegram clearly refuses, or a mark that can't be kept, leaves the
+  cursor before that buy, so the next run tries it again.
