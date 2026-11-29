@@ -146,14 +146,13 @@ describe("the bought star, crown, and burst are gone from the game", () => {
         "src/components/game/screens/BagScreen.tsx",
         "src/components/game/sheets/CheatSheet.tsx",
         "src/components/game/ui/icons.tsx",
-        "src/components/landing/LandingPage.tsx",
       ].sort(),
     );
   });
 
   it("the bought confetti is left only in that step picture; the jackpot's burst is the letters' own confetti", () => {
     // the letter rig has a part of its own called Confetti: that is the engraved one
-    expect(uses("Confetti").filter((f) => !f.endsWith("TileCharacter.tsx")).sort()).toEqual(["src/components/game/Onboarding.tsx", "src/components/game/ui/icons.tsx", "src/components/landing/LandingPage.tsx"]);
+    expect(uses("Confetti").filter((f) => !f.endsWith("TileCharacter.tsx")).sort()).toEqual(["src/components/game/Onboarding.tsx", "src/components/game/ui/icons.tsx"]);
     const jackpot = readFileSync("src/components/game/screens/JackpotScreen.tsx", "utf8");
     expect(jackpot).not.toMatch(/<Confetti|animate-pop/);
     // the winner's card is shown with its letters cheering: their confetti is the celebration

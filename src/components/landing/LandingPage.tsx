@@ -11,7 +11,7 @@
  * a rare letter, never with earning; the jackpot always says "staked and fed".
  */
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { MYTHICS } from "@/lib/economy";
 import { GLORY_CSS } from "@/lib/cardArt/glory";
 import { DEFAULT_PARAMS } from "@/lib/params";
@@ -38,15 +38,15 @@ import { TierMark } from "@/components/game/TierMark";
 import { WordStripLive } from "@/components/WordStrip";
 import {
   ArrowRight,
-  Confetti,
-  Alarm,
   Planet,
   SealCheck,
-  Sparkle,
-  Trophy,
   Wallet,
   XLogo,
 } from "@/components/game/ui/icons";
+import { LandingHeroCard, type HeroPreset } from "./LandingHeroCard";
+import { LandingCardPlayground } from "./LandingCardPlayground";
+import { WakeDemo } from "./WakeDemo";
+import { OnchainSpecs } from "./OnchainSpecs";
 
 const WORD_TOKEN = "0x304e649e69979298bd1aee63e175adf07885fb4b"; // $WORD on Base (the LHAW token)
 const LINKS = {
@@ -128,18 +128,43 @@ export function SectionHead({ kicker, title, children }: { kicker: string; title
  * Its letters look at a mouse that is over them (`watch`), as on every large card outside the
  * game (tests/watching-cards.test.ts).
  */
+const HERO_UPPER = [true, true, false, false, false];
+
+const HERO_PRESETS: readonly HeroPreset[] = [
+  { word: RAREST_WORD, scene: "stage", faceName: "The Stage", upper: HERO_UPPER, gild: 0 },
+  { word: "QUILL", scene: "bookshelf", faceName: "Bookshelf", upper: [true, true, true, false, false], gild: 0 },
+  { word: "CLOWN", scene: "marquee", faceName: "The Marquee", upper: [true, true, false, false, false], gild: 0 },
+  { word: "GHOST", scene: "space", faceName: "Outer Space", upper: [true, true, true, true, true], gild: 2 },
+  { word: "CRANE", scene: "trophy", faceName: "Trophy Case", upper: [true, true, true, true, true], gild: 5 },
+];
+
+const QUOTES: readonly { quote: string; handle: string; role: string; href: string }[] = [
+  {
+    quote: "Just got into the Lexigotchi beta and I’m hooked... Scrabble meets Wordle, but every word has exactly one owner.",
+    handle: "@Based_Buddy",
+    role: "Beta player on X",
+    href: "https://x.com/Based_Buddy/status/2126122151929655660",
+  },
+  {
+    quote: "Can’t see how this game is not going to be a hit. Preparing accordingly.",
+    handle: "@Council_of_LP",
+    role: "On X",
+    href: "https://x.com/Council_of_LP/status/2127084782257426499",
+  },
+];
+
+/**
+ * The hero card: starts on the rarest word's own card (`MYTHICS[0]` on The Stage), rendered once
+ * with `watch` so its letters follow the pointer, and upgrades to a live turning card (`CardTurn`)
+ * with its engraved server back and a switcher across five live faces and all five rarity tiers.
+ */
 function Stage() {
-  const upper = [true, true, false, false, false];
   return (
-    <div className="flex flex-col items-center gap-4">
-      <div className="card-stand w-full" style={{ "--card-sx": "8px", "--card-sy": "8px" } as CSSProperties}>
-        <div className="card-corner overflow-hidden border-[3px] border-ink">
-          <SceneFrame scene="stage" word={RAREST_WORD} upper={upper} tier="Mythic" watch />
-        </div>
-      </div>
-      <p className="whitespace-nowrap rounded-full border-2 border-ink bg-gold px-3 py-1 text-xs font-medium text-ink shadow-[2px_2px_0_#1b1714] sm:text-sm">
-        The rarest word: {RAREST_WORD}
-      </p>
+    <div className="order-first lg:order-none">
+      <LandingHeroCard
+        presets={HERO_PRESETS}
+        initialFront={<SceneFrame scene="stage" word={RAREST_WORD} upper={HERO_UPPER} tier="Mythic" watch />}
+      />
     </div>
   );
 }
@@ -163,13 +188,9 @@ const STEP_VISUALS: Record<HowItWorksStep["id"], ReactNode> = {
   ),
   spell: <TileWord word="CRANE" upper={[false, false, false, false, false]} detail="full" size={42} />,
   feed: (
-    <div className="relative flex items-center justify-center">
-      <Confetti weight="fill" size={112} className="absolute text-candy/30" aria-hidden />
-      <Trophy weight="fill" size={78} className="relative text-gold-deep" aria-hidden />
-      <span className="absolute -left-4 bottom-0 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-ink bg-paper text-candy shadow-[2px_2px_0_#1b1714]">
-        <Alarm weight="fill" size={18} aria-hidden />
-      </span>
-      <Sparkle weight="fill" size={20} className="absolute -right-2 -top-2 text-gold" aria-hidden />
+    <div className="flex items-end justify-center gap-2">
+      <TileCharacter char="w" detail="full" state="hungry" size={50} />
+      <TileCharacter char="w" upper gild={4} detail="full" state="celebrate" size={64} />
     </div>
   ),
 };
@@ -266,59 +287,68 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
 
   return (
     <div className="overflow-x-clip">
-      {/* Header */}
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
-        <Link href="/" className="min-w-0 shrink">
-          <Wordmark />
-        </Link>
-        <nav className="flex shrink-0 items-center gap-6 text-sm font-medium">
-          <a href="#how-it-works" className="hidden hover:text-candy md:inline">
-            How it works
-          </a>
-          <a href="#jackpot" className="hidden hover:text-candy md:inline">
-            Jackpot
-          </a>
-          <a href="#faq" className="hidden hover:text-candy md:inline">
-            FAQ
-          </a>
-          <a href={LINKS.docs} className="hidden hover:text-candy md:inline">
-            Docs
-          </a>
-          <PlayButton />
-        </nav>
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-30 border-b-2 border-ink/15 bg-paper/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+          <Link href="/" className="min-w-0 shrink">
+            <Wordmark />
+          </Link>
+          <nav aria-label="Primary" className="flex shrink-0 items-center gap-4 text-sm font-medium sm:gap-6">
+            <a href="#preview-cards" className="hidden hover:text-candy md:inline">
+              Cards
+            </a>
+            <a href="#how-it-works" className="hidden hover:text-candy md:inline">
+              How it works
+            </a>
+            <a href="#onchain" className="hidden hover:text-candy lg:inline">
+              On Base
+            </a>
+            <a href="#jackpot" className="hidden hover:text-candy md:inline">
+              Jackpot
+            </a>
+            <a href="#faq" className="hidden hover:text-candy md:inline">
+              FAQ
+            </a>
+            <a href={LINKS.docs} className="hover:text-candy">
+              Docs
+            </a>
+            <PlayButton />
+          </nav>
+        </div>
       </header>
 
       {/* Hero */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:pt-14">
+      <section className="mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-4 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-tileFace px-3 py-1 text-sm font-medium">
+          <p className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-tileFace px-3 py-1 text-xs font-medium sm:text-sm">
             <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />A word-pet game on Base
           </p>
-          <h1 className="mt-6 font-display text-[40px] font-extrabold leading-[0.98] tracking-tight sm:text-6xl lg:text-5xl xl:text-[60px]">
+          <h1 className="mt-4 font-display text-[36px] font-extrabold leading-[0.98] tracking-tight sm:mt-6 sm:text-6xl lg:text-5xl xl:text-[60px]">
             Raise your letters.
             <br />
             Spell your words.
             <br />
             <span className="text-candy">Own the dictionary.</span>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/70 sm:text-xl">
-            Collect little letter characters, raise them to UPPERCASE, and spell five-letter words nobody else can
-            own. Wake them every day, and every word you hold is in the running when the day’s word is drawn.
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-ink/70 sm:mt-6 sm:text-xl">
+            Collect little letter characters, raise them to UPPERCASE, and lock five letters into a one-of-one word
+            card nobody else can own. Wake them every day, and every word you hold is in the running when the day’s
+            word is drawn.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
+          <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
             <PlayButton size="lg" label="Get your free letters" />
-            <a href="#how-it-works" className={`${BTN} bg-paper px-6 py-3.5 text-lg text-ink`}>
-              How it works
+            <a href="#preview-cards" className={`${BTN} bg-paper px-5 py-3 text-base text-ink sm:px-6 sm:py-3.5 sm:text-lg`}>
+              Try a word
             </a>
           </div>
-          <p className="mt-6 text-sm text-ink/70">Any wallet works. It also plays inside Farcaster and the Base App.</p>
+          <p className="mt-5 text-sm text-ink/70">Any wallet works. It also plays inside Farcaster and the Base App.</p>
           {practice && (
             <p className="mt-2 text-sm text-ink/70">
               <span className="mr-1.5 rounded border-2 border-ink/70 px-1.5 py-px text-xs font-medium text-ink/70">
-                {testnet ? "Testnet" : "Preview"}
+                {testnet ? "Testnet beta" : "Preview"}
               </span>
               {testnet
-                ? "The game runs on Base Sepolia with test $WORD until the contracts launch on Base."
+                ? "Game runs on Base Sepolia with free test $WORD while live $WORD trades on Base mainnet."
                 : "Balances are for practice until the contracts launch on Base."}
             </p>
           )}
@@ -327,7 +357,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       </section>
 
       {/* The facts, derived: the dictionary, the top tier, the rarest letter's supply, the free start */}
-      <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
+      <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           <Stat figure={WORDS}>words, one owner each</Stat>
           {/* the top tier wears its mark (TierMark: six corners), as it does everywhere in the game */}
@@ -355,9 +385,55 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
         </div>
       </section>
 
+      {/* Social proof: what beta players are saying on X */}
+      <section aria-label="What players are saying" className="border-y-[3px] border-ink bg-paper-dark/60">
+        <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-16">
+          <SectionHead kicker="What players are saying" title="Early word from the beta." />
+          <div className="mt-8 grid gap-6 md:grid-cols-2">
+            {QUOTES.map((q) => (
+              <a
+                key={q.href}
+                href={q.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="cel press flex flex-col justify-between rounded-2xl bg-card p-6 text-left"
+              >
+                <div>
+                  <span aria-hidden className="font-display text-4xl leading-none text-candy">
+                    “
+                  </span>
+                  <p className="-mt-2 text-lg font-medium leading-relaxed text-ink">{q.quote}</p>
+                </div>
+                <div className="mt-5 flex items-center justify-between border-t-2 border-ink/10 pt-3.5 text-sm">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-medium text-ink">{q.handle}</span>
+                    <span className="fact text-xs text-ink/70">{q.role}</span>
+                  </div>
+                  <span
+                    aria-hidden
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-ink text-paper"
+                  >
+                    <XLogo weight="bold" size={14} />
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive card & dictionary playground */}
+      <section id="preview-cards" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
+        <SectionHead kicker="The cards and characters" title="Every word gets its own card. Try one.">
+          Type any five-letter word to see its rarity frame, try different hand-drawn card faces, raise its letters,
+          and flip it over.
+        </SectionHead>
+        <LandingCardPlayground />
+      </section>
+
       {/* How it works */}
-      <section id="how-it-works" className="scroll-mt-6 border-y-[3px] border-ink bg-paper-dark/60">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+      <section id="how-it-works" className="scroll-mt-20 border-y-[3px] border-ink bg-paper-dark/60">
+        <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
           <SectionHead kicker="How it works" title="From one letter to a word that’s yours." />
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {HOW_IT_WORKS.map((s) => (
@@ -376,8 +452,8 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
         </div>
       </section>
 
-      {/* Three short pieces: one owner, the pet, the ladder */}
-      <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+      {/* Three short pieces: one owner, the pet, the ladder + Built on Base specs */}
+      <section id="onchain" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
         <div className="grid gap-6 md:grid-cols-3">
           <Feature
             id="ownership"
@@ -392,17 +468,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one
             letter you’re missing, or keep the whole set.
           </Feature>
-          <Feature
-            id="care"
-            title="They nod off."
-            visual={
-              // a y asleep, and the y woken: no icon between them (decisions.md #50, part 5; #63)
-              <div className="flex items-end justify-center gap-2">
-                <TileCharacter char="y" detail="full" state="hungry" size={56} />
-                <TileCharacter char="y" detail="full" state="celebrate" size={64} />
-              </div>
-            }
-          >
+          <Feature id="care" title="They nod off." visual={<WakeDemo />}>
             An awake word bounces. Miss {days(care.peckishAfterDays)} and it’s sleepy; miss {spelled(care.hungryAfterDays)} and it’s
             asleep, and it sits out the jackpot until you wake it.{care.freeDailySnack && " The first word you wake each day is free."}
           </Feature>
@@ -421,11 +487,13 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             Raise it to UPPERCASE, then take a finished word up the ladder: {LADDER}. A miss never hurts it.
           </Feature>
         </div>
+
+        <OnchainSpecs />
       </section>
 
       {/* Jackpot */}
-      <section id="jackpot" className="scroll-mt-6 border-y-[3px] border-ink bg-night text-paper">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1.2fr_1fr]">
+      <section id="jackpot" className="scroll-mt-20 border-y-[3px] border-ink bg-night text-paper">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[1.2fr_1fr] lg:py-20">
           <div>
             <p className="text-sm font-medium text-gold">The daily jackpot</p>
             <h2 className="mt-2 font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
@@ -444,6 +512,9 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
                 Each week has a theme, like words with a double letter or words that end in -ING. Hold a match, staked
                 and awake, and you share the pool. Rarer words take a bigger share.
               </p>
+            </div>
+            <div className="mt-8">
+              <PlayButton size="md" tone="gold" label="Get your free letters" />
             </div>
           </div>
           <div className="relative flex min-h-[300px] items-center justify-center">
@@ -478,12 +549,15 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       </section>
 
       {/* Wallets */}
-      <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-        <SectionHead kicker="Start playing" title="Bring any wallet.">
-          {emailOn
-            ? "No sign-up. Your wallet is your Lexigotchi account, and your letters and words live in it. An email is optional, for reminders."
-            : "No sign-up and no email. Your wallet is your Lexigotchi account, and your letters and words live in it."}
-        </SectionHead>
+      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <SectionHead kicker="Start playing" title="Bring any wallet.">
+            {emailOn
+              ? "No sign-up. Your wallet is your Lexigotchi account, and your letters and words live in it. An email is optional, for reminders."
+              : "No sign-up and no email. Your wallet is your Lexigotchi account, and your letters and words live in it."}
+          </SectionHead>
+          <PlayButton size="md" label="Open Lexigotchi" />
+        </div>
         <div className={`mt-12 grid gap-6 ${xOn ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
           <Door icon={<Wallet weight="fill" size={24} aria-hidden />} name="Your wallet" tag="Needed">
             MetaMask, Rabby, Phantom, Coinbase Wallet, or any browser wallet.
@@ -513,7 +587,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="scroll-mt-6 border-t-[3px] border-ink bg-paper-dark/60">
+      <section id="faq" className="scroll-mt-20 border-t-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.6fr]">
           <div>
             <SectionHead kicker="FAQ" title="Good questions." />

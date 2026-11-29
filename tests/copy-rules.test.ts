@@ -215,6 +215,11 @@ const VOCAB_ALLOW: readonly { where: string; term: string; reason: string }[] = 
     term: "NFT",
     reason: "the pitch page is read by a possible PARTNER, never by a player, and the owner asked for the word there (decisions.md, \"The collab pitch page\": \"collab page should mention that the cards are one-of-one NFTs on Base\"). The page's title and description stay without it (app/collab/page.tsx)",
   },
+  {
+    where: "src/components/landing/OnchainSpecs.tsx",
+    term: "NFT",
+    reason: "dedicated 'Built on Base: what’s actually onchain' technical ownership block requested by the owner (2026-11-29) to explain ERC-1155 letters and 1-of-1 ERC-721 words; the rest of the landing page stays pet- and word-first without it",
+  },
 ];
 const allowed = (where: string, term: string) =>
   VOCAB_ALLOW.some((a) => a.term === term && where.startsWith(a.where) && !where.startsWith("src/components/admin/tabs/BroadcastTab.tsx"));
