@@ -329,7 +329,7 @@ export function OgTile({
    * never carried the points, and leaving it out keeps every one of those as it was.
    */
   points?: number;
-  /** A grail's corner twinkle (the rig's rare-letter mark), for a letter's own picture. */
+  /** A rare letter's corner twinkle (the rig's mark, `TWINKLE_LETTERS`), for a letter's own picture. */
   spark?: boolean;
 }): ReactElement {
   const glyph = upper ? char.toUpperCase() : char.toLowerCase();
@@ -419,7 +419,7 @@ export function OgTile({
           {/* pie-eyes on the top edge, wide open */}
           {eye("eye-l", CX - eyes.dx, eyes.y, eyes.rx, eyes.ry, -1)}
           {eye("eye-r", CX + eyes.dx, eyes.y, eyes.rx, eyes.ry, 1)}
-          {/* a grail's twinkle in the tile's corner, where the rig draws it */}
+          {/* a rare letter's twinkle in the tile's corner, where the rig draws it */}
           {spark && g === 0 ? <path d={star4(T.x + T.w - 6, T.y + 6, 6, 2.2)} fill={GOLD} stroke={INK} strokeWidth={0.8} /> : null}
         </g>
 

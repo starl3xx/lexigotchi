@@ -18,7 +18,7 @@ export const LETTER_IDS = 52;
  * The letter picture's look, named in its address (`/l/{id}/card?look=…`): a marketplace keeps a
  * picture by its address, so a new look is a new address. Raise it whenever the picture changes.
  * 1 was the letter on the dark table (2026-11-28, read by no marketplace). 2 is the letter on the
- * game's engraved paper under the card's crosshatch, with its points and a grail's twinkle (the
+ * game's engraved paper under the card's crosshatch, with its points and a rare letter's twinkle (the
  * owner, 2026-11-28, of the proposal: "your proposals are great").
  */
 export const LETTER_LOOK = 2;

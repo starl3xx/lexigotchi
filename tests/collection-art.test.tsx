@@ -32,9 +32,10 @@ import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
 import { CARD_CORNER } from "@/lib/cardArt/looks";
 import { PAPER, paperMedal, paperStage } from "@/lib/cardArt/paper";
 import { WEAVE, weaveOver } from "@/lib/cardArt/stock";
-import { wordTier } from "@/lib/economy";
+import { GRAILS, wordTier } from "@/lib/economy";
+import { TWINKLE_LETTERS } from "@/components/game/tileShapes";
 import { isWord } from "@/lib/dictionary";
-import { LETTER_LOOK } from "@/lib/letterMetadata";
+import { LETTER_IDS, LETTER_LOOK } from "@/lib/letterMetadata";
 import { CARD_LOOK } from "@/lib/showcase";
 
 const ROOT = resolve(__dirname, "..");
@@ -68,15 +69,15 @@ const drawnNow = () => ({
 });
 
 /**
- * What each look of a letter's own picture was drawn from: the paper, and three letters as the
- * picture route draws them (a common lowercase letter, a grail, and an UPPERCASE one). A new look is
- * a new line here and a new LETTER_LOOK. Look 1 (the letter on the dark table) was read by no
- * marketplace and has no line.
+ * What each look of a letter's own picture was drawn from: the paper, and all 52 letters as the
+ * picture route draws them. A new look is a new line here and a new LETTER_LOOK. Look 1 (the letter
+ * on the dark table) was read by no marketplace and has no line.
  */
 const LETTER_DRAWN: Record<number, string> = {
-  2: "9b7fdfb0a8dc4758be38",
+  2: "124c96f379594cfa8187",
 };
-const letterDrawnNow = () => sha(paperMedal(LETTER_PICTURE), ...[4, 16, 42].map((id) => renderToStaticMarkup(letterPicture(id)).replace(/src="data:image\/svg\+xml[^"]*"/, 'src="GROUND"')));
+const letterDrawnNow = () =>
+  sha(paperMedal(LETTER_PICTURE), ...Array.from({ length: LETTER_IDS }, (_, id) => renderToStaticMarkup(letterPicture(id)).replace(/src="data:image\/svg\+xml[^"]*"/, 'src="GROUND"')));
 
 describe("the collections' pictures and banners", () => {
   it("each look's number is in its file's name, and the look is what the files were drawn from", () => {
@@ -247,5 +248,11 @@ describe("a letter's own picture", () => {
     const Q = html(42);
     expect(Q).not.toMatch(/>10<\/div>/);
     expect(Q).toMatch(star);
+    // the twinkle is the game's own rule, the six rarest letters: every grail and one more (W),
+    // so W's picture has a twinkle beside the trait "Grail: No"
+    const twinkles = [..."abcdefghijklmnopqrstuvwxyz"].filter((_, id) => star.test(html(id))).join("").toUpperCase();
+    expect([...twinkles].sort()).toEqual([...TWINKLE_LETTERS].sort());
+    for (const g of GRAILS) expect(TWINKLE_LETTERS.has(g), g).toBe(true);
+    expect(TWINKLE_LETTERS.size).toBe(GRAILS.length + 1);
   });
 });

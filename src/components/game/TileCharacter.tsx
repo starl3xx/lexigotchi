@@ -32,7 +32,7 @@
  * twinkle. Reduced-motion (spec §7) drops to the still pose carried by eyes, lids, brows, and lean.
  */
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { LETTERS_BY_FREQUENCY, scrabbleValue, type Tier } from "@/lib/economy";
+import { scrabbleValue, type Tier } from "@/lib/economy";
 import { finishFor, mixHex, type TileTier } from "@/lib/rarityFinish";
 import type { CollabLook } from "@/lib/collabLook";
 import { useLowPower, usePrefersReducedMotion } from "./motionPrefs";
@@ -91,6 +91,7 @@ import {
   type RingPart,
   tileOuter,
   star4,
+  TWINKLE_LETTERS,
 } from "./tileShapes";
 
 export { WORD_LEAN, leanFor } from "./tileShapes";
@@ -173,7 +174,7 @@ const LHAW_INK = "#111827";
 // the viewer prefers reduced motion.
 
 // the 6 rarest letters earn a little glint regardless of state
-const RAREST = new Set(LETTERS_BY_FREQUENCY.slice(-6));
+const RAREST = TWINKLE_LETTERS;
 
 // ---------------------------------------------------------------------------
 // Expression + motion presets, keyed by state.

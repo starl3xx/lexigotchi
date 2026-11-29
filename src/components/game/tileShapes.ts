@@ -8,6 +8,7 @@
  * 240 × 340 space (design handoff §1): the tile is 150 × 150 at (45, 100).
  */
 import { LINK_OVERLAP } from "@/components/scenes/layout";
+import { LETTERS_BY_FREQUENCY } from "@/lib/economy";
 
 export const VB = { w: 240, h: 340 };
 export const T = { x: 45, y: 100, w: 150, h: 150, r: 20 };
@@ -374,8 +375,15 @@ export function leanFor(word: string, i: number, max = WORD_LEAN): number {
 }
 
 /**
- * The four-point star, as a path: the letters' twinkle (a grail's corner mark, a gilded ring's
- * glint, a piece of confetti). Here because the rig and the share letter both draw it.
+ * The letters that wear a twinkle in their tile's corner: the six rarest. One more than the grails
+ * (lib/economy `GRAILS`, the five rarest), so W has the twinkle and is not a grail. One set for the
+ * rig and for a letter's own picture (app/_og/letterPicture).
+ */
+export const TWINKLE_LETTERS: ReadonlySet<string> = new Set(LETTERS_BY_FREQUENCY.slice(-6));
+
+/**
+ * The four-point star, as a path: the letters' twinkle (a rare letter's corner mark, a gilded
+ * ring's glint, a piece of confetti). Here because the rig and the share letter both draw it.
  */
 export function star4(cx: number, cy: number, R = 7, r = 2.6) {
   const p: string[] = [];

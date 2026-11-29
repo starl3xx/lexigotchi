@@ -4483,8 +4483,11 @@ setter. All small, riding existing suite patterns.
       - **A letter's own picture moves from the dark table to the same engraved paper,** for all
         52. On the dark table its ink arms, legs, and shoes were hard to see, the rule a dark card
         face already follows (#57). It shows a lowercase letter's points and a rare letter's
-        corner twinkle, as the game does. My reading, not his words: the letter's paper carries
-        the crosshatch too, since it is the same paper as the banner's.
+        corner twinkle, as the game does. The twinkle keeps the game's own rule, the six rarest
+        letters (`tileShapes` `TWINKLE_LETTERS`): one more than the five grails, so W's picture
+        has a twinkle beside the trait "Grail: No". Two readings of mine, not his words, and his
+        to change: that rule for the twinkle, and that the letter's paper carries the crosshatch
+        too, since it is the same paper as the banner's.
       - **Sizes.** A banner is 2800×1050 (8:3, what a computer shows). A phone shows the middle
         16:9, so what matters stands inside it: all seven letters with room for the glory, and on
         the Words banner the middle card whole.
