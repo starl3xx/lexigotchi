@@ -183,6 +183,13 @@
       "when": 1795918361205,
       "tag": "0025_gift_faces",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795987390239,
+      "tag": "0026_app_values",
+      "breakpoints": true
     }
   ]
 }

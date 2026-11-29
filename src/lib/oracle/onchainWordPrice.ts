@@ -95,13 +95,20 @@ export function wordPriceFrom(a: { sqrtPriceX96: bigint; ethAnswer: bigint; feed
   return { priceUsd, wethPerWord: ratio, ethUsd, feedUpdatedAt: updated };
 }
 
-/** Read the pool and the feed on Base mainnet. Null on any failure: the keeper then moves nothing. */
-export async function readOnchainWordPrice(nowS = Math.floor(Date.now() / 1000)): Promise<OnchainWordPrice | null> {
+/**
+ * Read the pool and the feed on Base mainnet. Null on any failure: the keeper then moves nothing.
+ *
+ * `blockNumber` reads both as they were at that block (the bot's $WORD post asks whether a move has
+ * held: lib/telegramWord.ts). Then `nowS` must be THAT block's time, or the feed's age is measured
+ * from today and every past answer reads as a stopped feed. The keeper passes neither.
+ */
+export async function readOnchainWordPrice(nowS = Math.floor(Date.now() / 1000), blockNumber?: bigint): Promise<OnchainWordPrice | null> {
   try {
     const client = getMainnetClient();
+    const at = blockNumber === undefined ? {} : { blockNumber };
     const [slot0, round] = await Promise.all([
-      client.readContract({ address: V4_STATE_VIEW, abi: stateViewAbi, functionName: "getSlot0", args: [WORD_WETH_POOL_ID] }),
-      client.readContract({ address: ETH_USD_FEED, abi: feedAbi, functionName: "latestRoundData" }),
+      client.readContract({ address: V4_STATE_VIEW, abi: stateViewAbi, functionName: "getSlot0", args: [WORD_WETH_POOL_ID], ...at }),
+      client.readContract({ address: ETH_USD_FEED, abi: feedAbi, functionName: "latestRoundData", ...at }),
     ]);
     return wordPriceFrom({ sqrtPriceX96: slot0[0], ethAnswer: round[1], feedUpdatedAt: round[3], nowS });
   } catch (err) {

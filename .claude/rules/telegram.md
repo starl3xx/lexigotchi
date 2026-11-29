@@ -6,6 +6,10 @@ paths:
   - "src/lib/telegramLink.ts"
   - "src/lib/telegramRecap.ts"
   - "src/lib/telegramReports.ts"
+  - "src/lib/telegramWord.ts"
+  - "src/lib/telegramWordSettings.ts"
+  - "src/lib/onchain/blockAt.ts"
+  - "src/lib/db/appValues.ts"
   - "src/lib/notify/telegram.ts"
   - "src/lib/db/testerReports.ts"
   - "src/lib/db/telegramLinks.ts"
@@ -13,11 +17,13 @@ paths:
   - "src/app/api/telegram/**/*"
   - "src/app/api/cron/telegram-alerts/**/*"
   - "src/app/api/cron/telegram-recap/**/*"
+  - "src/app/api/cron/telegram-word/**/*"
   - "src/app/api/admin/telegram/**/*"
   - "src/app/api/admin/reports/**/*"
   - "src/app/api/profile/telegram/**/*"
   - "src/components/admin/tabs/TelegramBroadcast.tsx"
   - "src/components/admin/tabs/ReportsTab.tsx"
+  - "src/components/admin/tabs/TelegramWordAlerts.tsx"
   - "src/components/game/TelegramRow.tsx"
   - "src/lib/admin/reportRows.ts"
   - "config/telegram-commands.json"
@@ -112,3 +118,29 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   in a stretch of time (a log has a block number, not a time: it measures the chain's pace, checks
   its start block, and times each claim's block exactly). A heading is bold by an entity
   (`SendOptions.bold`), never a parse mode, over a line of hyphens measured as the update posts' are.
+  **The bot posts when $WORD moves** (starl3xx, 2026-11-26: "$WORD price alerts (+10%, -10%, huge
+  buy, etc)"; 2026-11-29: choice A, "movement alerts first, big buys second", and every setting in
+  the console; decisions.md #85; `lib/telegramWord.ts` says the rule, `/api/cron/telegram-word` every
+  five minutes). The bot remembers where $WORD stood at its last post (the "watch", in
+  `app_values`), and posts when $WORD has moved `movePct` from there, the reading `holdMinutes`
+  ago was past the line on the same side too, and fewer than `perDay` posts went out in 24 hours;
+  each post moves the watch. **Never "the change in the last 24 hours":** a spike that is posted and
+  falls back would show a day later as a fall of the same size. The post gives the move as a
+  percent over the true span and what it did to a pack's cost in the game in (test) $WORD, and
+  NEVER a dollar figure or the word "price" (docs/messaging.md; the copy test has no pattern for
+  "price", so the post's own test checks it). $WORD's value is the price keeper's own onchain read
+  (`readOnchainWordPrice`: the pool times Chainlink), and the earlier reading is taken at the block
+  made then (`lib/onchain/blockAt`: Base mainnet makes a block about every 0.2 s, so a time is never
+  turned into blocks by a typed pace), with THAT block's time as the feed's clock, or every past
+  reading reads as a stopped feed. Its guards are the recap's (production only, a send-once claim
+  before the send, given back only on Telegram's clear refusal), and the claim is the watch itself:
+  `swapValue` writes it only if its `rev` is the one read, so of two runs one posts. **Nothing
+  posts without readable settings** (no table, or a failed read): the operator may have turned it
+  off, so migration 0026 is what starts it, and there is no env switch: the console's is the mute,
+  from the next run. **The settings** (`lib/telegramWordSettings.ts`, pure, so the card imports
+  its bounds; `/api/admin/telegram/word`, gated like Players; `tabs/TelegramWordAlerts.tsx` in the
+  Broadcast tab): on or off, the move (3% to 50%: a floor, because about $800 of buying moves the
+  pool 10%), the hold (0 to 60 minutes), and posts a day (1 to 12), saved whole. The card shows
+  the watch and how far $WORD has moved since, and every run logs what it measured, because a 10%
+  move came about once in nine days (2026-10 to 2026-11): a quiet group must be told apart from a
+  broken read in the log (`npx vercel logs`; the lines start `[cron/telegram-word]`).

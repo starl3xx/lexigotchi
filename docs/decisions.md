@@ -5309,6 +5309,38 @@ setter. All small, riding existing suite patterns.
       test renders the link and the light saved picture and reads the table's colour in a corner.
       **Not seen:** a real phone saving one, and X or Farcaster showing a new link's picture.
 
+85. **The bot posts in the beta group when $WORD moves, as a percent and what it did to a pack.**
+    (starl3xx, 2026-11-26: "$WORD price alerts (+10%, -10%, huge buy, etc) would be nice, too",
+    left for later; 2026-11-29, once the price keeper ran: "A... movement alerts first, big buys
+    second. i should also be able to tweak the settings in the /admin panel (movement %, big buy
+    amount, etc)".) Part 1 is the movement post; part 2, big buys, is its own pull request.
+    - **The words are choice A:** docs/messaging.md keeps bot posts free of "price" and of any
+      dollar figure for $WORD (#80 had just kept Telegram out of its exception), so the post says
+      "$WORD is up 12% in the last 3 days" and, since #78 ties the game's prices to $WORD, "A pack
+      in the game now costs 3.44M test $WORD (it was 3.85M)". Choice B (dollar figures, as a new
+      exception) was offered and not taken.
+    - **Measured from the last post, not "in the last 24 hours".** A trailing day echoes: a spike
+      that is posted and then falls back reads, one day later, as a fall of the same size about a
+      level that has stood still for a day. The bot remembers where $WORD stood at its last post
+      and posts when it has moved the set percent from there; the words name the true span. Over
+      the 56 days before 2026-11-29, a 10% line measured this way on GeckoTerminal's hourly closes
+      (with no hold) would have posted 6 times.
+    - **A move must hold.** The pool is about $20K deep: about $800 of buying moves $WORD 10%, and
+      selling it straight back costs only the swap fees. So the reading the set minutes ago must
+      be past the line on the same side too (10 minutes at first), and at most a set number of
+      posts go out in any 24 hours (3 at first).
+    - **The settings are the console's** (the Broadcast tab), kept in a new table of named values
+      (`app_values`, migration 0026) that part 2's big-buy settings will share, so part 2 needs no
+      migration. Nothing posts until the settings can be read: the migration is the switch that
+      starts it, and the console's switch mutes it from the next run, with no deploy.
+    - **The reads:** $WORD is the price keeper's own onchain read (the WORD/WETH pool times
+      Chainlink's ETH/USD). The earlier reading is taken at the block made then, with that block's
+      time as the feed's clock; a past block is read as the archive gives it (checked on Base
+      mainnet 2026-11-29: 10 minutes and 24 hours back both answer). Base mainnet makes a block
+      about every 0.2 s, so the block for a time is found by reading blocks, never by a typed pace.
+    - **Proved by tests only, and by the real reads from this Mac;** not yet seen: a real post in
+      the group (a 10% move came about once in nine days), and the production cron's first log.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
