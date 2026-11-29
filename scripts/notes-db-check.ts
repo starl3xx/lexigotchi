@@ -38,13 +38,14 @@ async function main() {
   const db = getDb();
   await db.execute(sql`DELETE FROM game_notes`);
 
-  check("three notes kept", (await keepNotes([note(A, "sold-1", "SPOON sold"), note(A, "sold-2", "CRANE sold"), note(ALL, "set-3-revealed", "A new set")], here)) === 3);
-  check("the same notes again keep nothing (once, by event)", (await keepNotes([note(A, "sold-1", "SPOON sold"), note(ALL, "set-3-revealed", "A new set")], here)) === 0);
+  const first = await keepNotes([note(A, "sold-1", "SPOON sold"), note(A, "sold-2", "CRANE sold"), note(ALL, "set-3-revealed", "A new set")], here);
+  check("three notes kept, and it says whose", first.length === 3 && first.filter((a) => a === A).length === 2, first);
+  check("the same notes again keep nothing (once, by event)", (await keepNotes([note(A, "sold-1", "SPOON sold"), note(ALL, "set-3-revealed", "A new set")], here)).length === 0);
   // two passes at once: one row
   const both = await Promise.all([keepNotes([note(A, "won-20785", "You won")], here), keepNotes([note(A, "won-20785", "You won")], here)]);
-  check("two passes at once keep it once", both[0] + both[1] === 1, both);
-  check("another build's note is its own", (await keepNotes([note(A, "sold-1", "SPOON sold, before the redeploy")], old)) === 1);
-  check("another player's note", (await keepNotes([note(B, "sold-9", "MOTEL sold")], here)) === 1);
+  check("two passes at once keep it once", both[0].length + both[1].length === 1, both);
+  check("another build's note is its own", (await keepNotes([note(A, "sold-1", "SPOON sold, before the redeploy")], old)).length === 1);
+  check("another player's note", (await keepNotes([note(B, "sold-9", "MOTEL sold")], here)).length === 1);
 
   // one note from 31 days ago: out of the window, on the database's own clock
   await db.execute(sql`INSERT INTO game_notes (chain_id, build, audience, kind, note_id, title, body, at) VALUES (${here.chainId}, ${here.build}, ${A}, 'sold', 'sold-old', 'Long ago', 'Long ago.', now() - interval '31 days')`);
@@ -63,7 +64,7 @@ async function main() {
   // no table (the migration hasn't run): keeping keeps nothing, reading says "missing"
   await db.execute(sql`ALTER TABLE game_notes RENAME TO game_notes_aside`);
   try {
-    check("no table: nothing kept, quietly", (await keepNotes([note(A, "sold-x", "X")], here)) === 0);
+    check("no table: nothing kept, quietly", (await keepNotes([note(A, "sold-x", "X")], here)).length === 0);
     check("no table: the read says missing (a true empty, never a failure)", (await readNotes([A, ALL], here)) === "missing");
   } finally {
     await db.execute(sql`ALTER TABLE game_notes_aside RENAME TO game_notes`);

@@ -202,9 +202,10 @@ export async function notifyPlayers(
     const wants = (account: string) => prefs.wants(account, kind);
     const notes = build(links.accountOf).filter((n) => wants(n.account));
     if (notes.length === 0) return null;
-    // Kept in the mailbox first: a note there is not "reached" (a sender that gives a mark back when
-    // nobody was reached still does, and its next pass keeps nothing twice: notes are kept by event).
-    if (keep) await (await import("@/lib/db/gameNotes")).keepNotes(noteRowsOf(kind, notes));
+    // Kept in the mailbox first. A note newly kept there has reached its player: a sender that gives
+    // its marks back when nobody was reached (the deal alert's once-a-week rule) then keeps them, or
+    // the same deal would come again the next day under the next day's id (Bugbot on #373).
+    if (keep) for (const account of await (await import("@/lib/db/gameNotes")).keepNotes(noteRowsOf(kind, notes))) opts.onReached?.(account);
 
     let res: TellResult = { players: 0, farcaster: 0, browsers: 0, unreached: 0, emailed: 0 };
     if (on.farcaster || on.browser) {

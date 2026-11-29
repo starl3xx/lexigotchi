@@ -28,19 +28,19 @@ export function currentBuild(): Build {
 
 const codeOf = (err: unknown): string => String((err as { code?: string; cause?: { code?: string } })?.code ?? (err as { cause?: { code?: string } })?.cause?.code ?? "unknown");
 
-/** Keep notes, once each. How many were new; 0 when none could be kept. Never throws. */
-export async function keepNotes(rows: readonly NoteRow[], where: Build = currentBuild()): Promise<number> {
-  if (rows.length === 0 || !process.env.DATABASE_URL) return 0;
+/** Keep notes, once each. The audiences of the notes newly kept; none when none could be. Never throws. */
+export async function keepNotes(rows: readonly NoteRow[], where: Build = currentBuild()): Promise<string[]> {
+  if (rows.length === 0 || !process.env.DATABASE_URL) return [];
   try {
     const kept = await getDb()
       .insert(gameNotes)
       .values(rows.map((r) => ({ ...where, audience: r.audience, kind: r.kind, noteId: r.noteId, title: r.title, body: r.body, link: r.link })))
       .onConflictDoNothing()
-      .returning({ id: gameNotes.id });
-    return kept.length;
+      .returning({ audience: gameNotes.audience });
+    return kept.map((k) => k.audience);
   } catch (err) {
     if (!isMissingTable(err)) console.error("[inbox] couldn't keep notes:", codeOf(err));
-    return 0;
+    return [];
   }
 }
 

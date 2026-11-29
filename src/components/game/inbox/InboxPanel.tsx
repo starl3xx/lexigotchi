@@ -29,8 +29,13 @@ export function InboxPanel({ inbox, button, onClose }: { inbox: Inbox; button: R
   const { state } = useGame();
   const panel = useRef<HTMLDivElement>(null);
   const { markSeen } = inbox;
-  // the notes that were new when it opened stay marked while it is open (opening marks them seen)
-  const [fresh] = useState(() => inbox.unread);
+  // The notes that were new when it opened, and any that arrive while it is open, stay marked while
+  // it is open (seeing them marks them seen at once; Bugbot on #373). Before markSeen's effect.
+  const [fresh, setFresh] = useState<ReadonlySet<number>>(() => inbox.unread);
+  const { unread } = inbox;
+  useEffect(() => {
+    if ([...unread].some((id) => !fresh.has(id))) setFresh(new Set([...fresh, ...unread]));
+  }, [unread, fresh]);
 
   // What the player can see is seen: on opening, and as anything arrives while it is open.
   useEffect(() => markSeen(), [markSeen]);

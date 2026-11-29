@@ -4677,8 +4677,10 @@ setter. All small, riding existing suite patterns.
       (`KEPT_KINDS`: a sale, a payday, a bounty share, the deal alert, and a jackpot win to one
       account; a set's moments to everyone, "all"), and never sleep or today's letter, which the
       To do says as they are. Written once, by the sender's own id for the event, whatever else
-      is armed (`notifyPlayers` keeps it before it pushes; a kept note is never "reached", so a
-      sender that gives a mark back still does). **A note follows "What to tell me"** (my
+      is armed (`notifyPlayers` keeps it before it pushes). A note newly kept has reached its
+      player: the deal alert's once-a-week marks are then kept, where a note that didn't count
+      would have had them given back and the same deal kept again the next day under the next
+      day's id (Bugbot on #373). **A note follows "What to tell me"** (my
       reading of the written rule that a choice covers every channel): a player's own note is
       kept only while they keep its kind on, and a note to everyone is left out, when read, for
       a player who turned its kind off. **Kept by build** (the network and the Words contract),
