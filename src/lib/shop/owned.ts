@@ -9,15 +9,18 @@
  */
 import { NETWORK } from "@/lib/onchain/network";
 import { shopAddress } from "@/lib/onchain/addresses";
-import { itemMetadata, wardrobeOf } from "@/lib/db/shop";
+import { itemMetadata } from "@/lib/db/shop";
+import { giftedCosmeticScenes } from "@/lib/cosmeticMetadata";
 import type { SceneId } from "@/lib/scenes";
 import { casesBought } from "./cases";
+import { readGiftCosmeticScenes, readWardrobe } from "./onchainWardrobe";
 import { boughtScenes } from "./scenes";
 
 export async function boughtScenesOf(wallets: readonly string[]): Promise<Set<SceneId>> {
   const shop = shopAddress();
   if (!shop || wallets.length === 0) return new Set();
-  const [owned, meta] = await Promise.all([wardrobeOf(NETWORK.id, shop, wallets), itemMetadata(NETWORK.id, shop)]);
+  const meta = await itemMetadata(NETWORK.id, shop);
+  const owned = await readWardrobe(wallets, meta);
   return boughtScenes(new Map(owned.map((o) => [o.itemId, o.count])), (id) => meta.get(id) ?? null);
 }
 
@@ -30,14 +33,29 @@ export async function boughtScenesOf(wallets: readonly string[]): Promise<Set<Sc
  */
 export async function facesOf(account: string, wallets: readonly string[]): Promise<Set<SceneId>> {
   const { giftedFacesOf } = await import("@/lib/db/gifts");
-  const [bought, gifted] = await Promise.all([boughtScenesOf(wallets), giftedFacesOf([account, ...wallets])]);
-  return new Set([...bought, ...gifted]);
+  const shop = shopAddress();
+  const [meta, gifted] = await Promise.all([
+    shop && wallets.length > 0 ? itemMetadata(NETWORK.id, shop) : Promise.resolve(new Map()),
+    giftedFacesOf([account, ...wallets]),
+  ]);
+  if (shop && wallets.length > 0) {
+    const owned = await readWardrobe(wallets, meta);
+    const ownedMap = new Map(owned.map((o) => [o.itemId, o.count]));
+    return new Set([
+      ...boughtScenes(ownedMap, (id) => meta.get(id) ?? null),
+      ...giftedCosmeticScenes(ownedMap),
+      ...gifted,
+    ]);
+  }
+  const giftTokens = await readGiftCosmeticScenes(wallets);
+  return new Set([...giftTokens, ...gifted]);
 }
 
 /** How many cases these wallets' profile has bought (lib/shop/cases). Throws on a database error. */
 export async function casesBoughtBy(wallets: readonly string[]): Promise<number> {
   const shop = shopAddress();
   if (!shop || wallets.length === 0) return 0;
-  const [owned, meta] = await Promise.all([wardrobeOf(NETWORK.id, shop, wallets), itemMetadata(NETWORK.id, shop)]);
+  const meta = await itemMetadata(NETWORK.id, shop);
+  const owned = await readWardrobe(wallets, meta);
   return casesBought(new Map(owned.map((o) => [o.itemId, o.count])), (id) => meta.get(id) ?? null);
 }

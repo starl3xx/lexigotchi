@@ -4,8 +4,10 @@ pragma solidity 0.8.28;
 import {Script, console2} from "forge-std/Script.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {FeeRouter} from "../src/FeeRouter.sol";
+import {Cosmetics} from "../src/Cosmetics.sol";
 import {Shop, IPackPricePeg} from "../src/Shop.sol";
 import {UniV4UsdcWordAdapter, IUniversalRouter} from "../src/adapters/UniV4UsdcWordAdapter.sol";
+import {ICosmetics} from "../src/interfaces/ICosmetics.sol";
 import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
 
 /**
@@ -22,7 +24,9 @@ import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
  *         Optional env: USDC, WETH, UNIVERSAL_ROUTER, USDC_WETH_FEE, WORD_POOL_FEE,
  *                       WORD_POOL_TICK_SPACING, WORD_POOL_HOOKS, WORD_POOL_ID, PEG_PACK_USDC (the pack's
  *                       price in USDC units, default 1e6 = $1), MAX_SLIPPAGE_BPS (default 1000),
- *                       SHOP_OWNER (default the broadcaster), REGISTER (default true).
+ *                       COSMETICS_URI, COSMETICS_CONTRACT_URI, ROYALTY_RECEIVER (default REVENUE_WALLET),
+ *                       ROYALTY_BPS (default 250 = 2.5%), SHOP_OWNER (default the broadcaster),
+ *                       REGISTER (default true).
  */
 contract DeployShop is Script {
     struct Config {
@@ -39,10 +43,14 @@ contract DeployShop is Script {
         bytes32 wordPoolId;
         uint256 pegPackUsdc;
         uint16 maxSlippageBps;
+        string cosmeticsUri;
+        string cosmeticsContractUri;
+        address royaltyReceiver;
+        uint96 royaltyBps;
         address owner;
     }
 
-    function run() external returns (Shop shop, UniV4UsdcWordAdapter adapter) {
+    function run() external returns (Shop shop, Cosmetics cosmetics, UniV4UsdcWordAdapter adapter) {
         require(block.chainid == 8453, "DeployShop is the Base mainnet script; use DeployShopTestnet");
         Config memory c;
         c.feeRouter = FeeRouter(vm.envAddress("FEE_ROUTER"));
@@ -59,38 +67,50 @@ contract DeployShop is Script {
             vm.envOr("WORD_POOL_ID", bytes32(0xc5db937916d2c6f96142a6886ba8b5b74e14949c9cc1080a676ab2a5eb1ea275));
         c.pegPackUsdc = vm.envOr("PEG_PACK_USDC", uint256(1e6));
         c.maxSlippageBps = uint16(vm.envOr("MAX_SLIPPAGE_BPS", uint256(1_000)));
+        c.cosmeticsUri = vm.envOr("COSMETICS_URI", string(""));
+        c.cosmeticsContractUri = vm.envOr("COSMETICS_CONTRACT_URI", string(""));
+        c.royaltyReceiver = vm.envOr("ROYALTY_RECEIVER", c.revenueWallet);
+        c.royaltyBps = uint96(vm.envOr("ROYALTY_BPS", uint256(250)));
         c.owner = vm.envOr("SHOP_OWNER", msg.sender);
         bool register = vm.envOr("REGISTER", true);
 
         vm.startBroadcast();
-        (shop, adapter) = deploy(c);
+        (shop, cosmetics, adapter) = deploy(c);
         if (register) c.feeRouter.setCollector(address(shop), true);
         vm.stopBroadcast();
 
         console2.log("UniV4UsdcWordAdapter", address(adapter));
+        console2.log("Cosmetics           ", address(cosmetics));
         console2.log("Shop                ", address(shop));
     }
 
     /// @notice The deploy itself, without broadcasting (the tests call it). Leaves the registry empty.
-    function deploy(Config memory c) public returns (Shop shop, UniV4UsdcWordAdapter adapter) {
-        IERC20 word = c.feeRouter.word();
+    function deploy(Config memory c) public returns (Shop shop, Cosmetics cosmetics, UniV4UsdcWordAdapter adapter) {
         (, uint16 toJackpot,,) = c.feeRouter.splits(FeeSource.ROYALTY);
         require(toJackpot == 0, "the ROYALTY split gives the jackpot a share: no shop money goes there");
         adapter = new UniV4UsdcWordAdapter(
             IUniversalRouter(c.universalRouter),
             IERC20(c.usdc),
             IERC20(c.weth),
-            word,
+            c.feeRouter.word(),
             c.usdcWethFee,
             c.wordPoolFee,
             c.wordPoolTickSpacing,
             c.wordPoolHooks
         );
         require(keccak256(abi.encode(adapter.poolKey())) == c.wordPoolId, "pool key does not hash to WORD_POOL_ID");
-        shop = new Shop(
-            word,
+        cosmetics = new Cosmetics(c.cosmeticsUri, c.cosmeticsContractUri, c.royaltyReceiver, c.royaltyBps, c.owner);
+        shop = _deployShop(c, cosmetics, adapter);
+        cosmetics.setMinter(address(shop));
+        require(shop.itemCount() == 0, "the mainnet Shop deploys with no items");
+    }
+
+    function _deployShop(Config memory c, Cosmetics cosmetics, UniV4UsdcWordAdapter adapter) private returns (Shop) {
+        return new Shop(
+            c.feeRouter.word(),
             IFeeRouter(address(c.feeRouter)),
             IERC20(c.usdc),
+            ICosmetics(address(cosmetics)),
             adapter,
             c.revenueWallet,
             c.letters,
@@ -98,6 +118,5 @@ contract DeployShop is Script {
             c.maxSlippageBps,
             c.owner
         );
-        require(shop.itemCount() == 0, "the mainnet Shop deploys with no items");
     }
 }
