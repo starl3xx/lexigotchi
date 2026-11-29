@@ -88,10 +88,11 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
       <Link href="/" aria-label="Lexigotchi: how it works">
         <Lockup alive height={40} />
       </Link>
-      {/* the card stands on the page (globals.css, .card-stand): its block shadow is on a box of its own, under its ink edge */}
+      {/* the card stands on the page (globals.css, .card-stand): its block shadow is on a box of its own, under its ink edge.
+          Its letters look at a mouse that is over them (`watch`), as on every large card outside the game. */}
       <div className="card-stand w-full max-w-3xl" style={{ "--card-sy": "4px" } as CSSProperties}>
         <div className="card-corner overflow-hidden border-[3px] border-ink">
-          <SceneFrame scene={scene} word={word} upper={upper} tier={tier} number={number} gild={(stage ?? 0) as Gild} collab={look} />
+          <SceneFrame scene={scene} word={word} upper={upper} tier={tier} number={number} gild={(stage ?? 0) as Gild} collab={look} watch />
         </div>
       </div>
       <h1 className="sr-only">{text}</h1>

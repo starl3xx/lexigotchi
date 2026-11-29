@@ -45,7 +45,8 @@ describe("landing page", () => {
   it("shows the rarest word as its own card: the engraved Stage, one render at every width, the label under it", () => {
     const src = readFileSync(resolve(ROOT, "src/components/landing/LandingPage.tsx"), "utf8");
     const hero = src.slice(src.indexOf("function Stage()"), src.indexOf("const STEP_VISUALS"));
-    expect(hero).toContain('<SceneFrame scene="stage" word={RAREST_WORD} upper={upper} tier="Mythic" />');
+    // `watch`: its letters look at a mouse over them, as on every large card outside the game
+    expect(hero).toContain('<SceneFrame scene="stage" word={RAREST_WORD} upper={upper} tier="Mythic" watch />');
     // a card sizes its letters to itself: the word is not drawn once for each screen width
     expect(hero).not.toContain("TileWord");
     expect(hero).not.toMatch(/sm:hidden|lg:hidden|xl:flex/);

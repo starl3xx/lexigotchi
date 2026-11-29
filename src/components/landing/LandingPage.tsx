@@ -124,6 +124,9 @@ export function SectionHead({ kicker, title, children }: { kicker: string; title
  * but its letters. The card stands on the page with its block shadow on a box of its own
  * (globals.css, .card-stand, says why), a little deeper here than in the game, as this page's
  * other boxes are.
+ *
+ * Its letters look at a mouse that is over them (`watch`), as on every large card outside the
+ * game (tests/watching-cards.test.ts).
  */
 function Stage() {
   const upper = [true, true, false, false, false];
@@ -131,7 +134,7 @@ function Stage() {
     <div className="flex flex-col items-center gap-4">
       <div className="card-stand w-full" style={{ "--card-sx": "8px", "--card-sy": "8px" } as CSSProperties}>
         <div className="card-corner overflow-hidden border-[3px] border-ink">
-          <SceneFrame scene="stage" word={RAREST_WORD} upper={upper} tier="Mythic" />
+          <SceneFrame scene="stage" word={RAREST_WORD} upper={upper} tier="Mythic" watch />
         </div>
       </div>
       <p className="whitespace-nowrap rounded-full border-2 border-ink bg-gold px-3 py-1 text-xs font-medium text-ink shadow-[2px_2px_0_#1b1714] sm:text-sm">
