@@ -8,7 +8,7 @@ import { describe, expect, it, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { cleanup, render } from "@testing-library/react";
 import type { OwnedWord } from "@/components/game/state";
-import { countLabel, newCount, newIn, parseSeen, seenKey, seenNow, todoText, todosOf, utcDay, type TodoInput } from "@/components/game/inbox/inbox";
+import { countLabel, newCount, newIn, parseSeen, pruneSeen, seenKey, seenNow, todoText, todosOf, utcDay, type TodoInput } from "@/components/game/inbox/inbox";
 import { InboxButton } from "@/components/game/inbox/InboxButton";
 
 afterEach(cleanup);
@@ -92,6 +92,28 @@ describe("what is new (C-A: only what came since the mailbox was last opened)", 
     const seen = seenNow(sleepy);
     const later = todosOf({ ...base, words: [w("CRANE", { daysUnfed: 4 }), w("VIVID", { daysUnfed: 4 }), w("TEASE", { daysUnfed: 1 })] })!;
     expect(newIn(later[0], seen)).toBe(2); // CRANE now asleep, TEASE now sleepy
+  });
+
+  it("mail opened elsewhere is forgotten, so the next piece is new (the record follows the list, not only the opening)", () => {
+    let seen = seenNow(todosOf({ ...base, mail: 2 })!);
+    seen = pruneSeen(seen, todosOf({ ...base, mail: 0 })!); // both opened from Today
+    expect(newCount(todosOf({ ...base, mail: 1 }), seen)).toBe(1);
+    // and one of two opened elsewhere: the third that comes is new by one
+    seen = pruneSeen(seenNow(todosOf({ ...base, mail: 2 })!), todosOf({ ...base, mail: 1 })!);
+    expect(newCount(todosOf({ ...base, mail: 2 }), seen)).toBe(1);
+  });
+
+  it("a word woken elsewhere and asleep again days later is new again", () => {
+    let seen = seenNow(todosOf({ ...base, words: [w("VIVID", { daysUnfed: 4 })] })!);
+    seen = pruneSeen(seen, todosOf({ ...base, words: [w("VIVID", { daysUnfed: 0 })] })!); // woken on its card
+    expect(newCount(todosOf({ ...base, words: [w("VIVID", { daysUnfed: 4 })] }), seen)).toBe(1);
+  });
+
+  it("pruning changes nothing (the same record) while the list still holds everything seen", () => {
+    const todos = todosOf({ ...base, mail: 2, words: [w("VIVID", { daysUnfed: 4 })] })!;
+    const seen = seenNow(todos);
+    expect(pruneSeen(seen, todos)).toBe(seen);
+    expect(pruneSeen(seen, todosOf({ ...base, mail: 3, words: [w("VIVID", { daysUnfed: 4 })] })!)).toBe(seen);
   });
 
   it("the record holds only what is in the list now, so it stays small", () => {

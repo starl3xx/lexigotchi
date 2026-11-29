@@ -4612,7 +4612,11 @@ setter. All small, riding existing suite patterns.
       last opened, so more mail is new by the pieces that came, and a sleepy word that falls
       asleep is new again; opening the mailbox (the panel or the sheet) clears it and the list
       stays. The record is kept in the browser by network and wallet (`seenKey`), and a lost
-      record shows everything new once. My reading: the flag stands up while something NEW
+      record shows everything new once. It follows the list whenever the list is known, not only
+      when the mailbox opens (`pruneSeen`): mail opened from Today, or a word woken on its card,
+      is forgotten, so when it comes back it is new (the advisor caught it before the merge).
+      Today's free letter is unknown in the chain game until the free-letter count is read, so a
+      player who has had all ten never sees "1 new" for it while the count loads. My reading: the flag stands up while something NEW
       waits, so it goes down once the player has looked, as a real mailbox's flag does. When
       something arrives while the page is open, the flag goes up or waves once (`.ib-arrive`):
       never on the page's first count, never a loop, nothing under reduced motion. The panel

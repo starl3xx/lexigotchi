@@ -8,7 +8,7 @@ import { useAccount } from "wagmi";
 import { NETWORK } from "@/lib/onchain/network";
 import { useGame } from "../state";
 import { useDailyEligibility } from "../DailyUnlock";
-import { newCount, parseSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo } from "./inbox";
+import { newCount, parseSeen, pruneSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo } from "./inbox";
 
 /** Seen records changed in this tab: every hook reading one reads it again (the button and the sheet). */
 const listeners = new Set<(seen?: Seen) => void>();
@@ -20,8 +20,11 @@ export function useInbox(): { todos: Todo[] | null; count: number | null; markSe
   const { address } = useAccount();
   const key = seenKey(NETWORK.id, state.chainBacked ? address : null);
 
-  // Today's free letter, as Today's letters card decides it (TodayLetters): unknown while eligibility is checked.
-  const dailyReady = daily.checking ? null : !state.dailyMinted && daily.eligible && !(g.freeLetters && (g.freeLetters.done || g.freeLetters.stop));
+  // Today's free letter, as Today's letters card decides it (TodayLetters): unknown while eligibility is
+  // checked, and in the chain game until the free-letter count is read (a player who has had all ten
+  // would otherwise see "1 new" on every load until it arrived). The practice game has no count.
+  const dailyReady =
+    daily.checking || (state.chainBacked && !g.freeLetters) ? null : !state.dailyMinted && daily.eligible && !(g.freeLetters && (g.freeLetters.done || g.freeLetters.stop));
   const todos = useMemo(
     () =>
       todosOf({
@@ -51,6 +54,19 @@ export function useInbox(): { todos: Todo[] | null; count: number | null; markSe
     listeners.add(read);
     return () => void listeners.delete(read);
   }, [key]);
+
+  // Forget what left the list, whenever the list is known (pruneSeen): done elsewhere, then back, is new.
+  useEffect(() => {
+    if (!todos || !seen) return;
+    const next = pruneSeen(seen, todos);
+    if (next === seen) return;
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* kept for this page */
+    }
+    setSeen(next);
+  }, [todos, seen, key]);
 
   const markSeen = useCallback(() => {
     if (!todos) return;

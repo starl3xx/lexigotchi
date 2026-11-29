@@ -102,6 +102,24 @@ export function seenNow(todos: readonly Todo[]): Seen {
   return out;
 }
 
+/**
+ * Forget what has left the list. A thing done elsewhere (mail opened from Today, a word woken on
+ * its card) is no longer "seen", so when it comes back it is new: the record follows the list
+ * whenever the list is known, not only when the mailbox opens. A count that fell keeps the lower
+ * number, so the pieces that come after are new. The same object when nothing changed.
+ */
+export function pruneSeen(seen: Seen, todos: readonly Todo[]): Seen {
+  const now = seenNow(todos);
+  const out: Seen = {};
+  let changed = false;
+  for (const [k, n] of Object.entries(seen)) {
+    const keep = Math.min(n, now[k] ?? 0);
+    if (keep > 0) out[k] = keep;
+    if (keep !== n) changed = true;
+  }
+  return changed ? out : seen;
+}
+
 /** The record as stored: anything that isn't a map of keys to whole counts is nothing seen. */
 export function parseSeen(raw: string | null | undefined): Seen {
   if (!raw) return {};
