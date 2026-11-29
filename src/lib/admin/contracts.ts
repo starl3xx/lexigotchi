@@ -144,6 +144,9 @@ function ownable(): ContractFn[] {
 
 // --- shared price-keeper config (identical across the 5 price contracts) ------------------------
 
+/** The five contracts that carry `priceKeeper` (the console's price keeper card sets all five). */
+export const PRICED_CONTRACTS: readonly ContractKey[] = ["letters", "words", "rolls", "staking", "prestige"];
+
 function priceKeeperRoles(): ContractFn[] {
   return [
     {

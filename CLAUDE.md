@@ -1372,10 +1372,35 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   `AdminGate.tsx`. Lib in `src/lib/admin/`: `metrics.ts` (memoized `runSim` → Pulse/Economy API payloads,
   served by `src/app/api/admin/{pulse,economy}`), `contracts.ts` (the typed operator surface — every
   owner/keeper fn + ctor, drives Parameters/Keeper/Access/Launch), `tx.ts` (`TxIntent` → `cast` cmd +
-  Safe batch; **no wagmi/viem** — execution is plan-only in Phase 0), `deployments.ts` (address registry,
+  Safe batch; no viem), `deployments.ts` (address registry,
   baseline `config/deployments.json` + localStorage overrides), `auth.ts` (allowlist via
   `NEXT_PUBLIC_ADMIN_*`, dev-open when unset), `format.ts` (USD↔$WORD-wei peg). Tabs in
   `src/components/admin/tabs/`.
+  **Execute in wallet** (`ExecuteButton`, `useAdminExecute`; `lib/admin/encode.ts` turns a `TxIntent`
+  into calldata, `lib/admin/execute.ts` holds the rules): every transaction form, the Treasury seed
+  (approve and seed as one batch, typed "seed" first), and the Parameters tab's **price keeper card**
+  (`PriceKeeperCard`: `setPriceKeeper` on all five `PRICED_CONTRACTS` in one send, the address filled
+  in only from the System route's `PRICE_KEEPER_PRIVATE_KEY` address, each contract read again after)
+  send from the CONNECTED wallet through `sendCallsAttributed`, never sponsored. Before the wallet
+  opens it reads the contract's `owner()` (or `keeper()`, or `pendingOwner()` for
+  `acceptOwnership`) and names the right wallet when the connected one isn't it, and dry-runs each
+  call from that wallet (`eth_call`); a call after an approve in the same batch is not dry-run and
+  the button says so. It shows every target's FULL address, marked when it isn't the committed
+  registry's, and refuses when the registry is for another chain. **One send at a time for the
+  whole console, and nothing more after a send that may still land** (pending, unseen, nobody could
+  say: `verdictOf` "unsure") until the page is reloaded; "Check again" asks the chain and sends
+  nothing. A wallet error once the send began (anything but a decline) locks too: in the
+  one-transaction-a-call fallback the first calls may be out and their hashes are lost. The records
+  live in the module, so a tab switch keeps the lock. A seed sent twice is the failure this guards.
+  A wallet without batches gets each transaction only after the one before it landed
+  (`sendCallsAttributed`'s `waitBetween`, the console's alone), so a seed is estimated after its
+  approve; a step that reverts or doesn't land in time stops the rest, and the hashes sent so far
+  are traced as usual (a revert is "failed" with its link, retry safe; one still out is "unsure").
+  A stopped batch whose sent part landed is "failed", never "done": the rest was not sent. The role read is only a view the contract has (`roleOf`: a repeg is `priceKeeper()`;
+  SaleFees.flush and Shop.sweep are anyone's), held for every registry function by the test. `tests/admin-encode.test.ts` holds every registry signature to the
+  contract's real ABI (a typo now sends a call no contract answers); `tests/admin-execute.test.tsx`
+  the button; `scripts/admin-execute-fork-check.ts` proves the price keeper batch and approve + seed
+  against the deployed contracts on an Anvil fork with 2-second blocks. The first real send is the owner's.
   **Live tabs.** Pulse and Treasury read the live game first (`/api/admin/live`: the FeeRouter's pots,
   the treasury, letters minted, words claimed, holders; public chain data, open and edge-cached) and
   label the sim below as "Projection"; Broadcast's templates quote the same live numbers and this
