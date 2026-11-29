@@ -237,6 +237,25 @@ describe("the card's front", () => {
     expect(container.textContent).toContain("Legendary");
     expect(container.innerHTML.toLowerCase()).toContain(A); // the tiles on it wear the look too
   });
+  // The collab stock card (lib/cardArt/collabStock; tests/collab-stock.test.ts pins the drawing).
+  it("on Stock (light), in the game and in the console's preview: the collab stock card's own picture, pinstripes and all", async () => {
+    const { SceneFrame } = await import("@/components/scenes/SceneFrame");
+    const { collabStock } = await import("@/lib/cardArt/collabStock");
+    const { svgDataUri, svgDoc } = await import("@/lib/cardArt/engrave");
+    const upper = [true, true, false, false, true];
+    const want = collabStock(collabCardLook(LOOK));
+    expect(want).toContain('stroke="url(#csh)"'); // the pinstripes
+    const collab = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={{ ...LOOK, stamp: STAMP }} animated={false} />);
+    expect((collab.container.querySelector(".cf-art") as HTMLElement).style.backgroundImage).toBe(`url("${svgDataUri(svgDoc(want))}")`);
+    collab.unmount();
+    // a word of no set on the same face: the stock card it always was
+    const plain = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={null} animated={false} />);
+    expect((plain.container.querySelector(".cf-art") as HTMLElement).style.backgroundImage).toBe(`url("${svgDataUri(svgDoc(cardArt("stock", "Legendary")))}")`);
+    // The console's Sets preview is this same card: it draws the game's own front on the stock
+    // face, in the look being typed, so an operator sees the wall as a player will.
+    const tab = readFileSync(join(__dirname, "..", "src/components/admin/tabs/SetsTab.tsx"), "utf8");
+    expect(tab).toContain('<SceneFrame scene="stock" word={word} upper={upper} tier="Legendary" collab={look} animated={false} />');
+  });
   // The owner, 2026-11-29: "the brand's primary color should be the color of the border and ribbon".
   // The ink was the darker of the two until then, whichever was typed first (lib/collabLook).
   it("a set typed LIGHTER color first: its first color is the border, the ribbon, and the seal's rim, on every face", async () => {
