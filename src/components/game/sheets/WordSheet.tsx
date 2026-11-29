@@ -17,14 +17,14 @@ import { stageName } from "@/lib/ascension";
 import { MISS_POINTS, STAGE_SHARE } from "@/lib/howItWorks";
 import { useAccount } from "wagmi";
 import { usePublicProfile } from "../useProfile";
+import { UsdNote } from "../UsdNote";
 import {
-  fmtUsd,
   fmtWord,
-  showsUsd,
   hunger,
   idxToChar,
   jackpotEligible,
   useGame,
+  wordAndUsd,
   wordCase,
   type Hunger,
   type OwnedWord,
@@ -82,7 +82,7 @@ export function WordSheet({ word: wordKey }: { word: string }) {
   const snack = g.price("snack");
   const snackShort =
     word.staked && word.daysUnfed > 0 && state.freeSnackUsed && !g.canAfford(snack)
-      ? ` Waking it costs ${fmtWord(snack)} $WORD, and you don’t have enough.`
+      ? ` Waking it costs ${wordAndUsd(state, snack)}, and you don’t have enough.`
       : null;
   const { note, feedOff } = careNote(word, h, { snackShort, nowSec: Math.floor(Date.now() / 1000) });
 
@@ -212,7 +212,12 @@ export function WordSheet({ word: wordKey }: { word: string }) {
             )}
           </div>
         )}
-        {!fullyRaised && <p className="mt-2 text-center text-xs text-ink/70">tap a lowercase letter to roll it · {fmtWord(g.price("roll"))} $WORD</p>}
+        {!fullyRaised && (
+          <>
+            <p className="mt-2 text-center text-xs text-ink/70">tap a lowercase letter to roll it · {wordAndUsd(state, g.price("roll"))}</p>
+            <UsdNote className="mt-0.5 text-center" />
+          </>
+        )}
       </Card>
 
       {/* prestige: hidden entirely while the contract has it switched off (maxLevel 0), except for
@@ -241,10 +246,11 @@ export function WordSheet({ word: wordKey }: { word: string }) {
           </div>
           {!atTop && (
             <p className="mt-2 text-xs text-ink/70">
-              A try costs {fmtWord(ascendFee + g.price("prestigeSnack"))} $WORD. A hit raises its share of earnings and the bounty{" "}
+              A try costs {wordAndUsd(state, ascendFee + g.price("prestigeSnack"))}. A hit raises its share of earnings and the bounty{" "}
               {STAGE_SHARE}. A miss never harms it and raises the next try’s odds {MISS_POINTS} points.
             </p>
           )}
+          {!atTop && <UsdNote className="mt-0.5" />}
           {/* A try that ended paid and unfinished (the store remembers it for the session): the
               cue the old inline button's "Unfinished" label gave. */}
           {unfinishedAscent && (

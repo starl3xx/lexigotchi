@@ -43,7 +43,8 @@ import { useLetterSupply } from "../useLetterSupply";
 import { queueSpell } from "../spellHandoff";
 import { aheadLine, firstDayHeldNote, revealedSetOf } from "../sets";
 import { useMinuteClock, useSets } from "../useSets";
-import { THEMES, fmtWord, useGame } from "../state";
+import { THEMES, fmtWord, useGame, wordAndUsd } from "../state";
+import { UsdNote } from "../UsdNote";
 import { aTierWord, claimLadderLive } from "@/lib/claimFee";
 import { useTierOf } from "../useRarity";
 import { tileTierOf, useCollabLook } from "../collabLooksContext";
@@ -342,17 +343,17 @@ export function LookupSheet({ word }: { word: string }) {
         {/* The claim fee for THIS word, by its tier (decisions.md #60). */}
         {(open || ahead !== null) && (
           <Fact label="To claim" fact>
-            {fmtWord(g.claimFee(word))} $WORD{claimLadderLive() ? ` (${aTierWord(tier)})` : ""}
+            {wordAndUsd(g.state, g.claimFee(word))}{claimLadderLive() ? `, ${aTierWord(tier)}` : ""}
           </Fact>
         )}
         {open && drawn !== null && <Fact label="The daily word" fact>{drawn === "never" ? "Not drawn yet" : `Drawn already (draw ${drawn})`}</Fact>}
-        {open && cost && <Fact label="Cost to make" fact>~{fmtWord(cost.total)} $WORD</Fact>}
+        {open && cost && <Fact label="Cost to make" fact>~{wordAndUsd(g.state, cost.total)}</Fact>}
         {open && earns ? <Fact label="Earns staked" fact>~{fmtWord(earns)} $WORD a day, once all UPPERCASE</Fact> : null}
         {open && theme.test(word) && <Fact label="Fits this week’s bounty">{theme.name}</Fact>}
         {status === "taken" && <Fact label="In the Market" fact>Not for sale</Fact>}
         {status === "sale" && listing && (
           <Fact label="In the Market" fact>
-            {fmtWord(listing.price)} $WORD{listing.listedAt ? `, listed ${timeAgo(Date.parse(listing.listedAt))}` : ""}
+            {wordAndUsd(g.state, listing.price)}{listing.listedAt ? `, listed ${timeAgo(Date.parse(listing.listedAt))}` : ""}
           </Fact>
         )}
         {status === "sale" && listing && listing.prestigeLevel > 0 && <Fact label="Ascension" fact>{stageName(listing.prestigeLevel)}</Fact>}
@@ -366,10 +367,12 @@ export function LookupSheet({ word }: { word: string }) {
         )}
         {status === "sale" && listing?.lastSale && (
           <Fact label="Last sold for" fact>
-            {fmtWord(listing.lastSale.price)} $WORD, {timeAgo(listing.lastSale.at)}
+            {wordAndUsd(g.state, listing.lastSale.price)}, {timeAgo(listing.lastSale.at)}
           </Fact>
         )}
       </dl>
+      {/* the words the facts' "≈$" figures are read with */}
+      <UsdNote className="mt-2" />
     </Sheet>
   );
 }

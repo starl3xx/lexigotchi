@@ -5,7 +5,8 @@
  * with "Use this price"; each Market listing shows the total, with the parts one tap away.
  */
 import { costToMake, dailyEarnEstimate, roundPrice, type CostToMake, type WordShape } from "@/lib/wordCost";
-import { fmtUsd, fmtWord, showsUsd, useGame } from "./state";
+import { fmtWord, useGame, wordAndUsd } from "./state";
+import { UsdNote } from "./UsdNote";
 import { useWorld } from "./useWorld";
 import { useTierOf } from "./useRarity";
 
@@ -40,7 +41,8 @@ export function WordValue({
   const tierOf = useTierOf();
   const g = useGame();
   const world = useWorld().data;
-  const amount = (n: number) => (showsUsd(g.state) ? `${fmtWord(n)} $WORD (${fmtUsd(n)})` : `${fmtWord(n)} $WORD`);
+  // A Market row's figure is read with the Market's own note (UsdNote); the full form has its own.
+  const amount = (n: number) => wordAndUsd(g.state, n);
   const earn = world?.yieldToday ? dailyEarnEstimate(word, world.yieldToday, tierOf) : undefined;
   const drawn = world?.drawn?.[word.word] !== undefined;
 
@@ -98,6 +100,7 @@ export function WordValue({
             )}
           </div>
           <p>{parts} It isn’t what you paid, and nobody else can make {word.word} while you hold it.</p>
+          <UsdNote />
         </>
       )}
       {earnLine}

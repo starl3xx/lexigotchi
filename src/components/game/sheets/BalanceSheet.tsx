@@ -17,7 +17,9 @@ import { useAccount, useDisconnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button, Card, Sheet, TweenNumber } from "../primitives";
 import { ArrowsLeftRight, CaretRight, Check, CircleNotch, Coins, Plus, Smiley, Wallet } from "../ui/icons";
-import { fmtUsd, fmtWord, useGame } from "../state";
+import { fmtUsd, fmtWord, usdApprox, useGame } from "../state";
+import { UsdLine } from "../UsdNote";
+import { USD_NOTE } from "@/lib/usdFigure";
 import { useViewer } from "../useViewer";
 import { useBuyWord } from "../useBuyWord";
 import { OrDivider, SignInWithCoinbaseWallet } from "../SignInWithCoinbaseWallet";
@@ -54,9 +56,9 @@ export function BalanceSheet() {
       {/* what just got blocked — the reason this sheet opened */}
       {need && shortfall > 0 && (
         <Card className="mb-3 border-candy bg-candy/10 text-center text-sm">
-          {/* No dollar figure for test $WORD: it has no value, and the card below says so. */}
-          You need <strong>{fmtWord(shortfall)} more $WORD</strong>
-          {testnet ? "" : ` (${fmtUsd(shortfall)})`} for {need.action}.
+          {/* Test $WORD's figure is said in full: what the amount is at the current $WORD price. */}
+          You need <strong>{fmtWord(shortfall)} more {testnet ? "test $WORD" : "$WORD"}</strong>
+          {testnet ? (usdApprox(shortfall) ? ` (${usdApprox(shortfall)} ${USD_NOTE})` : "") : ` (${fmtUsd(shortfall)})`} for {need.action}.
         </Card>
       )}
 
@@ -98,6 +100,8 @@ export function BalanceSheet() {
         {testnet ? (
           <>
             <div className="text-sm text-ink/70">Test $WORD on {NETWORK.name}</div>
+            {/* The figure a tester once took for money: said in full, beside what the balance is. */}
+            <UsdLine word={state.balance} className="mt-0.5 text-xs" />
             <div className="mt-1 text-xs text-ink/70">Your real $WORD stays on Base. It doesn’t count in the test game.</div>
           </>
         ) : (

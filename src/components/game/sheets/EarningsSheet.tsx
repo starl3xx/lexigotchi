@@ -11,7 +11,8 @@ import { useMemo, useState } from "react";
 import { Button, Card, Pill, Sheet, TweenNumber } from "../primitives";
 import { WordTiles, careState } from "../LetterTile";
 import { Coins, DownloadSimple, ShareNetwork, XLogo } from "../ui/icons";
-import { fmtUsd, fmtWord, hunger, showsUsd, useGame, type OwnedWord } from "../state";
+import { fmtWord, hunger, usdApprox, useGame, wordUnit, type OwnedWord } from "../state";
+import { USD_NOTE } from "@/lib/usdFigure";
 import { earningStatus, payoutPhrase, payoutTimeLocal, payoutWhen, type EarningStatus } from "../earnings";
 import { usePostToX, useSaveImage, useShare } from "../useShare";
 import { useWordScene } from "../../scenes/useWordScene";
@@ -65,8 +66,11 @@ export function EarningsSheet() {
             <div className="fig mt-1 text-4xl text-gold-deep">
               <TweenNumber value={e.total} format={fmtWord} />
             </div>
-            {/* dollars hide on testnet, as everywhere (showsUsd): test $WORD isn't worth them */}
-            <div className="text-sm text-ink/70">{showsUsd(state) ? `${fmtUsd(e.total)} · $WORD` : state.chainBacked ? "test $WORD" : "$WORD"}</div>
+            {/* "test $WORD · ≈$12.34 at current $WORD price": the unit, then the figure in its own words */}
+            <div className="text-sm text-ink/70">
+              {wordUnit(state)}
+              {usdApprox(e.total) ? ` · ${usdApprox(e.total)} ${USD_NOTE}` : ""}
+            </div>
             <div className="mt-1 text-sm">
               {when && e.latest > 0 ? (
                 <>

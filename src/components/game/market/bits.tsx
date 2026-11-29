@@ -2,12 +2,20 @@
 /** Small parts the Market's pages share: amounts, time, a quantity stepper, price ideas, a comparison line. */
 import type { ReactNode } from "react";
 import { versus, versusLabel, type PriceIdea } from "@/lib/market/deals";
-import { fmtUsd, fmtWord, showsUsd, useGame } from "../state";
+import { fmtWord, useGame, wordAndUsd, wordUnit } from "../state";
 
-/** "2.40M $WORD", with dollars where the game shows them (never on a test network). */
+/** "test $WORD" on the test network, else "$WORD": the unit beside a price shown large. */
+export function useUnit(): string {
+  return wordUnit(useGame().state);
+}
+
+/**
+ * "2.40M $WORD (≈$0.62)": in "test $WORD" on the test network, with a dollar figure once the price
+ * is live. The Market page carries the words it is read with (UsdNote).
+ */
 export function useAmount(): (n: number) => string {
   const { state } = useGame();
-  return (n) => (showsUsd(state) ? `${fmtWord(n)} $WORD (${fmtUsd(n)})` : `${fmtWord(n)} $WORD`);
+  return (n) => wordAndUsd(state, n);
 }
 
 /** "just now", "12 min ago", "3 h ago", "2 days ago". */

@@ -8,6 +8,7 @@ import { TileSolo } from "../TileCharacter";
 import { Button, PityMeter, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
 import { charToIdx, fmtWord, idxToChar, mineLower, useGame, type RollTarget } from "../state";
+import { UsdLine } from "../UsdNote";
 
 type Phase = "ready" | "rolling" | "win" | "miss" | "stranded";
 
@@ -175,6 +176,10 @@ export function RollSheet({ target }: { target: RollTarget }) {
               </Button>
             )}
           </div>
+        )}
+        {/* the roll's price in dollars, under the button (a priced label must still fit on a phone) */}
+        {(phase === "ready" || ((phase === "win" || phase === "miss") && canRollAgain)) && (
+          <UsdLine word={g.price("roll")} lead="A roll is" className="mt-1.5 text-center" />
         )}
       </div>
     </Sheet>

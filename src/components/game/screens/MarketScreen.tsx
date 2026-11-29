@@ -33,6 +33,7 @@ import { MiniTiles } from "../MiniTiles";
 import { NeedText } from "../NeedText";
 import { TierMark } from "../TierMark";
 import { fmtWord, sectionLetter, useGame } from "../state";
+import { UsdNote } from "../UsdNote";
 import { useDictionary, useOpenWord } from "../useDictionary";
 import { useStoredChoice } from "../useStoredChoice";
 import { useWorld } from "../useWorld";
@@ -105,6 +106,8 @@ export function MarketScreen() {
       <div>
         <h1 className="font-display text-2xl font-extrabold md:hidden">Market</h1>
         <p className="text-sm text-ink/70">Buy and sell words and letters for $WORD. A sale happens the moment someone buys.</p>
+        {/* the words every "≈$" on this page is read with (prices, listings, sales) */}
+        <UsdNote className="mt-0.5" />
       </div>
 
       {g.market.unavailable && (

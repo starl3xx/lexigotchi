@@ -32,7 +32,8 @@ import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { Basket } from "../ui/icons";
 import { EngravedMark } from "../EngravedMark";
-import { anagramsOf, canSpell, charToIdx, claimCase, fmtUsd, fmtWord, idxToChar, mineLower, mineUpper, showsUsd, spellableNow, useGame } from "../state";
+import { anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
+import { UsdNote } from "../UsdNote";
 import { takeQueuedSpell } from "../spellHandoff";
 import { useDictionary, useOpenWord } from "../useDictionary";
 import { useTierOf } from "../useRarity";
@@ -213,8 +214,8 @@ export function ClaimScreen() {
     });
 
   // The claim fee by rarity (decisions.md #60): each word's own, by the tier the game shows.
-  const usd = showsUsd(state);
-  const amountText = (fee: number) => (usd ? `${fmtWord(fee)} $WORD (${fmtUsd(fee)})` : `${fmtWord(fee)} $WORD`);
+  // "1.94M test $WORD (≈$0.50)": the screen's note (UsdNote, under the intro) says what ≈ means.
+  const amountText = (fee: number) => wordAndUsd(state, fee);
   const ladder = claimLadderLive();
   const baseFee = g.tierClaimFee("Common");
   const topFee = g.tierClaimFee(TIERS[TIERS.length - 1].name);
@@ -246,6 +247,7 @@ export function ClaimScreen() {
           )}{" "}
           The word is yours alone: every word has one owner.
         </p>
+        <UsdNote className="mt-0.5" />
       </div>
 
       {/* rack */}
