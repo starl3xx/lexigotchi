@@ -15,7 +15,7 @@
  */
 import { sql } from "drizzle-orm";
 import { getDb, closeDb } from "@/lib/db/client";
-import { activeAccounts, giftedFacesOf, listedFaces, MailboxNotReady, sendToMailboxes } from "@/lib/db/gifts";
+import { accountsOfStrict, activeAccounts, giftedFacesOf, listedFaces, MailboxNotReady, sendToMailboxes } from "@/lib/db/gifts";
 import { readNotes, currentBuild } from "@/lib/db/gameNotes";
 import { shopAddress } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
@@ -74,10 +74,18 @@ async function main() {
   check("a gift goes to every active profile, a note and a face each", sent.to === 2 && sent.notes === 2 && sent.faces === 2, sent);
   const again = await sendToMailboxes(gift);
   check("the same send again keeps nothing (once, whatever presses Send twice)", again.to === 2 && again.notes === 0 && again.faces === 0, again);
-  check("the face is the profile's at once (G-A)", (await giftedFacesOf(A)).has("bookshelf") && (await giftedFacesOf(B)).has("bookshelf"));
-  check("never for a profile that wasn't active", (await giftedFacesOf(OLD)).size === 0);
+  check("the face is the profile's at once (G-A)", (await giftedFacesOf([A])).has("bookshelf") && (await giftedFacesOf([B])).has("bookshelf"));
+  check("never for a profile that wasn't active", (await giftedFacesOf([OLD])).size === 0);
   const notesA = await readNotes([A, ALL], currentBuild());
   check("the gift is in the profile's mail, with its face", Array.isArray(notesA) && notesA.length === 1 && notesA[0].kind === "gift" && (notesA[0].attach as { face?: string })?.face === "bookshelf", notesA);
+
+  // a wallet that was its own profile when the gift went out, and later joined another: its gift comes with it
+  await db.execute(sql`INSERT INTO gift_faces (chain_id, account, face, note_id) VALUES (${NETWORK.id}, ${OLD}, 'bookshelf', 'mail-old')`);
+  check("a gift kept under a wallet's old account is found by the wallet in its new profile", (await giftedFacesOf([B, OLD])).has("bookshelf") && (await giftedFacesOf([B])).has("bookshelf"));
+  await db.execute(sql`INSERT INTO wallet_links (address, account, via) VALUES (${OLD}, ${A}, 'signature')`);
+  const accts = await accountsOfStrict([OLD, B]);
+  check("the strict link read gives each wallet's account (a linked wallet's, and an unlinked one's own)", JSON.stringify(accts) === JSON.stringify([A, B]), accts);
+  await db.execute(sql`DELETE FROM gift_faces WHERE note_id = 'mail-old'`);
 
   const news = await sendToMailboxes({ sendId: "news-0001", title: "Hello", body: "A note to everyone.", face: null });
   check("a note only goes to everyone, once", news.to === "all" && news.notes === 1 && (await sendToMailboxes({ sendId: "news-0001", title: "Hello", body: "A note to everyone.", face: null })).notes === 0, news);
@@ -92,7 +100,7 @@ async function main() {
     check("a missing table says the migrations are owed", threw instanceof MailboxNotReady, String(threw));
     const kept = await db.execute(sql`SELECT count(*)::int AS n FROM game_notes WHERE note_id = 'mail-gift-0002'`);
     check("and its notes were not kept either (one transaction)", (kept as unknown as { n: number }[])[0]?.n === 0, kept);
-    check("no table: a profile has no gifted faces (never an error)", (await giftedFacesOf(A)).size === 0);
+    check("no table: a profile has no gifted faces (never an error)", (await giftedFacesOf([A])).size === 0);
   } finally {
     await db.execute(sql`ALTER TABLE gift_faces_aside RENAME TO gift_faces`);
   }

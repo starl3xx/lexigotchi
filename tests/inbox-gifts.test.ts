@@ -10,6 +10,7 @@ import { BODY_MAX, TITLE_MAX, giftableFaces, mailingOf, mailingProblem, noteIdOf
 import { ALL, notesForReader, parseNotes } from "@/lib/inbox/notes";
 import { newCount, noteKey, openedKey, pruneSeen, seenNow, todosOf } from "@/components/game/inbox/inbox";
 import { sceneSale, shopSceneOffer } from "@/lib/shop/scenes";
+import { shopScenesFrom } from "@/components/game/useShop";
 
 const listed = new Set(["space"]);
 
@@ -90,11 +91,35 @@ describe("in the mail", () => {
 });
 
 describe("a gifted face is the player's wherever it is asked", () => {
-  it("the game's one hook counts it as had, and is known only once the gifts are read", () => {
-    const src = readFileSync("src/components/game/useShop.ts", "utf8");
-    expect(src).toContain("return { bought: new Set([...boughtScenes(wardrobe, metaOf), ...given]), known: gifted != null, onSale };");
+  // the test network's Shop: Outer Space listed and on sale (item 2), nothing bought
+  const registry = { paused: false, metaKnown: true, items: [{ id: 2, priceUsdc: 5_000_000n, start: 0, end: 0, maxSupply: 5, sold: 1, active: true, meta: { name: "Outer Space", kind: "scene" as const, art: "space" } }] };
+  const nothing = new Map<number, number>();
+
+  it("the game's rule counts a gift as had, and is known only once the gifts are read: loading, empty, failed", () => {
+    const given = shopScenesFrom({ chainBacked: true, registry, wardrobe: nothing, gifted: new Set(["bookshelf"] as const) });
+    expect([...given.bought]).toEqual(["bookshelf"]);
+    expect(given.known).toBe(true);
+    // the gifts read is on its way: not known (a saved gifted face keeps showing), and nothing is called had
+    const loading = shopScenesFrom({ chainBacked: true, registry, wardrobe: nothing, gifted: undefined });
+    expect(loading.known).toBe(false);
+    // the gifts read answered "none": known, and Outer Space can be sold
+    const empty = shopScenesFrom({ chainBacked: true, registry, wardrobe: nothing, gifted: new Set() });
+    expect(empty.known).toBe(true);
+    expect(sceneSale({ known: empty.known, bought: empty.bought.has("space"), checking: false })).toBe("sell");
+    // the gifts read failed: not known, so no Buy (it may be theirs), never "you don't have it"
+    const failed = shopScenesFrom({ chainBacked: true, registry, wardrobe: nothing, gifted: null });
+    expect(failed.known).toBe(false);
+    expect(sceneSale({ known: failed.known, bought: false, checking: false })).toBe("unknown");
     // a gift counts even where the Shop can't be read (a gift needs no Shop)
-    expect(src).toContain("return { bought: given, known: false, onSale: NONE_ON_SALE };");
+    expect([...shopScenesFrom({ chainBacked: true, registry: undefined, wardrobe: undefined, gifted: new Set(["bookshelf"] as const) }).bought]).toEqual(["bookshelf"]);
+    // the practice game: nothing, and that is known
+    expect(shopScenesFrom({ chainBacked: false, registry: undefined, wardrobe: undefined, gifted: undefined })).toMatchObject({ known: true });
+  });
+
+  it("while the gifts read loads, the Shop says it is checking, never \"unknown\"", () => {
+    const src = readFileSync("src/components/game/useShop.ts", "utf8");
+    expect(src).toContain("const checking = wardrobeQ.isLoading || shopQ.isLoading || giftsQ.isLoading;");
+    expect(sceneSale({ known: false, bought: false, checking: true })).toBe("checking");
   });
 
   it("had is never sold, and is picked like any face", () => {
@@ -121,10 +146,14 @@ vi.mock("@/lib/db/gifts", () => ({
   listedFaces: () => listedFaces(),
   sendToMailboxes: (m: unknown) => sendToMailboxes(m),
   MailboxNotReady,
-  giftedFacesOf: async (a: string) => new Set(a === "0x00000000000000000000000000000000000000aa" ? ["bookshelf"] : []),
+  giftedFacesOf: async (keys: string[]) => new Set(keys.includes("0x00000000000000000000000000000000000000aa") ? ["bookshelf"] : []),
+  accountsOfStrict: async (ws: string[]) => {
+    if (linksDown) throw new Error("links down");
+    return ws.map((w) => (w.toLowerCase() === "0x00000000000000000000000000000000000000bb" ? "0x00000000000000000000000000000000000000aa" : w.toLowerCase()));
+  },
 }));
+let linksDown = false;
 vi.mock("@/lib/ratelimit", () => ({ allow: async () => true }));
-vi.mock("@/lib/db/walletLinks", () => ({ accountOf: async (w: string) => (w.toLowerCase() === "0x00000000000000000000000000000000000000bb" ? "0x00000000000000000000000000000000000000aa" : w.toLowerCase()) }));
 
 describe("POST /api/admin/inbox", () => {
   beforeEach(() => {
@@ -188,5 +217,11 @@ describe("GET /api/inbox/gifts", () => {
     process.env.DATABASE_URL = "postgresql://localhost/nothing";
     expect((await get("?wallets=0x00000000000000000000000000000000000000bb")).body).toEqual({ ok: true, faces: ["bookshelf"] });
     expect((await get("?wallets=0x00000000000000000000000000000000000000cc")).body).toEqual({ ok: true, faces: [] });
+  });
+
+  it("a failed link read is a 503, never \"no gifts\" (Bugbot on #376)", async () => {
+    linksDown = true;
+    expect((await get("?wallets=0x00000000000000000000000000000000000000bb")).status).toBe(503);
+    linksDown = false;
   });
 });

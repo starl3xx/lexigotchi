@@ -4715,7 +4715,12 @@ setter. All small, riding existing suite patterns.
       gifts are read (a saved gifted face keeps showing while they can't be), so a gifted face is
       "have" wherever Buy is asked. In the mailbox a gift is a sealed row (the pack's envelope with
       nothing in its window: no new art), and Open shows the face on the player's word with "Put
-      it on WORD" and "Choose a word" (the Shop view's own `OnWord` and `PutOn`). No reminder kind
+      it on WORD" and "Choose a word" (the Shop view's own `OnWord` and `PutOn`). A gift is read
+      by the profile's account AND every one of its wallets, with a strict link read: it is kept
+      under the account a wallet had when it was sent, so a wallet that joins a profile later
+      brings its gift, and a failed link read is "unknown", never "none" (both Bugbot on #376).
+      While the gifts read is on its way the Shop says "checking", never "unknown"
+      (`shopScenesFrom`, pure, tested loading, empty, and failed). No reminder kind
       for gifts yet, no sound, no motion (still his: whether one is on by default, and which face
       to send first). `scripts/gifts-db-check.ts` proves the SQL.
     - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening

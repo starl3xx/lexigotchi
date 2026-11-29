@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { allow } from "@/lib/ratelimit";
 import { clientIp } from "@/lib/auth/clientIp";
-import { accountOf } from "@/lib/db/walletLinks";
-import { giftedFacesOf } from "@/lib/db/gifts";
+import { accountsOfStrict, giftedFacesOf } from "@/lib/db/gifts";
 import { parseWallets } from "@/lib/sceneSaves";
 
 /**
@@ -24,9 +23,9 @@ export async function GET(req: Request) {
   if (!wallets) return json({ ok: false, error: "bad_wallets" }, 400);
   if (!process.env.DATABASE_URL) return json({ ok: true, faces: [] });
   try {
-    const accounts = [...new Set(await Promise.all(wallets.map((w) => accountOf(w))))];
-    const faces = new Set<string>();
-    for (const a of accounts) for (const f of await giftedFacesOf(a)) faces.add(f);
+    // every wallet and its account: a gift is kept under the account a wallet had when it was sent
+    const accounts = await accountsOfStrict(wallets);
+    const faces = await giftedFacesOf([...accounts, ...wallets]);
     return json({ ok: true, faces: [...faces].sort() });
   } catch {
     return json({ ok: false, error: "try_again" }, 503);

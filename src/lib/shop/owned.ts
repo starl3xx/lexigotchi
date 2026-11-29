@@ -28,7 +28,7 @@ export async function boughtScenesOf(wallets: readonly string[]): Promise<Set<Sc
  */
 export async function facesOf(account: string, wallets: readonly string[]): Promise<Set<SceneId>> {
   const { giftedFacesOf } = await import("@/lib/db/gifts");
-  const [bought, gifted] = await Promise.all([boughtScenesOf(wallets), giftedFacesOf(account)]);
+  const [bought, gifted] = await Promise.all([boughtScenesOf(wallets), giftedFacesOf([account, ...wallets])]);
   return new Set([...bought, ...gifted]);
 }
 

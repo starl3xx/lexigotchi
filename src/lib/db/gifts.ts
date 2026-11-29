@@ -12,9 +12,9 @@
  * - **A face's owner** is asked here as well as in the wardrobe (lib/shop/owned `facesOf`). A
  *   database error throws there, as the wardrobe's does: the caller must not guess.
  */
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "./client";
-import { gameNotes, giftFaces, walletSightings } from "./schema";
+import { gameNotes, giftFaces, walletLinks, walletSightings } from "./schema";
 import { isMissingTable } from "./profiles";
 import { loadLinkMapStrict } from "./walletLinks";
 import { itemMetadata } from "./shop";
@@ -45,13 +45,38 @@ export async function listedFaces(): Promise<Set<string>> {
   return new Set([...meta.values()].filter((m) => m.kind === "scene" && m.art).map((m) => m.art as string));
 }
 
-/** The faces a profile was given. No table yet: none. Throws on any other database error. */
-export async function giftedFacesOf(account: string): Promise<Set<SceneId>> {
+/**
+ * The accounts of these wallets, strictly: a wallet with no link is its own account, and a failed
+ * read THROWS (never "each wallet is its own", which would look a linked wallet's gifts up in the
+ * wrong place and answer "none": Bugbot on #376). No link table yet: each wallet is its own.
+ */
+export async function accountsOfStrict(wallets: readonly string[]): Promise<string[]> {
+  const lower = wallets.map((w) => w.toLowerCase());
+  if (lower.length === 0) return [];
+  try {
+    const rows = await getDb().select({ address: walletLinks.address, account: walletLinks.account }).from(walletLinks).where(inArray(walletLinks.address, lower));
+    const of = new Map(rows.map((r) => [r.address, r.account]));
+    return [...new Set(lower.map((w) => of.get(w) ?? w))];
+  } catch (err) {
+    if (isMissingTable(err)) return [...new Set(lower)];
+    throw err;
+  }
+}
+
+/**
+ * The faces given to a profile: its account's, and every one of its wallets', because a gift is
+ * kept under the account a wallet had WHEN it was sent, and a wallet that joins a profile later
+ * brings its gift with it (Bugbot on #376), as a Shop purchase found by wallet does. No table
+ * yet: none. Throws on any other database error.
+ */
+export async function giftedFacesOf(accountAndWallets: readonly string[]): Promise<Set<SceneId>> {
+  const keys = [...new Set(accountAndWallets.map((a) => a.toLowerCase()))];
+  if (keys.length === 0) return new Set();
   try {
     const rows = await getDb()
       .select({ face: giftFaces.face })
       .from(giftFaces)
-      .where(and(eq(giftFaces.chainId, NETWORK.id), eq(giftFaces.account, account.toLowerCase())));
+      .where(and(eq(giftFaces.chainId, NETWORK.id), inArray(giftFaces.account, keys)));
     return new Set(rows.map((r) => r.face).filter((f): f is SceneId => (SCENE_IDS as readonly string[]).includes(f)));
   } catch (err) {
     if (isMissingTable(err)) return new Set();

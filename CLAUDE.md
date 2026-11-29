@@ -1279,7 +1279,11 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   the strict link read), in one transaction, once per send id. A face the Shop lists is refused. The
   face is the profile's from the send (G-A); opening it in the mailbox is ceremony in the browser
   (an "opened" mark beside the seen record). `scripts/gifts-db-check.ts` proves the SQL. Never send
-  a real one to test: the send reaches every active player at once. **The eyes never invert** (the same
+  a real one to test: the send reaches every active player at once. **Migrations 0024 and 0025 are
+  owed** (merged 2026-11-28; the owner runs them): until then nothing is kept and a send is refused
+  ("run migrations 0024 and 0025 first"). Once they run, check both tables exist (`migrate` can say
+  "applied" and skip one) and remove this sentence. Notes follow "What to tell me", so payday and
+  the deal alert, OFF by default, are kept only for players who turned them on. **The eyes never invert** (the same
   day): on any ground an eye is a light eyeball with a dark pupil, so one ink has a drawing for a
   light ground and one for a dark ground, and what is clear is CUT OUT with a mask, never painted
   in a ground's colour. Where a mark must be square, use A. `tests/lockup.test.tsx` holds it.

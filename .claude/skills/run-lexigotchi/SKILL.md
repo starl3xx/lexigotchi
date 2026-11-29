@@ -43,7 +43,7 @@ node .claude/skills/run-lexigotchi/driver.mjs --shot mock --goto Bag
 Verified output:
 
 ```
-HEADER     : "32.0M\n$WORD"
+HEADER     : "2\n32.0M\n$WORD"     ← the leading 2 is the mailbox's count (VIVID asleep, CRANE sleepy: decisions.md #77)
 --- CONSOLE ERRORS: 0 ---
 NaN in DOM : false
 ```
@@ -91,7 +91,7 @@ HEADER     : "–\ntest $WORD"   ← "–" (en dash), never 0. See Gotchas. "tes
 
 # --wallet
 wallet     : 0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3
-HEADER     : "90.7M\ntest $WORD"      ← the format since decisions.md #77; not re-run with a wallet
+HEADER     : "90.7M\ntest $WORD"      ← the format since decisions.md #77 (with the mailbox's count first when something is new); not re-run with a wallet
 --- CONSOLE ERRORS: 0 ---
 ```
 
