@@ -911,9 +911,9 @@ body {
    nothing drawn over it. It stands on paper because a mark is any picture: on paper, one made
    for a light ground always reads, on Outer Space as on the stock card.
    A card under 240 px wide has none (the Bag's grid on a phone): there the mark would be 14 px of
-   smudge. The WIDTH decides, never being a thumbnail: the Bag's grid on a computer is 300 px a
-   card, and its seal was hidden ("the collab seal doesn't appear on cards at this size, but it
-   should": starl3xx, 2026-11-28). */
+   smudge. The WIDTH decides, never being a thumbnail: the Bag's grid on a computer gives a card
+   240 to 335 px in most windows, and its seal was hidden ("the collab seal doesn't appear on
+   cards at this size, but it should": starl3xx, 2026-11-28, of cards about 300 px wide). */
 .cf-seal { left: 4.3333%; top: 7.4074%; width: 11%; aspect-ratio: 1; display: grid; place-items: center; background-size: 100% 100%; pointer-events: none; user-select: none; }
 .cf-seal > .cf-stamp { width: 53.03%; height: 53.03%; object-fit: contain; }
 @container (max-width: 239px) { .cf-seal { display: none; } }
