@@ -4605,6 +4605,50 @@ setter. All small, riding existing suite patterns.
       screenshots are remade. Not seen: a real phone, a share video, the earnings picture, and
       the ascend sheet.
 
+77. **The top bar is the page, then the player's corner; a mailbox comes into it.** (starl3xx,
+    2026-11-28: "what I don't like is the PFP. The player profile settings picture feels too small.
+    The [$WORD] thing feels not quite right ... Maybe it's because it's too rounded or something, or
+    it doesn't look different enough from the rest of the UI. I also want there to be a new thing
+    that is like a mailbox, where users can receive notifications, like in-game actions that they
+    need to do, and also I can send notifications to everyone ... send every active player a new
+    free face for their cards".) Shown three directions on the "Top Bar and Mailbox" page, drawn
+    from the real game, he answered "H2 ... M-B B-A C-A / P-A / G-A / A-A / T-B / L-A", with a note
+    on H2: "it'll eventually say '85.4M $WORD (~$15 USD)' -- we should round values to the tenth
+    like we do in LHAW". Every answer was my pick.
+    - **Part 1, the bar (built).** H2, Purse and portrait: at the right, the player's picture stands
+      on the end of the balance's plate, one object, like a name badge. The figure opens Your $WORD;
+      the picture opens the profile. The balance is a plate with small corners (6 px), never a round
+      chip, so it no longer reads as a filter; the picture is 44 px (48 from md) with the main
+      card's 3 px ring, the largest round thing in the bar. The figure is to the tenth
+      (`lib/wordAmount` `fmtWordTenth`: "85.4M", "1.0M" never "1000.0K"; Let's Have A Word keeps
+      the ".0" too). My reading: "values" means the bar's balance, because `fmtWord` also sets the
+      prices a player pays and the server's pictures; the rest of the game keeps two places until
+      he says otherwise. From lg the plate says his line, "85.4M $WORD (~$15 USD)" (never a dollar
+      figure for test $WORD); from md "85.4M $WORD"; a phone puts "$WORD" under the figure. That
+      is my reading too: at md the dollar line wrapped "Let’s Have A Word!" onto two lines, and a
+      phone's row has no room for it.
+    - **T-B and L-A.** The Testnet chip shows from md only: on a phone, "test $WORD" beside the
+      figure says it. Under 360 px the phone's lockup gives way to its tile alone (logo A), cut
+      from the same living drawing. Before, at 320 px the picture went off the screen's edge. The
+      practice game's row also has Skip a day, so there the tile shows under 390 px and the streak
+      chip from md only (my reading: the practice bar didn't fit a phone with the mailbox's slot).
+      Measured: 320, 360, 390, 424, 768, and 1280 px, Chromium and WebKit, the practice and the
+      testnet game, with "999.9B", "$WORD (~$1.2K USD)", the longest page title, and a 36 px slot
+      for the mailbox button with "9+": nothing off the edge, nothing overlapping.
+    - **The mailbox (chosen, to build next).** M-B: our own drawn mailbox, whose flag stands up
+      while something waits, drawn facing left so the count never covers the flag. B-A: the count
+      in ink with a paper figure (ink is "on"; candy stays for spending). C-A: the count is only
+      what is new (a gift not opened, a note not read, a to-do that came since the mailbox was last
+      opened); no count while it isn't known, never 0; "9+". P-A: a panel that drops from the bar
+      on a computer, the game's sheet on a phone. One mailbox, never two kinds of mail: pack
+      envelopes are in it, with three groups, a gift, to do (worked out live, never stored), and
+      notes (the reminders' own messages, kept). A note is never a "letter", mail never "post".
+    - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening
+      is the ceremony, as with a pack's envelope, so a lost browser never loses a face. A-A: "active"
+      is a profile that connected in the last 30 days (the wallet sightings, unsigned and per
+      wallet, so grouped by profile first), taken when he sends, once per profile. Still his: which
+      face to send first, and whether a "Gifts from the game" reminder kind is on by default.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
