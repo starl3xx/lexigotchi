@@ -8,7 +8,9 @@
  * decisions.md #77, part 4: lib/db/gifts, read beside this wherever a face's owner is asked, in
  * lib/shop/owned `facesOf` and the game's `useShopScenes`.) An item with no row grants nothing (the test network's placeholder "Test
  * item" has none), nor does a row of another kind, nor a row that names a scene the Shop doesn't
- * sell (a free scene can't be "sold", and a typo grants nothing).
+ * sell: a free face or one that opens by words can't be "sold", a typo grants nothing, and **the
+ * gift-only face is never sold** (lib/scenes GIFT_SCENES: Holidays 2026 is given by mail, so a row
+ * that names it grants nothing and puts nothing on sale).
  */
 import { SHOP_SCENES, type SceneId } from "../scenes";
 import { availability, type ItemMeta, type RegistryItem } from "./rules";
@@ -39,6 +41,10 @@ export function boughtScenes(owned: ReadonlyMap<number, number>, metaOf: (itemId
  * While what they have isn't known (`known` false: the wardrobe is loading, a read failed), a scene
  * is never offered for sale: they may own it, and paying twice for a scene gets them nothing. The
  * one their word is showing then (lib/scenes, sceneShows) stays in the list, as picked.
+ *
+ * The gift-only face asks the same question with `onSale` always false and `known` = the gifts are
+ * known: "pick" when it was given to them (or while that can't be read and their word shows it),
+ * and otherwise it isn't in the picker at all. It is never "buy".
  */
 export function shopSceneOffer(a: { bought: boolean; known: boolean; onSale: boolean; showing: boolean }): "pick" | "buy" | null {
   if (a.bought) return "pick";

@@ -301,10 +301,18 @@ export interface GameState {
   pity: number[]; // [26] loose-letter pity streak
   words: OwnedWord[];
   /**
-   * How many distinct words the player has ever held, across the bag (a dissolved or sold word
-   * still counts). The scenes unlock reads it, so it stays open once reached (lib/scenes).
+   * How many distinct words the player has SPELLED: claimed themselves, in any of their wallets,
+   * each counted once. A word they bought or were sent does not count; one they spelled and then
+   * dissolved or sold still does (lib/scenes says the rule and whose it is). The card faces that
+   * open by words read it, so a face stays open once reached. It was `wordsEverHeld`, a count of
+   * every word held, until the owner ruled "bought words shouldn't count" (2026-11-28).
    */
-  wordsEverHeld: number;
+  wordsSpelled: number;
+  /**
+   * Practice only: the words behind that count, so a word dissolved and spelled again counts once.
+   * (The chain store counts token ids, in lib/onchain/unionBag.)
+   */
+  spelledWords?: string[];
   /**
    * The words are still on their way (the chain store's first read; never in practice). `status` can be
    * "ready" before they land, and an empty `words` then would read as "no words yet".
@@ -456,6 +464,17 @@ export const wordAndUsd = (state: Pick<GameState, "chainBacked">, word: number) 
 /** Now, in unix seconds: when a practice word came to the player (OwnedWord.since). */
 const practiceNow = () => Math.floor(Date.now() / 1000);
 
+/**
+ * The practice store's count after the player spells `word`: a word counts once, however often it
+ * is dissolved and spelled again. `|| 0`: a state made before the field existed (a hot reload keeps
+ * the old one) has none.
+ */
+export function spellOnce(s: Pick<GameState, "wordsSpelled" | "spelledWords">, word: string): Pick<GameState, "wordsSpelled" | "spelledWords"> {
+  const before = s.spelledWords ?? [];
+  if (before.includes(word)) return { wordsSpelled: s.wordsSpelled || 0, spelledWords: before };
+  return { wordsSpelled: (s.wordsSpelled || 0) + 1, spelledWords: [...before, word] };
+}
+
 export function seedState(): GameState {
   const lower = new Array(26).fill(0);
   const upper = new Array(26).fill(0);
@@ -488,7 +507,10 @@ export function seedState(): GameState {
     upper,
     pity: new Array(26).fill(0),
     words,
-    wordsEverHeld: words.length,
+    // The starter words stand in for words the player made, so they count as spelled: a practice
+    // player starts with the 3-word faces open and Spring one word away.
+    wordsSpelled: words.length,
+    spelledWords: words.map((w) => w.word),
     streak: 6,
     day: 0,
     dailyMinted: false,
@@ -652,7 +674,7 @@ export function reducer(s: GameState, a: Action): GameState {
         lower,
         upper,
         words: [word, ...s.words],
-        wordsEverHeld: Math.max(s.wordsEverHeld || 0, s.words.length) + 1,
+        ...spellOnce(s, info),
         balance: spend(s, a.fee),
       } as GameState;
     }

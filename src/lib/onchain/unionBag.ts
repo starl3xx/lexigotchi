@@ -67,12 +67,27 @@ export function unionWords(
 }
 
 /**
- * How many distinct words the bag's wallets have ever held, between them (readWordsHeld's
- * `everHeld`, by token id). A word moved between linked wallets, or dissolved and claimed again,
- * counts once. The scenes unlock reads it, so the unlock stays open after a word is dissolved.
+ * The words one wallet has SPELLED: the token id of every claim that names it as the claimer, each
+ * once. `claims` is the Words contract's `Claimed` events (the claimer is the event's `owner`, the
+ * wallet that sent the claim). Pure, so the rule is tested without a chain:
+ * - a word the wallet bought, or was sent, has no claim that names it, so it is not here;
+ * - a word it spelled and then dissolved or sold stays here (the claim happened);
+ * - a word it spelled, dissolved, and spelled again is here once (one word, one token id).
  */
-export function unionEverHeld(perWallet: readonly { everHeld: readonly string[] }[]): number {
-  return new Set(perWallet.flatMap((p) => p.everHeld)).size;
+export function spelledBy(claims: readonly { tokenId: string; claimer: string }[], wallet: string): string[] {
+  const me = wallet.toLowerCase();
+  return [...new Set(claims.filter((c) => c.claimer.toLowerCase() === me).map((c) => c.tokenId))];
+}
+
+/**
+ * How many distinct words the player has SPELLED, across the bag's wallets (readWordsHeld's
+ * `spelled`, by token id). The card faces that open by words read it (lib/scenes says the rule and
+ * whose it is: "bought words shouldn't count"). A word spelled in one of the player's wallets and
+ * moved to another was spelled once, and so was one spelled again after a dissolve, by the same
+ * wallet or by another of theirs. It never goes down, so a face stays open once reached.
+ */
+export function unionSpelled(perWallet: readonly { spelled: readonly string[] }[]): number {
+  return new Set(perWallet.flatMap((p) => p.spelled)).size;
 }
 
 /** Element-wise sum of letter-count arrays (52 slots: 26 lowercase + 26 uppercase). */

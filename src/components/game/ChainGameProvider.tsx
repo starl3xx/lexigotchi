@@ -81,7 +81,7 @@ import {
 } from "@/lib/onchain/reads";
 import { dailyKeysFor } from "@/lib/onchain/verifications";
 import { useProfileSession, usePublicProfile } from "./useProfile";
-import { unionEverHeld, unionWords, sumLetterCounts, type BagWord } from "@/lib/onchain/unionBag";
+import { unionSpelled, unionWords, sumLetterCounts, type BagWord } from "@/lib/onchain/unionBag";
 import { SEAPORT, seaportAbi, walletTypedDataJson, cancelOrderCalls, type SeaportOrder } from "@/lib/onchain/seaport";
 import { erc1155ApprovalAbi, erc20Abi, lettersAbi, mockUsdcAbi, shopAbi, wordsAbi } from "@/lib/onchain/abis";
 import { buildWordSaleOrder, buyWordCalls, prepareListingCalls, MIN_WORD_PRICE, orderPriceWei } from "@/lib/onchain/wordSale";
@@ -309,7 +309,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       const perWallet = await Promise.all(
         bagWallets.map(async (wallet) => ({ wallet, ...(await readWordsHeld(wallet)) })),
       );
-      return { words: unionWords(perWallet, address), everHeld: unionEverHeld(perWallet) };
+      return { words: unionWords(perWallet, address), spelled: unionSpelled(perWallet) };
     },
     enabled: !!address && chain.deployed,
     staleTime: 10_000,
@@ -697,7 +697,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const shown = overlayStage({ level: owned.prestigeLevel, pity: owned.prestigePity }, note, Date.now());
         return { ...owned, prestigeLevel: shown.level, prestigePity: shown.pity };
       }),
-      wordsEverHeld: wordsQ.data?.everHeld ?? 0,
+      wordsSpelled: wordsQ.data?.spelled ?? 0,
       // "No words yet, and a read in flight" is loading: the first read, and a retry after a failed one
       // (TanStack's isLoading stays false when refetching from an error; Bugbot on #164).
       wordsLoading: wordsQ.isLoading || (!wordsQ.data && wordsQ.isFetching),

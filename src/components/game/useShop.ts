@@ -104,20 +104,36 @@ const NOTHING_BOUGHT: ReadonlyMap<number, number> = new Map();
 const NONE_ON_SALE: ReadonlyMap<SceneId, ShopItem> = new Map();
 
 /**
- * The Shop's scenes, for this player (lib/shop/scenes says what grants one):
- * - `bought`: the Shop scenes their profile has, as far as a positive answer says: bought, or given
- *   as a gift (decisions.md #77, part 4; `useGiftedFaces`). A gifted face is never offered for sale
- *   (lib/inbox/gifts gives only faces the Shop doesn't list), and it is "have" wherever Buy is asked.
- * - `known`: whether that answer is in. While it isn't (still loading, a failed read, the Shop
- *   switched off), a word's saved pick of a Shop scene keeps showing: taking a paid scene off a
- *   buyer's card because a read failed would be the worse mistake (the 3-word unlock treats
- *   "unknown" the same way). The picker offers a Shop scene only on a positive answer, and offers
- *   one FOR SALE only when `known` (lib/shop/scenes, shopSceneOffer): `onSale` can be in before
- *   the wardrobe is, and a scene the player owns must never be sold to them again.
- * - `onSale`: the Shop scenes that can be bought now, each with its item.
- * The practice game has no Shop: nothing bought, nothing on sale, and that is known.
+ * The faces this player's profile HAS on a record, and the Shop's faces on sale (lib/shop/scenes
+ * says what grants a Shop face):
+ * - `bought`: the faces their profile has, as far as a positive answer says: a Shop face bought, or
+ *   ANY face given as a gift (decisions.md #77, part 4; `useGiftedFaces`). A gift can be of a Shop
+ *   face, of the gift-only face (lib/scenes GIFT_SCENES: Holidays 2026), or of a face that now
+ *   opens by words (the Bookshelf, which the console could give while it was the Shop's): a gift
+ *   is a gift, so each is theirs. A gifted face is never offered for sale (lib/inbox/gifts gives a
+ *   Shop face only while the Shop doesn't list it), and it is "have" wherever Buy is asked.
+ * - `known`: whether that whole answer is in, the wardrobe AND the gifts. While it isn't (still
+ *   loading, a failed read, the Shop switched off), a word's saved pick of a Shop face keeps
+ *   showing: taking a paid face off a buyer's card because a read failed would be the worse
+ *   mistake (the words count treats "unknown" the same way). The picker offers a Shop face only on
+ *   a positive answer, and offers one FOR SALE only when `known` (lib/shop/scenes,
+ *   shopSceneOffer): `onSale` can be in before the wardrobe is, and a face the player owns must
+ *   never be sold to them again.
+ * - `giftsKnown`: whether the gifts alone are in. The gift-only face asks this and never `known`:
+ *   the Shop has no say in a face it can't sell, and on a network with no Shop `known` is never
+ *   true.
+ * - `onSale`: the Shop faces that can be bought now, each with its item.
+ * The practice game has no Shop and no mail: nothing bought, nothing given, nothing on sale, and
+ * all of that is known.
  */
-export function useShopScenes(): { bought: ReadonlySet<SceneId>; known: boolean; onSale: ReadonlyMap<SceneId, ShopItem> } {
+export interface ShopScenes {
+  bought: ReadonlySet<SceneId>;
+  known: boolean;
+  giftsKnown: boolean;
+  onSale: ReadonlyMap<SceneId, ShopItem>;
+}
+
+export function useShopScenes(): ShopScenes {
   const { state } = useGame();
   const registry = useShopRegistry().data;
   const read = useWardrobe().data;
@@ -139,19 +155,20 @@ export function shopScenesFrom(a: {
   registry: { items: readonly ShopItem[]; metaKnown: boolean; paused: boolean } | null | undefined;
   wardrobe: ReadonlyMap<number, number> | null | undefined;
   gifted: ReadonlySet<SceneId> | null | undefined;
-}): { bought: ReadonlySet<SceneId>; known: boolean; onSale: ReadonlyMap<SceneId, ShopItem> } {
-  if (!a.chainBacked) return { bought: NO_SCENES, known: true, onSale: NONE_ON_SALE };
+}): ShopScenes {
+  if (!a.chainBacked) return { bought: NO_SCENES, known: true, giftsKnown: true, onSale: NONE_ON_SALE };
   // What was given counts whatever the Shop says (a gift needs no Shop); unknown while it loads or failed.
   const given = a.gifted ?? NO_SCENES;
+  const giftsKnown = a.gifted != null;
   const registry = a.registry;
   // No registry, or one that couldn't say what its items are: nothing is known, and nothing is
   // offered (an item whose row couldn't be read looks like "not a scene").
-  if (!registry || !registry.metaKnown) return { bought: given, known: false, onSale: NONE_ON_SALE };
+  if (!registry || !registry.metaKnown) return { bought: given, known: false, giftsKnown, onSale: NONE_ON_SALE };
   const metaOf = (id: number) => registry.items.find((it) => it.id === id)?.meta ?? null;
   const onSale = registry.paused ? NONE_ON_SALE : (scenesOnSale(registry.items, metaOf, Math.floor(Date.now() / 1000)) as Map<SceneId, ShopItem>);
-  if (!a.wardrobe) return { bought: given, known: false, onSale };
+  if (!a.wardrobe) return { bought: given, known: false, giftsKnown, onSale };
   // known only when the gifts are too: a saved gifted face keeps showing while they can't be read
-  return { bought: new Set([...boughtScenes(a.wardrobe, metaOf), ...given]), known: a.gifted != null, onSale };
+  return { bought: new Set([...boughtScenes(a.wardrobe, metaOf), ...given]), known: giftsKnown, giftsKnown, onSale };
 }
 
 const NO_CASES: ReadonlyMap<string, number> = new Map();

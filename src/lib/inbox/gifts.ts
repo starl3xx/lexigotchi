@@ -7,13 +7,17 @@
  * - **A note with a card face** goes to the ACTIVE players (A-A: a profile that connected to the
  *   game in the last 30 days), taken when it is sent, one a profile. The face is theirs from that
  *   moment (G-A), whether or not they ever open the mail; opening is the ceremony.
- * - **Which faces can be given:** a face the game sells (lib/scenes SHOP_SCENES) that the Shop
- *   doesn't list now. A listed face is refused: a gift must never stand beside a Buy, and Outer
- *   Space is a limited edition (my reading; the owner's to change).
+ * - **Which faces can be given** (GIVABLE_FACES): a gift-only face, always (lib/scenes
+ *   GIFT_SCENES: Holidays 2026 is never sold, so nothing can stand beside it); and a face the game
+ *   sells (SHOP_SCENES) that the Shop doesn't list now. A listed face is refused: a gift must never
+ *   stand beside a Buy, and Outer Space is a limited edition (my reading; the owner's to change).
+ *   No other face can be given: the two stock faces are everyone's, and a face that opens by words
+ *   is earned. (The Bookshelf could be given while it was the Shop's, until 2026-11-28. A profile
+ *   that was given it keeps it: lib/scenes `canUseScene`.)
  * - **Sent once:** the console names each send (`sendId`), and the note's id is made from it, so a
  *   second press of Send, or a retry, keeps nothing twice.
  */
-import { SCENES, SHOP_SCENES, type SceneId } from "@/lib/scenes";
+import { GIFT_SCENES, SCENES, SHOP_SCENES, isGiftScene, type SceneId } from "@/lib/scenes";
 
 /** The kinds a note can be besides a reminder's: a note from the owner, and a gift. */
 export const NEWS = "news";
@@ -41,11 +45,22 @@ export interface GiftableFace {
   why: string | null;
 }
 
+/**
+ * Every face the console can give at all: the gift-only faces first (they are what it is for), then
+ * the Shop's. **The one list:** what the console offers (`giftableFaces`), what a send is checked
+ * against (`mailingProblem`), and what a checked send keeps (`mailingOf`) all read it. Were
+ * `mailingOf` to read a list of its own, a face missing from it would be dropped without a word,
+ * and a send with no face is a plain note to EVERYONE: the gift would give nothing.
+ */
+export const GIVABLE_FACES: readonly SceneId[] = [...GIFT_SCENES, ...SHOP_SCENES];
+
 /** The faces the console offers. `listed`: the faces the Shop lists now (a `shop_items` row). */
 export function giftableFaces(listed: ReadonlySet<string>): GiftableFace[] {
-  return SHOP_SCENES.map((id) => {
+  return GIVABLE_FACES.map((id) => {
     const name = SCENES.find((s) => s.id === id)?.name ?? id;
-    const onSale = listed.has(id);
+    // A gift-only face is never for sale, whatever a `shop_items` row may name: no item can grant
+    // it (lib/shop/scenes `sceneOfItem`), so there is no Buy for a gift to stand beside.
+    const onSale = !isGiftScene(id) && listed.has(id);
     return { id, name, giftable: !onSale, why: onSale ? "It is listed in the Shop: a gift must never stand beside a Buy." : null };
   });
 }
@@ -92,5 +107,5 @@ export function mailingProblem(m: { sendId?: unknown; title?: unknown; body?: un
 
 /** A send the route has checked: trimmed, with its face or none. */
 export function mailingOf(m: { sendId: string; title: string; body: string; face?: unknown }): Mailing {
-  return { sendId: m.sendId, title: m.title.trim(), body: m.body.trim(), face: (SHOP_SCENES as readonly string[]).includes(m.face as string) ? (m.face as SceneId) : null };
+  return { sendId: m.sendId, title: m.title.trim(), body: m.body.trim(), face: (GIVABLE_FACES as readonly string[]).includes(m.face as string) ? (m.face as SceneId) : null };
 }
