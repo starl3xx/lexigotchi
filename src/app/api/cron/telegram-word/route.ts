@@ -189,10 +189,11 @@ async function runBuys(settings: WordAlertSettings, nowS: number, ethUsd: number
       posted.push(nowS);
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
-      if (refused(why)) {
-        await releaseMark("telegram:group", "word-buy", buy.transactionHash);
-        through = buy.blockNumber - 1n;
-      }
+      // Telegram's own "no": nothing was posted, so the mark is given back. After a timeout the post
+      // may be in the group, so the mark stays. Either way the next run reads from this buy again,
+      // so a big buy after it in this read is not skipped (the kept mark stops a repeat).
+      if (refused(why)) await releaseMark("telegram:group", "word-buy", buy.transactionHash);
+      through = buy.blockNumber - 1n;
       console.error("[cron/telegram-word] big buy not posted:", why);
       failed = true;
       break;

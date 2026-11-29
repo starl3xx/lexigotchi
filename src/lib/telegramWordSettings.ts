@@ -27,8 +27,8 @@ export interface WordAlertSettings {
 
 /**
  * What the bot does before anyone has changed anything (starl3xx, 2026-11-26: "+10%, -10%, huge
- * buy"). A big buy starts at $250: in the 8 days before 2026-11-29 the largest buy was about $50,
- * and in 56 days only one hour saw more than $250 traded in all.
+ * buy"). A big buy starts at $250: in the 8 days before 2026-11-29 there were 20 buys, the largest
+ * 0.49 ETH (about $811) and the rest far smaller, so about one post that week.
  */
 export const WORD_ALERT_DEFAULTS: WordAlertSettings = { moves: true, movePct: 10, holdMinutes: 10, perDay: 3, bigBuys: true, bigBuyUsd: 250, buysPerDay: 5 };
 

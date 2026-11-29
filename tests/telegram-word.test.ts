@@ -608,10 +608,17 @@ describe("the route: big buys", () => {
     expect(pool.asked.at(-1)).toEqual([600n, 1_000n]);
   });
 
-  it("keeps the mark after a timeout: the post may be in the group", async () => {
+  it("keeps the mark after a timeout (the post may be in the group), and still posts a later buy of the same read", async () => {
+    pool.swaps.push(buy("0xlater", 800n, 70_000_000n, 400n));
     const lost = await run(() => new Error("The operation was aborted due to timeout"));
     expect(lost.status).toBe(500);
+    expect(lost.sent).toHaveLength(1); // the loop stopped at the first
     expect(marks.log).toEqual(["claim 0xbig"]);
+    expect(cursor()).toMatchObject({ block: "599" });
+    // The next run reads from that buy again: its mark is kept, so it isn't posted twice, and the later one is posted.
+    const next = await run();
+    expect(next.sent).toEqual(["🐋 Big buy\n-----------\nSomeone just bought 70.00M $WORD for 0.40 ETH."]);
+    expect(marks.log).toEqual(["claim 0xbig", "claim 0xlater"]);
     expect(cursor()).toMatchObject({ block: "1000" });
   });
 
