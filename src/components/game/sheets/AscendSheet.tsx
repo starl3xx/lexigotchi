@@ -330,7 +330,7 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
                 ? "Stake it first to ascend."
                 : `The price includes ${fmtWord(g.price("prestigeSnack"))} $WORD that is burned with each try.`}
         </p>
-        {offered && !unfinished && word.staked && <UsdLine word={total} lead="A try is" className="mt-0.5 text-center" />}
+        {offered && !unfinished && word.staked && <UsdLine word={total} className="mt-0.5 text-center" />}
         {offered && !waiting && !unfinished && word.staked && short && <GetMore amount={total} />}
       </div>
     </Sheet>
