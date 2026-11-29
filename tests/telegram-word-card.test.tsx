@@ -29,13 +29,14 @@ vi.mock("@/components/admin/useAdminApi", () => ({
   }),
 }));
 
-const DEFAULTS = { moves: true, movePct: 10, holdMinutes: 10, perDay: 3 };
+const DEFAULTS = { moves: true, movePct: 10, holdMinutes: 10, perDay: 3, bigBuys: true, bigBuyUsd: 250, buysPerDay: 5 };
 const ready = (over: Partial<TelegramWordState> = {}): TelegramWordState => ({
   ok: true,
   ready: true,
   settings: DEFAULTS,
   saved: null,
   watch: { at: "2026-11-29T21:00:00.000Z", change: 0.042, postsToday: 1 },
+  buys: { at: "2026-11-29T21:05:00.000Z", postsToday: 2 },
   ...over,
 });
 
@@ -57,6 +58,8 @@ describe("the $WORD posts card", () => {
     await show(ready());
     expect(screen.getByText("+4.2%")).toBeTruthy();
     expect(screen.getByText("1 of 3")).toBeTruthy();
+    expect(screen.getByText("2 of 5")).toBeTruthy(); // big-buy posts today
+    expect((screen.getByLabelText(/A big buy is at least/) as HTMLInputElement).value).toBe("250");
     expect((screen.getByLabelText(/Move \(percent\)/) as HTMLInputElement).value).toBe("10");
     expect(screen.getByText("Nobody has saved these yet: they are the defaults.")).toBeTruthy();
   });
@@ -74,6 +77,8 @@ describe("the $WORD posts card", () => {
       fireEvent.click(save);
     });
     expect(api.sent).toEqual([{ settings: { ...DEFAULTS, movePct: 15 } }]);
+    fireEvent.change(screen.getByLabelText(/A big buy is at least/), { target: { value: "10" } });
+    expect(screen.getByText("A big buy must be a whole number from 25 to 100,000.")).toBeTruthy();
     expect(api.reloads).toBe(1);
     expect(screen.getByText(/Saved\. The bot follows it from its next run/)).toBeTruthy();
   });

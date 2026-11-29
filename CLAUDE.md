@@ -165,7 +165,7 @@ a file the rule names. Read the file before changing its area if it hasn't loade
   share video. A card's look is done only when the game, both pictures, and a real video show it.
 - `telegram.md`: the bot: the welcome, commands, `/bug` reports (PRIVATE: never sent to GitHub by
   themselves), Telegram links and reminders, the console's broadcasts, the daily recap, the
-  Mythic alert, and the $WORD move post (its settings in the console). The bot acts only on a join and a command, and keeps only a report's words.
+  Mythic alert, and the $WORD posts (moves and big buys; their settings in the console). The bot acts only on a join and a command, and keeps only a report's words.
 - `brand.md`: the lockup (A's tile, then EXIGOTCHI as outlines; alive in moments; the eyes never
   invert; never set LEXIGOTCHI in type again), every place it is drawn (`docs/brand/README.md`), and
   the logos A and B (made by `npm run brand:art`; never edit those files by hand).

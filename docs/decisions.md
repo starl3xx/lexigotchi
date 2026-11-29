@@ -5341,6 +5341,20 @@ setter. All small, riding existing suite patterns.
     - **Proved by tests only, and by the real reads from this Mac;** not yet seen: a real post in
       the group (a 10% move came about once in nine days), and the production cron's first log.
 
+    **Part 2, the same day: big buys.** The same route and the same settings card: a post when one
+    transaction buys at least `bigBuyUsd` of $WORD (the ETH it paid, at Chainlink's ETH/USD now;
+    $250 at first, at most 5 posts a day).
+    - **The words:** "Someone just bought 115.01M $WORD for 0.018 ETH." No dollar figure (choice A
+      again), and no buyer: an address is not a name, and a player's purchase is their own. A
+      known player could be named later, as the Mythic alert names a maker; that is the owner's
+      call, not taken here.
+    - **The reads:** the pool's own swaps (Uniswap v4's PoolManager `Swap` logs for the pool's id),
+      added up per transaction (one purchase carried six swap logs, a hook's small fee swaps among
+      them), never older than half an hour, each told once (a send-once mark per transaction).
+      Over the 8 days before 2026-11-29 there were 20 buys and the largest was 0.49 ETH (about
+      $811): at $250, about one post that week.
+    - **Not yet seen:** a real big-buy post.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

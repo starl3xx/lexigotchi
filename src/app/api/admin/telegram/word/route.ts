@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkAdmin, refusalBody } from "@/lib/admin/serverAuth";
 import { readValue, writeValue } from "@/lib/db/appValues";
 import { checkWordAlertSettings, wordAlertSettingsOf, type WordAlertSettings } from "@/lib/telegramWordSettings";
-import { SETTINGS_KEY, WATCH_KEY, postsInDay, readWordUsdNow, watchOf } from "@/lib/telegramWord";
+import { BUYS_KEY, SETTINGS_KEY, WATCH_KEY, buysCursorOf, postsInDay, readWordNow, watchOf } from "@/lib/telegramWord";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -23,24 +23,29 @@ export interface TelegramWordState {
   saved: { by: string | null; at: string } | null;
   /** What the bot remembers, and how far $WORD has moved since (null when unread). Null before its first run. */
   watch: { at: string; change: number | null; postsToday: number } | null;
+  /** When the bot last read the pool for big buys (ISO), and its big-buy posts in the last 24 hours. Null before its first read. */
+  buys: { at: string; postsToday: number } | null;
 }
 
 async function state(): Promise<TelegramWordState> {
   const stored = await readValue(SETTINGS_KEY);
-  if (!stored.ok) return { ok: true, ready: stored.missing ? "no_table" : "unread", settings: wordAlertSettingsOf(null), saved: null, watch: null };
+  if (!stored.ok) return { ok: true, ready: stored.missing ? "no_table" : "unread", settings: wordAlertSettingsOf(null), saved: null, watch: null, buys: null };
   const settings = wordAlertSettingsOf(stored.value);
   const saved = stored.updatedAt ? { by: stored.updatedBy, at: stored.updatedAt.toISOString() } : null;
-  const kept = await readValue(WATCH_KEY);
-  const watch = kept.ok ? watchOf(kept.value) : null;
-  if (!watch) return { ok: true, ready: true, settings, saved, watch: null };
   const nowS = Math.floor(Date.now() / 1000);
-  const usd = await readWordUsdNow(nowS);
+  const [kept, read] = await Promise.all([readValue(WATCH_KEY), readValue(BUYS_KEY)]);
+  const cursor = read.ok ? buysCursorOf(read.value) : null;
+  const buys = cursor && cursor.at > 0 ? { at: new Date(cursor.at * 1000).toISOString(), postsToday: cursor.posts.filter((p) => p > nowS - 86_400 && p <= nowS).length } : null;
+  const watch = kept.ok ? watchOf(kept.value) : null;
+  if (!watch) return { ok: true, ready: true, settings, saved, watch: null, buys };
+  const word = await readWordNow(nowS);
   return {
     ok: true,
     ready: true,
     settings,
     saved,
-    watch: { at: new Date(watch.at * 1000).toISOString(), change: usd === null ? null : usd / watch.usd - 1, postsToday: postsInDay(watch, nowS).length },
+    watch: { at: new Date(watch.at * 1000).toISOString(), change: word === null ? null : word.usd / watch.usd - 1, postsToday: postsInDay(watch, nowS).length },
+    buys,
   };
 }
 
@@ -55,7 +60,7 @@ export async function GET(req: Request) {
 }
 
 /**
- * POST `{ settings: { moves, movePct, holdMinutes, perDay } }`: save them. Every field is checked
+ * POST `{ settings: { moves, movePct, holdMinutes, perDay, bigBuys, bigBuyUsd, buysPerDay } }`: save them. Every field is checked
  * (lib/telegramWordSettings `checkWordAlertSettings`) and the whole set is stored, so what the bot
  * reads is exactly what the console showed. The next run (within five minutes) follows them.
  */

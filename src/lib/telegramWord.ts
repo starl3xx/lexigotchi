@@ -27,6 +27,7 @@
  * $WORD's value is read straight from the pool on Base mainnet, times Chainlink's ETH/USD
  * (lib/oracle/onchainWordPrice): the same read the price keeper moves the game on.
  */
+import { parseAbiItem } from "viem";
 import { fmtWord } from "./wordAmount";
 import { NETWORK } from "./onchain/network";
 import { readOnchainWordPrice } from "./oracle/onchainWordPrice";
@@ -36,11 +37,14 @@ import { getPublicClient, toWholeWord } from "./onchain/reads";
 import { addressOf } from "./onchain/addresses";
 import { lettersAbi } from "./onchain/abis";
 import { isChainBacked } from "./onchain/gameMode";
+import { WORD_WETH_POOL_ID } from "./oracle/onchainWordPrice";
 
 /** Where the console's settings are kept (`app_values`; lib/telegramWordSettings). */
 export const SETTINGS_KEY = "telegram.word.settings";
 /** Where the bot remembers $WORD at its last post (`app_values`). */
 export const WATCH_KEY = "telegram.word.watch";
+/** Where the bot remembers how far it has read the pool's buys (`app_values`). */
+export const BUYS_KEY = "telegram.word.buys";
 
 const DAY_S = 24 * 60 * 60;
 
@@ -142,9 +146,10 @@ export function movePost(a: { change: number; since: number; packNow: number | n
   };
 }
 
-/** $WORD in US dollars now, from the pool and Chainlink; null when it couldn't be read. */
-export async function readWordUsdNow(nowS: number): Promise<number | null> {
-  return (await readOnchainWordPrice(nowS))?.priceUsd ?? null;
+/** $WORD and ETH in US dollars now, from the pool and Chainlink; null when they couldn't be read. */
+export async function readWordNow(nowS: number): Promise<{ usd: number; ethUsd: number } | null> {
+  const read = await readOnchainWordPrice(nowS);
+  return read ? { usd: read.priceUsd, ethUsd: read.ethUsd } : null;
 }
 
 /**
@@ -177,3 +182,121 @@ export async function readPackCost(): Promise<number | null> {
 
 /** Whether this deployment's game is on a test network: the pack's cost is in test $WORD there. */
 export const testnetGame = (): boolean => NETWORK.isTestnet;
+
+// ---------------------------------------------------------------------------
+// Big buys (decisions.md #85, part 2)
+// ---------------------------------------------------------------------------
+//
+//   🐋 Big buy
+//   -----------
+//   Someone just bought 115.01M $WORD for 0.018 ETH.
+//
+// Read from the pool's own swaps on Base mainnet (Uniswap v4 logs every swap from its one
+// PoolManager, with the pool's id), never from a third party. A buy is worth a post when the ETH it
+// paid is worth at least the console's `bigBuyUsd` at Chainlink's ETH/USD now. The post names
+// nobody: a buyer is an address, and buying $WORD is nobody's news but theirs. It gives the $WORD
+// bought and the ETH paid, never a dollar figure (docs/messaging.md).
+
+/** Uniswap v4's PoolManager on Base: every pool's swaps are its logs. */
+export const V4_POOL_MANAGER = "0x498581fF718922c3f8e6A244956aF099B2652b2b" as const;
+
+/**
+ * The swap event, by hand: Uniswap's, not one of ours, so there is no generated ABI. Checked on Base
+ * mainnet 2026-11-29 against GeckoTerminal's trades and each transaction's own $WORD transfers: the
+ * amounts are the SWAPPER's side, so a buy of $WORD (currency0) is amount0 > 0 with amount1 < 0
+ * (the WETH paid), and a sell the other way round.
+ */
+export const SWAP_EVENT = parseAbiItem("event Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)");
+
+/** How old a buy may be and still be posted ("just bought"), in seconds: a missed run loses nothing, a down hour is never posted late. */
+export const BUY_WINDOW_S = 30 * 60;
+
+/** How far the bot has read the pool, and when it posted big buys (the last 24 hours' only). */
+export interface BuysCursor {
+  /** The last block read, as a decimal string (JSON has no bigint). */
+  block: string;
+  /** When that read was, unix seconds. */
+  at: number;
+  posts: number[];
+}
+
+export function buysCursorOf(stored: unknown): BuysCursor | null {
+  const s = (stored && typeof stored === "object" ? stored : null) as Record<string, unknown> | null;
+  if (!s || typeof s.block !== "string" || !/^\d+$/.test(s.block)) return null;
+  const at = typeof s.at === "number" && Number.isFinite(s.at) ? s.at : 0;
+  const posts = Array.isArray(s.posts) ? s.posts.filter((p): p is number => typeof p === "number" && Number.isFinite(p)) : [];
+  return { block: s.block, at, posts };
+}
+
+/** One swap of the pool, as its log carries it. */
+export interface PoolSwap {
+  transactionHash: string;
+  blockNumber: bigint;
+  logIndex: number;
+  amount0: bigint;
+  amount1: bigint;
+}
+
+/** One buy: a transaction whose swaps of the pool, added up, took $WORD out for ETH. */
+export interface Buy {
+  transactionHash: string;
+  blockNumber: bigint;
+  /** Whole $WORD bought. */
+  word: number;
+  /** ETH paid. */
+  eth: number;
+}
+
+/**
+ * The buys among the pool's swaps, oldest first. A transaction's swaps are added up first: one
+ * purchase can carry several (a hook's small fee swap rides along), and a buy and a sell in one
+ * transaction net out.
+ */
+export function buysOf(swaps: readonly PoolSwap[]): Buy[] {
+  const byTx = new Map<string, { blockNumber: bigint; logIndex: number; amount0: bigint; amount1: bigint }>();
+  for (const sw of swaps) {
+    const t = byTx.get(sw.transactionHash);
+    if (t) {
+      t.amount0 += sw.amount0;
+      t.amount1 += sw.amount1;
+    } else byTx.set(sw.transactionHash, { blockNumber: sw.blockNumber, logIndex: sw.logIndex, amount0: sw.amount0, amount1: sw.amount1 });
+  }
+  return [...byTx.entries()]
+    .filter(([, t]) => t.amount0 > 0n && t.amount1 < 0n)
+    .sort(([, a], [, b]) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1))
+    .map(([transactionHash, t]) => ({ transactionHash, blockNumber: t.blockNumber, word: Number(t.amount0) / 1e18, eth: Number(-t.amount1) / 1e18 }));
+}
+
+/** ETH to two significant figures, never in exponent form: "0.018", "0.25", "1.25", "12.5". */
+export function fmtEth(eth: number): string {
+  if (eth >= 100) return Math.round(eth).toLocaleString("en-US");
+  if (eth >= 10) return eth.toFixed(1);
+  if (eth >= 1) return eth.toFixed(2);
+  if (!(eth > 0)) return "0";
+  const rounded = Number(eth.toPrecision(2));
+  return rounded.toFixed(Math.min(8, Math.max(2, 1 - Math.floor(Math.log10(rounded)))));
+}
+
+/** The heading: 11 hyphens in SF Pro for "🐋 Big buy" (measured 2026-11-29, as MOVE_HEADING was). */
+export const BUY_HEADING = { label: "Big buy", rule: 11 } as const;
+
+export function buyPost(buy: Pick<Buy, "word" | "eth">): { text: string; bold: { offset: number; length: number }[] } {
+  const head = "🐋 ";
+  return {
+    text: `${head}${BUY_HEADING.label}\n${"-".repeat(BUY_HEADING.rule)}\nSomeone just bought ${fmtWord(buy.word)} $WORD for ${fmtEth(buy.eth)} ETH.`,
+    bold: [{ offset: head.length, length: BUY_HEADING.label.length }],
+  };
+}
+
+/** The pool's latest block, and the one made `BUY_WINDOW_S` ago: no buy older than that is posted. Throws when unread. */
+export async function readBuyWindow(nowS: number): Promise<{ latest: bigint; floor: bigint }> {
+  const client = getMainnetClient();
+  const [latest, floor] = await Promise.all([client.getBlockNumber(), blockAtTime(client, nowS - BUY_WINDOW_S)]);
+  return { latest, floor: floor.number };
+}
+
+/** The pool's swaps in a stretch of blocks (at most half an hour's: `BUY_WINDOW_S`). Throws when unread. */
+export async function readPoolSwaps(fromBlock: bigint, toBlock: bigint): Promise<PoolSwap[]> {
+  const logs = await getMainnetClient().getLogs({ address: V4_POOL_MANAGER, event: SWAP_EVENT, args: { id: WORD_WETH_POOL_ID }, fromBlock, toBlock });
+  return logs.map((l) => ({ transactionHash: l.transactionHash, blockNumber: l.blockNumber, logIndex: l.logIndex, amount0: l.args.amount0 ?? 0n, amount1: l.args.amount1 ?? 0n }));
+}
