@@ -39,6 +39,7 @@ const CONTRACTS = [
  */
 const EXTRAS = [
   ["shop", "Shop"],
+  ["cosmetics", "Cosmetics"],
   ["mockUsdc", "MockUSDC"],
 ] as const;
 

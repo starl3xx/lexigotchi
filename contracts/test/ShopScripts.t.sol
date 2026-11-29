@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 import {Test} from "forge-std/Test.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
 import {FeeRouter} from "../src/FeeRouter.sol";
+import {Cosmetics} from "../src/Cosmetics.sol";
 import {Shop, IPackPricePeg} from "../src/Shop.sol";
 import {UniV4UsdcWordAdapter} from "../src/adapters/UniV4UsdcWordAdapter.sol";
 import {FeeSource} from "../src/interfaces/IFeeRouter.sol";
@@ -55,12 +56,20 @@ contract ShopScriptsTest is Test {
     function test_mainnetScript_deploysAnEmptyShop() public {
         DeployShop script = new DeployShop();
         DeployShop.Config memory c = _mainnetConfig();
-        (Shop shop, UniV4UsdcWordAdapter adapter) = script.deploy(c);
+        c.royaltyReceiver = c.revenueWallet;
+        c.royaltyBps = 250;
+        (Shop shop, Cosmetics cosmetics, UniV4UsdcWordAdapter adapter) = script.deploy(c);
         assertEq(shop.itemCount(), 0);
         assertEq(address(shop.adapter()), address(adapter));
+        assertEq(address(shop.cosmetics()), address(cosmetics));
         assertEq(shop.owner(), c.owner);
         assertEq(shop.revenueBps(), 8_000);
         assertEq(address(shop.pegSource()), address(peg));
+        assertEq(cosmetics.owner(), c.owner);
+        assertEq(cosmetics.minter(), address(shop));
+        (address rr, uint256 ra) = cosmetics.royaltyInfo(1, 10_000);
+        assertEq(rr, c.revenueWallet);
+        assertEq(ra, 250);
     }
 
     function test_mainnetScript_refusesAWrongPoolKey() public {
@@ -100,10 +109,15 @@ contract ShopScriptsTest is Test {
         c.revenueWallet = makeAddr("studio");
         c.pegPackUsdc = 1e6;
         c.maxSlippageBps = 1_000;
+        c.royaltyReceiver = c.revenueWallet;
+        c.royaltyBps = 250;
         c.owner = makeAddr("owner");
-        (Shop shop, MockUSDC usdc, MockUsdcWordAdapter adapter) = script.deploy(c);
+        (Shop shop, Cosmetics cosmetics, MockUSDC usdc, MockUsdcWordAdapter adapter) = script.deploy(c);
         assertEq(shop.itemCount(), 0);
         assertEq(address(shop.usdc()), address(usdc));
+        assertEq(address(shop.cosmetics()), address(cosmetics));
+        assertEq(cosmetics.owner(), c.owner);
+        assertEq(cosmetics.minter(), address(shop));
         assertEq(adapter.wordPerUsdc(), 4_220_000 ether, "the test rate is the peg");
         assertEq(usdc.signer(), c.faucetSigner);
         assertEq(usdc.owner(), c.owner);

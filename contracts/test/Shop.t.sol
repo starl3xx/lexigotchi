@@ -12,7 +12,9 @@ import {MockERC20} from "./mocks/MockERC20.sol";
 import {MockUSDC} from "./mocks/MockUSDC.sol";
 import {MockUsdcWordAdapter, IMintableWord} from "./mocks/MockUsdcWordAdapter.sol";
 import {FeeRouter} from "../src/FeeRouter.sol";
+import {Cosmetics} from "../src/Cosmetics.sol";
 import {Shop, IPackPricePeg} from "../src/Shop.sol";
+import {ICosmetics} from "../src/interfaces/ICosmetics.sol";
 import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
 import {IUsdcSwapAdapter} from "../src/interfaces/IUsdcSwapAdapter.sol";
 
@@ -165,10 +167,12 @@ contract ShopTest is Test {
         s.acceptRoute();
     }
 
-    function _newShop(IUsdcSwapAdapter a) internal returns (Shop) {
-        return new Shop(
-            word, IFeeRouter(address(feeRouter)), usdc, a, studio, peg, PACK_USDC, SLIPPAGE, address(this)
+    function _newShop(IUsdcSwapAdapter a) internal returns (Shop s) {
+        Cosmetics c = new Cosmetics("", "", studio, 250, address(this));
+        s = new Shop(
+            word, IFeeRouter(address(feeRouter)), usdc, ICosmetics(address(c)), a, studio, peg, PACK_USDC, SLIPPAGE, address(this)
         );
+        c.setMinter(address(s));
     }
 
     // --- fixtures (test-only items; never in a script, seed, or app config) -----------------------
