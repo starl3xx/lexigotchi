@@ -37,30 +37,29 @@ const nextConfig = {
     "/s/[text]/back": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
     "/e/[token]/card": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
   },
-  // **The fonts answer a sandboxed frame.** A marketplace shows an NFT's live card
-  // (`animation_url`: /w/{id}, /l/{id}; decisions.md #73, part 3) in a sandboxed iframe, where the
-  // page has no origin of its own: its requests say `Origin: null`. A font is the one thing a page
-  // may not load from another origin without leave, so under `next start` Chromium and Firefox
-  // drew the card in fallback type (measured in all three engines; scripts, styles, and pictures
-  // need no leave). This rule gives that leave to `Origin: null`, and to nothing else.
+  // **The fonts are the game's own, and other sites may not use them** (the owner, 2026-11-29,
+  // of the font files being open to any site: "yeah, make the change"). Söhne is a paid font.
   //
-  // **It is what makes the card right wherever this app is served, and it closes nothing.** On
-  // Vercel every static file already goes out with `Access-Control-Allow-Origin: *` (measured on
-  // production, 2026-11-29: the icons, the pictures, the sounds, the script files, and these
-  // fonts, to any origin; it is the host's own default and was so before this rule). So there the
-  // fonts were, and are, usable from any site, and this rule only changes what a sandboxed frame
-  // is told (`null` in place of `*`). Closing them to other sites would take a rule that sets the
-  // header to the site's own origin, and is the owner's choice. `Vary` is on every answer, so a
-  // cache never hands one request the other's.
+  // A page may not use a font file from another site unless the file's answer gives it leave
+  // (`Access-Control-Allow-Origin`). Vercel gives every static file that leave for EVERY site by
+  // its own default (`*`; measured on production, 2026-11-29). This rule replaces it, for the
+  // font files only, with one fixed answer: `null`.
+  // - **The game's own pages need no leave:** a page on lexigotchi.fun loading lexigotchi.fun's
+  //   fonts is the same site, and a browser does not ask.
+  // - **`null` is a sandboxed frame:** a marketplace shows an NFT's live card (`animation_url`:
+  //   /w/{id}, /l/{id}; decisions.md #73, part 3) in a sandboxed iframe, where the page has no
+  //   origin of its own and its requests say `Origin: null`. Without leave, Chromium and Firefox
+  //   drew the card in fallback type (measured in all three engines).
+  // - **Every other site is refused, in Chromium and Firefox:** its origin is never `null`, so
+  //   the browser will not use the file (measured: Chrome's engine and Firefox's refuse it).
+  // - **Safari asks for no leave at all.** WebKit has never applied this check to fonts, and
+  //   calls that deliberate (WebKit bugs 86817 and 230492; measured: its engine used the file for
+  //   another site with this rule in place). No answer of ours changes that. A Referer check
+  //   could, but a site can send no Referer, and it would cost a function on every font request:
+  //   not done. (And nothing stops a person downloading a font a site uses.)
+  // One fixed answer, the same for every request: a cache can never hand one site another's.
   async headers() {
-    return [
-      { source: "/fonts/:path*", headers: [{ key: "Vary", value: "Origin" }] },
-      {
-        source: "/fonts/:path*",
-        has: [{ type: "header", key: "origin", value: "null" }],
-        headers: [{ key: "Access-Control-Allow-Origin", value: "null" }],
-      },
-    ];
+    return [{ source: "/fonts/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "null" }] }];
   },
   // The vendored dictionary lives in /data and is imported by the economy lib.
   webpack: (config) => {

@@ -4551,6 +4551,20 @@ setter. All small, riding existing suite patterns.
         changes what a sandboxed frame is told. It is still the rule that makes the card right on
         a host with no such default. Found, and not changed: closing the font files to other
         sites would be a rule of its own, and is his to ask for.
+      - **Closed, on his word** (starl3xx, 2026-11-29, told what it meant, that Söhne is a paid
+        font, and that I had not read his license: "yeah, make the change"). The font files now
+        answer every request with one fixed `Access-Control-Allow-Origin: null`, which replaces
+        Vercel's `*` for `/fonts/` only. A sandboxed frame's origin is `null`, so a marketplace's
+        frame keeps its leave; a real site's never is, so every other site is refused; and the
+        game's own pages are on the same site as the files, where a browser asks for no leave.
+        One fixed answer, never one that depends on who asks, so a cache cannot mix them up.
+        Measured in the three engines: Chromium and Firefox refuse a stranger's page; WebKit
+        (Safari) used the file anyway. WebKit has never applied this check to fonts and calls that
+        deliberate (its bugs 86817 and 230492), so no header can close the fonts in Safari. A
+        Referer check could, but a site can send no Referer and it would cost a function on every
+        font request: told to him, and not done. It stops most other sites using the files from
+        ours; it cannot stop a person downloading a font a site uses. Nothing of his loads the fonts from another domain (searched: the docs site
+        and his other projects).
       - **On production (Base Sepolia), after the merge:** the kept check
         (`scripts/live-card-check.mts`) passed all 24 frames (a word and a letter, four frame
         shapes, three engines, strictly sandboxed). A word's page answered in 1.4 seconds cold and
