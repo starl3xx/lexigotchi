@@ -25,7 +25,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAccountModal, useConnectModal } from "@rainbow-me/rainbowkit";
 import { useDisconnect } from "wagmi";
 import { readCaretakers } from "@/lib/onchain/reads";
-import { Button } from "../primitives";
+import { Button, Pill } from "../primitives";
 import { CaretRight, Check, CircleNotch, LinkSimple as LinkIcon, Wallet } from "../ui/icons";
 import { Radio, Tick } from "../controls";
 import { useGame } from "../state";
@@ -353,7 +353,7 @@ export function Wallets() {
               icon={<Wallet weight="bold" size={14} />}
               iconBg={isGame ? "bg-wash-teal" : "bg-card"}
               name={<span className="font-mono text-sm font-normal">{short(w)}</span>}
-              tag={isGame ? <span className="rounded-full border-2 border-ink bg-wash-teal px-1.5 text-xs font-medium">Game wallet</span> : null}
+              tag={isGame ? <Pill tone="teal">Game wallet</Pill> : null}
               detail={
                 <>
                   {where(w)}

@@ -5,7 +5,7 @@
  */
 import { Button, Card, Countdown, SectionTitle } from "../primitives";
 import { LetterTile } from "../LetterTile";
-import { Check, Package, Ticket } from "../ui/icons";
+import { Check, Package } from "../ui/icons";
 import { fmtWord, idxToChar, useGame, wordAndUsd } from "../state";
 import { UsdNote } from "../UsdNote";
 import { DailyUnlock, useDailyEligibility } from "../DailyUnlock";
@@ -88,7 +88,7 @@ export function MintScreen() {
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-ink/70">One free letter a day, on the house, until you’ve had {free?.dailyLimit ?? 10}.</span>
             <Button onClick={() => g.dailyMint()}>
-              <Ticket weight="fill" /> Pull free
+              Pull free
             </Button>
           </div>
         )}
@@ -102,7 +102,7 @@ export function MintScreen() {
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-ink/70">Five letters, on the house, for proving you’re one person.</span>
             <Button onClick={() => g.openPack()}>
-              <Ticket weight="fill" /> Open free
+              Open free
             </Button>
           </div>
         </Card>
@@ -142,7 +142,6 @@ export function MintScreen() {
             void result.finally(() => setBuying(false));
           }}
         >
-          <Package weight="fill" />
           {soldOut ? "Sold out" : buying ? "On its way…" : g.canAfford(packPrice) ? "Rip a pack open" : "Get $WORD to rip a pack"}
         </Button>
         {free?.dictionaryFull && (

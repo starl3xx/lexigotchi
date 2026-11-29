@@ -10,7 +10,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { Radio, Switch, Tick } from "@/components/game/controls";
+import { FilterChip, Radio, Select, Switch, Tick } from "@/components/game/controls";
+import { Pill } from "@/components/game/primitives";
 
 const ROOT = join(__dirname, "..");
 const CSS = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
@@ -137,5 +138,42 @@ describe("the drawing keeps the approved rules", () => {
     expect(ours).toContain(".ctl-switch .ctl-mark::after");
     expect(ours).toMatch(/transition: none/);
     expect(ours).not.toMatch(/transform: none/);
+  });
+
+  it("flat controls family: Tick and Radio carry no resting cel shadow", () => {
+    const sized = rule(".ctl-tick .ctl-mark,\n.ctl-radio .ctl-mark");
+    expect(sized).not.toContain("box-shadow");
+  });
+
+  it("FilterChip uses chip-bounce and respects aria-pressed vs role=radio aria-checked", () => {
+    const { getByRole, rerender } = render(<FilterChip active>All 12</FilterChip>);
+    const btn = getByRole("button", { name: "All 12" });
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
+    expect(btn.className).toContain("chip-bounce");
+    rerender(
+      <FilterChip role="radio" active={false}>
+        No word
+      </FilterChip>,
+    );
+    const radio = getByRole("radio", { name: "No word" });
+    expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(radio.hasAttribute("aria-pressed")).toBe(false);
+  });
+
+  it("Select keeps native <select> with ink-and-paper chrome and hidden caret", () => {
+    const { getByRole, container } = render(
+      <Select aria-label="Sort">
+        <option value="a">A</option>
+      </Select>,
+    );
+    expect(getByRole("combobox", { name: "Sort" })).toBeTruthy();
+    expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("read-only Pill uses a hairline border instead of 2 px black ink", () => {
+    const { getByText } = render(<Pill tone="gold">Legendary</Pill>);
+    const el = getByText("Legendary");
+    expect(el.className).toContain("border-[1.25px]");
+    expect(el.className).not.toContain("border-2");
   });
 });

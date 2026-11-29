@@ -186,7 +186,7 @@ function EmailRow() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               aria-invalid={note ? true : undefined}
-              className="min-w-0 flex-1 rounded-xl border-2 border-ink bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-candy"
+              className="min-h-10 min-w-0 flex-1 rounded-xl border-2 border-ink bg-card px-3 text-sm font-medium text-ink placeholder:text-ink/40"
             />
             <Button size="sm" variant="teal" type="submit" disabled={p.busy}>
               {p.busy ? <CircleNotch className="animate-spin" /> : "Send code"}
@@ -222,7 +222,7 @@ function EmailRow() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               placeholder="123456"
               aria-invalid={note ? true : undefined}
-              className="w-28 rounded-xl border-2 border-ink bg-card px-3 py-2 text-center font-mono text-sm tracking-[0.3em] focus:outline-none focus:ring-2 focus:ring-candy"
+              className="min-h-10 w-28 rounded-xl border-2 border-ink bg-card px-3 text-center font-mono text-sm font-medium tracking-[0.3em] text-ink placeholder:text-ink/40"
             />
             <Button size="sm" variant="teal" type="submit" disabled={p.busy || code.length !== 6}>
               {p.busy ? <CircleNotch className="animate-spin" /> : "Confirm"}

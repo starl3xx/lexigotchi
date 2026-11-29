@@ -82,11 +82,11 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
         <Button variant="ghost" onClick={() => g.openSheet({ kind: "scene", word: word.word, fromWord: true })}>
           <Palette weight="fill" /> Face
         </Button>
-        <Button variant={sharing ? "primary" : "ghost"} aria-expanded={sharing} onClick={() => setSharing((s) => !s)}>
+        <Button variant={sharing ? "ink" : "ghost"} aria-expanded={sharing} onClick={() => setSharing((s) => !s)}>
           <ShareNetwork weight="fill" /> Share
         </Button>
         {caseDoor && (
-          <Button variant={casing ? "primary" : "ghost"} aria-expanded={casing} onClick={() => setCasing((c) => !c)}>
+          <Button variant={casing ? "ink" : "ghost"} aria-expanded={casing} onClick={() => setCasing((c) => !c)}>
             <Package weight="fill" /> Case
           </Button>
         )}

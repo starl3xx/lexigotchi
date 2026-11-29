@@ -69,7 +69,7 @@ export function WordSearch({
         autoCapitalize="characters"
         spellCheck={false}
         maxLength={5}
-        className="mt-4 w-full rounded-xl border-[3px] border-ink bg-card px-4 py-3 text-lg font-medium tracking-wide outline-none placeholder:font-normal placeholder:tracking-normal placeholder:text-ink/40 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy"
+        className="mt-4 w-full rounded-xl border-2 border-ink bg-card px-4 py-3 text-lg font-medium tracking-wide text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-ink/40"
       />
       <p className="mt-3 text-sm text-ink/70" aria-live="polite">
         {searchLine(q, hits)}

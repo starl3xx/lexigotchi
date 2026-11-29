@@ -18,12 +18,13 @@ import type { Busy } from "@/lib/onchain/actionGate";
 // a faded candy button read as an error state ("Post on X" before any letters were picked).
 // ---------------------------------------------------------------------------
 
-type Variant = "primary" | "gold" | "teal" | "ghost" | "danger";
+type Variant = "primary" | "gold" | "teal" | "ghost" | "ink" | "danger";
 const VAR: Record<Variant, string> = {
   primary: "bg-candy-deep text-paper",
   gold: "bg-gold text-ink",
   teal: "bg-teal text-ink",
   ghost: "bg-card text-ink",
+  ink: "bg-ink text-paper ink-latch",
   danger: "bg-card text-candy-ink",
 };
 
@@ -112,23 +113,35 @@ export function TweenNumber({ value, format, className = "" }: { value: number; 
 }
 
 // ---------------------------------------------------------------------------
-// Pills / badges
+// Pills / badges — read-only metadata tags (1.25 px tinted hairline, never 2 px black ink)
+// Interactive multi-choice pills use <FilterChip /> in controls.tsx instead.
 // ---------------------------------------------------------------------------
 
-export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
+export type PillTone = "neutral" | "teal" | "gold" | "candy" | "rare" | "mythic";
+const PILL_TONE: Record<PillTone, string> = {
+  neutral: "border-ink/25 bg-ink/[0.08] text-ink",
+  teal: "border-teal-ink/40 bg-teal/20 text-teal-ink",
+  gold: "border-gold-ink/40 bg-gold/30 text-gold-ink",
+  candy: "border-candy-ink/35 bg-candy/15 text-candy-ink",
+  rare: "border-[#2c5680]/40 bg-[#3b6ea5]/20 text-[#2c5680]",
+  mythic: "border-[#5d3a7e]/40 bg-[#7b4ea3]/20 text-[#5d3a7e]",
+};
+
+export function Pill({ children, tone, className = "" }: { children: ReactNode; tone?: PillTone; className?: string }) {
+  const toneCls = tone ? PILL_TONE[tone] : "border-ink/25";
   return (
-    <span className={`inline-flex max-w-full items-center gap-1 rounded-full border-2 border-ink px-2 py-0.5 text-xs font-medium ${className}`}>
+    <span className={`inline-flex max-w-full items-center gap-1 rounded-full border-[1.25px] px-2 py-0.5 text-xs font-medium ${toneCls} ${className}`}>
       {children}
     </span>
   );
 }
 
 export const TIER_STYLE: Record<Tier, { bg: string; label: string }> = {
-  Common: { bg: "bg-ink/10 text-ink", label: "Common" },
-  Uncommon: { bg: "bg-teal/25 text-teal-ink", label: "Uncommon" },
-  Rare: { bg: "bg-[#3b6ea5]/25 text-[#2c5680]", label: "Rare" },
-  Legendary: { bg: "bg-gold/30 text-gold-ink", label: "Legendary" },
-  Mythic: { bg: "bg-[#7b4ea3]/25 text-[#5d3a7e]", label: "Mythic" },
+  Common: { bg: "border-ink/25 bg-ink/[0.08] text-ink", label: "Common" },
+  Uncommon: { bg: "border-teal-ink/40 bg-teal/20 text-teal-ink", label: "Uncommon" },
+  Rare: { bg: "border-[#2c5680]/40 bg-[#3b6ea5]/20 text-[#2c5680]", label: "Rare" },
+  Legendary: { bg: "border-gold-ink/40 bg-gold/30 text-gold-ink", label: "Legendary" },
+  Mythic: { bg: "border-[#5d3a7e]/40 bg-[#7b4ea3]/20 text-[#5d3a7e]", label: "Mythic" },
 };
 
 /** A word's rarity in a list: the tier's mark (./TierMark: a bead, then three to six corners) and its name. */
@@ -143,9 +156,9 @@ export function TierBadge({ tier }: { tier: Tier }) {
 
 const HUNGER_STYLE: Record<Hunger, { bg: string; Icon: typeof Smiley; label: string }> = {
   // The player's words for the code's three states (decisions.md #63): awake, sleepy, asleep.
-  fed: { bg: "bg-teal/20 text-teal-ink", Icon: Smiley, label: "awake" },
-  peckish: { bg: "bg-gold/25 text-gold-ink", Icon: SmileyMeh, label: "sleepy" },
-  hungry: { bg: "bg-candy/20 text-candy-ink", Icon: SmileyXEyes, label: "asleep" },
+  fed: { bg: "border-teal-ink/40 bg-teal/20 text-teal-ink", Icon: Smiley, label: "awake" },
+  peckish: { bg: "border-gold-ink/40 bg-gold/25 text-gold-ink", Icon: SmileyMeh, label: "sleepy" },
+  hungry: { bg: "border-candy-ink/35 bg-candy/15 text-candy-ink", Icon: SmileyXEyes, label: "asleep" },
 };
 export function HungerBadge({ state }: { state: Hunger }) {
   const s = HUNGER_STYLE[state];
@@ -469,9 +482,9 @@ export function Sheet({
 // ---------------------------------------------------------------------------
 
 const TOAST_TONE = {
-  good: { cls: "bg-teal text-ink", Icon: CheckCircle },
-  bad: { cls: "bg-candy-deep text-paper", Icon: WarningCircle },
-  info: { cls: "bg-ink text-paper", Icon: Info },
+  good: { cls: "bg-teal text-ink shadow-[3px_3px_0_#1b1714]", Icon: CheckCircle },
+  bad: { cls: "bg-candy-deep text-paper shadow-[3px_3px_0_#1b1714]", Icon: WarningCircle },
+  info: { cls: "bg-ink text-paper shadow-[3px_3px_0_rgba(27,23,20,0.28)]", Icon: Info },
 };
 
 /** Long enough to read: a short "Cancelled" goes quickly, "ABATE is staked. It’s in the daily
@@ -653,7 +666,7 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       title="Dismiss"
-      className={`toast pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border-[3px] border-ink px-3 py-2 text-left text-sm font-medium shadow-[3px_3px_0_#1b1714] ${tone.cls}`}
+      className={`toast pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border-[3px] border-ink px-3 py-2 text-left text-sm font-medium ${tone.cls}`}
     >
       <tone.Icon weight="fill" size={18} className="shrink-0" aria-hidden />
       <span>{toast.text}</span>

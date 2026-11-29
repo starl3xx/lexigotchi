@@ -19,7 +19,7 @@ import type { Gild } from "./TileCharacter";
 import { WordTiles, careState } from "./LetterTile";
 import { Button, HungerBadge, Pill } from "./primitives";
 import { ReminderToggle } from "./ReminderToggle";
-import { Backpack, CaretLeft, CaretRight, Alarm, Palette, Sparkle, Storefront, TextAa, Ticket } from "./ui/icons";
+import { Backpack, CaretLeft, CaretRight, Palette } from "./ui/icons";
 import { fmtWord, hunger, useGame } from "./state";
 import { payoutWhen } from "./earnings";
 import { EarningsLine } from "./EarningsLine";
@@ -70,9 +70,9 @@ function UpNextCard({ word: o, mood: m, onShow }: { word: OwnedWord; mood: Stage
       <span className="flex w-full min-w-0 items-center gap-1.5">
         <span className="truncate font-display text-sm font-extrabold">{o.word}</span>
         {m === "forSale" ? (
-          <Pill className="bg-gold/25 text-gold-ink">for sale</Pill>
+          <Pill tone="gold">for sale</Pill>
         ) : m === "unstaked" ? (
-          <Pill className="bg-ink/10">not staked</Pill>
+          <Pill tone="neutral">not staked</Pill>
         ) : (
           <HungerBadge state={held ? (act.states![0] === "hungry" ? "hungry" : "peckish") : hunger(o)} />
         )}
@@ -223,7 +223,7 @@ export function TodayStage() {
                   className={PRIMARY}
                   onClick={() => wake([w], { focus: W, reduced })}
                 >
-                  <Alarm weight="fill" /> Wake {W}
+                  Wake {W}
                 </Button>
                 {toFeed.length > 1 && (
                   <Button
@@ -238,7 +238,7 @@ export function TodayStage() {
             )}
             {mood === "unstaked" && (
               <Button variant="teal" className={PRIMARY} onClick={() => g.toggleStake(W)}>
-                <Ticket weight="fill" /> Stake {W}
+                Stake {W}
               </Button>
             )}
             {mood === "full" && (
@@ -248,14 +248,14 @@ export function TodayStage() {
             )}
             {mood === "forSale" && (
               <Button variant="ghost" className={PRIMARY} onClick={() => g.nav("swap")}>
-                <Storefront weight="fill" /> See it in the Market
+                See it in the Market
               </Button>
             )}
             {/* The star is full (or waiting to be staked) but others want food: Feed all stays one tap
                 away, whichever word the pager has put on stage. */}
             {mood !== "hungry" && mood !== "peckish" && toFeed.length > 0 && (
               <Button variant="ghost" className={SECOND} onClick={() => wake(toFeed, { all: true, reduced })}>
-                <Alarm weight="fill" /> {feedAllLabel(toFeed)}
+                {feedAllLabel(toFeed)}
               </Button>
             )}
             <Button
@@ -356,17 +356,17 @@ function EmptyStage() {
         )}
         {shape === "elsewhere" && (
           <Button variant="ghost" full onClick={() => g.nav("bag")}>
-            <Backpack weight="bold" /> See them in your Bag
+            See them in your Bag
           </Button>
         )}
         {shape === "spell" && (
           <Button variant="teal" full onClick={() => g.nav("claim")}>
-            <TextAa weight="bold" /> Spell your first word
+            Spell your first word
           </Button>
         )}
         {(shape === "more" || shape === "start") && (
           <Button variant="primary" full onClick={() => g.nav("mint")}>
-            <Sparkle weight="fill" /> {shape === "start" ? "Get letters" : "Mint more letters"}
+            {shape === "start" ? "Get letters" : "Mint more letters"}
           </Button>
         )}
         </div>

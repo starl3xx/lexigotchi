@@ -100,13 +100,13 @@ export function BagWordCard({
         <PrestigeStars level={word.prestigeLevel} />
         {/* a listed word's price is the one thing the marks can't say */}
         {price !== undefined && (
-          <Pill className="bg-gold/25 text-gold-ink">
+          <Pill tone="gold">
             <Storefront weight="fill" size={11} /> {fmtWord(price)}
           </Pill>
         )}
         <StatusMarks marks={marks} compact />
         {answerReady && (
-          <Pill className="bg-candy/15 text-candy-ink">
+          <Pill tone="candy">
             <Ticket weight="fill" size={11} /> today’s word?
           </Pill>
         )}

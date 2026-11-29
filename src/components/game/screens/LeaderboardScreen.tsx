@@ -5,7 +5,8 @@
  * "You" marks the connected wallet and every wallet Farcaster links to you.
  */
 import { useState } from "react";
-import { Card, EmptyState, Pill } from "../primitives";
+import { Card, EmptyState } from "../primitives";
+import { FilterChip } from "../controls";
 import { Ranking } from "../ui/icons";
 import { fmtWord, useGame } from "../state";
 import { PlayerChip } from "../PlayerChip";
@@ -44,9 +45,9 @@ export function LeaderboardScreen() {
       <h1 className="font-display text-2xl font-extrabold md:hidden">Leaderboard</h1>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Leaderboard category">
         {BOARDS.map((b) => (
-          <button key={b.key} type="button" aria-pressed={board === b.key} onClick={() => setBoard(b.key)} className="group round-btn rounded-full">
-            <Pill className={board === b.key ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>{b.label}</Pill>
-          </button>
+          <FilterChip key={b.key} active={board === b.key} onClick={() => setBoard(b.key)}>
+            {b.label}
+          </FilterChip>
         ))}
       </div>
       <p className="text-xs text-ink/70">{meta.blurb} Updated every minute.</p>

@@ -13,7 +13,7 @@
  *   that is no longer offered filters nothing.
  */
 import type { ShownSet } from "./sets";
-import { Pill } from "./primitives";
+import { FilterChip } from "./controls";
 import { X } from "./ui/icons";
 
 export function SetChips({
@@ -38,20 +38,18 @@ export function SetChips({
         const on = chosen === s.id;
         const n = counts.get(s.id) ?? 0;
         return (
-          <button
+          <FilterChip
             key={s.id}
+            active={on}
             onClick={() => onChoose(on ? null : s.id)}
             disabled={!on && n === 0}
-            aria-pressed={on}
             title={on ? "Show every word" : undefined}
-            className="group round-btn max-w-full rounded-full disabled:opacity-40"
+            className="max-w-full"
           >
-            <Pill className={on ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
-              <span className="min-w-0 truncate">{s.name}</span>
-              <span className={on ? "text-paper/70" : "text-ink/70"}>·{n.toLocaleString("en-US")}</span>
-              {on && <X weight="bold" size={11} aria-hidden />}
-            </Pill>
-          </button>
+            <span className="min-w-0 truncate">{s.name}</span>
+            <span className={on ? "text-paper/70" : "text-ink/70"}>·{n.toLocaleString("en-US")}</span>
+            {on && <X weight="bold" size={11} aria-hidden />}
+          </FilterChip>
         );
       })}
     </div>
