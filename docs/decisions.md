@@ -5141,10 +5141,11 @@ setter. All small, riding existing suite patterns.
       tab's collab preview (both with the route's answer put in by the browser, since there was
       no database: the list itself came from the branch's own `giftableFaces`). The checks in
       the running game (every face in two engines, the card's light on each face, the cost at
-      rest in WebKit, a face change, an encoded video) were a separate pass, and the pull
-      request records them. Not seen: a real phone, a real wallet on the test network, the
-      chain game's count against a real wallet's claims, a Shop purchase of a face, and a gift
-      arriving in a mailbox.
+      rest in WebKit, a face change, an encoded video) are not part of this entry: the pull
+      request says what they found. Not seen: a real phone, a real wallet on the test network,
+      the chain game's count against a real wallet's claims, a Shop purchase of a face, a gift
+      arriving in a mailbox, and a token's live card (`/w/{tokenId}`: it draws the same front
+      on Stock (light), and it needs a chain read a local server can't make).
 
 ## Pricing & launch economics (decided June 2026)
 

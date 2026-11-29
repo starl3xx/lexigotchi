@@ -277,7 +277,9 @@ chain_id = 84532;`. Owner, only if he chooses it.
     line, and "A card face: Holidays 2026", typed to confirm. **After the registry PR's deploy,
     never before:** a mailbox note is kept by build (the network and the Words contract), so a
     note sent while the registry still names the old Words goes quiet the moment it names the
-    new one, and the face would be left with no note to open it from. It goes once to every profile
+    new one, and the face would be left with no note to open it from. If the owner chooses to
+    reset the gifts (`delete from gift_faces`, section 4), that deletion comes FIRST: run after
+    the send, it takes Holidays 2026 back from everyone. It goes once to every profile
     active in the last 30 days. Never send one to test: it reaches every active player at once.
     Until it is sent, nothing a player reads names the face. Owner.
 11. **The player docs for what is newly listed or sent.** `docs-site/showcase-and-swap.mdx`
