@@ -12,8 +12,8 @@
  * Outer space in the shop as it is (5 only), and only add Sea floor and Synthwave for $5 USDC but
  * don't cap them at 5 each; they should be unlimited. Then on Tuesday we'll redeploy with all 6 in
  * the shop ($5, unlimited)." So **the Sea Floor left this list on 2026-11-29, in the pull request
- * that added Synthwave to the game, and Synthwave was never on it**: he lists those two as soon as
- * that pull request is deployed. The other three stay here until his redeploy lists them.
+ * that added Synthwave to the game, and Synthwave was never on it**: he listed those two that day,
+ * once that pull request was deployed. The other three stay here until his redeploy lists them.
  *
  * The game itself is safe by its rules (the face picker shows such a face only to a profile that
  * HAS it: lib/scenes `needsRecord`, tests/scenes.test.tsx). This test holds the places that are

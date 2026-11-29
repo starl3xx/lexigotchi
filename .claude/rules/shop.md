@@ -28,7 +28,7 @@ the root.** Keep the file under 38,000 characters: Claude Code reads only the st
 one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
 another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
 
-  **The Shop** (decisions.md #22; on Base Sepolia the Outer Space scene since 2026-11-27, and the Sea Floor and Synthwave once they are listed after the deploy of decisions.md #86: see "The Shop's scenes" in `faces.md`): cosmetics for USDC on
+  **The Shop** (decisions.md #22; on Base Sepolia the Outer Space scene since 2026-11-27, and the Sea Floor and Synthwave since 2026-11-29 (items 3 and 4; decisions.md #86): see "The Shop's scenes" in `faces.md`): cosmetics for USDC on
   Base, `contracts/src/Shop.sol` (registry EMPTY at deploy; a sale sends 80% straight to the revenue
   wallet and swaps the rest to $WORD through `adapters/UniV4UsdcWordAdapter` into ROYALTY, in the same
   transaction; a failed swap waits in the Shop for `sweep`, which the keeper's `fees` job runs; the
