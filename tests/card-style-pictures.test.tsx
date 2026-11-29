@@ -115,6 +115,7 @@ describe("the shadow under the video's card", () => {
 describe("the look number", () => {
   it("was raised with these pictures, so no kept copy of an old one is shown", () => {
     // 20: the nine card faces, the ribbon in one piece, and the shadow that stops at a crest (tests/card-ribbon.test.tsx, tests/face-pins.test.ts)
-    expect(CARD_LOOK).toBe(20);
+    // 21: the Marquee's frame in a truer red (decisions.md #82; tests/face-pins.test.ts holds the new drawing)
+    expect(CARD_LOOK).toBe(21);
   });
 });

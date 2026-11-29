@@ -5199,6 +5199,49 @@ setter. All small, riding existing suite patterns.
       and on the two crest faces the server's letters stand 1 px (Spring) and 2 px (Outer
       Space) of 1200 left of the game's.
 
+82. **The Marquee's frame is a truer red.** (starl3xx, 2026-11-29, of the live face: "I wish that
+    the border of the top part of the marquee was more of a true red. I understand that we need to
+    have a little bit of desaturation for the palette that we're going for but it doesn't look red
+    enough to me".) Shown three reds beside the live one on a review page, he chose the first:
+    "N2-A is much better, yeah". It is the first change to one of the nine locked faces (#81).
+    - **What changed.** Three colour uses in `lib/cardArt/faces/marquee.ts`, and nothing else in
+      the drawing. The frame round the sign and the small half-disc at the heart of the crest go
+      from the house red, `#a9564f`, to a red of the frame's own, `#bc362f` (`frameRed`). The
+      frame's two lit strokes (along its left side and top, and down its right side) go from the
+      house's lit tint, `#c98278`, to `#d8756b` (`frameLite`). Their widths and opacities, the
+      shade and the ruled lines over the frame, the rope, the bulbs, and every shape's place are
+      as they were. The lit tint had no other use in that file, so its constant is gone from it.
+    - **What did not.** The tint on a brick here and there keeps the house red (the wall was not
+      asked about). So do the Stage's curtains and the Holidays 2026 room, which have the same
+      house red in their own files: he asked about the Marquee's frame only. The gold, the letter
+      board, the ledge, the windows, and the glow on the wall are as they were. The Marquee is
+      still a dark face, opens at 10 words spelled, and keeps its id.
+    - **The fingerprint.** `sha256(cardArt("marquee", "Rare"))` is
+      `59d6538cafd66dd85b79916bc3bf1b4d37c1bf69b634a47f26973e1470f7462f`, the picture he chose,
+      character for character; it was `347e1018d241a2b347461bfdc3cf11501057fc112337903364eb7bcd48e2e84a`.
+      Its length is 51,259, as before: each new colour is as long as the one it replaced.
+      `tests/face-pins.test.ts` holds the new pin, changed in the same commit as the drawing.
+    - **`CARD_LOOK` is 21.** The front's picture changes for a word on the Marquee and for no
+      other word, and every card picture gets a new address all the same. `COLLECTION_ART_LOOK`
+      stays 2: the Words banner's three cards stand on Stock (light), and `npm run brand:art`
+      left all four of that look's files byte for byte as they were. That look's recorded source
+      in `tests/collection-art.test.tsx` names the card look, so its line is corrected, as the
+      test's own message says to do when no file changed. `EARNINGS_CARD_LOOK`, `LETTER_LOOK`,
+      `SITE_CARD_LOOK`, and `DOCS_CARD_LOOK` stay.
+    - **No other picture shows the Marquee.** `npm run docs:art` left the docs' pictures as they
+      were (none draws a card face). No docs screenshot pictures it: the practice player has 4
+      words spelled and the Marquee opens at 10, and the shots show Stock (light) and the
+      Bookshelf. The landing page's and the collab page's cards stand on the Stage. A word's NFT
+      wears Stock (light). The player docs say only that the Marquee "puts it up in lights, on a
+      theater's sign at night", which is as true as it was.
+    - **Seen and not seen.** Seen: the new fingerprint from the code, and one picture of a front
+      on the Marquee drawn through the server's renderer by a script (1200 by 675, no server):
+      the frame and the crest's half-disc are red, the glow on the wall is soft, and nothing
+      looks out of place. No picture of the old red was drawn to lay beside it. Not seen: the
+      game in a browser (Chromium or WebKit), the picker's tile, an asleep word on the Marquee,
+      a share video, a saved or 3:2 picture, and a real phone. All of them draw this one
+      picture, which is why the fingerprint is the proof.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
