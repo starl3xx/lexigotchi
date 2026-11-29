@@ -5,10 +5,11 @@
  * and rendered two ways the owner can act on immediately:
  *   - a `cast send` command (Foundry — the same toolchain the deploy uses), and
  *   - a Gnosis Safe Transaction Builder JSON batch (the right path for a multisig owner).
- * When the suite is deployed and a wallet layer is added, the same `TxIntent` drives in-browser
- * execution. No ABI encoding is done here — `cast` and Safe both take the human signature + values.
+ * The same `TxIntent` drives "Execute in wallet" (lib/admin/encode.ts makes the calldata, so this
+ * file stays free of viem). No ABI encoding is done here — `cast` and Safe take the human signature.
  */
 import type { ContractKey } from "./deployments";
+import type { ContractDef, ContractFn } from "./contracts";
 import { isAddress, isBytes32 } from "./format";
 import { NETWORK } from "@/lib/onchain/network";
 
@@ -152,4 +153,28 @@ export function safeBatchJson(
     transactions: intents.map(safeTransaction),
   };
   return JSON.stringify(batch, null, 2);
+}
+
+/** A registry function and its form's values as an intent (a tuple's fields are keyed "arg.field"). */
+export function buildIntent(
+  contract: ContractDef,
+  fn: ContractFn,
+  address: string | null | undefined,
+  values: Record<string, string>,
+): TxIntent {
+  const args: TxArgValue[] = fn.args.map((a) => {
+    if (a.type.startsWith("(") && a.components) {
+      const vals = a.components.map((c) => (values[`${a.name}.${c.name}`] ?? "").trim());
+      return { name: a.name, type: a.type, value: `(${vals.join(",")})`, components: a.components };
+    }
+    return { name: a.name, type: a.type, value: (values[a.name] ?? "").trim() };
+  });
+  return {
+    contractKey: contract.key,
+    contractName: contract.name,
+    address: address ?? null,
+    signature: fn.signature,
+    fn: fn.fn,
+    args,
+  };
 }
