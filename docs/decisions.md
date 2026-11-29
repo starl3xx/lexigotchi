@@ -4489,7 +4489,8 @@ setter. All small, riding existing suite patterns.
         letters (`tileShapes` `TWINKLE_LETTERS`): one more than the five grails, so W's picture
         has a twinkle beside the trait "Grail: No". Two readings of mine, not his words, and his
         to change: that rule for the twinkle, and that the letter's paper carries the crosshatch
-        too, since it is the same paper as the banner's.
+        too, since it is the same paper as the banner's. Put to him as two open points, and
+        confirmed (starl3xx, 2026-11-28: "both are good").
       - **Sizes.** A banner is 2800×1050 (8:3, what a computer shows). A phone shows the middle
         16:9, so what matters stands inside it: all seven letters with room for the glory, and on
         the Words banner the middle card whole.
@@ -4517,7 +4518,10 @@ setter. All small, riding existing suite patterns.
       - **The back is the server's picture of the back** (`/s/<word>/back`), as on the collab pitch
         page: the game's own back tells a player's story from the player's wallet, and a
         marketplace's frame has no player. So the back says what the back picture says about the
-        word, and nothing about hunger, earnings, or staking, as the still pictures never do.
+        word (#48, part 5): its number, case, and ascension, "Held since", what it earns a day
+        staked, about what it costs to make, its points, who found it, and whether the jackpot
+        drew it. Never hunger, what its holder has earned, or whether it is staked. The picture
+        is kept five minutes, so a word that changes hands shows its new holder's date soon after.
       - **Stock (light), on the live card and on the still.** A face is its holder's choice and
         belongs to their profile, never to the word (#41), and a choice changes with no event a
         marketplace sees; so a marketplace shows the face every word starts on and every account
@@ -4525,6 +4529,7 @@ setter. All small, riding existing suite patterns.
         address with no `scene` means the Stage, for the sake of old share links. Its address now
         names `scene=stock`, and the word's link (`external_url`) does too. My reading of his
         pointer to the stock faces, and his to change: he saw the Stage version in part 2's page.
+        Put to him once it was live, and confirmed (starl3xx, 2026-11-28: "good choice").
       - **The chain decides, read once.** The metadata's own reader (`lib/onchain/wordFacts`) is
         the page's reader, so the JSON and the card cannot disagree. The page is read on every
         request and kept nowhere; a failed read shows no card and says to try again; a word
@@ -4536,13 +4541,26 @@ setter. All small, riding existing suite patterns.
         Firefox, by checks made INSIDE the frame (a click turns the card; the back's picture
         loads; the fonts load; nothing throws). A page there has no origin, no storage, and no
         cookies. One thing failed: a font may not be loaded from another origin without leave,
-        so Chromium and Firefox drew the card in fallback type. The fonts now answer
-        `Origin: null` with leave for `null` alone (next.config.mjs): an ordinary site still
-        cannot use the files from its own pages. Opening them to every origin was not needed and
-        was not done.
+        so under `next start` Chromium and Firefox drew the card in fallback type. The fonts now
+        answer `Origin: null` with leave for `null` (next.config.mjs).
+      - **Corrected the same night, from production:** I wrote here, and told him, that this rule
+        left the fonts closed to ordinary sites. That is true of `next start` and false of
+        production. Vercel sends every static file with `Access-Control-Allow-Origin: *` (the
+        icons, the pictures, the sounds, the script files, and the fonts: its own default, and so
+        before this change), so the fonts were already usable from any site, and the rule only
+        changes what a sandboxed frame is told. It is still the rule that makes the card right on
+        a host with no such default. Found, and not changed: closing the font files to other
+        sites would be a rule of its own, and is his to ask for.
+      - **On production (Base Sepolia), after the merge:** the kept check
+        (`scripts/live-card-check.mts`) passed all 24 frames (a word and a letter, four frame
+        shapes, three engines, strictly sandboxed). A word's page answered in 1.4 seconds cold and
+        about 0.3 warm; a letter's in 0.25. The back's picture took 6.3 seconds to draw cold and
+        is asked for a moment after the front settles, so a card turned in its first seconds
+        shows a blank back until the picture arrives.
       - **Not checked, because it cannot be from here:** OpenSea's own frame, and whether Base
         Sepolia's explorer or a wallet shows the page at all. Looked at after the deploy
-        (`docs/next-redeploy.md`).
+        (`docs/next-redeploy.md`). Told to him as an open point, and accepted (the same day:
+        "okay").
 
 74. **The share picture audit's six choices.** (starl3xx, 2026-11-28, of the audit page's
     section 4: "1A 2A 3B 4A 5A 6A". Built in parts; #71 is the audit's two fixes.)

@@ -37,13 +37,21 @@ const nextConfig = {
     "/s/[text]/back": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
     "/e/[token]/card": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
   },
-  // **The fonts answer a sandboxed frame, and only that.** A marketplace shows an NFT's live card
+  // **The fonts answer a sandboxed frame.** A marketplace shows an NFT's live card
   // (`animation_url`: /w/{id}, /l/{id}; decisions.md #73, part 3) in a sandboxed iframe, where the
   // page has no origin of its own: its requests say `Origin: null`. A font is the one thing a page
-  // may not load from another origin without leave, so Chromium and Firefox drew the card in
-  // fallback type (measured in all three engines; scripts, styles, and pictures need no leave).
-  // The leave is given to `Origin: null` alone: an ordinary site still cannot use these files from
-  // its own pages. `Vary` is on every answer, so a cache never hands one request the other's.
+  // may not load from another origin without leave, so under `next start` Chromium and Firefox
+  // drew the card in fallback type (measured in all three engines; scripts, styles, and pictures
+  // need no leave). This rule gives that leave to `Origin: null`, and to nothing else.
+  //
+  // **It is what makes the card right wherever this app is served, and it closes nothing.** On
+  // Vercel every static file already goes out with `Access-Control-Allow-Origin: *` (measured on
+  // production, 2026-11-29: the icons, the pictures, the sounds, the script files, and these
+  // fonts, to any origin; it is the host's own default and was so before this rule). So there the
+  // fonts were, and are, usable from any site, and this rule only changes what a sandboxed frame
+  // is told (`null` in place of `*`). Closing them to other sites would take a rule that sets the
+  // header to the site's own origin, and is the owner's choice. `Vary` is on every answer, so a
+  // cache never hands one request the other's.
   async headers() {
     return [
       { source: "/fonts/:path*", headers: [{ key: "Vary", value: "Origin" }] },
