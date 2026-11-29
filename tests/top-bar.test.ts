@@ -59,7 +59,8 @@ describe("the purse", () => {
 
   it("says the owner's \"85.4M $WORD (~$15 USD)\" from lg, and no dollar figure for test $WORD", () => {
     expect(purse).toContain('const wide = ready && showsUsd(state) ? `$WORD (~${fmtUsdShort(usdOf(state.balance))} USD)` : unit;');
-    expect(purse).toContain('const unit = ready && !showsUsd(state) ? "test $WORD" : "$WORD";');
+    // the test network's mark holds before the balance is known (Bugbot on #369: on a phone the chip is gone)
+    expect(purse).toContain('const unit = showsUsd(state) ? "$WORD" : "test $WORD";');
     expect(purse).toMatch(/className="hidden whitespace-nowrap text-xs text-ink\/70 lg:inline">\{wide\}/);
     expect(purse).toMatch(/lg:hidden">\{unit\}/);
   });

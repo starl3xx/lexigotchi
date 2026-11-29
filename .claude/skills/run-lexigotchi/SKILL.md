@@ -85,7 +85,7 @@ Verified output:
 
 ```
 # no wallet
-HEADER     : "–\n$WORD"        ← "–" (en dash), never 0. See Gotchas.
+HEADER     : "–\ntest $WORD"   ← "–" (en dash), never 0. See Gotchas. "test $WORD" from the first frame on Base Sepolia.
 "Connect to play"
 --- CONSOLE ERRORS: 0 ---
 

@@ -491,7 +491,9 @@ function PurseButton() {
   // Test $WORD has no value, so the testnet game shows no dollar figure for it. The dollar figure is
   // in the bar from lg, the owner's "85.4M $WORD (~$15 USD)": a phone's row has no room for it, and
   // at md it wrapped the longest page title ("Let’s Have A Word!") onto two lines.
-  const unit = ready && !showsUsd(state) ? "test $WORD" : "$WORD";
+  // The test network's mark holds from the first frame, before the balance is known: on a phone the
+  // Testnet chip is gone, and this line is what says it (Bugbot on #369).
+  const unit = showsUsd(state) ? "$WORD" : "test $WORD";
   const wide = ready && showsUsd(state) ? `$WORD (~${fmtUsdShort(usdOf(state.balance))} USD)` : unit;
   return (
     <button
