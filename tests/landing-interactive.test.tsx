@@ -6,6 +6,8 @@
  *   switches card faces and finishes, and flips front <-> back.
  * - WakeDemo wakes the sleeping letter on tap and toggles aria-pressed.
  * - OnchainSpecs renders the ERC-1155 / ERC-721 / fairness breakdown with derived dictionary count.
+ * - The whole page: a row that scrolls in its own box sits in grid boxes that may shrink, so the
+ *   hero fits a phone.
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
@@ -13,6 +15,7 @@ import { LandingHeroCard, type HeroPreset } from "@/components/landing/LandingHe
 import { LandingCardPlayground } from "@/components/landing/LandingCardPlayground";
 import { WakeDemo } from "@/components/landing/WakeDemo";
 import { OnchainSpecs } from "@/components/landing/OnchainSpecs";
+import { LandingPage } from "@/components/landing/LandingPage";
 import { WORDS } from "@/lib/howItWorks";
 
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
@@ -81,5 +84,27 @@ describe("interactive landing modules", () => {
     expect(screen.getByText("ERC-1155")).toBeTruthy();
     expect(screen.getByText(/ERC-721/)).toBeTruthy();
     expect(screen.getByText(new RegExp(WORDS))).toBeTruthy();
+  });
+
+  it("a row that scrolls in its own box sits in grid boxes that may shrink, so the hero fits a phone", () => {
+    // A grid item is never narrower than its contents unless it carries `min-w-0`, and a row that
+    // does not wrap is as wide as all its chips. Without the class the hero’s one column was
+    // 687 px wide on every phone: the card and the paragraph were cut at the right edge, and the
+    // switcher had nothing to scroll, so its last chips could not be reached. jsdom lays nothing
+    // out, so this holds the classes; the widths themselves were measured in Chromium and WebKit.
+    const { container } = render(<LandingPage />);
+    const switcher = screen.getByRole("group", { name: "Featured cards" });
+    // one swipeable row on a phone: a scroller of its own, no wider than its column
+    expect(switcher.classList.contains("overflow-x-auto")).toBe(true);
+    expect(switcher.classList.contains("max-w-full")).toBe(true);
+
+    const isGrid = (el: Element) => [...el.classList].some((c) => /(^|:)(inline-)?grid$/.test(c));
+    const scrollers = [...container.querySelectorAll(`[class~="overflow-x-auto"]`)];
+    expect(scrollers).toContain(switcher);
+    for (const row of scrollers) {
+      for (let el: Element = row; el.parentElement && el !== container; el = el.parentElement) {
+        if (isGrid(el.parentElement)) expect(el.classList.contains("min-w-0"), `<${el.tagName.toLowerCase()} class="${el.className}"> holds a row that scrolls`).toBe(true);
+      }
+    }
   });
 });

@@ -157,10 +157,17 @@ const QUOTES: readonly { quote: string; handle: string; role: string; href: stri
  * The hero card: starts on the rarest word's own card (`MYTHICS[0]` on The Stage), rendered once
  * with `watch` so its letters follow the pointer, and upgrades to a live turning card (`CardTurn`)
  * with its engraved server back and a switcher across five live faces and all five rarity tiers.
+ *
+ * `min-w-0` is load-bearing: this box is an item of the hero's grid, and a grid item is never
+ * narrower than its contents unless it says so. Under 640 px the switcher is one row that does
+ * not wrap (it scrolls in its own box), 687 px of chips, so without `min-w-0` the hero's one
+ * column was 687 px wide on every phone: the card, the paragraph under the headline, and the row
+ * itself ran off the right edge, and the row had nothing to scroll.
+ * `tests/landing-interactive.test.tsx` holds it.
  */
 function Stage() {
   return (
-    <div className="order-first lg:order-none">
+    <div className="order-first min-w-0 lg:order-none">
       <LandingHeroCard
         presets={HERO_PRESETS}
         initialFront={<SceneFrame scene="stage" word={RAREST_WORD} upper={HERO_UPPER} tier="Mythic" watch />}
