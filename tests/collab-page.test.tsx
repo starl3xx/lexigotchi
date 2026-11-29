@@ -82,13 +82,28 @@ describe("the illustration stays an illustration", () => {
 
   it("stands both sides in the card's one corner, with no rounding of their own", () => {
     const { container } = render(<CollabPage pitch={MOCK} />);
-    const sides = [...container.querySelectorAll("figure .card-stand > div")];
-    expect(sides).toHaveLength(2);
-    for (const box of sides) {
-      expect(box.className).toBe("card-corner overflow-hidden border-[3px] border-ink");
-      // nothing inside rounds itself: no Tailwind rounded-* class on the picture or its wrapper
-      expect(box.innerHTML).not.toMatch(/class="[^"]*\brounded-/);
+    const heroCard = container.querySelector("figure .card-stand")!;
+    expect(heroCard).toBeTruthy();
+    expect(heroCard.className).toContain("sc-framed");
+    // Flip the hero card so both faces mount, and check neither introduces a rounded-* class inside.
+    const figure = container.querySelector("figure")!;
+    fireEvent.click(within(figure).getByRole("button", { name: "Back" }));
+    expect(heroCard.className).toContain("is-back");
+    expect(heroCard.className).toContain("is-flipping");
+    const faces = [...heroCard.querySelectorAll(".sc-face")];
+    expect(faces).toHaveLength(2);
+    for (const face of faces) {
+      expect(face.innerHTML).not.toMatch(/class="[^"]*\brounded-/);
     }
+    // Flipping back to the front via the toggle keeps the back mounted during the turn (no blank face).
+    fireEvent.click(within(figure).getByRole("button", { name: "Front" }));
+    expect(heroCard.className).not.toContain("is-back");
+    expect(heroCard.className).toContain("is-flipping");
+    expect(heroCard.querySelectorAll(".sc-face")).toHaveLength(2);
+    // The live word preview card also stands in .card-stand > .card-corner with no inner rounding.
+    const previewBox = container.querySelector("#words .card-stand > div")!;
+    expect(previewBox.className).toBe("card-corner overflow-hidden border-[3px] border-ink");
+    expect(previewBox.innerHTML).not.toMatch(/class="[^"]*\brounded-/);
   });
 
   it("the card's letters look at the pointer, as on Today, with nothing to press", () => {
@@ -118,16 +133,21 @@ describe("the illustration stays an illustration", () => {
     expect(ILLUSTRATION).toContain(`${MOCK.partner} is not a partner and has not endorsed this card`);
     const front = within(figure).getByRole("img", { name: /The front of a collab card/ });
     expect(front.getAttribute("aria-label")).toMatch(/^Illustration only, not a real set\./);
+    const preview = within(container.querySelector<HTMLElement>("#words")!).getByRole("img", { name: /Live preview of/ });
+    expect(preview.getAttribute("aria-label")).toMatch(/^Illustration only, not a real set\./);
+    // Flip the hero card so the back picture mounts, then verify every picture on the page.
+    fireEvent.click(within(figure).getByRole("button", { name: "Back" }));
     const pictures = [...container.querySelectorAll("img")].filter((i) => i.getAttribute("src")?.startsWith("/collab/"));
-    // the live front draws the stamp itself (the game's own card), under the front's one description
+    // Both live SceneFrame fronts draw the stamp under their own Illustration-only role="img".
     expect(pictures.filter((i) => front.contains(i)).map((i) => i.getAttribute("src"))).toEqual([MOCK.stamp]);
-    const alone = pictures.filter((i) => !front.contains(i));
+    expect(pictures.filter((i) => preview.contains(i)).map((i) => i.getAttribute("src"))).toEqual([MOCK.stamp]);
+    const alone = pictures.filter((i) => !front.contains(i) && !preview.contains(i));
     expect(alone.map((i) => i.getAttribute("src")).sort()).toEqual([MOCK.back, MOCK.stamp].sort());
     for (const i of alone) expect(i.getAttribute("alt"), i.getAttribute("src")!).toMatch(/^Illustration only/);
     // the mark is drawn in the card's own seal wherever it shows, and nothing is put on the mark itself
     const inks = collabCardLook({ a: MOCK.a, b: MOCK.b });
     const marks = pictures.filter((i) => i.getAttribute("src") === MOCK.stamp);
-    expect(marks).toHaveLength(2);
+    expect(marks).toHaveLength(3);
     for (const m of marks) expect((m.parentElement as HTMLElement).style.backgroundImage).toBe(`url("${collabSealUri(inks.ink, inks.accent)}")`);
   });
 
@@ -246,6 +266,23 @@ describe("the search of the dictionary", () => {
   it("is the page's own file, with no request in it: the dictionary ships with the page", () => {
     const src = readFileSync(join(ROOT, "src/components/landing/WordSearch.tsx"), "utf8");
     expect(src).not.toMatch(/fetch\(|\/api\//);
+  });
+
+  it("lets a partner tap any illustration word or searched word to preview it live on the card", () => {
+    const { container } = render(<CollabPage pitch={MOCK} />);
+    const wordsSection = container.querySelector<HTMLElement>("#words")!;
+    expect(within(wordsSection).getByRole("img", { name: new RegExp(`Live preview of ${MOCK.words[0]}`) })).toBeTruthy();
+
+    // Tapping another word from the illustration's five updates the live card preview.
+    const secondWord = MOCK.words[1];
+    fireEvent.click(within(wordsSection).getByRole("button", { name: new RegExp(secondWord, "i") }));
+    expect(within(wordsSection).getByRole("img", { name: new RegExp(`Live preview of ${secondWord}`) })).toBeTruthy();
+
+    // Searching the dictionary and picking a match previews that word on the card too.
+    const input = within(wordsSection).getByLabelText("Search the dictionary") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "CRAN" } });
+    fireEvent.click(within(wordsSection).getByRole("button", { name: "CRANE" }));
+    expect(within(wordsSection).getByRole("img", { name: /Live preview of CRANE/ })).toBeTruthy();
   });
 });
 
