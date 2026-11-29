@@ -40,7 +40,7 @@ function WonCard({ word }: { word: OwnedWord }) {
   const gild = Math.max(0, Math.min(5, Math.round(word.prestigeLevel))) as Gild;
   return (
     <FaceUp wide>
-      <SceneFrame scene={scene} word={word.word} upper={word.upper} state="celebrate" gild={gild} tier={word.tier} />
+      <SceneFrame scene={scene} word={word.word} upper={word.upper} state="celebrate" gild={gild} tier={word.tier} watch />
     </FaceUp>
   );
 }

@@ -160,7 +160,7 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
 export function OnWord({ scene, w }: { scene: SceneId; w: OwnedWord }) {
   const number = useCardNumber(w.word);
   const gild = Math.max(0, Math.min(5, Math.round(w.prestigeLevel))) as Gild; // 5 = Holographic
-  return <SceneFrame scene={scene} word={w.word} upper={w.upper} state={careState(w)} gild={gild} tier={w.tier} number={number} />;
+  return <SceneFrame scene={scene} word={w.word} upper={w.upper} state={careState(w)} gild={gild} tier={w.tier} number={number} watch />;
 }
 
 /** Put a face the player has on the word shown: the face picker's own save, from here. */

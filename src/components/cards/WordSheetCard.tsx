@@ -64,7 +64,7 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
           drag
           since={cases.cased.get(word.word)}
           onFlip={setBack}
-          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} />}
+          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} watch />}
         />
       ) : (
         <SceneCard
@@ -73,7 +73,7 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
           flipped={back}
           live={!making}
           onFlip={setBack}
-          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} />}
+          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} watch />}
         />
       )}
       {back && <CardMore word={word} />}

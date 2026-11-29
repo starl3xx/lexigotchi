@@ -39,6 +39,7 @@ export function SceneSheet({ word, fromWord = false }: { word: string; fromWord?
           // the player is switching faces and watching this card: a new face slides in
           change="slide"
           className="card-corner border-[3px] border-ink"
+          watch
         />
         <p className="text-center text-sm text-ink/70">
           <strong className="text-ink">{sceneMeta(scene).name}.</strong> {sceneMeta(scene).blurb}

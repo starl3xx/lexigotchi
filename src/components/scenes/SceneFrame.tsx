@@ -152,11 +152,14 @@ export function SceneFrame({
   /** Tapping the word (the Today stage opens its sheet). */
   onWord?: () => void;
   /**
-   * The letters look at the pointer though the word is not a button: a large card shown outside
-   * the game, where there is nothing to open (the landing page's hero, a word's share page, the
-   * collab pitch page, a token's live card). In the game the word is a button, and it looks by
-   * that (`onWord`). Only the eyes, and only while a mouse is over the letters: nothing here can be
-   * pressed. tests/watching-cards.test.ts holds every card outside the game to it.
+   * The letters look at the pointer though the word is not a button (decisions.md #79): every card
+   * a person looks at, outside the game (the landing page's hero, a word's share page, the collab
+   * pitch page, a token's live card) and in it (an opened word, the face picker, a celebration, a
+   * Shop item or a gift on a word, the jackpot winner). On the Today stage the word is a button,
+   * and it looks by that (`onWord`). Only the eyes, only while a mouse is over the letters, and
+   * only on a card big enough for a pupil to move a pixel (TileCharacter, GAZE_MIN_TILE_PX).
+   * A thumbnail (`small`) and a still card (`animated={false}`) don't. tests/watching-cards.test.ts
+   * holds every card in the app to it.
    */
   watch?: boolean;
   wordLabel?: string;

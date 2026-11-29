@@ -399,8 +399,9 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
       {/* Closing call */}
       <section className="border-t-[3px] border-ink bg-candy text-paper">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-8 px-5 py-20 text-center sm:px-8">
-          <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={64} className="sm:hidden" />
-          <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={96} className="hidden sm:flex" />
+          {/* `watch`: its letters look at a mouse over them, as the landing page's HEYOO does (decisions.md #79) */}
+          <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={64} className="sm:hidden" watch />
+          <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={96} className="hidden sm:flex" watch />
           <h2 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Got {spelled(COLLAB_WORDS)} words in mind?</h2>
           <ContactButton size="lg" tone="gold" />
         </div>

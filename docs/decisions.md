@@ -4851,6 +4851,33 @@ setter. All small, riding existing suite patterns.
       picture, not a live card; the landing page's loose letters (HEYOO, the large W, the step
       pictures) are not cards; and inside the game, an opened word's card, the celebration, a Shop
       item's view, and the jackpot winner's card do not follow the mouse (the Today stage does).
+      (Part 2 answers the last two.)
+
+    **Part 2, the same day: the cards in the game, and HEYOO.** (starl3xx: "HEYOO on the landing
+    page should do it", and of the cards in the game, "they should, if the card is big enough;
+    whatever you decide that threshold should be".)
+    - **The cards:** an opened word (in its case too), the face picker, a celebration (a word
+      bought on the Market stands on its card), a Shop item or a gift shown on a word, and the
+      jackpot winner's card pass `watch`. A claimed word celebrates as the word alone, no card,
+      and watches too (TileWord's new `watch`), as HEYOO does.
+    - **HEYOO:** the landing page's closing call, at both of its sizes, and the collab page's same
+      closing call.
+    - **Big enough is a letter at least 44 px wide** (`GAZE_MIN_TILE_PX`, in `useGaze`, so it is
+      one rule for every card and word that watches). A pupil travels 5.5 of the letter's 240
+      units at full look, so a 44 px letter moves it one whole pixel; a smaller one would move it
+      less than a pixel, which nobody sees. It is the letter's size, not the card's, because that
+      is what the eye is drawn at (a five-letter word's card passes from about 293 px wide).
+      Measured in the game at 768, 1024, and 1440 px wide: Today's letters 52 to 75 px, an opened
+      word's 77, the face picker's 77, the jackpot winner's 46 to 47, a bought word's 77, a claimed
+      word's 54. The Bag's thumbnails (34 to 50 px) stay still pictures, as they were (only the
+      card in focus moves), and never watch.
+    - **Checked in a browser** with a real mouse, motion on, in Chromium and WebKit: every one of
+      them follows and lets go; the landing card squeezed to 250 px (37 px letters) does not. A
+      Shop item and a gift were not seen (the practice game has no Shop); they draw the same card.
+    - **The rule now covers the whole app:** `tests/watching-cards.test.ts` reads every card front
+      in `src` (a thumbnail, a still card, and the empty stage excepted) and both HEYOOs.
+    - **Still not covered:** the earnings page's picture, the landing page's large W and its step
+      pictures, and the ascend sheet's word (a word alone, not a card).
 
 ## Pricing & launch economics (decided June 2026)
 

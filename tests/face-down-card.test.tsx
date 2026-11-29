@@ -83,7 +83,8 @@ describe("the Jackpot page's secret word", () => {
     const shown = page.slice(page.indexOf(") : won ? ("));
     // a win: the card the player holds (their scene, their cases, their gilding)
     expect(shown).toContain("{ownedAnswer && <WonCard word={ownedAnswer} />}");
-    expect(page).toMatch(/<SceneFrame scene=\{scene\} word=\{word\.word\} upper=\{word\.upper\} state="celebrate" gild=\{gild\} tier=\{word\.tier\} \/>/);
+    // `watch`: its letters look at a mouse over them (decisions.md #79, part 2)
+    expect(page).toMatch(/<SceneFrame scene=\{scene\} word=\{word\.word\} upper=\{word\.upper\} state="celebrate" gild=\{gild\} tier=\{word\.tier\} watch \/>/);
     // a loss: nobody's card, in lowercase, in the plain scene
     expect(shown).toMatch(/<SceneFrame scene=\{DEFAULT_SCENE\} word=\{state\.jackpotWord\} upper=\{Array\(5\)\.fill\(false\)\}/);
     // both stand on the page as cards, and arrive without changing size
