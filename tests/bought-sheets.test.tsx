@@ -58,7 +58,7 @@ describe("a word bought on the Market", () => {
     expect(screen.getByText("OCEAN is yours.")).toBeTruthy();
     expect(screen.getByText(/Bought for/).textContent).toContain("2.40M $WORD");
     // the word is drawn in a scene, celebrating
-    expect(document.querySelector('[role="dialog"] svg')).toBeTruthy();
+    expect(document.querySelector("dialog svg")).toBeTruthy();
     // no toast says it a second time
     expect(g.state.toasts).toHaveLength(0);
   });

@@ -64,7 +64,7 @@ export function todosOf(input: TodoInput): Todo[] | null {
   const asleep = toWake.filter((w) => hungerOf(w) === "hungry").map((w) => w.word);
   const sleepy = toWake.filter((w) => hungerOf(w) === "peckish").map((w) => w.word);
   if (toWake.length) out.push({ kind: "wake", key: "wake", n: toWake.length, words: [...asleep, ...sleepy], asleep, sleepy });
-  for (const w of [...input.unfinished].sort()) out.push({ kind: "ascend", key: `ascend:${w}`, n: 1, words: [w] });
+  for (const w of Array.from(input.unfinished).toSorted()) out.push({ kind: "ascend", key: `ascend:${w}`, n: 1, words: [w] });
   if (input.shares) out.push({ kind: "collect", key: "collect", n: input.shares, words: [] });
   return out;
 }

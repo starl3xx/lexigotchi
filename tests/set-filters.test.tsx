@@ -189,7 +189,7 @@ describe("Spell", () => {
   afterEach(cleanup);
   // a word's row: its name in the row's own heading
   const rows = (c: HTMLElement) => [...c.querySelectorAll(".cel-sm .flex-1 > .font-display")].map((e) => e.textContent);
-  const search = (text: string) => act(() => void fireEvent.change(screen.getByRole("textbox", { name: "Search the words you can spell" }), { target: { value: text } }));
+  const search = (text: string) => act(() => void fireEvent.change(screen.getByRole("searchbox", { name: "Search the words you can spell" }), { target: { value: text } }));
 
   it("offers released sets only, each with the words the letters spell in it", () => {
     play(ClaimScreen);
