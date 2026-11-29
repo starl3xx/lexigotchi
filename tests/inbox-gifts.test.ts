@@ -1,0 +1,192 @@
+/**
+ * Sending to every mailbox, and gifts (decisions.md #77, part 4; lib/inbox/gifts.ts, the console's
+ * `/api/admin/inbox`, `/api/inbox/gifts`). The owner, 2026-11-28: "I can send notifications to
+ * everyone ... send every active player a new free face for their cards". The SQL is proven on a
+ * real Postgres by scripts/gifts-db-check.ts.
+ */
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { BODY_MAX, TITLE_MAX, giftableFaces, mailingOf, mailingProblem, noteIdOf } from "@/lib/inbox/gifts";
+import { ALL, notesForReader, parseNotes } from "@/lib/inbox/notes";
+import { newCount, noteKey, openedKey, pruneSeen, seenNow, todosOf } from "@/components/game/inbox/inbox";
+import { sceneSale, shopSceneOffer } from "@/lib/shop/scenes";
+
+const listed = new Set(["space"]);
+
+describe("what can be sent", () => {
+  it("a face the Shop sells but doesn't list can be given; a listed one (Outer Space, a limited edition) can't", () => {
+    const faces = giftableFaces(listed);
+    expect(faces.map((f) => [f.id, f.giftable])).toEqual([
+      ["bookshelf", true],
+      ["space", false],
+    ]);
+    expect(faces[1].why).toMatch(/listed in the Shop/);
+    // and never a free face: everyone has those already
+    expect(faces.map((f) => f.id)).not.toContain("stock");
+  });
+
+  it("needs an id, a title, and words, within their lengths", () => {
+    const ok = { sendId: "send-0001", title: "A new face", body: "For you." };
+    expect(mailingProblem(ok, listed)).toBeNull();
+    expect(mailingProblem({ ...ok, sendId: "x" }, listed)).toMatch(/no id/);
+    expect(mailingProblem({ ...ok, title: "  " }, listed)).toMatch(/title/);
+    expect(mailingProblem({ ...ok, title: "x".repeat(TITLE_MAX + 1) }, listed)).toMatch(/at most/);
+    expect(mailingProblem({ ...ok, body: "" }, listed)).toMatch(/Say something/);
+    expect(mailingProblem({ ...ok, body: "x".repeat(BODY_MAX + 1) }, listed)).toMatch(/at most/);
+  });
+
+  it("refuses a face it can't give: a listed one, a free one, anything else", () => {
+    const ok = { sendId: "send-0001", title: "A new face", body: "For you." };
+    expect(mailingProblem({ ...ok, face: "bookshelf" }, listed)).toBeNull();
+    expect(mailingProblem({ ...ok, face: "space" }, listed)).toMatch(/listed in the Shop/);
+    expect(mailingProblem({ ...ok, face: "stock" }, listed)).toMatch(/isn't a card face the game can give/);
+    expect(mailingProblem({ ...ok, face: "<script>" }, listed)).toMatch(/isn't a card face/);
+  });
+
+  it("is sent once: the note's id is the send's", () => {
+    expect(noteIdOf("send-0001")).toBe("mail-send-0001");
+    expect(mailingOf({ sendId: "send-0001", title: " Hi ", body: " There ", face: "bookshelf" })).toEqual({ sendId: "send-0001", title: "Hi", body: "There", face: "bookshelf" });
+    expect(mailingOf({ sendId: "send-0001", title: "Hi", body: "There", face: "nope" }).face).toBeNull();
+  });
+});
+
+describe("in the mail", () => {
+  const at = new Date(Date.UTC(2026, 10, 28, 12));
+  it("a gift carries its face; the owner's note to everyone shows whatever the reader's choices", () => {
+    const shown = notesForReader(
+      [
+        { id: 1, audience: "0xa", kind: "gift", title: "A new face", body: "For you.", link: null, at, attach: { face: "bookshelf" } },
+        { id: 2, audience: ALL, kind: "news", title: "Hello", body: "To everyone.", link: null, at },
+      ],
+      () => false, // every reminder kind turned off: still shown, these aren't reminders
+    );
+    expect(shown.map((n) => [n.id, n.kind, n.face])).toEqual([
+      [2, "news", null],
+      [1, "gift", "bookshelf"],
+    ]);
+  });
+
+  it("a gift with no face the game can show is no gift", () => {
+    expect(parseNotes({ ok: true, notes: [{ id: 1, kind: "gift", title: "t", body: "b", at: "2026-11-28T00:00:00Z", face: "nope" }] })).toEqual([]);
+    expect(parseNotes({ ok: true, notes: [{ id: 1, kind: "gift", title: "t", body: "b", at: "2026-11-28T00:00:00Z", face: "bookshelf" }] })).toEqual([
+      { id: 1, kind: "gift", face: "bookshelf", title: "t", body: "b", go: null, at: "2026-11-28T00:00:00Z" },
+    ]);
+  });
+
+  it("a gift stays in the count until it is OPENED (C-A), whatever has been seen; a note until it is seen", () => {
+    const todos = todosOf({ known: true, mail: 0, daily: false, day: "2026-11-28", words: [], unfinished: new Set(), shares: 0 })!;
+    const notes = [{ id: 7, kind: "gift" }, { id: 8, kind: "news" }];
+    const seen = seenNow(todos, notes);
+    expect(newCount(todos, seen, notes)).toBe(1); // the gift: seen, not opened
+    expect(newCount(todos, { ...seen, [openedKey(7)]: 1 }, notes)).toBe(0);
+  });
+
+  it("opened stays opened while its note is in the list, and while the notes can't be read; it goes with its note", () => {
+    const opened = { [noteKey(7)]: 1, [openedKey(7)]: 1 };
+    expect(pruneSeen(opened, [], undefined, [{ id: 7 }])).toBe(opened);
+    expect(pruneSeen(opened, [], undefined, "failed")).toBe(opened);
+    expect(pruneSeen(opened, [], undefined, [])).toEqual({});
+  });
+});
+
+describe("a gifted face is the player's wherever it is asked", () => {
+  it("the game's one hook counts it as had, and is known only once the gifts are read", () => {
+    const src = readFileSync("src/components/game/useShop.ts", "utf8");
+    expect(src).toContain("return { bought: new Set([...boughtScenes(wardrobe, metaOf), ...given]), known: gifted != null, onSale };");
+    // a gift counts even where the Shop can't be read (a gift needs no Shop)
+    expect(src).toContain("return { bought: given, known: false, onSale: NONE_ON_SALE };");
+  });
+
+  it("had is never sold, and is picked like any face", () => {
+    expect(sceneSale({ known: true, bought: true, checking: false })).toBe("have");
+    expect(shopSceneOffer({ bought: true, known: true, onSale: true, showing: false })).toBe("pick");
+  });
+
+  it("the server saves a pick of it: the save asks the faces the profile HAS, bought or given", () => {
+    const route = readFileSync("src/app/api/scenes/route.ts", "utf8");
+    expect(route).toContain("await facesOf(account, [...mine])");
+    expect(route).not.toContain("boughtScenesOf(");
+  });
+});
+
+// The console's route, with the database and the gate stood in for.
+const gate = vi.fn();
+const sendToMailboxes = vi.fn();
+const listedFaces = vi.fn();
+const activeAccounts = vi.fn();
+class MailboxNotReady extends Error {}
+vi.mock("@/lib/admin/serverAuth", () => ({ checkAdmin: () => gate(), refusalBody: () => ({ ok: false, error: "not_admin" }) }));
+vi.mock("@/lib/db/gifts", () => ({
+  activeAccounts: () => activeAccounts(),
+  listedFaces: () => listedFaces(),
+  sendToMailboxes: (m: unknown) => sendToMailboxes(m),
+  MailboxNotReady,
+  giftedFacesOf: async (a: string) => new Set(a === "0x00000000000000000000000000000000000000aa" ? ["bookshelf"] : []),
+}));
+vi.mock("@/lib/ratelimit", () => ({ allow: async () => true }));
+vi.mock("@/lib/db/walletLinks", () => ({ accountOf: async (w: string) => (w.toLowerCase() === "0x00000000000000000000000000000000000000bb" ? "0x00000000000000000000000000000000000000aa" : w.toLowerCase()) }));
+
+describe("POST /api/admin/inbox", () => {
+  beforeEach(() => {
+    gate.mockReset().mockResolvedValue({ ok: true });
+    sendToMailboxes.mockReset().mockResolvedValue({ to: 3, notes: 3, faces: 3 });
+    listedFaces.mockReset().mockResolvedValue(new Set(["space"]));
+    activeAccounts.mockReset().mockResolvedValue(["a", "b", "c"]);
+    process.env.DATABASE_URL = "postgresql://localhost/nothing";
+  });
+  const post = async (body: unknown) => {
+    const { POST } = await import("@/app/api/admin/inbox/route");
+    const res = await POST(new Request("http://localhost/api/admin/inbox", { method: "POST", body: JSON.stringify(body) }));
+    return { status: res.status, body: await res.json() };
+  };
+  const good = { sendId: "send-0001", title: "A new face", body: "For you.", face: "bookshelf", confirm: "SEND" };
+
+  it("is the operator's alone", async () => {
+    gate.mockResolvedValue({ ok: false, status: 401 });
+    expect((await post(good)).status).toBe(401);
+    expect(sendToMailboxes).not.toHaveBeenCalled();
+  });
+
+  it("asks for the typed word", async () => {
+    expect((await post({ ...good, confirm: undefined })).body.error).toMatch(/Type SEND/);
+    expect(sendToMailboxes).not.toHaveBeenCalled();
+  });
+
+  it("refuses a face the Shop lists, read fresh at the send", async () => {
+    expect((await post({ ...good, face: "space" })).status).toBe(400);
+    listedFaces.mockRejectedValue(new Error("down"));
+    expect((await post(good)).status).toBe(503);
+    expect(sendToMailboxes).not.toHaveBeenCalled();
+  });
+
+  it("sends, and says how many it reached", async () => {
+    const r = await post(good);
+    expect(r.body).toEqual({ ok: true, to: 3, notes: 3, faces: 3 });
+    expect(sendToMailboxes).toHaveBeenCalledWith({ sendId: "send-0001", title: "A new face", body: "For you.", face: "bookshelf" });
+  });
+
+  it("says the migrations are owed when the tables aren't there", async () => {
+    sendToMailboxes.mockRejectedValue(new MailboxNotReady());
+    const r = await post(good);
+    expect(r.status).toBe(503);
+    expect(r.body.error).toMatch(/migrations 0024 and 0025/);
+  });
+});
+
+describe("GET /api/inbox/gifts", () => {
+  const get = async (q: string) => {
+    const { GET } = await import("@/app/api/inbox/gifts/route");
+    const res = await GET(new Request(`http://localhost/api/inbox/gifts${q}`));
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("refuses anything that isn't a list of wallets", async () => {
+    expect((await get("?wallets=nope")).status).toBe(400);
+  });
+
+  it("answers the faces given to the wallets' profiles", async () => {
+    process.env.DATABASE_URL = "postgresql://localhost/nothing";
+    expect((await get("?wallets=0x00000000000000000000000000000000000000bb")).body).toEqual({ ok: true, faces: ["bookshelf"] });
+    expect((await get("?wallets=0x00000000000000000000000000000000000000cc")).body).toEqual({ ok: true, faces: [] });
+  });
+});

@@ -59,7 +59,7 @@ describe("what a reader is shown", () => {
     expect(parseNotes(null)).toBeNull();
     expect(parseNotes({ ok: false })).toBeNull();
     expect(parseNotes({ ok: true, notes: [{ id: 1, kind: "sold", title: "t", body: "b", at: "2026-11-28T00:00:00Z", go: "nowhere" }, { id: "x" }] })).toEqual([
-      { id: 1, kind: "sold", title: "t", body: "b", go: null, at: "2026-11-28T00:00:00Z" },
+      { id: 1, kind: "sold", face: null, title: "t", body: "b", go: null, at: "2026-11-28T00:00:00Z" },
     ]);
   });
 });
