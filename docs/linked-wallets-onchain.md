@@ -728,7 +728,7 @@ The repository rule says a feature change updates every surface. These say today
 - src/components/game/sheets/WalletsCard.tsx:372
 - src/lib/profile/gameWalletAdvice.ts:17 and :25
 - src/lib/onchain/unionBag.ts:13-14 and src/lib/onchain/move.ts:12 (comments)
-- CLAUDE.md (the linked-wallets paragraph) and docs/decisions.md (the 2026-11-24 amendment)
+- CLAUDE.md (the linked-wallets paragraph, in `.claude/rules/profile.md` since 2026-11-29) and docs/decisions.md (the 2026-11-24 amendment)
 - contracts/AUDIT.md (trust model and test count) and GAME_DOCUMENTATION.md
 - the hunger reminders (src/lib/notify/templates.ts, src/lib/notify/email.ts): "feed from any of your wallets"
 

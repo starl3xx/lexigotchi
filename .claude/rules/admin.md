@@ -1,0 +1,87 @@
+---
+paths:
+  - "src/app/admin/**/*"
+  - "src/components/admin/**/*"
+  - "src/lib/admin/**/*"
+  - "src/app/api/admin/**/*"
+  - "scripts/admin-execute-fork-check.ts"
+  - "tests/admin-*"
+  - "src/lib/themes.ts"
+  - "config/deployments*.json"
+---
+
+# The operator console (/admin)
+
+Moved word for word from the root CLAUDE.md on 2026-11-29, when it was split to load less at
+launch. Claude Code loads this file only when a session reads or edits a file that matches
+`paths` above, so the root's index names it too. **Add new notes about this area here, not to
+the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
+one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
+another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+- `src/app/admin/` + `src/components/admin/` → the **operator console** (`/admin`), modeled on the
+  Griddle admin UI in Lexigotchi's design language. **Every time the console shows is on the
+  DEVICE's own clock, with the zone's name (`components/admin/time`: `when`, `dayOf`, `clockOf`,
+  `UtcClock`, `localized`; decisions.md #72).** Never format a time in a tab, never print UTC there,
+  and never write a zone in the code; `tests/admin-time.test.tsx` scans for it. The game's DAY stays
+  UTC, and so does whatever leaves the console (a `cast` command, the Safe JSON). Shell: `AdminConsole.tsx` (sectioned tabs) gated by
+  `AdminGate.tsx`. Lib in `src/lib/admin/`: `metrics.ts` (memoized `runSim` → Pulse/Economy API payloads,
+  served by `src/app/api/admin/{pulse,economy}`), `contracts.ts` (the typed operator surface — every
+  owner/keeper fn + ctor, drives Parameters/Keeper/Access/Launch), `tx.ts` (`TxIntent` → `cast` cmd +
+  Safe batch; no viem), `deployments.ts` (address registry,
+  baseline `config/deployments.json` + localStorage overrides), `auth.ts` (allowlist via
+  `NEXT_PUBLIC_ADMIN_*`, dev-open when unset), `format.ts` (USD↔$WORD-wei peg). Tabs in
+  `src/components/admin/tabs/`.
+  **Execute in wallet** (`ExecuteButton`, `useAdminExecute`; `lib/admin/encode.ts` turns a `TxIntent`
+  into calldata, `lib/admin/execute.ts` holds the rules): every transaction form, the Treasury seed
+  (approve and seed as one batch, typed "seed" first), and the Parameters tab's **price keeper card**
+  (`PriceKeeperCard`: `setPriceKeeper` on all five `PRICED_CONTRACTS` in one send, the address filled
+  in only from the System route's `PRICE_KEEPER_PRIVATE_KEY` address, each contract read again after)
+  send from the CONNECTED wallet through `sendCallsAttributed`, never sponsored. Before the wallet
+  opens it reads the contract's `owner()` (or `keeper()`, or `pendingOwner()` for
+  `acceptOwnership`) and names the right wallet when the connected one isn't it, and dry-runs each
+  call from that wallet (`eth_call`); a call after an approve in the same batch is not dry-run and
+  the button says so. It shows every target's FULL address, marked when it isn't the committed
+  registry's, and refuses when the registry is for another chain. **One send at a time for the
+  whole console, and nothing more after a send that may still land** (pending, unseen, nobody could
+  say: `verdictOf` "unsure") until the page is reloaded; "Check again" asks the chain and sends
+  nothing. A wallet error once the send began (anything but a decline) locks too: in the
+  one-transaction-a-call fallback the first calls may be out and their hashes are lost. The records
+  live in the module, so a tab switch keeps the lock. A seed sent twice is the failure this guards.
+  A wallet without batches gets each transaction only after the one before it landed
+  (`sendCallsAttributed`'s `waitBetween`, the console's alone), so a seed is estimated after its
+  approve; a step that reverts or doesn't land in time stops the rest, and the hashes sent so far
+  are traced as usual (a revert is "failed" with its link, retry safe; one still out is "unsure").
+  A stopped batch whose sent part landed is "failed", never "done": the rest was not sent. The role read is only a view the contract has (`roleOf`: a repeg is `priceKeeper()`;
+  SaleFees.flush and Shop.sweep are anyone's), held for every registry function by the test. `tests/admin-encode.test.ts` holds every registry signature to the
+  contract's real ABI (a typo now sends a call no contract answers); `tests/admin-execute.test.tsx`
+  the button; `scripts/admin-execute-fork-check.ts` proves the price keeper batch and approve + seed
+  against the deployed contracts on an Anvil fork with 2-second blocks. The first real send is the owner's.
+  **Live tabs.** Pulse and Treasury read the live game first (`/api/admin/live`: the FeeRouter's pots,
+  the treasury, letters minted, words claimed, holders; public chain data, open and edge-cached) and
+  label the sim below as "Projection"; Broadcast's templates quote the same live numbers and this
+  week's bounty theme (`lib/themes.ts`), never the sim. **Players** (`/api/admin/players`, `lib/admin/playersData.ts`
+  → pure `playerRows.ts`): every wallet seen, from the contracts' events since deploy (faucet on
+  testnet only; packs and dailies from `Committed`'s count; reveals, claims, rolls, stakes, feeds),
+  `scanWorld` holdings, and the database (sightings, profile flags, push browsers, swap listings,
+  Farcaster users), plus the beta group's Telegram member count; a funnel and new-player counts that
+  leave out the TEAM's wallets (the allowlist, `TEAM_WALLETS`, registry roles, server keys, and any
+  wallet linked into a team account). **One row per PLAYER** (`groupPlayers`; starl3xx, 2026-11-27:
+  "this is one player"): an account's wallets are listed in its row and added up, and the funnel
+  counts players. **Reminders and accounts** (`playerReach.ts` pure, `tabs/PlayerReach.tsx`), per
+  player: linked accounts (Farcaster ids from Neynar, X, a confirmed email, Telegram, Coinbase
+  verification in two time-capped mainnet multicalls), reminder channels (Farcaster = an id that
+  added the mini app, as `reachableFid` decides; browsers; email reminders and the weekly email;
+  Telegram, struck through while a channel is off for everyone), and the kinds changed from the
+  defaults (`effectiveKinds`). Whether, never which. Every read has its own state, and one that
+  failed shows "?" (never "no"): `loadPrefs` answers all-off on a failure, so the tab reads the rows
+  itself. **System** (`/api/admin/system`, `systemStatus.ts`): game mode,
+  every server key as its public address (`serverKeys.ts`, never the key) with gas and onchain wiring,
+  the keeper's last resolve, every feature switch with the setting NAMES it still needs
+  (`switches.ts`, shared with Notifications), and applied migrations (drizzle's own table against the
+  journal). Notifications shows all three reminder channels. **Players and System are GATED on the
+  server** (`lib/admin/serverAuth.ts`): a wallet session (the profile's SIWE token) for a wallet in
+  `NEXT_PUBLIC_ADMIN_WALLETS`, or a Quick Auth FID in `NEXT_PUBLIC_ADMIN_FIDS`; `NEXT_PUBLIC_ADMIN_OPEN`
+  does NOT open them in production, and they're `no-store`. The client sends the session through
+  `useAdminApi` and offers a sign-in on 401. Never import a server module (db, `systemStatus`) VALUE
+  into a tab: types only, or the Postgres driver lands in the browser bundle.
