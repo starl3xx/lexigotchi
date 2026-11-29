@@ -124,6 +124,7 @@ Contracts fingerprint: `fd8e8d7a8e68fc83`
 | NFT metadata, part 2a: the collection art (#73, part 2): each collection's picture and banner (`public/brand/collection/`, named by `/api/collection/{name}` as `image` and `banner_image`), and a letter's picture on paper (`/l/{id}/card?look=2`) | PR | Done before the deploy, so the first read of each URI gets the final art and nothing needs a refresh on the day |
 | The new card faces (decisions.md #81): nine faces, the ribbon in one piece, faces that open as a player spells | PR | This PR. No contract change, no migration, no setting. It must be live before section 5, step 10: the console can't give Holidays 2026 without it. What it owes the day: section 4, steps 3 and 7, and section 5, steps 10 to 12 |
 | NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
+| Shop cosmetics as ERC-1155 NFTs (owner, 2026-11-29): thin `Cosmetics.sol` (ERC-1155 + ERC-1155Supply + ERC-2981 royalties to `SaleFees` + ERC-7572 `contractURI`, minted by `Shop._buy()` on `itemId` 1:1, plus owner `mintGift` for gift-only faces like Holidays 2026); `wardrobeOf` reads live onchain `balanceOfBatch` across linked wallets (equipping stays offchain); metadata routes `/api/cosmetic/{id}` and `/api/collection/cosmetics` | PR | Open — target before Tuesday's deploy. Updates `Shop.sol`, `DeployShopTestnet.s.sol`, `DeployShop.s.sol`, and the fingerprint above when merged |
 
 ## 4. On the day
 
@@ -157,7 +158,11 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    - Leave everything else at `Deploy.s.sol`'s defaults, as rehearsal #4 did.
    - Owner.
 3. **The Shop.** Run `DeployShopTestnet` against the new FeeRouter and Letters (the Shop's route
-   and peg name the old ones). Then list Outer Space again, in three steps: `addItem` with
+   and peg name the old ones). Once the ERC-1155 `Cosmetics.sol` PR (section 3) lands before
+   Tuesday, `DeployShopTestnet` deploys `Cosmetics` alongside `Shop` (setting `Shop` as minter,
+   royalties to `SaleFees`, and `COSMETICS_URI=https://lexigotchi.fun/api/cosmetic/{id}` +
+   `COSMETICS_CONTRACT_URI=https://lexigotchi.fun/api/collection/cosmetics` if live). Then list
+   Outer Space again, in three steps: `addItem` with
    `active` false, then the `shop_items` row with the new Shop's address in lowercase, then
    `setActive`. It is a limited edition of 5 (`maxSupply` 5) at 5 USDC (`priceUsdc` 5000000), as
    now. The placeholder Test item has been
@@ -184,7 +189,8 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    30000, 50000, and 80000; `AnswerChain.currentCommit()` is
    `0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f`; `FeeRouter.poolBalance()`
    is 1B × 10^18; `Words.name()` is "Lexigotchi Words" and `Letters.name()` "Lexigotchi Letters";
-   each `contractURI()` and `Letters.uri(0)` reads what step 2 set. Anyone can read these.
+   each `contractURI()` and `Letters.uri(0)` reads what step 2 set; and (once `Cosmetics` is in)
+   `Cosmetics.name()`, `Cosmetics.minter()` (the new Shop), and `Cosmetics.contractURI()` match step 3. Anyone can read these.
 6. **Vercel `ANSWER_CHAIN_SEED`:** set it to the new file's `seed` (decision 1), after Tuesday's
    00:05 UTC run and before the registry PR merges. On standard input, never printed:
    `jq -j .seed <the new file> | npx vercel env update ANSWER_CHAIN_SEED production --yes` (`-j`: no trailing newline). Then
@@ -193,7 +199,7 @@ About half an hour. The game shows the old suite until the registry PR deploys.
 7. **The registry PR.** Its merge deploys the app onto the new suite and switches on the gate's and
    the ladder's code paths. It carries:
    - `config/deployments.base-sepolia.json`: `roles.priceKeeper` = the price keeper's own address;
-     every address, `deployBlock`, the Shop's block (`shop`,
+     every address, `deployBlock`, the Shop's block (`shop`, `cosmetics` once shipped,
      `usdc`, `adapter`, `deployBlock`), `"wordsGate": true`, and `"claimTiers": true`;
    - `docs-site/contracts.mdx`: every address in its table (the test holds them to the registry);
    - the copy and notes in section 6;
