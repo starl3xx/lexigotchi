@@ -452,7 +452,7 @@ export const emailCodes = pgTable(
  *
  * Keyed by the wallet that held the word, not the profile account: the session proves that wallet,
  * the bag already knows every word's holder, and linking or unlinking wallets later moves nothing. A
- * word that changes hands starts on the Stage for its new holder. Cosmetic and public: a wallet may
+ * word that changes hands starts on the stock card for its new holder. Cosmetic and public: a wallet may
  * save a scene for any dictionary word, and a row only changes what that wallet's own words show.
  * `updatedAt` is when the player picked it (their browser's clock, kept within the last 30 days),
  * so a pick made before sign-in and uploaded later still sorts by when it was made.

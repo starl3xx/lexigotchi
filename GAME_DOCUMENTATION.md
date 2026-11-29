@@ -335,23 +335,30 @@ A staked word's care state is a function of days since last fed:
   word on it, its FACE is the picture on the front behind the word (the code still calls it a
   scene), and its BACK is the back. A word's card is an object: its own paper,
   its face in a window, a frame in the rarity's ink with the rarity's mark in its corners, and a
-  ribbon ("one of one", the card's number, the rarity). It shows on the Today stage, in the Bag,
+  ribbon in one piece ("one of one", the card's number, the rarity; its small diamonds are one
+  grey on every card: decisions.md #81). It shows on the Today stage, in the Bag,
   and on the share picture (`src/lib/scenes.ts`, `src/lib/cardArt/`, `src/components/scenes/`).
-  Every word starts on the light stock face ("Stock (light)": pale grey, the rarity as an overtone);
-  the dark stock face ("Stock (dark)", decisions.md #57: the same engraving on a pewter plate) and
-  the Stage are free for everyone too; the Trophy Case and Spring unlock once a player has held 3 words, and stay
-  unlocked. Picture Day, Summer, Fall, and Winter are retired. The Bookshelf and Outer Space are the Shop's
+  Every word starts on the light stock face ("Stock (light)": pale grey, the rarity as an overtone),
+  and every player has the dark stock face too ("Stock (dark)", decisions.md #57: the same engraving
+  on a pewter plate). The other faces open as a player spells (decisions.md #81): the Stage and the
+  Bookshelf at 3 words, Spring at 5, the Trophy Case and the Marquee at 10, and they stay open. The
+  count is the words the player spelled themselves, across their profile's wallets, each word once:
+  a bought word never counts, and a spelled word still counts after it is dissolved or sold.
+  Picture Day, Summer, Fall, and Winter are retired. Outer Space, the Sea Floor, and Night Rooftop are the Shop's
   (decisions.md #41): a player's only once their profile buys one, for every word they hold, and never the word's (a
   sold word reaches its buyer on the stock face). Outer Space is listed on Base Sepolia; the
-  Bookshelf is not listed. The Shop is a screen of its own (decisions.md #55), with two categories
+  other two are not listed yet. Holidays 2026 is only ever given: sent to players' mailboxes from the
+  operator console (decisions.md #77), never sold. The nine faces that are places are locked
+  drawings, each held to the picture the owner approved (`tests/face-pins.test.ts`). The Shop is a screen of its own (decisions.md #55), with two categories
   (Card faces, Accessories), and an item with a supply limit is a limited edition: its card says
   how many were made and how many are left. The Shop can
   also sell a plastic case for a word's card (decisions.md #42): one case holds one word, the word
   shows in it on Today and when opened, and it turns with a drag. Not listed yet either.
   A face is a still engraving and
   never moves; the card in focus catches a faint light and leans a little toward a pointer.
-  A face greys and fills with fog as its word gets hungry (thinner fog on the two dark faces, the
-  dark stock face and Outer Space, so the plate stays dark). Cosmetic and offchain: each word's pick
+  A face fades toward the card's paper as its word gets sleepy, and most of the way when it is
+  asleep (decisions.md #61: there is no fog; it fades less on the dark faces, the dark stock face,
+  Outer Space, Night Rooftop, and the Marquee, so the plate stays dark). Cosmetic and offchain: each word's pick
   is saved in the browser, and to the player's profile when they're signed in (table `word_scenes`,
   keyed by the wallet holding the word; decisions.md #15).
 - **The Market** (decisions.md #18, #30): words and letters sell for $WORD through Seaport orders

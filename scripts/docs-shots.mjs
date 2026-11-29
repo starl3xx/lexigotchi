@@ -66,8 +66,11 @@ for (const [name, file] of [["Today", "today"], ["Bag", "cards"], ["Bag", "bag"]
   }
   console.log(`wrote docs-site/images/screen-${file}.jpg`);
 }
-// Sharing a word: CRANE, three letters raised, opened from the Bag, its card face set to Spring, with
-// Share open under its card. (Picking the face from the opened word comes back to it on Done.)
+// Sharing a word: CRANE, three letters raised, opened from the Bag, its card face set to the
+// Bookshelf, with Share open under its card. (Picking the face from the opened word comes back to
+// it on Done.) The face must be one the practice player HAS: the practice game starts with 4 words
+// spelled, so the Stage and the Bookshelf are open (3 words) and Spring is not (5: lib/scenes
+// SCENE_WORDS). A locked face's radio is disabled, and the click would wait for it until it timed out.
 if (want("share")) {
   await page.locator("nav").getByRole("button", { name: "Bag", exact: true }).first().click();
   await page.waitForTimeout(800);
@@ -77,7 +80,7 @@ if (want("share")) {
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Face", exact: true }).click();
   await page.waitForTimeout(600);
-  await page.getByRole("radio", { name: "Spring", exact: true }).click();
+  await page.getByRole("radio", { name: "Bookshelf", exact: true }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Share", exact: true }).click();

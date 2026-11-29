@@ -4800,7 +4800,9 @@ setter. All small, riding existing suite patterns.
       Send keeps nothing). The tab shows the active count from the same query the send uses.
       **What can be given** (my reading): a face the game sells (`SHOP_SCENES`) that the Shop
       doesn't list now; a listed face is refused, read fresh at the send, so a gift never stands
-      beside a Buy and Outer Space, a limited edition, is never given away. **G-A:** the face is
+      beside a Buy and Outer Space, a limited edition, is never given away. (Amended by #81: a
+      face that is only ever given, `GIFT_SCENES`, can always be given, and the Bookshelf, which
+      opens by words now, no longer can.) **G-A:** the face is
       the profile's from the send, kept by network (a test reset doesn't take a gift back; the
       redeploy list says so); opening is ceremony in the browser, an "opened" mark beside the seen
       record, and a gift stays in the count until it is opened. **Every reader of "does this
@@ -4963,6 +4965,186 @@ setter. All small, riding existing suite patterns.
     - **The figure is GeckoTerminal's** (the game's oracle), and the price keeper pegs to the pool
       times Chainlink, checked against GeckoTerminal within 5%: so a pack reads about $0.97 to
       $1.03, and no test pins "$1.00".
+
+81. **Nine card faces, redrawn and new; a ribbon in one piece; faces open as you spell.** (starl3xx,
+    2026-11-28, after one long review of every face: "ship it!". And of where they go: "when we do
+    update these faces, they need to be updated everywhere, including the game, the website landing
+    page, the collab page, the share images, and shared/downloaded videos. We just need to be
+    comprehensive about where we introduce these new cards: completely comprehensive".) Each face
+    was locked by him as a final design ("lock it in", "is locked!", "is perfect; lock it in").
+    Built in three stages on one branch.
+    - **Five faces the game had are redrawn, each on its own layout** (every big outline where it
+      was, so a word stands where it stood):
+      - **The Stage** (`stage`). His note on the first Stage: "the proportions on the stage and
+        all that are really good but it still looks relatively inelegant. The tassels on the
+        things holding back the curtains are just squares basically". Four versions, and what he
+        said of each is why it is as it is: no nails and the boards' ends in a pattern ("I like
+        the fact that the floorboards are staggered ... I think the stagger could be a pattern");
+        no cornice ("the top of the cards starts with those red curtains"); a wider beam; the
+        spotlight's oval on the floor back ("I miss that"), and ruled ("can we see the light on
+        the floor on stage as lines rather than a filled oval? similar to the shadows").
+      - **The Trophy Case** (`trophy`). The prizes are modelled as an engraver models metal and
+        ribbon, the wall is buttoned cloth, the shelves have moulded edges. His three notes on
+        the first version: five lights under the overhead shelf, one over each letter; each
+        rosette on a stand; the wall a slightly deeper green.
+      - **Spring** (`spring`). The same hill, sun, clouds, boughs, and far hills, each drawn in
+        line: a ruled sky, billowing clouds, branches with bark and blossom, grass and daisies
+        up the slope.
+      - **Outer Space** (`space`). The same little world, moon, comet, and ringed planet, with
+        craters as hollows and globes rounded by line. Then the sky rebalanced: "get rid of the
+        three stars in the top-left corner. Move the moon Farther to the left ... Center the
+        shooting star ... Figure out a place to put the Big Dipper that makes it look more
+        balanced".
+      - **The Bookshelf** (`bookshelf`). Bound books, a globe on a turned stand, moulded shelf
+        fronts. Two rulings of his stand: "no books behind the word" and "zero books on the
+        middle shelf".
+    - **Four faces are new.** Their ids are forever (share links and saved picks carry them).
+      - **Sea Floor** (`seafloor`). His own draft, drawn on the card's measures: a bank of pale
+        sand seen from a little above, kelp at the sides, shafts of light, and only water and
+        light behind the word.
+      - **The Marquee** (`marquee`). A theater's sign set with bulbs, on a brick wall at night.
+        Five passes. The wall runs off all four sides ("It should just be the flat building face
+        all the way down"; "It should just continue up like it's going past the border"), the
+        windows' lights are out ("it should be like a muted blue (like the lights are out)"),
+        the brick is dark ("so the marquee is more prominent"), and the ledge meets the board
+        and is drawn in perspective ("the floor doesn't meet the back again... and it doesn't
+        have perspective"). It is a dark face ("dark face for marquee is good").
+      - **Night Rooftop** (`rooftop`). A city roof under a string of lights, a skyline and a
+        water tower at the sides, the word in a pool of lamp light. A dark face.
+      - **Holidays 2026** (`holidays2026`). "A rug by the fire": a wide brick hearth behind the
+        word, a mantel and a garland above, a tree and a window with snow beside. Four versions:
+        one fire in the middle ("the fire shouldn't go all the way to the edges of the
+        fireplace"), each flame drawn once ("the doubled up flames look like a mistake").
+    - **Each drawing is held to the picture he approved.** `tests/face-pins.test.ts` pins
+      `cardArt(id, "Rare")` for the nine to a SHA-256 and a length, character for character. A
+      drawing changes only on his word, with its pin in the same commit. The art is one file a
+      face (`lib/cardArt/faces/`), on a larger kit (`kit.ts`) and shared measures
+      (`faceParts.ts`); the five old drawings are deleted.
+    - **Who has which face: his plan, verbatim** (updated the same day): "Account creation:
+      Stock (light), Stock (dark) / Unlocked at 3 words spelled: Stage, Bookshelf, Writer's desk
+      / Unlocked at 5 words spelled: Bedtime, Spring, Winter hill / Unlocked at 10 word spelled:
+      Trophy case, Marquee / Shop ($5 USDC each): Outer space, Sea floor, Night rooftop, Zen
+      garden, Synthwave / Given to everyone for free (airdrop/airmail)... to be sent after
+      Sepolia redeploy on Tuesday: Holidays 2026". Five of those faces do not exist yet
+      (Writer's desk, Bedtime, Winter hill, Zen garden, Synthwave): nothing was built for them.
+      So, in `lib/scenes.ts`: every player has the two stock faces (`FREE_SCENES`); the Stage
+      and the Bookshelf open at 3 words spelled, Spring at 5, the Trophy Case and the Marquee at
+      10 (`SCENE_WORDS`); Outer Space, the Sea Floor, and Night Rooftop are the Shop's
+      (`SHOP_SCENES`); Holidays 2026 is only ever given (`GIFT_SCENES`, a class of its own: no
+      Shop item can grant it, and the console can always give it). **Before this, the Stage was
+      free, the Trophy Case and Spring opened at 3 words ever held, and the Bookshelf was a Shop
+      face that was never listed.** A pick the player can no longer use is kept and drawn as
+      the stock card until they reach its count.
+    - **"bought words shouldn't count."** The count was every word ever held. It is now the
+      words the player SPELLED: the claims that name one of their profile's wallets as the
+      claimer, each word once. A word they spelled still counts after it is dissolved or sold
+      (his earlier ruling, 2026-11-24: "unlock should stay open after 3 words, even if one is
+      dissolved"); a bought or sent word never does. The chain game takes it from the `Claimed`
+      scan the words read already makes (no second scan); the practice game keeps its own
+      count. It is read from the network's current Words contract, so a redeploy starts
+      everyone at zero.
+    - **Not done here, each on his word:** listing the Sea Floor and Night Rooftop in the Shop
+      (an owner transaction), and sending Holidays 2026 (from the console, after Tuesday's
+      redeploy). Until then nobody has those three, no picker shows them, and nothing a player
+      reads names Holidays 2026 or says the other two can be bought: the player docs describe
+      what a player can get today, and `tests/faces-not-out-yet.test.ts` fails on a docs page,
+      the cheat sheet, the intro, the website, or a reminder that names one of the three.
+      `docs/next-redeploy.md` has the steps.
+    - **L2, the shadow on a crest.** Of Spring: "the shadows shouldn't go above the arc. There's
+      nothing for the shadow to land on."; and "It's the same for anything else that's curved,
+      like the outer space one". On a face where the ground's top edge is the very line the
+      shoes rest on, with sky behind it, only the four of the shadow's seven lines at or below
+      that line are drawn (`tileShapes` `SHADOW_LINES_CREST`, `shadowLines(crest)`). Which lines
+      are drawn, never a clip. The faces are NAMED (`CREST_SCENES`: Spring, Outer Space), never
+      worked out from the curve: a bridge's deck curves too, and its floor runs on behind the
+      feet. All three renderers of a front ask the one list: the game, the server's pictures,
+      and the share video.
+    - **L3, the ribbon is one piece.** "make it so that the ribbon is actually connected to the
+      part underneath (rather than just floating on top ...)", and "the flags under the ribbon
+      should *always* be slightly higher than the card's border, in every size". The band turns
+      back into each flag at a fold (a dark triangle with no outline of its own), its corners
+      are a little round, and a gap is always left under the flags: never under 0.3% of the
+      card's width. Measured in the game, the smallest gap was -0.80 px before (the flags were
+      cut by the card's edge on a card 352 px wide) and is 1.86 px now (1.61 in WebKit). The
+      band is slimmer by exactly what it was raised, so its top edge did not move (within 0.03
+      px at five widths) and no face lost room under it. On the server's pictures the gap is 3
+      to 6 px at the six widths a route draws.
+    - **L4, the diamonds and the mark.** "The colors of these seem arbitrary to me ... a dark
+      gray or a slate gray"; of two shown he chose the graphite, `#3a3734`, on every card
+      (`RIBBON_DIAMOND`). The rarity's ink is for the lettering; a `CardLook` has no `accent`
+      any more (only a collab look has one, for the line round its seal). And "too low on some
+      of the renderings ... not centered vertically with the text"; the rarity's icon "always
+      needs to be lined up vertically with the rarity itself". The diamonds and the mark now
+      stand on the lettering's baseline and are moved to the capitals' middle. Worst case
+      before: a diamond 0.91 px low on a card 610 px wide and 0.45 px high on one 352 px wide.
+      After, in two engines on cards 352 to 1200 px wide: within 0.06 px. On the server's
+      pictures: within 0.13 px for a diamond (it was up to 0.83).
+    - **Three lessons, each of which cost hours.**
+      1. *The server's renderer draws an inherited opacity as 1.* A `stroke-opacity` or
+         `fill-opacity` that a shape only inherits from its `<g>` is drawn solid by resvg
+         through next/og: the Marquee's glow came out as a cream block in the share picture. An
+         opacity goes on the element itself. And a new face is run through the server's
+         renderer and compared with the browser BEFORE it is called final.
+      2. *A small mark is lined up with lettering from the baseline, by the capitals' height,*
+         never centred on the text's box: a browser rounds a font's box to whole pixels,
+         differently at every size.
+      3. *The server's renderer rounds each line's baseline to a whole pixel.* Text centred by
+         its box lands up to half a pixel off, and two runs of text in one row can stand a
+         pixel apart. So a mark is placed from a line of a known height
+         (`ribbonCapsMiddle`), and drawn inside an SVG of its own: a layout position is whole
+         pixels, a shape inside an SVG is not.
+    - **`CARD_LOOK` is 20**, raised once for all of it: every front's picture changes (the
+      ribbon), five faces are new drawings, and four addresses are new. **`COLLECTION_ART_LOOK`
+      is 2**, because the Words collection's banner pictures three cards. Three of its four new
+      files are the same bytes as look 1's; only the Words banner differs. No deployed contract
+      has a `contractURI` yet, so nothing holds look 1's addresses and nothing more is owed.
+      Look 1's four files are left in the folder for the owner's word (a deletion).
+      `EARNINGS_CARD_LOOK`, `LETTER_LOOK`, `SITE_CARD_LOOK`, and `DOCS_CARD_LOOK` stay.
+    - **A rule changed: a face's shape count.** `tests/scenes.test.tsx` held every face under 400
+      shapes. Four locked drawings are over (the Bookshelf 602, Holidays 2026 602, the Trophy
+      Case 510, Spring 488). The drawings were not touched: the two stock faces and the frame
+      keep the 400, and each of the nine is held to its approved picture's own count. A face
+      is one still picture shown as an image, so its shapes cost one drawing, never a page of
+      elements. The owner has been told. Nothing was trimmed for weight either: a word's share
+      page carries its face's picture twice, and its HTML goes from about 88 KB to about 210 KB
+      for the Stage (12 KB to 34 KB gzipped; 56 KB gzipped for Holidays 2026). Accepted for now.
+    - **Readings of ours, his to change.** The practice game's four starter words count as
+      spelled (so the Stage and the Bookshelf are open there, and Spring is one word away). A
+      face that opens by words is not shown to a player short of the words while only the gifts
+      read is unknown (showing it would hand the Stage to everyone under 3 words whenever that
+      read is slow). The picker names the next count only, and each locked tile its own. The
+      console's Broadcast tab offers the gift-only face always, and a Shop face only while the
+      Shop doesn't list it (#77); the Bookshelf can no longer be given, and one given before
+      stays its profile's. The picker's lines for the new faces, and the docs' words for each
+      face, are ours.
+    - **Every surface.** The game and the practice game; the landing page's and the collab
+      page's cards (they draw the game's own card, on the Stage); a word's share page and every
+      picture of a card the server draws (X, 3:2, saved, the front alone, the front without
+      letters for the video, the square for a marketplace, the earnings picture, the house card
+      HEYOO); the share video's living front; the Words collection's banner; the player docs
+      (`showcase-and-swap`, the FAQ) and four of their screenshots (Today, the Bag's cards, a
+      word being shared, the earnings sheet: the share shot shows the Bookshelf, since Spring
+      is locked for the practice player); `GAME_DOCUMENTATION.md`; these notes. Nothing else
+      stated the old rule: the cheat sheet, the intro, the landing page, the reminders, the
+      emails, the bot's posts, and a word's token metadata say nothing about how a face is got.
+    - **Seen and not seen.** Seen, on a local server with no database: the server's picture of
+      a front on all eleven faces (the Marquee's glow, and the feet on Spring and Outer Space,
+      at full size), the X and 3:2 pictures, a saved picture, the front without letters, the
+      back, the square, HEYOO, a letter's own picture, and the earnings picture (from a token
+      signed with a throwaway local key); a word's share page, the landing page, and the collab
+      page at 390, 768, and 1280 px in Chromium (every card with the folds and graphite
+      diamonds, read from the page as well as looked at); the practice game's Today, a word on
+      the Stage, and the picker at 390 and 1280 px; the ribbon measured in Chromium and WebKit on 24
+      cards each, and on the server's pictures at six widths in five rarities; the crest shadow
+      in both engines on Spring and Outer Space, and on the video's living front (drawn, not
+      encoded); the console's Broadcast tab listing the four faces it can give and the Sets
+      tab's collab preview (both with the route's answer put in by the browser, since there was
+      no database: the list itself came from the branch's own `giftableFaces`). The checks in
+      the running game (every face in two engines, the card's light on each face, the cost at
+      rest in WebKit, a face change, an encoded video) were a separate pass, and the pull
+      request records them. Not seen: a real phone, a real wallet on the test network, the
+      chain game's count against a real wallet's claims, a Shop purchase of a face, and a gift
+      arriving in a mailbox.
 
 ## Pricing & launch economics (decided June 2026)
 
