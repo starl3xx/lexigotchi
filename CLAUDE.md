@@ -1263,7 +1263,13 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   must act on joins `todosOf`, `todoText`, and a row in `InboxList`, and acts through the game's
   own action (never a second copy of it). The count is only what is new since the player last
   opened it (`newCount`, a record in the browser), and there is no count while anything it reads
-  is unknown, never a 0. **The eyes never invert** (the same
+  is unknown, never a 0. **Its notes** (part 3; `lib/inbox/notes.ts`, `lib/db/gameNotes.ts`,
+  table `game_notes`, migration 0024, `/api/inbox/notes`): the reminders keep the news kinds
+  (`KEPT_KINDS`) as a channel of their own, once by the event's id, by build (network and Words
+  contract). Reading is unsigned: a note may only say what anyone could work out from the chain
+  or what every player is told. A new news kind joins `KEPT_KINDS`; sleep and the daily letter
+  never do (To do says them). `scripts/notes-db-check.ts` proves the SQL on a throwaway local
+  Postgres: rerun it after touching `gameNotes.ts`. **The eyes never invert** (the same
   day): on any ground an eye is a light eyeball with a dark pupil, so one ink has a drawing for a
   light ground and one for a dark ground, and what is clear is CUT OUT with a mask, never painted
   in a ground's colour. Where a mark must be square, use A. `tests/lockup.test.tsx` holds it.
