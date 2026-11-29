@@ -170,5 +170,68 @@ describe("meter, progressbar, and top-layer Toaster", () => {
     );
     expect(container.querySelector("dialog")).toBeNull();
     expect(container.querySelector('[role="region"][aria-label="Notifications"]')).toBe(region);
+    expect(region.isConnected).toBe(true);
+  });
+
+  it("Toaster stays connected under spec-strict moveBefore() after a modal sheet closes", () => {
+    const proto = Element.prototype as Element & { moveBefore?: (node: Node, child: Node | null) => void };
+    const orig = proto.moveBefore;
+    let moves = 0;
+    proto.moveBefore = function (this: Element, node: Node, child: Node | null) {
+      if (!this.isConnected || !node.isConnected) {
+        throw new DOMException("Node must share a connected root", "HierarchyRequestError");
+      }
+      moves++;
+      this.insertBefore(node, child);
+    };
+    try {
+      let pushToast!: (msg: string) => void;
+      function Harness({ sheetOpen }: { sheetOpen: boolean }) {
+        const { toast } = useGame();
+        pushToast = (msg) => toast(msg, "good");
+        return (
+          <>
+            <Sheet open={sheetOpen} onClose={() => {}} title="Sheet">
+              <p>Body</p>
+            </Sheet>
+            <Toaster />
+          </>
+        );
+      }
+      const { container, rerender } = render(
+        <GameProvider>
+          <Harness sheetOpen={false} />
+        </GameProvider>,
+      );
+      // Open sheet: connected toast host atomically moves inside <dialog> via moveBefore()
+      rerender(
+        <GameProvider>
+          <Harness sheetOpen />
+        </GameProvider>,
+      );
+      expect(moves).toBe(1);
+
+      // Close sheet: even if React removes <dialog> before cleanup runs, Toaster avoids
+      // moveBefore() HierarchyRequestError, falls back to insertBefore(), and re-opens the popover.
+      const region = container.querySelector('[role="region"][aria-label="Notifications"]') as HTMLElement;
+      let reopens = 0;
+      region.showPopover = () => {
+        reopens++;
+      };
+      rerender(
+        <GameProvider>
+          <Harness sheetOpen={false} />
+        </GameProvider>,
+      );
+      expect(container.querySelector('[role="region"][aria-label="Notifications"]')).toBe(region);
+      expect(region.isConnected).toBe(true);
+      expect(reopens).toBe(1);
+
+      act(() => pushToast("After close"));
+      expect(region.querySelector("button[data-toast]")?.textContent).toContain("After close");
+    } finally {
+      if (orig === undefined) delete proto.moveBefore;
+      else proto.moveBefore = orig;
+    }
   });
 });

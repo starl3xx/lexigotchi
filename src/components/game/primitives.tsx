@@ -1,7 +1,9 @@
 "use client";
 /** Shared rubber-hose UI primitives for the play prototype — cel borders, hard shadows, wood tiles. */
-import { createContext, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import type { Tier } from "@/lib/economy";
 import { Basket, CheckCircle, CircleNotch, Info, Smiley, SmileyMeh, SmileyXEyes, WarningCircle, X } from "./ui/icons";
 import { useGame, type Hunger, type Toast } from "./state";
@@ -352,8 +354,10 @@ export function Sheet({
   const titleId = useId();
 
   // Promote to the browser's top layer via showModal() so focus containment, inert background,
-  // Esc/back-gesture dismissal, and focus return work natively (guarded for jsdom).
-  useEffect(() => {
+  // Esc/back-gesture dismissal, and focus return work natively (guarded for jsdom). Use a layout
+  // effect so cleanup runs before React removes the <dialog> from the DOM, keeping Toaster's
+  // atomic moveBefore() reparenting connected (Bugbot on #398).
+  useIsoLayoutEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (el.getAttribute("closedby") !== "any") el.setAttribute("closedby", "any");
@@ -369,7 +373,7 @@ export function Sheet({
       else el.removeAttribute("open");
     }
     return () => {
-      // Unregister before close/unmount so Toaster moves out of `el` before `el` leaves the DOM.
+      // Unregister before close/unmount so Toaster moves out of `el` while `el` is still connected.
       popModalDialog(el);
       if (el.hasAttribute("open")) {
         if (typeof el.close === "function") el.close();
@@ -502,8 +506,12 @@ export function Toaster() {
       const target: Element = modal ?? home;
       if (host.parentElement !== target) {
         const moveBefore = (target as Element & { moveBefore?: (node: Node, child: Node | null) => void }).moveBefore;
-        if (typeof moveBefore === "function") {
-          moveBefore.call(target, host, null);
+        if (typeof moveBefore === "function" && host.isConnected && target.isConnected) {
+          try {
+            moveBefore.call(target, host, null);
+          } catch {
+            target.insertBefore(host, null);
+          }
         } else {
           target.insertBefore(host, null);
         }

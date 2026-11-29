@@ -4,7 +4,9 @@
  * Collect → Create → Roll → Feed & Win. Shown once (persisted in localStorage by the OnboardingHost in
  * GameApp); replayable from the FAQ. Matches the cel / rubber-hose aesthetic of the game.
  */
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { HOW_IT_WORKS, type HowItWorksStep } from "@/lib/howItWorks";
 import { Button, popModalDialog, pushModalDialog } from "./primitives";
 import { Lockup } from "../brand/Lockup";
@@ -70,7 +72,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   }, [onDone]);
 
   // Open as a native top-layer modal so the game behind it is inert and Esc dismisses cleanly.
-  useEffect(() => {
+  // Layout effect ensures popModalDialog runs before React removes <dialog> from the DOM.
+  useIsoLayoutEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (!el.hasAttribute("open")) {
