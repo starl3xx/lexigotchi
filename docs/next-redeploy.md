@@ -116,7 +116,7 @@ Contracts fingerprint: `fd8e8d7a8e68fc83`
 | NFT metadata, the contracts (#73): names, `contractURI`, Letters' refresh | PR | This PR (tested; audit pass in `contracts/AUDIT.md`) |
 | NFT metadata, the server (#73), part 1: `/api/letter/{id}`, `/api/collection/{words,letters}`, the square pictures (`/s/<word>/card?square=1`, `/l/{id}/card`), the lasting word traits | PR | The PR after #359; once it is live, all three URIs can be set at deploy (check each answers 200 first) |
 | NFT metadata, part 2a: the collection art (#73, part 2): each collection's picture and banner (`public/brand/collection/`, named by `/api/collection/{name}` as `image` and `banner_image`), and a letter's picture on paper (`/l/{id}/card?look=2`) | PR | Done before the deploy, so the first read of each URI gets the final art and nothing needs a refresh on the day |
-| NFT metadata, part 2b: the live HTML card (`animation_url`) | PR | Planned; it does not need the deploy. When it ships after the deploy, the owner's `Letters.refreshMetadata(ids)` and `Words.refreshAllMetadata()` tell marketplaces to read again |
+| NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
 
 ## 4. On the day
 
@@ -226,7 +226,11 @@ Shop's address. The sales history was the exception, and decision 2 closes it.
 9. **Look at the NFTs where people see them:** a word and a letter on Base Sepolia's explorer and
    in a wallet (the name, the picture, the traits), each collection's picture and banner on a
    marketplace's collection page (on a computer and on a phone, which shows the banner's middle),
-   and whether the explorer now names the Letters collection. If a marketplace shows no banner or
+   and whether the explorer now names the Letters collection. **The live card too:** open a word
+   and a letter where a marketplace shows an item, and check the card is alive (its corner button
+   turns it; its lettering is the game's type, not a fallback). It was proven in a strictly
+   sandboxed frame in three browser engines, but no marketplace says how its own frame is set up,
+   so this is checked by looking. If a marketplace shows no banner or
    an old picture, the owner's `setContractURI` with the same address makes it read again (it
    emits `ContractURIUpdated`); for a letter's picture, `Letters.refreshMetadata(ids)`. Neither OpenSea's nor Etherscan's docs say how an explorer shows an ERC-1155's name,
    so this is checked by looking. Claude.

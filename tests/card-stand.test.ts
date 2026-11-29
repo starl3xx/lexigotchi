@@ -54,7 +54,11 @@ describe("a card standing on the page", () => {
   });
 
   it("is turning, lit, and standing on one element, and a card that is turning does not lean", () => {
-    const card = read("src/components/cards/SceneCard.tsx");
+    // the turn is cards/CardTurn's: the game's card (SceneCard) and a card outside the game both turn with it
+    const card = read("src/components/cards/CardTurn.tsx");
+    const game = read("src/components/cards/SceneCard.tsx");
+    expect(game).toContain("<CardTurn");
+    expect(game).toContain("className={className}"); // the caller's classes reach the turn's own root
     // the root carries the turn's class and the caller's classes (.card-stand) together
     expect(card).toMatch(/className=\{`sc \$\{back \? "is-back" : ""\} \$\{turning \? "is-flipping" : ""\}[^`]*\$\{className\}`\}/);
     // the lean is live only while the card is not turning: the hollow shadow never meets a leaning edge

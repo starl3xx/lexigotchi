@@ -10,6 +10,7 @@
 import { ALPHABET, GRAILS, LETTER_ODDS, scrabbleValue } from "./economy";
 import { WORDS } from "./dictionary";
 import { fmtOdds } from "./letterOdds";
+import { liveLetterPath } from "./nftCard";
 
 /** Every id Letters mints (`Letters.LETTER_IDS`). */
 export const LETTER_IDS = 52;
@@ -44,6 +45,8 @@ export interface LetterMetadata {
   name: string;
   description: string;
   image: string;
+  /** The letter's live page (lib/nftCard): its character, alive, on the paper its picture stands on. */
+  animation_url: string;
   external_url: string;
   attributes: ({ trait_type: string; value: string } | { trait_type: string; value: number; display_type?: "number" })[];
 }
@@ -65,6 +68,7 @@ export function letterMetadata(id: number, cap: number, site: string, look: numb
     name: shown,
     description,
     image: `${site}${letterPicturePath(id, look)}`,
+    animation_url: `${site}${liveLetterPath(id)}`,
     external_url: `${site}/docs/letters`,
     attributes: [
       { trait_type: "Letter", value: L },

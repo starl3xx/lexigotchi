@@ -37,6 +37,23 @@ const nextConfig = {
     "/s/[text]/back": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
     "/e/[token]/card": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
   },
+  // **The fonts answer a sandboxed frame, and only that.** A marketplace shows an NFT's live card
+  // (`animation_url`: /w/{id}, /l/{id}; decisions.md #73, part 3) in a sandboxed iframe, where the
+  // page has no origin of its own: its requests say `Origin: null`. A font is the one thing a page
+  // may not load from another origin without leave, so Chromium and Firefox drew the card in
+  // fallback type (measured in all three engines; scripts, styles, and pictures need no leave).
+  // The leave is given to `Origin: null` alone: an ordinary site still cannot use these files from
+  // its own pages. `Vary` is on every answer, so a cache never hands one request the other's.
+  async headers() {
+    return [
+      { source: "/fonts/:path*", headers: [{ key: "Vary", value: "Origin" }] },
+      {
+        source: "/fonts/:path*",
+        has: [{ type: "header", key: "origin", value: "null" }],
+        headers: [{ key: "Access-Control-Allow-Origin", value: "null" }],
+      },
+    ];
+  },
   // The vendored dictionary lives in /data and is imported by the economy lib.
   webpack: (config) => {
     // `wagmi/connectors` is a barrel: importing ANY connector pulls in `baseAccount`, which reaches

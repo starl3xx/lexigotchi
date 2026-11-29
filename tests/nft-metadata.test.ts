@@ -59,6 +59,9 @@ describe("a letter's metadata", () => {
     // not move 52 pictures that did not change
     expect(letterPicturePath(42)).toBe(`/l/42/card?look=${LETTER_LOOK}`);
     expect(letterPicturePath(42, 9)).toBe("/l/42/card?look=9");
+    // the letter's live page (lib/nftCard), by its id
+    expect(q.animation_url).toBe("https://game.example/l/16");
+    expect(Q.animation_url).toBe("https://game.example/l/42");
     const e = letterMetadata(4, 100, SITE);
     expect(trait(e, "Grail")).toBe("No");
     expect(e.description).not.toContain("grail");

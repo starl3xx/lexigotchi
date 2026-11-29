@@ -18,6 +18,8 @@ import { GRAILS, rarityRank, type Tier } from "./economy";
 import { WORD_COUNT } from "./dictionary";
 import { ascensionLabel } from "./cardFacts";
 import { showcaseSquarePath, showcaseWordText } from "./showcase";
+import { NFT_SCENE, liveWordPath } from "./nftCard";
+import { tokenIdOf } from "./onchain/tokenId";
 
 export interface WordMetaFacts {
   /** UPPERCASE, a dictionary word. */
@@ -44,6 +46,8 @@ export interface WordMetadata {
   name: string;
   description: string;
   image: string;
+  /** The word's live card, a page (lib/nftCard): a marketplace shows it in a frame where it shows the picture. */
+  animation_url: string;
   external_url: string;
   attributes: ({ trait_type: string; value: string } | { trait_type: string; value: number; display_type?: "number" | "date"; max_value?: number })[];
 }
@@ -82,9 +86,14 @@ export function wordMetadata(f: WordMetaFacts, site: string): WordMetadata {
     // The card's front on the table, 2048×2048 (decisions.md #73: "Card on a square plate"). The
     // address changes with the word's case, its stage, and its collab look, so a marketplace that
     // reads the metadata again (a roll, an ascension, the owner's refresh after a set's reveal)
-    // gets the new picture, never the one it kept.
-    image: `${site}${showcaseSquarePath(text, undefined, f.level, f.collabMark)}`,
-    external_url: `${site}/s/${text}`,
+    // gets the new picture, never the one it kept. The face is Stock (light), named in the
+    // address: one with no face means the Stage (lib/nftCard NFT_SCENE says why stock).
+    image: `${site}${showcaseSquarePath(text, NFT_SCENE, f.level, f.collabMark)}`,
+    // The live card, by the token's id: the page reads the chain itself, so its address never
+    // changes and what it shows is never the link's to say.
+    animation_url: `${site}${liveWordPath(tokenIdOf(f.word))}`,
+    // The word's page on the game's site, on the same face as the picture.
+    external_url: `${site}/s/${text}?scene=${NFT_SCENE}`,
     attributes,
   };
 }

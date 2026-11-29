@@ -36,15 +36,25 @@ function medallion(id: string, cx: number, cy: number, r: number): string {
  * shown at the size of a card.
  */
 export function paperMedal(size: number): string {
-  const c = size / 2;
+  return paperField(size, 1);
+}
+
+/**
+ * The same ground on a square `spread` times as wide, with the medallion and the crosshatch still
+ * measured on `size`: the paper around a letter on a page of any shape (a letter's live page,
+ * app/l/[id]). Its rays run to the canvas's corners. `spread` 1 is the letter's own picture.
+ */
+export function paperField(size: number, spread: number): string {
+  const side = size * spread;
+  const c = side / 2;
   const r = size * 0.408;
   return svgDoc(
-    `<rect width="${size}" height="${size}" fill="${PAPER}"/>` +
-      `<path d="${sunburst(c, c, r * 1.08, size * 1.5, 72, 0.5)}" fill="${GRAPHITE}" opacity="0.045"/>` +
+    `<rect width="${side}" height="${side}" fill="${PAPER}"/>` +
+      `<path d="${sunburst(c, c, r * 1.08, side * 1.5, 72, 0.5)}" fill="${GRAPHITE}" opacity="0.045"/>` +
       medallion("m", c, c, r) +
-      weaveOver("front", size, size, Math.round(size / 88), "mw"),
-    size,
-    size,
+      weaveOver("front", side, side, Math.round(size / 88), "mw"),
+    side,
+    side,
   );
 }
 
