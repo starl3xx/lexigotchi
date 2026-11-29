@@ -221,6 +221,13 @@ kept by looking and by comparing the two renderers (section 4).
    (`tests/crest-shadow.test.tsx` holds the lists; the look is still looked at).
 5. **At ship:** the real picture routes at every size, a real video frame, the cost against
    Stock (light) in both engines, and the card's band of light held on the face (`cards.md`).
+   **Measure the cost BESIDE Stock (light), at the same time** (two browsers of one engine, one
+   on the face and one on Stock (light), with Stock (light) against itself as the control), never
+   one run after another: on a busy machine a starved browser reads LOWER (decisions.md #86).
+   Known from that: a flat face's size does not show in the cost, and a CURVED ground costs a
+   few points of one core more in Playwright's headless Chromium, which draws in software, on
+   every curved face measured (Spring, which shipped before, among them), and nothing clear in
+   WebKit.
 6. **Two things that cost time on this Mac:** its file system keeps `CRANE.png` and `crane.png`
    as ONE file, so a picture's name says the case in words; and on a `next dev` server a sheet
    may shut by itself, so look at the face picker on a production build (`next start`).
