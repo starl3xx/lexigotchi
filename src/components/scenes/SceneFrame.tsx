@@ -372,7 +372,7 @@ export function SceneFrame({
           the word, the ribbon, and the turn-over button. The seal is the card's own drawing, in
           the frame's ink (lib/cardArt/collabSeal); the mark in it is the picture the operator
           uploaded, served by this site (never an SVG), in its own colors and only ever scaled. A
-          thumbnail is too small for it (globals.css). */}
+          card under 240 px wide is too small for it, a thumbnail or not (globals.css). */}
       {mine?.stamp && (
         // Its shapes are worked out with sines, like the art's and the frame's: the server and the
         // browser can differ in a last digit, and either picture is right (Bugbot on #344).

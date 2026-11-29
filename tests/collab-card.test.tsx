@@ -247,7 +247,7 @@ describe("the card's front", () => {
     const bare = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={{ ...LOOK, stamp: null }} animated={false} />);
     expect(bare.container.querySelector(".cf-stamp, .cf-seal")).toBeNull(); // no mark, no empty seal
   });
-  it("the seal's one place is clear of the corner piece, the word, and the ribbon; a thumbnail has none", () => {
+  it("the seal's one place is clear of the corner piece, the word, and the ribbon; only a card's width hides it", () => {
     const css = readFileSync(join(__dirname, "..", "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const rule = /\.cf-seal \{([^}]*)\}/.exec(css)![1];
     const pct = (name: string) => Number(new RegExp(`${name}: ([0-9.]+)%`).exec(rule)![1]);
@@ -256,7 +256,8 @@ describe("the card's front", () => {
     expect(left + width).toBeLessThan(200); // before the word's row
     expect(top).toBeGreaterThan(46);
     expect(top + width).toBeLessThan(224); // above the letters' tops
-    expect(css).toMatch(/\.cf-small \.cf-seal \{ display: none; \}/);
+    // a thumbnail as wide as a card in the Bag's grid on a computer (300 px) shows it (starl3xx, 2026-11-28)
+    expect(css).not.toMatch(/\.cf-small \.cf-seal/);
     expect(css).toMatch(/@container \(max-width: 239px\) \{ \.cf-seal \{ display: none; \} \}/);
     // the stylesheet's numbers are the drawing's own (lib/cardArt/collabSeal), and so are the server's
     expect([left, top, width].map((n) => Number(n.toFixed(1)))).toEqual([COLLAB_SEAL.x, COLLAB_SEAL.y, COLLAB_SEAL.size]);

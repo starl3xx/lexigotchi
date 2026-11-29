@@ -2904,6 +2904,15 @@ setter. All small, riding existing suite patterns.
         (measured in a browser at four card widths), in the ground's color. On a rarity's back
         the ground and the border are one family; on a collab's they are the set's two colors.
         The plate is stretched to its box now (`svgDoc`'s `fill`), on every back.
+      - **The seal shows on a thumbnail as wide as 240 px** (starl3xx, 2026-11-28, of his Bag on a
+        computer: "the collab seal doesn't appear on cards at this size, but it should"). The
+        Bag's grid marks its cards as thumbnails, and one rule hid the seal on every thumbnail,
+        whatever its width: his cards were about 300 px. Only the width decides now, as it did
+        for every other card: under 240 px there is none, since the mark would be 14 px. By the
+        layout's measures a Bag card is under 240 px on a phone (a window under about 520 px) and
+        in two narrow bands on a computer, where a step adds a column (768 to 785 px wide, and
+        1,024 to 1,045 px); everywhere else it is 240 to 362 px. The bullets above that say "a
+        thumbnail has none" are kept as they were written.
       - **The back** is the partner's colorway in place of the rarity's material: the two colors,
         each deepened until the back's cream type reads on it (`collabBack`), the frame, seal, and
         holder's stamp in the lighter color. It has none of a material's metal, glitter, facets,
