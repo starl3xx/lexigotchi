@@ -125,7 +125,9 @@ describe("the player's choice (the owner's C1)", () => {
 
   it("is two pictures with the game's radio button, kept on the device, Light first", () => {
     expect(share).toContain('useStoredChoice<VideoGround>(VIDEO_GROUND_KEY, VIDEO_GROUNDS, "light")');
-    expect(share).toContain("<Radio name={radioName} value={gr} checked={ground === gr}");
+    expect(share).toContain("<Radio name={name} value={gr} checked={ground === gr} onChange={() => onPick(gr)} />");
+    // kept as it is while the video is made: ten letters drawn again on each progress tick would slow the phone
+    expect(share).toContain("const GroundChooser = memo(function GroundChooser(");
     expect(share).toContain(">Video background</legend>");
   });
 

@@ -18,7 +18,7 @@
  * game's radio button. The choice is kept on the device, and a new player starts on Light (what
  * every video had before). Picking the other one lets a made video go, as picking another face does.
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../game/primitives";
 import { DownloadSimple, FilmStrip, ShareNetwork } from "../game/ui/icons";
 import { useGame, type OwnedWord } from "../game/state";
@@ -81,6 +81,53 @@ function useInHost(): boolean | null {
 
 type Made = { blob: Blob; url: string };
 
+/**
+ * The two backgrounds, each a small picture of this card on it (still: a thumbnail), with the
+ * game's radio button. Its own component, kept as it is while the video is made: the progress
+ * changes about 180 times a video, and ten letters drawn again each time would slow the phone
+ * that is encoding it.
+ */
+const GroundChooser = memo(function GroundChooser({
+  word,
+  scene,
+  ground,
+  disabled,
+  onPick,
+}: {
+  word: OwnedWord;
+  scene: SceneId;
+  ground: VideoGround;
+  disabled: boolean;
+  onPick: (g: VideoGround) => void;
+}) {
+  const name = useId();
+  const gild = Math.max(0, Math.min(5, Math.round(word.prestigeLevel))) as Gild;
+  return (
+    <fieldset className="space-y-1.5" disabled={disabled}>
+      <legend className="mb-1.5 text-sm font-medium">Video background</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {VIDEO_GROUNDS.map((gr) => (
+          <label key={gr} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border-2 border-ink bg-card p-1.5 transition-colors hover:bg-paper">
+            <span
+              aria-hidden
+              className="relative block aspect-video overflow-hidden rounded-lg border-[1.5px] border-ink"
+              style={{ backgroundColor: VIDEO_GROUND[gr].ground, backgroundImage: groundThumb(gr), backgroundSize: "100% 100%" }}
+            >
+              <span className="card-corner absolute left-1/2 top-1/2 block -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-ink" style={{ width: CARD_SHARE }}>
+                <SceneFrame scene={scene} word={word.word} upper={word.upper} gild={gild} tier={word.tier} animated={false} small />
+              </span>
+            </span>
+            <span className="flex items-center gap-2 px-0.5 pb-0.5 text-sm font-medium">
+              <Radio name={name} value={gr} checked={ground === gr} onChange={() => onPick(gr)} />
+              {GROUND_NAME[gr]}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+});
+
 export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; text: string; scene: SceneId; onMaking?: (making: boolean) => void }) {
   // The word's collab look, if it has one: its pictures' addresses name it, and its living letters wear its colors.
   const look = useCollabLook(word.word);
@@ -96,7 +143,6 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
   const stampSrc = useMyStamp();
   // the background the card turns in front of: the player's choice, kept on the device
   const [ground, setGround] = useStoredChoice<VideoGround>(VIDEO_GROUND_KEY, VIDEO_GROUNDS, "light");
-  const radioName = useId();
 
   // the made video belongs to this word, scene, and background; a new pick starts over, and leaving lets it go
   const madeUrl = useRef<string | null>(null);
@@ -180,31 +226,7 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
     }
   };
 
-  // the two backgrounds, each a small picture of this card on it (still: a thumbnail), with a radio button
-  const chooser = (
-    <fieldset className="space-y-1.5" disabled={progress !== null}>
-      <legend className="mb-1.5 text-sm font-medium">Video background</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {VIDEO_GROUNDS.map((gr) => (
-          <label key={gr} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border-2 border-ink bg-card p-1.5 transition-colors hover:bg-paper">
-            <span
-              aria-hidden
-              className="relative block aspect-video overflow-hidden rounded-lg border-[1.5px] border-ink"
-              style={{ backgroundColor: VIDEO_GROUND[gr].ground, backgroundImage: groundThumb(gr), backgroundSize: "100% 100%" }}
-            >
-              <span className="card-corner absolute left-1/2 top-1/2 block -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-ink" style={{ width: CARD_SHARE }}>
-                <SceneFrame scene={scene} word={word.word} upper={word.upper} gild={Math.max(0, Math.min(5, Math.round(word.prestigeLevel))) as Gild} tier={word.tier} animated={false} small />
-              </span>
-            </span>
-            <span className="flex items-center gap-2 px-0.5 pb-0.5 text-sm font-medium">
-              <Radio name={radioName} value={gr} checked={ground === gr} onChange={() => setGround(gr)} />
-              {GROUND_NAME[gr]}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
+  const chooser = <GroundChooser word={word} scene={scene} ground={ground} disabled={progress !== null} onPick={setGround} />;
 
   if (!made) {
     return (
