@@ -85,11 +85,12 @@ describe("in the test game", () => {
     const g = await gameOn("84532", 0.000_000_258);
     render(
       <>
-        <g.UsdLine word={969_555} lead="A roll is" />
+        <g.UsdLine word={969_555} />
         <g.UsdNote />
       </>,
     );
-    expect(screen.getByText(`A roll is ≈$0.25 ${USD_NOTE}.`)).toBeTruthy();
+    // just the figure and the words: no "That’s", no period (starl3xx, 2026-11-29)
+    expect(screen.getByText(`≈$0.25 ${USD_NOTE}`)).toBeTruthy();
     expect(screen.getByText(`Dollar figures (≈) are ${USD_NOTE}.`)).toBeTruthy();
   });
 });

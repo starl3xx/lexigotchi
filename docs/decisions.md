@@ -4937,9 +4937,10 @@ setter. All small, riding existing suite patterns.
       now records the read time, `liveWordPrice`) or with one over ten minutes old. The game's
       `usdApprox` / `wordAndUsd` / `UsdNote` / `UsdLine` / `UsdFig` draw it.
     - **The words are on the screen, never only in a title** (a phone and a mini-app host show no
-      title): a figure carries "at current $WORD price" itself (`UsdLine`: "A roll is ≈$0.25 at
-      current $WORD price."), or the view shows `UsdNote` once ("Dollar figures (≈) are at current
-      $WORD price.") for figures shown short.
+      title): a figure carries "at current $WORD price" itself (`UsdLine`: "≈$0.25 at current $WORD
+      price", no lead words and no period: starl3xx, 2026-11-29, "we probably don't need the
+      'That's' and the period at the end"), or the view shows `UsdNote` once ("Dollar figures (≈)
+      are at current $WORD price.") for figures shown short.
     - **The unit stays "test $WORD" in the test game** (`isTestWord`, `wordUnit`: the old
       `showsUsd` answered the unit question and the dollar question at once, and is gone). Your
       $WORD's test balance keeps "Your real $WORD stays on Base. It doesn’t count in the test
@@ -4957,7 +4958,7 @@ setter. All small, riding existing suite patterns.
       posts, Telegram, email, reminders: docs/messaging.md).
     - **The jackpot and the bounty on their own pages too** (starl3xx, 2026-11-29: "yes add them to
       the jackpot and bounty pages too"; the guide had allowed a jackpot dollar figure only on
-      Today's tiles): under each pot, "That’s ≈$X at current $WORD price." (`UsdLine`), only once
+      Today's tiles): under each pot, "≈$X at current $WORD price" (`UsdLine`), only once
       the pots are read, and the pot names its unit ("test $WORD" in the test game).
     - **The figure is GeckoTerminal's** (the game's oracle), and the price keeper pegs to the pool
       times Chainlink, checked against GeckoTerminal within 5%: so a pack reads about $0.97 to

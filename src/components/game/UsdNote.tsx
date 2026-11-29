@@ -4,8 +4,8 @@
  *
  * `UsdNote` is the one line a view shows when its figures are short ("≈$0.25" on a button or in a
  * list): a title on a button never shows on a phone or in a mini-app host, so the words must be on
- * the screen. `UsdLine` is a figure that carries the words itself ("That's ≈$0.25 at current $WORD
- * price."). Both draw nothing while there is no live figure.
+ * the screen. `UsdLine` is a figure that carries the words itself ("≈$0.25 at current $WORD
+ * price"). Both draw nothing while there is no live figure.
  */
 import { USD_NOTE } from "@/lib/usdFigure";
 import { usdApprox } from "./state";
@@ -26,13 +26,16 @@ export function UsdFig({ word, inline = false, className = "" }: { word: number 
   return inline ? <span className={`text-xs text-ink/70 ${className}`}>{usd}</span> : <div className={`text-xs text-ink/70 ${className}`}>{usd}</div>;
 }
 
-/** "That’s ≈$0.25 at current $WORD price.", or nothing while there is no live figure. */
-export function UsdLine({ word, lead = "That’s", className = "" }: { word: number | null | undefined; lead?: string; className?: string }) {
+/**
+ * "≈$82 at current $WORD price", just that: no "That’s", no period (starl3xx, 2026-11-29). It
+ * stands under the amount or the price it is about. Nothing while there is no live figure.
+ */
+export function UsdLine({ word, className = "" }: { word: number | null | undefined; className?: string }) {
   const usd = usdApprox(word);
   if (!usd) return null;
   return (
     <p className={`text-xs text-ink/70 ${className}`}>
-      {lead} {usd} {USD_NOTE}.
+      {usd} {USD_NOTE}
     </p>
   );
 }
