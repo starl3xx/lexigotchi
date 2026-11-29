@@ -11,7 +11,7 @@ import { fireEvent, render } from "@testing-library/react";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { FilterChip, Radio, Select, Switch, Tick } from "@/components/game/controls";
-import { Pill } from "@/components/game/primitives";
+import { Button, Pill } from "@/components/game/primitives";
 
 const ROOT = join(__dirname, "..");
 const CSS = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
@@ -175,5 +175,12 @@ describe("the drawing keeps the approved rules", () => {
     const el = getByText("Legendary");
     expect(el.className).toContain("border-[1.25px]");
     expect(el.className).not.toContain("border-2");
+  });
+
+  it("ink-variant Button latches flat without carrying .press (Bugbot on #416)", () => {
+    const { getByRole } = render(<Button variant="ink">Case</Button>);
+    const btn = getByRole("button", { name: "Case" });
+    expect(btn.className).toContain("ink-latch");
+    expect(btn.className).not.toMatch(/\bpress\b/);
   });
 });

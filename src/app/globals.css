@@ -692,12 +692,15 @@ dialog.inbox-popover:popover-open {
    down flat instead of fusing a black shadow into a black fill. */
 .ink-latch {
   box-shadow: none !important;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 150ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   /* The shadow deepens downward only: the lift is straight up (below), never sideways, which read as
      the button being shoved left (starl3xx, 2026-11-24). */
-  .press:hover:not(:disabled):not(:active) {
+  .press:hover:not(:disabled):not(:active):not(.ink-latch) {
     box-shadow: var(--sh, 3px) calc(var(--sh, 3px) + 2px) 0 theme(colors.ink);
   }
   .chip-bounce:hover:not(:disabled):not(:active) {
@@ -766,7 +769,7 @@ dialog.inbox-popover:popover-open {
     transform: scale(0.92);
   }
   @media (hover: hover) and (pointer: fine) {
-    .press:hover:not(:disabled):not(:active) {
+    .press:hover:not(:disabled):not(:active):not(.ink-latch) {
       transform: translateY(-2px);
     }
     .chip-bounce:hover:not(:disabled):not(:active) {

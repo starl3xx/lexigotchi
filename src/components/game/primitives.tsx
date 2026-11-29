@@ -24,7 +24,7 @@ const VAR: Record<Variant, string> = {
   gold: "bg-gold text-ink",
   teal: "bg-teal text-ink",
   ghost: "bg-card text-ink",
-  ink: "bg-ink text-paper ink-latch",
+  ink: "bg-ink text-paper",
   danger: "bg-card text-candy-ink",
 };
 
@@ -41,10 +41,11 @@ export function Button({
   size?: "sm" | "md" | "lg";
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const pad = size === "lg" ? "px-5 py-3.5 text-base" : size === "sm" ? "px-3 py-1.5 text-sm" : "px-4 py-2.5 text-sm";
+  const motion = variant === "ink" ? "ink-latch" : "press [--sh:3px] [box-shadow:3px_3px_0_#1b1714]";
   return (
     <button
       className={`relative inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink font-display font-extrabold
-        press [--sh:3px] [box-shadow:3px_3px_0_#1b1714]
+        ${motion}
         disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none
         ${VAR[variant]} ${pad} ${full ? "w-full" : ""} ${className}`}
       {...rest}
