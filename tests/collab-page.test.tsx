@@ -86,12 +86,20 @@ describe("the illustration stays an illustration", () => {
     expect(heroCard).toBeTruthy();
     expect(heroCard.className).toContain("sc-framed");
     // Flip the hero card so both faces mount, and check neither introduces a rounded-* class inside.
-    fireEvent.click(within(container.querySelector("figure")!).getByRole("button", { name: "Back" }));
+    const figure = container.querySelector("figure")!;
+    fireEvent.click(within(figure).getByRole("button", { name: "Back" }));
+    expect(heroCard.className).toContain("is-back");
+    expect(heroCard.className).toContain("is-flipping");
     const faces = [...heroCard.querySelectorAll(".sc-face")];
     expect(faces).toHaveLength(2);
     for (const face of faces) {
       expect(face.innerHTML).not.toMatch(/class="[^"]*\brounded-/);
     }
+    // Flipping back to the front via the toggle keeps the back mounted during the turn (no blank face).
+    fireEvent.click(within(figure).getByRole("button", { name: "Front" }));
+    expect(heroCard.className).not.toContain("is-back");
+    expect(heroCard.className).toContain("is-flipping");
+    expect(heroCard.querySelectorAll(".sc-face")).toHaveLength(2);
     // The live word preview card also stands in .card-stand > .card-corner with no inner rounding.
     const previewBox = container.querySelector("#words .card-stand > div")!;
     expect(previewBox.className).toBe("card-corner overflow-hidden border-[3px] border-ink");

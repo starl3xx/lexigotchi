@@ -80,21 +80,32 @@ export function CardTurn({
   // Uncontrolled: the flip, remembered with the word it belongs to.
   const [own, setOwn] = useState<{ word: string; back: boolean }>({ word: name, back: false });
   const back = controlled ?? (own.word === name && own.back);
-  // The back, once mounted for this word, stays for the turn home.
-  const [seen, setSeen] = useState<string | null>(null);
+  // The back, once mounted for this word, stays for the turn home (works for both internal flips
+  // and controlled `flipped` prop changes).
+  const [seen, setSeen] = useState<string | null>(back ? name : null);
+  if (back && seen !== name) setSeen(name);
   const showBack = back || seen === name;
-  const [turning, setTurning] = useState(false);
+  // Track turn state across both internal and controlled flips so `.is-flipping` and the light
+  // pause stay in sync on the very first render of a turn.
+  const [turnState, setTurnState] = useState<{ word: string; back: boolean; turning: boolean }>({ word: name, back, turning: false });
+  if (turnState.word !== name) {
+    setTurnState({ word: name, back, turning: false });
+  } else if (turnState.back !== back) {
+    setTurnState({ word: name, back, turning: true });
+  }
+  const turning = turnState.turning;
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!turning) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setTurnState((s) => (s.turning ? { ...s, turning: false } : s)), FLIP_MS);
+    return () => window.clearTimeout(timer.current);
+  }, [turning, name, back]);
 
   const flip = () => {
     const next = !back;
-    if (next) setSeen(name);
     setOwn({ word: name, back: next });
     onFlip?.(next);
-    setTurning(true);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setTurning(false), FLIP_MS);
   };
 
   // The card's own light: only the card in focus, front up, at rest, with a word that isn't hungry.
