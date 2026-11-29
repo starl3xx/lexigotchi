@@ -100,7 +100,8 @@ export function CheatSheet() {
             <strong>Stake your words and wake each one once a day.</strong> The first word you wake each day is
             free, for your whole profile; after that, waking a word costs {price("snack")}. A word you haven’t
             woken for {days(peckishAfterDays)} gets sleepy and earns half. After {days(hungryAfterDays)} it’s
-            asleep: it sits out the jackpot and earns no $WORD until you wake it.
+            asleep: it sits out the jackpot and earns no $WORD until you wake it. Your mail, the mailbox at the
+            top, lists the words that need waking, with your other mail and anything else waiting for you.
           </li>
           <li>
             <strong>Every word that is staked and awake is in the running for the daily jackpot.</strong> Each day
