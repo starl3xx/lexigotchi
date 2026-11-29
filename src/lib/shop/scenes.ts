@@ -12,7 +12,7 @@
  * gift-only face is never sold** (lib/scenes GIFT_SCENES: Holidays 2026 is given by mail, so a row
  * that names it grants nothing and puts nothing on sale).
  */
-import { SHOP_SCENES, type SceneId } from "../scenes";
+import { SCENES, SHOP_SCENES, isGiftScene, isShopScene, needsRecord, type SceneId, type SceneMeta } from "../scenes";
 import { availability, type ItemMeta, type RegistryItem } from "./rules";
 
 /** The Shop scene an item is, or null when it isn't one. */
@@ -80,4 +80,42 @@ export function scenesOnSale(items: readonly RegistryItem[], metaOf: (itemId: nu
     if (!had || item.priceUsdc < had.priceUsdc) out.set(scene, item);
   }
   return out;
+}
+
+/**
+ * Split the face picker's faces into two disjoint lists:
+ * - `pickable`: every face the player owns, unlocks by spelling, or currently has on this word
+ *   (including any Shop face they already bought or were gifted). Shown in the main grid.
+ * - `inShop`: unowned Shop faces currently on sale, shown in their own "In the Shop" section
+ *   underneath so they never share a row with 1-line owned tiles and the name never collides with
+ *   the price. A purchased face always lands in `pickable` and is never duplicated here.
+ */
+export function splitPickerScenes(a: {
+  bought: ReadonlySet<SceneId>;
+  known: boolean;
+  giftsKnown: boolean;
+  onSale: ReadonlyMap<SceneId, RegistryItem>;
+  showing: SceneId;
+}): { pickable: SceneMeta[]; inShop: { scene: SceneMeta; item: RegistryItem }[] } {
+  const pickable: SceneMeta[] = [];
+  const inShop: { scene: SceneMeta; item: RegistryItem }[] = [];
+  for (const s of SCENES) {
+    if (!needsRecord(s.id)) {
+      pickable.push(s);
+      continue;
+    }
+    const offer = shopSceneOffer({
+      bought: a.bought.has(s.id),
+      known: isGiftScene(s.id) ? a.giftsKnown : a.known,
+      onSale: isShopScene(s.id) && a.onSale.has(s.id),
+      showing: a.showing === s.id,
+    });
+    if (offer === "pick") {
+      pickable.push(s);
+    } else if (offer === "buy") {
+      const item = a.onSale.get(s.id);
+      if (item) inShop.push({ scene: s, item });
+    }
+  }
+  return { pickable, inShop };
 }

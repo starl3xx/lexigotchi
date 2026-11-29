@@ -3,7 +3,7 @@
  * sale. Money rides on the first rule, so every way to NOT be granted one is held here.
  */
 import { describe, it, expect } from "vitest";
-import { boughtScenes, sceneOfItem, sceneSale, scenesOnSale, shopSceneOffer } from "@/lib/shop/scenes";
+import { boughtScenes, sceneOfItem, sceneSale, scenesOnSale, shopSceneOffer, splitPickerScenes } from "@/lib/shop/scenes";
 import type { ItemMeta, RegistryItem } from "@/lib/shop/rules";
 import { GIFT_SCENES, SCENE_IDS, SHOP_SCENES } from "@/lib/scenes";
 
@@ -135,5 +135,65 @@ describe("whether the Shop sells a scene to a player", () => {
   it("doesn't sell it while that is being read, or couldn't be", () => {
     expect(sceneSale({ known: false, bought: false, checking: true })).toBe("checking");
     expect(sceneSale({ known: false, bought: false, checking: false })).toBe("unknown");
+  });
+});
+
+describe("splitting the face picker into pickable and In the Shop", () => {
+  const onSale = new Map([
+    ["space" as const, item(2, { priceUsdc: 5_000_000n })],
+    ["seafloor" as const, item(3, { priceUsdc: 5_000_000n })],
+    ["synthwave" as const, item(4, { priceUsdc: 5_000_000n })],
+  ]);
+
+  it("puts already-purchased Shop faces above in pickable and never duplicates them in In the Shop", () => {
+    const { pickable, inShop } = splitPickerScenes({
+      bought: new Set(["space"]),
+      known: true,
+      giftsKnown: true,
+      onSale,
+      showing: "bedtime",
+    });
+    const pickIds = pickable.map((s) => s.id);
+    const shopIds = inShop.map((x) => x.scene.id);
+    expect(pickIds).toContain("space");
+    expect(pickIds).not.toContain("seafloor");
+    expect(pickIds).not.toContain("synthwave");
+    expect(shopIds).toEqual(["seafloor", "synthwave"]);
+    // disjoint: no face appears in both lists
+    expect(pickIds.filter((id) => shopIds.includes(id))).toEqual([]);
+  });
+
+  it("leaves In the Shop empty when the player owns every listed Shop face", () => {
+    const { pickable, inShop } = splitPickerScenes({
+      bought: new Set(["space", "seafloor", "synthwave"]),
+      known: true,
+      giftsKnown: true,
+      onSale,
+      showing: "space",
+    });
+    expect(pickable.map((s) => s.id)).toEqual(expect.arrayContaining(["space", "seafloor", "synthwave"]));
+    expect(inShop).toEqual([]);
+  });
+
+  it("never lists unowned Shop faces while the wardrobe isn't known, and keeps a gifted face above", () => {
+    const loading = splitPickerScenes({
+      bought: new Set(),
+      known: false,
+      giftsKnown: true,
+      onSale,
+      showing: "space",
+    });
+    expect(loading.pickable.map((s) => s.id)).toContain("space");
+    expect(loading.inShop).toEqual([]);
+
+    const gifted = splitPickerScenes({
+      bought: new Set(["holidays2026"]),
+      known: true,
+      giftsKnown: true,
+      onSale,
+      showing: "stock",
+    });
+    expect(gifted.pickable.map((s) => s.id)).toContain("holidays2026");
+    expect(gifted.inShop.map((x) => x.scene.id)).toEqual(["space", "seafloor", "synthwave"]);
   });
 });
