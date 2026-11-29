@@ -15,7 +15,7 @@
  */
 import { sql } from "drizzle-orm";
 import { getDb, closeDb } from "@/lib/db/client";
-import { accountsOfStrict, activeAccounts, giftedFacesOf, listedFaces, MailboxNotReady, sendToMailboxes } from "@/lib/db/gifts";
+import { accountsOfStrict, activeAccounts, deleteMailing, giftedFacesOf, listedFaces, MailboxNotReady, sendToMailboxes, sentMailings } from "@/lib/db/gifts";
 import { readNotes, currentBuild } from "@/lib/db/gameNotes";
 import { shopAddress } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
@@ -93,6 +93,25 @@ async function main() {
   check("a note only goes to everyone, once", news.to === "all" && news.notes === 1 && (await sendToMailboxes({ sendId: "news-0001", title: "Hello", body: "A note to everyone.", face: null })).notes === 0, news);
   const notesB = await readNotes([B, ALL], currentBuild());
   check("everyone's note is in every mail", Array.isArray(notesB) && notesB.some((n) => n.kind === "news" && n.audience === ALL), notesB);
+
+  // what was sent, to delete one (a typo, a mistake)
+  const listed2 = await sentMailings();
+  check("the sends are listed, newest first, one line a send", listed2.length === 2 && listed2[0].noteId === "mail-news-0001" && listed2[1].noteId === "mail-gift-0001" && listed2[1].to === 2 && listed2[1].faces === 2 && listed2[0].to === "all", listed2);
+  check("deleting a note to everyone takes it out of every mailbox", (await deleteMailing("mail-news-0001", { takeBack: false })).notes === 1);
+  const afterNews = await readNotes([B, ALL], currentBuild());
+  check("and nobody's mail has it any more", Array.isArray(afterNews) && !afterNews.some((n) => n.kind === "news"), afterNews);
+  const noteOnly = await deleteMailing("mail-gift-0001", { takeBack: false });
+  check("deleting a gift's note only: its notes go, everyone keeps the face", noteOnly.notes === 2 && noteOnly.faces === 0 && (await giftedFacesOf([A])).has("bookshelf"), noteOnly);
+  await sendToMailboxes({ sendId: "gift-0003", title: "The wrong face", body: "Oops.", face: "space" });
+  const back = await deleteMailing("mail-gift-0003", { takeBack: true });
+  check("deleting a gift and taking the face back: the notes and the faces go", back.notes === 2 && back.faces === 2 && !(await giftedFacesOf([A])).has("space") && (await giftedFacesOf([A])).has("bookshelf"), back);
+  // a reminder's note is never a send, even one whose id looks like a send's
+  await db.execute(sql`INSERT INTO game_notes (chain_id, build, audience, kind, note_id, title, body) VALUES (${NETWORK.id}, ${currentBuild().build}, ${A}, 'sold', 'mail-looks-like-a-send', 'Sold', 'A sale.')`);
+  check("a reminder's note is never deleted here, whatever its id", (await deleteMailing("mail-looks-like-a-send", { takeBack: true })).notes === 0);
+  let refused = false;
+  await deleteMailing("sold-0xabc-3", { takeBack: false }).catch(() => (refused = true));
+  check("an id that isn't a send's is refused outright", refused);
+  await db.execute(sql`DELETE FROM game_notes WHERE note_id = 'mail-looks-like-a-send'`);
 
   // all or nothing: a send that fails half way keeps nothing (the face table is gone mid-send)
   await db.execute(sql`ALTER TABLE gift_faces RENAME TO gift_faces_aside`);

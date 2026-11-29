@@ -4,12 +4,15 @@
  * on the server like Players). A note to everyone, or a note and a card face to every ACTIVE player
  * (a profile that connected in the last 30 days), one a profile, the face theirs from that moment.
  *
- * Every send asks for a typed word first: it reaches every mailbox at once and can't be taken back
- * from here. Each send has its own id, so a second press (or a retry) adds nothing.
+ * Every send asks for a typed word first: it reaches every mailbox at once. Each send has its own
+ * id, so a second press (or a retry) adds nothing. A send can be DELETED from the list under it (a
+ * typo, a mistake), also typed-to-confirm: its notes leave every mailbox at the game's next read,
+ * and a gift's faces stay given unless "take the face back" is chosen.
  */
 import { useMemo, useState } from "react";
 import type { MailboxBroadcastState } from "@/app/api/admin/inbox/route";
-import { BODY_MAX, TITLE_MAX } from "@/lib/inbox/gifts";
+import { BODY_MAX, TITLE_MAX, type SentMailing } from "@/lib/inbox/gifts";
+import { sceneMeta } from "@/lib/scenes";
 import { useAdminApi } from "../useAdminApi";
 import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ConfirmButton, Field, SectionLabel, TextField, type Tone } from "../ui";
@@ -65,6 +68,19 @@ export function MailboxBroadcast() {
     setTitle("");
     setBody("");
     setFace(null);
+    api.reload();
+  };
+  const remove = async (m: SentMailing, takeBack: boolean) => {
+    setBusy(true);
+    setSaid(null);
+    const res = await api.send<{ ok: true; notes: number; faces: number }>("/api/admin/inbox", { action: "delete", noteId: m.noteId, takeBack, confirm: "DELETE" });
+    setBusy(false);
+    if (!res.ok) return setSaid({ tone: "error", text: `Not deleted: ${res.error}` });
+    setSaid({
+      tone: "accent",
+      text: `Deleted “${m.title}”: it leaves every mailbox at the game’s next read (within five minutes).${takeBack ? ` ${res.faces} face(s) taken back.` : m.kind === "gift" ? " Everyone keeps the face." : ""}`,
+    });
+    api.reload();
   };
 
   return (
@@ -127,6 +143,39 @@ export function MailboxBroadcast() {
           <Banner tone={said.tone} icon={<Info weight="bold" size={14} />}>
             <span className="text-xs">{said.text}</span>
           </Banner>
+        )}
+      </div>
+
+      <div className="mt-6 space-y-2">
+        <SectionLabel>sent</SectionLabel>
+        {api.data?.sent == null ? (
+          <span className="text-xs text-ink/50">{api.data ? "What was sent couldn’t be read." : "Loading…"}</span>
+        ) : api.data.sent.length === 0 ? (
+          <span className="text-xs text-ink/50">Nothing sent yet.</span>
+        ) : (
+          <ul className="space-y-3">
+            {api.data.sent.map((m) => (
+              <li key={m.noteId} className="rounded-xl border-2 border-ink/15 bg-paper px-3 py-2">
+                <div className="text-sm font-bold">{m.title}</div>
+                <div className="text-sm text-ink/70">{m.body}</div>
+                <div className="mt-1 text-xs text-ink/50">
+                  {new Date(m.at).toLocaleString()} ·{" "}
+                  {m.to === "all" ? "to everyone" : `to ${m.to.toLocaleString("en-US")} profile(s)`}
+                  {m.face ? ` · ${sceneMeta(m.face).name}, ${m.faces.toLocaleString("en-US")} still given` : ""}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <ConfirmButton phrase="delete" disabled={busy} onConfirm={() => void remove(m, false)}>
+                    {m.kind === "gift" ? "Delete the note (they keep the face)" : "Delete it from every mailbox"}
+                  </ConfirmButton>
+                  {m.kind === "gift" && m.faces > 0 && (
+                    <ConfirmButton phrase="delete" disabled={busy} onConfirm={() => void remove(m, true)}>
+                      Delete it and take the face back
+                    </ConfirmButton>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </AdminCard>

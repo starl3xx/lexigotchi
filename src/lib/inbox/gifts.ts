@@ -56,6 +56,24 @@ export const isSendId = (v: unknown): v is string => typeof v === "string" && /^
 /** The mailbox note's id for a send: once per send, whatever presses Send twice. */
 export const noteIdOf = (sendId: string): string => `mail-${sendId}`;
 
+/** Whether a note's id is one of the owner's sends (never a reminder's note): only those can be deleted. */
+export const isSendNoteId = (v: unknown): v is string => typeof v === "string" && /^mail-[a-z0-9-]{8,64}$/.test(v);
+
+/** A send, as the console lists it to delete. */
+export interface SentMailing {
+  noteId: string;
+  kind: typeof NEWS | typeof GIFT;
+  title: string;
+  body: string;
+  face: SceneId | null;
+  /** When it was sent, ISO. */
+  at: string;
+  /** Who it went to: everyone, or this many profiles. */
+  to: "all" | number;
+  /** How many of its faces are still given (a gift's); 0 for a note. */
+  faces: number;
+}
+
 /** What is wrong with a send, in the console's words, or null when it can go. */
 export function mailingProblem(m: { sendId?: unknown; title?: unknown; body?: unknown; face?: unknown }, listed: ReadonlySet<string>): string | null {
   if (!isSendId(m.sendId)) return "This send has no id. Reload the tab and try again.";
