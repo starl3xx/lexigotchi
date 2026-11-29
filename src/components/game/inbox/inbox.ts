@@ -36,8 +36,8 @@ export interface Todo {
 export interface TodoInput {
   /** The game has its numbers (`state.status === "ready"`) and its words (`!state.wordsLoading`). */
   known: boolean;
-  /** Mail that waits to be opened (GameApi.pendingReveals). */
-  mail: number;
+  /** Mail that waits to be opened (GameApi.pendingReveals), or null while that isn't known yet. */
+  mail: number | null;
   /** Today's free letter can be pulled now; null while that isn't known yet. */
   daily: boolean | null;
   /** The UTC day, for the free letter's key: a new day's letter is a new thing. */
@@ -47,15 +47,15 @@ export interface TodoInput {
   hungerOf?: (w: OwnedWord) => Hunger;
   /** Words with a paid ascension try that isn't known to be finished (GameApi.unfinishedAscents). */
   unfinished: ReadonlySet<string>;
-  /** Shares not paid out yet (GameApi.claimables). */
-  shares: number;
+  /** Shares not paid out yet (GameApi.claimables), or null while that isn't known yet. */
+  shares: number | null;
 }
 
 /** What waits for the player, in the order the list shows it. Null while it isn't known. */
 export function todosOf(input: TodoInput): Todo[] | null {
   if (!input.known) return null;
   const out: Todo[] = [];
-  if (input.mail > 0) out.push({ kind: "mail", key: "mail", n: input.mail, words: [] });
+  if (input.mail) out.push({ kind: "mail", key: "mail", n: input.mail, words: [] });
   if (input.daily) out.push({ kind: "daily", key: `daily:${input.day}`, n: 1, words: [] });
   // Words to wake: exactly the ones "Wake all" wakes (feedAll.ts), so the row's button and its words
   // agree. One row, asleep first.
@@ -65,7 +65,7 @@ export function todosOf(input: TodoInput): Todo[] | null {
   const sleepy = toWake.filter((w) => hungerOf(w) === "peckish").map((w) => w.word);
   if (toWake.length) out.push({ kind: "wake", key: "wake", n: toWake.length, words: [...asleep, ...sleepy], asleep, sleepy });
   for (const w of [...input.unfinished].sort()) out.push({ kind: "ascend", key: `ascend:${w}`, n: 1, words: [w] });
-  if (input.shares > 0) out.push({ kind: "collect", key: "collect", n: input.shares, words: [] });
+  if (input.shares) out.push({ kind: "collect", key: "collect", n: input.shares, words: [] });
   return out;
 }
 
@@ -103,16 +103,29 @@ export function seenNow(todos: readonly Todo[]): Seen {
 }
 
 /**
+ * The seen record's keys whose source isn't known yet (mail, shares, or today's letter, each read on
+ * its own after the page loads). The record leaves them alone: read as "none", they would be
+ * forgotten and counted new again on every load (Bugbot on #371).
+ */
+export function heldBy(input: Pick<TodoInput, "mail" | "shares" | "daily">): (key: string) => boolean {
+  return (key) => (input.mail === null && key === "mail") || (input.shares === null && key === "collect") || (input.daily === null && key.startsWith("daily:"));
+}
+
+/**
  * Forget what has left the list. A thing done elsewhere (mail opened from Today, a word woken on
  * its card) is no longer "seen", so when it comes back it is new: the record follows the list
  * whenever the list is known, not only when the mailbox opens. A count that fell keeps the lower
  * number, so the pieces that come after are new. The same object when nothing changed.
  */
-export function pruneSeen(seen: Seen, todos: readonly Todo[]): Seen {
+export function pruneSeen(seen: Seen, todos: readonly Todo[], held: (key: string) => boolean = () => false): Seen {
   const now = seenNow(todos);
   const out: Seen = {};
   let changed = false;
   for (const [k, n] of Object.entries(seen)) {
+    if (held(k)) {
+      out[k] = n; // its source isn't known yet: it may well still be there
+      continue;
+    }
     const keep = Math.min(n, now[k] ?? 0);
     if (keep > 0) out[k] = keep;
     if (keep !== n) changed = true;

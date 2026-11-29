@@ -8,7 +8,7 @@ import { describe, expect, it, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { cleanup, render } from "@testing-library/react";
 import type { OwnedWord } from "@/components/game/state";
-import { countLabel, newCount, newIn, parseSeen, pruneSeen, seenKey, seenNow, todoText, todosOf, utcDay, type TodoInput } from "@/components/game/inbox/inbox";
+import { countLabel, heldBy, newCount, newIn, parseSeen, pruneSeen, seenKey, seenNow, todoText, todosOf, utcDay, type TodoInput } from "@/components/game/inbox/inbox";
 import { InboxButton } from "@/components/game/inbox/InboxButton";
 
 afterEach(cleanup);
@@ -107,6 +107,28 @@ describe("what is new (C-A: only what came since the mailbox was last opened)", 
     let seen = seenNow(todosOf({ ...base, words: [w("VIVID", { daysUnfed: 4 })] })!);
     seen = pruneSeen(seen, todosOf({ ...base, words: [w("VIVID", { daysUnfed: 0 })] })!); // woken on its card
     expect(newCount(todosOf({ ...base, words: [w("VIVID", { daysUnfed: 4 })] }), seen)).toBe(1);
+  });
+
+  it("a source still loading is left alone: read as none, it would be new again on every load (Bugbot on #371)", () => {
+    const loaded = { ...base, mail: 1, shares: 2, daily: true };
+    const seen = seenNow(todosOf(loaded)!);
+    // the page loads again: the words are known, but the waiting packs, the shares, and the letter aren't yet
+    const loading = { ...base, mail: null, shares: null, daily: null };
+    expect(todosOf(loading)).toEqual([]);
+    const held = pruneSeen(seen, todosOf(loading)!, heldBy(loading));
+    expect(held).toBe(seen);
+    // and once they arrive as they were, nothing is new
+    expect(newCount(todosOf(loaded), held)).toBe(0);
+    // without holding them, they would have counted again
+    expect(newCount(todosOf(loaded), pruneSeen(seen, todosOf(loading)!))).toBe(4);
+  });
+
+  it("holds only the keys of the sources still loading", () => {
+    const held = heldBy({ mail: null, shares: 3, daily: true });
+    expect(held("mail")).toBe(true);
+    expect(held("collect")).toBe(false);
+    expect(held("daily:2026-11-28")).toBe(false);
+    expect(heldBy({ mail: 0, shares: null, daily: null })("daily:2026-11-28")).toBe(true);
   });
 
   it("pruning changes nothing (the same record) while the list still holds everything seen", () => {

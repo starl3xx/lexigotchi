@@ -8,10 +8,18 @@ import { useAccount } from "wagmi";
 import { NETWORK } from "@/lib/onchain/network";
 import { useGame } from "../state";
 import { useDailyEligibility } from "../DailyUnlock";
-import { newCount, parseSeen, pruneSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo } from "./inbox";
+import { heldBy, newCount, parseSeen, pruneSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
 
-/** Seen records changed in this tab: every hook reading one reads it again (the button and the sheet). */
-const listeners = new Set<(seen?: Seen) => void>();
+/** Seen records changed in this tab: every hook reading that key takes the new record (the button and the sheet). */
+const listeners = new Set<(key: string, seen: Seen) => void>();
+
+const write = (key: string, seen: Seen) => {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(seen));
+  } catch {
+    /* kept for this page */
+  }
+};
 
 export function useInbox(): { todos: Todo[] | null; count: number | null; markSeen: () => void } {
   const g = useGame();
@@ -25,60 +33,58 @@ export function useInbox(): { todos: Todo[] | null; count: number | null; markSe
   // would otherwise see "1 new" on every load until it arrived). The practice game has no count.
   const dailyReady =
     daily.checking || (state.chainBacked && !g.freeLetters) ? null : !state.dailyMinted && daily.eligible && !(g.freeLetters && (g.freeLetters.done || g.freeLetters.stop));
-  const todos = useMemo(
-    () =>
-      todosOf({
-        known: state.status === "ready" && !state.wordsLoading,
-        mail: g.pendingReveals,
-        daily: dailyReady,
-        day: utcDay(Date.now()),
-        words: state.words,
-        unfinished: g.unfinishedAscents,
-        shares: g.claimables.length,
-      }),
-    [state.status, state.wordsLoading, state.words, g.pendingReveals, dailyReady, g.unfinishedAscents, g.claimables.length],
+  // Each source as it is known: mail and shares are read on their own after the page loads.
+  const mail = g.mailKnown === false ? null : g.pendingReveals;
+  const shares = g.sharesKnown === false ? null : g.claimables.length;
+  const input: TodoInput = useMemo(
+    () => ({
+      known: state.status === "ready" && !state.wordsLoading,
+      mail,
+      daily: dailyReady,
+      day: utcDay(Date.now()),
+      words: state.words,
+      unfinished: g.unfinishedAscents,
+      shares,
+    }),
+    [state.status, state.wordsLoading, state.words, mail, dailyReady, g.unfinishedAscents, shares],
   );
+  const todos = useMemo(() => todosOf(input), [input]);
 
-  // What was seen: read from this browser after mount (null until then: no count, never a guess).
-  const [seen, setSeen] = useState<Seen | null>(null);
+  // What was seen, read from this browser after mount, and tied to the key it was read from: on a
+  // wallet switch the old wallet's record is never read, pruned, or written as the new one's
+  // (Bugbot on #371). Null until then: no count, never a guess.
+  const [stored, setStored] = useState<{ key: string; seen: Seen } | null>(null);
+  const seen = stored?.key === key ? stored.seen : null;
   useEffect(() => {
-    const read = (given?: Seen) => {
-      if (given) return setSeen(given);
-      try {
-        setSeen(parseSeen(window.localStorage.getItem(key)));
-      } catch {
-        setSeen({}); // a private window or blocked storage: everything is new, which is true enough
-      }
-    };
-    read();
-    listeners.add(read);
-    return () => void listeners.delete(read);
+    let read: Seen;
+    try {
+      read = parseSeen(window.localStorage.getItem(key));
+    } catch {
+      read = {}; // a private window or blocked storage: everything is new, which is true enough
+    }
+    setStored({ key, seen: read });
+    const take = (k: string, next: Seen) => k === key && setStored({ key, seen: next });
+    listeners.add(take);
+    return () => void listeners.delete(take);
   }, [key]);
 
-  // Forget what left the list, whenever the list is known (pruneSeen): done elsewhere, then back, is new.
+  // Forget what left the list, whenever the list is known (pruneSeen): done elsewhere, then back, is
+  // new. A source not known yet is left alone (heldBy).
   useEffect(() => {
     if (!todos || !seen) return;
-    const next = pruneSeen(seen, todos);
+    const next = pruneSeen(seen, todos, heldBy(input));
     if (next === seen) return;
-    try {
-      window.localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      /* kept for this page */
-    }
-    setSeen(next);
-  }, [todos, seen, key]);
+    write(key, next);
+    listeners.forEach((fn) => fn(key, next));
+  }, [todos, seen, key, input]);
 
   const markSeen = useCallback(() => {
-    if (!todos) return;
-    const next = seenNow(todos);
-    try {
-      window.localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      /* the count still clears for this page */
-    }
-    // every reader in this tab takes the new record as it is (storage may refuse it)
-    listeners.forEach((fn) => fn(next));
-  }, [todos, key]);
+    if (!todos || !seen) return;
+    // what can't be read yet stays as it was seen; everything in the list is seen now
+    const next = { ...pruneSeen(seen, [], heldBy(input)), ...seenNow(todos) };
+    write(key, next);
+    listeners.forEach((fn) => fn(key, next));
+  }, [todos, seen, key, input]);
 
   return { todos, count: newCount(todos, seen), markSeen };
 }

@@ -900,6 +900,14 @@ export interface GameApi {
    *   the bag: this is ceremony, and nothing may depend on it (lib/mailbox).
    */
   pendingReveals: number;
+  /**
+   * Whether `pendingReveals` is known yet: the chain store reads waiting packs and this browser's
+   * unopened envelopes after it mounts, and counts 0 until then. Absent (the practice store): known.
+   * The mailbox's count leaves mail alone while it isn't (inbox/inbox.ts; Bugbot on #371).
+   */
+  mailKnown?: boolean;
+  /** Whether `claimables` is known yet (the chain store reads it from the server). Absent: known. */
+  sharesKnown?: boolean;
   /** How many letters the piece `openPending` would open holds (the card draws it), or null: none waits. */
   nextMail: 1 | 5 | null;
   /**
