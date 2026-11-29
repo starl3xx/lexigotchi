@@ -106,10 +106,10 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   `migrate` skips an older-dated one and still says "applied successfully". Main's dates run ahead of
   the clock, so when `generate` stamps an earlier time, set `when` by hand just past the last entry.
   `tests/migrations.test.ts` fails on it. After a merge that renumbers one, check the table exists.
-- **Redeploying production after a Vercel setting changes:** merge a PR to main (every merge builds;
-  `vercel.json` skips nothing). The dashboard's Redeploy hasn't worked for the owner. A setting
-  takes effect only in the NEXT build, so turning a switch off needs a merge too (or a rollback to
-  a deployment built without it: `npx vercel rollback <deployment>`). **This Mac reaches Vercel
+- **Redeploying production after a Vercel setting changes:** the dashboard's Redeploy works (the
+  owner fixed it on 2026-11-28), and so does merging a PR to main (every merge builds; `vercel.json`
+  skips nothing). A setting takes effect only in the NEXT build, so turning a switch off needs a
+  build too (or a rollback to a deployment built without it: `npx vercel rollback <deployment>`). **This Mac reaches Vercel
   through `npx vercel`** (no installed binary; a stored login as starl3xx, and `.vercel/project.json`
   links the repo): `npx vercel env ls production` lists setting NAMES, and a value is added on
   standard input, never `--value` (`printf %s "$v" | npx vercel env add NAME production`).

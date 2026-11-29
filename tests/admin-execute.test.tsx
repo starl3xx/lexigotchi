@@ -333,11 +333,21 @@ describe("Execute in wallet", () => {
     expect(sends()).toHaveLength(2);
   });
 
+  it("shows a long phrase whole: the field is as wide as the phrase", async () => {
+    render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready confirmPhrase="setPriceKeeper" />);
+    await click(/Execute in wallet/);
+    expect(screen.getByText("setPriceKeeper", { selector: "code" })).toBeTruthy();
+    const field = screen.getByLabelText("Type setPriceKeeper to confirm") as HTMLInputElement;
+    expect(parseInt(field.style.width, 10)).toBeGreaterThanOrEqual("setPriceKeeper".length);
+  });
+
   it("asks for the typed phrase before the wallet opens", async () => {
     render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready confirmPhrase="seed" />);
     await click(/Execute in wallet/);
     expect(client.readContract).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByPlaceholderText("type seed"), { target: { value: "seed" } });
+    // The phrase is shown in full as text, not only as a placeholder a narrow field can cut off.
+    expect(screen.getByText("seed", { selector: "code" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Type seed to confirm"), { target: { value: "seed" } });
     const confirm = screen.getAllByRole("button").find((b) => b.textContent && /confirm/i.test(b.textContent));
     await act(async () => {
       fireEvent.click(confirm!);

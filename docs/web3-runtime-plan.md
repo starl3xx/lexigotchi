@@ -349,7 +349,7 @@ Two more notes come out when a switch flips, not with the launch PR:
      `https:` contact, if you want one other than the site), then `WEB_PUSH_ENABLED=true`.
   2. *Farcaster.* Check `NEYNAR_API_KEY` is set (System lists it under "Farcaster notifications"
      when it is missing), then set `NOTIFICATIONS_ENABLED=true`.
-  3. Merge a PR (the public key is read at build time, and the dashboard's Redeploy hasn't worked):
+  3. Build again, with the dashboard's Redeploy (it works since 2026-11-28) or by merging a PR (the public key is read at build time):
      the one that removes the two docs notes above does it.
   4. Check `/admin` → System: "Browser push" and "Farcaster notifications" read on, with nothing
      missing. Then open the game in a browser, tap **Turn on reminders** (More, or your profile):
