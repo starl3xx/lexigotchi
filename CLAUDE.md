@@ -162,9 +162,25 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   for a letter, 3000×3000). The owner chose 2048 for words: a cold 3000 card took 34 to 37 seconds on
   Vercel, and a marketplace's first fetch may not wait.
   A word's traits are only ones that change with an event a marketplace sees (#73: never sleep,
-  earning, or the jackpot's draw). Still to build: the live HTML card as `animation_url`, and the
-  collection art (the owner sees it first). Never set a URI at a route that doesn't answer yet (a
-  404 is cached).
+  earning, or the jackpot's draw). Still to build: the live HTML card as `animation_url`. Never set
+  a URI at a route that doesn't answer yet (a 404 is cached).
+  **The collection art** (#73, part 2; the owner chose each from a page of options):
+  `lib/cardArt/collectionArt` (pure) says what each picture is, and `npm run brand:art` makes the
+  four files in `public/brand/collection/`: each collection's picture is a mark the game has (A for
+  Letters, B for Words: drawn pictures turned to mush at the 24 to 96 pixels a marketplace shows),
+  the Letters banner is seven LOOSE letters spelling "Letters" (letters that hold hands are a
+  word) on the game's paper as a stage under the card's crosshatch, and the Words banner is three
+  whole card fronts on the table (QUILL, WORDS, JAZZY: real words at their true rarities). A banner
+  is 2800×1050, and what matters stands in the middle 16:9, which is all a phone shows.
+  **A letter stands on paper, never the dark table** (`lib/cardArt/paper`, `app/_og/letterPicture`):
+  its limbs are dark ink. **Every one of these pictures has its look's number in its address**
+  (`COLLECTION_ART_LOOK` in the file names; `LETTER_LOOK` as `?look=` on `/l/{id}/card`, its own
+  number and never `CARD_LOOK`), and `tests/collection-art.test.tsx` holds each number to what the
+  picture is drawn from: when it fails, raise the number and follow its message, never put new
+  bytes at an old address. After a new look goes live, marketplaces read it again only when told:
+  the owner's `setContractURI` (the collection's art) or `Letters.refreshMetadata` / `setURI` (the
+  letters). A change to the letters' rig, the stock crosshatch, the card's look, or the three
+  words' rarities can fail that test.
 - **Token metadata** is `GET /api/word/{tokenId}` (`lib/wordMetadata.ts`; decisions.md #53):
   `Words.tokenURI` = base URI + decimal id. It follows the chain's live state (case, ascension)
   and says of a set only what any visitor may see: "Set" once released, "Collab" from the reveal,

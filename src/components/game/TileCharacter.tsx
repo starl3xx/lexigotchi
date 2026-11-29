@@ -90,6 +90,7 @@ import {
   type Hand,
   type RingPart,
   tileOuter,
+  star4,
 } from "./tileShapes";
 
 export { WORD_LEAN, leanFor } from "./tileShapes";
@@ -509,17 +510,6 @@ function browPath(ex: number, y: number, brow: Brow, side: -1 | 1): string {
 // ===========================================================================
 // Gild layers (UPPERCASE only, spec §6; decisions.md #48): slim rings, twinkles, black pips, laurels.
 // ===========================================================================
-function star4(cx: number, cy: number, R = 7, r = 2.6) {
-  const p: string[] = [];
-  for (let i = 0; i < 8; i++) {
-    const ang = (Math.PI / 4) * i - Math.PI / 2;
-    const rad = i % 2 === 0 ? R : r;
-    // rounded: the server draws these too, and engines differ in the last digit of a sine, which
-    // React then reports as a mismatch when the browser takes the page over
-    p.push(`${(cx + rad * Math.cos(ang)).toFixed(2)} ${(cy + rad * Math.sin(ang)).toFixed(2)}`);
-  }
-  return `M ${p.join(" L ")} Z`;
-}
 
 /** The rings outside the blue tile border (tileShapes, ringRects): the pale-blue LHAW skin at
  *  gild 0; once gilded, GOLD REPLACES it. Holographic paints the gold rings with the foil (`holo`,

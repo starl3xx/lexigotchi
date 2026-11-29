@@ -10,7 +10,6 @@ import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
 import { lettersAbi } from "@/lib/onchain/abis";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { SITE_URL } from "@/lib/site";
-import { CARD_LOOK } from "@/lib/showcase";
 import { letterMetadata, parseLetterId } from "@/lib/letterMetadata";
 
 export const runtime = "nodejs";
@@ -30,9 +29,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   } catch {
     return no("try_again", 503);
   }
-  // A letter's metadata changes only with a redeploy (its cap) or the game's drawing (the picture's
-  // address carries CARD_LOOK): an hour at the edge, a day stale while it is fetched again.
-  return NextResponse.json(letterMetadata(id, cap, SITE_URL, CARD_LOOK), {
+  // A letter's metadata changes only with a redeploy (its cap) or a new look of its picture (whose
+  // address carries LETTER_LOOK): an hour at the edge, a day stale while it is fetched again.
+  return NextResponse.json(letterMetadata(id, cap, SITE_URL), {
     headers: { ...OPEN, "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
   });
 }

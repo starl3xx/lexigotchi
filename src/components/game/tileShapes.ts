@@ -372,3 +372,19 @@ export function leanFor(word: string, i: number, max = WORD_LEAN): number {
   const unit = ((h >>> 0) / 4294967295) * 2 - 1;
   return Number((unit * max).toFixed(2));
 }
+
+/**
+ * The four-point star, as a path: the letters' twinkle (a grail's corner mark, a gilded ring's
+ * glint, a piece of confetti). Here because the rig and the share letter both draw it.
+ */
+export function star4(cx: number, cy: number, R = 7, r = 2.6) {
+  const p: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const ang = (Math.PI / 4) * i - Math.PI / 2;
+    const rad = i % 2 === 0 ? R : r;
+    // rounded: the server draws these too, and engines differ in the last digit of a sine, which
+    // React then reports as a mismatch when the browser takes the page over
+    p.push(`${(cx + rad * Math.cos(ang)).toFixed(2)} ${(cy + rad * Math.sin(ang)).toFixed(2)}`);
+  }
+  return `M ${p.join(" L ")} Z`;
+}
