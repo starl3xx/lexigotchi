@@ -13,15 +13,14 @@ import { privateKeyToAccount } from "viem/accounts";
 import { ACTIVE_CHAIN } from "@/lib/onchain/chain";
 import { addressOf, achievementsSchema, deployBlock, wordTokenAddress } from "@/lib/onchain/addresses";
 import { BUILDER_DATA_SUFFIX } from "@/lib/onchain/builderCode";
-import { erc20Abi, jackpotAbi, lettersAbi, rollsAbi, saleFeesAbi, shopAbi, wordsAbi, stakingAbi, prestigeAbi, yieldDistributorAbi } from "@/lib/onchain/abis";
+import { erc20Abi, jackpotAbi, saleFeesAbi, shopAbi, yieldDistributorAbi } from "@/lib/onchain/abis";
 import { shopAddress } from "@/lib/onchain/addresses";
 import { MIN_SWEEP_USDC, holderProfiles, sweepMinWordOut } from "@/lib/keeper/shop";
 import { catchUp as catchUpWardrobe } from "@/lib/shop/indexer";
 import { catchUpSales } from "@/lib/market/sales";
 import { clearPicksOffLeftWords } from "@/lib/db/wordPicks";
-import { readGameParams } from "@/lib/onchain/reads";
 import { fetchWordPrice } from "@/lib/oracle/wordPrice";
-import { planRepeg, type PricePoint } from "@/lib/keeper/repeg";
+import { runRepeg } from "@/lib/keeper/repegRun";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
 import { scanAllWords } from "@/lib/keeper/scan";
 import { yieldLeaves, bountyLeaves, leavesTotal } from "@/lib/keeper/shares";
@@ -885,72 +884,12 @@ export function createKeeper(opts: { dry: boolean }) {
 
 
   /**
-   * The price keeper: keep each onchain price near its USD target as $WORD moves
-   * (src/lib/keeper/repeg.ts holds the rules). A DISTINCT hot key (PRICE_KEEPER_PRIVATE_KEY) from
-   * the resolution keeper, and a no-op until the owner wires it as each contract's `priceKeeper`.
+   * The price keeper by hand (`--repeg`, or `repeg` in KEEPER_JOBS): the same run the five-minute
+   * cron makes (`/api/cron/repeg`, lib/keeper/repegRun.ts; decisions.md #77). Not in the scheduled
+   * defaults: the cron owns it, and two runners would race the one price key.
    */
   async function repegPrices() {
-    const key = process.env.PRICE_KEEPER_PRIVATE_KEY;
-    if (!key) return void console.log("repeg: PRICE_KEEPER_PRIVATE_KEY not set — skipped");
-    const account = privateKeyToAccount(key as `0x${string}`);
-    const client = getPublicClient();
-    const [params, live] = await Promise.all([readGameParams(), fetchWordPrice()]);
-    const P = DEFAULT_PARAMS.prices;
-    const snackUsd = P.snack * DEFAULT_PARAMS.prestige.snacksPerAttempt;
-
-    // One call per contract, each carrying ALL of that contract's prices (an unchanged one is
-    // passed through as-is, which the contract treats as "no change").
-    const targets = [
-      { key: "letters" as const, abi: lettersAbi, fn: "repegPrices" as const,
-        points: [{ item: "pack", currentWei: params.wei.pack, targetUsd: P.pack }, { item: "daily", currentWei: params.wei.daily, targetUsd: P.dailyMint }] },
-      { key: "rolls" as const, abi: rollsAbi, fn: "repegRollPrice" as const,
-        points: [{ item: "roll", currentWei: params.wei.roll, targetUsd: P.roll }] },
-      { key: "words" as const, abi: wordsAbi, fn: "repegClaimPrice" as const,
-        points: [{ item: "claim", currentWei: params.wei.claim, targetUsd: P.claim }] },
-      { key: "staking" as const, abi: stakingAbi, fn: "repegSnackPrice" as const,
-        points: [{ item: "snack", currentWei: params.wei.snack, targetUsd: P.snack }] },
-      { key: "prestige" as const, abi: prestigeAbi, fn: "repegFees" as const,
-        points: [
-          { item: "prestige", currentWei: params.wei.prestigeFee, targetUsd: DEFAULT_PARAMS.prestige.commitFeeUsd },
-          { item: "prestigeSnack", currentWei: params.wei.prestigeSnackCost, targetUsd: snackUsd },
-        ] },
-    ] satisfies { key: string; abi: unknown; fn: string; points: PricePoint[] }[];
-
-    const w = createWalletClient({
-      account,
-      chain: ACTIVE_CHAIN,
-      transport: rpcTransport(process.env.NEXT_PUBLIC_RPC_URL || undefined),
-    }).extend(publicActions);
-
-    for (const t of targets) {
-      const address = addressOf(t.key);
-      const [wired, maxMoveBps] = await Promise.all([
-        client.readContract({ address, abi: t.abi as typeof lettersAbi, functionName: "priceKeeper" }) as Promise<string>,
-        client.readContract({ address, abi: t.abi as typeof lettersAbi, functionName: "maxMoveBps" }) as Promise<number>,
-      ]);
-      if (wired.toLowerCase() !== account.address.toLowerCase()) {
-        console.log(`repeg: ${t.key} — this key is not its priceKeeper (${wired}); skipped`);
-        continue;
-      }
-      const plan = planRepeg(live, t.points, Number(maxMoveBps));
-      if (!plan.ok) return void console.log(`repeg: no moves — ${plan.reason}`); // same reason for every contract
-      if (plan.moves.length === 0) {
-        console.log(`repeg: ${t.key} — within the drift threshold`);
-        continue;
-      }
-      const next = t.points.map((p) => plan.moves.find((m) => m.item === p.item)?.toWei ?? p.currentWei);
-      for (const m of plan.moves) {
-        console.log(`repeg: ${t.key}.${m.item} ${m.fromWei / 10n ** 18n} → ${m.toWei / 10n ** 18n} $WORD${m.clamped ? " (clamped; continues next run)" : ""}`);
-      }
-      if (DRY) continue;
-      const hash = await w.writeContract({
-        dataSuffix: BUILDER_DATA_SUFFIX, // ERC-8021: the keeper's writes are app writes too
-        address, abi: t.abi as typeof lettersAbi, functionName: t.fn as "repegPrices",
-        args: next as [bigint, bigint],
-      });
-      const rcpt = await w.waitForTransactionReceipt({ hash });
-      console.log(`repeg: ${t.key} ${rcpt.status} in block ${rcpt.blockNumber} (${hash})`);
-    }
+    await runRepeg({ dry: DRY });
   }
 
   /**

@@ -113,6 +113,7 @@ Contracts fingerprint: `fd8e8d7a8e68fc83`
 | Decision 1: the seed file backed up offline | Owner | Open |
 | Decision 2: old sales filtered out (`sinceDeploy()`) | PR | Done (this PR; takes effect with the registry PR) |
 | Decision 3: the pool seed planned (section 4, step 4) | Owner | Planned for the day |
+| The price keeper's own key (decisions.md #77): a new hot key, never the owner's or the keeper's (its cron runs every five minutes); a little Sepolia ETH on it; its key in Vercel `PRICE_KEEPER_PRIVATE_KEY`, Production only. The registry's `roles.priceKeeper` is the owner's address today, so the deploy takes the NEW address as `PRICE_KEEPER` (section 4, step 2) | Owner | Open |
 | NFT metadata, the contracts (#73): names, `contractURI`, Letters' refresh | PR | This PR (tested; audit pass in `contracts/AUDIT.md`) |
 | NFT metadata, the server (#73), part 1: `/api/letter/{id}`, `/api/collection/{words,letters}`, the square pictures (`/s/<word>/card?square=1`, `/l/{id}/card`), the lasting word traits | PR | The PR after #359; once it is live, all three URIs can be set at deploy (check each answers 200 first) |
 | NFT metadata, part 2: the live HTML card (`animation_url`) and the collection art (the owner sees it first) | PR | Planned; neither needs the deploy |
@@ -130,8 +131,9 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    Owner.
 2. **The deploy.** A dry run, then `forge script script/Deploy.s.sol:Deploy --rpc-url
    https://sepolia.base.org --broadcast`, with this environment:
-   - the registry's roles (`SIGNER`, `KEEPER`, `TREASURY`, `PRICE_KEEPER`), and `WORD_TOKEN` as the
-     registry's `wordToken`;
+   - the registry's roles (`SIGNER`, `KEEPER`, `TREASURY`), `PRICE_KEEPER` as the price keeper's OWN
+     key's address (section 3; not the registry's `roles.priceKeeper`, the owner's), and `WORD_TOKEN`
+     as the registry's `wordToken`;
    - `ANSWERCHAIN_HEAD=0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f` (the
      new seed's head: decision 1), `PRESTIGE_MAX_LEVEL=5`, `BOUNTY_CARVE_BPS=1500`, and
      `DICTIONARY_ROOT`;
@@ -161,7 +163,8 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    - `FeeRouter.seed(0, 1000000000000000000000000000)` (bucket 0 is the Rewards Pool; the
      console's "Seed a reward pool" builds it).
    - Check: `FeeRouter.poolBalance()` reads 1,000,000,000 × 10^18. Owner.
-5. **Check on the chain:** `Words.claimSigner()` is the signer; `Words.dictionaryRoot()` is the
+5. **Check on the chain:** `priceKeeper()` on Letters, Rolls, Words, Staking, and Prestige is the
+   price keeper's own key's address; `Words.claimSigner()` is the signer; `Words.dictionaryRoot()` is the
    reserve root; `Letters.cap` sums to 68,760; `Words.tierMultiplierBps(0…4)` reads 10000, 20000,
    30000, 50000, and 80000; `AnswerChain.currentCommit()` is
    `0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f`; `FeeRouter.poolBalance()`
@@ -174,7 +177,8 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    the day).
 7. **The registry PR.** Its merge deploys the app onto the new suite and switches on the gate's and
    the ladder's code paths. It carries:
-   - `config/deployments.base-sepolia.json`: every address, `deployBlock`, the Shop's block (`shop`,
+   - `config/deployments.base-sepolia.json`: `roles.priceKeeper` = the price keeper's own address;
+     every address, `deployBlock`, the Shop's block (`shop`,
      `usdc`, `adapter`, `deployBlock`), `"wordsGate": true`, and `"claimTiers": true`;
    - `docs-site/contracts.mdx`: every address in its table (the test holds them to the registry);
    - the copy and notes in section 6;
@@ -195,6 +199,12 @@ its epoch open with the same root (`lib/rewards/load.ts`), and the Shop's tables
 Shop's address. The sales history was the exception, and decision 2 closes it.
 
 ## 5. After
+
+0. **The price keeper's first runs** (decisions.md #77): within five minutes of the registry PR's
+   deploy, `/api/cron/repeg` runs on the new suite. Read its log (`npx vercel logs -e production
+   --since <ISO> --until <ISO> --json`, lines starting "repeg:"): expect moves toward the live
+   price, then "within the drift threshold". "not its priceKeeper" means `PRICE_KEEPER` at deploy
+   was another address: `setPriceKeeper(<its address>)` on each contract fixes it. Claude.
 
 1. **The paymaster:** add the new Letters and Words addresses to the CDP paymaster's allowlist.
    Owner.

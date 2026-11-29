@@ -39,7 +39,7 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
 - `npm run keeper -- [--resolve] [--fees] [--yield] [--bounty] [--payout] [--achievements] [--notify] [--dry]` — the
   daily operator pass, by hand. **Scheduled** by `/api/cron/keeper` (vercel.json, 00:05 UTC): same
   jobs (`src/lib/keeper/jobs.ts`, `createKeeper({ dry })`), the ones listed in `KEEPER_JOBS` (default
-  `resolve,fees,yield,bounty,payout,repeg,notify`; `fees` flushes SaleFees into the pool just before
+  `resolve,fees,yield,bounty,payout,notify`; `fees` flushes SaleFees into the pool just before
   `yield`; a KEEPER_JOBS that lists jobs must name `payout` and `fees` too;
   achievements opt-in; the bounty settles each week on the first
   day of the next, `bountyPeriodToSettle`), strictly one at a time (one key, one
@@ -51,11 +51,21 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   gitignored `contracts/answer-chain.sepolia-seed.secret.json`, so a local `--resolve` needs
   `ANSWER_CHAIN_SEED` from it). The rehearsal schedule FILE no longer matches the Sepolia chain, and
   the keeper refuses it.
-  **`repeg`** is the price keeper (`src/lib/keeper/repeg.ts`, its own key `PRICE_KEEPER_PRIVATE_KEY`):
-  moves each onchain price toward its USD target at the live GeckoTerminal price when it drifts
-  ≥5%, clamped one bps inside the contract's `maxMoveBps` (and a 25%/run cap); never on the
-  fallback price, never below $5K of $WORD in the pool (the oracle's `reserveUsd` is the $WORD side, about half the pool: so a ~$10K pool), never a zero price. A no-op until the owner wires the
-  key with `setPriceKeeper` on all five contracts. Loads `.env.local` itself (`--env-file-if-exists`); without it the chain
+  **`repeg` is the price keeper, and it runs EVERY FIVE MINUTES on its own cron** (`/api/cron/repeg`,
+  `src/lib/keeper/repegRun.ts` the run, `src/lib/keeper/repeg.ts` the rules; decisions.md #77; its
+  own key `PRICE_KEEPER_PRIVATE_KEY`, Production only, never the keeper's: two runners would race
+  one nonce, so it is NOT in the keeper's default jobs). Five minutes is the contracts' own floor
+  (`REPEG_COOLDOWN`). It moves each onchain price toward its USD target when it drifts more than
+  1%, one bps inside the contract's `maxMoveBps` per move, and at most 25% from the price 24 hours
+  before (the oldest `Repegged` of the day, read in ONE log query for every contract about to move);
+  only on a CHECKED price (`lib/oracle/repegPrice`: the WORD/WETH v4 pool's own price times
+  Chainlink's ETH/USD, read on Base mainnet by `lib/oracle/onchainWordPrice`, agreeing with
+  GeckoTerminal within 5%: GeckoTerminal alone lags ETH between $WORD trades); never below $5K of
+  $WORD in the pool (the oracle's `reserveUsd` is the $WORD side, about half the pool: so a ~$10K
+  pool), never a zero price. It skips a contract inside its cooldown and simulates before sending.
+  A no-op until its key is each contract's `priceKeeper`. `scripts/repeg-fork-check.ts` proves it
+  on an Anvil fork (rerun it after touching the run or the rules). The game re-reads the prices
+  every minute (`useOnchain`), and the dollar figures' live price every minute (`useWordPrice`). Loads `.env.local` itself (`--env-file-if-exists`); without it the chain
   defaults to mainnet and dies on a missing deployment. `--notify` sends the hunger warning (Farcaster,
   then browser push for wallets Farcaster can't reach) and rides the same world scan as
   `--yield`/`--bounty`.

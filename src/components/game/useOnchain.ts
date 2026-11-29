@@ -18,7 +18,10 @@ import { readGameParams, readPlayerState, type GameParams, type PlayerState } fr
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 
-/** Params are global and only move on a repeg — a minute of staleness is fine. */
+/**
+ * Params are global and only move on a repeg, which can now come every five minutes (decisions.md
+ * #77): re-read them each minute, so what a price says follows the chain within a minute.
+ */
 const PARAMS_STALE_MS = 60_000;
 /** Player state changes with every action; keep it tight so buttons don't lie. */
 const PLAYER_STALE_MS = 5_000;
@@ -53,6 +56,7 @@ export function useOnchain(): OnchainState {
     queryFn: readGameParams,
     enabled: deployed,
     staleTime: PARAMS_STALE_MS,
+    refetchInterval: PARAMS_STALE_MS,
   });
 
   const playerQ = useQuery({
