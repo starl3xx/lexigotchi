@@ -27,7 +27,14 @@ export type ExecRecord =
   | { step: "checking" }
   | { step: "blocked"; checks: StepCheck[] }
   | { step: "wallet"; checks: StepCheck[] }
-  | { step: "waiting" | "done" | "failed" | "unsure"; checks: StepCheck[]; sent: SendResult; trace: SendTrace }
+  | {
+      step: "waiting" | "done" | "failed" | "unsure";
+      checks: StepCheck[];
+      sent: SendResult;
+      trace: SendTrace;
+      /** Calls of the batch never sent: the one-at-a-time fallback stopped after a step didn't land. */
+      short?: number;
+    }
   /**
    * The wallet threw after the send began (not a decline): part of the batch may be out, and its
    * hashes are lost with the throw. Locked like "unsure", with nothing to trace.
@@ -108,7 +115,7 @@ function traceDeps(provider: Eip1193Provider): TraceDeps {
 }
 
 /** Follow a send until its fate is known, writing each answer to the record. */
-async function follow(key: string, checks: StepCheck[], sent: SendResult, provider: Eip1193Provider) {
+async function follow(key: string, checks: StepCheck[], sent: SendResult, provider: Eip1193Provider, calls: number) {
   const last: { trace: SendTrace } = { trace: { kind: "unknown" } };
   put(key, { step: "waiting", checks, sent, trace: last.trace });
   const settled = await withTimeout(
@@ -122,7 +129,11 @@ async function follow(key: string, checks: StepCheck[], sent: SendResult, provid
     null,
   );
   const trace = settled ?? last.trace;
-  put(key, { step: verdictOf(trace), checks, sent, trace });
+  // A fallback send stopped early (its wait answered false) whose sent part all landed is NOT done:
+  // the rest was never sent. Nothing of it is still out, so sending again is safe.
+  const short = sent.via === "sendTransaction" ? calls - sent.hashes.length : 0;
+  const verdict = verdictOf(trace);
+  put(key, { step: verdict === "done" && short > 0 ? "failed" : verdict, checks, sent, trace, short });
 }
 
 function declined(e: unknown): boolean {
@@ -137,10 +148,18 @@ function errorText(e: unknown): string {
   return (err?.shortMessage ?? err?.message ?? String(e)).slice(0, 200);
 }
 
-/** Wait for a transaction of the fallback to land; throw when it reverts or doesn't land in time. */
-async function landed(hash: string): Promise<void> {
-  const r = await getPublicClient().waitForTransactionReceipt({ hash: hash as `0x${string}`, timeout: 180_000 });
-  if (r.status !== "success") throw new Error(`Transaction ${hash} reverted, so the rest of the batch was not sent.`);
+/**
+ * Wait for a transaction of the fallback to land. False (a revert, or no receipt in time, or a read
+ * that failed) stops the rest of the batch, and the hashes sent so far are traced as usual: a revert
+ * is "failed" (retry is safe), a transaction still out is "unsure" (locked), each with its link.
+ */
+async function landed(hash: string): Promise<boolean> {
+  try {
+    const r = await getPublicClient().waitForTransactionReceipt({ hash: hash as `0x${string}`, timeout: 180_000 });
+    return r.status === "success";
+  } catch {
+    return false;
+  }
 }
 
 /** Encode a batch, or say what is wrong with it. */
@@ -201,7 +220,7 @@ export function useAdminExecute(intents: readonly TxIntent[]) {
         sponsored: false,
         // A wallet without batches gets one transaction a call: wait for each to land before the
         // next, so the wallet estimates a seed after its approve, and a reverted approve stops it.
-        waitBetween: (hash) => landed(hash),
+        waitBetween: landed,
       });
     } catch (e) {
       if (declined(e)) {
@@ -222,7 +241,7 @@ export function useAdminExecute(intents: readonly TxIntent[]) {
       put(k, { step: "unsure", checks, sent: null, trace: null, message: errorText(e) });
       return;
     }
-    await follow(k, checks, sent, provider);
+    await follow(k, checks, sent, provider, batch.calls.length);
   }, [address, batch, connector, intents]);
 
   /** Ask the chain again about an unsure send. Sends nothing. */
@@ -233,8 +252,8 @@ export function useAdminExecute(intents: readonly TxIntent[]) {
     const provider = ((await connector?.getProvider?.().catch(() => undefined)) as Eip1193Provider | undefined) ?? {
       request: () => Promise.reject(new Error("no wallet connected")),
     };
-    await follow(key, record.checks, record.sent, provider);
-  }, [connector, key, record]);
+    await follow(key, record.checks, record.sent, provider, "calls" in batch ? batch.calls.length : 0);
+  }, [batch, connector, key, record]);
 
   return {
     /** The batch as calls, or why it can't be encoded. */

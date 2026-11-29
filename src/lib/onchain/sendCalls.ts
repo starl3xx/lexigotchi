@@ -128,9 +128,10 @@ export async function sendCallsAttributed(
    * the rest join as the policy grows to cover them. The swap never does (a third-party router).
    * `waitBetween`: in the one-transaction-a-call fallback only, awaited after each transaction is
    * sent and before the next (the operator console waits for an approve's receipt, so the wallet
-   * estimates the seed after it; throwing stops the rest). Unset, the calls go out back to back.
+   * estimates the seed after it). Answering false stops the rest, and the hashes sent so far are
+   * returned (fewer than the calls), so the caller can trace them. Unset, the calls go out back to back.
    */
-  opts: { network?: NetworkDef; sponsored?: boolean; waitBetween?: (hash: string) => Promise<void> } = {},
+  opts: { network?: NetworkDef; sponsored?: boolean; waitBetween?: (hash: string) => Promise<boolean> } = {},
 ): Promise<SendResult> {
   const net = opts.network ?? NETWORK;
   await ensureChain(provider, net);
@@ -165,7 +166,7 @@ export async function sendCallsAttributed(
         params: [{ from, to: c.to, data: appendBuilderSuffix(c.data), value: c.value }],
       });
       hashes.push(String(hash));
-      if (opts.waitBetween && i < calls.length - 1) await opts.waitBetween(String(hash));
+      if (opts.waitBetween && i < calls.length - 1 && !(await opts.waitBetween(String(hash)))) break;
     }
     return { via: "sendTransaction", hashes };
   }

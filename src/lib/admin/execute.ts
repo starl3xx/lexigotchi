@@ -150,7 +150,7 @@ export function traceLine(trace: SendTrace, chainName: string): string {
     case "seen":
       return "The change shows on the chain.";
     case "reverted":
-      return `Reverted on ${chainName}: nothing changed.`;
+      return `A transaction reverted on ${chainName}: it changed nothing.`;
     case "wallet_failed":
       return "The wallet says the batch failed: nothing changed.";
     case "other_chain":

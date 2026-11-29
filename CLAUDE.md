@@ -1345,7 +1345,9 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   live in the module, so a tab switch keeps the lock. A seed sent twice is the failure this guards.
   A wallet without batches gets each transaction only after the one before it landed
   (`sendCallsAttributed`'s `waitBetween`, the console's alone), so a seed is estimated after its
-  approve. The role read is only a view the contract has (`roleOf`: a repeg is `priceKeeper()`;
+  approve; a step that reverts or doesn't land in time stops the rest, and the hashes sent so far
+  are traced as usual (a revert is "failed" with its link, retry safe; one still out is "unsure").
+  A stopped batch whose sent part landed is "failed", never "done": the rest was not sent. The role read is only a view the contract has (`roleOf`: a repeg is `priceKeeper()`;
   SaleFees.flush and Shop.sweep are anyone's), held for every registry function by the test. `tests/admin-encode.test.ts` holds every registry signature to the
   contract's real ABI (a typo now sends a call no contract answers); `tests/admin-execute.test.tsx`
   the button; `scripts/admin-execute-fork-check.ts` proves the price keeper batch and approve + seed

@@ -79,10 +79,9 @@ async function main() {
   await anvil.impersonateAccount({ address: owner });
   await anvil.setBalance({ address: owner, value: 10n ** 18n });
   const provider = { request: (args: { method: string; params?: unknown[] }) => pub.request(args as never) as Promise<unknown> };
-  const waitBetween = async (hash: string) => {
-    const r = await pub.waitForTransactionReceipt({ hash: hash as Hex, timeout: 60_000 });
-    if (r.status !== "success") throw new Error(`${hash} reverted`);
-  };
+  // The console's own rule: the next call goes only after this one landed.
+  const waitBetween = async (hash: string) =>
+    (await pub.waitForTransactionReceipt({ hash: hash as Hex, timeout: 60_000 })).status === "success";
   const sent = await sendCallsAttributed(provider, owner, calls, { sponsored: false, waitBetween });
   check("Anvil has no wallet_sendCalls, so it went one transaction a call", sent.via === "sendTransaction" && sent.hashes.length === 5, sent);
   if (sent.via === "sendTransaction") {

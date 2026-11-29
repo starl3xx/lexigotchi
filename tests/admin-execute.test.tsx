@@ -274,6 +274,47 @@ describe("Execute in wallet", () => {
     expect(txSends()).toHaveLength(2);
   });
 
+  it("stops at a reverted step, keeps its link, and lets the batch go again (Bugbot on #372)", async () => {
+    walletMode = "fallback";
+    receipt = { status: "reverted" };
+    client.waitForTransactionReceipt.mockResolvedValueOnce({ status: "reverted" });
+    render(
+      <>
+        <ExecuteButton intents={[keeperIntent(LETTERS), keeperIntent(WORDS)]} ready label="Send both" />
+        <ExecuteButton intents={[keeperIntent(WORDS, OTHER)]} ready label="Send other" />
+      </>,
+    );
+    await click(/Send both/);
+    await screen.findByText(/1 later call was not sent/);
+    expect(txSends()).toHaveLength(1); // the second call never went
+    expect(screen.getByText(/A transaction reverted/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /0x11111111/ }).getAttribute("href")).toBe(`${NETWORK.explorer}/tx/0x${"1".repeat(64)}`);
+    expect(screen.getByRole("button", { name: /Try again/ })).toHaveProperty("disabled", false);
+    expect(screen.getByRole("button", { name: /Send other/ })).toHaveProperty("disabled", false); // nothing is locked
+  });
+
+  it("locks, with its link, when a step never lands in time", async () => {
+    walletMode = "fallback";
+    receipt = null; // still out
+    client.waitForTransactionReceipt.mockRejectedValueOnce(new Error("timed out"));
+    render(<ExecuteButton intents={[keeperIntent(LETTERS), keeperIntent(WORDS)]} ready />);
+    await click(/Execute in wallet/);
+    await screen.findByText(/Nothing more will be sent from this console/);
+    expect(txSends()).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /0x11111111/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Check again/ })).toBeTruthy();
+  });
+
+  it("calls a stopped batch failed, not done, when its sent part landed late", async () => {
+    walletMode = "fallback";
+    client.waitForTransactionReceipt.mockRejectedValueOnce(new Error("timed out")); // landed only after the wait gave up
+    render(<ExecuteButton intents={[keeperIntent(LETTERS), keeperIntent(WORDS)]} ready />);
+    await click(/Execute in wallet/);
+    await screen.findByText(/1 later call was not sent/);
+    expect(screen.queryByRole("button", { name: /Done/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Try again/ })).toHaveProperty("disabled", false);
+  });
+
   it("lets a declined batch go again, and says the first calls may stand", async () => {
     walletMode = "fallback";
     secondSend = "declined";

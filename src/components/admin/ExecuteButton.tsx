@@ -161,6 +161,7 @@ export function ExecuteButton({
             {record.trace
               ? traceLine(record.trace, NETWORK.name)
               : `The wallet answered with an error after the send began (${"message" in record ? record.message : ""}), so part of it may be out.`}
+            {"short" in record && record.short ? ` ${record.short} later call${record.short === 1 ? " was" : "s were"} not sent.` : ""}
             {record.step === "unsure" && " Nothing more will be sent from this console until the page is reloaded."}
             {record.step === "failed" && " Sending again is safe."}
           </p>
