@@ -67,6 +67,32 @@ export const PITCHES = {
     back: "/collab/bankr-back.webp",
     words: ["BANKR", "AGENT", "SWAPS", "COINS", "YIELD"],
   },
+  /**
+   * Base. The owner (2026-11-29): "after the collab page is updated, I want one for Base. Brand
+   * guidelines: https://brand.base.org. BASED, DENIM, BUILD, STOCK, TRADE".
+   *
+   * Its guide is brand.base.org (downloaded official kit `base-brand.zip`, July 2025 assets).
+   * - **The mark** is the official supplied "The Square" (`Base_square_blue.png`, Base Blue
+   *   `#0000ff` with 5% corner radius and 60% corner smoothing), only scaled, centered on the
+   *   seal's light paper disc (~53% of the circular seal diameter, matching the guide's ~50%
+   *   circular-mask breathing-room rule for light grounds).
+   * - **The colors** are Base Blue `#0000ff` (primary) and Cerulean `#3c8aff` (secondary blue from
+   *   the guide's own palette). Through `collabCardLook` and `collabBack`, Base Blue stays exact
+   *   `#0000ff` for both the front frame ink and back plate primary ground.
+   * - **One rule of the guide the card does not keep, his to weigh:** the guide says not to lead
+   *   with gradients in core comms and to keep hex values locked rather than interpolating shades,
+   *   while a set's tiles and back plate blend its two colors (`collabFinish` / `collabBack`). The
+   *   Square mark itself, the seal rim, and the card frame stay flat `#0000ff` / `#3c8aff`.
+   */
+  base: {
+    partner: "Base",
+    set: "The Base Set",
+    a: "#0000ff",
+    b: "#3c8aff",
+    stamp: "/collab/base-symbol.png",
+    back: "/collab/base-back.webp",
+    words: ["BASED", "DENIM", "BUILD", "STOCK", "TRADE"],
+  },
 } as const satisfies Record<string, Pitch>;
 
 export type PitchSlug = keyof typeof PITCHES;
