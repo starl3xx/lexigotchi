@@ -26,6 +26,7 @@ paths:
   - "tests/sets-*"
   - "tests/set-*"
   - "tests/first-day*"
+  - "src/components/game/sheets/LookupSheet.tsx"
 ---
 
 # Reserved word sets

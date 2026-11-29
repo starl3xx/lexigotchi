@@ -17,6 +17,8 @@ paths:
   - "tests/word-need*"
   - "tests/spell-*"
   - "tests/set-filters*"
+  - "src/components/game/MiniTiles.tsx"
+  - "src/components/game/sets.ts"
 ---
 
 # The Dictionary, the word view, and how they think like the Market

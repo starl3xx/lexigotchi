@@ -27,6 +27,11 @@ paths:
   - "tests/docs-card*"
   - "tests/favicon*"
   - "tests/card-picture*"
+  - "src/components/cards/WordSheetCard.tsx"
+  - "src/lib/onchain/cardLevel.ts"
+  - "src/lib/onchain/cardNumbers.ts"
+  - "public/fonts/**/*"
+  - "docs-site/images/docs-card-*"
 ---
 
 # Shares and link pictures: word shares, the earnings share, the X account, and the site's link card

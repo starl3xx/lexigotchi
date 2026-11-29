@@ -12,6 +12,9 @@ paths:
   - "tests/rarity-*"
   - "tests/tier-mark*"
   - "tests/finish-moment*"
+  - "src/components/game/TileCharacter.tsx"
+  - "src/app/_og/tile.tsx"
+  - "tests/tile-character*"
 ---
 
 # Rarity: the two tiers, the finishes, and the marks

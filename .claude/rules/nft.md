@@ -25,6 +25,8 @@ paths:
   - "tests/collection-art*"
   - "tests/nft-metadata*"
   - "tests/word-metadata*"
+  - "src/components/cards/SceneCard.tsx"
+  - "src/components/scenes/SceneFrame.tsx"
 ---
 
 # NFT metadata, a token's live card, and the collection art

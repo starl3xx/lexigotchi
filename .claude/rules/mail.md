@@ -17,6 +17,7 @@ paths:
   - "tests/mailbox*"
   - "tests/sound*"
   - "tests/daily-*"
+  - "scripts/pack-relay-fork-check.ts"
 ---
 
 # Packs by mail: the envelope, the daily letter, sound, and unopened mail

@@ -20,6 +20,7 @@ paths:
   - "tests/confirm-push*"
   - "tests/reminder-*"
   - "tests/profile-email*"
+  - "public/brand/lockup-email.png"
 ---
 
 # Notifications: Farcaster, browser push, email, and the choices per kind

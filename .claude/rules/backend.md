@@ -23,6 +23,10 @@ paths:
   - "tests/wallet-sighting*"
   - "tests/migrations*"
   - "tests/quick-auth*"
+  - "src/components/game/PlayerChip.tsx"
+  - "src/components/game/screens/PreLaunchScreen.tsx"
+  - "src/lib/onchain/signer.ts"
+  - "vercel.json"
 ---
 
 # The database, the campaign routes, rate limits, sticky draws, sightings, and the shared world

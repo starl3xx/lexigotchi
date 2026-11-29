@@ -6,6 +6,8 @@ paths:
   - "src/app/api/admin/**/*"
   - "scripts/admin-execute-fork-check.ts"
   - "tests/admin-*"
+  - "src/lib/themes.ts"
+  - "config/deployments*.json"
 ---
 
 # The operator console (/admin)

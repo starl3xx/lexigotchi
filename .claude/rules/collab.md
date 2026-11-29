@@ -11,6 +11,13 @@ paths:
   - "public/collab/**/*"
   - "src/app/api/sets/**/*"
   - "tests/collab-*"
+  - "scripts/sets-db-check.ts"
+  - "src/lib/db/sets.ts"
+  - "src/lib/db/schema.ts"
+  - "src/components/scenes/SceneFrame.tsx"
+  - "src/components/game/MiniTiles.tsx"
+  - "src/components/game/LetterTile.tsx"
+  - "src/components/game/TileCharacter.tsx"
 ---
 
 # Collab sets, a collab word's look, and the collab pitch page

@@ -36,6 +36,11 @@ paths:
   - "tests/watching-cards*"
   - "tests/shop-scenes*"
   - "tests/shop-cases*"
+  - "src/components/game/useShop.ts"
+  - "src/lib/db/gifts.ts"
+  - "src/lib/shop/owned.ts"
+  - "tests/faces-*"
+  - "tests/press-box*"
 ---
 
 # Card faces: a card's words, the faces and their unlocks, the corner and the stand, the plastic case, a face change, and saved picks

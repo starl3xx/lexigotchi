@@ -9,6 +9,7 @@ paths:
   - "tests/own-controls*"
   - "tests/engraved-marks*"
   - "tests/press-box*"
+  - "src/lib/engravedMark.ts"
 ---
 
 # The design language, the game's visual system, and interaction and motion

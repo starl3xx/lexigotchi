@@ -45,6 +45,11 @@ paths:
   - "tests/wallet-network*"
   - "tests/swap*"
   - "tests/draw-pinned*"
+  - "scripts/gifts-db-check.ts"
+  - "scripts/notes-db-check.ts"
+  - "src/components/game/UsdNote.tsx"
+  - "src/components/game/walletTheme.ts"
+  - "src/lib/db/gifts.ts"
 ---
 
 # The game's shell and screens: the host, wallets, Today, Mint, the jackpot, the top bar, the mailbox, the $WORD and LHAW pages, and the wake

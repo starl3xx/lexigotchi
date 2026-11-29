@@ -36,6 +36,7 @@ paths:
   - "tests/watching-cards*"
   - "tests/shop-scenes*"
   - "tests/shop-cases*"
+  - "src/lib/worldSnapshot.ts"
 ---
 
 # Cards: the matte rule, word cards and their backs, and the share video

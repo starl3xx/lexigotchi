@@ -13,6 +13,10 @@ paths:
   - "tests/gilding*"
   - "tests/glory*"
   - "tests/watching-cards*"
+  - "src/lib/cardArt/glory.ts"
+  - "src/lib/cardArt/rack.ts"
+  - "src/lib/cardArt/table.ts"
+  - "src/components/cards/loop/loopRenderer.ts"
 ---
 
 # The letter rig: TileCharacter, its layers, gilding, and gaze
