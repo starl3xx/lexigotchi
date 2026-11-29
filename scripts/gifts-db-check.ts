@@ -80,8 +80,10 @@ async function main() {
   check("the gift is in the profile's mail, with its face", Array.isArray(notesA) && notesA.length === 1 && notesA[0].kind === "gift" && (notesA[0].attach as { face?: string })?.face === "bookshelf", notesA);
 
   // a wallet that was its own profile when the gift went out, and later joined another: its gift comes with it
-  await db.execute(sql`INSERT INTO gift_faces (chain_id, account, face, note_id) VALUES (${NETWORK.id}, ${OLD}, 'bookshelf', 'mail-old')`);
-  check("a gift kept under a wallet's old account is found by the wallet in its new profile", (await giftedFacesOf([B, OLD])).has("bookshelf") && (await giftedFacesOf([B])).has("bookshelf"));
+  // (a face nobody else was given, so the check can fail: Bugbot on #376)
+  await db.execute(sql`INSERT INTO gift_faces (chain_id, account, face, note_id) VALUES (${NETWORK.id}, ${OLD}, 'space', 'mail-old')`);
+  check("a gift kept under a wallet's old account is not B's alone", !(await giftedFacesOf([B])).has("space"));
+  check("and is found once the wallet is read as part of B's profile", (await giftedFacesOf([B, OLD])).has("space"));
   await db.execute(sql`INSERT INTO wallet_links (address, account, via) VALUES (${OLD}, ${A}, 'signature')`);
   const accts = await accountsOfStrict([OLD, B]);
   check("the strict link read gives each wallet's account (a linked wallet's, and an unlinked one's own)", JSON.stringify(accts) === JSON.stringify([A, B]), accts);
