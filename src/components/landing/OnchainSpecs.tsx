@@ -9,13 +9,17 @@ import { WORDS } from "@/lib/howItWorks";
 export function OnchainSpecs() {
   return (
     <div className="cel mt-8 rounded-2xl bg-card p-6 sm:p-7">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <span
+      <div className="flex flex-wrap items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element -- official Base Square mark (brand.base.org) */}
+        <img
+          src="/collab/base-symbol.png"
+          alt=""
           aria-hidden
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink bg-[#0052ff] font-display text-xs font-medium text-paper"
-        >
-          B
-        </span>
+          width={28}
+          height={28}
+          className="h-7 w-7 shrink-0"
+          draggable={false}
+        />
         <h3 className="font-display text-xl font-extrabold">Built on Base: what’s actually onchain</h3>
       </div>
 
