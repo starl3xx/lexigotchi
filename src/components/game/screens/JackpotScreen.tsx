@@ -14,7 +14,8 @@ import type { ReactNode } from "react";
 import { Button, Card, Countdown, SectionTitle, TweenNumber } from "../primitives";
 import { DiceFive, Gift, SmileyMeh } from "../ui/icons";
 import { EngravedMark } from "../EngravedMark";
-import { fmtWord, hunger, jackpotEligible, useGame, type OwnedWord } from "../state";
+import { fmtWord, hunger, jackpotEligible, useGame, wordUnit, type OwnedWord } from "../state";
+import { UsdLine } from "../UsdNote";
 import { BountySection } from "./BountySection";
 import { FaceDownCard } from "../../cards/FaceDownCard";
 import { SceneFrame } from "../../scenes/SceneFrame";
@@ -65,7 +66,11 @@ export function JackpotScreen() {
               <div className="fig my-1 text-4xl text-gold-deep">
                 <TweenNumber value={state.jackpotPot} format={fmtWord} />
               </div>
-              <div className="text-xs text-ink/70">$WORD · draws in <Countdown /></div>
+              <div className="text-xs text-ink/70">
+                {wordUnit(state)} · draws in <Countdown />
+              </div>
+              {/* the pot at the current $WORD price, in its own words (starl3xx, 2026-11-29; decisions.md #80) */}
+              {state.potsKnown && <UsdLine word={state.jackpotPot} className="mt-0.5" />}
               <FaceDownCard label="Today’s secret word: a card, face down" className="mx-auto my-4 max-w-[15rem]" />
               <Button
                 full

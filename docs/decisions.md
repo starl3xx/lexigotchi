@@ -4943,9 +4943,11 @@ setter. All small, riding existing suite patterns.
       the purchase receipts, and the pack mail.
     - **Left as they were:** the real-token screens inside the test build (the $WORD page, Let’s
       Have A Word, the swap, Buy real $WORD), and everything outside the game (share pictures and
-      posts, Telegram, email, reminders: docs/messaging.md). The jackpot and the bounty on their
-      own pages wait for the owner's word: the messaging guide allows a dollar figure for the
-      jackpot only on Today's tiles.
+      posts, Telegram, email, reminders: docs/messaging.md).
+    - **The jackpot and the bounty on their own pages too** (starl3xx, 2026-11-29: "yes add them to
+      the jackpot and bounty pages too"; the guide had allowed a jackpot dollar figure only on
+      Today's tiles): under each pot, "That’s ≈$X at current $WORD price." (`UsdLine`), only once
+      the pots are read, and the pot names its unit ("test $WORD" in the test game).
     - **The figure is GeckoTerminal's** (the game's oracle), and the price keeper pegs to the pool
       times Chainlink, checked against GeckoTerminal within 5%: so a pack reads about $0.97 to
       $1.03, and no test pins "$1.00".

@@ -10,6 +10,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { USD_NOTE, USD_STALE_MS, approxUsd } from "@/lib/usdFigure";
 
 afterEach(() => {
@@ -97,5 +99,18 @@ describe("in the real game", () => {
     const g = await gameOn("8453", 0.000_000_258);
     expect(g.wordUnit({ chainBacked: true })).toBe("$WORD");
     expect(g.wordAndUsd({ chainBacked: true }, 969_555)).toBe("969.6K $WORD (≈$0.25)");
+  });
+});
+
+describe("the jackpot and the bounty on their own pages (starl3xx, 2026-11-29)", () => {
+  const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+
+  it("say each pot's figure in its own words, only once the pots are read, and name the unit", () => {
+    const jackpot = read("src/components/game/screens/JackpotScreen.tsx");
+    expect(jackpot).toContain("{state.potsKnown && <UsdLine word={state.jackpotPot}");
+    expect(jackpot).toContain("{wordUnit(state)} · draws in <Countdown />");
+    const bounty = read("src/components/game/screens/BountySection.tsx");
+    expect(bounty).toContain("{state.potsKnown && <UsdLine word={POOL}");
+    expect(bounty).toContain("{wordUnit(state)} pool · fresh theme each week");
   });
 });
