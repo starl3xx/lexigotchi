@@ -7,7 +7,7 @@ import { saveScenePicks, scenePicksFor } from "@/lib/db/wordPicks";
 import { sessionAccountOf } from "@/lib/profile/account";
 import { profilesEnabled, sessionAddress } from "@/lib/profile/session";
 import { isShopScene } from "@/lib/scenes";
-import { boughtScenesOf } from "@/lib/shop/owned";
+import { facesOf } from "@/lib/shop/owned";
 import { parsePicks, parseWallets } from "@/lib/sceneSaves";
 
 /**
@@ -57,13 +57,13 @@ export async function PUT(req: Request) {
   const mine = new Set((await walletsOfAccount(account)).map((w) => w.toLowerCase()));
   mine.add(wallet.toLowerCase());
   if (asked.some((p) => !mine.has(p.wallet))) return json({ ok: false, error: "not_your_wallet" }, 403);
-  // A Shop scene is saved only for a profile that has bought it (decisions.md #41). A pick of one it
+  // A Shop scene is saved only for a profile that has it: bought (decisions.md #41) or given as a gift (#77). A pick of one it
   // hasn't bought, or one the server can't check right now, is left out and named in `refused`, so
   // the rest of the save still lands and the browser keeps that pick to offer again.
   let picks = asked;
   let refused: string[] = [];
   if (asked.some((p) => isShopScene(p.scene))) {
-    const bought = await boughtScenesOf([...mine]).catch(() => null);
+    const bought = await facesOf(account, [...mine]).catch(() => null);
     picks = asked.filter((p) => !isShopScene(p.scene) || bought?.has(p.scene) === true);
     refused = asked.filter((p) => !picks.includes(p)).map((p) => p.word);
     if (picks.length === 0) return json({ ok: true, refused });

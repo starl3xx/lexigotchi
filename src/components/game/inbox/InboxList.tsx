@@ -10,7 +10,7 @@
  *   first, each new one marked while the mailbox is open. A note that names a place in the game
  *   opens it. Notes that couldn't be read say so, never "no notes".
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useGame } from "../state";
 import { Button } from "../primitives";
 import { Alarm, BookOpen, Coins, Medal, Storefront, Trophy } from "../ui/icons";
@@ -23,12 +23,17 @@ import { wordsToFeed, feedAllLabel } from "../feedAll";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { ago, todoText, type Todo } from "./inbox";
 import type { Inbox } from "./useInbox";
+import { GiftView } from "./GiftView";
 
 /** `fresh`: the notes that were new when the mailbox opened (they stay marked while it is open). */
 export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: ReadonlySet<number>; onDone: () => void }) {
   const { todos, notes } = inbox;
-  if (!todos) return <p className="py-4 text-sm text-ink/70">Checking what waits for you…</p>;
+  // a gift opened in place: the list comes back with "Back to your mail"
+  const [giftId, setGiftId] = useState<number | null>(null);
   const noteList = Array.isArray(notes) ? notes : [];
+  const gift = giftId == null ? null : noteList.find((n) => n.id === giftId && n.face);
+  if (gift && gift.face) return <GiftView note={{ ...gift, face: gift.face }} onBack={() => setGiftId(null)} onDone={onDone} />;
+  if (!todos) return <p className="py-4 text-sm text-ink/70">Checking what waits for you…</p>;
   if (todos.length === 0 && noteList.length === 0 && notes !== "failed")
     return (
       <div className="py-4">
@@ -64,7 +69,19 @@ export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: Reado
             <ul className="flex flex-col gap-3">
               {noteList.map((n) => (
                 <li key={n.id}>
-                  <NoteRow note={n} fresh={fresh.has(n.id)} onDone={onDone} />
+                  {n.kind === "gift" && n.face ? (
+                    <GiftRow
+                      note={n}
+                      fresh={fresh.has(n.id)}
+                      opened={inbox.opened.has(n.id)}
+                      onOpen={() => {
+                        inbox.markOpened(n.id);
+                        setGiftId(n.id);
+                      }}
+                    />
+                  ) : (
+                    <NoteRow note={n} fresh={fresh.has(n.id)} onDone={onDone} />
+                  )}
                 </li>
               ))}
             </ul>
@@ -83,6 +100,30 @@ const NOTE_ICON: Record<string, ReactNode> = {
   jackpot: <Trophy weight="fill" size={20} />,
   sets: <BookOpen weight="fill" size={20} />,
 };
+
+/** A gift: sealed until it is opened (the face was theirs already: opening is the ceremony). */
+function GiftRow({ note: n, fresh, opened, onOpen }: { note: NoteView; fresh: boolean; opened: boolean; onOpen: () => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex w-[60px] shrink-0 justify-center">
+        <MailThumb width={60} count={0} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium leading-snug">
+          {fresh && !opened && <span className="mb-[2px] mr-1.5 inline-block h-2 w-2 rounded-full bg-ink align-middle" aria-label="New" />}
+          {n.title}
+        </div>
+        <div className="text-xs leading-snug text-ink/70">{n.body}</div>
+        <div className="mt-0.5 text-xs text-ink/70">{ago(n.at, Date.now())}</div>
+      </div>
+      <div className="shrink-0">
+        <Button size="sm" variant="ghost" onClick={onOpen}>
+          {opened ? "See it" : "Open"}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function NoteRow({ note: n, fresh, onDone }: { note: NoteView; fresh: boolean; onDone: () => void }) {
   const g = useGame();

@@ -157,14 +157,15 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
 
 /** A card face with the player's word standing on it, as the face picker shows it: clear, never
  *  faded by hunger (the player is looking at the face). */
-function OnWord({ scene, w }: { scene: SceneId; w: OwnedWord }) {
+export function OnWord({ scene, w }: { scene: SceneId; w: OwnedWord }) {
   const number = useCardNumber(w.word);
   const gild = Math.max(0, Math.min(5, Math.round(w.prestigeLevel))) as Gild; // 5 = Holographic
   return <SceneFrame scene={scene} word={w.word} upper={w.upper} state={careState(w)} gild={gild} tier={w.tier} number={number} />;
 }
 
 /** Put a face the player has on the word shown: the face picker's own save, from here. */
-function PutOn({ scene, w }: { scene: SceneId; w: OwnedWord }) {
+/** Put a face the player has on the word shown (the Shop's item view, and a gift in the mailbox). */
+export function PutOn({ scene, w }: { scene: SceneId; w: OwnedWord }) {
   const { scene: showing, set } = useWordScene(w.word);
   if (showing === scene) return <p className="text-center text-sm font-medium text-ink/70">{w.word}’s card has this face.</p>;
   return (

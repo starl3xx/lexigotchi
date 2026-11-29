@@ -176,6 +176,13 @@
       "when": 1795917086889,
       "tag": "0024_game_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795918361205,
+      "tag": "0025_gift_faces",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ import { useAccount } from "wagmi";
 import { NETWORK } from "@/lib/onchain/network";
 import { useGame } from "../state";
 import { useDailyEligibility } from "../DailyUnlock";
-import { heldBy, newCount, noteKey, parseSeen, pruneSeen, sameSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
+import { heldBy, newCount, noteKey, openedKey, parseSeen, pruneSeen, sameSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
 import { parseNotes, type NoteView } from "@/lib/inbox/notes";
 
 /** How often the notes are asked for again while the game is open (and whenever the tab comes back). */
@@ -39,6 +39,10 @@ export interface Inbox {
   notes: NoteView[] | "failed" | null;
   /** The notes not seen yet, by id: the mailbox marks them new for as long as it is open. */
   unread: ReadonlySet<number>;
+  /** The gifts the player has opened, by note id (the ceremony, in this browser: the face was theirs already). */
+  opened: ReadonlySet<number>;
+  /** Mark a gift opened. */
+  markOpened: (id: number) => void;
   count: number | null;
   markSeen: () => void;
   reloadNotes: () => void;
@@ -165,14 +169,27 @@ export function useInbox(): Inbox {
     const cur = seenCache.get(key) ?? seen;
     if (!todos || !cur) return;
     // what can't be read yet stays as it was seen; everything in the list is seen now
-    const next = { ...pruneSeen(cur, [], heldBy(input), Array.isArray(notes) ? [] : notes), ...seenNow(todos, Array.isArray(notes) ? notes : []) };
+    // an opened gift's mark stays while its note is in the list (pruneSeen keeps it)
+    const next = { ...pruneSeen(cur, [], heldBy(input), notes), ...seenNow(todos, Array.isArray(notes) ? notes : []) };
     if (sameSeen(next, cur)) return;
     write(key, next);
     listeners.forEach((fn) => fn(key, next));
   }, [todos, seen, key, input, notes]);
 
   const unread = useMemo(() => new Set(Array.isArray(notes) && seen ? notes.filter((n) => !seen[noteKey(n.id)]).map((n) => n.id) : []), [notes, seen]);
+  const opened = useMemo(() => new Set(Array.isArray(notes) && seen ? notes.filter((n) => seen[openedKey(n.id)]).map((n) => n.id) : []), [notes, seen]);
+  const markOpened = useCallback(
+    (id: number) => {
+      const cur = seenCache.get(key) ?? seen;
+      if (!cur) return;
+      const next = { ...cur, [noteKey(id)]: 1, [openedKey(id)]: 1 };
+      if (sameSeen(next, cur)) return;
+      write(key, next);
+      listeners.forEach((fn) => fn(key, next));
+    },
+    [seen, key],
+  );
   const reloadNotes = useCallback(() => setReload((n) => n + 1), []);
 
-  return { todos, notes, unread, count: newCount(todos, seen, notes), markSeen, reloadNotes };
+  return { todos, notes, unread, opened, markOpened, count: newCount(todos, seen, notes), markSeen, reloadNotes };
 }

@@ -20,7 +20,7 @@ import { SHOP_BUY_LABEL } from "@/lib/shop/buy";
 import { buyOffer, type BuyOffer } from "@/lib/shop/offer";
 import { availability, edition, shopCards, type Availability, type ItemMeta, type RegistryItem, type ShopCard } from "@/lib/shop/rules";
 import { boughtScenes, sceneOfItem, sceneSale, scenesOnSale } from "@/lib/shop/scenes";
-import type { SceneId } from "@/lib/scenes";
+import { SCENE_IDS, type SceneId } from "@/lib/scenes";
 import { useGame } from "./state";
 import { usePlayerWallets } from "./usePlayerWallets";
 
@@ -79,13 +79,35 @@ export function useWardrobe() {
   });
 }
 
+/**
+ * The card faces the player's profile was given as gifts (decisions.md #77, part 4; /api/inbox/gifts).
+ * Null when the read failed: what they have is then unknown, never "none".
+ */
+export function useGiftedFaces() {
+  const { state } = useGame();
+  const wallets = usePlayerWallets();
+  return useQuery({
+    queryKey: ["gifts", NETWORK.id, wallets.join(",")],
+    enabled: state.chainBacked && wallets.length > 0,
+    staleTime: 60_000,
+    queryFn: async (): Promise<ReadonlySet<SceneId> | null> => {
+      const r = await fetch(`/api/inbox/gifts?wallets=${wallets.join(",")}`);
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; faces?: unknown } | null;
+      if (!r.ok || !d?.ok || !Array.isArray(d.faces)) return null;
+      return new Set(d.faces.filter((f): f is SceneId => (SCENE_IDS as readonly string[]).includes(f as string)));
+    },
+  });
+}
+
 const NO_SCENES: ReadonlySet<SceneId> = new Set();
 const NOTHING_BOUGHT: ReadonlyMap<number, number> = new Map();
 const NONE_ON_SALE: ReadonlyMap<SceneId, ShopItem> = new Map();
 
 /**
  * The Shop's scenes, for this player (lib/shop/scenes says what grants one):
- * - `bought`: the Shop scenes their profile has, as far as a positive answer says.
+ * - `bought`: the Shop scenes their profile has, as far as a positive answer says: bought, or given
+ *   as a gift (decisions.md #77, part 4; `useGiftedFaces`). A gifted face is never offered for sale
+ *   (lib/inbox/gifts gives only faces the Shop doesn't list), and it is "have" wherever Buy is asked.
  * - `known`: whether that answer is in. While it isn't (still loading, a failed read, the Shop
  *   switched off), a word's saved pick of a Shop scene keeps showing: taking a paid scene off a
  *   buyer's card because a read failed would be the worse mistake (the 3-word unlock treats
@@ -99,19 +121,37 @@ export function useShopScenes(): { bought: ReadonlySet<SceneId>; known: boolean;
   const { state } = useGame();
   const registry = useShopRegistry().data;
   const read = useWardrobe().data;
-  // With no wallet there is no wardrobe to read, and nothing bought: that is an answer.
+  const giftRead = useGiftedFaces().data;
+  // With no wallet there is no wardrobe to read, and nothing bought or given: that is an answer.
   const noWallet = usePlayerWallets().length === 0;
   const wardrobe = noWallet ? NOTHING_BOUGHT : read;
-  return useMemo(() => {
-    if (!state.chainBacked) return { bought: NO_SCENES, known: true, onSale: NONE_ON_SALE };
-    // No registry, or one that couldn't say what its items are: nothing is known, and nothing is
-    // offered (an item whose row couldn't be read looks like "not a scene").
-    if (!registry || !registry.metaKnown) return { bought: NO_SCENES, known: false, onSale: NONE_ON_SALE };
-    const metaOf = (id: number) => registry.items.find((it) => it.id === id)?.meta ?? null;
-    const onSale = registry.paused ? NONE_ON_SALE : (scenesOnSale(registry.items, metaOf, Math.floor(Date.now() / 1000)) as Map<SceneId, ShopItem>);
-    if (!wardrobe) return { bought: NO_SCENES, known: false, onSale };
-    return { bought: boughtScenes(wardrobe, metaOf), known: true, onSale };
-  }, [state.chainBacked, registry, wardrobe]);
+  const gifted = noWallet ? NO_SCENES : giftRead;
+  return useMemo(() => shopScenesFrom({ chainBacked: state.chainBacked, registry, wardrobe, gifted }), [state.chainBacked, registry, wardrobe, gifted]);
+}
+
+/**
+ * The rule behind `useShopScenes`, pure, so it is tested with each read loading, empty, and failed.
+ * `wardrobe` and `gifted` are undefined while loading and null when the read failed; `registry` is
+ * undefined until it answers.
+ */
+export function shopScenesFrom(a: {
+  chainBacked: boolean;
+  registry: { items: readonly ShopItem[]; metaKnown: boolean; paused: boolean } | null | undefined;
+  wardrobe: ReadonlyMap<number, number> | null | undefined;
+  gifted: ReadonlySet<SceneId> | null | undefined;
+}): { bought: ReadonlySet<SceneId>; known: boolean; onSale: ReadonlyMap<SceneId, ShopItem> } {
+  if (!a.chainBacked) return { bought: NO_SCENES, known: true, onSale: NONE_ON_SALE };
+  // What was given counts whatever the Shop says (a gift needs no Shop); unknown while it loads or failed.
+  const given = a.gifted ?? NO_SCENES;
+  const registry = a.registry;
+  // No registry, or one that couldn't say what its items are: nothing is known, and nothing is
+  // offered (an item whose row couldn't be read looks like "not a scene").
+  if (!registry || !registry.metaKnown) return { bought: given, known: false, onSale: NONE_ON_SALE };
+  const metaOf = (id: number) => registry.items.find((it) => it.id === id)?.meta ?? null;
+  const onSale = registry.paused ? NONE_ON_SALE : (scenesOnSale(registry.items, metaOf, Math.floor(Date.now() / 1000)) as Map<SceneId, ShopItem>);
+  if (!a.wardrobe) return { bought: given, known: false, onSale };
+  // known only when the gifts are too: a saved gifted face keeps showing while they can't be read
+  return { bought: new Set([...boughtScenes(a.wardrobe, metaOf), ...given]), known: a.gifted != null, onSale };
 }
 
 const NO_CASES: ReadonlyMap<string, number> = new Map();
@@ -289,6 +329,8 @@ export function useShopView() {
   const shopQ = useShopRegistry();
   const wardrobeQ = useWardrobe();
   const scenes = useShopScenes();
+  // the gifts are part of "what they have" (useShopScenes): while that read is on its way, a face is "checking", never "unknown"
+  const giftsQ = useGiftedFaces();
   const balanceQ = useUsdcBalance();
   const testnet = NETWORK.isTestnet;
   const shop = shopQ.data;
@@ -300,7 +342,7 @@ export function useShopView() {
     const meta = new Map(items.map((it) => [it.id, it.meta]));
     return shopCards(items, (id) => meta.get(id) ?? null, testnet);
   }, [shop, testnet]);
-  const checking = wardrobeQ.isLoading || shopQ.isLoading;
+  const checking = wardrobeQ.isLoading || shopQ.isLoading || giftsQ.isLoading;
   const wardrobe = wardrobeQ.data;
 
   const about = (card: ShopCard): ItemAbout => {

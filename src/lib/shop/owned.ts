@@ -21,6 +21,17 @@ export async function boughtScenesOf(wallets: readonly string[]): Promise<Set<Sc
   return boughtScenes(new Map(owned.map((o) => [o.itemId, o.count])), (id) => meta.get(id) ?? null);
 }
 
+/**
+ * The faces a profile HAS: the Shop faces its wallets bought, and the faces it was given as gifts
+ * (decisions.md #77, part 4; lib/db/gifts). The one question for "may this face be saved". Throws
+ * on a database error, as `boughtScenesOf` does.
+ */
+export async function facesOf(account: string, wallets: readonly string[]): Promise<Set<SceneId>> {
+  const { giftedFacesOf } = await import("@/lib/db/gifts");
+  const [bought, gifted] = await Promise.all([boughtScenesOf(wallets), giftedFacesOf([account, ...wallets])]);
+  return new Set([...bought, ...gifted]);
+}
+
 /** How many cases these wallets' profile has bought (lib/shop/cases). Throws on a database error. */
 export async function casesBoughtBy(wallets: readonly string[]): Promise<number> {
   const shop = shopAddress();

@@ -87,6 +87,16 @@ function seenKeys(t: Todo): [string, number][] {
 /** A note's key in the seen record: a note is new until the mailbox is opened with it in it. */
 export const noteKey = (id: number): string => `note:${id}`;
 
+/** A gift's key in the record once the player has opened it: a gift is new until then (C-A). */
+export const openedKey = (id: number): string => `opened:${id}`;
+
+/** A note as the count reads it: its id, and whether it is a gift (lib/inbox/gifts). */
+export interface CountedNote {
+  id: number;
+  kind?: string;
+}
+const isGift = (n: CountedNote) => n.kind === "gift";
+
 /** What the notes add to the seen record (an id is all a note needs: it never changes). */
 const noteKeys = (notes: readonly { id: number }[]): [string, number][] => notes.map((n) => [noteKey(n.id), 1]);
 
@@ -99,12 +109,13 @@ export function newIn(t: Todo, seen: Seen): number {
  * The notes as the count reads them: the list, or "failed" (the read failed: the count goes on
  * without them, and the mailbox says so), or null while the first read is still on its way.
  */
-export type NotesState = readonly { id: number }[] | "failed" | null;
+export type NotesState = readonly CountedNote[] | "failed" | null;
 
 /** The number on the button: what is new. Null (no number, never 0) while anything it reads isn't known. */
 export function newCount(todos: readonly Todo[] | null, seen: Seen | null, notes: NotesState = []): number | null {
   if (!todos || !seen || notes === null) return null;
-  const fromNotes = notes === "failed" ? 0 : notes.filter((n) => !seen[noteKey(n.id)]).length;
+  // a gift is new until it is opened, whatever has been seen; any other note until the mailbox shows it
+  const fromNotes = notes === "failed" ? 0 : notes.filter((n) => !seen[isGift(n) ? openedKey(n.id) : noteKey(n.id)]).length;
   return todos.reduce((sum, t) => sum + newIn(t, seen), 0) + fromNotes;
 }
 
@@ -138,8 +149,14 @@ export function pruneSeen(seen: Seen, todos: readonly Todo[], held: (key: string
   for (const [k, n] of Object.entries(seen)) {
     // a source not known yet (heldBy), or notes that couldn't be read or aren't yet: left as they
     // were, since they may well still be there
-    if (held(k) || (k.startsWith("note:") && !Array.isArray(notes))) {
+    if (held(k) || ((k.startsWith("note:") || k.startsWith("opened:")) && !Array.isArray(notes))) {
       out[k] = n;
+      continue;
+    }
+    // an opened gift stays opened while its note is in the list
+    if (k.startsWith("opened:")) {
+      if (Array.isArray(notes) && notes.some((x) => openedKey(x.id) === k)) out[k] = n;
+      else changed = true;
       continue;
     }
     const keep = Math.min(n, now[k] ?? 0);

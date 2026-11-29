@@ -14,6 +14,8 @@
  *   says only what anyone could work out from the chain, or what every player is told.
  */
 import { REMINDER_KINDS, type ReminderKind } from "@/lib/notify/kinds";
+import { SCENE_IDS, type SceneId } from "@/lib/scenes";
+import { GIFT, NEWS } from "./gifts";
 import type { Notification } from "@/lib/notify/templates";
 import { goTarget, type GoKey } from "@/lib/gameLinks";
 
@@ -60,10 +62,23 @@ const rowOf = (audience: string, kind: ReminderKind, note: Notification): NoteRo
   link: note.targetUrl ?? null,
 });
 
+/** A note's kind: a reminder's, a note from the owner ("news"), or a gift (lib/inbox/gifts). */
+export type NoteKind = ReminderKind | typeof NEWS | typeof GIFT;
+const NOTE_KINDS: readonly string[] = [...REMINDER_KINDS, NEWS, GIFT];
+const isReminderKind = (k: string): k is ReminderKind => (REMINDER_KINDS as readonly string[]).includes(k);
+
+/** The face a gift note carries (its `attach`), or null. */
+export function faceOf(attach: unknown): SceneId | null {
+  const face = (attach as { face?: unknown } | null)?.face;
+  return typeof face === "string" && (SCENE_IDS as readonly string[]).includes(face) ? (face as SceneId) : null;
+}
+
 /** A note as the game shows it. */
 export interface NoteView {
   id: number;
-  kind: ReminderKind;
+  kind: NoteKind;
+  /** A gift's card face, or null. */
+  face: SceneId | null;
   title: string;
   body: string;
   /** The place in the game its tap opens (lib/gameLinks), or null. */
@@ -88,15 +103,16 @@ export function goOfLink(link: string | null | undefined): GoKey | null {
  * keep on. `wants` is the reader's choice for a kind (lib/notify/kinds `wantsKind`).
  */
 export function notesForReader(
-  rows: readonly { id: number; audience: string; kind: string; title: string; body: string; link: string | null; at: Date }[],
+  rows: readonly { id: number; audience: string; kind: string; title: string; body: string; link: string | null; at: Date; attach?: unknown }[],
   wants: (kind: ReminderKind) => boolean,
 ): NoteView[] {
   return rows
-    .filter((r) => (REMINDER_KINDS as readonly string[]).includes(r.kind))
-    .filter((r) => r.audience !== ALL || wants(r.kind as ReminderKind))
+    .filter((r) => NOTE_KINDS.includes(r.kind))
+    // a reminder to everyone follows the reader's choice; the owner's own notes and gifts don't have one
+    .filter((r) => r.audience !== ALL || !isReminderKind(r.kind) || wants(r.kind))
     .sort((a, b) => b.at.getTime() - a.at.getTime() || b.id - a.id)
     .slice(0, NOTE_LIMIT)
-    .map((r) => ({ id: r.id, kind: r.kind as ReminderKind, title: r.title, body: r.body, go: goOfLink(r.link), at: r.at.toISOString() }));
+    .map((r) => ({ id: r.id, kind: r.kind as NoteKind, face: r.kind === GIFT ? faceOf(r.attach) : null, title: r.title, body: r.body, go: goOfLink(r.link), at: r.at.toISOString() }));
 }
 
 /** An answer from the notes route, read on the game's side: anything else is "couldn't read". */
@@ -106,8 +122,10 @@ export function parseNotes(v: unknown): NoteView[] | null {
   const out: NoteView[] = [];
   for (const n of o.notes as Record<string, unknown>[]) {
     if (!n || !Number.isInteger(n.id) || typeof n.title !== "string" || typeof n.body !== "string" || typeof n.at !== "string") continue;
-    if (!(REMINDER_KINDS as readonly string[]).includes(n.kind as string)) continue;
-    out.push({ id: n.id as number, kind: n.kind as ReminderKind, title: n.title, body: n.body, go: goTarget(n.go as string) ? (n.go as GoKey) : null, at: n.at });
+    if (!NOTE_KINDS.includes(n.kind as string)) continue;
+    const face = n.kind === GIFT ? faceOf({ face: n.face }) : null;
+    if (n.kind === GIFT && !face) continue; // a gift with no face it can show is no gift
+    out.push({ id: n.id as number, kind: n.kind as NoteKind, face, title: n.title, body: n.body, go: goTarget(n.go as string) ? (n.go as GoKey) : null, at: n.at });
   }
   return out;
 }

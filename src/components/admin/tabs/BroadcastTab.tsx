@@ -18,6 +18,7 @@ import { fmtPct, fmtWordCompact } from "@/lib/admin/format";
 import { AdminCard, Banner, CopyButton, SectionLabel, useFetch } from "../ui";
 import { Info, Megaphone, ShareNetwork } from "../icons";
 import { TelegramBroadcast } from "./TelegramBroadcast";
+import { MailboxBroadcast } from "./MailboxBroadcast";
 
 const LIMIT = 320; // Farcaster cast character limit
 
@@ -116,6 +117,8 @@ export function BroadcastTab() {
       </AdminCard>
 
       <TelegramBroadcast text={text} />
+
+      <MailboxBroadcast />
     </div>
   );
 }

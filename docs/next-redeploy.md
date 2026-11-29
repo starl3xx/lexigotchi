@@ -200,7 +200,12 @@ its epoch open with the same root (`lib/rewards/load.ts`), and the Shop's tables
 Shop's address. The sales history was the exception, and decision 2 closes it. The mailbox's notes
 (`game_notes`, decisions.md #77, part 3) are kept by the network and the Words contract
 (`lib/db/gameNotes` `currentBuild`), so the old build's sales, paydays, and wins stop showing the
-moment the registry names the new Words: nothing to delete (they are history, never state).
+moment the registry names the new Words: nothing to delete (they are history, never state). A
+card face given as a gift (`gift_faces`, decisions.md #77, part 4) is kept by network, not by
+build: unlike the Shop's purchases, which the reset clears, a reset doesn't take a gift back (my
+reading). Its note goes quiet with the old build; the face stays in the picker. If the owner wants
+gifts reset with everything else, it is one deletion, his to run: `delete from gift_faces where
+chain_id = 84532;`. Owner, only if he chooses it.
 
 ## 5. After
 

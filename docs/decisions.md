@@ -4738,7 +4738,34 @@ setter. All small, riding existing suite patterns.
       good list, and with none the mailbox says it couldn't read the notes and offers Try again,
       never "no notes"; the count goes on with the to-dos alone. No table (before the migration
       runs) is a true empty list: nothing was ever kept. `scripts/notes-db-check.ts` proves the
-      SQL on a throwaway local Postgres. Not yet: gifts and the console (part 4).
+      SQL on a throwaway local Postgres.
+    - **Part 4, gifts and the console (built; `lib/inbox/gifts.ts`, `lib/db/gifts.ts`, table
+      `gift_faces`, migration 0025, `/api/admin/inbox`, `/api/inbox/gifts`, the Broadcast tab's
+      "Mailbox: send to every player").** From the console, gated on the server like Players and
+      typed-to-confirm: a note to everyone ("news", for 30 days), or a note and a card face to every
+      ACTIVE profile (A-A: a wallet the game saw in the last 30 days, grouped by profile with the
+      strict link read; the sightings are unsigned, so the worst a forged one gives is a free face
+      to a wallet that asked for nothing), in ONE transaction, once per send id (a second press of
+      Send keeps nothing). The tab shows the active count from the same query the send uses.
+      **What can be given** (my reading): a face the game sells (`SHOP_SCENES`) that the Shop
+      doesn't list now; a listed face is refused, read fresh at the send, so a gift never stands
+      beside a Buy and Outer Space, a limited edition, is never given away. **G-A:** the face is
+      the profile's from the send, kept by network (a test reset doesn't take a gift back; the
+      redeploy list says so); opening is ceremony in the browser, an "opened" mark beside the seen
+      record, and a gift stays in the count until it is opened. **Every reader of "does this
+      profile have this face" asks both** the wardrobe and the gifts: the server's save check
+      (`lib/shop/owned` `facesOf`) and the game's `useShopScenes`, which is known only once the
+      gifts are read (a saved gifted face keeps showing while they can't be), so a gifted face is
+      "have" wherever Buy is asked. In the mailbox a gift is a sealed row (the pack's envelope with
+      nothing in its window: no new art), and Open shows the face on the player's word with "Put
+      it on WORD" and "Choose a word" (the Shop view's own `OnWord` and `PutOn`). A gift is read
+      by the profile's account AND every one of its wallets, with a strict link read: it is kept
+      under the account a wallet had when it was sent, so a wallet that joins a profile later
+      brings its gift, and a failed link read is "unknown", never "none" (both Bugbot on #376).
+      While the gifts read is on its way the Shop says "checking", never "unknown"
+      (`shopScenesFrom`, pure, tested loading, empty, and failed). No reminder kind
+      for gifts yet, no sound, no motion (still his: whether one is on by default, and which face
+      to send first). `scripts/gifts-db-check.ts` proves the SQL.
     - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening
       is the ceremony, as with a pack's envelope, so a lost browser never loses a face. A-A: "active"
       is a profile that connected in the last 30 days (the wallet sightings, unsigned and per

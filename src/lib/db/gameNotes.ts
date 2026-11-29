@@ -52,6 +52,8 @@ export interface StoredNote {
   body: string;
   link: string | null;
   at: Date;
+  /** What it carries (a gift's face), or null. */
+  attach: unknown;
 }
 
 /**
@@ -61,7 +63,7 @@ export interface StoredNote {
 export async function readNotes(audiences: readonly string[], where: Build = currentBuild()): Promise<StoredNote[] | "missing" | null> {
   try {
     return await getDb()
-      .select({ id: gameNotes.id, audience: gameNotes.audience, kind: gameNotes.kind, title: gameNotes.title, body: gameNotes.body, link: gameNotes.link, at: gameNotes.at })
+      .select({ id: gameNotes.id, audience: gameNotes.audience, kind: gameNotes.kind, title: gameNotes.title, body: gameNotes.body, link: gameNotes.link, at: gameNotes.at, attach: gameNotes.attach })
       .from(gameNotes)
       .where(
         and(
