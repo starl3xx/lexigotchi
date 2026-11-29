@@ -12,7 +12,7 @@ export function OnchainSpecs() {
       <div className="flex flex-wrap items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- official Base Square mark (brand.base.org) */}
         <img
-          src="/collab/base-symbol.png"
+          src="/base-icon.png"
           alt=""
           aria-hidden
           width={28}
