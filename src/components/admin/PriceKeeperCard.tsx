@@ -1,6 +1,6 @@
 "use client";
 /**
- * Point the five priced contracts at one price keeper, in one send (decisions.md #77).
+ * Point the five priced contracts at one price keeper, in one send (decisions.md #78).
  *
  * Letters, Words, Rolls, Staking, and Prestige each hold their own `priceKeeper`, and the five-minute
  * price keeper does nothing on a contract that doesn't name its key. This card reads all five, offers
