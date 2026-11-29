@@ -4,7 +4,9 @@
  *
  * **What grants a scene:** an item in the profile's wardrobe whose `shop_items` row says it is a
  * scene (`kind` "scene") and names the scene in `art` (a Shop scene's id: lib/scenes, SHOP_SCENES).
- * Nothing else does. An item with no row grants nothing (the test network's placeholder "Test
+ * Nothing else in the Shop does. (The one other way a profile has one is a gift sent to its mailbox,
+ * decisions.md #77, part 4: lib/db/gifts, read beside this wherever a face's owner is asked, in
+ * lib/shop/owned `facesOf` and the game's `useShopScenes`.) An item with no row grants nothing (the test network's placeholder "Test
  * item" has none), nor does a row of another kind, nor a row that names a scene the Shop doesn't
  * sell (a free scene can't be "sold", and a typo grants nothing).
  */

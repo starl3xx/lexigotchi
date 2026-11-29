@@ -841,7 +841,10 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   on stage went from about 53% of a core to 8% in WebKit). **The letters stand on `FEET_Y`** (two thirds down), sized by
   `scenes/layout.ts` (`wordLayout`, shared with the share picture). **The Shop's scenes** (decisions.md #41): the Bookshelf and Outer Space (`SHOP_SCENES`) are a
   player's only when their profile's wardrobe holds an item whose `shop_items` row is kind "scene"
-  with `art` = the scene id (`lib/shop/scenes.ts`; nothing else grants one). `useShopScenes`
+  with `art` = the scene id (`lib/shop/scenes.ts`), or when the face was GIVEN to the profile
+  (decisions.md #77, part 4: table `gift_faces`, `lib/db/gifts`). Every reader asks both: the
+  server's save check (`lib/shop/owned` `facesOf`) and the game's `useShopScenes`, so a gifted face
+  is "have" wherever Buy is asked; never ask the wardrobe alone. `useShopScenes`
   (`game/useShop.ts`) gives `bought`, `onSale`, and `known`: **unknown is not "no"** (a saved Shop scene
   keeps showing while the wardrobe is loading, failed, or the Shop is off), and the picker offers one
   only on a positive answer, and for sale only when `known` (`shopSceneOffer`; the Shop screen's Buy
@@ -1269,7 +1272,14 @@ into `docs/web3-runtime-plan.md` and empties the list for the next one.
   contract). Reading is unsigned: a note may only say what anyone could work out from the chain
   or what every player is told. A new news kind joins `KEPT_KINDS`; sleep and the daily letter
   never do (To do says them). `scripts/notes-db-check.ts` proves the SQL on a throwaway local
-  Postgres: rerun it after touching `gameNotes.ts`. **The eyes never invert** (the same
+  Postgres: rerun it after touching `gameNotes.ts`. **Sending to every mailbox** (part 4; the
+  console's Broadcast tab, `/api/admin/inbox`, gated like Players; `lib/inbox/gifts.ts`,
+  `lib/db/gifts.ts`, table `gift_faces`, migration 0025): a note to everyone ("news"), or a note and
+  a card face to every ACTIVE profile (a wallet seen in the last 30 days, grouped by profile with
+  the strict link read), in one transaction, once per send id. A face the Shop lists is refused. The
+  face is the profile's from the send (G-A); opening it in the mailbox is ceremony in the browser
+  (an "opened" mark beside the seen record). `scripts/gifts-db-check.ts` proves the SQL. Never send
+  a real one to test: the send reaches every active player at once. **The eyes never invert** (the same
   day): on any ground an eye is a light eyeball with a dark pupil, so one ink has a drawing for a
   light ground and one for a dark ground, and what is clear is CUT OUT with a mask, never painted
   in a ground's colour. Where a mark must be square, use A. `tests/lockup.test.tsx` holds it.
