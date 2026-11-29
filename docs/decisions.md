@@ -4809,7 +4809,9 @@ setter. All small, riding existing suite patterns.
       the game's mark** (logo A's tile, with the letters' eyes), every kind of note names its own
       picture (`NOTE_ICON` is a record of every kind), and coins mean $WORD only (a sale, a
       payday): the owner's first test note fell back to the coins ("why on earth is this the
-      accompanying icon?!"). **A send can be deleted** (the owner, 2026-11-28: "make it so I can
+      accompanying icon?!"). A note's time stands on its title's line, at the right, in the card's
+      serif (a fact), short ("15 min ago"): under the words, in their size and grey, it read as
+      their last line (the owner: "too close to the message text"). **A send can be deleted** (the owner, 2026-11-28: "make it so I can
       delete sent mailbox messages? in case there's a typo or mistake or something"): the tab
       lists what was sent on this build (`sentMailings`: one line a send, to whom, and how many
       of a gift's faces are still given), and each line deletes it, typed-to-confirm, in one

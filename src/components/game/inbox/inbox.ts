@@ -228,12 +228,12 @@ export function todoText(t: Todo): { title: string; sub: string } {
   }
 }
 
-/** When a note came, as the mailbox says it: "just now", "5 minutes ago", "3 hours ago", "Yesterday", "4 days ago". */
+/** When a note came, as the mailbox says it, short enough to sit beside its title: "just now", "15 min ago", "3 hours ago", "Yesterday", "4 days ago". */
 export function ago(atIso: string, nowMs: number): string {
   const ms = nowMs - Date.parse(atIso);
   if (!Number.isFinite(ms) || ms < 60_000) return "just now";
   const min = Math.floor(ms / 60_000);
-  if (min < 60) return min === 1 ? "1 minute ago" : `${min} minutes ago`;
+  if (min < 60) return `${min} min ago`;
   const h = Math.floor(min / 60);
   if (h < 24) return h === 1 ? "1 hour ago" : `${h} hours ago`;
   const d = Math.floor(h / 24);

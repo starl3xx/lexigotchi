@@ -122,6 +122,25 @@ const NOTE_ICON: Record<NoteKind, ReactNode> = {
   daily: <EnvelopeSimple weight="fill" size={20} />,
 };
 
+/**
+ * A note's first line: its title, and when it came at the right, in the card's serif (a fact), so
+ * the time reads apart from the note's words (the owner: the time under the words was "too close
+ * to the message text and looks not quite right").
+ */
+function NoteHead({ title, at, fresh }: { title: string; at: string; fresh: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <div className="min-w-0 text-sm font-medium leading-snug">
+        {fresh && <span className="mb-[2px] mr-1.5 inline-block h-2 w-2 rounded-full bg-ink align-middle" aria-label="New" />}
+        {title}
+      </div>
+      <time dateTime={at} className="fact shrink-0 whitespace-nowrap text-xs text-ink/70">
+        {ago(at, Date.now())}
+      </time>
+    </div>
+  );
+}
+
 /** A gift: sealed until it is opened (the face was theirs already: opening is the ceremony). */
 function GiftRow({ note: n, fresh, opened, onOpen }: { note: NoteView; fresh: boolean; opened: boolean; onOpen: () => void }) {
   return (
@@ -130,12 +149,8 @@ function GiftRow({ note: n, fresh, opened, onOpen }: { note: NoteView; fresh: bo
         <MailThumb width={60} count={0} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium leading-snug">
-          {fresh && !opened && <span className="mb-[2px] mr-1.5 inline-block h-2 w-2 rounded-full bg-ink align-middle" aria-label="New" />}
-          {n.title}
-        </div>
+        <NoteHead title={n.title} at={n.at} fresh={fresh && !opened} />
         <div className="text-xs leading-snug text-ink/70">{n.body}</div>
-        <div className="mt-0.5 text-xs text-ink/70">{ago(n.at, Date.now())}</div>
       </div>
       <div className="shrink-0">
         <Button size="sm" variant="ghost" onClick={onOpen}>
@@ -155,12 +170,8 @@ function NoteRow({ note: n, fresh, onDone }: { note: NoteView; fresh: boolean; o
         <Round>{NOTE_ICON[n.kind] ?? gameMark}</Round>
       </div>
       <div className="min-w-0 flex-1 text-left">
-        <div className="text-sm font-medium leading-snug">
-          {fresh && <span className="mb-[2px] mr-1.5 inline-block h-2 w-2 rounded-full bg-ink align-middle" aria-label="New" />}
-          {n.title}
-        </div>
+        <NoteHead title={n.title} at={n.at} fresh={fresh} />
         <div className="text-xs leading-snug text-ink/70">{n.body}</div>
-        <div className="mt-0.5 text-xs text-ink/70">{ago(n.at, Date.now())}</div>
       </div>
     </>
   );
