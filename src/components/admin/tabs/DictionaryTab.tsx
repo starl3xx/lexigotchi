@@ -383,8 +383,15 @@ function BucketCard({
 
 export function DictionaryTab() {
   const api = useAdminApi<AdminDictionaryPayload>(ROUTE);
-  const data = api.data;
-  const reload = () => api.reload();
+  // Keep the latest payload returned by POST so consecutive saves (e.g. rapid "+ Hold" clicks)
+  // always see the updated `rev` and `plan` immediately instead of racing an unawaited GET reload.
+  // Dropped automatically if `api.data` clears (e.g. sign-out) or catches up to a newer `rev`.
+  const [freshData, setFreshData] = useState<AdminDictionaryPayload | null>(null);
+  const data = api.data && freshData && freshData.rev >= api.data.rev ? freshData : api.data;
+  const reload = () => {
+    setFreshData(null);
+    api.reload();
+  };
 
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
@@ -492,7 +499,7 @@ export function DictionaryTab() {
   }, [plan, holdByWord, activeSetByWord, claimedSet]);
 
   const savePlan = async (next: DictionaryPlan): Promise<boolean> => {
-    if (!data) return false;
+    if (!data || saving) return false;
     setSaving(true);
     setSaveErr(null);
     const res = await api.send<AdminDictionaryPayload>(ROUTE, { plan: next, rev: data.rev });
@@ -501,7 +508,7 @@ export function DictionaryTab() {
       setSaveErr(res.errors?.join(" · ") ?? res.detail ?? res.error);
       return false;
     }
-    reload();
+    setFreshData(res);
     return true;
   };
 
@@ -509,8 +516,8 @@ export function DictionaryTab() {
     if (!plan) return;
     setPitchNote(null);
     const takenNum = Number(effectivePitch.taken);
-    if (!Number.isInteger(takenNum) || takenNum < 0 || takenNum > 10) {
-      return void setPitchNote("Founding slots taken must be a whole number from 0 to 10.");
+    if (!Number.isInteger(takenNum) || takenNum < 0 || takenNum > FOUNDING_SETS) {
+      return void setPitchNote(`Founding slots taken must be a whole number from 0 to ${FOUNDING_SETS}.`);
     }
     const partners = effectivePitch.partners
       .split(",")

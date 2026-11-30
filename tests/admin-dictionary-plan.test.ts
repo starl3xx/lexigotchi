@@ -59,6 +59,25 @@ describe("dictionaryPlanOf and checkDictionaryPlan", () => {
       expect(joined).toContain("CRANE is already held in “Sponsor A”");
     }
   });
+
+  it("bounds foundingTaken to FOUNDING_SETS on both validation and parsing", () => {
+    const clamped = dictionaryPlanOf({
+      v: 1,
+      pitch: { foundingTaken: 7, foundingPartners: ["Acme"], showFoundingPartners: false },
+      buckets: [],
+    });
+    expect(clamped.pitch.foundingTaken).toBe(2);
+
+    const rejected = checkDictionaryPlan({
+      v: 1,
+      pitch: { foundingTaken: 3, foundingPartners: [], showFoundingPartners: false },
+      buckets: [],
+    });
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) {
+      expect(rejected.errors.join("\n")).toContain("foundingTaken must be a whole number from 0 to 2");
+    }
+  });
 });
 
 describe("pitchAvailabilityOf privacy boundary", () => {

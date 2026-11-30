@@ -138,7 +138,7 @@ export function dictionaryPlanOf(raw: unknown): DictionaryPlan {
   const r = raw as Record<string, unknown>;
   const rawPitch = (r.pitch && typeof r.pitch === "object" ? r.pitch : {}) as Record<string, unknown>;
   const takenRaw = typeof rawPitch.foundingTaken === "number" && Number.isInteger(rawPitch.foundingTaken) ? rawPitch.foundingTaken : 0;
-  const foundingTaken = Math.max(0, Math.min(MAX_FOUNDING_PARTNERS, takenRaw));
+  const foundingTaken = Math.max(0, Math.min(FOUNDING_SETS, takenRaw));
   const foundingPartners = cleanPartnerList(rawPitch.foundingPartners);
   const showFoundingPartners = rawPitch.showFoundingPartners === true;
 
@@ -193,8 +193,8 @@ export function checkDictionaryPlan(raw: unknown): { ok: true; plan: DictionaryP
 
   const rawPitch = (r.pitch && typeof r.pitch === "object" ? r.pitch : {}) as Record<string, unknown>;
   const taken = rawPitch.foundingTaken;
-  if (typeof taken !== "number" || !Number.isInteger(taken) || taken < 0 || taken > MAX_FOUNDING_PARTNERS) {
-    errors.push(`foundingTaken must be a whole number from 0 to ${MAX_FOUNDING_PARTNERS}`);
+  if (typeof taken !== "number" || !Number.isInteger(taken) || taken < 0 || taken > FOUNDING_SETS) {
+    errors.push(`foundingTaken must be a whole number from 0 to ${FOUNDING_SETS}`);
   }
   const foundingPartners = cleanPartnerList(rawPitch.foundingPartners);
   const showFoundingPartners = rawPitch.showFoundingPartners === true;
