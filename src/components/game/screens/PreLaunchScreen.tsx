@@ -199,7 +199,7 @@ export function PreLaunchScreen() {
                   <DoneTag>Shared</DoneTag>
                 ) : (
                   <Button size="sm" variant="teal" onClick={handleShare} disabled={loading}>
-                    <ShareNetwork weight="fill" size={15} /> Share
+                    <ShareNetwork size={15} /> Share
                   </Button>
                 )}
               </StepRow>
