@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { HOW_IT_WORKS, type HowItWorksStep } from "@/lib/howItWorks";
-import { Button, popModalDialog, pushModalDialog } from "./primitives";
+import { Button, popModalDialog, pushModalDialog, showModalDialog } from "./primitives";
 import { Lockup } from "../brand/Lockup";
 import { TileCharacter, TileWord } from "./TileCharacter";
 
@@ -72,10 +72,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   useIsoLayoutEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
-    if (!el.hasAttribute("open")) {
-      if (typeof el.showModal === "function") el.showModal();
-      else el.setAttribute("open", "");
-    }
+    // The focus goes to the dialog, never to Skip, which would open wearing the keyboard ring on
+    // an iPhone (primitives, showModalDialog).
+    showModalDialog(el);
     pushModalDialog(el);
     return () => {
       popModalDialog(el);
@@ -90,6 +89,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     // Full screen below md; from md a centered card over the dimmed game, not a page-wide wall.
     <dialog
       ref={dialogRef}
+      // It takes the first focus itself (showModalDialog), so Skip never opens with a ring.
+      tabIndex={-1}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
