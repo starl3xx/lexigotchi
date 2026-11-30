@@ -74,7 +74,7 @@ function ClaimedWord({ w }: { w: OwnedWord }) {
   return (
     <Sheet open onClose={g.closeSheet} title="A new word">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
-        <div className="pt-2">
+        <div className="char-stage flex w-full justify-center px-3 py-3">
           {/* `watch`: the new word looks at a mouse over it, as a card's letters do (decisions.md #79) */}
           <TileWord word={w.word} upper={w.upper} state="celebrate" size={54} detail="full" tier={w.tier} watch />
         </div>

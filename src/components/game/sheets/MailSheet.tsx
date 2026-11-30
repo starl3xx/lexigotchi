@@ -411,7 +411,9 @@ function MailStage({ mail }: { mail: Mail }) {
 
   return (
     <div className="flex flex-col items-center pb-1">
-      <div ref={fit} className="w-full">
+      {/* Reserve identical horizontal inset (border + px-2) before and after `counted` so `fit` never shrinks when the Night Table stage mat appears. */}
+      <div className={cx("w-full border-2 border-transparent px-2", counted && "char-stage mb-3 py-2.5")}>
+        <div ref={fit} className="w-full">
         <div className="mail-stage mx-auto" style={{ width: W * k, height: (counted ? ROW_H : BOX_H) * k }}>
           {/* The box is drawn k times its size to fit the sheet (a fixed size, never a moving one).
               Inside it, only the lift is ever in motion. */}
@@ -495,6 +497,7 @@ function MailStage({ mail }: { mail: Mail }) {
           </div>
           </div>
         </div>
+      </div>
       </div>
 
       {!counted && (

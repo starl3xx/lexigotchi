@@ -99,11 +99,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       onClose={finish}
       className="onboarding-dialog"
     >
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-paper md:h-[min(780px,90dvh)] md:rounded-[2rem] md:border-[3px] md:border-ink md:shadow-[0_10px_0_#1b1714]">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-60"
-          style={{ backgroundImage: "radial-gradient(#e7d7b0 0.5px, transparent 0.5px)", backgroundSize: "14px 14px" }}
-        />
+      <div className="tabletop-surface relative flex h-full w-full flex-col overflow-hidden md:h-[min(780px,90dvh)] md:rounded-[2rem] md:border-[3px] md:border-ink md:shadow-[0_10px_0_#1b1714]">
 
         <div className="relative flex items-center justify-between px-4 pt-5">
           <Lockup alive height={32} />
@@ -115,7 +111,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </div>
 
         <div key={step} className="relative flex flex-1 flex-col items-center justify-center gap-7 px-6 text-center animate-drop">
-          <div className="flex min-h-[180px] items-center justify-center">{s.visual}</div>
+          <div className="char-stage flex min-h-[180px] w-full max-w-sm items-center justify-center px-4 py-4">{s.visual}</div>
           <div>
             <div className="mb-2 inline-flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-candy-deep text-sm font-medium text-paper">

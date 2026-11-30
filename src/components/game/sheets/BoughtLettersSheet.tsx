@@ -107,7 +107,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   return (
     <Sheet open onClose={g.closeSheet} title="Congrats!">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
+        <div className="char-stage flex w-full flex-wrap items-center justify-center gap-2 px-3 py-3">
           {Array.from({ length: shown }, (_, k) => (
             <div key={k} className="animate-drop" style={{ animationDelay: `${k * 0.11}s` }}>
               <LetterTile char={letterOf(letterId)} upper={isUpperId(letterId)} size={tileSize(shown)} state="celebrate" />

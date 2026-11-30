@@ -25,7 +25,7 @@ export function WakeDemo() {
       type="button"
       aria-pressed={awake}
       onClick={() => setAwake((a) => !a)}
-      className="press flex h-[132px] w-full items-end justify-center gap-3 rounded-xl border-2 border-ink/25 bg-paper px-4 pb-3 transition-colors hover:border-ink/50"
+      className="char-stage press flex h-[132px] w-full items-end justify-center gap-3 rounded-xl border-2 border-ink/25 bg-paper px-4 pb-3 transition-colors hover:border-ink/50"
     >
       <TileCharacter char="y" detail="full" state={awake ? "celebrate" : "hungry"} size={awake ? 64 : 58} />
       <span className={`mb-2 rounded-full border-[1.25px] px-2.5 py-0.5 text-xs font-medium ${WAKE_TAG[awake ? "awake" : "asleep"]}`}>

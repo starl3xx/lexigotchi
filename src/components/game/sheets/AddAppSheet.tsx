@@ -33,7 +33,9 @@ export function AddAppSheet() {
   return (
     <Sheet open onClose={closeSheet} title="Add Lexigotchi">
       <div className="flex flex-col items-center gap-4 pb-2 text-center">
-        <TileCharacter char="W" detail="full" state={done ? "celebrate" : "idle"} size={104} />
+        <div className="char-stage flex w-full justify-center py-3">
+          <TileCharacter char="W" detail="full" state={done ? "celebrate" : "idle"} size={104} />
+        </div>
         <div>
           <h3 className="font-display text-lg font-extrabold">Keep your letters close</h3>
           <p className="mx-auto mt-1 max-w-[22rem] text-sm leading-relaxed text-ink/70">

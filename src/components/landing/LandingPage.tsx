@@ -452,7 +452,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {HOW_IT_WORKS.map((s) => (
               <li key={s.n} className="cel flex flex-col rounded-2xl bg-card p-6">
-                <div className="flex h-[132px] items-center justify-center">{STEP_VISUALS[s.id]}</div>
+                <div className="char-stage flex h-[132px] items-center justify-center px-2">{STEP_VISUALS[s.id]}</div>
                 <div className="mt-5 flex items-center gap-2">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
                     {s.n}
@@ -473,7 +473,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             id="ownership"
             title="Every word has one owner."
             visual={
-              <div className="flex flex-col items-center gap-3">
+              <div className="char-stage flex h-full w-full flex-col items-center justify-center gap-3 px-2">
                 <TileWord word="CRANE" upper={[true, false, true, false, false]} detail="full" size={42} />
                 <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">1 of 1</span>
               </div>
@@ -490,7 +490,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             id="ladder"
             title="Every letter starts lowercase."
             visual={
-              <div className="flex items-end justify-center gap-1.5">
+              <div className="char-stage flex h-full w-full items-end justify-center gap-1.5 px-2 pb-4">
                 <TileCharacter char="a" detail="full" state="idle" size={44} />
                 <TileCharacter char="a" upper detail="full" state="idle" size={50} />
                 <TileCharacter char="a" upper gild={2} detail="full" state="idle" size={56} />
