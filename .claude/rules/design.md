@@ -128,7 +128,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   ink thumb). Sheets animate in and out (`SheetHost` keeps a closed sheet mounted for
   `SHEET_EXIT_MS`; Escape closes; a sheet's body is its ONE scroller, and a button that must stay in
   view while a long body scrolls is the sheet's `foot`, as the face picker's Done is: the title
-  bar's mirror, paper and one rule, no shadow), screens cascade in (`.view-in`, not on first load), toasts have
+  bar's mirror, paper and one rule, no shadow; **a modal `<dialog>` opens through
+  `showModalDialog` (primitives), never a bare `showModal()`**: that focuses the first button, and
+  on an iPhone, where a tap focuses nothing, the sheet's X opened wearing the red keyboard ring
+  (starl3xx, 2026-11-30; `tests/play-modern-web.test.tsx`)), screens cascade in (`.view-in`, not on first load), toasts have
   icons, hold on hover, and dismiss on click, and balances and pots count (`TweenNumber`). Hover
   styles are gated to real pointers (`hoverOnlyWhenSupported`), and all movement sits behind
   `prefers-reduced-motion: no-preference`: never cancel a transform under `reduce`, because that

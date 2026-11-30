@@ -415,6 +415,15 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* A sheet and the intro take the first focus THEMSELVES (primitives, showModalDialog), so that
+   their first button (a sheet's X, the intro's Skip) never opens wearing the keyboard ring on an
+   iPhone. The dialog is not a control, so it draws no ring of its own, whoever focused it; the
+   buttons inside keep theirs, and a keyboard's Tab reaches them. */
+dialog.sheet-dialog:focus-visible,
+dialog.onboarding-dialog:focus-visible {
+  outline: none;
+}
+
 /* Sheets: native modal <dialog> in the top layer. Below md a bottom sheet that slides up from the
    bottom edge; from md a centered dialog that settles in. Never set display unconditionally on
    dialog — scope it to dialog[open] so the closed state stays hidden. */

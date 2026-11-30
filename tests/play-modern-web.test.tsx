@@ -7,6 +7,8 @@
  * - DictionaryScreen uses type="search" (role="searchbox"), aria-pressed filter groups, and defers
  *   content-visibility: auto strictly to below-the-fold entries (index >= 12).
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { Bar, PityMeter, Sheet, Toaster } from "@/components/game/primitives";
@@ -70,6 +72,64 @@ describe("native modal <dialog> semantics", () => {
     fireEvent(dialog, cancel);
     expect(cancel.defaultPrevented).toBe(true);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * The first focus lands on the dialog, never on its first button (primitives, showModalDialog). On
+ * an iPhone a tap focuses nothing, so a button focused by `showModal()` wore the red keyboard ring:
+ * every sheet opened with its X ringed, and the intro with Skip (starl3xx, 2026-11-30). jsdom has
+ * no `showModal`, so each case stubs it as one kind of engine does it.
+ */
+describe("the first focus in a modal dialog", () => {
+  const proto = HTMLDialogElement.prototype as HTMLDialogElement & { showModal?: () => void; close?: () => void };
+  afterEach(() => {
+    delete proto.showModal;
+    delete proto.close;
+  });
+  /** `honoursAutofocus`: today's rule (autofocus on the dialog focuses the dialog). Without it,
+      the older one: the first button inside, whatever the dialog says. */
+  const engine = (honoursAutofocus: boolean) => {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+      const target = honoursAutofocus && this.hasAttribute("autofocus") ? this : this.querySelector("button");
+      (target as HTMLElement | null)?.focus();
+    };
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    };
+  };
+
+  for (const honoursAutofocus of [true, false]) {
+    const kind = honoursAutofocus ? "an engine that honours autofocus" : "an older engine";
+    it(`a sheet opens with the dialog focused, not its X (${kind})`, () => {
+      engine(honoursAutofocus);
+      const { container } = render(
+        <Sheet open onClose={() => {}} title="Cheat sheet">
+          <button type="button">Inside</button>
+        </Sheet>,
+      );
+      const dialog = container.querySelector("dialog")!;
+      expect(dialog.hasAttribute("open")).toBe(true);
+      expect(dialog.getAttribute("tabindex")).toBe("-1");
+      expect(document.activeElement).toBe(dialog);
+      expect(document.activeElement).not.toBe(screen.getAllByRole("button", { name: "Close" }).pop());
+    });
+
+    it(`the intro opens with the dialog focused, not Skip (${kind})`, () => {
+      engine(honoursAutofocus);
+      const { container } = render(<Onboarding onDone={() => {}} />);
+      const dialog = container.querySelector("dialog")!;
+      expect(dialog.getAttribute("tabindex")).toBe("-1");
+      expect(document.activeElement).toBe(dialog);
+    });
+  }
+
+  it("the dialog itself draws no ring, and the buttons keep theirs", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+    expect(css).toMatch(/dialog\.sheet-dialog:focus-visible,\s*dialog\.onboarding-dialog:focus-visible\s*\{\s*outline: none;/);
+    // The game's one keyboard ring is still there for every control.
+    expect(css).toMatch(/:where\(button, a, input, select, textarea, \[role="button"\], \[tabindex\]\):focus-visible \{\s*outline: 3px solid/);
   });
 });
 
