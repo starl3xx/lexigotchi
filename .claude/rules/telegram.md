@@ -86,7 +86,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (decisions.md #91, below), which the player can turn off. **Telegram is a fourth reminder channel**
   (`lib/notify/telegram.ts`): like email it goes to a linked player whatever else reached them,
   under a send-once mark of its own (`telegram:<kind>` in `reminder_marks`, claimed BEFORE the send,
-  given back only on Telegram's clear refusal). Wired into `notifyPlayers` (sold, payday, bounty,
+  given back only on Telegram's clear refusal). **Each message opens with its kind's emoji and its title in
+  bold** (starl3xx, 2026-11-30: "emoji for what kind of notification they are (like 🏷 for sales) and
+  formatting like bold for headlines"; `TELEGRAM_EMOJI`, a Record over the kinds, so a new kind needs
+  one; `telegramMessage`; the bold is an entity, never a parse mode). Wired into `notifyPlayers` (sold, payday, bounty,
   deal), the keeper's hunger warning and jackpot win, and the daily-letter cron; every caller has
   already dropped players who turned the kind off. A player who blocked the bot is unlinked.
   Armed on the production deployment with the bot's token; `TELEGRAM_REMINDERS=off` mutes it. The
