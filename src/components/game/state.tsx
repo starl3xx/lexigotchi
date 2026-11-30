@@ -259,6 +259,9 @@ export type Sheet =
   /** Pick a word's scene, from the Today stage or an opened word (sheets/SceneSheet). `fromWord`:
    *  opened from the word's own sheet, so closing it goes back there. */
   | { kind: "scene"; word: string; fromWord?: boolean }
+  /** Collector's Appraisal & Listing sheet (sheets/SellAppraisalSheet), shared across Market and Collection. */
+  | { kind: "sellWord"; word: string; fromWord?: boolean }
+  | { kind: "sellLetter"; letterId: number }
   | { kind: "earnings" }
   /** The mailbox on a phone (sheets/InboxSheet; decisions.md #77): on a computer it drops from the bar instead. */
   | { kind: "inbox" }
@@ -917,7 +920,7 @@ export interface GameApi {
    * passes the tiles the player picked.
    */
   claim: (word: string, cases: boolean[]) => void;
-  toggleStake: (word: string) => void;
+  toggleStake: (word: string) => void | Promise<boolean>;
   /**
    * Wake a word, or every word that needs it (the code's "feed"). Each answers how it ended:
    * the words read back awake, it was sent but not seen yet, or nothing was sent. The cards act

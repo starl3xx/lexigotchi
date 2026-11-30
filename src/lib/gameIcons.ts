@@ -40,6 +40,7 @@ export const ROOM_GAME_ICONS = [
   "lamp",
   "lampLit",
   "rulesCard",
+  "stall",
 ] as const;
 
 export const GAME_ICONS = [...CORE_GAME_ICONS, ...ROOM_GAME_ICONS] as const;

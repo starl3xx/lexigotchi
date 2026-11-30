@@ -122,9 +122,19 @@ export function BagScreen() {
             <div>
               <SectionTitle>UPPERCASE · {upperCount}</SectionTitle>
               <div className={LETTER_GRID}>
-                {upperOwned.map(({ i, c }) => (
-                  <BagLetter key={i} char={idxToChar(i)} upper count={c} title={`${idxToChar(i)} (raised)`} />
-                ))}
+                {upperOwned.map(({ i, c }) => {
+                  const canSellHere = (mineUpper(state)[i] ?? 0) > 0 && !g.market.lettersClosed;
+                  return (
+                    <BagLetter
+                      key={i}
+                      char={idxToChar(i)}
+                      upper
+                      count={c}
+                      title={canSellHere ? `${idxToChar(i)} (raised): tap to list on the Market` : `${idxToChar(i)} (raised)`}
+                      onClick={canSellHere ? () => g.openSheet({ kind: "sellLetter", letterId: i + 26 }) : undefined}
+                    />
+                  );
+                })}
               </div>
               <p className="mt-2 text-xs text-ink/70">Raised letters go into any word, with lowercase ones or on their own. Spell one in Spell.</p>
             </div>

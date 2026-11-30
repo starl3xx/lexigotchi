@@ -181,6 +181,17 @@ export function RollSheet({ target }: { target: RollTarget }) {
         {(phase === "ready" || ((phase === "win" || phase === "miss") && canRollAgain)) && (
           <UsdLine word={g.price("roll")} className="mt-1.5 text-center" />
         )}
+        {phase === "ready" && target.kind === "loose" && !g.market.lettersClosed && (
+          <div className="mt-2 text-center">
+            <button
+              type="button"
+              onClick={() => g.openSheet({ kind: "sellLetter", letterId: target.idx })}
+              className="text-xs font-medium text-teal-ink underline"
+            >
+              Sell {char.toLowerCase()} on the Market
+            </button>
+          </div>
+        )}
       </div>
     </Sheet>
   );

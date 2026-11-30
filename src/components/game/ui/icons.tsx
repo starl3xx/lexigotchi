@@ -44,6 +44,9 @@ export {
   BookBookmark,
   WarningCircle,
   Info,
+  SlidersHorizontal,
+  SquaresFour,
+  Rows,
 } from "@phosphor-icons/react";
 
 /**

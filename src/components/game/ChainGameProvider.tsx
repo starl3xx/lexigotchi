@@ -2124,9 +2124,9 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
 
       toggleStake: (word: string) => {
         const w = state.words.find((x) => x.word === word);
-        if (!w || !chain.player) return;
+        if (!w || !chain.player) return Promise.resolve(false);
         const staking = !w.staked;
-        void track(staking ? `Staking ${word}` : `Unstaking ${word}`, (run) =>
+        return track(staking ? `Staking ${word}` : `Unstaking ${word}`, (run) =>
           sendAndSettle(
             run,
             staking ? `Stake ${word}` : `Unstake ${word}`,
