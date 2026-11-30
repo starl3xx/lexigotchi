@@ -98,6 +98,9 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"] .tt-count');
     expect(css).toContain(':root[data-theme="night"] .tm-val');
     expect(css).toContain(':root[data-theme="night"] .sc-more');
+    expect(css).toContain(':root[data-theme="night"] .sc-more > div + div');
+    expect(css).toContain(':root[data-theme="night"] .card-stand:not(.is-flipping)::before');
+    expect(css).toContain(':root[data-theme="night"] .card-stand.is-flipping::before');
     expect(css).toContain(':root[data-theme="night"] .bg-tileFace');
   });
 });
