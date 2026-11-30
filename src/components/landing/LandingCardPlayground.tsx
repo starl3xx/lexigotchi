@@ -165,6 +165,7 @@ export function LandingCardPlayground() {
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={word === m}
                   onClick={() => pickWord(m)}
                   className={`chip-bounce rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-medium ${
                     word === m ? "bg-ink text-paper" : "bg-paper text-ink"
