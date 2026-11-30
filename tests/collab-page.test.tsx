@@ -412,6 +412,62 @@ describe("every company has a page of its own", () => {
     }
   });
 
+  it("the Dictionary preview's words fit a phone: its dashed boxes stand one to a row under 416 px, and two from there", () => {
+    // The preview draws each of the set's words as five tiles in a dashed box, with a line under
+    // it. The boxes stood two to a row on every phone, and a grid's columns share its width: they
+    // DO get narrower than what is in them. So under 416 px a box's content was narrower than its
+    // word, under 376 px the tiles stood on the dashed border, and at 344 px and under the last
+    // tile of one word covered the first tile of the next. The boxes now stand one to a row until
+    // a row of two holds a whole word. jsdom lays nothing out, so this holds the classes, the
+    // sizes, and the sum that gives 416; the widths themselves were measured in Chromium and
+    // WebKit, from 320 px. A change to any of them means measuring again.
+    const LINE = 96.38; // "Legendary · $2.50" as the box's line sets it (12 px, medium): 96.38 px in Chromium, 96.35 in WebKit
+    // what a dashed box's content has: the page, less its gutters, the outer box's border and
+    // padding, the set's own box's border and padding, and the gaps of a row, shared among the
+    // boxes of that row; then less the box's own border and padding
+    const content = (page: number, aRow: number, gutter: number, pad: number) =>
+      (page - 2 * gutter - 2 * 3 - 2 * pad - 2 * 2 - 2 * 16 - (aRow - 1) * 10) / aRow - 2 * 2 - 2 * 10;
+    for (const slug of PITCH_SLUGS) {
+      const { container, unmount } = render(<CollabPage pitch={PITCHES[slug]} />);
+      const boxes = [...container.querySelectorAll<HTMLElement>("#moments .border-dashed")];
+      expect(boxes, slug).toHaveLength(COLLAB_WORDS);
+      const grid = boxes[0].parentElement!;
+      const setBox = grid.parentElement!;
+      const outer = setBox.parentElement!;
+      // how many stand in a row: one (a grid with no columns named), two from 416 px, and the wider steps as they were
+      expect([...grid.classList].filter((c) => /grid-cols-/.test(c)), slug).toEqual(["min-[416px]:grid-cols-2", "sm:grid-cols-3", "lg:grid-cols-5"]);
+      // the spacing the sum is made of: the page's gutter, the two boxes around the grid, the grid's gap, and a dashed box's own
+      const has = (el: Element, re: RegExp) => [...el.classList].filter((c) => re.test(c));
+      expect(has(outer.parentElement!, /(^|:)px-/), slug).toEqual(["px-5", "sm:px-8"]);
+      expect(has(outer, /(^|:)(p-|border-\[)/), slug).toEqual(["border-[3px]", "p-5", "sm:p-6"]);
+      expect(has(setBox, /(^|:)(p-|border-\d)/), slug).toEqual(["border-2", "p-4"]);
+      expect(has(grid, /(^|:)gap-/), slug).toEqual(["gap-2.5"]);
+      for (const box of boxes) {
+        expect(has(box, /(^|:)(px-|border-\d)/), slug).toEqual(["border-2", "px-2.5"]);
+        // the word once, the game's own tiles at one size: never a smaller copy, never scaled
+        const words = [...box.querySelectorAll<HTMLElement>(":scope > div")];
+        expect(words, slug).toHaveLength(1);
+        const tiles = [...words[0].querySelectorAll<HTMLElement>("[data-tc]")].map((t) => parseFloat(t.style.width));
+        expect(tiles, slug).toEqual([22, 22, 22, 22, 22]);
+        const word = tiles.reduce((a, b) => a + b, 0) + (tiles.length - 1) * parseFloat(words[0].style.gap);
+        // the line under it is the one that was measured, or shorter (a longer one means measuring again), and the word is the wider of the two
+        const line = box.querySelector(":scope > span")!;
+        expect(line.textContent, slug).toBe(`${COLLAB_TIER} · ${usd(claimFeeUsd(COLLAB_TIER))}`);
+        expect(line.textContent!.length, slug).toBeLessThanOrEqual("Legendary · $2.50".length);
+        expect(LINE, slug).toBeLessThanOrEqual(word);
+        // two a row hold a whole word from a page of 416 px and no narrower: the fault, and where the step is
+        expect(content(416, 2, 20, 20), slug).toBeGreaterThanOrEqual(word);
+        expect(content(415, 2, 20, 20), slug).toBeLessThan(word);
+        // one a row holds it on the narrowest phone
+        expect(content(320, 1, 20, 20), slug).toBeGreaterThanOrEqual(word);
+        // and the wider steps hold it where each begins, with the wider spacing from 640 px
+        expect(content(640, 3, 32, 24), slug).toBeGreaterThanOrEqual(word);
+        expect(content(1024, 5, 32, 24), slug).toBeGreaterThanOrEqual(word);
+      }
+      unmount();
+    }
+  });
+
   it("the old address goes to the first company's page, as a passing redirect", () => {
     const src = readFileSync(join(ROOT, "src/app/collab/page.tsx"), "utf8");
     expect(src).toContain("redirect(`/collab/${PITCH_SLUGS[0]}`);");

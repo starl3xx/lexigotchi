@@ -339,7 +339,16 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
               <p className="mt-1 text-sm text-ink/70">
                 <span className="font-medium text-gold-ink">First day: one word per player.</span> Open to holders of your token on Base.
               </p>
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+              {/* One dashed box a row on a narrow phone, and two only from 416 px. A grid's columns
+                  share its width and DO get narrower than what is in them, so two a row left a
+                  box's content narrower than its word (five 22 px tiles, 118 px) on every page
+                  under 416 px: under 376 px the tiles stood on the dashed border, and at 344 px and
+                  under one word's last tile covered the next word's first. 416 px is the first
+                  width at which a row of two holds a whole word inside each box's padding (the line
+                  under the word is the shorter of the two). The tiles are the game's own and stay
+                  22 px: the boxes move, and nothing is scaled. Measured in Chromium and WebKit;
+                  tests/collab-page.test.tsx holds the classes and the sum. */}
+              <div className="mt-4 grid gap-2.5 min-[416px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
                 {pitch.words.map((w) => (
                   <div key={w} className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-ink/30 bg-card/70 px-2.5 py-2.5">
                     <TileWord word={w} upper={LOWER} detail="tile" size={22} tier={COLLAB_TIER} look={look} still />
