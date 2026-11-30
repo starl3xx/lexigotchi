@@ -106,24 +106,29 @@ export interface TgMention {
   user: { id: number };
 }
 
+/** A wallet as a player reads it when it has no name: "0x12ab…cdef". */
+export function shortAddress(address: string): string {
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
 /**
- * A member's name for the greeting: their @username, which Telegram turns into a mention that
- * notifies them; else (not everyone sets one) their first name, which the caption makes a mention
- * of their account (`mention`), so it notifies them too and Telegram doesn't read a name like
- * "free-eth.example" as a link; else nothing. Control characters out, at most 40 characters, never
- * cutting an emoji in half.
- */
-/**
- * A member's name as plain words, to keep beside something they filed: their username WITHOUT the
- * "@" (so writing it never mentions anyone), else their first name, else null. Control characters
- * out, at most 40 characters, never cutting an emoji in half.
+ * A member's name as plain words, to keep beside something they filed or to show without notifying
+ * them: their username WITHOUT the "@" (so writing it never mentions anyone), else their first name,
+ * else null. Control characters out, at most 40 characters, never cutting an emoji in half.
  */
 export function plainName(u: TgUser | undefined): string | null {
   const raw = (u?.username || u?.first_name?.trim() || "").replace(/[\u0000-\u001f\u007f]/g, "");
   return raw ? Array.from(raw).slice(0, 40).join("") : null;
 }
 
-function nameOf(u: TgUser): { text: string; mention?: number } | null {
+/**
+ * A member's name that TAGS them (the welcome, and `/leaderboard` in the group): their @username,
+ * which Telegram turns into a mention that notifies them; else (not everyone sets one) their first
+ * name, with `mention` (their id) for the caller to make a `text_mention` of it, so it notifies them
+ * too and Telegram doesn't read a name like "free-eth.example" as a link; else null. Control
+ * characters out, at most 40 characters, never cutting an emoji in half.
+ */
+export function mentionName(u: TgUser): { text: string; mention?: number } | null {
   const raw = (u.username ? `@${u.username}` : u.first_name?.trim() || "").replace(/[\u0000-\u001f\u007f]/g, "");
   if (!raw) return null;
   const text = Array.from(raw).slice(0, 40).join("");
@@ -140,7 +145,7 @@ export function welcomeFor(update: TgUpdate, chatId: string): { caption: string;
   if (!m || String(m.chat.id) !== chatId) return null;
   const people = (m.new_chat_members ?? []).filter((u) => !u.is_bot);
   if (people.length === 0) return null;
-  const names = people.flatMap((u) => nameOf(u) ?? []);
+  const names = people.flatMap((u) => mentionName(u) ?? []);
 
   let caption = "HEYOO, ";
   const mentions: TgMention[] = [];
@@ -176,28 +181,37 @@ export async function chatMemberCount(
 }
 
 /**
- * Whether someone is in the beta group now: true, false, or null when Telegram didn't say. For a
- * request that arrives in a private chat with the bot, where anyone on Telegram can type. (The bot
- * is an administrator of the group, which is what makes this read dependable.) Never logs: the
- * request URL carries the bot token.
+ * Someone's place in the beta group now, as Telegram tells it: `member` is true, false, or null
+ * when Telegram didn't say, and `user` is who they are there now (their @username and first name
+ * today, which a stored copy may not be). (The bot is an administrator of the group, which is what
+ * makes this read dependable.) Never logs: the request URL carries the bot token.
  */
-export async function inBetaGroup(
+export async function groupMember(
   userId: number,
   chatId = process.env.TELEGRAM_CHAT_ID ?? "",
   token = process.env.TELEGRAM_BOT_TOKEN ?? "",
-): Promise<boolean | null> {
-  if (!chatId || !token) return null;
+): Promise<{ member: boolean | null; user?: TgUser }> {
+  if (!chatId || !token) return { member: null };
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/getChatMember?chat_id=${encodeURIComponent(chatId)}&user_id=${userId}`, {
       signal: AbortSignal.timeout(5_000),
     });
-    const data = (await res.json().catch(() => null)) as { ok?: boolean; result?: { status?: string; is_member?: boolean } } | null;
-    if (!data?.ok || !data.result?.status) return res.status === 400 ? false : null; // 400: Telegram knows no such member
-    const { status, is_member } = data.result;
-    return status === "creator" || status === "administrator" || status === "member" || (status === "restricted" && is_member === true);
+    const data = (await res.json().catch(() => null)) as { ok?: boolean; result?: { status?: string; is_member?: boolean; user?: TgUser } } | null;
+    if (!data?.ok || !data.result?.status) return { member: res.status === 400 ? false : null }; // 400: Telegram knows no such member
+    const { status, is_member, user } = data.result;
+    const member = status === "creator" || status === "administrator" || status === "member" || (status === "restricted" && is_member === true);
+    return { member, user: member && user?.id === userId ? user : undefined };
   } catch {
-    return null;
+    return { member: null };
   }
+}
+
+/**
+ * Whether someone is in the beta group now: true, false, or null when Telegram didn't say. For a
+ * request that arrives in a private chat with the bot, where anyone on Telegram can type.
+ */
+export async function inBetaGroup(userId: number, chatId?: string, token?: string): Promise<boolean | null> {
+  return (await groupMember(userId, chatId, token)).member;
 }
 
 /**

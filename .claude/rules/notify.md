@@ -74,7 +74,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   choices save, the new email kinds send, and the weekly email can be chosen. **Every sender asks `loadPrefs()` first**: a missing table is the defaults
   (the migration hasn't run), but a FAILED read is `known: false` and that pass sends nothing,
   because someone may have turned the kind off. A new kind is added to `REMINDER_KINDS` with its
-  default (off, if it would be another daily message) and its sender asks the book. `reminder_marks`
+  default (off, if it would be another daily message) and its sender asks the book. **The same row
+  keeps one thing that is no kind:** the Telegram row's "Tag me on leaderboards"
+  (`TELEGRAM_TAG_KEY`, only `false` stored; decisions.md #91, `.claude/rules/telegram.md`). It
+  never shows under "What to tell me"; a reminder save keeps it (`mergeStored` keeps a key it
+  doesn't know), and its own writer takes the row's one lock (`lockKey`). `reminder_marks`
   (same migration) is the send-once mark for any kind that has no column of its own.
   **A sale tells its seller** (decisions.md #45; `lib/notify/sold.ts`): a receipt hung on the sales
   recorder (`recordNewSales` hands a new row to the one caller that inserted it), sent by the

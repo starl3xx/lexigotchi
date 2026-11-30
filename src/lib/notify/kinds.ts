@@ -99,6 +99,31 @@ export function mergeStored(stored: unknown, changes: KindChoices): Record<strin
   return { ...unknown, ...changedFromDefaults({ ...(parseChoices(row) ?? {}), ...changes }) };
 }
 
+/**
+ * **"Tag me on leaderboards"** (decisions.md #91; starl3xx, 2026-11-30: the bot's `/leaderboard`
+ * "tags the people in TG (if it's connected)", and a player can turn it off). It is not a reminder, so it is not a kind
+ * and never shows under "What to tell me": it is the profile's Telegram row's own switch. It is
+ * kept in the same row as the kinds, under this key, so it needs no table of its own: `parseChoices`
+ * skips it, and `mergeStored` keeps it exactly as stored when a reminder is saved. On unless the
+ * player turned it off, and only `false` is ever stored.
+ */
+export const TELEGRAM_TAG_KEY = "telegramTag";
+
+/** Does this stored row let the bot tag the player? Yes unless it says false. */
+export function tagOnIn(stored: unknown): boolean {
+  return !(stored && typeof stored === "object" && !Array.isArray(stored) && (stored as Record<string, unknown>)[TELEGRAM_TAG_KEY] === false);
+}
+
+/**
+ * The stored row with the tag choice set: `false` kept, and the default (on) left out. Every other
+ * choice stays as stored (as `mergeStored` keeps them: true or false, nothing else).
+ */
+export function withTag(stored: unknown, on: boolean): Record<string, boolean> {
+  const row = stored && typeof stored === "object" && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+  const kept = Object.fromEntries(Object.entries(row).filter(([k, v]) => k !== TELEGRAM_TAG_KEY && typeof v === "boolean")) as Record<string, boolean>;
+  return on ? kept : { ...kept, [TELEGRAM_TAG_KEY]: false };
+}
+
 /** Only what differs from the defaults: what is worth storing. */
 export function changedFromDefaults(choices: KindChoices): KindChoices {
   return Object.fromEntries(Object.entries(choices).filter(([k, v]) => isKind(k) && v !== KIND_INFO[k].on)) as KindChoices;

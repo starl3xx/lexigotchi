@@ -168,7 +168,8 @@ a file the rule names. Read the file before changing its area if it hasn't loade
 - `cards.md`: the matte rule (a card is paper and ink; light is drawn in lines; the same in the
   game, the video, and every picture), the stock's crosshatch, word cards and their backs, and the
   share video. A card's look is done only when the game, both pictures, and a real video show it.
-- `telegram.md`: the bot: the welcome, commands, `/bug` reports (PRIVATE: never sent to GitHub by
+- `telegram.md`: the bot: the welcome, commands, `/leaderboard` (it tags a linked player in the
+  group only, and only one who left tags on), `/bug` reports (PRIVATE: never sent to GitHub by
   themselves), Telegram links and reminders, the console's broadcasts, the daily recap, the
   Mythic alert, and the $WORD posts (moves and big buys; their settings in the console). The bot acts only on a join and a command, and keeps only a report's words.
 - `brand.md`: the lockup (A's tile, then EXIGOTCHI as outlines; alive in moments; the eyes never

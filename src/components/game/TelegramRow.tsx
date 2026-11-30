@@ -13,11 +13,17 @@
  * then asks the server every few seconds until the link shows, and stops when the link has
  * expired: "Link Telegram" comes back, for a fresh one.
  *
+ * Once linked, "Tag me on leaderboards" (decisions.md #91): on unless the player turns it off, the
+ * bot's /leaderboard in the game's Telegram group tags them, which shows that group which Telegram
+ * account plays this profile. Off, it shows their game name. A choice that couldn't be read hides
+ * the switch rather than show it on or off.
+ *
  * The row is rendered only where linking works (useProfile `telegramEnabled`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button } from "./primitives";
+import { Switch } from "./controls";
 import { TelegramLogo } from "./ui/icons";
 import { useOpenUrl } from "./useShare";
 import { Note, Quiet, Row } from "./profile/parts";
@@ -44,6 +50,8 @@ export interface TelegramRowProfile {
 
 interface Linked {
   name: string;
+  /** May the bot tag them on leaderboards; null (or absent, from an older server) when unknown. */
+  tagged?: boolean | null;
 }
 
 export function TelegramRow({ p }: { p: TelegramRowProfile }) {
@@ -85,13 +93,18 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   }, [linked]);
 
   /** One call to the profile's Telegram route, with the session (asking for the sign-in if there is none). */
-  const call = async (method: "POST" | "DELETE"): Promise<{ url?: string; expiresAt?: string; error?: string; token?: string }> => {
+  const call = async (
+    method: "POST" | "PUT" | "DELETE",
+    body?: unknown,
+  ): Promise<{ url?: string; expiresAt?: string; linked?: Linked | null; error?: string; token?: string }> => {
     const token = await p.ensureToken();
     if (!token) return { error: "no_session" };
     try {
-      const r = await fetch("/api/profile/telegram", { method, headers: { [SESSION_HEADER]: token } });
-      const d = (await r.json().catch(() => null)) as { ok?: boolean; error?: string; url?: string; expiresAt?: string } | null;
-      return d?.ok ? { url: d.url, expiresAt: d.expiresAt, token } : { error: d?.error ?? "failed" };
+      const headers: Record<string, string> = { [SESSION_HEADER]: token };
+      if (body !== undefined) headers["content-type"] = "application/json";
+      const r = await fetch("/api/profile/telegram", { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; error?: string; url?: string; expiresAt?: string; linked?: Linked | null } | null;
+      return d?.ok ? { url: d.url, expiresAt: d.expiresAt, linked: d.linked, token } : { error: d?.error ?? "failed" };
     } catch {
       return { error: "failed" };
     }
@@ -114,6 +127,14 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
     if (r.error) return void setNote(ERRORS[r.error] ?? FAILED);
     setLink(null);
     qc.setQueryData(["telegramLink", p.address, r.token], null);
+  };
+  const setTagged = async (on: boolean) => {
+    setNote(null);
+    setBusy(true);
+    const r = await call("PUT", { tagged: on });
+    setBusy(false);
+    if (r.error) return void setNote(ERRORS[r.error] ?? FAILED);
+    if (r.linked !== undefined) qc.setQueryData(["telegramLink", p.address, r.token], r.linked);
   };
 
   return (
@@ -149,6 +170,18 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
       }
     >
       {link && !linked && <p className="text-xs text-ink/70">The link works once, for 15 minutes.</p>}
+      {linked && typeof linked.tagged === "boolean" && (
+        <div>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <Switch checked={linked.tagged} disabled={busy} onChange={(e) => void setTagged(e.target.checked)} />
+            <span>Tag me on leaderboards</span>
+          </label>
+          <p className="mt-1 text-xs text-ink/70">
+            When you’re in the top 10 of a /leaderboard someone asks the bot for in the game’s Telegram group, it tags you there, so the group sees
+            which Telegram account is yours. Off, it shows your game name.
+          </p>
+        </div>
+      )}
       {note && <Note>{note}</Note>}
     </Row>
   );
