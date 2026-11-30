@@ -6119,11 +6119,16 @@ setter. All small, riding existing suite patterns.
       contract, and a player's wallets are linked off chain, so the game decides what a paid fee
       allows. Tested in `contracts/test/ItemFees.t.sol`, with the FeeRouter's books checked
       after every payment.
-    - **My readings:** a fee set in dollars and paid at the peg, not a fixed $WORD amount (every
-      game price is set in dollars and paid in $WORD); paid per wallet (the game reads every
-      wallet linked to the profile and offers no second payment when any has paid); the case's
-      source is PACK_MINT (its split is the pack's 75/10/10/5; the console's live numbers don't
-      sum fees by source, and `FeePaid` keeps case revenue apart); and the name ItemFees.
+    - **Confirmed by the owner the same day** (asked as my readings): the fee is set in dollars and
+      paid in $WORD at the live rate, not a fixed $WORD amount ("yes, fee is priced in dollars at
+      the live rate"); the case's source is PACK_MINT, the pack's 75/10/10/5 ("yes it uses the
+      pack's fee split"; the console's live numbers don't sum fees by source, and `FeePaid`
+      keeps case revenue apart); a profile that no longer holds the case NFT shows no case ("yes
+      the case disappears if the player no longer holds the case NFT"); and players read "case",
+      never "slab" ("case, not slab"; `slab` stays only as the stored style, `CASE_STYLE`, and
+      in his quoted words).
+    - **Still my readings:** paid per wallet (the game reads every wallet linked to the profile
+      and offers no second payment when any has paid), and the name ItemFees.
     - **When:** deployed after rehearsal #5 (`docs/next-redeploy.md`, section 5, step 13), since
       it points at the new FeeRouter and Letters. The player docs change in the PR that lists the
       case.
