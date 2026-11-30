@@ -405,7 +405,13 @@ describe("a word holds hands", () => {
     expect(celebrate.container.querySelectorAll("svg.animate-tc-claspjump")).toHaveLength(4);
 
     const upgrade = render(<TileCharacter char="r" upper state="upgrade" size={140} />);
-    expect(upgrade.container.querySelector('svg[data-layer="wave"].animate-tc-wave')).not.toBeNull();
+    const wave = upgrade.container.querySelector('svg[data-layer="wave"].animate-tc-wave')!;
+    const body = upgrade.container.querySelector('svg[data-layer="body"]')!;
+    const rings = upgrade.container.querySelector('svg[data-layer="rings"]')!;
+    expect(wave).not.toBeNull();
+    // wave arm paints over UPPERCASE rings and under the tile face (ARM_WAVE is front: false)
+    expect(rings.compareDocumentPosition(wave) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wave.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("aligns clasps and arms seamlessly on curved ground (hills, globes, wire)", () => {

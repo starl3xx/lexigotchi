@@ -1342,6 +1342,17 @@ export function TileCharacter({
         originAt(CX, FOOT_Y - 6),
       ),
 
+    // a raised hero tile's waving arm: its own GPU layer, painted over rings/legs and UNDER the
+    // tile face so the shoulder emerges from behind the tile (ARM_WAVE is front: false)
+    waveOnLayer &&
+      armR &&
+      layer(
+        "wave",
+        leaned(freeArm(armR, "")),
+        "animate-tc-wave",
+        originAt(182, 172),
+      ),
+
     // the body: glow, rings, arms, the tile and its face (above: its pieces, and when they part)
     splitBody && moment ? (
       // The idle loop is on this wrapper, as it is on the body layer: a piece can't carry it and
@@ -1374,16 +1385,6 @@ export function TileCharacter({
         originAt(CX, BOT),
       )
     ),
-
-    // a raised hero tile's waving arm: its own GPU layer so it waves in step with the hop
-    waveOnLayer &&
-      armR &&
-      layer(
-        "wave",
-        leaned(freeArm(armR, "")),
-        "animate-tc-wave",
-        originAt(182, 172),
-      ),
 
     // the top: held hands in front of the body, moving softly in step on their own GPU layer
     hasTop &&
