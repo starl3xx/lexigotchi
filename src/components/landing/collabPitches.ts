@@ -111,6 +111,41 @@ export const PITCHES = {
     back: "/collab/base-back.webp",
     words: ["BASED", "DENIM", "BUILD", "STOCK", "TRADE"],
   },
+  /**
+   * Clanker. The owner (2026-11-29): "I need a collab page for Clanker https://clanker.world/ ...
+   * you can use CLANK, SWAPS, ROBOT, CHART, DEGEN as the initial set".
+   *
+   * Its guide is the Brand Assets reference in the official Clanker docs
+   * (`https://clanker.gitbook.io/clanker-documentation/references/brand-assets`, backed by
+   * `clanker-devco/DOCS`), which defines three colors — Brand `#8A63D2` ("The default Clanker
+   * purple"), Dark `#000000` ("Light backgrounds"), and White `#FFFFFF` ("Dark backgrounds and
+   * photos") — and supplies SVGs for the full logo and logo mark in each.
+   * - **The mark** is the official supplied Brand Logo Mark (`clanker-logo-mark-brand.svg`, the
+   *   three ascending bars in `#8A63D2`, 129 × 109), only scaled to PNG on a transparent ground
+   *   and centered on the seal's light paper disc.
+   * - **The colors** are Brand `#8a63d2` (primary `a`) and Dark `#000000` (secondary `b`), the
+   *   two non-white colors from the Brand Assets table. On the front, `collabCardLook` darkens
+   *   `#8a63d2` slightly to `#7f5bbf` so the frame, ribbon lettering, and seal rim clear 4.5:1 on
+   *   card paper, while Dark `#000000` stays exact for the seal's inner ring and bolder pinstripe.
+   *   On the back, `collabBack` deepens `#8a63d2` to `#5b4283` for the engraved field against a
+   *   `#000000` outer border with lavender `#d0c1ed` linework.
+   * - **The wall of its stock card, his to weigh:** the Brand Assets page lists only flat solid
+   *   values (`#8A63D2`, `#000000`, `#FFFFFF`), while a collab set's tiles blend the two colors
+   *   and the collab stock card (lib/cardArt/collabStock) lays a faint purple-to-dark wash over
+   *   the window (under a fifth of full strength) with pinstripes that are tones of those two
+   *   colors — the hairline is `#8a63d2` quieted toward `#000000` and grey (`#544074`, around a
+   *   third strength), and the bolder stripe and upper dado rule are `#000000` thinned to around a
+   *   third to two fifths strength. The Logo Mark itself stays exact `#8A63D2` on clean paper.
+   */
+  clanker: {
+    partner: "Clanker",
+    set: "The Clanker Set",
+    a: "#8a63d2",
+    b: "#000000",
+    stamp: "/collab/clanker-symbol.png",
+    back: "/collab/clanker-back.webp",
+    words: ["CLANK", "SWAPS", "ROBOT", "CHART", "DEGEN"],
+  },
 } as const satisfies Record<string, Pitch>;
 
 export type PitchSlug = keyof typeof PITCHES;
