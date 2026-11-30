@@ -22,6 +22,8 @@
  *   as spellable, one or two away, finished by a letter, or unclaimed.
  * - **This week's bounty** (`bounty`, the theme's own test) narrows the list the same way, under
  *   every other filter, and the quick filters count under it (starl3xx, 2026-11-30).
+ * - **The search** matches anywhere in the word, or, with a `?` or `_` in it, letters in place
+ *   (`fitsPattern`: "?a??e").
  */
 import { WORDS } from "./dictionary";
 import { RANKED_WORDS, TIERS, wordTier, type Tier } from "./economy";
@@ -109,6 +111,34 @@ export interface DictList {
   words: string[];
   /** unclaimed words under the search and the rarity, by distance: the quick filters' counts (`letter`: the words `q.letter` finishes) */
   counts: { can: number; one: number; two: number; letter: number };
+  /**
+   * The other quick filters' counts, under the same search, rarity, set, and bounty: every word
+   * the list could show (`all`), nobody's (`unclaimed`), and someone's (`claimed`). Whether the
+   * owners are known is the screen's to ask: before they are, nothing is `unclaimed`.
+   */
+  totals: { all: number; unclaimed: number; claimed: number };
+}
+
+/**
+ * The search as letters in place (starl3xx, 2026-11-30: "Yes, ? is a blank"): a query with a `?`
+ * or `_` in it is read from the word's first letter, each `?` or `_` any letter, so "?a??e" finds
+ * the words with a as their second letter and e as their fifth, and "?a" (half typed) those with a
+ * second. Any other query matches anywhere in the word, as before. `query` is upper case and trimmed.
+ */
+export const isPattern = (query: string): boolean => /[?_]/.test(query);
+export function fitsPattern(word: string, pattern: string): boolean {
+  if (pattern.length > word.length) return false;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c !== "?" && c !== "_" && c !== word[i]) return false;
+  }
+  return true;
+}
+/** The letters a pattern puts in place, in order: what the screen says under the search. */
+export function patternLetters(query: string): { letter: string; place: number }[] {
+  const p = query.trim().toUpperCase();
+  if (!isPattern(p)) return [];
+  return [...p].flatMap((c, i) => (c === "?" || c === "_" ? [] : [{ letter: c.toLowerCase(), place: i + 1 }]));
 }
 
 /** Higher = rarer. */
@@ -135,12 +165,14 @@ export function listDictionary(
   tierOf: (word: string) => Tier = wordTier,
 ): DictList {
   const needle = q.query.trim().toUpperCase();
+  const pattern = isPattern(needle);
   const counts = { can: 0, one: 0, two: 0, letter: 0 };
+  const totals = { all: 0, unclaimed: 0, claimed: 0 };
   const letter = q.letter ?? -1;
   const rows: { word: string; key: number }[] = [];
   for (let i = 0; i < WORDS.length; i++) {
     const w = WORDS[i];
-    if (needle && !w.includes(needle)) continue;
+    if (needle && !(pattern ? fitsPattern(w, needle) : w.includes(needle))) continue;
     if (q.tier !== "All" && tierOf(w) !== q.tier) continue;
     if (q.set && !q.set.words.has(w)) continue;
     if (q.bounty && !q.bounty(w)) continue;
@@ -161,6 +193,9 @@ export function listDictionary(
     // a word this letter finishes is also "one away": it is counted under both
     const finished = open && !!d && letter >= 0 && finishingLetter(d) === letter;
     if (finished) counts.letter++;
+    totals.all++;
+    if (open) totals.unclaimed++;
+    if (CLAIMED.has(status)) totals.claimed++;
 
     if (q.filter === "can" && !spellable) continue;
     if (q.filter === "one" && !(open && d && d.missing === 1)) continue;
@@ -177,5 +212,5 @@ export function listDictionary(
     const rarity = (w: string) => TIER_INDEX[tierOf(w)] * WORDS.length + (RANK.get(w) ?? 0);
     rows.sort((a, b) => a.key - b.key || rarity(b.word) - rarity(a.word) || a.word.localeCompare(b.word));
   }
-  return { words: rows.map((r) => r.word), counts };
+  return { words: rows.map((r) => r.word), counts, totals };
 }

@@ -82,7 +82,7 @@ describe("native modal <dialog> semantics", () => {
  * no `showModal`, so each case stubs it as one kind of engine does it.
  */
 describe("the first focus in a modal dialog", () => {
-  const proto = HTMLDialogElement.prototype as HTMLDialogElement & { showModal?: () => void; close?: () => void };
+  const proto = HTMLDialogElement.prototype as Partial<Pick<HTMLDialogElement, "showModal" | "close">>;
   afterEach(() => {
     delete proto.showModal;
     delete proto.close;
