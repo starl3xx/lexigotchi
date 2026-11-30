@@ -101,7 +101,7 @@ export function RollSheet({ target }: { target: RollTarget }) {
             tight, one peeking, hands on its corners, for as long as the chain takes. Nothing is drawn
             over it: the bar that used to sweep across ended after a second and then sat on the
             letter's left third until the roll came back. */}
-        <div className="relative flex h-44 items-end justify-center">
+        <div className="char-stage relative flex h-44 w-full items-end justify-center pb-2">
           {phase === "win" ? (
             <TileSolo char={char} upper state="upgrade" size={150} />
           ) : (

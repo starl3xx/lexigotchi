@@ -223,7 +223,7 @@ export function LookupSheet({ word }: { word: string }) {
       }
     >
       {/* the word, in the game's letter characters, still: a slot for each letter the player lacks */}
-      <div className="mb-3 flex min-h-[96px] items-end justify-center rounded-2xl border-2 border-ink/15 bg-card px-2 pb-1 pt-3" role="img" aria-label={word}>
+      <div className="char-stage mb-3 flex min-h-[96px] items-end justify-center rounded-2xl border-2 border-ink/15 bg-card px-2 pb-1 pt-3" role="img" aria-label={word}>
         {counting && !canSpell ? (
           [...word].map((ch, k) =>
             need.letters[k] === "missing" ? (

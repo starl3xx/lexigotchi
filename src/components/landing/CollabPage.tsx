@@ -253,7 +253,14 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
       <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <SectionHead kicker="What you get" title="Your look, built to stay in front of players." />
         <div className="mt-12 grid gap-6 md:grid-cols-2">
-          <Feature title="Daily presence, not a one-day drop." visual={<TileWord word={pitch.words[1]} upper={[true, false, true, false, false]} detail="full" size={44} tier={COLLAB_TIER} look={look} />}>
+          <Feature
+            title="Daily presence, not a one-day drop."
+            visual={
+              <div className="char-stage flex h-full w-full items-center justify-center px-2">
+                <TileWord word={pitch.words[1]} upper={[true, false, true, false, false]} detail="full" size={44} tier={COLLAB_TIER} look={look} />
+              </div>
+            }
+          >
             The frame and tiles of all {spelled(COLLAB_WORDS)} cards wear your two colors, tuned so every letter reads cleanly, and each card
             starts on a wall pinstriped in them. Because
             players wake staked words every day to earn $WORD and stay in the daily jackpot, your set stays in their daily routine, on X

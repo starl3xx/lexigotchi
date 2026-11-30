@@ -198,7 +198,7 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
     <Sheet open onClose={close} title={`Ascend ${word.word}`}>
       <div className="flex flex-col items-center gap-3 pb-2">
         {/* The word. Nothing is drawn over it while a try is out; a hit's rays turn behind it. */}
-        <div ref={stage} className="relative flex w-full items-end justify-center pt-3" style={{ minHeight: Math.round(size * 1.5) }}>
+        <div ref={stage} className="char-stage relative flex w-full items-end justify-center px-3 pb-3 pt-4" style={{ minHeight: Math.round(size * 1.5) }}>
           {cheering && <div aria-hidden className={`asc-rays ${shown.level >= HOLOGRAPHIC_LEVEL ? "asc-rays-holo" : ""}`} style={{ "--asc-glory": GLORY_CSS } as CSSProperties} />}
           <TileWord
             word={word.word}

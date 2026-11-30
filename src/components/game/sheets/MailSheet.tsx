@@ -411,7 +411,8 @@ function MailStage({ mail }: { mail: Mail }) {
 
   return (
     <div className="flex flex-col items-center pb-1">
-      <div ref={fit} className="w-full">
+      <div className={cx("w-full", counted && "char-stage mb-3 px-2 py-2.5")}>
+        <div ref={fit} className="w-full">
         <div className="mail-stage mx-auto" style={{ width: W * k, height: (counted ? ROW_H : BOX_H) * k }}>
           {/* The box is drawn k times its size to fit the sheet (a fixed size, never a moving one).
               Inside it, only the lift is ever in motion. */}
@@ -495,6 +496,7 @@ function MailStage({ mail }: { mail: Mail }) {
           </div>
           </div>
         </div>
+      </div>
       </div>
 
       {!counted && (

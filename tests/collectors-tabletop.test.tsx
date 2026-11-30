@@ -103,4 +103,13 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"] .card-stand.is-flipping::before');
     expect(css).toContain(':root[data-theme="night"] .bg-tileFace');
   });
+
+  it("keeps Mail envelopes, Sound switch knobs, standalone character stages, and editorial bands legible in Night Table", () => {
+    expect(css).toContain(':root[data-theme="night"] .ctl-switch .ctl-input:checked + .ctl-mark::after');
+    expect(css).toContain(':root[data-theme="night"] .mail-piece .text-ink');
+    expect(css).toContain(':root[data-theme="night"] .mail-status');
+    expect(css).toContain(':root[data-theme="night"] .char-stage');
+    expect(css).toContain(':root[data-theme="night"] .bg-night.text-paper');
+    expect(css).toContain(':root[data-theme="night"] .bg-candy.text-paper');
+  });
 });
