@@ -80,6 +80,8 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   2: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "ede37ef4513a56e39111" },
   // 3: vaudeville 3-finger gloves + cupped diagonal holding-hands clasp (CARD_LOOK 25, LETTER_LOOK 3).
   3: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "60062c7c61d7040b0dd4" },
+  // 4: Collector’s Tabletop Night Table Engraved Cross-Twill ground behind the Words banner (CARD_LOOK 26).
+  4: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "79aed8a3d38aea216e21" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),

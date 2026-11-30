@@ -33,6 +33,7 @@ import { NETWORK } from "@/lib/onchain/network";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
 import { TileCharacter, TileWord } from "@/components/game/TileCharacter";
 import { Lockup } from "@/components/brand/Lockup";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { TierMark } from "@/components/game/TierMark";
 import { WordStripLive } from "@/components/WordStrip";
@@ -215,7 +216,7 @@ export function Stat({ figure, children }: { figure: ReactNode; children: ReactN
 /** One of the three short "why it's different" pieces: a picture, a line, a few sentences. */
 function Feature({ id, visual, title, children }: { id: string; visual: ReactNode; title: string; children: ReactNode }) {
   return (
-    <article id={id} className="cel flex scroll-mt-6 flex-col rounded-2xl bg-paper p-6">
+    <article id={id} className="cel flex scroll-mt-6 flex-col rounded-2xl bg-card p-6">
       <div className="flex h-[132px] items-center justify-center">{visual}</div>
       <h3 className="mt-5 font-display text-2xl font-extrabold leading-tight">{title}</h3>
       <p className="mt-3 leading-relaxed text-ink/70">{children}</p>
@@ -248,7 +249,7 @@ function Door({
   children: ReactNode;
 }) {
   return (
-    <div className="cel flex flex-col rounded-2xl bg-paper p-6">
+    <div className="cel flex flex-col rounded-2xl bg-card p-6">
       <div className="flex items-center justify-between">
         <span className={`flex h-12 w-12 items-center justify-center rounded-xl border-[3px] border-ink ${iconBg}`}>{icon}</span>
         <span className={`rounded-full border-[1.25px] px-2.5 py-0.5 text-xs font-medium ${DOOR_TAG[tag]}`}>{tag}</span>
@@ -261,7 +262,7 @@ function Door({
 
 export function Qa({ q, children }: { q: string; children: ReactNode }) {
   return (
-    <details className="group cel rounded-2xl bg-paper px-6 py-5 [&_summary::-webkit-details-marker]:hidden">
+    <details className="group cel rounded-2xl bg-card px-6 py-5 [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg font-extrabold transition-colors hover:text-candy-ink">
         {q}
         <span
@@ -324,6 +325,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             <a href={LINKS.docs} className="hover:text-candy">
               Docs
             </a>
+            <ParlorLampButton size="sm" />
             <PlayButton />
           </nav>
         </div>
@@ -449,7 +451,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           <SectionHead kicker="How it works" title="From one letter to a word that’s yours." />
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {HOW_IT_WORKS.map((s) => (
-              <li key={s.n} className="cel flex flex-col rounded-2xl bg-paper p-6">
+              <li key={s.n} className="cel flex flex-col rounded-2xl bg-card p-6">
                 <div className="flex h-[132px] items-center justify-center">{STEP_VISUALS[s.id]}</div>
                 <div className="mt-5 flex items-center gap-2">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">

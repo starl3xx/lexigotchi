@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PRELAUNCH, DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
-import { GameProvider, useGame, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
+import { GameProvider, useGame, hunger, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
 import { fmtUsdShort, fmtWordTenth } from "@/lib/wordAmount";
 import { useViewer } from "./useViewer";
 import { useOpenUrl } from "./useShare";
@@ -69,9 +69,11 @@ import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
-import { BookBookmark, DotsThree, Fire, IconContext, Question, SkipForward, XLogo } from "./ui/icons";
+import { BookBookmark, DotsThree, Fire, IconContext, SkipForward, XLogo } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
+import { ParlorLampButton } from "./ParlorLampButton";
 import type { GameIconName } from "@/lib/gameIcons";
+import { useAppTheme } from "@/lib/theme";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
 import { useWalletSighting } from "./useWalletSighting";
 import { WordStripLive } from "@/components/WordStrip";
@@ -184,16 +186,11 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
     <IconContext.Provider value={{ weight: "bold", size: 18 }}>
       {/* The outer box is the overlay host: fixed to the viewport, so the sheets, onboarding and
           toasts below (absolute inset-0) cover the whole window on desktop, rail included. */}
-      <div className="fixed inset-0 z-50 flex bg-paper">
+      <div className="tabletop-surface fixed inset-0 z-50 flex">
         <SideRail still={!onboarded} />
         <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-          {/* faint aged-paper grain */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-60"
-            style={{ backgroundImage: "radial-gradient(#e7d7b0 0.5px, transparent 0.5px)", backgroundSize: "14px 14px" }}
-          />
           <TopBar still={!onboarded} />
-          <main ref={mainRef} className="relative flex-1 overflow-y-auto px-4 pb-28 pt-3 scroll-pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:px-8 md:pb-12 md:pt-6 md:scroll-pb-6">
+          <main ref={mainRef} className="relative flex-1 overflow-y-auto px-4 pb-28 pt-2 scroll-pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:px-8 md:pb-12 md:pt-3 md:scroll-pb-6">
             {/* Phones: the full width (as before). Desktop: a readable column the screens fill
                 with their own grids. Tablets in portrait get a centered phone-width column. */}
             {/* A column at least as tall as the page, so the $WORD line sits at the bottom of a short
@@ -429,6 +426,8 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
  */
 function TopBar({ still }: { still: boolean }) {
   const { state, skipDay, openSheet } = useGame();
+  const { isNight } = useAppTheme();
+  const room = ROOM_ATMOSPHERE[state.view];
   // The mailbox: on a computer a panel drops from the bar; on a phone it is a sheet (decisions.md #77).
   const inbox = useInbox();
   const mdUp = useMdUp();
@@ -453,104 +452,111 @@ function TopBar({ still }: { still: boolean }) {
       title="Cheat sheet: how to play"
       aria-label="Open the cheat sheet"
       // Phones only: on desktop the rail's "Cheat sheet" is the same thing (starl3xx, 2026-11-24).
-      className="hit-44 round-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card md:hidden"
+      className="hit-44 hud-circle-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full md:hidden"
     >
-      <Question weight="bold" size={15} />
+      <GameIcon name="rulesCard" size={16} surface={isNight ? "dark" : "light"} />
     </button>
   );
   return (
-    <header className="relative z-10 flex items-center justify-between gap-2 border-b-[3px] border-ink bg-paper-dark/70 px-4 py-2.5 md:px-8 md:py-3">
-      <div className="flex items-center gap-1.5">
-        {/* The lockup (components/brand/Lockup): on a phone the header has it, on a wide screen the rail
-            does. It is 132 px wide at its full size and GIVES WAY as the row tightens, down to 91 px;
-            under 360 px it shows only its tile (A, the square mark), cut from the same drawing so the
-            eyes stay alive (under 390 px in the practice game, whose row also has Skip a day). Only
-            the lockup gives way: letting this whole group shrink slid the chip beside it under the
-            balance. */}
-        <span className={state.chainBacked ? TILE_UNDER_360 : TILE_UNDER_390}>
-          <Lockup alive={!still} height={28} className={state.chainBacked ? LOCKUP_UNDER_360 : LOCKUP_UNDER_390} />
-        </span>
-        {/* Desktop: the rail shows the brand, so the header names the page instead. */}
-        <h1 className="hidden whitespace-nowrap font-display text-xl font-extrabold tracking-tight md:block">{VIEW_TITLE[state.view]}</h1>
-        {/* Hidden on the chain store: there is no on-chain streak yet, and a hardcoded 0 in a
-            flame chip reads as a real streak the player just lost. Absent beats wrong. */}
-        {/* From md only: a phone's row has no room for it beside Skip a day. */}
-        {!state.chainBacked && (
-          <span className="hidden items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper md:inline-flex">
-            <Fire weight="fill" size={12} /> {state.streak}
+    <div className="relative z-10 px-3 pt-2.5 md:px-8 md:pt-3">
+      <header
+        className={`app-topbar ${room.headClass} mx-auto flex w-full max-w-[560px] items-center justify-between gap-2 rounded-2xl px-3 py-2 md:max-w-5xl md:px-4 md:py-2.5`}
+      >
+        <div className="flex items-center gap-2">
+          {/* The lockup (components/brand/Lockup): on a phone the header has it, on a wide screen the rail
+              does. It is 132 px wide at its full size and GIVES WAY as the row tightens, down to 91 px;
+              under 360 px it shows only its tile (A, the square mark), cut from the same drawing so the
+              eyes stay alive (under 390 px in the practice game, whose row also has Skip a day). Only
+              the lockup gives way: letting this whole group shrink slid the chip beside it under the
+              balance. */}
+          <span className={state.chainBacked ? TILE_UNDER_360 : TILE_UNDER_390}>
+            <Lockup alive={!still} height={28} className={state.chainBacked ? LOCKUP_UNDER_360 : LOCKUP_UNDER_390} />
           </span>
-        )}
-        {/* The chain game on Base Sepolia: say so, so nobody takes test $WORD for the real token. From
-            md only: on a phone the balance's own "test $WORD" says it, and the row has no room. */}
-        {state.chainBacked && NETWORK.isTestnet && (
-          <span
-            className="hidden whitespace-nowrap rounded-full border-2 border-ink bg-card px-1.5 py-0.5 text-[10px] font-medium text-ink/70 md:inline"
-            title="This game runs on Base Sepolia, a test network, with test $WORD."
-          >
-            Testnet
+          {/* Desktop: the floating collector's tray shows the brand, so the room header names the page + room. */}
+          <h1 className="hidden whitespace-nowrap font-display text-xl font-extrabold tracking-tight md:block">{VIEW_TITLE[state.view]}</h1>
+          <span className={`hidden whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium md:inline-flex ${room.pillClass}`}>
+            {room.label}
           </span>
-        )}
-      </div>
-      {/* gap-3 keeps the 44 px tap areas (hit-44) from overlapping; under 380 px the practice game's
-          header items need the smaller gap to fit, and the areas overlap by a few px. */}
-      <div className="flex items-center gap-2 min-[380px]:gap-3">
-        {helpBtn}
-        {/* Practice game only: onchain, time moves on its own (and the chain store's skipDay is a no-op). */}
-        {!state.chainBacked && (
-          <button
-            onClick={skipDay}
-            title="Skip a day (practice): pays your earning words, makes your words a day sleepier, and draws a new daily word"
-            className="hit-44 round-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card"
-            aria-label="Skip a day"
-          >
-            <SkipForward weight="fill" size={14} />
-          </button>
-        )}
-        <InboxButton
-          ref={inboxBtn}
-          count={inbox.count}
-          open={inboxOpen && mdUp}
-          onPointerDown={() => {
-            if (mdUp && inboxOpen && typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover")) {
-              skipNextInboxClick.current = true;
-              clearSkipListeners.current?.();
-              const reset = () => {
-                clearSkipListeners.current?.();
-                // Clear after the click turn so a pointerup/pointercancel that never produces a
-                // click (e.g. dragging off the button) cannot leave the skip flag stuck.
-                window.clearTimeout(skipResetTimer.current);
-                skipResetTimer.current = window.setTimeout(() => {
-                  skipNextInboxClick.current = false;
-                }, 0);
-              };
-              window.addEventListener("pointerup", reset, { once: true });
-              window.addEventListener("pointercancel", reset, { once: true });
-              clearSkipListeners.current = () => {
-                window.removeEventListener("pointerup", reset);
-                window.removeEventListener("pointercancel", reset);
-                clearSkipListeners.current = null;
-              };
-            }
-          }}
-          onClick={() => {
-            if (skipNextInboxClick.current) {
-              skipNextInboxClick.current = false;
-              window.clearTimeout(skipResetTimer.current);
-              clearSkipListeners.current?.();
-              return;
-            }
-            if (mdUp) setInboxOpen((o) => !o);
-            else openSheet({ kind: "inbox" });
-          }}
-        />
-        {/* The player's corner, at the far right, where players look for their account. */}
-        <div className="flex shrink-0 items-center">
-          <PurseButton />
-          <ViewerChip />
+          {/* Hidden on the chain store: there is no on-chain streak yet, and a hardcoded 0 in a
+              flame chip reads as a real streak the player just lost. Absent beats wrong. */}
+          {/* From md only: a phone's row has no room for it beside Skip a day. */}
+          {!state.chainBacked && (
+            <span className="hidden items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper md:inline-flex">
+              <Fire weight="fill" size={12} /> {state.streak}
+            </span>
+          )}
+          {/* The chain game on Base Sepolia: say so, so nobody takes test $WORD for the real token. From
+              md only: on a phone the balance's own "test $WORD" says it, and the row has no room. */}
+          {state.chainBacked && NETWORK.isTestnet && (
+            <span
+              className="hidden whitespace-nowrap rounded-full border-2 border-ink bg-card px-1.5 py-0.5 text-[10px] font-medium text-ink/70 md:inline"
+              title="This game runs on Base Sepolia, a test network, with test $WORD."
+            >
+              Testnet
+            </span>
+          )}
         </div>
-      </div>
-      {inboxOpen && mdUp && <InboxPanel inbox={inbox} button={inboxBtn} onClose={closeInbox} />}
-    </header>
+        {/* gap-2 keeps the 44 px tap areas (hit-44) clear without overflowing narrow phones. */}
+        <div className="flex items-center gap-1.5 min-[380px]:gap-2.5">
+          <ParlorLampButton size="sm" className="md:hidden" />
+          {helpBtn}
+          {/* Practice game only: onchain, time moves on its own (and the chain store's skipDay is a no-op). */}
+          {!state.chainBacked && (
+            <button
+              onClick={skipDay}
+              title="Skip a day (practice): pays your earning words, makes your words a day sleepier, and draws a new daily word"
+              className="hit-44 hud-circle-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+              aria-label="Skip a day"
+            >
+              <SkipForward weight="fill" size={14} />
+            </button>
+          )}
+          <InboxButton
+            ref={inboxBtn}
+            count={inbox.count}
+            open={inboxOpen && mdUp}
+            onPointerDown={() => {
+              if (mdUp && inboxOpen && typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover")) {
+                skipNextInboxClick.current = true;
+                clearSkipListeners.current?.();
+                const reset = () => {
+                  clearSkipListeners.current?.();
+                  // Clear after the click turn so a pointerup/pointercancel that never produces a
+                  // click (e.g. dragging off the button) cannot leave the skip flag stuck.
+                  window.clearTimeout(skipResetTimer.current);
+                  skipResetTimer.current = window.setTimeout(() => {
+                    skipNextInboxClick.current = false;
+                  }, 0);
+                };
+                window.addEventListener("pointerup", reset, { once: true });
+                window.addEventListener("pointercancel", reset, { once: true });
+                clearSkipListeners.current = () => {
+                  window.removeEventListener("pointerup", reset);
+                  window.removeEventListener("pointercancel", reset);
+                  clearSkipListeners.current = null;
+                };
+              }
+            }}
+            onClick={() => {
+              if (skipNextInboxClick.current) {
+                skipNextInboxClick.current = false;
+                window.clearTimeout(skipResetTimer.current);
+                clearSkipListeners.current?.();
+                return;
+              }
+              if (mdUp) setInboxOpen((o) => !o);
+              else openSheet({ kind: "inbox" });
+            }}
+          />
+          {/* The player's corner, at the far right, where players look for their account. */}
+          <div className="flex shrink-0 items-center">
+            <PurseButton />
+            <ViewerChip />
+          </div>
+        </div>
+        {inboxOpen && mdUp && <InboxPanel inbox={inbox} button={inboxBtn} onClose={closeInbox} />}
+      </header>
+    </div>
   );
 }
 
@@ -567,6 +573,20 @@ const LOCKUP_UNDER_390 = "h-auto w-full max-[389px]:h-7 max-[389px]:w-auto max-[
 function PurseButton() {
   const { state, openSheet } = useGame();
   const ready = state.status === "ready";
+  const prevBal = useRef<number | null>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
+  const [goldFlash, setGoldFlash] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const prev = prevBal.current;
+    prevBal.current = state.balance;
+    if (prev !== null && state.balance > prev) {
+      setGoldFlash(true);
+      window.clearTimeout(flashTimer.current);
+      flashTimer.current = window.setTimeout(() => setGoldFlash(false), 320);
+    }
+  }, [ready, state.balance]);
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
   // The dollar figure is in the bar from lg, the owner's "85.4M $WORD (~$15 USD)": a phone's row has
   // no room for it, and at md it wrapped the longest page title ("Let’s Have A Word!") onto two lines.
   // The test game says "test $WORD (≈$15)" (starl3xx, 2026-11-29): what the balance is at the current
@@ -581,7 +601,7 @@ function PurseButton() {
       onClick={() => openSheet({ kind: "balance" })}
       title="Your $WORD: view your balance and buy more"
       aria-label="Your $WORD balance: open your wallet"
-      className="round-btn flex flex-col items-end rounded-l-md border-y-2 border-l-2 border-ink bg-card py-1 pl-2.5 pr-6 leading-none md:flex-row md:items-baseline md:gap-1.5 md:py-2 md:pl-3 md:pr-7"
+      className={`round-btn flex flex-col items-end rounded-l-md border-y-2 border-l-2 border-ink bg-card py-1 pl-2.5 pr-6 leading-none md:flex-row md:items-baseline md:gap-1.5 md:py-2 md:pl-3 md:pr-7 ${goldFlash ? "purse-gold-flash" : ""}`}
     >
       {/* An unknown balance renders as "–", never as 0: a player who sees 0 concludes they are broke
           (or robbed), and every affordability affordance downstream agrees with it. */}
@@ -602,6 +622,7 @@ function ViewerChip() {
   const p = useProfile();
   const me = resolveIdentity(v, p.profile);
   const { openSheet } = useGame();
+  const { isNight } = useAppTheme();
   const size = "h-11 w-11 md:h-12 md:w-12";
   if (v.environment === "loading") {
     return <span className={`relative -ml-4 shrink-0 animate-pulse rounded-full border-[3px] border-ink bg-paper-dark ${size}`} />;
@@ -619,7 +640,7 @@ function ViewerChip() {
         <img src={me.pfpUrl} alt="" className={`rounded-full border-[3px] border-ink object-cover ${size}`} />
       ) : (
         <span className={`flex items-center justify-center rounded-full border-[3px] border-ink text-ink/70 ${size}`}>
-          <GameIcon name="awake" size={22} />
+          <GameIcon name="awake" size={22} surface={isNight ? "dark" : "light"} />
         </span>
       )}
     </button>
@@ -627,7 +648,7 @@ function ViewerChip() {
 }
 
 // ---------------------------------------------------------------------------
-// Side rail (md and up) — every destination at once, where the phone needs a "More" page
+// Collector’s Tabletop Side Rail (md and up) — Hybrid 1A + 1C tray with custom scroll & collapse
 // ---------------------------------------------------------------------------
 
 /**
@@ -656,12 +677,28 @@ const VIEW_TITLE: Record<View, string> = {
   more: "More",
 };
 
+/** Room atmosphere for the floating desktop header band (Part 4C + 4F). */
+const ROOM_ATMOSPHERE: Record<View, { label: string; headClass: string; pillClass: string }> = {
+  home:        { label: "Craft + Care",   headClass: "stage-head-care",    pillClass: "room-pill-care" },
+  bag:         { label: "Craft + Care",   headClass: "stage-head-care",    pillClass: "room-pill-care" },
+  mint:        { label: "Craft + Care",   headClass: "stage-head-care",    pillClass: "room-pill-care" },
+  claim:       { label: "Craft + Care",   headClass: "stage-head-care",    pillClass: "room-pill-care" },
+  jackpot:     { label: "Win",            headClass: "stage-head-win",     pillClass: "room-pill-win" },
+  leaderboard: { label: "Win",            headClass: "stage-head-win",     pillClass: "room-pill-win" },
+  swap:        { label: "Collect",        headClass: "stage-head-collect", pillClass: "room-pill-collect" },
+  shop:        { label: "Collect",        headClass: "stage-head-collect", pillClass: "room-pill-collect" },
+  dictionary:  { label: "Collect",        headClass: "stage-head-collect", pillClass: "room-pill-collect" },
+  word:        { label: "$WORD universe", headClass: "stage-head-word",    pillClass: "room-pill-word" },
+  lhaw:        { label: "$WORD universe", headClass: "stage-head-word",    pillClass: "room-pill-word" },
+  more:        { label: "Craft + Care",   headClass: "stage-head-care",    pillClass: "room-pill-care" },
+};
+
 type RailIcon = React.ComponentType<{ size?: number; weight?: "regular" | "fill" | "bold"; className?: string }>;
 type RailItem = { view: View; label: string; Icon?: RailIcon; gameIcon?: GameIconName };
 
-const RAIL: { heading: string; items: RailItem[] }[] = [
+const RAIL_GROUPS: { id: string; items: RailItem[] }[] = [
   {
-    heading: "Play",
+    id: "care",
     items: [
       { view: "home", label: "Today", gameIcon: "today" },
       { view: "bag", label: "Collection", gameIcon: "collection" },
@@ -670,99 +707,305 @@ const RAIL: { heading: string; items: RailItem[] }[] = [
     ],
   },
   {
-    heading: "Win",
+    id: "win",
     items: [
       { view: "jackpot", label: "Jackpot", gameIcon: "pot" },
       { view: "leaderboard", label: "Leaderboard", gameIcon: "leaderboard" },
     ],
   },
   {
-    heading: "Collect",
+    id: "collect",
     items: [
-      { view: "dictionary", label: "Dictionary", gameIcon: "dictionary" },
       { view: "swap", label: "Market", gameIcon: "market" },
-    ],
-  },
-  {
-    heading: "$WORD universe",
-    items: [
-      { view: "word", label: "$WORD", gameIcon: "wordCoin" },
-      { view: "lhaw", label: "Let’s Have A Word!", Icon: LhawMark },
+      { view: "dictionary", label: "Dictionary", gameIcon: "dictionary" },
     ],
   },
 ];
 
+const RAIL_COLLAPSED_KEY = "lexigotchi:rail-collapsed";
+
 function SideRail({ still }: { still: boolean }) {
   const { state, nav, openSheet } = useGame();
+  const { isNight } = useAppTheme();
   const openUrl = useOpenUrl();
-  const item = (it: RailItem) => {
+  const [collapsed, setCollapsed] = useState(false);
+
+  // Restore saved collapse preference after mount (keeps SSR + hydration identical).
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(RAIL_COLLAPSED_KEY) === "1") setCollapsed(true);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(RAIL_COLLAPSED_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
+  // Bespoke tray scroll state (fade edges + clickable nudge pills + 3px whisper thumb)
+  const scRef = useRef<HTMLElement>(null);
+  const [scrollUi, setScrollUi] = useState({ canScroll: false, showTop: false, showBot: false, thumbH: 24, thumbTop: 0, scrolling: false });
+  const scrollTimer = useRef<number | undefined>(undefined);
+
+  const syncScroll = useCallback(() => {
+    const sc = scRef.current;
+    if (!sc) return;
+    const canScroll = sc.scrollHeight > sc.clientHeight + 2;
+    const showTop = canScroll && sc.scrollTop > 4;
+    const showBot = canScroll && sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4;
+    let thumbH = 24;
+    let thumbTop = 0;
+    if (canScroll) {
+      const trackH = Math.max(24, sc.clientHeight - 16);
+      thumbH = Math.max(24, (sc.clientHeight / sc.scrollHeight) * trackH);
+      thumbTop = (sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight)) * (trackH - thumbH);
+    }
+    setScrollUi((prev) => ({ ...prev, canScroll, showTop, showBot, thumbH, thumbTop }));
+  }, []);
+
+  useEffect(() => {
+    const sc = scRef.current;
+    if (!sc) return;
+    syncScroll();
+    const onScroll = () => {
+      syncScroll();
+      setScrollUi((prev) => (prev.scrolling ? prev : { ...prev, scrolling: true }));
+      window.clearTimeout(scrollTimer.current);
+      scrollTimer.current = window.setTimeout(() => {
+        setScrollUi((prev) => ({ ...prev, scrolling: false }));
+      }, 700);
+    };
+    sc.addEventListener("scroll", onScroll, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(syncScroll);
+      ro.observe(sc);
+    }
+    return () => {
+      sc.removeEventListener("scroll", onScroll);
+      ro?.disconnect();
+      window.clearTimeout(scrollTimer.current);
+    };
+  }, [syncScroll, collapsed, state.chainBacked]);
+
+  // Calm sleepy-word cue on Today when player is browsing another room
+  const sleepyCount =
+    state.status === "ready"
+      ? state.words.filter((w) => w.staked && hunger(w) !== "fed").length
+      : 0;
+
+  const renderRow = (it: RailItem) => {
     const active = state.view === it.view;
+    const darkSurface = active ? !isNight : isNight;
+    const showSleepCue = it.view === "home" && sleepyCount > 0 && !active;
     const Icon = it.Icon;
     return (
       <button
         key={it.view}
         onClick={() => nav(it.view)}
         aria-current={active ? "page" : undefined}
-        className={`group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 transition-[background-color,color,transform] duration-150 active:scale-[0.98] text-left text-sm font-medium ${
-          active ? "bg-ink text-paper" : "text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
-        }`}
+        title={it.label}
+        className={`tray-nav-btn relative flex w-full items-center gap-2.5 rounded-xl text-left text-sm font-medium ${
+          collapsed ? "justify-center px-0 py-2" : "px-3 py-2"
+        } ${active ? "is-active" : ""}`}
       >
-        {it.gameIcon ? (
-          <GameIcon name={it.gameIcon} size={20} surface={active ? "dark" : "light"} className="transition-transform duration-200 group-hover:translate-x-0.5" />
-        ) : (
-          Icon && <Icon size={20} weight={active ? "fill" : "regular"} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+        <span className="tray-nav-ic inline-flex shrink-0">
+          {it.gameIcon ? (
+            <GameIcon name={it.gameIcon} size={20} surface={darkSurface ? "dark" : "light"} />
+          ) : (
+            Icon && <Icon size={20} weight={active ? "fill" : "regular"} />
+          )}
+        </span>
+        {!collapsed && <span className="truncate">{it.label}</span>}
+        {showSleepCue && !collapsed && (
+          <span className="room-pill-win ml-auto inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium leading-none">
+            {sleepyCount}
+          </span>
         )}
-        {it.label}
+        {showSleepCue && collapsed && (
+          <span
+            aria-hidden
+            className="absolute right-2.5 top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-card"
+          />
+        )}
       </button>
     );
   };
+
+  const wordActive = state.view === "word";
+  const lhawActive = state.view === "lhaw";
+  const wordDarkSurface = wordActive ? !isNight : isNight;
+
   return (
-    <aside className="relative z-10 hidden h-full w-56 shrink-0 flex-col border-r-[3px] border-ink bg-paper-dark/70 md:flex lg:w-60">
-      {/* the brand goes home to the landing page */}
-      <a href="/" className="flex items-center px-5 pb-3 pt-3">
-        <Lockup alive={!still} height={34} />
-      </a>
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Game">
-        {RAIL.map((group) => (
-          <div key={group.heading}>
-            <div className="px-3 pb-1.5 text-xs font-medium text-ink/70">{group.heading}</div>
-            <div className="space-y-1">
-              {group.items.map((i) => item(i))}
-              {/* The Shop is a screen of its own (decisions.md #55), behind SHOP_ENABLED: no entry while
-                  it's off, nor in the practice game, which has no chain. */}
-              {group.heading === "Collect" && state.chainBacked && shopEnabled() && item({ view: "shop", label: "Shop", gameIcon: "shop" })}
-            </div>
+    <div
+      className={`relative z-10 hidden h-full shrink-0 py-3 pl-3 transition-[width] duration-300 md:flex ${
+        collapsed ? "w-[78px]" : "w-[238px]"
+      }`}
+    >
+      <aside className="tray-chrome flex h-full w-full flex-col overflow-hidden rounded-2xl">
+        {/* Real blinking Lockup — clips cleanly to the L tile when collapsed */}
+        <a
+          href="/"
+          title="Lexigotchi home"
+          className={`flex shrink-0 items-center border-b border-dashed border-ink/15 py-3 ${
+            collapsed ? "justify-center px-0" : "px-4"
+          }`}
+        >
+          <span className={collapsed ? "inline-block w-[30px] shrink-0 overflow-hidden" : "inline-flex items-center"}>
+            <Lockup alive={!still} height={32} />
+          </span>
+        </a>
+
+        {/* Bespoke custom scroll tray (fade edges + clickable nudge pills + 3px whisper thumb) */}
+        <div className={`tray-scroll-host ${scrollUi.canScroll ? "can-scroll" : ""} ${scrollUi.scrolling ? "is-scrolling" : ""}`}>
+          <div className={`tray-fade is-top ${scrollUi.showTop ? "is-show" : ""}`}>
+            <button
+              type="button"
+              className="tray-nudge"
+              disabled={!scrollUi.showTop}
+              tabIndex={scrollUi.showTop ? 0 : -1}
+              aria-hidden={!scrollUi.showTop}
+              aria-label="Scroll navigation up"
+              onClick={() => scRef.current?.scrollBy({ top: -96, behavior: "smooth" })}
+            >
+              ⌃
+            </button>
           </div>
-        ))}
-      </nav>
-      {/* No "More" here: the rail already lists every destination, so More (the phone's way to reach
-          them) only repeated it (starl3xx, 2026-11-24). The game's X account takes its place. */}
-      <div className="space-y-1 border-t-2 border-ink/15 px-3 py-3">
-        <button
-          onClick={() => openSheet({ kind: "cheatsheet" })}
-          className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 transition-[background-color,color,transform] duration-150 active:scale-[0.98] text-left text-sm font-medium text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
+
+          <nav ref={scRef} className="tray-scroll px-2.5 py-2" aria-label="Game">
+            {RAIL_GROUPS.map((group, gi) => {
+              const items =
+                group.id === "collect" && state.chainBacked && shopEnabled()
+                  ? [group.items[0], { view: "shop" as View, label: "Shop", gameIcon: "shop" as GameIconName }, group.items[1]]
+                  : group.items;
+              return (
+                <div key={group.id}>
+                  <div className="space-y-0.5">{items.map((it) => renderRow(it))}</div>
+                  {gi < RAIL_GROUPS.length - 1 && <hr className="tray-divider" />}
+                </div>
+              );
+            })}
+
+            <hr className="tray-divider" />
+
+            {/* 2-up bottom chips ($WORD & LHAW) from Hybrid 1A+1C */}
+            {collapsed ? (
+              <div className="space-y-0.5">
+                {renderRow({ view: "word", label: "$WORD", gameIcon: "wordCoin" })}
+                {renderRow({ view: "lhaw", label: "Let’s Have A Word!", Icon: LhawMark })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-1.5 px-0.5 pt-0.5">
+                <button
+                  onClick={() => nav("word")}
+                  aria-current={wordActive ? "page" : undefined}
+                  title="$WORD"
+                  className={`tray-chip-btn flex items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-medium ${
+                    wordActive ? "is-active" : ""
+                  }`}
+                >
+                  <GameIcon name="wordCoin" size={16} surface={wordDarkSurface ? "dark" : "light"} />
+                  <span>$WORD</span>
+                </button>
+                <button
+                  onClick={() => nav("lhaw")}
+                  aria-current={lhawActive ? "page" : undefined}
+                  title="Let’s Have A Word!"
+                  className={`tray-chip-btn flex items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-medium ${
+                    lhawActive ? "is-active" : ""
+                  }`}
+                >
+                  <LhawMark size={16} />
+                  <span>LHAW</span>
+                </button>
+              </div>
+            )}
+          </nav>
+
+          <div className={`tray-fade is-bot ${scrollUi.showBot ? "is-show" : ""}`}>
+            <button
+              type="button"
+              className="tray-nudge"
+              disabled={!scrollUi.showBot}
+              tabIndex={scrollUi.showBot ? 0 : -1}
+              aria-hidden={!scrollUi.showBot}
+              aria-label="Scroll navigation down"
+              onClick={() => scRef.current?.scrollBy({ top: 96, behavior: "smooth" })}
+            >
+              ⌄
+            </button>
+          </div>
+
+          <div className="tray-rail-track" aria-hidden>
+            <div className="tray-rail-thumb" style={{ height: `${scrollUi.thumbH}px`, top: `${scrollUi.thumbTop}px` }} />
+          </div>
+        </div>
+
+        {/* Footer Instrument Dock: Parlor Lamp · Rules Card · X · BookBookmark Docs · Collapse */}
+        <div
+          className={`flex shrink-0 items-center justify-between gap-1.5 border-t border-dashed border-ink/15 px-2.5 py-2.5 ${
+            collapsed ? "flex-col" : "flex-row"
+          }`}
         >
-          <Question size={20} weight="regular" className="transition-transform duration-200 group-hover:translate-x-0.5" /> Cheat sheet
-        </button>
-        <button
-          onClick={() => void openUrl(X_URL)}
-          className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink/70 transition-[background-color,color,transform] duration-150 hover:bg-ink/[0.06] hover:text-ink active:scale-[0.98]"
-        >
-          <XLogo size={20} weight="regular" className="transition-transform duration-200 group-hover:translate-x-0.5" /> @{X_HANDLE} on X ↗
-        </button>
-        <button
-          onClick={() => void openUrl(DOCS_URL)}
-          className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink/70 transition-[background-color,color,transform] duration-150 hover:bg-ink/[0.06] hover:text-ink active:scale-[0.98]"
-        >
-          <BookBookmark size={20} weight="regular" className="transition-transform duration-200 group-hover:translate-x-0.5" /> Docs ↗
-        </button>
-      </div>
-    </aside>
+          <ParlorLampButton size="sm" />
+          {!collapsed && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => openSheet({ kind: "cheatsheet" })}
+                title="Cheat sheet: how to play"
+                aria-label="Open the cheat sheet"
+                className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+              >
+                <GameIcon name="rulesCard" size={17} surface={isNight ? "dark" : "light"} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void openUrl(X_URL)}
+                title={`@${X_HANDLE} on X`}
+                aria-label={`@${X_HANDLE} on X`}
+                className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+              >
+                <XLogo size={16} weight="regular" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void openUrl(DOCS_URL)}
+                title="Docs"
+                aria-label="Open Lexigotchi Docs"
+                className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+              >
+                <BookBookmark size={17} weight="regular" />
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold"
+          >
+            {collapsed ? "»" : "«"}
+          </button>
+        </div>
+      </aside>
+    </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Bottom nav (below md)
+// Bottom nav (below md) — floating pill dock
 // ---------------------------------------------------------------------------
 
 const TABS: RailItem[] = [
@@ -776,40 +1019,57 @@ const MORE: View[] = ["more", "claim", "dictionary", "leaderboard", "word", "lha
 
 function BottomNav() {
   const { state, nav } = useGame();
+  const { isNight } = useAppTheme();
   const onMore = MORE.includes(state.view);
   return (
-    <nav aria-label="Primary" className="absolute inset-x-0 bottom-0 z-20 flex items-stretch justify-around border-t-[3px] border-ink bg-paper-dark/95 px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden">
-      {TABS.map((t) => (
-        <NavBtn key={t.view} active={state.view === t.view} Icon={t.Icon} gameIcon={t.gameIcon} label={t.label} onClick={() => nav(t.view)} />
-      ))}
-      <NavBtn active={onMore} Icon={DotsThree} label="More" onClick={() => nav("more")} />
-    </nav>
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] md:hidden">
+      <nav
+        aria-label="Primary"
+        className="tray-chrome pointer-events-auto mx-auto flex max-w-[560px] items-stretch justify-around gap-1 rounded-2xl p-1.5"
+      >
+        {TABS.map((t) => (
+          <NavBtn
+            key={t.view}
+            active={state.view === t.view}
+            isNight={isNight}
+            Icon={t.Icon}
+            gameIcon={t.gameIcon}
+            label={t.label}
+            onClick={() => nav(t.view)}
+          />
+        ))}
+        <NavBtn active={onMore} isNight={isNight} Icon={DotsThree} label="More" onClick={() => nav("more")} />
+      </nav>
+    </div>
   );
 }
 
 function NavBtn({
   active,
+  isNight,
   Icon,
   gameIcon,
   label,
   onClick,
 }: {
   active: boolean;
+  isNight: boolean;
   Icon?: RailIcon;
   gameIcon?: GameIconName;
   label: string;
   onClick: () => void;
 }) {
+  const darkSurface = active ? !isNight : isNight;
   return (
     <button
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs font-medium transition-colors ${
-        active ? "bg-ink text-paper" : "text-ink/70"
+      className={`tray-nav-btn flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs font-medium ${
+        active ? "is-active" : ""
       }`}
     >
       {gameIcon ? (
-        <GameIcon name={gameIcon} size={22} surface={active ? "dark" : "light"} />
+        <GameIcon name={gameIcon} size={22} surface={darkSurface ? "dark" : "light"} />
       ) : (
         Icon && <Icon size={22} weight={active ? "fill" : "regular"} aria-hidden />
       )}

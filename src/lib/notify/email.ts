@@ -84,8 +84,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
  * variant (it says "light only", so a client that honors it leaves the paper alone). Tables and
  * inline styles, because mail clients read little else. One button, in ink.
  */
-const PAGE = "#f4ead2"; // the game's page (tailwind paper)
-const CARD = "#fcf7ea"; // lib/cardArt/looks CARD_PAPER
+const PAGE = "#eae0c7"; // Daylight Linen tabletop ground (Collector's Tabletop)
+const CARD = "#fffcf4"; // Crisp warm ivory stationery card
 const INK = "#1b1714";
 const LINE = "#4a3a2c"; // the Common card's frame ink (lib/cardArt/looks CARD_LOOKS)
 const SOFT = "#5f5549"; // body text: ink at about 70% on the card's paper

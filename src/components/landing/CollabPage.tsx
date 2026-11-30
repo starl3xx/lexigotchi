@@ -50,6 +50,7 @@ import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { ArrowRight, Bell, Lock, SealCheck, XLogo } from "@/components/game/ui/icons";
 import { GameIcon } from "@/components/game/GameIcon";
 import { LhawMark } from "@/components/brand/LhawMark";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
 import { illustrationOf, type Pitch } from "./collabPitches";
 import { CollabHeroCard } from "./CollabHeroCard";
@@ -162,6 +163,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           <a href="#terms" className="hidden hover:text-candy md:inline">
             Terms
           </a>
+          <ParlorLampButton size="sm" />
           <ContactButton />
         </nav>
       </header>

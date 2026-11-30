@@ -10,7 +10,7 @@
   },
   "background": {
     "color": {
-      "light": "#f4ead2",
+      "light": "#eae0c7",
       "dark": "#14212b"
     }
   },
@@ -48,8 +48,8 @@
   "seo": {
     "metatags": {
       "og:site_name": "Lexigotchi",
-      "og:image": "https://lexigotchi.fun/docs/images/docs-card-1.png",
-      "twitter:image": "https://lexigotchi.fun/docs/images/docs-card-1.png"
+      "og:image": "https://lexigotchi.fun/docs/images/docs-card-2.png",
+      "twitter:image": "https://lexigotchi.fun/docs/images/docs-card-2.png"
     }
   }
 }

@@ -209,7 +209,7 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  * 25: vaudeville 3-finger character gloves, cupped diagonal holding-hands clasp, and curved-ground
  *     arm/clasp alignment on hills, globes, bridges, and wires (tileShapes, OgTile, wordCard).
  */
-export const CARD_LOOK = 25;
+export const CARD_LOOK = 26;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {

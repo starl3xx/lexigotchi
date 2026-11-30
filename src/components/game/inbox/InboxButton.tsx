@@ -28,13 +28,13 @@ export const InboxButton = forwardRef<
       aria-label={n > 0 ? `Your mail: ${n} new` : "Your mail"}
       aria-haspopup="dialog"
       aria-expanded={open}
-      className={`hit-44 round-btn relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card ${arriving ? "ib-arrive" : ""}`}
+      className={`hit-44 hud-circle-btn relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${arriving ? "ib-arrive" : ""}`}
     >
       <MailboxGlyph size={22} up={n > 0} />
       {n > 0 && (
         <span
           aria-hidden
-          className="fig pointer-events-none absolute -right-1.5 -top-1.5 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-ink px-[5px] text-[11px] leading-none text-paper shadow-[0_0_0_2px_#efe3c6]"
+          className="fig ib-count-ring pointer-events-none absolute -right-1.5 -top-1.5 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-ink px-[5px] text-[11px] leading-none text-paper shadow-[0_0_0_2px_#fffcf4]"
         >
           {countLabel(n)}
         </span>

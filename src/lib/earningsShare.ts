@@ -30,7 +30,7 @@ import { fmtUsdShort, fmtWord } from "./wordAmount";
  * 3: the table is the share video's dark background, pewter and quieter, as a word's own link
  *    picture's is (decisions.md #84).
  */
-export const EARNINGS_CARD_LOOK = 3;
+export const EARNINGS_CARD_LOOK = 4;
 /**
  * The `v` in the picture's address: this picture's look AND the word card's, which it draws too, so
  * a redrawn card starts these caches again as well.
