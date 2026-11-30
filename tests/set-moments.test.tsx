@@ -17,7 +17,7 @@ import { GO, goTarget, goUrl, ownLink } from "@/lib/gameLinks";
 import { setOpen, setRevealed, setUnlocked, withinLimits } from "@/lib/notify/templates";
 import { reminderEmail } from "@/lib/notify/email";
 import { buildPayload } from "@/lib/notify/send";
-import { telegramText } from "@/lib/notify/telegram";
+import { telegramMessage } from "@/lib/notify/telegram";
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -170,7 +170,7 @@ describe("a set's notice opens the Sets section", () => {
 
   it("on Farcaster and in Telegram the link is the note's own", () => {
     expect(buildPayload(notes[0]).notification.target_url).toBe(goUrl("sets"));
-    expect(telegramText(notes[0]).endsWith(goUrl("sets"))).toBe(true);
+    expect(telegramMessage("sets", notes[0]).text.endsWith(goUrl("sets"))).toBe(true);
   });
 
   it("in an email the button opens the Sets section when the link is on the game's site, and the front door otherwise", () => {
