@@ -123,9 +123,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   profile, and a buyer's card starts on the stock card. Nothing a buyer sees draws a seller's
   scene: the Market and the word view show letters. The seller's own Today, Bag, and opened card
   keep their scene while the word is for sale (asked, and the owner chose to change nothing).
-  **The plastic case** (decisions.md #42;
+  **The plastic case** (decisions.md #42 and #89;
   `cards/CardCase.tsx`, `lib/shop/cases.ts`, `lib/db/wordCases.ts`, `/api/cases`): a Shop item of
-  kind "case". **One case holds one word** (my reading; the strict one, loosened later at no
+  kind "case". **Its sticker says nothing the card says** (decisions.md #89; starl3xx, 2026-11-30):
+  the game's seal, "Authenticated" and the day the word was cased (left out while unknown), a
+  made-up barcode drawn from the word (`barcodeBars`), and lexigotchi.fun, set in Söhne
+  (sentence case: Söhne capitals are a word). Never the word, its number, or its rarity. The seal is sized by the sticker's height (`--cc-lh`, `--cc-in`), so it
+  always stands inside the inner rule. **The back has no label:** the front's sticker shows
+  through the plastic, mirrored. **The side is closed all the way round:** four straight runs,
+  and each rounded corner in chords (`caseCorners`), every piece a `.cc-edge`. **One case holds one word** (my reading; the strict one, loosened later at no
   buyer's cost), and the server is the one place that counts: a cased word is a `word_picks` row of
   kind "case", written only by `PUT /api/cases` under a profile session after counting the wardrobe.
   The game shows a case only for a word the server lists (`useWordCases`), and **a read that is
@@ -137,7 +143,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the card's one turn (a host keeps "turned over" with `cards/useFlipOf`, derived while rendering,
   never reset in an effect: that showed a back for a frame). **Every angle is written straight to the element, a frame at a time, and
   the side that shows is chosen from the angle, never by `backface-visibility`** (WebKit drew the
-  back mirrored); `tests/card-case.test.tsx` holds it, and that the label never names the word. Not
+  back mirrored); `tests/card-case.test.tsx` holds it, and that the sticker never names the word. Not
   listed yet (the owner's: `Shop.addItem`, then a `shop_items` row of kind "case"). **Curved ground is one rule:** a
   scene gives its ground's height across the card (`GROUND` in `cardArt/scenes.ts`) and each letter
   is lowered to it and turned to its slope (`wordFootings`); keep a slope under about 12° so hands
