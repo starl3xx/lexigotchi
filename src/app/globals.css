@@ -2295,6 +2295,19 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   :root[data-theme="night"] .app-topbar.stage-head-word    { background-color: rgba(246, 239, 224, 0.09); border-color: rgba(246, 239, 224, 0.24); }
 }
 
+/* Soft top-edge dissolve on the main scroll stage so scrolled cards fade cleanly into the
+   engraved tabletop cloth before reaching the floating TopBar's rounded corners. */
+.stage-scroll-fade {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 100%);
+}
+@media (min-width: 768px) {
+  .stage-scroll-fade {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 100%);
+  }
+}
+
 /* Room Atmosphere floating stage header (Part 4C + 4F) */
 .stage-head {
   border-radius: 16px;
