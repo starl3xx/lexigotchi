@@ -169,9 +169,7 @@ function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; 
   const paying = g.busy?.label === CASE_FEE_LABEL;
 
   /** Save the word's case. Just after a payment the server's own read of it can lag: it asks again. */
-  const save = async (on: boolean, justPaid = false) => {
-    const token = await profile.ensureToken();
-    if (!token) return; // they closed the sign-in
+  const save = async (token: string, on: boolean, justPaid = false) => {
     let r = await cases.set(W, on, token);
     for (let i = 0; justPaid && r === "not_paid" && i < 3; i++) {
       await new Promise((ok) => setTimeout(ok, 2_000));
@@ -189,16 +187,21 @@ function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; 
     if (busy) return;
     setBusy(true);
     try {
-      await save(on);
+      const token = await profile.ensureToken();
+      if (!token) return; // they closed the sign-in
+      await save(token, on);
     } finally {
       setBusy(false);
     }
   };
+  // The sign-in comes FIRST: nobody pays and is then asked to sign in, or turned away by it.
   const payThenPut = async (itemId: number) => {
     if (busy) return;
     setBusy(true);
     try {
-      if (await g.payCaseFee(W, itemId)) await save(true, true);
+      const token = await profile.ensureToken();
+      if (!token) return; // they closed the sign-in, and nothing was paid
+      if (await g.payCaseFee(W, itemId)) await save(token, true, true);
     } finally {
       setBusy(false);
     }

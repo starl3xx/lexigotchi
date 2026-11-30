@@ -5,7 +5,8 @@
  * and the copy that was wrong would sell a face to someone who has it.
  *
  * The order is the order of the reasons NOT to sell, the strongest first:
- * 1. **They have it** (a face is bought once): nothing to buy, whatever the item's sale says.
+ * 1. **They have it** (a face is bought once, and so is a case: decisions.md #90): nothing to buy,
+ *    whatever the item's sale says.
  * 2. **What they have isn't known** (still reading, or the read failed): no Buy. Never sold on a
  *    guess (decisions.md #41, lib/shop/scenes `sceneSale`).
  * 3. **The item isn't on sale** (not yet, ended, sold out, switched off): its status says which.
@@ -16,8 +17,8 @@
 import { availability, type Availability, type RegistryItem } from "./rules";
 import type { sceneSale } from "./scenes";
 
-/** Whether the Shop sells this player the thing at all (lib/shop/scenes, `sceneSale`). An item that
- *  isn't a card face is always "sell": it can be bought more than once. */
+/** Whether the Shop sells this player the thing at all (lib/shop/scenes `sceneSale`, lib/shop/cases
+ *  `caseSale`). Any other item is always "sell": it can be bought more than once. */
 export type ItemSale = ReturnType<typeof sceneSale>;
 
 export type BuyOffer =

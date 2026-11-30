@@ -14,7 +14,7 @@ import { erc20Abi } from "@/lib/onchain/abis";
 import { shopAddress, usdcAddress } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { getPublicClient } from "@/lib/onchain/reads";
-import { casesState, isCaseItem, type CaseFee, type CasesState } from "@/lib/shop/cases";
+import { caseSale, casesBought, casesState, isCaseItem, type CaseFee, type CasesState } from "@/lib/shop/cases";
 import { readCaseFee } from "@/lib/shop/caseFee";
 import { itemFeesAddress } from "@/lib/onchain/addresses";
 import { shopEnabled } from "@/lib/shop/config";
@@ -420,6 +420,12 @@ export function useShopView() {
   }, [shop, testnet]);
   const checking = wardrobeQ.isLoading || shopQ.isLoading || giftsQ.isLoading;
   const wardrobe = wardrobeQ.data;
+  // How many cases the profile holds, across every item that sells one, or null while unknown.
+  const casesHeld = useMemo(() => {
+    if (!shop?.metaKnown || !wardrobe) return null;
+    const meta = new Map(shop.items.map((it) => [it.id, it.meta]));
+    return casesBought(wardrobe, (id) => meta.get(id) ?? null);
+  }, [shop, wardrobe]);
 
   const about = (card: ShopCard): ItemAbout => {
     const status = availability(card.item, now);
@@ -427,15 +433,21 @@ export function useShopView() {
     const scene = card.kind === "item" ? sceneOfItem(card.meta) : null;
     // A face is bought once: a second one gets the player nothing. So it is sold only on a
     // positive "you don't have it" (lib/shop/scenes, sceneSale), from the wardrobe AND from every
-    // item that sells this face, not this item alone.
-    const sale = scene ? sceneSale({ known: scenes.known, bought: scenes.bought.has(scene), checking }) : "sell";
+    // item that sells this face, not this item alone. A case is bought once too (decisions.md #90:
+    // one case goes on any number of words), counted across every item that sells one.
+    const isCase = card.kind === "item" && isCaseItem(card.meta);
+    const sale = scene
+      ? sceneSale({ known: scenes.known, bought: scenes.bought.has(scene), checking })
+      : isCase
+        ? caseSale({ held: casesHeld, checking })
+        : "sell";
     return {
       name: card.kind === "item" ? card.meta.name : card.name,
       status,
       owned,
       have: owned > 0 || sale === "have",
       scene,
-      isCase: card.kind === "item" && isCaseItem(card.meta),
+      isCase,
       limited: edition(card.item),
       offer: buyOffer({ sale, status, wallet: !!address, paused, short: balance !== undefined && balance < card.item.priceUsdc }),
     };

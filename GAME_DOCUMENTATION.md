@@ -369,8 +369,10 @@ A staked word's care state is a function of days since last fed:
   ground shadow at all (decisions.md #86). The Shop is a screen of its own (decisions.md #55), with two categories
   (Card faces, Accessories), and an item with a supply limit is a limited edition: its card says
   how many were made and how many are left. The Shop can
-  also sell a plastic case for a word's card (decisions.md #42): one case holds one word, the word
-  shows in it on Today and when opened, and it turns with a drag. Not listed yet either.
+  also sell a plastic case for a word's card (decisions.md #42, #90): it is bought once, and each word
+  it goes on costs a one-time fee in $WORD (the owner's $1, paid through ItemFees and split like a
+  pack), after which the word goes in and out for free. The word shows in it on Today and when
+  opened, and it turns with a drag. The case is the player's, not the word's. Not listed yet either.
   A face is a still engraving and
   never moves; the card in focus catches a faint light and leans a little toward a pointer.
   A face fades toward the card's paper as its word gets sleepy, and most of the way when it is

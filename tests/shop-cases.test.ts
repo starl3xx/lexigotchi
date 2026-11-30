@@ -5,7 +5,7 @@
  * (`/api/cases`), and the rule that reads a word's fee from the chain (lib/shop/caseFee).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CASE_STYLE, caseOffer, caseOnSale, casesBought, casesShown, casesState, isCaseItem, type CaseFee } from "@/lib/shop/cases";
+import { CASE_STYLE, caseOffer, caseOnSale, caseSale, casesBought, casesShown, casesState, isCaseItem, type CaseFee } from "@/lib/shop/cases";
 import { caseFeeOf } from "@/lib/shop/caseFee";
 import type { ItemMeta, RegistryItem } from "@/lib/shop/rules";
 
@@ -59,6 +59,19 @@ describe("a word's case fee, from the chain", () => {
     expect(caseFeeOf({ fees: [fee(4, { quote: null })], paid: [false] })).toBeNull(); // the contract wouldn't quote it
     expect(caseFeeOf({ fees: [fee(4, { quote: 0n })], paid: [false] })).toBeNull();
     expect(caseFeeOf({ fees: [fee(4, { priceUsdc: 0n })], paid: [false] })).toBeNull();
+  });
+});
+
+describe("a case is bought once", () => {
+  it("is had once the profile holds one: a second gets the player nothing", () => {
+    expect(caseSale({ held: 1, checking: false })).toBe("have");
+    expect(caseSale({ held: 3, checking: true })).toBe("have");
+  });
+
+  it("is sold only on a positive \"you hold none\", never on a guess", () => {
+    expect(caseSale({ held: 0, checking: false })).toBe("sell");
+    expect(caseSale({ held: null, checking: true })).toBe("checking");
+    expect(caseSale({ held: null, checking: false })).toBe("unknown");
   });
 });
 
