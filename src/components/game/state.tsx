@@ -920,7 +920,7 @@ export interface GameApi {
    * passes the tiles the player picked.
    */
   claim: (word: string, cases: boolean[]) => void;
-  toggleStake: (word: string) => void;
+  toggleStake: (word: string) => void | Promise<boolean>;
   /**
    * Wake a word, or every word that needs it (the code's "feed"). Each answers how it ended:
    * the words read back awake, it was sent but not seen yet, or nothing was sent. The cards act

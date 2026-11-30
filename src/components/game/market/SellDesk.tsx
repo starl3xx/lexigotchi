@@ -53,7 +53,7 @@ export function SellDesk({
   const here = tray.reduce((n, t) => n + t.c, 0);
   const elsewhere = state.lower.reduce((a, b) => a + b, 0) + state.upper.reduce((a, b) => a + b, 0) - here;
   const nothingListed = myWordListings.length === 0 && g.market.myLetters.length === 0 && g.market.oldSwaps.length === 0;
-  const liveCount = myWordListings.length + g.market.myLetters.length;
+  const liveCount = myWordListings.length + g.market.myLetters.filter((l) => l.state === "live").length;
 
   return (
     <div className="space-y-5 lg:grid lg:grid-cols-[1.35fr_1fr] lg:items-start lg:gap-5 lg:space-y-0">
@@ -123,10 +123,7 @@ export function SellDesk({
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => {
-                              g.toggleStake(w.word);
-                              g.openSheet({ kind: "sellWord", word: w.word });
-                            }}
+                            onClick={() => g.openSheet({ kind: "sellWord", word: w.word })}
                           >
                             Unstake to list
                           </Button>

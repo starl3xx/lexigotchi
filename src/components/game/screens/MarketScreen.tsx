@@ -94,7 +94,7 @@ export function MarketScreen() {
     [g.wordBoard, g.market, wishes.set],
   );
   const myLiveCount = useMemo(
-    () => g.wordBoard.filter((l) => g.market.isMine(l.maker)).length + g.market.myLetters.length,
+    () => g.wordBoard.filter((l) => g.market.isMine(l.maker)).length + g.market.myLetters.filter((l) => l.state === "live").length,
     [g.wordBoard, g.market],
   );
   const wordFloor = useMemo(() => {
@@ -299,7 +299,7 @@ export function MarketScreen() {
                     −{Math.round(d.under * 100)}% vs {fmtWord(make)}
                   </span>
                 )}
-                <span className="fig font-medium">{fmtWord(d.ask.unitPrice)}</span>
+                <span className="fig">{fmtWord(d.ask.unitPrice)}</span>
               </button>
             );
           })}

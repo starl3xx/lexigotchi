@@ -32,6 +32,7 @@ import {
 } from "@/lib/market/deals";
 import { SceneFrame } from "../../scenes/SceneFrame";
 import { Button, Sheet, TierBadge } from "../primitives";
+import { Tick } from "../controls";
 import { LetterTile, PrestigeStars } from "../LetterTile";
 import type { Gild } from "../TileCharacter";
 import { Warning } from "../ui/icons";
@@ -47,12 +48,13 @@ const LETTER_FEE = DEFAULT_PARAMS.market.letterSaleFee;
 function PriceThermometer({ price, makeCost, severe }: { price: number; makeCost: number | null; severe: boolean }) {
   if (!makeCost || !(makeCost > 0)) return null;
   const pct = price > 0 ? Math.round((price / makeCost - 1) * 100) : 0;
-  const pos = price > 0 ? Math.max(4, Math.min(96, ((price / makeCost - 0.65) / 0.95) * 100)) : 50;
+  // Symmetric scale around 1.0× makeCost = 50% (0.5× -> 0%, 1.0× -> 50%, 1.5× -> 100%)
+  const pos = Math.max(4, Math.min(96, (price / makeCost - 0.5) * 100));
   const readout =
     price <= 0
       ? { text: "Enter a price", cls: "text-ink/70" }
       : severe
-        ? { text: `${Math.abs(pct)}% under make cost — verify price`, cls: "text-candy-ink" }
+        ? { text: `${Math.abs(pct)}% under make cost: verify price`, cls: "text-candy-ink" }
         : pct <= -3
           ? { text: `${Math.abs(pct)}% under make cost`, cls: "text-teal-ink" }
           : pct < 3
@@ -66,7 +68,7 @@ function PriceThermometer({ price, makeCost, severe }: { price: number; makeCost
         <span className={`font-medium ${readout.cls}`}>{readout.text}</span>
       </div>
       <div className="mk-thermo-track my-2">
-        <div className="mk-thermo-pin" style={{ left: `${pos}%` }} />
+        {price > 0 && <div className="mk-thermo-pin" style={{ left: `${pos}%` }} />}
       </div>
       <div className="flex justify-between text-xs text-ink/70">
         <span>Bargain</span>
@@ -97,7 +99,7 @@ function DroppedZeroGuard({
     <div role="alert" className="mt-3 rounded-xl border-2 border-candy bg-candy/10 px-3 py-2.5 text-xs text-ink">
       <div className="flex items-center gap-1.5 font-display text-sm font-extrabold text-candy-ink">
         <Warning size={16} weight="bold" className="shrink-0" />
-        <span>Double-check that price — did you drop a zero?</span>
+        <span>Double-check that price: did you drop a zero?</span>
       </div>
       <p className="mt-1 leading-snug text-ink">
         <strong className="fig">{fmtWord(price)}</strong> {unit} (<UsdFig word={price} inline />) is{" "}
@@ -113,11 +115,10 @@ function DroppedZeroGuard({
         </button>
       )}
       <label className="mt-2.5 flex cursor-pointer items-start gap-2 border-t border-dashed border-candy/40 pt-2 font-medium text-ink">
-        <input
-          type="checkbox"
+        <Tick
           checked={confirmed}
           onChange={(e) => onConfirm(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-candy"
+          className="mt-0.5 shrink-0"
         />
         <span>
           Yes, I intentionally want to list {subject} at {price.toLocaleString("en-US")} {unit}
@@ -175,6 +176,7 @@ export function SellWordSheet({ word: wordKey, fromWord = false }: { word: strin
   const cost = useCostToMake(word ?? { word: wordKey, upper: [false, false, false, false, false], prestigeLevel: 0 });
   const [text, setText] = useState(() => (listing ? priceText(listing.price) : ""));
   const [busy, setBusy] = useState(false);
+  const [unstakeSent, setUnstakeSent] = useState(false);
   const [confirmedLow, setConfirmedLow] = useState(false);
 
   const dismiss = () => {
@@ -239,8 +241,20 @@ export function SellWordSheet({ word: wordKey, fromWord = false }: { word: strin
           <p className="text-sm font-medium text-ink">{word.word} is staked and earning.</p>
           <p className="mt-1 text-xs text-ink/70">Only a word in your wallet can be listed for sale. Unstake it first, then set your price here.</p>
           <div className="mt-3 flex justify-center gap-2">
-            <Button variant="teal" onClick={() => g.toggleStake(word.word)}>
-              Unstake to list
+            <Button
+              variant="teal"
+              disabled={unstakeSent}
+              onClick={async () => {
+                if (unstakeSent) return;
+                setUnstakeSent(true);
+                try {
+                  await g.toggleStake(word.word);
+                } finally {
+                  setUnstakeSent(false);
+                }
+              }}
+            >
+              {unstakeSent ? "Unstaking…" : "Unstake to list"}
             </Button>
             <Button variant="ghost" onClick={dismiss}>
               Cancel

@@ -49,7 +49,7 @@ const SORT_LABEL: Record<WordSort, string> = {
   deal: "Best deal first",
   low: "Lowest price",
   high: "Highest price",
-  yield: "Highest est. yield",
+  yield: "Highest daily earnings",
   rare: "Rarest first",
   gild: "Highest ascension",
   serial: "Lowest card #",
@@ -496,7 +496,7 @@ export function WordsBoard({
               <tr className="border-b-2 border-ink bg-paper-dark/50 text-ink/70">
                 <th className="px-3 py-2 font-medium">Word</th>
                 <th className="px-3 py-2 font-medium">Traits</th>
-                <th className="px-3 py-2 text-right font-medium">Est. yield (staked + fed)</th>
+                <th className="px-3 py-2 text-right font-medium">Est. earnings (staked + awake)</th>
                 <th className="px-3 py-2 text-right font-medium">vs Make</th>
                 <th className="px-3 py-2 text-right font-medium">Price</th>
                 <th className="px-3 py-2" />
@@ -544,9 +544,9 @@ export function WordsBoard({
                         {l.upper.every(Boolean) && <Pill tone="teal">All UPPER</Pill>}
                       </div>
                     </td>
-                    <td className="fig px-3 py-2.5 text-right text-ink">{yld > 0 ? `~${fmtWord(yld)}/d` : "—"}</td>
+                    <td className="fig px-3 py-2.5 text-right text-ink">{yld > 0 ? `~${fmtWord(yld)}/d` : "–"}</td>
                     <td className={`px-3 py-2.5 text-right font-medium ${pct !== null && pct <= -3 ? "text-teal-ink" : "text-ink/70"}`}>
-                      {pct !== null ? `${pct > 0 ? "+" : ""}${pct}%` : "—"}
+                      {pct !== null ? `${pct > 0 ? "+" : ""}${pct}%` : "–"}
                     </td>
                     <td className="px-3 py-2.5 text-right" title={amount(l.price)}>
                       <div className="fig text-sm text-ink">{fmtWord(l.price)}</div>
@@ -684,7 +684,7 @@ function WordShowcaseCard({
           </button>
           {isBounty && <Pill tone="gold">Bounty</Pill>}
           {l.prestigePity > 0 && (
-            <Pill tone="neutral" title={`${l.prestigePity} failed ascension${l.prestigePity === 1 ? "" : "s"} — +${l.prestigePity * 10}% odds next try`}>
+            <Pill tone="neutral" title={`${l.prestigePity} failed ascension${l.prestigePity === 1 ? "" : "s"}: +${l.prestigePity * 10}% odds next try`}>
               Pity +{l.prestigePity}
             </Pill>
           )}
@@ -693,7 +693,7 @@ function WordShowcaseCard({
         {allUp ? <Pill tone="teal">All UPPER</Pill> : <Pill tone="neutral">{upCount}/5 UPPER</Pill>}
       </div>
 
-      {/* Provenance & Daily Yield (Locked 3A: always qualified with "(staked + fed)") */}
+      {/* Provenance & Daily Earnings (Locked 3A: always qualified with "(staked + awake)") */}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-ink/70">
         {mine ? (
           <span>Listed by you{l.listedAt ? ` · ${timeAgo(Date.parse(l.listedAt))}` : ""}</span>
@@ -705,7 +705,7 @@ function WordShowcaseCard({
         )}
         {yieldDay > 0 && (
           <span className="font-medium text-ink">
-            ~{fmtWord(yieldDay)}/day <span className="text-ink/70">(staked + fed)</span>
+            ~{fmtWord(yieldDay)}/day <span className="text-ink/70">(staked + awake)</span>
           </span>
         )}
       </div>

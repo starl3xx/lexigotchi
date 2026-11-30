@@ -130,7 +130,7 @@ export function BagScreen() {
                       char={idxToChar(i)}
                       upper
                       count={c}
-                      title={canSellHere ? `${idxToChar(i)} (raised) — tap to list on the Market` : `${idxToChar(i)} (raised)`}
+                      title={canSellHere ? `${idxToChar(i)} (raised): tap to list on the Market` : `${idxToChar(i)} (raised)`}
                       onClick={canSellHere ? () => g.openSheet({ kind: "sellLetter", letterId: i + 26 }) : undefined}
                     />
                   );

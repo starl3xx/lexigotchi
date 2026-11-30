@@ -151,8 +151,8 @@ export function LettersBoard({
         {open !== null && (
           <Counter
             index={open}
-            lower={stalls[open].lower}
-            upper={stalls[open].upper}
+            lower={rawStalls[open].lower}
+            upper={rawStalls[open].upper}
             finishes={short.get(open)}
             wished={wished}
             here={here}
