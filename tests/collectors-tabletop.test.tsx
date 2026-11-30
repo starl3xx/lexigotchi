@@ -91,4 +91,13 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(app).toContain("tabIndex={scrollUi.showBot ? 0 : -1}");
     expect(app).toContain("const flashTimer = useRef<number | undefined>(undefined);");
   });
+
+  it("adapts Today placard, status marks, pager, and rarity badges cleanly for Night Table", () => {
+    expect(css).toContain(':root[data-theme="night"] .tt-plate');
+    expect(css).toContain(':root[data-theme="night"] .tt-nav');
+    expect(css).toContain(':root[data-theme="night"] .tt-count');
+    expect(css).toContain(':root[data-theme="night"] .tm-val');
+    expect(css).toContain(':root[data-theme="night"] .sc-more');
+    expect(css).toContain(':root[data-theme="night"] .bg-tileFace');
+  });
 });
