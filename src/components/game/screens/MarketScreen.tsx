@@ -35,6 +35,7 @@ import { TierMark } from "../TierMark";
 import { fmtWord, sectionLetter, useGame } from "../state";
 import { UsdNote } from "../UsdNote";
 import { useDictionary, useOpenWord } from "../useDictionary";
+import { useWishlist } from "../useWishlist";
 import { useStoredChoice } from "../useStoredChoice";
 import { useWorld } from "../useWorld";
 import { LettersBoard } from "../market/LettersBoard";
@@ -81,10 +82,12 @@ export function MarketScreen() {
   // letter in another of the player's wallets is a move, never a letter to buy. Until the game
   // knows who owns what, it can't say a word is free, so it says nothing.
   const { ownersKnown, hasLetters, here, all, statusOf, numbers } = useDictionary();
+  const wishes = useWishlist();
   const short = useMemo(() => {
     if (!ownersKnown || !hasLetters) return new Map<number, string[]>();
-    return oneLetterShort(here, all, WORDS.filter((w) => statusOf(w) === "open"), tierOf);
-  }, [ownersKnown, hasLetters, here, all, statusOf, tierOf]);
+    // a word on the player's wishlist leads its letter's list, and its letter leads the picks
+    return oneLetterShort(here, all, WORDS.filter((w) => statusOf(w) === "open"), tierOf, wishes.set);
+  }, [ownersKnown, hasLetters, here, all, statusOf, tierOf, wishes.set]);
 
   const deals = pickDeals({
     book: g.market.letterBook,
@@ -95,6 +98,7 @@ export function MarketScreen() {
     balance: state.balance,
     yieldToday: world?.yieldToday,
     tierOf,
+    wished: wishes.set,
   });
   const showLetter = (letterId: number) => {
     setTab("letters");

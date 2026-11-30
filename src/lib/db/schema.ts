@@ -562,6 +562,29 @@ export const wordPicks = pgTable(
 );
 
 /**
+ * A profile's wishlist (migration 0027; decisions.md #92; starl3xx, 2026-11-30: "I wish I could
+ * 'wishlist' words in the Dictionary"): the words a player wants, which the game names first
+ * wherever it suggests a word. PRIVATE: read and written only under the profile's own session, and
+ * never shown to anyone else. At most `WISH_LIMIT` words a profile (lib/wishlist), counted under
+ * the profile's lock (lib/db/wordWishes). Not in `word_picks`: the keeper takes a pick off every
+ * word its profile no longer holds, and a wish is for a word the player does NOT hold.
+ * Keyed by the profile (its account's first wallet), as picks are; a row saved under a wallet's own
+ * key before it joined a profile still counts for that profile. Indexed by word for the alerts
+ * ("a letter you need for NIGHT is for sale").
+ */
+export const wordWishes = pgTable(
+  "word_wishes",
+  {
+    /** The profile: its account's first wallet, lowercase. */
+    profile: text("profile").notNull(),
+    /** UPPERCASE dictionary word. */
+    word: text("word").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.profile, t.word] }), index("word_wishes_word_idx").on(t.word)],
+);
+
+/**
  * The wardrobe (migration 0016; decisions.md #22): one row per Shop purchase, from the Shop's
  * `Purchased` event, so it is idempotent on (chain, transaction, log index). Ownership is a database
  * record keyed by profile, so every linked wallet shares it, and not tradeable. `recipient` is kept so

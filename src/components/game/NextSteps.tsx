@@ -13,6 +13,7 @@ import { nextSteps, type NextStep } from "./todaySteps";
 import { useTakenWords } from "./useTodayPlan";
 import { useForSale } from "./useForSale";
 import { useTierOf } from "./useRarity";
+import { useWishlist } from "./useWishlist";
 import { claimAction } from "@/lib/claimFee";
 
 /** Rows shown before "Show more": a list of five read as a to-do list, not a nudge. */
@@ -25,6 +26,7 @@ export function NextSteps() {
   const [all, setAll] = useState(false);
   const taken = useTakenWords();
   const forSale = useForSale();
+  const wishes = useWishlist();
   if (state.status !== "ready") return null;
 
   // Don't ask twice: the Today stage already asks for an unstaked star to be staked, and for a
@@ -43,6 +45,7 @@ export function NextSteps() {
     rollProb: g.rollProb,
     taken,
     forSale: forSaleSet,
+    wished: wishes.set,
   }).filter((s) => !(s.kind === "stake" && s.word === stagedStake) && s.kind !== "start");
   if (steps.length === 0) return null;
   const visible = all ? steps : steps.slice(0, SHOWN);

@@ -55,7 +55,7 @@ describe("the list's totals", () => {
     const statusOf = (w: string): EntryStatus => (taken.has(w) ? "taken" : "open");
     const q: DictQuery = { query: "", tier: "All", filter: "all", sort: "az" };
     const all = listDictionary(q, statusOf, null);
-    expect(all.totals).toEqual({ all: WORDS.length, unclaimed: WORDS.length - 3, claimed: 3 });
+    expect(all.totals).toEqual({ all: WORDS.length, unclaimed: WORDS.length - 3, claimed: 3, wished: 0 });
     expect(listDictionary({ ...q, filter: "unclaimed" }, statusOf, null).words.length).toBe(all.totals.unclaimed);
     expect(listDictionary({ ...q, filter: "claimed" }, statusOf, null).words.length).toBe(all.totals.claimed);
     // the totals don't move with the quick filter chosen: they are its chips' counts
@@ -218,5 +218,29 @@ describe("the Dictionary's chips", () => {
     search("qqq");
     expect(container.textContent).toContain("No words match.");
     expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+});
+
+describe("the Dictionary's wishlist", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it("has no Wishlist chip until a word is wished for", () => {
+    localStorage.clear();
+    play();
+    expect(group("Filter words").queryByRole("button", { name: /^Wishlist/ })).toBeNull();
+  });
+
+  it("counts the wished words, shows exactly them, and hearts them", () => {
+    localStorage.setItem("lexigotchi:wishes:v1:practice", JSON.stringify({ words: ["QUAKE", "ACORN"], queue: [] }));
+    const { container } = play();
+    const chip = group("Filter words").getByRole("button", { name: /^Wishlist/ });
+    expect(countOf(chip)).toBe(2);
+    tap("Filter words", /^Wishlist/);
+    const cards = [...container.querySelectorAll("button span.font-display")].filter((e) => !e.closest("[data-section='sets']")).map((e) => e.textContent).sort();
+    expect(cards).toEqual(["ACORN", "QUAKE"]);
+    expect(container.querySelectorAll('[aria-label="On your wishlist"]').length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -19,6 +19,7 @@ export {
   XLogo,
   DownloadSimple,
   LinkSimple,
+  Heart,
   X,
   Wallet,
   CircleNotch,

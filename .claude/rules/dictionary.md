@@ -19,6 +19,12 @@ paths:
   - "tests/set-filters*"
   - "src/components/game/MiniTiles.tsx"
   - "src/components/game/sets.ts"
+  - "src/components/game/useWishlist.ts"
+  - "src/lib/wishlist.ts"
+  - "src/lib/db/wordWishes.ts"
+  - "src/app/api/wishes/**/*"
+  - "tests/wishlist*"
+  - "tests/wishes-*"
 ---
 
 # The Dictionary, the word view, and how they think like the Market
@@ -92,3 +98,23 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   its effect on `state.navSeq` too, or the same link followed twice does nothing. Rarity chips read rarest first on Spell,
   the Dictionary, and the Market. Two chip shapes remain (the Dictionary's and Spell's pill; the
   Bag's and the Market's taller press chip): one chip for all four is its own change.
+- **The wishlist** (decisions.md #92; starl3xx, 2026-11-30: a wished word should come first "if it
+  became available to spell (instead of other random words)"; his answers: a new table, the first
+  two alerts, private, 12 words). `lib/wishlist` is the rule (pure: `WISH_LIMIT`, `wishedFirst`,
+  `applyWishOps`, `wishToggle`); `lib/db/wordWishes` the store (table `word_wishes`, migration
+  0027, under every key of the profile, the limit counted under the profile's advisory lock;
+  `scripts/wishes-db-check.ts` proves it on a throwaway local Postgres); `/api/wishes` the route,
+  PRIVATE both ways (the profile's own session; no `?wallets=` form, ever), one word a PUT, never
+  the whole list. `components/game/useWishlist` is the game's: kept in the browser first, per
+  wallet (practice: "practice"), so a heart never asks for a signature; `useWishlistSync` (mounted
+  once in GameApp) reads the profile's list, lays the waiting changes over it, and only THEN sends
+  them, never while a read is on its way (a read that predated a send took the sent wish off the
+  list in a test); a failed read keeps the list and the queue; a word the player holds comes off.
+  **Every list that names "the word" for the player takes `useWordOrder()`** (`rarestFirstBy(tierOf,
+  wished)`), never a plain `rarestFirstBy(tierOf)`, or two screens name different words for one
+  letter; Today's next steps, Spell's "Rarest first", the Market's `oneLetterShort` and
+  `pickDeals`, and `listDictionary` (the `wished` filter, and "Closest first" within words as
+  close) take the set. The heart is on the word view's title (`aria-pressed`, ink, not on the
+  player's own words); the Wishlist chip shows once the list has a word; `DictionaryEntry` takes
+  `wished` as a prop (it calls no hook). The alerts are the next part (`lib/notify/deals.ts` is
+  still unwished).

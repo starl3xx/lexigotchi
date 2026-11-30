@@ -24,8 +24,8 @@ import { useTakenWords } from "../useTodayPlan";
 import { useSets } from "../useSets";
 import { useWorld } from "../useWorld";
 import { useTierOf } from "../useRarity";
+import { useWordOrder } from "../useWishlist";
 import { queueSpell } from "../spellHandoff";
-import { rarestFirstBy } from "@/lib/market/deals";
 import { DEFAULT_PARAMS } from "@/lib/params";
 
 /** Words to spell shown before "and N more". */
@@ -49,11 +49,13 @@ function ToSpell({ test }: { test: (word: string) => boolean }) {
   const world = useWorld();
   const { held } = useSets();
   const tierOf = useTierOf();
+  // wished first, then rarest (../useWishlist)
+  const wordOrder = useWordOrder();
   const lower = mineLower(state);
   const upper = mineUpper(state);
   const known = held !== null && (!state.chainBacked || !!world.data?.owners);
   const words = useMemo(
-    () => (known ? spellableNow(lower, upper, taken, Infinity).filter(test).sort(rarestFirstBy(tierOf)) : []),
+    () => (known ? spellableNow(lower, upper, taken, Infinity).filter(test).sort(wordOrder) : []),
     [known, lower, upper, taken, test, tierOf],
   );
   if (!known) return null;
