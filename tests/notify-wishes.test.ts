@@ -60,6 +60,12 @@ describe("what it tells of", () => {
     expect(picks).toEqual([{ kind: "word", word: "NIGHT", price: 5e6 }]);
   });
 
+  it("a word for sale is told even when the letters can't be read (Bugbot on #456)", () => {
+    // the keeper's run with no letter half: nothing unclaimed, no letter for sale
+    const picks = wishPicks({ wished: ["NIGHT"], wallets: [{ wallet: A, letters: bag("niht") }], unclaimed: new Set(), book: {}, board: [listing("NIGHT", 5e6)], isMine: notMine });
+    expect(picks).toEqual([{ kind: "word", word: "NIGHT", price: 5e6 }]);
+  });
+
   it("never the player's own listing", () => {
     expect(wishPicks({ wished: ["NIGHT"], wallets: [], unclaimed: ALL_OPEN, book: {}, board: [listing("NIGHT", 5e6, A2)], isMine: notMine })).toEqual([]);
   });

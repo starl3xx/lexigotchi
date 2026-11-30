@@ -737,18 +737,23 @@ export function createKeeper(opts: { dry: boolean }) {
       if (!all) return void console.log("wishes: the wishlists couldn't be read; no alert this run");
       const wishes = new Map([...all].filter(([account]) => prefs.wants(account, "wish")));
       if (wishes.size === 0) return void console.log("wishes: nobody has a wish with the alert on");
+      // Two halves, each needing its own reads (Bugbot on #456): a word for sale needs only the
+      // Market's board; a letter needs who owns what, which words are released, and the letters
+      // for sale. Either half that can't be read is left out of this run, never guessed: the
+      // other still goes.
       const [words, book, now, offered, board] = await Promise.all([
-        scanAllWords(),
-        readLetterBook(),
+        scanAllWords().catch(() => null),
+        readLetterBook().catch(() => null),
         readChainTime(),
-        releasedWords(),
-        // the words for sale as the Market shows them; unreadable, no word is told of as for sale
+        // a word held back in a reserved set can't be claimed: a letter that "finishes" one is no deal
+        releasedWords().catch(() => null),
         readWordBoard(Math.floor(Date.now() / 1000)).catch(() => null),
       ]);
-      // A word held back in a reserved set can't be claimed: a letter that "finishes" one is no deal.
-      if (!offered) return void console.log("wishes: the words on offer couldn’t be read; no alert this run");
+      const letters = words && book && offered ? { words, book, offered } : null;
+      if (!board && !letters) return void console.log("wishes: neither the words for sale nor the letters could be read; no alert this run");
       if (!board) console.log("wishes: the words for sale couldn’t be read; letters only this run");
-      const claimed = new Set(words.map((w) => w.word.toUpperCase()));
+      if (!letters) console.log("wishes: the letters couldn’t be read; words for sale only this run");
+      const claimed = new Set((letters?.words ?? []).map((w) => w.word.toUpperCase()));
       const WEI = 10n ** 18n;
       const { notes, told } = await tellWishes(
         {
@@ -759,8 +764,9 @@ export function createKeeper(opts: { dry: boolean }) {
             const balances = await readWalletBalances(wallets as `0x${string}`[]);
             return Object.fromEntries(Object.entries(balances).map(([w, b]) => [w, b.letters]));
           },
-          unclaimed: new Set(offered.filter((w) => !claimed.has(w))),
-          book,
+          // no letter half: nothing is unclaimed and no letter is for sale, so no letter is told of
+          unclaimed: new Set((letters?.offered ?? []).filter((w) => !claimed.has(w))),
+          book: letters?.book ?? {},
           board: (board?.listings ?? []).map((l) => ({ word: l.word, maker: l.maker, price: Number(BigInt(l.priceWei) / WEI) })),
           tierOf: tierFn((await collabNow().catch(() => null))?.words ?? NO_COLLAB),
           marks: {
