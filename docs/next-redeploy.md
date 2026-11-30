@@ -99,14 +99,16 @@ were deployed on their own since then, and are redeployed now only because the s
 | Collection names: Words is "Lexigotchi Words" (LEXIWORD, was "Lexigotchi Word" / WORD-NFT); Letters gets `name` "Lexigotchi Letters" and `symbol` LEXILETTER | Words, Letters | #73 | `name()` and `symbol()` on each |
 | ERC-7572 collection metadata: `contractURI()`, `setContractURI` (owner), `ContractURIUpdated()` | Words, Letters | #73 | `contractURI()` on each reads what the deploy set (or empty) |
 | Letters' refresh: `setURI` emits ERC-1155's `URI` event for all 52 ids; `refreshMetadata(ids)` (owner) emits it for the ids named; `LETTER_IDS` = 52 | Letters | #73 | the functions are in the deployed ABI |
-| Shop cosmetics as ERC-1155 NFTs: `Cosmetics` (`Lexigotchi Cosmetics` / `LEXICOSMETIC`, `ERC1155Supply`, `ERC2981`, ERC-7572 `contractURI`, `mint` by `Shop`, owner `mintGift` for gift-only drops); `Shop._buy` mints `itemId` 1:1 to `recipient` | Cosmetics, Shop | owner (2026-11-29) | `Cosmetics.name()`, `Cosmetics.minter()` is the new Shop, `Shop.cosmetics()` is the new Cosmetics |
+| Shop cosmetics as ERC-1155 NFTs: `Cosmetics` (`Lexigotchi Cosmetics` / `LEXICOSMETIC`, `ERC1155Supply`, `ERC2981`, ERC-7572 `contractURI`, multi-minter `isMinter` / `setMinter(account, allowed)`, owner `mintGift` for gift-only drops); `Shop._buy` mints `itemId` 1:1 to `recipient` | Cosmetics, Shop | owner (2026-11-29, 2026-11-30) | `Cosmetics.name()`, `Cosmetics.isMinter(shop)` is true, `Shop.cosmetics()` is the new Cosmetics |
+| Decoupled fee sources: `FeeSource.SHOP` (7) and `FeeSource.FORGE` (8), `COUNT = 9`; `Shop` routes through `SHOP` (still 0% jackpot) so `ROYALTY` (Market fees) can later route independently; `FORGE` defaults to 75/10/10/5 | IFeeRouter, FeeRouter, Shop, Deploy, DeployShop, DeployShopTestnet | owner (2026-11-30) | `FeeRouter.splits(7)` is 10000/0/0/0, `FeeRouter.splits(8)` is 7500/1000/1000/500 |
+| Bounded rare-letter Forge hook on `Letters`: immutable `forgeCap[26]` (1.5× slots on the 5 Grails from `economy.json`), `forgeMinted[26]`, owner `setForger` (starts `address(0)`), and `forge(holder, burnIndexes[5], mintIndex)` | Letters, ILetters, Deploy | owner (2026-11-30) | `Letters.forger()` is `address(0)`, `Letters.forgeCaps()` sums to `economy.json`'s `totalForgeCap` |
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
 | Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter, Cosmetics (what a case is now: #90) | #67 (#341), #19 (#191), #21, #18 | nothing to check |
 
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `0247e6ce232f819e`
+Contracts fingerprint: `0f1b2b017655a449`
 
 ## 3. Before the day
 
@@ -129,11 +131,16 @@ Contracts fingerprint: `0247e6ce232f819e`
 | Seven more card faces (decisions.md #86): the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the Gondola; a ground that lifts letters; no shadow under a letter that perches | PR | Done (#410). No contract change, no migration, no setting. Right after its deploy, on 2026-11-29, the Sea Floor and Synthwave were listed on the OLD Shop as its items 3 and 4, by hand, on the owner's word of that day (5 test USDC each, no supply limit). What it owes the day: section 4, steps 3 and 7, and section 5, steps 11 and 12 |
 | NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
 | Shop cosmetics as ERC-1155 NFTs (owner, 2026-11-29): thin `Cosmetics.sol` (ERC-1155 + ERC-1155Supply + ERC-2981 royalties to `REVENUE_WALLET` at 2.5% + ERC-7572 `contractURI`, minted by `Shop._buy()` on `itemId` 1:1, plus owner `mintGift` for gift-only faces like Holidays 2026); `wardrobeOf` reads live onchain `balanceOfBatch` across linked wallets (equipping stays offchain); metadata routes `/api/cosmetic/{id}` and `/api/collection/cosmetics` | PR | Done (this PR: `Cosmetics.sol`, `Shop.sol`, deploy scripts, Foundry + Vitest suites, metadata routes) |
+| PR #365 dictionary refresh (4,379 words) + re-derive contract config: after PR #365 merges, run `npm run derive:contracts` and update the `Contracts fingerprint` above so `contracts/config/economy.json` carries the 4,379-word `caps` (65,685) and `forgeCaps` (875) before running `Deploy.s.sol` | Owner / Claude | Open (do right after PR #365 merges, before section 4 step 1) |
 
 ## 4. On the day
 
 About half an hour. The game shows the old suite until the registry PR deploys.
 
+0. **After PR #365 merges (4,379-word dictionary):** run `npm run derive:contracts` and update the
+   `Contracts fingerprint` in section 2 so `contracts/config/economy.json` carries the 4,379-word
+   `caps` (65,685) and `forgeCaps` (875) into `Deploy.s.sol` (and so step 1's reserve root hashes
+   the new 4,379-word list). Skip only if deploying without PR #365.
 1. **The reserve root.** On the registry PR's branch, with `"claimTiers": true` already set in
    `config/deployments.base-sepolia.json` (the old addresses still in place), run
    `npm run sets -- reserve` and take its root as `DICTIONARY_ROOT`. The run stores the root's row
@@ -209,8 +216,10 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    30000, 50000, and 80000; `AnswerChain.currentCommit()` is
    `0x54a1bf02deb0335d874e0bddb3ad709f46d2ab7cf487cb5893227fe5e3f49c2f`; `FeeRouter.poolBalance()`
    is 1B × 10^18; `Words.name()` is "Lexigotchi Words" and `Letters.name()` "Lexigotchi Letters";
-   each `contractURI()` and `Letters.uri(0)` reads what step 2 set; and (once `Cosmetics` is in)
-   `Cosmetics.name()`, `Cosmetics.minter()` (the new Shop), and `Cosmetics.contractURI()` match step 3. Anyone can read these.
+   each `contractURI()` and `Letters.uri(0)` reads what step 2 set; `Letters.forger()` is `address(0)`
+   and `Letters.forgeCaps()` matches `economy.json`; `FeeRouter.splits(7)` is 10000/0/0/0 and
+   `FeeRouter.splits(8)` is 7500/1000/1000/500; and (once `Cosmetics` is in) `Cosmetics.name()`,
+   `Cosmetics.isMinter(<new Shop>)` is true, and `Cosmetics.contractURI()` match step 3. Anyone can read these.
 6. **Vercel `ANSWER_CHAIN_SEED`:** set it to the new file's `seed` (decision 1), after Tuesday's
    00:05 UTC run and before the registry PR merges. On standard input, never printed:
    `jq -j .seed <the new file> | npx vercel env update ANSWER_CHAIN_SEED production --yes` (`-j`: no trailing newline). Then

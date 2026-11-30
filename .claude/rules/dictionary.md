@@ -60,7 +60,16 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (`isTaken`), which is what keeps "Can spell" exactly Spell's list: never test `owners[w]` alone.
   **Both can show one set** (decisions.md #70; `SetChips`, `sets.ts` `filterSets`): Spell
   released sets, the Dictionary revealed ones too, whose words are the ONLY held words its list
-  shows (under that set's own chip, never counted as open). Spell's search is `spellList` (pure):
+  shows (under that set's own chip, never counted as open). A collab set's chip carries its logo
+  on the left (the stamp on a small paper disc, only ever scaled; starl3xx, 2026-11-30); a set
+  with no stamp has none. A disabled chip fades whole, logo too (open with the owner).
+  **Both can show this week's bounty** (starl3xx, 2026-11-29 for Spell, 2026-11-30 for the
+  Dictionary: "an ability to search for words that meet the weekly bounty"): one chip with the
+  theme's own test (`THEMES[state.bountyTheme]`, the keeper's). In the Dictionary it is
+  `listDictionary`'s `bounty`, under every other filter, and the quick filters, the set chips,
+  and its own chip count under it. `nav("dictionary", "bounty")` (the bounty card's "See every
+  word that fits") turns it on; the Market's `needs:q` link turns it off, as it lets go of a set
+  (`tests/dictionary-bounty.test.ts`). Spell's search is `spellList` (pure):
   it narrows the list only, and a whole word it can't find says why.
   Today's next steps and the bought-letters sheet read `useTakenWords`, which counts the board's
   words too. Every list that names "the word a letter finishes" sorts with `rarestFirst`

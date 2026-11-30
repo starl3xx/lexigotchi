@@ -71,6 +71,7 @@ contract Deploy is Script {
         string lettersContractUri;
         uint96 royaltyBps;
         uint32[26] cap;
+        uint32[26] forgeCap;
         bytes32 dictRoot;
         uint32[5] claimTierBps;
     }
@@ -96,8 +97,9 @@ contract Deploy is Script {
         vm.startBroadcast();
 
         a.feeRouter = new FeeRouter(c.word, c.treasury, deployer);
-        a.letters =
-            new Letters(c.word, a.feeRouter, c.cap, c.packPrice, c.dailyPrice, c.signer, c.lettersUri, deployer);
+        a.letters = new Letters(
+            c.word, a.feeRouter, c.cap, c.forgeCap, c.packPrice, c.dailyPrice, c.signer, c.lettersUri, deployer
+        );
         a.words = new Words(
             c.word, a.feeRouter, ILetters(address(a.letters)), c.dictRoot, c.claimPrice, c.claimTierBps, c.signer, deployer
         );
@@ -181,9 +183,13 @@ contract Deploy is Script {
         fr.setSplit(FeeSource.CLAIM, paid);
         fr.setSplit(FeeSource.PRESTIGE, paid);
         fr.setSplit(FeeSource.SNACK, FeeRouter.Split(0, 0, 10000, 0)); // snacks stay 100% burned
-        // The word-sale fee (10%, SaleFees) → the Rewards Pool (starl3xx, 2026-11-25; was 100% Treasury
-        // for an in-house swap fee that never shipped). The bounty carve takes its share of the pool.
+        // The Market sale fee (10%, SaleFees) → the Rewards Pool by default; kept separate from SHOP
+        // so the owner can later route a slice of Market fees to the jackpot without affecting the Shop.
         fr.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10000, 0, 0, 0));
+        // The Shop USDC→$WORD buyback → the Rewards Pool (0% jackpot enforced by Shop.sol).
+        fr.setSplit(FeeSource.SHOP, FeeRouter.Split(10000, 0, 0, 0));
+        // The post-launch rare-letter Forge fee → standard 75 / 10 / 10 / 5 split (including yield).
+        fr.setSplit(FeeSource.FORGE, paid);
     }
 
     function _config() internal view returns (Config memory c) {
@@ -219,7 +225,7 @@ contract Deploy is Script {
         c.lettersContractUri = vm.envOr("LETTERS_CONTRACT_URI", string(""));
         c.royaltyBps = uint96(vm.envOr("ROYALTY_BPS", uint256(250))); // 2.5% EIP-2981 signal; 0 = skip
 
-        (c.cap, c.dictRoot, c.claimTierBps) = _readEconomy();
+        (c.cap, c.forgeCap, c.dictRoot, c.claimTierBps) = _readEconomy();
         // Reserved word sets (decisions.md, "Reserved word sets"): a launch that holds words back
         // deploys Words with the RESERVE root (`npm run sets -- reserve` prints it), so no held-back
         // word is claimable for even one block. Unset, the full dictionary's root, as before. The
@@ -230,7 +236,7 @@ contract Deploy is Script {
     function _readEconomy()
         internal
         view
-        returns (uint32[26] memory cap, bytes32 dictRoot, uint32[5] memory claimTierBps)
+        returns (uint32[26] memory cap, uint32[26] memory forgeCap, bytes32 dictRoot, uint32[5] memory claimTierBps)
     {
         string memory json = vm.readFile("config/economy.json");
         dictRoot = vm.parseJsonBytes32(json, ".dictionaryRoot");
@@ -238,6 +244,11 @@ contract Deploy is Script {
         require(caps.length == 26, "economy.json: expected 26 letters");
         for (uint256 i = 0; i < 26; i++) {
             cap[i] = uint32(caps[i]);
+        }
+        uint256[] memory forgeCaps = vm.parseJsonUintArray(json, ".forgeCaps");
+        require(forgeCaps.length == 26, "economy.json: expected 26 forgeCaps");
+        for (uint256 i = 0; i < 26; i++) {
+            forgeCap[i] = uint32(forgeCaps[i]);
         }
         // Each tier's claim fee as basis points of the base, from the tiers' claim multiples
         // (lib/economy.ts TIERS[].claimMultiple; decisions.md #60), never the earning weights

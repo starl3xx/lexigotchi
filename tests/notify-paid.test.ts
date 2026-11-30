@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { bountyNotes, paydayNotes, shareKey, toldShares, type EpochShare, type LandedShare } from "@/lib/notify/paid";
 import { linkMapFrom } from "@/lib/db/walletLinks";
 import { prefsBookFrom } from "@/lib/db/reminderPrefs";
+import { THEMES, themeForPeriod } from "@/lib/themes";
 
 const A = "0x00000000000000000000000000000000000000aa";
 const A2 = "0x00000000000000000000000000000000000000a2"; // linked into A's account
@@ -50,12 +51,12 @@ describe("paydayNotes", () => {
 
 describe("bountyNotes", () => {
   it("tells a player of their words’ SHARE of a week, with the week’s theme", () => {
-    // period 2968 → theme 2968 % 5 = 3: "Starts with a vowel"
+    const theme = THEMES[themeForPeriod(2968)];
     const [n] = bountyNotes([share({ stream: "bounty", epochId: 2968, amount: 30_000n * WEI }), share({ stream: "bounty", epochId: 2968, account: A2, amount: 45_000n * WEI })], accountOf);
     expect(n.account).toBe(A);
-    expect(n.note.body).toBe("Your words fit the week’s theme, vowel-start. Their share of the bounty is 75.0K $WORD, and it’s in your wallet.");
+    expect(n.note.body).toBe(`Your words fit the week’s theme, ${theme.short}. Their share of the bounty is 75.0K $WORD, and it’s in your wallet.`);
     expect(n.note.notificationId).toBe("bounty-2968");
-    expect(n.facts).toEqual([["Theme", "Starts with a vowel"], ["Your words’ share", "75.0K $WORD"]]);
+    expect(n.facts).toEqual([["Theme", theme.name], ["Your words’ share", "75.0K $WORD"]]);
     expect(n.note.title).not.toMatch(/^The bounty is yours/); // it is shared
   });
 
@@ -84,9 +85,10 @@ describe("toldShares: a day or a week is told once, by the run that pays the fir
   });
 
   it("a player who collects the rest themselves was told already: nothing depends on a later run", () => {
+    const theme = THEMES[themeForPeriod(2968)];
     const [paidNow, rest] = [share({ stream: "bounty", epochId: 2968 }), share({ stream: "bounty", epochId: 2968 })];
     const [n] = bountyNotes(toldShares(epochOf([paidNow, rest]), [paidNow], accountOf), accountOf);
-    expect(n.note.body).toBe("Your words fit the week’s theme, vowel-start. Their share of the bounty is 84.0K $WORD: part is paid, the rest follows.");
+    expect(n.note.body).toBe(`Your words fit the week’s theme, ${theme.short}. Their share of the bounty is 84.0K $WORD: part is paid, the rest follows.`);
     expect(n.note.notificationId).toBe("bounty-2968");
   });
 

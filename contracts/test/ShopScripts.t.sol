@@ -30,6 +30,7 @@ contract ShopScriptsTest is Test {
         word = new MockERC20();
         feeRouter = new FeeRouter(word, makeAddr("treasury"), address(this));
         feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10_000, 0, 0, 0));
+        feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(10_000, 0, 0, 0));
         peg = new StubPeg();
     }
 
@@ -66,7 +67,7 @@ contract ShopScriptsTest is Test {
         assertEq(shop.revenueBps(), 8_000);
         assertEq(address(shop.pegSource()), address(peg));
         assertEq(cosmetics.owner(), c.owner);
-        assertEq(cosmetics.minter(), address(shop));
+        assertTrue(cosmetics.isMinter(address(shop)));
         (address rr, uint256 ra) = cosmetics.royaltyInfo(1, 10_000);
         assertEq(rr, c.revenueWallet);
         assertEq(ra, 250);
@@ -81,10 +82,10 @@ contract ShopScriptsTest is Test {
     }
 
     function test_scripts_refuseAJackpotShare() public {
-        feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(9_000, 1_000, 0, 0));
+        feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(9_000, 1_000, 0, 0));
         DeployShop script = new DeployShop();
         DeployShop.Config memory c = _mainnetConfig();
-        vm.expectRevert(bytes("the ROYALTY split gives the jackpot a share: no shop money goes there"));
+        vm.expectRevert(bytes("the SHOP split gives the jackpot a share: no shop money goes there"));
         script.deploy(c);
 
         DeployShopTestnet t = new DeployShopTestnet();
@@ -96,7 +97,7 @@ contract ShopScriptsTest is Test {
         tc.pegPackUsdc = 1e6;
         tc.maxSlippageBps = 1_000;
         tc.owner = makeAddr("owner");
-        vm.expectRevert(bytes("the ROYALTY split gives the jackpot a share: no shop money goes there"));
+        vm.expectRevert(bytes("the SHOP split gives the jackpot a share: no shop money goes there"));
         t.deploy(tc);
     }
 
@@ -117,7 +118,7 @@ contract ShopScriptsTest is Test {
         assertEq(address(shop.usdc()), address(usdc));
         assertEq(address(shop.cosmetics()), address(cosmetics));
         assertEq(cosmetics.owner(), c.owner);
-        assertEq(cosmetics.minter(), address(shop));
+        assertTrue(cosmetics.isMinter(address(shop)));
         assertEq(adapter.wordPerUsdc(), 4_220_000 ether, "the test rate is the peg");
         assertEq(usdc.signer(), c.faucetSigner);
         assertEq(usdc.owner(), c.owner);

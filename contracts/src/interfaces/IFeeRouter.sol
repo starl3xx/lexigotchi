@@ -3,8 +3,10 @@ pragma solidity 0.8.28;
 
 /**
  * @dev Fee sources, one configurable split each. Mirrors `params.ts splits.*`.
- *      PRESTIGE is its own slot (the sim defaults it to the ROLL split — the deploy
- *      script does the same on-chain). ROYALTY is the word-sale fee (SaleFees → the Rewards Pool).
+ *      PRESTIGE and FORGE are their own slots (the deploy script defaults both to the paid-action
+ *      75/10/10/5 split). ROYALTY is the in-game Market sale fee (SaleFees -> Rewards Pool, tunable
+ *      independently post-mintout). SHOP is the Shop's USDC->WORD buyback (kept separate from
+ *      ROYALTY so Shop stays permanently 0% jackpot even if Market fees later share with the jackpot).
  */
 library FeeSource {
     uint8 internal constant PACK_MINT = 0;
@@ -14,7 +16,9 @@ library FeeSource {
     uint8 internal constant SNACK = 4;
     uint8 internal constant PRESTIGE = 5;
     uint8 internal constant ROYALTY = 6;
-    uint8 internal constant COUNT = 7;
+    uint8 internal constant SHOP = 7;
+    uint8 internal constant FORGE = 8;
+    uint8 internal constant COUNT = 9;
 }
 
 /**

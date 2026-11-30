@@ -145,6 +145,7 @@ contract ShopForkTest is Test {
         // A fresh FeeRouter on the real $WORD (a ClankerToken), wired like the deploy does.
         FeeRouter fr = new FeeRouter(IERC20(WORD), makeAddr("treasury"), address(this));
         fr.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10_000, 0, 0, 0));
+        fr.setSplit(FeeSource.SHOP, FeeRouter.Split(10_000, 0, 0, 0));
         fr.setBountyCarveBps(1_500);
         ForkPeg peg = new ForkPeg();
         peg.set(_midWordPerUsdc()); // a $1 pack's $WORD at the market, as the price keeper would hold it
@@ -161,7 +162,7 @@ contract ShopForkTest is Test {
             1_000,
             address(this)
         );
-        cosmetics.setMinter(address(shop));
+        cosmetics.setMinter(address(shop), true);
         fr.setCollector(address(shop), true);
         uint256 id = shop.addItem(1e6, 0, 0, 0, true); // a fork-only fixture
 

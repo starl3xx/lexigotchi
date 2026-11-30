@@ -15,11 +15,12 @@
 import { getAbiItem, parseAbiItem } from "viem";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { addressOf, allAddresses, deployBlock } from "@/lib/onchain/addresses";
+import { NETWORK } from "@/lib/onchain/network";
 import { scanAllWords } from "@/lib/keeper/scan";
 import { yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
-import { answerChainAbi, feeRouterAbi, jackpotAbi } from "@/lib/onchain/abis";
+import { answerChainAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
 import { toWholeWord } from "@/lib/onchain/reads";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { drawsOf } from "@/lib/jackpotDraws";
@@ -34,8 +35,81 @@ const TRANSFER_BATCH = parseAbiItem(
 const JACKPOT_WON = getAbiItem({ abi: jackpotAbi, name: "JackpotWon" });
 const JACKPOT_ROLLED_OVER = getAbiItem({ abi: jackpotAbi, name: "JackpotRolledOver" });
 const WORD_REVEALED = getAbiItem({ abi: answerChainAbi, name: "WordRevealed" });
+const WORD_CLAIMED = getAbiItem({ abi: wordsAbi, name: "Claimed" });
+const LETTERS_REVEALED = getAbiItem({ abi: lettersAbi, name: "Revealed" });
+const ROLL_SUCCEEDED = getAbiItem({ abi: rollsAbi, name: "RollSucceeded" });
 const ZERO = "0x0000000000000000000000000000000000000000";
 const WEI = 10n ** 18n;
+const DAY_SECONDS = 86_400;
+
+export interface MonthlyActivity {
+  /** Words spelled (Claimed events) per wallet this UTC month. */
+  words: Record<string, number>;
+  /** Letters opened (Revealed events) per wallet this UTC month. */
+  letters: Record<string, number>;
+  /** Letters raised to UPPERCASE (RollSucceeded events) per wallet this UTC month. */
+  raised: Record<string, number>;
+  /** Jackpot wins per wallet this UTC month. */
+  wins: Record<string, { count: number; amount: number }>;
+}
+
+/** UTC timestamp (seconds) of the 1st of `nowMs`'s UTC month at 00:00:00Z. */
+export function utcMonthStartSec(nowMs: number = Date.now()): number {
+  const d = new Date(nowMs);
+  return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000);
+}
+
+/** Stable cache key for `nowMs`'s UTC month, e.g. "2026-12". */
+export function utcMonthKey(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+
+/** Human label for `nowMs`'s UTC month, e.g. "December 2026". */
+export function utcMonthLabel(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  return `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+const monthBlockCache = new Map<string, bigint>();
+
+/**
+ * First block at or after `targetSec` (and at least `floorBlock`), or null if even the chain tip
+ * has not reached `targetSec` yet. Cached per chain + deploy + UTC month because once a month's
+ * opening block is mined it never changes.
+ */
+async function findMonthStartBlock(targetSec: number, floorBlock: bigint, cacheKey: string): Promise<bigint | null> {
+  const hit = monthBlockCache.get(cacheKey);
+  if (hit !== undefined) return hit;
+
+  const client = getPublicClient();
+  const [floor, latest] = await Promise.all([
+    client.getBlock({ blockNumber: floorBlock }),
+    client.getBlock({ blockTag: "latest" }),
+  ]);
+  const target = BigInt(targetSec);
+  if (latest.timestamp < target) return null;
+  if (floor.timestamp >= target) {
+    monthBlockCache.set(cacheKey, floorBlock);
+    return floorBlock;
+  }
+
+  let lo = floorBlock;
+  let hi = latest.number;
+  while (lo < hi) {
+    const mid = lo + (hi - lo) / 2n;
+    const b = await client.getBlock({ blockNumber: mid });
+    if (b.timestamp < target) lo = mid + 1n;
+    else hi = mid;
+  }
+  monthBlockCache.set(cacheKey, lo);
+  return lo;
+}
 
 export interface WorldWord {
   word: string;
@@ -58,6 +132,10 @@ export interface WorldSnapshot {
   yieldWeight: number;
   /** Each word's own part of that weight (0 for a word that earns nothing now). */
   weights: Record<string, number>;
+  /** Activity in the current UTC calendar month, for the resetting monthly leaderboards. */
+  monthly?: MonthlyActivity;
+  /** Human label for the current UTC month, e.g. "December 2026". */
+  monthLabel?: string;
 }
 
 /** One ERC-1155 movement: `ids[i]` moved `values[i]` from `from` to `to`. */
@@ -117,13 +195,59 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     ...batches.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: l.args.ids!, values: l.args.values! })),
   ];
 
+  const nowMs = Date.now();
+  const monthStartSec = utcMonthStartSec(nowMs);
+  const monthStartDay = Math.floor(monthStartSec / DAY_SECONDS);
+  const monthLabel = utcMonthLabel(nowMs);
+  const monthCacheKey = `${NETWORK.id}:${fromBlock}:${utcMonthKey(nowMs)}`;
+
   const wins: WorldSnapshot["wins"] = {};
+  const monthlyWins: MonthlyActivity["wins"] = {};
   for (const l of won) {
     const w = String(l.args.winner).toLowerCase();
+    const amount = Number((l.args.amount ?? 0n) / WEI);
     const cur = wins[w] ?? { count: 0, amount: 0 };
     cur.count += 1;
-    cur.amount += Number((l.args.amount ?? 0n) / WEI);
+    cur.amount += amount;
     wins[w] = cur;
+    if (Number(l.args.day ?? 0) >= monthStartDay) {
+      const mcur = monthlyWins[w] ?? { count: 0, amount: 0 };
+      mcur.count += 1;
+      mcur.amount += amount;
+      monthlyWins[w] = mcur;
+    }
+  }
+
+  // Monthly activity scan is best-effort: an RPC hiccup here never takes down the main world.
+  let monthly: MonthlyActivity | undefined;
+  try {
+    const monthFromBlock = await findMonthStartBlock(monthStartSec, fromBlock, monthCacheKey);
+    const mWords: Record<string, number> = {};
+    const mLetters: Record<string, number> = {};
+    const mRaised: Record<string, number> = {};
+    if (monthFromBlock !== null) {
+      const [claimedLogs, revealedLogs, rollLogs] = await Promise.all([
+        client.getLogs({ address: addressOf("words"), event: WORD_CLAIMED, fromBlock: monthFromBlock, toBlock: "latest" }),
+        client.getLogs({ address: letters, event: LETTERS_REVEALED, fromBlock: monthFromBlock, toBlock: "latest" }),
+        client.getLogs({ address: addressOf("rolls"), event: ROLL_SUCCEEDED, fromBlock: monthFromBlock, toBlock: "latest" }),
+      ]);
+      for (const l of claimedLogs) {
+        const who = String(l.args.owner ?? "").toLowerCase();
+        if (who && !skip.has(who)) mWords[who] = (mWords[who] ?? 0) + 1;
+      }
+      for (const l of revealedLogs) {
+        const who = String(l.args.buyer ?? "").toLowerCase();
+        const count = l.args.letterIds?.length ?? 0;
+        if (who && count > 0 && !skip.has(who)) mLetters[who] = (mLetters[who] ?? 0) + count;
+      }
+      for (const l of rollLogs) {
+        const who = String(l.args.owner ?? "").toLowerCase();
+        if (who && !skip.has(who)) mRaised[who] = (mRaised[who] ?? 0) + 1;
+      }
+    }
+    monthly = { words: mWords, letters: mLetters, raised: mRaised, wins: monthlyWins };
+  } catch {
+    monthly = undefined;
   }
 
   return {
@@ -138,6 +262,8 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),
+    monthly,
+    monthLabel,
   };
 }
 
@@ -289,4 +415,66 @@ export function buildLeaderboards(
     .slice(0, top)
     .map(([address, w]) => ({ address, value: w.count, amount: w.amount, ...many("wins", address) }));
   return { words: rank("words", words), letters: rank("letters", letters), raised: rank("raised", raised), wins };
+}
+
+/**
+ * Resetting monthly leaderboards (current UTC calendar month), grouped per account just like
+ * `buildLeaderboards` so linked wallets sum together before the top-N cut:
+ * - words: words spelled this month.
+ * - letters: letters opened this month.
+ * - raised: letters raised to UPPERCASE this month.
+ * - wins: daily jackpots won this month (ties broken by $WORD won).
+ */
+export function buildMonthlyLeaderboards(
+  m: MonthlyActivity,
+  top = 25,
+  accountOf: (address: string) => string = (a) => a.toLowerCase(),
+): Record<BoardKey, BoardRow[]> {
+  const contributors = new Map<string, Set<string>>();
+  const sumCounts = (board: string, src: Record<string, number>) => {
+    const out = new Map<string, number>();
+    for (const [wallet, n] of Object.entries(src)) {
+      if (n <= 0) continue;
+      const acct = accountOf(wallet);
+      out.set(acct, (out.get(acct) ?? 0) + n);
+      const key = `${board}:${acct}`;
+      const set = contributors.get(key) ?? new Set<string>();
+      set.add(wallet.toLowerCase());
+      contributors.set(key, set);
+    }
+    return out;
+  };
+  const many = (board: string, address: string) => {
+    const n = contributors.get(`${board}:${address}`)?.size ?? 1;
+    return n > 1 ? { wallets: n } : {};
+  };
+  const rank = (board: string, map: Map<string, number>) =>
+    [...map.entries()]
+      .filter(([, v]) => v > 0)
+      .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+      .slice(0, top)
+      .map(([address, value]) => ({ address, value, ...many(board, address) }));
+
+  const winsBy = new Map<string, { count: number; amount: number }>();
+  for (const [wallet, w] of Object.entries(m.wins)) {
+    if (w.count <= 0) continue;
+    const acct = accountOf(wallet);
+    const cur = winsBy.get(acct) ?? { count: 0, amount: 0 };
+    winsBy.set(acct, { count: cur.count + w.count, amount: cur.amount + w.amount });
+    const key = `wins:${acct}`;
+    const set = contributors.get(key) ?? new Set<string>();
+    set.add(wallet.toLowerCase());
+    contributors.set(key, set);
+  }
+  const wins = [...winsBy.entries()]
+    .sort((x, y) => y[1].count - x[1].count || y[1].amount - x[1].amount || x[0].localeCompare(y[0]))
+    .slice(0, top)
+    .map(([address, w]) => ({ address, value: w.count, amount: w.amount, ...many("wins", address) }));
+
+  return {
+    words: rank("words", sumCounts("words", m.words)),
+    letters: rank("letters", sumCounts("letters", m.letters)),
+    raised: rank("raised", sumCounts("raised", m.raised)),
+    wins,
+  };
 }
