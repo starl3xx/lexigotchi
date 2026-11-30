@@ -8,17 +8,18 @@ import { walletsOfAccount } from "@/lib/db/walletLinks";
 import { sessionAccountOf } from "@/lib/profile/account";
 import { profilesEnabled, sessionAddress } from "@/lib/profile/session";
 import { parseWallets } from "@/lib/sceneSaves";
-import { casesBoughtBy } from "@/lib/shop/owned";
+import { caseItemIds, casesBoughtBy } from "@/lib/shop/owned";
+import { readCaseFee } from "@/lib/shop/caseFee";
 
 /**
- * Words in cases (decisions.md #42; lib/shop/cases, lib/db/wordCases).
+ * Words in cases (decisions.md #42, #90; lib/shop/cases, lib/db/wordCases).
  *
  * GET `?wallets=a,b` — the cased words of those wallets' profiles, one row per wallet named. Public,
  * like saved scenes: a case is for showing.
  * PUT `{ word, on }` — put one word in a case, or take it out, under a profile session
- * (`x-lexigotchi-session`). A word goes in only while the profile has a case free: it has bought
- * more cases than it has words in them (409 `none_left` otherwise). The server is the one place
- * that counts, so a case is never saved from the browser alone.
+ * (`x-lexigotchi-session`). A word goes in only while the profile HOLDS a case (409 `no_case`) and
+ * one of its wallets has paid that word's fee on the chain (409 `not_paid`; ItemFees, decisions.md
+ * #90). Taking a word out checks neither. A case is never saved from the browser alone.
  *
  * Like `/api/scenes`, this doesn't ask the chain who holds the word: a case on a word the profile
  * doesn't hold shows nowhere (the game only draws the player's own words), still uses up one of
@@ -53,18 +54,22 @@ export async function PUT(req: Request) {
   const word = typeof body?.word === "string" ? body.word.toUpperCase() : "";
   if (!isWord(word) || typeof body?.on !== "boolean") return json({ ok: false, error: "bad_request" }, 400);
   try {
-    // Taking a word out needs no purchase to check. Putting one in counts the profile's cases: every
-    // wallet in the profile shares one wardrobe. A wardrobe that can't be read refuses: a case is
-    // never given on a guess.
-    let bought = 0;
+    // Taking a word out needs nothing checked. Putting one in asks two things of every wallet in the
+    // profile: does it hold a case, and has it paid this word's fee. A read that fails refuses: a
+    // case is never given on a guess.
     if (body.on) {
       const mine = new Set((await walletsOfAccount(account)).map((w) => w.toLowerCase()));
       mine.add(wallet.toLowerCase());
-      const n = await casesBoughtBy([...mine]).catch(() => null);
-      if (n === null) return json({ ok: false, error: "try_again" }, 503);
-      bought = n;
+      const wallets = [...mine];
+      const held = await casesBoughtBy(wallets).catch(() => null);
+      if (held === null) return json({ ok: false, error: "try_again" }, 503);
+      if (held < 1) return json({ ok: false, error: "no_case" }, 409);
+      const ids = await caseItemIds().catch(() => null);
+      const fee = ids && (await readCaseFee({ caseItemIds: ids, word, wallets }).catch(() => undefined));
+      if (ids === null || fee === undefined) return json({ ok: false, error: "try_again" }, 503);
+      if (!fee?.paid) return json({ ok: false, error: "not_paid" }, 409);
     }
-    if ((await setCase(account, word, body.on, bought)) === "none_left") return json({ ok: false, error: "none_left" }, 409);
+    await setCase(account, word, body.on);
     return json({ ok: true });
   } catch (err) {
     if (isMissingTable(err)) return json({ ok: false, error: "not_configured" }, 503);

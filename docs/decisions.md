@@ -6125,9 +6125,19 @@ setter. All small, riding existing suite patterns.
       source is PACK_MINT (its split is the pack's 75/10/10/5; the console's live numbers don't
       sum fees by source, and `FeePaid` keeps case revenue apart); and the name ItemFees.
     - **When:** deployed after rehearsal #5 (`docs/next-redeploy.md`, section 5, step 13), since
-      it points at the new FeeRouter and Letters. The game's side (the Case panel's pay step, and
-      a case shown only while the player holds the case NFT and a linked wallet paid for that
-      word) is the next PR. The player docs change in the PR that lists the case.
+      it points at the new FeeRouter and Letters. The player docs change in the PR that lists the
+      case.
+    - **The game's side** (the PR after the contract's). `lib/shop/cases` drops the count: a word
+      goes in once the profile HOLDS a case (the Cosmetics token, in any linked wallet) and one of
+      its wallets has paid that word's fee, and a profile that holds no case shows none. The fee is
+      read from the chain every time (`lib/shop/caseFee`, one multicall: each case item's fee and
+      quote, and every (item, wallet) payment), never stored, so a payment that landed counts even
+      when saving the case after it failed. `PUT /api/cases` checks both (409 `no_case`, 409
+      `not_paid`, 503 when a read fails); taking a word out checks nothing. The Case panel offers
+      "Put CRANE in its case: <the fee> $WORD" (`payCaseFee`: the action gate, exactly the fee
+      approved, the quote as the cap, never sponsored), then saves the case, asking again for a few
+      seconds while the server's read of the payment catches up. Nothing is offered until the
+      registry names ItemFees and a case item has a fee set.
 
 ## Pricing & launch economics (decided June 2026)
 

@@ -14,7 +14,7 @@
 import { encodeFunctionData, maxUint256 } from "viem";
 import type { Call } from "./sendCalls";
 import { addressOf, wordTokenAddress } from "./addresses";
-import { lettersAbi, wordsAbi, rollsAbi, stakingAbi, prestigeAbi, erc20Abi, merkleEpochsAbi } from "./abis";
+import { lettersAbi, wordsAbi, rollsAbi, stakingAbi, prestigeAbi, erc20Abi, merkleEpochsAbi, itemFeesAbi } from "./abis";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { claimFeeWei } from "@/lib/claimFee";
 import { TIER_INDEX, type Tier } from "@/lib/economy";
@@ -367,6 +367,21 @@ export function prestigeRevealCalls(commitId: bigint, success: boolean, signatur
       to: addressOf("prestige"),
       data: encodeFunctionData({ abi: prestigeAbi, functionName: "reveal", args: [commitId, success, signature] }),
     },
+  ];
+}
+
+// --- the Shop's item fees -------------------------------------------------------------------------
+
+/**
+ * Pay a Shop item's one-time $WORD fee for a target (ItemFees, decisions.md #90; for a case, a
+ * word's token id). Approves exactly the fee when the allowance is short: never a standing
+ * allowance. `quote` is the fee read just before, and it is also the cap (`maxWordIn`): a peg
+ * that rose since makes the payment revert rather than charge more.
+ */
+export function payItemFeeCalls(a: { itemFees: `0x${string}`; itemId: number; target: bigint; quote: bigint; allowance: bigint }): Call[] {
+  return [
+    ...erc20ApprovalCalls({ token: wordTokenAddress(), spender: a.itemFees, current: a.allowance, needed: a.quote, strategy: "exact" }),
+    { to: a.itemFees, data: encodeFunctionData({ abi: itemFeesAbi, functionName: "pay", args: [BigInt(a.itemId), a.target, a.quote] }) },
   ];
 }
 

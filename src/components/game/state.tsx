@@ -1021,6 +1021,8 @@ export interface GameApi {
    * approve then buy. Resolves true once the purchase landed.
    */
   buyShopItem: (item: ShopBuyRequest) => Promise<boolean>;
+  /** Pay a case's one-time $WORD fee for one word (decisions.md #90; ItemFees). True once it landed. */
+  payCaseFee: (word: string, itemId: number) => Promise<boolean>;
   /** Test USDC (Base Sepolia only): 25 a profile a day from MockUSDC's faucet. Resolves true on arrival. */
   getTestUsdc: () => Promise<boolean>;
   // selectors
@@ -1344,6 +1346,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
       // The practice game has no USDC and no Shop (both are chain only).
       buyShopItem: async () => false,
+      payCaseFee: async () => false,
       getTestUsdc: async () => {
         toast("Test USDC is only in the test game", "info");
         return false;

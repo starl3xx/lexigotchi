@@ -1,10 +1,12 @@
 /**
- * The plastic case (lib/shop/cases, decisions.md #42): one case holds one word. Money rides on the
- * count, so it is held here, and so is the route that is the one place that counts
- * (`/api/cases`).
+ * The plastic case (lib/shop/cases, decisions.md #42, #90): bought once in the Shop, then each word
+ * it goes on costs a one-time fee in $WORD (ItemFees), after which the word goes in and out for free.
+ * Money rides on both, so the rules are held here, and so is the route that checks them
+ * (`/api/cases`), and the rule that reads a word's fee from the chain (lib/shop/caseFee).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CASE_STYLE, caseOffer, caseOnSale, casesBought, casesLeft, casesShown, casesState, isCaseItem, mayCase } from "@/lib/shop/cases";
+import { CASE_STYLE, caseOffer, caseOnSale, casesBought, casesShown, casesState, isCaseItem, type CaseFee } from "@/lib/shop/cases";
+import { caseFeeOf } from "@/lib/shop/caseFee";
 import type { ItemMeta, RegistryItem } from "@/lib/shop/rules";
 
 const meta = (kind: string, art: string | null = null): ItemMeta => ({ name: "x", kind: kind as ItemMeta["kind"], art });
@@ -31,24 +33,32 @@ describe("what a case is", () => {
   });
 });
 
-describe("one case holds one word", () => {
-  it("leaves as many free as were bought, less the words in one, never under zero", () => {
-    expect(casesLeft(2, 0)).toBe(2);
-    expect(casesLeft(2, 1)).toBe(1);
-    expect(casesLeft(2, 2)).toBe(0);
-    expect(casesLeft(1, 3)).toBe(0); // a wallet that bought some has left the profile
+describe("a word's case fee, from the chain", () => {
+  const fee = (itemId: number, more: Partial<{ priceUsdc: bigint; active: boolean; quote: bigint | null }> = {}) => ({
+    itemId,
+    priceUsdc: 1_000_000n,
+    active: true,
+    quote: 4_220_000n * 10n ** 18n,
+    ...more,
   });
 
-  it("puts a word in a case only while one is free", () => {
-    expect(mayCase("JAZZY", new Set(), 0)).toBe(false);
-    expect(mayCase("JAZZY", new Set(), 1)).toBe(true);
-    expect(mayCase("JAZZY", new Set(["PLUMB"]), 1)).toBe(false);
-    expect(mayCase("JAZZY", new Set(["PLUMB"]), 2)).toBe(true);
+  it("is paid when any of the profile's wallets paid it, for any case item", () => {
+    expect(caseFeeOf({ fees: [fee(4)], paid: [false, true] })).toEqual({ paid: true });
+    // even with no fee set any more: a payment is for good
+    expect(caseFeeOf({ fees: [fee(4, { active: false, quote: null })], paid: [true] })).toEqual({ paid: true });
   });
 
-  it("changes nothing for a word already in one, whatever the count", () => {
-    expect(mayCase("PLUMB", new Set(["PLUMB"]), 1)).toBe(true);
-    expect(mayCase("PLUMB", new Set(["PLUMB"]), 0)).toBe(true);
+  it("is the fee to pay otherwise: the lowest case item with an active fee the contract quotes", () => {
+    expect(caseFeeOf({ fees: [fee(9), fee(4)], paid: [false, false] })).toEqual({ paid: false, itemId: 4, priceUsdc: 1_000_000n, quote: 4_220_000n * 10n ** 18n });
+    expect(caseFeeOf({ fees: [fee(4, { active: false }), fee(9)], paid: [false] })).toMatchObject({ paid: false, itemId: 9 });
+  });
+
+  it("is nothing to pay when no case item has a fee that can be paid: nothing is offered then", () => {
+    expect(caseFeeOf({ fees: [], paid: [] })).toBeNull();
+    expect(caseFeeOf({ fees: [fee(4, { active: false })], paid: [false] })).toBeNull();
+    expect(caseFeeOf({ fees: [fee(4, { quote: null })], paid: [false] })).toBeNull(); // the contract wouldn't quote it
+    expect(caseFeeOf({ fees: [fee(4, { quote: 0n })], paid: [false] })).toBeNull();
+    expect(caseFeeOf({ fees: [fee(4, { priceUsdc: 0n })], paid: [false] })).toBeNull();
   });
 });
 
@@ -74,17 +84,13 @@ describe("which words show a case", () => {
     expect([...casesShown(held, null).keys()].sort()).toEqual(["CRANE", "MOTEL", "VIVID"]);
   });
 
-  it("is every listed word when the profile has that many cases or more", () => {
-    expect(casesShown(held, 3).size).toBe(3);
+  it("is every listed word while the profile holds a case, however many words: one case goes on any number", () => {
+    expect(casesShown(held, 1).size).toBe(3);
     expect(casesShown(held, 9).size).toBe(3);
   });
 
-  it("is at most as many as were bought, the oldest first: a case doesn't outlive its purchase", () => {
-    expect([...casesShown(held, 2).keys()]).toEqual(["VIVID", "MOTEL"]);
-    expect([...casesShown(held, 1).keys()]).toEqual(["VIVID"]);
+  it("is none once the profile holds no case: the case is the player's token, and it has gone", () => {
     expect(casesShown(held, 0).size).toBe(0);
-    // two cased at the same moment: A to Z, so the answer is the same every time
-    expect([...casesShown(new Map([["ZESTY", 5], ["APPLE", 5]]), 1).keys()]).toEqual(["APPLE"]);
   });
 });
 
@@ -97,16 +103,15 @@ describe("what the game knows about a player's cases, from three reads", () => {
 
   it("counts, with all three in", () => {
     const s = know({});
-    expect([s.bought, s.left, s.onSale?.id]).toEqual([2, 1, 1]);
+    expect([s.bought, s.onSale?.id]).toEqual([2, 1]);
     expect([...s.shown.keys()]).toEqual(["VIVID"]);
     expect(s.held).toBe(list);
   });
 
-  it("never reads a missing list as \"no words in cases\": no count of free cases, nothing shown", () => {
+  it("never reads a missing list as \"no words in cases\": nothing shown", () => {
     for (const missing of [undefined, null]) {
       const s = know({ list: missing });
       expect(s.held).toBeNull();
-      expect(s.left).toBeNull();
       expect(s.shown.size).toBe(0);
       expect(s.bought).toBe(2); // what was bought is still known
     }
@@ -115,14 +120,14 @@ describe("what the game knows about a player's cases, from three reads", () => {
   it("never reads a missing wardrobe as \"no cases\": the listed words keep their cases", () => {
     for (const missing of [undefined, null]) {
       const s = know({ wardrobe: missing });
-      expect([s.bought, s.left]).toEqual([null, null]);
+      expect(s.bought).toBeNull();
       expect([...s.shown.keys()]).toEqual(["VIVID"]);
     }
   });
 
   it("knows of no case when the Shop is missing or couldn't say what its items are", () => {
     for (const s of [know({ shop: undefined }), know({ shop: null }), know({ shop: shop({ metaKnown: false }) })]) {
-      expect([s.bought, s.left, s.onSale]).toEqual([null, null, null]);
+      expect([s.bought, s.onSale]).toEqual([null, null]);
       expect([...s.shown.keys()]).toEqual(["VIVID"]);
     }
   });
@@ -132,47 +137,48 @@ describe("what the game knows about a player's cases, from three reads", () => {
     expect([s.bought, s.onSale]).toEqual([2, null]);
   });
 
-  it("stops showing the newest cases when the purchase has gone, and counts none free", () => {
-    const s = know({ list: new Map([["VIVID", 100], ["CRANE", 300]]), wardrobe: new Map([[1, 1]]) });
-    expect([...s.shown.keys()]).toEqual(["VIVID"]);
-    expect(s.left).toBe(0);
+  it("shows every listed word on one case, and none once the case has gone", () => {
+    const two = new Map([["VIVID", 100], ["CRANE", 300]]);
+    expect([...know({ list: two, wardrobe: new Map([[1, 1]]) }).shown.keys()]).toEqual(["VIVID", "CRANE"]);
+    expect(know({ list: two, wardrobe: new Map() }).shown.size).toBe(0);
   });
 });
 
 describe("what the Case button offers", () => {
-  const base = { held: new Map<string, number>(), shown: new Map<string, number>(), bought: 0 as number | null, left: 0 as number | null, onSale: null as unknown };
+  const base = { held: new Map<string, number>(), shown: new Map<string, number>(), bought: 0 as number | null, onSale: null as unknown };
   const vivid = new Map([["VIVID", 100]]);
+  const toPay: CaseFee = { paid: false, itemId: 4, priceUsdc: 1_000_000n, quote: 7n };
+  const paid: CaseFee = { paid: true };
 
-  it("is nothing while the list of cased words isn't known, whatever was bought", () => {
-    expect(caseOffer("CRANE", { ...base, held: null, bought: 2, left: null, onSale: {} })).toEqual({ kind: "none" });
+  it("is nothing while the list of cased words isn't known, whatever was bought or paid", () => {
+    expect(caseOffer("CRANE", { ...base, held: null, bought: 2, onSale: {} }, paid)).toEqual({ kind: "none" });
   });
 
   it("is nothing while the count isn't known, for a word not in a case", () => {
-    expect(caseOffer("CRANE", { ...base, held: vivid, shown: vivid, bought: null, left: null, onSale: {} })).toEqual({ kind: "none" });
+    expect(caseOffer("CRANE", { ...base, held: vivid, shown: vivid, bought: null, onSale: {} }, paid)).toEqual({ kind: "none" });
   });
 
-  it("lets a word that shows a case be taken out, even while the count isn't known", () => {
-    expect(caseOffer("VIVID", { ...base, held: vivid, shown: vivid, bought: null, left: null })).toEqual({ kind: "cased" });
-    expect(caseOffer("VIVID", { ...base, held: vivid, shown: vivid, bought: 1, left: 0 })).toEqual({ kind: "cased" });
+  it("lets a word that shows a case be taken out, whatever is known of the count or the fee", () => {
+    expect(caseOffer("VIVID", { ...base, held: vivid, shown: vivid, bought: null }, null)).toEqual({ kind: "cased" });
+    expect(caseOffer("VIVID", { ...base, held: vivid, shown: vivid, bought: 1 }, toPay)).toEqual({ kind: "cased" });
   });
 
-  it("offers a free case", () => {
-    expect(caseOffer("CRANE", { ...base, held: vivid, shown: vivid, bought: 3, left: 2 })).toEqual({ kind: "put", free: 2 });
+  it("puts a word in for free once its fee is paid, however many words the case holds", () => {
+    expect(caseOffer("CRANE", { ...base, held: vivid, shown: vivid, bought: 1 }, paid)).toEqual({ kind: "put" });
   });
 
-  it("lists the words to take out when every case holds one, and says when another can be bought", () => {
-    expect(caseOffer("CRANE", { ...base, held: vivid, shown: vivid, bought: 1, left: 0 })).toEqual({ kind: "full", holding: ["VIVID"], more: false });
-    expect(caseOffer("CRANE", { ...base, held: vivid, shown: vivid, bought: 1, left: 0, onSale: {} })).toEqual({ kind: "full", holding: ["VIVID"], more: true });
+  it("asks for the word's fee, once, when the profile holds a case and the fee isn't paid", () => {
+    expect(caseOffer("CRANE", { ...base, held: vivid, shown: vivid, bought: 1 }, toPay)).toEqual({ kind: "pay", itemId: 4, priceUsdc: 1_000_000n, quote: 7n });
   });
 
-  it("for a word whose case stopped showing (the purchase has gone), lists the words that still show one", () => {
-    const held = new Map([["VIVID", 100], ["CRANE", 300]]);
-    expect(caseOffer("CRANE", { ...base, held, shown: vivid, bought: 1, left: 0 })).toEqual({ kind: "full", holding: ["VIVID"], more: false });
+  it("offers nothing on a guess: a fee that isn't known, or that can't be paid, is no offer", () => {
+    expect(caseOffer("CRANE", { ...base, held: vivid, shown: vivid, bought: 1 }, null)).toEqual({ kind: "none" });
   });
 
-  it("offers the Shop's case to a player with none, only while one is on sale", () => {
-    expect(caseOffer("CRANE", { ...base, onSale: {} })).toEqual({ kind: "buy" });
-    expect(caseOffer("CRANE", { ...base })).toEqual({ kind: "none" });
+  it("offers the Shop's case to a player who holds none, only while one is on sale, and never a fee", () => {
+    expect(caseOffer("CRANE", { ...base, onSale: {} }, toPay)).toEqual({ kind: "buy" });
+    expect(caseOffer("CRANE", { ...base, onSale: {} }, paid)).toEqual({ kind: "buy" }); // paid, but the case has gone
+    expect(caseOffer("CRANE", { ...base }, null)).toEqual({ kind: "none" });
   });
 });
 
@@ -183,11 +189,14 @@ let session: string | null = A;
 let account: string | null = A;
 let accountWallets = [A];
 let bought: number | "down" = 0;
+/** The word's fee as the chain answers it, or "down" when the read fails. */
+let fee: CaseFee | null | "down" = { paid: true };
+const feeAsked: { caseItemIds: readonly number[]; word: string; wallets: readonly string[] }[] = [];
 let missingTable = false;
 const askedFor: string[][] = [];
 /** The store: profile → its cased words. */
 const store = new Map<string, Map<string, Date>>();
-const setCalls: { profile: string; word: string; on: boolean; bought: number }[] = [];
+const setCalls: { profile: string; word: string; on: boolean }[] = [];
 
 vi.mock("@/lib/profile/session", async (orig) => ({
   ...(await orig<typeof import("@/lib/profile/session")>()),
@@ -203,24 +212,30 @@ vi.mock("@/lib/shop/owned", () => ({
     if (bought === "down") throw new Error("db down");
     return bought;
   },
+  caseItemIds: async () => [4],
 }));
-// The database is stood in for by a map; the rule it applies is the real one (lib/shop/cases).
+vi.mock("@/lib/shop/caseFee", async (orig) => ({
+  ...(await orig<typeof import("@/lib/shop/caseFee")>()),
+  readCaseFee: async (a: { caseItemIds: readonly number[]; word: string; wallets: readonly string[] }) => {
+    feeAsked.push(a);
+    if (fee === "down") throw new Error("rpc down");
+    return fee;
+  },
+}));
+// The database is stood in for by a map.
 vi.mock("@/lib/db/wordCases", async () => {
-  const { mayCase: may } = await import("@/lib/shop/cases");
   return {
     casesFor: async (wallets: string[]) => {
       if (missingTable) throw Object.assign(new Error("relation does not exist"), { code: "42P01" });
       return wallets.flatMap((w) => [...(store.get(w) ?? [])].map(([word, since]) => ({ wallet: w, word, since })));
     },
-    setCase: async (profile: string, word: string, on: boolean, n: number) => {
+    setCase: async (profile: string, word: string, on: boolean) => {
       if (missingTable) throw Object.assign(new Error("relation does not exist"), { code: "42P01" });
-      setCalls.push({ profile, word, on, bought: n });
+      setCalls.push({ profile, word, on });
       const mine = store.get(profile) ?? new Map<string, Date>();
       store.set(profile, mine);
       if (!on) return mine.delete(word), "ok";
-      if (mine.has(word)) return "ok";
-      if (!may(word, new Set(mine.keys()), n)) return "none_left";
-      mine.set(word, new Date(NOW * 1000));
+      if (!mine.has(word)) mine.set(word, new Date(NOW * 1000));
       return "ok";
     },
   };
@@ -234,6 +249,8 @@ beforeEach(() => {
   account = A;
   accountWallets = [A];
   bought = 0;
+  fee = { paid: true };
+  feeAsked.length = 0;
   missingTable = false;
   askedFor.length = 0;
   setCalls.length = 0;
@@ -258,47 +275,69 @@ describe("/api/cases", () => {
     expect(setCalls).toEqual([]);
   });
 
-  it("puts a word in a case only for a profile with a case free", async () => {
+  it("puts a word in only for a profile that holds a case", async () => {
     const { PUT } = await import("@/app/api/cases/route");
-    // none bought
-    let res = await PUT(put({ word: "CRANE", on: true }));
+    const res = await PUT(put({ word: "CRANE", on: true }));
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ ok: false, error: "none_left" });
-    // one bought: one word goes in, a second doesn't
-    bought = 1;
-    expect((await PUT(put({ word: "CRANE", on: true }))).status).toBe(200);
-    expect((await PUT(put({ word: "VIVID", on: true }))).status).toBe(409);
-    expect([...store.get(A)!.keys()]).toEqual(["CRANE"]);
-    // asking again for the word already in one is fine, and changes nothing
-    expect((await PUT(put({ word: "CRANE", on: true }))).status).toBe(200);
-    expect([...store.get(A)!.keys()]).toEqual(["CRANE"]);
+    expect(await res.json()).toEqual({ ok: false, error: "no_case" });
+    expect(setCalls).toEqual([]);
   });
 
-  it("frees the case when the word is taken out, without asking what was bought", async () => {
+  it("puts a word in only once one of the profile's wallets has paid its fee, and then any number of words", async () => {
+    const { PUT } = await import("@/app/api/cases/route");
+    bought = 1;
+    fee = { paid: false, itemId: 4, priceUsdc: 1_000_000n, quote: 7n };
+    let res = await PUT(put({ word: "CRANE", on: true }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ ok: false, error: "not_paid" });
+    expect(feeAsked[0]).toEqual({ caseItemIds: [4], word: "CRANE", wallets: [A] });
+    // no fee to pay at all (none set) is not "paid" either
+    fee = null;
+    expect((await PUT(put({ word: "CRANE", on: true }))).status).toBe(409);
+    // paid: in it goes, and so does a second word on the same one case
+    fee = { paid: true };
+    expect((await PUT(put({ word: "CRANE", on: true }))).status).toBe(200);
+    expect((await PUT(put({ word: "VIVID", on: true }))).status).toBe(200);
+    expect([...store.get(A)!.keys()]).toEqual(["CRANE", "VIVID"]);
+    // asking again for the word already in one is fine, and changes nothing
+    expect((await PUT(put({ word: "CRANE", on: true }))).status).toBe(200);
+    expect([...store.get(A)!.keys()]).toEqual(["CRANE", "VIVID"]);
+  });
+
+  it("takes a word out without asking about the case or the fee", async () => {
     const { PUT } = await import("@/app/api/cases/route");
     bought = 1;
     await PUT(put({ word: "CRANE", on: true }));
     askedFor.length = 0;
+    feeAsked.length = 0;
+    bought = 0;
+    fee = "down";
     expect((await PUT(put({ word: "CRANE", on: false }))).status).toBe(200);
-    expect(askedFor).toEqual([]);
-    expect((await PUT(put({ word: "VIVID", on: true }))).status).toBe(200);
-    expect([...store.get(A)!.keys()]).toEqual(["VIVID"]);
+    expect([askedFor, feeAsked]).toEqual([[], []]);
+    expect(store.get(A)!.size).toBe(0);
   });
 
-  it("counts the whole profile's cases, and saves under the profile", async () => {
+  it("asks of the whole profile, and saves under the profile", async () => {
     const { PUT } = await import("@/app/api/cases/route");
     session = B; // a second wallet of the profile A heads
     accountWallets = [A, B];
     bought = 1;
     expect((await PUT(put({ word: "crane", on: true }))).status).toBe(200);
     expect(askedFor[0].slice().sort()).toEqual([A, B].sort());
-    expect(setCalls[0]).toEqual({ profile: A, word: "CRANE", on: true, bought: 1 });
+    expect(feeAsked[0].wallets.slice().sort()).toEqual([A, B].sort());
+    expect(feeAsked[0].word).toBe("CRANE");
+    expect(setCalls[0]).toEqual({ profile: A, word: "CRANE", on: true });
   });
 
-  it("gives no case on a guess: a wardrobe that can't be read refuses", async () => {
+  it("gives no case on a guess: a wardrobe or a fee that can't be read refuses", async () => {
     const { PUT } = await import("@/app/api/cases/route");
     bought = "down";
-    const res = await PUT(put({ word: "CRANE", on: true }));
+    let res = await PUT(put({ word: "CRANE", on: true }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ ok: false, error: "try_again" });
+    bought = 1;
+    fee = "down";
+    res = await PUT(put({ word: "CRANE", on: true }));
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ ok: false, error: "try_again" });
     expect(setCalls).toEqual([]);

@@ -51,7 +51,7 @@ type Registry = {
    */
   claimTiers?: boolean;
   /** The Shop beside the suite (decisions.md #22): never part of isSuiteDeployed. */
-  shop?: { shop: string | null; cosmetics?: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
+  shop?: { shop: string | null; cosmetics?: string | null; itemFees?: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
 };
 
 const REGISTRY: Registry =
@@ -125,6 +125,14 @@ export function shopAddress(): `0x${string}` | null {
 /** The Cosmetics ERC-1155 collection minted by the Shop, or null on older deployments without it. */
 export function cosmeticsAddress(): `0x${string}` | null {
   return (REGISTRY.shop?.cosmetics as `0x${string}` | null | undefined) ?? null;
+}
+
+/**
+ * ItemFees (decisions.md #90): a Shop item's one-time $WORD fee, the case's $1 a word. Null until
+ * the registry names it: nothing offers the fee then.
+ */
+export function itemFeesAddress(): `0x${string}` | null {
+  return (REGISTRY.shop?.itemFees as `0x${string}` | null | undefined) ?? null;
 }
 
 /**

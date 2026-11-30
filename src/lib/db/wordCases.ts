@@ -1,5 +1,5 @@
 /**
- * Which of a profile's words are in a case (decisions.md #42; lib/shop/cases says what a case is).
+ * Which of a profile's words are in a case (decisions.md #42, #90; lib/shop/cases says what a case is).
  * Stored in `word_picks` with kind "case" (migration 0016, no new table): one row per cased word,
  * its value the case's style, its time when the word went in. Taking a word out deletes its row.
  * The keeper already takes every pick off a word that leaves its profile (wordPicks.ts,
@@ -13,7 +13,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { wordPicks } from "./schema";
 import { accountsOf, walletsOfAccount } from "./walletLinks";
-import { CASE_STYLE, mayCase } from "@/lib/shop/cases";
+import { CASE_STYLE } from "@/lib/shop/cases";
 
 export interface CasedWord {
   /** The wallet the caller named (a profile's cases repeat for each of its wallets named). */
@@ -54,16 +54,17 @@ export async function casesFor(wallets: readonly string[]): Promise<CasedWord[]>
 }
 
 /**
- * Put a word in a case, or take it out, for one profile. `bought` is how many cases the profile
- * has bought (the caller reads the wardrobe): a word goes in only while one is free.
+ * Put a word in a case, or take it out, for one profile. The caller has checked that the profile
+ * holds a case and has paid this word's fee (decisions.md #90): there is no count here, since one
+ * case goes on any number of words.
  *
- * One profile's changes run one at a time (an advisory lock for the transaction), so two requests
- * at once can't both take the last case.
+ * One profile's changes run one at a time (an advisory lock for the transaction), so a word is never
+ * saved twice under two keys at once.
  */
-export async function setCase(profile: string, word: string, on: boolean, bought: number): Promise<"ok" | "none_left"> {
+export async function setCase(profile: string, word: string, on: boolean): Promise<"ok"> {
   const p = profile.toLowerCase();
   const keys = await keysOf(p);
-  return getDb().transaction(async (tx) => {
+  return getDb().transaction(async (tx): Promise<"ok"> => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`lexigotchi:word_case:${p}`}))`);
     if (!on) {
       await tx.delete(wordPicks).where(and(inArray(wordPicks.profile, keys), eq(wordPicks.kind, "case"), eq(wordPicks.word, word)));
@@ -73,10 +74,8 @@ export async function setCase(profile: string, word: string, on: boolean, bought
       .select({ word: wordPicks.word })
       .from(wordPicks)
       .where(and(inArray(wordPicks.profile, keys), eq(wordPicks.kind, "case")));
-    const cased = new Set(rows.map((r) => r.word));
     // already in a case (under any key of the profile): its row and its date stay as they are
-    if (cased.has(word)) return "ok";
-    if (!mayCase(word, cased, bought)) return "none_left";
+    if (rows.some((r) => r.word === word)) return "ok";
     await tx
       .insert(wordPicks)
       .values({ profile: p, word, kind: "case", value: CASE_STYLE, updatedAt: new Date() })
