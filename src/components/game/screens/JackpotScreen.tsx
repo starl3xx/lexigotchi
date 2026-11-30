@@ -45,12 +45,21 @@ import { dayDate, dayName, usePastWords, utcDay } from "../usePastWords";
 /** Earlier days listed under the latest before "Show all". */
 const EARLIER_SHOWN = 6;
 
-/** A card face up on the Jackpot page: it stands on the page as a card does, and it arrives without changing size. */
-function FaceUp({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
+/**
+ * A card face up on the Jackpot page: it stands on the page as a card does, and it arrives without
+ * changing size. A tap on it opens its word, as a tap on an earlier day's word does (starl3xx,
+ * 2026-11-29: "seems weird to not be able to click it"). The card is INSIDE the button, never under
+ * a button laid over it (the Bag's `.sc-open`): the winner's letters watch the pointer, and a
+ * button over them would take the pointer away from them.
+ */
+function FaceUp({ word, wide = false, children }: { word: string; wide?: boolean; children: ReactNode }) {
+  const openWord = useOpenWord();
   return (
-    <div className={`card-stand animate-drop mx-auto my-3 w-full ${wide ? "max-w-[20rem]" : "max-w-[15rem]"}`}>
-      <div className="card-corner overflow-hidden border-[3px] border-ink">{children}</div>
-    </div>
+    <button type="button" onClick={() => openWord(word)} aria-label={`Open ${word}`} className={`card-open mx-auto my-3 block w-full ${wide ? "max-w-[20rem]" : "max-w-[15rem]"}`}>
+      <div className="card-stand animate-drop">
+        <div className="card-corner overflow-hidden border-[3px] border-ink">{children}</div>
+      </div>
+    </button>
   );
 }
 
@@ -59,7 +68,7 @@ function WonCard({ word }: { word: OwnedWord }) {
   const { scene } = useWordScene(word.word);
   const gild = Math.max(0, Math.min(5, Math.round(word.prestigeLevel))) as Gild;
   return (
-    <FaceUp wide>
+    <FaceUp word={word.word} wide>
       <SceneFrame scene={scene} word={word.word} upper={word.upper} state="celebrate" gild={gild} tier={word.tier} watch />
     </FaceUp>
   );
@@ -69,7 +78,7 @@ function WonCard({ word }: { word: OwnedWord }) {
 function PlainCard({ word }: { word: string }) {
   const tierOf = useTierOf();
   return (
-    <FaceUp>
+    <FaceUp word={word}>
       <SceneFrame scene={DEFAULT_SCENE} word={word} upper={Array(word.length).fill(false)} tier={tierOf(word)} small animated={false} />
     </FaceUp>
   );
@@ -129,7 +138,6 @@ export function NextReveal({ lastDay }: { lastDay: number | null | undefined }) 
 function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonToday: ReactNode }) {
   const g = useGame();
   const { state } = g;
-  const tierOf = useTierOf();
   const ownedAnswer = state.words.find((w) => w.word === state.jackpotWord);
   const won = state.jackpotRevealed && !!ownedAnswer && jackpotEligible(ownedAnswer);
   // the practice game's own day, revealed by hand; the game onchain never sets it (there the next word is always face down)
@@ -189,9 +197,7 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
         <div className="py-2">
           <p className="text-sm text-ink/70">Today’s secret word was</p>
           {/* nobody's card: the word in the plain scene, in lowercase, with its rarity's frame */}
-          <FaceUp>
-            <SceneFrame scene={DEFAULT_SCENE} word={state.jackpotWord} upper={Array(5).fill(false)} tier={tierOf(state.jackpotWord)} small animated={false} />
-          </FaceUp>
+          <PlainCard word={state.jackpotWord} />
           <p className="text-sm">
             {ownedAnswer
               ? "You owned it, but it wasn’t staked and awake. Wake your words!"

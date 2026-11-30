@@ -6047,6 +6047,15 @@ setter. All small, riding existing suite patterns.
       FETUS to NOMAD, every one rolled over). **Not seen:** the chain game's page itself (no
       wallet in that session; its parts are tested with real-shaped days), WebKit, a real phone,
       and a real win.
+    - **Every face-up card on the page opens its word** (starl3xx, the same day, after the
+      merge: "I'd like to be able to click today's word in the Jackpot tab (the card) to bring up
+      the same options… that the listed previous drawn words do... seems weird to not be able to
+      click it. kind of an oversight"): the latest word's card, the winner's own card, and the
+      practice game's revealed card open the word as an earlier day's name does (`useOpenWord`:
+      the player's own word view for a word they hold, the lookup otherwise). The card is INSIDE
+      the button (`FaceUp`, `.card-open`), never under one laid over it as the Bag's `.sc-open`
+      is: the winner's letters watch the pointer, and a button over them would take it. Like the
+      Bag's card it answers with the pointer and the focus ring alone, and does not lift.
 
 ## Pricing & launch economics (decided June 2026)
 

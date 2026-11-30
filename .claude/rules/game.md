@@ -166,7 +166,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   whatever list its button stood under, so a card listing some of them wakes each by itself. **The past
   days are the chain's** (`usePastWords` ← /api/world `draws` ← lib/world `scanDraws`): a day is
   the JACKPOT event's UTC day, never AnswerChain's counter, and a word is paired with its result
-  only through `drawsOf`. A missing `draws` is unknown, an empty one is "no reveal yet". The
+  only through `drawsOf`. A missing `draws` is unknown, an empty one is "no reveal yet". **Every face-up card on the page opens its word** (`FaceUp`): the card is INSIDE the button, never under one laid over it (the Bag's `.sc-open`), or the winner's letters lose the pointer they watch. The
   bounty's "You could spell" opens Spell with its bounty filter on (`nav("claim", "bounty")`).
 
   **The top bar** (decisions.md #77; `TopBar`, `PurseButton`, `ViewerChip` in GameApp): the page

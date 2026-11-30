@@ -6,7 +6,7 @@
  * loading, or one whose read failed, says so.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import type { WorldDraw } from "@/lib/world";
 
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
@@ -15,6 +15,7 @@ const ME = "0x00000000000000000000000000000000000000aa";
 const THEM = "0x00000000000000000000000000000000000000bb";
 let world: { data?: { live: boolean; draws?: WorldDraw[]; profiles?: object }; isError?: boolean };
 let words: { word: string; upper: boolean[]; staked: boolean; daysUnfed: number; prestigeLevel: number; tier: string; mine: boolean }[] = [];
+const openSheet = vi.fn();
 
 vi.mock("@/components/game/useWorld", () => ({
   useWorld: () => world,
@@ -30,7 +31,7 @@ vi.mock("@/components/scenes/SceneFrame", () => ({ SceneFrame: (p: { word: strin
 vi.mock("@/components/scenes/useWordScene", () => ({ useWordScene: () => ({ scene: "stock" }) }));
 vi.mock("@/components/game/state", async (orig) => {
   const real = await orig<typeof import("@/components/game/state")>();
-  return { ...real, useGame: () => ({ state: { chainBacked: true, words }, openSheet() {}, nav() {} }) };
+  return { ...real, useGame: () => ({ state: { chainBacked: true, words }, openSheet, nav() {} }) };
 });
 
 const { RecentWords, NextReveal } = await import("@/components/game/screens/JackpotScreen");
@@ -39,6 +40,7 @@ const today = Math.floor(Date.now() / 86_400_000);
 afterEach(() => {
   cleanup();
   words = [];
+  openSheet.mockClear();
   vi.useRealTimers();
 });
 
@@ -73,6 +75,25 @@ describe("the recent jackpot words, onchain", () => {
     render(<RecentWords />);
     expect(screen.getByTestId("card").dataset.state).toBe("celebrate");
     expect(screen.getByText(/You held it, staked and awake, and won 403\.70M/)).toBeTruthy();
+  });
+
+  it("opens the latest word from its card, as an earlier day's word opens from its name", () => {
+    world = { data: { live: true, draws: [{ day: today, word: "NOMAD", rolled: 1_000_000 }, { day: today - 1, word: "TULSI", rolled: 1_000_000 }] } };
+    render(<RecentWords />);
+    fireEvent.click(screen.getByRole("button", { name: "Open NOMAD" }));
+    expect(openSheet).toHaveBeenLastCalledWith({ kind: "lookup", word: "NOMAD" });
+    // the card is inside the button, never under one laid over it: so the letters still get the pointer
+    expect(screen.getByRole("button", { name: "Open NOMAD" }).contains(screen.getByTestId("card"))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "TULSI" }));
+    expect(openSheet).toHaveBeenLastCalledWith({ kind: "lookup", word: "TULSI" });
+  });
+
+  it("opens the winner's own card as their word", () => {
+    words = [{ word: "NOMAD", upper: [true, true, false, false, false], staked: true, daysUnfed: 0, prestigeLevel: 0, tier: "Common", mine: true }];
+    world = { data: { live: true, draws: [{ day: today, word: "NOMAD", winner: ME, amount: 403_697_257 }] } };
+    render(<RecentWords />);
+    fireEvent.click(screen.getByRole("button", { name: "Open NOMAD" }));
+    expect(openSheet).toHaveBeenLastCalledWith({ kind: "word", word: "NOMAD" });
   });
 
   it("tells a player who holds the word now that it wasn't in the running when it was revealed", () => {
