@@ -14,8 +14,9 @@ import {ICosmetics} from "./interfaces/ICosmetics.sol";
  *         Each Shop `itemId` (1, 2, 3, ...) maps 1:1 to a token id here:
  *         - Card faces: holding balance >= 1 in any wallet linked to a profile unlocks that face
  *           for all words in the player's bag (equipping stays offchain and gas-free).
- *         - Stackable accessories (e.g. plastic cases): holding balance N lets the player keep N
- *           words in cases at once.
+ *         - Plastic cases: holding one lets the player put any of their words in a case, each
+ *           word for a one-time $WORD fee paid through ItemFees (decisions.md #90); the game reads
+ *           both. Equipping stays offchain.
  *         - Gift-only faces (e.g. Holidays 2026): minted directly by the owner via `mintGift` on
  *           an id never listed in the Shop.
  *
