@@ -109,7 +109,7 @@ describe("the jackpot and the bounty on their own pages (starl3xx, 2026-11-29)",
   it("say each pot's figure in its own words, only once the pots are read, and name the unit", () => {
     const jackpot = read("src/components/game/screens/JackpotScreen.tsx");
     expect(jackpot).toContain("{state.potsKnown && <UsdLine word={state.jackpotPot}");
-    expect(jackpot).toContain("{wordUnit(state)} · draws in <Countdown />");
+    expect(jackpot).toContain('<div className="text-xs text-ink/70">{wordUnit(state)}</div>');
     const bounty = read("src/components/game/screens/BountySection.tsx");
     expect(bounty).toContain("{state.potsKnown && <UsdLine word={POOL}");
     expect(bounty).toContain("{wordUnit(state)} pool · fresh theme each week");

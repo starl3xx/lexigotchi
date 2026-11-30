@@ -8,6 +8,9 @@
  *   only. The chips' counts are taken before it, so typing never empties a chip and never drops the
  *   chosen rarity or set back to All (that fallback is for a chip whose last word was claimed).
  * - **A set** narrows the list to one released set's words (sets.ts `filterSets`).
+ * - **This week's bounty** narrows it to the words that fit the bounty's theme (lib/themes, the
+ *   keeper's own test; starl3xx, 2026-11-29: "there should probably be a filter in the 'Spell' tab
+ *   for matching the weekly bounty, too"). The Jackpot page's bounty half links here with it on.
  * - **A search that finds nothing says why** (`typedWhy`): a whole five-letter word that isn't a
  *   word, or that the chips are hiding, says so; any other word is shown as the Dictionary shows it,
  *   so it says where the player stands in the Dictionary's own words.
@@ -25,6 +28,8 @@ export interface SpellQuery {
   tier: Tier | "All";
   /** One set's words, or null for every word. */
   set: ReadonlySet<string> | null;
+  /** This week's bounty theme's test, or null (or absent) for every word. */
+  bounty?: ((word: string) => boolean) | null;
   order: SpellOrder;
 }
 
@@ -38,7 +43,9 @@ export const needleOf = (query: string): string => query.trim().toUpperCase();
  */
 export function spellList(spellable: readonly string[], q: SpellQuery, tierOf: (word: string) => Tier): string[] {
   const needle = needleOf(q.query);
-  const list = spellable.filter((w) => (!needle || w.includes(needle)) && (q.tier === "All" || tierOf(w) === q.tier) && (!q.set || q.set.has(w)));
+  const list = spellable.filter(
+    (w) => (!needle || w.includes(needle)) && (q.tier === "All" || tierOf(w) === q.tier) && (!q.set || q.set.has(w)) && (!q.bounty || q.bounty(w)),
+  );
   // The dictionary is alphabetical already; rarest first ranks by the same score that sets tiers,
   // under the game's tier (lib/rarity.ts): a collab word sorts with the Legendary words.
   return q.order === "rarest" ? list.sort(rarestByScore(tierOf)) : list;
@@ -58,7 +65,7 @@ export function hiddenBySearch(everything: readonly string[], listed: readonly s
 /**
  * Why a whole word the player typed isn't in the list, when the list is empty:
  * - `notWord`: five letters, and not a dictionary word.
- * - `hidden`: the letters spell it, but the case switch, the rarity, or the set hides it.
+ * - `hidden`: the letters spell it, but the case switch, the rarity, the set, or the bounty hides it.
  * - `notYet`: held back in a set nobody has seen. Said plainly, naming no set (as the rack says it).
  * - `entry`: anything else (theirs, someone's, for sale, a revealed set's, or letters missing):
  *   shown as the Dictionary's own entry, which says it.

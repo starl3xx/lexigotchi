@@ -1625,6 +1625,23 @@ dialog.inbox-popover:popover-open {
 .fd { width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; }
 .fd-face { position: absolute; inset: 0; overflow: hidden; border: 3px solid #1b1714; background: #1b1714; }
 .fd-seal { left: 50%; top: 50%; height: 74%; aspect-ratio: 1; transform: translate(-50%, -50%); background-size: 100% 100%; opacity: 0.5; pointer-events: none; }
+/* The next secret word, waiting (cards/WaitingFaceDown; starl3xx, 2026-11-29): a PEEK, one moment
+   on a fixed beat (never a loop, never the rarity's beat). The face's right edge lifts off the
+   page about its bottom left corner, fumbles once, and drops back with a little settle. Only the
+   face turns: the solid shadow is .fd's and stays on the page, so the lifted edge shows it. A turn,
+   never a change of size. */
+.fd-wait .fd-face { transform-origin: 2% 100%; }
+@keyframes fd-peek {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  30% { transform: rotate(-2deg); animation-timing-function: ease-in-out; }
+  46% { transform: rotate(-1.35deg); animation-timing-function: ease-in-out; }
+  60% { transform: rotate(-1.8deg); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  84% { transform: rotate(0.3deg); animation-timing-function: ease-out; }
+  100% { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fd-wait.is-peeking .fd-face { animation: fd-peek 1.25s both; }
+}
 
 /* The game's seal, pressed into the plate in one ink, behind the facts (lib/cardArt/seal): one
    picture in the plate's own line colour, THE SAME ON EVERY RARITY: nothing is drawn round it for

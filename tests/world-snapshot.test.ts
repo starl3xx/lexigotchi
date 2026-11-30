@@ -15,7 +15,7 @@ vi.mock("@/lib/world", () => ({
     return new Promise((resolve) => chain.release.push(() => resolve(snap)));
   },
   readYieldPot: async () => 100,
-  scanDrawn: async () => ({}),
+  scanDraws: async () => ({ drawn: {}, draws: [] }),
   buildLeaderboards: () => ({}),
 }));
 vi.mock("@/lib/db/walletLinks", () => ({ loadLinkMap: async () => ({ accountOf: (a: string) => a }) }));

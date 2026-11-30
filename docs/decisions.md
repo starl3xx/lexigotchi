@@ -5982,6 +5982,70 @@ setter. All small, riding existing suite patterns.
       word (read in code only). The console with a real sign-in and a real set. Any real set
       in production. The player docs as Mintlify renders them.
 
+88. **The Jackpot page, refined: the pot and the next word first, every word of yours with a fix
+    beside it, and the recent jackpot words read from the chain.** (starl3xx, 2026-11-29: "can
+    you take a stab at refining the Jackpot page? think through how players will interact with
+    this page, the things they'll want to see at a glance, the quick actions they'll want to
+    take", with five notes, quoted where each is built; and, during the build, "there should
+    probably be a filter in the 'Spell' tab for matching the weekly bounty, too".) The page is
+    in the order a player asks: how big and when, am I in, what happened.
+    - **"Reveal today’s word" was the practice game's stand-in for the keeper** ("currently does
+      **nothing**. What's it supposed to be for?"). Onchain the keeper's daily run calls
+      `Jackpot.resolve` just after midnight UTC, which reveals the word and pays or rolls the
+      pot over in one transaction, so a player has nothing to press and the chain store's
+      `revealJackpot` was always a no-op. The real game shows no button; the practice game says
+      "Reveal it now" with "Practice only. In the real game the word is revealed by itself".
+      Onchain the face-down card is the NEXT secret word (for nearly all of a UTC day, today's
+      is already out), and in the minutes after midnight before the run lands the page says
+      "Any minute now" instead of a day-long countdown (lib/jackpotDraws `drawState`, the rule
+      the bot's /status and /jackpot already used, moved out of `telegramCommands` so a screen
+      can import it).
+    - **The countdown is large** (`.fig`, 3xl) and **the face-down card peeks** ("could have a
+      cute, subtle animation like it's waiting to be revealed"; `cards/WaitingFaceDown`): every
+      9 s, on a mouse's arrival, and on a tap, its right edge lifts 2° off the page about its
+      bottom left corner, fumbles once, and drops back (1.25 s). A moment on a fixed beat,
+      never a loop and never the rarity's beat; only the face turns, so the solid shadow shows
+      under the lifted edge; none with reduced motion, on a low-power device, or off screen.
+      FaceDownCard is still given nothing about the word. My reading: the angle and the beat.
+    - **"Your 26 words in the running"** ("could be combined… and then the words below could
+      also show words that *aren't* in the running, dimmed, and let users act on them"):
+      `RunningWords` and its rules `inTheRunning.ts` (pure, tested). Words in are chips; the
+      rest are the same chip dimmed (a dashed outline, secondary ink) with a mark for asleep or
+      for sale. Under them, one tap each: "Wake all N" (`useWake`, sleepy and asleep alike) and
+      "Stake X" for the connected wallet's own unstaked words (up to three, then "N more" to the
+      Collection: there is no batch stake). A word for sale or in another wallet gets a line
+      and no button. "Your letters spell another word" offers Spell. Unknown words say so.
+    - **The recent jackpot words come from the chain** ("isn't reading from the contract, but
+      it SHOULD… if there was no winner, what the words was (and its rarity), how much rolled
+      over"): /api/world serves `draws` (lib/world `scanDraws`: JackpotWon, JackpotRolledOver,
+      and WordRevealed read once each from the generated ABIs, the newest 30), each day's word
+      paired with its result by lib/jackpotDraws `drawsOf` (the reveal in the result's own
+      transaction, hashing to its tokenId: the bot's `lastDrawOf` is now its first), its day the
+      JACKPOT event's UTC day (never AnswerChain's counter; checked on Sepolia, where
+      `lastResolvedDay` was 20,787 after 5 reveals). The latest is face up with its rarity and
+      what happened ("Nobody held it, staked and awake, so 403.70M rolled over", a winner's
+      name, or the player's own card cheering); earlier days are rows of date, word, rarity,
+      and who won or what rolled over. Rarity is the game's, on the client (`useTierOf`). A
+      failed read is "couldn't be read", never "no words yet". The practice game makes up three
+      days, as its Market makes up a stall. Onchain a player who held today's word sees
+      "JACKPOT!" at the top of the pot.
+    - **The bounty's matching words are the same chips** ("couldn't they just be presented like
+      the 'Your words in the running'?… it could also recommend words you COULD spell"): the
+      bounty counts the same words (staked, not asleep), so `RunningWords` serves both, and
+      "You could spell" lists theme words the connected wallet's letters spell that nobody
+      holds, none for sale or held back (rarest first; nothing until the owners and the sets
+      are known). A tap puts one on Spell's rack with **Spell's new bounty filter** on
+      (`nav("claim", "bounty")`; `spellList`'s `bounty`, a chip counted like the others and let
+      go by Show all). The WordCard list is gone from the bounty.
+    - **Seen:** the practice game at 390, 768, and 1,280 px in a Paradev browser pane (Chromium),
+      no console error, no sideways scroll; the peek at its peak at real size with motion on;
+      the bounty link landing on Spell with its filter on. `screen-bounty.jpg` is taken again
+      with the docs script's settings (stitched from three strips: Playwright's browsers would
+      not start in that session). The chain read was run against Base Sepolia (five days,
+      FETUS to NOMAD, every one rolled over). **Not seen:** the chain game's page itself (no
+      wallet in that session; its parts are tested with real-shaped days), WebKit, a real phone,
+      and a real win.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

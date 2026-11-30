@@ -19,8 +19,10 @@ import { scanAllWords } from "@/lib/keeper/scan";
 import { yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
-import { answerChainAbi, feeRouterAbi } from "@/lib/onchain/abis";
+import { answerChainAbi, feeRouterAbi, jackpotAbi } from "@/lib/onchain/abis";
+import { toWholeWord } from "@/lib/onchain/reads";
 import { DEFAULT_PARAMS } from "@/lib/params";
+import { drawsOf } from "@/lib/jackpotDraws";
 
 const TRANSFER_SINGLE = parseAbiItem(
   "event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
@@ -28,10 +30,9 @@ const TRANSFER_SINGLE = parseAbiItem(
 const TRANSFER_BATCH = parseAbiItem(
   "event TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] values)",
 );
-const JACKPOT_WON = parseAbiItem(
-  "event JackpotWon(uint32 indexed day, uint256 indexed tokenId, address indexed winner, uint256 amount)",
-);
-// From the generated ABI, never a hand copy: a filter on a stale signature silently matches nothing.
+// From the generated ABIs, never a hand copy: a filter on a stale signature silently matches nothing.
+const JACKPOT_WON = getAbiItem({ abi: jackpotAbi, name: "JackpotWon" });
+const JACKPOT_ROLLED_OVER = getAbiItem({ abi: jackpotAbi, name: "JackpotRolledOver" });
 const WORD_REVEALED = getAbiItem({ abi: answerChainAbi, name: "WordRevealed" });
 const ZERO = "0x0000000000000000000000000000000000000000";
 const WEI = 10n ** 18n;
@@ -153,22 +154,59 @@ export async function readYieldPot(): Promise<number> {
   return (Number(pool / 10n ** 12n) / 1e6) * DEFAULT_PARAMS.staking.dailyDistributionRate;
 }
 
+/** One past day of the jackpot, as /api/world serves it (lib/jackpotDraws `PastDraw` in whole $WORD). */
+export interface WorldDraw {
+  /** The UTC day it was revealed on (the jackpot event's `day`, never AnswerChain's counter). */
+  day: number;
+  /** The word, UPPERCASE, or null when its reveal couldn't be matched to the result. */
+  word: string | null;
+  /** Who held it, staked and awake (lowercase address); absent when the pot rolled over. */
+  winner?: string;
+  /** What the winner was paid, whole $WORD. */
+  amount?: number;
+  /** The pot it rolled over into the next day, whole $WORD; absent when someone won. */
+  rolled?: number;
+}
+
+/** How many past days /api/world carries: the Jackpot page lists the latest of them. */
+export const DRAWS_KEPT = 30;
+
 /**
- * Every secret word revealed so far (AnswerChain's WordRevealed), keyed by word, with its draw number.
- * The event's `day` is AnswerChain's `revealedDay`, a COUNTER (1 = the first reveal), not a calendar
- * day, so it's never shown as a date. The locked schedule never repeats a word (answerChain.ts
- * seededSchedule), so a revealed word won't be drawn again in it: a buyer should know that.
+ * The jackpot's past days and every secret word revealed so far, from one read of each event.
+ *
+ * - `drawn`: each revealed word → its draw number (AnswerChain's WordRevealed). The event's `day` is
+ *   AnswerChain's `revealedDay`, a COUNTER (1 = the first reveal), not a calendar day, so it's never
+ *   shown as a date. The locked schedule never repeats a word (answerChain.ts seededSchedule), so a
+ *   revealed word won't be drawn again in it: a buyer should know that (the Market).
+ * - `draws`: the latest `DRAWS_KEPT` days, newest first, each the jackpot's own result (JackpotWon
+ *   or JackpotRolledOver) with its word paired by lib/jackpotDraws `drawsOf`, and its day the
+ *   jackpot event's UTC day.
  */
-export async function scanDrawn(): Promise<Record<string, number>> {
-  const logs = await getPublicClient().getLogs({
-    address: addressOf("answerChain"),
-    event: WORD_REVEALED,
-    fromBlock: deployBlock(),
-    toBlock: "latest",
-  });
-  const out: Record<string, number> = {};
-  for (const l of logs) if (l.args.word) out[String(l.args.word).toUpperCase()] = Number(l.args.day);
-  return out;
+export async function scanDraws(): Promise<{ drawn: Record<string, number>; draws: WorldDraw[] }> {
+  const client = getPublicClient();
+  const range = { fromBlock: deployBlock(), toBlock: "latest" as const };
+  const jackpot = addressOf("jackpot");
+  const [revealed, won, rolled] = await Promise.all([
+    client.getLogs({ address: addressOf("answerChain"), event: WORD_REVEALED, ...range }),
+    client.getLogs({ address: jackpot, event: JACKPOT_WON, ...range }),
+    client.getLogs({ address: jackpot, event: JACKPOT_ROLLED_OVER, ...range }),
+  ]);
+  const drawn: Record<string, number> = {};
+  for (const l of revealed) if (l.args.word) drawn[String(l.args.word).toUpperCase()] = Number(l.args.day);
+  const at = (l: { blockNumber: bigint; logIndex: number; transactionHash: string }) => ({ blockNumber: l.blockNumber, logIndex: l.logIndex, transactionHash: l.transactionHash });
+  const past = drawsOf(
+    [
+      ...won.map((l) => ({ ...at(l), day: Number(l.args.day ?? 0), tokenId: l.args.tokenId ?? 0n, winner: String(l.args.winner).toLowerCase(), amount: l.args.amount ?? 0n })),
+      ...rolled.map((l) => ({ ...at(l), day: Number(l.args.day ?? 0), tokenId: l.args.tokenId ?? 0n, potBalance: l.args.potBalance ?? 0n })),
+    ],
+    revealed.map((l) => ({ transactionHash: l.transactionHash, word: String(l.args.word ?? "") })),
+  );
+  const draws = past.slice(0, DRAWS_KEPT).map((d): WorldDraw => ({
+    day: d.day ?? 0,
+    word: d.word,
+    ...(d.winner ? { winner: d.winner, amount: toWholeWord(d.amount ?? 0n) } : { rolled: toWholeWord(d.rolled ?? 0n) }),
+  }));
+  return { drawn, draws };
 }
 
 export type BoardKey = "words" | "letters" | "raised" | "wins";
