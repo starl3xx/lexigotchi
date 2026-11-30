@@ -19,9 +19,10 @@ import {ICosmetics} from "./interfaces/ICosmetics.sol";
  *         - Gift-only faces (e.g. Holidays 2026): minted directly by the owner via `mintGift` on
  *           an id never listed in the Shop.
  *
- *         Kept separate from Shop.sol so upgrading the Shop (new payment rails, bundles, etc.)
- *         never changes or fractures the player-owned cosmetic collection address. Only `minter`
- *         (the active Shop) may call `mint`; the owner can rotate `minter` via `setMinter`.
+ *         Kept separate from Shop.sol so upgrading the Shop (new payment rails, bundles, etc.) or
+ *         adding companion minters (e.g. seasonal reward minters) never changes or fractures the
+ *         player-owned cosmetic collection address. Only addresses authorized in `isMinter` may call
+ *         `mint`; the owner can grant or revoke minters via `setMinter`.
  */
 contract Cosmetics is ICosmetics, ERC1155, ERC1155Supply, ERC2981, Ownable2Step {
     /// @notice The collection's name and symbol, as explorers and wallets show them (ERC-1155 has
@@ -32,15 +33,16 @@ contract Cosmetics is ICosmetics, ERC1155, ERC1155Supply, ERC2981, Ownable2Step 
     /// @notice Safety ceiling on EIP-2981 secondary royalties (10%).
     uint96 public constant MAX_ROYALTY_BPS = 1_000;
 
-    /// @notice Authorized minter (the active Shop contract).
-    address public minter;
-    /// @notice One-time bootstrap hook so a deploy script with `owner != msg.sender` can wire the
-    ///         first `minter` atomically; permanently inert once `minter` is non-zero.
+    /// @notice Authorized minters (the active Shop and any future companion minters).
+    mapping(address => bool) public isMinter;
+    /// @notice One-time bootstrap hook so a deploy script with `owner != msg.sender` can authorize
+    ///         the initial Shop atomically; permanently inert once `_bootstrapped` is true.
     address private immutable _initializer;
+    bool private _bootstrapped;
     /// @notice ERC-7572 collection metadata URI (`contractURI()`).
     string internal contractMetadataURI;
 
-    event MinterSet(address indexed minter);
+    event MinterSet(address indexed minter, bool allowed);
     event RoyaltySet(address receiver, uint96 bps);
     /// @notice ERC-7572's update signal: read `contractURI()` again.
     event ContractURIUpdated();
@@ -69,9 +71,9 @@ contract Cosmetics is ICosmetics, ERC1155, ERC1155Supply, ERC2981, Ownable2Step 
 
     // --- minting ----------------------------------------------------------------------------------
 
-    /// @notice Mint `amount` of cosmetic `id` to `to`. Callable only by the authorized Shop.
+    /// @notice Mint `amount` of cosmetic `id` to `to`. Callable only by an authorized minter.
     function mint(address to, uint256 id, uint256 amount) external {
-        if (msg.sender != minter) revert NotMinter();
+        if (!isMinter[msg.sender]) revert NotMinter();
         if (to == address(0)) revert ZeroAddress();
         if (amount == 0) revert ZeroAmount();
         _mint(to, id, amount, "");
@@ -87,17 +89,20 @@ contract Cosmetics is ICosmetics, ERC1155, ERC1155Supply, ERC2981, Ownable2Step 
         }
     }
 
-    // --- owner: minter, metadata, royalties -------------------------------------------------------
+    // --- owner: minters, metadata, royalties ------------------------------------------------------
 
-    /// @notice Set the authorized Shop minter. Callable by `owner()`, or once at deploy by the
-    ///         contract deployer while `minter` is still unset (`address(0)`).
-    function setMinter(address next) external {
-        if (msg.sender != owner() && !(msg.sender == _initializer && minter == address(0))) {
-            revert OwnableUnauthorizedAccount(msg.sender);
+    /// @notice Grant or revoke minting rights for `account`. Callable by `owner()`, or once at
+    ///         deploy by the contract deployer (with `allowed == true`) to wire the initial Shop.
+    function setMinter(address account, bool allowed) external {
+        if (msg.sender != owner()) {
+            if (!(msg.sender == _initializer && !_bootstrapped && allowed)) {
+                revert OwnableUnauthorizedAccount(msg.sender);
+            }
+            _bootstrapped = true;
         }
-        if (next == address(0)) revert ZeroAddress();
-        minter = next;
-        emit MinterSet(next);
+        if (account == address(0)) revert ZeroAddress();
+        isMinter[account] = allowed;
+        emit MinterSet(account, allowed);
     }
 
     /// @notice Update the ERC-1155 metadata URI template (`{id}` = 64 lowercase hex digits).

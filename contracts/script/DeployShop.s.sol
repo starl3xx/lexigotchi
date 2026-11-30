@@ -86,8 +86,8 @@ contract DeployShop is Script {
 
     /// @notice The deploy itself, without broadcasting (the tests call it). Leaves the registry empty.
     function deploy(Config memory c) public returns (Shop shop, Cosmetics cosmetics, UniV4UsdcWordAdapter adapter) {
-        (, uint16 toJackpot,,) = c.feeRouter.splits(FeeSource.ROYALTY);
-        require(toJackpot == 0, "the ROYALTY split gives the jackpot a share: no shop money goes there");
+        (, uint16 toJackpot,,) = c.feeRouter.splits(FeeSource.SHOP);
+        require(toJackpot == 0, "the SHOP split gives the jackpot a share: no shop money goes there");
         adapter = new UniV4UsdcWordAdapter(
             IUniversalRouter(c.universalRouter),
             IERC20(c.usdc),
@@ -101,7 +101,7 @@ contract DeployShop is Script {
         require(keccak256(abi.encode(adapter.poolKey())) == c.wordPoolId, "pool key does not hash to WORD_POOL_ID");
         cosmetics = new Cosmetics(c.cosmeticsUri, c.cosmeticsContractUri, c.royaltyReceiver, c.royaltyBps, c.owner);
         shop = _deployShop(c, cosmetics, adapter);
-        cosmetics.setMinter(address(shop));
+        cosmetics.setMinter(address(shop), true);
         require(shop.itemCount() == 0, "the mainnet Shop deploys with no items");
     }
 

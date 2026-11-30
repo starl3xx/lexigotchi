@@ -82,10 +82,17 @@ contract LexigotchiTest is Test {
         feeRouter = new FeeRouter(word, treasury, address(this));
 
         uint32[26] memory cap;
+        uint32[26] memory fCap;
         for (uint8 i = 0; i < 26; i++) {
             cap[i] = 1000;
         }
-        letters = new LettersHarness(word, feeRouter, cap, PACK, DAILY, signer, "ipfs://letters/", address(this));
+        // Separate Forge caps on the 5 Grails (Q=16, J=9, X=23, Z=25, V=21).
+        fCap[16] = 2; // Q
+        fCap[9] = 3; // J
+        fCap[23] = 4; // X
+        fCap[25] = 5; // Z
+        fCap[21] = 6; // V
+        letters = new LettersHarness(word, feeRouter, cap, fCap, PACK, DAILY, signer, "ipfs://letters/", address(this));
 
         _buildTree();
         words = new Words(word, feeRouter, ILetters(address(letters)), dictRoot, CLAIM, _ladder(), signer, address(this));
@@ -1986,7 +1993,9 @@ contract LexigotchiTest is Test {
         feeRouter.setSplit(FeeSource.CLAIM, paid);
         feeRouter.setSplit(FeeSource.SNACK, FeeRouter.Split(0, 0, 10000, 0));
         feeRouter.setSplit(FeeSource.PRESTIGE, paid);
-        feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10000, 0, 0, 0)); // word-sale fee → pool
+        feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10000, 0, 0, 0)); // Market sale fee → pool
+        feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(10000, 0, 0, 0)); // Shop buyback → pool
+        feeRouter.setSplit(FeeSource.FORGE, paid); // Forge fee → standard paid split
     }
 
     function _approveAll(address who) internal {
@@ -2518,10 +2527,11 @@ contract LexigotchiTest is Test {
     /// commits could never be revealed (no expiry, no refund). Now the commit itself refuses.
     function test_Letters_soldOutRefusesBeforeTakingTheFee() public {
         uint32[26] memory tiny;
+        uint32[26] memory noForge;
         for (uint8 i = 0; i < 26; i++) {
             tiny[i] = 1; // 26 letters in the whole game
         }
-        LettersHarness l = new LettersHarness(word, feeRouter, tiny, PACK, DAILY, signer, "", address(this));
+        LettersHarness l = new LettersHarness(word, feeRouter, tiny, noForge, PACK, DAILY, signer, "", address(this));
         feeRouter.setCollector(address(l), true);
         assertEq(l.unreservedSupply(), 26);
 
@@ -2863,5 +2873,109 @@ contract LexigotchiTest is Test {
         assertEq(words.ownerOf(t), alice, "the Word stays with its owner");
         _stake(alice, t);
         assertEq(staking.stakerOf(t), alice, "stake() still works");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Letters — bounded rare-letter Forge hook
+    // ---------------------------------------------------------------------------------------------
+
+    function test_Letters_forgeDisabledByDefaultAndOwnerGated() public {
+        assertEq(letters.forger(), address(0));
+        uint8[5] memory burn5 = [uint8(0), 1, 2, 3, 4];
+
+        vm.prank(alice);
+        vm.expectRevert(Letters.NotForger.selector);
+        letters.forge(alice, burn5, 16);
+
+        // Non-owner cannot wire forger.
+        vm.prank(alice);
+        vm.expectRevert();
+        letters.setForger(alice);
+    }
+
+    function test_Letters_forgeBurnsFiveAndMintsFromSeparateForgeCap() public {
+        address forgerAddr = makeAddr("forger");
+        letters.setForger(forgerAddr);
+        assertEq(letters.forger(), forgerAddr);
+
+        // Fund alice with 5 distinct lowercase letters + 5 duplicate 'E's (id 4).
+        letters.mintLower(alice, 0, 1);
+        letters.mintLower(alice, 1, 1);
+        letters.mintLower(alice, 2, 1);
+        letters.mintLower(alice, 3, 1);
+        letters.mintLower(alice, 4, 6);
+
+        uint256 unreservedBefore = letters.unreservedSupply();
+        uint32 mintedEverQBefore = letters.mintedEver(16);
+
+        // 1) Forge 5 distinct lowercase letters into Q (id 16, forgeCap = 2).
+        uint8[5] memory distinct5 = [uint8(0), 1, 2, 3, 4];
+        vm.prank(forgerAddr);
+        vm.expectEmit(true, false, false, true, address(letters));
+        emit Letters.Forged(alice, distinct5, 16);
+        letters.forge(alice, distinct5, 16);
+
+        assertEq(letters.balanceOf(alice, 0), 0);
+        assertEq(letters.balanceOf(alice, 4), 5);
+        assertEq(letters.balanceOf(alice, 16), 1);
+        assertEq(letters.forgeMinted(16), 1);
+        assertEq(letters.mintedEver(16), mintedEverQBefore, "primary mintedEver untouched");
+        assertEq(letters.unreservedSupply(), unreservedBefore, "primary unreservedSupply untouched");
+
+        // 2) Forge 5 identical lowercase E's into the second (last) Q in forgeCap.
+        uint8[5] memory dup5 = [uint8(4), 4, 4, 4, 4];
+        vm.prank(forgerAddr);
+        letters.forge(alice, dup5, 16);
+        assertEq(letters.balanceOf(alice, 4), 0);
+        assertEq(letters.balanceOf(alice, 16), 2);
+        assertEq(letters.forgeMinted(16), 2);
+
+        // 3) Third Q reverts ForgeCapExceeded even if alice has letters.
+        letters.mintLower(alice, 4, 5);
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.ForgeCapExceeded.selector);
+        letters.forge(alice, dup5, 16);
+
+        // 4) Non-grail (e.g. 'A' = 0, forgeCap = 0) always reverts ForgeCapExceeded.
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.ForgeCapExceeded.selector);
+        letters.forge(alice, dup5, 0);
+
+        // 5) Uppercase input (>= 26) or out-of-range mintIndex or zero holder reverts BadForge.
+        uint8[5] memory withUpper = [uint8(4), 4, 4, 4, 30];
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.BadForge.selector);
+        letters.forge(alice, withUpper, 9);
+
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.BadForge.selector);
+        letters.forge(alice, dup5, 26);
+
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.BadForge.selector);
+        letters.forge(address(0), dup5, 9);
+
+        // 6) Owner can disable the Forge by setting forger back to address(0).
+        letters.setForger(address(0));
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.NotForger.selector);
+        letters.forge(alice, dup5, 9);
+    }
+
+    function test_FeeRouter_acceptsShopAndForgeSources() public {
+        uint256 amt = 1000e18;
+        word.mint(address(feeRouter), amt * 2);
+
+        feeRouter.setCollector(address(this), true);
+        uint256 poolBefore = feeRouter.poolBalance();
+        uint256 jpBefore = feeRouter.jackpotBalance();
+
+        feeRouter.route(FeeSource.SHOP, amt);
+        assertEq(feeRouter.poolBalance(), poolBefore + amt, "SHOP routes 100% to pool");
+        assertEq(feeRouter.jackpotBalance(), jpBefore, "SHOP sends 0 to jackpot");
+
+        feeRouter.route(FeeSource.FORGE, amt);
+        assertEq(feeRouter.poolBalance(), poolBefore + amt + (amt * 7500) / 10000, "FORGE routes 75% to pool");
+        assertEq(feeRouter.jackpotBalance(), jpBefore + (amt * 1000) / 10000, "FORGE routes 10% to jackpot");
     }
 }
