@@ -574,6 +574,7 @@ function PurseButton() {
   const { state, openSheet } = useGame();
   const ready = state.status === "ready";
   const prevBal = useRef<number | null>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
   const [goldFlash, setGoldFlash] = useState(false);
   useEffect(() => {
     if (!ready) return;
@@ -581,10 +582,11 @@ function PurseButton() {
     prevBal.current = state.balance;
     if (prev !== null && state.balance > prev) {
       setGoldFlash(true);
-      const t = window.setTimeout(() => setGoldFlash(false), 320);
-      return () => window.clearTimeout(t);
+      window.clearTimeout(flashTimer.current);
+      flashTimer.current = window.setTimeout(() => setGoldFlash(false), 320);
     }
   }, [ready, state.balance]);
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
   // The dollar figure is in the bar from lg, the owner's "85.4M $WORD (~$15 USD)": a phone's row has
   // no room for it, and at md it wrapped the longest page title ("Let’s Have A Word!") onto two lines.
   // The test game says "test $WORD (≈$15)" (starl3xx, 2026-11-29): what the balance is at the current
@@ -869,6 +871,9 @@ function SideRail({ still }: { still: boolean }) {
             <button
               type="button"
               className="tray-nudge"
+              disabled={!scrollUi.showTop}
+              tabIndex={scrollUi.showTop ? 0 : -1}
+              aria-hidden={!scrollUi.showTop}
               aria-label="Scroll navigation up"
               onClick={() => scRef.current?.scrollBy({ top: -96, behavior: "smooth" })}
             >
@@ -930,6 +935,9 @@ function SideRail({ still }: { still: boolean }) {
             <button
               type="button"
               className="tray-nudge"
+              disabled={!scrollUi.showBot}
+              tabIndex={scrollUi.showBot ? 0 : -1}
+              aria-hidden={!scrollUi.showBot}
               aria-label="Scroll navigation down"
               onClick={() => scRef.current?.scrollBy({ top: 96, behavior: "smooth" })}
             >

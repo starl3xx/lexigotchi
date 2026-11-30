@@ -76,7 +76,19 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain("--bg-table: #eae0c7;");
     expect(css).toContain(':root[data-theme="night"]');
     expect(css).toContain("--bg-table: #14212b;");
+    expect(css).toContain("--gi-outline: #1b1714;");
+    expect(css).toContain("--gi-outline: #f4ead2;");
+    expect(css).toMatch(/\.tray-nudge\s*\{\s*pointer-events:\s*none;\s*visibility:\s*hidden;/);
+    expect(css).toMatch(/\.tray-fade\.is-show \.tray-nudge\s*\{\s*pointer-events:\s*auto;\s*visibility:\s*visible;/);
     expect(mintCss).toContain("--lexi-table: #eae0c7;");
     expect(mintCss).toContain("--lexi-table: #14212b;");
+  });
+
+  it("keeps hidden tray nudge buttons non-focusable and prevents purse flash timers from sticking", () => {
+    expect(app).toContain("disabled={!scrollUi.showTop}");
+    expect(app).toContain("disabled={!scrollUi.showBot}");
+    expect(app).toContain("tabIndex={scrollUi.showTop ? 0 : -1}");
+    expect(app).toContain("tabIndex={scrollUi.showBot ? 0 : -1}");
+    expect(app).toContain("const flashTimer = useRef<number | undefined>(undefined);");
   });
 });

@@ -13,7 +13,7 @@ import { GAME_ICON_COLORS as C, type GameIconName, type GameIconSurface } from "
 export function GameIcon({
   name,
   size = 20,
-  surface = "light",
+  surface,
   muted = false,
   className = "",
 }: {
@@ -28,7 +28,10 @@ export function GameIcon({
   const fine = markHairline(size);
   const dark = surface === "dark";
 
-  const outline = dark ? C.paper : C.ink;
+  // When `surface` is omitted, outer outlines follow `--gi-outline` so icons stay crisp on both
+  // Daylight cream (#1b1714) and Night Table slate (#f4ead2), while bright buttons & physical cards
+  // reset `--gi-outline` back to dark ink. Explicit `surface="light" | "dark"` pins a literal hex.
+  const outline = dark ? C.paper : surface === "light" ? C.ink : "var(--gi-outline, #1b1714)";
   const inner = C.ink;
   const paper = dark ? C.wood : C.card;
   const tile = dark ? C.wood : C.tile;
