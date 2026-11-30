@@ -64,13 +64,13 @@ describe("1. three weights", () => {
     expect(css).toMatch(/\.operator b,\s*\.operator strong \{\s*font-weight: bolder;\s*\}/);
     // Every bold element a card or its case letters has a weight of its OWN in the styles. Left to
     // the base rule, the case's label went from 700 to 500 with nobody choosing it.
-    const cardBolds: Record<string, string[]> = { "src/components/cards/CardBack.tsx": [".cb-oneof b", ".cb-foot b"], "src/components/cards/CardCase.tsx": [".cc-small b"] };
+    const cardBolds: Record<string, string[]> = { "src/components/cards/CardBack.tsx": [".cb-oneof b", ".cb-foot b"], "src/components/cards/CardCase.tsx": [".cc-auth b"] };
     for (const [file, rules] of Object.entries(cardBolds)) {
       const src = readFileSync(file, "utf8");
       expect(src, file).toMatch(/<b>/);
       for (const sel of rules) expect(css, sel).toMatch(new RegExp(`${sel.replace(".", "\\.")} \\{[^}]*font-weight: \\d+`));
     }
-    expect(css).toMatch(/\.cc-small b \{\s*font-weight: 700;\s*\}/);
+    expect(css).toMatch(/\.cc-auth b \{\s*font-weight: 700;\s*\}/);
     // and no other card component letters a bold of its own without one
     for (const f of readdirSync("src/components/cards")) {
       if (!/\.tsx?$/.test(f) || Object.keys(cardBolds).some((k) => k.endsWith(f))) continue;

@@ -6057,6 +6057,43 @@ setter. All small, riding existing suite patterns.
       is: the winner's letters watch the pointer, and a button over them would take it. Like the
       Bag's card it answers with the pointer and the focus ring alone, and does not lift.
 
+89. **The plastic case's sticker says nothing the card says; the back shows it through the
+    plastic; the side goes all the way round.** (starl3xx, 2026-11-30: four notes, quoted where
+    each is built.) Amends #42.
+    - **The front's sticker** ("on the front, the sticker shouldn't repeat anything that's
+      already on the card. It should have the Lexigotchi seal (but it should fit on/inside the
+      sticker), 'Authenticated [date]' fake barcode + lexigotchi.fun"). It has the game's seal
+      (logo B, round), "Authenticated" over the day the word went into its case, and a made-up
+      barcode over lexigotchi.fun. "One of one", the number, and the rarity are gone from it:
+      the ribbon says them. The day is the case's own (`since`, from its `word_picks` row). It
+      is left out while unknown, and never guessed. The seal is sized by the sticker's height,
+      never by its text, and stands at least 2 px inside the inner rule on every side (measured
+      at 320 to 768 px; the old seal crossed the rule on a phone). The sticker is at least 40 px
+      tall (it was 34), so the two lines and the barcode fit. The barcode (`barcodeBars`) is
+      drawn from the word, so each case's is its own. It encodes nothing. **Its text is Söhne**
+      (the same day, during the build: "text on the sticker should be Sohne, not serif"), in
+      sentence case, since Söhne capitals are how the game sets a word. My readings: the layout
+      (the seal, then the two lines, then the barcode over the address), a barcode from the
+      word, the sentence case, and the weights (500 for "Authenticated", 700 for the day).
+    - **The back has no label** ("there shouldn't be anything on the label on the back; it
+      should be 'see through' to see the sticker/s on the front"). Its label is gone: who found
+      the word and when it was cased (the card's back says both), and "Sealed by Lexigotchi".
+      Where it was, the front's sticker shows through the plastic, mirrored as it is seen from
+      behind, and a little dimmed. My reading: the sticker's print seen mirrored, not its blank
+      paper back.
+    - **The side is closed** ("when rotating the card, the side of the case isn't complete").
+      The four straight runs stopped where the rounded corners begin, so a turned case showed
+      a side with its corners open. Each corner is now three chords on the corner's arc
+      (`caseCorners`, pure and tested), ruled only along the two faces, so the side reads as one
+      band. Reduced motion still hides the whole side.
+    - **Not reproduced: "there's no bottom border, the card extends all the way to the bottom"**
+      on the back. In Chromium the back keeps its bottom border on the Today stage, in an opened
+      word, and in a case alone, from 320 to 768 px, at rest and mid-turn. WebKit could not be
+      run in this session. Open: which screen and which browser.
+    - **Seen and not seen.** Chromium, at 320, 390, 424, 600, and 768 px: at rest, turned
+      over, edge-on, tilted 22° up and down, and held mid-turn by a real mouse drag. Not seen in
+      WebKit or on a phone. Cases are still not listed, so no player has one yet.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

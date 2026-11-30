@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * A word's card in its plastic case (components/cards/CardCase, decisions.md #42): which side
- * shows at an angle, where a let-go case rests, what the label says (never the word), and the
+ * A word's card in its plastic case (components/cards/CardCase, decisions.md #42 and #89): which
+ * side shows at an angle, where a let-go case rests, what the sticker says (nothing the card says),
+ * that the back shows it through the plastic, that the side is closed all the way round, and the
  * rules its styles keep (no loop, no transition on the turn).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -18,17 +19,11 @@ import type { OwnedWord } from "@/components/game/state";
 const SETTLE_MS = 20_000;
 vi.setConfig({ testTimeout: 60_000 });
 
-let number: number | null = 20;
-let found: { kind: "you" } | { kind: "unknown" } | { kind: "other"; address: string; name?: string } = { kind: "you" };
-
 // The back reads the game's state and the chain; the case's own behavior is what's under test.
 vi.mock("@/components/cards/CardBack", () => ({
   CardBack: ({ word, live }: { word: OwnedWord; live?: boolean }) => <div data-testid="back">{`${word.word} back${live ? " live" : ""}`}</div>,
-  foundBySays: (f: typeof found) => (f.kind === "you" ? "you" : f.kind === "other" ? `@${f.name}` : "–"),
 }));
-vi.mock("@/components/cards/useCardNumber", () => ({ useCardNumber: () => number }));
-vi.mock("@/components/cards/useCardFacts", () => ({ useCardFacts: () => ({ found }) }));
-const { CardCase, CaseThumb, CASE_REST, isBackSide, nearestSide, restAngle, showsBack } = await import("@/components/cards/CardCase");
+const { BAR_MODULES, CORNER_STEPS, CardCase, CaseThumb, CASE_REST, barcodeBars, caseCorners, isBackSide, nearestSide, restAngle, showsBack } = await import("@/components/cards/CardCase");
 const { flipKey, useFlipOf } = await import("@/components/cards/useFlipOf");
 
 // jsdom has no matchMedia. This viewer doesn't ask for reduced motion, unless a test says so.
@@ -39,8 +34,6 @@ afterEach(() => {
   cleanup();
   reducedMotion = false;
   vi.restoreAllMocks();
-  number = 20;
-  found = { kind: "you" };
 });
 
 const word = (w: string, tier: OwnedWord["tier"] = "Mythic"): OwnedWord => ({
@@ -84,18 +77,36 @@ describe("which side of the case shows", () => {
 });
 
 describe("a card in its case", () => {
-  it("says on its label what the ribbon says, in the ribbon's order, and never the word", () => {
-    const { container } = render(<CardCase word={word("JAZZY")} front={<p>scene</p>} />);
+  it("says on its sticker only what the card doesn't: the seal, Authenticated and the day it was cased, a barcode, and the site", () => {
+    const { container } = render(<CardCase word={word("JAZZY")} front={<p>scene</p>} since={Date.UTC(2026, 10, 16)} />);
     const label = container.querySelector(".cc-label-front")!;
-    expect(label.textContent).toBe("One of oneNo.0020Mythic");
-    expect(label.textContent).not.toMatch(/jazzy/i);
+    expect(label.textContent).toBe("Authenticated16 Nov 2026lexigotchi.fun");
+    // never the word, its number, or its rarity: the card under the sticker says those
+    expect(label.textContent).not.toMatch(/jazzy|mythic|one of one|No\./i);
+    // the game's seal, as a picture, its rim in the label's ink, and a barcode nobody reads
+    expect((label.querySelector(".cc-seal") as HTMLElement).style.backgroundImage).toContain("data:image/svg+xml");
+    expect(css).toMatch(/\.cc-seal \{[^}]*border: [^;]*var\(--cc-ink\)/);
+    expect(label.querySelector("svg.cc-bars")!.getAttribute("aria-hidden")).toBe("true");
+    // in Söhne, never the card's serif (the owner: "text on the sticker should be Sohne, not
+    // serif"), and in sentence case: Söhne capitals are how the game sets a word
+    expect(css).toMatch(/\.cc-label \{[^}]*font-family: var\(--font-display\);/);
+    expect(label.querySelector(".cf-caps")).toBeNull();
   });
 
-  it("leaves the number off the label while it isn't known", () => {
-    number = null;
+  it("fits the seal inside the sticker's inner rule: sized by the sticker's height, never by its text", () => {
+    // the seal stands --cc-in inside the outer rule on every side (its height, and the padding beside it)
+    const label = css.match(/\.cc-label \{([^}]*)\}/)![1];
+    expect(label).toMatch(/height: var\(--cc-lh\)/);
+    expect(label).toMatch(/padding: 0 var\(--cc-in\)/);
+    // --cc-in runs past the inner rule (the second inset ring) with a gap to spare
+    const ring = label.match(/inset 0 0 0 (max\([^)]*\)) color-mix/)![1];
+    expect(label).toContain(`--cc-in: calc(${ring} + `);
+    expect(css).toMatch(/\.cc-seal \{[^}]*width: calc\(var\(--cc-lh\) - 2 \* \(var\(--cc-b\) \+ var\(--cc-in\)\)\); aspect-ratio: 1;/);
+  });
+
+  it("leaves the day off while it isn't known, and never guesses one", () => {
     const { container } = render(<CardCase word={word("JAZZY")} front={<p>scene</p>} />);
-    expect(container.querySelector(".cc-label-front")!.textContent).toBe("One of oneMythic");
-    expect(container.querySelector(".cc-num")!.textContent).toBe("");
+    expect(container.querySelector(".cc-label-front")!.textContent).toBe("Authenticatedlexigotchi.fun");
   });
 
   it("rules its label in the rarity's ink", () => {
@@ -106,31 +117,24 @@ describe("a card in its case", () => {
     expect(ink()).not.toBe(mythic);
   });
 
-  it("draws no back and reads no story until it is turned over", () => {
-    const { container } = render(<CardCase word={word("JAZZY")} front={<p>scene</p>} since={Date.UTC(2026, 10, 16)} />);
+  it("draws no back until it is turned over", () => {
+    render(<CardCase word={word("JAZZY")} front={<p>scene</p>} since={Date.UTC(2026, 10, 16)} />);
     expect(screen.queryByTestId("back")).toBeNull();
-    expect(container.querySelector(".cc-label-back")!.textContent).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Turn JAZZY over" }));
     // the card's own back, still: the live light isn't drawn under the plastic
     expect(screen.getByTestId("back").textContent).toBe("JAZZY back");
   });
 
-  it("says on the back's label who found the word, when it was cased, and that the game sealed it", () => {
+  it("has no label of its own on the back: the front's sticker shows through the plastic, mirrored", () => {
     const { container } = render(<CardCase word={word("JAZZY")} front={<p>scene</p>} since={Date.UTC(2026, 10, 16)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Turn JAZZY over" }));
-    const label = container.querySelector(".cc-label-back")!;
-    expect(label.textContent).toBe("Found by youCased 16 Nov 2026Sealed by Lexigotchi");
-    expect(label.textContent).not.toMatch(/jazzy/i);
-    // the game's seal, as a picture, its rim in the label's ink (globals.css)
-    expect((label.querySelector(".cc-seal") as HTMLElement).style.backgroundImage).toContain("data:image/svg+xml");
-    expect(css).toMatch(/\.cc-seal \{[^}]*border: [^;]*var\(--cc-ink\)/);
-  });
-
-  it("leaves out when it was cased while that isn't known, and never guesses who found it", () => {
-    found = { kind: "unknown" };
-    const { container } = render(<CardCase word={word("JAZZY")} front={<p>scene</p>} />);
-    fireEvent.click(screen.getByRole("button", { name: "Turn JAZZY over" }));
-    expect(container.querySelector(".cc-label-back")!.textContent).toBe("Found by –Sealed by Lexigotchi");
+    const front = container.querySelector(".cc-label-front")!;
+    const back = container.querySelector(".cc-label-back")!;
+    // the same sticker, nothing added, and read once: the copy seen from behind is hidden from a screen reader
+    expect(back.innerHTML).toBe(front.innerHTML);
+    expect(back.getAttribute("aria-hidden")).toBe("true");
+    expect(front.hasAttribute("aria-hidden")).toBe(false);
+    // seen from behind: turned about its upright axis, and through the plastic
+    expect(css).toMatch(/\.cc-label-back \{ transform: scaleX\(-1\); \}/);
   });
 
   it("is the card's one turn: the button turns the case, tells the host, and the side turned away can't be reached", async () => {
@@ -278,8 +282,78 @@ describe("a card in its case", () => {
         <p>art</p>
       </CaseThumb>,
     );
-    expect(container.querySelector(".cc-label")!.textContent).toBe("One of one");
+    // the sticker with no day on it, and the seal
+    expect(container.querySelector(".cc-label")!.textContent).toBe("Authenticatedlexigotchi.fun");
+    expect(container.querySelector(".cc-label .cc-seal")).not.toBeNull();
     expect(container.querySelectorAll("button")).toHaveLength(0);
+  });
+});
+
+describe("the sticker's barcode", () => {
+  const ok = (bars: { x: number; w: number }[]) => {
+    // two thin bars at each end, every bar 1 to 3 modules, inside the code, with a gap between each two
+    expect(bars.slice(0, 2)).toEqual([{ x: 0, w: 1 }, { x: 2, w: 1 }]);
+    expect(bars.slice(-2)).toEqual([{ x: BAR_MODULES - 3, w: 1 }, { x: BAR_MODULES - 1, w: 1 }]);
+    for (const b of bars) {
+      expect(b.w).toBeGreaterThanOrEqual(1);
+      expect(b.w).toBeLessThanOrEqual(3);
+      expect(b.x + b.w).toBeLessThanOrEqual(BAR_MODULES);
+    }
+    for (let i = 1; i < bars.length; i++) expect(bars[i].x).toBeGreaterThan(bars[i - 1].x + bars[i - 1].w);
+  };
+
+  it("is the same every time for a word, and another word's is its own", () => {
+    for (const w of ["JAZZY", "CRANE", "a", "", "lexigotchi"]) {
+      ok(barcodeBars(w));
+      expect(barcodeBars(w)).toEqual(barcodeBars(w));
+    }
+    expect(barcodeBars("JAZZY")).not.toEqual(barcodeBars("CRANE"));
+    // enough bars to read as a barcode
+    expect(barcodeBars("JAZZY").length).toBeGreaterThan(12);
+  });
+});
+
+describe("the case's side", () => {
+  const rad = Math.PI / 180;
+  it("rounds each corner in chords that meet end to end, from where one straight run stops to where the next starts", () => {
+    const pieces = caseCorners();
+    expect(pieces).toHaveLength(4 * CORNER_STEPS);
+    // a chord's two ends, from its middle, its length, and the way it runs (units of the radius)
+    const ends = (p: (typeof pieces)[number]) => {
+      const [hx, hy] = [(Math.cos(p.turn * rad) * p.length) / 2, (Math.sin(p.turn * rad) * p.length) / 2];
+      return [
+        [p.dx - hx, p.dy - hy],
+        [p.dx + hx, p.dy + hy],
+      ];
+    };
+    for (let c = 0; c < 4; c++) {
+      const corner = pieces.slice(c * CORNER_STEPS, (c + 1) * CORNER_STEPS);
+      for (const p of corner) for (const [x, y] of ends(p)) expect(Math.hypot(x, y)).toBeCloseTo(1, 9); // on the corner's arc
+      for (let k = 1; k < corner.length; k++) {
+        const [a, b] = [ends(corner[k - 1])[1], ends(corner[k])[0]];
+        expect(a[0]).toBeCloseTo(b[0], 9);
+        expect(a[1]).toBeCloseTo(b[1], 9);
+      }
+      // the corner runs a quarter turn, from one run's end to the next one's start: each end is
+      // straight out from the centre along one axis, where the straight runs stop (--cc-r from the case's edge)
+      const [first, last] = [ends(corner[0])[0], ends(corner.at(-1)!)[1]];
+      for (const e of [first, last]) expect(Math.min(Math.abs(e[0]), Math.abs(e[1]))).toBeCloseTo(0, 9);
+      expect(first[0] * last[0] + first[1] * last[1]).toBeCloseTo(0, 9);
+      // and it bulges away from the case's middle, toward its own corner
+      const mid = corner[Math.floor(CORNER_STEPS / 2)];
+      expect(Math.sign(mid.dx)).toBe(corner[0].right ? 1 : -1);
+      expect(Math.sign(mid.dy)).toBe(corner[0].bottom ? 1 : -1);
+    }
+  });
+
+  it("draws every piece of it as an edge, so reduced motion takes the whole side away, and at the faces' own corner", () => {
+    const { container } = render(<CardCase word={word("JAZZY")} front={<p>scene</p>} />);
+    expect(container.querySelectorAll(".cc-corner")).toHaveLength(4 * CORNER_STEPS);
+    for (const p of container.querySelectorAll(".cc-corner")) expect(p.classList.contains("cc-edge")).toBe(true);
+    expect(css).toMatch(/\.cc-face \{[^}]*border-radius: var\(--cc-r\);/);
+    expect(css).toMatch(/\.cc-edge-l, \.cc-edge-r \{ top: var\(--cc-r\); bottom: var\(--cc-r\);/);
+    expect(css).toMatch(/\.cc-edge-t, \.cc-edge-b \{ left: var\(--cc-r\); right: var\(--cc-r\);/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.cc-edge \{ display: none; \}/);
   });
 });
 

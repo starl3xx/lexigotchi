@@ -75,7 +75,7 @@ card carries no name. New places draw the lockup; none sets the name in type.
 ## Where B is used in the game
 
 - The back of every card: pressed into the material in one ink (`src/lib/cardArt/seal.ts`).
-- The plastic case's label, in colour.
+- The plastic case's sticker, in colour, inside its inner rule (decisions.md #89).
 
 Other places it could go (not built): round profile pictures on X, Farcaster, and Telegram; the
 corner of a saved card picture and the share video; a stamp on the share picture's table; the mark
