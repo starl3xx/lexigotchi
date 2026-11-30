@@ -45,8 +45,11 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
   const cased = cases.cased.has(word.word);
   // The Case button: for a word in a case, a player with a case, or one who can buy a case now.
   // Never on a guess (lib/shop/cases, caseOffer): while what they have isn't known, no button.
-  // The word's fee is read only for a player who holds a case, and for a word not in one already.
-  const fee = useCaseFee(word.word, cases.caseItemIds, (cases.bought ?? 0) > 0 && !cases.cased.has(word.word));
+  // The word's fee is read for a player who holds a case, whether or not this word is in one: so
+  // when it is taken out the fee is already known, and the panel offers to put it back at once
+  // (read only for a word not in a case, the offer was "none" until the read landed, and the
+  // panel closed under the player: Bugbot on #436).
+  const fee = useCaseFee(word.word, cases.caseItemIds, (cases.bought ?? 0) > 0);
   const offer = caseOffer(word.word, cases, fee ?? null);
   const caseDoor = offer.kind !== "none";
   // Turned over, remembered with how the card is shown: the case and the bare card are two
