@@ -6,13 +6,22 @@
  * The face-down card must say nothing about the word: it is given no word and no rarity, so it
  * cannot. These tests hold that, and that the Jackpot page shows a card in every state.
  */
-import { describe, it, expect, afterEach } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FaceDownCard } from "@/components/cards/FaceDownCard";
+import { PEEK_EVERY_MS, PEEK_FIRST_MS, PEEK_MS, WaitingFaceDown } from "@/components/cards/WaitingFaceDown";
 
-afterEach(cleanup);
+// jsdom has no matchMedia: answer "reduce" only when a test asks for reduced motion
+let reduce = false;
+window.matchMedia = ((q: string) => ({ matches: reduce && /reduce/.test(q), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  reduce = false;
+});
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const rule = (selector: string) => {
@@ -64,13 +73,59 @@ describe("a card, face down", () => {
   });
 });
 
+describe("the next secret word, waiting (starl3xx, 2026-11-29)", () => {
+  it("is the face-down card and nothing more: it is given no word and no rarity either", () => {
+    // its code, without the comments (which talk about the word it is never given)
+    const src = read("src/components/cards/WaitingFaceDown.tsx").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    expect(src).toMatch(/export function WaitingFaceDown\(\{ label, className = "" \}/);
+    expect(src).toContain("<FaceDownCard label={label} />");
+    expect(src).not.toMatch(/\bword\b\s*[:}=,]|tier\s*[:}=,]|materialOf|wordTier/);
+    const { container } = render(<WaitingFaceDown label="The next secret word" className="mx-auto" />);
+    const wrap = container.firstElementChild as HTMLElement;
+    expect(wrap.className).toContain("fd-wait");
+    expect(wrap.querySelector(".fd")?.getAttribute("aria-label")).toBe("The next secret word");
+    expect(wrap.textContent).toBe("");
+  });
+
+  it("peeks a moment after it shows and then on its beat, and never with reduced motion", () => {
+    vi.useFakeTimers();
+    const card = () => document.querySelector(".fd-wait") as HTMLElement;
+    render(<WaitingFaceDown label="x" />);
+    expect(card().className).not.toContain("is-peeking");
+    act(() => void vi.advanceTimersByTime(PEEK_FIRST_MS));
+    expect(card().className).toContain("is-peeking");
+    act(() => void vi.advanceTimersByTime(PEEK_MS));
+    expect(card().className).not.toContain("is-peeking");
+    act(() => void vi.advanceTimersByTime(PEEK_EVERY_MS - PEEK_MS));
+    expect(card().className).toContain("is-peeking");
+    cleanup();
+
+    reduce = true;
+    render(<WaitingFaceDown label="x" />);
+    act(() => void vi.advanceTimersByTime(PEEK_FIRST_MS + PEEK_EVERY_MS * 2));
+    act(() => card().click());
+    expect(card().className).not.toContain("is-peeking");
+  });
+
+  it("peeks in a moment that only turns the face, never the shadow, and never changes its size", () => {
+    const at = css.indexOf("@keyframes fd-peek");
+    const frames = css.slice(at, css.indexOf("\n}", at));
+    expect(frames).toMatch(/rotate\(-?\d/);
+    expect(frames).not.toMatch(/scale|translateZ|perspective|width|height/);
+    // the face turns (the shadow is .fd's own, and stays on the page), and only while motion is welcome
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.fd-wait\.is-peeking \.fd-face \{ animation: fd-peek/);
+    // a fixed beat, never one that reads a rarity
+    expect(read("src/components/cards/WaitingFaceDown.tsx")).not.toMatch(/finishFor|rarityFinish/);
+  });
+});
+
 describe("the Jackpot page's secret word", () => {
   const page = read("src/components/game/screens/JackpotScreen.tsx");
-  const hidden = page.slice(page.indexOf("{!state.jackpotRevealed ? ("), page.indexOf(") : won ? ("));
+  const hidden = page.slice(page.indexOf("{!practiceRevealed ? ("), page.indexOf(") : won ? ("));
 
   it("is a card face down before it is revealed, given nothing of the word", () => {
     expect(hidden.length).toBeGreaterThan(100);
-    expect(hidden).toMatch(/<FaceDownCard label="[^"{]*" className="[^"{]*" \/>/);
+    expect(hidden).toMatch(/<WaitingFaceDown\s+label=\{state\.chainBacked \? "[^"{]*" : "[^"{]*"\}\s+className="[^"{]*"\s+\/>/);
     // the word reaches nothing in this branch but the reveal's own toast wording
     expect(hidden).not.toMatch(/state\.jackpotWord|wordTier/);
     // no row of dark tiles with a "?"

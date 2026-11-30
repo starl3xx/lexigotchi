@@ -74,7 +74,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 - `src/lib/world.ts` + `/api/world` → **the shared world** for the Leaderboard and the Dictionary's
   owners: every claimed word's beneficial owner (the keeper's scan), each wallet's loose letters
   rebuilt from the Letters transfer events (the game's own contracts excluded), jackpot wins
-  (`JackpotWon`), and Farcaster names and pictures by address (`profilesByAddress`). Cached for a
+  (`JackpotWon`), the jackpot's newest 30 days (`draws`: `scanDraws`, each day's word paired with
+  its result by `lib/jackpotDraws`, and every winner's face added; an extra, so a failed read
+  leaves it out, never the world), and Farcaster names and pictures by address (`profilesByAddress`). Cached for a
   minute in memory and at the edge; it reads every event since deploy, so it moves to the indexer
   later (decisions.md #10). Client: `useWorld()` / `useMyWallets()` / `PlayerChip`.
 

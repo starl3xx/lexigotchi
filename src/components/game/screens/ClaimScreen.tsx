@@ -32,7 +32,8 @@ import { TierMark } from "../TierMark";
 import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { EngravedMark } from "../EngravedMark";
-import { anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
+import { THEMES, anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
+import { GameIcon } from "../GameIcon";
 import { UsdNote } from "../UsdNote";
 import { takeQueuedSpell } from "../spellHandoff";
 import { useDictionary, useOpenWord } from "../useDictionary";
@@ -175,13 +176,27 @@ export function ClaimScreen() {
   const [setId, setSetId] = useState<number | null>(null);
   const picked = chosenSet(offered, setId);
   const activeSet = picked && setCounts.get(picked.id) ? picked : null;
+  // This week's bounty (../spellList; starl3xx, 2026-11-29): the words that fit its theme, counted
+  // like the other chips, before the search and the rarity. The Jackpot page's bounty half links
+  // here with it on (`nav("claim", "bounty")`): an effect as well as the first state, since the link
+  // can arrive while Spell is showing, keyed on the navigation so the same link lands twice.
+  const theme = THEMES[state.bountyTheme];
+  const { section, navSeq } = state;
+  const [bountyOn, setBountyOn] = useState(section === "bounty");
+  useEffect(() => {
+    if (section === "bounty") setBountyOn(true);
+  }, [section, navSeq]);
+  const bountyCount = useMemo(() => spellable.filter(theme.test).length, [spellable, theme]);
+  // with none left (its last match claimed, or the case switched) it shows every word, as the rarity does
+  const activeBounty = bountyOn && bountyCount > 0;
   // The search: the box answers each key at once and the list a moment later, so a slow phone
   // never lags behind the keys (the list draws each word's letters).
   const [q, setQ] = useState("");
   const query = useDeferredValue(q);
   const quick = useMemo(
-    () => spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, order }, tierOf),
-    [spellable, query, activeTier, activeSet, setWords, order, tierOf],
+    () =>
+      spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, bounty: activeBounty ? theme.test : null, order }, tierOf),
+    [spellable, query, activeTier, activeSet, setWords, activeBounty, theme, order, tierOf],
   );
   // A search that finds nothing says why (../spellList): the words of a revealed set are the only
   // held words it may show, as the Dictionary shows them.
@@ -190,15 +205,16 @@ export function ClaimScreen() {
   const why = typedWhy(query, quick, everythingSet, statusOf, (w) => revealedWords.has(w));
   const hidden = quick.length === 0 ? hiddenBySearch(everything, quick, query) : 0;
   const openWord = useOpenWord();
-  // "Show all": every case, rarity, and set; the search stays.
+  // "Show all": every case, rarity, set, and word (the bounty's filter off); the search stays.
   const showAll = () => {
     setShow("all");
     setTier("All");
     setSetId(null);
+    setBountyOn(false);
   };
   // A full bag spells hundreds of words; render them a page at a time so a phone stays smooth.
   const [shown, setShown] = useState(SPELL_PAGE);
-  useEffect(() => setShown(SPELL_PAGE), [activeTier, order, show, query, activeSet]);
+  useEffect(() => setShown(SPELL_PAGE), [activeTier, order, show, query, activeSet, activeBounty]);
 
   const claim = (word: string, cases: boolean[]) => {
     g.claim(word, cases);
@@ -444,6 +460,15 @@ export function ClaimScreen() {
               ))}
             </div>
           </div>
+          {bountyCount > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">
+              <FilterChip active={activeBounty} onClick={() => setBountyOn((on) => !on)} title={`This week’s bounty: ${theme.name}`}>
+                <GameIcon name="bounty" size={14} surface={activeBounty ? "dark" : "light"} />
+                Bounty: {theme.short}
+                <span className={activeBounty ? "text-paper/70" : "text-ink/70"}>·{bountyCount}</span>
+              </FilterChip>
+            </div>
+          )}
           <div className="mt-2">
             <SetChips sets={offered} counts={setCounts} chosen={activeSet?.id ?? null} onChoose={setSetId} />
           </div>

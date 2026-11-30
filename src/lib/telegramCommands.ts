@@ -20,6 +20,7 @@
  * `wordText`), tested without a chain; `answer` reads the facts and picks the words.
  */
 import { getAbiItem } from "viem";
+import { drawState, drawsOf, type DrawLog } from "./jackpotDraws";
 import commands from "../../config/telegram-commands.json";
 import { isWord } from "./dictionary";
 import { NO_COLLAB, tierCountsWith, tierWith, type CollabWords } from "./rarity";
@@ -97,20 +98,9 @@ export interface StatusFacts {
   lastDrawDay: number | null;
 }
 
-/** How long after midnight UTC the daily run (00:05) may take before "due any minute" becomes "behind". */
-const DRAW_GRACE_S = 20 * 60;
-
-/**
- * Where the daily draw stands, from the chain's clock and the jackpot's last resolved day (a draw
- * can only happen for the current UTC day, so "done" is the two being equal; 0 is "never"). One rule
- * for /status and /jackpot, so the two can't disagree in the minutes after midnight.
- */
-export function drawState(chainTime: number, lastDrawDay: number): { state: "never" | "done" | "due" | "behind"; behind: number } {
-  const behind = Math.floor(chainTime / DAY) - lastDrawDay;
-  if (lastDrawDay === 0) return { state: "never", behind: 0 };
-  if (behind <= 0) return { state: "done", behind: 0 };
-  return { state: behind === 1 && chainTime % DAY < DRAW_GRACE_S ? "due" : "behind", behind };
-}
+// The day's reveal, and how a result is paired with its word, are one rule with the Jackpot page's
+// (lib/jackpotDraws): re-exported here, where the bot's callers and tests have always found them.
+export { drawState, type DrawLog } from "./jackpotDraws";
 
 export function statusText(f: StatusFacts): string {
   if (!f.chainBacked) return "Lexigotchi is in practice mode here: nothing is onchain yet.";
@@ -262,32 +252,17 @@ async function readStatus(): Promise<StatusFacts> {
   return { ...base, chainTime, lastDrawDay: lastDraw === null ? null : Number(lastDraw) };
 }
 
-/** A draw as the jackpot logged it: JackpotWon carries a winner and an amount, JackpotRolledOver neither. */
-export interface DrawLog {
-  blockNumber: bigint;
-  logIndex: number;
-  transactionHash: string;
-  tokenId: bigint;
-  winner?: string;
-  amount?: bigint;
-}
-
 /**
- * The latest draw and its word, or null when there has never been one.
- *
- * The word comes from the reveal in the draw's OWN transaction (Jackpot.resolve calls
- * AnswerChain.reveal), and only if it hashes to the draw's tokenId: a reveal that doesn't match
- * both is not named, so the answer can never pair one day's word with another day's result.
+ * The latest draw and its word, or null when there has never been one: the first of
+ * lib/jackpotDraws `drawsOf`, which says how a result is paired with its word (the reveal in the
+ * result's OWN transaction, and only if it hashes to the result's tokenId).
  */
 export function lastDrawOf(
   draws: readonly DrawLog[],
   reveals: readonly { transactionHash: string; word: string }[],
 ): { word: string | null; winner: string | null; amount: bigint | null } | null {
-  const last = [...draws].sort((x, y) => (x.blockNumber === y.blockNumber ? x.logIndex - y.logIndex : x.blockNumber < y.blockNumber ? -1 : 1)).at(-1);
-  if (!last) return null;
-  const said = reveals.find((r) => r.transactionHash === last.transactionHash)?.word;
-  const word = said && tokenIdOf(said) === last.tokenId ? said.toUpperCase() : null;
-  return { word, winner: last.winner ?? null, amount: last.winner ? (last.amount ?? 0n) : null };
+  const last = drawsOf(draws, reveals)[0];
+  return last ? { word: last.word, winner: last.winner, amount: last.amount } : null;
 }
 
 /** The last draw, from the jackpot's own events: null when there has never been one. Throws when unread. */

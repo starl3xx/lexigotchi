@@ -27,6 +27,14 @@ paths:
   - "src/components/game/LetterOdds.tsx"
   - "src/lib/letterOdds.ts"
   - "src/components/cards/FaceDownCard.tsx"
+  - "src/components/cards/WaitingFaceDown.tsx"
+  - "src/components/game/RunningWords.tsx"
+  - "src/components/game/inTheRunning.ts"
+  - "src/components/game/usePastWords.ts"
+  - "src/lib/jackpotDraws.ts"
+  - "tests/jackpot-*"
+  - "tests/running-words*"
+  - "tests/spell-bounty*"
   - "src/app/api/word/**/*"
   - "src/app/api/lhaw/**/*"
   - "src/lib/wordStats.ts"
@@ -143,6 +151,23 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `nav("jackpot", "bounty")`, and GameApp scrolls `main` to that `data-section` (a section already
   near the top, as in the second column, leaves the page at its top). A new link into part of a
   screen adds a `ViewSection` the same way.
+- **The Jackpot page is in the order a player asks** (decisions.md #88): how big and when (the
+  pot, the next word face down, the countdown), am I in (`RunningWords`), what happened (the
+  recent jackpot words). **Onchain nothing is pressed:** the keeper's run reveals the word and
+  pays or rolls the pot over in one transaction (`Jackpot.resolve`), so "Reveal it now" is the
+  PRACTICE game's alone, the face-down card is the NEXT word, and after midnight before the run
+  lands the page says so (`drawState` in `lib/jackpotDraws`, the bot's rule too). **The card
+  peeks** (`cards/WaitingFaceDown`): a moment on a fixed beat, never the rarity's (that would
+  tell the rarity), only the face turning. **`RunningWords` serves the jackpot and the bounty**
+  (they count the same words: staked, not asleep; rules in `inTheRunning.ts`, pure): every word
+  shows, the ones out dimmed, and the fixes are one tap (Wake through `useWake`; Stake for the
+  connected wallet's own unstaked words, never one for sale; no batch stake exists). **"Wake all"
+  only where it is all** (`wakeAllCovers`): `feedAll` wakes EVERY sleepy word the player has,
+  whatever list its button stood under, so a card listing some of them wakes each by itself. **The past
+  days are the chain's** (`usePastWords` ← /api/world `draws` ← lib/world `scanDraws`): a day is
+  the JACKPOT event's UTC day, never AnswerChain's counter, and a word is paired with its result
+  only through `drawsOf`. A missing `draws` is unknown, an empty one is "no reveal yet". The
+  bounty's "You could spell" opens Spell with its bounty filter on (`nav("claim", "bounty")`).
 
   **The top bar** (decisions.md #77; `TopBar`, `PurseButton`, `ViewerChip` in GameApp): the page
   (the lockup on a phone), then the player's corner, their picture standing on the end of the
