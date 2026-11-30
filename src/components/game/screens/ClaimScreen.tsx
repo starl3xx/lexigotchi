@@ -347,9 +347,9 @@ export function ClaimScreen() {
           show === "upper" ? (
             <EmptyState icon="collection" title="No UPPERCASE letters yet" sub="Roll a letter to raise it. A raised letter can go into any word." />
           ) : show === "lower" ? (
-            <EmptyState icon="collection" title="No lowercase letters" sub="Mint a pack to fill your bag." />
+            <EmptyState icon="collection" title="No lowercase letters" sub="Mint a pack to fill your collection." />
           ) : (
-            <EmptyState icon="collection" title="No letters" sub="Mint a pack to fill your bag." />
+            <EmptyState icon="collection" title="No letters" sub="Mint a pack to fill your collection." />
           )
         ) : (
           <div className="grid grid-cols-6 gap-2.5 md:grid-cols-[repeat(auto-fill,52px)]">

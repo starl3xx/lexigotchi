@@ -357,7 +357,7 @@ function EmptyStage() {
         )}
         {shape === "elsewhere" && (
           <Button variant="ghost" full onClick={() => g.nav("bag")}>
-            See them in your Bag
+            See them in your Collection
           </Button>
         )}
         {shape === "spell" && (

@@ -241,8 +241,10 @@ function Door({
       <div className="flex items-center justify-between">
         <span className={`flex h-12 w-12 items-center justify-center rounded-xl border-[3px] border-ink ${iconBg}`}>{icon}</span>
         <span
-          className={`rounded-full border-2 border-ink px-2.5 py-0.5 text-xs font-medium ${
-            tag === "Needed" ? "bg-candy text-paper" : "bg-paper text-ink/70"
+          className={`rounded-full border-[1.25px] px-2.5 py-0.5 text-xs font-medium ${
+            tag === "Needed"
+              ? "border-candy-deep/35 bg-wash-candy text-candy-ink"
+              : "border-ink/25 bg-card text-ink/70"
           }`}
         >
           {tag}
@@ -327,7 +329,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       {/* Hero */}
       <section className="mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-4 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-tileFace px-3 py-1 text-xs font-medium sm:text-sm">
+          <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-xs font-medium sm:text-sm">
             <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />A word-pet game on Base
           </p>
           <h1 className="mt-4 font-display text-[36px] font-extrabold leading-[0.98] tracking-tight sm:mt-6 sm:text-6xl lg:text-5xl xl:text-[60px]">
@@ -351,7 +353,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           <p className="mt-5 text-sm text-ink/70">Any wallet works. It also plays inside Farcaster and the Base App.</p>
           {practice && (
             <p className="mt-2 text-sm text-ink/70">
-              <span className="mr-1.5 rounded border-2 border-ink/70 px-1.5 py-px text-xs font-medium text-ink/70">
+              <span className="mr-1.5 rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">
                 {testnet ? "Testnet beta" : "Preview"}
               </span>
               {testnet
@@ -468,7 +470,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             visual={
               <div className="flex flex-col items-center gap-3">
                 <TileWord word="CRANE" upper={[true, false, true, false, false]} detail="full" size={42} />
-                <span className="rounded-full border-2 border-ink bg-gold px-3 py-0.5 text-xs font-medium text-ink">1 of 1</span>
+                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">1 of 1</span>
               </div>
             }
           >

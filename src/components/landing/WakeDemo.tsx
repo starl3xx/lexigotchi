@@ -18,8 +18,8 @@ export function WakeDemo() {
     >
       <TileCharacter char="y" detail="full" state={awake ? "celebrate" : "hungry"} size={awake ? 64 : 58} />
       <span
-        className={`mb-2 rounded-full border-2 border-ink px-2.5 py-0.5 text-xs font-medium ${
-          awake ? "bg-teal text-ink" : "bg-card text-ink"
+        className={`mb-2 rounded-full border-[1.25px] px-2.5 py-0.5 text-xs font-medium ${
+          awake ? "border-teal-ink/35 bg-wash-teal text-teal-ink" : "border-ink/25 bg-card text-ink"
         }`}
       >
         {awake ? "Awake! Tap to nap" : "Tap to wake y"}

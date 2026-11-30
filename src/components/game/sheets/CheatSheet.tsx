@@ -58,7 +58,7 @@ export function CheatSheet() {
           <li>Every letter is a little character, and every one arrives lowercase.</li>
           {profilesEnabled && (
             <li>
-              <strong>Play with more than one wallet?</strong> Link them in your profile: one bag and one set of
+              <strong>Play with more than one wallet?</strong> Link them in your profile: one collection and one set of
               free letters between them. Your letters live onchain in each wallet, so choose one game wallet and
               keep everything there.
             </li>

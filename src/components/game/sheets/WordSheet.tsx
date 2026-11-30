@@ -63,7 +63,7 @@ export function WordSheet({ word: wordKey }: { word: string }) {
   if (!word) {
     return (
       <Sheet open onClose={g.closeSheet} title="Word">
-        <p className="py-6 text-center text-ink/70">This word is no longer in your bag.</p>
+        <p className="py-6 text-center text-ink/70">This word is no longer in your collection.</p>
       </Sheet>
     );
   }
@@ -149,7 +149,7 @@ export function WordSheet({ word: wordKey }: { word: string }) {
               ) : (
                 <>
                   <strong className="font-display">Held by {word.holder ? `${word.holder.slice(0, 6)}…${word.holder.slice(-4)}` : "a linked wallet"}.</strong>{" "}
-                  It’s part of your bag. Switch to that wallet to stake, wake, or raise it.
+                  It’s part of your collection. Switch to that wallet to stake, wake, or raise it.
                 </>
               )}
             </div>

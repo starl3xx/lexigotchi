@@ -1318,7 +1318,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           dispatch({
             t: "arrive",
             sheet: { kind: "boughtLetters", letterId: ask.letterId, count: take, unitPrice: ask.unitPrice, had },
-            text: `${take} × ${ask.letterId >= 26 ? ch : ch.toLowerCase()} in your bag`,
+            text: `${take} × ${ask.letterId >= 26 ? ch : ch.toLowerCase()} in your collection`,
           });
           return true;
         },

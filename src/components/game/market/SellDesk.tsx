@@ -82,7 +82,7 @@ export function SellDesk({
             {sellable.length === 0 ? (
               <p className="text-sm text-ink/70">
                 {staked > 0
-                  ? "Your words are all staked. Unstake one in your bag to sell it: only a word in your wallet can be sold."
+                  ? "Your words are all staked. Unstake one in your collection to sell it: only a word in your wallet can be sold."
                   : "No words in this wallet to sell."}
               </p>
             ) : (
@@ -134,7 +134,7 @@ export function SellDesk({
                   <SellLetters key={letter} letterId={letter} onDone={() => setLetter(null)} />
                 ) : (
                   <p className="mt-2 text-xs text-ink/70">
-                    Tap a letter to sell it: one or several, at a price each. They stay in your bag until they sell, and a buyer can take any number
+                    Tap a letter to sell it: one or several, at a price each. They stay in your collection until they sell, and a buyer can take any number
                     of them.
                   </p>
                 )}
@@ -310,7 +310,7 @@ function SellLetters({ letterId, onDone }: { letterId: number; onDone: () => voi
         {price > 0
           ? `A buyer pays ${amount(price)} for each. You get ${fmtWord(price - fee)} $WORD for each${count > 1 ? `, ${fmtWord((price - fee) * count)} for all ${count}` : ""}, and ${fmtWord(fee)} of each goes to the Rewards Pool.`
           : `A buyer pays your price for each letter. You get ${100 - LETTER_FEE * 100}%, and ${LETTER_FEE * 100}% goes to the Rewards Pool.`}{" "}
-        Listing is a free signature. Listed letters stay in your bag until they sell: spell or move one, and the listing gets smaller.
+        Listing is a free signature. Listed letters stay in your collection until they sell: spell or move one, and the listing gets smaller.
         {current && " Your old listing is cancelled in the same step."}
       </p>
       <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={onDone}>

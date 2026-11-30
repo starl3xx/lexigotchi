@@ -152,7 +152,7 @@ export function LandingCardPlayground() {
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={5}
-            className="mt-2 w-full rounded-xl border-[3px] border-ink bg-paper px-3.5 py-2.5 font-display text-base font-medium tracking-wide placeholder:font-body placeholder:font-normal placeholder:tracking-normal placeholder:text-ink/40"
+            className="mt-2 w-full rounded-xl border-2 border-ink bg-card px-3.5 py-2.5 font-display text-base font-medium tracking-wide placeholder:font-body placeholder:font-normal placeholder:tracking-normal placeholder:text-ink/40"
           />
           {notInDict && (
             <p className="mt-2 text-xs text-candy-ink" aria-live="polite">
@@ -166,8 +166,8 @@ export function LandingCardPlayground() {
                   key={m}
                   type="button"
                   onClick={() => pickWord(m)}
-                  className={`rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-medium transition-colors ${
-                    word === m ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-paper-dark"
+                  className={`chip-bounce rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-medium ${
+                    word === m ? "bg-ink text-paper" : "bg-paper text-ink"
                   }`}
                 >
                   {m}
@@ -185,8 +185,8 @@ export function LandingCardPlayground() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => pickWord(w)}
-                  className={`rounded-lg border-2 border-ink px-2.5 py-0.5 text-xs font-medium transition-colors ${
-                    active ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-paper-dark"
+                  className={`chip-bounce rounded-lg border-2 border-ink px-2.5 py-0.5 text-xs font-medium ${
+                    active ? "bg-ink text-paper" : "bg-paper text-ink"
                   }`}
                 >
                   {w}
@@ -213,8 +213,8 @@ export function LandingCardPlayground() {
                     setFace(f.id);
                     setFlipped(false);
                   }}
-                  className={`rounded-xl border-2 border-ink px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
-                    active ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-paper-dark"
+                  className={`chip-bounce rounded-xl border-2 border-ink px-2.5 py-1.5 text-left text-xs font-medium ${
+                    active ? "bg-ink text-paper" : "bg-paper text-ink"
                   }`}
                 >
                   {f.name}
@@ -244,8 +244,8 @@ export function LandingCardPlayground() {
                     setFinishId(f.id);
                     setFlipped(false);
                   }}
-                  className={`rounded-xl border-2 border-ink px-2 py-1.5 text-xs font-medium transition-colors ${
-                    active ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-paper-dark"
+                  className={`chip-bounce rounded-xl border-2 border-ink px-2 py-1.5 text-xs font-medium ${
+                    active ? "bg-ink text-paper" : "bg-paper text-ink"
                   }`}
                 >
                   {f.label}

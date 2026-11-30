@@ -96,8 +96,8 @@ export function WordSearch({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onPick(w)}
-                className={`rounded-lg border-2 border-ink px-2.5 py-0.5 text-sm font-medium tracking-wide transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-candy ${
-                  active ? "bg-ink text-paper" : "bg-card text-ink hover:bg-tileFace"
+                className={`chip-bounce rounded-lg border-2 border-ink px-2.5 py-0.5 text-sm font-medium tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-candy ${
+                  active ? "bg-ink text-paper" : "bg-card text-ink"
                 }`}
               >
                 {w}
@@ -116,7 +116,7 @@ export function WordSearch({
                 className={
                   onPick
                     ? undefined
-                    : "rounded-lg border-2 border-ink bg-card px-2 py-0.5 text-sm font-medium tracking-wide"
+                    : "rounded-lg border-[1.25px] border-ink/25 bg-card px-2 py-0.5 text-sm font-medium tracking-wide"
                 }
               >
                 {onPick ? (
@@ -124,8 +124,8 @@ export function WordSearch({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onPick(w)}
-                    className={`rounded-lg border-2 border-ink px-2 py-0.5 text-sm font-medium tracking-wide transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-candy ${
-                      active ? "bg-ink text-paper" : "bg-card text-ink hover:bg-tileFace"
+                    className={`chip-bounce rounded-lg border-2 border-ink px-2 py-0.5 text-sm font-medium tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-candy ${
+                      active ? "bg-ink text-paper" : "bg-card text-ink"
                     }`}
                   >
                     {w}
