@@ -15,6 +15,7 @@ import { COLLAB_SEAL, collabSealDoc } from "@/lib/cardArt/collabSeal";
 import { CARD_CORNER, CARD_LOOKS, CARD_PAPER, RIBBON_DIAMOND } from "@/lib/cardArt/looks";
 import { mix } from "@/lib/cardArt/faceParts";
 import { CREST_SCENES, PERCH_SCENES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
+import type { Ground } from "@/lib/cardArt/videoGround";
 import { weaveSheet } from "@/lib/cardArt/stock";
 
 /**
@@ -33,7 +34,9 @@ import { weaveSheet } from "@/lib/cardArt/stock";
  * the card's serif, CARD_SERIF: a picture that draws a card loads it (public/fonts/sourceserif4-bold.ttf).
  */
 
-const INK = "#1b1714";
+/** Card outline and block shadow on each table ground (matches globals.css Daylight Linen & Night Table). */
+export const CARD_EDGE: Record<Ground, string> = { light: "#1b1714", dark: "#3d5669" };
+export const CARD_SHADOW: Record<Ground, string> = { light: "rgba(0, 0, 0, 0.42)", dark: "#091016" };
 /** A picture as an address Satori's `<img>` takes. */
 const image = (markup: string) => `data:image/svg+xml;base64,${Buffer.from(svgDoc(markup)).toString("base64")}`;
 /** A card with no word's rarity to wear (a house card) is printed as Common, with no ribbon. */
@@ -148,6 +151,7 @@ export function wordCard({
   gild = 0,
   bare = false,
   letters = true,
+  ground = "dark",
 }: {
   tiles: readonly ShowcaseTile[];
   scene: SceneId;
@@ -160,6 +164,8 @@ export function wordCard({
   gild?: number;
   bare?: boolean;
   letters?: boolean;
+  /** Table ground behind the framed card: picks the border and shadow ink (Daylight Linen vs Night Table). */
+  ground?: Ground;
 }): ReactElement {
   const k = cardW / CARD_W; // pixels per card unit
   const cardH = Math.round(CARD_H * k);
@@ -248,16 +254,27 @@ export function wordCard({
     );
   };
 
+  // Satori uses border-box sizing: add 2 * bw to the outer box and bw to the outer radius so the
+  // card face inside stays exactly cardW × cardH with inner corner radius CARD_CORNER * cardW
+  // (concentric with the engraved frame, with zero right/bottom clipping).
+  const bw = bare ? 0 : Math.round(4 * k);
+
   return (
     <div
       style={{
         position: "relative",
         display: "flex",
-        width: cardW,
-        height: cardH,
+        width: cardW + 2 * bw,
+        height: cardH + 2 * bw,
         overflow: "hidden",
         background: CARD_PAPER,
-        ...(bare ? {} : { borderRadius: Math.round(CARD_CORNER * cardW), border: `${Math.round(4 * k)}px solid ${INK}`, boxShadow: `${Math.round(7 * k)}px ${Math.round(9 * k)}px 0 rgba(0, 0, 0, 0.42)` }),
+        ...(bare
+          ? {}
+          : {
+              borderRadius: Math.round(CARD_CORNER * cardW) + bw,
+              border: `${bw}px solid ${CARD_EDGE[ground]}`,
+              boxShadow: `${Math.round(7 * k)}px ${Math.round(9 * k)}px 0 ${CARD_SHADOW[ground]}`,
+            }),
       }}
     >
       <img src={image(cardArt(scene, tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
