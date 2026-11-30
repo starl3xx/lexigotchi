@@ -66,6 +66,8 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(app).toContain('name="rulesCard"');
     expect(app).toContain("<ParlorLampButton");
     expect(app).toContain("tray-scroll-host");
+    expect(app).toContain("stage-scroll-fade");
+    expect(css).toContain(".stage-scroll-fade");
     expect(app).toContain("tray-nudge");
     expect(app).toContain("tray-rail-thumb");
     expect(app).toContain("<span>$WORD</span>");

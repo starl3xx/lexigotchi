@@ -192,7 +192,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
         <SideRail still={!onboarded} />
         <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar still={!onboarded} />
-          <main ref={mainRef} className="relative flex-1 overflow-y-auto px-4 pb-28 pt-2 scroll-pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:px-8 md:pb-12 md:pt-3 md:scroll-pb-6">
+          <main ref={mainRef} className="stage-scroll-fade relative mt-1 flex-1 overflow-y-auto px-4 pb-28 pt-3.5 scroll-pt-4 scroll-pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:px-8 md:pb-12 md:pt-4 md:scroll-pb-6">
             {/* Phones: the full width (as before). Desktop: a readable column the screens fill
                 with their own grids. Tablets in portrait get a centered phone-width column. */}
             {/* A column at least as tall as the page, so the $WORD line sits at the bottom of a short
