@@ -198,13 +198,30 @@ function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; 
     }
   };
   // The sign-in comes FIRST: nobody pays and is then asked to sign in, or turned away by it.
+  // While the payment is in flight the action gate says so (`paying`, from g.busy), never this
+  // panel's own flag: a wallet that never answers leaves the payment pending for good, and Hide on
+  // the status pill releases the gate, so the button must come back then (as the Shop's Buy does:
+  // Bugbot on #436).
   const payThenPut = async (itemId: number) => {
-    if (busy) return;
+    if (busy || paying) return;
+    setBusy(true);
+    let token: string | null = null;
+    try {
+      token = await profile.ensureToken();
+    } finally {
+      setBusy(false);
+    }
+    if (!token) return; // they closed the sign-in, and nothing was paid
+    // The payment says for itself how it ended. What it can't say is that it never got going: its
+    // first read threw (offline, or the RPC didn't answer). That would be a tap with nothing after it.
+    const ok = await g.payCaseFee(W, itemId).catch(() => {
+      g.toast("Couldn’t reach the chain. Check your connection and try again.", "bad");
+      return false;
+    });
+    if (!ok) return;
     setBusy(true);
     try {
-      const token = await profile.ensureToken();
-      if (!token) return; // they closed the sign-in, and nothing was paid
-      if (await g.payCaseFee(W, itemId)) await save(token, true, true);
+      await save(token, true, true);
     } finally {
       setBusy(false);
     }
