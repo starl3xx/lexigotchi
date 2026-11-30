@@ -2374,8 +2374,10 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .text-ink\/40 {
   color: rgba(246, 239, 224, 0.44);
 }
+:root[data-theme="night"] input::placeholder,
+:root[data-theme="night"] textarea::placeholder,
 :root[data-theme="night"] .placeholder\:text-ink\/40::placeholder {
-  color: rgba(246, 239, 224, 0.46);
+  color: rgba(246, 239, 224, 0.56);
 }
 :root[data-theme="night"] .marker\:text-ink\/40::marker {
   color: rgba(246, 239, 224, 0.48);
