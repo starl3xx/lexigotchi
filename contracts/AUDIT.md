@@ -18,6 +18,7 @@ deployed**. Solidity 0.8.28, OpenZeppelin 5.x, Foundry. Target chain: Base (8453
 | `YieldDistributor` / `Bounty` | `MerkleEpochs` distributors funded from the Pool / Bounty buckets |
 | Mixins | `FeeCollector` (fee pulls), `RepegKeeper` (clamped + cooldown-rate-limited price keeper), `MerkleEpochs` |
 | `Shop` (decisions.md #22) | Cosmetics for USDC at fixed prices; 80% to the revenue wallet, the rest swapped to $WORD and routed through ROYALTY in the same transaction (a self-only try/catch frame, so a failed swap waits for `sweep`); floor from Letters' peg; route changes behind a 2-day delay; no withdraw path |
+| `ItemFees` (decisions.md #90) | A Shop item's one-time $WORD fee per target (the case: $1 a word): owner-set dollar price and FeeRouter source per item, paid at Letters' peg and capped by the payer's `maxWordIn`, straight into the FeeRouter; `paid[item][target][payer]` is set for good; owner-settable router and peg; holds nothing, no withdraw path |
 | `adapters/UniV4UsdcWordAdapter` | The Shop's route: USDC → WETH (v3 0.05%) → $WORD (v4, Clanker's hook) in one Universal Router call; no owner, holds nothing |
 
 `$WORD` is an already-live ERC20Burnable (`ClankerToken`, `0x304e…fb4b`) — **out of scope**, but the

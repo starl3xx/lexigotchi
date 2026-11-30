@@ -39,6 +39,7 @@ The whole economy flows through one accounting hub, mirroring the sim's four-buc
 | **Rolls** | EGGS commit→**server-signed** reveal. Failure is an explicit no-op (asset untouched). Pity per `(beneficialOwner, letter)` — resolved through staking custody so escrowed-letter pity can't be shared/pumped. |
 | **Staking** | Custodial Word staking + the hunger clock (feed = snack, 100% burned). One free snack per profile per UTC day, on a signer voucher (`feedWithSnack`, keyed `freeSnackDayPlusOne[profile]`); plain `feed`/`feedMany` always pay. Caretakers (`setCaretaker`). Owns the eligibility truth (staked + not-hungry) read by Jackpot. |
 | **SaleFees** | Receives the 10% fee on word sales settled through Seaport (the in-game board) and routes it through FeeSource.ROYALTY into the Rewards Pool. `flush()` is permissionless (the keeper calls it daily); no owner. Registered with `FeeRouter.setCollector`; `script/DeploySaleFees.s.sol` adds it to a deployed suite, and `Deploy.s.sol` deploys it with the rest. |
+| **ItemFees** (decisions.md #90) | A Shop item's one-time $WORD fee to use it on one target (the case: $1 a word). The owner sets each item's dollar price and the FeeRouter source whose split it takes; a payer pays at Letters' peg (the Shop's own conversion), capped by `maxWordIn`, straight into the FeeRouter, and `paid[item][target][payer]` is set for good. It checks nobody's holdings (a staked word is the Staking contract's; a player's wallets are linked off chain): the game decides what a paid fee allows. Registered with `FeeRouter.setCollector`; `script/DeployItemFees.s.sol` adds it beside a deployed suite. |
 | **Prestige** | Ascension of full-UPPERCASE staked Words, the word ladder (Gilded 1–4 + Holographic): a stage-N attempt pays `prestigeFee × N` (`stageFee`), the commit records its stage for the signer's odds (commit→signed reveal, monotonic level, fail = no-op). |
 | **AnswerChain** | Lexigotchi's own pre-committed daily-word reverse hash-chain — the jackpot word is unsteerable and needs no LHAW dependency. |
 | **Jackpot** | One `keccak256(word)` lookup against the day's AnswerChain word: exists + staked + not-hungry → pay the whole pot, else roll over. Case-agnostic. |
@@ -74,6 +75,9 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
   daily, can't zero a live price). Defaults to `address(0)` = disabled until the owner wires it.
 - **`owner` (a single EOA — a hardware wallet, NO multisig)** — tunes splits/prices/care/caps and wires
   the keeper roles. Used rarely; the unclamped price setters are the owner's override over the keeper.
+  On ItemFees the owner sets each item's price and source and can re-point the FeeRouter and the peg
+  (so the record of who paid outlives a new suite); a payer's `maxWordIn` bounds what any of that
+  can take from them.
 - **All mint / roll / prestige randomness** uses the EGGS commit→server-signed reveal — there is no
   blockhash window, so a paid commit is always revealable and fees can't be stranded.
 
