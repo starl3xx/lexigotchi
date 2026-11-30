@@ -6181,7 +6181,13 @@ setter. All small, riding existing suite patterns.
       word; the heart is ink (it means "your choice", not spend or care) and is not on the
       player's own words; the Wishlist chip shows once the list has a word; a held word stays
       hidden in the Dictionary, wished or not.
-    - **Not in this part:** the alerts (`lib/notify/deals.ts` still sorts unwished).
+    - **The alerts** (the second part; his choice, asked after this part: "Own reminder, on"): kind
+      `wish`, "A word on my wishlist", ON by default, for both: a wished word for sale on the
+      Market, and the one letter that finishes a wished word nobody owns. One a day at most; each
+      word or letter once a week, a letter under the deal alert's own mark so the two never repeat
+      each other; the deal alert names the wished word for a letter too. Never a mailbox note: a
+      note is public, and a wish is private. My readings: a word for sale before a letter, the
+      cheapest listing, the newest wish first, and the 💛 in Telegram.
 
 ## Pricing & launch economics (decided June 2026)
 

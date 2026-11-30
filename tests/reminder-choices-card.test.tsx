@@ -56,7 +56,7 @@ describe("What to tell me", () => {
     anySets.on = false;
     show();
     await waitFor(() => expect(box(/free daily letter/).checked).toBe(true));
-    expect(screen.getAllByRole("checkbox")).toHaveLength(7);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(8);
     expect(screen.queryByRole("checkbox", { name: /A new set of words/ })).toBeNull();
     cleanup();
     anySets.on = true;
@@ -68,7 +68,7 @@ describe("What to tell me", () => {
     answer = () => ({ json: { ok: true, kinds: { ...ALL_ON, daily: false } } });
     show();
     // "A new set of words" is offered only once the game has a set to speak of
-    expect(screen.getAllByRole("checkbox")).toHaveLength(anySets.on ? 8 : 7);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(anySets.on ? 9 : 8);
     // the one kind that comes every day starts off
     expect(box(/My words were paid/).checked).toBe(false);
     await waitFor(() => expect(box(/free daily letter/).checked).toBe(false));

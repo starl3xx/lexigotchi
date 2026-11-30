@@ -260,6 +260,33 @@ export function dealAlert(d: { letter: string; word: string; more: number; from:
   };
 }
 
+// ── The wishlist alert (lib/notify/wishes.ts; decisions.md #92) ─────────────────────────────
+// A word on the player's wishlist, or the one letter that finishes it, is for sale. A NUDGE they
+// asked for (the kind is on by default: they picked the words). Day-keyed; the sender's marks keep
+// the same word or letter to once a week. Never kept as a mailbox note: it names a private wish.
+const WISH_WORD_TITLES = ["A word you want is for sale", "On your wishlist, for sale", "Your wish is on the Market"] as const;
+const WISH_LETTER_TITLES = ["A letter for your wishlist", "One letter from your wish", "The letter your wish needs"] as const;
+
+export function wishWordAlert(d: { word: string; price: number }, day = epochDay()): Notification {
+  const w = d.word.toUpperCase();
+  return {
+    title: rotate(WISH_WORD_TITLES, day),
+    body: `${w} is for sale on the Market, for ${wordAmount(d.price)}. It’s on your wishlist.`,
+    notificationId: `wish-word-${w.toLowerCase()}-${day}`,
+  };
+}
+
+export function wishLetterAlert(d: { letter: string; word: string; from: number }, day = epochDay()): Notification {
+  const l = d.letter.toLowerCase();
+  // "An x", "A q", as the deal alert says it
+  const a = "aefhilmnorsx".includes(l) ? "An" : "A";
+  return {
+    title: rotate(WISH_LETTER_TITLES, day),
+    body: `${a} ${l} is for sale on the Market, from ${wordAmount(d.from)}. It finishes ${d.word.toUpperCase()}, a word on your wishlist.`,
+    notificationId: `wish-letter-${l}-${d.word.toLowerCase()}-${day}`,
+  };
+}
+
 // ── The weekly digest ─────────────────────────────────────────────────────────────────
 /** A player's week, as the digest's facts (lib/notify/digest.ts). */
 export interface WeekFacts {

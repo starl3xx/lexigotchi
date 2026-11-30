@@ -53,6 +53,9 @@ import { sendWebPush } from "@/lib/notify/webPush";
 import { notifySold } from "@/lib/notify/sold";
 import { notifyPaid, shareKey, type LandedShare } from "@/lib/notify/paid";
 import { DEAL_AGAIN_SECONDS, DEAL_DAILY_SECONDS, tellDeals } from "@/lib/notify/deals";
+import { WISH_AGAIN_SECONDS, WISH_DAILY_SECONDS, tellWishes } from "@/lib/notify/wishes";
+import { allWishRows } from "@/lib/db/wordWishes";
+import { readWordBoard } from "@/lib/market/wordBoard";
 import { notifyPlayers } from "@/lib/notify/players";
 import { claimMark, claimMarkEvery, releaseMark } from "@/lib/db/reminderMarks";
 import { tellByTelegram, telegramRemindersOn } from "@/lib/notify/telegram";
@@ -584,6 +587,8 @@ export function createKeeper(opts: { dry: boolean }) {
     try {
       await notifyHunger();
     } finally {
+      // the wishlist alert first: it takes the letter-and-word mark the deal alert also asks for
+      await notifyWishes();
       await notifyDeals();
       await notifyDigest();
     }
@@ -654,6 +659,8 @@ export function createKeeper(opts: { dry: boolean }) {
       const accounts = prefs.chose("deal", true);
       if (accounts.length === 0) return void console.log("deals: nobody turned the deal alert on");
       const [links, words, book, now, offered] = await Promise.all([loadLinkMap(), scanAllWords(), readLetterBook(), readChainTime(), releasedWords()]);
+      // each player's wishlist leads, as on the Market; unreadable, the deal alert is as it was
+      const wishes = await loadWishes(links.accountOf);
       // A word held back in a reserved set can't be claimed: a deal that "finishes" one is no deal.
       if (!offered) return void console.log("deals: the words on offer couldn’t be read; no alert this run");
       const claimed = new Set(words.map((w) => w.word.toUpperCase()));
@@ -672,6 +679,7 @@ export function createKeeper(opts: { dry: boolean }) {
           // "The rarest word a letter finishes" counts a collab word as Legendary. A courtesy, so
           // an unreadable sets table falls back to the derived tiers rather than skip the alert.
           tierOf: tierFn((await collabNow().catch(() => null))?.words ?? NO_COLLAB),
+          wishesOf: (account) => (wishes ? new Set(wishes.get(account.toLowerCase()) ?? []) : null),
           marks: {
             claimDay: (account) => claimMarkEvery(account, "deal-day", "last", DEAL_DAILY_SECONDS),
             releaseDay: (account) => releaseMark(account, "deal-day", "last"),
@@ -692,6 +700,89 @@ export function createKeeper(opts: { dry: boolean }) {
       if (DRY) notes.forEach((n) => console.log(`  [dry] would tell ${n.account.slice(0, 10)}: ${n.note.body}`));
     } catch (err) {
       console.error("deals: the deal alert failed:", String((err as Error)?.message ?? err).slice(0, 200));
+    }
+  }
+
+  /**
+   * Every account's wished words (lib/db/wordWishes), newest first, or null when they can't be read
+   * (before migration 0027, or a failed read). Server-side only: a wishlist is private.
+   */
+  async function loadWishes(accountOf: (address: string) => string): Promise<Map<string, string[]> | null> {
+    try {
+      const out = new Map<string, string[]>();
+      for (const r of await allWishRows()) {
+        const account = accountOf(r.profile).toLowerCase();
+        const list = out.get(account) ?? [];
+        if (!list.includes(r.word)) list.push(r.word);
+        out.set(account, list);
+      }
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The wishlist alert (lib/notify/wishes.ts; decisions.md #92): for each player with a wish who
+   * keeps it on (the default), a wished word for sale, or the letter that finishes one. Part of
+   * the `notify` job, before the deal alert. Never throws: a courtesy must not fail the job.
+   */
+  async function notifyWishes() {
+    try {
+      const prefs = await loadPrefs();
+      // The kind is on by default: unreadable choices may hide a player who turned it off.
+      if (!prefs.known) return void console.log("wishes: the choices couldn't be read, nothing sent");
+      const links = await loadLinkMap();
+      const all = await loadWishes(links.accountOf);
+      if (!all) return void console.log("wishes: the wishlists couldn't be read; no alert this run");
+      const wishes = new Map([...all].filter(([account]) => prefs.wants(account, "wish")));
+      if (wishes.size === 0) return void console.log("wishes: nobody has a wish with the alert on");
+      const [words, book, now, offered, board] = await Promise.all([
+        scanAllWords(),
+        readLetterBook(),
+        readChainTime(),
+        releasedWords(),
+        // the words for sale as the Market shows them; unreadable, no word is told of as for sale
+        readWordBoard(Math.floor(Date.now() / 1000)).catch(() => null),
+      ]);
+      // A word held back in a reserved set can't be claimed: a letter that "finishes" one is no deal.
+      if (!offered) return void console.log("wishes: the words on offer couldn’t be read; no alert this run");
+      if (!board) console.log("wishes: the words for sale couldn’t be read; letters only this run");
+      const claimed = new Set(words.map((w) => w.word.toUpperCase()));
+      const WEI = 10n ** 18n;
+      const { notes, told } = await tellWishes(
+        {
+          wishes,
+          walletsOf: links.walletsOf,
+          accountOf: links.accountOf,
+          lettersOf: async (wallets) => {
+            const balances = await readWalletBalances(wallets as `0x${string}`[]);
+            return Object.fromEntries(Object.entries(balances).map(([w, b]) => [w, b.letters]));
+          },
+          unclaimed: new Set(offered.filter((w) => !claimed.has(w))),
+          book,
+          board: (board?.listings ?? []).map((l) => ({ word: l.word, maker: l.maker, price: Number(BigInt(l.priceWei) / WEI) })),
+          tierOf: tierFn((await collabNow().catch(() => null))?.words ?? NO_COLLAB),
+          marks: {
+            claimDay: (account) => claimMarkEvery(account, "wish-day", "last", WISH_DAILY_SECONDS),
+            releaseDay: (account) => releaseMark(account, "wish-day", "last"),
+            claim: (account, kind, mark) => claimMarkEvery(account, kind, mark, WISH_AGAIN_SECONDS),
+            release: (account, kind, mark) => releaseMark(account, kind, mark),
+          },
+          tell: async (toTell) => {
+            const reached = new Set<string>();
+            await notifyPlayers("wish", () => toTell, { onReached: (account) => reached.add(account.toLowerCase()) });
+            return reached;
+          },
+        },
+        Math.floor(now / 86_400),
+        { dry: DRY },
+      );
+      console.log(`wishes: ${wishes.size} player(s) with a wish, ${notes.length} alert(s) to send${DRY ? "" : `, ${told} told`}`);
+      // the words are private: a dry run names the player and the kind of pick, never the word
+      if (DRY) notes.forEach((n) => console.log(`  [dry] would tell ${n.account.slice(0, 10)}: a ${n.mark.kind === "wish-seen" ? "word" : "letter"} for sale`));
+    } catch (err) {
+      console.error("wishes: the wishlist alert failed:", String((err as Error)?.message ?? err).slice(0, 200));
     }
   }
 
