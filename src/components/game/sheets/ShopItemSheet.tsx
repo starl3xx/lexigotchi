@@ -134,7 +134,7 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
             {about.have && <div className="font-medium text-teal-ink">{about.owned > 1 ? `You have ${about.owned}` : "You have it"}</div>}
           </div>
         )}
-        <ShopBuy card={card} about={about} size="md" />
+        <ShopBuy card={card} about={about} size="md" word={on?.word} />
         {/* Only on a positive "you have it" (the offer's own answer), and only for the word shown. */}
         {face && on && about.offer.kind === "have" && <PutOn scene={face} w={on} />}
         <ul className="space-y-1.5 border-t-2 border-ink/15 pt-3 text-xs text-ink/70">

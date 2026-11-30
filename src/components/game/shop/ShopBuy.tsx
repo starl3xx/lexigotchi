@@ -35,7 +35,7 @@ export function itemWords(card: ShopCard, about: Pick<ItemAbout, "scene" | "isCa
 }
 
 /** Buy, or the reason there is none. Nothing at all for a thing the player has and can't buy twice. */
-export function ShopBuy({ card, about, size = "sm" }: { card: ShopCard; about: ItemAbout; size?: "sm" | "md" }) {
+export function ShopBuy({ card, about, size = "sm", word }: { card: ShopCard; about: ItemAbout; size?: "sm" | "md"; word?: string }) {
   const g = useGame();
   const { buyingId, buy } = useShopBuy();
   const testnet = NETWORK.isTestnet;
@@ -59,7 +59,21 @@ export function ShopBuy({ card, about, size = "sm" }: { card: ShopCard; about: I
     );
   }
   return (
-    <Button full size={size} disabled={buyingId !== null || o.blocked !== null} onClick={() => void buy({ id: card.item.id, priceUsdc: card.item.priceUsdc })}>
+    <Button
+      full
+      size={size}
+      disabled={buyingId !== null || o.blocked !== null}
+      onClick={() =>
+        void buy({
+          id: card.item.id,
+          priceUsdc: card.item.priceUsdc,
+          name: about.name,
+          scene: about.scene,
+          isCase: about.isCase,
+          word,
+        })
+      }
+    >
       {buyingId === card.item.id ? (
         <>
           <CircleNotch className="animate-spin" /> Buying…
