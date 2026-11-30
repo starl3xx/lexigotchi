@@ -2504,8 +2504,8 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   }
 }
 :root[data-theme="night"] ::selection {
-  background-color: rgba(224, 169, 59, 0.38);
-  color: #f6efe0;
+  background-color: #e0a93b;
+  color: #1b1714;
 }
 :root[data-theme="night"] .tween[data-delta="up"] {
   color: #7fd6c8;
@@ -2545,6 +2545,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   }
   :root[data-theme="night"] .hover\:text-ink:hover {
     color: #f6efe0;
+  }
+  :root[data-theme="night"] .hover\:text-candy:hover {
+    color: #f26a63;
   }
   :root[data-theme="night"] .hover\:text-candy-ink:hover {
     color: #ff9a8c;
