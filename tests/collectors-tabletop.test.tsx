@@ -118,5 +118,8 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"] .divide-ink\\/10 > :not([hidden]) ~ :not([hidden])');
     expect(css).toContain(':root[data-theme="night"] .ring-offset-paper');
     expect(css).toContain(':root[data-theme="night"] .tween[data-delta="up"]');
+    expect(css).toContain(':root[data-theme="night"] .text-ink\\/60');
+    expect(css).toContain(':root[data-theme="night"] .focus\\:bg-paper-dark\\/40:focus');
+    expect(css).toContain(':root[data-theme="night"] .admin-toggle-knob');
   });
 });
