@@ -33,6 +33,7 @@ import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { EngravedMark } from "../EngravedMark";
 import { THEMES, anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
+import { themePill } from "@/lib/themes";
 import { GameIcon } from "../GameIcon";
 import { UsdNote } from "../UsdNote";
 import { takeQueuedSpell } from "../spellHandoff";
@@ -464,7 +465,7 @@ export function ClaimScreen() {
             <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">
               <FilterChip active={activeBounty} onClick={() => setBountyOn((on) => !on)} title={`This week’s bounty: ${theme.name}`}>
                 <GameIcon name="bounty" size={14} surface={activeBounty ? "dark" : "light"} />
-                Bounty: {theme.short}
+                Bounty: {themePill(theme.short)}
                 <ChipCount n={bountyCount} active={activeBounty} />
               </FilterChip>
             </div>
