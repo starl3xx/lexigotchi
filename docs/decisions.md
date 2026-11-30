@@ -6086,10 +6086,13 @@ setter. All small, riding existing suite patterns.
       a side with its corners open. Each corner is now three chords on the corner's arc
       (`caseCorners`, pure and tested), ruled only along the two faces, so the side reads as one
       band. Reduced motion still hides the whole side.
-    - **Not reproduced: "there's no bottom border, the card extends all the way to the bottom"**
-      on the back. In Chromium the back keeps its bottom border on the Today stage, in an opened
-      word, and in a case alone, from 320 to 768 px, at rest and mid-turn. WebKit could not be
-      run in this session. Open: which screen and which browser.
+    - **"There's no bottom border, the card extends all the way to the bottom" was the proposal
+      page, not the game** (the owner, the same day: "the missing bottom border was something I
+      saw looking at the original artifact in Safari"). In Chromium the game's back keeps its
+      bottom border on the Today stage, in an opened word, and in a case alone, from 320 to
+      768 px, at rest and mid-turn. Nothing here changes for it. The game's case has not been
+      seen in Safari (WebKit could not be run in this session): look at its back there once a
+      case can be seen.
     - **Seen and not seen.** Chromium, at 320, 390, 424, 600, and 768 px: at rest, turned
       over, edge-on, tilted 22° up and down, and held mid-turn by a real mouse drag. Not seen in
       WebKit or on a phone. Cases are still not listed, so no player has one yet.
