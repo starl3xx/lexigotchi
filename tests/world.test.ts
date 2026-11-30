@@ -3,7 +3,16 @@
  * balances rebuilt from transfer events, and the rankings.
  */
 import { describe, it, expect } from "vitest";
-import { buildLeaderboards, letterTotals, type WorldSnapshot } from "@/lib/world";
+import {
+  buildLeaderboards,
+  buildMonthlyLeaderboards,
+  letterTotals,
+  utcMonthKey,
+  utcMonthLabel,
+  utcMonthStartSec,
+  type MonthlyActivity,
+  type WorldSnapshot,
+} from "@/lib/world";
 import { linkMapFrom } from "@/lib/db/walletLinks";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -109,5 +118,44 @@ describe("buildLeaderboards with linked wallets", () => {
 
   it("with no links, every wallet is its own row (as before)", () => {
     expect(buildLeaderboards(snap).words.map((r) => r.address).sort()).toEqual([A, B, C].sort());
+  });
+});
+
+describe("UTC month helpers and buildMonthlyLeaderboards", () => {
+  it("computes the 1st of the UTC month, stable key, and human label", () => {
+    const ms = Date.UTC(2026, 11, 18, 23, 59, 59); // 2026-12-18T23:59:59Z
+    expect(utcMonthStartSec(ms)).toBe(Date.UTC(2026, 11, 1, 0, 0, 0) / 1000);
+    expect(utcMonthKey(ms)).toBe("2026-12");
+    expect(utcMonthLabel(ms)).toBe("December 2026");
+
+    const jan = Date.UTC(2027, 0, 1, 0, 0, 0);
+    expect(utcMonthStartSec(jan)).toBe(Date.UTC(2027, 0, 1, 0, 0, 0) / 1000);
+    expect(utcMonthKey(jan)).toBe("2027-01");
+    expect(utcMonthLabel(jan)).toBe("January 2027");
+  });
+
+  it("ranks monthly activity, breaks win ties by $WORD, and sums linked wallets before the top-N cut", () => {
+    const W1 = "0x1111111111111111111111111111111111111111";
+    const W2 = "0x2222222222222222222222222222222222222222";
+    const W3 = "0x3333333333333333333333333333333333333333";
+    const links = linkMapFrom([{ address: W2, account: W1 }]);
+
+    const monthly: MonthlyActivity = {
+      words: { [W1]: 2, [W2]: 2, [W3]: 3 },
+      letters: { [W1]: 5, [W2]: 10, [W3]: 12 },
+      raised: { [W1]: 1, [W3]: 4 },
+      wins: { [W1]: { count: 1, amount: 100 }, [W2]: { count: 1, amount: 50 }, [W3]: { count: 2, amount: 400 } },
+    };
+
+    const boards = buildMonthlyLeaderboards(monthly, 25, links.accountOf);
+    expect(boards.words).toEqual([{ address: W1, value: 4, wallets: 2 }, { address: W3, value: 3 }]);
+    expect(boards.letters).toEqual([{ address: W1, value: 15, wallets: 2 }, { address: W3, value: 12 }]);
+    expect(boards.raised).toEqual([{ address: W3, value: 4 }, { address: W1, value: 1 }]);
+    expect(boards.wins).toEqual([
+      { address: W3, value: 2, amount: 400 },
+      { address: W1, value: 2, amount: 150, wallets: 2 },
+    ]);
+
+    expect(buildMonthlyLeaderboards(monthly, 1, links.accountOf).words).toEqual([{ address: W1, value: 4, wallets: 2 }]);
   });
 });
