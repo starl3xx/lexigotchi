@@ -14,6 +14,7 @@ paths:
   - "src/lib/db/gifts.ts"
   - "src/components/admin/tabs/ShopTab.tsx"
   - "contracts/src/Shop.sol"
+  - "contracts/src/ItemFees.sol"
   - "contracts/src/adapters/**/*"
   - "docs-site/shop.mdx"
   - "tests/shop*"
@@ -96,3 +97,13 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   item live by id, and an item that has gone says so: it never falls back to a placeholder card.
   The face picker's tile for a face on sale opens that item, on the word being dressed
   (`nav("shop", "faces")`, then `openSheet`: `nav` closes the picker first).
+- **A Shop item's one-time $WORD fee: ItemFees** (decisions.md #90; `contracts/src/ItemFees.sol`,
+  `script/DeployItemFees.s.sol`). The case is bought once ($5 USDC), and each word it goes on costs
+  a one-time $1 in $WORD, split like a pack; taking a word out and putting it back is free after
+  that. The contract is meant for other items too: per item id, a dollar price and a FeeRouter
+  source (`setFee`), paid at Letters' peg with the payer's `maxWordIn`, recorded as
+  `paid[item][target][payer]` for good. It checks nobody's holdings, so the GAME's rule decides:
+  a case shows only while the player holds the case NFT AND one of the profile's wallets paid
+  that word's fee (read from the chain, never stored). It is deployed beside the suite after a
+  redeploy (it points at the new FeeRouter and Letters) and registered with
+  `FeeRouter.setCollector`; until the registry names it, nothing offers the fee.
