@@ -37,6 +37,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CLAIM_FROM, HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
+import { aTierWord } from "@/lib/claimFee";
 import { COLLAB_TIER, NO_COLLAB, tierWith } from "@/lib/rarity";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, PER_PLAYER_DEFAULT } from "@/lib/sets/rules";
 import { collabCardLook, type CollabLook } from "@/lib/collabLook";
@@ -125,7 +126,7 @@ const MOMENTS: readonly { title: string; icon: ReactNode; body: string }[] = [
   {
     title: "Open to all",
     icon: <GameIcon name="pot" size={22} />,
-    body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word) and owns it: the one card of that word, a one-of-one NFT on Base.`,
+    body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for ${aTierWord(COLLAB_TIER)}) and owns it: the one card of that word, a one-of-one NFT on Base.`,
   },
 ];
 
@@ -149,6 +150,7 @@ export function CollabPage({
   // the frame's ink and the second color, as the card works them out from the two (lib/collabLook)
   const inks = collabCardLook(look);
   const hero = pitch.words[0];
+  // the first word's own rarity. A sentence writes it with aTierWord ("an Uncommon word"): a typed "a" before it read "a Uncommon word"
   const own = tierWith(hero, NO_COLLAB);
   const collabFee = usd(claimFeeUsd(COLLAB_TIER));
   const sponsorPrice = `$${TERMS.sponsorUsd.toLocaleString("en-US")}`;
@@ -364,8 +366,8 @@ export function CollabPage({
               </div>
             }
           >
-            A collab word is {COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its rarity. {hero} is
-            a {own} word on its own.
+            A collab word is {COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its
+            rarity. {hero} is {aTierWord(own)} on its own.
           </Feature>
         </div>
       </section>
