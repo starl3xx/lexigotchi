@@ -66,6 +66,7 @@ contract Cosmetics is ICosmetics, ERC1155, ERC1155Supply, ERC2981, Ownable2Step 
             emit RoyaltySet(royaltyReceiver, royaltyBps);
         }
         _initializer = msg.sender;
+        if (initialOwner == msg.sender) _bootstrapped = true;
         contractMetadataURI = _contractUri;
     }
 
@@ -92,15 +93,16 @@ contract Cosmetics is ICosmetics, ERC1155, ERC1155Supply, ERC2981, Ownable2Step 
     // --- owner: minters, metadata, royalties ------------------------------------------------------
 
     /// @notice Grant or revoke minting rights for `account`. Callable by `owner()`, or once at
-    ///         deploy by the contract deployer (with `allowed == true`) to wire the initial Shop.
+    ///         deploy by the contract deployer (with `allowed == true`) to wire the initial Shop
+    ///         when `initialOwner != deployer`. Any successful `setMinter` call closes the latch.
     function setMinter(address account, bool allowed) external {
         if (msg.sender != owner()) {
             if (!(msg.sender == _initializer && !_bootstrapped && allowed)) {
                 revert OwnableUnauthorizedAccount(msg.sender);
             }
-            _bootstrapped = true;
         }
         if (account == address(0)) revert ZeroAddress();
+        _bootstrapped = true;
         isMinter[account] = allowed;
         emit MinterSet(account, allowed);
     }

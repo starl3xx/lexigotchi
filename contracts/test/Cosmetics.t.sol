@@ -198,6 +198,37 @@ contract CosmeticsTest is Test {
         fresh.mint(alice, 42, 1);
     }
 
+    function test_bootstrapLatchClosedWhenOwnerIsDeployerOrOwnerActsFirst() public {
+        // Case 1: deployer == initialOwner (the default DeployShop path). After transferring
+        // ownership via Ownable2Step, the old deployer cannot reuse the bootstrap path.
+        address newOwner = makeAddr("newOwner");
+        Cosmetics selfOwned = new Cosmetics("", "", studio, 250, address(this));
+        selfOwned.setMinter(address(shop), true);
+        selfOwned.transferOwnership(newOwner);
+        vm.prank(newOwner);
+        selfOwned.acceptOwnership();
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        selfOwned.setMinter(bob, true);
+
+        // Even if the deployer never called setMinter before transferring ownership, the latch is closed.
+        Cosmetics selfOwnedUnused = new Cosmetics("", "", studio, 250, address(this));
+        selfOwnedUnused.transferOwnership(newOwner);
+        vm.prank(newOwner);
+        selfOwnedUnused.acceptOwnership();
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        selfOwnedUnused.setMinter(bob, true);
+
+        // Case 2: separate owner acts first; deployer's bootstrap latch is permanently closed too.
+        Cosmetics separateOwned = new Cosmetics("", "", studio, 250, newOwner);
+        vm.prank(newOwner);
+        separateOwned.setMinter(address(shop), true);
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        separateOwned.setMinter(bob, true);
+    }
+
     function test_mintGiftAirdropsGiftOnlyFaces() public {
         uint256 holidayId = 1001;
         address[] memory recipients = new address[](2);
