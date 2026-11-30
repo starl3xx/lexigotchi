@@ -24,6 +24,7 @@
  */
 import { useContext, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { TileCharacter, leanFor, useFinishMoment, useGaze, usePrefersReducedMotion, useWordLife, type Gild, type TileState } from "../game/TileCharacter";
+import { toRigFooting } from "../game/tileShapes";
 import { TierMark } from "../game/TierMark";
 import type { Tier } from "@/lib/economy";
 import { swapSide, type SceneId } from "@/lib/scenes";
@@ -342,6 +343,9 @@ export function SceneFrame({
               still={!animated}
               crest={crest}
               perch={perch}
+              footing={toRigFooting(f, L.tileW)}
+              leftFooting={i > 0 ? toRigFooting(footings[i - 1], L.tileW) : undefined}
+              rightFooting={i < all.length - 1 ? toRigFooting(footings[i + 1], L.tileW) : undefined}
             />
           </div>
         );

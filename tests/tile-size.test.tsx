@@ -29,6 +29,8 @@ const transformsOf = (name: string) => Object.values(keyframes[name] ?? {}).map(
 
 /** The loops that move a tile's BODY: the tile itself. None may scale. */
 const BODY = ["tcBreathe", "tcSigh", "tcSleep", "tcHop", "tcJump", "tcBrace"];
+/** The loops that move held hands (`top`) or a waving hero arm (`wave`). None may scale. */
+const HANDS = ["tcClaspBreathe", "tcClaspSigh", "tcClaspSleep", "tcClaspBrace", "tcClaspJump", "tcWave"];
 /** The loops that stretch the LEGS under it: allowed, and how the feet stay down. */
 const LEGS = ["tcLegBreathe", "tcLegSigh", "tcLegHop", "tcLegJump", "tcKnock"];
 /** Loops of things that are not the tile: what flies off a letter, its eyes' swap, the rays behind it. */
@@ -37,10 +39,10 @@ const OFF = ["tcSweat", "tcZzz", "tcConfetti", "tcRay", "tcPeekOpen", "tcPeekShu
 describe("a tile's size never changes in an animation", () => {
   it("every letter loop is sorted: a new one must be put in a list here, so nobody adds a scale without meaning to", () => {
     const tc = Object.keys(keyframes).filter((k) => k.startsWith("tc"));
-    expect(tc.sort()).toEqual([...BODY, ...LEGS, ...OFF].sort());
+    expect(tc.sort()).toEqual([...BODY, ...HANDS, ...LEGS, ...OFF].sort());
   });
 
-  it.each(BODY)("%s moves and turns the body, and never scales it", (name) => {
+  it.each([...BODY, ...HANDS])("%s moves and turns without scaling", (name) => {
     const all = transformsOf(name);
     expect(all.length).toBeGreaterThan(0);
     for (const t of all) expect(t, `${name}: ${t}`).not.toMatch(/scale|matrix/);

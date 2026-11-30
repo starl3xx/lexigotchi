@@ -206,8 +206,10 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     picture changes: a rarity's stock card, the dark stock card, every place, the letters, and
  *     the back are as they were. Every card picture's address moves with this number all the same
  *     (a collab word's address also names its set and stamp, `c`, which this does not change).
+ * 25: vaudeville 3-finger character gloves, cupped diagonal holding-hands clasp, and curved-ground
+ *     arm/clasp alignment on hills, globes, bridges, and wires (tileShapes, OgTile, wordCard).
  */
-export const CARD_LOOK = 24;
+export const CARD_LOOK = 25;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {

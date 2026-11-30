@@ -131,6 +131,7 @@ describe("the look number", () => {
     // 22: the link and saved pictures lie on the share video's backgrounds (decisions.md #84; tests/picture-ground.test.ts)
     // 23: seven more card faces, and a letter that perches has no ground shadow (tests/face-pins.test.ts holds the drawings, tests/crest-shadow.test.tsx the shadow)
     // 24: a collab word's stock card has a pinstriped wall, and a collab card's ink is its set's first color (decisions.md #87; tests/collab-stock.test.ts, tests/collab-look.test.ts)
-    expect(CARD_LOOK).toBe(24);
+    // 25: vaudeville 3-finger gloves, cupped diagonal holding-hands clasp, and curved-ground link alignment (tests/tile-character.test.tsx)
+    expect(CARD_LOOK).toBe(25);
   });
 });

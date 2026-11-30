@@ -20,9 +20,10 @@ export const LETTER_IDS = 52;
  * picture by its address, so a new look is a new address. Raise it whenever the picture changes.
  * 1 was the letter on the dark table (2026-11-28, read by no marketplace). 2 is the letter on the
  * game's engraved paper under the card's crosshatch, with its points and a rare letter's twinkle (the
- * owner, 2026-11-28, of the proposal: "your proposals are great").
+ * owner, 2026-11-28, of the proposal: "your proposals are great"). 3 updates the character hands to
+ * the sculpted vaudeville 3-finger glove with soft downward-tucked rest thumbs and medium linework.
  */
-export const LETTER_LOOK = 2;
+export const LETTER_LOOK = 3;
 
 /** How many dictionary words hold each letter at least once (A..Z). */
 const IN_WORDS: Readonly<Record<string, number>> = Object.freeze(

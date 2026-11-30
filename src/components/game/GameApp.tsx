@@ -62,6 +62,7 @@ import { InboxPanel, useMdUp } from "./inbox/InboxPanel";
 import { useInbox } from "./inbox/useInbox";
 import { LookupSheet } from "./sheets/LookupSheet";
 import { ShopItemSheet } from "./sheets/ShopItemSheet";
+import { ShopBoughtSheet } from "./sheets/ShopBoughtSheet";
 import { useEarningsNote } from "./useEarningsNote";
 import { useSceneSync } from "../scenes/useWordScene";
 import { CelebrateSheet } from "./sheets/CelebrateSheet";
@@ -388,6 +389,17 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "inbox") return <InboxSheet />;
   if (state.sheet?.kind === "lookup") return <LookupSheet word={state.sheet.word} />;
   if (state.sheet?.kind === "shopItem") return <ShopItemSheet id={state.sheet.id} word={state.sheet.word} />;
+  if (state.sheet?.kind === "shopBought") {
+    return (
+      <ShopBoughtSheet
+        name={state.sheet.name}
+        scene={state.sheet.scene}
+        isCase={state.sheet.isCase}
+        word={state.sheet.word}
+        note={state.sheet.note}
+      />
+    );
+  }
   return null;
 }
 

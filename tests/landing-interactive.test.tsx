@@ -23,7 +23,7 @@ window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListene
 afterEach(cleanup);
 
 const PRESETS: readonly HeroPreset[] = [
-  { word: "JAZZY", scene: "stage", faceName: "The Stage", upper: [true, true, false, false, false], gild: 0 },
+  { word: "JAZZY", scene: "stage", faceName: "Stage", upper: [true, true, false, false, false], gild: 0 },
   { word: "QUILL", scene: "bookshelf", faceName: "Bookshelf", upper: [true, true, true, false, false], gild: 0 },
 ];
 

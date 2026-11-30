@@ -530,7 +530,12 @@ describe("the share video's letters", () => {
     expect(src).toContain("const crest = CREST_SCENES.has(spec.scene);");
     expect(src).toContain("const perch = PERCH_SCENES.has(spec.scene);");
     // on the rig's one drawing of each letter, the drawing every piece is cut from
-    const drawn = src.slice(src.indexOf("drawLetter(<TileCharacter "), src.indexOf("const build = async"));
-    expect(drawn).toContain('detail="full" flat still crest={crest} perch={perch} />),');
+    const drawn = src.slice(src.indexOf("drawLetter("), src.indexOf("const build = async"));
+    expect(drawn).toContain("<TileCharacter");
+    expect(drawn).toContain('detail="full"');
+    expect(drawn).toContain("flat");
+    expect(drawn).toContain("still");
+    expect(drawn).toContain("crest={crest}");
+    expect(drawn).toContain("perch={perch}");
   });
 });

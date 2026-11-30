@@ -113,7 +113,19 @@ export const LEG_R = `M ${CX + 24} ${BOT - 8} Q ${CX + 36} 275 ${FOOT_RX} ${FOOT
 /** Arms and legs are one stroke of this width, in ink. */
 export const LIMB_W = 9;
 
-// ── arms and mitts ───────────────────────────────────────────────────────────────────────────────
+// ── arms and gloves ──────────────────────────────────────────────────────────────────────────────
+// Vaudeville 3-finger rubber-hose glove (Medium linework: 2.9 outer / 2.8 cuff / 2.0 inner / 1.9
+// darts) with soft downward-tucked rest thumb and pose-aware silhouettes (rest, wave, brace, hip).
+export type GlovePose = "rest" | "wave" | "brace" | "hip";
+export type ClaspVariant = "rest" | "up" | "brace";
+
+export const GLOVE_STROKE = {
+  out: 2.9,
+  cuff: 2.8,
+  inner: 2.0,
+  dart: 1.9,
+} as const;
+
 export interface Hand {
   /** the wrist */
   x: number;
@@ -122,86 +134,294 @@ export interface Hand {
   rot: number;
   /** 1: thumb toward +x · -1: toward -x */
   flip: 1 | -1;
+  /** which glove silhouette to draw (defaults to "rest") */
+  pose?: GlovePose;
 }
 export interface Arm {
   d: string;
   hand: Hand;
-  /** the mitt sits in front of the tile (it rests on the face or its corner) */
+  /** the glove sits in front of the tile (it rests on the face or its corner) */
   front: boolean;
 }
 export const mirrorArm = (a: Arm): Arm => ({
   ...a,
   d: a.d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_, x, y) => `${VB.w - Number(x)} ${y}`),
-  hand: { x: VB.w - a.hand.x, y: a.hand.y, rot: -a.hand.rot, flip: (a.hand.flip * -1) as 1 | -1 },
+  hand: { ...a.hand, x: VB.w - a.hand.x, y: a.hand.y, rot: -a.hand.rot, flip: (a.hand.flip * -1) as 1 | -1 },
 });
 // The left arm of each pose (the right mirrors it, except the hero's). An arm starts well inside
 // the tile, behind its face, so a lean never uncovers the shoulder.
 /** at rest: out at the shoulder, then down, clear of the tile */
-export const ARM_REST: Arm = { d: "M 58 158 C 30 158 24 178 25 210", hand: { x: 25, y: 210, rot: 6, flip: 1 }, front: false };
+export const ARM_REST: Arm = { d: "M 58 158 C 30 158 24 178 25 210", hand: { x: 25, y: 210, rot: 4, flip: 1, pose: "rest" }, front: false };
 export const ARM_REST_R = mirrorArm(ARM_REST);
-/** rolling: both hands up on the top corners, holding on */
-export const ARM_BRACE: Arm = { d: "M 58 170 C 24 172 20 142 36 128", hand: { x: 36, y: 128, rot: -142, flip: -1 }, front: true };
+/** peckish (sleepy): shoulders sag lower, hands hanging heavier */
+export const ARM_DROOP: Arm = { d: "M 58 164 C 35 170 30 194 31 220", hand: { x: 31, y: 220, rot: -3, flip: 1, pose: "rest" }, front: false };
+export const ARM_DROOP_R = mirrorArm(ARM_DROOP);
+/** hungry (asleep): cozy limp hang */
+export const ARM_SLEEP: Arm = { d: "M 58 168 C 36 178 33 202 36 226", hand: { x: 36, y: 226, rot: -8, flip: 1, pose: "rest" }, front: false };
+export const ARM_SLEEP_R = mirrorArm(ARM_SLEEP);
+/** rolling: both hands up on the top corners, fingers clinging over the edge */
+export const ARM_BRACE: Arm = { d: "M 58 170 C 24 172 20 142 38 122", hand: { x: 38, y: 122, rot: -145, flip: -1, pose: "brace" }, front: true };
 export const ARM_BRACE_R = mirrorArm(ARM_BRACE);
-/** the hero pose: a hand on the hip, the other waved up */
-export const ARM_HIP: Arm = { d: "M 58 172 C 30 178 34 200 52 204", hand: { x: 52, y: 204, rot: -72, flip: 1 }, front: true };
-export const ARM_WAVE: Arm = { d: "M 182 172 C 214 168 218 138 210 124", hand: { x: 210, y: 124, rot: 168, flip: -1 }, front: false };
+/** the hero pose: a hand on the hip, the other waved up palm-forward (thumb inward) */
+export const ARM_HIP: Arm = { d: "M 58 172 C 30 178 34 200 52 204", hand: { x: 52, y: 204, rot: -72, flip: 1, pose: "hip" }, front: true };
+export const ARM_WAVE: Arm = { d: "M 182 172 C 214 168 218 138 210 124", hand: { x: 210, y: 124, rot: 168, flip: 1, pose: "wave" }, front: false };
 
-/** A mitt in its own space (wrist at 0,0, fingers toward +y, thumb toward +x): a thumb, a palm over
- *  its base, a cuff where the arm goes in, and two stitches on the back (big tiles only: DARTS_FROM
- *  px wide). Two plain circles read as a ball. */
-export const MITT = {
-  thumb: { cx: 9.5, cy: 9.5, rx: 5, ry: 7, rot: -30 },
-  palm: { cx: 0, cy: 13.5, rx: 12, ry: 12.6 },
-  cuff: { x: -8.5, y: -3.5, width: 17, height: 8, rx: 4 },
-  darts: "M -4 13 L -4 20 M 1.5 13.5 L 1.5 21",
+/** Tailored flared wrist collar (wrist at 0,0, arm entering from -y). */
+export const GLOVE_CUFF =
+  "M -6.6 -2.1 C -8.3 -1.5 -8.8 1.9 -7.0 4.0 C -2.8 5.4 2.8 5.4 7.0 4.0 C 8.8 1.9 8.3 -1.5 6.6 -2.1 C 2.5 -3.4 -2.5 -3.4 -6.6 -2.1 Z";
+
+/** Sculpted vaudeville 3-finger glove paths in local hand space (wrist at 0,0, fingers toward +y, thumb toward +x). */
+export const GLOVE: Record<GlovePose, { outline: string; crease?: string; darts?: string }> = {
+  // Soft downward-tucked thumb resting naturally alongside the inner palm
+  rest: {
+    outline:
+      "M -6.4 3.6 C -10.4 7.4 -11.0 14.6 -8.4 19.8 C -7.0 22.6 -3.8 22.8 -2.4 20.6 C -1.4 24.4 2.8 24.8 4.4 21.4 C 6.2 22.8 9.2 21.2 9.2 17.6 C 9.2 16.4 9.2 15.6 9.4 15.0 C 11.4 16.8 13.6 15.2 12.6 11.4 C 11.6 7.6 9.4 5.0 6.4 3.6 Z",
+    crease: "M 9.2 15.0 Q 7.8 12.2 8.2 9.4",
+    darts: "M -2.8 9.6 L -3.5 15.4 M 1.8 9.5 L 2.3 15.2",
+  },
+  // Open friendly 3-fingered greeting with gracefully angled thumb
+  wave: {
+    outline:
+      "M -6.4 3.6 C -10.6 6.8 -13.2 13.8 -11.0 19.0 C -9.6 22.2 -5.8 22.0 -4.6 19.2 C -3.8 24.4 1.4 25.6 3.4 21.2 C 5.2 23.6 9.4 22.0 9.4 17.6 C 9.4 15.8 9.4 15.0 10.0 14.4 C 13.2 15.6 15.6 13.0 14.2 9.4 C 12.8 6.0 9.4 5.2 6.8 6.4 C 6.6 5.2 6.6 4.4 6.4 3.6 Z",
+    crease: "M 6.0 12.0 Q 2.2 14.0 1.8 17.4",
+  },
+  // Three plump curled fingertips clinging tightly over the tile's top corner
+  brace: {
+    outline:
+      "M -6.8 3.6 C -11.4 6.2 -12.6 13.2 -9.0 17.6 C -6.8 20.0 -3.8 19.6 -2.8 17.8 C -1.8 20.6 2.2 21.0 4.0 18.4 C 5.8 20.0 9.4 18.6 10.4 15.0 C 11.4 10.8 9.6 6.0 6.8 3.6 Z",
+    crease: "M -3.0 11.2 L -2.8 17.4 M 3.2 11.2 L 3.6 17.6",
+  },
+  // Compact jaunty hand tucked on the tile hip
+  hip: {
+    outline:
+      "M -6.6 3.6 C -10.8 7.2 -11.0 16.0 -5.6 20.2 C -0.8 23.2 6.2 21.8 9.2 16.8 C 11.6 12.6 11.2 6.8 6.6 3.6 Z",
+    crease: "M -2.2 11.2 Q 1.8 13.8 4.8 11.0",
+  },
 };
-export const DARTS_FROM = 120;
-/** Where a mitt goes: the transform that carries MITT to a hand. */
+
+export const DARTS_FROM = 95;
+/** Where a glove goes: the transform that carries GLOVE to a hand. */
 export const mittAt = (h: Hand) => `translate(${h.x} ${h.y}) rotate(${h.rot}) scale(${h.flip} 1)`;
 
 // ── holding hands ────────────────────────────────────────────────────────────────────────────────
 // In a word each letter stands 0.86 of its width from the last (LINK_OVERLAP), so two tile faces
-// are 56 units apart and the hands meet in the middle of that gap, low, the arms making a V. Both
-// hands of a pair are drawn by the letter on the RIGHT (it is the later sibling, so it paints over
-// its neighbour): one hand under, one over with its thumb across. Each arm ends deep under its
-// hand, so a body can breathe, lean, and rise while the hands stay joined.
+// are 56 units apart and the hands meet in the middle of that gap in a warm cupped diagonal wrap:
+// left neighbour's hand angles down-right behind, right letter's hand wraps down-left over it.
+// Both hands of a pair are drawn by the letter on the RIGHT in the app (on its `top` layer), and
+// split cleanly into `under` (left tile) + `over` (right tile) for Satori OG stills.
 /** How far apart two letters of a word stand, in units. */
 export const PITCH = VB.w * (1 - LINK_OVERLAP);
 /** Where a pair's hands meet, in the right-hand letter's space. */
 export const CLASP_X = (VB.w - PITCH) / 2; // 16.8
 export const CLASP_Y = 207;
-/** the arm to my left neighbour, and to my right */
-export const LINK_L = `M 58 162 C 38 163 27 176 ${CLASP_X + 6.2} ${CLASP_Y + 1}`;
-export const LINK_R = `M 182 162 C 202 163 213 176 ${PITCH + CLASP_X - 6.2} ${CLASP_Y + 2}`;
-// A curtain call (a woken word, decisions.md #64): the joined hands raised. The same clasp, turned
-// over (its cuffs under the hands, since the arms now come from below) and lifted beside the top of
-// the tiles; the two end letters wave their free arms up. A second drawing of the arms, swapped in
-// for a moment, as a blink swaps the eye: nothing is animated inside the layer.
 export const CLASP_UP_Y = 124;
-/** the raised arm to my left neighbour, and to my right */
-export const LINK_L_UP = `M 58 164 C 40 162 27 150 ${CLASP_X + 6.2} ${CLASP_UP_Y + 3}`;
-export const LINK_R_UP = `M 182 164 C 200 162 213 150 ${PITCH + CLASP_X - 6.2} ${CLASP_UP_Y + 2}`;
-/** carries CLASP to the raised hands: mirrored top to bottom about its own height, then lifted */
-export const CLASP_UP = `translate(0 ${CLASP_UP_Y + CLASP_Y}) scale(1 -1)`;
-/** an end letter's free arm, up: the wave, on either side */
-export const ARM_UP_R: Arm = ARM_WAVE;
-export const ARM_UP_L = mirrorArm(ARM_WAVE);
+export const CLASP_BRACE_Y = 190;
+export const CLASP_DROOP_Y = 214;
+export const CLASP_SLEEP_Y = 217;
 
-/** The clasp, back to front: two cuffs (each along its own arm), the hand under (my neighbour's),
- *  my thumb across it, my hand over, and its stitches. */
-export const CLASP = (() => {
-  const ux = CLASP_X - 6.2;
-  const ox = CLASP_X + 6.2;
-  const y = CLASP_Y;
+/** Canonical flat-ground link arms (each ending deep inside its own cuff). */
+export const LINK_L = `M 58 162 C 38 163 27 176 ${(CLASP_X + 7.5).toFixed(1)} ${CLASP_Y - 5}`;
+export const LINK_R = `M 182 162 C 202 163 213 176 ${(PITCH + CLASP_X - 7.5).toFixed(1)} ${CLASP_Y - 5}`;
+export const LINK_L_UP = `M 58 164 C 40 162 28 150 ${(CLASP_X + 7.5).toFixed(1)} ${CLASP_UP_Y + 6}`;
+export const LINK_R_UP = `M 182 164 C 200 162 212 150 ${(PITCH + CLASP_X - 7.5).toFixed(1)} ${CLASP_UP_Y + 6}`;
+export const LINK_L_BRACE = `M 58 168 C 40 176 30 182 ${(CLASP_X + 7.5).toFixed(1)} ${CLASP_BRACE_Y - 5}`;
+export const LINK_R_BRACE = `M 182 168 C 200 176 210 182 ${(PITCH + CLASP_X - 7.5).toFixed(1)} ${CLASP_BRACE_Y - 5}`;
+export const LINK_L_DROOP = `M 58 164 C 38 168 28 184 ${(CLASP_X + 7.5).toFixed(1)} ${CLASP_DROOP_Y - 5}`;
+export const LINK_R_DROOP = `M 182 164 C 202 168 212 184 ${(PITCH + CLASP_X - 7.5).toFixed(1)} ${CLASP_DROOP_Y - 5}`;
+export const LINK_L_SLEEP = `M 58 168 C 39 174 29 190 ${(CLASP_X + 7.5).toFixed(1)} ${CLASP_SLEEP_Y - 5}`;
+export const LINK_R_SLEEP = `M 182 168 C 201 174 211 190 ${(PITCH + CLASP_X - 7.5).toFixed(1)} ${CLASP_SLEEP_Y - 5}`;
+
+/** An end letter's raised cheering arm (open wave palm-forward, on either side). */
+export const ARM_UP_R: Arm = { d: "M 182 170 C 214 166 220 136 212 120", hand: { x: 212, y: 120, rot: 164, flip: 1, pose: "wave" }, front: false };
+export const ARM_UP_L = mirrorArm(ARM_UP_R);
+
+/** Tailored cuff used on clasped hands (local to each cuff transform). */
+export const CLASP_CUFF =
+  "M -6.4 -2.2 C -8.0 -1.6 -8.4 1.8 -6.8 3.6 C -2.6 4.8 2.6 4.8 6.8 3.6 C 8.4 1.8 8.0 -1.6 6.4 -2.2 C 2.4 -3.2 -2.4 -3.2 -6.4 -2.2 Z";
+
+export interface ClaspDrawing {
+  cuffL: string;
+  cuffR: string;
+  /** left neighbour's hand (under); empty when unified */
+  under: string;
+  /** right letter's hand (over) */
+  over: string;
+  creases: string;
+  darts: string;
+}
+
+/**
+ * Cupped diagonal wrap clasp drawings in local clasp space (centred at 0,0).
+ * Placed at `(claspX, claspY)` with optional `rotate(tilt)` on curved ground.
+ * - `rest`: left hand angles down-right behind, right hand wraps down-left (7 o'clock) over it.
+ * - `up`: purpose-drawn raised cheer clasp (cuffs angled down below, fingers crowning the top-left).
+ * - `brace`: compact white-knuckle squeeze for `rolling` in a word (AscendSheet).
+ */
+export const CLASP_SHAPES: Record<ClaspVariant, ClaspDrawing> = {
+  rest: {
+    cuffL: "translate(-10.2 -9.4) rotate(-28)",
+    cuffR: "translate(10.2 -9.4) rotate(28)",
+    under:
+      "M -11.8 -7.0 C -15.0 -0.8 -12.4 7.8 -5.2 10.6 C -1.4 12.2 2.8 12.0 5.8 10.4 C 8.4 11.4 11.2 9.4 10.4 6.2 C 12.2 3.2 11.0 -2.6 7.4 -6.0 C 2.4 -9.6 -8.6 -9.4 -11.8 -7.0 Z",
+    over:
+      "M 11.8 -7.0 C 14.6 -0.8 12.2 7.2 6.2 10.2 C 2.8 12.0 -0.6 12.0 -2.2 9.8 C -4.6 12.0 -8.4 10.4 -8.0 6.8 C -10.8 5.8 -10.8 2.0 -7.6 0.4 C -4.4 -1.4 -2.2 -4.8 0.4 -7.4 C 4.2 -9.6 9.0 -9.2 11.8 -7.0 Z",
+    creases: "M -5.8 6.8 L -2.6 3.6 M -2.2 9.6 L 0.2 5.4 M -9.2 -3.4 C -5.4 -5.4 -1.6 -4.0 -1.2 -1.2",
+    darts: "M 3.6 -1.6 L 5.0 4.2 M 7.4 -2.4 L 8.6 3.4",
+  },
+  up: {
+    cuffL: "translate(-10.2 9.6) rotate(28)",
+    cuffR: "translate(10.2 9.6) rotate(-28)",
+    under:
+      "M -11.8 7.2 C -15.0 1.0 -12.6 -7.8 -5.4 -10.8 C -0.4 -12.6 5.6 -10.8 8.2 -6.2 C 10.4 -2.0 8.6 5.4 2.8 8.4 C -3.2 10.2 -9.4 9.4 -11.8 7.2 Z",
+    over:
+      "M 11.8 7.2 C 14.8 0.8 12.2 -7.8 5.8 -10.6 C 2.4 -12.2 -0.6 -11.6 -2.4 -9.6 C -4.6 -11.4 -8.2 -9.6 -7.6 -6.2 C -10.2 -5.0 -9.8 -1.2 -6.4 0.2 C -3.2 2.4 -1.0 5.4 1.6 7.8 C 5.4 9.8 9.4 9.2 11.8 7.2 Z",
+    creases: "M -5.2 -6.6 L -1.6 -4.8 M -6.4 -0.4 L -2.2 -1.2",
+    darts: "M 3.6 -3.8 L 5.0 2.0 M 7.4 -2.8 L 8.6 2.8",
+  },
+  brace: {
+    cuffL: "translate(-9.8 -8.2) rotate(-22)",
+    cuffR: "translate(9.8 -8.2) rotate(22)",
+    under: "",
+    over:
+      "M -11.5 -5.8 C -15.2 0.2 -12.6 8.2 -6.8 9.8 C -4.6 11.8 -1.4 11.8 0 10.2 C 1.4 11.8 4.6 11.8 6.8 9.8 C 12.6 8.2 15.2 0.2 11.5 -5.8 C 7.2 -9.4 -7.2 -9.4 -11.5 -5.8 Z",
+    creases: "M -6.2 -3.6 Q 0 -0.2 6.2 -3.6 M -4.8 3.4 L -4.6 9.6 M 0 3.6 L 0 10.2 M 4.8 3.4 L 4.6 9.6",
+    darts: "",
+  },
+};
+
+/** Wrist anchor points of the canonical flat resting clasp (used by geometry tests). */
+export const CLASP = {
+  under: { cx: CLASP_X - 7.5, cy: CLASP_Y - 5 },
+  over: { cx: CLASP_X + 7.5, cy: CLASP_Y - 5 },
+} as const;
+
+// ── curved-ground link alignment ─────────────────────────────────────────────────────────────────
+// On curved scenes (hills, globes, wire, bridge), each letter rotates about its feet (CX, FOOT_PIVOT_Y)
+// and shifts vertically by `drop`. Without compensation, adjacent arms miss their cuffs. This pure
+// helper places each clasp at the world midpoint and average slope between its two neighbours and
+// aims both arms straight into their cuffs — shared by TileCharacter, OgTile (Satori), and liveFront.
+const FOOT_PIVOT_Y = FOOT_Y + 2; // 302 (FOOT_SHARE * VB.h)
+
+export interface RigFooting {
+  /** vertical offset in rig units (240×340 box): positive = down on hill, negative = up in hollow */
+  drop: number;
+  /** rotation in degrees about the letter's feet */
+  deg: number;
+}
+
+/** Convert a card-space footing (`wordFootings`) into rig units (240×340). */
+export function toRigFooting(f: { drop: number; deg: number } | undefined, tileW: number): RigFooting | undefined {
+  if (!f || (!f.drop && !f.deg)) return undefined;
+  return { drop: tileW ? (f.drop / tileW) * VB.w : 0, deg: f.deg };
+}
+
+function localToWorld(x: number, y: number, tileX: number, f: RigFooting): { x: number; y: number } {
+  const rad = (f.deg * Math.PI) / 180;
+  const dx = x - CX;
+  const dy = y - FOOT_PIVOT_Y;
   return {
-    cuff: { x: -8, y: -4, width: 16, height: 8, rx: 4 },
-    cuffs: [`translate(${ux - 2.5} ${y - 10}) rotate(18)`, `translate(${ox + 2.5} ${y - 10}) rotate(-18)`],
-    under: { cx: ux, cy: y + 1, rx: 11.6, ry: 12 },
-    thumb: { cx: ox - 9.5, cy: y - 5.5, rx: 7, ry: 4.4, rot: 24 },
-    over: { cx: ox, cy: y, rx: 12, ry: 12.4 },
-    darts: `M ${ox - 1.5} ${y - 1} L ${ox - 1.5} ${y + 6} M ${ox + 4} ${y - 0.5} L ${ox + 4} ${y + 6.5}`,
+    x: tileX + CX + dx * Math.cos(rad) - dy * Math.sin(rad),
+    y: f.drop + FOOT_PIVOT_Y + dx * Math.sin(rad) + dy * Math.cos(rad),
   };
-})();
+}
+
+function worldToLocal(wx: number, wy: number, tileX: number, f: RigFooting): { x: number; y: number } {
+  const rad = (-f.deg * Math.PI) / 180;
+  const dx = wx - (tileX + CX);
+  const dy = wy - (f.drop + FOOT_PIVOT_Y);
+  return {
+    x: CX + dx * Math.cos(rad) - dy * Math.sin(rad),
+    y: FOOT_PIVOT_Y + dx * Math.sin(rad) + dy * Math.cos(rad),
+  };
+}
+
+const ZERO_FOOTING: RigFooting = { drop: 0, deg: 0 };
+const isCurvedPair = (a?: RigFooting, b?: RigFooting) => Boolean(a?.drop || a?.deg || b?.drop || b?.deg);
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+export interface LinkPose {
+  /** SVG path for this letter's left link arm (to its left neighbour's clasp) */
+  linkL: string;
+  /** SVG path for this letter's right link arm (to its right neighbour's clasp) */
+  linkR: string;
+  /** Clasp placement on this letter (with its left neighbour), in this letter's rig space */
+  clasp: { x: number; y: number; tilt: number };
+  /** Clasp placement with this letter's right neighbour (for Satori `claspHalf("under")`), in this letter's rig space */
+  claspUnder: { x: number; y: number; tilt: number };
+}
+
+/**
+ * Arm paths and clasp placements for a letter in a word, respecting curved-ground footings.
+ * On flat ground (no footings or all zero), returns the exact canonical `LINK_*` strings and
+ * `(CLASP_X, claspY, 0)` with zero floating-point drift.
+ */
+export function linkGeometry(
+  variant: ClaspVariant,
+  mood: "rest" | "droop" | "sleep",
+  self?: RigFooting,
+  left?: RigFooting,
+  right?: RigFooting,
+): LinkPose {
+  const claspY = variant === "up" ? CLASP_UP_Y : variant === "brace" ? CLASP_BRACE_Y : mood === "sleep" ? CLASP_SLEEP_Y : mood === "droop" ? CLASP_DROOP_Y : CLASP_Y;
+  const flatL = variant === "up" ? LINK_L_UP : variant === "brace" ? LINK_L_BRACE : mood === "sleep" ? LINK_L_SLEEP : mood === "droop" ? LINK_L_DROOP : LINK_L;
+  const flatR = variant === "up" ? LINK_R_UP : variant === "brace" ? LINK_R_BRACE : mood === "sleep" ? LINK_R_SLEEP : mood === "droop" ? LINK_R_DROOP : LINK_R;
+
+  let linkL = flatL;
+  let linkR = flatR;
+  let clasp = { x: CLASP_X, y: claspY, tilt: 0 };
+  let claspUnder = { x: PITCH + CLASP_X, y: claspY, tilt: 0 };
+
+  const fSelf = self ?? ZERO_FOOTING;
+  const dyCuff = variant === "up" ? 6 : -5;
+
+  if (isCurvedPair(left, self)) {
+    const fL = left ?? ZERO_FOOTING;
+    const pL = localToWorld(PITCH + CLASP_X, claspY, -PITCH, fL);
+    const pR = localToWorld(CLASP_X, claspY, 0, fSelf);
+    const midW = { x: (pL.x + pR.x) / 2, y: (pL.y + pR.y) / 2 };
+    const localMid = worldToLocal(midW.x, midW.y, 0, fSelf);
+    const tilt = round1((fL.deg + fSelf.deg) / 2 - fSelf.deg);
+    clasp = { x: round1(localMid.x), y: round1(localMid.y), tilt };
+    const rad = (tilt * Math.PI) / 180;
+    const tx = round1(clasp.x + 7.5 * Math.cos(rad) - dyCuff * Math.sin(rad));
+    const ty = round1(clasp.y + 7.5 * Math.sin(rad) + dyCuff * Math.cos(rad));
+    linkL =
+      variant === "up"
+        ? `M 58 164 C 40 162 28 150 ${tx} ${ty}`
+        : variant === "brace"
+          ? `M 58 168 C 40 176 30 182 ${tx} ${ty}`
+          : mood === "sleep"
+            ? `M 58 168 C 39 174 29 190 ${tx} ${ty}`
+            : mood === "droop"
+              ? `M 58 164 C 38 168 28 184 ${tx} ${ty}`
+              : `M 58 162 C 38 163 27 176 ${tx} ${ty}`;
+  }
+
+  if (isCurvedPair(self, right)) {
+    const fR = right ?? ZERO_FOOTING;
+    const pL = localToWorld(PITCH + CLASP_X, claspY, 0, fSelf);
+    const pR = localToWorld(CLASP_X, claspY, PITCH, fR);
+    const midW = { x: (pL.x + pR.x) / 2, y: (pL.y + pR.y) / 2 };
+    const localMid = worldToLocal(midW.x, midW.y, 0, fSelf);
+    const tilt = round1((fSelf.deg + fR.deg) / 2 - fSelf.deg);
+    claspUnder = { x: round1(localMid.x), y: round1(localMid.y), tilt };
+    const rad = (tilt * Math.PI) / 180;
+    const tx = round1(claspUnder.x - 7.5 * Math.cos(rad) - dyCuff * Math.sin(rad));
+    const ty = round1(claspUnder.y - 7.5 * Math.sin(rad) + dyCuff * Math.cos(rad));
+    linkR =
+      variant === "up"
+        ? `M 182 164 C 200 162 212 150 ${tx} ${ty}`
+        : variant === "brace"
+          ? `M 182 168 C 200 176 210 182 ${tx} ${ty}`
+          : mood === "sleep"
+            ? `M 182 168 C 201 174 211 190 ${tx} ${ty}`
+            : mood === "droop"
+              ? `M 182 164 C 202 168 212 184 ${tx} ${ty}`
+              : `M 182 162 C 202 163 213 176 ${tx} ${ty}`;
+  }
+
+  return { linkL, linkR, clasp, claspUnder };
+}
 
 // ── the UPPERCASE ring and the gilding ───────────────────────────────────────────────────────────
 /** An UPPERCASE tile's blue border. */

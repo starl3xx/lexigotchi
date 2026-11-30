@@ -49,6 +49,7 @@ import {
   seedState,
   fmtWord,
   type MoveOutcome,
+  type ShopBuyRequest,
   type WordListing,
 } from "./state";
 import { rollSuccessProbability, prestigeSuccessProbability } from "@/lib/params";
@@ -91,6 +92,7 @@ import { fetchLetterOrder, fetchWordOrder, useChainMarket } from "./market/useCh
 import { getPublicClient, toWordWei } from "@/lib/onchain/reads";
 import { addressOf, shopAddress, usdcAddress, wordTokenAddress } from "@/lib/onchain/addresses";
 import { SHOP_BUY_LABEL, approveCall, buyCall, buyRoute, buyWithPermitCall, isUnsupported, permitTypedDataJson, type BuyRoute } from "@/lib/shop/buy";
+import { recordBoughtItemInCache } from "./useShop";
 import { TEST_USDC_FAUCET, fmtUsdc } from "@/lib/shop/rules";
 import { THEMES, themeForPeriod } from "@/lib/themes";
 import { useViewer } from "./useViewer";
@@ -2759,7 +2761,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
 
       // The Shop (decisions.md #22). Never sponsored: a refused paymaster call fails the whole send in
       // Coinbase Wallet, and the CDP policy doesn't cover the Shop yet (web3-runtime-plan.md).
-      buyShopItem: async (item: { id: number; priceUsdc: bigint }) => {
+      buyShopItem: async (item: ShopBuyRequest) => {
         const shop = shopAddress();
         const usdc = usdcAddress();
         if (!shop || !usdc) {
@@ -2871,9 +2873,28 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
                 body: JSON.stringify({ txHash: trace.hash }),
               }).catch(() => null);
             }
+            // Seed the loaded wardrobe cache before opening the celebration sheet so a quick
+            // "Put it on WORD" tap renders the new face immediately while the refetch settles.
+            recordBoughtItemInCache(qc, item.id);
             void qc.invalidateQueries({ queryKey: ["shop"] });
             void chain.refresh();
-            toast("Bought. It’s in your wardrobe.", "good");
+            if (item.name) {
+              dispatch({
+                t: "arrive",
+                sheet: {
+                  kind: "shopBought",
+                  id: item.id,
+                  name: item.name,
+                  scene: item.scene ?? null,
+                  isCase: item.isCase ?? false,
+                  word: item.word,
+                },
+                text: `${item.name} is yours.`,
+                replaceShopItem: item.id,
+              });
+            } else {
+              toast("Bought. It’s in your Collection.", "good");
+            }
             return true;
           },
           false,

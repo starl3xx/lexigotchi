@@ -22,7 +22,7 @@ import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { TileCharacter, type Gild } from "../../game/TileCharacter";
-import { FOOT_Y, VB, leanFor } from "../../game/tileShapes";
+import { FOOT_Y, VB, leanFor, toRigFooting } from "../../game/tileShapes";
 import { FOOT_SHARE, wordFootings, wordLayout } from "../../scenes/layout";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
 import { CREST_SCENES, PERCH_SCENES } from "@/lib/cardArt/scenes";
@@ -163,7 +163,27 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
   // the shoes are on it, and a letter on a wire keeps its shoes.
   const perch = PERCH_SCENES.has(spec.scene);
   const drawings = [...spec.word].map((ch, i) =>
-    drawLetter(<TileCharacter char={ch} upper={spec.upper[i] ?? false} gild={gild} tier={spec.tier} index={i} linkLeft={i > 0} linkRight={i < n - 1} lean={leanFor(spec.word, i)} size={L.tileW} detail="full" flat still crest={crest} perch={perch} />),
+    drawLetter(
+      <TileCharacter
+        char={ch}
+        upper={spec.upper[i] ?? false}
+        gild={gild}
+        tier={spec.tier}
+        index={i}
+        linkLeft={i > 0}
+        linkRight={i < n - 1}
+        lean={leanFor(spec.word, i)}
+        size={L.tileW}
+        detail="full"
+        flat
+        still
+        crest={crest}
+        perch={perch}
+        footing={toRigFooting(footings[i], L.tileW)}
+        leftFooting={i > 0 ? toRigFooting(footings[i - 1], L.tileW) : undefined}
+        rightFooting={i < n - 1 ? toRigFooting(footings[i + 1], L.tileW) : undefined}
+      />,
+    ),
   );
   const build = async (): Promise<Sprite[]> => {
     const sprites: Sprite[] = [];
@@ -232,7 +252,7 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
         g.restore();
       }
       g.drawImage(s.body[eyesAt(i, n, t)], x, y - up, L.tileW, L.tileH);
-      if (s.top) g.drawImage(s.top, x, y, L.tileW, L.tileH);
+      if (s.top) g.drawImage(s.top, x, y - up * 0.72, L.tileW, L.tileH);
       g.restore();
     }
   };
