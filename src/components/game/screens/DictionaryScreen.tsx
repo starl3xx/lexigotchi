@@ -24,14 +24,21 @@
  *   theme, under every other filter, so "Can spell" or "Unclaimed" with it on finds the bounty
  *   words worth going after. The theme's test is the keeper's own (lib/themes). The Jackpot page's
  *   bounty half links here with it on (`nav("dictionary", "bounty")`).
+ * - **The chips** (starl3xx, 2026-11-30): each row has a label (Show, Rarity, Bounty, Sets), and
+ *   on a phone each row is one line that scrolls sideways (`ChipRow`; it wraps from sm), so the words start near
+ *   the top. **Every chip counts what tapping it would show**, under everything else that is on:
+ *   the quick filters, the rarities, the bounty, and the sets alike.
+ * - **The search** finds letters anywhere in a word, or letters in place with `?` as any letter
+ *   ("?a??e"), and says under the box what a pattern asks for. A search the chips leave empty
+ *   offers "Clear filters", which keeps the search.
  */
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { WORDS, WORD_COUNT } from "@/lib/dictionary";
 import { ALPHABET, type Tier } from "@/lib/economy";
-import { DICT_SORTS, listDictionary, type DictFilter, type DictSort, type EntryStatus } from "@/lib/dictionaryList";
+import { DICT_SORTS, isPattern, listDictionary, patternLetters, type DictFilter, type DictSort, type EntryStatus } from "@/lib/dictionaryList";
 import { article, bagTotals, distanceOf, elsewhereTotals, wordNeed } from "@/lib/wordNeed";
 import { Button, Segmented } from "../primitives";
-import { ChipCount, FilterChip, INPUT_CLS } from "../controls";
+import { ChipCount, ChipRow, FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
 import { GameIcon } from "../GameIcon";
 import { THEMES, sectionLetter, usdApprox, useGame, wordUnit } from "../state";
@@ -40,7 +47,7 @@ import { useDictionary } from "../useDictionary";
 import { SetsSection } from "../SetsSection";
 import { DictionaryEntry } from "../DictionaryEntry";
 import { useStoredChoice } from "../useStoredChoice";
-import { useTierCounts, useTierOf } from "../useRarity";
+import { useTierOf } from "../useRarity";
 import { useMinuteClock, useSets } from "../useSets";
 import { SetChips } from "../SetChips";
 import { chosenSet, filterSets, setPick } from "../sets";
@@ -49,10 +56,12 @@ import { chosenSet, filterSets, setPick } from "../sets";
 const TIERS: (Tier | "All")[] = ["All", "Mythic", "Legendary", "Rare", "Uncommon", "Common"];
 /** A page of the list: 80 words is 400 tiles, the most a slow phone draws without lagging the search. */
 const PAGE = 80;
+/** The chip rows' labels, one width, so every row's chips start in one column. */
+const LABEL = "w-11";
+const PLACE = ["first", "second", "third", "fourth", "fifth"];
 
 export function DictionaryScreen() {
   const tierOf = useTierOf();
-  const tierCounts = useTierCounts();
   const g = useGame();
   const d = useDictionary();
   const [q, setQ] = useState("");
@@ -127,6 +136,16 @@ export function DictionaryScreen() {
     () => (bountyOn ? list.words.length : listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: pick, bounty: theme.test }, d.statusOf, distances, tierOf).words.length),
     [bountyOn, list, query, tier, activeFilter, letter, pick, theme, d.statusOf, distances, tierOf],
   );
+  // Each rarity's chip counts the same way too (starl3xx, 2026-11-30: "Follow filters, add all"):
+  // the words the list would show with that rarity chosen, so with "Can spell" on, Mythic says how
+  // many Mythic words the player can spell. One pass over every rarity, grouped by the game's tier.
+  const rarityCounts = useMemo(() => {
+    const words =
+      tier === "All" ? list.words : listDictionary({ query, tier: "All", filter: activeFilter, sort: "az", letter, set: pick, bounty }, d.statusOf, distances, tierOf).words;
+    const by = new Map<Tier, number>();
+    for (const w of words) by.set(tierOf(w), (by.get(tierOf(w)) ?? 0) + 1);
+    return { all: words.length, by };
+  }, [tier, list, query, activeFilter, letter, pick, bounty, d.statusOf, distances, tierOf]);
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [query, tier, activeFilter, sort, letter, setId, bountyOn]);
   const linkedLetter = letter === null ? null : ALPHABET[letter].toLowerCase();
@@ -138,6 +157,18 @@ export function DictionaryScreen() {
 
   const open = (word: string, status: EntryStatus) =>
     status === "mine" ? g.openSheet({ kind: "word", word }) : g.openSheet({ kind: "lookup", word });
+
+  // Anything narrowing the list but the search: what "Clear filters" lets go of.
+  const filtered = tier !== "All" || activeFilter !== "all" || !!pick || bountyOn;
+  const clearFilters = () => {
+    setTier("All");
+    setFilter("all");
+    setSetId(null);
+    setBountyOn(false);
+  };
+  // The search as letters in place ("?a??e"): what it asks for, said under the box as it is typed.
+  const typed = q.trim();
+  const inPlace = isPattern(typed) ? patternLetters(typed) : null;
 
   const chip = (value: DictFilter, label: ReactNode, count?: number, off = false) => (
     <FilterChip key={value} active={activeFilter === value} onClick={() => setFilter(value)} disabled={off}>
@@ -151,7 +182,7 @@ export function DictionaryScreen() {
       <div className="flex items-baseline justify-between md:justify-end">
         <h1 className="font-display text-2xl font-extrabold md:hidden">Dictionary</h1>
         <span className="text-xs text-ink/70">
-          you own {d.ownedSet.size}
+          You own {d.ownedSet.size}
           {d.claimedCount > 0 && <> · {d.claimedCount.toLocaleString("en-US")} claimed</>} · {(d.offered ?? WORD_COUNT).toLocaleString("en-US")} words
         </span>
       </div>
@@ -162,12 +193,33 @@ export function DictionaryScreen() {
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search the dictionary…"
+        placeholder="Search the dictionary… (? for any letter)"
         aria-label="Search the dictionary"
         autoComplete="off"
         spellCheck={false}
         className={`${INPUT_CLS} w-full font-display placeholder:font-body placeholder:font-normal`}
       />
+      {inPlace && (
+        <p className="-mt-1 text-xs text-ink/70">
+          {typed.length > 5 ? (
+            "A word has five letters."
+          ) : inPlace.length === 0 ? (
+            "Each ? is any letter. Type the letters you know in their places, as ?a??e."
+          ) : (
+            <>
+              Words with{" "}
+              {inPlace.map((x, i) => (
+                <span key={x.place}>
+                  {i > 0 && (i === inPlace.length - 1 ? (inPlace.length > 2 ? ", and " : " and ") : ", ")}
+                  <b className="need-letter">{x.letter}</b> as their {PLACE[x.place - 1]}
+                  {i === 0 ? " letter" : ""}
+                </span>
+              ))}
+              .
+            </>
+          )}
+        </p>
+      )}
 
       {counting && (
         <Segmented
@@ -181,8 +233,8 @@ export function DictionaryScreen() {
         />
       )}
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter words">
-        {chip("all", "All")}
+      <ChipRow label="Show" name="Filter words" scroll labelClassName={LABEL}>
+        {chip("all", "All", list.totals.all)}
         {counting && chip("can", "Can spell", list.counts.can)}
         {counting && chip("one", "One away", list.counts.one)}
         {counting &&
@@ -195,31 +247,32 @@ export function DictionaryScreen() {
             list.counts.letter,
           )}
         {counting && chip("two", "Two away", list.counts.two)}
-        {chip("unclaimed", "Unclaimed", undefined, !d.ownersKnown)}
-        {chip("claimed", "Claimed", undefined, !d.ownersKnown)}
-      </div>
+        {/* who has a word is unknown until the owners are known: no count then, never a 0 */}
+        {chip("unclaimed", "Unclaimed", d.ownersKnown ? list.totals.unclaimed : undefined, !d.ownersKnown)}
+        {chip("claimed", "Claimed", d.ownersKnown ? list.totals.claimed : undefined, !d.ownersKnown)}
+      </ChipRow>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rarity">
+      <ChipRow label="Rarity" scroll labelClassName={LABEL}>
         {TIERS.map((t) => (
           <FilterChip key={t} active={tier === t} onClick={() => setTier(t)}>
             {t !== "All" && <TierMark tier={t} size={12} />}
             {t}
-            {t !== "All" && <ChipCount n={tierCounts[t as Tier]} active={tier === t} />}
+            <ChipCount n={t === "All" ? rarityCounts.all : (rarityCounts.by.get(t) ?? 0)} active={tier === t} />
           </FilterChip>
         ))}
-      </div>
+      </ChipRow>
 
       {/* the bounty's link lands here (GameApp scrolls to a link's `data-section`) */}
-      <div data-section="bounty" className="flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">
+      <ChipRow label="Bounty" name="This week’s bounty" labelClassName={LABEL} data-section="bounty">
         {/* a chosen chip is never disabled, so the bounty can always be let go of (as a set can) */}
         <FilterChip active={bountyOn} onClick={() => setBountyOn((on) => !on)} disabled={!bountyOn && bountyCount === 0} title={`This week’s bounty: ${theme.name}`}>
           <GameIcon name="bounty" size={14} surface={bountyOn ? "dark" : "light"} />
-          Bounty: {theme.short}
+          {theme.short}
           <ChipCount n={bountyCount} active={bountyOn} />
         </FilterChip>
-      </div>
+      </ChipRow>
 
-      <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} />
+      <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} scroll labelClassName={LABEL} />
       {/* the words the entries' "≈$" figures are read with */}
       <UsdNote />
 
@@ -235,7 +288,17 @@ export function DictionaryScreen() {
           Show {Math.min(PAGE, list.words.length - shown)} more · {(list.words.length - shown).toLocaleString("en-US")} left
         </Button>
       )}
-      {list.words.length === 0 && <p className="py-8 text-center text-sm text-ink/70">no words match.</p>}
+      {list.words.length === 0 && (
+        <div className="py-8 text-center">
+          <p className="text-sm text-ink/70">No words match.</p>
+          {/* the search stays: a word typed is the player's, the chips are what hid it */}
+          {filtered && (
+            <Button size="sm" variant="ghost" className="mt-3" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
