@@ -7,7 +7,6 @@
 import { useState } from "react";
 import { Card, EmptyState } from "../primitives";
 import { FilterChip } from "../controls";
-import { Ranking } from "../ui/icons";
 import { fmtWord, useGame } from "../state";
 import { PlayerChip } from "../PlayerChip";
 import { useMyWallets, useWorld } from "../useWorld";
@@ -30,7 +29,7 @@ export function LeaderboardScreen() {
   if (!state.chainBacked || world.data?.live === false) {
     return (
       <EmptyState
-        Icon={Ranking}
+        icon="leaderboard"
         title="The leaderboard opens with the onchain game"
         sub="It ranks players by words, letters, UPPERCASE letters, and jackpot wins. Linked wallets count as one player."
       />

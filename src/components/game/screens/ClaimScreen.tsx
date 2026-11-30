@@ -31,7 +31,6 @@ import { FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
 import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
-import { Basket } from "../ui/icons";
 import { EngravedMark } from "../EngravedMark";
 import { anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
 import { UsdNote } from "../UsdNote";
@@ -346,11 +345,11 @@ export function ClaimScreen() {
           // Never a filter that empties the tray without saying why (a locked, silent UPPERCASE
           // switch is what a tester hit).
           show === "upper" ? (
-            <EmptyState Icon={Basket} title="No UPPERCASE letters yet" sub="Roll a letter to raise it. A raised letter can go into any word." />
+            <EmptyState icon="collection" title="No UPPERCASE letters yet" sub="Roll a letter to raise it. A raised letter can go into any word." />
           ) : show === "lower" ? (
-            <EmptyState Icon={Basket} title="No lowercase letters" sub="Mint a pack to fill your bag." />
+            <EmptyState icon="collection" title="No lowercase letters" sub="Mint a pack to fill your bag." />
           ) : (
-            <EmptyState Icon={Basket} title="No letters" sub="Mint a pack to fill your bag." />
+            <EmptyState icon="collection" title="No letters" sub="Mint a pack to fill your bag." />
           )
         ) : (
           <div className="grid grid-cols-6 gap-2.5 md:grid-cols-[repeat(auto-fill,52px)]">

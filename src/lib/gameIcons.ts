@@ -24,7 +24,24 @@ export const CORE_GAME_ICONS = [
   "cardFace",
 ] as const;
 
-export type GameIconName = (typeof CORE_GAME_ICONS)[number];
+export const ROOM_GAME_ICONS = [
+  "today",
+  "collection",
+  "pack",
+  "spell",
+  "leaderboard",
+  "dictionary",
+  "market",
+  "shop",
+  "roll",
+  "bounty",
+  "cardCase",
+  "gift",
+] as const;
+
+export const GAME_ICONS = [...CORE_GAME_ICONS, ...ROOM_GAME_ICONS] as const;
+
+export type GameIconName = (typeof GAME_ICONS)[number];
 export type GameIconSurface = "light" | "dark";
 
 export const GAME_ICON_COLORS = {

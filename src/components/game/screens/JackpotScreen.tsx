@@ -12,7 +12,6 @@
  */
 import type { ReactNode } from "react";
 import { Button, Card, Countdown, SectionTitle, TweenNumber } from "../primitives";
-import { Gift } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { EngravedMark } from "../EngravedMark";
 import { fmtWord, hunger, jackpotEligible, useGame, wordUnit, type OwnedWord } from "../state";
@@ -147,7 +146,7 @@ export function JackpotScreen() {
         {!state.chainBacked && (
           <Card className="bg-teal/10">
             <div className="flex items-start gap-2">
-              <Gift weight="fill" size={22} className="shrink-0 text-teal-ink" />
+              <GameIcon name="gift" size={22} className="shrink-0" />
               <div>
                 <div className="font-display font-extrabold">Bonus: Let’s Have A Word!</div>
                 <p className="text-xs text-ink/70">

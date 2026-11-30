@@ -5,7 +5,6 @@
  */
 import { useState, type ReactNode } from "react";
 import { Button, Card, SectionTitle } from "./primitives";
-import { Sparkle, TextAa } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import { EngravedMark } from "./EngravedMark";
 import { fmtWord, hunger, mineLower, mineUpper, useGame } from "./state";
@@ -158,7 +157,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
       // A claim may mix cases (decisions.md #17); say how many of its letters go in raised.
       const raised = s.cases.filter(Boolean).length;
       return {
-        icon: <TextAa weight="bold" size={20} />,
+        icon: <GameIcon name="spell" size={20} />,
         text:
           raised === 5 ? (
             <>
@@ -189,7 +188,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
       };
     case "start":
       return {
-        icon: <Sparkle weight="fill" size={20} />,
+        icon: <GameIcon name="pack" size={20} />,
         text: <>Get your first letters: your free pack and daily letters, or a pack of 5.</>,
       };
   }

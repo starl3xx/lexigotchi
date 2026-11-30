@@ -5,7 +5,8 @@
  */
 import { Button, Card, Countdown, SectionTitle } from "../primitives";
 import { LetterTile } from "../LetterTile";
-import { Check, Package } from "../ui/icons";
+import { Check } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { fmtWord, idxToChar, useGame, wordAndUsd } from "../state";
 import { UsdNote } from "../UsdNote";
 import { DailyUnlock, useDailyEligibility } from "../DailyUnlock";
@@ -116,7 +117,7 @@ export function MintScreen() {
             <div className="text-xs text-ink/70">{wordAndUsd(state, packPrice)}</div>
             <UsdNote className="mt-0.5" />
           </div>
-          <Package weight="fill" size={40} className="text-candy-ink" />
+          <GameIcon name="pack" size={40} />
         </div>
         <Button
           full

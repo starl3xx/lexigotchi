@@ -19,7 +19,7 @@ import type { Gild } from "./TileCharacter";
 import { WordTiles, careState } from "./LetterTile";
 import { Button, HungerBadge, Pill } from "./primitives";
 import { ReminderToggle } from "./ReminderToggle";
-import { Backpack, CaretLeft, CaretRight } from "./ui/icons";
+import { CaretLeft, CaretRight } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import { fmtWord, hunger, useGame } from "./state";
 import { payoutWhen } from "./earnings";
@@ -304,9 +304,9 @@ export function TodayStage() {
           onClick={() => g.nav("bag")}
           className="cel-sm press flex min-w-0 items-center gap-2.5 rounded-xl bg-card px-2.5 py-2 text-left"
         >
-          <Backpack weight="bold" size={26} className="press-icon shrink-0" />
+          <GameIcon name="collection" size={26} className="press-icon shrink-0" />
           <span className="min-w-0">
-            <span className="block font-display text-sm font-extrabold">My Bag</span>
+            <span className="block font-display text-sm font-extrabold">Collection</span>
             <span className="block text-xs text-ink/70">
               {state.words.length === 1 ? "Your 1 word" : `All ${state.words.length} words`}
             </span>

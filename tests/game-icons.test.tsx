@@ -13,12 +13,12 @@ import { cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GameIcon } from "@/components/game/GameIcon";
-import { CORE_GAME_ICONS, GAME_ICON_COLORS } from "@/lib/gameIcons";
+import { GAME_ICONS, GAME_ICON_COLORS } from "@/lib/gameIcons";
 
 afterEach(cleanup);
 
 describe("GameIcon drawings", () => {
-  it.each(CORE_GAME_ICONS)("%s: draws cleanly with no clipPath, id, gradient, filter, or <text>", (name) => {
+  it.each(GAME_ICONS)("%s: draws cleanly with no clipPath, id, gradient, filter, or <text>", (name) => {
     for (const size of [16, 20, 40]) {
       const { container } = render(<GameIcon name={name} size={size} />);
       const svg = container.querySelector("svg")!;
@@ -32,16 +32,39 @@ describe("GameIcon drawings", () => {
   });
 
   it("surface='dark' flips outer strokes to warm paper so icons read on active bg-ink nav pills", () => {
-    for (const name of CORE_GAME_ICONS) {
+    for (const name of GAME_ICONS) {
       const { container } = render(<GameIcon name={name} size={20} surface="dark" />);
       expect(container.innerHTML).toContain(`stroke="${GAME_ICON_COLORS.paper}"`);
       cleanup();
     }
   });
 
-  it("replaces Trophy, Ticket, Coins, Alarm, Smiley*, Palette, and Confetti in ui/icons.tsx", () => {
+  it("keeps all 22 replaced game-object Phosphor icons out of ui/icons.tsx", () => {
     const iconsSrc = readFileSync(join(process.cwd(), "src/components/game/ui/icons.tsx"), "utf8");
-    const banned = ["Trophy", "Ticket", "Coins", "Alarm", "Smiley", "SmileyMeh", "SmileyXEyes", "Palette", "Confetti"];
+    const banned = [
+      "Trophy",
+      "Ticket",
+      "Coins",
+      "Alarm",
+      "Smiley",
+      "SmileyMeh",
+      "SmileyXEyes",
+      "Palette",
+      "Confetti",
+      "House",
+      "Backpack",
+      "Basket",
+      "Sparkle",
+      "TextAa",
+      "Ranking",
+      "BookOpen",
+      "Storefront",
+      "ShoppingBag",
+      "DiceFive",
+      "Medal",
+      "Package",
+      "Gift",
+    ];
     for (const name of banned) {
       expect(iconsSrc, `${name} should be removed from ui/icons.tsx`).not.toMatch(new RegExp(`^\\s+${name},$`, "m"));
     }

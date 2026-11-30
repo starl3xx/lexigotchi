@@ -32,7 +32,8 @@
  */
 import { useEffect, useState } from "react";
 import { Button, Segmented } from "../primitives";
-import { CircleNotch, ShoppingBag } from "../ui/icons";
+import { CircleNotch } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { useGame } from "../state";
 import { useShopView } from "../useShop";
 import { ShopBuy, itemWords } from "../shop/ShopBuy";
@@ -205,7 +206,7 @@ export function ShopScreen() {
         <section data-section={tab} aria-label={CATEGORY_NAME[tab]}>
           {shown.length === 0 ? (
             <div className="rounded-2xl border-2 border-dashed border-ink/25 p-6 text-center">
-              <ShoppingBag size={32} weight="bold" className="mx-auto text-ink/40" />
+              <GameIcon name="shop" size={32} className="mx-auto" />
               <p className="mt-2 text-sm text-ink/70">{EMPTY[tab]}</p>
             </div>
           ) : (

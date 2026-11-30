@@ -18,7 +18,7 @@ import { useWordScene } from "../scenes/useWordScene";
 import type { Gild } from "../game/TileCharacter";
 import { careState } from "../game/LetterTile";
 import { Button } from "../game/primitives";
-import { CircleNotch, DownloadSimple, Package, ShareNetwork, XLogo } from "../game/ui/icons";
+import { CircleNotch, DownloadSimple, ShareNetwork, XLogo } from "../game/ui/icons";
 import { GameIcon } from "../game/GameIcon";
 import { useGame, type OwnedWord } from "../game/state";
 import { usePostToX, useSaveImage, useShare } from "../game/useShare";
@@ -88,7 +88,7 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
         </Button>
         {caseDoor && (
           <Button variant={casing ? "ink" : "ghost"} aria-expanded={casing} onClick={() => setCasing((c) => !c)}>
-            <Package weight="fill" /> Case
+            <GameIcon name="cardCase" size={18} surface={casing ? "dark" : "light"} /> Case
           </Button>
         )}
       </div>

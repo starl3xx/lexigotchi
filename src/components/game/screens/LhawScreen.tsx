@@ -8,7 +8,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, SectionTitle } from "../primitives";
-import { BookOpen } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { fmtWord } from "../state";
 import { WORD_COUNT } from "@/lib/dictionary";
@@ -113,7 +112,7 @@ export function LhawScreen() {
       <Card>
         <SectionTitle>One universe</SectionTitle>
         <div className="space-y-2.5 text-sm text-ink/70">
-          <Line icon={<BookOpen weight="bold" size={18} />}>
+          <Line icon={<GameIcon name="dictionary" size={18} />}>
             <strong>Same dictionary.</strong> Lexigotchi’s {WORD_COUNT.toLocaleString("en-US")} words are Let’s Have
             A Word!’s, so every word you can claim here is a word you can guess there.
           </Line>

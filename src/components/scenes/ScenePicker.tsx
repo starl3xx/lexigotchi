@@ -14,7 +14,8 @@ import { wordsNotice, wordsToOpen } from "@/lib/scenes";
 import { usdcLabel } from "@/lib/shop/rules";
 import { splitPickerScenes } from "@/lib/shop/scenes";
 import { NETWORK } from "@/lib/onchain/network";
-import { Lock, ShoppingBag } from "../game/ui/icons";
+import { Lock } from "../game/ui/icons";
+import { GameIcon } from "../game/GameIcon";
 import { useGame } from "../game/state";
 import { useShopScenes } from "../game/useShop";
 import { SceneThumb } from "./SceneFrame";
@@ -85,7 +86,7 @@ export function ScenePicker({ word, tier }: { word: string; tier?: Tier }) {
       {inShop.length > 0 && (
         <div className="space-y-1.5 border-t-2 border-ink/15 pt-2.5">
           <p className="flex items-center gap-1.5 px-0.5 text-xs font-medium text-ink/70">
-            <ShoppingBag weight="fill" size={11} className="shrink-0 text-candy-ink" aria-hidden />
+            <GameIcon name="shop" size={14} className="shrink-0" />
             <span>In the Shop</span>
           </p>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">

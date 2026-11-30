@@ -7,7 +7,8 @@
 import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button } from "../primitives";
-import { CircleNotch, Gift, SealCheck, XLogo } from "../ui/icons";
+import { CircleNotch, SealCheck, XLogo } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { useGame } from "../state";
 import { useViewer } from "../useViewer";
 import { useVerifiedWallet } from "../useVerifiedWallet";
@@ -52,7 +53,7 @@ export function Accounts() {
   return (
     <Section id="accounts" title="Accounts" sub="Any one of these unlocks your free letters.">
       <div className={`mt-2 flex items-start gap-2 rounded-xl border-2 border-ink/15 px-3 py-2 text-sm ${daily.eligible ? "bg-wash-teal" : "bg-wash-gold"}`}>
-        <Gift weight="fill" className={`mt-0.5 shrink-0 ${daily.eligible ? "text-teal-ink" : "text-gold-ink"}`} />
+        <GameIcon name="gift" size={18} className="mt-0.5 shrink-0" />
         <span>
           <span className="font-medium">Free letters:</span>{" "}
           {daily.eligible ? (

@@ -12,7 +12,6 @@
  */
 import type { ReactNode } from "react";
 import { Button, Sheet } from "../primitives";
-import { DiceFive, Sparkle, TextAa } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { fmtWord, useGame, wordAndUsd } from "../state";
 import { UsdNote } from "../UsdNote";
@@ -45,7 +44,7 @@ export function CheatSheet() {
       <UsdNote className="-mt-3 mb-4" />
 
       <div className="space-y-3">
-        <Step n={1} icon={<Sparkle weight="fill" size={18} />} title="Collect letters">
+        <Step n={1} icon={<GameIcon name="pack" size={18} />} title="Collect letters">
           <li>
             <strong>
               Free to start: a pack of {FREE_PACK} plus {FREE_DAILIES} free daily letters.
@@ -66,7 +65,7 @@ export function CheatSheet() {
           )}
         </Step>
 
-        <Step n={2} icon={<DiceFive weight="fill" size={18} />} title="Raise them">
+        <Step n={2} icon={<GameIcon name="roll" size={18} />} title="Raise them">
           <li>
             <strong>Roll a letter</strong> to raise it to UPPERCASE: {price("roll")} a roll. A miss never
             hurts the letter, and every miss raises your odds on the next roll.
@@ -74,7 +73,7 @@ export function CheatSheet() {
           <li>Roll loose letters, or the letters inside a word you own: whichever you like first.</li>
         </Step>
 
-        <Step n={3} icon={<TextAa weight="bold" size={18} />} title="Spell words">
+        <Step n={3} icon={<GameIcon name="spell" size={18} />} title="Spell words">
           <li>
             <strong>Five letters make a word:</strong> any five that spell a dictionary word, in any mix of
             lowercase and UPPERCASE.{" "}

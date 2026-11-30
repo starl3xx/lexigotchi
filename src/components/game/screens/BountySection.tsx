@@ -9,7 +9,8 @@
 import { TIER_WEIGHT } from "@/lib/economy";
 import { Button, Card, EmptyState, SectionTitle } from "../primitives";
 import { WordCard } from "../WordCard";
-import { MagnifyingGlass, Medal } from "../ui/icons";
+import { MagnifyingGlass } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { THEMES, fmtWord, hunger, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import { DEFAULT_PARAMS } from "@/lib/params";
@@ -60,7 +61,7 @@ export function BountySection() {
             <div className="text-sm font-medium text-teal-ink">This week’s bounty</div>
             <div className="font-display text-xl font-extrabold">{theme.name}</div>
           </div>
-          <Medal weight="fill" size={40} className="text-teal-ink" />
+          <GameIcon name="bounty" size={40} />
         </div>
         <div className="mt-2 flex items-end justify-between">
           <div>
