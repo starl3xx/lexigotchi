@@ -59,7 +59,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   is cached for a day in browsers, a week at the edge, and for good by X and Farcaster. Without it
   the share video drew the old letters for a day after #215. **X's composer shows no card for a link X hasn't read yet** (tested 2026-11-24:
   a never-posted link with a fast static image showed none either; a second paste later did). It is
-  not our card's speed, so Share (under an opened word's card, `cards/WordSheetCard.tsx`) says "X adds the picture once it reads the link." **Save
+  not our card's speed, so Share (under an opened word's card, `cards/WordSheetCard.tsx`) says "X adds the picture once it reads the link."
+  **Copy link stands beside Post on X** (`game/CopyLink.tsx`; starl3xx, 2026-11-30: "In case they just
+  want to share the URL"), on a word's share and the earnings share, and copies the SAME link the
+  post carries; where the clipboard is refused it shows the link in a box. Cast wears the
+  Farcaster arch (`FarcasterArch`), never the share icon. **Save
   image** (`useSaveImage` in `useShare.ts`, the same-origin `showcaseCardPath`) keeps the X card: the
   share sheet on phones (bytes fetched ahead, since iOS opens the sheet only from the tap itself), a
   download on computers, the browser (press and hold) in a host with no share sheet.
