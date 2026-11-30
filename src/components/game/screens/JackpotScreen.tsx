@@ -35,7 +35,7 @@ import { SceneFrame } from "../../scenes/SceneFrame";
 import { useWordScene } from "../../scenes/useWordScene";
 import type { Gild } from "../TileCharacter";
 import { DEFAULT_SCENE } from "@/lib/scenes";
-import { drawState } from "@/lib/jackpotDraws";
+import { DRAW_GRACE_S, drawState } from "@/lib/jackpotDraws";
 import { useTierOf } from "../useRarity";
 import { useCanSpell } from "../useTodayPlan";
 import { useOpenWord } from "../useDictionary";
@@ -87,6 +87,9 @@ function useMe(): (address: string | undefined) => boolean {
  * `drawState`, the bot's rule too): in the minutes after midnight, before the day's run has landed,
  * today's word is due and the countdown would point at tomorrow, so it says so instead.
  * `lastDay`: undefined in the practice game (no keeper to ask), null while the days aren't known.
+ * Unknown is not "done": in those same minutes an unknown day gets no number at all, since today's
+ * word may be out or not (Bugbot on #429). Later in the day the next reveal is the next midnight
+ * whatever the days say, so the countdown stands.
  */
 export function NextReveal({ lastDay }: { lastDay: number | null | undefined }) {
   const [now, setNow] = useState(() => Date.now());
@@ -94,7 +97,15 @@ export function NextReveal({ lastDay }: { lastDay: number | null | undefined }) 
     const id = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(id);
   }, []);
-  const at = typeof lastDay === "number" ? drawState(Math.floor(now / 1000), lastDay).state : null;
+  const nowS = Math.floor(now / 1000);
+  const at = typeof lastDay === "number" ? drawState(nowS, lastDay).state : null;
+  if (lastDay === null && nowS % 86_400 < DRAW_GRACE_S)
+    return (
+      <div className="mt-1">
+        <div className="font-display text-2xl font-extrabold">Just after midnight UTC</div>
+        <p className="text-xs text-ink/70">Today’s word is revealed around now.</p>
+      </div>
+    );
   if (at === "due" || at === "behind")
     return (
       <div className="mt-1">

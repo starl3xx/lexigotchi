@@ -122,6 +122,20 @@ describe("when the next word is revealed", () => {
     expect(screen.queryByText("Next word revealed in")).toBeNull();
   });
 
+  it("gives no number while the days are unknown in the minutes after midnight, when today's word may be out or not", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(Date.UTC(2026, 10, 30, 0, 3)));
+    render(<NextReveal lastDay={null} />);
+    expect(screen.getByText("Today’s word is revealed around now.")).toBeTruthy();
+    expect(screen.queryByText("Next word revealed in")).toBeNull();
+    expect(screen.queryByText("Any minute now")).toBeNull();
+    cleanup();
+    // later in the day the next reveal is the next midnight, whatever the days say
+    vi.setSystemTime(new Date(Date.UTC(2026, 10, 30, 12, 0)));
+    render(<NextReveal lastDay={null} />);
+    expect(screen.getByText("Next word revealed in")).toBeTruthy();
+  });
+
   it("has a countdown in the practice game, which has no keeper to ask", () => {
     render(<NextReveal lastDay={undefined} />);
     expect(screen.getByText("Next word revealed in")).toBeTruthy();
