@@ -21,8 +21,8 @@ import { showcaseBackPath, showcaseWordText } from "@/lib/showcase";
 import { cleanQuery, searchWords } from "./WordSearch";
 
 const PLAYGROUND_FACES: readonly { id: SceneId; name: string }[] = [
-  { id: "marquee", name: "The Marquee" },
-  { id: "stage", name: "The Stage" },
+  { id: "marquee", name: "Marquee" },
+  { id: "stage", name: "Stage" },
   { id: "bookshelf", name: "Bookshelf" },
   { id: "spring", name: "Spring" },
   { id: "trophy", name: "Trophy Case" },

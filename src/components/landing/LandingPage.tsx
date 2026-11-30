@@ -131,9 +131,9 @@ export function SectionHead({ kicker, title, children }: { kicker: string; title
 const HERO_UPPER = [true, true, false, false, false];
 
 const HERO_PRESETS: readonly HeroPreset[] = [
-  { word: RAREST_WORD, scene: "stage", faceName: "The Stage", upper: HERO_UPPER, gild: 0 },
+  { word: RAREST_WORD, scene: "stage", faceName: "Stage", upper: HERO_UPPER, gild: 0 },
   { word: "QUILL", scene: "bookshelf", faceName: "Bookshelf", upper: [true, true, true, false, false], gild: 0 },
-  { word: "CLOWN", scene: "marquee", faceName: "The Marquee", upper: [true, true, false, false, false], gild: 0 },
+  { word: "CLOWN", scene: "marquee", faceName: "Marquee", upper: [true, true, false, false, false], gild: 0 },
   { word: "GHOST", scene: "space", faceName: "Outer Space", upper: [true, true, true, true, true], gild: 2 },
   { word: "CRANE", scene: "trophy", faceName: "Trophy Case", upper: [true, true, true, true, true], gild: 5 },
 ];
