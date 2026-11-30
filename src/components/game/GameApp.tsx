@@ -65,6 +65,7 @@ import { ShopItemSheet } from "./sheets/ShopItemSheet";
 import { ShopBoughtSheet } from "./sheets/ShopBoughtSheet";
 import { useEarningsNote } from "./useEarningsNote";
 import { useSceneSync } from "../scenes/useWordScene";
+import { useWishlistSync } from "./useWishlist";
 import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
@@ -99,6 +100,7 @@ export function GameApp() {
     <CollabLooksProvider>
       <Provider>
         <SceneSync />
+        <WishlistSync />
         <EarningsNote />
         <OnboardingHost />
       </Provider>
@@ -366,6 +368,12 @@ function EarningsNote() {
 
 function SceneSync() {
   useSceneSync();
+  return null;
+}
+
+/** Keeps the wishlist in this browser and on the profile in step (./useWishlist). */
+function WishlistSync() {
+  useWishlistSync();
   return null;
 }
 

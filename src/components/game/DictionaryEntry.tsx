@@ -28,7 +28,7 @@ import { NeedText } from "./NeedText";
 import { PlayerChip } from "./PlayerChip";
 import { TierBadge } from "./primitives";
 import { fmtWord } from "./state";
-import { Check } from "./ui/icons";
+import { Check, Heart } from "./ui/icons";
 import type { useDictionary } from "./useDictionary";
 
 /** What the Dictionary knows about every word (useDictionary), handed to each entry. */
@@ -44,6 +44,7 @@ export function DictionaryEntry({
   claimFee,
   onOpen,
   ahead = false,
+  wished = false,
   compact = false,
   usd,
   unit = "$WORD",
@@ -58,6 +59,8 @@ export function DictionaryEntry({
   claimFee: (word: string) => number;
   onOpen: (word: string, status: EntryStatus) => void;
   ahead?: boolean;
+  /** On the player's wishlist (decisions.md #92): a small filled heart beside the name. Handed in: the entry calls no hook. */
+  wished?: boolean;
   compact?: boolean;
   /**
    * "≈$0.50" for an amount (the game's usdApprox), handed in like the fee; the screen shows the words
@@ -116,6 +119,7 @@ export function DictionaryEntry({
       />
       <span className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span className="font-display text-[15px] font-extrabold leading-tight">{w}</span>
+        {wished && <Heart weight="fill" size={13} className="shrink-0 text-ink" aria-label="On your wishlist" />}
         <TierBadge tier={wTier} />
         {/* A word nobody has says what it costs to claim, whatever the player holds: its
             tier's fee (decisions.md #60). */}

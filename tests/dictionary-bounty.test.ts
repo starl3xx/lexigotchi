@@ -51,7 +51,7 @@ describe("the Dictionary's bounty filter", () => {
   it("is the screen's: one chip with its own count, let go by the Market's link, and switched on by the bounty's", () => {
     const dict = read("src/components/game/screens/DictionaryScreen.tsx");
     expect(dict).toContain("const theme = THEMES[g.state.bountyTheme];");
-    expect(dict).toContain("set: pick, bounty }");
+    expect(dict).toContain("set: pick, bounty, wished }");
     expect(dict).toContain('if (g.state.section === "bounty") setBountyOn(true);');
     // the Market's "and 45 more words" promises a number of cards: the bounty can't be left on under it
     expect(dict).toMatch(/setFilter\("letter"\);[\s\S]*?setSetId\(null\);\s*setBountyOn\(false\);/);

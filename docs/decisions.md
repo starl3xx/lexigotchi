@@ -6157,6 +6157,32 @@ setter. All small, riding existing suite patterns.
       board word answered with the list of boards.
     - **Not tested:** a real tag in the group. The first one is the proof.
 
+92. **A wishlist: the words a player wants come first wherever the game names one.** (starl3xx,
+    2026-11-30.) "I wish I could 'wishlist' words in the Dictionary... for example, I wanted the
+    word NIGHT but didn't have a G... adding NIGHT to my wishlist would help the game promote that
+    word first if it became available to spell (instead of other random words)."
+    - **His four answers:** kept on the profile in a new table ("Yeah new database table is
+      fine"), the first two alerts (a letter that finishes a wished word is for sale; a wished word
+      is for sale), private ("Private"), and at most 12 words ("Limit of 12 is fine by me").
+    - **Built in two parts.** This part: the heart on a word's view, the order, the Dictionary's
+      Wishlist chip and a heart on each wished word's entry, the table (`word_wishes`, migration
+      0027), and the private route (`/api/wishes`). The alerts are the second part.
+    - **One order:** `rarestFirstBy(tierOf, wished)` (lib/market/deals) puts a wished word first,
+      and the game takes it from ONE hook (`useWordOrder`), so the pack's "Now you can spell", the
+      bought letters' claim, the word view's "would also finish", the Jackpot page's "You could
+      spell", and the Market's letter lists name the same word. Today's next steps, Spell's
+      "Rarest first", the Market's picks, and the Dictionary's "Closest first" (within words as
+      close) take the wishlist too. "A to Z" stays alphabetical.
+    - **It changes what the game points to, never luck:** packs draw by fixed odds.
+    - **My readings:** the list is kept in the browser first and sent to the profile under a
+      session the player already has, so a heart never asks for a signature (the card faces'
+      way); a change is sent one word at a time, never the whole list, so a browser that is
+      behind can't take off what another device added; a wish ends when the player holds the
+      word; the heart is ink (it means "your choice", not spend or care) and is not on the
+      player's own words; the Wishlist chip shows once the list has a word; a held word stays
+      hidden in the Dictionary, wished or not.
+    - **Not in this part:** the alerts (`lib/notify/deals.ts` still sorts unwished).
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

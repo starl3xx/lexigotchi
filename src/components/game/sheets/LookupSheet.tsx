@@ -42,7 +42,7 @@ import { TileCharacter, TileWord, type Gild } from "../TileCharacter";
 import { PlayerChip } from "../PlayerChip";
 import { NeedText } from "../NeedText";
 import { WordValue, useCostToMake } from "../WordValue";
-import { rarestFirstBy, versus, versusLabel } from "@/lib/market/deals";
+import { versus, versusLabel } from "@/lib/market/deals";
 import { timeAgo } from "../market/bits";
 import { useWorld } from "../useWorld";
 import { useDictionary } from "../useDictionary";
@@ -53,6 +53,9 @@ import { THEMES, claimCase, fmtWord, useGame, wordAndUsd, wordUnit } from "../st
 import { UsdNote } from "../UsdNote";
 import { aTierWord, claimAction, claimLadderLive } from "@/lib/claimFee";
 import { useTierOf } from "../useRarity";
+import { useWishlist, useWordOrder } from "../useWishlist";
+import { WISH_LIMIT } from "@/lib/wishlist";
+import { Heart } from "../ui/icons";
 import { tileTierOf, useCollabLook } from "../collabLooksContext";
 
 const LOWER = [false, false, false, false, false];
@@ -64,6 +67,8 @@ const idx = (letter: string) => letter.toUpperCase().charCodeAt(0) - 65;
 
 export function LookupSheet({ word }: { word: string }) {
   const tierOf = useTierOf();
+  // wished first, then rarest (./useWishlist): "would also finish" names a wished word first
+  const wordOrder = useWordOrder();
   const g = useGame();
   const { state } = g;
   const world = useWorld();
@@ -90,6 +95,15 @@ export function LookupSheet({ word }: { word: string }) {
   const need = useMemo(() => wordNeed(word, d.here, d.all), [word, d.here, d.all]);
   const parts = useMemo(() => needParts(need, word), [need, word]);
   const canSpell = open && d.hasLetters && need.missing.length === 0 && need.away.length === 0;
+  // The wishlist (../useWishlist): the heart by the title, and what a tap says.
+  const wishes = useWishlist();
+  const wishedHere = wishes.has(word);
+  const toggleWish = () => {
+    const r = wishes.toggle(word);
+    if (r === "added") g.toast(`${word} is on your wishlist. It comes first when you can spell it.`, "good");
+    else if (r === "removed") g.toast(`${word} is off your wishlist.`, "info");
+    else if (r === "full") g.toast(`Your wishlist holds ${WISH_LIMIT} words. Take one off first.`, "info");
+  };
   // The claim, here (see the top): its fee by the word's tier, and whether the player has it.
   const fee = g.claimFee(word);
   const afford = g.canAfford(fee);
@@ -100,20 +114,20 @@ export function LookupSheet({ word }: { word: string }) {
   const skip = (w: string) => w === word || d.statusOf(w) !== "open";
   const also = useMemo(() => {
     if (!counting || parts.length !== 1 || parts[0].count !== 1) return [];
-    return finishedBy(parts[0].letter, WORDS, d.here, skip, d.all).sort(rarestFirstBy(tierOf));
+    return finishedBy(parts[0].letter, WORDS, d.here, skip, d.all).sort(wordOrder);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [counting, parts, d.here, d.all, d.statusOf, word, tierOf]);
+  }, [counting, parts, d.here, d.all, d.statusOf, word, wordOrder]);
   // for a word someone has: unclaimed words one of ITS letters would finish, the rarest letter first
   const consolation = useMemo(() => {
     if ((status !== "taken" && status !== "sale") || !d.hasLetters) return null;
     const lacking = [...new Set(need.missing)].sort((a, b) => LETTER_ODDS[a.toUpperCase()] - LETTER_ODDS[b.toUpperCase()]);
     for (const letter of lacking) {
-      const words = finishedBy(letter, WORDS, d.here, skip, d.all).sort(rarestFirstBy(tierOf));
+      const words = finishedBy(letter, WORDS, d.here, skip, d.all).sort(wordOrder);
       if (words.length) return { letter, words };
     }
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, d.hasLetters, need, d.here, d.all, d.statusOf, word, tierOf]);
+  }, [status, d.hasLetters, need, d.here, d.all, d.statusOf, word, wordOrder]);
 
   const cost = useCostToMake({ word, upper: LOWER, prestigeLevel: 0 });
   // A word for sale is priced against what IT costs to make: its own case and ascension stage.
@@ -219,6 +233,20 @@ export function LookupSheet({ word }: { word: string }) {
       title={
         <span className="flex items-center gap-2">
           {word} <TierBadge tier={tier} />
+          {/* The wishlist's heart (decisions.md #92): a word the player wants comes first wherever
+              the game names one. Not on the player's own words: they hold them already. */}
+          {wishes.on && status !== "mine" && status !== "mineAway" && (
+            <button
+              type="button"
+              aria-pressed={wishedHere}
+              aria-label={wishedHere ? `Take ${word} off your wishlist` : `Add ${word} to your wishlist`}
+              title={wishedHere ? "On your wishlist" : "Add to your wishlist"}
+              onClick={toggleWish}
+              className="press-icon grid size-8 shrink-0 place-items-center rounded-full text-ink"
+            >
+              <Heart weight={wishedHere ? "fill" : "bold"} size={20} />
+            </button>
+          )}
         </span>
       }
     >

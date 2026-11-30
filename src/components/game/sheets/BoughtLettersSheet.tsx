@@ -9,7 +9,7 @@
  * word it could already spell is in Today's next steps, and saying "now" of it would be untrue.
  */
 import { useMemo } from "react";
-import { isUpperId, letterLabel, letterOf, rarestFirst, rarestFirstBy } from "@/lib/market/deals";
+import { isUpperId, letterLabel, letterOf, rarestFirst } from "@/lib/market/deals";
 import { Button, Sheet, TierBadge } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { claimCase, fmtWord, mineLower, mineUpper, spellableNow, useGame } from "../state";
@@ -18,6 +18,7 @@ import { useTakenWords } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useAmount } from "../market/bits";
 import { useTierOf } from "../useRarity";
+import { useWordOrder } from "../useWishlist";
 import { claimAction } from "@/lib/claimFee";
 
 /**
@@ -82,6 +83,8 @@ export function newlySpellableWith(
 
 export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letterId: number; count: number; unitPrice: number; had: number }) {
   const tierOf = useTierOf();
+  // wished first, then rarest (./useWishlist): the claim offered is the word the player wants
+  const wordOrder = useWordOrder();
   const g = useGame();
   const { state } = g;
   const amount = useAmount();
@@ -95,8 +98,8 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   // hidden for good (Bugbot on #223).
   const checking = state.chainBacked && !world.data?.owners && world.isPending === true;
   const fresh = useMemo(
-    () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, rarestFirstBy(tierOf))),
-    [checking, lower, upper, letterId, count, had, taken, tierOf],
+    () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, wordOrder)),
+    [checking, lower, upper, letterId, count, had, taken, wordOrder],
   );
   const first = fresh[0];
   const name = letterLabel(letterId);

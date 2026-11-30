@@ -35,6 +35,7 @@ import { EngravedMark } from "../EngravedMark";
 import { THEMES, anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
 import { themePill } from "@/lib/themes";
 import { GameIcon } from "../GameIcon";
+import { useWishlist } from "../useWishlist";
 import { UsdNote } from "../UsdNote";
 import { takeQueuedSpell } from "../spellHandoff";
 import { useDictionary, useOpenWord } from "../useDictionary";
@@ -194,10 +195,12 @@ export function ClaimScreen() {
   // never lags behind the keys (the list draws each word's letters).
   const [q, setQ] = useState("");
   const query = useDeferredValue(q);
+  // the player's wishlist: a wished word leads "Rarest first" (../useWishlist)
+  const wishes = useWishlist();
   const quick = useMemo(
     () =>
-      spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, bounty: activeBounty ? theme.test : null, order }, tierOf),
-    [spellable, query, activeTier, activeSet, setWords, activeBounty, theme, order, tierOf],
+      spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, bounty: activeBounty ? theme.test : null, order, wished: wishes.set }, tierOf),
+    [spellable, query, activeTier, activeSet, setWords, activeBounty, theme, order, wishes.set, tierOf],
   );
   // A search that finds nothing says why (../spellList): the words of a revealed set are the only
   // held words it may show, as the Dictionary shows them.
