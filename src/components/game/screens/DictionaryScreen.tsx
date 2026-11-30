@@ -42,6 +42,7 @@ import { ChipCount, ChipRow, FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
 import { GameIcon } from "../GameIcon";
 import { THEMES, sectionLetter, usdApprox, useGame, wordUnit } from "../state";
+import { themePill } from "@/lib/themes";
 import { UsdNote } from "../UsdNote";
 import { useDictionary } from "../useDictionary";
 import { SetsSection } from "../SetsSection";
@@ -267,7 +268,7 @@ export function DictionaryScreen() {
         {/* a chosen chip is never disabled, so the bounty can always be let go of (as a set can) */}
         <FilterChip active={bountyOn} onClick={() => setBountyOn((on) => !on)} disabled={!bountyOn && bountyCount === 0} title={`This week’s bounty: ${theme.name}`}>
           <GameIcon name="bounty" size={14} surface={bountyOn ? "dark" : "light"} />
-          {theme.short}
+          {themePill(theme.short)}
           <ChipCount n={bountyCount} active={bountyOn} />
         </FilterChip>
       </ChipRow>
