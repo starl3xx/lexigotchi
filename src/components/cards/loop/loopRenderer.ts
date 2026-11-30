@@ -25,6 +25,11 @@ export const LOOP_CORNER = (CARD_CORNER * CARD_ASPECT).toFixed(4);
 const PAPER: [number, number, number] = [0.957, 0.918, 0.824];
 /** The shadow's ink on paper: the game's ink. */
 const SHADOW_RGB: [number, number, number] = [0.106, 0.09, 0.078];
+/** The card's outline edge on each background (globals.css --border-ink: #1b1714 on light, #3d5669 on dark). */
+export const EDGES: Record<"light" | "dark", [number, number, number]> = {
+  light: [0.106, 0.09, 0.078],
+  dark: [0.239, 0.337, 0.412],
+};
 
 const VERT = /* glsl */ `
 attribute vec3 position;
@@ -52,6 +57,7 @@ uniform sampler2D tBack;
 uniform float uAspect;
 uniform float uGlare;
 uniform float uGlareX;
+uniform vec3 uEdge;
 varying vec2 vUv;
 float rounded(vec2 uv, float r) {
   vec2 q = abs(vec2((uv.x - 0.5) * uAspect, uv.y - 0.5)) - vec2(0.5 * uAspect - r, 0.5 - r);
@@ -71,8 +77,8 @@ void main() {
   // the light catching the card as it turns: a veil over a matte card (VEIL), never white added to it
   float g = exp(-pow((vUv.x - uGlareX) * 3.2 + (vUv.y - 0.5) * 1.2, 2.0) * 6.0) * uGlare;
   col = 1.0 - (1.0 - col) * (1.0 - g * ${VEIL.toFixed(2)});
-  // its ink edge (sd runs negative inside; the last sliver before the edge is ink)
-  col = mix(col, vec3(0.106, 0.09, 0.078), smoothstep(-0.014, -0.006, sd));
+  // its ink edge (sd runs negative inside; the last sliver before the edge is uEdge)
+  col = mix(col, uEdge, smoothstep(-0.014, -0.006, sd));
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -88,11 +94,10 @@ export const SHADOW_ROWS = 12;
 export const SHADOW_INK = 0.16;
 export const SHADOW_WEIGHT = 0.45;
 /**
- * The shadow on the dark background (lib/cardArt/videoGround, pewter; decisions.md #83): on pewter
- * the game's ink at SHADOW_INK all but vanishes, so it is a deeper ink, stronger. At these it reads
- * about as faint against pewter as SHADOW_INK does against paper (compared in frames of the video).
+ * The shadow on the dark background (lib/cardArt/videoGround, Night Table #14212b; decisions.md #83):
+ * midnight ink (#091016), stronger than SHADOW_INK so it reads as faint ruled lines without a dark band.
  */
-export const SHADOW_DARK = { rgb: [0.16, 0.14, 0.12] as [number, number, number], ink: 0.42 };
+export const SHADOW_DARK = { rgb: [0.035, 0.063, 0.086] as [number, number, number], ink: 0.42 };
 /** The shadow on each background (lib/cardArt/videoGround). */
 export const SHADOWS = { light: { rgb: SHADOW_RGB, ink: SHADOW_INK }, dark: SHADOW_DARK };
 /**
@@ -143,11 +148,12 @@ varying vec2 vUv;
 void main() { gl_FragColor = vec4(texture2D(tGround, vUv).rgb, 1.0); }
 `;
 
-/** What the card turns in front of: the background's picture (null: a flat colour), the colour under it, and the shadow's ink on it. */
+/** What the card turns in front of: the background's picture (null: a flat colour), the colour under it, the shadow's ink, and the card's outline edge. */
 export interface LoopGround {
   picture: TexImageSource | null;
   paper: [number, number, number];
   shadow: { rgb: [number, number, number]; ink: number };
+  edge?: [number, number, number];
 }
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -219,6 +225,7 @@ export function attachLoop(
       uAspect: { value: CARD_ASPECT },
       uGlare: { value: 0 },
       uGlareX: { value: 0 },
+      uEdge: { value: ground?.edge ?? EDGES.light },
     },
   });
   const card = new Mesh(gl, { geometry: new Plane(gl, { width: CARD_ASPECT, height: 1 }), program });
