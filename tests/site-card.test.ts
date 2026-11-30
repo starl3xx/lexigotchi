@@ -34,6 +34,7 @@ function sources(dir: string): string[] {
  */
 const DRAWN: Record<number, string> = {
   2: "9d9929e1626840e320a3",
+  3: "3e45ea49bea43b662c6b",
 };
 
 function drawnNow(): string {

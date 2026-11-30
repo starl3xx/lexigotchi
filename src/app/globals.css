@@ -18,8 +18,30 @@
 :root {
   color-scheme: light;
   accent-color: theme(colors.candy.deep);
-  /* Motion. Strong ease-out for things responding to the player; a gentle overshoot only for the
-     playful bits (a tile hopping, an icon wiggling). Nothing here runs longer than ~300 ms. */
+  /* Semantic Colour Tokens (Part 4E · Daylight Engraved Cross-Twill default) */
+  --bg-table: #eae0c7;
+  --bg-chrome: #fffcf4;
+  --bg-chrome-fade: rgba(255, 252, 244, 0.97);
+  --bg-chrome-fade-0: rgba(255, 252, 244, 0);
+  --bg-card: #fffcf4;
+  --bg-sunk: #efe6d0;
+  --fg-ink: #1b1714;
+  --fg-ink-soft: rgba(27, 23, 20, 0.7);
+  --border-ink: #1b1714;
+  --border-soft: rgba(27, 23, 20, 0.14);
+  --shadow-ink: #1b1714;
+  --hover-ink: rgba(27, 23, 20, 0.06);
+  --thumb-ink: rgba(27, 23, 20, 0.34);
+  --active-bg: #1b1714;
+  --active-fg: #fffcf4;
+  --table-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none'%3E%3Cpath d='M-5 5L5 -5M-5 15L15 -5M-5 25L25 -5M5 25L25 5M15 25L25 15' stroke='%235a462c' stroke-width='0.7' stroke-opacity='0.068'/%3E%3Cpath d='M-5 15L5 25M-5 5L15 25M-5 -5L25 25M5 -5L25 15M15 -5L25 5' stroke='%235a462c' stroke-width='0.6' stroke-opacity='0.052'/%3E%3Cpath d='M-5 10L10 -5M-5 20L20 -5M0 25L25 0M10 25L25 10' stroke='%23fffcf4' stroke-width='0.65' stroke-opacity='0.26'/%3E%3C/g%3E%3C/svg%3E");
+  --table-vignette: radial-gradient(ellipse 85% 65% at 50% 8%, rgba(255, 252, 244, 0.46) 0%, rgba(196, 178, 142, 0.2) 100%);
+  /* Motion (Part 7B · 4 speeds & 2 primary curves: --ease-arrive / --ease-drawer) */
+  --t-press: 120ms;
+  --t-answer: 200ms;
+  --t-turn: 320ms;
+  --t-flip: 850ms;
+  --ease-arrive: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* a face sliding in over another (.scene-slide-*): it sets off at once and takes its time to settle */
   --ease-swap: cubic-bezier(0.45, 0, 0.15, 1);
@@ -38,6 +60,27 @@
      Style where a device had it and the device's own serif elsewhere, so most players saw
      another face than a Mac shows. Those stay behind it, for the moment before the file loads. */
   --font-card: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, serif;
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --bg-table: #14212b;
+  --bg-chrome: #1a2a37;
+  --bg-chrome-fade: rgba(26, 42, 55, 0.97);
+  --bg-chrome-fade-0: rgba(26, 42, 55, 0);
+  --bg-card: #1d2f3d;
+  --bg-sunk: #101c25;
+  --fg-ink: #f6efe0;
+  --fg-ink-soft: rgba(246, 239, 224, 0.74);
+  --border-ink: #3d5669;
+  --border-soft: rgba(246, 239, 224, 0.16);
+  --shadow-ink: #091016;
+  --hover-ink: rgba(246, 239, 224, 0.09);
+  --thumb-ink: rgba(246, 239, 224, 0.34);
+  --active-bg: #f6efe0;
+  --active-fg: #14212b;
+  --table-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none'%3E%3Cpath d='M-5 5L5 -5M-5 15L15 -5M-5 25L25 -5M5 25L25 5M15 25L25 15' stroke='%23f6efe0' stroke-width='0.7' stroke-opacity='0.054'/%3E%3Cpath d='M-5 15L5 25M-5 5L15 25M-5 -5L25 25M5 -5L25 15M15 -5L25 5' stroke='%23f6efe0' stroke-width='0.6' stroke-opacity='0.038'/%3E%3Cpath d='M-5 10L10 -5M-5 20L20 -5M0 25L25 0M10 25L25 10' stroke='%23091016' stroke-width='0.65' stroke-opacity='0.24'/%3E%3C/g%3E%3C/svg%3E");
+  --table-vignette: radial-gradient(ellipse 80% 60% at 50% 6%, rgba(56, 94, 122, 0.34) 0%, rgba(8, 14, 19, 0.48) 100%);
 }
 
 /* ---- figures and facts (decisions.md #66, part 3; starl3xx, 2026-11-27: "3C and 3G are g2g") ----
@@ -100,11 +143,16 @@ strong {
 }
 
 body {
-  background-color: theme(colors.paper.DEFAULT);
-  color: theme(colors.ink);
-  /* faint aged-paper grain */
-  background-image: radial-gradient(theme(colors.paper.dark) 0.5px, transparent 0.5px);
-  background-size: 14px 14px;
+  background-color: var(--bg-table);
+  color: var(--fg-ink);
+  background-image: var(--table-pattern), var(--table-vignette);
+  background-attachment: fixed;
+}
+
+.tabletop-surface {
+  background-color: var(--bg-table);
+  color: var(--fg-ink);
+  background-image: var(--table-pattern), var(--table-vignette);
 }
 
 /* Halftone/cel feel for cards */
@@ -227,13 +275,13 @@ body {
 }
 .press {
   transition:
-    transform 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out),
-    background-color 150ms ease;
+    transform var(--t-answer) var(--ease-arrive),
+    box-shadow var(--t-answer) var(--ease-arrive),
+    background-color var(--t-answer) var(--ease-arrive);
 }
 .press:active:not(:disabled) {
   box-shadow: 0 0 0 theme(colors.ink);
-  transition-duration: 70ms;
+  transition-duration: var(--t-press);
 }
 /* A press that HOLDS another press (a Shop item's card, with its own Buy inside it) doesn't press
    in when the inner one is what is pressed: the whole card going down under a press on Buy read
@@ -254,8 +302,8 @@ body {
 }
 .round-btn {
   transition:
-    transform 140ms var(--ease-out),
-    background-color 150ms ease;
+    transform var(--t-press) var(--ease-arrive),
+    background-color var(--t-answer) var(--ease-arrive);
 }
 .seg-thumb {
   transition: transform 220ms var(--ease-in-out);
@@ -637,7 +685,7 @@ dialog.inbox-popover:popover-open {
   }
 }
 .view-in > * > * {
-  animation: view-in 280ms var(--ease-out) backwards;
+  animation: view-in var(--t-turn) var(--ease-arrive) backwards;
 }
 .view-in > * > *:nth-child(2) { animation-delay: 40ms; }
 .view-in > * > *:nth-child(3) { animation-delay: 80ms; }
@@ -648,6 +696,25 @@ dialog.inbox-popover:popover-open {
 /* Rows revealed by "Show more" join the same way. */
 .row-in {
   animation: view-in 260ms var(--ease-out) backwards;
+}
+
+/* Part 7 Law 6 · Living Wait Mark (bespoke engraved diamond step) */
+@keyframes livingWaitStep {
+  0%, 100% { transform: translateY(0) rotate(45deg); }
+  50% { transform: translateY(-4px) rotate(45deg); }
+}
+.living-wait-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background-color: currentColor;
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .living-wait-dot {
+    animation: livingWaitStep 900ms var(--ease-arrive) infinite;
+  }
 }
 
 /* A balance or pot that just changed tints for a moment: teal up, candy down (useTween). */
@@ -2025,4 +2092,359 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   .lk .lk-pupil { transition: transform 170ms var(--ease-out); }
   .lk.is-left .lk-pupil { transform: translate(-11px, 1px); }
   .lk.is-right .lk-pupil { transform: translate(10px, -1px); }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Collector's Tabletop Shell & Semantic Night Table (Part 4B–4F + Part 7B)
+   - Floating rounded collector's tray with bespoke custom scroll (fade edges + clickable nudge
+     pills + 3px whisper thumb, zero default OS scrollbars).
+   - Room Atmosphere floating header pills (Craft + Care teal, Win gold, Collect candy, $WORD neutral)
+     while the active navigation row remains Ink ("you are here", 4F).
+   - Night Table ([data-theme="night"]): dims the Engraved Cross-Twill table to #14212b and UI
+     chrome/cards to deep slate (#1a2a37 / #1d2f3d) while preserving physical word cards, card
+     backs, cases, and letter tiles as warm physical paper objects.
+   --------------------------------------------------------------------------------------------- */
+.tray-chrome {
+  background-color: var(--bg-chrome);
+  color: var(--fg-ink);
+  border: 2px solid var(--border-ink);
+  box-shadow: 0 4px 0 var(--shadow-ink);
+}
+
+.tray-divider {
+  height: 1px;
+  margin: 6px 8px;
+  border: none;
+  border-top: 1.5px dashed var(--border-soft);
+}
+
+.tray-scroll-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.tray-scroll {
+  flex: 1 1 0%;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.tray-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tray-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-answer) var(--ease-arrive);
+  display: flex;
+  justify-content: center;
+  z-index: 4;
+}
+.tray-fade.is-top {
+  top: 0;
+  background: linear-gradient(180deg, var(--bg-chrome-fade) 25%, var(--bg-chrome-fade-0) 100%);
+  align-items: flex-start;
+  padding-top: 2px;
+}
+.tray-fade.is-bot {
+  bottom: 0;
+  background: linear-gradient(0deg, var(--bg-chrome-fade) 25%, var(--bg-chrome-fade-0) 100%);
+  align-items: flex-end;
+  padding-bottom: 3px;
+}
+.tray-fade.is-show {
+  opacity: 1;
+}
+
+.tray-nudge {
+  pointer-events: auto;
+  width: 26px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--border-ink);
+  background-color: var(--bg-chrome);
+  color: var(--fg-ink);
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1.5px 0 var(--shadow-ink);
+  transition: transform var(--t-press) var(--ease-arrive);
+}
+.tray-nudge:active {
+  transform: translateY(1px);
+}
+
+.tray-rail-track {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  right: 3px;
+  width: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-answer) var(--ease-arrive);
+  z-index: 5;
+}
+.tray-scroll-host.can-scroll:hover .tray-rail-track,
+.tray-scroll-host.is-scrolling .tray-rail-track {
+  opacity: 1;
+}
+.tray-rail-thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 9999px;
+  background-color: var(--thumb-ink);
+  min-height: 24px;
+}
+
+.tray-nav-btn {
+  color: var(--fg-ink-soft);
+  transition: background-color var(--t-answer) var(--ease-arrive), color var(--t-answer) var(--ease-arrive), transform var(--t-press) var(--ease-arrive);
+}
+.tray-nav-btn:hover {
+  background-color: var(--hover-ink);
+  color: var(--fg-ink);
+}
+.tray-nav-btn.is-active {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+}
+.tray-nav-btn.is-active:hover {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+}
+
+.tray-chip-btn {
+  color: var(--fg-ink-soft);
+  border: 1.5px solid var(--border-soft);
+  transition: background-color var(--t-answer) var(--ease-arrive), color var(--t-answer) var(--ease-arrive), transform var(--t-press) var(--ease-arrive);
+}
+.tray-chip-btn:hover {
+  background-color: var(--hover-ink);
+  color: var(--fg-ink);
+}
+.tray-chip-btn.is-active {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+  border-color: var(--active-bg);
+}
+
+.hud-circle-btn {
+  border: 2px solid var(--border-ink);
+  background-color: var(--bg-card);
+  color: var(--fg-ink);
+  box-shadow: 0 2px 0 var(--shadow-ink);
+  transition: transform var(--t-press) var(--ease-arrive), box-shadow var(--t-press) var(--ease-arrive), background-color var(--t-answer) var(--ease-arrive);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tray-nav-ic {
+    transition: transform var(--t-answer) var(--ease-arrive);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tray-nav-btn:hover .tray-nav-ic {
+      transform: translateY(-2px);
+    }
+    .hud-circle-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 0 var(--shadow-ink);
+    }
+  }
+  .hud-circle-btn:active {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 var(--shadow-ink);
+  }
+}
+
+/* Responsive TopBar: floating chrome pill on mobile (<768px), Room Atmosphere header on desktop (768px+) */
+.app-topbar {
+  background-color: var(--bg-chrome);
+  color: var(--fg-ink);
+  border: 2px solid var(--border-ink);
+  box-shadow: 0 4px 0 var(--shadow-ink);
+  transition: background-color var(--t-turn) var(--ease-arrive), border-color var(--t-turn) var(--ease-arrive);
+}
+@media (min-width: 768px) {
+  .app-topbar {
+    box-shadow: none;
+  }
+  .app-topbar.stage-head-care    { background-color: rgba(220, 231, 214, 0.84); border: 1.5px solid rgba(26, 94, 86, 0.26); }
+  .app-topbar.stage-head-win     { background-color: rgba(247, 233, 202, 0.86); border: 1.5px solid rgba(111, 78, 16, 0.26); }
+  .app-topbar.stage-head-collect { background-color: rgba(247, 223, 207, 0.84); border: 1.5px solid rgba(154, 47, 41, 0.26); }
+  .app-topbar.stage-head-word    { background-color: rgba(235, 227, 206, 0.84); border: 1.5px solid rgba(27, 23, 20, 0.2); }
+  :root[data-theme="night"] .app-topbar.stage-head-care    { background-color: rgba(42, 157, 143, 0.16); border-color: rgba(127, 214, 200, 0.32); }
+  :root[data-theme="night"] .app-topbar.stage-head-win     { background-color: rgba(224, 169, 59, 0.16); border-color: rgba(240, 196, 99, 0.32); }
+  :root[data-theme="night"] .app-topbar.stage-head-collect { background-color: rgba(216, 70, 63, 0.16); border-color: rgba(255, 154, 140, 0.32); }
+  :root[data-theme="night"] .app-topbar.stage-head-word    { background-color: rgba(246, 239, 224, 0.09); border-color: rgba(246, 239, 224, 0.24); }
+}
+
+/* Room Atmosphere floating stage header (Part 4C + 4F) */
+.stage-head {
+  border-radius: 16px;
+  transition: background-color var(--t-turn) var(--ease-arrive), border-color var(--t-turn) var(--ease-arrive);
+}
+.stage-head-care    { background-color: rgba(220, 231, 214, 0.84); border: 1.5px solid rgba(26, 94, 86, 0.26); }
+.stage-head-win     { background-color: rgba(247, 233, 202, 0.86); border: 1.5px solid rgba(111, 78, 16, 0.26); }
+.stage-head-collect { background-color: rgba(247, 223, 207, 0.84); border: 1.5px solid rgba(154, 47, 41, 0.26); }
+.stage-head-word    { background-color: rgba(235, 227, 206, 0.84); border: 1.5px solid rgba(27, 23, 20, 0.2); }
+
+:root[data-theme="night"] .stage-head-care    { background-color: rgba(42, 157, 143, 0.16); border-color: rgba(127, 214, 200, 0.32); }
+:root[data-theme="night"] .stage-head-win     { background-color: rgba(224, 169, 59, 0.16); border-color: rgba(240, 196, 99, 0.32); }
+:root[data-theme="night"] .stage-head-collect { background-color: rgba(216, 70, 63, 0.16); border-color: rgba(255, 154, 140, 0.32); }
+:root[data-theme="night"] .stage-head-word    { background-color: rgba(246, 239, 224, 0.09); border-color: rgba(246, 239, 224, 0.24); }
+
+.room-pill-care    { background-color: #dce7d6; color: #1a5e56; border: 1.5px solid #1a5e56; }
+.room-pill-win     { background-color: #f7e9ca; color: #6f4e10; border: 1.5px solid #6f4e10; }
+.room-pill-collect { background-color: #f7dfcf; color: #9a2f29; border: 1.5px solid #9a2f29; }
+.room-pill-word    { background-color: #efe6d0; color: #1b1714; border: 1.5px solid #1b1714; }
+
+:root[data-theme="night"] .room-pill-care    { background-color: rgba(42, 157, 143, 0.22); color: #99e5d9; border-color: #5bc2b3; }
+:root[data-theme="night"] .room-pill-win     { background-color: rgba(224, 169, 59, 0.22); color: #f6d580; border-color: #e0a93b; }
+:root[data-theme="night"] .room-pill-collect { background-color: rgba(216, 70, 63, 0.22); color: #ffb1a6; border-color: #e66b64; }
+:root[data-theme="night"] .room-pill-word    { background-color: rgba(246, 239, 224, 0.14); color: #f6efe0; border-color: rgba(246, 239, 224, 0.45); }
+
+/* Purse payout warm gold flash (200ms settle) */
+.purse-gold-flash {
+  background-color: #f7e9ca !important;
+  color: #1b1714 !important;
+  border-color: #c88d1c !important;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Night Table Semantic Overrides ([data-theme="night"])
+   Interface chrome, cards, inputs, and text adapt to deep midnight tabletop (#14212b / #1d2f3d /
+   #f6efe0) while physical word cards (.cc, .cb, .cf, .scene-frame) and letter tiles stay physical
+   warm paper objects resting on the dark cloth!
+   --------------------------------------------------------------------------------------------- */
+:root[data-theme="night"] .bg-paper,
+:root[data-theme="night"] .bg-paper\/95 {
+  background-color: #14212b;
+}
+:root[data-theme="night"] .bg-paper-dark,
+:root[data-theme="night"] .bg-paper-dark\/60,
+:root[data-theme="night"] .bg-paper-dark\/70,
+:root[data-theme="night"] .bg-paper-dark\/95 {
+  background-color: #101c25;
+}
+:root[data-theme="night"] .bg-card,
+:root[data-theme="night"] .bg-card\/95 {
+  background-color: #1d2f3d;
+}
+:root[data-theme="night"] .bg-ink {
+  background-color: #f6efe0;
+}
+:root[data-theme="night"] .text-ink {
+  color: #f6efe0;
+}
+:root[data-theme="night"] .text-ink\/70 {
+  color: rgba(246, 239, 224, 0.74);
+}
+:root[data-theme="night"] .text-ink\/40 {
+  color: rgba(246, 239, 224, 0.44);
+}
+:root[data-theme="night"] .text-paper {
+  color: #14212b;
+}
+:root[data-theme="night"] .text-paper\/70 {
+  color: rgba(20, 33, 43, 0.74);
+}
+/* Keep bright semantic fill buttons (candy-deep, teal, gold) legible in Night Table */
+:root[data-theme="night"] .bg-candy-deep .text-paper,
+:root[data-theme="night"] .bg-candy-deep.text-paper {
+  color: #fffcf4;
+}
+:root[data-theme="night"] .bg-teal.text-ink,
+:root[data-theme="night"] .bg-gold.text-ink {
+  color: #1b1714;
+}
+:root[data-theme="night"] .text-teal-ink {
+  color: #7fd6c8;
+}
+:root[data-theme="night"] .text-gold-ink,
+:root[data-theme="night"] .text-gold-deep {
+  color: #f0c463;
+}
+:root[data-theme="night"] .text-candy-ink {
+  color: #ff9a8c;
+}
+:root[data-theme="night"] .border-ink {
+  border-color: #3d5669;
+}
+:root[data-theme="night"] .border-ink\/15,
+:root[data-theme="night"] .border-ink\/20,
+:root[data-theme="night"] .border-ink\/30 {
+  border-color: rgba(246, 239, 224, 0.18);
+}
+:root[data-theme="night"] .bg-wash-teal {
+  background-color: #1a373a;
+}
+:root[data-theme="night"] .bg-wash-gold {
+  background-color: #352e1e;
+}
+:root[data-theme="night"] .bg-wash-candy {
+  background-color: #382127;
+}
+:root[data-theme="night"] .cel {
+  border-color: #3d5669;
+  box-shadow: var(--sh) var(--sh) 0 #091016;
+}
+:root[data-theme="night"] .cel-sm {
+  border-color: #3d5669;
+  box-shadow: var(--sh) var(--sh) 0 #091016;
+}
+:root[data-theme="night"] .press:active:not(:disabled) {
+  box-shadow: 0 0 0 #091016;
+}
+:root[data-theme="night"] .ink-scroll {
+  scrollbar-color: rgba(246, 239, 224, 0.45) transparent;
+}
+:root[data-theme="night"] .ink-scroll::-webkit-scrollbar-thumb {
+  background: rgba(246, 239, 224, 0.45);
+}
+:root[data-theme="night"] .hover\:bg-ink\/\[0\.06\]:hover {
+  background-color: rgba(246, 239, 224, 0.09);
+}
+:root[data-theme="night"] .bg-ink\/10,
+:root[data-theme="night"] .bg-ink\/\[0\.06\] {
+  background-color: rgba(246, 239, 224, 0.1);
+}
+:root[data-theme="night"] .bg-ink\/20 {
+  background-color: rgba(246, 239, 224, 0.2);
+}
+:root[data-theme="night"] .ctl-mark {
+  border-color: #3d5669;
+  background-color: #1d2f3d;
+  box-shadow: 2px 2px 0 #091016;
+}
+:root[data-theme="night"] .ctl-input:checked + .ctl-mark {
+  background-color: #f6efe0;
+  border-color: #f6efe0;
+  color: #14212b;
+}
+:root[data-theme="night"] .mini-tile.is-missing,
+:root[data-theme="night"] .lk-slot {
+  border-color: rgba(246, 239, 224, 0.45);
+  color: rgba(246, 239, 224, 0.65);
+}
+/* Protect physical word cards & cases so they ALWAYS remain warm paper objects in Night Table */
+:root[data-theme="night"] .cc .text-ink,
+:root[data-theme="night"] .cf .text-ink {
+  color: #1b1714;
+}
+:root[data-theme="night"] .cc .bg-card,
+:root[data-theme="night"] .cf .bg-card {
+  background-color: #fbf4e3;
+}
+:root[data-theme="night"] .ib-count-ring {
+  box-shadow: 0 0 0 2px #1a2a37;
 }

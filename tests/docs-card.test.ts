@@ -24,6 +24,7 @@ const FONT = join(ROOT, "public/fonts/soehne-fett.ttf");
  */
 const DRAWN: Record<number, string> = {
   1: "a26a991551774c766b86",
+  2: "0887d76a1f2958ec7b58",
 };
 
 const drawnNow = () => createHash("sha256").update(docsCardPage("FONT")).update(readFileSync(FONT)).digest("hex").slice(0, 20);
@@ -35,7 +36,7 @@ describe("the docs' link picture", () => {
     expect(page.match(/<img /g)).toHaveLength(1);
     expect(page).toContain('<div class="where">Docs</div>');
     expect(page).not.toMatch(/>\s*LEXIGOTCHI\s*</i);
-    expect(page).toContain("background:#f4ead2");
+    expect(page).toContain("background:#eae0c7");
     // it fetches nothing: the lockup and the font are both in the page
     expect(page).not.toMatch(/https?:\/\//);
     expect(page).toContain("url(data:font/ttf;base64,AAAA)");

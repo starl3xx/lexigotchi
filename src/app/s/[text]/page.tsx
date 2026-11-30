@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { Lockup } from "@/components/brand/Lockup";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { WordStripLive } from "@/components/WordStrip";
 import { tierWith } from "@/lib/rarity";
 import { collabSoon } from "@/lib/raritySoon";
@@ -83,7 +84,10 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
   const [number, stage] = await Promise.all([tier ? cardNumberSoon(word) : null, stageOf(word, parseLinkStage((await searchParams).g))]);
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-8 bg-paper px-4 py-12 text-ink">
+    <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
+      <div className="absolute right-4 top-4">
+        <ParlorLampButton size="sm" />
+      </div>
       {/* the game's lockup, alive, where a gold label said "A Lexigotchi showcase" (decisions.md #56, part 3) */}
       <Link href="/" aria-label="Lexigotchi: how it works">
         <Lockup alive height={40} />

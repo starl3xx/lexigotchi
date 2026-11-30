@@ -302,6 +302,45 @@ export function GameIcon({
           <path d="M12 7c1.5-3.4 4.7-3.4 4.7-1.5 0 1.4-2.1 1.5-4.7 1.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.82} />
         </>
       )}
+
+      {(name === "lamp" || name === "lampLit") && (
+        <>
+          <path
+            d="M7.5 4.8h9l3 8.4h-15z"
+            fill={name === "lampLit" ? "#f0a617" : "#e9ddc2"}
+            stroke={outline}
+            strokeWidth={sw}
+          />
+          {shade && (
+            <path
+              d="M9.8 5.2L8.7 12.8M12 5.1v7.7M14.2 5.2l1.1 7.6"
+              stroke={inner}
+              strokeWidth={fine}
+              opacity={0.48}
+            />
+          )}
+          <path d="M12 13.2v5" stroke={outline} strokeWidth={sw} />
+          <path
+            d="M8.2 19.6c0-1.5 1.6-2.2 3.8-2.2s3.8.7 3.8 2.2z"
+            fill={gold}
+            stroke={outline}
+            strokeWidth={sw * 0.94}
+          />
+          {name === "lampLit" && (
+            <path d="M8.5 16l-.9 2M15.5 16l.9 2" stroke={C.goldGlint} strokeWidth={sw * 0.85} />
+          )}
+        </>
+      )}
+
+      {name === "rulesCard" && (
+        <>
+          <rect x="4.5" y="3.5" width="15" height="17" rx="2.6" fill={paper} stroke={outline} strokeWidth={sw} />
+          <rect x="5.4" y="4.4" width="13.2" height="2.6" rx="0.9" fill={gold} stroke="none" />
+          <path d="M4.5 7.5h15" stroke={outline} strokeWidth={sw * 0.85} />
+          <circle cx="8.2" cy="11.5" r="1.25" fill={teal} stroke="none" />
+          <path d="M11 11.5h5.2M8 15h8.2M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
+        </>
+      )}
     </svg>
   );
 }
