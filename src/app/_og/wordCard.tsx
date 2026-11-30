@@ -1,7 +1,7 @@
 import { lockupDoc } from "@/lib/cardArt/logo";
 import type { ReactElement } from "react";
 import { OgTile } from "./tile";
-import { leanFor } from "@/components/game/tileShapes";
+import { leanFor, toRigFooting } from "@/components/game/tileShapes";
 import { FOOT_SHARE, wordFootings, wordLayout } from "@/components/scenes/layout";
 import type { ShowcaseTile } from "@/lib/showcase";
 import type { SceneId } from "@/lib/scenes";
@@ -281,7 +281,23 @@ export function wordCard({
                 ...(f.drop || f.deg ? { transform: `translateY(${f.drop.toFixed(1)}px) rotate(${f.deg.toFixed(2)}deg)`, transformOrigin: `50% ${(FOOT_SHARE * 100).toFixed(2)}%` } : {}),
               }}
             >
-              <OgTile char={t.char} upper={t.upper} w={L.tileW} tier={tileTier} gild={gild} index={i} uid={`t${i}`} linkLeft={i > 0} linkRight={i < tiles.length - 1} lean={leanFor(word, i)} crest={crest} perch={perch} />
+              <OgTile
+                char={t.char}
+                upper={t.upper}
+                w={L.tileW}
+                tier={tileTier}
+                gild={gild}
+                index={i}
+                uid={`t${i}`}
+                linkLeft={i > 0}
+                linkRight={i < tiles.length - 1}
+                lean={leanFor(word, i)}
+                crest={crest}
+                perch={perch}
+                footing={toRigFooting(f, L.tileW)}
+                leftFooting={i > 0 ? toRigFooting(footings[i - 1], L.tileW) : undefined}
+                rightFooting={i < tiles.length - 1 ? toRigFooting(footings[i + 1], L.tileW) : undefined}
+              />
             </div>
           );
         })}

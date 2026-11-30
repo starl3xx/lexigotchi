@@ -42,28 +42,35 @@ import {
   ARM_BRACE,
   ARM_BRACE_R,
   ARM_HIP,
+  ARM_DROOP,
+  ARM_DROOP_R,
   ARM_REST,
   ARM_REST_R,
+  ARM_SLEEP,
+  ARM_SLEEP_R,
+  ARM_UP_L,
+  ARM_UP_R,
   ARM_WAVE,
   BORDER_LOW,
   BORDER_UP,
   BOT,
-  CLASP,
+  CLASP_CUFF,
+  CLASP_SHAPES,
   CX,
   DARTS_FROM,
   FOOT_LX,
   FOOT_RX,
   FOOT_Y,
+  GLOVE,
+  GLOVE_CUFF,
+  GLOVE_STROKE,
   GROUND_Y,
   HOLO_STOPS,
   LAUREL_LEAF,
   LEG_L,
   LEG_R,
   LIMB_W,
-  LINK_L,
-  LINK_R,
   MID,
-  MITT,
   PIP_NUDGE,
   SHADOW_LINE_OPACITY,
   SHINE_FROM,
@@ -75,6 +82,7 @@ import {
   eyeBox,
   laurel,
   leanFor,
+  linkGeometry,
   mittAt,
   pipPath,
   pupilOf,
@@ -82,12 +90,9 @@ import {
   ringRects,
   shadowLines,
   type Arm,
-  ARM_UP_L,
-  ARM_UP_R,
-  CLASP_UP,
-  LINK_L_UP,
-  LINK_R_UP,
+  type ClaspVariant,
   type Hand,
+  type RigFooting,
   type RingPart,
   tileOuter,
   star4,
@@ -146,7 +151,7 @@ export interface TileCharacterProps {
   linkLeft?: boolean;
   linkRight?: boolean;
   /** A curtain call: the hands this letter holds are raised, and an end letter's free arm waves up
-   *  (tileShapes, CLASP_UP). A second drawing of the arms, shown for a moment by a woken word. */
+   *  (tileShapes, CLASP_SHAPES.up). A second drawing of the arms, shown for a moment by a woken word. */
   armsUp?: boolean;
   /** A resting lean in degrees, about the feet (a hand-placed tile; leanFor). Mood adds to it. */
   lean?: number;
@@ -173,6 +178,10 @@ export interface TileCharacterProps {
    * Whoever draws a word on a face passes it for the faces in lib/cardArt/scenes PERCH_SCENES.
    */
   perch?: boolean;
+  /** Curved-ground footing for this tile and its immediate neighbours, in rig units (tileShapes, toRigFooting). */
+  footing?: RigFooting;
+  leftFooting?: RigFooting;
+  rightFooting?: RigFooting;
 }
 
 // ---------------------------------------------------------------------------
@@ -245,6 +254,16 @@ const LEG_ANIM: Record<TileState, string> = {
   rolling: "animate-tc-knock",
   upgrade: "animate-tc-leghop",
   celebrate: "animate-tc-legjump",
+};
+// The top layer (held hands) moves in gentle sync with the body on its own GPU layer.
+const CLASP_ANIM: Record<TileState, string> = {
+  idle: "animate-tc-claspbreathe",
+  peckish: "animate-tc-claspsigh",
+  hungry: "animate-tc-claspsleep",
+  glad: "animate-tc-claspbreathe",
+  rolling: "animate-tc-claspbrace",
+  upgrade: "",
+  celebrate: "animate-tc-claspjump",
 };
 const TILT: Record<TileState, number> = {
   idle: 0,
@@ -373,32 +392,32 @@ export function useFinishMoment(tier: TileTier | undefined, active: boolean, wor
 }
 
 // ===========================================================================
-// Mitt — a palm, a thumb, and a cuff where the arm goes in. Two circles read as a ball.
+// Mitt — vaudeville 3-fingered rubber-hose glove (tileShapes: GLOVE, GLOVE_CUFF, GLOVE_STROKE).
 // ===========================================================================
 function Mitt({ hand, darts, filter }: { hand: Hand; darts: boolean; filter?: string }) {
-  const { thumb, palm, cuff } = MITT;
+  const shape = GLOVE[hand.pose ?? "rest"];
   return (
     <g transform={mittAt(hand)} filter={filter}>
-      <ellipse cx={thumb.cx} cy={thumb.cy} rx={thumb.rx} ry={thumb.ry} transform={`rotate(${thumb.rot} ${thumb.cx} ${thumb.cy})`} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      <ellipse {...palm} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
-      {darts && <path d={MITT.darts} stroke={INK} strokeWidth={1.7} strokeLinecap="round" fill="none" />}
-      <rect {...cuff} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
+      <path d={shape.outline} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />
+      {shape.crease && <path d={shape.crease} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.inner} strokeLinecap="round" />}
+      {darts && shape.darts && <path d={shape.darts} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.dart} strokeLinecap="round" />}
+      <path d={GLOVE_CUFF} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
     </g>
   );
 }
 
-/** Two hands held: my left hand over my neighbour's right, my thumb across it (tileShapes, CLASP). */
-function Clasp({ darts }: { darts: boolean }) {
-  const { cuff, cuffs, under, thumb, over } = CLASP;
+/** Two hands held: cupped diagonal wrap, purpose-drawn raised cheer, or nervous squeeze (tileShapes, CLASP_SHAPES). */
+function Clasp({ variant, x, y, tilt, darts }: { variant: ClaspVariant; x: number; y: number; tilt: number; darts: boolean }) {
+  const shape = CLASP_SHAPES[variant];
+  const at = tilt ? `translate(${x} ${y}) rotate(${tilt})` : `translate(${x} ${y})`;
   return (
-    <g>
-      {cuffs.map((t) => (
-        <rect key={t} {...cuff} transform={t} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      ))}
-      <ellipse {...under} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
-      <ellipse cx={thumb.cx} cy={thumb.cy} rx={thumb.rx} ry={thumb.ry} transform={`rotate(${thumb.rot} ${thumb.cx} ${thumb.cy})`} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      <ellipse {...over} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
-      {darts && <path d={CLASP.darts} stroke={INK} strokeWidth={1.7} strokeLinecap="round" fill="none" />}
+    <g transform={at}>
+      <path d={CLASP_CUFF} transform={shape.cuffL} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
+      <path d={CLASP_CUFF} transform={shape.cuffR} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
+      {shape.under && <path d={shape.under} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />}
+      <path d={shape.over} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />
+      {shape.creases && <path d={shape.creases} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.inner} strokeLinecap="round" />}
+      {darts && shape.darts && <path d={shape.darts} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.dart} strokeLinecap="round" />}
     </g>
   );
 }
@@ -865,6 +884,9 @@ export function TileCharacter({
   armsUp = false,
   crest = false,
   perch = false,
+  footing,
+  leftFooting,
+  rightFooting,
 }: TileCharacterProps) {
   // A still frame holds the whole character still, not only its finish: a grid of cards would
   // otherwise run each tile's idle loop, hundreds of animations (the Bag's words).
@@ -937,6 +959,7 @@ export function TileCharacter({
   const restsStill = calm && !showLimbs;
   const bodyAnim = reduced || restsStill ? "" : BODY_ANIM[state];
   const legAnim = reduced ? "" : LEG_ANIM[state];
+  const claspAnim = reduced ? "" : CLASP_ANIM[state];
   const tiltT = tilt ? `rotate(${tilt} ${CX} ${BOT})` : undefined;
 
   // the word's rarity, as the tile's material (lib/rarityFinish, ./TileFinish). It moves
@@ -955,16 +978,22 @@ export function TileCharacter({
   const lidFill = fin ? mixHex(faceFill, fin.face[0], fin.alpha) : faceFill;
 
   // The arms. A side that holds a neighbour's hand reaches for the clasp; a free side hangs at
-  // rest, holds on to the tile's corner when rolling, or strikes the hero pose.
-  // A raised letter strikes the hero pose too: a hand on the hip, a wave (decisions.md #48).
+  // rest (or droops when peckish/hungry), grips the top corner when rolling, raises in cheer when
+  // celebrating or woken, or strikes the hero pose when raised.
   const hero = pose === "hero" || state === "upgrade";
-  const armL: Arm | null = !showLimbs || linkLeft ? null : armsUp ? ARM_UP_L : state === "rolling" ? ARM_BRACE : hero ? ARM_HIP : ARM_REST;
-  const armR: Arm | null = !showLimbs || linkRight ? null : armsUp ? ARM_UP_R : state === "rolling" ? ARM_BRACE_R : hero ? ARM_WAVE : ARM_REST_R;
-  const darts = size >= DARTS_FROM; // the mitt's two stitches: only where they are more than a speck
+  const raised = armsUp || state === "celebrate";
+  const claspVariant: ClaspVariant = raised ? "up" : state === "rolling" ? "brace" : "rest";
+  const linkMood: "rest" | "droop" | "sleep" = state === "hungry" ? "sleep" : state === "peckish" ? "droop" : "rest";
+  const links = linkGeometry(claspVariant, linkMood, footing, leftFooting, rightFooting);
+  const armL: Arm | null = !showLimbs || linkLeft ? null : raised ? ARM_UP_L : state === "rolling" ? ARM_BRACE : hero ? ARM_HIP : state === "hungry" ? ARM_SLEEP : state === "peckish" ? ARM_DROOP : ARM_REST;
+  const armR: Arm | null = !showLimbs || linkRight ? null : raised ? ARM_UP_R : state === "rolling" ? ARM_BRACE_R : hero ? ARM_WAVE : state === "hungry" ? ARM_SLEEP_R : state === "peckish" ? ARM_DROOP_R : ARM_REST_R;
+  // A raised hero tile's waving arm runs on its own GPU <svg> layer (zero WebKit redraw tax).
+  const waveOnLayer = !reduced && !flat && showLimbs && !linkRight && state === "upgrade" && !!armR;
+  const darts = size >= DARTS_FROM; // back-of-glove stitches: only where they are more than a speck
   const limb = (d: string) => <path d={d} stroke={INK} strokeWidth={LIMB_W} fill="none" strokeLinecap="round" />;
-  const freeArm = (a: Arm | null) =>
+  const freeArm = (a: Arm | null, sideClass: string) =>
     a && (
-      <g filter={boilFilter}>
+      <g className={sideClass} filter={boilFilter}>
         {limb(a.d)}
         {!a.front && <Mitt hand={a.hand} darts={darts} />}
       </g>
@@ -1038,12 +1067,12 @@ export function TileCharacter({
           upright whatever the lean (the lean undone), toward where the hands meet. */}
       {showLimbs && (linkLeft || linkRight) && (
         <g transform={tilt ? `rotate(${-tilt} ${CX} ${BOT})` : undefined} filter={boilFilter}>
-          {linkLeft && limb(armsUp ? LINK_L_UP : LINK_L)}
-          {linkRight && limb(armsUp ? LINK_R_UP : LINK_R)}
+          {linkLeft && limb(links.linkL)}
+          {linkRight && limb(links.linkR)}
         </g>
       )}
-      {freeArm(armL)}
-      {freeArm(armR)}
+      {freeArm(armL, "tc-outer-arm-l")}
+      {!waveOnLayer && freeArm(armR, "tc-outer-arm-r")}
 
       {/* lowercase 3-D bottom edge (the wooden shelf) */}
       {!upper && <rect x={T.x} y={T.y + 7} width={T.w} height={T.h} rx={T.r} fill={EDGE_WOOD} />}
@@ -1346,14 +1375,29 @@ export function TileCharacter({
       )
     ),
 
-    // the top: what stands still in front of the body
+    // a raised hero tile's waving arm: its own GPU layer so it waves in step with the hop
+    waveOnLayer &&
+      armR &&
+      layer(
+        "wave",
+        leaned(freeArm(armR, "")),
+        "animate-tc-wave",
+        originAt(182, 172),
+      ),
+
+    // the top: held hands in front of the body, moving softly in step on their own GPU layer
     hasTop &&
       layer(
         "top",
-        <>
-          {/* the hands this letter and its left neighbour hold */}
-          {showLimbs && linkLeft && (armsUp ? <g transform={CLASP_UP}><Clasp darts={darts} /></g> : <Clasp darts={darts} />)}
-        </>,
+        <g className="tc-clasp-perk">
+          <g className="tc-clasp-moment" style={{ transformBox: "view-box", transformOrigin: `${links.clasp.x}px ${links.clasp.y}px` }}>
+            {showLimbs && linkLeft && (
+              <Clasp variant={claspVariant} x={links.clasp.x} y={links.clasp.y} tilt={links.clasp.tilt} darts={darts} />
+            )}
+          </g>
+        </g>,
+        claspAnim,
+        originAt(links.clasp.x, links.clasp.y),
       ),
 
     // a cheering letter's confetti: over everything, each piece a small drawing of its own (Confetti says why)
@@ -1479,7 +1523,7 @@ export function useWordLife(ref: RefObject<HTMLElement | null>, active: boolean)
           flash(el, "tc-blink", BLINK_MS);
           if (Math.random() < 0.22) later(() => flash(el, "tc-blink", BLINK_MS), 280); // now and then, twice
           if (Math.random() < 0.3 && all[i + 1]) later(() => flash(all[i + 1], "tc-blink", BLINK_MS), 150); // a neighbour catches it
-        } else if (r < 0.88) {
+        } else if (r < 0.82) {
           // A glance: at a neighbour, or (an end letter) out at the world. It has a property of its
           // own, --glance, and the pointer writes each pupil's place itself (useGaze), which wins
           // while it is there (globals.css, .tc-pupil). Each sets and clears only its own, so neither can take
@@ -1492,6 +1536,15 @@ export function useWordLife(ref: RefObject<HTMLElement | null>, active: boolean)
             () => el.style.removeProperty("--glance"),
             900 + Math.random() * 1100,
           );
+        } else if (r < 0.9) {
+          // A brief hand micro-moment: a playful neighbor hand-swing or an end-letter wave
+          const joined = all.slice(1).filter((t) => t.querySelector(".tc-clasp-moment") && !t.classList.contains("tc-swing"));
+          const end = all[all.length - 1];
+          if (joined.length && Math.random() < 0.65) {
+            flash(joined[Math.floor(Math.random() * joined.length)], "tc-swing", HAND_MOMENT_MS);
+          } else if (end && end.querySelector(".tc-outer-arm-r") && !end.classList.contains("tc-microwave")) {
+            flash(end, "tc-microwave", HAND_MOMENT_MS);
+          }
         } else {
           // a rare letter's star, or a gilded tile's, twinkles once (not one that is mid-twinkle:
           // the class is already on, so the animation wouldn't play again)
@@ -1506,7 +1559,7 @@ export function useWordLife(ref: RefObject<HTMLElement | null>, active: boolean)
       window.clearTimeout(next);
       timers.forEach((id) => window.clearTimeout(id));
       tiles().forEach((el) => {
-        el.classList.remove("tc-blink", "tc-spark");
+        el.classList.remove("tc-blink", "tc-spark", "tc-swing", "tc-microwave");
         el.style.removeProperty("--glance");
       });
     };
@@ -1516,6 +1569,8 @@ export function useWordLife(ref: RefObject<HTMLElement | null>, active: boolean)
 const BLINK_MS = 120;
 /** One twinkle (globals.css, tc-spark). */
 const SPARK_MS = 2900; // 1.8 s, and the last of a gilded tile's three stars starts a second in
+/** One playful hand swing or end-letter micro-wave (globals.css, tc-hand-swing / tc-micro-wave). */
+const HAND_MOMENT_MS = 780;
 
 /** How far a pupil travels at full look, in the drawing's units: the same as a glance's (globals.css, .tc-pupil). */
 const PUPIL_X = 5.5;

@@ -12,7 +12,27 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, renderHook } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GAZE_MIN_TILE_PX, TileCharacter, TileWord, forgetWebKit, useGaze, useWordLife, type TileState } from "@/components/game/TileCharacter";
-import { ARM_REST, ARM_REST_R, BOT, CLASP, CX, LINK_L, LINK_R, PITCH, WORD_LEAN, leanFor } from "@/components/game/tileShapes";
+import {
+  ARM_DROOP,
+  ARM_REST,
+  ARM_REST_R,
+  ARM_SLEEP,
+  BOT,
+  CLASP,
+  CLASP_SHAPES,
+  CX,
+  LINK_L,
+  LINK_L_BRACE,
+  LINK_L_DROOP,
+  LINK_L_SLEEP,
+  LINK_L_UP,
+  LINK_R,
+  PITCH,
+  WORD_LEAN,
+  leanFor,
+  linkGeometry,
+  toRigFooting,
+} from "@/components/game/tileShapes";
 import { OgTile } from "@/app/_og/tile";
 
 beforeEach(() => {
@@ -22,7 +42,7 @@ beforeEach(() => {
 
 const STATES: TileState[] = ["idle", "peckish", "hungry", "glad", "rolling", "upgrade", "celebrate"];
 /** The loops: each may only ever be on a layer (a whole <svg>). */
-const LOOP = /animate-tc-(breathe|legbreathe|sigh|legsigh|sleep|eat|hop|leghop|jump|legjump|brace|knock|zzz|sweat|ray|confetti)\b/;
+const LOOP = /animate-tc-(breathe|legbreathe|sigh|legsigh|sleep|eat|hop|leghop|jump|legjump|brace|knock|claspbreathe|claspsigh|claspsleep|claspbrace|claspjump|wave|zzz|sweat|ray|confetti)\b/;
 /**
  * What may run inside a layer: short, or one letter in a sheet, or a swap in steps (the peek, which
  * redraws nothing between its two halves). Never a sleeping word's zzz: a hungry word sleeps on the
@@ -363,6 +383,49 @@ describe("a word holds hands", () => {
   it("small word rows have no limbs, so no hands to hold", () => {
     const row = renderToStaticMarkup(<TileWord word="crane" upper={[]} size={44} />);
     expect(row).not.toContain(`d="${LINK_L}"`);
+  });
+
+  it("uses state-aware arms & clasps: sleepy droop, asleep slack, rolling nervous squeeze, celebrate raised cheer, upgrade wave layer", () => {
+    const peckish = renderToStaticMarkup(<TileWord word="crane" upper={[]} state="peckish" size={110} still />);
+    expect(peckish).toContain(`d="${ARM_DROOP.d}"`);
+    expect(peckish).toContain(`d="${LINK_L_DROOP}"`);
+
+    const hungry = renderToStaticMarkup(<TileWord word="crane" upper={[]} state="hungry" size={110} still />);
+    expect(hungry).toContain(`d="${ARM_SLEEP.d}"`);
+    expect(hungry).toContain(`d="${LINK_L_SLEEP}"`);
+
+    const rolling = render(<TileWord word="vivid" upper={[true, true, true, true, true]} state="rolling" size={110} />);
+    expect(rolling.container.innerHTML).toContain(`d="${LINK_L_BRACE}"`);
+    expect(rolling.container.innerHTML).toContain(CLASP_SHAPES.brace.over);
+    expect(rolling.container.querySelectorAll("svg.animate-tc-claspbrace")).toHaveLength(4);
+
+    const celebrate = render(<TileWord word="heyoo" upper={[true, true, true, true, true]} state="celebrate" size={110} />);
+    expect(celebrate.container.innerHTML).toContain(`d="${LINK_L_UP}"`);
+    expect(celebrate.container.innerHTML).toContain(CLASP_SHAPES.up.over);
+    expect(celebrate.container.querySelectorAll("svg.animate-tc-claspjump")).toHaveLength(4);
+
+    const upgrade = render(<TileCharacter char="r" upper state="upgrade" size={140} />);
+    expect(upgrade.container.querySelector('svg[data-layer="wave"].animate-tc-wave')).not.toBeNull();
+  });
+
+  it("aligns clasps and arms seamlessly on curved ground (hills, globes, wire)", () => {
+    const fL = toRigFooting({ drop: 20, deg: -6 }, 180)!;
+    const fR = toRigFooting({ drop: 6, deg: -3 }, 180)!;
+    const left = linkGeometry("rest", "rest", fL, undefined, fR);
+    const right = linkGeometry("rest", "rest", fR, fL, undefined);
+    // Transform both clasp centres into world space: left's claspUnder and right's clasp must coincide
+    const toWorld = (pt: { x: number; y: number }, tileX: number, f: { drop: number; deg: number }) => {
+      const rad = (f.deg * Math.PI) / 180;
+      const dx = pt.x - CX;
+      const dy = pt.y - 302;
+      return { x: tileX + CX + dx * Math.cos(rad) - dy * Math.sin(rad), y: f.drop + 302 + dx * Math.sin(rad) + dy * Math.cos(rad) };
+    };
+    const wUnder = toWorld(left.claspUnder, 0, fL);
+    const wOver = toWorld(right.clasp, PITCH, fR);
+    expect(Math.hypot(wUnder.x - wOver.x, wUnder.y - wOver.y)).toBeLessThan(0.5);
+    // OgTile on curved ground emits clean valid SVG attributes
+    const og = renderToStaticMarkup(OgTile({ char: "h", upper: true, w: 180, linkLeft: true, linkRight: true, footing: fR, leftFooting: fL }));
+    expect(og).not.toMatch(/undefined|NaN/);
   });
 });
 
