@@ -101,12 +101,12 @@ were deployed on their own since then, and are redeployed now only because the s
 | Letters' refresh: `setURI` emits ERC-1155's `URI` event for all 52 ids; `refreshMetadata(ids)` (owner) emits it for the ids named; `LETTER_IDS` = 52 | Letters | #73 | the functions are in the deployed ABI |
 | Shop cosmetics as ERC-1155 NFTs: `Cosmetics` (`Lexigotchi Cosmetics` / `LEXICOSMETIC`, `ERC1155Supply`, `ERC2981`, ERC-7572 `contractURI`, `mint` by `Shop`, owner `mintGift` for gift-only drops); `Shop._buy` mints `itemId` 1:1 to `recipient` | Cosmetics, Shop | owner (2026-11-29) | `Cosmetics.name()`, `Cosmetics.minter()` is the new Shop, `Shop.cosmetics()` is the new Cosmetics |
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
-| Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter | #67 (#341), #19 (#191), #21, #18 | nothing to check |
+| Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter, Cosmetics (what a case is now: #90) | #67 (#341), #19 (#191), #21, #18 | nothing to check |
 
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `f6d3041f3eacf471`
+Contracts fingerprint: `0247e6ce232f819e`
 
 ## 3. Before the day
 
@@ -337,13 +337,23 @@ chain_id = 84532;`. Owner, only if he chooses it.
     letters have no shadow. Claude, with the owner.
 13. **The case's $1 fee** (decisions.md #90; the owner, 2026-11-30: a case is bought once for $5
     USDC, then each word it goes on costs a one-time $1 in $WORD, split like a pack). After the
-    registry PR's deploy, never before (it points at the NEW FeeRouter and Letters):
-    `forge script script/DeployItemFees.s.sol` with `FEE_ROUTER` and `LETTERS` from the new
-    registry, broadcast by the FeeRouter's owner so it registers itself as a collector. Then add
-    its address to the registry as `itemFees` (a PR), list the case in the new Shop at $5 USDC
-    (the three listing steps, kind "case"), and `ItemFees.setFee(<the case's item id>, 1000000,
-    0, true)` (source 0 is PACK_MINT: the pack's 75/10/10/5). Nothing a player reads offers the
-    fee until the registry names ItemFees. Claude, with the owner.
+    registry PR's deploy, never before (it points at the NEW FeeRouter and Letters). In this
+    order, so nobody can buy a case they can't use:
+    1. `forge script script/DeployItemFees.s.sol` with `FEE_ROUTER` and `LETTERS` from the new
+       registry, broadcast by the FeeRouter's owner so it registers itself as a collector.
+    2. In the new Shop, `addItem` for the case at $5 USDC, switched OFF (take its id from
+       `ItemAdded`), and its `shop_items` row (kind "case").
+    3. `ItemFees.setFee(<the case's item id>, 1000000, 0, true)` (source 0 is PACK_MINT: the
+       pack's 75/10/10/5), and check `quote(<id>)` equals `Letters.packPrice()`.
+    4. The registry PR that adds `itemFees` (PRs #435 and #436 merged by then), live.
+    5. `setActive(<id>, true)` last: only now can a case be bought.
+    6. **Proof:** buy the case with a test wallet, then put a word in it twice over: once from a
+       plain wallet (two transactions, since the approval is exactly the fee each time) and once
+       batched (ERC-5792). See each word's `FeePaid`, the FeeRouter's buckets move by the pack's
+       split, the word show its case, and take it out and put it back for free. Then the Case
+       panel at 390 and 768 px.
+    Nothing a player reads offers the fee until the registry names ItemFees. Claude, with the
+    owner.
 
 ## 6. Copy and notes that change on the day
 
