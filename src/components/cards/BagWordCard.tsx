@@ -17,7 +17,6 @@ import { useWordScene } from "../scenes/useWordScene";
 import type { Gild } from "../game/TileCharacter";
 import { careState, PrestigeStars } from "../game/LetterTile";
 import { Pill } from "../game/primitives";
-import { Storefront } from "../game/ui/icons";
 import { GameIcon } from "../game/GameIcon";
 import { fmtWord, hunger, jackpotEligible, useGame, type OwnedWord } from "../game/state";
 import { payoutWhen } from "../game/earnings";
@@ -102,7 +101,7 @@ export function BagWordCard({
         {/* a listed word's price is the one thing the marks can't say */}
         {price !== undefined && (
           <Pill tone="gold">
-            <Storefront weight="fill" size={11} /> {fmtWord(price)}
+            <GameIcon name="market" size={13} /> {fmtWord(price)}
           </Pill>
         )}
         <StatusMarks marks={marks} compact />

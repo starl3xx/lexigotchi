@@ -9,7 +9,6 @@ import { Button, EmptyState, SectionTitle, Segmented } from "../primitives";
 import { FilterChip, Select } from "../controls";
 import { LetterTile } from "../LetterTile";
 import { BagWordCard } from "../../cards/BagWordCard";
-import { Basket, TextAa } from "../ui/icons";
 import { feedAllLabel, wordsToFeed } from "../feedAll";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { useWake } from "../wake/wakeRun";
@@ -100,7 +99,7 @@ export function BagScreen() {
             </SectionTitle>
             {lowerOwned.length === 0 ? (
               <EmptyState
-                Icon={Basket}
+                icon="collection"
                 title={newBag ? "No letters yet" : "No loose letters"}
                 sub={packWaiting ? "Your free pack is waiting." : "Mint a pack to fill your bag."}
               />
@@ -194,7 +193,7 @@ export function BagScreen() {
               {wordsUnknown(state) ? (
                 <WordsPending />
               ) : (
-                <EmptyState Icon={TextAa} title="No words yet" sub="Five letters make one." />
+                <EmptyState icon="spell" title="No words yet" sub="Five letters make one." />
               )}
             </div>
           ) : (

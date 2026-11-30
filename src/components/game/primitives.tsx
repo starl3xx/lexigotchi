@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import type { Tier } from "@/lib/economy";
-import { Basket, CheckCircle, CircleNotch, Info, WarningCircle, X } from "./ui/icons";
+import { CheckCircle, CircleNotch, Info, WarningCircle, X } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import type { GameIconName } from "@/lib/gameIcons";
 import { useGame, type Hunger, type Toast } from "./state";
@@ -295,10 +295,20 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   );
 }
 
-export function EmptyState({ Icon, title, sub }: { Icon: typeof Basket; title: string; sub?: string }) {
+export function EmptyState({
+  Icon,
+  icon,
+  title,
+  sub,
+}: {
+  Icon?: typeof Info;
+  icon?: GameIconName;
+  title: string;
+  sub?: string;
+}) {
   return (
     <div className="flex flex-col items-center gap-1.5 rounded-2xl border-[3px] border-dashed border-ink/30 px-4 py-8 text-center">
-      <Icon size={32} weight="bold" className="text-ink/40" />
+      {icon ? <GameIcon name={icon} size={32} /> : Icon ? <Icon size={32} weight="bold" className="text-ink/40" /> : null}
       <div className="font-display font-medium">{title}</div>
       {sub && <div className="max-w-[28ch] text-xs text-ink/70">{sub}</div>}
     </div>

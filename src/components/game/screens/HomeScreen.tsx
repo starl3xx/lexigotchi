@@ -21,7 +21,7 @@
  */
 import type { ReactNode } from "react";
 import { Countdown, SectionTitle, TINT, TweenNumber } from "../primitives";
-import { Eye, Medal } from "../ui/icons";
+import { Eye } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { THEMES, isTestWord, jackpotEligible, useGame } from "../state";
 import { UsdNote } from "../UsdNote";
@@ -144,7 +144,7 @@ export function TodayPots() {
           </span>
         )}
       </PotTile>
-      <PotTile label="Bounty" word={state.bountyPool} tone="teal" icon={<Medal weight="fill" size={24} />} onClick={() => g.nav("jackpot", "bounty")}>
+      <PotTile label="Bounty" word={state.bountyPool} tone="teal" icon={<GameIcon name="bounty" size={24} />} onClick={() => g.nav("jackpot", "bounty")}>
         <span className="block font-display text-sm font-extrabold leading-tight text-ink">{theme.name}</span>
       </PotTile>
       <PotTile label="Rewards Pool" word={state.rewardsPool} tone="teal" icon={<GameIcon name="wordCoin" size={24} />} onClick={() => g.openSheet({ kind: "earnings" })}>

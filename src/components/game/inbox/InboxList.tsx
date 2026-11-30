@@ -13,7 +13,6 @@
 import { useState, type ReactNode } from "react";
 import { useGame } from "../state";
 import { Button } from "../primitives";
-import { BookOpen, EnvelopeSimple, Medal, Storefront } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { LOGO, LOGO_A, logoA } from "@/lib/cardArt/logo";
 import { svgDataUri } from "@/lib/cardArt/engrave";
@@ -112,15 +111,15 @@ const gameMark = <img src={GAME_MARK} alt="" width={26} height={26} draggable={f
 const NOTE_ICON: Record<NoteKind, ReactNode> = {
   sold: <GameIcon name="wordCoin" size={20} />,
   payday: <GameIcon name="wordCoin" size={20} />,
-  bounty: <Medal weight="fill" size={20} />,
-  deal: <Storefront weight="fill" size={20} />,
+  bounty: <GameIcon name="bounty" size={20} />,
+  deal: <GameIcon name="market" size={20} />,
   jackpot: <GameIcon name="pot" size={20} />,
-  sets: <BookOpen weight="fill" size={20} />,
+  sets: <GameIcon name="dictionary" size={20} />,
   news: gameMark,
-  gift: <EnvelopeSimple weight="fill" size={20} />,
+  gift: <GameIcon name="gift" size={20} />,
   // never kept as notes (the To do says them as they are), but named, so none is ever a guess
   hunger: <GameIcon name="wake" size={20} />,
-  daily: <EnvelopeSimple weight="fill" size={20} />,
+  daily: <GameIcon name="pack" size={20} />,
 };
 
 /**

@@ -68,11 +68,7 @@ import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
-import {
-  Backpack, BookBookmark, BookOpen, DotsThree, Fire, House, IconContext, Question, Ranking,
-  SkipForward, Sparkle, TextAa, XLogo,
-  Storefront, ShoppingBag,
-} from "./ui/icons";
+import { BookBookmark, DotsThree, Fire, IconContext, Question, SkipForward, XLogo } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import type { GameIconName } from "@/lib/gameIcons";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
@@ -635,7 +631,7 @@ const PUBLIC_VIEWS: ReadonlySet<View> = new Set<View>(["dictionary", "leaderboar
 /** The page title the desktop header shows. */
 const VIEW_TITLE: Record<View, string> = {
   home: "Today",
-  bag: "Your bag",
+  bag: "Collection",
   mint: "Mint letters",
   claim: "Spell a word",
   jackpot: "Jackpot & bounty",
@@ -655,24 +651,24 @@ const RAIL: { heading: string; items: RailItem[] }[] = [
   {
     heading: "Play",
     items: [
-      { view: "home", label: "Today", Icon: House },
-      { view: "bag", label: "Bag", Icon: Backpack },
-      { view: "mint", label: "Mint", Icon: Sparkle },
-      { view: "claim", label: "Spell", Icon: TextAa },
+      { view: "home", label: "Today", gameIcon: "today" },
+      { view: "bag", label: "Collection", gameIcon: "collection" },
+      { view: "mint", label: "Mint", gameIcon: "pack" },
+      { view: "claim", label: "Spell", gameIcon: "spell" },
     ],
   },
   {
     heading: "Win",
     items: [
       { view: "jackpot", label: "Jackpot", gameIcon: "pot" },
-      { view: "leaderboard", label: "Leaderboard", Icon: Ranking },
+      { view: "leaderboard", label: "Leaderboard", gameIcon: "leaderboard" },
     ],
   },
   {
     heading: "Collect",
     items: [
-      { view: "dictionary", label: "Dictionary", Icon: BookOpen },
-      { view: "swap", label: "Market", Icon: Storefront },
+      { view: "dictionary", label: "Dictionary", gameIcon: "dictionary" },
+      { view: "swap", label: "Market", gameIcon: "market" },
     ],
   },
   {
@@ -722,7 +718,7 @@ function SideRail({ still }: { still: boolean }) {
               {group.items.map((i) => item(i))}
               {/* The Shop is a screen of its own (decisions.md #55), behind SHOP_ENABLED: no entry while
                   it's off, nor in the practice game, which has no chain. */}
-              {group.heading === "Collect" && state.chainBacked && shopEnabled() && item({ view: "shop", label: "Shop", Icon: ShoppingBag })}
+              {group.heading === "Collect" && state.chainBacked && shopEnabled() && item({ view: "shop", label: "Shop", gameIcon: "shop" })}
             </div>
           </div>
         ))}
@@ -758,9 +754,9 @@ function SideRail({ still }: { still: boolean }) {
 // ---------------------------------------------------------------------------
 
 const TABS: RailItem[] = [
-  { view: "home", label: "Today", Icon: House },
-  { view: "bag", label: "Bag", Icon: Backpack },
-  { view: "mint", label: "Mint", Icon: Sparkle },
+  { view: "home", label: "Today", gameIcon: "today" },
+  { view: "bag", label: "Collection", gameIcon: "collection" },
+  { view: "mint", label: "Mint", gameIcon: "pack" },
   { view: "jackpot", label: "Win", gameIcon: "pot" },
 ];
 

@@ -2,7 +2,6 @@
 /** A claimed Word as a tappable list row → opens the word detail sheet. */
 import { HungerBadge, Pill, TierBadge } from "./primitives";
 import { CaseBadge, PrestigeStars, WordTiles, careState } from "./LetterTile";
-import { Storefront } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import { useForSale } from "./useForSale";
 import { fmtWord, hunger, jackpotEligible, useGame, wordCase, type OwnedWord } from "./state";
@@ -55,7 +54,7 @@ export function WordCard({ word }: { word: OwnedWord }) {
               <HungerBadge state={h} />
             ) : price !== undefined ? (
               <Pill tone="gold">
-                <Storefront weight="fill" size={11} /> for sale · {fmtWord(price)}
+                <GameIcon name="market" size={13} /> for sale · {fmtWord(price)}
               </Pill>
             ) : (
               <Pill tone="neutral" className="text-ink/70">unstaked</Pill>

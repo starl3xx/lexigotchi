@@ -132,18 +132,8 @@ describe("the bought star, crown, and burst are gone from the game", () => {
     }
   });
 
-  it("the bought sparkle is left only where it means Mint, and in the one step picture the owner has yet to choose", () => {
-    // Mint's own icon (the rail, the phone's tab, the quick grid, a "Mint" button, the "get letters" step) is an
-    // open choice of the audit's parts 5 and 6. A sparkle that is only decoration is the game's twinkle now.
-    expect(uses("Sparkle").sort()).toEqual(
-      [
-        "src/components/game/GameApp.tsx",
-        "src/components/game/NextSteps.tsx",
-        "src/components/game/QuickGrid.tsx",
-        "src/components/game/sheets/CheatSheet.tsx",
-        "src/components/game/ui/icons.tsx",
-      ].sort(),
-    );
+  it("the bought sparkle is gone everywhere; Mint uses GameIcon pack and decoration uses EngravedMark twinkle", () => {
+    expect(uses("Sparkle").sort()).toEqual([]);
   });
 
   it("the bought confetti is gone everywhere; onboarding uses the 5F sleeping/gilded tiles and the jackpot's burst is the letters' own confetti", () => {

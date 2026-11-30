@@ -1,7 +1,8 @@
 "use client";
 /** More — the full "Do something" directory (the bottom-nav tab that used to dump into Claim). */
 import { Button, SectionTitle } from "../primitives";
-import { EnvelopeSimple, ShoppingBag, TelegramLogo } from "../ui/icons";
+import { EnvelopeSimple, TelegramLogo } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { shopEnabled } from "@/lib/shop/config";
 import { useGame } from "../state";
 import { usePublicProfile } from "../useProfile";
@@ -22,7 +23,7 @@ export function MoreScreen() {
       {/* The Shop (decisions.md #22, #55): a screen of its own, and no entry while SHOP_ENABLED is off. */}
       {state.chainBacked && shopEnabled() && (
         <button onClick={() => nav("shop")} className="cel-sm flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left press">
-          <ShoppingBag size={26} weight="bold" className="press-icon text-candy-ink" />
+          <GameIcon name="shop" size={26} className="press-icon" />
           <span>
             <span className="block font-display text-sm font-extrabold">Shop</span>
             <span className="block text-xs text-ink/70">Card faces and accessories for your words’ cards</span>

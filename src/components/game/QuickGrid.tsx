@@ -1,7 +1,6 @@
 "use client";
 /** The "Do something" tile grid — shared by Home and the More page so the two can't drift. */
 import type { ComponentType } from "react";
-import { Backpack, BookOpen, Ranking, Sparkle, Storefront, TextAa } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import type { GameIconName } from "@/lib/gameIcons";
 import { LhawMark } from "../brand/LhawMark";
@@ -13,12 +12,12 @@ type GridIcon = ComponentType<{ size?: number; weight?: "bold"; className?: stri
 type GridTile = { Icon?: GridIcon; gameIcon?: GameIconName; label: string; sub: string; to: View };
 
 const TILES: GridTile[] = [
-  { Icon: Sparkle, label: "Mint letters", sub: "packs & daily", to: "mint" },
-  { Icon: TextAa, label: "Spell a word", sub: "claim it forever", to: "claim" },
-  { Icon: BookOpen, label: "Dictionary", sub: `${WORD_COUNT.toLocaleString("en-US")} words`, to: "dictionary" },
-  { Icon: Storefront, label: "Market", sub: "words & letters", to: "swap" },
-  { Icon: Backpack, label: "My bag", sub: "words & letters", to: "bag" },
-  { Icon: Ranking, label: "Leaderboard", sub: "top players", to: "leaderboard" },
+  { gameIcon: "pack", label: "Mint letters", sub: "packs & daily", to: "mint" },
+  { gameIcon: "spell", label: "Spell a word", sub: "claim it forever", to: "claim" },
+  { gameIcon: "dictionary", label: "Dictionary", sub: `${WORD_COUNT.toLocaleString("en-US")} words`, to: "dictionary" },
+  { gameIcon: "market", label: "Market", sub: "words & letters", to: "swap" },
+  { gameIcon: "collection", label: "Collection", sub: "words & letters", to: "bag" },
+  { gameIcon: "leaderboard", label: "Leaderboard", sub: "top players", to: "leaderboard" },
 ];
 
 /** Extra rows the More page adds beyond Home's six. */
