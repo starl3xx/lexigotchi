@@ -17,9 +17,18 @@ import { reducer, seedState } from "@/components/game/state";
 const closeSheet = vi.fn();
 const toast = vi.fn();
 const setScene = vi.fn();
+const invalidateQueries = vi.fn();
 let lastWordSceneArg = "";
 
 const mockWords: { list: OwnedWord[] } = { list: [] };
+
+vi.mock("@tanstack/react-query", async (orig) => {
+  const actual = await orig<typeof import("@tanstack/react-query")>();
+  return {
+    ...actual,
+    useQueryClient: () => ({ invalidateQueries }),
+  };
+});
 
 vi.mock("@/components/game/state", async (orig) => {
   const actual = await orig<typeof import("@/components/game/state")>();
@@ -74,6 +83,7 @@ afterEach(() => {
   closeSheet.mockClear();
   toast.mockClear();
   setScene.mockClear();
+  invalidateQueries.mockClear();
   lastWordSceneArg = "";
 });
 
@@ -144,6 +154,31 @@ describe("ShopBoughtSheet", () => {
     expect(getByTestId("case-thumb")).toBeTruthy();
     expect(getByText("Clear Case is yours.")).toBeTruthy();
     expect(getByText(/Case button under its card/i)).toBeTruthy();
+  });
+
+  it("celebrates an airmail gift face with the sender note, refreshes gifts, and shares the same equip flow", () => {
+    mockWords.list = [makeWord("DOUGH"), makeWord("BUGGY")];
+
+    const { getByRole, getByTestId, getByText } = render(
+      <ShopBoughtSheet
+        name="Holidays 2026"
+        scene="holidays2026"
+        isCase={false}
+        note={{ title: "Happy holidays from Lexigotchi", body: "A cozy card face for your collection." }}
+      />,
+    );
+
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["gifts"] });
+    expect(getByRole("heading", { name: "Hey, nice Face!" })).toBeTruthy();
+    expect(getByText("Happy holidays from Lexigotchi")).toBeTruthy();
+    expect(getByText("A cozy card face for your collection.")).toBeTruthy();
+    expect(getByText("Holidays 2026 is yours.")).toBeTruthy();
+    expect(getByTestId("scene-frame").getAttribute("data-scene")).toBe("holidays2026");
+
+    fireEvent.click(getByRole("button", { name: "Put it on DOUGH" }));
+    expect(setScene).toHaveBeenCalledWith("holidays2026");
+    expect(closeSheet).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith("Holidays 2026 is now on DOUGH.", "good");
   });
 });
 

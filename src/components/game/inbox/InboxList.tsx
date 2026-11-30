@@ -10,7 +10,7 @@
  *   first, each new one marked while the mailbox is open. A note that names a place in the game
  *   opens it. Notes that couldn't be read say so, never "no notes".
  */
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useGame } from "../state";
 import { Button } from "../primitives";
 import { GameIcon } from "../GameIcon";
@@ -18,6 +18,7 @@ import { LOGO, LOGO_A, logoA } from "@/lib/cardArt/logo";
 import { svgDataUri } from "@/lib/cardArt/engrave";
 import { goTarget } from "@/lib/gameLinks";
 import type { NoteKind, NoteView } from "@/lib/inbox/notes";
+import { sceneMeta } from "@/lib/scenes";
 import { MailThumb } from "../mail/MailThumb";
 import { EngravedMark } from "../EngravedMark";
 import { useWake } from "../wake/wakeRun";
@@ -25,16 +26,12 @@ import { wordsToFeed, feedAllLabel } from "../feedAll";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { ago, todoText, type Todo } from "./inbox";
 import type { Inbox } from "./useInbox";
-import { GiftView } from "./GiftView";
 
 /** `fresh`: the notes that were new when the mailbox opened (they stay marked while it is open). */
 export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: ReadonlySet<number>; onDone: () => void }) {
+  const g = useGame();
   const { todos, notes } = inbox;
-  // a gift opened in place: the list comes back with "Back to your mail"
-  const [giftId, setGiftId] = useState<number | null>(null);
   const noteList = Array.isArray(notes) ? notes : [];
-  const gift = giftId == null ? null : noteList.find((n) => n.id === giftId && n.face);
-  if (gift && gift.face) return <GiftView note={{ ...gift, face: gift.face }} onBack={() => setGiftId(null)} onDone={onDone} />;
   if (!todos) return <p className="py-4 text-sm text-ink/70">Checking what waits for you…</p>;
   if (todos.length === 0 && noteList.length === 0 && notes !== "failed")
     return (
@@ -77,8 +74,17 @@ export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: Reado
                       fresh={fresh.has(n.id)}
                       opened={inbox.opened.has(n.id)}
                       onOpen={() => {
+                        const face = n.face!;
                         inbox.markOpened(n.id);
-                        setGiftId(n.id);
+                        onDone();
+                        g.openSheet({
+                          kind: "shopBought",
+                          id: 0,
+                          name: sceneMeta(face).name,
+                          scene: face,
+                          isCase: false,
+                          note: { title: n.title, body: n.body },
+                        });
                       }}
                     />
                   ) : (

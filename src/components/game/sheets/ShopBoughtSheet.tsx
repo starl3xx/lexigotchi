@@ -1,12 +1,13 @@
 "use client";
 /**
- * A Shop purchase celebrates once it lands: for a card face, "Hey, nice Face!" with the face
- * shown live on one of the player's own words (in the rig's celebrate state, with `watch`), a
- * compact word switcher when they hold more than one word, and a one-tap "Put it on WORD" that
- * equips the face, closes the sheet, and confirms in a toast. Accessories (cases) and other Shop
- * items get a clean "Congrats!" confirmation.
+ * A Shop purchase or airmail gift face celebrates once it lands or is opened: for a card face,
+ * "Hey, nice Face!" with the face shown live on one of the player's own words (in the rig's
+ * celebrate state, with `watch`), a compact word switcher when they hold more than one word, and
+ * a one-tap "Put it on WORD" that equips the face, closes the sheet, and confirms in a toast.
+ * Accessories (cases) and other Shop items get a clean "Congrats!" confirmation.
  */
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { SceneId } from "@/lib/scenes";
 import { SceneFrame, SceneThumb } from "../../scenes/SceneFrame";
 import { useWordScene } from "../../scenes/useWordScene";
@@ -17,19 +18,28 @@ import { Button, Sheet } from "../primitives";
 import { useGame, type OwnedWord } from "../state";
 import type { Gild } from "../TileCharacter";
 
+export type GiftNote = { title: string; body: string };
+
 export function ShopBoughtSheet({
   name,
   scene,
   isCase,
   word,
+  note,
 }: {
   name: string;
   scene: SceneId | null;
   isCase: boolean;
   word?: string;
+  note?: GiftNote;
 }) {
   const g = useGame();
-  if (scene) return <FaceBought name={name} face={scene} word={word} />;
+  const qc = useQueryClient();
+  // A gift sent a moment ago counts at once when opened from the mailbox (useGiftedFaces).
+  useEffect(() => {
+    if (note) void qc.invalidateQueries({ queryKey: ["gifts"] });
+  }, [note, qc]);
+  if (scene) return <FaceBought name={name} face={scene} word={word} note={note} />;
   return (
     <Sheet open onClose={g.closeSheet} title="Congrats!">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
@@ -52,7 +62,16 @@ export function ShopBoughtSheet({
   );
 }
 
-function FaceBought({ name, face, word }: { name: string; face: SceneId; word?: string }) {
+function GiftNoteBox({ note }: { note: GiftNote }) {
+  return (
+    <div className="w-full rounded-xl border-2 border-ink/15 bg-card px-3 py-2 text-center">
+      <div className="text-sm font-medium text-ink">{note.title}</div>
+      {note.body && <p className="mt-0.5 text-xs text-ink/70">{note.body}</p>}
+    </div>
+  );
+}
+
+function FaceBought({ name, face, word, note }: { name: string; face: SceneId; word?: string; note?: GiftNote }) {
   const g = useGame();
   const words = g.state.words;
   const [choice, setChoice] = useState<string | null>(null);
@@ -67,6 +86,7 @@ function FaceBought({ name, face, word }: { name: string; face: SceneId; word?: 
     return (
       <Sheet open onClose={g.closeSheet} title="Hey, nice Face!">
         <div className="flex flex-col items-center gap-3 pb-2 text-center">
+          {note && <GiftNoteBox note={note} />}
           <div className="card-stand animate-drop w-full" style={{ "--card-sx": "0px" } as CSSProperties}>
             <div className="card-corner overflow-hidden border-[3px] border-ink">
               <SceneThumb scene={face} />
@@ -84,7 +104,7 @@ function FaceBought({ name, face, word }: { name: string; face: SceneId; word?: 
     );
   }
 
-  return <FaceWithWords name={name} face={face} words={words} on={on} onPick={setChoice} />;
+  return <FaceWithWords name={name} face={face} words={words} on={on} onPick={setChoice} note={note} />;
 }
 
 function FaceWithWords({
@@ -93,12 +113,14 @@ function FaceWithWords({
   words,
   on,
   onPick,
+  note,
 }: {
   name: string;
   face: SceneId;
   words: readonly OwnedWord[];
   on: OwnedWord;
   onPick: (word: string) => void;
+  note?: GiftNote;
 }) {
   const g = useGame();
   const { set } = useWordScene(on.word);
@@ -114,6 +136,7 @@ function FaceWithWords({
   return (
     <Sheet open onClose={g.closeSheet} title="Hey, nice Face!">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
+        {note && <GiftNoteBox note={note} />}
         <div className="card-stand animate-drop w-full" style={{ "--card-sx": "0px" } as CSSProperties}>
           <div className="card-corner overflow-hidden border-[3px] border-ink">
             <SceneFrame scene={face} word={on.word} upper={on.upper} state="celebrate" gild={gild} tier={on.tier} number={number} watch />

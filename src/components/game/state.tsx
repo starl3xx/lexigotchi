@@ -267,9 +267,9 @@ export type Sheet =
    *  is and its Buy. `id` is the registry's; the sheet reads the item live. `word`: the player's
    *  word to show a card face on first (the face picker names the word being dressed). */
   | { kind: "shopItem"; id: number; word?: string }
-  /** A Shop purchase just landed (sheets/ShopBoughtSheet): celebrates the new item and lets the
-   *  player put a new card face on one of their words right away. */
-  | { kind: "shopBought"; id: number; name: string; scene: SceneId | null; isCase: boolean; word?: string }
+  /** A Shop purchase or airmail gift face just landed (sheets/ShopBoughtSheet): celebrates the
+   *  new item and lets the player put a new card face on one of their words right away. */
+  | { kind: "shopBought"; id: number; name: string; scene: SceneId | null; isCase: boolean; word?: string; note?: { title: string; body: string } }
   | null;
 
 export interface ShopBuyRequest {

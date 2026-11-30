@@ -390,7 +390,15 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "lookup") return <LookupSheet word={state.sheet.word} />;
   if (state.sheet?.kind === "shopItem") return <ShopItemSheet id={state.sheet.id} word={state.sheet.word} />;
   if (state.sheet?.kind === "shopBought") {
-    return <ShopBoughtSheet name={state.sheet.name} scene={state.sheet.scene} isCase={state.sheet.isCase} word={state.sheet.word} />;
+    return (
+      <ShopBoughtSheet
+        name={state.sheet.name}
+        scene={state.sheet.scene}
+        isCase={state.sheet.isCase}
+        word={state.sheet.word}
+        note={state.sheet.note}
+      />
+    );
   }
   return null;
 }
