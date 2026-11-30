@@ -2895,3 +2895,119 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .ib-count-ring {
   box-shadow: 0 0 0 2px #1a2a37;
 }
+
+/* ── Market Redesign: Collector's Vitrine, Your Stall CTA & Appraisal Thermometer ── */
+.mk-stall-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 2px solid var(--border-ink);
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  background-color: #f7e9ca;
+  color: #6f4e10;
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  transition: transform var(--t-press) var(--ease-arrive), background-color var(--t-answer) var(--ease-arrive);
+}
+.mk-stall-btn:hover {
+  transform: translateY(-1px);
+}
+.mk-stall-btn[aria-pressed="true"] {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+}
+:root[data-theme="night"] .mk-stall-btn {
+  background-color: rgba(224, 169, 59, 0.18);
+  color: #f0c463;
+  border-color: #e0a93b;
+}
+:root[data-theme="night"] .mk-stall-btn[aria-pressed="true"] {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+  border-color: var(--border-ink);
+}
+
+.mk-word-card {
+  border: 2px solid var(--border-ink);
+  border-radius: 1rem;
+  background-color: var(--bg-card);
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  transition: transform var(--t-press) var(--ease-arrive), border-color var(--t-answer) var(--ease-arrive);
+}
+.mk-word-card:hover {
+  transform: translateY(-2px);
+}
+.mk-word-card.is-wished {
+  border-color: #d8463f;
+}
+:root[data-theme="night"] .mk-word-card.is-wished {
+  border-color: #ff9a8c;
+}
+.mk-word-card.is-mine {
+  background-color: color-mix(in srgb, var(--bg-card) 88%, #f7e9ca 12%);
+}
+:root[data-theme="night"] .mk-word-card.is-mine {
+  background-color: color-mix(in srgb, var(--bg-card) 86%, rgba(224, 169, 59, 0.25) 14%);
+}
+
+.mk-heart-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1.5px solid #1b1714;
+  background-color: rgba(255, 252, 244, 0.92);
+  color: #5c5349;
+  display: grid;
+  place-items: center;
+  transition: transform var(--t-press) var(--ease-arrive), background-color var(--t-answer) var(--ease-arrive);
+}
+.mk-heart-btn:hover {
+  transform: scale(1.08);
+}
+.mk-heart-btn[aria-pressed="true"] {
+  background-color: #d8463f;
+  color: #fffcf4;
+  border-color: #9a2f29;
+}
+
+.mk-stamp-pill {
+  font-family: var(--font-card);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background-color: rgba(27, 23, 20, 0.86);
+  color: #f6efe0;
+  border: 1px solid rgba(255, 252, 244, 0.28);
+}
+.mk-stamp-pill.is-gold {
+  background-color: #6f4e10;
+  color: #f7e9ca;
+  border-color: #e9b949;
+}
+
+.mk-thermo-track {
+  position: relative;
+  height: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #1a5e56 0%, #7fd6c8 35%, #e0a93b 65%, #d8463f 100%);
+  border: 1.5px solid var(--border-ink);
+}
+.mk-thermo-pin {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: var(--bg-card);
+  border: 3px solid var(--border-ink);
+  transform: translate(-50%, -50%);
+  transition: left var(--t-answer) var(--ease-arrive);
+}
+:root[data-theme="night"] .mk-thermo-pin {
+  background-color: #f6efe0;
+  border-color: #091016;
+}

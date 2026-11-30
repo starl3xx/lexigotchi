@@ -344,6 +344,23 @@ export function GameIcon({
           <path d="M11 11.5h5.2M8 15h8.2M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
         </>
       )}
+
+      {name === "stall" && (
+        <>
+          <path d="M4.8 11.2v8.6h14.4v-8.6" fill={paper} stroke={outline} strokeWidth={sw} />
+          <path d="M3.2 19.8h17.6" stroke={outline} strokeWidth={sw} />
+          <rect x="9.3" y="14.6" width="5.4" height="5.2" rx="0.9" fill={wood} stroke={inner} strokeWidth={sw * 0.82} />
+          <path d="M3.6 9.6L5.3 4.2h13.4l1.7 5.4z" fill={candy} stroke={outline} strokeWidth={sw} />
+          <path d="M9.4 4.4l-.5 5.2M14.6 4.4l.5 5.2" stroke={C.paper} strokeWidth={sw * 0.92} />
+          <path
+            d="M3.6 9.6c0 1.4 1.2 2.3 2.7 2.3 1.3 0 2.4-.8 2.6-2 .3 1.2 1.4 2 2.8 2h.6c1.4 0 2.5-.8 2.8-2 .2 1.2 1.3 2 2.6 2 1.5 0 2.7-.9 2.7-2.3"
+            fill={tile}
+            stroke={outline}
+            strokeWidth={sw * 0.9}
+          />
+          {shade && <path d="M6.8 14.5h1.2M16 14.5h1.2" stroke={inner} strokeWidth={fine} opacity={0.5} />}
+        </>
+      )}
     </svg>
   );
 }

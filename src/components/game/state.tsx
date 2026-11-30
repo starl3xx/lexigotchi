@@ -259,6 +259,9 @@ export type Sheet =
   /** Pick a word's scene, from the Today stage or an opened word (sheets/SceneSheet). `fromWord`:
    *  opened from the word's own sheet, so closing it goes back there. */
   | { kind: "scene"; word: string; fromWord?: boolean }
+  /** Collector's Appraisal & Listing sheet (sheets/SellAppraisalSheet), shared across Market and Collection. */
+  | { kind: "sellWord"; word: string; fromWord?: boolean }
+  | { kind: "sellLetter"; letterId: number }
   | { kind: "earnings" }
   /** The mailbox on a phone (sheets/InboxSheet; decisions.md #77): on a computer it drops from the bar instead. */
   | { kind: "inbox" }

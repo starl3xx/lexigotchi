@@ -1,107 +1,127 @@
 // @vitest-environment jsdom
 /**
- * The Market's Sell page (components/game/market/SellDesk.tsx), in the practice game. Two things a
- * tester couldn't do on the first build (starl3xx, 2026-11-25): find their loose letters (they sat
- * under the list of words) and close a sell form once it was open (the only way out was a faint
- * "Not now" under everything).
+ * Your Stall (`SellDesk`) + shared Collector's Appraisal modals (`SellWordSheet`, `SellLetterSheet`):
+ * verifies visual word/letter listing, "Unstake to list" on staked words, shorthand K/M prices,
+ * the dropped-zero confirmation guard, and direct Reprice / Take off sale.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 
-// jsdom has no matchMedia; this viewer doesn't ask for reduced motion
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+// jsdom has no <dialog>.showModal / close
+HTMLDialogElement.prototype.showModal = function () {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close = function () {
+  this.removeAttribute("open");
+};
 
-// The reminder button is the browser-push hook's (wallet, service worker): here, only where it stands.
 vi.mock("@/components/game/ReminderToggle", () => ({ ReminderToggle: ({ label }: { label?: string }) => <button>{label}</button> }));
 vi.mock("@/components/game/useWorld", () => ({ useWorld: () => ({ data: undefined }), useMyWallets: () => new Set<string>(), shortAddress: (a: string) => a }));
 
-const { GameProvider } = await import("@/components/game/state");
+const { GameProvider, useGame } = await import("@/components/game/state");
 const { SellDesk } = await import("@/components/game/market/SellDesk");
+const { SellWordSheet, SellLetterSheet } = await import("@/components/game/sheets/SellAppraisalSheet");
 type SellKind = import("@/components/game/market/SellDesk").SellKind;
 
-function Page({ start = "words" as SellKind }) {
+function Host({ start = "words" as SellKind }) {
   const [kind, setKind] = useState<SellKind>(start);
-  const [letter, setLetter] = useState<number | null>(null);
-  return <SellDesk kind={kind} setKind={setKind} letter={letter} setLetter={setLetter} />;
+  const { state } = useGame();
+  return (
+    <>
+      <SellDesk kind={kind} setKind={setKind} />
+      {state.sheet?.kind === "sellWord" && <SellWordSheet word={state.sheet.word} fromWord={state.sheet.fromWord} />}
+      {state.sheet?.kind === "sellLetter" && <SellLetterSheet letterId={state.sheet.letterId} />}
+    </>
+  );
 }
+
 const show = (start?: SellKind) =>
   render(
     <GameProvider>
-      <Page start={start} />
+      <Host start={start} />
     </GameProvider>,
   );
 
 afterEach(cleanup);
 
-describe("the Market's Sell page", () => {
-  it("asks to tell the player when something sells, once something is for sale", () => {
+describe("Your Stall and shared Appraisal modal", () => {
+  it("lists a word with shorthand (2.5M), shows ReminderToggle, and supports direct Reprice", async () => {
     show();
     expect(screen.queryByRole("button", { name: "Tell me when something sells" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Sell" }));
-    fireEvent.change(screen.getByLabelText("Price, in $WORD"), { target: { value: "2,000,000" } });
-    fireEvent.click(screen.getByRole("button", { name: "List it" }));
-    return screen.findByRole("button", { name: "Tell me when something sells" });
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: /List MOTEL/ })).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText(/Listing price/), { target: { value: "2.5M" } });
+    expect(within(dialog).getByText(/= 2,500,000/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "List word" }));
+
+    expect(await screen.findByRole("button", { name: "Tell me when something sells" })).toBeTruthy();
+    // Direct Reprice opens the Appraisal modal pre-filled
+    fireEvent.click(screen.getByRole("button", { name: "Reprice" }));
+    const repriceDialog = screen.getByRole("dialog");
+    expect(within(repriceDialog).getByRole("heading", { name: /Reprice MOTEL/ })).toBeTruthy();
+    fireEvent.click(within(repriceDialog).getByRole("button", { name: "Cancel" }));
   });
 
-
-  it("offers the player's words and their letters as two tabs, each with its count", () => {
+  it("blocks severe underpricing (dropped zero) until the confirmation checkbox is ticked or ×10 repair is used", () => {
     show();
-    // The practice bag: one unstaked word (MOTEL), and 19 loose letters.
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    const dialog = screen.getByRole("dialog");
+    const input = within(dialog).getByLabelText(/Listing price/);
+    const submit = within(dialog).getByRole("button", { name: "List word" }) as HTMLButtonElement;
+
+    // 100K is far below MOTEL's cost to make -> guard fires and disables submit
+    fireEvent.change(input, { target: { value: "100K" } });
+    expect(within(dialog).getByRole("alert").textContent).toContain("did you drop a zero?");
+    expect(submit.disabled).toBe(true);
+
+    // Ticking confirmation unlocks submit
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    expect(submit.disabled).toBe(false);
+  });
+
+  it("shows staked words dimmed with Unstake to list and toggles cleanly between Words and Letters", () => {
+    show();
     expect(screen.getByRole("button", { name: "Your words · 1" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Your letters · 19" })).toBeTruthy();
-    // On words, the letters form's tray isn't in the way, and the reverse.
-    expect(screen.queryByText(/Tap a letter to sell it/)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Unstake to list" }).length).toBeGreaterThan(0);
+
     fireEvent.click(screen.getByRole("button", { name: "Your letters · 19" }));
-    expect(screen.getByText(/Tap a letter to sell it/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
+    expect(screen.getByText(/Tap a letter to sell one or several/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "List" })).toBeNull();
   });
 
-  it("opens on the letters when asked to (the Bag's link, a letter's Sell some)", () => {
-    show("letters");
-    expect(screen.getByRole("button", { name: "Your letters · 19" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText(/Tap a letter to sell it/)).toBeTruthy();
-  });
-
-  it("a word's sell form closes with its × and with Cancel", () => {
-    show();
-    for (const way of ["Close", "Cancel"]) {
-      fireEvent.click(screen.getByRole("button", { name: "Sell" }));
-      expect(screen.getByRole("heading", { name: "Sell MOTEL" })).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: way }));
-      expect(screen.queryByRole("heading", { name: "Sell MOTEL" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Sell" })).toBeTruthy();
-    }
-  });
-
-  it("a letter's sell form closes with its × and with Cancel, and lists nothing", () => {
+  it("lists a loose letter via the shared Appraisal modal with shorthand (1.45M), guards severe underpricing, and supports Reprice / Take off sale", async () => {
     const { container } = show("letters");
-    const tiles = () => container.querySelectorAll<HTMLElement>('[data-section="sellLetters"] [role="button"], [data-section="sellLetters"] button.tile-press, [data-section="sellLetters"] .tile-press');
-    expect(tiles().length).toBeGreaterThan(5);
-    for (const way of ["Close", "Cancel"]) {
-      fireEvent.click(tiles()[0]);
-      const form = container.querySelector("form")!;
-      expect(form).toBeTruthy();
-      fireEvent.click(within(form).getByRole("button", { name: way }));
-      expect(container.querySelector("form")).toBeNull();
-    }
-    expect(screen.getByText("Nothing of yours is for sale yet.")).toBeTruthy();
-  });
+    const tiles = container.querySelectorAll<HTMLElement>('[data-section="sellLetters"] .tile-press');
+    expect(tiles.length).toBeGreaterThan(5);
+    fireEvent.click(tiles[0]); // UPPERCASE E (floor 1.50M)
 
-  it("listing a letter puts it under For sale by you, with a way to take it off sale", async () => {
-    const { container } = show("letters");
-    fireEvent.click(container.querySelector<HTMLElement>('[data-section="sellLetters"] .tile-press')!);
-    const form = container.querySelector("form")!;
-    fireEvent.change(within(form).getByRole("textbox"), { target: { value: "250,000" } });
-    fireEvent.submit(form);
+    const dialog = screen.getByRole("dialog");
+    const input = within(dialog).getByLabelText(/Price each/);
+    const submit = within(dialog).getByRole("button", { name: /^List 1 ×/ }) as HTMLButtonElement;
+
+    // 350K is >50% under UPPERCASE E's 1.50M floor -> dropped-zero guard blocks submit
+    fireEvent.change(input, { target: { value: "350K" } });
+    expect(within(dialog).getByText(/= 350,000/)).toBeTruthy();
+    expect(within(dialog).getByRole("alert").textContent).toContain("did you drop a zero?");
+    expect(submit.disabled).toBe(true);
+
+    // Realistic shorthand (1.45M) clears guard and lists immediately
+    fireEvent.change(input, { target: { value: "1.45M" } });
+    expect(within(dialog).getByText(/= 1,450,000/)).toBeTruthy();
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+
     expect(await screen.findByText(/left to sell/)).toBeTruthy();
-    // Change opens that letter's form from either tab.
-    fireEvent.click(screen.getByRole("button", { name: /^Your words/ }));
-    expect(container.querySelector("form")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(screen.getByRole("button", { name: /^Your letters/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(container.querySelector("form")!).getByRole("heading", { name: /^Change your . listing$/ })).toBeTruthy();
-    fireEvent.click(within(container.querySelector("form")!).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reprice" }));
+    const editDialog = screen.getByRole("dialog");
+    expect(within(editDialog).getByRole("heading", { name: /^Reprice / })).toBeTruthy();
+    fireEvent.click(within(editDialog).getByRole("button", { name: "Cancel" }));
+
     fireEvent.click(screen.getByRole("button", { name: "Take off sale" }));
     expect(screen.getByText("Nothing of yours is for sale yet.")).toBeTruthy();
   });

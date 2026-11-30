@@ -63,6 +63,7 @@ import { useInbox } from "./inbox/useInbox";
 import { LookupSheet } from "./sheets/LookupSheet";
 import { ShopItemSheet } from "./sheets/ShopItemSheet";
 import { ShopBoughtSheet } from "./sheets/ShopBoughtSheet";
+import { SellLetterSheet, SellWordSheet } from "./sheets/SellAppraisalSheet";
 import { useEarningsNote } from "./useEarningsNote";
 import { useSceneSync } from "../scenes/useWordScene";
 import { useWishlistSync } from "./useWishlist";
@@ -390,6 +391,8 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "celebrate") return <CelebrateSheet word={state.sheet.word} bought={state.sheet.bought} />;
   if (state.sheet?.kind === "boughtLetters") return <BoughtLettersSheet letterId={state.sheet.letterId} count={state.sheet.count} unitPrice={state.sheet.unitPrice} had={state.sheet.had} />;
   if (state.sheet?.kind === "scene") return <SceneSheet word={state.sheet.word} fromWord={state.sheet.fromWord} />;
+  if (state.sheet?.kind === "sellWord") return <SellWordSheet word={state.sheet.word} fromWord={state.sheet.fromWord} />;
+  if (state.sheet?.kind === "sellLetter") return <SellLetterSheet letterId={state.sheet.letterId} />;
   if (state.sheet?.kind === "earnings") return <EarningsSheet />;
   if (state.sheet?.kind === "inbox") return <InboxSheet />;
   if (state.sheet?.kind === "lookup") return <LookupSheet word={state.sheet.word} />;
