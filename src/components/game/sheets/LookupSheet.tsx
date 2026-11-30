@@ -116,7 +116,7 @@ export function LookupSheet({ word }: { word: string }) {
     if (!counting || parts.length !== 1 || parts[0].count !== 1) return [];
     return finishedBy(parts[0].letter, WORDS, d.here, skip, d.all).sort(wordOrder);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [counting, parts, d.here, d.all, d.statusOf, word, tierOf]);
+  }, [counting, parts, d.here, d.all, d.statusOf, word, wordOrder]);
   // for a word someone has: unclaimed words one of ITS letters would finish, the rarest letter first
   const consolation = useMemo(() => {
     if ((status !== "taken" && status !== "sale") || !d.hasLetters) return null;
@@ -127,7 +127,7 @@ export function LookupSheet({ word }: { word: string }) {
     }
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, d.hasLetters, need, d.here, d.all, d.statusOf, word, tierOf]);
+  }, [status, d.hasLetters, need, d.here, d.all, d.statusOf, word, wordOrder]);
 
   const cost = useCostToMake({ word, upper: LOWER, prestigeLevel: 0 });
   // A word for sale is priced against what IT costs to make: its own case and ascension stage.

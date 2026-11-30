@@ -56,7 +56,7 @@ function ToSpell({ test }: { test: (word: string) => boolean }) {
   const known = held !== null && (!state.chainBacked || !!world.data?.owners);
   const words = useMemo(
     () => (known ? spellableNow(lower, upper, taken, Infinity).filter(test).sort(wordOrder) : []),
-    [known, lower, upper, taken, test, tierOf],
+    [known, lower, upper, taken, test, wordOrder],
   );
   if (!known) return null;
   if (words.length === 0)

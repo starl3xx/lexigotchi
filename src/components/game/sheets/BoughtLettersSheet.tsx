@@ -99,7 +99,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   const checking = state.chainBacked && !world.data?.owners && world.isPending === true;
   const fresh = useMemo(
     () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, wordOrder)),
-    [checking, lower, upper, letterId, count, had, taken, tierOf],
+    [checking, lower, upper, letterId, count, had, taken, wordOrder],
   );
   const first = fresh[0];
   const name = letterLabel(letterId);

@@ -181,7 +181,7 @@ function MailStage({ mail }: { mail: Mail }) {
   const fresh = useMemo(() => {
     if (!letters || plain || checking) return [];
     return newlySpellableWith(lower, upper, added, taken, wordOrder);
-  }, [letters, plain, added, checking, lower, upper, taken, tierOf]);
+  }, [letters, plain, added, checking, lower, upper, taken, wordOrder]);
   // The letters' standing is fixed at the tear, so a word list that lands a moment later can't
   // reorder letters that are already climbing out.
   const [pulls, setPulls] = useState<Pull[] | null>(null);

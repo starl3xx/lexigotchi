@@ -150,3 +150,41 @@ describe("the Dictionary", () => {
     expect([...missing].sort((a, b) => a - b)).toEqual(missing);
   });
 });
+
+describe("every list that sorts by the wishlist's order follows the wishlist", () => {
+  // Bugbot on #454: four lists sorted by `wordOrder` but kept `tierOf` in their memo's
+  // dependencies, so a wish made while one was showing never moved its word to the front.
+  const { readFileSync, readdirSync, statSync } = require("node:fs") as typeof import("node:fs");
+  const { join } = require("node:path") as typeof import("node:path");
+  const files = (dir: string): string[] =>
+    readdirSync(dir).flatMap((f) => {
+      const p = join(dir, f);
+      return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(p) ? [p] : [];
+    });
+  /** Each `useMemo(...)` / `useCallback(...)` call's text, by matching its brackets. */
+  const memos = (src: string): string[] => {
+    const out: string[] = [];
+    for (const m of src.matchAll(/use(?:Memo|Callback)\(/g)) {
+      let depth = 0;
+      for (let i = m.index! + m[0].length - 1; i < src.length; i++) {
+        if (src[i] === "(") depth++;
+        else if (src[i] === ")" && --depth === 0) {
+          out.push(src.slice(m.index!, i + 1));
+          break;
+        }
+      }
+    }
+    return out;
+  };
+  it("names `wordOrder` in the dependencies of every memo that uses it", () => {
+    const users = files("src/components").filter((f) => readFileSync(f, "utf8").includes("useWordOrder()"));
+    expect(users.length).toBeGreaterThanOrEqual(5);
+    for (const f of users) {
+      for (const memo of memos(readFileSync(f, "utf8"))) {
+        if (!/\bwordOrder\b/.test(memo)) continue;
+        const deps = memo.slice(memo.lastIndexOf("["));
+        expect(deps, `${f}: ${memo.slice(0, 80)}`).toMatch(/\bwordOrder\b/);
+      }
+    }
+  });
+});
