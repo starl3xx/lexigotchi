@@ -6097,6 +6097,38 @@ setter. All small, riding existing suite patterns.
       over, edge-on, tilted 22° up and down, and held mid-turn by a real mouse drag. Not seen in
       WebKit or on a phone. Cases are still not listed, so no player has one yet.
 
+90. **A case is bought once; each word it goes on costs a one-time $1 in $WORD, paid through a
+    reusable fee contract, ItemFees.** (starl3xx, 2026-11-30.) Amends #42's "one case holds one
+    word".
+    - **The rule** (the owner: "a player buys the slab from the shop for $5 USDC, then in order to
+      equip it on one of their words, they pay a one-time $1 fee in $WORD - that word can
+      forever have a slab, then, and they can do that on as many words as they want. faces would
+      stay the same (no $WORD fee to equip)"). His answers the same day: the $5 is one-time per
+      player; the case is an NFT (the Cosmetics token that rehearsal #5's Shop mints); it does
+      NOT travel with a word; once a word's $1 is paid, the player may take it out of its case
+      and put it back for free; the fee "would be split the same way pack/roll/claim etc are";
+      and the Shop's rule that no Shop money reaches the jackpot doesn't apply ("the slab fee is
+      post-shop, so that's fine").
+    - **ItemFees** (`contracts/src/ItemFees.sol`; the owner: "something we can reuse for other
+      items if we want, and potentially for different $WORD amounts"). For each Shop item id the
+      owner sets a dollar price and the FeeRouter source whose split it takes. A payer pays in
+      $WORD at Letters' peg (the Shop's own conversion), capped by `maxWordIn`, straight into the
+      FeeRouter, and `paid[item][target][payer]` is set for good. A fee that rounds to no $WORD
+      is refused, never free. The router and the peg are owner-set, so the record of who paid
+      outlives a new suite. It checks nobody's holdings: a staked word is held by the Staking
+      contract, and a player's wallets are linked off chain, so the game decides what a paid fee
+      allows. Tested in `contracts/test/ItemFees.t.sol`, with the FeeRouter's books checked
+      after every payment.
+    - **My readings:** a fee set in dollars and paid at the peg, not a fixed $WORD amount (every
+      game price is set in dollars and paid in $WORD); paid per wallet (the game reads every
+      wallet linked to the profile and offers no second payment when any has paid); the case's
+      source is PACK_MINT (its split is the pack's 75/10/10/5; the console's live numbers don't
+      sum fees by source, and `FeePaid` keeps case revenue apart); and the name ItemFees.
+    - **When:** deployed after rehearsal #5 (`docs/next-redeploy.md`, section 5, step 13), since
+      it points at the new FeeRouter and Letters. The game's side (the Case panel's pay step, and
+      a case shown only while the player holds the case NFT and a linked wallet paid for that
+      word) is the next PR. The player docs change in the PR that lists the case.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
