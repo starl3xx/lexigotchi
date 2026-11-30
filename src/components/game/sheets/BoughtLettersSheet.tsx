@@ -171,7 +171,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
         ) : (
           <>
             <p className="max-w-[30ch] text-balance text-sm text-ink/70" aria-live="polite">
-              {checking ? "Checking what you can spell now…" : `${count === 1 ? "It’s" : "They’re"} in your bag, ready to spell with.`}
+              {checking ? "Checking what you can spell now…" : `${count === 1 ? "It’s" : "They’re"} in your collection, ready to spell with.`}
             </p>
             <Button variant="ghost" full onClick={g.closeSheet}>
               Done

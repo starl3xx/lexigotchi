@@ -89,7 +89,7 @@ export function BagScreen() {
           )}
           {elsewhere > 0 && (
             <p className="text-xs text-ink/70">
-              {elsewhere} of these live in your linked wallets. They count in your bag, but
+              {elsewhere} of these live in your linked wallets. They count in your collection, but
               spelling and rolling use the connected wallet’s letters.
             </p>
           )}
@@ -101,7 +101,7 @@ export function BagScreen() {
               <EmptyState
                 icon="collection"
                 title={newBag ? "No letters yet" : "No loose letters"}
-                sub={packWaiting ? "Your free pack is waiting." : "Mint a pack to fill your bag."}
+                sub={packWaiting ? "Your free pack is waiting." : "Mint a pack to fill your collection."}
               />
             ) : (
               <div className={LETTER_GRID}>

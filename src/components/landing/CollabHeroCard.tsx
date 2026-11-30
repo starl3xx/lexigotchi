@@ -63,7 +63,7 @@ export function CollabHeroCard({
         <div
           role="group"
           aria-label="Card side"
-          className="inline-flex shrink-0 rounded-xl border-2 border-ink bg-paper p-0.5 text-xs font-medium shadow-[2px_2px_0_#1b1714]"
+          className="inline-flex shrink-0 rounded-xl border-2 border-ink bg-paper p-0.5 text-xs font-medium"
         >
           <button
             type="button"

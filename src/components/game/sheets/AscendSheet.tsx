@@ -99,7 +99,7 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
   if (!word) {
     return (
       <Sheet open onClose={g.closeSheet} title="Ascend">
-        <p className="py-6 text-center text-ink/70">This word is no longer in your bag.</p>
+        <p className="py-6 text-center text-ink/70">This word is no longer in your collection.</p>
       </Sheet>
     );
   }

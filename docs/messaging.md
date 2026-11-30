@@ -93,6 +93,7 @@ Jake's builder posts stay in Jake's own voice.
 
 _Notes kept outside the guide (the guide above is verbatim, decisions.md #24):_
 
+- **The Collection rename has landed** (Parts 5 & 6): player-facing UI, landing/collab pages, docs (`docs-site/`), emails, and NFT metadata call the player's inventory **Collection** (`your collection`, `Collection`) rather than Bag. Internal code identifiers (`view: "bag"`, `BagScreen`, `unionBag`) stay unchanged for stability.
 - **The tier rename has landed** (decisions.md #23, PR #203): the 46 rarest words are Mythic, as the
   guide says, and the old Epic tier is now Legendary. The app and the landing page render the top
   tier's name from the code (`TIERS` in `src/lib/economy.ts`), so a future rename follows on its own;

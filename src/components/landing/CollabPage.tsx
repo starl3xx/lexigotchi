@@ -169,7 +169,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
       {/* Hero: the pitch, and the interactive flip card it is about */}
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-tileFace px-3 py-1 text-sm font-medium">
+          <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-sm font-medium">
             <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />
             Launch collab · {TERMS.foundingSets} free founding sets
           </p>
@@ -196,7 +196,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           </p>
           {practice && (
             <p className="mt-3 text-sm text-ink/70">
-              <span className="mr-1.5 rounded border-2 border-ink/70 px-1.5 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
+              <span className="mr-1.5 rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
               {testnet
                 ? "Live on Base Sepolia with test $WORD ahead of launch on Base."
                 : "Balances are for practice until the contracts launch on Base."}
@@ -277,7 +277,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
                 <span className="flex h-16 w-16 items-center justify-center rounded-2xl border-[3px] border-ink bg-tileFace shadow-[3px_3px_0_#1b1714]">
                   <SealCheck weight="fill" size={34} className="text-teal-ink" aria-hidden />
                 </span>
-                <span className="rounded-full border-2 border-ink bg-tileFace px-3 py-0.5 text-xs font-medium text-ink">
+                <span className="rounded-full border-[1.25px] border-teal-ink/35 bg-wash-teal px-3 py-0.5 text-xs font-medium text-teal-ink">
                   {GATE_HOURS_DEFAULT}h holder gate
                 </span>
               </div>
@@ -291,7 +291,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
             visual={
               <div className="flex flex-col items-center gap-3">
                 <TierMark tier={COLLAB_TIER} size={64} />
-                <span className="rounded-full border-2 border-ink bg-gold px-3 py-0.5 text-xs font-medium text-ink">1 of 1</span>
+                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">1 of 1</span>
               </div>
             }
           >
@@ -324,7 +324,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           <div className="mt-8 rounded-2xl border-[3px] border-ink bg-card p-5 shadow-[4px_4px_0_#1b1714] sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium text-ink/70">How a revealed set appears inside the game’s Dictionary</p>
-              <span className="rounded-full border-2 border-ink/50 bg-tileFace px-2.5 py-0.5 text-xs font-medium text-ink/70">
+              <span className="rounded-full border-[1.25px] border-ink/25 bg-tileFace px-2.5 py-0.5 text-xs font-medium text-ink/70">
                 Illustration only
               </span>
             </div>
@@ -430,7 +430,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           <div className="cel rounded-2xl bg-tileFace p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-2xl font-extrabold leading-tight">Founding partner set</h3>
-              <span className="rounded-full border-2 border-ink bg-gold px-3 py-0.5 text-xs font-medium text-ink">
+              <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">
                 Launch offer · {TERMS.foundingSets} slots
               </span>
             </div>

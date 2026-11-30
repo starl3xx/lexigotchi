@@ -2,14 +2,20 @@
 paths:
   - "src/components/**/*"
   - "src/app/globals.css"
+  - "src/app/s/**/*"
+  - "src/app/e/**/*"
+  - "src/lib/notify/email.ts"
+  - "docs-site/**/*"
   - "tailwind.config.ts"
   - "tests/type-rules*"
   - "tests/flat-tints*"
   - "tests/serif-figures*"
   - "tests/own-controls*"
   - "tests/engraved-marks*"
+  - "tests/game-icons*"
   - "tests/press-box*"
   - "src/lib/engravedMark.ts"
+  - "src/lib/gameIcons.ts"
 ---
 
 # The design language, the game's visual system, and interaction and motion
@@ -45,10 +51,28 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   pixel on the screen, so a smaller mark is its outline and its fill). The star is ascension, the
   crown a raised letter, the twinkle "new". The game's icon set has NO Star and NO Crown: draw
   `<EngravedMark kind size>`, with `earned={false}` for a stage not yet reached. The bought
-  sparkle is left only where it means Mint, and the bought confetti only in the "Wake them every
-  day" step picture: both wait for the owner (the audit's parts 5 and 6, and 5F or 5G), and
-  `tests/engraved-marks.test.tsx` lists the files. The jackpot has no burst: the winner's card
-  cheers with the letters' own engraved confetti. **Figures and facts are in the card's serif**
+  sparkle and confetti are gone everywhere (`tests/engraved-marks.test.tsx`); Onboarding Step 4
+  uses the 5F sleeping/gilded tiles, Mint uses `<GameIcon name="pack" />`, and the jackpot
+  cheers with the letters' own engraved confetti. **Nineteen bespoke game-object icons**
+  (Parts 5 & 6; `lib/gameIcons.ts`, `components/game/GameIcon.tsx`, `tests/game-icons.test.tsx`):
+  every game object (`pot`, `wordCoin`, `awake`, `sleepy`, `asleep`, `wake`, `cardFace`, `today`,
+  `collection`, `pack`, `spell`, `leaderboard`, `dictionary`, `market`, `shop`, `roll`, `bounty`,
+  `cardCase`, `gift`) draws in the same 24×24 box with a strict 1-accent cap (Gold = money/rank,
+  Teal = home/care/bounty, Candy = spend/urgency/gifts, Sky = letters/cards/collectibles),
+  `surface="dark"` on active `bg-ink` surfaces, and zero `<clipPath>`/`id`/gradients/`<text>`.
+  Phosphor (`ui/icons.tsx`) stays strictly monochrome utility signs + `XLogo`/`TelegramLogo`.
+  Player-facing navigation and copy call the player's inventory **Collection** (never Bag), while
+  keeping the internal `"bag"` view key. **Tags vs. controls & shadow laws** (Part 6): read-only
+  pills/tags (`Pill`, `TierBadge`, `HungerBadge`, landing/collab badges) use Option A (`1.25px`
+  tinted hairline border + soft wash); interactive multi-choice chips use `<FilterChip />` /
+  `.ctl-chip` (flat at rest, `-2px` vertical hover lift, muted shadow on active `bg-ink`); form
+  controls (`Tick`, `Radio`, `Switch`, `Segmented`, `Select`, inputs) carry no resting cel shadow;
+  solid `bg-ink` never casts a solid `#1b1714` shadow (stateful dark buttons use `.ink-latch`);
+  game-verb buttons carry no leading icons (Rule 6A). **Standing all-surfaces rule:** every
+  design-system, icon, control/tag, or terminology update applies across ALL surfaces at once —
+  `/play`, landing (`/`), collab pages (`/collab/*`), public share/auth pages (`/s/*`, `/e/*`,
+  unsubscribe, X callback), emails, Telegram bots, player docs (`docs-site/*.mdx`), and NFT
+  metadata. **Figures and facts are in the card's serif**
   (part 3; globals.css): `.fig` for a FIGURE that stands as a value (a pot, a balance, a price,
   a count, a rank: bold, as the card's back sets its number) and `.fact` for a FACT in words or a
   quiet value in a ledger (regular). Two weights, and never a weight class beside them. **Never in

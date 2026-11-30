@@ -100,7 +100,7 @@ export function LandingHeroCard({
         <div
           role="group"
           aria-label="Hero card side"
-          className="inline-flex shrink-0 rounded-xl border-2 border-ink bg-card p-0.5 text-xs font-medium shadow-[2px_2px_0_#1b1714]"
+          className="inline-flex shrink-0 rounded-xl border-2 border-ink bg-card p-0.5 text-xs font-medium"
         >
           <button
             type="button"
@@ -138,8 +138,8 @@ export function LandingHeroCard({
                 setIdx(i);
                 setFlipped(false);
               }}
-              className={`press shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-2.5 py-1 text-xs font-medium shadow-[2px_2px_0_#1b1714] transition-colors ${
-                active ? "bg-ink text-paper" : "bg-card text-ink hover:bg-paper-dark"
+              className={`chip-bounce shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-2.5 py-1 text-xs font-medium ${
+                active ? "bg-ink text-paper" : "bg-card text-ink/70 hover:text-ink"
               }`}
             >
               {p.word} <span className={active ? "text-paper/70" : "text-ink/70"}>· {p.faceName}</span>

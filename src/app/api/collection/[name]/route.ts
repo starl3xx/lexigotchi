@@ -37,7 +37,7 @@ const COLLECTIONS = {
     name: "Lexigotchi Cosmetics",
     symbol: "LEXICOSMETIC",
     description:
-      "Card faces, plastic cases, and accessories for Lexigotchi. Hold a card face in your wallet to dress any word in your bag, or hold cases to protect your favorite words.",
+      "Card faces, plastic cases, and accessories for Lexigotchi. Hold a card face in your wallet to dress any word in your collection, or hold cases to protect your favorite words.",
     image: () => `${SITE_URL}/icon-512.png`,
     banner: () => `${SITE_URL}${collectionArtPath("words", "banner")}`,
   },
