@@ -27,7 +27,7 @@ import { TIERS, type Tier } from "@/lib/economy";
 import { claimAction, claimLadderLive } from "@/lib/claimFee";
 import { cantClaim } from "@/lib/dictionaryList";
 import { Button, Card, EmptyState, SectionTitle, TierBadge, Segmented } from "../primitives";
-import { FilterChip, INPUT_CLS } from "../controls";
+import { ChipCount, FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
 import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
@@ -434,7 +434,7 @@ export function ClaimScreen() {
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="search the words you can spell…"
+            placeholder="Search the words you can spell…"
             aria-label="Search the words you can spell"
             autoComplete="off"
             spellCheck={false}
@@ -455,7 +455,7 @@ export function ClaimScreen() {
                 <FilterChip key={t} active={activeTier === t} onClick={() => setTier(t)}>
                   {t !== "All" && <TierMark tier={t} size={12} />}
                   {t}
-                  <span className={activeTier === t ? "text-paper/70" : "text-ink/70"}>·{t === "All" ? spellable.length : tierCounts[t]}</span>
+                  <ChipCount n={t === "All" ? spellable.length : (tierCounts[t] ?? 0)} active={activeTier === t} />
                 </FilterChip>
               ))}
             </div>
@@ -465,7 +465,7 @@ export function ClaimScreen() {
               <FilterChip active={activeBounty} onClick={() => setBountyOn((on) => !on)} title={`This week’s bounty: ${theme.name}`}>
                 <GameIcon name="bounty" size={14} surface={activeBounty ? "dark" : "light"} />
                 Bounty: {theme.short}
-                <span className={activeBounty ? "text-paper/70" : "text-ink/70"}>·{bountyCount}</span>
+                <ChipCount n={bountyCount} active={activeBounty} />
               </FilterChip>
             </div>
           )}
@@ -529,11 +529,11 @@ export function ClaimScreen() {
   );
 }
 
-/** A filter's name and how many loose letters it holds. */
+/** A filter's name and how many loose letters it holds, in brackets as a chip's count is (../controls `ChipCount`). */
 function FilterLabel({ name, count }: { name: string; count: number }) {
   return (
     <>
-      {name} <span className="opacity-60">·{count}</span>
+      {name} <span className="font-normal opacity-60">({count.toLocaleString("en-US")})</span>
     </>
   );
 }

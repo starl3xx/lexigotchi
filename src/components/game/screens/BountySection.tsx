@@ -141,6 +141,10 @@ export function BountySection() {
           <div>
             <div className="text-sm font-medium text-teal-ink">This week’s bounty</div>
             <div className="font-display text-xl font-extrabold">{theme.name}</div>
+            {/* every word that fits, in the Dictionary, with its bounty chip on (starl3xx, 2026-11-30) */}
+            <button onClick={() => g.nav("dictionary", "bounty")} className="mt-0.5 text-xs font-medium text-ink/70 underline">
+              See every word that fits
+            </button>
           </div>
           <GameIcon name="bounty" size={40} />
         </div>
