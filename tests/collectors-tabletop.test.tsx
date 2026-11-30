@@ -104,12 +104,19 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"] .bg-tileFace');
   });
 
-  it("keeps Mail envelopes, Sound switch knobs, standalone character stages, and editorial bands legible in Night Table", () => {
+  it("keeps Mail envelopes, Sound switch knobs, standalone character stages, Market price tags, controls, and editorial bands legible in Night Table", () => {
     expect(css).toContain(':root[data-theme="night"] .ctl-switch .ctl-input:checked + .ctl-mark::after');
     expect(css).toContain(':root[data-theme="night"] .mail-piece .text-ink');
     expect(css).toContain(':root[data-theme="night"] .mail-status');
     expect(css).toContain(':root[data-theme="night"] .char-stage');
     expect(css).toContain(':root[data-theme="night"] .bg-night.text-paper');
     expect(css).toContain(':root[data-theme="night"] .bg-candy.text-paper');
+    expect(css).toContain(':root[data-theme="night"] .mk-tag');
+    expect(css).toContain(':root[data-theme="night"] .mk-slot[aria-pressed="true"] .mk-tag');
+    expect(css).toContain(':root[data-theme="night"] .disabled\\:bg-paper-dark:disabled');
+    expect(css).toContain(':root[data-theme="night"] .placeholder\\:text-ink\\/40::placeholder');
+    expect(css).toContain(':root[data-theme="night"] .divide-ink\\/10 > :not([hidden]) ~ :not([hidden])');
+    expect(css).toContain(':root[data-theme="night"] .ring-offset-paper');
+    expect(css).toContain(':root[data-theme="night"] .tween[data-delta="up"]');
   });
 });

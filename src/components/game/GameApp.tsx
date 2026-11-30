@@ -462,7 +462,7 @@ function TopBar({ still }: { still: boolean }) {
       <header
         className={`app-topbar ${room.headClass} mx-auto flex w-full max-w-[560px] items-center justify-between gap-2 rounded-2xl px-3 py-2 md:max-w-5xl md:px-4 md:py-2.5`}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {/* The lockup (components/brand/Lockup): on a phone the header has it, on a wide screen the rail
               does. It is 132 px wide at its full size and GIVES WAY as the row tightens, down to 91 px;
               under 360 px it shows only its tile (A, the square mark), cut from the same drawing so the
@@ -473,15 +473,15 @@ function TopBar({ still }: { still: boolean }) {
             <Lockup alive={!still} height={28} className={state.chainBacked ? LOCKUP_UNDER_360 : LOCKUP_UNDER_390} />
           </span>
           {/* Desktop: the floating collector's tray shows the brand, so the room header names the page + room. */}
-          <h1 className="hidden whitespace-nowrap font-display text-xl font-extrabold tracking-tight md:block">{VIEW_TITLE[state.view]}</h1>
-          <span className={`hidden whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium md:inline-flex ${room.pillClass}`}>
+          <h1 className="hidden min-w-0 truncate font-display text-xl font-extrabold tracking-tight md:block">{VIEW_TITLE[state.view]}</h1>
+          <span className={`hidden shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium lg:inline-flex ${room.pillClass}`}>
             {room.label}
           </span>
           {/* Hidden on the chain store: there is no on-chain streak yet, and a hardcoded 0 in a
               flame chip reads as a real streak the player just lost. Absent beats wrong. */}
           {/* From md only: a phone's row has no room for it beside Skip a day. */}
           {!state.chainBacked && (
-            <span className="hidden items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper md:inline-flex">
+            <span className="hidden shrink-0 items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper md:inline-flex">
               <Fire weight="fill" size={12} /> {state.streak}
             </span>
           )}
@@ -489,7 +489,7 @@ function TopBar({ still }: { still: boolean }) {
               md only: on a phone the balance's own "test $WORD" says it, and the row has no room. */}
           {state.chainBacked && NETWORK.isTestnet && (
             <span
-              className="hidden whitespace-nowrap rounded-full border-2 border-ink bg-card px-1.5 py-0.5 text-[10px] font-medium text-ink/70 md:inline"
+              className="hidden shrink-0 whitespace-nowrap rounded-full border-2 border-ink bg-card px-1.5 py-0.5 text-[10px] font-medium text-ink/70 md:inline"
               title="This game runs on Base Sepolia, a test network, with test $WORD."
             >
               Testnet
@@ -497,7 +497,7 @@ function TopBar({ still }: { still: boolean }) {
           )}
         </div>
         {/* gap-2 keeps the 44 px tap areas (hit-44) clear without overflowing narrow phones. */}
-        <div className="flex items-center gap-1.5 min-[380px]:gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 min-[380px]:gap-2.5">
           <ParlorLampButton size="sm" className="md:hidden" />
           {helpBtn}
           {/* Practice game only: onchain, time moves on its own (and the chain store's skipDay is a no-op). */}
