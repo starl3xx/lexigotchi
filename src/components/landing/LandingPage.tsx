@@ -223,6 +223,17 @@ function Feature({ id, visual, title, children }: { id: string; visual: ReactNod
   );
 }
 
+/**
+ * What a door's tag wears, by what it says: "Needed" the candy tint, "Optional" the card's own
+ * colour. A table, and not a choice written inside the tag's class string, because
+ * tests/flat-tints.test.ts reads a class string whole: a tint and the card's colour must never
+ * stand in one string, and it cannot tell that two lists in one string are either-or.
+ */
+const DOOR_TAG: Record<"Needed" | "Optional", string> = {
+  Needed: "border-candy-deep/35 bg-wash-candy text-candy-ink",
+  Optional: "border-ink/25 bg-card text-ink/70",
+};
+
 function Door({
   icon,
   name,
@@ -233,22 +244,14 @@ function Door({
   icon: ReactNode;
   iconBg?: string;
   name: string;
-  tag: "Needed" | "Optional";
+  tag: keyof typeof DOOR_TAG;
   children: ReactNode;
 }) {
   return (
     <div className="cel flex flex-col rounded-2xl bg-paper p-6">
       <div className="flex items-center justify-between">
         <span className={`flex h-12 w-12 items-center justify-center rounded-xl border-[3px] border-ink ${iconBg}`}>{icon}</span>
-        <span
-          className={`rounded-full border-[1.25px] px-2.5 py-0.5 text-xs font-medium ${
-            tag === "Needed"
-              ? "border-candy-deep/35 bg-wash-candy text-candy-ink"
-              : "border-ink/25 bg-card text-ink/70"
-          }`}
-        >
-          {tag}
-        </span>
+        <span className={`rounded-full border-[1.25px] px-2.5 py-0.5 text-xs font-medium ${DOOR_TAG[tag]}`}>{tag}</span>
       </div>
       <h3 className="mt-5 font-display text-xl font-extrabold">{name}</h3>
       <p className="mt-2 leading-relaxed text-ink/70">{children}</p>
