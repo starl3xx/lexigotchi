@@ -16,6 +16,21 @@ export const THEMES: { name: string; short: string; test: (w: string) => boolean
   { name: "Ends in -ING", short: "-ING", test: (w) => w.endsWith("ING") },
   { name: "Starts with a vowel", short: "vowel-start", test: (w) => "AEIOU".includes(w[0]) },
   { name: "Ends in Y", short: "-Y", test: (w) => w.endsWith("Y") },
+  { name: "Has adjacent double letters", short: "adjacent doubles", test: (w) => /(.)\1/.test(w) },
+  { name: "Has three or more vowels", short: "3+ vowels", test: (w) => (w.match(/[AEIOU]/g)?.length ?? 0) >= 3 },
+  { name: "Has only one vowel (A / E / I / O / U)", short: "one vowel", test: (w) => (w.match(/[AEIOU]/g)?.length ?? 0) === 1 },
+  { name: "Ends in -ER", short: "-ER", test: (w) => w.endsWith("ER") },
+  { name: "Starts and ends with the same letter", short: "bookends", test: (w) => w[0] === w[4] },
+  { name: "Starts with S", short: "starts with S", test: (w) => w.startsWith("S") },
+  { name: "Contains a K or W", short: "K or W", test: (w) => /[KW]/.test(w) },
+  { name: "Ends in a vowel (A / E / I / O / U)", short: "vowel-end", test: (w) => "AEIOU".includes(w[4]) },
+  { name: "Has two vowels in a row", short: "vowel pair", test: (w) => /[AEIOU]{2}/.test(w) },
+  { name: "Contains C and H", short: "C and H", test: (w) => w.includes("C") && w.includes("H") },
+  { name: "Starts with two consonants", short: "consonant blend", test: (w) => /^[^AEIOUY]{2}/.test(w) },
+  { name: "Ends in -ED", short: "-ED", test: (w) => w.endsWith("ED") },
+  { name: "Has no A or E", short: "no A or E", test: (w) => !/[AE]/.test(w) },
+  { name: "Contains a V or F", short: "V or F", test: (w) => /[VF]/.test(w) },
+  { name: "Ends in -AL, -EL, or -LE", short: "-AL / -EL / -LE", test: (w) => /(?:AL|EL|LE)$/.test(w) },
 ];
 
 /** The theme index for a weekly period (period = floor(utcDay / 7)). */

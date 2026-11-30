@@ -16,7 +16,7 @@ import {
   type HeldWord,
 } from "@/lib/telegramCommands";
 import { TIER_COUNTS, wordTier } from "@/lib/economy";
-import { THEMES } from "@/lib/themes";
+import { THEMES, themeForPeriod } from "@/lib/themes";
 import { tokenIdOf } from "@/lib/onchain/tokenId";
 
 const DAY = 86_400;
@@ -191,11 +191,11 @@ describe("the last draw", () => {
 
 describe("/bounty", () => {
   it("names the week's theme, the pool, and when the week ends", () => {
-    // Period 2971 (days 20797 to 20803): theme 2971 % 5 = 1.
+    // Period 2971 (days 20797 to 20803).
     const now = 20_800 * DAY + 12 * 3600;
     expect(bountyText(310_000, now)).toBe(
       [
-        `This week’s bounty theme: ${THEMES[1].name}.`,
+        `This week’s bounty theme: ${THEMES[themeForPeriod(2971)].name}.`,
         "The pool is 310.0K $WORD.",
         "The week ends in 3 days 12 h. Every matching word that is staked and not asleep then shares the pool.",
       ].join("\n"),

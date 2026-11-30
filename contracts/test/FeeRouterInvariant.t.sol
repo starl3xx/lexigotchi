@@ -20,7 +20,7 @@ contract FeeRouterHandler is Test {
 
     /// Deliver a fee of `amount` from source `source` (the realistic collector flow: pull-in + route).
     function route(uint8 source, uint256 amount) external {
-        source = uint8(bound(source, 0, 6)); // FeeSource 0..6
+        source = uint8(bound(source, 0, FeeSource.COUNT - 1)); // FeeSource 0..8
         amount = bound(amount, 1, 1e30);
         word.mint(address(this), amount);
         word.transfer(address(feeRouter), amount);
@@ -65,6 +65,8 @@ contract FeeRouterInvariant is Test {
         feeRouter.setSplit(FeeSource.SNACK, FeeRouter.Split(0, 0, 10000, 0));
         feeRouter.setSplit(FeeSource.PRESTIGE, FeeRouter.Split(7500, 1000, 1000, 500));
         feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10000, 0, 0, 0));
+        feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(10000, 0, 0, 0));
+        feeRouter.setSplit(FeeSource.FORGE, FeeRouter.Split(7500, 1000, 1000, 500));
         feeRouter.setBountyCarveBps(1500); // carve ON so the bounty bucket is exercised
 
         targetContract(address(handler));

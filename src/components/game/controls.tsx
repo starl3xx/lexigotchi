@@ -83,6 +83,18 @@ export function FilterChip({
   );
 }
 
+/**
+ * How many a filter chip holds, in brackets after its name: "Mythic (46)" (starl3xx, 2026-11-30:
+ * "the numbers in the pills should be parenthetical instead of dot(#)", in "a lighter weight of
+ * font"). Regular against the chip's medium (the lightest of the three weights the game uses), in
+ * the secondary grey, so the name leads. Every chip with a count shows it through this, on Spell,
+ * the Dictionary, the Market, and the Collection. Pass the chip's own `active`: the grey is ink's
+ * on a paper chip and paper's on the chosen (ink) one.
+ */
+export function ChipCount({ n, active }: { n: number; active: boolean }) {
+  return <span className={`font-normal ${active ? "text-paper/70" : "text-ink/70"}`}>({n.toLocaleString("en-US")})</span>;
+}
+
 /** A styled native select: keeps mobile wheel pickers and browser accessibility with ink-and-paper chrome. */
 export function Select({
   className = "",

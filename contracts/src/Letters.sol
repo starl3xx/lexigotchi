@@ -56,9 +56,17 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         bool revealed;
     }
 
-    // Letter economy (set at deploy from the canonical dictionary; tunable by the multisig).
+    // Letter economy (set at deploy from the canonical dictionary; immutable once deployed).
     uint32[26] public cap; // per-letter supply cap = floor(slots × demandMultiple)
-    uint32[26] public mintedEver; // cumulative primary lowercase mints (rolls don't change this)
+    uint32[26] public mintedEver; // cumulative primary lowercase mints (rolls and forges don't change this)
+    /// @notice Separate per-letter supply cap for the post-launch rare-letter Forge (immutable once
+    ///         deployed). Non-zero only for the Forge pool letters (e.g. the 5 Grails); never
+    ///         overlaps primary `cap`, `mintedEver`, or `unreservedSupply`.
+    uint32[26] public forgeCap;
+    /// @notice Cumulative lowercase letters minted through `forge` (bounded by `forgeCap`).
+    uint32[26] public forgeMinted;
+    /// @notice Authorized Forge contract (starts address(0) = Forge disabled at launch).
+    address public forger;
     /// @notice Lowercase letters that can still be sold: Σ(cap − mintedEver) minus the letters already
     ///         promised to unrevealed commits. Every commit path reserves its count here, so a fee is
     ///         never taken for a commit that could not be revealed (a sell-out with commits pending
@@ -92,6 +100,8 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     event SignerSet(address signer);
     event SwapRouterSet(address swapRouter);
     event UpgraderSet(address upgrader, bool allowed);
+    event ForgerSet(address indexed forger);
+    event Forged(address indexed holder, uint8[5] burned, uint8 minted);
     event FreeDailyMinted(uint256 indexed fid, address indexed buyer, uint256 indexed commitId, uint32 day);
     event FreePackMinted(uint256 indexed fid, address indexed buyer, uint256 indexed commitId, uint256 nonce);
     event FreePackOpenSet(bool open);
@@ -100,6 +110,9 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     event ContractURIUpdated();
 
     error NotUpgrader();
+    error NotForger();
+    error BadForge();
+    error ForgeCapExceeded();
     error BadCommit();
     error BadReveal();
     error AlreadyRevealed();
@@ -117,6 +130,7 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         IERC20 _word,
         IFeeRouter _feeRouter,
         uint32[26] memory _cap,
+        uint32[26] memory _forgeCap,
         uint256 _packPrice,
         uint256 _dailyPrice,
         address _signer,
@@ -124,6 +138,7 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         address initialOwner
     ) ERC1155(_uri) Ownable(initialOwner) FeeCollector(_word, _feeRouter) {
         cap = _cap;
+        forgeCap = _forgeCap;
         for (uint256 i = 0; i < 26; i++) {
             unreservedSupply += _cap[i];
         }
@@ -297,6 +312,26 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         _mint(holder, uint256(letterIndex) + 26, 1, ""); // mint the uppercase counterpart
     }
 
+    // --- forge (post-launch rare-letter forge) ----------------------------------------------------
+
+    /// @inheritdoc ILetters
+    /// @dev Burns five lowercase letters (0..25) from `holder` and mints one lowercase letter from
+    ///      the separate `forgeCap` pool. Looping `_burn` handles duplicate inputs (e.g. five E's)
+    ///      cleanly. Never touches `cap`, `mintedEver`, or `unreservedSupply`.
+    function forge(address holder, uint8[5] calldata burnIndexes, uint8 mintIndex) external nonReentrant {
+        if (msg.sender != forger) revert NotForger();
+        if (holder == address(0) || mintIndex > 25) revert BadForge();
+        if (forgeMinted[mintIndex] >= forgeCap[mintIndex]) revert ForgeCapExceeded();
+        for (uint256 k = 0; k < 5; k++) {
+            uint8 idx = burnIndexes[k];
+            if (idx > 25) revert BadForge();
+            _burn(holder, idx, 1);
+        }
+        forgeMinted[mintIndex] += 1;
+        _mint(holder, mintIndex, 1, "");
+        emit Forged(holder, burnIndexes, mintIndex);
+    }
+
     // --- views / admin ----------------------------------------------------------------------------
 
     function commitCount() external view returns (uint256) {
@@ -305,6 +340,10 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
 
     function caps() external view returns (uint32[26] memory) {
         return cap;
+    }
+
+    function forgeCaps() external view returns (uint32[26] memory) {
+        return forgeCap;
     }
 
     function _newCommit(address buyer, uint8 count) internal returns (uint256 commitId) {
@@ -342,6 +381,12 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         if (upgrader == address(0)) revert ZeroAddress();
         isUpgrader[upgrader] = allowed;
         emit UpgraderSet(upgrader, allowed);
+    }
+
+    /// @notice Wire the post-launch Forge contract, or set to address(0) to disable forging.
+    function setForger(address _forger) external onlyOwner {
+        forger = _forger;
+        emit ForgerSet(_forger);
     }
 
     /// @notice Set the letters' metadata URI (one template for every id; a client puts the id, as

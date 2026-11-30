@@ -19,7 +19,7 @@ import { cardNumber } from "@/lib/cardFacts";
 import { costToMake, type CostPrices } from "@/lib/wordCost";
 import { filterWords, sortWords, type CaseFilter, type WordSort } from "@/lib/market/deals";
 import { Button, Pill, TierBadge } from "../primitives";
-import { FilterChip, INPUT_CLS, Select } from "../controls";
+import { ChipCount, FilterChip, INPUT_CLS, Select } from "../controls";
 import { PrestigeStars, WordTiles } from "../LetterTile";
 import { PlayerChip } from "../PlayerChip";
 import { TierMark } from "../TierMark";
@@ -41,9 +41,6 @@ const SORT_LABEL: Record<WordSort, string> = {
   rare: "Rarest first",
 };
 const PAGE = 20;
-
-/** A chip's count, stepped back from its name (as the Dictionary's and Spell's are). */
-const count = (on: boolean) => (on ? "text-paper/70" : "text-ink/70");
 
 export function useCostPrices(): CostPrices {
   const g = useGame();
@@ -128,12 +125,13 @@ export function WordsBoard() {
           plain row that clips nothing. */}
       <div className="-mx-1 mt-1 flex gap-1.5 overflow-x-auto overflow-y-hidden px-1 pb-2 pt-1 md:flex-wrap md:overflow-visible" role="group" aria-label="Show">
         <FilterChip active={tier === "all"} onClick={() => setTier("all")}>
-          All <span className={count(tier === "all")}>·{listings.length}</span>
+          All <ChipCount n={listings.length} active={tier === "all"} />
         </FilterChip>
         {TIERS.toReversed().filter((t) => tierCounts.has(t.name)).map((t) => (
           <FilterChip key={t.name} active={tier === t.name} onClick={() => { setTier(tier === t.name ? "all" : t.name); setLimit(PAGE); }}>
             <TierMark tier={t.name} size={12} />
-            {t.name} <span className={count(tier === t.name)}>·{tierCounts.get(t.name)}</span>
+            {t.name}
+            <ChipCount n={tierCounts.get(t.name) ?? 0} active={tier === t.name} />
           </FilterChip>
         ))}
         <span aria-hidden className="mx-0.5 w-px shrink-0 self-stretch bg-ink/20" />

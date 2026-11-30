@@ -214,7 +214,8 @@ export type View =
  * The Market and the Dictionary link into each other (decisions.md #32): on the Market, "words" and
  * "letters" open that part, and `letter:q` opens the Letters shelf with q's sellers showing (the
  * word view's "Find a q in the Market"); on the Dictionary, `needs:q` shows the words one more q
- * finishes (the Market's "and 45 more words"). Read the letter with `sectionLetter`. A link is
+ * finishes (the Market's "and 45 more words"). Read the letter with `sectionLetter`. "bounty" on
+ * Spell or the Dictionary turns on its bounty chip (the Jackpot page's bounty half). A link is
  * state, not a value handed over once, so it also works when the screen is already showing: a
  * screen keys its effect on `navSeq` as well as the section, so the same link lands twice.
  *

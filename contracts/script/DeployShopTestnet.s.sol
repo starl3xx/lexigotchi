@@ -79,8 +79,8 @@ contract DeployShopTestnet is Script {
         public
         returns (Shop shop, Cosmetics cosmetics, MockUSDC usdc, MockUsdcWordAdapter adapter)
     {
-        (, uint16 toJackpot,,) = c.feeRouter.splits(FeeSource.ROYALTY);
-        require(toJackpot == 0, "the ROYALTY split gives the jackpot a share: no shop money goes there");
+        (, uint16 toJackpot,,) = c.feeRouter.splits(FeeSource.SHOP);
+        require(toJackpot == 0, "the SHOP split gives the jackpot a share: no shop money goes there");
         usdc = new MockUSDC(c.faucetSigner, c.owner);
         {
             uint256 rate = c.wordPerUsdc != 0 ? c.wordPerUsdc : (c.letters.packPrice() * 1e6) / c.pegPackUsdc;
@@ -88,7 +88,7 @@ contract DeployShopTestnet is Script {
         }
         cosmetics = new Cosmetics(c.cosmeticsUri, c.cosmeticsContractUri, c.royaltyReceiver, c.royaltyBps, c.owner);
         shop = _deployShop(c, cosmetics, usdc, adapter);
-        cosmetics.setMinter(address(shop));
+        cosmetics.setMinter(address(shop), true);
         require(shop.itemCount() == 0, "the Shop deploys with no items");
     }
 
