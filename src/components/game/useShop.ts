@@ -21,7 +21,7 @@ import { buyOffer, type BuyOffer } from "@/lib/shop/offer";
 import { availability, edition, shopCards, type Availability, type ItemMeta, type RegistryItem, type ShopCard } from "@/lib/shop/rules";
 import { boughtScenes, sceneOfItem, sceneSale, scenesOnSale } from "@/lib/shop/scenes";
 import { SCENE_IDS, type SceneId } from "@/lib/scenes";
-import { useGame } from "./state";
+import { useGame, type ShopBuyRequest } from "./state";
 import { usePlayerWallets } from "./usePlayerWallets";
 
 interface ShopJson {
@@ -276,12 +276,12 @@ const BUY_KEY = ["shop", "buy"] as const;
  * live again then. Counting the pending promise by itself left every Buy disabled until a reload.
  * The promise only says WHICH item (the newest one started).
  */
-export function useShopBuy(): { buyingId: number | null; buy: (item: { id: number; priceUsdc: bigint }) => Promise<boolean> } {
+export function useShopBuy(): { buyingId: number | null; buy: (item: ShopBuyRequest) => Promise<boolean> } {
   const g = useGame();
   const qc = useQueryClient();
   const inFlight = useMutationState({
     filters: { mutationKey: BUY_KEY, status: "pending" },
-    select: (m) => (m.state.variables as { id: number } | undefined)?.id ?? null,
+    select: (m) => (m.state.variables as ShopBuyRequest | undefined)?.id ?? null,
   });
   const { mutateAsync } = useMutation({
     mutationKey: BUY_KEY,
@@ -291,7 +291,7 @@ export function useShopBuy(): { buyingId: number | null; buy: (item: { id: numbe
     // "always" runs it at once, as the direct call did: offline, its first read fails and says so.
     networkMode: "always",
     retry: false,
-    mutationFn: (item: { id: number; priceUsdc: bigint }) => g.buyShopItem(item),
+    mutationFn: (item: ShopBuyRequest) => g.buyShopItem(item),
     onSettled: (ok) => {
       if (ok) {
         void qc.invalidateQueries({ queryKey: ["shop", "wardrobe"] });
@@ -305,7 +305,7 @@ export function useShopBuy(): { buyingId: number | null; buy: (item: { id: numbe
   // say is that it never got going: its first read threw (offline, or the RPC didn't answer).
   // That used to be silent: a tap on Buy with nothing after it.
   const buy = useCallback(
-    (item: { id: number; priceUsdc: bigint }) =>
+    (item: ShopBuyRequest) =>
       mutateAsync(item).catch(() => {
         toast("Couldn’t reach the Shop. Check your connection and try again.", "bad");
         return false;

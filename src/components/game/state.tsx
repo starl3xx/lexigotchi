@@ -22,6 +22,7 @@ import {
 } from "react";
 import { ALPHABET, LETTER_ODDS, wordTier, type Tier } from "@/lib/economy";
 import { WORDS } from "@/lib/dictionary";
+import type { SceneId } from "@/lib/scenes";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { PRACTICE_TIER_BPS, claimFeeWord } from "@/lib/claimFee";
 import {
@@ -266,7 +267,19 @@ export type Sheet =
    *  is and its Buy. `id` is the registry's; the sheet reads the item live. `word`: the player's
    *  word to show a card face on first (the face picker names the word being dressed). */
   | { kind: "shopItem"; id: number; word?: string }
+  /** A Shop purchase just landed (sheets/ShopBoughtSheet): celebrates the new item and lets the
+   *  player put a new card face on one of their words right away. */
+  | { kind: "shopBought"; id: number; name: string; scene: SceneId | null; isCase: boolean; word?: string }
   | null;
+
+export interface ShopBuyRequest {
+  id: number;
+  priceUsdc: bigint;
+  name?: string;
+  scene?: SceneId | null;
+  isCase?: boolean;
+  word?: string;
+}
 
 export interface Toast {
   id: number;
@@ -546,10 +559,11 @@ type Action =
   /**
    * Something the player bought has arrived: celebrate it with `sheet`, unless another sheet is open
    * (the chain can take 20 s to show a purchase, and the player may have opened something since),
-   * in which case say it with a toast and leave what they're doing alone. Decided here, in the
-   * reducer, because a store's own copy of `state.sheet` is as old as the tap.
+   * in which case say it with a toast and leave what they're doing alone. When `replaceShopItem`
+   * matches an open `shopItem` sheet for that same item, the celebration takes its place. Decided
+   * here, in the reducer, because a store's own copy of `state.sheet` is as old as the tap.
    */
-  | { t: "arrive"; sheet: NonNullable<Sheet>; text: string }
+  | { t: "arrive"; sheet: NonNullable<Sheet>; text: string; replaceShopItem?: number }
   | { t: "toast"; text: string; tone: Toast["tone"]; ms?: number }
   | { t: "untoast"; id: number }
   | { t: "dailyMint"; idx: number }
@@ -578,7 +592,9 @@ export function reducer(s: GameState, a: Action): GameState {
     case "sheet":
       return { ...s, sheet: a.sheet };
     case "arrive":
-      if (!s.sheet) return { ...s, sheet: a.sheet };
+      if (!s.sheet || (a.replaceShopItem !== undefined && s.sheet.kind === "shopItem" && s.sheet.id === a.replaceShopItem)) {
+        return { ...s, sheet: a.sheet };
+      }
       return { ...s, toasts: [...s.toasts, { id: s.nextToastId, text: a.text, tone: "good" }], nextToastId: s.nextToastId + 1 };
     case "toast":
       return {
@@ -1004,7 +1020,7 @@ export interface GameApi {
    * connected wallet in USDC. Batched approve + buy where the wallet can, else a USDC permit, else
    * approve then buy. Resolves true once the purchase landed.
    */
-  buyShopItem: (item: { id: number; priceUsdc: bigint }) => Promise<boolean>;
+  buyShopItem: (item: ShopBuyRequest) => Promise<boolean>;
   /** Test USDC (Base Sepolia only): 25 a profile a day from MockUSDC's faucet. Resolves true on arrival. */
   getTestUsdc: () => Promise<boolean>;
   // selectors
