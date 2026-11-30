@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CollabPage } from "@/components/landing/CollabPage";
-import { PITCH_SLUGS, pitchOf } from "@/components/landing/collabPitches";
+import { pitchOf } from "@/components/landing/collabPitches";
+import { loadPitchAvailability } from "@/lib/admin/dictionaryPlanServer";
 import { SITE_CARD_IMAGE } from "@/lib/site";
 
 /**
@@ -12,12 +13,11 @@ import { SITE_CARD_IMAGE } from "@/lib/site";
  * own) never name the company, and it gives no canonical address (the address names it).
  *
  * Only the entries of components/landing/collabPitches are pages: any other address is not found.
+ * Dynamic so live founding-slot counts and sponsor-reserved words come straight from Postgres
+ * (`app_values`) on every request without ever committing reserved words or partner deals into
+ * this public repo.
  */
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return PITCH_SLUGS.map((partner) => ({ partner }));
-}
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Collab sets on Lexigotchi",
@@ -34,5 +34,6 @@ export const metadata: Metadata = {
 export default async function CollabPitch({ params }: { params: Promise<{ partner: string }> }) {
   const pitch = pitchOf((await params).partner);
   if (!pitch) notFound();
-  return <CollabPage pitch={pitch} />;
+  const availability = await loadPitchAvailability();
+  return <CollabPage pitch={pitch} availability={availability} />;
 }
