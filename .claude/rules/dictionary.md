@@ -116,5 +116,5 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `pickDeals`, and `listDictionary` (the `wished` filter, and "Closest first" within words as
   close) take the set. The heart is on the word view's title (`aria-pressed`, ink, not on the
   player's own words); the Wishlist chip shows once the list has a word; `DictionaryEntry` takes
-  `wished` as a prop (it calls no hook). The alerts are the next part (`lib/notify/deals.ts` is
-  still unwished).
+  `wished` as a prop (it calls no hook). The alerts (kind `wish`, on by default) are
+  `lib/notify/wishes.ts`: see `notify.md`.

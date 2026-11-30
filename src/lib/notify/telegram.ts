@@ -85,6 +85,7 @@ export const TELEGRAM_EMOJI: Record<ReminderKind, string> = {
   bounty: "🎯",
   payday: "💰",
   deal: "🛒",
+  wish: "💛",
   sets: "📚",
 };
 

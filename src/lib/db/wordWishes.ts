@@ -55,3 +55,13 @@ export async function setWish(profile: string, word: string, on: boolean): Promi
     return "ok";
   });
 }
+
+/**
+ * Every wish, for the keeper's wishlist alert (lib/notify/wishes): each row's key (a profile, or a
+ * wallet's own key from before it joined one: the caller maps it to its account) and its word,
+ * newest first.
+ * Server-side only, never served. Throws on a database error.
+ */
+export async function allWishRows(): Promise<{ profile: string; word: string }[]> {
+  return getDb().select({ profile: wordWishes.profile, word: wordWishes.word }).from(wordWishes).orderBy(desc(wordWishes.createdAt));
+}
