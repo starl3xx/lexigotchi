@@ -133,6 +133,7 @@ describe("the look number", () => {
     // 24: a collab word's stock card has a pinstriped wall, and a collab card's ink is its set's first color (decisions.md #87; tests/collab-stock.test.ts, tests/collab-look.test.ts)
     // 25: vaudeville 3-finger gloves, cupped diagonal holding-hands clasp, and curved-ground link alignment (tests/tile-character.test.tsx)
     // 26: Collector's Tabletop Pure Engraved Cross-Twill (#14212b / #eae0c7) behind share cards, videos & banners
-    expect(CARD_LOOK).toBe(26);
+    // 27: Ground-aware card border/shadow (#3d5669 + #091016 on dark, #1b1714 on light) and exact unclipped outer box (cardW + 2*bw, concentric radius)
+    expect(CARD_LOOK).toBe(27);
   });
 });

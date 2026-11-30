@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { GROUND_INK, GROUNDS, rgbOf, videoGroundDoc } from "@/lib/cardArt/videoGround";
+import { EDGES } from "@/components/cards/loop/loopRenderer";
 import { LINK_PICTURE, NAVY_TABLE, TABLE, TABLE_LIGHT, tableArt, tableDoc } from "@/lib/cardArt/table";
 import { PAPER } from "@/lib/cardArt/paper";
 import { LOOP_CAMERA, restingCardWidth } from "@/components/cards/loop/camera";
@@ -89,7 +90,15 @@ describe("the video drawn on it", () => {
 
   it("is always made: a background that doesn't load leaves its flat colour", () => {
     expect(maker).toMatch(/async function loadGround[\s\S]*?catch \(err\) \{\s*if \(err instanceof LoopCancelled\) throw err;\s*return null;/);
-    expect(maker).toContain("ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground] }");
+    expect(maker).toContain("ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground], edge: EDGES[ground] }");
+  });
+
+  it("matches the card's outline edge to the ground (#1b1714 on light, #3d5669 on dark)", () => {
+    expect(renderer).toContain("uniform vec3 uEdge;");
+    expect(renderer).toContain("col = mix(col, uEdge, smoothstep(-0.014, -0.006, sd));");
+    expect(renderer).toContain("uEdge: { value: ground?.edge ?? EDGES.light }");
+    expect(EDGES.light.map((v) => Math.round(v * 255))).toEqual([27, 23, 20]);
+    expect(EDGES.dark.map((v) => Math.round(v * 255))).toEqual([61, 86, 105]);
   });
 });
 
