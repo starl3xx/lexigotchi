@@ -1532,6 +1532,11 @@ dialog.inbox-popover:popover-open {
 /* a card that opens its word: the whole card, under the flip button */
 .sc-open { position: absolute; inset: 0; z-index: 5; border-radius: var(--card-r); cursor: pointer; }
 .sc-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
+/* a face-up card on the Jackpot page that opens its word: the button is AROUND the card, so the
+   winner's letters still get the pointer to watch (screens/JackpotScreen, FaceUp). Like the Bag's
+   card it answers with the pointer and the focus ring alone: a still card doesn't lift. */
+.card-open { border-radius: var(--card-r); cursor: pointer; }
+.card-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
 .sc-flip svg { width: 58%; height: 58%; }
 .sc-flip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #1b1714; }
 .sc-flip:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
