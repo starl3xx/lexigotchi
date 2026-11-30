@@ -346,6 +346,33 @@ function topModalDialog(): HTMLDialogElement | null {
   return modalDialogStack[modalDialogStack.length - 1] ?? null;
 }
 
+/**
+ * Open a modal `<dialog>` with the focus on the dialog ITSELF, never on its first button.
+ *
+ * `showModal()` alone focuses the first thing inside that takes focus: a sheet's X, the intro's
+ * Skip. A tap on a phone's WebKit (Safari, and the Farcaster and Base apps on an iPhone) gives the
+ * button tapped no focus, so the browser counts that move as a keyboard's, and the X opened
+ * wearing the red keyboard ring (starl3xx, 2026-11-30: "the X in the top right corner has a red
+ * circle outline"). Chromium hid it only because a mouse click had focused the opener first.
+ *
+ * `autofocus` on the dialog is the standard's way to say "focus me"; an engine from before that
+ * rule focuses the first button anyway, so the focus is moved after. The dialog takes focus by
+ * `tabIndex={-1}` and draws no ring (globals.css: a dialog is not a control). A keyboard's Tab
+ * still reaches the X, ring and all, and closing still returns the focus to the opener: the
+ * dialog notes the opener before any of this. jsdom has no `showModal`: there the attribute
+ * stands in.
+ */
+export function showModalDialog(el: HTMLDialogElement) {
+  if (el.hasAttribute("open")) return;
+  el.setAttribute("autofocus", "");
+  if (typeof el.showModal !== "function") {
+    el.setAttribute("open", "");
+    return;
+  }
+  el.showModal();
+  if (document.activeElement !== el) el.focus({ preventScroll: true });
+}
+
 /** True while the sheet host plays a closed sheet's exit (GameApp's SheetHost). */
 export const SheetClosing = createContext(false);
 /** How long SheetHost keeps a closed sheet mounted for its exit (globals.css, .sheet-dialog). */
@@ -388,10 +415,7 @@ export function Sheet({
     if (!el) return;
     if (el.getAttribute("closedby") !== "any") el.setAttribute("closedby", "any");
     if (open) {
-      if (!el.hasAttribute("open")) {
-        if (typeof el.showModal === "function") el.showModal();
-        else el.setAttribute("open", "");
-      }
+      showModalDialog(el);
       pushModalDialog(el);
     } else if (el.hasAttribute("open")) {
       popModalDialog(el);
@@ -444,6 +468,8 @@ export function Sheet({
     // SheetHost keeps it mounted for SHEET_EXIT_MS with data-closing for exit.
     <dialog
       ref={dialogRef}
+      // It takes the first focus itself (showModalDialog), so the X never opens with a ring.
+      tabIndex={-1}
       aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : "Dialog"}
       data-closing={closing ? "" : undefined}
