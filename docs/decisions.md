@@ -5582,6 +5582,170 @@ setter. All small, riding existing suite patterns.
       The turning card and the back in a video. The band of light in the warm ink (Legendary)
       and the printed spectrum (Mythic). The player docs as Mintlify renders them. A token's
       live card, which always wears Stock (light).
+    - **The checks in the running game, finished (2026-11-29; added after the merge).** The
+      checks that were still running when this was written have finished, all eight of them. The
+      sentences above stay as they were written, and this part says what was in fact seen. The
+      checks ran on the commit before the docs and notes (`78dc5287`), on the practice game with
+      no database, in headless Chromium and WebKit at 390 and 1280 px. The share page, the picker
+      as the practice player has it, the 37 surfaces, the landing page, and the server's pictures
+      were read on a dev server. Today, an opened word, the band of light, the cost, the face
+      changes, the picker with every face, and the video were read on a production build
+      (`next start`) of that commit with ONE line changed and never committed: it gave the
+      practice player every face. **In what was looked at, nothing that this build changed looks
+      wrong.** What was listed above as not written up, in that order, and then what is still not
+      checked:
+      - **Today and an opened word in the practice game, on each of the seven**, in both engines
+        at 390 and 1280 px, and on the three dark faces also a word that starts asleep: 28 page
+        loads with no page or console error, and the same facts from the page as on the share
+        page (the window's clip, the dark class, the shadow lines, the shoes, the stance) in all
+        56 looks. Asleep, the art is at 0.6 on the three dark faces, and each stays a mid grey
+        picture on which the letters' arms, legs, and shoes read. At 390 px the turn button
+        covers, on Bedtime, the right half of the window (the moon still shows left of it) and,
+        on the wire, the top of the right pole; the ribbon covers the front of the Writer's Desk
+        and the foot of Bedtime's quilt, and its flags touch the inner edge of the Zen Garden's
+        two rocks. Nothing that matters is hidden.
+      - **The band of light, held at a phone's size** (Today's card 352 px wide, TEASE, WebKit).
+        The mean change it makes: the Telephone Wire 2.65, the Writer's Desk 2.47, the Gondola
+        2.14, and the Zen Garden 1.25, beside the Stage's 2.74; Synthwave 1.22, Winter Hill 1.04,
+        and Bedtime 1.03, beside Stock (dark)'s 1.57. The same ranking as at 474 px, to the
+        tenth (by the hundredth the two faintest change places: Winter Hill 1.06 and Bedtime
+        1.09 there, 1.04 and 1.03 here). Chromium agrees within 0.1 on eight of the ten faces
+        measured; its Stock (dark) and Synthwave rows had something else moving, and are not
+        used. On a card that size the band is leaning light lines that can be found on the
+        Writer's Desk's wall and the wire's sky, and barely on Bedtime and Winter Hill. Never a
+        glare, on any.
+      - **The cost, measured side by side.** Today at 1280 by 900 at twice the pixels, TEASE
+        (Common, awake) on stage, motion on, a fresh browser a run, only that browser's own four
+        processes counted, and the face proved from the art on the card before a run counts. The
+        Mac was busy with other sessions' work all through: its idle share went from 70% to none
+        inside a minute, again and again. Runs made one after another could not be compared: a
+        browser that is starved draws fewer frames and READS LOWER (Stock (light) alone in WebKit
+        at rest read 4.9, 6.7, 7.0, and 7.6 at different moments). 31 such runs were made, and
+        none is used. So each face was measured AT THE SAME TIME as Stock (light): two browsers of
+        one engine side by side, one on the face and one on Stock (light). Whatever the machine
+        does in the window, it does to both. The control is Stock (light) against Stock (light):
+        what two equal cards differ by. "Clearly more" is higher in every pair AND a median
+        difference larger than the control's largest. 59 pairs were made and 58 kept (another
+        session's WebKit appeared in one pair's window). In the 48 main pairs the browser that
+        started first did not alternate within a face (the face's in every Winter Hill pair,
+        Stock (light)'s in every Bedtime and Telephone Wire pair). The verdict does not rest on
+        the order: the extra shows both ways round, and two equal cards differ by about 1 point
+        at most whichever starts first. The numbers are percent of ONE core: the medians of the
+        face and of the Stock (light) card beside it, then each pair's own difference (the face
+        minus the Stock (light) card beside it) in the order measured.
+
+        WebKit, three of the seven:
+
+        | | at rest, 20 s: face / Stock beside | differences | pointer moving, 10 s: face / Stock beside | differences |
+        |---|---|---|---|---|
+        | Stock (light) against Stock (light), the control | 5.1 / 5.2 | +0.3, -2.4, -0.1 | 35.6 / 33.3 | -0.9, +2.3, -0.2 |
+        | Bedtime | 5.7 / 5.0 | -3.0, +2.1, +0.4, +0.9 | 35.7 / 34.4 | +1.3, +0.6, +0.7 |
+        | Winter Hill | 4.6 / 5.0 | +1.1, -0.7, -2.3 | 34.4 / 33.6 | +0.8, -2.2, +0.6 |
+        | Telephone Wire | 4.7 / 5.5 | -0.8, 0.0, -1.6 | 35.7 / 34.5 | +0.7, +1.3, +0.6 |
+
+        **In WebKit (the engine of every iPhone browser and mini-app host) no face measured costs
+        clearly more than Stock (light), at rest or with the pointer moving.** Every difference
+        is inside what two equal Stock (light) cards differ by (2.4 at rest, 2.3 moving).
+
+        Chromium, the same three. It is Playwright's headless shell, which draws in software: its
+        level says little about a real Chrome, and only its differences between faces mean
+        something.
+
+        | | at rest, 20 s: face / Stock beside | differences | pointer moving, 10 s: face / Stock beside | differences |
+        |---|---|---|---|---|
+        | Stock (light) against Stock (light), the control | 26.6 / 27.0 | -0.4, 0.0, -0.8 | 65.7 / 65.6 | +0.7, +0.1, +1.2 |
+        | Bedtime | 27.3 / 26.6 | +0.6, -0.1, +0.7 | 66.7 / 66.2 | +0.3, +0.5, +0.5 |
+        | Winter Hill | 29.8 / 27.0 | **+3.7, +2.1, +2.8** | 69.5 / 66.7 | **+2.8, +2.8, +2.3** |
+        | Telephone Wire | 29.0 / 24.2 | **+4.8, +3.6, +3.1** | 74.2 / 70.4 | **+3.8, +3.5, +3.8** |
+
+        **There Winter Hill and the Telephone Wire cost clearly more than Stock (light): about 3
+        to 4 points of one core, at rest and with the pointer moving alike. Bedtime, the heaviest
+        drawing of the seven, does not.** What the two have and Bedtime has not is a CURVED
+        ground, on which each letter is turned. So three more faces were measured beside Stock
+        (light) in that Chromium, at rest only:
+
+        | | face / Stock beside | differences |
+        |---|---|---|
+        | The Stage (ships; flat) | 30.5 / 30.5 | 0.0, +0.1, 0.0 |
+        | Spring (ships since #392; a crest: Winter Hill's own hill) | 31.2 / 28.7 | **+4.0, +5.4, +2.5** |
+        | Zen Garden (new; a hollow) | 29.6 / 25.1 | **+4.5, +6.1, +4.3** |
+
+        **So the extra is the cost of a curved ground in that engine (letters that stand turned),
+        not of any drawing, and Spring, which ships, has it as much as the new curved faces.** A
+        flat face costs the same as Stock (light) however large its drawing (the Stage, Bedtime).
+        Over every curved pair the extra is 2.1 to 6.1 points; the medians are Winter Hill 2.8,
+        the wire 3.6 and 3.8, the Zen Garden 4.5, and Spring 4.0. Spring was measured on this
+        build, not on main: that main's Spring costs the same rests on the build's test that a
+        letter's markup on every face but the wire is byte for byte what it was, and on Spring's
+        own drawing and ground being untouched. Why a turned letter costs more there was not
+        found out. A guess, not tested: a letter's moving layers are drawn again each frame, and
+        a turned one is dearer to draw in software.
+      - **The time a face takes to first appear.** In the game, from the navigation's start to
+        the moment Today's card has the face's picture in the page, the median of 3 loads with a
+        fresh browser each, on Stock (light) and three of the seven: Stock (light) 265 ms in
+        WebKit and 229 ms in Chromium; Bedtime 274 and 223; Winter Hill 303 and 227; the
+        Telephone Wire 280 and 222. **No face appears clearly later than Stock (light).** In
+        WebKit Winter Hill's median is 38 ms after Stock (light)'s, which is inside Winter Hill's
+        own three runs' spread (273 to 332 ms), and in Chromium the three faces' medians are 2 to
+        7 ms BEFORE Stock (light)'s. The part that differs by face is decoding a face's own
+        picture and drawing it once at Today's size (948 by 533 px) in a cold blank page, the
+        median of 5 fresh pages, on all seven: 11 to 26 ms in WebKit and 8 to 35 ms in Chromium,
+        Bedtime the slowest in both, beside Stock (light)'s 15 and 10 ms and the Stage's 32 and
+        22 ms.
+      - **Face changes, held, on the production build**, in both engines, the card 522 px wide
+        in the picker. Shadow lines a letter, before, held from 0 to 520 ms, and after the change
+        ended: Stock (light) to the Zen Garden 7, 7, 7; the Zen Garden to the wire 7, 0, 0; the
+        wire to Stock (light) 0, 0, 7; Winter Hill to the wire 4, 0, 0. A new face comes in
+        clipped to the window: in the four strips of the card's paper border, at all six held
+        times of all four changes, WebKit differs from "before" in no pixel, and Chromium's worst
+        pixel is 3 of 255. Nothing jumps when a change ends (the 520 ms frame against the card
+        after the timer), but for the one thing the rule asks for. In WebKit no pixel differs on
+        Stock (light) to the Zen Garden and on the Zen Garden to the wire; Winter Hill to the wire
+        differs in one letter's eyes (a blink); and on the wire to Stock (light) 0.53% of pixels
+        differ, the five shadows and nothing else: the whole shadow comes at once when the change
+        ends. In Chromium 0.03% to 0.06% of pixels differ on the three changes that end on a face
+        with no new shadow (those three pictures were not opened), and 0.61% on the wire to Stock
+        (light).
+      - **The picker with all eighteen tiles** (the uncommitted line), in both engines at 390 and
+        1280 px: eighteen tiles in the order asked, none locked, no notice line, and no name cut
+        (the longest, "Telephone Wire", is 83 px in a tile 125 px wide on a computer). Two columns
+        on a phone and four on a computer. Done is in view and is what a tap at its middle
+        reaches, at the sheet's top and with the last tile (Holidays 2026) scrolled into view, and
+        that tile ends above Done. Every new face is recognisable at its thumbnail's size.
+      - **A real share video, made with the game's own button** ("Make a video of the card") in
+        headless Chromium, on TWO of the seven: the Telephone Wire and the Zen Garden, the word
+        TEASE. Each was made in 6.7 s: H.264, 1280 by 720, 30 frames a second, 180 frames, 6 s,
+        about 3 MB (3,006,912 and 2,988,702 bytes). The preview does not loop, and "Save video" is
+        offered. The pictures the page asked for carry the look's number, 23. The wire's video,
+        by one frame every 0.2 s: the front to 2.0 s, the turn at 2.2 s, the back to 5.0 s
+        (Common's plate, with "One of one" and the rack), the front again from 5.4 s, and the
+        lockup in the corner of every frame. So the turning card and the back in a video, listed
+        above under "Not seen by anyone", were seen in that one video. On the wire, in every
+        frame looked at, the five letters stand on the cable, lean in as the game's card does,
+        hold hands, blink, and have NO shadow: under and beside the shoes there is only sky. On
+        the Zen Garden the letters stand on the bridge's boards and lean in, and the shadow is on
+        the boards under the shoes. Looked at: 30 whole frames and 21 crops of the wire's 80 or
+        so front-facing frames, not all 180. Both videos lie on the light table (the default).
+      - **The two things it found, as they stand now.** (1) The landing page's hero on a phone,
+        which was not this build's, was fixed the same day (#412). (2) The picker's stretched
+        tile shows on a computer too: with 4 words spelled it is the Writer's Desk, beside
+        Bedtime at 390 px and beside Bedtime, Spring, and Winter Hill at 1280 px, in both engines.
+        The cause is older than this build (a row's tiles share one height), and the pass did not
+        check which rows mixed an open tile and a locked one on main. Cosmetic, and left as it
+        is. What is said above of the server's picture on a curved ground stands (the outer
+        letters 2 to 6 px of 1200 from where the game has them, every shoe still on its ground):
+        Spring and Outer Space, which ship, measure the same, so it is not new.
+      - **Still not checked.** The Shop screen, by this pass: the practice game has no Shop. (It
+        was looked at after the two listings, outside this pass: all three faces show. A purchase
+        of either new face is still not seen.) A real Chrome with a graphics card: the headless
+        shell's level (27 at rest against WebKit's 5) says its drawing is not a real browser's. A
+        real phone. The cost of the Writer's Desk, Synthwave, the Gondola, and Outer Space in
+        either engine; of the Zen Garden, Spring, and the Stage in WebKit, or with the pointer
+        moving; and of Spring on main. The time to first appear on the other four of the seven. A
+        video on the other five faces, a video on the dark table, and every one of a video's 180
+        frames. Both videos' logs list three requests that were aborted as the game opened,
+        before the video was asked for (`/play`, `/api/oracle/word`, `/api/dictionary/sets`): what
+        aborted them was not found out, and the videos were made all the same.
 
     **Part 2, the same day: big buys.** The same route and the same settings card: a post when one
     transaction buys at least `bigBuyUsd` of $WORD (the ETH it paid, at Chainlink's ETH/USD now;
