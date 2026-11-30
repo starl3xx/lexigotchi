@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { Button, EmptyState, SectionTitle, Segmented } from "../primitives";
-import { FilterChip, Select } from "../controls";
+import { ChipCount, FilterChip, Select } from "../controls";
 import { LetterTile } from "../LetterTile";
 import { BagWordCard } from "../../cards/BagWordCard";
 import { feedAllLabel, wordsToFeed } from "../feedAll";
@@ -170,7 +170,8 @@ export function BagScreen() {
                 <div className="-my-1 -ml-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto overflow-y-hidden px-1 py-2" role="group" aria-label="Show">
                   {WORD_FILTERS.filter((f) => f === "all" || counts[f] > 0).map((f) => (
                     <FilterChip key={f} active={filter === f} onClick={() => setWordFilter(f)}>
-                      {WORD_FILTER_LABEL[f]} {f === "all" ? state.words.length : counts[f]}
+                      {WORD_FILTER_LABEL[f]}
+                      <ChipCount n={f === "all" ? state.words.length : counts[f]} active={filter === f} />
                     </FilterChip>
                   ))}
                 </div>

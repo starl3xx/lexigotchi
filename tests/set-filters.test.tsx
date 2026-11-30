@@ -143,13 +143,29 @@ describe("the chip row", () => {
     const { rerender } = render(<SetChips sets={[GARDEN, ROCKS]} counts={new Map([[3, 2], [4, 0]])} chosen={null} onChoose={(id) => chose.push(id)} />);
     const chip = (name: RegExp) => within(screen.getByRole("group", { name: "Sets" })).getByRole("button", { name });
     expect((chip(/Rocks/) as HTMLButtonElement).disabled).toBe(true);
-    expect(chip(/Garden Party/).textContent).toContain("·2");
+    expect(chip(/Garden Party/).textContent).toContain("(2)");
     fireEvent.click(chip(/Garden Party/));
     rerender(<SetChips sets={[GARDEN, ROCKS]} counts={new Map([[3, 0], [4, 0]])} chosen={3} onChoose={(id) => chose.push(id)} />);
     expect(chip(/Garden Party/).getAttribute("aria-pressed")).toBe("true");
     expect((chip(/Garden Party/) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(chip(/Garden Party/));
     expect(chose).toEqual([3, null]);
+  });
+  it("a collab set's chip carries its logo first, as supplied; a set with no stamp carries none", () => {
+    const stamp = "/api/sets/5/stamp?v=1";
+    const COLLAB: ShownSet = { ...GARDEN, id: 5, name: "Made-up Collab", collab: { partner: "Made-up", url: null, colorA: "#123456", colorB: "#abcdef", stamp } };
+    const NO_STAMP: ShownSet = { ...GARDEN, id: 6, name: "No Stamp", collab: { partner: "Made-up", url: null, colorA: "#123456", colorB: "#abcdef", stamp: null } };
+    render(<SetChips sets={[COLLAB, NO_STAMP, ROCKS]} counts={new Map([[5, 2], [6, 1], [4, 1]])} chosen={5} onChoose={() => {}} />);
+    const chip = (name: RegExp) => within(screen.getByRole("group", { name: "Sets" })).getByRole("button", { name });
+    const img = chip(/Made-up Collab/).querySelector("img")!;
+    expect(img.getAttribute("src")).toBe(stamp);
+    // on the left, before the name, on the chosen chip as on any other
+    expect(chip(/Made-up Collab/).firstElementChild!.contains(img)).toBe(true);
+    // only ever scaled: no filter, blend, or opacity of its own
+    expect(img.getAttribute("style")).toBeNull();
+    expect(img.className).not.toMatch(/opacity|blend|grayscale|invert|brightness|sepia|saturate|hue/);
+    expect(chip(/No Stamp/).querySelector("img")).toBeNull();
+    expect(chip(/Rocks/).querySelector("img")).toBeNull();
   });
 });
 
@@ -194,7 +210,7 @@ describe("Spell", () => {
   it("offers released sets only, each with the words the letters spell in it", () => {
     play(ClaimScreen);
     expect(chips().queryByRole("button", { name: /Kitchen/ })).toBeNull();
-    expect(chips().getByRole("button", { name: /Garden Party/ }).textContent).toContain("·2");
+    expect(chips().getByRole("button", { name: /Garden Party/ }).textContent).toContain("(2)");
     expect((chips().getByRole("button", { name: /Rocks/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -274,7 +290,7 @@ describe("the Dictionary", () => {
 
   it("offers revealed sets too, and a set chip lists its words under the other filters", () => {
     const { container } = play(DictionaryScreen);
-    expect(chips().getByRole("button", { name: /Kitchen/ }).textContent).toContain("·2");
+    expect(chips().getByRole("button", { name: /Kitchen/ }).textContent).toContain("(2)");
     tap(/Garden Party/);
     expect(entries(container).sort()).toEqual(["ABODE", "ACORN", "JAZZY", "QUAKE"]);
     tap(/Kitchen/);

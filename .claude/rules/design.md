@@ -65,7 +65,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   keeping the internal `"bag"` view key. **Tags vs. controls & shadow laws** (Part 6): read-only
   pills/tags (`Pill`, `TierBadge`, `HungerBadge`, landing/collab badges) use Option A (`1.25px`
   tinted hairline border + soft wash); interactive multi-choice chips use `<FilterChip />` /
-  `.ctl-chip` (flat at rest, `-2px` vertical hover lift, muted shadow on active `bg-ink`); form
+  `.ctl-chip` (flat at rest, `-2px` vertical hover lift, muted shadow on active `bg-ink`);
+  **a chip's count is `<ChipCount n active />`** (controls.tsx): in brackets after the name,
+  "Mythic (46)", regular weight against the chip's medium, with a thousands comma (starl3xx,
+  2026-11-30: "parenthetical instead of dot(#)", "a lighter weight"; `tests/chip-counts.test.tsx`); form
   controls (`Tick`, `Radio`, `Switch`, `Segmented`, `Select`, inputs) carry no resting cel shadow;
   solid `bg-ink` never casts a solid `#1b1714` shadow (stateful dark buttons use `.ink-latch`);
   game-verb buttons carry no leading icons (Rule 6A). **Standing all-surfaces rule:** every
