@@ -106,7 +106,9 @@ export const FEE_SOURCES: FeeSourceDef[] = [
   { id: 3, key: "CLAIM", label: "Claim", bps: bpsOf(SPLITS.claim), note: "claim a word" },
   { id: 4, key: "SNACK", label: "Snack", bps: bpsOf(SPLITS.snack), note: "100% burn" },
   { id: 5, key: "PRESTIGE", label: "Prestige", bps: bpsOf(SPLITS.prestige ?? SPLITS.roll), note: "ascension attempt fee" },
-  { id: 6, key: "ROYALTY", label: "Word sale fee", bps: bpsOf(SPLITS.royalty), note: "10% of a word sale (SaleFees) → Rewards Pool (decisions.md #18)" },
+  { id: 6, key: "ROYALTY", label: "Market sale fee", bps: bpsOf(SPLITS.royalty), note: "10% of a word or letter sale (SaleFees) → Rewards Pool by default; tunable independently from Shop" },
+  { id: 7, key: "SHOP", label: "Shop buyback", bps: bpsOf(SPLITS.royalty), note: "20% of USDC Shop sales swapped to $WORD → Rewards Pool (0% jackpot enforced by Shop.sol)" },
+  { id: 8, key: "FORGE", label: "Rare-letter Forge", bps: bpsOf(SPLITS.roll), note: "post-launch Forge fee → standard 75 / 10 / 10 / 5 split" },
 ];
 
 /** The three FeeRouter buckets the operator can seed (jackpot deliberately excluded — see Treasury tab). */
@@ -277,6 +279,7 @@ export const CONTRACTS: ContractDef[] = [
       { name: "word", type: "address", help: "$WORD" },
       { name: "feeRouter", type: "address" },
       { name: "cap", type: "uint32[26]", help: "per-letter caps (from economy.json)" },
+      { name: "forgeCap", type: "uint32[26]", help: "separate rare-letter Forge caps (from economy.json)" },
       { name: "packPrice", type: "uint256", default: WEI.pack },
       { name: "dailyPrice", type: "uint256", default: WEI.daily },
       { name: "signer", type: "address", help: "backend draw signer" },
@@ -327,6 +330,16 @@ export const CONTRACTS: ContractDef[] = [
           { name: "upgrader", type: "address" },
           { name: "allowed", type: "bool", default: "true" },
         ],
+      },
+      {
+        fn: "setForger",
+        signature: "setForger(address)",
+        title: "Set rare-letter forger",
+        desc: "Wire the post-launch Forge contract allowed to burn 5 lowercase letters and mint 1 from forgeCap, or pass 0x0 to disable forging.",
+        kind: "owner",
+        group: "Wiring",
+        danger: true,
+        args: [{ name: "forger", type: "address" }],
       },
       {
         fn: "setURI",
@@ -944,7 +957,7 @@ export const CONTRACTS: ContractDef[] = [
     name: "Shop",
     order: 12,
     purpose:
-      "Cosmetics for USDC at fixed prices (decisions.md #22). Each sale sends revenueBps (80%) to the revenue wallet and swaps the rest to $WORD for the Rewards Pool (ROYALTY), in the same transaction. The registry deploys EMPTY: what an item is (name, kind, art) goes in the shop_items table. Never add an item on mainnet without one. Deploy with DeployShop.s.sol (mainnet, ask the owner) or DeployShopTestnet.s.sol; must be a FeeRouter collector.",
+      "Cosmetics for USDC at fixed prices (decisions.md #22). Each sale sends revenueBps (80%) to the revenue wallet and swaps the rest to $WORD for the Rewards Pool (FeeSource.SHOP, 0% jackpot enforced onchain), in the same transaction. The registry deploys EMPTY: what an item is (name, kind, art) goes in the shop_items table. Never add an item on mainnet without one. Deploy with DeployShop.s.sol (mainnet, ask the owner) or DeployShopTestnet.s.sol; must be a FeeRouter collector.",
     ctor: [
       { name: "word", type: "address" },
       { name: "feeRouter", type: "address" },

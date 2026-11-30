@@ -23,10 +23,13 @@ import { WORDS } from "../src/lib/dictionary";
 import {
   ALPHABET,
   CLAIM_MULTIPLE_BPS,
+  FORGE_MULTIPLE,
+  LETTER_FORGE_CAP,
   LETTER_SLOTS,
   LETTER_SUPPLY_CAP,
   TIER_INDEX,
   TIERS,
+  TOTAL_FORGE_CAP,
   TOTAL_SUPPLY_CAP,
   DEMAND_MULTIPLE,
   wordTier,
@@ -39,6 +42,7 @@ mkdirSync(outDir, { recursive: true });
 
 // Per-letter caps + demand-mirrored weights, indexed A(0)..Z(25) to match the 1155 ids.
 const caps = ALPHABET.map((L) => LETTER_SUPPLY_CAP[L]);
+const forgeCaps = ALPHABET.map((L) => LETTER_FORGE_CAP[L]);
 const weights = ALPHABET.map((L) => LETTER_SLOTS[L]);
 
 // Canonical dictionary Merkle tree (OZ StandardMerkleTree → proofs verify against MerkleProof), by
@@ -53,13 +57,16 @@ if (tree.root !== root) throw new Error(`the dump's root ${tree.root} is not the
 const economy = {
   generatedBy: "scripts/derive-contracts-config.ts",
   demandMultiple: DEMAND_MULTIPLE,
+  forgeMultiple: FORGE_MULTIPLE,
   wordCount: WORDS.length,
   totalSupplyCap: TOTAL_SUPPLY_CAP,
+  totalForgeCap: TOTAL_FORGE_CAP,
   dictionaryRoot: root,
   leafTypes: LEAF_TYPES.tiered,
   tiers: TIERS.map((t) => t.name),
   claimTierMultiplierBps: CLAIM_MULTIPLE_BPS,
   caps,
+  forgeCaps,
   weights,
 };
 
@@ -69,6 +76,7 @@ writeFileSync(resolve(outDir, "dictionary-tree.json"), JSON.stringify(tree.dump(
 console.log(`✓ contracts/config/economy.json`);
 console.log(`  words         ${economy.wordCount}`);
 console.log(`  supply cap    ${economy.totalSupplyCap}`);
+console.log(`  forge cap     ${economy.totalForgeCap} (${FORGE_MULTIPLE}× on the 5 GRAILS)`);
 console.log(`  dictionaryRoot ${economy.dictionaryRoot}  (leaves: word, tier)`);
 console.log(`  claim tiers   ${TIERS.map((t, i) => `${t.name} ${CLAIM_MULTIPLE_BPS[i] / 10_000}×`).join(" · ")}`);
 console.log(`✓ contracts/config/dictionary-tree.json (${WORDS.length} leaves)`);

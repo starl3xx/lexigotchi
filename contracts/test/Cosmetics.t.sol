@@ -85,6 +85,7 @@ contract CosmeticsTest is Test {
         usdc = new MockUSDC(makeAddr("signer"), address(this));
         feeRouter = new FeeRouter(word, treasury, address(this));
         feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10_000, 0, 0, 0));
+        feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(10_000, 0, 0, 0));
         peg = new CosmeticsPeg();
         adapter = new MockUsdcWordAdapter(usdc, IMintableWord(address(word)), 4_220_000 ether, address(this));
         cosmetics = new Cosmetics(
@@ -106,7 +107,7 @@ contract CosmeticsTest is Test {
             1_000,
             address(this)
         );
-        cosmetics.setMinter(address(shop));
+        cosmetics.setMinter(address(shop), true);
         feeRouter.setCollector(address(shop), true);
 
         usdc.mint(alice, 100e6);
@@ -157,25 +158,75 @@ contract CosmeticsTest is Test {
         cosmetics.mint(alice, 1, 1);
     }
 
-    function test_initializerLatchClosesAfterFirstSetMinter() public {
+    function test_initializerLatchAndMultiMinter() public {
         address separateOwner = makeAddr("separateOwner");
         Cosmetics fresh = new Cosmetics("", "", studio, 250, separateOwner);
 
-        // First setMinter by deployer succeeds while minter == address(0).
-        fresh.setMinter(address(shop));
-        assertEq(fresh.minter(), address(shop));
-
-        // Second call by deployer is permanently rejected once minter is non-zero.
+        // Deployer cannot bootstrap with allowed=false.
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
-        fresh.setMinter(bob);
+        fresh.setMinter(address(shop), false);
 
-        // Owner can rotate minter to a new Shop contract (and cannot set zero address).
+        // First setMinter(..., true) by deployer succeeds once while !_bootstrapped.
+        fresh.setMinter(address(shop), true);
+        assertTrue(fresh.isMinter(address(shop)));
+
+        // Second call by deployer is permanently rejected once bootstrapped.
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        fresh.setMinter(bob, true);
+
+        // Owner can authorize multiple minters concurrently, revoke one, and cannot set zero address.
         vm.startPrank(separateOwner);
         vm.expectRevert(Cosmetics.ZeroAddress.selector);
-        fresh.setMinter(address(0));
-        fresh.setMinter(bob);
+        fresh.setMinter(address(0), true);
+        fresh.setMinter(bob, true);
         vm.stopPrank();
-        assertEq(fresh.minter(), bob);
+        assertTrue(fresh.isMinter(address(shop)));
+        assertTrue(fresh.isMinter(bob));
+
+        // Second minter can mint independently while first stays active.
+        vm.prank(bob);
+        fresh.mint(alice, 42, 1);
+        assertEq(fresh.balanceOf(alice, 42), 1);
+
+        // Owner revokes bob; bob can no longer mint, shop remains authorized.
+        vm.prank(separateOwner);
+        fresh.setMinter(bob, false);
+        assertFalse(fresh.isMinter(bob));
+        assertTrue(fresh.isMinter(address(shop)));
+        vm.prank(bob);
+        vm.expectRevert(Cosmetics.NotMinter.selector);
+        fresh.mint(alice, 42, 1);
+    }
+
+    function test_bootstrapLatchClosedWhenOwnerIsDeployerOrOwnerActsFirst() public {
+        // Case 1: deployer == initialOwner (the default DeployShop path). After transferring
+        // ownership via Ownable2Step, the old deployer cannot reuse the bootstrap path.
+        address newOwner = makeAddr("newOwner");
+        Cosmetics selfOwned = new Cosmetics("", "", studio, 250, address(this));
+        selfOwned.setMinter(address(shop), true);
+        selfOwned.transferOwnership(newOwner);
+        vm.prank(newOwner);
+        selfOwned.acceptOwnership();
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        selfOwned.setMinter(bob, true);
+
+        // Even if the deployer never called setMinter before transferring ownership, the latch is closed.
+        Cosmetics selfOwnedUnused = new Cosmetics("", "", studio, 250, address(this));
+        selfOwnedUnused.transferOwnership(newOwner);
+        vm.prank(newOwner);
+        selfOwnedUnused.acceptOwnership();
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        selfOwnedUnused.setMinter(bob, true);
+
+        // Case 2: separate owner acts first; deployer's bootstrap latch is permanently closed too.
+        Cosmetics separateOwned = new Cosmetics("", "", studio, 250, newOwner);
+        vm.prank(newOwner);
+        separateOwned.setMinter(address(shop), true);
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        separateOwned.setMinter(bob, true);
     }
 
     function test_mintGiftAirdropsGiftOnlyFaces() public {
