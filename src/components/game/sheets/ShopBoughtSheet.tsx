@@ -16,6 +16,7 @@ import { useCardNumber } from "../../cards/useCardNumber";
 import { FilterChip } from "../controls";
 import { Button, Sheet } from "../primitives";
 import { useGame, type OwnedWord } from "../state";
+import { recordGiftedFaceInCache } from "../useShop";
 import type { Gild } from "../TileCharacter";
 
 export type GiftNote = { title: string; body: string };
@@ -35,10 +36,13 @@ export function ShopBoughtSheet({
 }) {
   const g = useGame();
   const qc = useQueryClient();
-  // A gift sent a moment ago counts at once when opened from the mailbox (useGiftedFaces).
+  // A gift sent a moment ago counts at once when opened from the mailbox (useGiftedFaces):
+  // seed any loaded gifts cache immediately so a quick equip doesn't flash Stock while refetching.
   useEffect(() => {
-    if (note) void qc.invalidateQueries({ queryKey: ["gifts"] });
-  }, [note, qc]);
+    if (!note) return;
+    if (scene) recordGiftedFaceInCache(qc, scene);
+    void qc.invalidateQueries({ queryKey: ["gifts"] });
+  }, [note, scene, qc]);
   if (scene) return <FaceBought name={name} face={scene} word={word} note={note} />;
   return (
     <Sheet open onClose={g.closeSheet} title="Congrats!">

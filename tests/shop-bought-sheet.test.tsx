@@ -10,14 +10,17 @@
  *   open so it never hijacks what the player moved on to.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import type { OwnedWord } from "@/components/game/state";
 import { reducer, seedState } from "@/components/game/state";
+import { recordBoughtItemInCache, recordGiftedFaceInCache } from "@/components/game/useShop";
 
 const closeSheet = vi.fn();
 const toast = vi.fn();
 const setScene = vi.fn();
 const invalidateQueries = vi.fn();
+const setQueriesData = vi.fn();
 let lastWordSceneArg = "";
 
 const mockWords: { list: OwnedWord[] } = { list: [] };
@@ -26,7 +29,7 @@ vi.mock("@tanstack/react-query", async (orig) => {
   const actual = await orig<typeof import("@tanstack/react-query")>();
   return {
     ...actual,
-    useQueryClient: () => ({ invalidateQueries }),
+    useQueryClient: () => ({ invalidateQueries, setQueriesData }),
   };
 });
 
@@ -84,6 +87,7 @@ afterEach(() => {
   toast.mockClear();
   setScene.mockClear();
   invalidateQueries.mockClear();
+  setQueriesData.mockClear();
   lastWordSceneArg = "";
 });
 
@@ -168,6 +172,7 @@ describe("ShopBoughtSheet", () => {
       />,
     );
 
+    expect(setQueriesData).toHaveBeenCalledWith({ queryKey: ["gifts"] }, expect.any(Function));
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["gifts"] });
     expect(getByRole("heading", { name: "Hey, nice Face!" })).toBeTruthy();
     expect(getByText("Happy holidays from Lexigotchi")).toBeTruthy();
@@ -209,5 +214,33 @@ describe("arrive reducer with replaceShopItem", () => {
     const r2 = reducer(mailOpen, { t: "arrive", sheet: boughtSheet, text: "Sea Floor is yours.", replaceShopItem: 3 });
     expect(r2.sheet).toEqual({ kind: "mail" });
     expect(r2.toasts.at(-1)?.text).toBe("Sea Floor is yours.");
+  });
+});
+
+describe("optimistic wardrobe and gifts cache seeding", () => {
+  it("seeds a bought item into loaded wardrobe Maps without turning unknown (null) into known", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["shop", "wardrobe", "0xabc"], new Map([[2, 1]]));
+    qc.setQueryData(["shop", "wardrobe", "0xdef"], null);
+
+    recordBoughtItemInCache(qc, 3);
+
+    const known = qc.getQueryData<Map<number, number>>(["shop", "wardrobe", "0xabc"]);
+    expect(known?.get(2)).toBe(1);
+    expect(known?.get(3)).toBe(1);
+    expect(qc.getQueryData(["shop", "wardrobe", "0xdef"])).toBeNull();
+  });
+
+  it("seeds an opened airmail gift face into loaded gifts Sets without turning unknown (null) into known", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["gifts", 84532, "0xabc"], new Set(["bookshelf"]));
+    qc.setQueryData(["gifts", 84532, "0xdef"], null);
+
+    recordGiftedFaceInCache(qc, "holidays2026");
+
+    const known = qc.getQueryData<ReadonlySet<string>>(["gifts", 84532, "0xabc"]);
+    expect(known?.has("bookshelf")).toBe(true);
+    expect(known?.has("holidays2026")).toBe(true);
+    expect(qc.getQueryData(["gifts", 84532, "0xdef"])).toBeNull();
   });
 });

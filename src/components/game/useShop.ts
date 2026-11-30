@@ -8,7 +8,7 @@
  * as "nothing bought". A wardrobe that answers with an error is `null`, for the same reason.
  */
 import { useCallback, useMemo } from "react";
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { erc20Abi } from "@/lib/onchain/abis";
 import { shopAddress, usdcAddress } from "@/lib/onchain/addresses";
@@ -59,6 +59,34 @@ export function useShopRegistry() {
         items: (d.items ?? []).map((it) => ({ ...it, priceUsdc: BigInt(it.priceUsdc) })),
       };
     },
+  });
+}
+
+/**
+ * Seed a freshly bought Shop item into any loaded wardrobe cache right away so `useShopScenes` /
+ * `useWordScene` recognizes the new face immediately (before the background wardrobe refetch
+ * returns). Leaves `null` / `undefined` ("unknown") entries untouched.
+ */
+export function recordBoughtItemInCache(qc: QueryClient, itemId: number) {
+  qc.setQueriesData<Map<number, number> | null>({ queryKey: ["shop", "wardrobe"] }, (prev) => {
+    if (!(prev instanceof Map)) return prev;
+    const next = new Map(prev);
+    next.set(itemId, (next.get(itemId) ?? 0) + 1);
+    return next;
+  });
+}
+
+/**
+ * Seed an opened airmail gift face into any loaded gifts cache right away so equipping it from
+ * the gift celebration never flashes the stock card while the background gifts refetch is in
+ * flight. Leaves `null` / `undefined` ("unknown") entries untouched.
+ */
+export function recordGiftedFaceInCache(qc: QueryClient, face: SceneId) {
+  qc.setQueriesData<ReadonlySet<SceneId> | null>({ queryKey: ["gifts"] }, (prev) => {
+    if (!(prev instanceof Set) || prev.has(face)) return prev;
+    const next = new Set(prev);
+    next.add(face);
+    return next;
   });
 }
 
