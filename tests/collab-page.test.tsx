@@ -365,6 +365,53 @@ describe("every company has a page of its own", () => {
     }
   });
 
+  it("the illustration's five fit a phone: a row's word is a step smaller under 409 px, and the row is tighter under 360 px", () => {
+    // A row is five tiles and a rarity, and neither shrinks; a grid column is never narrower than
+    // its widest row. At 40 px a tile a row needed a page 409 px wide, and under that the page cut
+    // the three cards of "The words" off at its right edge. jsdom lays nothing out, so this holds
+    // the sizes and the classes, and the sum that says why they fit; the widths themselves were
+    // measured in Chromium and WebKit, from 320 px. A change to any of them means measuring again.
+    const LABEL = 62.44; // "Uncommon", the longest rarity, as the row's label sets it (12 px, medium): the same in both engines
+    // what a row needs: its border, its padding, its word, the gap, and the label
+    const needs = (word: number, pad: number, gap: number) => 2 * 2 + 2 * pad + word + gap + LABEL;
+    // what a page gives it: the page, less its gutters and the card's border and padding, plus what the list reaches into that padding
+    const has = (page: number, reach: number) => page - 2 * 20 - 2 * 3 - 2 * 24 + 2 * reach;
+    for (const slug of PITCH_SLUGS) {
+      const { container, unmount } = render(<CollabPage pitch={PITCHES[slug]} />);
+      const list = container.querySelector<HTMLElement>('#words ul[aria-label^="Illustration only"]')!;
+      const rows = [...list.querySelectorAll<HTMLElement>("button")];
+      expect(rows, slug).toHaveLength(COLLAB_WORDS);
+      // the spacing the sum is made of: the card's, the list's reach under 360 px, and the row's own
+      expect(list.closest(".cel")!.classList.contains("p-6"), slug).toBe(true);
+      expect([...list.classList].filter((c) => /mx-/.test(c)), slug).toEqual(["-mx-3", "min-[360px]:mx-0"]);
+      for (const row of rows) {
+        expect([...row.classList].filter((c) => /(^|:)(px|gap)-/.test(c)), slug).toEqual(["gap-2", "px-2", "min-[360px]:gap-3", "min-[360px]:px-3"]);
+        expect(row.classList.contains("border-2"), slug).toBe(true);
+        // the label never gives way
+        expect(row.querySelector(":scope > span")!.className, slug).toBe("shrink-0 text-xs font-medium text-ink/70");
+        // the word twice, one render shown at a time: the smaller under 409 px, and today's from there
+        const words = [...row.querySelectorAll<HTMLElement>(":scope > div")];
+        expect(words.map((w) => [...w.classList].filter((c) => /hidden|\[409px\]/.test(c)).join(" ")), slug).toEqual(["min-[409px]:hidden", "hidden min-[409px]:flex"]);
+        const [narrow, wide] = words.map((w) => {
+          const tiles = [...w.querySelectorAll<HTMLElement>("[data-tc]")].map((t) => parseFloat(t.style.width));
+          return { tiles, width: tiles.reduce((a, b) => a + b, 0) + (tiles.length - 1) * parseFloat(w.style.gap) };
+        });
+        expect(narrow.tiles, slug).toEqual([30, 30, 30, 30, 30]);
+        expect(wide.tiles, slug).toEqual([40, 40, 40, 40, 40]);
+        // today's row fits a page of 409 px and no narrower: the fault
+        expect(needs(wide.width, 12, 12), slug).toBeLessThanOrEqual(has(409, 0));
+        expect(needs(wide.width, 12, 12), slug).toBeGreaterThan(has(408, 0));
+        // the smaller word fits today's row from 360 px, and the tighter row at 320 px
+        expect(needs(narrow.width, 12, 12), slug).toBeLessThanOrEqual(has(360, 0));
+        expect(needs(narrow.width, 8, 8), slug).toBeLessThanOrEqual(has(320, 12));
+        // neither step does it alone, which is why both are there
+        expect(needs(narrow.width, 12, 12), slug).toBeGreaterThan(has(344, 0));
+        expect(needs(narrow.width, 8, 8), slug).toBeGreaterThan(has(320, 0));
+      }
+      unmount();
+    }
+  });
+
   it("the old address goes to the first company's page, as a passing redirect", () => {
     const src = readFileSync(join(ROOT, "src/app/collab/page.tsx"), "utf8");
     expect(src).toContain("redirect(`/collab/${PITCH_SLUGS[0]}`);");
