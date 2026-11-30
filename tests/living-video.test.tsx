@@ -121,7 +121,19 @@ describe("each piece of a letter stands alone", () => {
   const GILDS = [0, 1, 4, 5] as const;
   const LAYERS = ["floor", "rings", "legs", "body", "top"];
   /** Classes a piece may carry: each only MOVES its element in the game (a moment, a press), so without a page it is the letter at rest. */
-  const HARMLESS = new Set(["tc-pupil", "tc-eye-open", "tc-eye-shut", "tc-star", "tc-perk", "tc-legs-perk", "tc-brow"]);
+  const HARMLESS = new Set([
+    "tc-pupil",
+    "tc-eye-open",
+    "tc-eye-shut",
+    "tc-star",
+    "tc-perk",
+    "tc-legs-perk",
+    "tc-brow",
+    "tc-clasp-perk",
+    "tc-clasp-moment",
+    "tc-outer-arm-l",
+    "tc-outer-arm-r",
+  ]);
   const parse = (piece: string) => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${piece}</svg>`, "image/svg+xml");
   const drawing = (tier: (typeof TIERS_ALL)[number], gild: (typeof GILDS)[number], upper: boolean) =>
     render(<TileCharacter char="q" upper={upper} gild={gild} tier={tier} index={1} linkLeft linkRight lean={1.4} size={180} detail="full" flat still />).container.querySelector("svg") as SVGSVGElement;

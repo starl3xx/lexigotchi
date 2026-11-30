@@ -194,6 +194,38 @@ const config: Config = {
           "0%,100%": { transform: "skewX(-5deg)" },
           "50%": { transform: "skewX(5deg)" },
         },
+        // Held hands (the top layer) and a waving hero arm (the wave layer): move and turn only,
+        // never scale, in step with the body loops above.
+        tcClaspBreathe: {
+          "0%,100%": { transform: "translateY(0) rotate(0deg)" },
+          "50%": { transform: "translateY(calc(var(--uy) * -2.2)) rotate(1.2deg)" },
+        },
+        tcClaspSigh: {
+          "0%,100%": { transform: "translateY(calc(var(--uy) * 1.4)) rotate(-0.8deg)" },
+          "45%": { transform: "translateY(calc(var(--uy) * -0.8)) rotate(0.8deg)" },
+        },
+        tcClaspSleep: {
+          "0%,100%": { transform: "translateY(0) rotate(-1deg)" },
+          "50%": { transform: "translateY(calc(var(--uy) * 1.2)) rotate(1deg)" },
+        },
+        tcClaspBrace: {
+          "0%,100%": { transform: "translate(calc(var(--ux) * -1.2), calc(var(--uy) * -0.5)) rotate(-2.4deg)" },
+          "50%": { transform: "translate(calc(var(--ux) * 1.2), calc(var(--uy) * 0.5)) rotate(2.4deg)" },
+        },
+        tcClaspJump: {
+          "0%,100%": { transform: "translateY(0) rotate(-1deg)" },
+          "50%": { transform: "translateY(calc(var(--uy) * -16)) rotate(1deg)" },
+        },
+        tcWave: {
+          "0%": { transform: "translateY(0) rotate(-4deg)", animationTimingFunction: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
+          "14%": { transform: "translateY(calc(var(--uy) * -12)) rotate(14deg)", animationTimingFunction: "cubic-bezier(0.6, 0, 0.8, 0.4)" },
+          "28%": { transform: "translateY(0) rotate(-8deg)", animationTimingFunction: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
+          "38%": { transform: "translateY(calc(var(--uy) * -5)) rotate(12deg)", animationTimingFunction: "cubic-bezier(0.6, 0, 0.8, 0.4)" },
+          "48%": { transform: "translateY(0) rotate(-6deg)" },
+          "64%": { transform: "translateY(0) rotate(9deg)" },
+          "80%": { transform: "translateY(0) rotate(-5deg)" },
+          "100%": { transform: "translateY(0) rotate(-4deg)" },
+        },
         // a bead of sweat flicks off the brow, on a layer of its own (TileCharacter, SWEAT): it flies
         // 21 of the drawing's units along its own direction (--fx, --fy) and grows as it goes. The
         // distance is in units (--ux, --uy), so it is the same at every size.
@@ -254,6 +286,12 @@ const config: Config = {
         "tc-legjump": "tcLegJump 0.75s ease-in-out infinite",
         "tc-brace": "tcBrace 0.17s linear infinite",
         "tc-knock": "tcKnock 0.34s ease-in-out infinite",
+        "tc-claspbreathe": "tcClaspBreathe 3.6s ease-in-out infinite",
+        "tc-claspsigh": "tcClaspSigh 5.2s ease-in-out infinite",
+        "tc-claspsleep": "tcClaspSleep 5.6s ease-in-out infinite",
+        "tc-claspbrace": "tcClaspBrace 0.17s linear infinite",
+        "tc-claspjump": "tcClaspJump 0.75s ease-in-out infinite",
+        "tc-wave": "tcWave 1.7s ease-in-out infinite",
         "tc-sweat": "tcSweat 1.5s ease-out infinite",
         "tc-peek-open": "tcPeekOpen 3.2s step-end infinite",
         "tc-peek-shut": "tcPeekShut 3.2s step-end infinite",

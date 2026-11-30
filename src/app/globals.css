@@ -860,10 +860,12 @@ dialog.inbox-popover:popover-open {
 @media (prefers-reduced-motion: no-preference) {
   .tc-pupil { transition: transform 180ms var(--ease-out); }
   /* --i is the letter's place in its word: the rise runs along the word */
-  .tc-perk, .tc-legs-perk, .tc-brow {
+  .tc-perk, .tc-legs-perk, .tc-brow, .tc-clasp-perk, .tc-outer-arm-l, .tc-outer-arm-r {
     transition: transform 280ms var(--ease-hop);
     transition-delay: calc(var(--i, 0) * 40ms);
   }
+  .tc-outer-arm-l { transform-origin: 58px 158px; }
+  .tc-outer-arm-r { transform-origin: 182px 158px; }
   /* the same rise for a finished tile's moving light, whose pieces are layers of their own
      (TileCharacter, momentGroup): in the drawing's units, so it keeps step with the tile under it */
   .tc-perk-layer {
@@ -872,10 +874,17 @@ dialog.inbox-popover:popover-open {
   }
   .tc-perks:active .tc-perk-layer { transform: translateY(calc(var(--uy) * 3)); transition-duration: 70ms; transition-delay: 0s; }
   .tc-perks:active .tc-perk { transform: translateY(3px); transition-duration: 70ms; transition-delay: 0s; }
+  .tc-perks:active .tc-clasp-perk { transform: translateY(2.5px); transition-duration: 70ms; transition-delay: 0s; }
   .tc-perks:active .tc-legs-perk { transform: scaleY(0.94); transition-duration: 70ms; transition-delay: 0s; }
   .tc-spark .tc-star { animation: tc-spark 1.8s ease-in-out; }
+  /* discrete idle hand micro-moments triggered occasionally by useWordLife (never loops) */
+  .tc-swing .tc-clasp-moment { animation: tc-hand-swing 720ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+  .tc-microwave .tc-outer-arm-r { animation: tc-micro-wave 750ms ease-in-out; }
   @media (hover: hover) and (pointer: fine) {
     .tc-perks:hover:not(:active) .tc-perk { transform: translateY(-6px); }
+    .tc-perks:hover:not(:active) .tc-clasp-perk { transform: translateY(-4.5px); }
+    .tc-perks:hover:not(:active) .tc-outer-arm-l { transform: rotate(10deg); }
+    .tc-perks:hover:not(:active) .tc-outer-arm-r { transform: rotate(-10deg); }
     .tc-perks:hover:not(:active) .tc-perk-layer { transform: translateY(calc(var(--uy) * -6)); }
     .tc-perks:hover:not(:active) .tc-legs-perk { transform: scaleY(1.115); }
     .tc-perks:hover .tc-brow { transform: translateY(-3px); }
@@ -896,12 +905,26 @@ dialog.inbox-popover:popover-open {
      (above) is four classes strong. With the pointer resting on the word it replaced the bow's
      dip with the hover's rise (Bugbot on #334). The second selector outranks it. */
   .wk-rise .tc-perk, .tc-perks:hover:not(:active) .wk-rise .tc-perk { transform: translateY(-6px); }
+  .wk-rise .tc-clasp-perk, .tc-perks:hover:not(:active) .wk-rise .tc-clasp-perk { transform: translateY(-5px); }
   .wk-rise .tc-perk-layer, .tc-perks:hover:not(:active) .wk-rise .tc-perk-layer { transform: translateY(calc(var(--uy) * -6)); }
   .wk-rise .tc-legs-perk, .tc-perks:hover:not(:active) .wk-rise .tc-legs-perk { transform: scaleY(1.115); }
   .wk-bow .tc-perk, .tc-perks:hover:not(:active) .wk-bow .tc-perk { transform: translateY(11px); transition-duration: 220ms; transition-delay: 0s; }
+  .wk-bow .tc-clasp-perk, .tc-perks:hover:not(:active) .wk-bow .tc-clasp-perk { transform: translateY(9px); transition-duration: 220ms; transition-delay: 0s; }
   .wk-bow .tc-perk-layer, .tc-perks:hover:not(:active) .wk-bow .tc-perk-layer { transform: translateY(calc(var(--uy) * 11)); transition-duration: 220ms; transition-delay: 0s; }
   .wk-bow .tc-legs-perk, .tc-perks:hover:not(:active) .wk-bow .tc-legs-perk { transform: scaleY(0.79); transition-duration: 220ms; transition-delay: 0s; }
   .wk-hop [data-tc] { animation: wk-hop 420ms cubic-bezier(0.3, 0.7, 0.4, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+}
+@keyframes tc-hand-swing {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  32% { transform: translateY(-7px) rotate(-5deg); }
+  66% { transform: translateY(-3px) rotate(4deg); }
+}
+@keyframes tc-micro-wave {
+  0%, 100% { transform: rotate(0deg); }
+  22% { transform: rotate(-14deg); }
+  48% { transform: rotate(8deg); }
+  72% { transform: rotate(-10deg); }
+  90% { transform: rotate(4deg); }
 }
 @keyframes wk-hop {
   0%, 100% { translate: 0 0; }

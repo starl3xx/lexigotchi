@@ -160,10 +160,10 @@ describe("the wake in hand", () => {
 describe("no letter is scaled, and a small card's stance is kept", () => {
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] })).filter((r) => /\.wk-/.test(r.sel));
 
-  it("finds the wake's rules", () => expect(rules.length).toBe(7));
+  it("finds the wake's rules", () => expect(rules.length).toBe(9));
 
   it("a pointer resting on the word cannot cancel the rise or the bow: each rule outranks the hover's (Bugbot on #334)", () => {
-    for (const part of ["tc-perk", "tc-perk-layer", "tc-legs-perk"]) {
+    for (const part of ["tc-perk", "tc-clasp-perk", "tc-perk-layer", "tc-legs-perk"]) {
       for (const moment of ["wk-rise", "wk-bow"]) {
         expect(css, `${moment} ${part}`).toContain(`.tc-perks:hover:not(:active) .${moment} .${part}`);
       }

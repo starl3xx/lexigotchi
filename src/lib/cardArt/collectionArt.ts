@@ -45,8 +45,10 @@ import { tableDoc } from "./table";
  *     it follows them. The other three pictures are drawn as they were (the same bytes); they take
  *     the new number because all four share it. Look 1's four files are left where they were: an
  *     address this site has served keeps what it served.
+ * 3 = vaudeville 3-finger character gloves and cupped diagonal holding-hands clasps (lib/showcase,
+ *     CARD_LOOK 25): updates both the Letters banner and the Words banner's three card fronts.
  */
-export const COLLECTION_ART_LOOK = 2;
+export const COLLECTION_ART_LOOK = 3;
 
 export type CollectionName = "letters" | "words";
 

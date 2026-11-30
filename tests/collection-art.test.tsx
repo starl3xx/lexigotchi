@@ -78,6 +78,8 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   //    three cards are words of no set, on Stock (light) in their own rarities, which is drawn as it
   //    was, and `npm run brand:art` again left all four files byte for byte as they were.
   2: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "ede37ef4513a56e39111" },
+  // 3: vaudeville 3-finger gloves + cupped diagonal holding-hands clasp (CARD_LOOK 25, LETTER_LOOK 3).
+  3: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "60062c7c61d7040b0dd4" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),
@@ -92,6 +94,7 @@ const drawnNow = () => ({
  */
 const LETTER_DRAWN: Record<number, string> = {
   2: "124c96f379594cfa8187",
+  3: "02616137e0f3fa44eee3",
 };
 const letterDrawnNow = () =>
   sha(paperMedal(LETTER_PICTURE), ...Array.from({ length: LETTER_IDS }, (_, id) => renderToStaticMarkup(letterPicture(id)).replace(/src="data:image\/svg\+xml[^"]*"/, 'src="GROUND"')));
