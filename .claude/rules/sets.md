@@ -124,7 +124,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   no hook** (the list draws 80): the screen hands in `tierOf` and `claimFee`. `sets.ts` `setStanding` says how many are claimed and,
   in a first day, that the player has their word: from the words they HOLD (the server counts
   claims and stays the judge). A word's own view says the same in a first day (`firstDayHeldNote`,
-  in `LookupSheet`): three facts and no promise, and the Spell button stays.
+  in `LookupSheet`): three facts and no promise, and the Claim button stays.
   **A set's moments** (decisions.md #62): ONE rule says whether a set is still news, `sets.ts`
   `setPhase` (`revealed` / `firstDay` / `fresh` = unlocked under 24 h ago with no first day
   running / `old`); Today's card (`TodaySets.tsx`, two rows at most, never a locked slot) and the

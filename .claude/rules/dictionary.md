@@ -40,8 +40,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   letters. A word someone else holds and isn't selling is faded; unclaimed and for-sale words are
   not. A tap opens `sheets/LookupSheet` (sheet kind `lookup`): the letter characters, still, with a
   slot per missing letter, what's needed, how to get it, and the word's facts; the player's own
-  words open their card. **It claims nothing:** "Spell X" queues the word (`spellHandoff.ts`) and
-  navigates to Spell, which loads it on the rack. "Mint a pack" hides when the chain says the
+  words open their card. **It claims in place** (decisions.md #31, amended 2026-11-30: "it's more
+  important for us to reduce player friction and steps"): "Claim X · fee" calls the store's own
+  `g.claim` in Spell's case (UPPERCASE first), closes the sheet, and the word celebrates when it
+  lands; short of the fee it is "Need fee", which opens the balance sheet. Never build a claim in
+  the sheet (`tests/word-view-claim.test.tsx`). `spellHandoff.ts` still serves the Jackpot page. "Mint a pack" hides when the chain says the
   letter is minted out (`readLetterSupply`, read by the sheet). "Closest first" and the quick
   filters are `lib/dictionaryList.ts` (pure, tested; "Can spell" is exactly Spell's list).
   **The Market and the Dictionary think alike** (decisions.md #32). (1) *One rule* for "this
