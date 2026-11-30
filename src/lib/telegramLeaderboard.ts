@@ -107,7 +107,7 @@ export interface ShownRow {
 
 /** A player's game name: their profile's X or Farcaster name, never with an "@", else their short address. */
 export function gameName(address: string, face?: { username?: string | null } | null): string {
-  const raw = (face?.username ?? "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/^@+/, "").trim();
+  const raw = (face?.username ?? "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/@/g, "").trim();
   return raw ? Array.from(raw).slice(0, 40).join("") : shortAddress(address);
 }
 
@@ -161,6 +161,9 @@ async function mayPing(telegramId: number): Promise<boolean> {
 /**
  * Each row's name, in order: a tag, a Telegram name that pings nobody, or the game name (the rules
  * are in the header). Never throws: any read that fails leaves its rows at their game names.
+ *
+ * In the group it logs one line of COUNTS (never a name, an address, or an id), because a row can
+ * fall back to its game name for six reasons, and the first real answers are the proof of tags.
  */
 export async function namesFor(
   addresses: readonly string[],
@@ -169,24 +172,54 @@ export async function namesFor(
 ): Promise<ShownName[]> {
   const plain = addresses.map((a) => ({ text: gameName(a, profiles[a] ?? profiles[a.toLowerCase()]) }));
   if (!inGroup || addresses.length === 0) return plain;
+  const say = (what: string) => console.log(`[telegram] /leaderboard in the group: ${addresses.length} rows, ${what}`);
   const chats = await within(telegramChats(addresses), DB_WAIT_MS);
-  if (!chats || chats.size === 0) return plain;
+  if (!chats) {
+    say("the links couldn’t be read: nobody tagged");
+    return plain;
+  }
+  if (chats.size === 0) {
+    say("none linked Telegram");
+    return plain;
+  }
   const off = await within(telegramTagsOff([...chats.keys()]).then((s) => ({ s })), DB_WAIT_MS);
   // Unread choices: someone may have turned tags off, so nobody is tagged.
-  if (!off || off.s === null) return plain;
+  if (!off || off.s === null) {
+    say(`${chats.size} linked, but who turned tags off couldn’t be read: nobody tagged`);
+    return plain;
+  }
   const tagsOff = off.s;
-  return Promise.all(
+  const count = { off: 0, away: 0, quiet: 0, tagged: 0 };
+  const names = await Promise.all(
     addresses.map(async (address, i): Promise<ShownName> => {
       const account = address.toLowerCase();
       const id = chats.get(account);
-      if (id === undefined || tagsOff.has(account)) return plain[i];
+      if (id === undefined) return plain[i];
+      if (tagsOff.has(account)) {
+        count.off++;
+        return plain[i];
+      }
       const { member, user } = await groupMember(id);
-      if (member !== true || !user) return plain[i];
-      const quiet = plainName(user);
-      if (!quiet) return plain[i];
-      return (await mayPing(id)) ? (mentionName(user) ?? plain[i]) : { text: quiet };
+      const quiet = member === true && user ? plainName(user) : null;
+      if (!quiet) {
+        count.away++;
+        return plain[i];
+      }
+      if (await mayPing(id)) {
+        const tag = mentionName(user!);
+        if (tag) {
+          count.tagged++;
+          return tag;
+        }
+      }
+      count.quiet++;
+      return { text: quiet };
     }),
   );
+  say(
+    `${chats.size} linked: ${count.tagged} tagged, ${count.quiet} named without a ping (pinged in the last 10 minutes${getRedis() ? "" : ", or no Redis"}), ${count.off} turned tags off, ${count.away} not in the group or unread`,
+  );
+  return names;
 }
 
 /** The answer to `/leaderboard <args>`. `inGroup`: it goes to the beta group, the one place it may tag anyone. Never throws. */

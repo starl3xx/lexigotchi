@@ -117,8 +117,16 @@ export function shortAddress(address: string): string {
  * else null. Control characters out, at most 40 characters, never cutting an emoji in half.
  */
 export function plainName(u: TgUser | undefined): string | null {
-  const raw = (u?.username || u?.first_name?.trim() || "").replace(/[\u0000-\u001f\u007f]/g, "");
+  const raw = (u?.username || firstName(u) || "").replace(/[\u0000-\u001f\u007f]/g, "");
   return raw ? Array.from(raw).slice(0, 40).join("") : null;
+}
+
+/**
+ * A first name with every "@" taken out: anyone can set their first name to "@someone", and
+ * written as typed it would mention (and notify) that other person. A username can't hold one.
+ */
+function firstName(u: TgUser | undefined): string {
+  return (u?.first_name ?? "").replace(/@/g, "").trim();
 }
 
 /**
@@ -129,7 +137,7 @@ export function plainName(u: TgUser | undefined): string | null {
  * characters out, at most 40 characters, never cutting an emoji in half.
  */
 export function mentionName(u: TgUser): { text: string; mention?: number } | null {
-  const raw = (u.username ? `@${u.username}` : u.first_name?.trim() || "").replace(/[\u0000-\u001f\u007f]/g, "");
+  const raw = (u.username ? `@${u.username}` : firstName(u)).replace(/[\u0000-\u001f\u007f]/g, "");
   if (!raw) return null;
   const text = Array.from(raw).slice(0, 40).join("");
   return u.username ? { text } : { text, mention: u.id };

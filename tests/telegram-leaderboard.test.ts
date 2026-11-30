@@ -263,6 +263,34 @@ describe("who is tagged", () => {
     expect(state.pinged.size).toBe(0);
   });
 
+  it("never writes an @ from a first name: '@someone' as a first name would ping someone else", async () => {
+    state.links.set(B, 202);
+    state.members.set(202, { id: 202, first_name: "@admin" });
+    const tagged = await ask("words", true);
+    expect(tagged.text).toContain("2. admin: 30 words");
+    expect(tagged.mentions?.map((m) => m.user.id)).toEqual([202]);
+    const quiet = await ask("words", true);
+    expect(quiet.text).toContain("2. admin: 30 words");
+    expect(quiet.text).not.toContain("@");
+  });
+
+  it("logs counts of what it did in the group, never a name, an address, or an id", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    state.links.set(A, 101);
+    state.links.set(B, 202);
+    state.links.set(C, 303);
+    state.off.add(C);
+    state.members.set(101, { id: 101, username: "ann" });
+    // 202 linked but isn't in the group
+    await ask("words", true);
+    const line = log.mock.calls.map((c) => String(c[0])).find((l) => l.startsWith("[telegram] /leaderboard"));
+    expect(line).toBe(
+      "[telegram] /leaderboard in the group: 3 rows, 3 linked: 1 tagged, 0 named without a ping (pinged in the last 10 minutes), 1 turned tags off, 1 not in the group or unread",
+    );
+    expect(line).not.toMatch(/ann|101|202|0x/);
+    log.mockRestore();
+  });
+
   it("tags nobody when the links, or the choices, couldn't be read: unknown is never yes", async () => {
     state.links.set(A, 101);
     state.members.set(101, { id: 101, username: "ann" });
