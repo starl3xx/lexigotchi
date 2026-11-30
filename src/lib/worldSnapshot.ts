@@ -11,7 +11,16 @@
  */
 import { after } from "next/server";
 import { loadLinkMap } from "@/lib/db/walletLinks";
-import { buildLeaderboards, readYieldPot, scanDraws, scanWorld, type BoardKey, type BoardRow, type WorldDraw } from "@/lib/world";
+import {
+  buildLeaderboards,
+  buildMonthlyLeaderboards,
+  readYieldPot,
+  scanDraws,
+  scanWorld,
+  type BoardKey,
+  type BoardRow,
+  type WorldDraw,
+} from "@/lib/world";
 import { type PublicFace } from "@/lib/profile/rules";
 import { playerFaces } from "@/lib/profile/faces";
 
@@ -23,6 +32,10 @@ export interface WorldResponse {
   /** UPPERCASE word → its beneficial owner (lowercase address). */
   owners?: Record<string, string>;
   boards?: Record<BoardKey, BoardRow[]>;
+  /** Current UTC calendar month's activity leaderboards. Absent when the monthly log scan failed. */
+  monthlyBoards?: Record<BoardKey, BoardRow[]>;
+  /** Human label for the current UTC calendar month, e.g. "December 2026". */
+  monthLabel?: string;
   profiles?: Record<string, PublicFace>;
   /**
    * Today's yield: the pot (whole $WORD) and the total weight sharing it, for "earns about X a day"
@@ -70,6 +83,7 @@ async function build(): Promise<WorldNow> {
   const draws = past?.draws;
   // One row per player: linked wallets count toward their account (loadLinkMap never throws).
   const boards = buildLeaderboards(snap, 25, links.accountOf);
+  const monthlyBoards = snap.monthly ? buildMonthlyLeaderboards(snap.monthly, 25, links.accountOf) : undefined;
   const owners: Record<string, string> = {};
   const numbers: Record<string, number> = {};
   for (const w of snap.words) {
@@ -80,12 +94,32 @@ async function build(): Promise<WorldNow> {
   for (const rows of Object.values(boards)) for (const r of rows) shown.add(r.address);
   // the Jackpot page names each day's winner
   for (const d of draws ?? []) if (d.winner) shown.add(d.winner);
+  if (monthlyBoards) {
+    for (const rows of Object.values(monthlyBoards)) for (const r of rows) shown.add(r.address);
+  }
   // Every wallet wears its account's face (lib/profile/faces.ts): the profile's X or chosen name,
   // and the first wallet's Farcaster face when the wallet has none of its own.
   const { profiles } = await playerFaces(shown);
   const yieldToday = pot === null ? undefined : { pot, weight: snap.yieldWeight };
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
-  return { body: { ok: true, live: true, at: Date.now(), owners, boards, profiles, yieldToday, drawn, draws, numbers }, weights: snap.weights, raised };
+  return {
+    body: {
+      ok: true,
+      live: true,
+      at: Date.now(),
+      owners,
+      boards,
+      monthlyBoards,
+      monthLabel: snap.monthLabel,
+      profiles,
+      yieldToday,
+      drawn,
+      draws,
+      numbers,
+    },
+    weights: snap.weights,
+    raised,
+  };
 }
 
 /**

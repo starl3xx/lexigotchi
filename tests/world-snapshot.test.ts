@@ -17,6 +17,7 @@ vi.mock("@/lib/world", () => ({
   readYieldPot: async () => 100,
   scanDraws: async () => ({ drawn: {}, draws: [] }),
   buildLeaderboards: () => ({}),
+  buildMonthlyLeaderboards: () => ({}),
 }));
 vi.mock("@/lib/db/walletLinks", () => ({ loadLinkMap: async () => ({ accountOf: (a: string) => a }) }));
 vi.mock("@/lib/profile/faces", () => ({ playerFaces: async () => ({ profiles: {} }) }));
