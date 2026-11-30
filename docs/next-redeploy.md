@@ -130,11 +130,16 @@ Contracts fingerprint: `fe2c57934fb032d0`
 | Seven more card faces (decisions.md #86): the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the Gondola; a ground that lifts letters; no shadow under a letter that perches | PR | Done (#410). No contract change, no migration, no setting. Right after its deploy, on 2026-11-29, the Sea Floor and Synthwave were listed on the OLD Shop as its items 3 and 4, by hand, on the owner's word of that day (5 test USDC each, no supply limit). What it owes the day: section 4, steps 3 and 7, and section 5, steps 11 and 12 |
 | NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
 | Shop cosmetics as ERC-1155 NFTs (owner, 2026-11-29): thin `Cosmetics.sol` (ERC-1155 + ERC-1155Supply + ERC-2981 royalties to `REVENUE_WALLET` at 2.5% + ERC-7572 `contractURI`, minted by `Shop._buy()` on `itemId` 1:1, plus owner `mintGift` for gift-only faces like Holidays 2026); `wardrobeOf` reads live onchain `balanceOfBatch` across linked wallets (equipping stays offchain); metadata routes `/api/cosmetic/{id}` and `/api/collection/cosmetics` | PR | Done (this PR: `Cosmetics.sol`, `Shop.sol`, deploy scripts, Foundry + Vitest suites, metadata routes) |
+| PR #365 dictionary refresh (4,379 words) + re-derive contract config: after PR #365 merges, run `npm run derive:contracts` and update the `Contracts fingerprint` above so `contracts/config/economy.json` carries the 4,379-word `caps` (65,685) and `forgeCaps` (875) before running `Deploy.s.sol` | Owner / Claude | Open (do right after PR #365 merges, before section 4 step 1) |
 
 ## 4. On the day
 
 About half an hour. The game shows the old suite until the registry PR deploys.
 
+0. **After PR #365 merges (4,379-word dictionary):** run `npm run derive:contracts` and update the
+   `Contracts fingerprint` in section 2 so `contracts/config/economy.json` carries the 4,379-word
+   `caps` (65,685) and `forgeCaps` (875) into `Deploy.s.sol` (and so step 1's reserve root hashes
+   the new 4,379-word list). Skip only if deploying without PR #365.
 1. **The reserve root.** On the registry PR's branch, with `"claimTiers": true` already set in
    `config/deployments.base-sepolia.json` (the old addresses still in place), run
    `npm run sets -- reserve` and take its root as `DICTIONARY_ROOT`. The run stores the root's row
