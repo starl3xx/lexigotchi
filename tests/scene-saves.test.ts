@@ -139,14 +139,16 @@ vi.mock("@/lib/profile/session", async (orig) => ({
 vi.mock("@/lib/profile/account", () => ({ sessionAccountOf: async () => account }));
 vi.mock("@/lib/db/walletLinks", () => ({ walletsOfAccount: async () => accountWallets }));
 vi.mock("@/lib/ratelimit", () => ({ allow: async () => true }));
-// What the session's profile has bought in the Shop (lib/shop/owned); "down" is a database error.
+// The faces the session's profile has (lib/shop/owned `facesOf`): bought in the Shop, or given as a
+// gift (decisions.md #77, part 4); "down" is a database error.
 let bought: string[] | "down" = [];
+let gifted: string[] = [];
 const askedFor: string[][] = [];
 vi.mock("@/lib/shop/owned", () => ({
-  boughtScenesOf: async (wallets: string[]) => {
+  facesOf: async (_account: string, wallets: string[]) => {
     askedFor.push(wallets);
     if (bought === "down") throw new Error("db down");
-    return new Set(bought);
+    return new Set([...bought, ...gifted]);
   },
 }));
 vi.mock("@/lib/db/wordPicks", () => ({
@@ -223,9 +225,64 @@ describe("/api/scenes", () => {
     expect((saved[0].picks as { word: string }[]).map((p) => p.word)).toEqual(["CRANE", "VIVID"]);
     // buying one Shop scene doesn't grant the other
     saved.length = 0;
-    res = await PUT(put({ picks: [{ word: "CRANE", scene: "bookshelf", at: NOW }] }));
+    res = await PUT(put({ picks: [{ word: "CRANE", scene: "seafloor", at: NOW }] }));
     expect(await res.json()).toEqual({ ok: true, refused: ["CRANE"] });
     expect(saved).toEqual([]);
+  });
+
+  it("saves the gift-only face only for a profile it was given to: it needs a record, as a Shop face does", async () => {
+    const { PUT } = await import("@/app/api/scenes/route");
+    const picks = { picks: [{ word: "CRANE", scene: "holidays2026", at: NOW }, { word: "VIVID", scene: "stage", at: NOW }] };
+    // not given (and buying every Shop face doesn't give it): left out and named, the rest lands
+    bought = ["space", "seafloor", "rooftop"];
+    gifted = [];
+    let res = await PUT(put(picks));
+    expect(await res.json()).toEqual({ ok: true, refused: ["CRANE"] });
+    expect((saved[0].picks as { word: string }[]).map((p) => p.word)).toEqual(["VIVID"]);
+    expect(askedFor).toHaveLength(1); // it asked what the profile has
+    // given: saved like any pick
+    saved.length = 0;
+    bought = [];
+    gifted = ["holidays2026"];
+    res = await PUT(put(picks));
+    expect(await res.json()).toEqual({ ok: true });
+    expect((saved[0].picks as { word: string }[]).map((p) => p.word)).toEqual(["CRANE", "VIVID"]);
+    // the gifts can't be read: not saved now, and the browser keeps the pick to offer again
+    saved.length = 0;
+    bought = "down";
+    res = await PUT(put({ picks: [{ word: "CRANE", scene: "holidays2026", at: NOW }] }));
+    expect(await res.json()).toEqual({ ok: true, refused: ["CRANE"] });
+    expect(saved).toEqual([]);
+    gifted = [];
+  });
+
+  it("saves a face that opens by words unchecked, the Bookshelf too: the server keeps no count of words spelled", async () => {
+    const { PUT } = await import("@/app/api/scenes/route");
+    const res = await PUT(put({ picks: [{ word: "CRANE", scene: "bookshelf", at: NOW }, { word: "VIVID", scene: "marquee", at: NOW }] }));
+    expect(await res.json()).toEqual({ ok: true });
+    expect((saved[0].picks as { word: string }[]).map((p) => p.word)).toEqual(["CRANE", "VIVID"]);
+    expect(askedFor).toEqual([]); // nothing to look up: the game's own count decides whether it shows
+  });
+
+  it("guards the seven faces of 2026-11-29 by their class: a Shop face needs its purchase, a face that opens by words is saved unchecked", async () => {
+    const { PUT } = await import("@/app/api/scenes/route");
+    // the Zen Garden, Synthwave, and the Gondola are the Shop's: each needs a record of its own
+    const shop = { picks: [{ word: "CRANE", scene: "zengarden", at: NOW }, { word: "VIVID", scene: "synthwave", at: NOW }, { word: "MOTEL", scene: "gondola", at: NOW }] };
+    let res = await PUT(put(shop));
+    expect(await res.json()).toEqual({ ok: true, refused: ["CRANE", "VIVID", "MOTEL"] });
+    expect(saved).toEqual([]);
+    bought = ["synthwave"]; // one bought: that one alone is saved
+    res = await PUT(put(shop));
+    expect(await res.json()).toEqual({ ok: true, refused: ["CRANE", "MOTEL"] });
+    expect((saved[0].picks as { word: string }[]).map((p) => p.word)).toEqual(["VIVID"]);
+    // the Writer's Desk, Bedtime, Winter Hill, and the Telephone Wire open by words: nothing to look up
+    saved.length = 0;
+    askedFor.length = 0;
+    bought = [];
+    res = await PUT(put({ picks: [{ word: "CRANE", scene: "writersdesk", at: NOW }, { word: "VIVID", scene: "bedtime", at: NOW }, { word: "MOTEL", scene: "winterhill", at: NOW }, { word: "TEASE", scene: "telephonewire", at: NOW }] }));
+    expect(await res.json()).toEqual({ ok: true });
+    expect((saved[0].picks as { scene: string }[]).map((p) => p.scene)).toEqual(["writersdesk", "bedtime", "winterhill", "telephonewire"]);
+    expect(askedFor).toEqual([]);
   });
 
   it("when it can't check the purchase, it saves no Shop scene and still saves the rest", async () => {

@@ -15,12 +15,15 @@
 import { getAbiItem, parseAbiItem } from "viem";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { addressOf, allAddresses, deployBlock } from "@/lib/onchain/addresses";
+import { NETWORK } from "@/lib/onchain/network";
 import { scanAllWords } from "@/lib/keeper/scan";
 import { yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
-import { answerChainAbi, feeRouterAbi } from "@/lib/onchain/abis";
+import { answerChainAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
+import { toWholeWord } from "@/lib/onchain/reads";
 import { DEFAULT_PARAMS } from "@/lib/params";
+import { drawsOf } from "@/lib/jackpotDraws";
 
 const TRANSFER_SINGLE = parseAbiItem(
   "event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
@@ -28,13 +31,85 @@ const TRANSFER_SINGLE = parseAbiItem(
 const TRANSFER_BATCH = parseAbiItem(
   "event TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] values)",
 );
-const JACKPOT_WON = parseAbiItem(
-  "event JackpotWon(uint32 indexed day, uint256 indexed tokenId, address indexed winner, uint256 amount)",
-);
-// From the generated ABI, never a hand copy: a filter on a stale signature silently matches nothing.
+// From the generated ABIs, never a hand copy: a filter on a stale signature silently matches nothing.
+const JACKPOT_WON = getAbiItem({ abi: jackpotAbi, name: "JackpotWon" });
+const JACKPOT_ROLLED_OVER = getAbiItem({ abi: jackpotAbi, name: "JackpotRolledOver" });
 const WORD_REVEALED = getAbiItem({ abi: answerChainAbi, name: "WordRevealed" });
+const WORD_CLAIMED = getAbiItem({ abi: wordsAbi, name: "Claimed" });
+const LETTERS_REVEALED = getAbiItem({ abi: lettersAbi, name: "Revealed" });
+const ROLL_SUCCEEDED = getAbiItem({ abi: rollsAbi, name: "RollSucceeded" });
 const ZERO = "0x0000000000000000000000000000000000000000";
 const WEI = 10n ** 18n;
+const DAY_SECONDS = 86_400;
+
+export interface MonthlyActivity {
+  /** Words spelled (Claimed events) per wallet this UTC month. */
+  words: Record<string, number>;
+  /** Letters opened (Revealed events) per wallet this UTC month. */
+  letters: Record<string, number>;
+  /** Letters raised to UPPERCASE (RollSucceeded events) per wallet this UTC month. */
+  raised: Record<string, number>;
+  /** Jackpot wins per wallet this UTC month. */
+  wins: Record<string, { count: number; amount: number }>;
+}
+
+/** UTC timestamp (seconds) of the 1st of `nowMs`'s UTC month at 00:00:00Z. */
+export function utcMonthStartSec(nowMs: number = Date.now()): number {
+  const d = new Date(nowMs);
+  return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000);
+}
+
+/** Stable cache key for `nowMs`'s UTC month, e.g. "2026-12". */
+export function utcMonthKey(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+
+/** Human label for `nowMs`'s UTC month, e.g. "December 2026". */
+export function utcMonthLabel(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  return `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+const monthBlockCache = new Map<string, bigint>();
+
+/**
+ * First block at or after `targetSec` (and at least `floorBlock`), or null if even the chain tip
+ * has not reached `targetSec` yet. Cached per chain + deploy + UTC month because once a month's
+ * opening block is mined it never changes.
+ */
+async function findMonthStartBlock(targetSec: number, floorBlock: bigint, cacheKey: string): Promise<bigint | null> {
+  const hit = monthBlockCache.get(cacheKey);
+  if (hit !== undefined) return hit;
+
+  const client = getPublicClient();
+  const [floor, latest] = await Promise.all([
+    client.getBlock({ blockNumber: floorBlock }),
+    client.getBlock({ blockTag: "latest" }),
+  ]);
+  const target = BigInt(targetSec);
+  if (latest.timestamp < target) return null;
+  if (floor.timestamp >= target) {
+    monthBlockCache.set(cacheKey, floorBlock);
+    return floorBlock;
+  }
+
+  let lo = floorBlock;
+  let hi = latest.number;
+  while (lo < hi) {
+    const mid = lo + (hi - lo) / 2n;
+    const b = await client.getBlock({ blockNumber: mid });
+    if (b.timestamp < target) lo = mid + 1n;
+    else hi = mid;
+  }
+  monthBlockCache.set(cacheKey, lo);
+  return lo;
+}
 
 export interface WorldWord {
   word: string;
@@ -57,6 +132,10 @@ export interface WorldSnapshot {
   yieldWeight: number;
   /** Each word's own part of that weight (0 for a word that earns nothing now). */
   weights: Record<string, number>;
+  /** Activity in the current UTC calendar month, for the resetting monthly leaderboards. */
+  monthly?: MonthlyActivity;
+  /** Human label for the current UTC month, e.g. "December 2026". */
+  monthLabel?: string;
 }
 
 /** One ERC-1155 movement: `ids[i]` moved `values[i]` from `from` to `to`. */
@@ -116,13 +195,59 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     ...batches.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: l.args.ids!, values: l.args.values! })),
   ];
 
+  const nowMs = Date.now();
+  const monthStartSec = utcMonthStartSec(nowMs);
+  const monthStartDay = Math.floor(monthStartSec / DAY_SECONDS);
+  const monthLabel = utcMonthLabel(nowMs);
+  const monthCacheKey = `${NETWORK.id}:${fromBlock}:${utcMonthKey(nowMs)}`;
+
   const wins: WorldSnapshot["wins"] = {};
+  const monthlyWins: MonthlyActivity["wins"] = {};
   for (const l of won) {
     const w = String(l.args.winner).toLowerCase();
+    const amount = Number((l.args.amount ?? 0n) / WEI);
     const cur = wins[w] ?? { count: 0, amount: 0 };
     cur.count += 1;
-    cur.amount += Number((l.args.amount ?? 0n) / WEI);
+    cur.amount += amount;
     wins[w] = cur;
+    if (Number(l.args.day ?? 0) >= monthStartDay) {
+      const mcur = monthlyWins[w] ?? { count: 0, amount: 0 };
+      mcur.count += 1;
+      mcur.amount += amount;
+      monthlyWins[w] = mcur;
+    }
+  }
+
+  // Monthly activity scan is best-effort: an RPC hiccup here never takes down the main world.
+  let monthly: MonthlyActivity | undefined;
+  try {
+    const monthFromBlock = await findMonthStartBlock(monthStartSec, fromBlock, monthCacheKey);
+    const mWords: Record<string, number> = {};
+    const mLetters: Record<string, number> = {};
+    const mRaised: Record<string, number> = {};
+    if (monthFromBlock !== null) {
+      const [claimedLogs, revealedLogs, rollLogs] = await Promise.all([
+        client.getLogs({ address: addressOf("words"), event: WORD_CLAIMED, fromBlock: monthFromBlock, toBlock: "latest" }),
+        client.getLogs({ address: letters, event: LETTERS_REVEALED, fromBlock: monthFromBlock, toBlock: "latest" }),
+        client.getLogs({ address: addressOf("rolls"), event: ROLL_SUCCEEDED, fromBlock: monthFromBlock, toBlock: "latest" }),
+      ]);
+      for (const l of claimedLogs) {
+        const who = String(l.args.owner ?? "").toLowerCase();
+        if (who && !skip.has(who)) mWords[who] = (mWords[who] ?? 0) + 1;
+      }
+      for (const l of revealedLogs) {
+        const who = String(l.args.buyer ?? "").toLowerCase();
+        const count = l.args.letterIds?.length ?? 0;
+        if (who && count > 0 && !skip.has(who)) mLetters[who] = (mLetters[who] ?? 0) + count;
+      }
+      for (const l of rollLogs) {
+        const who = String(l.args.owner ?? "").toLowerCase();
+        if (who && !skip.has(who)) mRaised[who] = (mRaised[who] ?? 0) + 1;
+      }
+    }
+    monthly = { words: mWords, letters: mLetters, raised: mRaised, wins: monthlyWins };
+  } catch {
+    monthly = undefined;
   }
 
   return {
@@ -137,6 +262,8 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),
+    monthly,
+    monthLabel,
   };
 }
 
@@ -153,22 +280,66 @@ export async function readYieldPot(): Promise<number> {
   return (Number(pool / 10n ** 12n) / 1e6) * DEFAULT_PARAMS.staking.dailyDistributionRate;
 }
 
+/** One past day of the jackpot, as /api/world serves it (lib/jackpotDraws `PastDraw` in whole $WORD). */
+export interface WorldDraw {
+  /** The UTC day it was revealed on (the jackpot event's `day`, never AnswerChain's counter). */
+  day: number;
+  /** The word, UPPERCASE, or null when its reveal couldn't be matched to the result. */
+  word: string | null;
+  /** Who held it, staked and awake (lowercase address); absent when the pot rolled over. */
+  winner?: string;
+  /** What the winner was paid, whole $WORD. */
+  amount?: number;
+  /** The pot it rolled over into the next day, whole $WORD; absent when someone won. */
+  rolled?: number;
+}
+
+/** How many past days /api/world carries: the Jackpot page lists the latest of them. */
+export const DRAWS_KEPT = 30;
+
 /**
- * Every secret word revealed so far (AnswerChain's WordRevealed), keyed by word, with its draw number.
- * The event's `day` is AnswerChain's `revealedDay`, a COUNTER (1 = the first reveal), not a calendar
- * day, so it's never shown as a date. The locked schedule never repeats a word (answerChain.ts
- * seededSchedule), so a revealed word won't be drawn again in it: a buyer should know that.
+ * The jackpot's past days and every secret word revealed so far, from one read of each event.
+ * Each is absent when a read it needs failed: `drawn` needs the reveals, `draws` all three.
+ *
+ * - `drawn`: each revealed word → its draw number (AnswerChain's WordRevealed). The event's `day` is
+ *   AnswerChain's `revealedDay`, a COUNTER (1 = the first reveal), not a calendar day, so it's never
+ *   shown as a date. The locked schedule never repeats a word (answerChain.ts seededSchedule), so a
+ *   revealed word won't be drawn again in it: a buyer should know that (the Market).
+ * - `draws`: the latest `DRAWS_KEPT` days, newest first, each the jackpot's own result (JackpotWon
+ *   or JackpotRolledOver) with its word paired by lib/jackpotDraws `drawsOf`, and its day the
+ *   jackpot event's UTC day.
  */
-export async function scanDrawn(): Promise<Record<string, number>> {
-  const logs = await getPublicClient().getLogs({
-    address: addressOf("answerChain"),
-    event: WORD_REVEALED,
-    fromBlock: deployBlock(),
-    toBlock: "latest",
-  });
-  const out: Record<string, number> = {};
-  for (const l of logs) if (l.args.word) out[String(l.args.word).toUpperCase()] = Number(l.args.day);
-  return out;
+export async function scanDraws(): Promise<{ drawn?: Record<string, number>; draws?: WorldDraw[] }> {
+  const client = getPublicClient();
+  const range = { fromBlock: deployBlock(), toBlock: "latest" as const };
+  const jackpot = addressOf("jackpot");
+  // Each read fails on its own: the Market's `drawn` needs only the reveals, and a failed read of
+  // the jackpot's results must not take it away (it was the reveals alone before `draws`).
+  const [revealedR, wonR, rolledR] = await Promise.allSettled([
+    client.getLogs({ address: addressOf("answerChain"), event: WORD_REVEALED, ...range }),
+    client.getLogs({ address: jackpot, event: JACKPOT_WON, ...range }),
+    client.getLogs({ address: jackpot, event: JACKPOT_ROLLED_OVER, ...range }),
+  ]);
+  if (revealedR.status === "rejected") return {};
+  const revealed = revealedR.value;
+  const drawn: Record<string, number> = {};
+  for (const l of revealed) if (l.args.word) drawn[String(l.args.word).toUpperCase()] = Number(l.args.day);
+  // the days need both results: one missing would read as a day that never happened
+  if (wonR.status === "rejected" || rolledR.status === "rejected") return { drawn };
+  const at = (l: { blockNumber: bigint; logIndex: number; transactionHash: string }) => ({ blockNumber: l.blockNumber, logIndex: l.logIndex, transactionHash: l.transactionHash });
+  const past = drawsOf(
+    [
+      ...wonR.value.map((l) => ({ ...at(l), day: Number(l.args.day ?? 0), tokenId: l.args.tokenId ?? 0n, winner: String(l.args.winner).toLowerCase(), amount: l.args.amount ?? 0n })),
+      ...rolledR.value.map((l) => ({ ...at(l), day: Number(l.args.day ?? 0), tokenId: l.args.tokenId ?? 0n, potBalance: l.args.potBalance ?? 0n })),
+    ],
+    revealed.map((l) => ({ transactionHash: l.transactionHash, word: String(l.args.word ?? "") })),
+  );
+  const draws = past.slice(0, DRAWS_KEPT).map((d): WorldDraw => ({
+    day: d.day ?? 0,
+    word: d.word,
+    ...(d.winner ? { winner: d.winner, amount: toWholeWord(d.amount ?? 0n) } : { rolled: toWholeWord(d.rolled ?? 0n) }),
+  }));
+  return { drawn, draws };
 }
 
 export type BoardKey = "words" | "letters" | "raised" | "wins";
@@ -244,4 +415,66 @@ export function buildLeaderboards(
     .slice(0, top)
     .map(([address, w]) => ({ address, value: w.count, amount: w.amount, ...many("wins", address) }));
   return { words: rank("words", words), letters: rank("letters", letters), raised: rank("raised", raised), wins };
+}
+
+/**
+ * Resetting monthly leaderboards (current UTC calendar month), grouped per account just like
+ * `buildLeaderboards` so linked wallets sum together before the top-N cut:
+ * - words: words spelled this month.
+ * - letters: letters opened this month.
+ * - raised: letters raised to UPPERCASE this month.
+ * - wins: daily jackpots won this month (ties broken by $WORD won).
+ */
+export function buildMonthlyLeaderboards(
+  m: MonthlyActivity,
+  top = 25,
+  accountOf: (address: string) => string = (a) => a.toLowerCase(),
+): Record<BoardKey, BoardRow[]> {
+  const contributors = new Map<string, Set<string>>();
+  const sumCounts = (board: string, src: Record<string, number>) => {
+    const out = new Map<string, number>();
+    for (const [wallet, n] of Object.entries(src)) {
+      if (n <= 0) continue;
+      const acct = accountOf(wallet);
+      out.set(acct, (out.get(acct) ?? 0) + n);
+      const key = `${board}:${acct}`;
+      const set = contributors.get(key) ?? new Set<string>();
+      set.add(wallet.toLowerCase());
+      contributors.set(key, set);
+    }
+    return out;
+  };
+  const many = (board: string, address: string) => {
+    const n = contributors.get(`${board}:${address}`)?.size ?? 1;
+    return n > 1 ? { wallets: n } : {};
+  };
+  const rank = (board: string, map: Map<string, number>) =>
+    [...map.entries()]
+      .filter(([, v]) => v > 0)
+      .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+      .slice(0, top)
+      .map(([address, value]) => ({ address, value, ...many(board, address) }));
+
+  const winsBy = new Map<string, { count: number; amount: number }>();
+  for (const [wallet, w] of Object.entries(m.wins)) {
+    if (w.count <= 0) continue;
+    const acct = accountOf(wallet);
+    const cur = winsBy.get(acct) ?? { count: 0, amount: 0 };
+    winsBy.set(acct, { count: cur.count + w.count, amount: cur.amount + w.amount });
+    const key = `wins:${acct}`;
+    const set = contributors.get(key) ?? new Set<string>();
+    set.add(wallet.toLowerCase());
+    contributors.set(key, set);
+  }
+  const wins = [...winsBy.entries()]
+    .sort((x, y) => y[1].count - x[1].count || y[1].amount - x[1].amount || x[0].localeCompare(y[0]))
+    .slice(0, top)
+    .map(([address, w]) => ({ address, value: w.count, amount: w.amount, ...many("wins", address) }));
+
+  return {
+    words: rank("words", sumCounts("words", m.words)),
+    letters: rank("letters", sumCounts("letters", m.letters)),
+    raised: rank("raised", sumCounts("raised", m.raised)),
+    wins,
+  };
 }

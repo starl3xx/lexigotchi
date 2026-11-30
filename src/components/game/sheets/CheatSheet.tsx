@@ -12,8 +12,9 @@
  */
 import type { ReactNode } from "react";
 import { Button, Sheet } from "../primitives";
-import { Alarm, DiceFive, Sparkle, TextAa } from "../ui/icons";
-import { fmtUsd, fmtWord, showsUsd, useGame } from "../state";
+import { GameIcon } from "../GameIcon";
+import { fmtWord, useGame, wordAndUsd } from "../state";
+import { UsdNote } from "../UsdNote";
 import { useOnboarding } from "../Onboarding";
 import { useOpenUrl } from "../useShare";
 import { usePublicProfile } from "../useProfile";
@@ -29,7 +30,7 @@ export function CheatSheet() {
   const { replay } = useOnboarding();
   // Each way into the daily (and each way to be reminded) shows only while the server has it switched on.
   const { xEnabled, emailEnabled, telegramEnabled, profilesEnabled } = usePublicProfile();
-  const amount = (w: number) => (showsUsd(g.state) ? `${fmtWord(w)} $WORD (${fmtUsd(w)})` : `${fmtWord(w)} $WORD`);
+  const amount = (w: number) => wordAndUsd(g.state, w);
   const price = (item: Parameters<typeof g.price>[0]) => amount(g.price(item));
   // The claim fee by rarity (decisions.md #60), where this network charges it.
   const ladder = claimLadderLive();
@@ -40,9 +41,10 @@ export function CheatSheet() {
       <p className="mb-4 text-sm text-ink/70">
         The whole game in four steps: collect letters, raise them, spell words only you can own, and wake them every day.
       </p>
+      <UsdNote className="-mt-3 mb-4" />
 
       <div className="space-y-3">
-        <Step n={1} icon={<Sparkle weight="fill" size={18} />} title="Collect letters">
+        <Step n={1} icon={<GameIcon name="pack" size={18} />} title="Collect letters">
           <li>
             <strong>
               Free to start: a pack of {FREE_PACK} plus {FREE_DAILIES} free daily letters.
@@ -56,14 +58,14 @@ export function CheatSheet() {
           <li>Every letter is a little character, and every one arrives lowercase.</li>
           {profilesEnabled && (
             <li>
-              <strong>Play with more than one wallet?</strong> Link them in your profile: one bag and one set of
+              <strong>Play with more than one wallet?</strong> Link them in your profile: one collection and one set of
               free letters between them. Your letters live onchain in each wallet, so choose one game wallet and
               keep everything there.
             </li>
           )}
         </Step>
 
-        <Step n={2} icon={<DiceFive weight="fill" size={18} />} title="Raise them">
+        <Step n={2} icon={<GameIcon name="roll" size={18} />} title="Raise them">
           <li>
             <strong>Roll a letter</strong> to raise it to UPPERCASE: {price("roll")} a roll. A miss never
             hurts the letter, and every miss raises your odds on the next roll.
@@ -71,7 +73,7 @@ export function CheatSheet() {
           <li>Roll loose letters, or the letters inside a word you own: whichever you like first.</li>
         </Step>
 
-        <Step n={3} icon={<TextAa weight="bold" size={18} />} title="Spell words">
+        <Step n={3} icon={<GameIcon name="spell" size={18} />} title="Spell words">
           <li>
             <strong>Five letters make a word:</strong> any five that spell a dictionary word, in any mix of
             lowercase and UPPERCASE.{" "}
@@ -95,12 +97,13 @@ export function CheatSheet() {
           <li>A collab set is five words made with a partner, on their own style of card. They count as Legendary.</li>
         </Step>
 
-        <Step n={4} icon={<Alarm weight="fill" size={18} />} title="Wake them every day">
+        <Step n={4} icon={<GameIcon name="wake" size={18} />} title="Wake them every day">
           <li>
             <strong>Stake your words and wake each one once a day.</strong> The first word you wake each day is
             free, for your whole profile; after that, waking a word costs {price("snack")}. A word you haven’t
             woken for {days(peckishAfterDays)} gets sleepy and earns half. After {days(hungryAfterDays)} it’s
-            asleep: it sits out the jackpot and earns no $WORD until you wake it.
+            asleep: it sits out the jackpot and earns no $WORD until you wake it. Your mail, the mailbox at the
+            top, lists the words that need waking, with your other mail and anything else waiting for you.
           </li>
           <li>
             <strong>Every word that is staked and awake is in the running for the daily jackpot.</strong> Each day

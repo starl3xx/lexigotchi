@@ -47,7 +47,9 @@
   },
   "seo": {
     "metatags": {
-      "og:site_name": "Lexigotchi"
+      "og:site_name": "Lexigotchi",
+      "og:image": "https://lexigotchi.fun/docs/images/docs-card-1.png",
+      "twitter:image": "https://lexigotchi.fun/docs/images/docs-card-1.png"
     }
   }
 }

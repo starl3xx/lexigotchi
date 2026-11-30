@@ -9,11 +9,21 @@
  * turn: the case turns over, and the card's back is in its other side. There is no second flip
  * inside it.
  *
- * - **The label never names the word** (words are only ever set in Söhne, and the card under the
- *   label already says it). The front says what the card's ribbon says, in the ribbon's order: one
- *   of one, the number, the rarity. The back says who found the word, when it was cased, and that
- *   the game sealed it, with the game's seal, its rim in the label's ink.
- * - **The number is the chain's** (./useCardNumber), and the label leaves it out while unknown.
+ * - **The sticker says nothing the card says** (decisions.md #89; starl3xx, 2026-11-30: "the
+ *   sticker shouldn't repeat anything that's already on the card. It should have the Lexigotchi
+ *   seal (but it should fit on/inside the sticker), 'Authenticated [date]' fake barcode +
+ *   lexigotchi.fun"). It is on the front: the game's seal, inside the sticker's inner rule;
+ *   "Authenticated" and the day the word went into its case (left out while that isn't known);
+ *   a made-up barcode (`barcodeBars`, from the word, so each case's is its own); and the site.
+ *   It never names the word, its number, or its rarity: the card under it says those. It is set
+ *   in Söhne (the owner, the same day: "text on the sticker should be Sohne, not serif"), in
+ *   sentence case: Söhne capitals are how the game sets a word.
+ * - **The back has no label of its own** (the same day: "there shouldn't be anything on the label
+ *   on the back; it should be 'see through' to see the sticker/s on the front"). The plastic is
+ *   clear there, and the front's sticker shows through it, mirrored, as it would from behind.
+ * - **The side goes all the way round**: four straight runs, and each rounded corner in short
+ *   chords (`caseCorners`), so a turned case shows a whole side (the runs alone left the corners
+ *   open).
  * - **It turns with its corner button, and with a drag where `drag` is set** (an opened word; the
  *   Today stage's drag is the swipe between words). A drag is sideways only on a touch screen, so
  *   the page still scrolls under a finger. Let go, it rests on the nearer side, a little turned so
@@ -33,14 +43,12 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEven
 import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { CARD_LOOKS } from "@/lib/cardArt/looks";
 import { LOGO, logoB } from "@/lib/cardArt/logo";
-import { cardDate, cardDigits } from "@/lib/cardFacts";
-import { TierMark } from "../game/TierMark";
+import { cardDate } from "@/lib/cardFacts";
+import { Rng } from "@/lib/rng";
 import { usePrefersReducedMotion } from "../game/TileCharacter";
 import type { OwnedWord } from "../game/state";
-import { CardBack, foundBySays } from "./CardBack";
+import { CardBack } from "./CardBack";
 import { FlipIcon } from "./SceneCard";
-import { useCardFacts } from "./useCardFacts";
-import { useCardNumber } from "./useCardNumber";
 import { collabCardLook } from "@/lib/collabLook";
 import { useCollabLook } from "@/components/game/collabLooksContext";
 
@@ -86,6 +94,105 @@ export function isBackSide(turns: number): boolean {
 let sealUri: string | null = null;
 const seal = () => (sealUri ??= svgDataUri(svgDoc(logoB({ round: true }), LOGO, LOGO)));
 
+/** How many modules (the thinnest bar's width) the sticker's barcode is across. */
+export const BAR_MODULES = 64;
+
+/**
+ * The bars of a sticker's made-up barcode, in modules: a guard of two thin bars at each end, and
+ * between them bars 1 to 3 modules wide with gaps of 1 or 2, drawn from `seed` (the word), so each
+ * case's sticker is its own and the same every time it is drawn. It encodes nothing.
+ */
+export function barcodeBars(seed: string): { x: number; w: number }[] {
+  // FNV-1a: the seed's characters to a number for the seeded RNG
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  const rng = new Rng(h);
+  const last = BAR_MODULES - 1;
+  const bars = [
+    { x: 0, w: 1 },
+    { x: 2, w: 1 },
+  ];
+  // the bars end a gap before the closing guard's first bar
+  for (let x = 4; ; ) {
+    const w = 1 + rng.int(3);
+    if (x + w > last - 3) break;
+    bars.push({ x, w });
+    x += w + 1 + rng.int(2);
+  }
+  bars.push({ x: last - 2, w: 1 }, { x: last, w: 1 });
+  return bars;
+}
+
+/** How many chords draw each rounded corner of the case's side. */
+export const CORNER_STEPS = 3;
+
+/**
+ * The pieces of the side's four rounded corners, as numbers: each corner's centre (`right` and
+ * `bottom` say which of the case's sides it is near), the middle of each chord from the centre in
+ * units of the corner's radius (`dx`, `dy`), the chord's length in the same units, and the way it
+ * runs (`turn`, degrees). The straight runs end where a corner's first chord begins, so the side is
+ * closed all the way round.
+ */
+export function caseCorners(steps = CORNER_STEPS) {
+  const step = 90 / steps;
+  const rad = Math.PI / 180;
+  const corners = [
+    { right: false, bottom: false, from: 180 },
+    { right: true, bottom: false, from: 270 },
+    { right: true, bottom: true, from: 0 },
+    { right: false, bottom: true, from: 90 },
+  ];
+  return corners.flatMap((c) =>
+    Array.from({ length: steps }, (_, k) => {
+      const at = c.from + (k + 0.5) * step;
+      const mid = Math.cos((step / 2) * rad);
+      return {
+        right: c.right,
+        bottom: c.bottom,
+        dx: mid * Math.cos(at * rad),
+        dy: mid * Math.sin(at * rad),
+        length: 2 * Math.sin((step / 2) * rad),
+        turn: at + 90,
+      };
+    }),
+  );
+}
+
+/** Where each corner chord stands, in the case's own measures (--cc-r is the corner's radius). */
+const CORNER_PIECES = caseCorners().map((p) => {
+  const f = (n: number) => n.toFixed(4);
+  return {
+    left: `calc(${p.right ? "100% - var(--cc-r)" : "var(--cc-r)"} + var(--cc-r) * ${f(p.dx)})`,
+    top: `calc(${p.bottom ? "100% - var(--cc-r)" : "var(--cc-r)"} + var(--cc-r) * ${f(p.dy)})`,
+    // a hair longer than the chord, so no seam shows between two pieces
+    width: `calc(var(--cc-r) * ${f(p.length)} + 0.5px)`,
+    transform: `translate(-50%, -50%) rotate(${p.turn.toFixed(1)}deg) rotateX(90deg)`,
+  } satisfies CSSProperties;
+});
+
+/**
+ * The case's sticker: the game's seal, "Authenticated" and the day the word was cased, and a
+ * made-up barcode over the site's address. Nothing on it says what the card says.
+ */
+function Sticker({ since, code }: { since?: number | null; code: string }) {
+  const bars = barcodeBars(code);
+  return (
+    <>
+      <i aria-hidden className="cc-seal" style={{ backgroundImage: `url("${seal()}")` }} />
+      <span className="cc-auth">
+        <span>Authenticated</span>
+        {since ? <b>{cardDate(Math.floor(since / 1000))}</b> : null}
+      </span>
+      <span className="cc-code">
+        <svg aria-hidden className="cc-bars" viewBox={`0 0 ${BAR_MODULES} 10`} preserveAspectRatio="none" shapeRendering="crispEdges">
+          <path d={bars.map((b) => `M${b.x} 0h${b.w}v10h-${b.w}z`).join("")} fill="currentColor" />
+        </svg>
+        <span className="cc-site">lexigotchi.fun</span>
+      </span>
+    </>
+  );
+}
+
 export function CardCase({
   word,
   front,
@@ -97,7 +204,7 @@ export function CardCase({
   word: OwnedWord;
   /** The card's front: the word standing in its scene (scenes/SceneFrame). */
   front: ReactNode;
-  /** When the word went into its case (ms), for the back's label. Unknown: the label leaves it out. */
+  /** When the word went into its case (ms), for the sticker's "Authenticated" day. Unknown: the sticker leaves it out. */
   since?: number | null;
   /** Turn it with a drag too (an opened word's card). Off where a drag means something else. */
   drag?: boolean;
@@ -105,7 +212,6 @@ export function CardCase({
   className?: string;
 }) {
   const reduced = usePrefersReducedMotion();
-  const number = useCardNumber(word.word);
   // Half-turns from the front. Odd is the back. It only ever counts on from where it is, so the
   // button always turns the case the same way round.
   const [turns, setTurns] = useState(0);
@@ -219,11 +325,10 @@ export function CardCase({
     }
     draw(f.y + dx * TURN_PER_PX, f.tilt ? Math.max(-TILT_MAX, Math.min(TILT_MAX, CASE_REST.x - dy * TILT_PER_PX)) : CASE_REST.x);
   };
-  // The case's label is lettered in the ink of the card inside it: a collab word's own look's
+  // The case's sticker is lettered in the ink of the card inside it: a collab word's own look's
   // (lib/collabLook.ts), in place of its rarity's.
   const mine = useCollabLook(word.word);
   const look = mine ? collabCardLook(mine) : CARD_LOOKS[word.tier];
-  const digits = cardDigits(number);
   const W = word.word;
   const flipButton = (isBack: boolean) => (
     <button
@@ -237,7 +342,8 @@ export function CardCase({
       <FlipIcon />
     </button>
   );
-  const face = (isBack: boolean, label: ReactNode, card: ReactNode) => (
+  const sticker = <Sticker since={since} code={W} />;
+  const face = (isBack: boolean, card: ReactNode) => (
     <div
       ref={(el) => {
         faces.current[isBack ? "back" : "front"] = el;
@@ -247,7 +353,10 @@ export function CardCase({
       aria-hidden={back !== isBack || undefined}
     >
       <i aria-hidden className="cc-plastic" />
-      <div className={`cc-label ${isBack ? "cc-label-back" : "cc-label-front"}`}>{label}</div>
+      {/* the back has no label: the front's sticker shows through the clear plastic, mirrored */}
+      <div className={`cc-label ${isBack ? "cc-label-back" : "cc-label-front"}`} aria-hidden={isBack || undefined}>
+        {sticker}
+      </div>
       <div className="cc-well">
         <div className="cc-card">
           {card}
@@ -271,59 +380,18 @@ export function CardCase({
       }}
     >
       <div ref={slab} className="cc-slab">
-        {face(
-          false,
-          <>
-            {/* the ribbon's order: one of one, the number, the rarity */}
-            <span className="cc-one cf-caps">One of one</span>
-            <span className="cc-num">
-              {digits && (
-                <>
-                  <small>No.</small>
-                  {digits}
-                </>
-              )}
-            </span>
-            <span className="cc-tier">
-              <TierMark tier={word.tier} className="cc-mark" />
-              <span className="cf-caps">{word.tier}</span>
-            </span>
-          </>,
-          front,
-        )}
-        {face(true, seen ? <BackLabel word={word} since={since} /> : null, seen ? <CardBack word={word} /> : null)}
+        {face(false, front)}
+        {face(true, seen ? <CardBack word={word} /> : null)}
+        {/* the side, between the two faces: four straight runs, and the corners in chords */}
         <i aria-hidden className="cc-edge cc-edge-l" />
         <i aria-hidden className="cc-edge cc-edge-r" />
         <i aria-hidden className="cc-edge cc-edge-t" />
         <i aria-hidden className="cc-edge cc-edge-b" />
+        {CORNER_PIECES.map((style, i) => (
+          <i key={i} aria-hidden className="cc-edge cc-corner" style={style} />
+        ))}
       </div>
     </div>
-  );
-}
-
-/**
- * The back's label: who found the word, when it was cased, and the game's seal. It reads the word's
- * story (./useCardFacts), so it is mounted only once the back is asked for, as the card's back is.
- */
-function BackLabel({ word, since }: { word: OwnedWord; since?: number | null }) {
-  const facts = useCardFacts(word);
-  return (
-    <>
-      <span className="cc-small">
-        Found by <b>{foundBySays(facts.found)}</b>
-      </span>
-      <span className="cc-small cc-mid">
-        {since ? (
-          <>
-            Cased <b>{cardDate(Math.floor(since / 1000))}</b>
-          </>
-        ) : null}
-      </span>
-      <span className="cc-small cc-sealed">
-        <span>Sealed by Lexigotchi</span>
-        <i aria-hidden className="cc-seal" style={{ backgroundImage: `url("${seal()}")` }} />
-      </span>
-    </>
   );
 }
 
@@ -337,9 +405,9 @@ export function CaseThumb({ children }: { children: ReactNode }) {
       <div className="cc-slab">
         <div className="cc-face cc-frontface">
           <i aria-hidden className="cc-plastic" />
-          <div className="cc-label cc-label-thumb">
-            <span className="cc-one cf-caps">One of one</span>
-            <i aria-hidden className="cc-seal" style={{ backgroundImage: `url("${seal()}")` }} />
+          {/* the sticker with no day on it: no word has gone into this case */}
+          <div className="cc-label cc-label-front">
+            <Sticker code="lexigotchi" />
           </div>
           <div className="cc-well">
             <div className="cc-card">{children}</div>

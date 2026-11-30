@@ -26,7 +26,8 @@ import { confirmShareCast, fetchCampaignStatus } from "../campaignClient";
 import { TileCharacter, TileWord } from "../TileCharacter";
 import { Button } from "../primitives";
 import { Lockup } from "../../brand/Lockup";
-import { Check, CircleNotch, Gift, Plus, ShareNetwork } from "../ui/icons";
+import { Check, CircleNotch, Plus, ShareNetwork } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { EngravedMark } from "../EngravedMark";
 
 /** What the player posts. Embeds the /play link so the cast renders a launchable Lexigotchi card. */
@@ -162,7 +163,7 @@ export function PreLaunchScreen() {
           {/* what every verified player gets at launch (not exclusive to this campaign) */}
           <div className="cel mt-6 rounded-2xl bg-wash-gold p-4">
             <div className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-gold-ink">
-              <Gift weight="fill" size={14} /> Free letters at launch
+              <GameIcon name="gift" size={16} /> Free letters at launch
             </div>
             <div className="flex items-end justify-center py-1">
               <TileWord word="early" upper={[false, false, false, false, false]} detail="bust" size={48} />

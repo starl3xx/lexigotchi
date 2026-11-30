@@ -26,13 +26,15 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState, type React
 import { TIERS, type Tier } from "@/lib/economy";
 import { claimAction, claimLadderLive } from "@/lib/claimFee";
 import { cantClaim } from "@/lib/dictionaryList";
-import { Button, Card, EmptyState, Pill, SectionTitle, TierBadge, Segmented } from "../primitives";
+import { Button, Card, EmptyState, SectionTitle, TierBadge, Segmented } from "../primitives";
+import { ChipCount, FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
 import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
-import { Basket } from "../ui/icons";
 import { EngravedMark } from "../EngravedMark";
-import { anagramsOf, canSpell, charToIdx, claimCase, fmtUsd, fmtWord, idxToChar, mineLower, mineUpper, showsUsd, spellableNow, useGame } from "../state";
+import { THEMES, anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
+import { GameIcon } from "../GameIcon";
+import { UsdNote } from "../UsdNote";
 import { takeQueuedSpell } from "../spellHandoff";
 import { useDictionary, useOpenWord } from "../useDictionary";
 import { useTierOf } from "../useRarity";
@@ -174,13 +176,27 @@ export function ClaimScreen() {
   const [setId, setSetId] = useState<number | null>(null);
   const picked = chosenSet(offered, setId);
   const activeSet = picked && setCounts.get(picked.id) ? picked : null;
+  // This week's bounty (../spellList; starl3xx, 2026-11-29): the words that fit its theme, counted
+  // like the other chips, before the search and the rarity. The Jackpot page's bounty half links
+  // here with it on (`nav("claim", "bounty")`): an effect as well as the first state, since the link
+  // can arrive while Spell is showing, keyed on the navigation so the same link lands twice.
+  const theme = THEMES[state.bountyTheme];
+  const { section, navSeq } = state;
+  const [bountyOn, setBountyOn] = useState(section === "bounty");
+  useEffect(() => {
+    if (section === "bounty") setBountyOn(true);
+  }, [section, navSeq]);
+  const bountyCount = useMemo(() => spellable.filter(theme.test).length, [spellable, theme]);
+  // with none left (its last match claimed, or the case switched) it shows every word, as the rarity does
+  const activeBounty = bountyOn && bountyCount > 0;
   // The search: the box answers each key at once and the list a moment later, so a slow phone
   // never lags behind the keys (the list draws each word's letters).
   const [q, setQ] = useState("");
   const query = useDeferredValue(q);
   const quick = useMemo(
-    () => spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, order }, tierOf),
-    [spellable, query, activeTier, activeSet, setWords, order, tierOf],
+    () =>
+      spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, bounty: activeBounty ? theme.test : null, order }, tierOf),
+    [spellable, query, activeTier, activeSet, setWords, activeBounty, theme, order, tierOf],
   );
   // A search that finds nothing says why (../spellList): the words of a revealed set are the only
   // held words it may show, as the Dictionary shows them.
@@ -189,15 +205,16 @@ export function ClaimScreen() {
   const why = typedWhy(query, quick, everythingSet, statusOf, (w) => revealedWords.has(w));
   const hidden = quick.length === 0 ? hiddenBySearch(everything, quick, query) : 0;
   const openWord = useOpenWord();
-  // "Show all": every case, rarity, and set; the search stays.
+  // "Show all": every case, rarity, set, and word (the bounty's filter off); the search stays.
   const showAll = () => {
     setShow("all");
     setTier("All");
     setSetId(null);
+    setBountyOn(false);
   };
   // A full bag spells hundreds of words; render them a page at a time so a phone stays smooth.
   const [shown, setShown] = useState(SPELL_PAGE);
-  useEffect(() => setShown(SPELL_PAGE), [activeTier, order, show, query, activeSet]);
+  useEffect(() => setShown(SPELL_PAGE), [activeTier, order, show, query, activeSet, activeBounty]);
 
   const claim = (word: string, cases: boolean[]) => {
     g.claim(word, cases);
@@ -213,8 +230,8 @@ export function ClaimScreen() {
     });
 
   // The claim fee by rarity (decisions.md #60): each word's own, by the tier the game shows.
-  const usd = showsUsd(state);
-  const amountText = (fee: number) => (usd ? `${fmtWord(fee)} $WORD (${fmtUsd(fee)})` : `${fmtWord(fee)} $WORD`);
+  // "1.94M test $WORD (≈$0.50)": the screen's note (UsdNote, under the intro) says what ≈ means.
+  const amountText = (fee: number) => wordAndUsd(state, fee);
   const ladder = claimLadderLive();
   const baseFee = g.tierClaimFee("Common");
   const topFee = g.tierClaimFee(TIERS[TIERS.length - 1].name);
@@ -246,6 +263,7 @@ export function ClaimScreen() {
           )}{" "}
           The word is yours alone: every word has one owner.
         </p>
+        <UsdNote className="mt-0.5" />
       </div>
 
       {/* rack */}
@@ -343,11 +361,11 @@ export function ClaimScreen() {
           // Never a filter that empties the tray without saying why (a locked, silent UPPERCASE
           // switch is what a tester hit).
           show === "upper" ? (
-            <EmptyState Icon={Basket} title="No UPPERCASE letters yet" sub="Roll a letter to raise it. A raised letter can go into any word." />
+            <EmptyState icon="collection" title="No UPPERCASE letters yet" sub="Roll a letter to raise it. A raised letter can go into any word." />
           ) : show === "lower" ? (
-            <EmptyState Icon={Basket} title="No lowercase letters" sub="Mint a pack to fill your bag." />
+            <EmptyState icon="collection" title="No lowercase letters" sub="Mint a pack to fill your collection." />
           ) : (
-            <EmptyState Icon={Basket} title="No letters" sub="Mint a pack to fill your bag." />
+            <EmptyState icon="collection" title="No letters" sub="Mint a pack to fill your collection." />
           )
         ) : (
           <div className="grid grid-cols-6 gap-2.5 md:grid-cols-[repeat(auto-fill,52px)]">
@@ -413,13 +431,14 @@ export function ClaimScreen() {
             )}
           </p>
           <input
+            type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="search the words you can spell…"
+            placeholder="Search the words you can spell…"
             aria-label="Search the words you can spell"
             autoComplete="off"
             spellCheck={false}
-            className="mt-3 w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2.5 font-display text-sm font-medium placeholder:font-body placeholder:font-normal placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-candy"
+            className={`${INPUT_CLS} mt-3 w-full font-display placeholder:font-body placeholder:font-normal`}
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Segmented
@@ -431,18 +450,25 @@ export function ClaimScreen() {
                 { value: "az", label: "A–Z" },
               ]}
             />
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rarity">
               {SPELL_TIERS.filter((t) => t === "All" || tierCounts[t]).map((t) => (
-                <button key={t} onClick={() => setTier(t)} className="group round-btn rounded-full">
-                  <Pill className={activeTier === t ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
-                    {t !== "All" && <TierMark tier={t} size={12} />}
-                    {t}
-                    <span className={activeTier === t ? "text-paper/70" : "text-ink/70"}>·{t === "All" ? spellable.length : tierCounts[t]}</span>
-                  </Pill>
-                </button>
+                <FilterChip key={t} active={activeTier === t} onClick={() => setTier(t)}>
+                  {t !== "All" && <TierMark tier={t} size={12} />}
+                  {t}
+                  <ChipCount n={t === "All" ? spellable.length : (tierCounts[t] ?? 0)} active={activeTier === t} />
+                </FilterChip>
               ))}
             </div>
           </div>
+          {bountyCount > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">
+              <FilterChip active={activeBounty} onClick={() => setBountyOn((on) => !on)} title={`This week’s bounty: ${theme.name}`}>
+                <GameIcon name="bounty" size={14} surface={activeBounty ? "dark" : "light"} />
+                Bounty: {theme.short}
+                <ChipCount n={bountyCount} active={activeBounty} />
+              </FilterChip>
+            </div>
+          )}
           <div className="mt-2">
             <SetChips sets={offered} counts={setCounts} chosen={activeSet?.id ?? null} onChoose={setSetId} />
           </div>
@@ -503,11 +529,11 @@ export function ClaimScreen() {
   );
 }
 
-/** A filter's name and how many loose letters it holds. */
+/** A filter's name and how many loose letters it holds, in brackets as a chip's count is (../controls `ChipCount`). */
 function FilterLabel({ name, count }: { name: string; count: number }) {
   return (
     <>
-      {name} <span className="opacity-60">·{count}</span>
+      {name} <span className="font-normal opacity-60">({count.toLocaleString("en-US")})</span>
     </>
   );
 }

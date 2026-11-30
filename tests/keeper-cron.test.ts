@@ -36,11 +36,11 @@ beforeEach(() => {
 });
 
 describe("jobsFrom", () => {
-  it("defaults to resolve, yield, bounty, payout, repeg, notify, and always runs in canonical order", async () => {
+  it("defaults to resolve, fees, yield, bounty, payout, notify, and always runs in canonical order", async () => {
     const { jobsFrom } = await import("@/lib/keeper/jobs");
     // The bounty is on at launch (decisions.md #11, amended); payout pays what those two opened, right
     // after them (decisions.md #16); achievements stay opt-in.
-    expect(jobsFrom(undefined)).toEqual(["resolve", "fees", "yield", "bounty", "payout", "repeg", "notify"]);
+    expect(jobsFrom(undefined)).toEqual(["resolve", "fees", "yield", "bounty", "payout", "notify"]); // repeg has its own cron (decisions.md #78)
     expect(jobsFrom("notify, payout, bounty,resolve")).toEqual(["resolve", "bounty", "payout", "notify"]);
     expect(() => jobsFrom("resolve,payday")).toThrow(/payday/);
   });
@@ -68,7 +68,7 @@ describe("GET /api/cron/keeper", () => {
     expect(res.status).toBe(200);
     expect(events).toEqual([
       "start:resolve", "end:resolve", "start:fees", "end:fees", "start:yield", "end:yield", "start:bounty", "end:bounty", "start:payout", "end:payout",
-      "start:repeg", "end:repeg", "start:notify", "end:notify",
+      "start:notify", "end:notify",
     ]);
   });
 
@@ -84,7 +84,6 @@ describe("GET /api/cron/keeper", () => {
       { job: "yield", ok: false, error: "yield broke" },
       { job: "bounty", ok: true },
       { job: "payout", ok: true },
-      { job: "repeg", ok: true },
       { job: "notify", ok: true },
     ]);
     expect(events.at(-1)).toBe("end:notify");

@@ -2,7 +2,7 @@
 /** A claimed Word as a tappable list row → opens the word detail sheet. */
 import { HungerBadge, Pill, TierBadge } from "./primitives";
 import { CaseBadge, PrestigeStars, WordTiles, careState } from "./LetterTile";
-import { Coins, Storefront, Ticket } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import { useForSale } from "./useForSale";
 import { fmtWord, hunger, jackpotEligible, useGame, wordCase, type OwnedWord } from "./state";
 
@@ -43,7 +43,7 @@ export function WordCard({ word }: { word: OwnedWord }) {
                 title={latest > 0 ? `earned ${fmtWord(latest)} $WORD at the latest payout` : "earning $WORD"}
                 className="inline-flex items-center gap-0.5 text-xs font-medium text-gold-ink"
               >
-                <Coins weight="fill" size={14} />
+                <GameIcon name="wordCoin" size={15} />
                 {latest > 0 && `+${fmtWord(latest)}`}
               </span>
             )}
@@ -53,22 +53,22 @@ export function WordCard({ word }: { word: OwnedWord }) {
             {word.staked ? (
               <HungerBadge state={h} />
             ) : price !== undefined ? (
-              <Pill className="bg-gold/25 text-gold-ink">
-                <Storefront weight="fill" size={11} /> for sale · {fmtWord(price)}
+              <Pill tone="gold">
+                <GameIcon name="market" size={13} /> for sale · {fmtWord(price)}
               </Pill>
             ) : (
-              <Pill className="bg-card text-ink/70">unstaked</Pill>
+              <Pill tone="neutral" className="text-ink/70">unstaked</Pill>
             )}
             <CaseBadge word={word} />
             {answerReady && (
-              <Pill className="bg-candy/15 text-candy-ink">
-                <Ticket weight="fill" size={11} /> today’s word?
+              <Pill tone="candy">
+                <GameIcon name="pot" size={14} /> today’s word?
               </Pill>
             )}
-            {isAnswer && !answerReady && <Pill className="bg-candy/15 text-candy-ink">today’s word: stake and wake it!</Pill>}
+            {isAnswer && !answerReady && <Pill tone="candy">today’s word: stake and wake it!</Pill>}
             {word.staked && jackpotEligible(word) && !isAnswer && (
-              <Pill className="bg-teal/20 text-teal-ink">
-                <Ticket weight="fill" size={11} /> jackpot-eligible
+              <Pill tone="teal">
+                <GameIcon name="pot" size={14} /> jackpot-eligible
               </Pill>
             )}
           </div>

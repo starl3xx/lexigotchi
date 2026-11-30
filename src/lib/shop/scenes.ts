@@ -4,11 +4,15 @@
  *
  * **What grants a scene:** an item in the profile's wardrobe whose `shop_items` row says it is a
  * scene (`kind` "scene") and names the scene in `art` (a Shop scene's id: lib/scenes, SHOP_SCENES).
- * Nothing else does. An item with no row grants nothing (the test network's placeholder "Test
+ * Nothing else in the Shop does. (The one other way a profile has one is a gift sent to its mailbox,
+ * decisions.md #77, part 4: lib/db/gifts, read beside this wherever a face's owner is asked, in
+ * lib/shop/owned `facesOf` and the game's `useShopScenes`.) An item with no row grants nothing (the test network's placeholder "Test
  * item" has none), nor does a row of another kind, nor a row that names a scene the Shop doesn't
- * sell (a free scene can't be "sold", and a typo grants nothing).
+ * sell: a free face or one that opens by words can't be "sold", a typo grants nothing, and **the
+ * gift-only face is never sold** (lib/scenes GIFT_SCENES: Holidays 2026 is given by mail, so a row
+ * that names it grants nothing and puts nothing on sale).
  */
-import { SHOP_SCENES, type SceneId } from "../scenes";
+import { SCENES, SHOP_SCENES, isGiftScene, isShopScene, needsRecord, type SceneId, type SceneMeta } from "../scenes";
 import { availability, type ItemMeta, type RegistryItem } from "./rules";
 
 /** The Shop scene an item is, or null when it isn't one. */
@@ -37,6 +41,10 @@ export function boughtScenes(owned: ReadonlyMap<number, number>, metaOf: (itemId
  * While what they have isn't known (`known` false: the wardrobe is loading, a read failed), a scene
  * is never offered for sale: they may own it, and paying twice for a scene gets them nothing. The
  * one their word is showing then (lib/scenes, sceneShows) stays in the list, as picked.
+ *
+ * The gift-only face asks the same question with `onSale` always false and `known` = the gifts are
+ * known: "pick" when it was given to them (or while that can't be read and their word shows it),
+ * and otherwise it isn't in the picker at all. It is never "buy".
  */
 export function shopSceneOffer(a: { bought: boolean; known: boolean; onSale: boolean; showing: boolean }): "pick" | "buy" | null {
   if (a.bought) return "pick";
@@ -72,4 +80,42 @@ export function scenesOnSale(items: readonly RegistryItem[], metaOf: (itemId: nu
     if (!had || item.priceUsdc < had.priceUsdc) out.set(scene, item);
   }
   return out;
+}
+
+/**
+ * Split the face picker's faces into two disjoint lists:
+ * - `pickable`: every face the player owns, unlocks by spelling, or currently has on this word
+ *   (including any Shop face they already bought or were gifted). Shown in the main grid.
+ * - `inShop`: unowned Shop faces currently on sale, shown in their own "In the Shop" section
+ *   underneath so they never share a row with 1-line owned tiles and the name never collides with
+ *   the price. A purchased face always lands in `pickable` and is never duplicated here.
+ */
+export function splitPickerScenes(a: {
+  bought: ReadonlySet<SceneId>;
+  known: boolean;
+  giftsKnown: boolean;
+  onSale: ReadonlyMap<SceneId, RegistryItem>;
+  showing: SceneId;
+}): { pickable: SceneMeta[]; inShop: { scene: SceneMeta; item: RegistryItem }[] } {
+  const pickable: SceneMeta[] = [];
+  const inShop: { scene: SceneMeta; item: RegistryItem }[] = [];
+  for (const s of SCENES) {
+    if (!needsRecord(s.id)) {
+      pickable.push(s);
+      continue;
+    }
+    const offer = shopSceneOffer({
+      bought: a.bought.has(s.id),
+      known: isGiftScene(s.id) ? a.giftsKnown : a.known,
+      onSale: isShopScene(s.id) && a.onSale.has(s.id),
+      showing: a.showing === s.id,
+    });
+    if (offer === "pick") {
+      pickable.push(s);
+    } else if (offer === "buy") {
+      const item = a.onSale.get(s.id);
+      if (item) inShop.push({ scene: s, item });
+    }
+  }
+  return { pickable, inShop };
 }

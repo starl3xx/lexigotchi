@@ -49,7 +49,7 @@ The Tamagotchi/Pokémon comparison stays internal: both are guarded trademarks, 
 | the front (the side of a card with the word on it) | the scene, the face (for the side) |
 | the face, a card face (the picture on the front, behind the word) | scene, background, skin |
 | the back (the side with the word's story) | the reverse |
-Never write: price, pump, moon, invest, investment, "number go up", or any dollar figure for $WORD or for the jackpot. Prices of game actions in USD ("a pack is $1") are fine. One exception (owner, 2026-11-26, decisions.md #46): Today's three pot tiles (the jackpot, the bounty, the Rewards Pool) show "about $X" beside each $WORD amount, and never for test $WORD. A second exception (owner, 2026-11-26, decisions.md #38 as amended): the earnings share PICTURE says "about $X" under what the player's words have earned, from a figure the server signed at a live price, and never for test $WORD. Share text (the post's own words), reminders, the landing page, the docs, and bot posts keep the rule.
+Never write: price, pump, moon, invest, investment, "number go up", or any dollar figure for $WORD or for the jackpot. Prices of game actions in USD ("a pack is $1") are fine. One exception (owner, 2026-11-26, decisions.md #46): Today's three pot tiles (the jackpot, the bounty, the Rewards Pool) show "about $X" beside each $WORD amount, and never for test $WORD. A second exception (owner, 2026-11-26, decisions.md #38 as amended): the earnings share PICTURE says "about $X" under what the player's words have earned, from a figure the server signed at a live price, and never for test $WORD. Share text (the post's own words), reminders, the landing page, the docs, and bot posts keep the rule. Inside the game, beside a $WORD amount (owner, 2026-11-29, decisions.md #80): "≈$1.00", in the test game too, always read "at current $WORD price" on the same screen, and never without a live price. It says what an amount is at that price, never that test $WORD has a value, and the amount still says "test $WORD". It changes the pot tiles' "never for test $WORD" (the test game says "≈$X" there), and the jackpot and the bounty show it on their own pages too (owner, 2026-11-29); the earnings picture and everything outside the game keep their rule.
 
 The claim fee follows the word's rarity (owner, 2026-11-27, decisions.md #60): Common $0.50, Uncommon $1, Rare $1.50, Legendary $2.50, Mythic $4. Write "$0.50" only where it is plainly a Common word's fee ("Your first Common is still $0.50"); anywhere else say "from $0.50", and say why a price is what it is by its tier ("Rare word: $1.50 to claim"). Where prices are listed (the docs, the cheat sheet), give the ladder as a table or one line per tier.
 
@@ -76,6 +76,7 @@ Page title and share description: "Lexigotchi: a word-pet game on Base. Collect 
 - Empty states: an empty bag says "No letters yet. Your free pack is waiting." An empty word list says "No words yet. Five letters make one."
 - Card backs keep "1 of 1" and "One of 50 Mythic words".
 - Bot posts write like the game, not like a changelog: short, using the letter's case.
+- When $WORD moves (owner, 2026-11-29, decisions.md #85, his choice A), the bot's post gives the move as a percent over the time it took ("$WORD is up 12% in the last 3 days") and what it did to a pack's cost in the game, in (test) $WORD. Never a dollar figure for $WORD there, and never the word "price". A big buy says what was bought and what was paid ("Someone just bought 115.01M $WORD for 0.018 ETH"), names nobody, and gives no dollar figure either.
 
 ## Social (reference only; nothing to build)
 Letter reveal: "Meet q. Rarest letter in the game. Only 138 will ever exist. Most players will never hold one."
@@ -92,6 +93,7 @@ Jake's builder posts stay in Jake's own voice.
 
 _Notes kept outside the guide (the guide above is verbatim, decisions.md #24):_
 
+- **The Collection rename has landed** (Parts 5 & 6): player-facing UI, landing/collab pages, docs (`docs-site/`), emails, and NFT metadata call the player's inventory **Collection** (`your collection`, `Collection`) rather than Bag. Internal code identifiers (`view: "bag"`, `BagScreen`, `unionBag`) stay unchanged for stability.
 - **The tier rename has landed** (decisions.md #23, PR #203): the 46 rarest words are Mythic, as the
   guide says, and the old Epic tier is now Legendary. The app and the landing page render the top
   tier's name from the code (`TIERS` in `src/lib/economy.ts`), so a future rename follows on its own;

@@ -16,6 +16,8 @@
 @font-face { font-family: "Source Serif 4"; src: url("/fonts/sourceserif4-italic.woff2") format("woff2"); font-weight: 200 900; font-style: italic; font-display: swap; }
 
 :root {
+  color-scheme: light;
+  accent-color: theme(colors.candy.deep);
   /* Motion. Strong ease-out for things responding to the player; a gentle overshoot only for the
      playful bits (a tile hopping, an icon wiggling). Nothing here runs longer than ~300 ms. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -70,14 +72,31 @@ strong {
   font-weight: 500;
 }
 /* Not the interface, so not this rule's: the operator console keeps the browser's own bold, and
-   the label on a card's case is the case's own lettering, as heavy as it always was. (A card's
+   the sticker on a card's case is the case's own lettering, as heavy as it always was. (A card's
    back sets its own too: .cb-oneof b, .cb-foot b.) */
 .operator b,
 .operator strong {
   font-weight: bolder;
 }
-.cc-small b {
+.cc-auth b {
   font-weight: 700;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+}
+
+::selection {
+  background-color: theme(colors.gold.DEFAULT / 45%);
+  color: theme(colors.ink);
 }
 
 body {
@@ -89,21 +108,21 @@ body {
 }
 
 /* Halftone/cel feel for cards */
-/* A thin ink scrollbar on a transparent track, for scroll areas inside the game's bordered boxes
-   (the Sheet body). Standard properties for Chromium 121+ and Firefox; ::-webkit-scrollbar for
-   Safari, which Chromium ignores once scrollbar-color is set. */
+/* Accessible ink scrollbar on a transparent track, for scroll areas inside the game's bordered
+   boxes (the Sheet body). Standard properties use scrollbar-width: auto (never thin, whose thumb
+   target can be too small to grab) and >= 3:1 thumb contrast against paper. */
 .ink-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgb(27 23 20 / 0.3) transparent;
+  scrollbar-width: auto;
+  scrollbar-color: rgb(27 23 20 / 0.55) transparent;
 }
 .ink-scroll::-webkit-scrollbar {
-  width: 10px;
+  width: 12px;
 }
 .ink-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 .ink-scroll::-webkit-scrollbar-thumb {
-  background: rgb(27 23 20 / 0.3);
+  background: rgb(27 23 20 / 0.55);
   border-radius: 9999px;
   border: 3px solid transparent;
   background-clip: padding-box;
@@ -124,8 +143,8 @@ body {
   display: none;
 }
 /* The row of the player's words under it. On a phone it is one line that a finger slides, with no
-   scrollbar; from md it wraps to a few lines and scrolls down, with the thin ink scrollbar, so a
-   mouse can see there is more. */
+   scrollbar; from md it wraps to a few lines and scrolls down, with an accessible ink scrollbar,
+   so a mouse can see there is more. */
 .shop-words {
   scrollbar-width: none;
 }
@@ -134,19 +153,30 @@ body {
 }
 @media (min-width: 768px) {
   .shop-words {
-    scrollbar-width: thin;
-    scrollbar-color: rgb(27 23 20 / 0.3) transparent;
+    scrollbar-width: auto;
+    scrollbar-color: rgb(27 23 20 / 0.55) transparent;
   }
   .shop-words::-webkit-scrollbar {
     display: block;
-    width: 10px;
+    width: 12px;
   }
   .shop-words::-webkit-scrollbar-thumb {
-    background: rgb(27 23 20 / 0.3);
+    background: rgb(27 23 20 / 0.55);
     border-radius: 9999px;
     border: 3px solid transparent;
     background-clip: padding-box;
   }
+}
+
+/* Below-the-fold grid cards only (never above the fold): defer off-screen layout/paint while
+   reserving an estimated block size so scrollbar length never jumps as cards scroll in. */
+.cv-entry {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 116px;
+}
+.cv-bag-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 190px;
 }
 
 /* A 44 × 44 px tap area centered on a smaller round control, so the 28–32 px header circles keep
@@ -232,6 +262,26 @@ body {
 }
 
 /* ---------------------------------------------------------------------------------------------
+   The mailbox's flag (decisions.md #77; components/game/inbox/MailboxGlyph). One drawing turned
+   about its foot (the bottom left of its own box): lying along the box while nothing new waits,
+   standing while something does. It moves only when something arrives: the flag goes up, or,
+   already up, waves once (.ib-arrive, set for a moment by InboxButton). Never a loop; under
+   reduced motion the flag is simply up or down.
+   --------------------------------------------------------------------------------------------- */
+.ib-flag {
+  transform-box: fill-box;
+  transform-origin: 0 100%;
+  transform: rotate(-90deg);
+}
+.ib-flag.is-up {
+  transform: none;
+}
+@keyframes ib-wave {
+  0% { transform: rotate(-28deg); }
+  100% { transform: none; }
+}
+
+/* ---------------------------------------------------------------------------------------------
    The game's own tick box, radio button, and switch (decisions.md #66, part 5;
    components/game/controls.tsx). Ink and paper, and ink is "on", as on the tabs and filters. The
    real <input> lies over the drawing, invisible, so everything that works for the browser's own
@@ -263,12 +313,14 @@ body {
   border: 2.5px solid theme(colors.ink);
   background: theme(colors.card);
   color: theme(colors.paper.DEFAULT);
+  transition:
+    transform 120ms var(--ease-out),
+    background-color 140ms ease;
 }
 .ctl-tick .ctl-mark,
 .ctl-radio .ctl-mark {
   width: 20px;
   height: 20px;
-  box-shadow: 2px 2px 0 theme(colors.ink);
 }
 .ctl-tick .ctl-mark {
   border-radius: 5px;
@@ -353,55 +405,221 @@ body {
    Exits are quicker and smaller than entrances. Under prefers-reduced-motion only opacity moves.
    --------------------------------------------------------------------------------------------- */
 
-/* Sheets: a phone sheet slides up from the bottom edge; a desktop dialog settles in from just
-   below. Closing is faster (SHEET_EXIT_MS in primitives.tsx keeps it mounted for this long). */
-.sheet-backdrop {
-  transition: opacity 260ms var(--ease-out);
+/* Modal scroll containment: stop scroll chaining from inside a modal <dialog> or over its
+   ::backdrop to the page underneath without locking html/body overflow. */
+dialog:modal {
+  overscroll-behavior: contain;
 }
-.sheet-panel {
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* A sheet and the intro take the first focus THEMSELVES (primitives, showModalDialog), so that
+   their first button (a sheet's X, the intro's Skip) never opens wearing the keyboard ring on an
+   iPhone. The dialog is not a control, so it draws no ring of its own, whoever focused it; the
+   buttons inside keep theirs, and a keyboard's Tab reaches them. */
+dialog.sheet-dialog:focus-visible,
+dialog.onboarding-dialog:focus-visible {
+  outline: none;
+}
+
+/* Sheets: native modal <dialog> in the top layer. Below md a bottom sheet that slides up from the
+   bottom edge; from md a centered dialog that settles in. Never set display unconditionally on
+   dialog — scope it to dialog[open] so the closed state stays hidden. */
+dialog.sheet-dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  width: 100%;
+  max-width: 100%;
+  max-height: 88dvh;
+  margin: auto 0 0 0;
   transition:
     transform 340ms var(--ease-drawer),
-    opacity 220ms var(--ease-out);
+    opacity 220ms var(--ease-out),
+    display 220ms,
+    overlay 220ms;
+  transition-behavior: allow-discrete;
 }
-[data-sheet="enter"] .sheet-backdrop,
-[data-sheet="closing"] .sheet-backdrop {
-  opacity: 0;
+dialog.sheet-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: none;
 }
-[data-sheet="enter"] .sheet-panel {
-  transform: translateY(100%);
+dialog.sheet-dialog::backdrop {
+  background-color: rgb(27 23 20 / 0);
+  transition:
+    background-color 260ms var(--ease-out),
+    display 260ms,
+    overlay 260ms;
+  transition-behavior: allow-discrete;
 }
-[data-sheet="closing"] {
+dialog.sheet-dialog[open]::backdrop {
+  background-color: rgb(27 23 20 / 0.5);
+}
+@starting-style {
+  dialog.sheet-dialog[open] {
+    transform: translateY(100%);
+  }
+  dialog.sheet-dialog[open]::backdrop {
+    background-color: rgb(27 23 20 / 0);
+  }
+}
+dialog.sheet-dialog[data-closing] {
   pointer-events: none;
-}
-[data-sheet="closing"] .sheet-panel {
   transform: translateY(100%);
   transition-duration: 220ms;
 }
-[data-sheet="closing"] .sheet-backdrop {
+dialog.sheet-dialog[data-closing]::backdrop {
+  background-color: rgb(27 23 20 / 0);
   transition-duration: 200ms;
 }
 @media (min-width: 768px) {
-  [data-sheet="enter"] .sheet-panel {
-    transform: translateY(10px) scale(0.97);
-    opacity: 0;
+  dialog.sheet-dialog {
+    margin: auto;
+    width: calc(100% - 3rem);
+    max-width: 560px;
+    max-height: 85dvh;
   }
-  [data-sheet="closing"] .sheet-panel {
-    transform: scale(0.98);
+  dialog.sheet-dialog[data-wide="true"] {
+    max-width: 720px;
+  }
+  @starting-style {
+    dialog.sheet-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+  dialog.sheet-dialog[data-closing] {
     opacity: 0;
+    transform: scale(0.98);
     transition-duration: 160ms;
   }
 }
+@media (min-width: 1024px) {
+  dialog.sheet-dialog[data-wide="true"] {
+    max-width: 1000px;
+  }
+}
 
-/* Toasts drop in from the top, where they live, and leave upward with a little blur. */
+/* First-run onboarding modal <dialog>: full viewport on phones, centered card on md+. */
+dialog.onboarding-dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  width: 100%;
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: 0;
+}
+dialog.onboarding-dialog[open] {
+  display: flex;
+}
+dialog.onboarding-dialog::backdrop {
+  background-color: rgb(27 23 20 / 0.6);
+}
+@media (min-width: 768px) {
+  dialog.onboarding-dialog {
+    margin: auto;
+    width: calc(100% - 3rem);
+    max-width: 520px;
+    height: min(780px, 90dvh);
+    max-height: 90dvh;
+  }
+}
+
+/* Desktop mailbox panel: non-modal top-layer <dialog popover="auto"> anchored below the top bar. */
+dialog.inbox-popover {
+  margin: 0;
+  padding: 0;
+  inset: auto 1rem auto auto;
+  color: inherit;
+  overflow: visible;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    display 180ms,
+    overlay 180ms;
+  transition-behavior: allow-discrete;
+}
+dialog.inbox-popover:popover-open {
+  display: block;
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog.inbox-popover:popover-open {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@media (min-width: 768px) {
+  dialog.inbox-popover {
+    right: 2rem;
+  }
+}
+@supports not selector(:popover-open) {
+  dialog.inbox-popover[open] {
+    position: fixed;
+    z-index: 30;
+    display: block;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Top-layer toast host (popover="manual"): sits above modal <dialog> sheets without z-index wars. */
+.toast-host {
+  margin: 0;
+  padding: 0 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  inset: 0.5rem 0 auto 0;
+  width: 100%;
+  pointer-events: none;
+}
+.toast-host:popover-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+@supports not selector(:popover-open) {
+  .toast-host {
+    position: fixed;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+/* Toasts drop in from the top (@starting-style), where they live, and leave upward with a little blur. */
 .toast {
+  opacity: 1;
+  transform: none;
   transition:
     transform 280ms var(--ease-out),
     opacity 220ms var(--ease-out),
     filter 180ms ease;
 }
-[data-toast="enter"] {
-  opacity: 0;
-  transform: translateY(-14px) scale(0.96);
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
 }
 [data-toast="exit"] {
   opacity: 0;
@@ -444,10 +662,19 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-sheet] .sheet-panel,
+  dialog.sheet-dialog,
+  dialog.inbox-popover,
   [data-toast] {
     transform: none !important;
     filter: none !important;
+  }
+  dialog.sheet-dialog[data-closing] {
+    opacity: 0;
+  }
+  @starting-style {
+    dialog.sheet-dialog[open] {
+      opacity: 0;
+    }
   }
   @keyframes view-in {
     from {
@@ -455,11 +682,46 @@ body {
     }
   }
 }
+/* Bouncier FilterChip (Part 6): clean flat at rest, straight-up lift on hover with a muted shadow
+   under active solid-ink chips (Ink-on-Ink Shadow Law: solid ink never casts a solid ink shadow). */
+.chip-bounce {
+  position: relative;
+  transition:
+    transform 150ms var(--ease-out),
+    box-shadow 150ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.chip-bounce:active:not(:disabled) {
+  box-shadow: none;
+  transition-duration: 70ms;
+}
+
+/* Ink-on-Ink Shadow Law: stateful cel buttons and tiles that turn bg-ink when open/selected latch
+   down flat instead of fusing a black shadow into a black fill. */
+.ink-latch {
+  box-shadow: none !important;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 150ms ease;
+}
+
 @media (hover: hover) and (pointer: fine) {
   /* The shadow deepens downward only: the lift is straight up (below), never sideways, which read as
      the button being shoved left (starl3xx, 2026-11-24). */
-  .press:hover:not(:disabled):not(:active) {
+  .press:hover:not(:disabled):not(:active):not(.ink-latch) {
     box-shadow: var(--sh, 3px) calc(var(--sh, 3px) + 2px) 0 theme(colors.ink);
+  }
+  .chip-bounce:hover:not(:disabled):not(:active) {
+    box-shadow: 0 2px 0 theme(colors.ink);
+  }
+  .chip-bounce[aria-pressed="true"]:hover:not(:disabled):not(:active),
+  .chip-bounce[aria-checked="true"]:hover:not(:disabled):not(:active) {
+    box-shadow: 0 3px 0 rgb(27 23 20 / 0.28);
+  }
+  .ink-latch:hover:not(:disabled) {
+    background-color: #2f2924;
+    box-shadow: none !important;
   }
   .round-btn:hover {
     background-color: theme(colors.paper.dark);
@@ -482,8 +744,23 @@ body {
    element's resting transform (a selected tile's lift, the Segmented thumb's position) is never
    touched (Bugbot on #127). The shadow and color changes above still give feedback. */
 @media (prefers-reduced-motion: no-preference) {
+  /* the mailbox's flag goes up when something arrives, or, already up, waves once */
+  .ib-flag {
+    transition: transform 420ms var(--ease-hop);
+  }
+  .ib-arrive .ib-flag.is-up {
+    animation: ib-wave 560ms var(--ease-hop);
+  }
   .press:active:not(:disabled) {
     transform: translate(var(--sh, 3px), var(--sh, 3px));
+  }
+  .ink-latch,
+  .ink-latch:hover:not(:disabled),
+  .ink-latch:active:not(:disabled) {
+    transform: translate(2px, 2px);
+  }
+  .ctl-input:active:not(:disabled) + .ctl-mark {
+    transform: scale(0.9);
   }
   /* a press inside a press: the outer one holds still */
   .press:has(.press:active):active:not(:disabled) {
@@ -501,8 +778,16 @@ body {
     transform: scale(0.92);
   }
   @media (hover: hover) and (pointer: fine) {
-    .press:hover:not(:disabled):not(:active) {
+    .press:hover:not(:disabled):not(:active):not(.ink-latch) {
       transform: translateY(-2px);
+    }
+    .chip-bounce:hover:not(:disabled):not(:active) {
+      transform: translateY(-2px);
+    }
+    .chip-bounce:hover:not(:disabled)::before {
+      content: "";
+      position: absolute;
+      inset: -2px -2px -6px -2px;
     }
     /* a press inside a press: the outer one stays lifted under the pointer */
     .press:has(.press:active):hover:active:not(:disabled) {
@@ -540,6 +825,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   /* The two controls are named as their own rules name them: a plainer selector loses to those. */
   .seg-thumb,
+  .chip-bounce,
+  .ctl-mark,
   .ctl-radio .ctl-mark::after,
   .ctl-switch .ctl-mark::after {
     transition: none;
@@ -582,10 +869,12 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   .tc-pupil { transition: transform 180ms var(--ease-out); }
   /* --i is the letter's place in its word: the rise runs along the word */
-  .tc-perk, .tc-legs-perk, .tc-brow {
+  .tc-perk, .tc-legs-perk, .tc-brow, .tc-clasp-perk, .tc-outer-arm-l, .tc-outer-arm-r {
     transition: transform 280ms var(--ease-hop);
     transition-delay: calc(var(--i, 0) * 40ms);
   }
+  .tc-outer-arm-l { transform-origin: 58px 158px; }
+  .tc-outer-arm-r { transform-origin: 182px 158px; }
   /* the same rise for a finished tile's moving light, whose pieces are layers of their own
      (TileCharacter, momentGroup): in the drawing's units, so it keeps step with the tile under it */
   .tc-perk-layer {
@@ -594,10 +883,17 @@ body {
   }
   .tc-perks:active .tc-perk-layer { transform: translateY(calc(var(--uy) * 3)); transition-duration: 70ms; transition-delay: 0s; }
   .tc-perks:active .tc-perk { transform: translateY(3px); transition-duration: 70ms; transition-delay: 0s; }
+  .tc-perks:active .tc-clasp-perk { transform: translateY(2.5px); transition-duration: 70ms; transition-delay: 0s; }
   .tc-perks:active .tc-legs-perk { transform: scaleY(0.94); transition-duration: 70ms; transition-delay: 0s; }
   .tc-spark .tc-star { animation: tc-spark 1.8s ease-in-out; }
+  /* discrete idle hand micro-moments triggered occasionally by useWordLife (never loops) */
+  .tc-swing .tc-clasp-moment { animation: tc-hand-swing 720ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+  .tc-microwave .tc-outer-arm-r { animation: tc-micro-wave 750ms ease-in-out; }
   @media (hover: hover) and (pointer: fine) {
     .tc-perks:hover:not(:active) .tc-perk { transform: translateY(-6px); }
+    .tc-perks:hover:not(:active) .tc-clasp-perk { transform: translateY(-4.5px); }
+    .tc-perks:hover:not(:active) .tc-outer-arm-l { transform: rotate(10deg); }
+    .tc-perks:hover:not(:active) .tc-outer-arm-r { transform: rotate(-10deg); }
     .tc-perks:hover:not(:active) .tc-perk-layer { transform: translateY(calc(var(--uy) * -6)); }
     .tc-perks:hover:not(:active) .tc-legs-perk { transform: scaleY(1.115); }
     .tc-perks:hover .tc-brow { transform: translateY(-3px); }
@@ -618,12 +914,26 @@ body {
      (above) is four classes strong. With the pointer resting on the word it replaced the bow's
      dip with the hover's rise (Bugbot on #334). The second selector outranks it. */
   .wk-rise .tc-perk, .tc-perks:hover:not(:active) .wk-rise .tc-perk { transform: translateY(-6px); }
+  .wk-rise .tc-clasp-perk, .tc-perks:hover:not(:active) .wk-rise .tc-clasp-perk { transform: translateY(-5px); }
   .wk-rise .tc-perk-layer, .tc-perks:hover:not(:active) .wk-rise .tc-perk-layer { transform: translateY(calc(var(--uy) * -6)); }
   .wk-rise .tc-legs-perk, .tc-perks:hover:not(:active) .wk-rise .tc-legs-perk { transform: scaleY(1.115); }
   .wk-bow .tc-perk, .tc-perks:hover:not(:active) .wk-bow .tc-perk { transform: translateY(11px); transition-duration: 220ms; transition-delay: 0s; }
+  .wk-bow .tc-clasp-perk, .tc-perks:hover:not(:active) .wk-bow .tc-clasp-perk { transform: translateY(9px); transition-duration: 220ms; transition-delay: 0s; }
   .wk-bow .tc-perk-layer, .tc-perks:hover:not(:active) .wk-bow .tc-perk-layer { transform: translateY(calc(var(--uy) * 11)); transition-duration: 220ms; transition-delay: 0s; }
   .wk-bow .tc-legs-perk, .tc-perks:hover:not(:active) .wk-bow .tc-legs-perk { transform: scaleY(0.79); transition-duration: 220ms; transition-delay: 0s; }
   .wk-hop [data-tc] { animation: wk-hop 420ms cubic-bezier(0.3, 0.7, 0.4, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+}
+@keyframes tc-hand-swing {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  32% { transform: translateY(-7px) rotate(-5deg); }
+  66% { transform: translateY(-3px) rotate(4deg); }
+}
+@keyframes tc-micro-wave {
+  0%, 100% { transform: rotate(0deg); }
+  22% { transform: rotate(-14deg); }
+  48% { transform: rotate(8deg); }
+  72% { transform: rotate(-10deg); }
+  90% { transform: rotate(4deg); }
 }
 @keyframes wk-hop {
   0%, 100% { translate: 0 0; }
@@ -883,10 +1193,12 @@ body {
    scaled (`contain`, so a wide or a tall one keeps its shape): never tinted, never blended,
    nothing drawn over it. It stands on paper because a mark is any picture: on paper, one made
    for a light ground always reads, on Outer Space as on the stock card.
-   A thumbnail has none: under 240 px the mark would be 14 px of smudge. */
+   A card under 240 px wide has none (the Bag's grid on a phone): there the mark would be 14 px of
+   smudge. The WIDTH decides, never being a thumbnail: the Bag's grid on a computer gives a card
+   240 to 335 px in most windows, and its seal was hidden ("the collab seal doesn't appear on
+   cards at this size, but it should": starl3xx, 2026-11-28, of cards about 300 px wide). */
 .cf-seal { left: 4.3333%; top: 7.4074%; width: 11%; aspect-ratio: 1; display: grid; place-items: center; background-size: 100% 100%; pointer-events: none; user-select: none; }
 .cf-seal > .cf-stamp { width: 53.03%; height: 53.03%; object-fit: contain; }
-.cf-small .cf-seal { display: none; }
 @container (max-width: 239px) { .cf-seal { display: none; } }
 /* Card stock (decisions.md #58, part 4: "15A is good"): a playing card's finish, a fine weave pressed
    into the paper ON THE DIAGONAL. One small picture, repeated (never a slanted gradient: those
@@ -906,19 +1218,51 @@ body {
    words. Its paper has fine ruled lines in the rarity's ink (no random grain: that went with the fog), and a second hairline
    inside its edge. Its two folded tails are drawn shapes (SceneFrame), so the notch carries the
    ink line too. */
-.cf-ribbon { left: 50%; bottom: max(3px, 1.05cqw); transform: translateX(-50%); font-family: var(--font-card); font-weight: 700; color: var(--cf-ink); line-height: 1; white-space: nowrap; pointer-events: none; font-size: clamp(12px, 2.05cqw, 16px); }
-.cf-ribbon-in { position: relative; display: flex; align-items: center; gap: 0.55em; padding: 0.45em 1.1em; border: max(1.5px, 0.22cqw) solid var(--cf-ink); border-radius: 2px; background-color: #fcf7ea;
+/* The ribbon's measures. --rb-b: how far its band sits above the card's lower edge. --rb-g: the gap
+   that is ALWAYS left between the flags (the tails) and the card's border, at every size (starl3xx,
+   2026-11-28: "the flags under the ribbon should *always* be slightly higher than the card's
+   border, in every size"). --rb-d: how far the flags hang below the band, which is whatever room
+   is left. The band is slimmer by exactly what it was raised (its padding, below), so its top edge
+   is where it always was and no face loses room under it. */
+.cf-ribbon { left: 50%; --rb-cap: 0.283em; --cf-diamond: #3a3734; --rb-sw: max(1.5px, 0.22cqw); --rb-b: max(5.5px, 1.2cqw); --rb-g: max(1.6px, 0.3cqw); --rb-d: min(0.52em, calc(var(--rb-b) - var(--rb-g) - var(--rb-sw) / 2)); bottom: var(--rb-b); transform: translateX(-50%); font-family: var(--font-card); font-weight: 700; color: var(--cf-ink); line-height: 1; white-space: nowrap; pointer-events: none; font-size: clamp(12px, 2.05cqw, 16px); }
+/* The band's lettering, diamonds, and rarity mark share ONE baseline, and the diamonds and the mark
+   are centred on the CAPITALS from it (--rb-cap: half the capitals' height; Source Serif 4's bold
+   capitals are 0.657 of the type's size, and the ribbon's capitals are set at 0.86em). They were
+   centred on the text's box, and a browser rounds a font's box to whole pixels: measured in the game,
+   the diamonds sat 0.9 px low on a card 610 px wide and 0.45 px high on one 352 px wide (starl3xx,
+   2026-11-28: "too low on some of the renderings ... not centered vertically with the text"). The
+   band's height is given, and an empty first item (::before) says where the baseline is, so nothing
+   here depends on that rounding: measured again in two browser engines on cards 352 to 1200 px
+   wide, in every rarity, each diamond and the mark's box are within 0.005em of the capitals' middle. */
+.cf-ribbon-in { position: relative; display: flex; align-items: baseline; gap: 0.55em; box-sizing: content-box; --rb-h: calc(2.05em - (var(--rb-b) - max(3px, 1.05cqw))); height: var(--rb-h); padding: 0 1.1em; border: var(--rb-sw) solid var(--cf-ink); border-radius: 0.26em; background-color: #fcf7ea;
   background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--cf-ink) 11%, transparent) 0 1px, transparent 1px 3px);
   box-shadow: inset 0 0 0 1.5px #fcf7ea, inset 0 0 0 2.5px color-mix(in srgb, var(--cf-ink) 34%, transparent); }
-.cf-rarity { display: flex; align-items: center; gap: 0.4em; }
-.cf-mark { width: 1.15em; height: 1.15em; }
-.cf-tail { position: absolute; top: 15%; height: 100%; width: 1.5em; overflow: visible; }
-.cf-tail-l { right: calc(100% - 0.6em); }
-.cf-tail-r { left: calc(100% - 0.6em); }
-.cf-tail polygon { fill: var(--cf-ground); stroke: var(--cf-ink); stroke-width: max(1.5px, 0.22cqw); stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cf-ribbon-in::before { content: ""; flex: none; width: 0; height: calc(var(--rb-h) / 2 + var(--rb-cap)); margin-right: -0.55em; }
+.cf-rarity { display: flex; align-items: baseline; gap: 0.4em; }
+/* The rarity's mark stands on the baseline and is lowered until its middle is the capitals' middle
+   (starl3xx, 2026-11-28: the rarity's icon "always needs to be lined up vertically with the rarity itself"). */
+.cf-mark { flex: none; width: 1.15em; height: 1.15em; transform: translateY(calc(0.575em - var(--rb-cap))); }
+/* The ribbon is ONE piece (starl3xx, 2026-11-28: "make it so that the ribbon is actually connected to
+   the part underneath (rather than just floating on top ...)"). The band's ends turn back and run on
+   behind it as the two flags, which hang a little lower (--rb-d). */
+.cf-tail { position: absolute; top: var(--rb-d); height: 100%; width: calc(0.85em + 1.05em); overflow: visible; }
+.cf-tail-l { right: calc(100% - 0.85em); }
+.cf-tail-r { left: calc(100% - 0.85em); }
+.cf-tail polygon { fill: var(--cf-ground); stroke: var(--cf-ink); stroke-width: var(--rb-sw); stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .cf-tail polygon.cf-tail-shade { stroke: none; }
+/* The FOLD is the ribbon's underside where the band turns back into a flag: a dark triangle from the
+   band's lower corner (where its round corner ends) down to the flag's lower edge. It has NO outline
+   of its own: its top is the band's edge, its outer side is the flag's edge, and its third side is a
+   clean diagonal, so it can never poke out past either ("it overshoots"). One pixel of it is tucked
+   up under the band, so no seam opens between them. */
+.cf-fold { position: absolute; top: calc(100% - 1px); height: calc(var(--rb-d) + 1px); width: 0.85em; background: color-mix(in srgb, var(--cf-ink) 66%, var(--cf-ground)); }
+.cf-fold-l { left: 0; clip-path: polygon(0.26em 0, 100% 0, 100% 100%, 0.26em 1px); }
+.cf-fold-r { right: 0; clip-path: polygon(calc(100% - 0.26em) 0, 0 0, 0 100%, calc(100% - 0.26em) 1px); }
 /* the small diamonds between the ribbon's words */
-.cf-ribbon-in > i { width: 0.3em; height: 0.3em; background: var(--cf-accent); transform: rotate(45deg); flex: none; }
+/* One neutral grey on every card (starl3xx, 2026-11-28: "The colors of these seem arbitrary to me
+   ... a dark gray or a slate gray"; of the two shown he chose the graphite): the rarity's ink is for
+   the lettering. Each stands on the baseline and is raised until its middle is the capitals' middle. */
+.cf-ribbon-in > i { width: 0.3em; height: 0.3em; background: var(--cf-diamond); transform: translateY(calc(0.15em - var(--rb-cap))) rotate(45deg); flex: none; }
 /* Capitals here are an engraver's lettering on the card's frame, never a game letter (in the game,
    a capital on a tile means a raised letter; nothing on the ribbon is a tile). */
 .cf-caps { text-transform: uppercase; letter-spacing: 0.09em; font-size: 0.86em; }
@@ -1197,9 +1541,27 @@ body {
 /* a card that opens its word: the whole card, under the flip button */
 .sc-open { position: absolute; inset: 0; z-index: 5; border-radius: var(--card-r); cursor: pointer; }
 .sc-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
+/* a face-up card on the Jackpot page that opens its word: the button is AROUND the card, so the
+   winner's letters still get the pointer to watch (screens/JackpotScreen, FaceUp). Like the Bag's
+   card it answers with the pointer and the focus ring alone: a still card doesn't lift. */
+.card-open { border-radius: var(--card-r); cursor: pointer; }
+.card-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
 .sc-flip svg { width: 58%; height: 58%; }
 .sc-flip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #1b1714; }
 .sc-flip:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
+
+/* A token's live card (app/w/[id], app/l/[id]; lib/nftCard; decisions.md #73, part 3): a page that
+   is only the card, which a marketplace shows in a frame of any size and shape. So everything is
+   measured on the frame. A word's card takes 88% of the frame's width, as on its still picture, or
+   as much as the frame's height allows. A letter takes 46% of the frame's shorter side, as on its
+   still, and its paper is drawn three times as wide as that side, so it fills a frame of any shape
+   with the medallion still behind the letter. */
+.live { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; background-position: center; background-repeat: no-repeat; }
+.live-table { background-color: #16293a; background-size: cover; }
+.live-card { width: min(88vw, 156.44vh); }
+.live-paper { background-color: #f4ead2; background-size: min(300vw, 300vh); }
+.live-letter { width: min(46vw, 46vh); }
+.live-note { max-width: 24rem; padding: 0 1.5rem; text-align: center; color: #f4ead2; font-weight: 500; }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { .sc-flip:hover { transform: translate(-1px, -1px) rotate(-18deg); box-shadow: 3px 3px 0 #1b1714; } }
 /* ---- the card's own light (SceneCard; decisions.md #34, #58): the only motion a still scene has ----
    - the lean: the card turns a few degrees toward the pointer (.sc-lean's transform, written by
@@ -1300,6 +1662,23 @@ body {
 .fd { width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; }
 .fd-face { position: absolute; inset: 0; overflow: hidden; border: 3px solid #1b1714; background: #1b1714; }
 .fd-seal { left: 50%; top: 50%; height: 74%; aspect-ratio: 1; transform: translate(-50%, -50%); background-size: 100% 100%; opacity: 0.5; pointer-events: none; }
+/* The next secret word, waiting (cards/WaitingFaceDown; starl3xx, 2026-11-29): a PEEK, one moment
+   on a fixed beat (never a loop, never the rarity's beat). The face's right edge lifts off the
+   page about its bottom left corner, fumbles once, and drops back with a little settle. Only the
+   face turns: the solid shadow is .fd's and stays on the page, so the lifted edge shows it. A turn,
+   never a change of size. */
+.fd-wait .fd-face { transform-origin: 2% 100%; }
+@keyframes fd-peek {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  30% { transform: rotate(-2deg); animation-timing-function: ease-in-out; }
+  46% { transform: rotate(-1.35deg); animation-timing-function: ease-in-out; }
+  60% { transform: rotate(-1.8deg); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  84% { transform: rotate(0.3deg); animation-timing-function: ease-out; }
+  100% { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fd-wait.is-peeking .fd-face { animation: fd-peek 1.25s both; }
+}
 
 /* The game's seal, pressed into the plate in one ink, behind the facts (lib/cardArt/seal): one
    picture in the plate's own line colour, THE SAME ON EVERY RARITY: nothing is drawn round it for
@@ -1393,8 +1772,8 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 .cb-mini { margin: 0; font-size: 12px; line-height: 1.2; color: var(--cb-sub); white-space: nowrap; }
 /* under an opened card, the rows a phone-sized back leaves out (CardBack's CardMore), only where the
    card is narrow enough to leave them out (the same 470 px as below) */
-/* ── A card in its plastic case (components/cards/CardCase.tsx; decisions.md #42) ────────────────
-   A clear slab with a paper label across the top and the card in a well. Sizes are shares of the
+/* ── A card in its plastic case (components/cards/CardCase.tsx; decisions.md #42, #89) ──────────
+   A clear slab with a paper sticker across the top and the card in a well. Sizes are shares of the
    slab's width (cqw), so one case fits a phone and a desk.
    - .cc: the stage. Its padding leaves room for the slab's near edge while it is turned.
    - .cc-slab: the case, in 3D. Its rest angle is here for the first paint; after that the
@@ -1407,45 +1786,50 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 /* a drag turns the case: it must not select the label's words on the way, and a finger's up-and-down still scrolls the page */
 .cc-drag { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .cc-drag.is-dragging { cursor: grabbing; }
-.cc-slab { --cc-t: clamp(10px, 3cqw, 18px); position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
-.cc-face { display: grid; grid-template-rows: auto auto; gap: 2cqw; padding: 2.6cqw; border: 3px solid #1b1714; border-radius: 3.4cqw; overflow: hidden; }
+.cc-slab { --cc-t: clamp(10px, 3cqw, 18px); --cc-r: 3.4cqw; position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
+.cc-face { display: grid; grid-template-rows: auto auto; gap: 2cqw; padding: 2.6cqw; border: 3px solid #1b1714; border-radius: var(--cc-r); overflow: hidden; }
 .cc-frontface { position: relative; transform: translateZ(calc(var(--cc-t) / 2)); }
 .cc-backface { position: absolute; inset: 0; visibility: hidden; transform: rotateY(180deg) translateZ(calc(var(--cc-t) / 2)); }
 .cc-plastic { position: absolute; inset: 0; background: linear-gradient(135deg, rgb(255 255 255 / 0.62), rgb(214 232 244 / 0.42) 38%, rgb(255 255 255 / 0.5) 62%, rgb(200 222 238 / 0.46)); box-shadow: inset 0 0 0 max(3px, 0.7cqw) rgb(255 255 255 / 0.55), inset 0 0 0 max(4px, 0.95cqw) rgb(27 23 20 / 0.16); }
 .cc-gloss { position: absolute; inset: 0; z-index: 8; pointer-events: none; background: linear-gradient(115deg, transparent 0 18%, rgb(255 255 255 / 0.5) 18% 22%, transparent 22% 26%, rgb(255 255 255 / 0.28) 26% 28%, transparent 28% 100%); }
-/* the label: paper, ruled twice in the rarity's ink, lettered in the card's serif (never the word) */
-.cc-label { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2cqw; height: clamp(34px, 8.6cqw, 56px); padding: 0 2.6cqw; border-radius: 1.2cqw; background: #fcf7ea; border: max(1.5px, 0.3cqw) solid var(--cc-ink); box-shadow: inset 0 0 0 max(2px, 0.4cqw) #fcf7ea, inset 0 0 0 max(3px, 0.55cqw) color-mix(in srgb, var(--cc-ink) 40%, transparent); font-family: var(--font-card); color: var(--cc-ink); line-height: 1; min-width: 0; }
-.cc-one { justify-self: start; font-weight: 700; font-size: clamp(12px, 2.4cqw, 15px); white-space: nowrap; }
-.cc-num { font-weight: 700; font-size: clamp(16px, 5cqw, 32px); white-space: nowrap; }
-.cc-num small { font-size: 0.5em; font-style: italic; margin-right: 0.15em; }
-.cc-tier { display: flex; align-items: center; justify-self: end; gap: 0.4em; font-weight: 700; font-size: clamp(12px, 2.6cqw, 17px); white-space: nowrap; }
-.cc-mark { width: 1.15em; height: 1.15em; flex: none; }
-.cc-small { min-width: 0; font-size: clamp(12px, 2.2cqw, 14px); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cc-mid { justify-self: center; }
-.cc-sealed { justify-self: end; display: flex; align-items: center; gap: 0.6em; overflow: visible; }
+/* The sticker: paper, ruled twice in the rarity's ink, lettered in Söhne (starl3xx, 2026-11-30:
+   "text on the sticker should be Sohne, not serif"), never the word, and nothing the card says
+   (decisions.md #89). Sentence case: Söhne capitals are how the game sets a word. Its parts: the game's seal, "Authenticated"
+   over the day the word was cased, and a made-up barcode over the site's address.
+   --cc-lh: its height. --cc-b: its outer rule. --cc-in: from inside the outer rule to just inside
+   the inner rule, with a gap: the seal stands that far in on three sides, so it is always inside
+   the inner rule (the old seal, sized by its text, crossed it on a phone). */
+.cc-label { --cc-lh: clamp(40px, 9.4cqw, 60px); --cc-b: max(1.5px, 0.3cqw); --cc-in: calc(max(3px, 0.55cqw) + max(2px, 0.45cqw)); position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2.2cqw; height: var(--cc-lh); padding: 0 var(--cc-in); border-radius: 1.2cqw; background: #fcf7ea; border: var(--cc-b) solid var(--cc-ink); box-shadow: inset 0 0 0 max(2px, 0.4cqw) #fcf7ea, inset 0 0 0 max(3px, 0.55cqw) color-mix(in srgb, var(--cc-ink) 40%, transparent); font-family: var(--font-display); color: var(--cc-ink); line-height: 1; min-width: 0; }
 /* the game's seal, its rim in the label's ink so it reads as part of the label */
-.cc-seal { flex: none; width: 2em; height: 2em; border-radius: 50%; border: max(1.5px, 0.3cqw) solid var(--cc-ink); background-size: cover; background-position: center; }
-/* a phone-sized case: the label keeps the number and the rarity, and the seal stands for its words */
-@container (max-width: 399px) { .cc-one { display: none; } .cc-label-front { grid-template-columns: 1fr auto; } }
-@container (max-width: 459px) { .cc-sealed > span { display: none; } .cc-label-back { grid-template-columns: 1fr auto auto; } }
+.cc-seal { flex: none; width: calc(var(--cc-lh) - 2 * (var(--cc-b) + var(--cc-in))); aspect-ratio: 1; border-radius: 50%; border: max(1.5px, 0.3cqw) solid var(--cc-ink); background-size: cover; background-position: center; }
+.cc-auth { display: grid; gap: 0.3em; min-width: 0; white-space: nowrap; }
+.cc-auth > span { font-weight: 500; font-size: clamp(12px, 2.3cqw, 15px); }
+.cc-auth b { font-size: clamp(12px, 2.6cqw, 16px); }
+.cc-code { display: grid; justify-items: stretch; gap: 0.25em; font-size: clamp(12px, 2.2cqw, 14px); white-space: nowrap; }
+.cc-bars { display: block; width: 100%; height: clamp(12px, 2.7cqw, 18px); }
+/* The back has no label: the plastic is clear there, and the front's sticker shows through it,
+   mirrored, as it would from behind, a little dimmed by the plastic (starl3xx, 2026-11-30). */
+.cc-label-back { transform: scaleX(-1); }
+.cc-label-back::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgb(214 232 244 / 0.3); pointer-events: none; }
 .cc-well { position: relative; padding: 1.1cqw; border-radius: 2.4cqw; background: rgb(27 23 20 / 0.1); box-shadow: inset 0 max(2px, 0.4cqw) 0 rgb(27 23 20 / 0.22), 0 max(1px, 0.25cqw) 0 rgb(255 255 255 / 0.7); }
 /* the card in the well: its own container, so the card's faces size themselves by the card */
 .cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; border-radius: var(--card-r); background: #1b1714; }
 .cc-card::after { content: ""; position: absolute; inset: 0; z-index: 7; border: 2px solid #1b1714; border-radius: inherit; pointer-events: none; }
-/* the case's four edges: strips turned on end, between the two sides */
-.cc-edge { position: absolute; background: linear-gradient(rgb(232 242 250 / 0.9), rgb(190 212 228 / 0.9)); border: 2px solid #1b1714; }
-.cc-edge-l, .cc-edge-r { top: 3.4cqw; bottom: 3.4cqw; width: var(--cc-t); }
+/* The case's side, between the two faces, all the way round: four straight runs turned on end, and
+   each rounded corner in short chords (CardCase's caseCorners places them). The runs alone left
+   the corners open, and a turned case showed a side that stopped short. Each piece is ruled only
+   along the faces, so the side reads as one band, shaded the same way all round. */
+.cc-edge { position: absolute; background: linear-gradient(rgb(232 242 250 / 0.9), rgb(190 212 228 / 0.9)); border: 2px solid #1b1714; border-width: 2px 0; }
+.cc-corner { height: var(--cc-t); }
+.cc-edge-l, .cc-edge-r { top: var(--cc-r); bottom: var(--cc-r); width: var(--cc-t); border-width: 0 2px; background: linear-gradient(to left, rgb(232 242 250 / 0.9), rgb(190 212 228 / 0.9)); }
 .cc-edge-l { left: 0; transform: translateX(-50%) rotateY(90deg); }
 .cc-edge-r { right: 0; transform: translateX(50%) rotateY(90deg); }
-.cc-edge-t, .cc-edge-b { left: 3.4cqw; right: 3.4cqw; height: var(--cc-t); }
+.cc-edge-t, .cc-edge-b { left: var(--cc-r); right: var(--cc-r); height: var(--cc-t); }
 .cc-edge-t { top: 0; transform: translateY(-50%) rotateX(90deg); }
 .cc-edge-b { bottom: 0; transform: translateY(50%) rotateX(90deg); }
 /* a picture of a case (the Shop's card for it): flat and still */
 .cc-thumb { padding: 0; perspective: none; }
 .cc-thumb .cc-slab { transform: none; }
-.cc-thumb .cc-label-thumb { grid-template-columns: 1fr auto; }
-.cc-thumb .cc-one { display: block; }
-.cc-thumb .cc-seal { font-size: clamp(12px, 2.6cqw, 17px); }
 .cc-thumb .cc-frontface { transform: none; }
 /* reduced motion: the case lies flat and its sides swap (the component shows one or the other) */
 @media (prefers-reduced-motion: reduce) {

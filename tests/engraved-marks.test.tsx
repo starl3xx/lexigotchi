@@ -132,32 +132,18 @@ describe("the bought star, crown, and burst are gone from the game", () => {
     }
   });
 
-  it("the bought sparkle is left only where it means Mint, and in the one step picture the owner has yet to choose", () => {
-    // Mint's own icon (the rail, the phone's tab, the quick grid, a "Mint" button, the "get letters" step) is an
-    // open choice of the audit's parts 5 and 6. A sparkle that is only decoration is the game's twinkle now.
-    expect(uses("Sparkle").sort()).toEqual(
-      [
-        "src/components/game/GameApp.tsx",
-        "src/components/game/NextSteps.tsx",
-        "src/components/game/Onboarding.tsx",
-        "src/components/game/QuickGrid.tsx",
-        "src/components/game/TodayLetters.tsx",
-        "src/components/game/TodayStage.tsx",
-        "src/components/game/screens/BagScreen.tsx",
-        "src/components/game/sheets/CheatSheet.tsx",
-        "src/components/game/ui/icons.tsx",
-        "src/components/landing/LandingPage.tsx",
-      ].sort(),
-    );
+  it("the bought sparkle is gone everywhere; Mint uses GameIcon pack and decoration uses EngravedMark twinkle", () => {
+    expect(uses("Sparkle").sort()).toEqual([]);
   });
 
-  it("the bought confetti is left only in that step picture; the jackpot's burst is the letters' own confetti", () => {
+  it("the bought confetti is gone everywhere; onboarding uses the 5F sleeping/gilded tiles and the jackpot's burst is the letters' own confetti", () => {
     // the letter rig has a part of its own called Confetti: that is the engraved one
-    expect(uses("Confetti").filter((f) => !f.endsWith("TileCharacter.tsx")).sort()).toEqual(["src/components/game/Onboarding.tsx", "src/components/game/ui/icons.tsx", "src/components/landing/LandingPage.tsx"]);
+    expect(uses("Confetti").filter((f) => !f.endsWith("TileCharacter.tsx")).sort()).toEqual([]);
     const jackpot = readFileSync("src/components/game/screens/JackpotScreen.tsx", "utf8");
     expect(jackpot).not.toMatch(/<Confetti|animate-pop/);
     // the winner's card is shown with its letters cheering: their confetti is the celebration
-    expect(jackpot).toContain('<SceneFrame scene={scene} word={word.word} upper={word.upper} state="celebrate" gild={gild} tier={word.tier} />');
+    // `watch`: its letters look at a mouse over them (decisions.md #79, part 2)
+    expect(jackpot).toContain('<SceneFrame scene={scene} word={word.word} upper={word.upper} state="celebrate" gild={gild} tier={word.tier} watch />');
     expect(jackpot).toContain("{ownedAnswer && <WonCard word={ownedAnswer} />}");
   });
 });

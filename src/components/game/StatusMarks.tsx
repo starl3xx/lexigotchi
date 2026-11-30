@@ -4,10 +4,19 @@
  * `compact`: the three icons alone in the colours of their meaning, each with its words for a
  * screen reader and on hover (a card in the Bag).
  */
-import { Coins, Alarm, Ticket } from "./ui/icons";
-import { marksSentence, type MarkKey, type MarkTone, type StageMark } from "./stageMarks";
+import { GameIcon } from "./GameIcon";
+import type { GameIconName } from "@/lib/gameIcons";
+import { marksSentence, type MarkTone, type StageMark } from "./stageMarks";
 
-const ICON: Record<MarkKey, typeof Alarm> = { fed: Alarm, jackpot: Ticket, earns: Coins };
+/** Option 1: Slot 1 shows the living tile face matching the word's state; Slot 2 is the Pot; Slot 3 is the $WORD coin. */
+function markIcon(m: StageMark): GameIconName {
+  if (m.key === "jackpot") return "pot";
+  if (m.key === "earns") return "wordCoin";
+  if (m.tone === "teal") return "awake";
+  if (m.tone === "gold") return "sleepy";
+  return "asleep";
+}
+
 /** One meaning per colour (the game's rule): teal care and growth, gold chance, candy "it needs you", quiet nothing yet. */
 const TONE: Record<MarkTone, string> = {
   teal: "bg-teal/20 text-teal-ink",
@@ -20,31 +29,25 @@ export function StatusMarks({ marks, compact = false, className = "" }: { marks:
   if (compact) {
     return (
       <ul className={`tm tm-compact ${className}`} aria-label={marksSentence(marks)}>
-        {marks.map((m) => {
-          const Icon = ICON[m.key];
-          return (
-            <li key={m.key} className={`tm-mark ${TONE[m.tone]}`} title={`${m.about}: ${m.value}`}>
-              <Icon weight="fill" size={14} aria-hidden />
-            </li>
-          );
-        })}
+        {marks.map((m) => (
+          <li key={m.key} className={`tm-mark ${TONE[m.tone]}`} title={`${m.about}: ${m.value}`}>
+            <GameIcon name={markIcon(m)} size={16} muted={m.tone === "quiet"} />
+          </li>
+        ))}
       </ul>
     );
   }
   return (
     <ul className={`tm ${className}`}>
-      {marks.map((m) => {
-        const Icon = ICON[m.key];
-        return (
-          <li key={m.key} className={`tm-mark ${TONE[m.tone]}`}>
-            <Icon weight="fill" size={18} aria-hidden className="shrink-0" />
-            <span>
-              <small>{m.about}</small>
-              <span className="tm-val">{m.value}</span>
-            </span>
-          </li>
-        );
-      })}
+      {marks.map((m) => (
+        <li key={m.key} className={`tm-mark ${TONE[m.tone]}`}>
+          <GameIcon name={markIcon(m)} size={20} muted={m.tone === "quiet"} className="shrink-0" />
+          <span>
+            <small>{m.about}</small>
+            <span className="tm-val">{m.value}</span>
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }

@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { Button, Card, SectionTitle } from "./primitives";
-import { Coins, Sparkle, Ticket, TextAa } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import { EngravedMark } from "./EngravedMark";
 import { fmtWord, hunger, mineLower, mineUpper, useGame } from "./state";
 import { pickStage } from "./stagePick";
@@ -136,7 +136,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
   switch (s.kind) {
     case "rewards":
       return {
-        icon: <Coins weight="fill" size={20} />,
+        icon: <GameIcon name="wordCoin" size={20} />,
         text: (
           <>
             <strong>{fmtWord(s.amount)} $WORD</strong> your words earned hasn’t been paid out yet.
@@ -145,7 +145,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
       };
     case "stake":
       return {
-        icon: <Ticket weight="fill" size={20} />,
+        icon: <GameIcon name="pot" size={20} />,
         text: (
           <>
             {s.word} isn’t staked. Stake it to enter the daily jackpot
@@ -157,7 +157,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
       // A claim may mix cases (decisions.md #17); say how many of its letters go in raised.
       const raised = s.cases.filter(Boolean).length;
       return {
-        icon: <TextAa weight="bold" size={20} />,
+        icon: <GameIcon name="spell" size={20} />,
         text:
           raised === 5 ? (
             <>
@@ -188,7 +188,7 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
       };
     case "start":
       return {
-        icon: <Sparkle weight="fill" size={20} />,
+        icon: <GameIcon name="pack" size={20} />,
         text: <>Get your first letters: your free pack and daily letters, or a pack of 5.</>,
       };
   }

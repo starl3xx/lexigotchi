@@ -6,6 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STANDARD_FIELDS, type WordSet } from "@/lib/sets/rules";
 import { parseTokenId, wordMetadata } from "@/lib/wordMetadata";
+import { NFT_SCENE } from "@/lib/nftCard";
+import { tokenIdOf } from "@/lib/onchain/tokenId";
 
 vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", "84532");
 vi.stubEnv("DATABASE_URL", "postgresql://stand-in");
@@ -67,9 +69,17 @@ describe("the metadata itself", () => {
   it("names the word as its letters stand now, and points at its card", () => {
     const m = wordMetadata(base, SITE);
     expect(m.name).toBe("CRAne");
-    expect(m.external_url).toBe("https://game.example/s/CRAne");
     expect(m.image.startsWith("https://game.example/s/CRAne/card?")).toBe(true);
     expect(m.image).toContain("square=1"); // the card on its 2048×2048 table (decisions.md #73)
+    // Stock (light), NAMED: a picture's address with no face means the Stage (lib/scenes
+    // LINK_DEFAULT_SCENE), which is how the still came to draw the Stage before the live card was built
+    expect(NFT_SCENE).toBe("stock");
+    expect(new URL(m.image).searchParams.get("scene")).toBe(NFT_SCENE);
+    // the word's page on the game's site wears the same face as the picture
+    expect(m.external_url).toBe(`https://game.example/s/CRAne?scene=${NFT_SCENE}`);
+    // the live card (lib/nftCard): by the token's id alone, so nothing in its address is drawn
+    expect(m.animation_url).toBe(`https://game.example/w/${tokenIdOf("CRANE")}`);
+    expect(m.animation_url).toBe(wordMetadata({ ...base, upper: [true, true, true, true, true], level: 3 }, SITE).animation_url);
     expect(m.description).toBe("CRANE is a Common word in Lexigotchi, made from five letters. There is one of it.");
     expect(wordMetadata({ ...base, tier: "Uncommon" }, SITE).description).toMatch(/^CRANE is an Uncommon word/);
     expect(wordMetadata({ ...base, tier: "Mythic" }, SITE).description).toMatch(/^CRANE is a Mythic word/);

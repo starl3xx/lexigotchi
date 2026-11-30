@@ -12,6 +12,10 @@
  * in the browser" can't carry one), so there the video isn't offered; the link still is.
  *
  * The preview plays twice and rests: a video that loops forever is a page that never rests.
+ *
+ * The card turns in front of the background the player picked above it, light or dark
+ * (./GroundChooser; decisions.md #83). Picking the other one lets a made video go, as picking
+ * another face does.
  */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../game/primitives";
@@ -25,6 +29,7 @@ import { MATERIAL_LINE, materialOf } from "./material";
 import { useMyStamp } from "./CardStamp";
 import { tileTierOf, useCollabLook } from "@/components/game/collabLooksContext";
 import { collabBack } from "@/lib/collabLook";
+import { GROUND_INK, type Ground } from "@/lib/cardArt/videoGround";
 
 /** A phone's share sheet that takes a video file. */
 function canShareVideo(): boolean {
@@ -59,7 +64,7 @@ function useInHost(): boolean | null {
 
 type Made = { blob: Blob; url: string };
 
-export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; text: string; scene: SceneId; onMaking?: (making: boolean) => void }) {
+export function ShareVideo({ word, text, scene, ground, onMaking }: { word: OwnedWord; text: string; scene: SceneId; ground: Ground; onMaking?: (making: boolean) => void }) {
   // The word's collab look, if it has one: its pictures' addresses name it, and its living letters wear its colors.
   const look = useCollabLook(word.word);
   const g = useGame();
@@ -73,7 +78,7 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
   // the holder's stamp on the video's back, as on the game's (./CardStamp): their own picture, unless they turned it off
   const stampSrc = useMyStamp();
 
-  // the made video belongs to this word and scene; a new pick starts over, and leaving lets it go
+  // the made video belongs to this word, scene, and background; a new pick starts over, and leaving lets it go
   const madeUrl = useRef<string | null>(null);
   const makingRef = useRef(onMaking);
   makingRef.current = onMaking;
@@ -87,7 +92,7 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
       setMade(null);
       setProgress(null);
     };
-  }, [text, scene]);
+  }, [text, scene, ground]);
 
   // Offered only where the browser can make it (asked without loading the loop's code: ./live/support)
   // and the file can leave (a share sheet that takes files, or a download outside a host).
@@ -125,6 +130,7 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
         live: { stage: showcaseStagePath(text, scene, word.prestigeLevel, look?.mark), word: word.word, upper: word.upper, tier: tileTierOf(word.tier, look), gild: word.prestigeLevel, scene },
         // the holder's stamp on the video's back, in the back's own line: a collab word's colorway's, or its rarity's material's
         stamp: stampSrc ? { src: stampSrc, ink: look ? collabBack(look).line : MATERIAL_LINE[materialOf(word.tier)] } : undefined,
+        ground,
         signal: ctl.signal,
         onProgress: (p) => !ctl.signal.aborted && setProgress(p),
       });
@@ -140,7 +146,8 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
     }
   };
 
-  const file = () => new File([made!.blob], `lexigotchi-${word.word.toLowerCase()}-${scene}.mp4`, { type: "video/mp4" });
+  const fileName = `lexigotchi-${word.word.toLowerCase()}-${scene}${ground === "dark" ? "-dark" : ""}.mp4`;
+  const file = () => new File([made!.blob], fileName, { type: "video/mp4" });
   const share = async () => {
     try {
       // The sheet's target is unknown (X, Farcaster, a message), so no @-handle, which names
@@ -174,7 +181,9 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
           plays.current += 1;
           if (plays.current < 2) void e.currentTarget.play();
         }}
-        className="aspect-video w-full rounded-xl border-2 border-ink bg-paper"
+        className="aspect-video w-full rounded-xl border-2 border-ink"
+        // the frame follows the background, so a dark video doesn't flash on paper while it loads
+        style={{ backgroundColor: GROUND_INK[ground].ground }}
         aria-label={`${word.word}’s card turning over`}
       />
       <div className="grid grid-cols-2 gap-2">
@@ -187,7 +196,7 @@ export function ShareVideo({ word, text, scene, onMaking }: { word: OwnedWord; t
         {!inHost && (
           <a
             href={made.url}
-            download={`lexigotchi-${word.word.toLowerCase()}-${scene}.mp4`}
+            download={fileName}
             className={`cel-sm press flex items-center justify-center gap-1.5 rounded-xl bg-card px-3 py-2 text-sm font-extrabold ${canShareVideo() ? "" : "col-span-2"}`}
           >
             <DownloadSimple weight="bold" /> Save video

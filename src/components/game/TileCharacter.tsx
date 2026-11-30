@@ -32,7 +32,7 @@
  * twinkle. Reduced-motion (spec §7) drops to the still pose carried by eyes, lids, brows, and lean.
  */
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { LETTERS_BY_FREQUENCY, scrabbleValue, type Tier } from "@/lib/economy";
+import { scrabbleValue, type Tier } from "@/lib/economy";
 import { finishFor, mixHex, type TileTier } from "@/lib/rarityFinish";
 import type { CollabLook } from "@/lib/collabLook";
 import { useLowPower, usePrefersReducedMotion } from "./motionPrefs";
@@ -42,30 +42,36 @@ import {
   ARM_BRACE,
   ARM_BRACE_R,
   ARM_HIP,
+  ARM_DROOP,
+  ARM_DROOP_R,
   ARM_REST,
   ARM_REST_R,
+  ARM_SLEEP,
+  ARM_SLEEP_R,
+  ARM_UP_L,
+  ARM_UP_R,
   ARM_WAVE,
   BORDER_LOW,
   BORDER_UP,
   BOT,
-  CLASP,
+  CLASP_CUFF,
+  CLASP_SHAPES,
   CX,
   DARTS_FROM,
   FOOT_LX,
   FOOT_RX,
   FOOT_Y,
+  GLOVE,
+  GLOVE_CUFF,
+  GLOVE_STROKE,
   GROUND_Y,
   HOLO_STOPS,
   LAUREL_LEAF,
   LEG_L,
   LEG_R,
   LIMB_W,
-  LINK_L,
-  LINK_R,
   MID,
-  MITT,
   PIP_NUDGE,
-  SHADOW_LINES,
   SHADOW_LINE_OPACITY,
   SHINE_FROM,
   SHOE,
@@ -76,20 +82,21 @@ import {
   eyeBox,
   laurel,
   leanFor,
+  linkGeometry,
   mittAt,
   pipPath,
   pupilOf,
   ringOuter,
   ringRects,
+  shadowLines,
   type Arm,
-  ARM_UP_L,
-  ARM_UP_R,
-  CLASP_UP,
-  LINK_L_UP,
-  LINK_R_UP,
+  type ClaspVariant,
   type Hand,
+  type RigFooting,
   type RingPart,
   tileOuter,
+  star4,
+  TWINKLE_LETTERS,
 } from "./tileShapes";
 
 export { WORD_LEAN, leanFor } from "./tileShapes";
@@ -144,13 +151,37 @@ export interface TileCharacterProps {
   linkLeft?: boolean;
   linkRight?: boolean;
   /** A curtain call: the hands this letter holds are raised, and an end letter's free arm waves up
-   *  (tileShapes, CLASP_UP). A second drawing of the arms, shown for a moment by a woken word. */
+   *  (tileShapes, CLASP_SHAPES.up). A second drawing of the arms, shown for a moment by a woken word. */
   armsUp?: boolean;
   /** A resting lean in degrees, about the feet (a hand-placed tile; leanFor). Mood adds to it. */
   lean?: number;
   /** One <svg> instead of four stacked layers, for a picture that must be a single file (the docs'
    *  art). The loops then run on groups inside it, which costs a redraw a frame: never in the app. */
   flat?: boolean;
+  /**
+   * The letter stands on a crest: the ground's top edge is the line its shoes rest on (a hill, a
+   * small world), with sky behind. So only the part of its ground shadow at or below that line is
+   * drawn (tileShapes, SHADOW_LINES_CREST). starl3xx, 2026-11-28: "the shadows shouldn't go above
+   * the arc. There's nothing for the shadow to land on." Whoever draws a word on a face passes it
+   * for the faces in lib/cardArt/scenes CREST_SCENES; a letter with no face is never on a crest.
+   */
+  crest?: boolean;
+  /**
+   * The letter PERCHES: it stands on a line with only air behind it and under it (the Telephone
+   * Wire's cable). So NO line of its ground shadow is drawn (tileShapes, SHADOW_LINES_PERCH): the
+   * crest's rule taken to its end, approved by the owner with that face (2026-11-29). Only the
+   * shadow goes; the shoes stand on the cable as they stand on any floor.
+   *
+   * A second prop beside `crest`, never one prop that names the ground, because both can be true
+   * of one card: during a face change the game asks the old face and the new one, and a change
+   * between a hill and the wire has both. A perch wins (tileShapes, shadowLines says why).
+   * Whoever draws a word on a face passes it for the faces in lib/cardArt/scenes PERCH_SCENES.
+   */
+  perch?: boolean;
+  /** Curved-ground footing for this tile and its immediate neighbours, in rig units (tileShapes, toRigFooting). */
+  footing?: RigFooting;
+  leftFooting?: RigFooting;
+  rightFooting?: RigFooting;
 }
 
 // ---------------------------------------------------------------------------
@@ -172,7 +203,7 @@ const LHAW_INK = "#111827";
 // the viewer prefers reduced motion.
 
 // the 6 rarest letters earn a little glint regardless of state
-const RAREST = new Set(LETTERS_BY_FREQUENCY.slice(-6));
+const RAREST = TWINKLE_LETTERS;
 
 // ---------------------------------------------------------------------------
 // Expression + motion presets, keyed by state.
@@ -223,6 +254,16 @@ const LEG_ANIM: Record<TileState, string> = {
   rolling: "animate-tc-knock",
   upgrade: "animate-tc-leghop",
   celebrate: "animate-tc-legjump",
+};
+// The top layer (held hands) moves in gentle sync with the body on its own GPU layer.
+const CLASP_ANIM: Record<TileState, string> = {
+  idle: "animate-tc-claspbreathe",
+  peckish: "animate-tc-claspsigh",
+  hungry: "animate-tc-claspsleep",
+  glad: "animate-tc-claspbreathe",
+  rolling: "animate-tc-claspbrace",
+  upgrade: "",
+  celebrate: "animate-tc-claspjump",
 };
 const TILT: Record<TileState, number> = {
   idle: 0,
@@ -351,32 +392,32 @@ export function useFinishMoment(tier: TileTier | undefined, active: boolean, wor
 }
 
 // ===========================================================================
-// Mitt — a palm, a thumb, and a cuff where the arm goes in. Two circles read as a ball.
+// Mitt — vaudeville 3-fingered rubber-hose glove (tileShapes: GLOVE, GLOVE_CUFF, GLOVE_STROKE).
 // ===========================================================================
 function Mitt({ hand, darts, filter }: { hand: Hand; darts: boolean; filter?: string }) {
-  const { thumb, palm, cuff } = MITT;
+  const shape = GLOVE[hand.pose ?? "rest"];
   return (
     <g transform={mittAt(hand)} filter={filter}>
-      <ellipse cx={thumb.cx} cy={thumb.cy} rx={thumb.rx} ry={thumb.ry} transform={`rotate(${thumb.rot} ${thumb.cx} ${thumb.cy})`} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      <ellipse {...palm} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
-      {darts && <path d={MITT.darts} stroke={INK} strokeWidth={1.7} strokeLinecap="round" fill="none" />}
-      <rect {...cuff} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
+      <path d={shape.outline} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />
+      {shape.crease && <path d={shape.crease} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.inner} strokeLinecap="round" />}
+      {darts && shape.darts && <path d={shape.darts} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.dart} strokeLinecap="round" />}
+      <path d={GLOVE_CUFF} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
     </g>
   );
 }
 
-/** Two hands held: my left hand over my neighbour's right, my thumb across it (tileShapes, CLASP). */
-function Clasp({ darts }: { darts: boolean }) {
-  const { cuff, cuffs, under, thumb, over } = CLASP;
+/** Two hands held: cupped diagonal wrap, purpose-drawn raised cheer, or nervous squeeze (tileShapes, CLASP_SHAPES). */
+function Clasp({ variant, x, y, tilt, darts }: { variant: ClaspVariant; x: number; y: number; tilt: number; darts: boolean }) {
+  const shape = CLASP_SHAPES[variant];
+  const at = tilt ? `translate(${x} ${y}) rotate(${tilt})` : `translate(${x} ${y})`;
   return (
-    <g>
-      {cuffs.map((t) => (
-        <rect key={t} {...cuff} transform={t} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      ))}
-      <ellipse {...under} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
-      <ellipse cx={thumb.cx} cy={thumb.cy} rx={thumb.rx} ry={thumb.ry} transform={`rotate(${thumb.rot} ${thumb.cx} ${thumb.cy})`} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      <ellipse {...over} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
-      {darts && <path d={CLASP.darts} stroke={INK} strokeWidth={1.7} strokeLinecap="round" fill="none" />}
+    <g transform={at}>
+      <path d={CLASP_CUFF} transform={shape.cuffL} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
+      <path d={CLASP_CUFF} transform={shape.cuffR} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
+      {shape.under && <path d={shape.under} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />}
+      <path d={shape.over} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />
+      {shape.creases && <path d={shape.creases} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.inner} strokeLinecap="round" />}
+      {darts && shape.darts && <path d={shape.darts} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.dart} strokeLinecap="round" />}
     </g>
   );
 }
@@ -509,17 +550,6 @@ function browPath(ex: number, y: number, brow: Brow, side: -1 | 1): string {
 // ===========================================================================
 // Gild layers (UPPERCASE only, spec §6; decisions.md #48): slim rings, twinkles, black pips, laurels.
 // ===========================================================================
-function star4(cx: number, cy: number, R = 7, r = 2.6) {
-  const p: string[] = [];
-  for (let i = 0; i < 8; i++) {
-    const ang = (Math.PI / 4) * i - Math.PI / 2;
-    const rad = i % 2 === 0 ? R : r;
-    // rounded: the server draws these too, and engines differ in the last digit of a sine, which
-    // React then reports as a mismatch when the browser takes the page over
-    p.push(`${(cx + rad * Math.cos(ang)).toFixed(2)} ${(cy + rad * Math.sin(ang)).toFixed(2)}`);
-  }
-  return `M ${p.join(" L ")} Z`;
-}
 
 /** The rings outside the blue tile border (tileShapes, ringRects): the pale-blue LHAW skin at
  *  gild 0; once gilded, GOLD REPLACES it. Holographic paints the gold rings with the foil (`holo`,
@@ -852,6 +882,11 @@ export function TileCharacter({
   lean = 0,
   flat = false,
   armsUp = false,
+  crest = false,
+  perch = false,
+  footing,
+  leftFooting,
+  rightFooting,
 }: TileCharacterProps) {
   // A still frame holds the whole character still, not only its finish: a grid of cards would
   // otherwise run each tile's idle loop, hundreds of animations (the Bag's words).
@@ -924,6 +959,7 @@ export function TileCharacter({
   const restsStill = calm && !showLimbs;
   const bodyAnim = reduced || restsStill ? "" : BODY_ANIM[state];
   const legAnim = reduced ? "" : LEG_ANIM[state];
+  const claspAnim = reduced ? "" : CLASP_ANIM[state];
   const tiltT = tilt ? `rotate(${tilt} ${CX} ${BOT})` : undefined;
 
   // the word's rarity, as the tile's material (lib/rarityFinish, ./TileFinish). It moves
@@ -942,16 +978,22 @@ export function TileCharacter({
   const lidFill = fin ? mixHex(faceFill, fin.face[0], fin.alpha) : faceFill;
 
   // The arms. A side that holds a neighbour's hand reaches for the clasp; a free side hangs at
-  // rest, holds on to the tile's corner when rolling, or strikes the hero pose.
-  // A raised letter strikes the hero pose too: a hand on the hip, a wave (decisions.md #48).
+  // rest (or droops when peckish/hungry), grips the top corner when rolling, raises in cheer when
+  // celebrating or woken, or strikes the hero pose when raised.
   const hero = pose === "hero" || state === "upgrade";
-  const armL: Arm | null = !showLimbs || linkLeft ? null : armsUp ? ARM_UP_L : state === "rolling" ? ARM_BRACE : hero ? ARM_HIP : ARM_REST;
-  const armR: Arm | null = !showLimbs || linkRight ? null : armsUp ? ARM_UP_R : state === "rolling" ? ARM_BRACE_R : hero ? ARM_WAVE : ARM_REST_R;
-  const darts = size >= DARTS_FROM; // the mitt's two stitches: only where they are more than a speck
+  const raised = armsUp || state === "celebrate";
+  const claspVariant: ClaspVariant = raised ? "up" : state === "rolling" ? "brace" : "rest";
+  const linkMood: "rest" | "droop" | "sleep" = state === "hungry" ? "sleep" : state === "peckish" ? "droop" : "rest";
+  const links = linkGeometry(claspVariant, linkMood, footing, leftFooting, rightFooting);
+  const armL: Arm | null = !showLimbs || linkLeft ? null : raised ? ARM_UP_L : state === "rolling" ? ARM_BRACE : hero ? ARM_HIP : state === "hungry" ? ARM_SLEEP : state === "peckish" ? ARM_DROOP : ARM_REST;
+  const armR: Arm | null = !showLimbs || linkRight ? null : raised ? ARM_UP_R : state === "rolling" ? ARM_BRACE_R : hero ? ARM_WAVE : state === "hungry" ? ARM_SLEEP_R : state === "peckish" ? ARM_DROOP_R : ARM_REST_R;
+  // A raised hero tile's waving arm runs on its own GPU <svg> layer (zero WebKit redraw tax).
+  const waveOnLayer = !reduced && !flat && showLimbs && !linkRight && state === "upgrade" && !!armR;
+  const darts = size >= DARTS_FROM; // back-of-glove stitches: only where they are more than a speck
   const limb = (d: string) => <path d={d} stroke={INK} strokeWidth={LIMB_W} fill="none" strokeLinecap="round" />;
-  const freeArm = (a: Arm | null) =>
+  const freeArm = (a: Arm | null, sideClass: string) =>
     a && (
-      <g filter={boilFilter}>
+      <g className={sideClass} filter={boilFilter}>
         {limb(a.d)}
         {!a.front && <Mitt hand={a.hand} darts={darts} />}
       </g>
@@ -1025,12 +1067,12 @@ export function TileCharacter({
           upright whatever the lean (the lean undone), toward where the hands meet. */}
       {showLimbs && (linkLeft || linkRight) && (
         <g transform={tilt ? `rotate(${-tilt} ${CX} ${BOT})` : undefined} filter={boilFilter}>
-          {linkLeft && limb(armsUp ? LINK_L_UP : LINK_L)}
-          {linkRight && limb(armsUp ? LINK_R_UP : LINK_R)}
+          {linkLeft && limb(links.linkL)}
+          {linkRight && limb(links.linkR)}
         </g>
       )}
-      {freeArm(armL)}
-      {freeArm(armR)}
+      {freeArm(armL, "tc-outer-arm-l")}
+      {!waveOnLayer && freeArm(armR, "tc-outer-arm-r")}
 
       {/* lowercase 3-D bottom edge (the wooden shelf) */}
       {!upper && <rect x={T.x} y={T.y + 7} width={T.w} height={T.h} rx={T.r} fill={EDGE_WOOD} />}
@@ -1241,10 +1283,14 @@ export function TileCharacter({
               </filter>
             </defs>
           )}
-          {/* ground shadow: on the floor, whatever the figure does. Ruled lines, as the cards make tone (tileShapes, SHADOW_LINES). */}
+          {/* ground shadow: on the floor, whatever the figure does. Ruled lines, as the cards make tone (tileShapes, SHADOW_LINES).
+              On a crest only the lines at or below the feet line: one above it would fall on sky.
+              On a perch none: under a wire there is only air. The group stays, empty, so the
+              layer is the same drawing less its lines, and the lines come and go inside it when a
+              face change ends. */}
           {showLimbs && (
             <g fill="none" stroke={INK} strokeLinecap="round" opacity={SHADOW_LINE_OPACITY}>
-              {SHADOW_LINES.map((l) => (
+              {shadowLines(crest, perch).map((l) => (
                 <path key={l.y} d={`M ${l.x0} ${l.y} H ${l.x1}`} strokeWidth={l.w} />
               ))}
             </g>
@@ -1296,6 +1342,17 @@ export function TileCharacter({
         originAt(CX, FOOT_Y - 6),
       ),
 
+    // a raised hero tile's waving arm: its own GPU layer, painted over rings/legs and UNDER the
+    // tile face so the shoulder emerges from behind the tile (ARM_WAVE is front: false)
+    waveOnLayer &&
+      armR &&
+      layer(
+        "wave",
+        leaned(freeArm(armR, "")),
+        "animate-tc-wave",
+        originAt(182, 172),
+      ),
+
     // the body: glow, rings, arms, the tile and its face (above: its pieces, and when they part)
     splitBody && moment ? (
       // The idle loop is on this wrapper, as it is on the body layer: a piece can't carry it and
@@ -1329,14 +1386,19 @@ export function TileCharacter({
       )
     ),
 
-    // the top: what stands still in front of the body
+    // the top: held hands in front of the body, moving softly in step on their own GPU layer
     hasTop &&
       layer(
         "top",
-        <>
-          {/* the hands this letter and its left neighbour hold */}
-          {showLimbs && linkLeft && (armsUp ? <g transform={CLASP_UP}><Clasp darts={darts} /></g> : <Clasp darts={darts} />)}
-        </>,
+        <g className="tc-clasp-perk">
+          <g className="tc-clasp-moment" style={{ transformBox: "view-box", transformOrigin: `${links.clasp.x}px ${links.clasp.y}px` }}>
+            {showLimbs && linkLeft && (
+              <Clasp variant={claspVariant} x={links.clasp.x} y={links.clasp.y} tilt={links.clasp.tilt} darts={darts} />
+            )}
+          </g>
+        </g>,
+        claspAnim,
+        originAt(links.clasp.x, links.clasp.y),
       ),
 
     // a cheering letter's confetti: over everything, each piece a small drawing of its own (Confetti says why)
@@ -1462,7 +1524,7 @@ export function useWordLife(ref: RefObject<HTMLElement | null>, active: boolean)
           flash(el, "tc-blink", BLINK_MS);
           if (Math.random() < 0.22) later(() => flash(el, "tc-blink", BLINK_MS), 280); // now and then, twice
           if (Math.random() < 0.3 && all[i + 1]) later(() => flash(all[i + 1], "tc-blink", BLINK_MS), 150); // a neighbour catches it
-        } else if (r < 0.88) {
+        } else if (r < 0.82) {
           // A glance: at a neighbour, or (an end letter) out at the world. It has a property of its
           // own, --glance, and the pointer writes each pupil's place itself (useGaze), which wins
           // while it is there (globals.css, .tc-pupil). Each sets and clears only its own, so neither can take
@@ -1475,6 +1537,15 @@ export function useWordLife(ref: RefObject<HTMLElement | null>, active: boolean)
             () => el.style.removeProperty("--glance"),
             900 + Math.random() * 1100,
           );
+        } else if (r < 0.9) {
+          // A brief hand micro-moment: a playful neighbor hand-swing or an end-letter wave
+          const joined = all.slice(1).filter((t) => t.querySelector(".tc-clasp-moment") && !t.classList.contains("tc-swing"));
+          const end = all[all.length - 1];
+          if (joined.length && Math.random() < 0.65) {
+            flash(joined[Math.floor(Math.random() * joined.length)], "tc-swing", HAND_MOMENT_MS);
+          } else if (end && end.querySelector(".tc-outer-arm-r") && !end.classList.contains("tc-microwave")) {
+            flash(end, "tc-microwave", HAND_MOMENT_MS);
+          }
         } else {
           // a rare letter's star, or a gilded tile's, twinkles once (not one that is mid-twinkle:
           // the class is already on, so the animation wouldn't play again)
@@ -1489,7 +1560,7 @@ export function useWordLife(ref: RefObject<HTMLElement | null>, active: boolean)
       window.clearTimeout(next);
       timers.forEach((id) => window.clearTimeout(id));
       tiles().forEach((el) => {
-        el.classList.remove("tc-blink", "tc-spark");
+        el.classList.remove("tc-blink", "tc-spark", "tc-swing", "tc-microwave");
         el.style.removeProperty("--glance");
       });
     };
@@ -1499,17 +1570,33 @@ export function useWordLife(ref: RefObject<HTMLElement | null>, active: boolean)
 const BLINK_MS = 120;
 /** One twinkle (globals.css, tc-spark). */
 const SPARK_MS = 2900; // 1.8 s, and the last of a gilded tile's three stars starts a second in
+/** One playful hand swing or end-letter micro-wave (globals.css, tc-hand-swing / tc-micro-wave). */
+const HAND_MOMENT_MS = 780;
 
 /** How far a pupil travels at full look, in the drawing's units: the same as a glance's (globals.css, .tc-pupil). */
 const PUPIL_X = 5.5;
 const PUPIL_Y = 4;
 
 /**
+ * The narrowest letter whose eyes follow the pointer, in CSS pixels (decisions.md #79, part 2;
+ * starl3xx, 2026-11-28, of the cards in the game: "they should, if the card is big enough;
+ * whatever you decide that threshold should be"). A pupil travels PUPIL_X of the rig's 240 units
+ * at full look, so a letter this wide moves it one whole pixel, and a narrower one less than a
+ * pixel, which nobody sees. It is the LETTER's size, not the card's: that is what the eye is
+ * drawn at. A five-letter word's card passes it from about 293 px wide. Measured in the game at
+ * 768 to 1440 px wide: Today's letters 52 to 75 px, an opened word's 77, the jackpot winner's
+ * 46 to 47; the Bag's thumbnails (34 to 50) are still pictures and never follow.
+ */
+export const GAZE_MIN_TILE_PX = Math.ceil(VB.w / PUPIL_X);
+
+/**
  * While the pointer is over a word, its letters look at it. At most once a frame, each pupil's
  * place is written straight onto it (its `transform`, with no transition while it follows), and
  * taken off again when the pointer leaves, so the pupil eases back to where a glance or nothing
  * puts it (globals.css, .tc-pupil). Returns the handlers for the word's row; none when `active`
- * is false. Only a mouse has a pointer to follow: a phone never runs this.
+ * is false. Only a mouse has a pointer to follow: a phone never runs this. A word whose letters
+ * are drawn narrower than GAZE_MIN_TILE_PX doesn't follow (its pupils couldn't move a pixel):
+ * the size is read where the letters are measured anyway, so it costs nothing more.
  *
  * Why not custom properties on the tile (as this was first built, --gx / --gy): a custom property
  * is inherited, so every shape in all four of the letter's layers had its style worked out again
@@ -1522,6 +1609,13 @@ const PUPIL_Y = 4;
 export function useGaze(ref: RefObject<HTMLElement | null>, active: boolean) {
   const frame = useRef(0);
   const at = useRef<{ x: number; y: number } | null>(null);
+  // the pupils go back to where a glance or nothing puts them
+  const letGo = useCallback(() => {
+    ref.current?.querySelectorAll<SVGElement>(".tc-pupil").forEach((pupil) => {
+      pupil.style.removeProperty("transition");
+      pupil.style.removeProperty("transform");
+    });
+  }, [ref]);
   const apply = useCallback(() => {
     frame.current = 0;
     const row = ref.current;
@@ -1530,6 +1624,9 @@ export function useGaze(ref: RefObject<HTMLElement | null>, active: boolean) {
     const tiles = Array.from(row.querySelectorAll<HTMLElement>("[data-tc]"));
     // every read before any write: a write between two reads makes the browser lay the page out again
     const rects = tiles.map((el) => el.getBoundingClientRect());
+    // too small to see a pupil move (GAZE_MIN_TILE_PX): no following, and a word that shrank
+    // under the pointer (a window made narrower) lets go of the place it was given
+    if (!rects.length || rects.some((r) => r.width < GAZE_MIN_TILE_PX)) return letGo();
     tiles.forEach((el, i) => {
       const r = rects[i];
       const dx = p.x - (r.left + r.width / 2);
@@ -1542,14 +1639,11 @@ export function useGaze(ref: RefObject<HTMLElement | null>, active: boolean) {
         pupil.style.transform = to;
       });
     });
-  }, [ref]);
+  }, [ref, letGo]);
   const clear = useCallback(() => {
     at.current = null;
-    ref.current?.querySelectorAll<SVGElement>(".tc-pupil").forEach((pupil) => {
-      pupil.style.removeProperty("transition");
-      pupil.style.removeProperty("transform");
-    });
-  }, [ref]);
+    letGo();
+  }, [letGo]);
   useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
   // a word that stops being watched (it went still, or off screen) lets go of the pointer
   useEffect(() => {
@@ -1600,7 +1694,14 @@ export function TileWord({
   states,
   gilds,
   look,
+  watch = false,
 }: {
+  /**
+   * The letters look at a mouse that is over them (useGaze), as a card's do (SceneFrame `watch`):
+   * a large word that stands on a page by itself (the landing page's HEYOO; decisions.md #79).
+   * Only a full-size word, alive, on screen, with motion welcome, and drawn big enough.
+   */
+  watch?: boolean;
   word: string;
   upper: boolean[];
   state?: TileState;
@@ -1644,12 +1745,14 @@ export function TileWord({
   const onScreen = useOnScreen(row, alive);
   const [moment, play] = useFinishMoment(tier, alive && onScreen && state !== "hungry" && !!finishFor(tier), word);
   useWordLife(row, alive && onScreen && !reduced && calm);
+  const gaze = useGaze(row, watch && alive && onScreen && !reduced);
   return (
     <div
       ref={row}
       className={`flex items-end justify-center ${moment ? "rf-moment" : ""} ${className}`}
       style={full ? undefined : { gap: Math.max(2, Math.round(size * 0.08)) }}
       onPointerEnter={full ? play : undefined}
+      {...gaze}
     >
       {letters.map((ch, i) => (
         <div key={i} style={full ? { marginLeft: i ? -size * LINK_OVERLAP : 0 } : undefined}>

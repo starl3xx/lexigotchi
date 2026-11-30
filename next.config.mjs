@@ -37,6 +37,30 @@ const nextConfig = {
     "/s/[text]/back": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
     "/e/[token]/card": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
   },
+  // **The fonts are the game's own, and other sites may not use them** (the owner, 2026-11-29,
+  // of the font files being open to any site: "yeah, make the change"). Söhne is a paid font.
+  //
+  // A page may not use a font file from another site unless the file's answer gives it leave
+  // (`Access-Control-Allow-Origin`). Vercel gives every static file that leave for EVERY site by
+  // its own default (`*`; measured on production, 2026-11-29). This rule replaces it, for the
+  // font files only, with one fixed answer: `null`.
+  // - **The game's own pages need no leave:** a page on lexigotchi.fun loading lexigotchi.fun's
+  //   fonts is the same site, and a browser does not ask.
+  // - **`null` is a sandboxed frame:** a marketplace shows an NFT's live card (`animation_url`:
+  //   /w/{id}, /l/{id}; decisions.md #73, part 3) in a sandboxed iframe, where the page has no
+  //   origin of its own and its requests say `Origin: null`. Without leave, Chromium and Firefox
+  //   drew the card in fallback type (measured in all three engines).
+  // - **Every other site is refused, in Chromium and Firefox:** its origin is never `null`, so
+  //   the browser will not use the file (measured: Chrome's engine and Firefox's refuse it).
+  // - **Safari asks for no leave at all.** WebKit has never applied this check to fonts, and
+  //   calls that deliberate (WebKit bugs 86817 and 230492; measured: its engine used the file for
+  //   another site with this rule in place). No answer of ours changes that. A Referer check
+  //   could, but a site can send no Referer, and it would cost a function on every font request:
+  //   not done. (And nothing stops a person downloading a font a site uses.)
+  // One fixed answer, the same for every request: a cache can never hand one site another's.
+  async headers() {
+    return [{ source: "/fonts/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "null" }] }];
+  },
   // The vendored dictionary lives in /data and is imported by the economy lib.
   webpack: (config) => {
     // `wagmi/connectors` is a barrel: importing ANY connector pulls in `baseAccount`, which reaches

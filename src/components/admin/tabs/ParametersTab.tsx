@@ -3,8 +3,9 @@
  * Parameters — every owner-only setter across the suite, grouped by contract, rendered as a
  * transaction builder. These are the owner-tunable storage variables (prices, splits, care
  * thresholds, bounty carve, dictionary root, role rotations) — set from the owner key (a hardware
- * wallet). Each form emits a cast command (the primary execution path) plus an optional Safe batch;
- * nothing executes from here in Phase 0.
+ * wallet). Each form emits a cast command plus an optional Safe batch, and sends from the connected
+ * wallet with Execute in wallet (ExecuteButton). The price keeper card sets all five priced contracts
+ * in one send.
  */
 import { useMemo, useState } from "react";
 import { CONTRACTS } from "@/lib/admin/contracts";
@@ -12,6 +13,7 @@ import { shortAddr } from "@/lib/admin/format";
 import { useDeployments } from "../useDeployments";
 import { AdminCard, Banner, SectionLabel } from "../ui";
 import { OperationForm } from "../TxPlan";
+import { PriceKeeperCard } from "../PriceKeeperCard";
 import { Faders, Info } from "../icons";
 import { NETWORK } from "@/lib/onchain/network";
 
@@ -39,9 +41,12 @@ export function ParametersTab() {
       </div>
 
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
-        These are <strong>owner</strong> actions — run them from the owner key (a hardware wallet) that owns the suite. Each form builds the
-        exact transaction; copy the <code>cast</code> command (the primary execution path), or the optional Safe batch.
+        These are <strong>owner</strong> actions. Each form builds the exact transaction: send it from the connected owner wallet with
+        Execute in wallet (it checks the wallet is the owner and dry-runs the call first), or copy the <code>cast</code> command or the
+        optional Safe batch.
       </Banner>
+
+      <PriceKeeperCard />
 
       <div className="flex flex-wrap gap-2">
         {CONTRACTS.map((c) => (

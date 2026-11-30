@@ -80,7 +80,7 @@ Still to do on Sepolia:
 | Signer key | Vercel `SIGNER_PRIVATE_KEY` | The mint authority: it can sign free packs. Never reuse Sepolia's. |
 | Draw secret | Vercel `SIGNER_DRAW_SECRET` | Random and permanent. Changing it re-rolls every unrevealed commit. |
 | Keeper key | Vercel `KEEPER_PRIVATE_KEY` | Fund it with a little ETH for gas |
-| Price-keeper key | Vercel `PRICE_KEEPER_PRIVATE_KEY` | A third key. Fund it with a little ETH. |
+| Price-keeper key | Vercel `PRICE_KEEPER_PRIVATE_KEY` | A third key, its own (never the keeper's: its cron runs every five minutes and would race the keeper's nonce). Production only. Fund it with a little ETH, and make its address each contract's `priceKeeper` (`PRICE_KEEPER` at deploy). decisions.md #78. |
 | Relayer key | Vercel `RELAYER_PRIVATE_KEY` | A fourth key. It sends each roll's and each ascension attempt's result, and opens each pack, so players confirm once per roll, attempt, or pack and the wallet never previews or interrupts the outcome (decisions.md #14, #44, #49). Fund it with a little ETH; a roll's or an attempt's reveal costs it under a cent, and a pack's reveal mints five letters, so it costs a few times that. Never the keeper's key. Without it, or when it is out of gas, all three fall back to the player's wallet sending the reveal. |
 | Answer seed | Vercel `ANSWER_CHAIN_SEED`, `ANSWER_CHAIN_DAYS` | From `npm run answerchain:generate -- --new-seed`: every word of answer pool v2 once by default (4,379 days; leave `ANSWER_CHAIN_DAYS` empty or set it to 4379), and the registry's `answerPool` must say `v2` (decisions.md #78). Back up the file offline and the seed on paper. |
 | Free-letter budget | Vercel `FREE_LETTER_BUDGET` (optional) | Every free pack (5) and daily (1) letter comes out of it; unset = 30,000 (decisions.md #21). Needs migration 0015 (`free_claims` ledger columns). |
@@ -263,8 +263,10 @@ To put the placeholder on the test build (the owner's steps, in this order):
    look shows from this moment), then **Build the release** and send it.
 4. Merge the two docs drafts (#286 sets, then #300 collabs). Each carries its tester note.
 
-For a real partner later: a draft with type Collab, the partner's name and link, the two colors,
-and the stamp (PNG or JPEG, **the mark made for a light background**: it stands on a pale plate).
+For a real partner later: a draft with type Collab, the partner's name and link, the two colors
+(**the brand's primary FIRST**: Color 1 is the card's border and ribbon, Color 2 the wall's bolder
+stripes and the ribbon's tails; decisions.md #87), and the stamp (PNG or JPEG, **the mark made for a
+light background**: it stands in a seal, on a disc of pale paper).
 The first day can be open to every verified player, to a pasted list of wallets, or to holders of a
 token on Base; the player claims with the wallet that qualifies. To stop every collab reveal for a
 while, set `COLLAB_LIVE` to false in `lib/sets/rules.ts`.
@@ -349,7 +351,7 @@ Two more notes come out when a switch flips, not with the launch PR:
      `https:` contact, if you want one other than the site), then `WEB_PUSH_ENABLED=true`.
   2. *Farcaster.* Check `NEYNAR_API_KEY` is set (System lists it under "Farcaster notifications"
      when it is missing), then set `NOTIFICATIONS_ENABLED=true`.
-  3. Merge a PR (the public key is read at build time, and the dashboard's Redeploy hasn't worked):
+  3. Build again, with the dashboard's Redeploy (it works since 2026-11-28) or by merging a PR (the public key is read at build time):
      the one that removes the two docs notes above does it.
   4. Check `/admin` → System: "Browser push" and "Farcaster notifications" read on, with nothing
      missing. Then open the game in a browser, tap **Turn on reminders** (More, or your profile):

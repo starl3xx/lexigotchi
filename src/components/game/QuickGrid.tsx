@@ -1,24 +1,30 @@
 "use client";
 /** The "Do something" tile grid — shared by Home and the More page so the two can't drift. */
-import { Backpack, BookOpen, Coins, Planet, Ranking, Sparkle, Storefront, TextAa, Trophy } from "./ui/icons";
+import type { ComponentType } from "react";
+import { GameIcon } from "./GameIcon";
+import type { GameIconName } from "@/lib/gameIcons";
+import { LhawMark } from "../brand/LhawMark";
 import { useGame, type View } from "./state";
 import { WORD_COUNT } from "@/lib/dictionary";
 import { useSets } from "./useSets";
 
-const TILES: { Icon: typeof Sparkle; label: string; sub: string; to: View }[] = [
-  { Icon: Sparkle, label: "Mint letters", sub: "packs & daily", to: "mint" },
-  { Icon: TextAa, label: "Spell a word", sub: "claim it forever", to: "claim" },
-  { Icon: BookOpen, label: "Dictionary", sub: `${WORD_COUNT.toLocaleString("en-US")} words`, to: "dictionary" },
-  { Icon: Storefront, label: "Market", sub: "words & letters", to: "swap" },
-  { Icon: Backpack, label: "My bag", sub: "words & letters", to: "bag" },
-  { Icon: Ranking, label: "Leaderboard", sub: "top players", to: "leaderboard" },
+type GridIcon = ComponentType<{ size?: number; weight?: "bold"; className?: string }>;
+type GridTile = { Icon?: GridIcon; gameIcon?: GameIconName; label: string; sub: string; to: View };
+
+const TILES: GridTile[] = [
+  { gameIcon: "pack", label: "Mint letters", sub: "packs & daily", to: "mint" },
+  { gameIcon: "spell", label: "Spell a word", sub: "claim it forever", to: "claim" },
+  { gameIcon: "dictionary", label: "Dictionary", sub: `${WORD_COUNT.toLocaleString("en-US")} words`, to: "dictionary" },
+  { gameIcon: "market", label: "Market", sub: "words & letters", to: "swap" },
+  { gameIcon: "collection", label: "Collection", sub: "words & letters", to: "bag" },
+  { gameIcon: "leaderboard", label: "Leaderboard", sub: "top players", to: "leaderboard" },
 ];
 
 /** Extra rows the More page adds beyond Home's six. */
-const MORE_TILES: typeof TILES = [
-  { Icon: Trophy, label: "Jackpot", sub: "daily word & bounty", to: "jackpot" },
-  { Icon: Coins, label: "$WORD", sub: "price, supply, burns", to: "word" },
-  { Icon: Planet, label: "Let’s Have A Word!", sub: "the $WORD word hunt", to: "lhaw" },
+const MORE_TILES: GridTile[] = [
+  { gameIcon: "pot", label: "Jackpot", sub: "daily word & bounty", to: "jackpot" },
+  { gameIcon: "wordCoin", label: "$WORD", sub: "price, supply, burns", to: "word" },
+  { Icon: LhawMark, label: "Let’s Have A Word!", sub: "the $WORD word hunt", to: "lhaw" },
 ];
 
 export function QuickGrid({ extended = false }: { extended?: boolean }) {
@@ -37,7 +43,11 @@ export function QuickGrid({ extended = false }: { extended?: boolean }) {
           onClick={() => nav(t.to)}
           className="cel-sm flex flex-col gap-1 rounded-2xl bg-card p-3 text-left press"
         >
-          <t.Icon size={26} weight="bold" className="press-icon text-candy-ink" />
+          {t.gameIcon ? (
+            <GameIcon name={t.gameIcon} size={26} className="press-icon" />
+          ) : (
+            t.Icon && <t.Icon size={26} weight="bold" className="press-icon text-ink" />
+          )}
           <span className="font-display text-sm font-extrabold leading-tight">{t.label}</span>
           <span className="text-xs text-ink/70">{t.sub}</span>
         </button>

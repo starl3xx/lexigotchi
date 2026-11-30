@@ -80,7 +80,7 @@ export function sortWords(words: readonly OwnedWord[], s: WordSort, hungerOf: (w
 
 /** Loose letters by letter (A to Z) or by how many the bag holds (most first, then A to Z). */
 export function sortLetters<T extends { i: number; c: number }>(xs: readonly T[], s: LetterSort): T[] {
-  return [...xs].sort((a, b) => (s === "most" ? b.c - a.c : 0) || a.i - b.i);
+  return xs.toSorted((a, b) => (s === "most" ? b.c - a.c : 0) || a.i - b.i);
 }
 
 /** A stored choice is used only if it's still one of the allowed values. */

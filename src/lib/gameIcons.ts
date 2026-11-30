@@ -1,0 +1,61 @@
+/**
+ * Pure tokens and metadata for Lexigotchi's bespoke game-object icons (`components/game/GameIcon`).
+ *
+ * Three-Tier Color Ladder (approved Parts 5 & 6 spec):
+ * - Tier 0: Monochrome utility grammar (Phosphor `currentColor` in `ui/icons.tsx`).
+ * - Tier 1: Neutral tabletop material (ink + cream paper / warm wood, zero bright hues).
+ * - Tier 2: Strict 1-accent semantic objects (at most one accent hue on top of neutral materials):
+ *     Gold (#e0a93b)  = money, winnings & rank
+ *     Teal (#2a9d8f)  = home, care & earning
+ *     Candy (#d8463f) = spend, urgency & gifts
+ *     Sky (#bbd1fd)   = letters, cards & collectibles
+ *
+ * Reuses `MARK_BOX` (24), `SHADE_FROM` (20), `markStroke`, and `markHairline` from `engravedMark.ts`
+ * so every icon matches `EngravedMark`, `TierMark`, and `MailboxGlyph` without any clipPath, id,
+ * gradient, filter, or `<text>`.
+ */
+export const CORE_GAME_ICONS = [
+  "pot",
+  "awake",
+  "sleepy",
+  "asleep",
+  "wake",
+  "wordCoin",
+  "cardFace",
+] as const;
+
+export const ROOM_GAME_ICONS = [
+  "today",
+  "collection",
+  "pack",
+  "spell",
+  "leaderboard",
+  "dictionary",
+  "market",
+  "shop",
+  "roll",
+  "bounty",
+  "cardCase",
+  "gift",
+] as const;
+
+export const GAME_ICONS = [...CORE_GAME_ICONS, ...ROOM_GAME_ICONS] as const;
+
+export type GameIconName = (typeof GAME_ICONS)[number];
+export type GameIconSurface = "light" | "dark";
+
+export const GAME_ICON_COLORS = {
+  ink: "#1b1714",
+  paper: "#f4ead2",
+  card: "#fbf4e3",
+  tile: "#f8efdd",
+  wood: "#e8c98a",
+  stone: "#e4ded2",
+  mutedFill: "#d4cbb8",
+  gold: "#e0a93b",
+  goldGlint: "#f9e29c",
+  teal: "#2a9d8f",
+  candy: "#d8463f",
+  sky: "#bbd1fd",
+  white: "#ffffff",
+} as const;

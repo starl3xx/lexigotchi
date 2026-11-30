@@ -23,6 +23,8 @@ import { claimFeeUsd } from "@/lib/params";
 import { COLLAB_TIER, tierWith } from "@/lib/rarity";
 import { collabCardLook } from "@/lib/collabLook";
 import { collabSealUri } from "@/lib/cardArt/collabSeal";
+import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
+import { cardArt } from "@/lib/cardArt/scenes";
 import { collabFinish } from "@/lib/rarityFinish";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, STAMP_MAX_BYTES, sniffStamp } from "@/lib/sets/rules";
 
@@ -82,23 +84,65 @@ describe("the illustration stays an illustration", () => {
 
   it("stands both sides in the card's one corner, with no rounding of their own", () => {
     const { container } = render(<CollabPage pitch={MOCK} />);
-    const sides = [...container.querySelectorAll("figure .card-stand > div")];
-    expect(sides).toHaveLength(2);
-    for (const box of sides) {
-      expect(box.className).toBe("card-corner overflow-hidden border-[3px] border-ink");
-      // nothing inside rounds itself: no Tailwind rounded-* class on the picture or its wrapper
-      expect(box.innerHTML).not.toMatch(/class="[^"]*\brounded-/);
+    const heroCard = container.querySelector("figure .card-stand")!;
+    expect(heroCard).toBeTruthy();
+    expect(heroCard.className).toContain("sc-framed");
+    // Flip the hero card so both faces mount, and check neither introduces a rounded-* class inside.
+    const figure = container.querySelector("figure")!;
+    fireEvent.click(within(figure).getByRole("button", { name: "Back" }));
+    expect(heroCard.className).toContain("is-back");
+    expect(heroCard.className).toContain("is-flipping");
+    const faces = [...heroCard.querySelectorAll(".sc-face")];
+    expect(faces).toHaveLength(2);
+    for (const face of faces) {
+      expect(face.innerHTML).not.toMatch(/class="[^"]*\brounded-/);
     }
+    // Flipping back to the front via the toggle keeps the back mounted during the turn (no blank face).
+    fireEvent.click(within(figure).getByRole("button", { name: "Front" }));
+    expect(heroCard.className).not.toContain("is-back");
+    expect(heroCard.className).toContain("is-flipping");
+    expect(heroCard.querySelectorAll(".sc-face")).toHaveLength(2);
+    // The live word preview card also stands in .card-stand > .card-corner with no inner rounding.
+    const previewBox = container.querySelector("#words .card-stand > div")!;
+    expect(previewBox.className).toBe("card-corner overflow-hidden border-[3px] border-ink");
+    expect(previewBox.innerHTML).not.toMatch(/class="[^"]*\brounded-/);
   });
 
   it("the card's letters look at the pointer, as on Today, with nothing to press", () => {
     const { container } = render(<CollabPage pitch={MOCK} />);
     const src = readFileSync(join(ROOT, "src/components/landing/CollabPage.tsx"), "utf8");
-    expect(src).toContain("<SceneFrame scene=\"stage\" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />");
+    expect(src).toContain("<SceneFrame scene=\"stock\" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />");
     // the word is not a button here: there is nothing to open
     expect(container.querySelector("figure .cf-word button")).toBeNull();
     const frame = readFileSync(join(ROOT, "src/components/scenes/SceneFrame.tsx"), "utf8");
     expect(frame).toContain("const gaze = useGaze(wordRow, lively && (!!onWord || watch));");
+  });
+
+  // The owner, 2026-11-29, of the collab stock card (lib/cardArt/collabStock: the stock card with a
+  // pinstriped wall in the set's two colors): "make sure the collab pages are updates as well".
+  it("shows every company the collab stock card: both live fronts stand on Stock (light), the face every word starts on", () => {
+    for (const slug of PITCH_SLUGS) {
+      const pitch = pitchOf(slug)!;
+      const { container, unmount } = render(<CollabPage pitch={pitch} />);
+      // the picture the game's own card draws for this pair of colors, on the stock face
+      const art = `url("${svgDataUri(svgDoc(cardArt("stock", COLLAB_TIER, collabCardLook({ a: pitch.a, b: pitch.b }))))}")`;
+      expect(art, slug).toContain(encodeURIComponent('id="csh"')); // the collab stock's own pinstripes, not the plain stock's rays
+      const fronts = [...container.querySelectorAll<HTMLElement>(".cf")];
+      expect(fronts, slug).toHaveLength(2); // the hero's card, and the live preview of any word
+      for (const front of fronts) {
+        const arts = [...front.querySelectorAll<HTMLElement>(".cf-art")];
+        expect(arts.map((a) => a.style.backgroundImage), slug).toEqual([art]);
+        expect(front.className, slug).toContain("cf-pale"); // Stock (light) is the pale face (lib/cardArt/scenes PALE_SCENES)
+      }
+      // the hero's own description says what it shows, and still begins as every picture here does
+      const label = within(container.querySelector("figure")!).getByRole("img", { name: /The front of a collab card/ }).getAttribute("aria-label")!;
+      expect(label, slug).toBe(`Illustration only, not a real set. The front of a collab card: the word ${pitch.words[0]} in front of a pinstriped wall, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`);
+      expect(container.querySelector("figure")!.textContent, slug).toContain("The front: your colors on the frame, the wall, and the tiles, and your mark in a seal.");
+      unmount();
+    }
+    // neither front is left on the Stage, where the page's card stood before
+    for (const file of ["CollabPage.tsx", "CollabWordsExplorer.tsx", "CollabHeroCard.tsx"]) expect(readFileSync(join(ROOT, "src/components/landing", file), "utf8"), file).not.toMatch(/scene="stage"|on a stage/);
+    expect(readFileSync(join(ROOT, "src/components/landing/CollabWordsExplorer.tsx"), "utf8")).toContain('<SceneFrame scene="stock" word={selected} upper={RAISED} tier={setTier} collab={look} watch />');
   });
 
   it("counts the set's five on the back: draw the back again if this number moves", () => {
@@ -118,16 +162,21 @@ describe("the illustration stays an illustration", () => {
     expect(ILLUSTRATION).toContain(`${MOCK.partner} is not a partner and has not endorsed this card`);
     const front = within(figure).getByRole("img", { name: /The front of a collab card/ });
     expect(front.getAttribute("aria-label")).toMatch(/^Illustration only, not a real set\./);
+    const preview = within(container.querySelector<HTMLElement>("#words")!).getByRole("img", { name: /Live preview of/ });
+    expect(preview.getAttribute("aria-label")).toMatch(/^Illustration only, not a real set\./);
+    // Flip the hero card so the back picture mounts, then verify every picture on the page.
+    fireEvent.click(within(figure).getByRole("button", { name: "Back" }));
     const pictures = [...container.querySelectorAll("img")].filter((i) => i.getAttribute("src")?.startsWith("/collab/"));
-    // the live front draws the stamp itself (the game's own card), under the front's one description
+    // Both live SceneFrame fronts draw the stamp under their own Illustration-only role="img".
     expect(pictures.filter((i) => front.contains(i)).map((i) => i.getAttribute("src"))).toEqual([MOCK.stamp]);
-    const alone = pictures.filter((i) => !front.contains(i));
+    expect(pictures.filter((i) => preview.contains(i)).map((i) => i.getAttribute("src"))).toEqual([MOCK.stamp]);
+    const alone = pictures.filter((i) => !front.contains(i) && !preview.contains(i));
     expect(alone.map((i) => i.getAttribute("src")).sort()).toEqual([MOCK.back, MOCK.stamp].sort());
     for (const i of alone) expect(i.getAttribute("alt"), i.getAttribute("src")!).toMatch(/^Illustration only/);
     // the mark is drawn in the card's own seal wherever it shows, and nothing is put on the mark itself
     const inks = collabCardLook({ a: MOCK.a, b: MOCK.b });
     const marks = pictures.filter((i) => i.getAttribute("src") === MOCK.stamp);
-    expect(marks).toHaveLength(2);
+    expect(marks).toHaveLength(3);
     for (const m of marks) expect((m.parentElement as HTMLElement).style.backgroundImage).toBe(`url("${collabSealUri(inks.ink, inks.accent)}")`);
   });
 
@@ -247,6 +296,23 @@ describe("the search of the dictionary", () => {
     const src = readFileSync(join(ROOT, "src/components/landing/WordSearch.tsx"), "utf8");
     expect(src).not.toMatch(/fetch\(|\/api\//);
   });
+
+  it("lets a partner tap any illustration word or searched word to preview it live on the card", () => {
+    const { container } = render(<CollabPage pitch={MOCK} />);
+    const wordsSection = container.querySelector<HTMLElement>("#words")!;
+    expect(within(wordsSection).getByRole("img", { name: new RegExp(`Live preview of ${MOCK.words[0]}`) })).toBeTruthy();
+
+    // Tapping another word from the illustration's five updates the live card preview.
+    const secondWord = MOCK.words[1];
+    fireEvent.click(within(wordsSection).getByRole("button", { name: new RegExp(secondWord, "i") }));
+    expect(within(wordsSection).getByRole("img", { name: new RegExp(`Live preview of ${secondWord}`) })).toBeTruthy();
+
+    // Searching the dictionary and picking a match previews that word on the card too.
+    const input = within(wordsSection).getByLabelText("Search the dictionary") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "CRAN" } });
+    fireEvent.click(within(wordsSection).getByRole("button", { name: "CRANE" }));
+    expect(within(wordsSection).getByRole("img", { name: /Live preview of CRANE/ })).toBeTruthy();
+  });
 });
 
 describe("every company has a page of its own", () => {
@@ -267,7 +333,18 @@ describe("every company has a page of its own", () => {
       const { container, unmount } = render(await PitchRoute({ params: Promise.resolve({ partner: slug }) }));
       expect(container.querySelector("figure")!.firstElementChild!.textContent, slug).toBe(illustrationOf(pitch));
       expect(container.textContent, slug).toContain(`${pitch.words[0]} is a `);
-      for (const other of PITCH_SLUGS.filter((s) => s !== slug)) expect(container.textContent, `${slug} names ${other}`).not.toContain((PITCHES as Record<string, Pitch>)[other].partner);
+      for (const other of PITCH_SLUGS.filter((s) => s !== slug)) {
+        const otherPitch = (PITCHES as Record<string, Pitch>)[other];
+        // Never leak another pitch's set, disclaimer, or assets.
+        expect(container.textContent, `${slug} names ${other}'s set`).not.toContain(otherPitch.set);
+        expect(container.textContent, `${slug} has ${other}'s disclaimer`).not.toContain(illustrationOf(otherPitch));
+        expect(container.innerHTML, `${slug} uses ${other}'s stamp`).not.toContain(otherPitch.stamp);
+        expect(container.innerHTML, `${slug} uses ${other}'s back`).not.toContain(otherPitch.back);
+        // Every page mentions "Base" as the blockchain network, so only check bare partner name for others.
+        if (otherPitch.partner !== "Base") {
+          expect(container.textContent, `${slug} names ${other}`).not.toContain(otherPitch.partner);
+        }
+      }
       unmount();
     }
   });
@@ -285,6 +362,109 @@ describe("every company has a page of its own", () => {
       expect(sniffStamp(stamp), slug).toBe("image/png");
       expect(stamp.length, slug).toBeLessThanOrEqual(STAMP_MAX_BYTES);
       expect(readFileSync(join(ROOT, "public", pitch.back)).subarray(12, 16).toString("latin1"), slug).toBe("VP8 ");
+    }
+  });
+
+  it("the illustration's five fit a phone: a row's word is a step smaller under 409 px, and the row is tighter under 360 px", () => {
+    // A row is five tiles and a rarity, and neither shrinks; a grid column is never narrower than
+    // its widest row. At 40 px a tile a row needed a page 409 px wide, and under that the page cut
+    // the three cards of "The words" off at its right edge. jsdom lays nothing out, so this holds
+    // the sizes and the classes, and the sum that says why they fit; the widths themselves were
+    // measured in Chromium and WebKit, from 320 px. A change to any of them means measuring again.
+    const LABEL = 62.44; // "Uncommon", the longest rarity, as the row's label sets it (12 px, medium): the same in both engines
+    // what a row needs: its border, its padding, its word, the gap, and the label
+    const needs = (word: number, pad: number, gap: number) => 2 * 2 + 2 * pad + word + gap + LABEL;
+    // what a page gives it: the page, less its gutters and the card's border and padding, plus what the list reaches into that padding
+    const has = (page: number, reach: number) => page - 2 * 20 - 2 * 3 - 2 * 24 + 2 * reach;
+    for (const slug of PITCH_SLUGS) {
+      const { container, unmount } = render(<CollabPage pitch={PITCHES[slug]} />);
+      const list = container.querySelector<HTMLElement>('#words ul[aria-label^="Illustration only"]')!;
+      const rows = [...list.querySelectorAll<HTMLElement>("button")];
+      expect(rows, slug).toHaveLength(COLLAB_WORDS);
+      // the spacing the sum is made of: the card's, the list's reach under 360 px, and the row's own
+      expect(list.closest(".cel")!.classList.contains("p-6"), slug).toBe(true);
+      expect([...list.classList].filter((c) => /mx-/.test(c)), slug).toEqual(["-mx-3", "min-[360px]:mx-0"]);
+      for (const row of rows) {
+        expect([...row.classList].filter((c) => /(^|:)(px|gap)-/.test(c)), slug).toEqual(["gap-2", "px-2", "min-[360px]:gap-3", "min-[360px]:px-3"]);
+        expect(row.classList.contains("border-2"), slug).toBe(true);
+        // the label never gives way
+        expect(row.querySelector(":scope > span")!.className, slug).toBe("shrink-0 text-xs font-medium text-ink/70");
+        // the word twice, one render shown at a time: the smaller under 409 px, and today's from there
+        const words = [...row.querySelectorAll<HTMLElement>(":scope > div")];
+        expect(words.map((w) => [...w.classList].filter((c) => /hidden|\[409px\]/.test(c)).join(" ")), slug).toEqual(["min-[409px]:hidden", "hidden min-[409px]:flex"]);
+        const [narrow, wide] = words.map((w) => {
+          const tiles = [...w.querySelectorAll<HTMLElement>("[data-tc]")].map((t) => parseFloat(t.style.width));
+          return { tiles, width: tiles.reduce((a, b) => a + b, 0) + (tiles.length - 1) * parseFloat(w.style.gap) };
+        });
+        expect(narrow.tiles, slug).toEqual([30, 30, 30, 30, 30]);
+        expect(wide.tiles, slug).toEqual([40, 40, 40, 40, 40]);
+        // today's row fits a page of 409 px and no narrower: the fault
+        expect(needs(wide.width, 12, 12), slug).toBeLessThanOrEqual(has(409, 0));
+        expect(needs(wide.width, 12, 12), slug).toBeGreaterThan(has(408, 0));
+        // the smaller word fits today's row from 360 px, and the tighter row at 320 px
+        expect(needs(narrow.width, 12, 12), slug).toBeLessThanOrEqual(has(360, 0));
+        expect(needs(narrow.width, 8, 8), slug).toBeLessThanOrEqual(has(320, 12));
+        // neither step does it alone, which is why both are there
+        expect(needs(narrow.width, 12, 12), slug).toBeGreaterThan(has(344, 0));
+        expect(needs(narrow.width, 8, 8), slug).toBeGreaterThan(has(320, 0));
+      }
+      unmount();
+    }
+  });
+
+  it("the Dictionary preview's words fit a phone: its dashed boxes stand one to a row under 416 px, and two from there", () => {
+    // The preview draws each of the set's words as five tiles in a dashed box, with a line under
+    // it. The boxes stood two to a row on every phone, and a grid's columns share its width: they
+    // DO get narrower than what is in them. So under 416 px a box's content was narrower than its
+    // word, under 376 px the tiles stood on the dashed border, and at 344 px and under the last
+    // tile of one word covered the first tile of the next. The boxes now stand one to a row until
+    // a row of two holds a whole word. jsdom lays nothing out, so this holds the classes, the
+    // sizes, and the sum that gives 416; the widths themselves were measured in Chromium and
+    // WebKit, from 320 px. A change to any of them means measuring again.
+    const LINE = 96.38; // "Legendary · $2.50" as the box's line sets it (12 px, medium): 96.38 px in Chromium, 96.35 in WebKit
+    // what a dashed box's content has: the page, less its gutters, the outer box's border and
+    // padding, the set's own box's border and padding, and the gaps of a row, shared among the
+    // boxes of that row; then less the box's own border and padding
+    const content = (page: number, aRow: number, gutter: number, pad: number) =>
+      (page - 2 * gutter - 2 * 3 - 2 * pad - 2 * 2 - 2 * 16 - (aRow - 1) * 10) / aRow - 2 * 2 - 2 * 10;
+    for (const slug of PITCH_SLUGS) {
+      const { container, unmount } = render(<CollabPage pitch={PITCHES[slug]} />);
+      const boxes = [...container.querySelectorAll<HTMLElement>("#moments .border-dashed")];
+      expect(boxes, slug).toHaveLength(COLLAB_WORDS);
+      const grid = boxes[0].parentElement!;
+      const setBox = grid.parentElement!;
+      const outer = setBox.parentElement!;
+      // how many stand in a row: one (a grid with no columns named), two from 416 px, and the wider steps as they were
+      expect([...grid.classList].filter((c) => /grid-cols-/.test(c)), slug).toEqual(["min-[416px]:grid-cols-2", "sm:grid-cols-3", "lg:grid-cols-5"]);
+      // the spacing the sum is made of: the page's gutter, the two boxes around the grid, the grid's gap, and a dashed box's own
+      const has = (el: Element, re: RegExp) => [...el.classList].filter((c) => re.test(c));
+      expect(has(outer.parentElement!, /(^|:)px-/), slug).toEqual(["px-5", "sm:px-8"]);
+      expect(has(outer, /(^|:)(p-|border-\[)/), slug).toEqual(["border-[3px]", "p-5", "sm:p-6"]);
+      expect(has(setBox, /(^|:)(p-|border-\d)/), slug).toEqual(["border-2", "p-4"]);
+      expect(has(grid, /(^|:)gap-/), slug).toEqual(["gap-2.5"]);
+      for (const box of boxes) {
+        expect(has(box, /(^|:)(px-|border-\d)/), slug).toEqual(["border-2", "px-2.5"]);
+        // the word once, the game's own tiles at one size: never a smaller copy, never scaled
+        const words = [...box.querySelectorAll<HTMLElement>(":scope > div")];
+        expect(words, slug).toHaveLength(1);
+        const tiles = [...words[0].querySelectorAll<HTMLElement>("[data-tc]")].map((t) => parseFloat(t.style.width));
+        expect(tiles, slug).toEqual([22, 22, 22, 22, 22]);
+        const word = tiles.reduce((a, b) => a + b, 0) + (tiles.length - 1) * parseFloat(words[0].style.gap);
+        // the line under it is the one that was measured, or shorter (a longer one means measuring again), and the word is the wider of the two
+        const line = box.querySelector(":scope > span")!;
+        expect(line.textContent, slug).toBe(`${COLLAB_TIER} · ${usd(claimFeeUsd(COLLAB_TIER))}`);
+        expect(line.textContent!.length, slug).toBeLessThanOrEqual("Legendary · $2.50".length);
+        expect(LINE, slug).toBeLessThanOrEqual(word);
+        // two a row hold a whole word from a page of 416 px and no narrower: the fault, and where the step is
+        expect(content(416, 2, 20, 20), slug).toBeGreaterThanOrEqual(word);
+        expect(content(415, 2, 20, 20), slug).toBeLessThan(word);
+        // one a row holds it on the narrowest phone
+        expect(content(320, 1, 20, 20), slug).toBeGreaterThanOrEqual(word);
+        // and the wider steps hold it where each begins, with the wider spacing from 640 px
+        expect(content(640, 3, 32, 24), slug).toBeGreaterThanOrEqual(word);
+        expect(content(1024, 5, 32, 24), slug).toBeGreaterThanOrEqual(word);
+      }
+      unmount();
     }
   });
 

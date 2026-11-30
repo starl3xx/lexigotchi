@@ -19,15 +19,23 @@
  * - **A set** (../SetChips, under the rarities): only that set's words, under every other filter.
  *   A revealed set is offered too, and its words are drawn as its box above draws them
  *   (lib/dictionaryList says why that is the one way a held-back word reaches this list).
+ * - **This week's bounty** (starl3xx, 2026-11-30: "There should be an ability to search for words
+ *   that meet the weekly bounty"): one chip, as on Spell, that keeps only the words that fit the
+ *   theme, under every other filter, so "Can spell" or "Unclaimed" with it on finds the bounty
+ *   words worth going after. The theme's test is the keeper's own (lib/themes). The Jackpot page's
+ *   bounty half links here with it on (`nav("dictionary", "bounty")`).
  */
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { WORDS, WORD_COUNT } from "@/lib/dictionary";
 import { ALPHABET, type Tier } from "@/lib/economy";
 import { DICT_SORTS, listDictionary, type DictFilter, type DictSort, type EntryStatus } from "@/lib/dictionaryList";
 import { article, bagTotals, distanceOf, elsewhereTotals, wordNeed } from "@/lib/wordNeed";
-import { Button, Pill, Segmented } from "../primitives";
+import { Button, Segmented } from "../primitives";
+import { ChipCount, FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
-import { sectionLetter, useGame } from "../state";
+import { GameIcon } from "../GameIcon";
+import { THEMES, sectionLetter, usdApprox, useGame, wordUnit } from "../state";
+import { UsdNote } from "../UsdNote";
 import { useDictionary } from "../useDictionary";
 import { SetsSection } from "../SetsSection";
 import { DictionaryEntry } from "../DictionaryEntry";
@@ -59,12 +67,19 @@ export function DictionaryScreen() {
   const [filter, setFilter] = useState<DictFilter>(linked === null ? "all" : "letter");
   // The set chosen in the Sets row (../SetChips), by its id.
   const [setId, setSetId] = useState<number | null>(null);
+  // This week's bounty: on or off, under every other filter. The Jackpot page's link turns it on.
+  const theme = THEMES[g.state.bountyTheme];
+  const [bountyOn, setBountyOn] = useState(g.state.section === "bounty");
+  useEffect(() => {
+    if (g.state.section === "bounty") setBountyOn(true);
+  }, [g.state.section, navSeq]);
   useEffect(() => {
     if (linked === null) return;
     setLetter(linked);
     setFilter("letter");
-    // the link promises a number of cards ("and 45 more words"): a set left chosen would show fewer
+    // the link promises a number of cards ("and 45 more words"): a set or the bounty left on would show fewer
     setSetId(null);
+    setBountyOn(false);
   }, [linked, navSeq]);
   const [sort, setSort] = useStoredChoice<DictSort>("lexigotchi:dictionary:sort", DICT_SORTS, "closest");
 
@@ -93,21 +108,27 @@ export function DictionaryScreen() {
   const offered = useMemo(() => (known ? filterSets(sets, now, true) : []), [known, sets, now]);
   const picked = chosenSet(offered, setId);
   const pick = useMemo(() => (picked ? setPick(picked) : null), [picked]);
+  const bounty = bountyOn ? theme.test : null;
   const list = useMemo(
-    () => listDictionary({ query, tier, filter: activeFilter, sort: counting ? sort : "az", letter, set: pick }, d.statusOf, distances, tierOf),
-    [query, tier, activeFilter, sort, counting, letter, pick, d.statusOf, distances, tierOf],
+    () => listDictionary({ query, tier, filter: activeFilter, sort: counting ? sort : "az", letter, set: pick, bounty }, d.statusOf, distances, tierOf),
+    [query, tier, activeFilter, sort, counting, letter, pick, bounty, d.statusOf, distances, tierOf],
   );
-  // Each set's chip counts its words under the search, the rarity, and the filter, as the list
-  // would show them with that set chosen.
+  // Each set's chip counts its words under the search, the rarity, the filter, and the bounty, as
+  // the list would show them with that set chosen.
   const setCounts = useMemo(
     () =>
       new Map(
-        offered.map((s) => [s.id, listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: setPick(s) }, d.statusOf, distances, tierOf).words.length]),
+        offered.map((s) => [s.id, listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: setPick(s), bounty }, d.statusOf, distances, tierOf).words.length]),
       ),
-    [offered, query, tier, activeFilter, letter, d.statusOf, distances, tierOf],
+    [offered, query, tier, activeFilter, letter, bounty, d.statusOf, distances, tierOf],
+  );
+  // The bounty's chip counts the same way: the words the list would show with it on.
+  const bountyCount = useMemo(
+    () => (bountyOn ? list.words.length : listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: pick, bounty: theme.test }, d.statusOf, distances, tierOf).words.length),
+    [bountyOn, list, query, tier, activeFilter, letter, pick, theme, d.statusOf, distances, tierOf],
   );
   const [shown, setShown] = useState(PAGE);
-  useEffect(() => setShown(PAGE), [query, tier, activeFilter, sort, letter, setId]);
+  useEffect(() => setShown(PAGE), [query, tier, activeFilter, sort, letter, setId, bountyOn]);
   const linkedLetter = letter === null ? null : ALPHABET[letter].toLowerCase();
 
   // The words of the sets that are revealed and not yet unlocked: an entry counts the player's
@@ -119,12 +140,10 @@ export function DictionaryScreen() {
     status === "mine" ? g.openSheet({ kind: "word", word }) : g.openSheet({ kind: "lookup", word });
 
   const chip = (value: DictFilter, label: ReactNode, count?: number, off = false) => (
-    <button key={value} onClick={() => setFilter(value)} disabled={off} className="group round-btn rounded-full disabled:opacity-40">
-      <Pill className={activeFilter === value ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
-        {label}
-        {count !== undefined && <span className={activeFilter === value ? "text-paper/70" : "text-ink/70"}>·{count.toLocaleString("en-US")}</span>}
-      </Pill>
-    </button>
+    <FilterChip key={value} active={activeFilter === value} onClick={() => setFilter(value)} disabled={off}>
+      {label}
+      {count !== undefined && <ChipCount n={count} active={activeFilter === value} />}
+    </FilterChip>
   );
 
   return (
@@ -140,10 +159,14 @@ export function DictionaryScreen() {
       <SetsSection dict={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} />
 
       <input
+        type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="search the dictionary…"
-        className="w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2.5 font-display text-sm font-medium placeholder:font-body placeholder:font-normal placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-candy"
+        placeholder="Search the dictionary…"
+        aria-label="Search the dictionary"
+        autoComplete="off"
+        spellCheck={false}
+        className={`${INPUT_CLS} w-full font-display placeholder:font-body placeholder:font-normal`}
       />
 
       {counting && (
@@ -158,7 +181,7 @@ export function DictionaryScreen() {
         />
       )}
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter words">
         {chip("all", "All")}
         {counting && chip("can", "Can spell", list.counts.can)}
         {counting && chip("one", "One away", list.counts.one)}
@@ -176,26 +199,35 @@ export function DictionaryScreen() {
         {chip("claimed", "Claimed", undefined, !d.ownersKnown)}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rarity">
         {TIERS.map((t) => (
-          <button key={t} onClick={() => setTier(t)} className="group round-btn rounded-full">
-            <Pill className={tier === t ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>
-              {t !== "All" && <TierMark tier={t} size={12} />}
-              {t}
-              {/* the count stays readable on the selected (ink) chip, as Spell's does */}
-              {t !== "All" && <span className={tier === t ? "text-paper/70" : "text-ink/70"}>·{tierCounts[t as Tier]}</span>}
-            </Pill>
-          </button>
+          <FilterChip key={t} active={tier === t} onClick={() => setTier(t)}>
+            {t !== "All" && <TierMark tier={t} size={12} />}
+            {t}
+            {t !== "All" && <ChipCount n={tierCounts[t as Tier]} active={tier === t} />}
+          </FilterChip>
         ))}
       </div>
 
+      {/* the bounty's link lands here (GameApp scrolls to a link's `data-section`) */}
+      <div data-section="bounty" className="flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">
+        {/* a chosen chip is never disabled, so the bounty can always be let go of (as a set can) */}
+        <FilterChip active={bountyOn} onClick={() => setBountyOn((on) => !on)} disabled={!bountyOn && bountyCount === 0} title={`This week’s bounty: ${theme.name}`}>
+          <GameIcon name="bounty" size={14} surface={bountyOn ? "dark" : "light"} />
+          Bounty: {theme.short}
+          <ChipCount n={bountyCount} active={bountyOn} />
+        </FilterChip>
+      </div>
+
       <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} />
+      {/* the words the entries' "≈$" figures are read with */}
+      <UsdNote />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-        {list.words.slice(0, shown).map((w) => (
+        {list.words.slice(0, shown).map((w, idx) => (
           // one entry, shared with the Sets section above (../DictionaryEntry)
           // (a word of a REVEALED set is counted here as in its set's box: `ahead`)
-          <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} />
+          <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} usd={usdApprox} unit={wordUnit(g.state)} deferred={idx >= 12} />
         ))}
       </div>
       {list.words.length > shown && (

@@ -22,7 +22,10 @@
  * - It follows the company's own brand guide where there is one (the entry says how).
  *
  * The front is the game's own card (SceneFrame with a look built by hand, as the console's preview
- * does), so it follows the card wherever its design goes. The back is ONE picture from the game's
+ * does), so it follows the card wherever its design goes. It stands on Stock (light), the face
+ * every word starts on, which for a collab word is the collab stock (lib/cardArt/collabStock: a
+ * pinstriped wall in the set's two colors; the owner, 2026-11-29: "make sure the collab pages are
+ * updates as well"). The back is ONE picture from the game's
  * own back renderer, because the game's back needs a player's word (./collabPitches says how to
  * make one).
  *
@@ -31,8 +34,8 @@
  * cards are one-of-one NFTs on Base"): tests/copy-rules.test.ts allows it in this file only.
  */
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
-import { HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
+import type { ReactNode } from "react";
+import { CLAIM_FROM, HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
 import { COLLAB_TIER, NO_COLLAB, tierWith } from "@/lib/rarity";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, PER_PLAYER_DEFAULT } from "@/lib/sets/rules";
@@ -44,10 +47,13 @@ import { X_HANDLE, X_URL } from "@/lib/site";
 import { TileWord } from "@/components/game/TileCharacter";
 import { TierMark } from "@/components/game/TierMark";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
-import { ArrowRight, Bell, Lock, SealCheck, Trophy, XLogo } from "@/components/game/ui/icons";
+import { ArrowRight, Bell, Lock, SealCheck, XLogo } from "@/components/game/ui/icons";
+import { GameIcon } from "@/components/game/GameIcon";
+import { LhawMark } from "@/components/brand/LhawMark";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
 import { illustrationOf, type Pitch } from "./collabPitches";
-import { WordSearch } from "./WordSearch";
+import { CollabHeroCard } from "./CollabHeroCard";
+import { CollabWordsExplorer } from "./CollabWordsExplorer";
 
 /** What the owner decides (starl3xx, 2026-11-28), as he gave it. */
 export const TERMS = {
@@ -72,59 +78,18 @@ const lookOf = (pitch: Pitch): CollabLook => ({ setId: 0, partner: pitch.partner
 const RAISED = [true, true, true, true, true];
 const LOWER = [false, false, false, false, false];
 const CONTACT = `Message @${X_HANDLE} on X`;
+const LHAW_URL = "https://letshaveaword.fun";
 const spelled = (n: number) => ["no", "one", "two", "three", "four", "five"][n] ?? String(n);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function ContactButton({ size = "md", tone = "candy" }: { size?: "md" | "lg"; tone?: "candy" | "gold" }) {
+function ContactButton({ size = "md", tone = "candy", className = "" }: { size?: "md" | "lg"; tone?: "candy" | "gold"; className?: string }) {
   const pad = size === "lg" ? "px-6 py-3.5 text-lg" : "px-4 py-2 text-sm";
-  const color = tone === "gold" ? "bg-gold text-ink" : "bg-candy text-paper";
+  const color = tone === "gold" ? "bg-gold text-ink" : "bg-candy-deep text-paper";
   return (
-    <a href={X_URL} target="_blank" rel="noopener noreferrer" className={`${BTN} ${pad} ${color}`}>
+    <a href={X_URL} target="_blank" rel="noopener noreferrer" className={`${BTN} ${pad} ${color} ${className}`}>
       {size === "lg" ? CONTACT : "Start a set"}
       {size === "lg" ? <XLogo weight="bold" size={20} aria-hidden /> : <ArrowRight weight="bold" size={16} aria-hidden />}
     </a>
-  );
-}
-
-/** One side of the card, standing on the page as the landing page's card does, with what it shows under it. */
-function Side({ children, says }: { children: ReactNode; says: string }) {
-  return (
-    <div>
-      <div className="card-stand w-full" style={{ "--card-sx": "8px", "--card-sy": "8px" } as CSSProperties}>
-        <div className="card-corner overflow-hidden border-[3px] border-ink">{children}</div>
-      </div>
-      <p className="mt-3 text-sm text-ink/70">{says}</p>
-    </div>
-  );
-}
-
-/**
- * The card, both sides, with the label that says it is an illustration. The front is alive (the
- * game's own drawing); the back is its picture (see the note at the top of this file).
- */
-function MockCard({ pitch, look }: { pitch: Pitch; look: CollabLook }) {
-  const hero = pitch.words[0];
-  return (
-    <figure className="m-0 flex flex-col gap-6">
-      {/* first, so nobody meets the card before the label */}
-      <figcaption className="rounded-xl border-2 border-ink bg-gold px-4 py-2.5 text-sm font-medium text-ink shadow-[2px_2px_0_#1b1714]">{illustrationOf(pitch)}</figcaption>
-      <Side says="The front: your colors on the frame and the tiles, and your mark in a seal.">
-        <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} on a stage, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}>
-          <SceneFrame scene="stage" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />
-        </div>
-      </Side>
-      <Side says="The back: your name on every card of the set, in the same two colors.">
-        {/* eslint-disable-next-line @next/next/no-img-element -- one still picture from the game's own renderer, already sized */}
-        <img
-          src={pitch.back}
-          width={1200}
-          height={675}
-          loading="lazy"
-          className="block h-auto w-full"
-          alt={`Illustration only, not a real set. The back of the same card. It reads: ${COLLAB_TIER}. One of one. ${pitch.partner}, 1 of ${COLLAB_WORDS}. Set: ${pitch.set}.`}
-        />
-      </Side>
-    </figure>
   );
 }
 
@@ -157,10 +122,17 @@ const MOMENTS: readonly { title: string; icon: ReactNode; body: string }[] = [
   },
   {
     title: "Open to all",
-    icon: <Trophy weight="fill" size={22} aria-hidden />,
+    icon: <GameIcon name="pot" size={22} />,
     body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word) and owns it: the one card of that word, a one-of-one NFT on Base.`,
   },
 ];
+
+const PARTNER_LIFT = [
+  { n: 1, title: "Pick five words", note: "Any five from the dictionary." },
+  { n: 2, title: "Send logo + colors", note: "One supplied mark and two hex colors." },
+  { n: 3, title: "Pick Day-1 access", note: "Token holders, allowlist, or all verified players." },
+  { n: 4, title: "Approve the card", note: "One round of feedback before reveal." },
+] as const;
 
 export function CollabPage({ pitch }: { pitch: Pitch }) {
   const practice = !isRealEconomy();
@@ -170,6 +142,8 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
   const inks = collabCardLook(look);
   const hero = pitch.words[0];
   const own = tierWith(hero, NO_COLLAB);
+  const collabFee = usd(claimFeeUsd(COLLAB_TIER));
+  const sponsorPrice = `$${TERMS.sponsorUsd.toLocaleString("en-US")}`;
 
   return (
     <div className="overflow-x-clip">
@@ -192,12 +166,12 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
         </nav>
       </header>
 
-      {/* Hero: the pitch, and the card it is about */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pt-14">
+      {/* Hero: the pitch, and the interactive flip card it is about */}
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-tileFace px-3 py-1 text-sm font-medium">
+          <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-sm font-medium">
             <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />
-            Collab sets on Lexigotchi
+            Launch collab · {TERMS.foundingSets} free founding sets
           </p>
           <h1 className="mt-6 font-display text-[40px] font-extrabold leading-[0.98] tracking-tight sm:text-6xl lg:text-5xl xl:text-[60px]">
             Five words.
@@ -210,29 +184,55 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
             A collab set puts {spelled(COLLAB_WORDS)} words from the dictionary on cards in your colors, with your mark on every one.
             Each card is a one-of-one NFT on Base. Players spell them, own them, and wake them every day.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            <ContactButton size="lg" />
-            <a href="#terms" className={`${BTN} bg-paper px-6 py-3.5 text-lg text-ink`}>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+            <ContactButton size="lg" className="w-full sm:w-auto" />
+            <a href="#terms" className={`${BTN} w-full bg-paper px-6 py-3.5 text-lg text-ink sm:w-auto`}>
               See the terms
             </a>
           </div>
+          <p className="mt-5 text-sm font-medium text-ink">
+            First {spelled(TERMS.foundingSets)} launch sets are $0{" "}
+            <span className="font-normal text-ink/70">(normally {sponsorPrice} in USDC after launch).</span>
+          </p>
           {practice && (
-            <p className="mt-6 text-sm text-ink/70">
-              <span className="mr-1.5 rounded border-2 border-ink/70 px-1.5 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
+            <p className="mt-3 text-sm text-ink/70">
+              <span className="mr-1.5 rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
               {testnet
-                ? "The game runs on Base Sepolia with test $WORD until the contracts launch on Base."
+                ? "Live on Base Sepolia with test $WORD ahead of launch on Base."
                 : "Balances are for practice until the contracts launch on Base."}
             </p>
           )}
         </div>
-        <MockCard pitch={pitch} look={look} />
+        <CollabHeroCard
+          hero={hero}
+          disclaimer={illustrationOf(pitch)}
+          backSrc={pitch.back}
+          front={
+            <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} in front of a pinstriped wall, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}>
+              {/* Stock (light), the face every word starts on: a collab word's is the collab stock (lib/cardArt/collabStock) */}
+              <SceneFrame scene="stock" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />
+            </div>
+          }
+          back={
+            // eslint-disable-next-line @next/next/no-img-element -- one still picture from the game's own renderer, already sized
+            <img
+              src={pitch.back}
+              width={1200}
+              height={675}
+              loading="lazy"
+              className="block h-full w-full"
+              draggable={false}
+              alt={`Illustration only, not a real set. The back of the same card. It reads: ${COLLAB_TIER}. One of one. ${pitch.partner}, 1 of ${COLLAB_WORDS}. Set: ${pitch.set}.`}
+            />
+          }
+        />
       </section>
 
       {/* The facts, derived: the dictionary, a set's size, one owner, the first day */}
       <section aria-label="A collab set in numbers" className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          <Stat figure={WORDS}>words to choose from</Stat>
-          <Stat figure={COLLAB_WORDS}>words in a set</Stat>
+          <Stat figure={WORDS}>five-letter words to choose from</Stat>
+          <Stat figure={COLLAB_WORDS}>one-of-one cards in a set</Stat>
           <Stat
             figure={
               <>
@@ -241,19 +241,21 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
               </>
             }
           >
-            owner for each word
+            owner per word, woken daily
           </Stat>
-          <Stat figure={`${GATE_HOURS_DEFAULT} h`}>first day, open to who you choose</Stat>
+          <Stat figure={`${GATE_HOURS_DEFAULT} h`}>first day gated to your holders or list</Stat>
         </div>
       </section>
 
-      {/* What the partner gets: the colors, the mark, the rarity */}
+      {/* What the partner gets: daily presence, seal, token-gated perk, and rarity */}
       <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
-        <SectionHead kicker="What you get" title="Your look, on five cards." />
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          <Feature title="Your colors on every card." visual={<TileWord word={pitch.words[1]} upper={[true, false, true, false, false]} detail="full" size={42} tier={COLLAB_TIER} look={look} />}>
-            The frame and the tiles of all {spelled(COLLAB_WORDS)} cards take your two colors, on the front and on the back. The game tunes each
-            color until the letters read on it.
+        <SectionHead kicker="What you get" title="Your look, built to stay in front of players." />
+        <div className="mt-12 grid gap-6 md:grid-cols-2">
+          <Feature title="Daily presence, not a one-day drop." visual={<TileWord word={pitch.words[1]} upper={[true, false, true, false, false]} detail="full" size={44} tier={COLLAB_TIER} look={look} />}>
+            The frame and tiles of all {spelled(COLLAB_WORDS)} cards wear your two colors, tuned so every letter reads cleanly, and each card
+            starts on a wall pinstriped in them. Because
+            players wake staked words every day to earn $WORD and stay in the daily jackpot, your set stays in their daily routine, on X
+            and Farcaster share cards, and on the Market.
           </Feature>
           <Feature
             title="Your mark, in a seal."
@@ -269,11 +271,27 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
             the Dictionary names the set as a collaboration with you, with your link.
           </Feature>
           <Feature
+            title="A Day-1 perk for your community."
+            visual={
+              <div className="flex flex-col items-center gap-3">
+                <span className="flex h-16 w-16 items-center justify-center rounded-2xl border-[3px] border-ink bg-tileFace shadow-[3px_3px_0_#1b1714]">
+                  <SealCheck weight="fill" size={34} className="text-teal-ink" aria-hidden />
+                </span>
+                <span className="rounded-full border-[1.25px] border-teal-ink/35 bg-wash-teal px-3 py-0.5 text-xs font-medium text-teal-ink">
+                  {GATE_HOURS_DEFAULT}h holder gate
+                </span>
+              </div>
+            }
+          >
+            Gate the first {GATE_HOURS_DEFAULT} hours exclusively to holders of your token on Base, wallets on your allowlist, or every
+            verified player. It is a ready-made perk for your community with zero engineering work on your side.
+          </Feature>
+          <Feature
             title={`${COLLAB_TIER} from the reveal.`}
             visual={
               <div className="flex flex-col items-center gap-3">
                 <TierMark tier={COLLAB_TIER} size={64} />
-                <span className="rounded-full border-2 border-ink bg-gold px-3 py-0.5 text-xs font-medium text-ink">1 of 1</span>
+                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">1 of 1</span>
               </div>
             }
           >
@@ -283,7 +301,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
         </div>
       </section>
 
-      {/* How a set comes out */}
+      {/* How a set comes out + visual Dictionary placement preview */}
       <section id="moments" className="scroll-mt-6 border-y-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
           <SectionHead kicker="How a set comes out" title="A locked slot, a reveal, and a first day." />
@@ -291,73 +309,125 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
             {MOMENTS.map((m, i) => (
               <li key={m.title} className="cel flex flex-col rounded-2xl bg-paper p-6">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl border-[3px] border-ink bg-tileFace">{m.icon}</span>
-                <div className="mt-5 flex items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
+                <div className="mt-5 flex items-start gap-2.5">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
                     {i + 1}
                   </span>
-                  <h3 className="font-display text-xl font-extrabold">{m.title}</h3>
+                  <h3 className="font-display text-xl font-extrabold leading-tight">{m.title}</h3>
                 </div>
                 <p className="mt-3 leading-relaxed text-ink/70">{m.body}</p>
               </li>
             ))}
           </ol>
+
+          {/* Compact preview of how a revealed set card looks inside the game's Dictionary */}
+          <div className="mt-8 rounded-2xl border-[3px] border-ink bg-card p-5 shadow-[4px_4px_0_#1b1714] sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-ink/70">How a revealed set appears inside the game’s Dictionary</p>
+              <span className="rounded-full border-[1.25px] border-ink/25 bg-tileFace px-2.5 py-0.5 text-xs font-medium text-ink/70">
+                Illustration only
+              </span>
+            </div>
+            <div className="mt-4 rounded-xl border-2 border-ink bg-paper p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h3 className="font-display text-lg font-extrabold leading-tight">{pitch.set}</h3>
+                <span className="text-xs font-medium text-ink/70">Unlocks in 2d 14h</span>
+              </div>
+              <p className="mt-1 text-sm text-ink/70">
+                A collaboration with <span className="font-medium text-ink underline underline-offset-2">{pitch.partner}</span>
+              </p>
+              <p className="mt-1 text-sm text-ink/70">
+                <span className="font-medium text-gold-ink">First day: one word per player.</span> Open to holders of your token on Base.
+              </p>
+              {/* One dashed box a row on a narrow phone, and two only from 416 px. A grid's columns
+                  share its width and DO get narrower than what is in them, so two a row left a
+                  box's content narrower than its word (five 22 px tiles, 118 px) on every page
+                  under 416 px: under 376 px the tiles stood on the dashed border, and at 344 px and
+                  under one word's last tile covered the next word's first. 416 px is the first
+                  width at which a row of two holds a whole word inside each box's padding (the line
+                  under the word is the shorter of the two). The tiles are the game's own and stay
+                  22 px: the boxes move, and nothing is scaled. Measured in Chromium and WebKit;
+                  tests/collab-page.test.tsx holds the classes and the sum. */}
+              <div className="mt-4 grid gap-2.5 min-[416px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                {pitch.words.map((w) => (
+                  <div key={w} className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-ink/30 bg-card/70 px-2.5 py-2.5">
+                    <TileWord word={w} upper={LOWER} detail="tile" size={22} tier={COLLAB_TIER} look={look} still />
+                    <span className="text-xs font-medium text-ink/70">{COLLAB_TIER} · {collabFee}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* The words: any five, and a search of the dictionary */}
+      {/* The words: interactive 5-word picker, live branded preview, and dictionary search */}
       <section id="words" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8">
         <SectionHead kicker="The words" title={`Any ${spelled(COLLAB_WORDS)} words in the dictionary.`}>
-          The dictionary has {WORDS} five-letter words. You choose the {spelled(COLLAB_WORDS)} that say who you are.
+          The dictionary has {WORDS} five-letter words. You choose the {spelled(COLLAB_WORDS)} that say who you are. Try any word on the
+          card below.
         </SectionHead>
-        <div className="mt-12 grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
-          <div className="cel flex flex-col rounded-2xl bg-paper p-6">
-            <h3 className="font-display text-xl font-extrabold">The illustration’s {spelled(COLLAB_WORDS)}</h3>
-            <ul className="mt-5 flex flex-col gap-3" aria-label={`Illustration only: ${pitch.words.join(", ")}`}>
-              {pitch.words.map((w) => (
-                <li key={w} className="flex">
-                  <TileWord word={w} upper={LOWER} detail="tile" size={44} tier={COLLAB_TIER} look={look} still />
-                </li>
-              ))}
-            </ul>
-            <ul className="mt-6 list-disc space-y-2 pl-5 leading-relaxed text-ink/70">
-              <li>A word is five letters, and it is in the game’s dictionary.</li>
-              <li>A word is in one set only, and a word a player already owns stays out.</li>
-              <li>{TERMS.agreement[0]}</li>
-            </ul>
-          </div>
-          <WordSearch />
-        </div>
+        <CollabWordsExplorer
+          pitch={pitch}
+          look={look}
+          spelledCount={spelled(COLLAB_WORDS)}
+          approvalRule={TERMS.agreement[0]}
+        />
       </section>
 
-      {/* The game, for someone who has never opened it */}
+      {/* The game, for someone who has never opened it + $WORD universe credibility */}
       <section id="game" className="scroll-mt-6 border-y-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
           <SectionHead kicker="The game" title="A word-pet game on Base.">
             Collect living letters, raise them, and spell words nobody else can own.
           </SectionHead>
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {HOW_IT_WORKS.map((s) => (
-              <li key={s.n} className="cel flex flex-col rounded-2xl bg-paper p-6">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
-                    {s.n}
-                  </span>
-                  <h3 className="font-display text-xl font-extrabold">{s.title}</h3>
-                </div>
-                <p className="mt-3 leading-relaxed text-ink/70">{s.body}</p>
-              </li>
-            ))}
+            {HOW_IT_WORKS.map((s) => {
+              const body =
+                s.id === "spell"
+                  ? `Five letters make a word from the ${WORDS}-word dictionary, and that word is yours alone: every word has one owner. Claiming a word starts at ${CLAIM_FROM} in $WORD and scales by rarity (${collabFee} for ${COLLAB_TIER}).`
+                  : s.body;
+              return (
+                <li key={s.n} className="cel flex flex-col rounded-2xl bg-paper p-6">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
+                      {s.n}
+                    </span>
+                    <h3 className="font-display text-xl font-extrabold leading-tight">{s.title}</h3>
+                  </div>
+                  <p className="mt-3 leading-relaxed text-ink/70">{body}</p>
+                </li>
+              );
+            })}
           </ol>
-          <div className="mt-10 flex flex-wrap items-center gap-4">
-            <Link href="/" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
-              See the game
-            </Link>
-            <Link href="/play" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
-              Play it
-            </Link>
-            <a href="/docs" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
-              Read the docs
-            </a>
+
+          {/* $WORD universe credibility strip */}
+          <div className="cel mt-8 flex flex-col items-start justify-between gap-5 rounded-2xl bg-paper p-6 lg:flex-row lg:items-center">
+            <div className="flex items-start gap-4">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
+                <LhawMark size={48} rounded={false} className="h-full w-full" />
+              </span>
+              <div>
+                <h3 className="font-display text-lg font-extrabold leading-tight">
+                  Built in the $WORD universe, alongside <A href={LHAW_URL}>Let’s Have A Word!</A>
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink/70">
+                  Same dictionary and same $WORD token on Base and Farcaster, with a live community of daily word-game players and an active
+                  beta running ahead of launch.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              <Link href="/" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
+                See the game
+              </Link>
+              <Link href="/play" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
+                Play it
+              </Link>
+              <a href="/docs" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
+                Read the docs
+              </a>
+            </div>
           </div>
         </div>
       </section>
@@ -366,17 +436,47 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
       <section id="terms" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8">
         <SectionHead kicker="Terms" title={`The first ${spelled(TERMS.foundingSets)} sets are free.`} />
         <div className="mt-12 grid gap-6 md:grid-cols-2">
-          <div className="cel rounded-2xl bg-paper p-6">
-            <h3 className="font-display text-2xl font-extrabold leading-tight">Founding partner set</h3>
+          <div className="cel rounded-2xl bg-tileFace p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-2xl font-extrabold leading-tight">Founding partner set</h3>
+              <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">
+                Launch offer · {TERMS.foundingSets} slots
+              </span>
+            </div>
             <p className="fig mt-4 text-5xl">$0</p>
-            <p className="mt-3 leading-relaxed text-ink/70">{capital(spelled(TERMS.foundingSets))} sets only.</p>
+            <p className="mt-3 leading-relaxed text-ink/70">
+              {capital(spelled(TERMS.foundingSets))} sets only. Full set, reveal, and first-day gate, free for launch partners who
+              co-announce on reveal day.
+            </p>
           </div>
           <div className="cel rounded-2xl bg-paper p-6">
             <h3 className="font-display text-2xl font-extrabold leading-tight">Sponsor set</h3>
-            <p className="fig mt-4 text-5xl">${TERMS.sponsorUsd.toLocaleString("en-US")}</p>
+            <p className="fig mt-4 text-5xl">{sponsorPrice}</p>
             <p className="mt-3 leading-relaxed text-ink/70">For each set after launch, paid in USDC.</p>
           </div>
         </div>
+
+        {/* Low-lift partner checklist */}
+        <div className="cel mt-6 rounded-2xl bg-paper p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-display text-xl font-extrabold">What we need from you</h3>
+            <span className="text-sm font-medium text-ink/70">About 15 minutes · zero engineering work</span>
+          </div>
+          <ol className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PARTNER_LIFT.map((step) => (
+              <li key={step.n} className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-tileFace text-xs font-medium text-ink">
+                  {step.n}
+                </span>
+                <div>
+                  <p className="font-display text-base font-extrabold leading-tight">{step.title}</p>
+                  <p className="mt-0.5 text-sm leading-snug text-ink/70">{step.note}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           <div className="cel rounded-2xl bg-paper p-6">
             <h3 className="font-display text-xl font-extrabold">What goes in the agreement</h3>
@@ -398,10 +498,14 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
 
       {/* Closing call */}
       <section className="border-t-[3px] border-ink bg-candy text-paper">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-8 px-5 py-20 text-center sm:px-8">
-          <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={64} className="sm:hidden" />
-          <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={96} className="hidden sm:flex" />
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-5 py-20 text-center sm:px-8">
+          {/* `watch`: its letters look at a mouse over them, as the landing page's HEYOO does (decisions.md #79) */}
+          <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={64} className="sm:hidden" watch />
+          <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={96} className="hidden sm:flex" watch />
           <h2 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Got {spelled(COLLAB_WORDS)} words in mind?</h2>
+          <p className="max-w-lg text-base text-paper sm:text-lg">
+            Send a note on X to lock in one of the {spelled(TERMS.foundingSets)} free founding partner slots before launch.
+          </p>
           <ContactButton size="lg" tone="gold" />
         </div>
       </section>

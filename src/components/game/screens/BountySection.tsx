@@ -2,16 +2,98 @@
 /**
  * The weekly bounty, the second half of the Jackpot page (screens/JackpotScreen): this week's
  * theme and pool, the player's matching words, and when the week pays. Hold matching words,
- * staked & fed, to share the pool. It had its own page until the two were combined (starl3xx,
+ * staked & awake, to share the pool. It had its own page until the two were combined (starl3xx,
  * 2026-11-25); Today's bounty card links here with `nav("jackpot", "bounty")`, which scrolls to
  * this section's `data-section`.
+ *
+ * The matching words are shown as the jackpot's words are (RunningWords; starl3xx, 2026-11-29:
+ * "the matching words for the bounty don't really need all the info they currently display --
+ * couldn't they just be presented like the 'Your words in the running'?"), since the bounty counts
+ * the same words: staked, and not asleep. Under them, the words the player could spell for it
+ * (`ToSpell`).
  */
+import { useMemo } from "react";
 import { TIER_WEIGHT } from "@/lib/economy";
-import { Button, Card, EmptyState, SectionTitle } from "../primitives";
-import { WordCard } from "../WordCard";
-import { MagnifyingGlass, Medal } from "../ui/icons";
-import { THEMES, fmtWord, hunger, useGame } from "../state";
+import { Button, Card, SectionTitle } from "../primitives";
+import { GameIcon } from "../GameIcon";
+import { TierMark } from "../TierMark";
+import { THEMES, fmtWord, jackpotEligible, mineLower, mineUpper, spellableNow, useGame, wordUnit } from "../state";
+import { UsdLine } from "../UsdNote";
+import { RunningWords } from "../RunningWords";
+import { useTakenWords } from "../useTodayPlan";
+import { useSets } from "../useSets";
+import { useWorld } from "../useWorld";
+import { useTierOf } from "../useRarity";
+import { queueSpell } from "../spellHandoff";
+import { rarestFirstBy } from "@/lib/market/deals";
 import { DEFAULT_PARAMS } from "@/lib/params";
+
+/** Words to spell shown before "and N more". */
+const TO_SPELL_SHOWN = 6;
+
+/**
+ * The words the player could spell for this week's theme: the connected wallet's letters spell
+ * them now (`spellableNow`, as Spell and Today's next steps count), and nobody holds them, none is
+ * for sale, and none is held back in a set (`useTakenWords`). Rarest first, since a rarer word takes
+ * a bigger slice (decisions.md #67). A tap puts the word on Spell's rack (spellHandoff), where its
+ * Claim button already is: one place claims (decisions.md #31). Spell opens with its bounty filter
+ * on (`nav("claim", "bounty")`), so "and N more" lands on exactly these words.
+ *
+ * Nothing is offered until the owners and the sets are known: a word someone holds would be a
+ * claim that reverts.
+ */
+function ToSpell({ test }: { test: (word: string) => boolean }) {
+  const g = useGame();
+  const { state } = g;
+  const taken = useTakenWords();
+  const world = useWorld();
+  const { held } = useSets();
+  const tierOf = useTierOf();
+  const lower = mineLower(state);
+  const upper = mineUpper(state);
+  const known = held !== null && (!state.chainBacked || !!world.data?.owners);
+  const words = useMemo(
+    () => (known ? spellableNow(lower, upper, taken, Infinity).filter(test).sort(rarestFirstBy(tierOf)) : []),
+    [known, lower, upper, taken, test, tierOf],
+  );
+  if (!known) return null;
+  if (words.length === 0)
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <p className="min-w-0 flex-[1_1_12rem] text-sm leading-snug">Your letters don’t spell a matching word yet.</p>
+        <Button size="sm" variant="ghost" onClick={() => g.nav("mint")}>
+          Get letters
+        </Button>
+      </div>
+    );
+  return (
+    <div>
+      <div className="text-sm font-medium">You could spell</div>
+      <p className="text-xs text-ink/70">They fit the theme, nobody holds them, and your letters spell them now.</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {words.slice(0, TO_SPELL_SHOWN).map((w) => (
+          <button
+            key={w}
+            onClick={() => {
+              queueSpell(w);
+              g.nav("claim", "bounty");
+            }}
+            title={`Spell ${w}`}
+            className="cel-sm press inline-flex items-center gap-1.5 rounded-lg bg-card px-2 py-1 text-sm font-extrabold"
+          >
+            {w}
+            <TierMark tier={tierOf(w)} size={12} />
+          </button>
+        ))}
+        {words.length > TO_SPELL_SHOWN && (
+          <button onClick={() => g.nav("claim", "bounty")} className="self-center text-xs font-medium text-ink/70 underline">
+            and {words.length - TO_SPELL_SHOWN} more
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /**
  * When the current week's bounty pays: the keeper settles a week on the first day of the next, from
@@ -38,8 +120,9 @@ export function BountySection() {
   const g = useGame();
   const { state } = g;
   const theme = THEMES[state.bountyTheme];
-  const matching = state.words.filter((w) => theme.test(w.word));
-  const eligible = matching.filter((w) => w.staked && hunger(w) !== "hungry");
+  const matching = useMemo(() => state.words.filter((w) => theme.test(w.word)), [state.words, theme]);
+  // the jackpot's rule: staked, and not asleep (the keeper's bounty leaves count the same words)
+  const eligible = matching.filter(jackpotEligible);
 
   // The pot is real on chain (FeeRouter.bountyBalance); the share preview needs the whole field's
   // weight, which only the mock invents — so the projection renders mock-only.
@@ -58,13 +141,19 @@ export function BountySection() {
           <div>
             <div className="text-sm font-medium text-teal-ink">This week’s bounty</div>
             <div className="font-display text-xl font-extrabold">{theme.name}</div>
+            {/* every word that fits, in the Dictionary, with its bounty chip on (starl3xx, 2026-11-30) */}
+            <button onClick={() => g.nav("dictionary", "bounty")} className="mt-0.5 text-xs font-medium text-ink/70 underline">
+              See every word that fits
+            </button>
           </div>
-          <Medal weight="fill" size={40} className="text-teal-ink" />
+          <GameIcon name="bounty" size={40} />
         </div>
         <div className="mt-2 flex items-end justify-between">
           <div>
             <div className="fig text-2xl text-teal-ink">{fmtWord(POOL)}</div>
-            <div className="text-xs text-ink/70">pool · fresh theme each week</div>
+            <div className="text-xs text-ink/70">{wordUnit(state)} pool · fresh theme each week</div>
+            {/* the pool at the current $WORD price, in its own words (starl3xx, 2026-11-29; decisions.md #80) */}
+            {state.potsKnown && <UsdLine word={POOL} className="mt-0.5" />}
           </div>
           {!state.chainBacked && (
             <div className="text-right">
@@ -93,26 +182,21 @@ export function BountySection() {
         </Card>
       )}
 
-      <Card>
-        <SectionTitle action={<span className="text-xs text-ink/70">{eligible.length}/{matching.length} eligible</span>}>
-          Your matching words
-        </SectionTitle>
-        <p className="mb-2 text-xs text-ink/70">
-          Pays when the week ends, {paysIn(Date.now())}, to every matching word that is{" "}
-          <strong>staked and not asleep</strong> at that moment. Rarer matches earn a bigger slice
-          (tier-weighted).
-        </p>
-        {matching.length === 0 ? (
-          <EmptyState Icon={MagnifyingGlass} title="No matches yet" sub="Claim or raise words that fit the theme to get in." />
-        ) : (
-          <div className="space-y-2">
-            {matching.map((w) => <WordCard key={w.word} word={w} />)}
-          </div>
-        )}
-        <Button full variant="teal" className="mt-3" onClick={() => g.nav("claim")}>
-          Spell a matching word →
-        </Button>
-      </Card>
+      <RunningWords
+        words={matching}
+        heading={(n) => (n === null || n === 0 ? "Your matching words" : n === 1 ? "Your word in the bounty" : `Your ${n} words in the bounty`)}
+        intro={
+          <>
+            Pays when the week ends, {paysIn(Date.now())}, to every matching word that is staked and not asleep then. Rarer
+            words take a bigger slice.
+          </>
+        }
+        sitsOut="this week’s bounty"
+        putIn="in the bounty"
+        empty={<p className="text-sm text-ink/70">None of your words fits this week’s theme yet.</p>}
+      >
+        <ToSpell test={theme.test} />
+      </RunningWords>
 
       {!state.chainBacked && (
       <Card>

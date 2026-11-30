@@ -16,7 +16,6 @@ vi.mock("@/components/game/state", async (orig) => {
   return {
     ...real,
     // A testnet chain game: amounts in $WORD only, no dollar figure.
-    showsUsd: () => false,
     useGame: () => ({
       state: { chainBacked: true },
       price: (item: string) => prices[item],

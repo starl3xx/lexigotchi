@@ -82,6 +82,27 @@ export const LETTERS_BY_FREQUENCY: readonly string[] = Object.freeze(
 export const GRAILS: readonly string[] = Object.freeze(LETTERS_BY_FREQUENCY.slice(-5));
 
 /**
+ * Multiple of dictionary slots minted into the separate post-launch rare-letter Forge pool
+ * (`Letters.forgeCap`) for the five GRAILS. Every non-grail letter has a forge cap of 0.
+ * Never overlaps the primary `cap` / `unreservedSupply`.
+ */
+export const FORGE_MULTIPLE = 1.5;
+
+/** Separate Forge supply cap for a letter id: floor(slots × FORGE_MULTIPLE) for GRAILS, else 0. */
+export function forgeCap(letter: string, multiple = FORGE_MULTIPLE): number {
+  const L = letter.toUpperCase();
+  return GRAILS.includes(L) ? Math.floor(LETTER_SLOTS[L] * multiple) : 0;
+}
+
+/** Letter → Forge supply cap at the default multiple (non-zero for the five GRAILS only). */
+export const LETTER_FORGE_CAP: Readonly<Record<string, number>> = Object.freeze(
+  Object.fromEntries(ALPHABET.map((L) => [L, forgeCap(L)])),
+);
+
+/** Total Forge supply cap across all 26 ids. */
+export const TOTAL_FORGE_CAP = Object.values(LETTER_FORGE_CAP).reduce((a, b) => a + b, 0);
+
+/**
  * Standard Scrabble letter point values — printed on LOWERCASE tiles only (the "kid"
  * is the raw collectible; the UPPERCASE glow-up hides the value, it's a game piece now).
  * Not part of the economy derivation; purely cosmetic flavor on the tile face.

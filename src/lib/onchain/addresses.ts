@@ -59,7 +59,7 @@ type Registry = {
    */
   answerPool?: string;
   /** The Shop beside the suite (decisions.md #22): never part of isSuiteDeployed. */
-  shop?: { shop: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
+  shop?: { shop: string | null; cosmetics?: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
 };
 
 const REGISTRY: Registry =
@@ -128,6 +128,11 @@ export function roleAddresses(): Record<string, `0x${string}`> {
 /** The Shop on the active network, or null where it isn't deployed (decisions.md #22). */
 export function shopAddress(): `0x${string}` | null {
   return (REGISTRY.shop?.shop as `0x${string}` | null | undefined) ?? null;
+}
+
+/** The Cosmetics ERC-1155 collection minted by the Shop, or null on older deployments without it. */
+export function cosmeticsAddress(): `0x${string}` | null {
+  return (REGISTRY.shop?.cosmetics as `0x${string}` | null | undefined) ?? null;
 }
 
 /**

@@ -1,6 +1,6 @@
 /**
  * The game's public world, built once a minute and shared: who owns each claimed word, the
- * leaderboards, the faces of every wallet in either, today's yield, the draws, and the cards'
+ * leaderboards, the faces of every wallet in either, today's yield, the jackpot's past days, and the cards'
  * numbers (lib/world). `/api/world` serves it, and the back picture of a word's card reads it for
  * the word's facts (app/s/[text]/back), so the two never scan the chain twice.
  *
@@ -11,7 +11,16 @@
  */
 import { after } from "next/server";
 import { loadLinkMap } from "@/lib/db/walletLinks";
-import { buildLeaderboards, readYieldPot, scanDrawn, scanWorld, type BoardKey, type BoardRow } from "@/lib/world";
+import {
+  buildLeaderboards,
+  buildMonthlyLeaderboards,
+  readYieldPot,
+  scanDraws,
+  scanWorld,
+  type BoardKey,
+  type BoardRow,
+  type WorldDraw,
+} from "@/lib/world";
 import { type PublicFace } from "@/lib/profile/rules";
 import { playerFaces } from "@/lib/profile/faces";
 
@@ -23,6 +32,10 @@ export interface WorldResponse {
   /** UPPERCASE word → its beneficial owner (lowercase address). */
   owners?: Record<string, string>;
   boards?: Record<BoardKey, BoardRow[]>;
+  /** Current UTC calendar month's activity leaderboards. Absent when the monthly log scan failed. */
+  monthlyBoards?: Record<BoardKey, BoardRow[]>;
+  /** Human label for the current UTC calendar month, e.g. "December 2026". */
+  monthLabel?: string;
   profiles?: Record<string, PublicFace>;
   /**
    * Today's yield: the pot (whole $WORD) and the total weight sharing it, for "earns about X a day"
@@ -31,6 +44,12 @@ export interface WorldResponse {
   yieldToday?: { pot: number; weight: number };
   /** Secret words revealed so far → their draw number (1 = the first; not a date). */
   drawn?: Record<string, number>;
+  /**
+   * The jackpot's latest days, newest first (lib/world `scanDraws`): each day's word and who held
+   * it or what rolled over. Absent when the read failed, which is never "no days yet": an empty
+   * list is the chain saying there has been no reveal.
+   */
+  draws?: WorldDraw[];
   /** Each live word's card number, by word: #1 is the first word anyone made (lib/cardFacts `madeOrder`). */
   numbers?: Record<string, number>;
 }
@@ -52,15 +71,19 @@ let cached: (WorldNow & { at: number }) | null = null;
 let inflight: Promise<WorldNow> | null = null;
 
 async function build(): Promise<WorldNow> {
-  // The pot and the draws are extras for the Market: a failed read leaves them out, never the world.
-  const [snap, links, pot, drawn] = await Promise.all([
+  // The pot and the past days are extras (the Market, the Jackpot page): a failed read leaves them
+  // out, never the world.
+  const [snap, links, pot, past] = await Promise.all([
     scanWorld(),
     loadLinkMap(),
     readYieldPot().catch(() => null),
-    scanDrawn().catch(() => undefined),
+    scanDraws().catch(() => undefined),
   ]);
+  const drawn = past?.drawn;
+  const draws = past?.draws;
   // One row per player: linked wallets count toward their account (loadLinkMap never throws).
   const boards = buildLeaderboards(snap, 25, links.accountOf);
+  const monthlyBoards = snap.monthly ? buildMonthlyLeaderboards(snap.monthly, 25, links.accountOf) : undefined;
   const owners: Record<string, string> = {};
   const numbers: Record<string, number> = {};
   for (const w of snap.words) {
@@ -69,12 +92,34 @@ async function build(): Promise<WorldNow> {
   }
   const shown = new Set<string>(Object.values(owners));
   for (const rows of Object.values(boards)) for (const r of rows) shown.add(r.address);
+  // the Jackpot page names each day's winner
+  for (const d of draws ?? []) if (d.winner) shown.add(d.winner);
+  if (monthlyBoards) {
+    for (const rows of Object.values(monthlyBoards)) for (const r of rows) shown.add(r.address);
+  }
   // Every wallet wears its account's face (lib/profile/faces.ts): the profile's X or chosen name,
   // and the first wallet's Farcaster face when the wallet has none of its own.
   const { profiles } = await playerFaces(shown);
   const yieldToday = pot === null ? undefined : { pot, weight: snap.yieldWeight };
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
-  return { body: { ok: true, live: true, at: Date.now(), owners, boards, profiles, yieldToday, drawn, numbers }, weights: snap.weights, raised };
+  return {
+    body: {
+      ok: true,
+      live: true,
+      at: Date.now(),
+      owners,
+      boards,
+      monthlyBoards,
+      monthLabel: snap.monthLabel,
+      profiles,
+      yieldToday,
+      drawn,
+      draws,
+      numbers,
+    },
+    weights: snap.weights,
+    raised,
+  };
 }
 
 /**

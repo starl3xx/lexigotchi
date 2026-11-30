@@ -15,7 +15,6 @@ import { MIN_WORD_PRICE } from "@/lib/onchain/wordSale";
 import { roundPrice } from "@/lib/wordCost";
 import { tierLowest, wordPriceIdeas } from "@/lib/market/deals";
 import { Button } from "../primitives";
-import { Coins } from "../ui/icons";
 import { fmtWord, useGame, type OwnedWord } from "../state";
 import { WordValue, useCostToMake } from "../WordValue";
 import { FormHead, PriceHint, PriceIdeas, PriceInput, priceOf, priceText, useAmount } from "./bits";
@@ -78,7 +77,7 @@ export function SellWord({ word, startOpen = false, onClose }: { word: OwnedWord
   if (!open) {
     return (
       <Button full variant="ghost" className="mb-3" onClick={() => setOpen(true)}>
-        <Coins weight="fill" /> Sell {word.word}
+        Sell {word.word}
       </Button>
     );
   }

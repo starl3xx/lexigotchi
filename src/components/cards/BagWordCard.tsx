@@ -17,7 +17,7 @@ import { useWordScene } from "../scenes/useWordScene";
 import type { Gild } from "../game/TileCharacter";
 import { careState, PrestigeStars } from "../game/LetterTile";
 import { Pill } from "../game/primitives";
-import { Storefront, Ticket } from "../game/ui/icons";
+import { GameIcon } from "../game/GameIcon";
 import { fmtWord, hunger, jackpotEligible, useGame, type OwnedWord } from "../game/state";
 import { payoutWhen } from "../game/earnings";
 import { StatusMarks } from "../game/StatusMarks";
@@ -45,7 +45,19 @@ function useNear(ref: RefObject<Element | null>): boolean {
   return near;
 }
 
-export function BagWordCard({ word, price, cased = false }: { word: OwnedWord; price?: number; /** In a case (decisions.md #42): the thumbnail wears the plastic's rim and light. */ cased?: boolean }) {
+export function BagWordCard({
+  word,
+  price,
+  cased = false,
+  deferred = false,
+}: {
+  word: OwnedWord;
+  price?: number;
+  /** In a case (decisions.md #42): the thumbnail wears the plastic's rim and light. */
+  cased?: boolean;
+  /** Below-the-fold cards defer off-screen layout/paint with content-visibility: auto. */
+  deferred?: boolean;
+}) {
   const g = useGame();
   const { state } = g;
   const { scene } = useWordScene(word.word);
@@ -63,7 +75,7 @@ export function BagWordCard({ word, price, cased = false }: { word: OwnedWord; p
   const answerReady = isAnswer && jackpotEligible(word);
 
   return (
-    <div ref={box} className={`bag-card min-w-0 space-y-1.5 ${answerReady ? "rounded-[14px] ring-2 ring-candy ring-offset-2 ring-offset-paper" : ""}`}>
+    <div ref={box} className={`bag-card min-w-0 space-y-1.5 ${deferred ? "cv-bag-card" : ""} ${answerReady ? "rounded-[14px] ring-2 ring-candy ring-offset-2 ring-offset-paper" : ""}`}>
       <SceneCard
         word={word}
         small
@@ -88,14 +100,14 @@ export function BagWordCard({ word, price, cased = false }: { word: OwnedWord; p
         <PrestigeStars level={word.prestigeLevel} />
         {/* a listed word's price is the one thing the marks can't say */}
         {price !== undefined && (
-          <Pill className="bg-gold/25 text-gold-ink">
-            <Storefront weight="fill" size={11} /> {fmtWord(price)}
+          <Pill tone="gold">
+            <GameIcon name="market" size={13} /> {fmtWord(price)}
           </Pill>
         )}
         <StatusMarks marks={marks} compact />
         {answerReady && (
-          <Pill className="bg-candy/15 text-candy-ink">
-            <Ticket weight="fill" size={11} /> today’s word?
+          <Pill tone="candy">
+            <GameIcon name="pot" size={14} /> today’s word?
           </Pill>
         )}
       </div>

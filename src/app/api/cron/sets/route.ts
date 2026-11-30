@@ -1,3 +1,4 @@
+import { noteForAll } from "@/lib/inbox/notes";
 import { NextResponse } from "next/server";
 import { notifiableFids } from "@/lib/db/queries";
 import { sendNotification } from "@/lib/notify/send";
@@ -54,6 +55,11 @@ export async function GET(req: Request) {
       claim: (mark) => claimMark("all", "sets", mark),
       release: (mark) => releaseMark("all", "sets", mark),
       send: tellEveryone,
+      // the game's mailbox keeps it too, to everyone (decisions.md #77, part 3)
+      keep: async (e) => {
+        const row = noteForAll("sets", e.mark, e.note);
+        if (row) await (await import("@/lib/db/gameNotes")).keepNotes([row]);
+      },
     });
     // Ids and counts only: a set's name is public by the time it has a moment, but nothing needs it here.
     console.log(`[cron/sets] ${told.map((t) => `set ${t.setId} ${t.moment}: ${t.outcome}${t.reached ? ` (${t.reached})` : ""}`).join("; ")}`);

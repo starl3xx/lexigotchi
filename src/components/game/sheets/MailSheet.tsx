@@ -31,6 +31,7 @@ import { TileCharacter, usePrefersReducedMotion, useWordLife, type TileState } f
 import { Button, Sheet, TierBadge } from "../primitives";
 import { WordTiles } from "../LetterTile";
 import { fmtWord, mineLower, mineUpper, useGame } from "../state";
+import { UsdLine } from "../UsdNote";
 import { useTakenWords } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useLetterSupply } from "../useLetterSupply";
@@ -487,7 +488,7 @@ function MailStage({ mail }: { mail: Mail }) {
                 if (!tag) return null;
                 return (
                   <span key={i} className="mail-tag absolute flex justify-center" style={{ left: slotX(i, n) - 14, width: size + 28, top: FEET + 8, zIndex: 4, animationDelay: `${i * 70}ms` }}>
-                    <span className={cx("rounded-full border-2 border-ink px-1.5 text-[11px] font-medium leading-[1.35]", tag.kind === "word" ? "bg-teal/25 text-teal-ink" : tag.kind === "rare" ? "bg-gold/30 text-gold-ink" : "bg-card text-ink")}>{tag.text}</span>
+                    <span className={cx("rounded-full border-[1.25px] px-1.5 text-[11px] font-medium leading-[1.35]", tag.kind === "word" ? "border-teal-ink/40 bg-teal/20 text-teal-ink" : tag.kind === "rare" ? "border-gold-ink/40 bg-gold/30 text-gold-ink" : "border-ink/25 bg-card text-ink")}>{tag.text}</span>
                   </span>
                 );
               })}
@@ -550,6 +551,7 @@ function MailStage({ mail }: { mail: Mail }) {
               <button type="button" className="mt-2.5 w-full text-center text-xs font-medium text-candy-ink underline" onClick={again}>
                 or rip {n === 1 ? "a" : "another"} pack · {fmtWord(packPrice)} $WORD
               </button>
+              <UsdLine word={packPrice} className="mt-1 text-center" />
             </div>
           ) : (
             <>
@@ -566,6 +568,7 @@ function MailStage({ mail }: { mail: Mail }) {
                   {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
                 </Button>
               </div>
+              <UsdLine word={packPrice} className="mt-1.5 text-center" />
             </>
           )}
         </div>

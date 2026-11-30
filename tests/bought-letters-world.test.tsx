@@ -25,7 +25,6 @@ vi.mock("@/components/game/state", async (orig) => {
   const real = await orig<typeof import("@/components/game/state")>();
   return {
     ...real,
-    showsUsd: () => false,
     useGame: () => ({
       // "unbo" held, and the x that was just bought
       state: { chainBacked: true, lower: bag("unbox"), upper: bag(""), words: [] },
@@ -70,7 +69,7 @@ describe("the bought-letters sheet, in the chain game", () => {
     world = { data: { owners: { UNBOX: "0x0000000000000000000000000000000000000001" } }, isPending: false };
     show();
     expect(screen.queryByRole("button", { name: /^Claim / })).toBeNull();
-    expect(screen.getByText("It’s in your bag, ready to spell with.")).toBeTruthy();
+    expect(screen.getByText("It’s in your collection, ready to spell with.")).toBeTruthy();
   });
 
   it("never offers a word that is for sale on the Market, though the world read has no owner for it yet", () => {
@@ -79,7 +78,7 @@ describe("the bought-letters sheet, in the chain game", () => {
     board = [{ word: "UNBOX" }];
     show();
     expect(screen.queryByRole("button", { name: /^Claim / })).toBeNull();
-    expect(screen.getByText("It’s in your bag, ready to spell with.")).toBeTruthy();
+    expect(screen.getByText("It’s in your collection, ready to spell with.")).toBeTruthy();
   });
 
   it("still offers the claim when the world read failed, as Spell does", () => {

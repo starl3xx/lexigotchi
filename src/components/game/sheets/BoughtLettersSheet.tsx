@@ -13,6 +13,7 @@ import { isUpperId, letterLabel, letterOf, rarestFirst, rarestFirstBy } from "@/
 import { Button, Sheet, TierBadge } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { claimCase, fmtWord, mineLower, mineUpper, spellableNow, useGame } from "../state";
+import { UsdNote } from "../UsdNote";
 import { useTakenWords } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useAmount } from "../market/bits";
@@ -123,6 +124,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
           Bought for <strong className="font-display text-ink">{amount(unitPrice * count)}</strong>
           {count > 1 ? `, ${fmtWord(unitPrice)} each.` : "."}
         </p>
+        <UsdNote className="-mt-2" />
 
         {first ? (
           <div className="w-full border-t-2 border-dashed border-ink/25 pt-3">
@@ -169,7 +171,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
         ) : (
           <>
             <p className="max-w-[30ch] text-balance text-sm text-ink/70" aria-live="polite">
-              {checking ? "Checking what you can spell now…" : `${count === 1 ? "It’s" : "They’re"} in your bag, ready to spell with.`}
+              {checking ? "Checking what you can spell now…" : `${count === 1 ? "It’s" : "They’re"} in your collection, ready to spell with.`}
             </p>
             <Button variant="ghost" full onClick={g.closeSheet}>
               Done

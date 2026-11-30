@@ -2,7 +2,8 @@
  * Make the share loop as an MP4, in the player's browser: the turning card (./loopRenderer), with
  * its letters alive on its front (./liveFront, ./score; decisions.md #48, part 7), six
  * seconds at 30 frames a second, 1280×720 (X's video shape), with the game's name in a corner (a
- * saved picture or video travels without its link; decisions.md #23). Encoded by the browser's own
+ * saved picture or video travels without its link; decisions.md #23), in front of the engraved
+ * table, light or dark as the player chose (lib/cardArt/videoGround; decisions.md #83). Encoded by the browser's own
  * H.264 encoder (WebCodecs) and packed into MP4 by mp4-muxer. MediaRecorder needs no package, but it
  * records in real time and drops frames on a slow device; this draws each frame and waits for the
  * encoder, so every device makes the same six seconds.
@@ -15,7 +16,9 @@ import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import type { Tier } from "@/lib/economy";
 import type { SceneId } from "@/lib/scenes";
 import type { LiveFront } from "./liveFront";
-import { LOOP_SECONDS, attachLoop } from "./loopRenderer";
+import { LOOP_SECONDS, SHADOWS, attachLoop } from "./loopRenderer";
+import { restingCardWidth } from "./camera";
+import { GROUND_INK, rgbOf, videoGroundDoc, type Ground } from "@/lib/cardArt/videoGround";
 import { svgDataUri } from "@/lib/cardArt/engrave";
 import { lockupDoc } from "@/lib/cardArt/logo";
 import { markEyes, type Eyes } from "./score";
@@ -81,9 +84,10 @@ type Mark = { eyes: Record<Eyes, HTMLImageElement>; w: number; h: number };
  * way its eyes can stand, drawn by the logo's own source, so a frame only picks one. Null if a
  * picture didn't load: the name is then set in type, as it was, because a video is always made.
  */
-async function loadMark(signal?: AbortSignal): Promise<Mark | null> {
+async function loadMark(ground: Ground, signal?: AbortSignal): Promise<Mark | null> {
   try {
-    const docs = MARK_POSES.map((pose) => lockupDoc({ pose }));
+    // on the dark background, the lockup's drawing for a dark ground: its eyes never invert
+    const docs = MARK_POSES.map((pose) => lockupDoc({ pose, tone: ground === "dark" ? "dark" : "paper" }));
     const imgs = await Promise.all(docs.map((d) => loadImage(svgDataUri(d.svg), { signal, ms: STAMP_WAIT_MS })));
     return { eyes: Object.fromEntries(MARK_POSES.map((p, i) => [p, imgs[i]])) as Record<Eyes, HTMLImageElement>, w: Math.round((MARK_HEIGHT * docs[0].width) / docs[0].height), h: MARK_HEIGHT };
   } catch (err) {
@@ -94,10 +98,10 @@ async function loadMark(signal?: AbortSignal): Promise<Mark | null> {
 
 /**
  * The game's mark, quiet, in the bottom right corner, with its eyes as the score has them at
- * time `t`. The video's corners are the game's paper, not a scene (the saved card's corner is),
- * so the name is ink on paper.
+ * time `t`. The video's corners are its background, not a scene: the name is ink on the light
+ * background and paper on the dark (loadMark picks the drawing; the type below, the ink).
  */
-function drawMark(g: CanvasRenderingContext2D, mark: Mark | null, t: number) {
+function drawMark(g: CanvasRenderingContext2D, mark: Mark | null, t: number, ground: Ground) {
   if (mark) {
     // the name's baseline sits where the type's did: 26 px up, the drawing's air under it included
     g.drawImage(mark.eyes[markEyes(t)], VIDEO_WIDTH - 31 - mark.w, VIDEO_HEIGHT - 16 - mark.h, mark.w, mark.h);
@@ -107,7 +111,7 @@ function drawMark(g: CanvasRenderingContext2D, mark: Mark | null, t: number) {
   g.font = '800 24px "Soehne", system-ui, sans-serif';
   g.textAlign = "right";
   g.textBaseline = "alphabetic";
-  g.fillStyle = "rgba(27, 23, 20, 0.6)";
+  g.fillStyle = ground === "dark" ? "rgba(244, 234, 210, 0.75)" : "rgba(27, 23, 20, 0.6)";
   g.fillText("LEXIGOTCHI", VIDEO_WIDTH - 32, VIDEO_HEIGHT - 26);
   g.restore();
 }
@@ -176,6 +180,25 @@ async function stampedBack(back: HTMLImageElement, stamp: LoopStamp, face: HTMLI
   }
 }
 
+/**
+ * The background's picture (lib/cardArt/videoGround), drawn into a canvas the frame's size, as
+ * the stamp's ring is. Null if it didn't load: the video is then made on the background's flat
+ * colour, because a video is always made.
+ */
+async function loadGround(ground: Ground, signal?: AbortSignal): Promise<HTMLCanvasElement | null> {
+  try {
+    const img = await loadImage(svgDataUri(videoGroundDoc(ground, VIDEO_WIDTH, VIDEO_HEIGHT, restingCardWidth(VIDEO_HEIGHT))), { signal, ms: STAMP_WAIT_MS });
+    const sheet = document.createElement("canvas");
+    sheet.width = VIDEO_WIDTH;
+    sheet.height = VIDEO_HEIGHT;
+    sheet.getContext("2d")!.drawImage(img, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+    return sheet;
+  } catch (err) {
+    if (err instanceof LoopCancelled) throw err;
+    return null;
+  }
+}
+
 /** A file from this site, as a data: address (the letters' font goes inside each of their pictures). */
 async function dataUrlOf(src: string, signal?: AbortSignal): Promise<string> {
   const res = await fetch(src, { signal });
@@ -214,11 +237,14 @@ export async function makeLoop({
   back,
   stamp,
   live,
+  ground = "light",
   signal,
   onProgress,
 }: {
   front: string;
   back: string;
+  /** The background the card turns in front of: the player's choice (cards/ShareVideo). */
+  ground?: Ground;
   /** The front's living letters. Without it the front is the still picture. */
   live?: LoopLive;
   /** The holder's stamp for the back, where they show one. */
@@ -231,8 +257,10 @@ export async function makeLoop({
   // The holder's picture is asked for beside the card's two faces, with a limit of its own: it is
   // from another site, and a slow or silent one must not hold the video up. Late or refused: no stamp.
   const stampFace = stamp ? loadImage(stamp.src, { open: true, signal, ms: STAMP_WAIT_MS }).catch(() => null) : Promise.resolve(null);
-  const markReady = loadMark(signal);
+  const markReady = loadMark(ground, signal);
   markReady.catch(() => {}); // a cancel is reported where it is awaited
+  const groundReady = loadGround(ground, signal);
+  groundReady.catch(() => {});
   // The front: living letters on the card's stage, or (where that can't be drawn) the still picture.
   const frontFace = async (): Promise<{ img: TexImageSource; living: LiveFront | null }> => {
     if (live) {
@@ -255,7 +283,7 @@ export async function makeLoop({
   });
   // the back's bytes are kept until the last frame is drawn (loadBack says why)
   try {
-    return await film({ codec, frontImg: frontLoaded.img, living: frontLoaded.living, backImg: backLoaded.img, numbered: backLoaded.numbered, stamp, stampFace, markReady, signal, onProgress });
+    return await film({ codec, frontImg: frontLoaded.img, living: frontLoaded.living, backImg: backLoaded.img, numbered: backLoaded.numbered, stamp, stampFace, markReady, ground, groundReady, signal, onProgress });
   } finally {
     backLoaded.release();
   }
@@ -271,6 +299,8 @@ async function film({
   stamp,
   stampFace,
   markReady,
+  ground,
+  groundReady,
   signal,
   onProgress,
 }: {
@@ -284,6 +314,9 @@ async function film({
   stampFace: Promise<HTMLImageElement | null>;
   /** The corner mark's pictures, loading since the start; null when one failed (the name is then set in type). */
   markReady: Promise<Mark | null>;
+  ground: Ground;
+  /** The background's picture, loading since the start; null when it failed (the background's flat colour is used). */
+  groundReady: Promise<HTMLCanvasElement | null>;
   signal?: AbortSignal;
   onProgress?: (done: number) => void;
 }): Promise<Blob> {
@@ -294,8 +327,15 @@ async function film({
   const backFace = stamp && numbered !== null ? await stampedBack(backImg, stamp, await stampFace, numbered) : backImg;
   if (signal?.aborted) throw new LoopCancelled();
   const mark = await markReady;
+  const groundPicture = await groundReady;
   if (signal?.aborted) throw new LoopCancelled();
-  const loop = attachLoop(glCanvas, { front: frontImg, back: backFace, width: VIDEO_WIDTH, height: VIDEO_HEIGHT });
+  const loop = attachLoop(glCanvas, {
+    front: frontImg,
+    back: backFace,
+    width: VIDEO_WIDTH,
+    height: VIDEO_HEIGHT,
+    ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground] },
+  });
   // each frame: the turning card, then the name over it, on a plain canvas the encoder reads
   const out = document.createElement("canvas");
   out.width = VIDEO_WIDTH;
@@ -322,7 +362,7 @@ async function film({
       }
       loop.render(i / VIDEO_FPS);
       g.drawImage(glCanvas, 0, 0);
-      drawMark(g, mark, i / VIDEO_FPS);
+      drawMark(g, mark, i / VIDEO_FPS, ground);
       const frame = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / VIDEO_FPS), duration: Math.round(1e6 / VIDEO_FPS) });
       encoder.encode(frame, { keyFrame: i % (VIDEO_FPS * 2) === 0 });
       frame.close();

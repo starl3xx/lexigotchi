@@ -6,9 +6,9 @@
  */
 import { useState } from "react";
 import { Button, EmptyState, SectionTitle, Segmented } from "../primitives";
+import { ChipCount, FilterChip, Select } from "../controls";
 import { LetterTile } from "../LetterTile";
 import { BagWordCard } from "../../cards/BagWordCard";
-import { Basket, Alarm, Sparkle, Storefront, TextAa } from "../ui/icons";
 import { feedAllLabel, wordsToFeed } from "../feedAll";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { useWake } from "../wake/wakeRun";
@@ -89,7 +89,7 @@ export function BagScreen() {
           )}
           {elsewhere > 0 && (
             <p className="text-xs text-ink/70">
-              {elsewhere} of these live in your linked wallets. They count in your bag, but
+              {elsewhere} of these live in your linked wallets. They count in your collection, but
               spelling and rolling use the connected wallet’s letters.
             </p>
           )}
@@ -99,9 +99,9 @@ export function BagScreen() {
             </SectionTitle>
             {lowerOwned.length === 0 ? (
               <EmptyState
-                Icon={Basket}
+                icon="collection"
                 title={newBag ? "No letters yet" : "No loose letters"}
-                sub={packWaiting ? "Your free pack is waiting." : "Mint a pack to fill your bag."}
+                sub={packWaiting ? "Your free pack is waiting." : "Mint a pack to fill your collection."}
               />
             ) : (
               <div className={LETTER_GRID}>
@@ -131,12 +131,12 @@ export function BagScreen() {
           )}
 
           <Button full variant="ghost" onClick={() => g.nav("mint")}>
-            <Sparkle weight="fill" /> Mint more letters
+            Mint more letters
           </Button>
           {/* Loose letters sell on the Market (decisions.md #30): this opens its Sell page on them. */}
           {lowerCount + upperCount > 0 && (
             <Button full variant="ghost" onClick={() => g.nav("swap", "sellLetters")}>
-              <Storefront weight="fill" /> Sell letters on the Market
+              Sell letters on the Market
             </Button>
           )}
         </div>
@@ -150,10 +150,10 @@ export function BagScreen() {
                   {/* Feed all (yours and the words you care for): one send, the free snack first. */}
                   {toFeed.length > 0 && (
                     <Button size="sm" variant="teal" onClick={() => wake(toFeed, { all: true, reduced })}>
-                      <Alarm weight="fill" /> {feedAllLabel(toFeed)}
+                      {feedAllLabel(toFeed)}
                     </Button>
                   )}
-                  <Button size="sm" variant="primary" onClick={() => g.nav("claim")}>+ Spell</Button>
+                  <Button size="sm" variant={toFeed.length > 0 ? "ghost" : "teal"} onClick={() => g.nav("claim")}>+ Spell</Button>
                 </div>
               }
             >
@@ -169,32 +169,21 @@ export function BagScreen() {
                     box that scrolls sideways clips up and down too (the Market's row showed it). */}
                 <div className="-my-1 -ml-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto overflow-y-hidden px-1 py-2" role="group" aria-label="Show">
                   {WORD_FILTERS.filter((f) => f === "all" || counts[f] > 0).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      aria-pressed={filter === f}
-                      onClick={() => setWordFilter(f)}
-                      className={`press min-h-8 shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-3 text-xs font-medium ${
-                        filter === f ? "bg-ink text-paper" : "bg-card text-ink/70"
-                      }`}
-                    >
-                      {WORD_FILTER_LABEL[f]} {f === "all" ? state.words.length : counts[f]}
-                    </button>
+                    <FilterChip key={f} active={filter === f} onClick={() => setWordFilter(f)}>
+                      {WORD_FILTER_LABEL[f]}
+                      <ChipCount n={f === "all" ? state.words.length : counts[f]} active={filter === f} />
+                    </FilterChip>
                   ))}
                 </div>
                 <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-ink/70">
                   Sort
-                  <select
-                    value={wordSort}
-                    onChange={(e) => setWordSort(e.target.value as WordSort)}
-                    className="min-h-8 rounded-lg border-2 border-ink bg-card px-2 text-xs font-medium text-ink"
-                  >
+                  <Select value={wordSort} onChange={(e) => setWordSort(e.target.value as WordSort)}>
                     {WORD_SORTS.map((s) => (
                       <option key={s} value={s}>
                         {WORD_SORT_LABEL[s]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               </div>
             )}
@@ -205,13 +194,13 @@ export function BagScreen() {
               {wordsUnknown(state) ? (
                 <WordsPending />
               ) : (
-                <EmptyState Icon={TextAa} title="No words yet" sub="Five letters make one." />
+                <EmptyState icon="spell" title="No words yet" sub="Five letters make one." />
               )}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 lg:col-span-2 lg:grid-cols-3">
-              {shown.map((w) => (
-                <BagWordCard key={w.word} word={w} price={forSale.get(w.word)} cased={cases.cased.has(w.word)} />
+              {shown.map((w, idx) => (
+                <BagWordCard key={w.word} word={w} price={forSale.get(w.word)} cased={cases.cased.has(w.word)} deferred={idx >= 12} />
               ))}
             </div>
           )}

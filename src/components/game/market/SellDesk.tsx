@@ -19,7 +19,8 @@ import { roundPrice } from "@/lib/wordCost";
 import { isUpperId, letterLabel, letterMakeCost, letterPriceIdeas, lowestOtherAsk } from "@/lib/market/deals";
 import { Button, Segmented } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
-import { fmtWord, idxToChar, mineLower, mineUpper, useGame } from "../state";
+import { fmtWord, idxToChar, mineLower, mineUpper, useGame, wordUnit } from "../state";
+import { UsdFig } from "../UsdNote";
 import { shortAddress } from "../useWorld";
 import { byBest } from "../stagePick";
 import { SellWord } from "./SellWord";
@@ -81,7 +82,7 @@ export function SellDesk({
             {sellable.length === 0 ? (
               <p className="text-sm text-ink/70">
                 {staked > 0
-                  ? "Your words are all staked. Unstake one in your bag to sell it: only a word in your wallet can be sold."
+                  ? "Your words are all staked. Unstake one in your collection to sell it: only a word in your wallet can be sold."
                   : "No words in this wallet to sell."}
               </p>
             ) : (
@@ -133,7 +134,7 @@ export function SellDesk({
                   <SellLetters key={letter} letterId={letter} onDone={() => setLetter(null)} />
                 ) : (
                   <p className="mt-2 text-xs text-ink/70">
-                    Tap a letter to sell it: one or several, at a price each. They stay in your bag until they sell, and a buyer can take any number
+                    Tap a letter to sell it: one or several, at a price each. They stay in your collection until they sell, and a buyer can take any number
                     of them.
                   </p>
                 )}
@@ -163,7 +164,8 @@ export function SellDesk({
                 <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                   <WordTiles word={l.word} upper={l.upper} size={22} still />
                   <span className="text-sm">
-                    <span className="fig">{fmtWord(l.price)}</span> <span className="text-xs text-ink/70">$WORD</span>
+                    <span className="fig">{fmtWord(l.price)}</span> <span className="text-xs text-ink/70">{wordUnit(g.state)}</span>{" "}
+                    <UsdFig word={l.price} inline />
                   </span>
                 </span>
                 {g.market.isHere(l.maker) ? (
@@ -180,7 +182,8 @@ export function SellDesk({
                 <span className="flex min-w-0 items-center gap-3">
                   <LetterTile char={letterLabel(l.letterId)} upper={isUpperId(l.letterId)} size={34} count={l.unsold} dim={l.state === "paused"} />
                   <span className="min-w-0 text-sm">
-                    <span className="fig">{fmtWord(l.unitPrice)}</span> <span className="text-xs text-ink/70">$WORD each</span>
+                    <span className="fig">{fmtWord(l.unitPrice)}</span> <span className="text-xs text-ink/70">{wordUnit(g.state)} each</span>{" "}
+                    <UsdFig word={l.unitPrice} inline />
                     <span className="block text-xs text-ink/70">
                       {l.state === "live"
                         ? l.available < l.unsold
@@ -307,7 +310,7 @@ function SellLetters({ letterId, onDone }: { letterId: number; onDone: () => voi
         {price > 0
           ? `A buyer pays ${amount(price)} for each. You get ${fmtWord(price - fee)} $WORD for each${count > 1 ? `, ${fmtWord((price - fee) * count)} for all ${count}` : ""}, and ${fmtWord(fee)} of each goes to the Rewards Pool.`
           : `A buyer pays your price for each letter. You get ${100 - LETTER_FEE * 100}%, and ${LETTER_FEE * 100}% goes to the Rewards Pool.`}{" "}
-        Listing is a free signature. Listed letters stay in your bag until they sell: spell or move one, and the listing gets smaller.
+        Listing is a free signature. Listed letters stay in your collection until they sell: spell or move one, and the listing gets smaller.
         {current && " Your old listing is cancelled in the same step."}
       </p>
       <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={onDone}>

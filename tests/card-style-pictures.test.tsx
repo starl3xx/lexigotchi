@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { rackPaths } from "@/lib/cardArt/rack";
 import { TABLE, tableDoc, tableImage } from "@/lib/cardArt/table";
-import { SHADOW_INK, SHADOW_ROWS, SHADOW_WEIGHT } from "@/components/cards/loop/loopRenderer";
+import { SHADOWS, SHADOW_DARK, SHADOW_INK, SHADOW_ROWS, SHADOW_WEIGHT } from "@/components/cards/loop/loopRenderer";
 import { CARD_LOOK } from "@/lib/showcase";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -81,7 +81,8 @@ describe("the table a card lies on", () => {
   it("is under the card in every picture that has a table, in place of the soft pool of light", () => {
     for (const p of ["src/app/s/[text]/card/route.tsx", "src/app/e/[token]/card/route.tsx"]) {
       const route = read(p);
-      expect(route, p).toMatch(/<img src=\{tableImage\(\w+, H\)\}/);
+      // printed in the ink the picture asks for (decisions.md #84: the dark background, or the player's choice)
+      expect(route, p).toMatch(/<img src=\{tableImage\(\w+, H, \w+\)\}/);
       expect(route, p).not.toContain("radial-gradient");
     }
   });
@@ -102,18 +103,35 @@ describe("the shadow under the video's card", () => {
   it("is faint: a few light lines, never a dark band", () => {
     const src = read("src/components/cards/loop/loopRenderer.ts");
     const frag = src.slice(src.indexOf("const SHADOW_FRAG"), src.indexOf("`;", src.indexOf("const SHADOW_FRAG")));
-    // the shader draws with the two numbers, and with nothing beside them that would darken it again
+    // the shader draws with the weight and the ink's strength, and with nothing beside them that would darken it again
     expect(frag).toContain("float w = tone * ${SHADOW_WEIGHT};");
-    expect(frag).toContain("line * ${SHADOW_INK} * smoothstep(");
+    expect(frag).toContain("line * uInkA * smoothstep(");
+    // the ink's strength on paper (the light background, and the video with none) is SHADOW_INK
+    expect(src).toContain("uInkA: { value: ground?.shadow.ink ?? SHADOW_INK }");
+    expect(SHADOWS.light.ink).toBe(SHADOW_INK);
     expect(SHADOW_INK).toBeGreaterThan(0);
     expect(SHADOW_INK).toBeLessThanOrEqual(0.2);
     expect(SHADOW_WEIGHT).toBeGreaterThan(0);
     expect(SHADOW_WEIGHT).toBeLessThanOrEqual(0.5);
   });
+
+  // decisions.md #83: on pewter the game's ink at SHADOW_INK all but vanishes. A deeper, stronger
+  // ink there reads about as faint as SHADOW_INK does on paper; it must never become the dark band.
+  it("on the dark background is a deeper ink, stronger, and still never a dark band", () => {
+    expect(SHADOWS.dark).toBe(SHADOW_DARK);
+    expect(SHADOW_DARK.ink).toBeGreaterThan(SHADOW_INK);
+    expect(SHADOW_DARK.ink).toBeLessThanOrEqual(0.45);
+  });
 });
 
 describe("the look number", () => {
   it("was raised with these pictures, so no kept copy of an old one is shown", () => {
-    expect(CARD_LOOK).toBe(17); // 17: a collab set's mark stands in a seal (tests/collab-card.test.tsx)
+    // 20: the nine card faces, the ribbon in one piece, and the shadow that stops at a crest (tests/card-ribbon.test.tsx, tests/face-pins.test.ts)
+    // 21: the Marquee's frame in a truer red (decisions.md #82; tests/face-pins.test.ts holds the new drawing)
+    // 22: the link and saved pictures lie on the share video's backgrounds (decisions.md #84; tests/picture-ground.test.ts)
+    // 23: seven more card faces, and a letter that perches has no ground shadow (tests/face-pins.test.ts holds the drawings, tests/crest-shadow.test.tsx the shadow)
+    // 24: a collab word's stock card has a pinstriped wall, and a collab card's ink is its set's first color (decisions.md #87; tests/collab-stock.test.ts, tests/collab-look.test.ts)
+    // 25: vaudeville 3-finger gloves, cupped diagonal holding-hands clasp, and curved-ground link alignment (tests/tile-character.test.tsx)
+    expect(CARD_LOOK).toBe(25);
   });
 });

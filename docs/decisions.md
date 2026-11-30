@@ -113,6 +113,8 @@ showed; only the *decisions* changed.
    hardcoded 5-minute cooldown (`RepegKeeper`); the "~±25%/day" of the original ruling is keeper
    *policy* — the daily cadence is enforced off-chain, not by the contract. Reuses LHAW's
    off-chain $WORD price fetch (same token) but not its one-value-to-one-setter model.
+   **Since #78 it runs every five minutes, moves past 1%, and caps a day at 25% from the price 24
+   hours before.**
 8. **$WORD-only at launch** (`SWAP_ROUTER` blank); ETH-only players use the Buy-$WORD redirect. No
    swap-adapter build.
 9. **Mini-app AND general web wallet** play (two connector paths); the free daily stays FID-gated
@@ -1538,7 +1540,8 @@ setter. All small, riding existing suite patterns.
       figure is "about", in the $WORD page's short format (`fmtUsdShort`, now shared).
     - **Still no dollars for test $WORD** (`showsUsd`, #172: a dollar figure beside test $WORD
       made a tester expect their real $WORD to count). So the live test game shows three amounts
-      in "test $WORD" and no dollars; practice mode and mainnet show the dollars.
+      in "test $WORD" and no dollars; practice mode and mainnet show the dollars. (Changed by #80:
+      the test game shows "≈$X", read "at current $WORD price", and still says "test $WORD".)
     - **Seen:** practice mode in Chromium and WebKit at 360, 390, 768, 820, 1024, and 1280 px,
       also with the longest likely text ("888.88M", "about $888.8K", the longest theme; the test
       game's Rewards Pool read 776.74M that day): equal tiles, nothing under 12 px, nothing
@@ -2097,7 +2100,10 @@ setter. All small, riding existing suite patterns.
       - **Where unopened mail lives** (my reading; nothing depends on it). The server now reveals
         at once, so the chain has no "unopened" state for a pack that arrived. An envelope that
         was never torn is a record in the browser (`lib/mailbox`: the chain, the Letters address,
-        the wallet; the newest 12), written when the pack can be torn and removed at the tear.
+        the wallet; the newest 1,000, a bound on storage that no player reaches: it was the newest
+        12 until 2026-11-29, when a tester left 13 packs untorn and the card stopped counting at
+        12 while the oldest envelope fell off), written when the pack can be torn and removed at
+        the tear.
         Its letters are in the bag whatever the record says; another browser shows no envelope.
         The card on Today and Mint ("Your mail is waiting") counts these with the commits the
         server still has to open, and opens an envelope that only needs tearing first.
@@ -2903,6 +2909,15 @@ setter. All small, riding existing suite patterns.
         (measured in a browser at four card widths), in the ground's color. On a rarity's back
         the ground and the border are one family; on a collab's they are the set's two colors.
         The plate is stretched to its box now (`svgDoc`'s `fill`), on every back.
+      - **The seal shows on a thumbnail as wide as 240 px** (starl3xx, 2026-11-28, of his Bag on a
+        computer: "the collab seal doesn't appear on cards at this size, but it should"). The
+        Bag's grid marks its cards as thumbnails, and one rule hid the seal on every thumbnail,
+        whatever its width: his cards were about 300 px. Only the width decides now, as it did
+        for every other card: under 240 px there is none, since the mark would be 14 px. By the
+        layout's measures a Bag card is under 240 px on a phone (a window under about 520 px) and
+        in two narrow bands on a computer, where a step adds a column (768 to 785 px wide, and
+        1,024 to 1,045 px); everywhere else it is 240 to 362 px. The bullets above that say "a
+        thumbnail has none" are kept as they were written.
       - **The back** is the partner's colorway in place of the rarity's material: the two colors,
         each deepened until the back's cream type reads on it (`collabBack`), the frame, seal, and
         holder's stamp in the lighter color. It has none of a material's metal, glitter, facets,
@@ -3683,6 +3698,15 @@ setter. All small, riding existing suite patterns.
         one yet; it is on the redeploy's list), another player's claimed word in a set, a
         collab set's own colors on tiles with empty slots (the practice game has no collab
         looks), and a real phone.
+      - **A row answers the pointer with a tint, never a lift** (starl3xx, 2026-11-28, of Today's
+        Sets card: "the sets card is broken on hover on the Today tab, too"). Its rows carried
+        `.press`, the game's clickable cel, which lifts the element and gives it a block shadow
+        in ink. A row has no edge, so the shadow stood alone as a black corner inside the card.
+        A row is now tinted under the pointer, as the rail's items are, and reaches 8 px past its
+        text each side so the tint has room while the text stays where it was. A Dictionary word
+        that isn't unlocked yet (a faint dashed outline) had the same fault, a solid slab under
+        it, and is tinted too. `tests/press-box.test.ts`: every line that writes `press` names
+        its box (a cel, a border, or a shadow of its own). Seen hovered in Chromium and WebKit.
 
 63. **Care is sleep: a word falls asleep, and the player wakes it. There is no snack.** (starl3xx,
     2026-11-27, on a page of ways to make feeding a moment: "what if instead of *feeding* them, we
@@ -4460,6 +4484,120 @@ setter. All small, riding existing suite patterns.
       URI and the refresh tells marketplaces.
     - **Known and not changed:** a staked word is held by the Staking contract, so a marketplace
       and an explorer name Staking as its owner. That is how custodial staking works.
+    - **Part 2, the collection art** (starl3xx, 2026-11-28, of a page of options with one
+      recommended for each: "your proposals are great: note that we just widened the shadow
+      underneath letters slightly", and "2A is good, but it should have the card crosshatch
+      overlay"). What he was shown, and what he chose:
+      - **Each collection's picture is a mark the game has:** A for Letters, B for Words. Each
+        candidate was shown at 24, 48, and 96 pixels, in a circle and in a rounded square, on a
+        light page and a dark one, because that is how a marketplace shows a collection's picture.
+        Pictures drawn for the collections (a raised A; a card) turned to mush at those sizes, and
+        the two marks stayed bold.
+      - **The Letters banner (his 2A, "On a stage"):** seven loose letters spell "Letters", the L
+        raised in its engraved gold glory and the rest lowercase. They stand apart: letters that
+        hold hands are a word. The ground is the game's paper drawn as the stock face's stage (a
+        sunburst, the woven medallion, a tiled floor), under the card stock's crosshatch, which was
+        his addition (`lib/cardArt/stock` `weaveOver`: the game's six pixels a repeat when the
+        banner is shown 1,400 wide). The letters are drawn by the rig as it stands, so they wear
+        the wider shadow (#76).
+      - **The Words banner ("Three fronts"):** three whole cards on the engraved table: QUILL
+        (Legendary), WORDS (Uncommon), JAZZY (Mythic), real words at their true rarities, with no
+        number and no gilding. Put to him as his to strike, and accepted with the rest: whoever
+        claims one of the three owns a card that is on the banner. Neither banner carries the
+        lockup (a collection's page prints its name itself).
+      - **A letter's own picture moves from the dark table to the same engraved paper,** for all
+        52. On the dark table its ink arms, legs, and shoes were hard to see, the rule a dark card
+        face already follows (#57). It shows a lowercase letter's points and a rare letter's
+        corner twinkle, as the game does. The twinkle keeps the game's own rule, the six rarest
+        letters (`tileShapes` `TWINKLE_LETTERS`): one more than the five grails, so W's picture
+        has a twinkle beside the trait "Grail: No". Two readings of mine, not his words, and his
+        to change: that rule for the twinkle, and that the letter's paper carries the crosshatch
+        too, since it is the same paper as the banner's. Put to him as two open points, and
+        confirmed (starl3xx, 2026-11-28: "both are good").
+      - **Sizes.** A banner is 2800×1050 (8:3, what a computer shows). A phone shows the middle
+        16:9, so what matters stands inside it: all seven letters with room for the glory, and on
+        the Words banner the middle card whole.
+      - **Built.** `lib/cardArt/collectionArt` and `lib/cardArt/paper` (pure); `npm run brand:art`
+        photographs the four files into `public/brand/collection/`, each with its look's number in
+        its name (`COLLECTION_ART_LOOK`), since a marketplace keeps a picture by its address;
+        `/api/collection/{name}` names them as `image` and `banner_image`; and a letter's picture
+        has a look number of its own in its address (`LETTER_LOOK`, 2; it carried the word cards'
+        `CARD_LOOK`, which would have moved 52 unchanged pictures with every change to a card).
+        `tests/collection-art.test.tsx` holds each number to what its picture is drawn from. No
+        marketplace had read any of it: the URIs are first set at the 2026-12-01 deploy.
+      - **Still to build:** the live HTML card (`animation_url`).
+    - **Part 3, the live card** (starl3xx, 2026-11-28: "great; get started on the live HTML
+      card... take a look at this before you do (for the updated stock faces)", with his page of
+      every card face). Built as he chose in part 1, "Live HTML card": a page that runs the
+      game's own card.
+      - **A word's is `/w/{tokenId}`, a letter's `/l/{id}`,** and each token's metadata names its
+        page as `animation_url`. A word's page is its card on the engraved table, laid out as its
+        still picture is: the letters breathe, blink, and look at the pointer, the card catches
+        the light and leans, and its corner button turns it over. A letter's page is its
+        character, alive, on the paper its still stands on. Nothing is drawn a second time: the
+        front is the game's (`SceneFrame`), the letter is the rig, and the turn and the light are
+        the card's own, moved out of the game's card into `cards/CardTurn` so that a card outside
+        the game turns with the same code (the game's `SceneCard` hands it the game's back).
+      - **The back is the server's picture of the back** (`/s/<word>/back`), as on the collab pitch
+        page: the game's own back tells a player's story from the player's wallet, and a
+        marketplace's frame has no player. So the back says what the back picture says about the
+        word (#48, part 5): its number, case, and ascension, "Held since", what it earns a day
+        staked, about what it costs to make, its points, who found it, and whether the jackpot
+        drew it. Never hunger, what its holder has earned, or whether it is staked. The picture
+        is kept five minutes, so a word that changes hands shows its new holder's date soon after.
+      - **Stock (light), on the live card and on the still.** A face is its holder's choice and
+        belongs to their profile, never to the word (#41), and a choice changes with no event a
+        marketplace sees; so a marketplace shows the face every word starts on and every account
+        has. The still had drawn the Stage since part 1, and only by accident: a picture's
+        address with no `scene` means the Stage, for the sake of old share links. Its address now
+        names `scene=stock`, and the word's link (`external_url`) does too. My reading of his
+        pointer to the stock faces, and his to change: he saw the Stage version in part 2's page.
+        Put to him once it was live, and confirmed (starl3xx, 2026-11-28: "good choice").
+      - **The chain decides, read once.** The metadata's own reader (`lib/onchain/wordFacts`) is
+        the page's reader, so the JSON and the card cannot disagree. The page is read on every
+        request and kept nowhere; a failed read shows no card and says to try again; a word
+        nobody holds is a 404. The 52 letter pages read nothing and are made at build.
+      - **In a sandboxed frame.** OpenSea's page on media says an `animation_url` may be an HTML
+        page, that "scripts and relative paths within that page are supported, but browser
+        extensions are not", and nothing about the frame. So the pages were proven in the strict
+        case, an `<iframe sandbox="allow-scripts">` on another origin, in Chromium, WebKit, and
+        Firefox, by checks made INSIDE the frame (a click turns the card; the back's picture
+        loads; the fonts load; nothing throws). A page there has no origin, no storage, and no
+        cookies. One thing failed: a font may not be loaded from another origin without leave,
+        so under `next start` Chromium and Firefox drew the card in fallback type. The fonts now
+        answer `Origin: null` with leave for `null` (next.config.mjs).
+      - **Corrected the same night, from production:** I wrote here, and told him, that this rule
+        left the fonts closed to ordinary sites. That is true of `next start` and false of
+        production. Vercel sends every static file with `Access-Control-Allow-Origin: *` (the
+        icons, the pictures, the sounds, the script files, and the fonts: its own default, and so
+        before this change), so the fonts were already usable from any site, and the rule only
+        changes what a sandboxed frame is told. It is still the rule that makes the card right on
+        a host with no such default. Found, and not changed: closing the font files to other
+        sites would be a rule of its own, and is his to ask for.
+      - **Closed, on his word** (starl3xx, 2026-11-29, told what it meant, that Söhne is a paid
+        font, and that I had not read his license: "yeah, make the change"). The font files now
+        answer every request with one fixed `Access-Control-Allow-Origin: null`, which replaces
+        Vercel's `*` for `/fonts/` only. A sandboxed frame's origin is `null`, so a marketplace's
+        frame keeps its leave; a real site's never is, so every other site is refused; and the
+        game's own pages are on the same site as the files, where a browser asks for no leave.
+        One fixed answer, never one that depends on who asks, so a cache cannot mix them up.
+        Measured in the three engines: Chromium and Firefox refuse a stranger's page; WebKit
+        (Safari) used the file anyway. WebKit has never applied this check to fonts and calls that
+        deliberate (its bugs 86817 and 230492), so no header can close the fonts in Safari. A
+        Referer check could, but a site can send no Referer and it would cost a function on every
+        font request: told to him, and not done. It stops most other sites using the files from
+        ours; it cannot stop a person downloading a font a site uses. Nothing of his loads the fonts from another domain (searched: the docs site
+        and his other projects).
+      - **On production (Base Sepolia), after the merge:** the kept check
+        (`scripts/live-card-check.mts`) passed all 24 frames (a word and a letter, four frame
+        shapes, three engines, strictly sandboxed). A word's page answered in 1.4 seconds cold and
+        about 0.3 warm; a letter's in 0.25. The back's picture took 6.3 seconds to draw cold and
+        is asked for a moment after the front settles, so a card turned in its first seconds
+        shows a blank back until the picture arrives.
+      - **Not checked, because it cannot be from here:** OpenSea's own frame, and whether Base
+        Sepolia's explorer or a wallet shows the page at all. Looked at after the deploy
+        (`docs/next-redeploy.md`). Told to him as an open point, and accepted (the same day:
+        "okay").
 
 74. **The share picture audit's six choices.** (starl3xx, 2026-11-28, of the audit page's
     section 4: "1A 2A 3B 4A 5A 6A". Built in parts; #71 is the audit's two fixes.)
@@ -4477,18 +4615,1529 @@ setter. All small, riding existing suite patterns.
       app may still show their plain title; no picture and no game title goes with it.
     - **4A and 5A: nothing changes.** The collab pitch keeps the game's link picture, and that
       picture stays the lockup and its line.
-    - 3B (one picture in the game's look for every docs page) and 6A (a `/favicon.ico`) are
-      their own pull requests.
+    - **3B. One picture in the game's look for every docs page** (`lib/cardArt/docsCard`): the
+      game's paper, the lockup, and "Docs" on an ink pill, 1,200 × 630, made by
+      `npm run brand:art`. The docs platform drew a picture of its own for each page (its dark
+      ground and its typeface); `seo.metatags` `og:image` in docs.json replaces them all with
+      this one, and `twitter:image` says the same to X. **The ink pill is my reading** of "the
+      word Docs": the game marks "you are here" in ink, and bare type beside the lockup read as
+      a second name. **Its look's number is in the file's name** (`docs-card-1.png`), so a new
+      look is a new address (#71). **The file lives with the docs** (`docs-site/images`, which
+      the docs platform serves under the docs' own address), so the picture and the setting go
+      out in one docs deploy: a picture on the game's own site would arrive minutes apart from
+      the setting, and a link read in between would be kept with no picture.
+      `tests/docs-card.test.ts` holds the setting, the file, and the look's number. Not
+      changed: every docs page still names the docs platform's own host as its address, which
+      needs a setting in the owner's docs dashboard.
+    - **6A. `/favicon.ico` answers.** Every page names its icon in a tag, so a browser never
+      asked for that address; a robot or an old app that asks for it by habit got "not found".
+      It is logo A at 16, 32, and 48 pixels, made by `npm run brand:art` (`lib/cardArt/ico`, a
+      small encoder with no dependency). Each picture is an uncompressed bitmap, never a PNG
+      inside the file: the readers that still ask for this address are the ones that may not
+      know the newer form. The file is in `public/`, never in the app folder, where a favicon is
+      a route of its own and would fight the layout's icon tag. `tests/favicon.test.ts` holds
+      the encoder and that the file is whole.
     - `tests/link-titles.test.ts` holds 1A and 2A.
 
-75. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
+75. **The stock faces' medallion comes down 38 units: the air above it is the frame's width.**
+    (starl3xx, 2026-11-28: "the half-circle in the background, the sunburst thing, is too close to
+    the top edge. It needs to come down slightly so that it feels more balanced.") Shown two
+    amounts on a review page, he chose the larger for both faces ("E1-B and E2-B for sure").
+    - **What changed.** The round engraving behind the word on Stock (light) and Stock (dark) (the
+      sunburst, the two woven rings, the beads, the two ruled circles) has its centre at 334,
+      where it was 296. It is moved, never made smaller. Both faces draw it from `stockPlan`
+      (`lib/cardArt/scenes.ts`), so one number moves both, and each face's glow behind it comes
+      down the same 38 units (it is placed as a share of the wall: 0.42 to 0.53, and 0.44 to
+      0.55). A collab word's stock card is the same drawing and moves with them. Nothing else
+      about the two faces changed: the floor, the word's place, the wash, and the light the dark
+      face stands the word in are as they were.
+    - **The rule.** The air above the medallion's outer ring equals the frame's width. The ring
+      (250 units) tops out at 84, which is 42 units under the window's top edge, and the window
+      starts 42 units in from the card's edge. Before, the ring stood 4 units under that edge.
+      `tests/scenes.test.tsx` holds it on both faces, in every rarity.
+    - **`CARD_LOOK` is 18.** The front's picture changes for every word on a stock face, so every
+      card picture gets a new address. The earnings picture's address already carries
+      `CARD_LOOK`; its own number stays, and so does the game's link picture's
+      (`SITE_CARD_LOOK`: that picture is the lockup alone).
+    - **Seen and not seen.** Seen: the server's picture of a front on both faces (the ring's top
+      measured at 84 units in each), and the practice game's Today at 390 px in Chromium on both
+      faces, where the medallion sits in the same place as in the picture. The docs' Today, Bag,
+      and share screenshots are remade. Not seen: WebKit, a real phone, a share video (it is
+      made of the server's pictures), and a collab word's card.
+
+76. **The shadow under each letter's shoes is wider: 86 units to each side, where it was 76.**
+    (starl3xx, 2026-11-28: "For all the cards, the characters, I think the characters' shadow
+    underneath the feet should be a little bit wider. That goes for the letters on the cards and
+    it goes for anywhere else there are letter animations or letters that show the shadow like
+    that".) Shown two wider amounts on a review page, he chose the smaller: "let's go L1-A
+    globally".
+    - **What changed.** The oval the shadow is drawn in (`tileShapes`, `SHADOW`) is 86 units to
+      each side of the letter's middle, about 13% wider, and each of the seven typed lines
+      (`SHADOW_LINES`) ends on the wider oval. Wider only: its depth, the lines' heights, and
+      their weights are as they were. The shadow shows about 23 units past each shoe, where it
+      showed about 13.
+    - **Where it shows.** Everywhere a letter stands on its legs, because one list draws them
+      all. The game's rig: the cards (Today, the Bag, an opened word), the ascend sheet, the
+      step pictures in the intro and on the landing page, and the docs' pictures. The share
+      letter: a word's front picture on every face, the earnings picture's card, and a letter's
+      own picture. The share video is made of the rig and those pictures. No other drawing has
+      a shadow under a letter: a small tile with no legs has none, the rack on a card's back
+      draws its tiles without legs, the lockup and the logos have no feet, and the envelope
+      shows only eyes.
+    - **Nothing is cut and nothing touches.** The widest line runs from 34 to 206 of the
+      letter's own 240 units. In a word the letters stand 206.4 units apart, so two neighbours'
+      shadows are about 34 apart, where they were about 54. `tests/tile-size.test.tsx` holds the
+      width, holds each typed line to the oval, and fails if a line leaves the letter's box or
+      comes within 30 units of a neighbour's shadow.
+    - **`CARD_LOOK` is 19.** Every card picture shows letters. The earnings picture's address
+      and a letter's picture's address already carry `CARD_LOOK`. `EARNINGS_CARD_LOOK`,
+      `SITE_CARD_LOOK`, and `DOCS_CARD_LOOK` stay: the earnings tag and its table did not
+      change, and the other two pictures are the lockup, which has no feet.
+    - **Seen and not seen.** Seen, before and after: the practice game's Today at 390 px (the
+      word on stage was asleep) and the Bag's cards, in Chromium and in WebKit (the shadow
+      measured from 34 to 206 units in each, and 34.7 between neighbours), and the server's
+      picture of a front on Stock (light). Seen after only: Today with motion on, an awake word
+      on stage, and its card leaning toward the pointer (the lean read from the page), in both
+      engines, and a letter's own picture (`/l/6/card`). The docs' ten pictures with standing
+      letters are redrawn (only the shadows' ends differ), and its Today, Bag, and share
+      screenshots are remade. Not seen: a real phone, a share video, the earnings picture, and
+      the ascend sheet.
+
+77. **The top bar is the page, then the player's corner; a mailbox comes into it.** (starl3xx,
+    2026-11-28: "what I don't like is the PFP. The player profile settings picture feels too small.
+    The [$WORD] thing feels not quite right ... Maybe it's because it's too rounded or something, or
+    it doesn't look different enough from the rest of the UI. I also want there to be a new thing
+    that is like a mailbox, where users can receive notifications, like in-game actions that they
+    need to do, and also I can send notifications to everyone ... send every active player a new
+    free face for their cards".) Shown three directions on the "Top Bar and Mailbox" page, drawn
+    from the real game, he answered "H2 ... M-B B-A C-A / P-A / G-A / A-A / T-B / L-A", with a note
+    on H2: "it'll eventually say '85.4M $WORD (~$15 USD)' -- we should round values to the tenth
+    like we do in LHAW". Every answer was my pick.
+    - **Part 1, the bar (built).** H2, Purse and portrait: at the right, the player's picture stands
+      on the end of the balance's plate, one object, like a name badge. The figure opens Your $WORD;
+      the picture opens the profile. The balance is a plate with small corners (6 px), never a round
+      chip, so it no longer reads as a filter; the picture is 44 px (48 from md) with the main
+      card's 3 px ring, the largest round thing in the bar. The figure is to the tenth
+      (`lib/wordAmount` `fmtWordTenth`: "85.4M", "1.0M" never "1000.0K"; Let's Have A Word keeps
+      the ".0" too). My reading: "values" means the bar's balance, because `fmtWord` also sets the
+      prices a player pays and the server's pictures; the rest of the game keeps two places until
+      he says otherwise. From lg the plate says his line, "85.4M $WORD (~$15 USD)" (never a dollar
+      figure for test $WORD); from md "85.4M $WORD"; a phone puts "$WORD" under the figure. That
+      is my reading too: at md the dollar line wrapped "Let’s Have A Word!" onto two lines, and a
+      phone's row has no room for it.
+    - **T-B and L-A.** The Testnet chip shows from md only: on a phone, "test $WORD" beside the
+      figure says it. Under 360 px the phone's lockup gives way to its tile alone (logo A), cut
+      from the same living drawing. Before, at 320 px the picture went off the screen's edge. The
+      practice game's row also has Skip a day, so there the tile shows under 390 px and the streak
+      chip from md only (my reading: the practice bar didn't fit a phone with the mailbox's slot).
+      Measured: 320, 360, 390, 424, 768, and 1280 px, Chromium and WebKit, the practice and the
+      testnet game, with "999.9B", "$WORD (~$1.2K USD)", the longest page title, and a 36 px slot
+      for the mailbox button with "9+": nothing off the edge, nothing overlapping.
+    - **The mailbox (chosen).** M-B: our own drawn mailbox, whose flag stands up while something
+      waits, drawn facing left so the count never covers the flag. B-A: the count in ink with a
+      paper figure (ink is "on"; candy stays for spending). C-A: the count is only what is new (a
+      gift not opened, a note not read, a to-do that came since the mailbox was last opened); no
+      count while it isn't known, never 0; "9+". P-A: a panel that drops from the bar on a
+      computer, the game's sheet on a phone. One mailbox, never two kinds of mail: pack envelopes
+      are in it, with three groups, a gift, to do (worked out live, never stored), and notes (the
+      reminders' own messages, kept). A note is never a "letter", mail never "post".
+    - **Part 2, the mailbox with its to-dos (built; `components/game/inbox/`).** The code says
+      "inbox": `mail` and `lib/mailbox` were taken. To do is worked out from the game as it is
+      (`inbox.ts` `todosOf`, pure): mail to open (`pendingReveals`, Open), today's free letter
+      (as Today's letters card decides it, Pull), the words to wake (exactly Wake all's words,
+      asleep first, one row and one button, through `useWake`), an unfinished ascension try
+      (Finish, the ascend sheet), and shares the keeper missed (the Earnings sheet). The count is
+      `newCount`: a thing's key and its count against what this browser saw when the mailbox was
+      last opened, so more mail is new by the pieces that came, and a sleepy word that falls
+      asleep is new again; opening the mailbox (the panel or the sheet) clears it and the list
+      stays. The record is kept in the browser by network and wallet (`seenKey`), and a lost
+      record shows everything new once. It follows the list whenever the list is known, not only
+      when the mailbox opens (`pruneSeen`): mail opened from Today, or a word woken on its card,
+      is forgotten, so when it comes back it is new (the advisor caught it before the merge).
+      Today's free letter is unknown in the chain game until the free-letter count is read, so a
+      player who has had all ten never sees "1 new" for it while the count loads. The same for the
+      waiting packs and the shares, which the chain store reads on their own after the page loads
+      (`mailKnown`, `sharesKnown`): while a source isn't known, its row is left out and the record
+      leaves its key alone (`heldBy`), or every reload would count it new again; once a source has
+      been known for the wallet, its last count stands while it is read again (the linked wallets
+      arrive and its query starts over), so the row never vanishes and comes back new; and the record is
+      tied to the wallet it was read for, so a wallet switch never writes one wallet's record as
+      another's (both Bugbot on #371). A write that changes nothing is never made (`sameSeen`), and
+      every write starts from the tab's newest record: an open mailbox marked what it showed as
+      seen, the write woke it, and it marked it again, so it rewrote its record and re-rendered
+      the game for as long as it stayed open (shipped in #371; found while building gifts;
+      `tests/inbox-open.test.tsx`). My reading: the flag stands up while something NEW
+      waits, so it goes down once the player has looked, as a real mailbox's flag does. When
+      something arrives while the page is open, the flag goes up or waves once (`.ib-arrive`):
+      never on the page's first count, never a loop, nothing under reduced motion. The panel
+      closes on Escape (focus back to the button), a click outside it, another page, or a sheet
+      opening; every row's button closes it first. Today's "Your next steps" stays: it
+      suggests, and the mailbox lists what waits.
+    - **Part 3, notes (built; `lib/inbox/notes.ts`, `lib/db/gameNotes.ts`, table `game_notes`,
+      migration 0024, `/api/inbox/notes`).** News about a player's things, kept so they can read
+      it in the game: the reminders write them as one more channel, for the kinds that are news
+      (`KEPT_KINDS`: a sale, a payday, a bounty share, the deal alert, and a jackpot win to one
+      account; a set's moments to everyone, "all"), and never sleep or today's letter, which the
+      To do says as they are. Written once, by the sender's own id for the event, whatever else
+      is armed (`notifyPlayers` keeps it before it pushes). A note newly kept has reached its
+      player: the deal alert's once-a-week marks are then kept, where a note that didn't count
+      would have had them given back and the same deal kept again the next day under the next
+      day's id (Bugbot on #373). **A note follows "What to tell me"** (my
+      reading of the written rule that a choice covers every channel): a player's own note is
+      kept only while they keep its kind on, and a note to everyone is left out, when read, for
+      a player who turned its kind off. **Kept by build** (the network and the Words contract),
+      so a redeploy's old notes stop showing by themselves (docs/next-redeploy.md). **Reading is
+      unsigned** (any visitor can ask for any wallet's notes), so a note says only what anyone
+      could work out from the chain or what every player is told; rate-limited by IP. The game
+      asks on load, every five minutes, and when the tab comes back; a failed read keeps the last
+      good list, and with none the mailbox says it couldn't read the notes and offers Try again,
+      never "no notes"; the count goes on with the to-dos alone. No table (before the migration
+      runs) is a true empty list: nothing was ever kept. `scripts/notes-db-check.ts` proves the
+      SQL on a throwaway local Postgres.
+    - **Part 4, gifts and the console (built; `lib/inbox/gifts.ts`, `lib/db/gifts.ts`, table
+      `gift_faces`, migration 0025, `/api/admin/inbox`, `/api/inbox/gifts`, the Broadcast tab's
+      "Mailbox: send to every player").** From the console, gated on the server like Players and
+      typed-to-confirm: a note to everyone ("news", for 30 days), or a note and a card face to every
+      ACTIVE profile (A-A: a wallet the game saw in the last 30 days, grouped by profile with the
+      strict link read; the sightings are unsigned, so the worst a forged one gives is a free face
+      to a wallet that asked for nothing), in ONE transaction, once per send id (a second press of
+      Send keeps nothing). The tab shows the active count from the same query the send uses.
+      **What can be given** (my reading): a face the game sells (`SHOP_SCENES`) that the Shop
+      doesn't list now; a listed face is refused, read fresh at the send, so a gift never stands
+      beside a Buy and Outer Space, a limited edition, is never given away. (Amended by #81: a
+      face that is only ever given, `GIFT_SCENES`, can always be given, and the Bookshelf, which
+      opens by words now, no longer can.) **G-A:** the face is
+      the profile's from the send, kept by network (a test reset doesn't take a gift back; the
+      redeploy list says so); opening is ceremony in the browser, an "opened" mark beside the seen
+      record, and a gift stays in the count until it is opened. **Every reader of "does this
+      profile have this face" asks both** the wardrobe and the gifts: the server's save check
+      (`lib/shop/owned` `facesOf`) and the game's `useShopScenes`, which is known only once the
+      gifts are read (a saved gifted face keeps showing while they can't be), so a gifted face is
+      "have" wherever Buy is asked. In the mailbox a gift is a sealed row (the pack's envelope with
+      nothing in its window: no new art), and Open shows the face on the player's word with "Put
+      it on WORD" and "Choose a word" (the Shop view's own `OnWord` and `PutOn`). A gift is read
+      by the profile's account AND every one of its wallets, with a strict link read: it is kept
+      under the account a wallet had when it was sent, so a wallet that joins a profile later
+      brings its gift, and a failed link read is "unknown", never "none" (both Bugbot on #376).
+      While the gifts read is on its way the Shop says "checking", never "unknown"
+      (`shopScenesFrom`, pure, tested loading, empty, and failed). **A note from the game wears
+      the game's mark** (logo A's tile, with the letters' eyes), every kind of note names its own
+      picture (`NOTE_ICON` is a record of every kind), and coins mean $WORD only (a sale, a
+      payday): the owner's first test note fell back to the coins ("why on earth is this the
+      accompanying icon?!"). A note's time stands on its title's line, at the right, in the card's
+      serif (a fact), short ("15 min ago"): under the words, in their size and grey, it read as
+      their last line (the owner: "too close to the message text"). **A send can be deleted** (the owner, 2026-11-28: "make it so I can
+      delete sent mailbox messages? in case there's a typo or mistake or something"): the tab
+      lists what was sent on this build (`sentMailings`: one line a send, to whom, and how many
+      of a gift's faces are still given), and each line deletes it, typed-to-confirm, in one
+      transaction (`deleteMailing`): its notes leave every mailbox at the game's next read
+      (within five minutes). A gift's faces stay given unless "take the face back" is chosen (my
+      reading: a typo is no reason to take a face back; the wrong face is). Only the owner's
+      sends (`mail-…` ids of kind news or gift): a reminder's note can't be deleted there. No reminder kind
+      for gifts yet, no sound, no motion (still his: whether one is on by default, and which face
+      to send first). `scripts/gifts-db-check.ts` proves the SQL.
+    - **Gifts (chosen, to build after).** G-A: a gift face is the player's when it is sent; opening
+      is the ceremony, as with a pack's envelope, so a lost browser never loses a face. A-A: "active"
+      is a profile that connected in the last 30 days (the wallet sightings, unsigned and per
+      wallet, so grouped by profile first), taken when he sends, once per profile. Still his: which
+      face to send first, and whether a "Gifts from the game" reminder kind is on by default.
+
+78. **The prices follow $WORD every five minutes: as close to real time as the contracts allow.**
+    (starl3xx, 2026-11-28: "lexigotchi WORD → USD price should be as close to real-time as we can
+    get because the entire economy is based on USD price".) What was found: the price keeper ran
+    only in the daily keeper pass, moved a price only past 5% drift, read GeckoTerminal alone, and
+    had never run at all (no `PRICE_KEEPER_PRIVATE_KEY` in production; `lastRepegAt` 0 on every
+    Sepolia contract), so a $1 pack cost $1.086 that day. Let's Have A Word's 15-minute oracle
+    pushes a market cap for its free-guess tier, not prices, so there was nothing to reuse.
+    - **Every five minutes** (`/api/cron/repeg`), the floor the contracts set (`REPEG_COOLDOWN`).
+      Faster would need new contracts; so would a purchase that names a maximum price (a player
+      pays what the contract holds when the transaction lands).
+    - **A 1% drift threshold** (was 5%), the contract's 20% per move, and **a rolling 25% a day**
+      from the price 24 hours before (the oldest `Repegged` of the day). At one move every five
+      minutes, 20% a move alone would let a pushed or broken price compound about 9× in an hour, and
+      the pool is thin ($WORD side about $13.6K): tighter tracking is also easier to push, which the
+      day cap bounds.
+    - **The price is read onchain and checked.** The WORD/WETH Uniswap v4 pool's own price times
+      Chainlink's ETH/USD on Base mainnet (`lib/oracle/onchainWordPrice`). GeckoTerminal's price is
+      the last trade's ratio times the ETH price it saw then ($WORD trades a few times a day: that
+      day it had ETH at $1,645.71 while Chainlink read $1,638.87), so it lags every ETH move between
+      trades. It stays as the cross-check (within 5%) and the pool's depth; with only one source, or
+      when they disagree, nothing moves.
+    - **One runner, its own key.** `repeg` left the daily keeper's defaults (two runners would race
+      one nonce), and the key is never the owner's or the keeper's. It skips a contract inside its
+      cooldown and simulates before sending. The game re-reads the prices every minute, and the
+      dollar figures' live price every minute (was five).
+    - **Owner steps** (`docs/next-redeploy.md`): a new hot key, funded, in Vercel (Production only),
+      and its address as `PRICE_KEEPER` at the 2026-12-01 deploy.
+    - **Proved on an Anvil fork** (`scripts/repeg-fork-check.ts`): it moves, a second run inside five
+      minutes sends nothing, and a 30% fall in $WORD closes 20% a run and stops at the day's 25%.
+
+    **Two fixes after review (Bugbot on #368):** a move lands some seconds after its run starts, so
+    the next run began just before that contract's cooldown ended and every contract moved only
+    every other run (ten minutes, not five). A cooldown that ends within 40 s is now waited for in
+    the same run (`COOLDOWN_WAIT_S`; the route may take 120 s); the wait drifts a few seconds a run
+    and, past 40 s, skips one run and starts again on time. And GeckoTerminal's reader keeps its
+    last good answer, however old, when a refresh fails: it now counts as the cross-check only
+    when under two minutes old, else DexScreener is asked.
+
+79. **A large card outside the game watches the mouse, and this is a standing rule.** (starl3xx,
+    2026-11-28: "the card on the landing page at https://lexigotchi.fun and anywhere else the cards
+    are featured outside the main game in a large format need to have the letter characters' eyes
+    be responsive to the user's mouse", and "make sure this is saved as a rule moving forward so
+    that it never gets dropped or lost again".) He had done it on the collab pitch page; the audit
+    found two more cards that stared ahead.
+    - **Where:** the landing page's hero card and a word's share page (`/s/{word}`) now pass
+      SceneFrame's `watch`; the collab pitch page and a token's live card (`/w/{id}`) already did,
+      and a letter's live page (`/l/{id}`) follows the mouse on its own (`useGaze`).
+    - **What it is:** the collab page's behaviour, measured on the live site before the change: the
+      eyes follow while a mouse is over the letters, and rest when it is elsewhere on the card or
+      off it. Only the eyes: nothing on these cards can be pressed. A phone has no pointer, so
+      nothing changes there. It stops under reduced motion and while the card is off screen, as
+      the game's own does.
+    - **The rule:** any card front drawn on a page outside the game passes `watch` (or `onWord`
+      where its word is a button), unless it is drawn still on purpose (`animated={false}`).
+      `tests/watching-cards.test.ts` reads every visitor page and fails on a card without it, and
+      fails if it finds none of the four it knows, so an empty search can't pass. CLAUDE.md says
+      the same.
+    - **Not covered, each its own choice:** the earnings page (`/e/{token}`) shows its card as a
+      picture, not a live card; the landing page's loose letters (HEYOO, the large W, the step
+      pictures) are not cards; and inside the game, an opened word's card, the celebration, a Shop
+      item's view, and the jackpot winner's card do not follow the mouse (the Today stage does).
+      (Part 2 answers the last two.)
+
+    **Part 2, the same day: the cards in the game, and HEYOO.** (starl3xx: "HEYOO on the landing
+    page should do it", and of the cards in the game, "they should, if the card is big enough;
+    whatever you decide that threshold should be".)
+    - **The cards:** an opened word (in its case too), the face picker, a celebration (a word
+      bought on the Market stands on its card), a Shop item or a gift shown on a word, and the
+      jackpot winner's card pass `watch`. A claimed word celebrates as the word alone, no card,
+      and watches too (TileWord's new `watch`), as HEYOO does.
+    - **HEYOO:** the landing page's closing call, at both of its sizes, and the collab page's same
+      closing call.
+    - **Big enough is a letter at least 44 px wide** (`GAZE_MIN_TILE_PX`, in `useGaze`, so it is
+      one rule for every card and word that watches). A pupil travels 5.5 of the letter's 240
+      units at full look, so a 44 px letter moves it one whole pixel; a smaller one would move it
+      less than a pixel, which nobody sees. It is the letter's size, not the card's, because that
+      is what the eye is drawn at (a five-letter word's card passes from about 293 px wide).
+      Measured in the game at 768, 1024, and 1440 px wide: Today's letters 52 to 75 px, an opened
+      word's 77, the face picker's 77, the jackpot winner's 46 to 47, a bought word's 77, a claimed
+      word's 54. The Bag's thumbnails (34 to 50 px) stay still pictures, as they were (only the
+      card in focus moves), and never watch.
+    - **Checked in a browser** with a real mouse, motion on, in Chromium and WebKit: every one of
+      them follows and lets go; the landing card squeezed to 250 px (37 px letters) does not. A
+      Shop item and a gift were not seen (the practice game has no Shop); they draw the same card.
+    - **The rule now covers the whole app:** `tests/watching-cards.test.ts` reads every card front
+      in `src` (a thumbnail, a still card, and the empty stage excepted) and both HEYOOs.
+    - **Still not covered:** the earnings page's picture, the landing page's large W and its step
+      pictures, and the ascend sheet's word (a word alone, not a card).
+
+80. **Dollar figures beside $WORD amounts, in the test game too: "≈$1.00 at current $WORD price."**
+    (starl3xx, 2026-11-29: "now we should be able to show 'real' WORD → USD conversions throughout
+    the app, even though it's on testnet, right? obviously it should still say test $WORD and
+    stuff"; then the label "≈$1.00 at current $WORD price", and the scope "also add dollars to
+    list 1–5 (on mainnet too)".) Since #78 the price keeper holds every game price to its USD
+    target at the real $WORD price, so a pack's 3.9M test $WORD is what $1 of real $WORD buys. The
+    figure says what an amount is at that price. It never says test $WORD has a value.
+    - **One rule, `lib/usdFigure`:** "≈$X" (`fmtUsdShort`; under a cent is "<$0.01"), and NO
+      figure without the oracle's LIVE price (the cell starts at June's constant: `setLiveWordUsd`
+      now records the read time, `liveWordPrice`) or with one over ten minutes old. The game's
+      `usdApprox` / `wordAndUsd` / `UsdNote` / `UsdLine` / `UsdFig` draw it.
+    - **The words are on the screen, never only in a title** (a phone and a mini-app host show no
+      title): a figure carries "at current $WORD price" itself (`UsdLine`: "≈$0.25 at current $WORD
+      price", no lead words and no period: starl3xx, 2026-11-29, "we probably don't need the
+      'That's' and the period at the end"), or the view shows `UsdNote` once ("Dollar figures (≈)
+      are at current $WORD price.") for figures shown short.
+    - **The unit stays "test $WORD" in the test game** (`isTestWord`, `wordUnit`: the old
+      `showsUsd` answered the unit question and the dollar question at once, and is gone). Your
+      $WORD's test balance keeps "Your real $WORD stays on Base. It doesn’t count in the test
+      game." under its figure: a dollar figure beside test $WORD is what made a tester expect
+      their real $WORD to count (#46).
+    - **Where:** the top bar from lg ("test $WORD (≈$15)"; the real game keeps the owner's
+      "$WORD (~$15 USD)"), Your $WORD, Today's pots (the test game's "≈$X" under the row's note;
+      the real game keeps "about $X", #46), Mint's pack, Spell's claim fee, the word sheet's roll,
+      ascension, and waking costs, the roll and ascend sheets, the word view's facts and each
+      Dictionary entry's claim fee and sale price (not in a set's compact box), the Market's
+      listings, sales, and your own listings, cost to make, the cheat sheet, the earnings total,
+      the purchase receipts, and the pack mail.
+    - **Left as they were:** the real-token screens inside the test build (the $WORD page, Let’s
+      Have A Word, the swap, Buy real $WORD), and everything outside the game (share pictures and
+      posts, Telegram, email, reminders: docs/messaging.md).
+    - **The jackpot and the bounty on their own pages too** (starl3xx, 2026-11-29: "yes add them to
+      the jackpot and bounty pages too"; the guide had allowed a jackpot dollar figure only on
+      Today's tiles): under each pot, "≈$X at current $WORD price" (`UsdLine`), only once
+      the pots are read, and the pot names its unit ("test $WORD" in the test game).
+    - **The figure is GeckoTerminal's** (the game's oracle), and the price keeper pegs to the pool
+      times Chainlink, checked against GeckoTerminal within 5%: so a pack reads about $0.97 to
+      $1.03, and no test pins "$1.00".
+
+81. **Nine card faces, redrawn and new; a ribbon in one piece; faces open as you spell.** (starl3xx,
+    2026-11-28, after one long review of every face: "ship it!". And of where they go: "when we do
+    update these faces, they need to be updated everywhere, including the game, the website landing
+    page, the collab page, the share images, and shared/downloaded videos. We just need to be
+    comprehensive about where we introduce these new cards: completely comprehensive".) Each face
+    was locked by him as a final design ("lock it in", "is locked!", "is perfect; lock it in").
+    Built in three stages on one branch.
+    - **Five faces the game had are redrawn, each on its own layout** (every big outline where it
+      was, so a word stands where it stood):
+      - **The Stage** (`stage`). His note on the first Stage: "the proportions on the stage and
+        all that are really good but it still looks relatively inelegant. The tassels on the
+        things holding back the curtains are just squares basically". Four versions, and what he
+        said of each is why it is as it is: no nails and the boards' ends in a pattern ("I like
+        the fact that the floorboards are staggered ... I think the stagger could be a pattern");
+        no cornice ("the top of the cards starts with those red curtains"); a wider beam; the
+        spotlight's oval on the floor back ("I miss that"), and ruled ("can we see the light on
+        the floor on stage as lines rather than a filled oval? similar to the shadows").
+      - **The Trophy Case** (`trophy`). The prizes are modelled as an engraver models metal and
+        ribbon, the wall is buttoned cloth, the shelves have moulded edges. His three notes on
+        the first version: five lights under the overhead shelf, one over each letter; each
+        rosette on a stand; the wall a slightly deeper green.
+      - **Spring** (`spring`). The same hill, sun, clouds, boughs, and far hills, each drawn in
+        line: a ruled sky, billowing clouds, branches with bark and blossom, grass and daisies
+        up the slope.
+      - **Outer Space** (`space`). The same little world, moon, comet, and ringed planet, with
+        craters as hollows and globes rounded by line. Then the sky rebalanced: "get rid of the
+        three stars in the top-left corner. Move the moon Farther to the left ... Center the
+        shooting star ... Figure out a place to put the Big Dipper that makes it look more
+        balanced".
+      - **The Bookshelf** (`bookshelf`). Bound books, a globe on a turned stand, moulded shelf
+        fronts. Two rulings of his stand: "no books behind the word" and "zero books on the
+        middle shelf".
+    - **Four faces are new.** Their ids are forever (share links and saved picks carry them).
+      - **Sea Floor** (`seafloor`). His own draft, drawn on the card's measures: a bank of pale
+        sand seen from a little above, kelp at the sides, shafts of light, and only water and
+        light behind the word.
+      - **The Marquee** (`marquee`). A theater's sign set with bulbs, on a brick wall at night.
+        Five passes. The wall runs off all four sides ("It should just be the flat building face
+        all the way down"; "It should just continue up like it's going past the border"), the
+        windows' lights are out ("it should be like a muted blue (like the lights are out)"),
+        the brick is dark ("so the marquee is more prominent"), and the ledge meets the board
+        and is drawn in perspective ("the floor doesn't meet the back again... and it doesn't
+        have perspective"). It is a dark face ("dark face for marquee is good").
+      - **Night Rooftop** (`rooftop`). A city roof under a string of lights, a skyline and a
+        water tower at the sides, the word in a pool of lamp light. A dark face.
+      - **Holidays 2026** (`holidays2026`). "A rug by the fire": a wide brick hearth behind the
+        word, a mantel and a garland above, a tree and a window with snow beside. Four versions:
+        one fire in the middle ("the fire shouldn't go all the way to the edges of the
+        fireplace"), each flame drawn once ("the doubled up flames look like a mistake").
+    - **Each drawing is held to the picture he approved.** `tests/face-pins.test.ts` pins
+      `cardArt(id, "Rare")` for the nine to a SHA-256 and a length, character for character. A
+      drawing changes only on his word, with its pin in the same commit. The art is one file a
+      face (`lib/cardArt/faces/`), on a larger kit (`kit.ts`) and shared measures
+      (`faceParts.ts`); the five old drawings are deleted.
+    - **Who has which face: his plan, verbatim** (updated the same day): "Account creation:
+      Stock (light), Stock (dark) / Unlocked at 3 words spelled: Stage, Bookshelf, Writer's desk
+      / Unlocked at 5 words spelled: Bedtime, Spring, Winter hill / Unlocked at 10 word spelled:
+      Trophy case, Marquee / Shop ($5 USDC each): Outer space, Sea floor, Night rooftop, Zen
+      garden, Synthwave / Given to everyone for free (airdrop/airmail)... to be sent after
+      Sepolia redeploy on Tuesday: Holidays 2026". Five of those faces do not exist yet
+      (Writer's desk, Bedtime, Winter hill, Zen garden, Synthwave): nothing was built for them.
+      So, in `lib/scenes.ts`: every player has the two stock faces (`FREE_SCENES`); the Stage
+      and the Bookshelf open at 3 words spelled, Spring at 5, the Trophy Case and the Marquee at
+      10 (`SCENE_WORDS`); Outer Space, the Sea Floor, and Night Rooftop are the Shop's
+      (`SHOP_SCENES`); Holidays 2026 is only ever given (`GIFT_SCENES`, a class of its own: no
+      Shop item can grant it, and the console can always give it). **Before this, the Stage was
+      free, the Trophy Case and Spring opened at 3 words ever held, and the Bookshelf was a Shop
+      face that was never listed.** A pick the player can no longer use is kept and drawn as
+      the stock card until they reach its count.
+    - **"bought words shouldn't count."** The count was every word ever held. It is now the
+      words the player SPELLED: the claims that name one of their profile's wallets as the
+      claimer, each word once. A word they spelled still counts after it is dissolved or sold
+      (his earlier ruling, 2026-11-24: "unlock should stay open after 3 words, even if one is
+      dissolved"); a bought or sent word never does. The chain game takes it from the `Claimed`
+      scan the words read already makes (no second scan); the practice game keeps its own
+      count. It is read from the network's current Words contract, so a redeploy starts
+      everyone at zero.
+    - **Not done here, each on his word:** listing the Sea Floor and Night Rooftop in the Shop
+      (an owner transaction), and sending Holidays 2026 (from the console, after Tuesday's
+      redeploy). Until then nobody has those three, no picker shows them, and nothing a player
+      reads names Holidays 2026 or says the other two can be bought: the player docs describe
+      what a player can get today, and `tests/faces-not-out-yet.test.ts` fails on a docs page,
+      the cheat sheet, the intro, the website, or a reminder that names one of the three.
+      `docs/next-redeploy.md` has the steps.
+    - **L2, the shadow on a crest.** Of Spring: "the shadows shouldn't go above the arc. There's
+      nothing for the shadow to land on."; and "It's the same for anything else that's curved,
+      like the outer space one". On a face where the ground's top edge is the very line the
+      shoes rest on, with sky behind it, only the four of the shadow's seven lines at or below
+      that line are drawn (`tileShapes` `SHADOW_LINES_CREST`, `shadowLines(crest)`). Which lines
+      are drawn, never a clip. The faces are NAMED (`CREST_SCENES`: Spring, Outer Space), never
+      worked out from the curve: a bridge's deck curves too, and its floor runs on behind the
+      feet. All three renderers of a front ask the one list: the game, the server's pictures,
+      and the share video.
+    - **L3, the ribbon is one piece.** "make it so that the ribbon is actually connected to the
+      part underneath (rather than just floating on top ...)", and "the flags under the ribbon
+      should *always* be slightly higher than the card's border, in every size". The band turns
+      back into each flag at a fold (a dark triangle with no outline of its own), its corners
+      are a little round, and a gap is always left under the flags: never under 0.3% of the
+      card's width. Measured in the game, the smallest gap was -0.80 px before (the flags were
+      cut by the card's edge on a card 352 px wide) and is 1.86 px now (1.61 in WebKit). The
+      band is slimmer by exactly what it was raised, so its top edge did not move (within 0.03
+      px at five widths) and no face lost room under it. On the server's pictures the gap is 3
+      to 6 px at the six widths a route draws.
+    - **L4, the diamonds and the mark.** "The colors of these seem arbitrary to me ... a dark
+      gray or a slate gray"; of two shown he chose the graphite, `#3a3734`, on every card
+      (`RIBBON_DIAMOND`). The rarity's ink is for the lettering; a `CardLook` has no `accent`
+      any more (only a collab look has one, for the line round its seal). And "too low on some
+      of the renderings ... not centered vertically with the text"; the rarity's icon "always
+      needs to be lined up vertically with the rarity itself". The diamonds and the mark now
+      stand on the lettering's baseline and are moved to the capitals' middle. Worst case
+      before: a diamond 0.91 px low on a card 610 px wide and 0.45 px high on one 352 px wide.
+      After, in two engines on cards 352 to 1200 px wide: within 0.06 px. On the server's
+      pictures: within 0.13 px for a diamond (it was up to 0.83).
+    - **Three lessons, each of which cost hours.**
+      1. *The server's renderer draws an inherited opacity as 1.* A `stroke-opacity` or
+         `fill-opacity` that a shape only inherits from its `<g>` is drawn solid by resvg
+         through next/og: the Marquee's glow came out as a cream block in the share picture. An
+         opacity goes on the element itself. And a new face is run through the server's
+         renderer and compared with the browser BEFORE it is called final.
+      2. *A small mark is lined up with lettering from the baseline, by the capitals' height,*
+         never centred on the text's box: a browser rounds a font's box to whole pixels,
+         differently at every size.
+      3. *The server's renderer rounds each line's baseline to a whole pixel.* Text centred by
+         its box lands up to half a pixel off, and two runs of text in one row can stand a
+         pixel apart. So a mark is placed from a line of a known height
+         (`ribbonCapsMiddle`), and drawn inside an SVG of its own: a layout position is whole
+         pixels, a shape inside an SVG is not.
+    - **`CARD_LOOK` is 20**, raised once for all of it: every front's picture changes (the
+      ribbon), five faces are new drawings, and four addresses are new. **`COLLECTION_ART_LOOK`
+      is 2**, because the Words collection's banner pictures three cards. Three of its four new
+      files are the same bytes as look 1's; only the Words banner differs. No deployed contract
+      has a `contractURI` yet, so nothing holds look 1's addresses and nothing more is owed.
+      Look 1's four files are left in the folder for the owner's word (a deletion).
+      `EARNINGS_CARD_LOOK`, `LETTER_LOOK`, `SITE_CARD_LOOK`, and `DOCS_CARD_LOOK` stay.
+    - **A rule changed: a face's shape count.** `tests/scenes.test.tsx` held every face under 400
+      shapes. Four locked drawings are over (the Bookshelf 602, Holidays 2026 602, the Trophy
+      Case 510, Spring 488). The drawings were not touched: the two stock faces and the frame
+      keep the 400, and each of the nine is held to its approved picture's own count. A face
+      is one still picture shown as an image, so its shapes cost one drawing, never a page of
+      elements. The owner has been told. Nothing was trimmed for weight either: a word's share
+      page carries its face's picture twice, and its HTML goes from about 88 KB to about 210 KB
+      for the Stage (12 KB to 34 KB gzipped; 56 KB gzipped for Holidays 2026). Accepted for now.
+    - **Readings of ours, his to change.** The practice game's four starter words count as
+      spelled (so the Stage and the Bookshelf are open there, and Spring is one word away). A
+      face that opens by words is not shown to a player short of the words while only the gifts
+      read is unknown (showing it would hand the Stage to everyone under 3 words whenever that
+      read is slow). The picker names the next count only, and each locked tile its own. The
+      console's Broadcast tab offers the gift-only face always, and a Shop face only while the
+      Shop doesn't list it (#77); the Bookshelf can no longer be given, and one given before
+      stays its profile's. The picker's lines for the new faces, and the docs' words for each
+      face, are ours.
+    - **Every surface.** The game and the practice game; the landing page's and the collab
+      page's cards (they draw the game's own card, on the Stage); a word's share page and every
+      picture of a card the server draws (X, 3:2, saved, the front alone, the front without
+      letters for the video, the square for a marketplace, the earnings picture, the house card
+      HEYOO); the share video's living front; the Words collection's banner; the player docs
+      (`showcase-and-swap`, the FAQ) and four of their screenshots (Today, the Bag's cards, a
+      word being shared, the earnings sheet: the share shot shows the Bookshelf, since Spring
+      is locked for the practice player); `GAME_DOCUMENTATION.md`; these notes. Nothing else
+      stated the old rule: the cheat sheet, the intro, the landing page, the reminders, the
+      emails, the bot's posts, and a word's token metadata say nothing about how a face is got.
+    - **Seen and not seen.** Seen, on a local server with no database: the server's picture of
+      a front on all eleven faces (the Marquee's glow, and the feet on Spring and Outer Space,
+      at full size), the X and 3:2 pictures, a saved picture, the front without letters, the
+      back, the square, HEYOO, a letter's own picture, and the earnings picture (from a token
+      signed with a throwaway local key); a word's share page, the landing page, and the collab
+      page at 390, 768, and 1280 px in Chromium (every card with the folds and graphite
+      diamonds, read from the page as well as looked at); the practice game's Today, a word on
+      the Stage, and the picker at 390 and 1280 px; the ribbon measured in Chromium and WebKit on 24
+      cards each, and on the server's pictures at six widths in five rarities; the crest shadow
+      in both engines on Spring and Outer Space, and on the video's living front (drawn, not
+      encoded); the console's Broadcast tab listing the four faces it can give and the Sets
+      tab's collab preview (both with the route's answer put in by the browser, since there was
+      no database: the list itself came from the branch's own `giftableFaces`). The checks in
+      the running game (every face in two engines, the card's light on each face, the cost at
+      rest, a face change, an encoded video) are the next part. Not seen: a real phone, a real
+      wallet on the test network,
+      the chain game's count against a real wallet's claims, a Shop purchase of a face, a gift
+      arriving in a mailbox, and a token's live card (`/w/{tokenId}`: it draws the same front
+      on Stock (light), and it needs a chain read a local server can't make).
+    - **The checks in the running game, and what was fixed for them** (2026-11-29; headless
+      Chromium and WebKit on the practice game, no chain, no database, no real phone). Every
+      face was looked at on a word's share page, on Today, and on an opened word, at 390 and
+      1280 px in both engines: the art fills the window, the feet stand where each drawing
+      means them to, and WebKit draws everything Chromium draws. The server's picture of each
+      front was laid on the game's card at the same size: the same art in the same place. A
+      real share video was encoded by the game's own button in headless Chromium (H.264, 1280
+      by 720, 180 frames), on the Sea Floor and on Outer Space, and its frames were looked at:
+      the new face, the ribbon in one piece, living letters, the back. **No new face costs more
+      than Stock (light), at rest or under a moving pointer, in either engine** (Today, an awake
+      Common word, three runs a face, on a local development build). Two things were fixed, and
+      a third was tried and left as it is:
+      1. *A shadow above the arc during a face change.* On a change AWAY from a crest face
+         every letter got its whole shadow at once, while it still stood on the old ground, so
+         the three upper lines stood in the sky until the new face had slid over the letter.
+         While a change is in flight the card now asks both faces: a crest's shadow if the new
+         face or the old one still drawn under it is a crest (`SceneFrame`, from the old face
+         it already keeps; no new timer), in the picker's slide and in the plain fade. Held
+         frames in both engines, Outer Space to Stock (dark) and Spring to the Marquee: four
+         lines at every held time, seven after. At the end, in WebKit, nothing differs but a
+         strip four pixels high under the feet, where the three lines arrive. Chromium also
+         redraws a few pixels of the art when a change ends (at most 11 of them by more than
+         32 of 255), as it did before this.
+      2. *The picker's Done.* From three rows of faces (nine or more) the sheet's lower edge
+         cut the Done button on a computer. `Sheet` has a `foot` now: what stays in view under
+         the body, the title bar's mirror (paper and one rule, no shadow). The body is still
+         the sheet's one scroller, so the card and the faces scroll together as before. The
+         other reading, only the faces scrolling under a card held still, leaves the faces a
+         window 96 px tall at 1280 by 720, under one row of them. Checked with 7 and with 11
+         faces at 390 by 844, 768 by 1024, 1280 by 720, and 1280 by 900 in both engines.
+      3. *Spring's band of light was tried in the pale class, and stays in the middle one.*
+         Held over Spring's sky the band is nearly gone (a strength of 0.89, against 2.06 for
+         the same place on Stock (light), whose sky is as pale). Two tests were set, and both
+         had to hold. The first, the sky: at the pale class's 0.79 it reads as it should (1.96,
+         between Stock (dark)'s 1.52 and the Trophy Case's 3.07), and the largest change to any
+         one pixel of the card is 82 of 255 in WebKit and 83 in Chromium. The limit set was 76,
+         Stock (light)'s on an earlier run; in this run Stock (light) itself reads the same 82
+         and 83. So by the letter the first test missed, and like for like it tied. The second
+         did not hold: the same lines are stronger on the green hill and the blossom boughs
+         (4.2 to 4.5) than on the Trophy Case's wall (4.1 at its strongest in WebKit, 4.0 in
+         Chromium), the strongest face measured, and they stripe the boughs' dark bark. Only
+         the white ink (a Common word) was looked at.
+      **Seen and left for the owner:** asleep, Night Rooftop and the Marquee fade to a lighter
+      grey than Stock (dark) does (their lightest places 186 and 176 of 255, against 168), so
+      they stop reading as dark faces, while Outer Space stays darker; the turn button on Today
+      and on an opened word covers the right end of Outer Space's ring; the server's ribbon is
+      plainer than the game's (flat flags, no fine inner line: so it was before this build);
+      and on the two crest faces the server's letters stand 1 px (Spring) and 2 px (Outer
+      Space) of 1200 left of the game's.
+
+82. **The Marquee's frame is a truer red.** (starl3xx, 2026-11-29, of the live face: "I wish that
+    the border of the top part of the marquee was more of a true red. I understand that we need to
+    have a little bit of desaturation for the palette that we're going for but it doesn't look red
+    enough to me".) Shown three reds beside the live one on a review page, he chose the first:
+    "N2-A is much better, yeah". It is the first change to one of the nine locked faces (#81).
+    - **What changed.** Three colour uses in `lib/cardArt/faces/marquee.ts`, and nothing else in
+      the drawing. The frame round the sign and the small half-disc at the heart of the crest go
+      from the house red, `#a9564f`, to a red of the frame's own, `#bc362f` (`frameRed`). The
+      frame's two lit strokes (along its left side and top, and down its right side) go from the
+      house's lit tint, `#c98278`, to `#d8756b` (`frameLite`). Their widths and opacities, the
+      shade and the ruled lines over the frame, the rope, the bulbs, and every shape's place are
+      as they were. The lit tint had no other use in that file, so its constant is gone from it.
+    - **What did not.** The tint on a brick here and there keeps the house red (the wall was not
+      asked about). So do the Stage's curtains and the Holidays 2026 room, which have the same
+      house red in their own files: he asked about the Marquee's frame only. The gold, the letter
+      board, the ledge, the windows, and the glow on the wall are as they were. The Marquee is
+      still a dark face, opens at 10 words spelled, and keeps its id.
+    - **The fingerprint.** `sha256(cardArt("marquee", "Rare"))` is
+      `59d6538cafd66dd85b79916bc3bf1b4d37c1bf69b634a47f26973e1470f7462f`, the picture he chose,
+      character for character; it was `347e1018d241a2b347461bfdc3cf11501057fc112337903364eb7bcd48e2e84a`.
+      Its length is 51,259, as before: each new colour is as long as the one it replaced.
+      `tests/face-pins.test.ts` holds the new pin, changed in the same commit as the drawing.
+    - **`CARD_LOOK` is 21.** The front's picture changes for a word on the Marquee and for no
+      other word, and every card picture gets a new address all the same. `COLLECTION_ART_LOOK`
+      stays 2: the Words banner's three cards stand on Stock (light), and `npm run brand:art`
+      left all four of that look's files byte for byte as they were. That look's recorded source
+      in `tests/collection-art.test.tsx` names the card look, so its line is corrected, as the
+      test's own message says to do when no file changed. `EARNINGS_CARD_LOOK`, `LETTER_LOOK`,
+      `SITE_CARD_LOOK`, and `DOCS_CARD_LOOK` stay.
+    - **No other picture shows the Marquee.** `npm run docs:art` left the docs' pictures as they
+      were (none draws a card face). No docs screenshot pictures it: the practice player has 4
+      words spelled and the Marquee opens at 10, and the shots show Stock (light) and the
+      Bookshelf. The landing page's and the collab page's cards stand on the Stage. A word's NFT
+      wears Stock (light). The player docs say only that the Marquee "puts it up in lights, on a
+      theater's sign at night", which is as true as it was.
+    - **Seen and not seen.** Seen: the new fingerprint from the code, and one picture of a front
+      on the Marquee drawn through the server's renderer by a script (1200 by 675, no server):
+      the frame and the crest's half-disc are red, the glow on the wall is soft, and nothing
+      looks out of place. No picture of the old red was drawn to lay beside it. Not seen: the
+      game in a browser (Chromium or WebKit), the picker's tile, an asleep word on the Marquee,
+      a share video, a saved or 3:2 picture, and a real phone. All of them draw this one
+      picture, which is why the fingerprint is the proof.
+83. **The share video turns the card in front of the engraved table, light or dark, as the player
+    chooses.** (starl3xx, 2026-11-29, of a player's GIZMO video on X: "I wish the background on the
+    video had subtle linework/texture like the static images do... and that users could choose
+    light or dark background when they share them".) Chosen over two rounds on a review page of
+    videos made by the game's own code.
+    - **The drawing is the link picture's own** (`lib/cardArt/table` `tableArt`, one function for
+      both; `lib/cardArt/videoGround`). The first round fitted the woven bands to the frame as
+      ovals; he turned that down: "the line work (especially the circle and the way the rays work)
+      goes beyond the edges of the frame. It looks like it's framing the card that's in front of
+      it, as opposed to being squashed to fit". So the video's table is the link picture's,
+      scaled by how wide the video's card is at rest against the link picture's card (901 px
+      against 960, from the camera: `cards/loop/camera`), its middle the same share of a card above
+      the card's middle, its circles running off the top and the bottom of the frame. The link
+      picture's own table is byte for byte what it was.
+    - **Quieter than the link picture** ("it can be even more subtle"; of two strengths, "i like
+      quieter on both"): each line at 0.19 of the link picture's strength on light and 0.32 on
+      dark. The two numbers differ because the inks do: cream on pewter shows a line more than
+      blue on navy, and graphite on paper most of all.
+    - **Dark is pewter**, the Stock (dark) face's plate, his pick over the link picture's navy.
+      **Light is the game's paper** in graphite: he named no light drawing, so it is the same
+      drawing in pencil, which he then chose a strength for. On pewter the shadow under the card
+      is a deeper ink at 0.42 (`SHADOW_DARK`; on paper it stays `SHADOW_INK`, 0.16): at 0.16 it
+      vanished there. The corner mark is the lockup's dark-ground drawing, in its four eye poses.
+    - **How the player chooses: "C1"** (`cards/ShareVideo`). Above "Make a video of the card",
+      "Video background" with two small pictures of the player's own card on each, the game's
+      radio button under each. Kept per browser (`lexigotchi:video-ground`); a new player starts
+      on Light, what every video was before. Changing it lets a made video go, as a new face
+      does. He was also shown two make buttons and "choose after".
+    - **Drawn pixel for pixel.** The background is one still picture the frame's size, drawn into
+      a canvas once and laid behind every frame as a full-frame square (never a plane in the
+      scene, which would resample its lines). The file is the same size (the bit rate is fixed).
+      Checked on video made by the real code in Chrome's encoder: at the size X shows a video
+      (about 1,035 px wide) after a harsher re-encode, the rays and circles stay and the fine
+      ruled lines melt into a faint even tone, with no moiré; where the turning card uncovers
+      the background the encoder redraws it a shade softer (one or two levels of 255), which
+      can't be told apart at real size. WebKit draws the picture into a canvas as it draws it
+      as a picture.
+    - **Left as they were, until he says otherwise** (asked, not yet answered): Save image keeps
+      the navy table and has no choice; the link picture and the saved picture stay navy; a new
+      player starts on Light. Not seen: an iPhone or an Android phone making the video (Safari
+      makes it with its own encoder), and the holder's stamp on a back over the new background.
+84. **Save image has the choice too, and the link pictures lie on the dark background.** (starl3xx,
+    2026-11-29, answering #83's three questions: "yes, save image should have the choice / yes
+    the link and saved pictures should be updated / light is the right default".)
+    - **One choice for what the player keeps.** "Background" (`cards/GroundChooser`, the same two
+      pictures and radio buttons as #83) now stands above Save image and the video in the share
+      panel, with "For the picture you save and the video." The choice is the one #83 keeps
+      (`lexigotchi:video-ground`: a kept key never changes), and a new player starts on Light.
+    - **A saved picture lies on it.** `/s/<word>/card?saved=1&ground=light|dark`: the address names
+      the background, because a picture is kept by its address. One that names none (the Telegram
+      welcome's HEYOO) lies on the dark one. Its corner mark is the lockup's drawing for that
+      ground (paper on dark, ink on light): the eyes never invert.
+    - **A link's picture lies on the dark one** (`LINK_GROUND`): the word's link picture (X's and
+      Farcaster's shapes) and the earnings share's picture, pewter at the video's quieter strength
+      (0.32), so every dark picture matches. It was the navy table at full strength. My reading:
+      "updated" is the change #83 asked about (pewter, to match the video), at the video's own
+      strength, since he had asked for the table to be "even more subtle".
+    - **The NFT's pictures keep the navy table** (`NAVY_TABLE`, byte for byte): the square
+      picture, a token's live card page (`/w/{id}`), and the Words collection banner. A marketplace
+      reads them again only on the owner's `setContractURI` or a refresh, so changing them is a
+      decision of its own, not asked here.
+    - **`CARD_LOOK` is 22 and `EARNINGS_CARD_LOOK` is 3**: X and Farcaster keep a picture by its
+      address for good, so a new look needs a new address. A post already made keeps the navy
+      picture it was given.
+    - **Seen:** the link, saved (light and dark), and earnings pictures drawn by their routes; a
+      test renders the link and the light saved picture and reads the table's colour in a corner.
+      **Not seen:** a real phone saving one, and X or Farcaster showing a new link's picture.
+
+85. **The bot posts in the beta group when $WORD moves, as a percent and what it did to a pack.**
+    (starl3xx, 2026-11-26: "$WORD price alerts (+10%, -10%, huge buy, etc) would be nice, too",
+    left for later; 2026-11-29, once the price keeper ran: "A... movement alerts first, big buys
+    second. i should also be able to tweak the settings in the /admin panel (movement %, big buy
+    amount, etc)".) Part 1 is the movement post; part 2, big buys, is its own pull request.
+    - **The words are choice A:** docs/messaging.md keeps bot posts free of "price" and of any
+      dollar figure for $WORD (#80 had just kept Telegram out of its exception), so the post says
+      "$WORD is up 12% in the last 3 days" and, since #78 ties the game's prices to $WORD, "A pack
+      in the game now costs 3.44M test $WORD (it was 3.85M)". Choice B (dollar figures, as a new
+      exception) was offered and not taken.
+    - **Measured from the last post, not "in the last 24 hours".** A trailing day echoes: a spike
+      that is posted and then falls back reads, one day later, as a fall of the same size about a
+      level that has stood still for a day. The bot remembers where $WORD stood at its last post
+      and posts when it has moved the set percent from there; the words name the true span. Over
+      the 56 days before 2026-11-29, a 10% line measured this way on GeckoTerminal's hourly closes
+      (with no hold) would have posted 6 times.
+    - **A move must hold.** The pool is about $20K deep: about $800 of buying moves $WORD 10%, and
+      selling it straight back costs only the swap fees. So the reading the set minutes ago must
+      be past the line on the same side too (10 minutes at first), and at most a set number of
+      posts go out in any 24 hours (3 at first).
+    - **The settings are the console's** (the Broadcast tab), kept in a new table of named values
+      (`app_values`, migration 0026) that part 2's big-buy settings will share, so part 2 needs no
+      migration. Nothing posts until the settings can be read: the migration is the switch that
+      starts it, and the console's switch mutes it from the next run, with no deploy.
+    - **The reads:** $WORD is the price keeper's own onchain read (the WORD/WETH pool times
+      Chainlink's ETH/USD). The earlier reading is taken at the block made then, with that block's
+      time as the feed's clock; a past block is read as the archive gives it (checked on Base
+      mainnet 2026-11-29: 10 minutes and 24 hours back both answer). Base mainnet makes a block
+      about every 0.2 s, so the block for a time is found by reading blocks, never by a typed pace.
+    - **Proved by tests only, and by the real reads from this Mac;** not yet seen: a real post in
+      the group (a 10% move came about once in nine days), and the production cron's first log.
+86. **Seven more card faces; a ground that lifts letters; a letter that perches has no shadow.**
+    (starl3xx, 2026-11-29, locking each face as a final design, one at a time: "N6-C! Lock it
+    in!", "Bedtime is great; lock it in!", "winter hill is literally perfect; lock it in", "omfg
+    telephone wire is PERFECT... lock it in", "Zen garden is SO GOOD. Lock it in", "synthwave is
+    good; lock it in", "Gondola is G2g... lock it in!". Of their names and ids: "names are good".)
+    Two days after the nine faces of #81, and under its rule that a face is updated everywhere.
+    Built in three stages on one branch.
+    - **The seven faces**, one file each in `lib/cardArt/faces/`. Their ids are forever (share
+      links and saved picks carry them).
+      - **Writer's Desk** (`writersdesk`), open at 3 words spelled. A close view of a writing
+        desk: the word stands on the blotter, under a banker's lamp, with a quill in its inkwell
+        and a framed sea chart on the wall. The wall is a petrol blue, his pick of three shown in
+        place of a green one ("i'm thinking in context of the other faces and having variety").
+        In the game the drawing takes no argument: the three walls he did not choose are not kept.
+      - **Bedtime** (`bedtime`), at 5 words. A bed seen from its foot: the word stands on a padded
+        patchwork quilt, by a bedside lamp, with the moon in the window. Three versions. Of the
+        second: "the light coming from it is too intense", and the bed's top "looks incredibly
+        flat, not like a soft bed". A dark face.
+      - **Winter Hill** (`winterhill`), at 5 words. A snowy hill at night under the northern
+        lights. Its hill is Spring's own circle, so it is a crest, and a dark face. (`winter` is
+        a RETIRED id that still reads as the stock card. It is not this face.)
+      - **Telephone Wire** (`telephonewire`), at 10 words. A country line at sunset: two poles,
+        and between them one heavy cable that sags under the word. The letters perch on it.
+      - **Zen Garden** (`zengarden`), a Shop face. A rope bridge hangs between two posts over
+        raked sand, and the word stands on its deck, which sags.
+      - **Synthwave** (`synthwave`), a Shop face. A striped sun going down behind the word, a neon
+        grid to the horizon, palms at the sides, in a print's inks ("For Synthwave I like it a lot
+        actually", then five notes that point one way: more plainly its genre, and still a print).
+        A dark face.
+      - **Gondola** (`gondola`), a Shop face. A black gondola lies across a Venetian canal, and
+        the word stands along its deck. Of version 1: "the pole on the right should be the same
+        as the pole on the left"; "the gondola's ends should both look like the left one".
+    - **Who has which face: his plan, verbatim** (2026-11-29, with every face drawn): "Account
+      creation: Stock (light), Stock (dark) / Unlocked at 3 words spelled: Stage, Bookshelf,
+      Writer’s desk / Unlocked at 5 words spelled: Bedtime, Spring, Winter hill / Unlocked at 10
+      words spelled: Trophy case, Marquee, Telephone wire / Shop ($5 USDC each): Outer space, Sea
+      floor, Night rooftop, Zen garden, Synthwave, Gondola". Holidays 2026 stays outside it: only
+      ever given (#81). So `lib/scenes.ts` has three faces at each count (`SCENE_WORDS`), six Shop
+      faces (`SHOP_SCENES`), and eighteen faces in the picker's order (`SCENE_IDS`: by how a face
+      is got, then by words, in his plan's own order). No function changed: the picker, the save
+      check, the Shop's readers, and the console's list of faces it can give all walk the lists.
+    - **The Shop, verbatim** (the same day): "When we redeploy on Sepolia on Tuesday, cosmetics
+      will be NFTs on a new contract. When you implement these new faces when they're done, keep
+      Outer space in the shop as it is (5 only), and only add Sea floor and Synthwave for $5 USDC
+      but don't cap them at 5 each; they should be unlimited. Then on Tuesday we'll redeploy with
+      all 6 in the shop ($5, unlimited)." What that means until Tuesday 2026-12-01:
+      - Outer Space stays listed as it is: 5 test USDC, a limited edition of 5.
+      - The Sea Floor and Synthwave are listed by hand right after this build's deploy, 5 test
+        USDC each, with no supply limit. That is an onchain step with his word, and not part of
+        the pull request. The player docs and the tester note speak as of that listing.
+      - **Listed, 2026-11-29, with his word.** Item 3 of Base Sepolia's Shop is the Sea Floor
+        and item 4 is Synthwave: 5 test USDC each, no start, no end, no supply limit
+        (`maxSupply` 0). Each in three steps, so that it never showed as a "Test item" card.
+        The Sea Floor: `addItem` switched off
+        (`0x3f0dfa590f4432af46ece6f6cad03c8aa777dabe8d5accbdd73730f1ab798b43`), its
+        `shop_items` row (kind `scene`, art `seafloor`), then `setActive(3, true)`
+        (`0x8278c631c61885cd556deff504844c4c4689a398fb359c5bb07b29a1120207b8`). Synthwave:
+        `addItem` switched off
+        (`0x68c0721028921d835ae8e2c111d646662428db44c450388d8256a6dcddfcfe6e`), its row (kind
+        `scene`, art `synthwave`), then `setActive(4, true)`
+        (`0xad1d3e4b34df3dc8777cc414a1db4659df0ad7eb7069dd2a618a99fe63fc4cdb`). Outer Space
+        (item 2) was not touched. Read back from the chain and from the live `/api/shop` after
+        each step: the Shop lists the three faces. Neither new face had been bought when this
+        line was written.
+      - **Night Rooftop, the Zen Garden, and the Gondola are in the code and nobody can get
+        them,** and Holidays 2026 has not been sent. Nothing a player reads names one of the
+        four. `tests/faces-not-out-yet.test.ts` holds its `NOT_OUT_YET` list to exactly those
+        four: the Sea Floor left it here, and Synthwave was never on it.
+      - On Tuesday the new Shop lists all six with no limit, which ends Outer Space's edition.
+        The two listings made on the old Shop do not carry over. `docs/next-redeploy.md` has the
+        steps, and says when each of the four leaves `NOT_OUT_YET`.
+    - **A ground that lifts letters.** Until now every curved ground was a dome: a hill or a
+      small world, where the outer letters stand lower and lean out. Three of the seven are the
+      opposite, a HOLLOW (`faceParts` `hollow(r)`): the middle letter is the lowest, on the feet
+      line, and the ground rises to both sides, so every other letter stands ABOVE the feet line
+      and leans in. The Zen Garden's bridge and the Gondola's deck are a circle of 2,000 units
+      (`SAG`): a five-letter word's end letters stand 24.2 units up and lean 8.92°. The
+      Telephone Wire's cable is a circle of 1,600 (`WIRE`), the tightest curve any face has: 30.3
+      units up and 11.17°. A footing's `drop` is negative there. **No renderer needed a change
+      for it:** the game's card, the server's picture, and the video's front each wrote the drop
+      signed already, with no clamp and no clip at the feet line. Three comments now say a drop
+      can be a rise.
+    - **Why two hollows keep a whole shadow and the third has none.** His rule for a crest (#81,
+      of Spring: "the shadows shouldn't go above the arc. There's nothing for the shadow to land
+      on.") is about a ground that ENDS at the line the shoes rest on, with sky behind it. The
+      Zen Garden's bridge and the Gondola's boat are decks drawn with depth: the far edge is 13
+      units above the shoes' line and the near edge 24 below it, so a letter's whole shadow lies
+      on boards. Neither is in `CREST_SCENES`, and neither is to join it. Winter Hill is, as
+      Spring is. **The Telephone Wire is the crest's rule taken to its end:** under a wire there
+      is only air, behind the shoes and below them, so a letter that perches has NO ground shadow
+      at all. He approved the rule with the face that needs it. It is a named set of faces,
+      `PERCH_SCENES` (today the wire alone), never worked out from the curve, and all three
+      renderers of a front obey it:
+      - `tileShapes` `SHADOW_LINES_PERCH` is an empty list, and `shadowLines(crest, perch)` gives a
+        letter its lines. **A perch wins over a crest.** They are two yes-or-no questions, never
+        one name, because both can be true of one card while a face changes.
+      - The rig (`TileCharacter`) and the server's letter (`OgTile`) take a `perch` prop. Only the
+        lines go: the shoes stay, and the shadow's group stays in the drawing, empty, so a letter
+        on every other face is byte for byte what it was.
+      - The game (`SceneFrame`), the server's pictures (`wordCard`), and the share video
+        (`liveFront`) each ask `PERCH_SCENES.has(scene)`. While a face change is in flight the
+        game asks both faces, as it does for a crest. In a change TO the wire the shadow goes at
+        once. In a change AWAY from the wire each letter stands on the new floor with no shadow
+        until the change ends (540 ms), and then has its whole shadow at once: the rule as asked,
+        and what the crest's rule does. Neither is a shadow in the air.
+    - **Each drawing is held to the picture he approved.** `tests/face-pins.test.ts` pins
+      `cardArt(id, "Rare")` for all sixteen places to a SHA-256 and a length. The seven:
+      - `writersdesk`: `cde313ffb6dfe387d8dd8c3f1a7af93dfc4421273920dcdc373cf4b9ed154b5c`, 90,649
+      - `bedtime`: `a8cc4cfd4bb695a6d86b0a4144eb7cc306be055d597a3588f80918533ec1b821`, 110,826
+      - `winterhill`: `4859835354bb29b5f0d7ea352d0fb7eb4e1c56ab46ef112add2e4e26dba6060a`, 95,079
+      - `telephonewire`: `ca74feb65b8c542bfa76e3195e68569921a4ecb2156d67a6e12eed604774429f`, 60,404
+      - `zengarden`: `dde87b8b6a95427502ac8264f0c93d8164ccc0035d116160c0dd3bcecc9f4025`, 100,381
+      - `synthwave`: `6b7da46e92ecfb7594097e5b0f553c36d2f38876ab14cbf60c1e6219e0305e47`, 80,863
+      - `gondola`: `bf028632489bab431410f1ed6d7a1d4308204505e78b79f44d792ec08fe06662`, 83,867
+
+      Six are the approved files byte for byte. The Writer's Desk lost its trial walls and its
+      argument, and its picture did not change by one character. Four comments in two drawings
+      named working files that are not in the repository and were reworded: a comment is not in
+      the picture, and no pin moved.
+    - **The lists.** `DARK_SCENES` gains Bedtime, Winter Hill, and Synthwave (three night
+      pictures, each drawn with the word standing in light). `CREST_SCENES` gains Winter Hill.
+      `GROUND` has six entries.
+    - **Three rules of the art's own test changed, and no drawing did** (`tests/scenes.test.tsx`).
+      (1) The slope rule checked every face on an eight-letter row. The wire leans 12.38° there
+      and 11.17° under a five-letter word, and every word has five letters. So the wire is held
+      under 12° at five letters, every other face still passes at eight, and the test throws the
+      day a word is any other length. (2) Bedtime has 403 shapes. It is held at its own count
+      with the other six (`APPROVED_SHAPES`), so five locked faces are now over the 400 that the
+      stock faces, the frame, and any face not yet locked still keep. He has not ruled on the
+      five. (3) The window's clip is held by its box, not by the name `w`: each of the seven
+      names its ids after itself.
+    - **`CARD_LOOK` is 23.** No picture that could be drawn before is drawn differently. The
+      number moves for the seven: until this deploy an address that named one of their ids drew
+      the stock card, and a picture is kept a week at the edge. `COLLECTION_ART_LOOK` stays 2:
+      `npm run brand:art` left its four files byte for byte, and that look's recorded source
+      line is corrected, as its test says to do when no file changed. `EARNINGS_CARD_LOOK`,
+      `LETTER_LOOK`, `SITE_CARD_LOOK`, and `DOCS_CARD_LOOK` stay.
+    - **The guide for a new face is in the repository** (the owner, the same day: "have you
+      saved all these rules and insights for future reference on any new faces?"). It was in
+      private notes. `.claude/rules/drawing-faces.md` has the card's measures, his rules for a
+      face's picture in his own words, what the server's renderer cannot draw, and the checks
+      that prove a face. Each measure and each claim about the code was checked against the
+      code. Corrected there: the letters' shadow runs from about y 445 to y 457 (three of its
+      seven lines above the feet line), where the notes had y 452 to 460; a tile's top is at
+      about y 299; the sizes are the game's own, measured (a phone's card is 352 px wide); and
+      two of the notes' laws are written as what was seen, because locked faces break them and
+      draw correctly (a shared bounding-box gradient, and, in older faces, a `<pattern>`).
+    - **Every surface.** The game and the practice game; a word's share page and every picture
+      of a card the server draws; the share video's front; the player docs (the list of faces,
+      the dark faces' sentence, one FAQ entry, and the Shop page's faces); `GAME_DOCUMENTATION.md`;
+      the rule files; `docs/next-redeploy.md`. Nothing else stated the line-up: the cheat sheet,
+      the intro, the reminders, the emails, the bot's posts, and a token's metadata say nothing
+      of how a face is got, and the picker's and the Shop's words come from the lists. The
+      landing page's playground and its hero are hand lists of faces a player can get: none of
+      the seven was added, and no sentence there became untrue. No docs screenshot shows the
+      picker, the Shop, or one of the seven (four were made again to check, and none was kept).
+      `npm run docs:art` and `npm run brand:art` changed no file.
+    - **Seen**, on a local practice server with no database, in headless Chromium and WebKit:
+      - All seven on the game's card, each beside the picture he approved at the same size: in
+        the window above the word they differ in 0.000% to 0.130% of pixels in Chromium.
+      - The picker at 4 words spelled, at 390 and 1280 px: eleven tiles, five open (the two stock
+        faces, The Stage, Bookshelf, Writer's Desk), three locked at "Spell 5 words", three at
+        "Spell 10 words", no name cut short, and the line "Spell 5 words to unlock Bedtime,
+        Spring, and Winter Hill for good. You’ve spelled 4." A real pick of the Writer's Desk.
+      - The three hollows in four renderers (the server, the game in both engines, and the
+        video's front, drawn and not encoded), with words in capitals and in lowercase, a Mythic word, and a Holographic one:
+        every shoe on the deck or the cable from the first letter to the last, hands joined,
+        nothing cut at a tile's top or at the feet line; the whole shadow on boards on the two
+        decks; no shadow line on the wire in any of the four.
+      - The wire in the practice game itself (Today, an opened word, the Bag's small cards, both
+        engines, two widths): no shadow line and two shoes a letter, counted from the page.
+      - Face changes in the real picker, in held frames, both engines. Shadow lines a letter,
+        before, held from 0 to 520 ms, and after: Stock (light) to the wire 7, 0, 0; the wire to
+        Stock (light) 0, 0, 7; the Zen Garden to the wire 7, 0, 0; the wire to Winter Hill 0, 0,
+        4; Winter Hill to the wire 4, 0, 0; Stock (light) to the Zen Garden 7, 7, 7.
+      - Every size the server draws a card at (680, 800, 960, 1080, 1200, and 1802 px wide), on
+        real routes, and each face's art in the server's renderer against a browser at all six
+        widths, by a count of pixels and a count of tone in small blocks: nothing ruled or
+        hatched in a browser was flat, dotted, or missing in a server picture of the seven. The
+        comparison was shown to fail first (it flags the card's frame).
+      - A sleeping word on the three new dark faces: each stays a mid grey picture, darker than
+        a light face asleep, and the letters' arms, legs, and shoes read.
+      - Each of seven ways of breaking the perch rule makes `tests/crest-shadow.test.tsx` fail.
+    - **The card's band of light, as measured; his to judge.** Held on each face (Today's card,
+      474 px wide, the word TEASE, both engines). By the largest change to any one pixel, every face matches its
+      class: 16 to 17 of 255 on the three dark faces against Stock (dark)'s 14, and 34 to 37 on
+      the four others against the Stage's 37. By the mean, Winter Hill (1.06) and Bedtime (1.09)
+      are the two faintest of all ten faces measured, about two thirds of Stock (dark)'s 1.65,
+      and the Zen Garden (1.30) is the faintest of the middle class, under half of the Stage's
+      2.81. Each low mean comes from a pale part of the picture (snow, pillows and quilt, a
+      peach sky), where a light line hardly shows on any face. None is a glare, and no class was
+      changed.
+    - **Seen, and not this build's.** (1) In the server's pictures the card's frame and several
+      faces that already ship start a repeating ornament at another point of its repeat than a
+      browser does. Nothing is missing there. Those drawings use `<pattern>`; the seven use
+      none; the cause was not proved. (2) A share link draws whatever face it names, and its
+      page names the face in its picture's alt text, so a hand-typed link to a face nobody can
+      get names it. It was so for two faces after #81. Nobody can make such a link from the
+      game. (3) On a `next dev` server every sheet shuts about 300 ms after it opens (on main
+      since the sheet became a native dialog); a production build is fine. None was changed.
+    - **The checks in the running game** are a separate pass, on the commit before the docs
+      and notes, and were still running when this was written. Done by then:
+      - The picker as the practice player has it, in both engines at 390 and 1280 px: the
+        eleven tiles and the line as above, no name cut, and Done in view and reached by a
+        tap, with the last tile ending above it.
+      - The four faces nobody can get are named on none of 37 surfaces read at 1280 and 390
+        px: the intro's four steps, Today, the Bag, Mint, Spell, the Jackpot, the Leaderboard,
+        the Dictionary, the Market, the $WORD page, the Let's Have A Word! page, More, the
+        cheat sheet, the mailbox, the profile, an opened word, and the face picker (each
+        surface's text, and every label, title, and alt text in it). Nor on the landing page
+        or the collab pitch page. The Shop screen was not seen live: the practice game has
+        no Shop.
+      - The landing page and the collab pitch page are unchanged by this build: every fact
+        read from them is the same, and 68 pictures are the same in every pixel, on this
+        build's commit and on the main commit it had merged.
+      - A word's share page on each of the seven, in both engines at 390 and 1280 px: 32
+        loads with no page or console error; the dark class on Bedtime, Winter Hill, and
+        Synthwave and on no other; shadow lines a letter 7 on the flat faces and the two
+        decks, 4 on Winter Hill, and 0 on the wire; two shoes a letter everywhere.
+      - The server's picture of a front beside the game's card at 1200 px, all seven: the
+        same picture in what matters (the art, the letters' lean, the ribbon, and the
+        shadow). By numbers, on the flat faces every letter is within 1 px of the server's.
+        On every curved face the outer letters are 2 to 6 px of 1200 from where the game has
+        them, and the curved faces that already ship measure the same (Spring and Winter
+        Hill are identical), so it is not new with this build. Enlarged four times, every
+        shoe is still on its cable, deck, or hill.
+      - **Two things it found.** (1) Small, and new with this line-up: in the picker on a
+        phone (two columns), an open tile that shares a row with a locked one (the Writer's
+        Desk beside Bedtime, with 4 words spelled) is stretched to the locked tile's height,
+        with an empty band under its name. Before this build no row mixed the two. Left as
+        it is. (2) Not this build's, and live already: on a phone the landing page's hero is
+        wider than the page, so its card runs off the right edge. No file of the landing
+        page differs between main and this build.
+      - Not written up by then: the practice game's Today and an opened word on each new
+        face, the band of light held, the cost at rest and under a pointer, the face
+        changes, the picker with all eighteen tiles, and a real share video made by the
+        game's button.
+    - **Not seen by anyone.** A real phone. A real wallet on the test network. The Sea Floor
+      and Synthwave in the Shop, and a purchase of either: they are listed after the deploy.
+      The turning card and the back in a video. The band of light in the warm ink (Legendary)
+      and the printed spectrum (Mythic). The player docs as Mintlify renders them. A token's
+      live card, which always wears Stock (light).
+    - **The checks in the running game, finished (2026-11-29; added after the merge).** The
+      checks that were still running when this was written have finished, all eight of them. The
+      sentences above stay as they were written, and this part says what was in fact seen. The
+      checks ran on the commit before the docs and notes (`78dc5287`), on the practice game with
+      no database, in headless Chromium and WebKit at 390 and 1280 px. The share page, the picker
+      as the practice player has it, the 37 surfaces, the landing page, and the server's pictures
+      were read on a dev server. Today, an opened word, the band of light, the cost, the face
+      changes, the picker with every face, and the video were read on a production build
+      (`next start`) of that commit with ONE line changed and never committed: it gave the
+      practice player every face. **In what was looked at, nothing that this build changed looks
+      wrong.** What was listed above as not written up, in that order, and then what is still not
+      checked:
+      - **Today and an opened word in the practice game, on each of the seven**, in both engines
+        at 390 and 1280 px, and on the three dark faces also a word that starts asleep: 28 page
+        loads with no page or console error, and the same facts from the page as on the share
+        page (the window's clip, the dark class, the shadow lines, the shoes, the stance) in all
+        56 looks. Asleep, the art is at 0.6 on the three dark faces, and each stays a mid grey
+        picture on which the letters' arms, legs, and shoes read. At 390 px the turn button
+        covers, on Bedtime, the right half of the window (the moon still shows left of it) and,
+        on the wire, the top of the right pole; the ribbon covers the front of the Writer's Desk
+        and the foot of Bedtime's quilt, and its flags touch the inner edge of the Zen Garden's
+        two rocks. Nothing that matters is hidden.
+      - **The band of light, held at a phone's size** (Today's card 352 px wide, TEASE, WebKit).
+        The mean change it makes: the Telephone Wire 2.65, the Writer's Desk 2.47, the Gondola
+        2.14, and the Zen Garden 1.25, beside the Stage's 2.74; Synthwave 1.22, Winter Hill 1.04,
+        and Bedtime 1.03, beside Stock (dark)'s 1.57. The same ranking as at 474 px, to the
+        tenth (by the hundredth the two faintest change places: Winter Hill 1.06 and Bedtime
+        1.09 there, 1.04 and 1.03 here). Chromium agrees within 0.1 on eight of the ten faces
+        measured; its Stock (dark) and Synthwave rows had something else moving, and are not
+        used. On a card that size the band is leaning light lines that can be found on the
+        Writer's Desk's wall and the wire's sky, and barely on Bedtime and Winter Hill. Never a
+        glare, on any.
+      - **The cost, measured side by side.** Today at 1280 by 900 at twice the pixels, TEASE
+        (Common, awake) on stage, motion on, a fresh browser a run, only that browser's own four
+        processes counted, and the face proved from the art on the card before a run counts. The
+        Mac was busy with other sessions' work all through: its idle share went from 70% to none
+        inside a minute, again and again. Runs made one after another could not be compared: a
+        browser that is starved draws fewer frames and READS LOWER (Stock (light) alone in WebKit
+        at rest read 4.9, 6.7, 7.0, and 7.6 at different moments). 31 such runs were made, and
+        none is used. So each face was measured AT THE SAME TIME as Stock (light): two browsers of
+        one engine side by side, one on the face and one on Stock (light). Whatever the machine
+        does in the window, it does to both. The control is Stock (light) against Stock (light):
+        what two equal cards differ by. "Clearly more" is higher in every pair AND a median
+        difference larger than the control's largest. 59 pairs were made and 58 kept (another
+        session's WebKit appeared in one pair's window). In the 48 main pairs the browser that
+        started first did not alternate within a face (the face's in every Winter Hill pair,
+        Stock (light)'s in every Bedtime and Telephone Wire pair). The verdict does not rest on
+        the order: the extra shows both ways round, and two equal cards differ by about 1 point
+        at most whichever starts first. The numbers are percent of ONE core: the medians of the
+        face and of the Stock (light) card beside it, then each pair's own difference (the face
+        minus the Stock (light) card beside it) in the order measured.
+
+        WebKit, three of the seven:
+
+        | | at rest, 20 s: face / Stock beside | differences | pointer moving, 10 s: face / Stock beside | differences |
+        |---|---|---|---|---|
+        | Stock (light) against Stock (light), the control | 5.1 / 5.2 | +0.3, -2.4, -0.1 | 35.6 / 33.3 | -0.9, +2.3, -0.2 |
+        | Bedtime | 5.7 / 5.0 | -3.0, +2.1, +0.4, +0.9 | 35.7 / 34.4 | +1.3, +0.6, +0.7 |
+        | Winter Hill | 4.6 / 5.0 | +1.1, -0.7, -2.3 | 34.4 / 33.6 | +0.8, -2.2, +0.6 |
+        | Telephone Wire | 4.7 / 5.5 | -0.8, 0.0, -1.6 | 35.7 / 34.5 | +0.7, +1.3, +0.6 |
+
+        **In WebKit (the engine of every iPhone browser and mini-app host) no face measured costs
+        clearly more than Stock (light), at rest or with the pointer moving.** Every difference
+        is inside what two equal Stock (light) cards differ by (2.4 at rest, 2.3 moving).
+
+        Chromium, the same three. It is Playwright's headless shell, which draws in software: its
+        level says little about a real Chrome, and only its differences between faces mean
+        something.
+
+        | | at rest, 20 s: face / Stock beside | differences | pointer moving, 10 s: face / Stock beside | differences |
+        |---|---|---|---|---|
+        | Stock (light) against Stock (light), the control | 26.6 / 27.0 | -0.4, 0.0, -0.8 | 65.7 / 65.6 | +0.7, +0.1, +1.2 |
+        | Bedtime | 27.3 / 26.6 | +0.6, -0.1, +0.7 | 66.7 / 66.2 | +0.3, +0.5, +0.5 |
+        | Winter Hill | 29.8 / 27.0 | **+3.7, +2.1, +2.8** | 69.5 / 66.7 | **+2.8, +2.8, +2.3** |
+        | Telephone Wire | 29.0 / 24.2 | **+4.8, +3.6, +3.1** | 74.2 / 70.4 | **+3.8, +3.5, +3.8** |
+
+        **There Winter Hill and the Telephone Wire cost clearly more than Stock (light): about 3
+        to 4 points of one core, at rest and with the pointer moving alike. Bedtime, the heaviest
+        drawing of the seven, does not.** What the two have and Bedtime has not is a CURVED
+        ground, on which each letter is turned. So three more faces were measured beside Stock
+        (light) in that Chromium, at rest only:
+
+        | | face / Stock beside | differences |
+        |---|---|---|
+        | The Stage (ships; flat) | 30.5 / 30.5 | 0.0, +0.1, 0.0 |
+        | Spring (ships since #392; a crest: Winter Hill's own hill) | 31.2 / 28.7 | **+4.0, +5.4, +2.5** |
+        | Zen Garden (new; a hollow) | 29.6 / 25.1 | **+4.5, +6.1, +4.3** |
+
+        **So the extra is the cost of a curved ground in that engine (letters that stand turned),
+        not of any drawing, and Spring, which ships, has it as much as the new curved faces.** A
+        flat face costs the same as Stock (light) however large its drawing (the Stage, Bedtime).
+        Over every curved pair the extra is 2.1 to 6.1 points; the medians are Winter Hill 2.8,
+        the wire 3.6 and 3.8, the Zen Garden 4.5, and Spring 4.0. Spring was measured on this
+        build, not on main: that main's Spring costs the same rests on the build's test that a
+        letter's markup on every face but the wire is byte for byte what it was, and on Spring's
+        own drawing and ground being untouched. Why a turned letter costs more there was not
+        found out. A guess, not tested: a letter's moving layers are drawn again each frame, and
+        a turned one is dearer to draw in software.
+      - **The time a face takes to first appear.** In the game, from the navigation's start to
+        the moment Today's card has the face's picture in the page, the median of 3 loads with a
+        fresh browser each, on Stock (light) and three of the seven: Stock (light) 265 ms in
+        WebKit and 229 ms in Chromium; Bedtime 274 and 223; Winter Hill 303 and 227; the
+        Telephone Wire 280 and 222. **No face appears clearly later than Stock (light).** In
+        WebKit Winter Hill's median is 38 ms after Stock (light)'s, which is inside Winter Hill's
+        own three runs' spread (273 to 332 ms), and in Chromium the three faces' medians are 2 to
+        7 ms BEFORE Stock (light)'s. The part that differs by face is decoding a face's own
+        picture and drawing it once at Today's size (948 by 533 px) in a cold blank page, the
+        median of 5 fresh pages, on all seven: 11 to 26 ms in WebKit and 8 to 35 ms in Chromium,
+        Bedtime the slowest in both, beside Stock (light)'s 15 and 10 ms and the Stage's 32 and
+        22 ms.
+      - **Face changes, held, on the production build**, in both engines, the card 522 px wide
+        in the picker. Shadow lines a letter, before, held from 0 to 520 ms, and after the change
+        ended: Stock (light) to the Zen Garden 7, 7, 7; the Zen Garden to the wire 7, 0, 0; the
+        wire to Stock (light) 0, 0, 7; Winter Hill to the wire 4, 0, 0. A new face comes in
+        clipped to the window: in the four strips of the card's paper border, at all six held
+        times of all four changes, WebKit differs from "before" in no pixel, and Chromium's worst
+        pixel is 3 of 255. Nothing jumps when a change ends (the 520 ms frame against the card
+        after the timer), but for the one thing the rule asks for. In WebKit no pixel differs on
+        Stock (light) to the Zen Garden and on the Zen Garden to the wire; Winter Hill to the wire
+        differs in one letter's eyes (a blink); and on the wire to Stock (light) 0.53% of pixels
+        differ, the five shadows and nothing else: the whole shadow comes at once when the change
+        ends. In Chromium 0.03% to 0.06% of pixels differ on the three changes that end on a face
+        with no new shadow (those three pictures were not opened), and 0.61% on the wire to Stock
+        (light).
+      - **The picker with all eighteen tiles** (the uncommitted line), in both engines at 390 and
+        1280 px: eighteen tiles in the order asked, none locked, no notice line, and no name cut
+        (the longest, "Telephone Wire", is 83 px in a tile 125 px wide on a computer). Two columns
+        on a phone and four on a computer. Done is in view and is what a tap at its middle
+        reaches, at the sheet's top and with the last tile (Holidays 2026) scrolled into view, and
+        that tile ends above Done. Every new face is recognisable at its thumbnail's size.
+      - **A real share video, made with the game's own button** ("Make a video of the card") in
+        headless Chromium, on TWO of the seven: the Telephone Wire and the Zen Garden, the word
+        TEASE. Each was made in 6.7 s: H.264, 1280 by 720, 30 frames a second, 180 frames, 6 s,
+        about 3 MB (3,006,912 and 2,988,702 bytes). The preview does not loop, and "Save video" is
+        offered. The pictures the page asked for carry the look's number, 23. The wire's video,
+        by one frame every 0.2 s: the front to 2.0 s, the turn at 2.2 s, the back to 5.0 s
+        (Common's plate, with "One of one" and the rack), the front again from 5.4 s, and the
+        lockup in the corner of every frame. So the turning card and the back in a video, listed
+        above under "Not seen by anyone", were seen in that one video. On the wire, in every
+        frame looked at, the five letters stand on the cable, lean in as the game's card does,
+        hold hands, blink, and have NO shadow: under and beside the shoes there is only sky. On
+        the Zen Garden the letters stand on the bridge's boards and lean in, and the shadow is on
+        the boards under the shoes. Looked at: 30 whole frames and 21 crops of the wire's 80 or
+        so front-facing frames, not all 180. Both videos lie on the light table (the default).
+      - **The two things it found, as they stand now.** (1) The landing page's hero on a phone,
+        which was not this build's, was fixed the same day (#412). (2) The picker's stretched
+        tile shows on a computer too: with 4 words spelled it is the Writer's Desk, beside
+        Bedtime at 390 px and beside Bedtime, Spring, and Winter Hill at 1280 px, in both engines.
+        The cause is older than this build (a row's tiles share one height), and the pass did not
+        check which rows mixed an open tile and a locked one on main. Cosmetic, and left as it
+        is. What is said above of the server's picture on a curved ground stands (the outer
+        letters 2 to 6 px of 1200 from where the game has them, every shoe still on its ground):
+        Spring and Outer Space, which ship, measure the same, so it is not new.
+      - **Still not checked.** The Shop screen, by this pass: the practice game has no Shop. (It
+        was looked at after the two listings, outside this pass: all three faces show. A purchase
+        of either new face is still not seen.) A real Chrome with a graphics card: the headless
+        shell's level (27 at rest against WebKit's 5) says its drawing is not a real browser's. A
+        real phone. The cost of the Writer's Desk, Synthwave, the Gondola, and Outer Space in
+        either engine; of the Zen Garden, Spring, and the Stage in WebKit, or with the pointer
+        moving; and of Spring on main. The time to first appear on the other four of the seven. A
+        video on the other five faces, a video on the dark table, and every one of a video's 180
+        frames. Both videos' logs list three requests that were aborted as the game opened,
+        before the video was asked for (`/play`, `/api/oracle/word`, `/api/dictionary/sets`): what
+        aborted them was not found out, and the videos were made all the same.
+
+    **Part 2, the same day: big buys.** The same route and the same settings card: a post when one
+    transaction buys at least `bigBuyUsd` of $WORD (the ETH it paid, at Chainlink's ETH/USD now;
+    $250 at first, at most 5 posts a day).
+    - **The words:** "Someone just bought 115.01M $WORD for 0.018 ETH." No dollar figure (choice A
+      again), and no buyer: an address is not a name, and a player's purchase is their own. A
+      known player could be named later, as the Mythic alert names a maker; that is the owner's
+      call, not taken here.
+    - **The reads:** the pool's own swaps (Uniswap v4's PoolManager `Swap` logs for the pool's id),
+      added up per transaction (one purchase carried six swap logs, a hook's small fee swaps among
+      them), never older than half an hour, each told once (a send-once mark per transaction).
+      Over the 8 days before 2026-11-29 there were 20 buys and the largest was 0.49 ETH (about
+      $811): at $250, about one post that week.
+    - **Not yet seen:** a real big-buy post.
+87. **Collab words have a stock card of their own, with a pinstriped wall; a collab card's
+    border and ribbon take the set's first color.** (starl3xx, 2026-11-29, in this order: "last
+    face update: i want a modified version of the stock card for collabs. the pinstripes one".
+    Of the first drawing, which had no wash: "i like C1 v1, but I'd like to see a version with
+    the color wash reintroduced". "and the brand's primary color should be the color of the
+    border and ribbon, like [the second entry's collab pitch page]". "maybe the tails should
+    take secondary?" And of the drawing with the wash: "C1-B is g2g... make sure the collab
+    pages are updates as well! excellent work".) Three things ship, and nothing else of the
+    review page they were drawn on. Built in two stages on one branch, with main merged in
+    twice (#410, the seven faces of #86, and #411).
+    - **The drawing, C1-B.** A collab word's Stock (light) art is the stock card with a
+      PINSTRIPED WALL in the set's two colors, under the stock card's own two-color wash
+      (`lib/cardArt/collabStock`). Until now it was the plain stock card under that wash (#53:
+      "one collab stock tinted with the set's two colors"; #75: "the same drawing").
+      - **Kept from the stock card, call for call:** the plan (where the medallion sits, where
+        the wall meets the floor, the floor's tiles), the whole floor, the medallion (two woven
+        rings, two ring lines, the beads in the look's ink), the two lines where the wall meets
+        the floor, and the wash, in the same place in the drawing. So #75's move of the
+        medallion still reaches all three stock drawings.
+      - **Gone:** the sunburst's rays (the stripes are the wall's pattern now), and the white
+        glow outside the medallion's ring. On the stock card the glow lies over the rays and
+        fades them near the medallion. Left whole here it bleached the stripes over the first
+        and last letters, so it is cut to the medallion's disc and the stripes are one even
+        strength up to the disc's edge.
+      - **New:** pinstripes from the window's top to the wall's foot, two kinds in turn, 27
+        units apart and mirrored about the card's centre line: a hairline in a quiet tone of
+        the first color, then a bolder stripe in the second. A pale disc behind the medallion,
+        out to its outer ring, so its woven rings stand on clean paper. A dado at the wall's
+        foot: two level rules, the second color 12 units above the line where wall meets floor
+        and the ink 6 above it.
+      - **The measures are the card's, not the draft's.** His draft's hairline is 1.4 units
+        wide and its stripes 27.5 apart. The game's hairline is 2.2 units and its bolder stripe
+        3, each a step stronger, because a phone shows the card about 358 px wide (the
+        drawing's own figure; `drawing-faces.md` measures Today's card on a phone at 352) and
+        the game lays its paper's weave over every card: at the draft's measures the hairlines
+        were hard to find among the weave's lines. At 27 units no stripe is nearer than 7 units to the
+        medallion's ring, the seal's rim, or a side of the first or last tile, and every stripe
+        is on a whole unit, so at 1,200 px each kind is drawn the same from stripe to stripe.
+    - **Why the stripes are solved under the wash.** A partner's two colors are whatever an
+      operator types (two near-blacks, two pastels, one color twice, black and white), so no
+      stripe is drawn in them as given, and a stripe's strength is its contrast against the
+      wall as it is drawn. The wash is not one color on the wall: the first color behind the
+      word, thinning outward, then the second, strongest in the top corners. A stripe at one
+      opacity under it changed strength across the wall (the hairline by up to 0.16 of contrast,
+      where its whole window is 0.07 wide), and the bolder stripe faded most in the corners,
+      under its own color. So each kind is stroked with a gradient of the wash's own shape, its
+      ink at the opacity that gives it its strength under the wash at each stop
+      (`collabStockInks`). For any two colors the hairline stands on the wall at 1.68 to 1.75
+      and the bolder stripe at 1.9 to 2.15, the dado's rules at no more than 3.15 and 7.9, the
+      letters' dark ink at 10 or more on the wall and 4.9 or more on a bolder stripe, and the
+      bolder stripe carries 1.7 times the hairline's weight or more (2.1 times where the two
+      inks are one color, so weight alone still tells them apart).
+      `tests/collab-look.test.ts` holds those bounds over its own pairs, with arithmetic of its
+      own, as worked out and as 8-bit colors. A sweep of 92,590 pairs, run once outside the
+      repository on the shipped code, held every one.
+    - **Where it lives.** It is not a file in `lib/cardArt/faces/`: a face there is a place,
+      has a `SceneId`, takes no look, and is one picture for every rarity. The collab stock is
+      the stock face's own collab branch: `scenes.ts` `stock(L)` hands a look that has a second
+      color to `collabStock(L)`, beside `collabSeal.ts`. What the stock drawings share is in
+      `cardArt/stockParts`, which neither imports back: `stockPlan()`, moved there unedited,
+      and the wash as NUMBERS (`WASH`, `washStops`) with `wash(L)` writing the markup from
+      them. The review page's code read the wash's numbers back out of the markup, and its
+      drawing and `scenes.ts` imported each other: both are gone, and not one byte of any
+      picture moved. Only C1-B shipped: the drawing with no wash and the review page's other
+      options did not. The first drawing's plain wall is kept as a private function, because
+      C1-B weighs its two inks on it to decide the bolder stripe's width and strength.
+    - **It is LOCKED.** `tests/collab-stock.test.ts` holds
+      `cardArt("stock", "Legendary", collabCardLook({ a, b }))` to the SHA-256 and the length
+      of the picture he approved, for eight made-up pairs:
+      - the pair he was shown, `#2f46a6` and `#de6b48`:
+        `8cc94f566ad3353dc97cce034b62a4e22f9ac3c5494dd182ecb5fdb6374c2a16`, 34,033
+      - the same pair the other way round:
+        `854cc066603bf23bb1b9aedf23b27d373cfdd483e9f448871de9f3db708b87dd`, 34,041
+      - two near-blacks, `#14213d` and `#3b1d5e`:
+        `e82bab3d8c9f08cf90c6f5df12894f95ff02a6eb628e8041c2ea90777816d72c`, 34,046
+      - two pastels, `#ffe9a8` and `#cfe8ff`:
+        `796531710414209838aab5f5fa21383897b7a954c67f9fa939f9d3468dedbb87`, 34,038
+      - one color twice, `#d9381e`:
+        `124a9856fd347504876e2626e1b4968c4c3428b8cd4054545382dbc605a13184`, 34,041
+      - black and white:
+        `781a24babe6c27af10aa3f6d787551eb4d6ab08d81f9c3ce3c4bc8c82deea6e2`, 34,044
+      - `#ffd400` and white:
+        `08b419ced3f1cc737517fb84b7d23a89f580ff2d81c5972cf257831699468a25`, 34,035
+      - two that fight, `#0a9f5c` and `#e0218a`:
+        `672cf4240931e575eb9cd5c70c56750ebd74cbaeeb3468da045918a9f6ab919b`, 34,040
+
+      A ninth pair he was shown matches too. It is pinned in no file, because one of its colors
+      is a real company's: a test pins only made-up pairs, and one that needs real ones iterates
+      the pitch entries. The comments inside the picture's markup are part of the locked bytes.
+      One still says "(as on today's card)": it stays, since nobody sees it and changing it
+      moves all eight pins. A change to the stock card's wash, plan, floor, or medallion moves
+      these pins too, because this card is the stock card with another wall.
+    - **The first-color rule** (`lib/collabLook` `collabCardLook`). A collab card's border, its
+      ribbon's outline and lettering, and its seal's rim take the set's FIRST color, the
+      brand's primary, darkened only as far as lettering needs to read on the card's paper
+      (graphite if it never reads). The ribbon's tails are a pale shade of the second color,
+      as they were, and the seal's line is the second color. **What it replaced** (#53: "the
+      INK is the darker color"): the ink was the DARKER of the two, whichever was typed first,
+      so a brand whose primary is its lighter color got its second color as its border. It is
+      one function, so the rule reaches a collab word's card on EVERY face, in the game, the
+      server's pictures, the plastic case, the pitch page, and the console's preview. The back
+      is not under it: its field is the first color and its border band the second, by order,
+      and its line ink is the lighter of the two. A tile's glow and shade pick by lightness
+      too. Neither changed.
+    - **What changes for sets that already exist.** A set whose first color is its lighter one
+      changes its border, its ribbon, and its seal's rim at the deploy. The Test collab's first
+      color is its darker one, so it does not. The real sets in the database are private and
+      were not looked at: the owner should look at any revealed one. So the ORDER of the two
+      fields now matters to an operator, and the console's Sets tab says so under them: "Color
+      1 is the brand's primary: the card's border and ribbon. Color 2 is the wall's bolder
+      stripes and the ribbon's tails. Neither is drawn as given." And a collab word's token
+      picture changes: its still and its live card stand on Stock (light) (`NFT_SCENE`), so
+      they show the collab stock now. The still's address carries the look's number, so the
+      metadata names a new picture, and a marketplace shows it only once it reads the metadata
+      again.
+    - **The collab pitch pages** (#69) show the new card: both live fronts, the hero's and the
+      words' preview, stand on Stock (light), the face every word starts on, where they stood
+      on the Stage (#82 says so of its day). Nothing else on those pages could change: each
+      entry's first color is its darker one, so its look, its frame, and its seal are byte for
+      byte what they were, and a page's back is one kept picture, which the rule does not
+      reach. Three sentences changed, and are his to read: the hero picture's description
+      ("in front of a pinstriped wall", where it said "on a stage"), the caption beside the
+      card ("your colors on the frame, the wall, and the tiles"), and the first box of "What
+      you get" ("each card starts on a wall pinstriped in them": "starts on", because a player
+      may pick another face, and then the wall is not there).
+    - **What each company's guide says that the wall does not keep, his to weigh.** Each
+      entry's note in `components/landing/collabPitches.ts` now says it in full, and that file
+      alone names the company and its colors.
+      - **The first entry.** Its guide forbids a gradient from one of its two colors to the
+        other. The wall carries the stock card's wash, which does run between them: the first
+        color behind the word, the second toward the card's corners, faint (under a fifth of
+        full strength everywhere). And the pinstripes are tones of the two colors, not the
+        guide's own values: the hairline is the first color quieted with a quarter of the
+        second and some grey, and the bolder stripe, the dado's upper rule, and the seal's line
+        are the second color taken a tenth of the way toward the first, so that it shows on
+        paper.
+      - **The second entry.** Its guide says not to lead with gradients in core communications
+        and to keep its color values locked, never interpolating shades. The wash is a faint
+        gradient of its two colors, under a fifth of full strength everywhere. And the
+        pinstripes are tints, not the locked values: the hairline is the first color quieted
+        with a quarter of the second and some grey, at about a third of full strength, and the
+        bolder stripe is the second color at about seven tenths. The dado's two rules are the
+        two colors at full strength, under that wash. Its two colors are close, so its card is
+        one hue all over: the two stripes are still two, the word reads, and the tiles stand
+        off the wall less than on the first entry's card. Not retuned.
+    - **`CARD_LOOK` is 24.** The front's picture changes for a collab word on Stock (light),
+      and on every face for a collab word whose set was typed lighter color first. No other
+      word's picture changes, and every card picture gets a new address all the same.
+      `COLLECTION_ART_LOOK` stays 2: the Words banner's three cards are words of no set, and
+      `npm run brand:art` left all four of that look's files byte for byte as they were. That
+      look's recorded source names the card look, so its line is corrected, as its test says
+      to do when no file changed. `EARNINGS_CARD_LOOK`, `LETTER_LOOK`, `SITE_CARD_LOOK`, and
+      `DOCS_CARD_LOOK` stay.
+    - **The proof that nothing else moved.** One script hashes every picture a front is drawn
+      from, on main and on this branch: all eighteen faces at every rarity, the frame at every
+      rarity, and, for eleven pairs of colors (the eight above, the ninth, and the two pitch
+      entries), the look, every face, the frame at every rarity, the seal, and the back's
+      colors and plate. After the last merge, of 392 lines: the light stock card with a collab
+      look differs for all eleven pairs (the new drawing); the look, the frame, and the seal
+      differ for the three pairs whose first color is the lighter one (the rule); and
+      everything else is the same, byte for byte: 90 pictures with no collab look, the 5
+      frames, the dark stock card with a look, the sixteen places with a look (176 pictures),
+      and every back. `tests/face-pins.test.ts` passes as main has it. And over the whole
+      sweep's 92,590 pairs, the shipped code and the review page's code draw the same look and
+      the same picture, with no pair differing.
+    - **Every surface.** The rule files (`collab.md`, with the drawing's and the rule's note;
+      `faces.md`, `cards.md`, `nft.md`) and the root's index. The player docs' collab section
+      (`docs-site/sets.mdx`: the wall, and the first color) and the line on the card every word
+      starts on (`showcase-and-swap.mdx`). `GAME_DOCUMENTATION.md`, which still said the stamp
+      stands "on a small plate": it is a seal. `docs/web3-runtime-plan.md`'s steps for a real
+      partner: the primary color goes first. The console's Sets tab. The pitch entries' own
+      instructions for a new entry. Nothing else described a collab card's look: the FAQ's
+      line is true as it stands, and the cheat sheet, the intro, the landing page, the
+      reminders, the emails, the bot's posts, and a token's metadata say nothing of it.
+      `npm run docs:art` and `npm run brand:art` changed no file, and no docs screenshot shows
+      a collab card (the practice game draws none).
+    - **Seen.** The first stage ran the real routes against a throwaway local database with
+      two made-up sets (the pair above, each way round), in headless Chromium and WebKit:
+      - Every size the server draws a card at (the link picture, 3:2, the front alone, both
+        saved pictures, the token's square, the front without letters, and the back), each
+        answering at its size.
+      - Every stripe, counted and read off the pictures: all 41 in three bands of the wall,
+        in every server size and on the game's card at 1,200, 1,080, and 1,802 px, in both
+        engines. None is missing, flat, dotted, or banded. In the server's pictures the stripes
+        of a kind read within 0.04 of one another at their darkest. The dado's two rules are in
+        every picture.
+      - The game's card on the share page at 390 and 1280 px; at the Bag's 176 px and at 240;
+        sleepy and asleep; and with the card's band of light held.
+      - The frames a share video's living front is made of, at three times.
+      - Both pitch pages at 390, 768, and 1280 px.
+
+      After the merges, on a practice server with no database, with a made-up look and the
+      placeholder stamp:
+      - A collab word on three of the seven faces of #86, a dark one (Synthwave), the hollow
+        with a perch (the Telephone Wire), and a dark crest (Winter Hill), beside the collab
+        stock itself: through the server's renderer at 1,200 px, and on the game's card in both
+        engines at 610 px. The frame, the ribbon and its tails, and the seal draw on each, in
+        the first color when it is the darker one and when it is the lighter one. On the wire
+        the letters perch and lean in with no shadow. Synthwave and the wire were also drawn at
+        352 px (Today's card on a phone), and as the Bag's small card at 176 px, which has the
+        frame and, as every small card, no ribbon and no seal.
+      - The console's Sets tab (Chromium only), its one read answered with a made-up draft
+        set: the line under the two color fields is one line at 1440, 1024, and 768 px and
+        three on a phone, and the preview's border follows Color 1.
+      - Both pitch pages' hero cards again, at 1280 and 390 px, in both engines.
+    - **Two things seen, for him to judge or to know.** (1) Held over the wall, the card's
+      band of light breaks the pinstripes, which look lightly dashed under it: the band's
+      lines lean only a little from upright, so one crosses a stripe over a longer stretch
+      than it crosses a ray's edge on the plain stock card. It is quiet. The collab stock is
+      still a pale face, at the pale strength. (2) Measured, not seen: at the link picture's
+      size a card is 960 px wide, a stripe falls on 0.8 of a pixel a unit, and one hairline in
+      five lies between two pixels. A browser draws that one a little paler and the server's
+      renderer a little heavier, by about a tenth. Enlarged five times, neither shows.
+    - **Seen, and not this build's.** In a link, saved, 3:2, or square picture the card's
+      frame sits about 3 px right of centre and 3 px low in its box. `app/_og/wordCard.tsx` is
+      untouched here, so every card on main has it. Not changed.
+    - **Not seen by anyone.** A real phone, and Firefox. An encoded share video (its frames
+      were drawn). The chain game's own screens with a collab word (the same card was drawn in
+      those states through a harness). A token's live card. The plastic case with a collab
+      word (read in code only). The console with a real sign-in and a real set. Any real set
+      in production. The player docs as Mintlify renders them.
+
+88. **The Jackpot page, refined: the pot and the next word first, every word of yours with a fix
+    beside it, and the recent jackpot words read from the chain.** (starl3xx, 2026-11-29: "can
+    you take a stab at refining the Jackpot page? think through how players will interact with
+    this page, the things they'll want to see at a glance, the quick actions they'll want to
+    take", with five notes, quoted where each is built; and, during the build, "there should
+    probably be a filter in the 'Spell' tab for matching the weekly bounty, too".) The page is
+    in the order a player asks: how big and when, am I in, what happened.
+    - **"Reveal today’s word" was the practice game's stand-in for the keeper** ("currently does
+      **nothing**. What's it supposed to be for?"). Onchain the keeper's daily run calls
+      `Jackpot.resolve` just after midnight UTC, which reveals the word and pays or rolls the
+      pot over in one transaction, so a player has nothing to press and the chain store's
+      `revealJackpot` was always a no-op. The real game shows no button; the practice game says
+      "Reveal it now" with "Practice only. In the real game the word is revealed by itself".
+      Onchain the face-down card is the NEXT secret word (for nearly all of a UTC day, today's
+      is already out), and in the minutes after midnight before the run lands the page says
+      "Any minute now" instead of a day-long countdown (lib/jackpotDraws `drawState`, the rule
+      the bot's /status and /jackpot already used, moved out of `telegramCommands` so a screen
+      can import it).
+    - **The countdown is large** (`.fig`, 3xl) and **the face-down card peeks** ("could have a
+      cute, subtle animation like it's waiting to be revealed"; `cards/WaitingFaceDown`): every
+      9 s, on a mouse's arrival, and on a tap, its right edge lifts 2° off the page about its
+      bottom left corner, fumbles once, and drops back (1.25 s). A moment on a fixed beat,
+      never a loop and never the rarity's beat; only the face turns, so the solid shadow shows
+      under the lifted edge; none with reduced motion, on a low-power device, or off screen.
+      FaceDownCard is still given nothing about the word. My reading: the angle and the beat.
+    - **"Your 26 words in the running"** ("could be combined… and then the words below could
+      also show words that *aren't* in the running, dimmed, and let users act on them"):
+      `RunningWords` and its rules `inTheRunning.ts` (pure, tested). Words in are chips; the
+      rest are the same chip dimmed (a dashed outline, secondary ink) with a mark for asleep or
+      for sale. Under them, one tap each: "Wake all N" (`useWake`, sleepy and asleep alike) and
+      "Stake X" for the connected wallet's own unstaked words (up to three, then "N more" to the
+      Collection: there is no batch stake). **"Wake all" only where it is all**
+      (`wakeAllCovers`): `feedAll` wakes every sleepy word the player has, so the bounty's card,
+      which lists some of them, gives each its own "Wake X" and never charges for the rest. A word for sale or in another wallet gets a line
+      and no button. "Your letters spell another word" offers Spell. Unknown words say so.
+    - **The recent jackpot words come from the chain** ("isn't reading from the contract, but
+      it SHOULD… if there was no winner, what the words was (and its rarity), how much rolled
+      over"): /api/world serves `draws` (lib/world `scanDraws`: JackpotWon, JackpotRolledOver,
+      and WordRevealed read once each from the generated ABIs, the newest 30), each day's word
+      paired with its result by lib/jackpotDraws `drawsOf` (the reveal in the result's own
+      transaction, hashing to its tokenId: the bot's `lastDrawOf` is now its first), its day the
+      JACKPOT event's UTC day (never AnswerChain's counter; checked on Sepolia, where
+      `lastResolvedDay` was 20,787 after 5 reveals). The latest is face up with its rarity and
+      what happened ("Nobody held it, staked and awake, so 403.70M rolled over", a winner's
+      name, or the player's own card cheering); earlier days are rows of date, word, rarity,
+      and who won or what rolled over. Rarity is the game's, on the client (`useTierOf`). A
+      failed read is "couldn't be read", never "no words yet". The practice game makes up three
+      days, as its Market makes up a stall. Onchain a player who held today's word sees
+      "JACKPOT!" at the top of the pot.
+    - **The bounty's matching words are the same chips** ("couldn't they just be presented like
+      the 'Your words in the running'?… it could also recommend words you COULD spell"): the
+      bounty counts the same words (staked, not asleep), so `RunningWords` serves both, and
+      "You could spell" lists theme words the connected wallet's letters spell that nobody
+      holds, none for sale or held back (rarest first; nothing until the owners and the sets
+      are known). A tap puts one on Spell's rack with **Spell's new bounty filter** on
+      (`nav("claim", "bounty")`; `spellList`'s `bounty`, a chip counted like the others and let
+      go by Show all). The WordCard list is gone from the bounty.
+    - **Seen:** the practice game at 390, 768, and 1,280 px in a Paradev browser pane (Chromium),
+      no console error, no sideways scroll; the peek at its peak at real size with motion on;
+      the bounty link landing on Spell with its filter on. `screen-bounty.jpg` is taken again
+      with the docs script's settings (stitched from three strips: Playwright's browsers would
+      not start in that session). The chain read was run against Base Sepolia (five days,
+      FETUS to NOMAD, every one rolled over). **Not seen:** the chain game's page itself (no
+      wallet in that session; its parts are tested with real-shaped days), WebKit, a real phone,
+      and a real win.
+    - **Every face-up card on the page opens its word** (starl3xx, the same day, after the
+      merge: "I'd like to be able to click today's word in the Jackpot tab (the card) to bring up
+      the same options… that the listed previous drawn words do... seems weird to not be able to
+      click it. kind of an oversight"): the latest word's card, the winner's own card, and the
+      practice game's revealed card open the word as an earlier day's name does (`useOpenWord`:
+      the player's own word view for a word they hold, the lookup otherwise). The card is INSIDE
+      the button (`FaceUp`, `.card-open`), never under one laid over it as the Bag's `.sc-open`
+      is: the winner's letters watch the pointer, and a button over them would take it. Like the
+      Bag's card it answers with the pointer and the focus ring alone, and does not lift.
+
+89. **The plastic case's sticker says nothing the card says; the back shows it through the
+    plastic; the side goes all the way round.** (starl3xx, 2026-11-30: four notes, quoted where
+    each is built.) Amends #42.
+    - **The front's sticker** ("on the front, the sticker shouldn't repeat anything that's
+      already on the card. It should have the Lexigotchi seal (but it should fit on/inside the
+      sticker), 'Authenticated [date]' fake barcode + lexigotchi.fun"). It has the game's seal
+      (logo B, round), "Authenticated" over the day the word went into its case, and a made-up
+      barcode over lexigotchi.fun. "One of one", the number, and the rarity are gone from it:
+      the ribbon says them. The day is the case's own (`since`, from its `word_picks` row). It
+      is left out while unknown, and never guessed. The seal is sized by the sticker's height,
+      never by its text, and stands at least 2 px inside the inner rule on every side (measured
+      at 320 to 768 px; the old seal crossed the rule on a phone). The sticker is at least 40 px
+      tall (it was 34), so the two lines and the barcode fit. The barcode (`barcodeBars`) is
+      drawn from the word, so each case's is its own. It encodes nothing. **Its text is Söhne**
+      (the same day, during the build: "text on the sticker should be Sohne, not serif"), in
+      sentence case, since Söhne capitals are how the game sets a word. My readings: the layout
+      (the seal, then the two lines, then the barcode over the address), a barcode from the
+      word, the sentence case, and the weights (500 for "Authenticated", 700 for the day).
+    - **The back has no label** ("there shouldn't be anything on the label on the back; it
+      should be 'see through' to see the sticker/s on the front"). Its label is gone: who found
+      the word and when it was cased (the card's back says both), and "Sealed by Lexigotchi".
+      Where it was, the front's sticker shows through the plastic, mirrored as it is seen from
+      behind, and a little dimmed. My reading: the sticker's print seen mirrored, not its blank
+      paper back.
+    - **The side is closed** ("when rotating the card, the side of the case isn't complete").
+      The four straight runs stopped where the rounded corners begin, so a turned case showed
+      a side with its corners open. Each corner is now three chords on the corner's arc
+      (`caseCorners`, pure and tested), ruled only along the two faces, so the side reads as one
+      band. Reduced motion still hides the whole side.
+    - **"There's no bottom border, the card extends all the way to the bottom" was the proposal
+      page, not the game** (the owner, the same day: "the missing bottom border was something I
+      saw looking at the original artifact in Safari"). In Chromium the game's back keeps its
+      bottom border on the Today stage, in an opened word, and in a case alone, from 320 to
+      768 px, at rest and mid-turn. Nothing here changes for it. The game's case has not been
+      seen in Safari (WebKit could not be run in this session): look at its back there once a
+      case can be seen.
+    - **Seen and not seen.** Chromium, at 320, 390, 424, 600, and 768 px: at rest, turned
+      over, edge-on, tilted 22° up and down, and held mid-turn by a real mouse drag. Not seen in
+      WebKit or on a phone. Cases are still not listed, so no player has one yet.
+
+90. **A case is bought once; each word it goes on costs a one-time $1 in $WORD, paid through a
+    reusable fee contract, ItemFees.** (starl3xx, 2026-11-30.) Amends #42's "one case holds one
+    word".
+    - **The rule** (the owner: "a player buys the slab from the shop for $5 USDC, then in order to
+      equip it on one of their words, they pay a one-time $1 fee in $WORD - that word can
+      forever have a slab, then, and they can do that on as many words as they want. faces would
+      stay the same (no $WORD fee to equip)"). His answers the same day: the $5 is one-time per
+      player; the case is an NFT (the Cosmetics token that rehearsal #5's Shop mints); it does
+      NOT travel with a word; once a word's $1 is paid, the player may take it out of its case
+      and put it back for free; the fee "would be split the same way pack/roll/claim etc are";
+      and the Shop's rule that no Shop money reaches the jackpot doesn't apply ("the slab fee is
+      post-shop, so that's fine").
+    - **ItemFees** (`contracts/src/ItemFees.sol`; the owner: "something we can reuse for other
+      items if we want, and potentially for different $WORD amounts"). For each Shop item id the
+      owner sets a dollar price and the FeeRouter source whose split it takes. A payer pays in
+      $WORD at Letters' peg (the Shop's own conversion), capped by `maxWordIn`, straight into the
+      FeeRouter, and `paid[item][target][payer]` is set for good. A fee that rounds to no $WORD
+      is refused, never free. The router and the peg are owner-set, so the record of who paid
+      outlives a new suite. It checks nobody's holdings: a staked word is held by the Staking
+      contract, and a player's wallets are linked off chain, so the game decides what a paid fee
+      allows. Tested in `contracts/test/ItemFees.t.sol`, with the FeeRouter's books checked
+      after every payment.
+    - **My readings:** a fee set in dollars and paid at the peg, not a fixed $WORD amount (every
+      game price is set in dollars and paid in $WORD); paid per wallet (the game reads every
+      wallet linked to the profile and offers no second payment when any has paid); the case's
+      source is PACK_MINT (its split is the pack's 75/10/10/5; the console's live numbers don't
+      sum fees by source, and `FeePaid` keeps case revenue apart); and the name ItemFees.
+    - **When:** deployed after rehearsal #5 (`docs/next-redeploy.md`, section 5, step 13), since
+      it points at the new FeeRouter and Letters. The game's side (the Case panel's pay step, and
+      a case shown only while the player holds the case NFT and a linked wallet paid for that
+      word) is the next PR. The player docs change in the PR that lists the case.
+
+91. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
     2026-11-28: "Re-vendor data/guess_words_clean.ts from Let's Have A Word now that the dictionary
     cleanup has merged there".) LHAW #338 removed 509 words from round 41 on (66 crude, offensive,
     or sensitive terms, now in `BANNED_GUESSES`, 16 → 82; 443 fragments, foreign words, names,
     brands, and obscure terms) and added 304 (293 `ROUND_41_ADDITIONS` and 11 slang words). That PR
     lists every word. The file is copied, never edited (byte-identical to LHAW at 54c06a2).
     - **What moved:** 21,895 letter slots (was 22,920); a supply of 65,685 at 3.0× (was 68,760); the
-      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #76's.
+      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #92's.
       129 existing words changed tier, five Mythics left with the cleanup (BURQA, QUINN, RAQQA,
       ZHONG, ZYNGA), and eleven dropped to Legendary:
       - **Mythic → Legendary** (11): BUGGY, FJORD, FLUFF, GIZMO, JERKY, JUDGE, JUMPS, JUNKS, KLUTZ, PUFFY, UNBOX
@@ -4504,7 +6153,7 @@ setter. All small, riding existing suite patterns.
       yield and bounty would be weighed by the new tiers. The new suite deploys with this root.
     - **No set or collab word is among the removed words.**
 
-76. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
+92. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
     tier was a percentile cut (50 / 30 / 15 / 4 / 1). Now Common is still the least rare
     `floor(N × 0.5)` and Uncommon runs to `floor(N × 0.8)`, but Mythic is exactly the 50 rarest words,
     Legendary exactly the next 200, and Rare everything between. The score and the alphabetical
@@ -4516,7 +6165,7 @@ setter. All small, riding existing suite patterns.
       longer drifts with every dictionary change: a percentile cut moved the Mythic count on each
       re-vendor (45, 46, 44).
 
-77. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
+93. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
     "After mainnet it would silently change the rarity, claim price and yield of cards people already
     own.") A word's tier is in its claim proof (the (word, tier) leaf), its claim fee, and its
     earnings, and derived tiers re-sort on every re-vendor (this one moved 129 words). So:
@@ -4536,7 +6185,7 @@ setter. All small, riding existing suite patterns.
       freeze, commit the table, build the dictionary root from it (`npm run derive:contracts`, then
       the reserve root if sets hold words back), then deploy.
 
-78. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
+94. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
     (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
     can own, including banned slurs revealed publicly as the day's word. And none of the 304 new
     words could ever be drawn.") All 509 removed words are in V1, the frozen 4,584-word pool.

@@ -1,0 +1,71 @@
+---
+paths:
+  - "src/lib/onchain/**/*"
+  - "src/components/game/ChainGameProvider.tsx"
+  - "src/app/api/roll/**/*"
+  - "src/app/api/mint/**/*"
+  - "src/app/api/prestige/**/*"
+  - "src/app/api/faucet/**/*"
+  - "scripts/pack-relay-fork-check.ts"
+  - "contracts/src/Letters.sol"
+  - "contracts/src/Rolls.sol"
+  - "tests/builder-code*"
+  - "tests/no-write-bypass*"
+  - "tests/action-gate*"
+  - "tests/settle*"
+  - "tests/trace-send*"
+  - "tests/send-calls*"
+  - "tests/relayer*"
+  - "tests/relay-outcome*"
+  - "tests/roll-relay*"
+  - "tests/mint-relay*"
+  - "tests/pack-reveal*"
+---
+
+# Onchain writes: builder code, the action gate, settling, the faucet, and rolls and packs the server finishes
+
+Moved word for word from the root CLAUDE.md on 2026-11-29, when it was split to load less at
+launch. Claude Code loads this file only when a session reads or edits a file that matches
+`paths` above, so the root's index names it too. **Add new notes about this area here, not to
+the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
+one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
+another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+- `src/lib/onchain/builderCode.ts` → **Base Builder Code attribution (ERC-8021)**. Our code
+  `bc_bu1cyzms` (base.dev) → `Attribution.toDataSuffix` (the `ox` lib) → a calldata suffix that credits
+  our txs on Base. **Every on-chain write the app originates MUST carry it**: ERC-5792 wallets via
+  `builderCapabilities()` on `wallet_sendCalls` (wagmi `useSendCalls` or the mini-app EIP-1193
+  provider), raw `eth_sendTransaction` via `appendBuilderSuffix(data)`. The single write chokepoint that
+  injects it is `src/lib/onchain/sendCalls.ts` (`sendCallsAttributed`) — every contract write routes
+  through it. **Every player action also runs through the action gate**
+  (`src/lib/onchain/actionGate.ts`, `track()` in `ChainGameProvider`): the BusyPill shows it from the
+  tap (preparing → confirm in your wallet → waiting for the chain), and a second tap while one is in
+  flight sends nothing. Wrap any new action in `track`, or its tap looks ignored during the
+  proof/voucher/read work before the wallet opens, and send with the `run` it hands the flow (each
+  action's own, so an action abandoned with Hide can't drive a newer one's status). Claim, stake, unstake, and feed then **re-read the words until the change shows** (`sendAndSettle`, `src/lib/onchain/settle.ts`: reads at 0, 2, 5, 10, and 20 s) and announce it with the word; one read right after a send misses it, because a send returns when the wallet accepts and the words are a log scan. The testnet **faucet**
+  settles on the mint's OWN result, on the same schedule (`settleSend` in `src/lib/onchain/traceSend.ts`:
+  the receipt on Base Sepolia, or `wallet_getCallsStatus` for a batch, whose "failed" beats a
+  bundler receipt that succeeded), and names any other outcome: never reached Base Sepolia, another
+  network, reverted, or pending. The balance is only the fallback for a send nobody can trace, from a
+  fresh read (a cached baseline both missed real mints and passed off earlier ones). Every read is
+  capped, since the action gate waits on them. "Sent" proved nothing: a tester's wallet said sent
+  and broadcast nothing (2026-11-24). **Rolls (and ascension attempts, see the word ladder below) are
+  finished by the server** (decisions.md #14): `revealRoll` posts `{ relay: true }` and
+  `/api/roll/reveal` sends `Rolls.reveal` from `RELAYER_PRIVATE_KEY` (`src/lib/onchain/relayer.ts`),
+  so the wallet never previews the result; the answer's `relayed` field says what happened, and only
+  "nothing broadcast" returns a signature for the wallet to send. **The server opens packs too**
+  (decisions.md #49; `revealCommit`, `/api/mint/reveal` with `{ relay: true }`, `relayLettersReveal`):
+  a pack, a free pack, and a daily letter whose reveal didn't ride its commit are ONE wallet
+  confirmation. What the game does with each answer is `lib/onchain/packReveal.ts` (pure, tested):
+  **only an answer with no `relayed` field reaches the wallet**; "mined" and "already" name the
+  letters the CHAIN minted (the reveal's own `Revealed` event, `relayOutcome`), never the stored draw
+  (which is served again only while it can still mint, so it can name different letters for a pack
+  long since opened); "pending" and "reverted" name none, and the game waits for
+  `commits(id).revealed`, then asks once more. A lost answer is "ask the chain" (`answerLost`). A
+  commit seen revealed goes in `revealedPacks` and is skipped by every search for an open pack
+  (`openPacks`): a lagging node would hand the old pack back as the new one. The free daily's bundle
+  (commit + reveal in one send) is NOT relayed, and a paid pack can never be bundled: a pre-signed
+  reveal would show the letters before the price is paid. Without `relay: true` the route answers
+  exactly as before (`tests/mint-relay-route.test.ts`). `scripts/pack-relay-fork-check.ts` proves it
+  against the deployed Letters on an Anvil fork (no real keys, no `DATABASE_URL`): rerun it after
+  touching the route, the relayer, or `Letters.reveal`. 

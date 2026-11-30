@@ -1,8 +1,13 @@
 "use client";
 /** Shared rubber-hose UI primitives for the play prototype — cel borders, hard shadows, wood tiles. */
-import { createContext, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import type { Tier } from "@/lib/economy";
-import { Basket, CheckCircle, CircleNotch, Info, Smiley, SmileyMeh, SmileyXEyes, WarningCircle, X } from "./ui/icons";
+import { CheckCircle, CircleNotch, Info, WarningCircle, X } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
+import type { GameIconName } from "@/lib/gameIcons";
 import { useGame, type Hunger, type Toast } from "./state";
 import { useTween } from "./useTween";
 import { TierMark } from "./TierMark";
@@ -15,12 +20,13 @@ import type { Busy } from "@/lib/onchain/actionGate";
 // a faded candy button read as an error state ("Post on X" before any letters were picked).
 // ---------------------------------------------------------------------------
 
-type Variant = "primary" | "gold" | "teal" | "ghost" | "danger";
+type Variant = "primary" | "gold" | "teal" | "ghost" | "ink" | "danger";
 const VAR: Record<Variant, string> = {
   primary: "bg-candy-deep text-paper",
   gold: "bg-gold text-ink",
   teal: "bg-teal text-ink",
   ghost: "bg-card text-ink",
+  ink: "bg-ink text-paper",
   danger: "bg-card text-candy-ink",
 };
 
@@ -37,10 +43,11 @@ export function Button({
   size?: "sm" | "md" | "lg";
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const pad = size === "lg" ? "px-5 py-3.5 text-base" : size === "sm" ? "px-3 py-1.5 text-sm" : "px-4 py-2.5 text-sm";
+  const motion = variant === "ink" ? "ink-latch" : "press [--sh:3px] [box-shadow:3px_3px_0_#1b1714]";
   return (
     <button
       className={`relative inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink font-display font-extrabold
-        press [--sh:3px] [box-shadow:3px_3px_0_#1b1714]
+        ${motion}
         disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none
         ${VAR[variant]} ${pad} ${full ? "w-full" : ""} ${className}`}
       {...rest}
@@ -109,23 +116,35 @@ export function TweenNumber({ value, format, className = "" }: { value: number; 
 }
 
 // ---------------------------------------------------------------------------
-// Pills / badges
+// Pills / badges — read-only metadata tags (1.25 px tinted hairline, never 2 px black ink)
+// Interactive multi-choice pills use <FilterChip /> in controls.tsx instead.
 // ---------------------------------------------------------------------------
 
-export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
+export type PillTone = "neutral" | "teal" | "gold" | "candy" | "rare" | "mythic";
+const PILL_TONE: Record<PillTone, string> = {
+  neutral: "border-ink/25 bg-ink/[0.08] text-ink",
+  teal: "border-teal-ink/40 bg-teal/20 text-teal-ink",
+  gold: "border-gold-ink/40 bg-gold/30 text-gold-ink",
+  candy: "border-candy-ink/35 bg-candy/15 text-candy-ink",
+  rare: "border-[#2c5680]/40 bg-[#3b6ea5]/20 text-[#2c5680]",
+  mythic: "border-[#5d3a7e]/40 bg-[#7b4ea3]/20 text-[#5d3a7e]",
+};
+
+export function Pill({ children, tone, className = "" }: { children: ReactNode; tone?: PillTone; className?: string }) {
+  const toneCls = tone ? PILL_TONE[tone] : "border-ink/25";
   return (
-    <span className={`inline-flex max-w-full items-center gap-1 rounded-full border-2 border-ink px-2 py-0.5 text-xs font-medium ${className}`}>
+    <span className={`inline-flex max-w-full items-center gap-1 rounded-full border-[1.25px] px-2 py-0.5 text-xs font-medium ${toneCls} ${className}`}>
       {children}
     </span>
   );
 }
 
 export const TIER_STYLE: Record<Tier, { bg: string; label: string }> = {
-  Common: { bg: "bg-ink/10 text-ink", label: "Common" },
-  Uncommon: { bg: "bg-teal/25 text-teal-ink", label: "Uncommon" },
-  Rare: { bg: "bg-[#3b6ea5]/25 text-[#2c5680]", label: "Rare" },
-  Legendary: { bg: "bg-gold/30 text-gold-ink", label: "Legendary" },
-  Mythic: { bg: "bg-[#7b4ea3]/25 text-[#5d3a7e]", label: "Mythic" },
+  Common: { bg: "border-ink/25 bg-ink/[0.08] text-ink", label: "Common" },
+  Uncommon: { bg: "border-teal-ink/40 bg-teal/20 text-teal-ink", label: "Uncommon" },
+  Rare: { bg: "border-[#2c5680]/40 bg-[#3b6ea5]/20 text-[#2c5680]", label: "Rare" },
+  Legendary: { bg: "border-gold-ink/40 bg-gold/30 text-gold-ink", label: "Legendary" },
+  Mythic: { bg: "border-[#5d3a7e]/40 bg-[#7b4ea3]/20 text-[#5d3a7e]", label: "Mythic" },
 };
 
 /** A word's rarity in a list: the tier's mark (./TierMark: a bead, then three to six corners) and its name. */
@@ -138,17 +157,17 @@ export function TierBadge({ tier }: { tier: Tier }) {
   );
 }
 
-const HUNGER_STYLE: Record<Hunger, { bg: string; Icon: typeof Smiley; label: string }> = {
+const HUNGER_STYLE: Record<Hunger, { bg: string; icon: GameIconName; label: string }> = {
   // The player's words for the code's three states (decisions.md #63): awake, sleepy, asleep.
-  fed: { bg: "bg-teal/20 text-teal-ink", Icon: Smiley, label: "awake" },
-  peckish: { bg: "bg-gold/25 text-gold-ink", Icon: SmileyMeh, label: "sleepy" },
-  hungry: { bg: "bg-candy/20 text-candy-ink", Icon: SmileyXEyes, label: "asleep" },
+  fed: { bg: "border-teal-ink/40 bg-teal/20 text-teal-ink", icon: "awake", label: "awake" },
+  peckish: { bg: "border-gold-ink/40 bg-gold/25 text-gold-ink", icon: "sleepy", label: "sleepy" },
+  hungry: { bg: "border-candy-ink/35 bg-candy/15 text-candy-ink", icon: "asleep", label: "asleep" },
 };
 export function HungerBadge({ state }: { state: Hunger }) {
   const s = HUNGER_STYLE[state];
   return (
     <Pill className={s.bg}>
-      <s.Icon weight="fill" size={12} /> {s.label}
+      <GameIcon name={s.icon} size={14} /> {s.label}
     </Pill>
   );
 }
@@ -160,13 +179,22 @@ export function HungerBadge({ state }: { state: Hunger }) {
 /** Pity meter: shows the roll odds (params.ts: 40% first try, +15 per miss, 85% cap) for the current streak. */
 export function PityMeter({ pity }: { pity: number }) {
   const prob = useGame().rollProb(pity);
+  const pct = Math.round(prob * 100);
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-xs font-medium text-ink/70">
         <span>roll odds</span>
-        <span className="font-display text-sm text-ink">{Math.round(prob * 100)}%</span>
+        <span className="font-display text-sm text-ink">{pct}%</span>
       </div>
-      <div className="h-3 overflow-hidden rounded-full border-2 border-ink bg-paper-dark">
+      <div
+        role="meter"
+        aria-label="Roll odds"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuetext={`${pct}%`}
+        className="h-3 overflow-hidden rounded-full border-2 border-ink bg-paper-dark"
+      >
         <div className="h-full bg-teal transition-[width]" style={{ width: `${prob * 100}%` }} />
       </div>
       {pity > 0 && <div className="text-xs text-ink/70">pity +{pity} · resets on a hit</div>}
@@ -174,10 +202,28 @@ export function PityMeter({ pity }: { pity: number }) {
   );
 }
 
-export function Bar({ value, max, className = "bg-gold" }: { value: number; max: number; className?: string }) {
+export function Bar({
+  value,
+  max,
+  className = "bg-gold",
+  label = "Progress",
+}: {
+  value: number;
+  max: number;
+  className?: string;
+  label?: string;
+}) {
+  const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
-    <div className="h-2.5 overflow-hidden rounded-full border-2 border-ink bg-paper-dark">
-      <div className={`h-full transition-[width] ${className}`} style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={Math.round(value)}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(max)}
+      className="h-2.5 overflow-hidden rounded-full border-2 border-ink bg-paper-dark"
+    >
+      <div className={`h-full transition-[width] ${className}`} style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -249,10 +295,20 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   );
 }
 
-export function EmptyState({ Icon, title, sub }: { Icon: typeof Basket; title: string; sub?: string }) {
+export function EmptyState({
+  Icon,
+  icon,
+  title,
+  sub,
+}: {
+  Icon?: typeof Info;
+  icon?: GameIconName;
+  title: string;
+  sub?: string;
+}) {
   return (
     <div className="flex flex-col items-center gap-1.5 rounded-2xl border-[3px] border-dashed border-ink/30 px-4 py-8 text-center">
-      <Icon size={32} weight="bold" className="text-ink/40" />
+      {icon ? <GameIcon name={icon} size={32} /> : Icon ? <Icon size={32} weight="bold" className="text-ink/40" /> : null}
       <div className="font-display font-medium">{title}</div>
       {sub && <div className="max-w-[28ch] text-xs text-ink/70">{sub}</div>}
     </div>
@@ -263,9 +319,63 @@ export function EmptyState({ Icon, title, sub }: { Icon: typeof Basket; title: s
 // Bottom sheet (modal)
 // ---------------------------------------------------------------------------
 
+/**
+ * Tracks currently open modal <dialog> elements so persistent top-layer UI (Toaster) can be
+ * atomically reparented inside the active modal dialog via moveBefore(). Without reparenting,
+ * showModal() makes sibling popovers inert even when stacked above the dialog in the top layer,
+ * causing toast taps to pass through to ::backdrop and dismiss the sheet (Bugbot on #398).
+ */
+const modalDialogStack: HTMLDialogElement[] = [];
+const modalDialogListeners = new Set<() => void>();
+
+export function pushModalDialog(el: HTMLDialogElement) {
+  const idx = modalDialogStack.indexOf(el);
+  if (idx !== -1) modalDialogStack.splice(idx, 1);
+  modalDialogStack.push(el);
+  for (const fn of modalDialogListeners) fn();
+}
+
+export function popModalDialog(el: HTMLDialogElement) {
+  const idx = modalDialogStack.indexOf(el);
+  if (idx === -1) return;
+  modalDialogStack.splice(idx, 1);
+  for (const fn of modalDialogListeners) fn();
+}
+
+function topModalDialog(): HTMLDialogElement | null {
+  return modalDialogStack[modalDialogStack.length - 1] ?? null;
+}
+
+/**
+ * Open a modal `<dialog>` with the focus on the dialog ITSELF, never on its first button.
+ *
+ * `showModal()` alone focuses the first thing inside that takes focus: a sheet's X, the intro's
+ * Skip. A tap on a phone's WebKit (Safari, and the Farcaster and Base apps on an iPhone) gives the
+ * button tapped no focus, so the browser counts that move as a keyboard's, and the X opened
+ * wearing the red keyboard ring (starl3xx, 2026-11-30: "the X in the top right corner has a red
+ * circle outline"). Chromium hid it only because a mouse click had focused the opener first.
+ *
+ * `autofocus` on the dialog is the standard's way to say "focus me"; an engine from before that
+ * rule focuses the first button anyway, so the focus is moved after. The dialog takes focus by
+ * `tabIndex={-1}` and draws no ring (globals.css: a dialog is not a control). A keyboard's Tab
+ * still reaches the X, ring and all, and closing still returns the focus to the opener: the
+ * dialog notes the opener before any of this. jsdom has no `showModal`: there the attribute
+ * stands in.
+ */
+export function showModalDialog(el: HTMLDialogElement) {
+  if (el.hasAttribute("open")) return;
+  el.setAttribute("autofocus", "");
+  if (typeof el.showModal !== "function") {
+    el.setAttribute("open", "");
+    return;
+  }
+  el.showModal();
+  if (document.activeElement !== el) el.focus({ preventScroll: true });
+}
+
 /** True while the sheet host plays a closed sheet's exit (GameApp's SheetHost). */
 export const SheetClosing = createContext(false);
-/** How long SheetHost keeps a closed sheet mounted for its exit (globals.css, data-sheet). */
+/** How long SheetHost keeps a closed sheet mounted for its exit (globals.css, .sheet-dialog). */
 export const SHEET_EXIT_MS = 220;
 
 export function Sheet({
@@ -274,6 +384,7 @@ export function Sheet({
   title,
   children,
   wide = false,
+  foot,
 }: {
   open: boolean;
   onClose: () => void;
@@ -284,46 +395,108 @@ export function Sheet({
    * view). A phone's bottom sheet is the screen's width either way.
    */
   wide?: boolean;
+  /**
+   * What stays in view under the body while the body scrolls: the one button that ends a sheet
+   * whose list can grow past the screen (the face picker's Done). The title bar's mirror: the
+   * sheet's own paper and one rule, never a shadow. A sheet without one is drawn as it always was.
+   */
+  foot?: ReactNode;
 }) {
   const closing = useContext(SheetClosing);
-  const [entered, setEntered] = useState(false);
-  useEffect(() => {
-    // Two frames: paint the entering pose first, then transition from it (globals.css, data-sheet).
-    let b = 0;
-    const a = requestAnimationFrame(() => (b = requestAnimationFrame(() => setEntered(true))));
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  // Promote to the browser's top layer via showModal() so focus containment, inert background,
+  // Esc/back-gesture dismissal, and focus return work natively (guarded for jsdom). Use a layout
+  // effect so cleanup runs before React removes the <dialog> from the DOM, keeping Toaster's
+  // atomic moveBefore() reparenting connected (Bugbot on #398).
+  useIsoLayoutEffect(() => {
+    const el = dialogRef.current;
+    if (!el) return;
+    if (el.getAttribute("closedby") !== "any") el.setAttribute("closedby", "any");
+    if (open) {
+      showModalDialog(el);
+      pushModalDialog(el);
+    } else if (el.hasAttribute("open")) {
+      popModalDialog(el);
+      if (typeof el.close === "function") el.close();
+      else el.removeAttribute("open");
+    }
     return () => {
-      cancelAnimationFrame(a);
-      cancelAnimationFrame(b);
+      // Unregister before close/unmount so Toaster moves out of `el` while `el` is still connected.
+      popModalDialog(el);
+      if (el.hasAttribute("open")) {
+        if (typeof el.close === "function") el.close();
+        else el.removeAttribute("open");
+      }
     };
-  }, []);
-  // Escape closes, as any desktop dialog does.
+  }, [open]);
+
+  // Safari fallback for `closedby="any"`: require press AND release outside the dialog's bounds
+  // so a text-selection drag that finishes on the backdrop never dismisses the sheet. Ignore
+  // taps on reparented top-layer toasts (.toast-host) which render above the dialog bounds.
   useEffect(() => {
-    if (!open || closing) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const el = dialogRef.current;
+    if (!el || !open || closing) return;
+    if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) return;
+    const outside = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest(".toast-host")) return false;
+      const r = el.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    const onDown = (e: PointerEvent) => {
+      pressedOutside = outside(e);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (pressedOutside && outside(e)) onClose();
+      pressedOutside = false;
+    };
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointerup", onUp);
+    return () => {
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointerup", onUp);
+    };
   }, [open, closing, onClose]);
+
   if (!open) return null;
   return (
     // Below md a bottom sheet (the phone idiom); from md a centered dialog, so a sheet never
-    // stretches across a desktop window. It slides up (phone) or settles in (desktop), and on close
-    // leaves faster than it came, while SheetHost keeps it mounted for the exit.
-    <div
-      data-sheet={closing ? "closing" : entered ? "open" : "enter"}
-      className="absolute inset-0 z-40 flex flex-col justify-end md:items-center md:justify-center md:p-6"
-      role="dialog"
-      aria-modal="true"
+    // stretches across a desktop window. Native <dialog> handles the top layer, ::backdrop,
+    // inert page, focus containment, and focus return; @starting-style drives entry and
+    // SheetHost keeps it mounted for SHEET_EXIT_MS with data-closing for exit.
+    <dialog
+      ref={dialogRef}
+      // It takes the first focus itself (showModalDialog), so the X never opens with a ring.
+      tabIndex={-1}
+      aria-labelledby={title ? titleId : undefined}
+      aria-label={title ? undefined : "Dialog"}
+      data-closing={closing ? "" : undefined}
+      data-wide={wide ? "true" : undefined}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!closing) onClose();
+      }}
+      onClose={() => {
+        if (open && !closing) onClose();
+      }}
+      className="sheet-dialog"
     >
-      <button aria-label="Close" className="sheet-backdrop absolute inset-0 bg-ink/50" onClick={onClose} />
       {/* The bordered, rounded box never scrolls itself: only the body below the title bar does.
           When the box was the scroller, a browser that always shows scrollbars (Brave, or any
           macOS setup with a mouse) drew its track over the right border and the rounded corner. */}
-      <div
-        className={`sheet-panel relative flex max-h-[88%] flex-col overflow-hidden rounded-t-3xl border-t-[3px] border-x-[3px] border-ink bg-paper shadow-[0_-6px_0_#1b1714] md:max-h-[85vh] md:w-full md:rounded-3xl md:border-[3px] md:shadow-[0_8px_0_#1b1714] ${wide ? "md:max-w-[720px] lg:max-w-[1000px]" : "md:max-w-[560px]"}`}
-      >
+      <div className="sheet-panel relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-x-[3px] border-t-[3px] border-ink bg-paper shadow-[0_-6px_0_#1b1714] md:max-h-[85dvh] md:rounded-3xl md:border-[3px] md:shadow-[0_8px_0_#1b1714]">
         <div className="flex shrink-0 items-center justify-between border-b-2 border-ink/15 bg-paper px-4 py-3">
-          <div className="font-display text-lg font-extrabold">{title}</div>
+          {title ? (
+            <h1 id={titleId} className="font-display text-lg font-extrabold">
+              {title}
+            </h1>
+          ) : (
+            <span />
+          )}
           <button
+            type="button"
             onClick={onClose}
             className="hit-44 round-btn flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink font-medium"
             aria-label="Close"
@@ -335,8 +508,11 @@ export function Sheet({
             collapses to 0 px in WebKit builds that treat it literally (iOS WKWebView, Bugbot on #115).
             Auto basis takes the content height and shrinks only when the box hits its max-height. */}
         <div className="ink-scroll min-h-0 overflow-y-auto overscroll-contain px-4 pb-6 pt-4">{children}</div>
+        {/* The foot never scrolls and never shrinks: the body above it is the one part that gives
+            way when the box reaches its height. On a phone it keeps clear of the home indicator. */}
+        {foot && <div className="shrink-0 border-t-2 border-ink/15 bg-paper px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3 md:pb-3.5">{foot}</div>}
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -345,9 +521,9 @@ export function Sheet({
 // ---------------------------------------------------------------------------
 
 const TOAST_TONE = {
-  good: { cls: "bg-teal text-ink", Icon: CheckCircle },
-  bad: { cls: "bg-candy-deep text-paper", Icon: WarningCircle },
-  info: { cls: "bg-ink text-paper", Icon: Info },
+  good: { cls: "bg-teal text-ink shadow-[3px_3px_0_#1b1714]", Icon: CheckCircle },
+  bad: { cls: "bg-candy-deep text-paper shadow-[3px_3px_0_#1b1714]", Icon: WarningCircle },
+  info: { cls: "bg-ink text-paper shadow-[3px_3px_0_rgba(27,23,20,0.28)]", Icon: Info },
 };
 
 /** Long enough to read: a short "Cancelled" goes quickly, "ABATE is staked. It’s in the daily
@@ -360,12 +536,82 @@ const TOAST_EXIT_MS = 180;
 
 export function Toaster() {
   const { state, dismissToast, busy, dismissBusy } = useGame();
+  const homeRef = useRef<HTMLDivElement>(null);
+  const [hostEl, setHostEl] = useState<HTMLDivElement | null>(null);
+
+  // Create one persistent popover="manual" host and atomically reparent it into any active modal
+  // <dialog> via moveBefore() (with insertBefore + showPopover fallback). Being a descendant of
+  // the open modal <dialog> keeps toasts and the BusyPill interactive (not inert) and stops
+  // closedby="any" from treating toast taps as backdrop clicks, while preserving running timers.
+  useEffect(() => {
+    const home = homeRef.current;
+    if (!home) return;
+    const host = document.createElement("div");
+    host.setAttribute("role", "region");
+    host.setAttribute("aria-label", "Notifications");
+    host.setAttribute("aria-live", "polite");
+    host.setAttribute("popover", "manual");
+    host.className = "toast-host";
+
+    const syncParent = () => {
+      const modal = topModalDialog();
+      const target: Element = modal ?? home;
+      if (host.parentElement !== target) {
+        const moveBefore = (target as Element & { moveBefore?: (node: Node, child: Node | null) => void }).moveBefore;
+        if (typeof moveBefore === "function" && host.isConnected && target.isConnected) {
+          try {
+            moveBefore.call(target, host, null);
+          } catch {
+            target.insertBefore(host, null);
+          }
+        } else {
+          target.insertBefore(host, null);
+        }
+      }
+      if (typeof host.showPopover === "function") {
+        try {
+          const isOpen = host.matches(":popover-open");
+          if (modal && isOpen) {
+            // Re-promote so notifications paint above the newly opened modal <dialog> in the top layer.
+            host.hidePopover();
+            host.showPopover();
+          } else if (!isOpen) {
+            host.showPopover();
+          }
+        } catch {
+          // Ignore invalid-state errors if the host detached mid-transition.
+        }
+      }
+    };
+
+    syncParent();
+    modalDialogListeners.add(syncParent);
+    setHostEl(host);
+    return () => {
+      modalDialogListeners.delete(syncParent);
+      if (typeof host.hidePopover === "function") {
+        try {
+          if (host.matches(":popover-open")) host.hidePopover();
+        } catch {
+          // Ignore invalid-state errors on unmount.
+        }
+      }
+      host.remove();
+    };
+  }, []);
+
   return (
-    <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-2 z-50 flex flex-col items-center gap-2 px-4">
-      {busy && <BusyPill busy={busy} onDismiss={dismissBusy} />}
-      {state.toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} onDone={dismissToast} />
-      ))}
+    <div ref={homeRef} className="contents">
+      {hostEl &&
+        createPortal(
+          <>
+            {busy && <BusyPill busy={busy} onDismiss={dismissBusy} />}
+            {state.toasts.map((t) => (
+              <ToastItem key={t.id} toast={t} onDone={dismissToast} />
+            ))}
+          </>,
+          hostEl,
+        )}
     </div>
   );
 }
@@ -403,7 +649,7 @@ function BusyPill({ busy, onDismiss }: { busy: Busy; onDismiss: () => void }) {
         <span className="block text-xs font-medium text-ink/70">{BUSY_PHASE[busy.phase]}</span>
       </span>
       {stale && (
-        <button onClick={onDismiss} className="shrink-0 text-xs font-medium text-ink/70 underline">
+        <button type="button" onClick={onDismiss} className="shrink-0 text-xs font-medium text-ink/70 underline">
           Hide
         </button>
       )}
@@ -412,63 +658,54 @@ function BusyPill({ busy, onDismiss }: { busy: Busy; onDismiss: () => void }) {
 }
 
 /**
- * One toast. It slides in, waits long enough to read (toastMs), and slides out; pointing at it
- * holds it, a click dismisses it, and a hidden tab doesn't run its clock. Each toast owns its
- * timer, so adding or removing one never resets the others.
+ * One toast. It slides in (@starting-style), waits long enough to read (toastMs), and slides out;
+ * pointing or focusing on it holds it, a click dismisses it, and a hidden tab doesn't run its
+ * clock. Each toast owns its timer, so adding or removing one never resets the others.
  */
 function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => void }) {
-  const [phase, setPhase] = useState<"enter" | "open" | "exit">("enter");
+  const [exiting, setExiting] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   // A toast that arrives while the tab is hidden starts held: a phone player confirming in their
   // wallet app would otherwise come back to a result that ran out while they were away.
-  const [held, setHeld] = useState(() => typeof document !== "undefined" && document.hidden);
+  const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.hidden);
+  const held = hovered || focused || hidden;
   const left = useRef(toast.ms ?? toastMs(toast.text));
+
   useEffect(() => {
-    // Two frames: the first paints the entering pose, the second starts the transition from it.
-    let b = 0;
-    const a = requestAnimationFrame(() => (b = requestAnimationFrame(() => setPhase("open"))));
-    return () => {
-      cancelAnimationFrame(a);
-      cancelAnimationFrame(b);
-    };
+    const onVis = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
+
   useEffect(() => {
-    if (phase === "exit") {
+    if (exiting) {
       const id = window.setTimeout(() => onDone(toast.id), TOAST_EXIT_MS);
       return () => window.clearTimeout(id);
     }
     if (held) return;
     const started = Date.now();
-    const id = window.setTimeout(() => setPhase("exit"), left.current);
-    // Hiding the tab only marks the toast held; this effect's cleanup (which runs because `held`
-    // changed) clears the timer and banks the time already shown, once. Banking it here as well
-    // counted the same span twice (Bugbot on #128).
-    const onVis = () => {
-      if (document.hidden) setHeld(true);
-    };
-    document.addEventListener("visibilitychange", onVis);
+    const id = window.setTimeout(() => setExiting(true), left.current);
+    // Banking the elapsed span solely in cleanup guarantees each active window is counted once
+    // when paused by hover, focus, or a hidden tab (Bugbot on #128).
     return () => {
       window.clearTimeout(id);
       left.current = Math.max(800, left.current - (Date.now() - started));
-      document.removeEventListener("visibilitychange", onVis);
     };
-  }, [phase, held, toast.id, onDone]);
-  // A hidden tab holds the toast; coming back lets it run again.
-  useEffect(() => {
-    if (!held) return;
-    const onVis = () => !document.hidden && setHeld(false);
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, [held]);
+  }, [exiting, held, toast.id, onDone]);
+
   const tone = TOAST_TONE[toast.tone];
   return (
     <button
       type="button"
-      data-toast={phase}
-      onClick={() => setPhase("exit")}
-      onMouseEnter={() => setHeld(true)}
-      onMouseLeave={() => setHeld(false)}
+      data-toast={exiting ? "exit" : "open"}
+      onClick={() => setExiting(true)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       title="Dismiss"
-      className={`toast pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border-[3px] border-ink px-3 py-2 text-left text-sm font-medium shadow-[3px_3px_0_#1b1714] ${tone.cls}`}
+      className={`toast pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border-[3px] border-ink px-3 py-2 text-left text-sm font-medium ${tone.cls}`}
     >
       <tone.Icon weight="fill" size={18} className="shrink-0" aria-hidden />
       <span>{toast.text}</span>

@@ -17,8 +17,9 @@ const ART = (count: 1 | 5): Art =>
     eyes: mailUri(eyesArt("you"), EYES.w, EYES.h),
   });
 
-export function MailThumb({ width = 104, count = 5 }: { width?: number; count?: 1 | 5 }) {
-  const a = ART(count);
+/** `count` 0: a piece with nothing to show in its window yet (a gift, sealed: lib/inbox/gifts). */
+export function MailThumb({ width = 104, count = 5 }: { width?: number; count?: 0 | 1 | 5 }) {
+  const a = ART(count === 0 ? 5 : count);
   const k = width / ENV.w;
   const win = envWindow(count);
   const eyeW = 32 * (width / 328);

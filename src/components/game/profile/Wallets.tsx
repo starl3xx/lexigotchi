@@ -25,7 +25,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAccountModal, useConnectModal } from "@rainbow-me/rainbowkit";
 import { useDisconnect } from "wagmi";
 import { readCaretakers } from "@/lib/onchain/reads";
-import { Button } from "../primitives";
+import { Button, Pill } from "../primitives";
 import { CaretRight, Check, CircleNotch, LinkSimple as LinkIcon, Wallet } from "../ui/icons";
 import { Radio, Tick } from "../controls";
 import { useGame } from "../state";
@@ -225,7 +225,7 @@ export function Wallets() {
       return setNote(errorText(r.error));
     }
     writePendingLink(null);
-    toast("Wallet linked: one bag, one profile", "good");
+    toast("Wallet linked: one collection, one profile", "good");
   };
   const unlink = async (w: string) => {
     setNote(null);
@@ -281,7 +281,7 @@ export function Wallets() {
             {pending.account ? (
               <>
                 Sign to add this wallet (<span className="font-mono text-xs">{short(address)}</span>) to the account{" "}
-                <span className="font-mono text-xs">{short(pending.account)}</span>: one bag, one profile, and one free daily letter. Only link a
+                <span className="font-mono text-xs">{short(pending.account)}</span>: one collection, one profile, and one free daily letter. Only link a
                 wallet you own. It’s free and sends no transaction.
               </>
             ) : (
@@ -329,7 +329,7 @@ export function Wallets() {
     <Section
       id="wallets"
       title="Wallets"
-      sub={wallets.length > 1 ? `${wallets.length} wallets, one bag. You play with the connected one.` : "Your wallet is your account."}
+      sub={wallets.length > 1 ? `${wallets.length} wallets, one collection. You play with the connected one.` : "Your wallet is your account."}
     >
       {choosing && (
         <div className="mt-2 rounded-xl border-2 border-ink/15 bg-wash-gold p-3 text-sm text-ink/70">
@@ -353,7 +353,7 @@ export function Wallets() {
               icon={<Wallet weight="bold" size={14} />}
               iconBg={isGame ? "bg-wash-teal" : "bg-card"}
               name={<span className="font-mono text-sm font-normal">{short(w)}</span>}
-              tag={isGame ? <span className="rounded-full border-2 border-ink bg-wash-teal px-1.5 text-xs font-medium">Game wallet</span> : null}
+              tag={isGame ? <Pill tone="teal">Game wallet</Pill> : null}
               detail={
                 <>
                   {where(w)}
@@ -533,13 +533,13 @@ export function Wallets() {
             </div>
           )}
           <p>
-            Linked wallets share one bag, one profile, and one set of free letters, and the links are public. Letters and words stay in the wallet
+            Linked wallets share one collection, one profile, and one set of free letters, and the links are public. Letters and words stay in the wallet
             that holds them: you play with the connected one, or move them into it.
           </p>
           {viaFarcaster.size > 0 && <p>Wallets your Farcaster account verified join on their own. To take one out, remove its verification in Farcaster.</p>}
           {wallets.length > 1 && (
             <p className="flex items-center gap-1">
-              <Check weight="bold" className="text-teal-ink" /> Your bag shows all {wallets.length} wallets.
+              <Check weight="bold" className="text-teal-ink" /> Your collection shows all {wallets.length} wallets.
             </p>
           )}
         </div>

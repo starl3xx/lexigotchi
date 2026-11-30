@@ -21,20 +21,30 @@ export interface CardLook {
   wash: number;
   /** a pale shade, for the ribbon's folded tails */
   ground: string;
-  /** the small diamonds between the ribbon's words */
-  accent: string;
 }
 
+// A look had a fifth colour, `accent`, for the small diamonds between the ribbon's words: gold for
+// three rarities, a red and a magenta for the top two. The diamonds are one grey on every card now
+// (RIBBON_DIAMOND, below; starl3xx, 2026-11-28: "The colors of these seem arbitrary to me"), so no
+// rarity has one. A collab set still has a second ink, for the line round its seal: it lives on the
+// collab card look alone (lib/collabLook, CollabCardLook).
 export const CARD_LOOKS: Record<Tier, CardLook> = {
-  Common: { ink: "#4a3a2c", tint: "#b99468", wash: 0.9, ground: "#e6d5b0", accent: "#b07d20" },
-  Uncommon: { ink: "#1c6654", tint: "#6b9f8f", wash: 0.42, ground: "#c9e6da", accent: "#b07d20" },
-  Rare: { ink: "#234f92", tint: "#5b8fdc", wash: 0.72, ground: "#c8d8f4", accent: "#b07d20" },
-  Legendary: { ink: "#7a5410", tint: "#e0ad38", wash: 0.9, ground: "#f1d98a", accent: "#b8431c" },
-  Mythic: { ink: "#4a2a8a", tint: "#9a78e6", wash: 0.72, ground: "#d9c8f6", accent: "#b03a7e" },
+  Common: { ink: "#4a3a2c", tint: "#b99468", wash: 0.9, ground: "#e6d5b0" },
+  Uncommon: { ink: "#1c6654", tint: "#6b9f8f", wash: 0.42, ground: "#c9e6da" },
+  Rare: { ink: "#234f92", tint: "#5b8fdc", wash: 0.72, ground: "#c8d8f4" },
+  Legendary: { ink: "#7a5410", tint: "#e0ad38", wash: 0.9, ground: "#f1d98a" },
+  Mythic: { ink: "#4a2a8a", tint: "#9a78e6", wash: 0.72, ground: "#d9c8f6" },
 };
 
 /** The stock card's engraving ink and paper: grey, so the rarity reads as an overtone. */
 export const GRAPHITE = "#3a3734";
+/**
+ * The small diamonds between the ribbon's words: the card's graphite, on every card, whatever its
+ * rarity or its collab colors (the owner, 2026-11-28, shown a graphite and a slate: he chose the
+ * graphite). The rarity's ink is for the lettering. The game's ribbon names the same colour in its
+ * styles (globals.css, --cf-diamond), and a test holds the two together.
+ */
+export const RIBBON_DIAMOND = GRAPHITE;
 export const NEUTRAL = { field: "#f1efea", floor: "#e9e6df" };
 /** The card's own paper, a shade lighter than the game's page. */
 export const CARD_PAPER = "#fcf7ea";

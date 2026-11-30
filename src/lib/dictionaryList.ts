@@ -20,6 +20,8 @@
  *   claimable. They come only from the chosen set's own words, never from the list of held words,
  *   so a word of a set nobody has seen can't show this way. They are never counted as open: not
  *   as spellable, one or two away, finished by a letter, or unclaimed.
+ * - **This week's bounty** (`bounty`, the theme's own test) narrows the list the same way, under
+ *   every other filter, and the quick filters count under it (starl3xx, 2026-11-30).
  */
 import { WORDS } from "./dictionary";
 import { RANKED_WORDS, TIERS, wordTier, type Tier } from "./economy";
@@ -92,6 +94,8 @@ export interface DictQuery {
   letter?: number | null;
   /** One set's words, or null for every word. `ahead`: the set is revealed and not yet unlocked. */
   set?: SetPick | null;
+  /** This week's bounty theme's test (lib/themes), or null (or absent) for every word. */
+  bounty?: ((word: string) => boolean) | null;
 }
 
 /** The set a list is narrowed to: its words, and whether it is a revealed set (its words held back). */
@@ -139,6 +143,7 @@ export function listDictionary(
     if (needle && !w.includes(needle)) continue;
     if (q.tier !== "All" && tierOf(w) !== q.tier) continue;
     if (q.set && !q.set.words.has(w)) continue;
+    if (q.bounty && !q.bounty(w)) continue;
     const status = statusOf(w);
     // A revealed set's word, with that set chosen: listed whatever its status says, and never open
     // (the list of held words is its own read, and while it is missing such a word reads as open).

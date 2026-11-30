@@ -1,0 +1,126 @@
+---
+paths:
+  - "src/lib/showcase.ts"
+  - "src/app/s/**/*"
+  - "src/app/e/**/*"
+  - "src/lib/earningsShare.ts"
+  - "src/lib/earningsShareToken.ts"
+  - "src/lib/rewards/**/*"
+  - "src/lib/site.ts"
+  - "src/app/embed-image/**/*"
+  - "src/app/icon-image/**/*"
+  - "src/app/.well-known/**/*"
+  - "src/app/layout.tsx"
+  - "src/app/play/**/*"
+  - "src/app/page.tsx"
+  - "src/components/game/useShare.ts"
+  - "src/app/_og/**/*"
+  - "src/lib/cardArt/docsCard.ts"
+  - "src/lib/cardArt/ico.ts"
+  - "src/lib/cardArt/table.ts"
+  - "docs-site/docs.json"
+  - "tests/showcase*"
+  - "tests/earnings-share*"
+  - "tests/site-card*"
+  - "tests/link-titles*"
+  - "tests/preview-tags*"
+  - "tests/docs-card*"
+  - "tests/favicon*"
+  - "tests/card-picture*"
+  - "src/components/cards/WordSheetCard.tsx"
+  - "src/lib/onchain/cardLevel.ts"
+  - "src/lib/onchain/cardNumbers.ts"
+  - "public/fonts/**/*"
+  - "docs-site/images/docs-card-*"
+---
+
+# Shares and link pictures: word shares, the earnings share, the X account, and the site's link card
+
+Moved word for word from the root CLAUDE.md on 2026-11-29, when it was split to load less at
+launch. Claude Code loads this file only when a session reads or edits a file that matches
+`paths` above, so the root's index names it too. **Add new notes about this area here, not to
+the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
+one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
+another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+- `src/lib/showcase.ts` + `src/app/s/[text]/` → **Word shares, X first** (decisions.md #13; still named "showcase" in the code, though the Showcase screen folded into the word cards): a
+  share links to `/s/<word>?scene=<id>` (the case in the path is each tile's case), whose `og:image`
+  is `/s/<word>/card`: the word's card on the share video's dark table, pewter and quiet (decisions.md #84; `lib/cardArt/videoGround` `GROUND_INK`, `LINK_GROUND`; a SAVED picture, `?saved=1`, lies on the player's choice, `&ground=light|dark`, dark when the address names none; the NFT's square keeps the navy `NAVY_TABLE`) (1200×630 for X; `?ratio=3x2` for the
+  `fc:miniapp` embed; `?face=1` is the card's front alone, 1200×675, which the share video turns
+  over). **A link with no `scene` means the Stage** (`LINK_DEFAULT_SCENE`: links made before the stock
+  card existed are posted for good), so every other scene is named in its link, the stock card too
+  (`parseLinkScene`). The ribbon's number on the picture is the chain's (`lib/onchain/cardNumbers`),
+  never the link's. **The letters on every picture wear the word's gilding, and the stage is the chain's too** (decisions.md #48; `lib/onchain/cardLevel`). A link and every picture's address name the stage (`g`), only so that they change when the stage does (X and Farcaster keep a picture by its address for good): nothing in the query is drawn, and `cardPictureCache` keeps a picture for long only when its address names the stage it shows. Pass the stage to `showcaseUrl` / `showcaseCardPath` / `showcaseFacePath` / `showcaseBackPath` wherever the game knows it. Its lettering is the card's serif, Source Serif 4, as in the game (`public/fonts/sourceserif4-bold.ttf`, SIL Open Font License beside it):
+  the server has no fonts, so each picture route loads that file. **Only the player's
+  own words** (decisions.md #15): the page and card draw dictionary words only (`parseShowcase`), plus
+  `HOUSE_CARDS` (the Telegram HEYOO welcome); anything else is a 404, so a link can't put free text
+  on the game's card. **Raise `CARD_LOOK` (lib/showcase.ts) whenever the card picture's look changes**
+  (the letters, a scene, the frame): it is the `v` in every card picture's address, and the picture
+  is cached for a day in browsers, a week at the edge, and for good by X and Farcaster. Without it
+  the share video drew the old letters for a day after #215. **X's composer shows no card for a link X hasn't read yet** (tested 2026-11-24:
+  a never-posted link with a fast static image showed none either; a second paste later did). It is
+  not our card's speed, so Share (under an opened word's card, `cards/WordSheetCard.tsx`) says "X adds the picture once it reads the link." **Save
+  image** (`useSaveImage` in `useShare.ts`, the same-origin `showcaseCardPath`) keeps the X card: the
+  share sheet on phones (bytes fetched ahead, since iOS opens the sheet only from the tap itself), a
+  download on computers, the browser (press and hold) in a host with no share sheet.
+
+- **"Your earnings" shares like a word** (decisions.md #38; `lib/earningsShare.ts` pure,
+  `lib/earningsShareToken.ts` server, `lib/rewards/share.ts`, `app/e/[token]/`): the Earnings sheet's
+  Share posts `/e/<token>`, whose picture is the player's top word's card beside a tag with what
+  their words have earned. **Every amount on that picture comes from the token,** a snapshot
+  `/api/rewards/earnings` signs (for the first wallet's account only, and only above zero). Never add an
+  amount, a name, or free text to that link's query: the word (`w`), its scene, and `tz` are the only
+  unsigned parts, and cosmetic. The picture route reads no chain and no database. The key is
+  `EARNINGS_SHARE_SECRET`, else derived from `PROFILE_SESSION_SECRET` (a read accepts either, so a
+  posted link outlives the first; rotating the session secret ends the links it signed); with
+  neither there is no Share. "test $WORD" on a test network, no Share in practice. **The token
+  (version 2) also signs each named word's ascension stage and what the total was worth**
+  (`usdCentsOf`: US cents at a LIVE, recent price; none on a test network): the pictured word wears
+  its gilding at that stage, and the tag says "about $X" (the owner, 2026-11-26; the post's words
+  still say no dollars). Neither is ever the link's, and the picture still reads no chain: X keeps
+  what it fetches for good, so a read that timed out would leave it ungilded for ever. A version 1
+  token still reads and draws without either. The tag is lettered as the card's back is: names in
+  Söhne, figures in the card's serif, a WORD never in the serif. Raise
+  `EARNINGS_CARD_LOOK` when the picture's own look changes (its address also carries `CARD_LOOK`). A word's card is drawn by
+  `app/_og/wordCard.tsx` for both pictures: change the card there, once.
+
+- **The game's X account is [@lexigotchi](https://x.com/lexigotchi)** (`X_HANDLE`/`X_URL` in `site.ts`): the
+  landing footer, the docs footer, More, and `twitter:site` point at it. Posts go out through
+  **Typefully social set 372033**, never the X API, and only with starl3xx's go-ahead for each post.
+  **Every X share tags @lexigotchi and carries a card of what's shared** (starl3xx, 2026-11-24): the
+  text names `@lexigotchi` (`showcaseXText`; `xIntentUrl` appends it to any text that doesn't, and a
+  test holds it), and the shared `url` is a page whose og:image pictures the thing (a showcase's own
+  letter card at `/s/<letters>/card`), never just the generic game card. Cast text never says
+  "@lexigotchi" (on Farcaster that's someone else). A share with no card of its own (a Market listing has none yet) stays
+  Farcaster-only until it gets one.
+
+- `src/lib/site.ts` → mini-app manifest + `fc:miniapp` embed (served at `/.well-known/farcaster.json`,
+  `/embed-image`, `/icon-image`). Identity/keys via env (`NEXT_PUBLIC_NEYNAR_CLIENT_ID`, `NEYNAR_API_KEY`).
+  **The game's own link picture is asked for by an address that names its look**
+  (`SITE_CARD_LOOK`, the `v` in `/embed-image?v=2`; `SITE_CARD_PATH` / `SITE_CARD_URL` /
+  `SITE_CARD_IMAGE` are the only spellings): it is the picture of every link with none of its own
+  (the landing page, `/play`, the collab pitch, a 404). **Raise `SITE_CARD_LOOK` whenever that
+  picture changes**, as `CARD_LOOK` is raised for a word's card: X, Farcaster, and Telegram keep a
+  picture by its address for good. It became the lockup on 2026-11-27 at the address it had since
+  June, and a day later a link to a NEW page still drew June's four LEXI letters in Telegram
+  (starl3xx, 2026-11-28: "some of them are out of date"). `tests/site-card.test.ts` fails when the
+  picture's source changes and the number doesn't. A new address reaches a kept copy only when
+  the app reads the PAGE again: Telegram keeps a page's preview too (its @WebpageBot asks it to
+  read a link again), and a post already made on X or Farcaster keeps its old picture. The
+  manifest's icon (`/icon-image`) has no number: it is served to be checked again each time
+  (`max-age=0`), and a manifest address is not changed without the validator at hand.
+  **What a link says of its page** (decisions.md #74; `tests/link-titles.test.ts`): a word's link
+  is titled by `showcaseTitle` ("CRANE · a word on Lexigotchi"; never "showcase", a screen that is
+  gone); `/play` names its own title and address; the operator console and the tile lab give no
+  preview (`openGraph: null`, `twitter: null`). **A page's `openGraph` replaces the root layout's
+  whole**, and a page with none takes the layout's whole (the landing page's title and address):
+  a new page that should preview as itself names its title, its address, `siteName`, and
+  `SITE_CARD_IMAGE`.
+  **The player docs have one link picture of their own** (decisions.md #74, 3B;
+  `lib/cardArt/docsCard`, `docs-site/images/docs-card-1.png`, named by `seo.metatags` in
+  docs.json): paper, the lockup, and "Docs" on an ink pill, made by `npm run brand:art`. Its
+  look's number is in its NAME: to change the picture, raise `DOCS_CARD_LOOK`, run the script,
+  and docs.json follows by `tests/docs-card.test.ts`. Never put new bytes in a shipped file.
+  **`/favicon.ico` is a file in `public/`** (decisions.md #74, 6A; `lib/cardArt/ico`, made by
+  `npm run brand:art`): for readers that ask for that address by habit. Never add a favicon to
+  the app folder: there it is a route of its own, with its own tag.

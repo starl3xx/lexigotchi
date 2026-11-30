@@ -10,9 +10,20 @@
 import { ALPHABET, GRAILS, LETTER_ODDS, scrabbleValue } from "./economy";
 import { WORDS } from "./dictionary";
 import { fmtOdds } from "./letterOdds";
+import { liveLetterPath } from "./nftCard";
 
 /** Every id Letters mints (`Letters.LETTER_IDS`). */
 export const LETTER_IDS = 52;
+
+/**
+ * The letter picture's look, named in its address (`/l/{id}/card?look=…`): a marketplace keeps a
+ * picture by its address, so a new look is a new address. Raise it whenever the picture changes.
+ * 1 was the letter on the dark table (2026-11-28, read by no marketplace). 2 is the letter on the
+ * game's engraved paper under the card's crosshatch, with its points and a rare letter's twinkle (the
+ * owner, 2026-11-28, of the proposal: "your proposals are great"). 3 updates the character hands to
+ * the sculpted vaudeville 3-finger glove with soft downward-tucked rest thumbs and medium linework.
+ */
+export const LETTER_LOOK = 3;
 
 /** How many dictionary words hold each letter at least once (A..Z). */
 const IN_WORDS: Readonly<Record<string, number>> = Object.freeze(
@@ -35,16 +46,18 @@ export interface LetterMetadata {
   name: string;
   description: string;
   image: string;
+  /** The letter's live page (lib/nftCard): its character, alive, on the paper its picture stands on. */
+  animation_url: string;
   external_url: string;
   attributes: ({ trait_type: string; value: string } | { trait_type: string; value: number; display_type?: "number" })[];
 }
 
-/** The picture's address: a letter's look changes only with the game's drawing (`v`). */
-export function letterPicturePath(id: number, look: number): string {
-  return `/l/${id}/card?v=${look}`;
+/** The picture's address, which names its look. */
+export function letterPicturePath(id: number, look: number = LETTER_LOOK): string {
+  return `/l/${id}/card?look=${look}`;
 }
 
-export function letterMetadata(id: number, cap: number, site: string, look: number): LetterMetadata {
+export function letterMetadata(id: number, cap: number, site: string, look: number = LETTER_LOOK): LetterMetadata {
   const upper = id >= 26;
   const L = ALPHABET[id % 26];
   const shown = upper ? L : L.toLowerCase();
@@ -56,6 +69,7 @@ export function letterMetadata(id: number, cap: number, site: string, look: numb
     name: shown,
     description,
     image: `${site}${letterPicturePath(id, look)}`,
+    animation_url: `${site}${liveLetterPath(id)}`,
     external_url: `${site}/docs/letters`,
     attributes: [
       { trait_type: "Letter", value: L },

@@ -76,11 +76,13 @@ function readStampFile(file: File): Promise<{ ok: true; data: string } | { ok: f
 
 /**
  * The collab card as it will be drawn, LIVE while the colors are typed: its front (the game's own
- * card, so it is the real drawing: the collab stock, the frame's ink, the tiles, the stamp on its
- * plate) and its back (the colorway, deepened until the cream type reads; the game's back needs a
- * player's word, so this is a plain drawing of the same colors and lines). Both go through the
- * same functions as the game (lib/collabLook.ts), so a color that is hard to read shows here as it
- * will there: thinned on the tiles, darkened on the frame, deepened on the back.
+ * card, so it is the real drawing: the collab stock with its pinstriped wall, the frame's ink, the
+ * tiles, the stamp in its seal) and its back (the colorway, deepened until the cream type reads;
+ * the game's back needs a player's word, so this is a plain drawing of the same colors and lines).
+ * Both go through the same functions as the game (lib/collabLook.ts), so a color that is hard to
+ * read shows here as it will there: thinned on the tiles, darkened on the frame, deepened on the
+ * back. The frame's ink is the FIRST color (decisions.md #87), so swapping the two fields changes
+ * the border here as it will on the card.
  */
 function LookPreview({ a, b, stamp, partner, words }: { a: string; b: string; stamp: string | null; partner: string; words: readonly string[] }) {
   const ok = (c: string) => /^#[0-9a-f]{6}$/i.test(c);
@@ -503,6 +505,12 @@ function SetCard({
                 </span>
               </Field>
             ))}
+            {/* The ORDER of the two decides the border (lib/collabLook `collabCardLook`; decisions.md #87: "the brand's
+                primary color should be the color of the border and ribbon"). Until then the darker one was the border,
+                whichever was typed first: the order decided the wash and the back, never the border. */}
+            <p className="col-span-full text-[11px] text-ink/55">
+              Color 1 is the brand’s primary: the card’s border and ribbon. Color 2 is the wall’s bolder stripes and the ribbon’s tails. Neither is drawn as given.
+            </p>
           </>
         )}
       </div>

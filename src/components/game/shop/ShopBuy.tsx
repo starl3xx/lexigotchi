@@ -29,13 +29,13 @@ export const KIND_NAME: Record<ItemKind, string> = { scene: "Card face", case: "
 /** What a thing in the Shop is, in a sentence or two: the words on its card. */
 export function itemWords(card: ShopCard, about: Pick<ItemAbout, "scene" | "isCase">): string {
   if (card.kind === "placeholder") return "A placeholder on the test network. It does nothing; it’s here so you can try paying.";
-  if (about.scene) return "A card face: the picture behind your word, on the front of its card. Buy it once, then pick it for any of your words with the palette button under a card.";
+  if (about.scene) return "A card face: the picture behind your word, on the front of its card. Buy it once, then pick it for any of your words with the Face button under a card.";
   if (about.isCase) return "A clear case for one word’s card, with a label of its own. Put a word in it with the Case button under its card.";
   return card.meta.kind === "scene" ? "A card face" : "A costume";
 }
 
 /** Buy, or the reason there is none. Nothing at all for a thing the player has and can't buy twice. */
-export function ShopBuy({ card, about, size = "sm" }: { card: ShopCard; about: ItemAbout; size?: "sm" | "md" }) {
+export function ShopBuy({ card, about, size = "sm", word }: { card: ShopCard; about: ItemAbout; size?: "sm" | "md"; word?: string }) {
   const g = useGame();
   const { buyingId, buy } = useShopBuy();
   const testnet = NETWORK.isTestnet;
@@ -59,7 +59,21 @@ export function ShopBuy({ card, about, size = "sm" }: { card: ShopCard; about: I
     );
   }
   return (
-    <Button full size={size} disabled={buyingId !== null || o.blocked !== null} onClick={() => void buy({ id: card.item.id, priceUsdc: card.item.priceUsdc })}>
+    <Button
+      full
+      size={size}
+      disabled={buyingId !== null || o.blocked !== null}
+      onClick={() =>
+        void buy({
+          id: card.item.id,
+          priceUsdc: card.item.priceUsdc,
+          name: about.name,
+          scene: about.scene,
+          isCase: about.isCase,
+          word,
+        })
+      }
+    >
       {buyingId === card.item.id ? (
         <>
           <CircleNotch className="animate-spin" /> Buying…

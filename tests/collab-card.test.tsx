@@ -237,6 +237,61 @@ describe("the card's front", () => {
     expect(container.textContent).toContain("Legendary");
     expect(container.innerHTML.toLowerCase()).toContain(A); // the tiles on it wear the look too
   });
+  // The collab stock card (lib/cardArt/collabStock; tests/collab-stock.test.ts pins the drawing).
+  it("on Stock (light), in the game and in the console's preview: the collab stock card's own picture, pinstripes and all", async () => {
+    const { SceneFrame } = await import("@/components/scenes/SceneFrame");
+    const { collabStock } = await import("@/lib/cardArt/collabStock");
+    const { svgDataUri, svgDoc } = await import("@/lib/cardArt/engrave");
+    const upper = [true, true, false, false, true];
+    const want = collabStock(collabCardLook(LOOK));
+    expect(want).toContain('stroke="url(#csh)"'); // the pinstripes
+    const collab = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={{ ...LOOK, stamp: STAMP }} animated={false} />);
+    expect((collab.container.querySelector(".cf-art") as HTMLElement).style.backgroundImage).toBe(`url("${svgDataUri(svgDoc(want))}")`);
+    collab.unmount();
+    // a word of no set on the same face: the stock card it always was
+    const plain = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={null} animated={false} />);
+    expect((plain.container.querySelector(".cf-art") as HTMLElement).style.backgroundImage).toBe(`url("${svgDataUri(svgDoc(cardArt("stock", "Legendary")))}")`);
+    // The console's Sets preview is this same card: it draws the game's own front on the stock
+    // face, in the look being typed, so an operator sees the wall as a player will.
+    const tab = readFileSync(join(__dirname, "..", "src/components/admin/tabs/SetsTab.tsx"), "utf8");
+    expect(tab).toContain('<SceneFrame scene="stock" word={word} upper={upper} tier="Legendary" collab={look} animated={false} />');
+  });
+  // The owner, 2026-11-29: "the brand's primary color should be the color of the border and ribbon".
+  // The ink was the darker of the two until then, whichever was typed first (lib/collabLook).
+  it("a set typed LIGHTER color first: its first color is the border, the ribbon, and the seal's rim, on every face", async () => {
+    const { SceneFrame, cardFrameImage } = await import("@/components/scenes/SceneFrame");
+    const { READS, contrast, luminance, mixHex } = await import("@/lib/contrast");
+    const { CARD_PAPER } = await import("@/lib/cardArt/looks");
+    const { svgDataUri, svgDoc } = await import("@/lib/cardArt/engrave");
+    const swapped: CollabLook = { ...LOOK, a: B, b: A, stamp: STAMP };
+    expect(luminance(B)).toBeGreaterThan(luminance(A)); // the first color IS the lighter one
+    const look = collabCardLook(swapped);
+    // the sand, darkened only until lettering reads on paper: never the teal, which was the ink before
+    expect(look.ink).toBe(mixHex(B, "#1b1714", 0.5));
+    expect(contrast(look.ink, CARD_PAPER)).toBeGreaterThanOrEqual(READS);
+    expect(look.ink).not.toBe(collabCardLook(LOOK).ink);
+    expect(look.accent).toBe(A); // the second color: the seal's line
+    const upper = [true, true, false, false, true];
+    for (const scene of ["stock", "darkstock", "stage", "space"] as const) {
+      const { container, unmount } = render(<SceneFrame scene={scene} word="CRANE" upper={upper} tier="Legendary" number={12} collab={swapped} animated={false} />);
+      const card = container.querySelector(".cf") as HTMLElement;
+      // the ribbon's outline and lettering, and its tails: the styles read these two (globals.css, .cf-ribbon)
+      expect(card.style.getPropertyValue("--cf-ink"), scene).toBe(look.ink);
+      expect(card.style.getPropertyValue("--cf-ground"), scene).toBe(look.ground);
+      // the frame's border is the picture drawn in that ink
+      expect((container.querySelector(".cf-frame") as HTMLElement).style.backgroundImage, scene).toBe(`url("${svgDataUri(svgDoc(cardFrame("Legendary", look)))}")`);
+      expect(cardFrameImage("Legendary", swapped), scene).toBe(`url("${svgDataUri(svgDoc(cardFrame("Legendary", look)))}")`);
+      // the seal's rim in the first color, its line in the second
+      expect((container.querySelector(".cf-seal") as HTMLElement).style.backgroundImage, scene).toBe(`url("${collabSealUri(look.ink, A)}")`);
+      unmount();
+    }
+    expect(cardFrame("Legendary", look)).toContain(`stroke="${look.ink}"`);
+    expect(cardFrame("Legendary", look)).not.toContain(collabCardLook(LOOK).ink);
+    // So the ORDER the two colors are typed in decides the border, and the console says so where
+    // an operator types them (before this rule the order decided the wash and the back, never the border).
+    const tab = readFileSync(join(__dirname, "..", "src/components/admin/tabs/SetsTab.tsx"), "utf8");
+    expect(tab).toContain("Color 1 is the brand’s primary: the card’s border and ribbon. Color 2 is the wall’s bolder stripes and the ribbon’s tails. Neither is drawn as given.");
+  });
   it("a word of no collab set has no stamp and its rarity's ink; a collab with no stamp has none either", async () => {
     const { SceneFrame } = await import("@/components/scenes/SceneFrame");
     const upper = [true, true, false, false, true];
@@ -247,7 +302,7 @@ describe("the card's front", () => {
     const bare = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={{ ...LOOK, stamp: null }} animated={false} />);
     expect(bare.container.querySelector(".cf-stamp, .cf-seal")).toBeNull(); // no mark, no empty seal
   });
-  it("the seal's one place is clear of the corner piece, the word, and the ribbon; a thumbnail has none", () => {
+  it("the seal's one place is clear of the corner piece, the word, and the ribbon; only a card's width hides it", () => {
     const css = readFileSync(join(__dirname, "..", "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const rule = /\.cf-seal \{([^}]*)\}/.exec(css)![1];
     const pct = (name: string) => Number(new RegExp(`${name}: ([0-9.]+)%`).exec(rule)![1]);
@@ -256,7 +311,8 @@ describe("the card's front", () => {
     expect(left + width).toBeLessThan(200); // before the word's row
     expect(top).toBeGreaterThan(46);
     expect(top + width).toBeLessThan(224); // above the letters' tops
-    expect(css).toMatch(/\.cf-small \.cf-seal \{ display: none; \}/);
+    // a thumbnail as wide as a card in the Bag's grid on a computer (300 px) shows it (starl3xx, 2026-11-28)
+    expect(css).not.toMatch(/\.cf-small \.cf-seal/);
     expect(css).toMatch(/@container \(max-width: 239px\) \{ \.cf-seal \{ display: none; \} \}/);
     // the stylesheet's numbers are the drawing's own (lib/cardArt/collabSeal), and so are the server's
     expect([left, top, width].map((n) => Number(n.toFixed(1)))).toEqual([COLLAB_SEAL.x, COLLAB_SEAL.y, COLLAB_SEAL.size]);
@@ -304,9 +360,10 @@ describe("the seal and the mark in it", () => {
     expect(rule).toContain("object-fit: contain"); // a wide or a tall mark keeps its shape
     expect(rule).not.toMatch(/filter|blend|opacity|background|border|transform|mask|clip/);
     expect(css.match(/[^{}]*\.cf-stamp[^{}]*\{/g)).toHaveLength(1); // no other rule reaches it
-    const block = og.slice(og.indexOf("{mine && stamp && ("), og.indexOf("{/* The ribbon:"));
+    const block = og.slice(og.indexOf("{collabLook && stamp && ("), og.indexOf("{/* The ribbon:"));
     expect(block).toContain('<img src={stamp} width={Math.round(COLLAB_SEAL.mark * k)} height={Math.round(COLLAB_SEAL.mark * k)} style={{ objectFit: "contain" }} />');
-    expect(block).toContain("collabSealDoc(look.ink, look.accent)");
+    // the seal's two inks are the collab look's own: only a collab look has the second (lib/collabLook, CollabCardLook)
+    expect(block).toContain("collabSealDoc(collabLook.ink, collabLook.accent)");
   });
 
   it("nothing of the card is drawn over the mark: it comes after the stock's crosshatch and the light", () => {
@@ -323,10 +380,10 @@ describe("the seal and the mark in it", () => {
   it("the seal's picture is kept like the card's other pictures: let be on hydration, and never without end", () => {
     const frame = readFileSync(join(__dirname, "..", "src/components/scenes/SceneFrame.tsx"), "utf8");
     // drawn with sines on the server and in the browser: a last digit may differ, and either is right
-    expect(frame).toMatch(/<span className="cf-seal" style=\{\{ backgroundImage: sealImage\(look\.ink, look\.accent\) \}\} suppressHydrationWarning>/);
+    expect(frame).toMatch(/<span className="cf-seal" style=\{\{ backgroundImage: sealImage\(mineLook\.ink, mineLook\.accent\) \}\} suppressHydrationWarning>/);
     // the console's preview makes a new pair of inks at every step of a color being picked
     expect(frame).toContain("if (seals.size > 120) seals.clear();");
-    expect(og.indexOf("{mine && stamp && (")).toBeGreaterThan(og.indexOf('weaveSheet("front")'));
+    expect(og.indexOf("{collabLook && stamp && (")).toBeGreaterThan(og.indexOf('weaveSheet("front")'));
   });
 });
 

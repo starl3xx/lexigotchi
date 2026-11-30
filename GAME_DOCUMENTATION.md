@@ -177,9 +177,15 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   to filters, sort order, and tier counts, and to the tier a sale is recorded at. It does not
   change letter supply, mint odds, or the word’s rank. It takes effect from the next daily yield
   and bounty the keeper opens after the reveal. A collab word’s card wears its set’s look in place of its rarity’s: its two colors on the tiles,
-  the frame, the stock card, and the back, and the set’s stamp on a small plate at the front’s
-  upper left. The colors are thinned, darkened, or deepened where needed so letters and type
-  always read. Case still owns a tile’s border, and ascension its rings and rainbow.
+  the frame, the stock card, and the back, and the set’s stamp in a seal at the front’s
+  upper left. The frame’s border, the ribbon’s outline and lettering, and the seal’s rim take the
+  set’s FIRST color, the brand’s primary, on every face (decisions.md #87; it was the darker of the two
+  before), and the ribbon’s tails and the seal’s line come from the second. A collab word’s
+  Stock (light) is a drawing of its own, the collab stock card: the stock card with a pinstriped
+  wall in the set’s two colors, under the stock card’s two-color wash (`lib/cardArt/collabStock`,
+  held to the picture the owner approved by `tests/collab-stock.test.ts`). The colors are thinned,
+  darkened, or deepened where needed so letters and type always read. Case still owns a tile’s
+  border, and ascension its rings and rainbow.
 
 ---
 
@@ -342,23 +348,42 @@ A staked word's care state is a function of days since last fed:
   word on it, its FACE is the picture on the front behind the word (the code still calls it a
   scene), and its BACK is the back. A word's card is an object: its own paper,
   its face in a window, a frame in the rarity's ink with the rarity's mark in its corners, and a
-  ribbon ("one of one", the card's number, the rarity). It shows on the Today stage, in the Bag,
+  ribbon in one piece ("one of one", the card's number, the rarity; its small diamonds are one
+  grey on every card: decisions.md #81). It shows on the Today stage, in the Bag,
   and on the share picture (`src/lib/scenes.ts`, `src/lib/cardArt/`, `src/components/scenes/`).
-  Every word starts on the light stock face ("Stock (light)": pale grey, the rarity as an overtone);
-  the dark stock face ("Stock (dark)", decisions.md #57: the same engraving on a pewter plate) and
-  the Stage are free for everyone too; the Trophy Case and Spring unlock once a player has held 3 words, and stay
-  unlocked. Picture Day, Summer, Fall, and Winter are retired. The Bookshelf and Outer Space are the Shop's
-  (decisions.md #41): a player's only once their profile buys one, for every word they hold, and never the word's (a
-  sold word reaches its buyer on the stock face). Outer Space is listed on Base Sepolia; the
-  Bookshelf is not listed. The Shop is a screen of its own (decisions.md #55), with two categories
+  Every word starts on the light stock face ("Stock (light)": pale grey, the rarity as an overtone),
+  and every player has the dark stock face too ("Stock (dark)", decisions.md #57: the same engraving
+  on a pewter plate). The other faces open as a player spells (decisions.md #81, #86): the Stage, the
+  Bookshelf, and the Writer's Desk at 3 words; Bedtime, Spring, and Winter Hill at 5; the Trophy
+  Case, the Marquee, and the Telephone Wire at 10; and they stay open. The
+  count is the words the player spelled themselves, across their profile's wallets, each word once:
+  a bought word never counts, and a spelled word still counts after it is dissolved or sold.
+  Picture Day, Summer, Fall, and Winter are retired (the retired id `winter` is not Winter Hill's
+  `winterhill`). Six faces are the Shop's (decisions.md #41, #86): Outer Space, the Sea Floor, Night
+  Rooftop, the Zen Garden, Synthwave, and the Gondola. One is a player's only once their profile buys
+  it, for every word they hold, and never the word's (a sold word reaches its buyer on the stock
+  face). Outer Space is listed on Base Sepolia (a limited edition of 5); the Sea Floor and Synthwave
+  are listed there too since 2026-11-29 (items 3 and 4: 5 test USDC each, no supply limit, with
+  the owner's word); Night Rooftop, the Zen Garden, and the Gondola are in the code and not listed,
+  so nobody can get them and nothing a player reads names them
+  (`tests/faces-not-out-yet.test.ts`; `docs/next-redeploy.md` says when that changes). Holidays 2026
+  is only ever given: sent to players' mailboxes from the
+  operator console (decisions.md #77), never sold, and not sent yet. The sixteen faces that are
+  places are locked drawings, each held to the picture the owner approved
+  (`tests/face-pins.test.ts`). Three of them have ground that curves UP to both sides (the Zen
+  Garden's bridge, the Gondola's deck, the Telephone Wire's cable), so the outer letters stand
+  above the feet line and lean in; and on the Telephone Wire the letters perch, so they have no
+  ground shadow at all (decisions.md #86). The Shop is a screen of its own (decisions.md #55), with two categories
   (Card faces, Accessories), and an item with a supply limit is a limited edition: its card says
   how many were made and how many are left. The Shop can
   also sell a plastic case for a word's card (decisions.md #42): one case holds one word, the word
   shows in it on Today and when opened, and it turns with a drag. Not listed yet either.
   A face is a still engraving and
   never moves; the card in focus catches a faint light and leans a little toward a pointer.
-  A face greys and fills with fog as its word gets hungry (thinner fog on the two dark faces, the
-  dark stock face and Outer Space, so the plate stays dark). Cosmetic and offchain: each word's pick
+  A face fades toward the card's paper as its word gets sleepy, and most of the way when it is
+  asleep (decisions.md #61: there is no fog; it fades less on the dark faces, the dark stock face,
+  Outer Space, Night Rooftop, the Marquee, Bedtime, Winter Hill, and Synthwave, so the plate stays
+  dark). Cosmetic and offchain: each word's pick
   is saved in the browser, and to the player's profile when they're signed in (table `word_scenes`,
   keyed by the wallet holding the word; decisions.md #15).
 - **The Market** (decisions.md #18, #30): words and letters sell for $WORD through Seaport orders
@@ -404,10 +429,15 @@ in the simulation.
 
 ## 14. Pricing
 
-- **USD-pegged, auto-repegged.** Prices are USD targets; an automated **`priceKeeper`** hot key
-  re-sets the on-chain $WORD amounts within a clamped `±maxMoveBps` band as the peg moves (no
-  multisig; the owner keeps an unclamped override, and the keeper can never cross zero). The sim runs
-  in USD; `priceWord(usd)` converts at the live peg.
+- **USD-pegged, auto-repegged every five minutes** (decisions.md #78). Prices are USD targets; an
+  automated **`priceKeeper`** hot key re-sets the on-chain $WORD amounts as $WORD moves
+  (`/api/cron/repeg`, every five minutes: the contracts' own cooldown, so as close to real time as
+  they allow). It moves a price once it is more than 1% off, at most 20% a move (`maxMoveBps`) and
+  25% a day from the price 24 hours before, and only on a price two sources agree on: the
+  WORD/WETH pool's own price times Chainlink's ETH/USD, read on Base mainnet, checked against
+  GeckoTerminal within 5%. No multisig; the owner keeps an unclamped override, and the keeper can
+  never cross zero. A purchase pays the price the contract holds when it lands (no maximum price
+  in the call). The sim runs in USD; `priceWord(usd)` converts at the live peg.
 - **$WORD:** ERC-20 on Base, `0x304e649e69979298bd1aee63e175adf07885fb4b`. ~100B supply, micro-cap
   (~$23.5K FDV, ~$21K liquidity as of June 2026), paired with WETH.
 - **Price ladder:** daily **free** · pack **$1.00** · roll **$0.25** · claim **from $0.50, by

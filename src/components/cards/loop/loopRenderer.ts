@@ -11,6 +11,7 @@
  */
 import { Camera, Mesh, Plane, Program, Renderer, Texture, Transform } from "ogl";
 import { CARD_CORNER } from "@/lib/cardArt/looks";
+import { LOOP_CAMERA } from "./camera";
 
 export const LOOP_SECONDS = 6;
 /** One turn of a sine per loop, in radians a second. */
@@ -20,8 +21,10 @@ const ONCE = (2 * Math.PI) / LOOP_SECONDS;
 const CARD_ASPECT = 1200 / 675;
 /** The card's corner (lib/cardArt/looks, CARD_CORNER of its width), in the shader's unit, which is the card's height. */
 export const LOOP_CORNER = (CARD_CORNER * CARD_ASPECT).toFixed(4);
-/** The game's paper, behind the card. */
+/** The game's paper, behind the card when no background picture is given. */
 const PAPER: [number, number, number] = [0.957, 0.918, 0.824];
+/** The shadow's ink on paper: the game's ink. */
+const SHADOW_RGB: [number, number, number] = [0.106, 0.09, 0.078];
 
 const VERT = /* glsl */ `
 attribute vec3 position;
@@ -85,6 +88,14 @@ export const SHADOW_ROWS = 12;
 export const SHADOW_INK = 0.16;
 export const SHADOW_WEIGHT = 0.45;
 /**
+ * The shadow on the dark background (lib/cardArt/videoGround, pewter; decisions.md #83): on pewter
+ * the game's ink at SHADOW_INK all but vanishes, so it is a deeper ink, stronger. At these it reads
+ * about as faint against pewter as SHADOW_INK does against paper (compared in frames of the video).
+ */
+export const SHADOW_DARK = { rgb: [0.16, 0.14, 0.12] as [number, number, number], ink: 0.42 };
+/** The shadow on each background (lib/cardArt/videoGround). */
+export const SHADOWS = { light: { rgb: SHADOW_RGB, ink: SHADOW_INK }, dark: SHADOW_DARK };
+/**
  * The shadow under the card, engraved (decisions.md #48, part 9): ruled lines in the shape of the
  * shadow, each as heavy as the shadow is dark there, the way an engraving makes tone, and the way
  * the shadow under every letter is drawn (tileShapes, SHADOW_LINES). It was a soft blot. The
@@ -101,6 +112,8 @@ export const SHADOW_WEIGHT = 0.45;
 const SHADOW_FRAG = /* glsl */ `
 precision highp float;
 uniform float uSpread;
+uniform vec3 uInk;
+uniform float uInkA;
 varying vec2 vUv;
 void main() {
   vec2 q = (vUv - 0.5) * vec2(1.45, 2.6);
@@ -108,9 +121,34 @@ void main() {
   float f = abs(fract(vUv.y * ${SHADOW_ROWS}.0) - 0.5) * 2.0;
   float w = tone * ${SHADOW_WEIGHT};
   float line = 1.0 - smoothstep(w - 0.14, w + 0.14, f);
-  gl_FragColor = vec4(0.106, 0.09, 0.078, line * ${SHADOW_INK} * smoothstep(0.03, 0.14, tone));
+  gl_FragColor = vec4(uInk, line * uInkA * smoothstep(0.03, 0.14, tone));
 }
 `;
+
+/**
+ * The background (lib/cardArt/videoGround): one still picture the frame's size, drawn first in each
+ * frame, pixel for pixel (a full-frame square, never a plane in the scene, which would resample its
+ * fine lines), with nothing written to the depth the card is drawn with.
+ */
+const GROUND_VERT = /* glsl */ `
+attribute vec3 position;
+attribute vec2 uv;
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+const GROUND_FRAG = /* glsl */ `
+precision highp float;
+uniform sampler2D tGround;
+varying vec2 vUv;
+void main() { gl_FragColor = vec4(texture2D(tGround, vUv).rgb, 1.0); }
+`;
+
+/** What the card turns in front of: the background's picture (null: a flat colour), the colour under it, and the shadow's ink on it. */
+export interface LoopGround {
+  picture: TexImageSource | null;
+  paper: [number, number, number];
+  shadow: { rgb: [number, number, number]; ink: number };
+}
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -146,18 +184,29 @@ export interface LoopRenderer {
   destroy(): void;
 }
 
-/** A turning card on `canvas`, `width`×`height` pixels, its two faces from `front` and `back`. */
+/** A turning card on `canvas`, `width`×`height` pixels, its two faces from `front` and `back`, in front of `ground` (the game's paper without one). */
 export function attachLoop(
   canvas: HTMLCanvasElement,
-  { front, back, width, height }: { front: TexImageSource; back: TexImageSource; width: number; height: number },
+  { front, back, width, height, ground }: { front: TexImageSource; back: TexImageSource; width: number; height: number; ground?: LoopGround },
 ): LoopRenderer {
   // The frame is read the moment it's drawn (./makeLoop): keep it until then.
   const renderer = new Renderer({ canvas, width, height, dpr: 1, alpha: false, antialias: true, preserveDrawingBuffer: true });
   const gl = renderer.gl;
-  gl.clearColor(PAPER[0], PAPER[1], PAPER[2], 1);
-  const camera = new Camera(gl, { fov: 30, aspect: width / height });
-  camera.position.set(0, 0, 2.65);
+  const paper = ground?.paper ?? PAPER;
+  gl.clearColor(paper[0], paper[1], paper[2], 1);
+  const camera = new Camera(gl, { fov: LOOP_CAMERA.fov, aspect: width / height });
+  camera.position.set(0, 0, LOOP_CAMERA.distance);
   const scene = new Transform();
+  // the background's picture, if there is one: a scene of its own, drawn first
+  let groundScene: Transform | null = null;
+  if (ground?.picture) {
+    const tGround = new Texture(gl, { image: ground.picture as HTMLImageElement, generateMipmaps: false, minFilter: gl.NEAREST, magFilter: gl.NEAREST });
+    const groundProgram = new Program(gl, { vertex: GROUND_VERT, fragment: GROUND_FRAG, depthTest: false, depthWrite: false, cullFace: false, uniforms: { tGround: { value: tGround } } });
+    groundScene = new Transform();
+    const sheet = new Mesh(gl, { geometry: new Plane(gl, { width: 2, height: 2 }), program: groundProgram });
+    sheet.frustumCulled = false;
+    sheet.setParent(groundScene);
+  }
   const tFront = new Texture(gl, { image: front as HTMLImageElement, generateMipmaps: false });
   const tBack = new Texture(gl, { image: back as HTMLImageElement, generateMipmaps: false });
   const program = new Program(gl, {
@@ -180,7 +229,7 @@ export function attachLoop(
     transparent: true,
     depthWrite: false,
     cullFace: false,
-    uniforms: { uSpread: { value: 1 } },
+    uniforms: { uSpread: { value: 1 }, uInk: { value: ground?.shadow.rgb ?? SHADOW_RGB }, uInkA: { value: ground?.shadow.ink ?? SHADOW_INK } },
   });
   const shadow = new Mesh(gl, { geometry: new Plane(gl, { width: CARD_ASPECT * 1.25, height: 0.5 }), program: shadowProgram });
   shadow.position.set(0, -0.68, -0.2);
@@ -197,7 +246,8 @@ export function attachLoop(
       shadowProgram.uniforms.uSpread.value = 1 + p.lift * 0.5;
       program.uniforms.uGlare.value = p.glare;
       program.uniforms.uGlareX.value = p.glareX;
-      renderer.render({ scene, camera });
+      if (groundScene) renderer.render({ scene: groundScene, camera });
+      renderer.render({ scene, camera, clear: groundScene ? false : undefined });
     },
     setFront(image) {
       tFront.image = image as HTMLImageElement;

@@ -1,0 +1,272 @@
+"use client";
+/**
+ * Interactive card & dictionary playground on the landing page (./LandingPage): visitors type any
+ * five-letter word from the canonical dictionary (or tap a quick pick), try live card faces, raise
+ * the word from lowercase to UPPERCASE to Holographic, and flip between front and back.
+ *
+ * Uses only live, released faces (never anything in tests/faces-not-out-yet.test.ts) and derives
+ * every rarity tier and tier count from src/lib/economy.ts. Zero wallet imports.
+ */
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { CardTurn } from "@/components/cards/CardTurn";
+import { SceneFrame } from "@/components/scenes/SceneFrame";
+import { TierMark } from "@/components/game/TierMark";
+import type { Gild } from "@/components/game/TileCharacter";
+import { ArrowRight } from "@/components/game/ui/icons";
+import { isWord } from "@/lib/dictionary";
+import { NO_COLLAB, tierCountsWith, tierWith } from "@/lib/rarity";
+import { isShopScene, type SceneId } from "@/lib/scenes";
+import { showcaseBackPath, showcaseWordText } from "@/lib/showcase";
+import { cleanQuery, searchWords } from "./WordSearch";
+
+const PLAYGROUND_FACES: readonly { id: SceneId; name: string }[] = [
+  { id: "marquee", name: "Marquee" },
+  { id: "stage", name: "Stage" },
+  { id: "bookshelf", name: "Bookshelf" },
+  { id: "spring", name: "Spring" },
+  { id: "trophy", name: "Trophy Case" },
+  { id: "space", name: "Outer Space" },
+];
+
+type FinishId = "lower" | "upper" | "holo";
+const FINISHES: readonly { id: FinishId; label: string; upper: boolean[]; gild: Gild }[] = [
+  { id: "lower", label: "lowercase", upper: [false, false, false, false, false], gild: 0 },
+  { id: "upper", label: "UPPERCASE", upper: [true, true, true, true, true], gild: 0 },
+  { id: "holo", label: "Holographic", upper: [true, true, true, true, true], gild: 5 },
+];
+
+const QUICK_WORDS: readonly string[] = ["CRANE", "JAZZY", "QUILL", "CLOWN", "GHOST", "MAGIC"];
+
+export function LandingCardPlayground() {
+  const [query, setQuery] = useState("CRANE");
+  const [word, setWord] = useState("CRANE");
+  const [face, setFace] = useState<SceneId>("marquee");
+  const [finishId, setFinishId] = useState<FinishId>("upper");
+  const [flipped, setFlipped] = useState(false);
+
+  const finish = FINISHES.find((f) => f.id === finishId) ?? FINISHES[1];
+  const faceMeta = PLAYGROUND_FACES.find((f) => f.id === face) ?? PLAYGROUND_FACES[0];
+  const tier = tierWith(word, NO_COLLAB);
+  const tierTotal = tierCountsWith(NO_COLLAB)[tier];
+  const text = showcaseWordText(word, finish.upper);
+  const backSrc = showcaseBackPath(text, finish.gild || undefined);
+
+  const matches = useMemo(() => (query.length > 0 && query.length < 5 ? searchWords(query).slice(0, 12) : []), [query]);
+  const notInDict = query.length === 5 && !isWord(query);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      new Image().src = backSrc;
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [backSrc]);
+
+  const pickWord = (next: string) => {
+    setQuery(next);
+    setWord(next);
+    setFlipped(false);
+  };
+
+  return (
+    <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1.15fr_1fr]">
+      {/* Live interactive card */}
+      <div className="flex flex-col gap-3">
+        <div className="w-full" style={{ "--card-sx": "6px", "--card-sy": "6px" } as React.CSSProperties}>
+          <CardTurn
+            name={word}
+            tier={tier}
+            framed
+            className="card-stand w-full"
+            flipped={flipped}
+            onFlip={setFlipped}
+            front={
+              <SceneFrame
+                scene={face}
+                word={word}
+                upper={finish.upper}
+                tier={tier}
+                gild={finish.gild}
+                watch
+                animated={!flipped}
+              />
+            }
+            back={
+              // eslint-disable-next-line @next/next/no-img-element -- engraved 16:9 card back rendered by /s/<word>/back
+              <img
+                src={backSrc}
+                width={1200}
+                height={675}
+                alt={`The back of ${text}’s card.`}
+                className="block h-full w-full"
+                draggable={false}
+              />
+            }
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink/70 sm:text-sm">
+          <span className="inline-flex items-center gap-1.5">
+            <TierMark tier={tier} size={14} />
+            <span className="font-medium text-ink">{word}</span>
+            <span>·</span>
+            <span className="fact">
+              One of {tierTotal.toLocaleString("en-US")} {tier} words · {faceMeta.name}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFlipped((f) => !f)}
+            className="press rounded-lg border-2 border-ink bg-card px-3 py-1 text-xs font-medium text-ink shadow-[2px_2px_0_#1b1714]"
+          >
+            {flipped ? "Show front" : "Flip to back"}
+          </button>
+        </div>
+      </div>
+
+      {/* Controls */}
+      <div className="cel space-y-5 rounded-2xl bg-card p-6">
+        <div>
+          <label htmlFor="landing-word-input" className="block font-display text-sm font-medium text-ink">
+            Try any 5-letter dictionary word
+          </label>
+          <input
+            id="landing-word-input"
+            type="search"
+            value={query}
+            onChange={(e) => {
+              const cleaned = cleanQuery(e.target.value);
+              setQuery(cleaned);
+              if (cleaned.length === 5 && isWord(cleaned)) {
+                setWord(cleaned);
+                setFlipped(false);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matches.length > 0) {
+                e.preventDefault();
+                pickWord(matches[0]);
+              }
+            }}
+            placeholder="Type 5 letters…"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={5}
+            className="mt-2 w-full rounded-xl border-2 border-ink bg-card px-3.5 py-2.5 font-display text-base font-medium tracking-wide placeholder:font-body placeholder:font-normal placeholder:tracking-normal placeholder:text-ink/40"
+          />
+          {notInDict && (
+            <p className="mt-2 text-xs text-candy-ink" aria-live="polite">
+              {query} isn’t in the dictionary. Try another 5-letter word or pick one below.
+            </p>
+          )}
+          {matches.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Matching words">
+              {matches.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={word === m}
+                  onClick={() => pickWord(m)}
+                  className={`chip-bounce rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-medium ${
+                    word === m ? "bg-ink text-paper" : "bg-paper text-ink"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Sample words">
+            <span className="mr-0.5 text-xs text-ink/70">Try:</span>
+            {QUICK_WORDS.map((w) => {
+              const active = word === w;
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => pickWord(w)}
+                  className={`chip-bounce rounded-lg border-2 border-ink px-2.5 py-0.5 text-xs font-medium ${
+                    active ? "bg-ink text-paper" : "bg-paper text-ink"
+                  }`}
+                >
+                  {w}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <h3 className="font-display text-sm font-extrabold">
+            Choose a card face <span className="font-body text-xs font-normal text-ink/70">(unlock as you spell, or grab in the Shop)</span>
+          </h3>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Card faces">
+            {PLAYGROUND_FACES.map((f) => {
+              const active = face === f.id;
+              const shop = isShopScene(f.id);
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setFace(f.id);
+                    setFlipped(false);
+                  }}
+                  className={`chip-bounce rounded-xl border-2 border-ink px-2.5 py-1.5 text-left text-xs font-medium ${
+                    active ? "bg-ink text-paper" : "bg-paper text-ink"
+                  }`}
+                >
+                  {f.name}
+                  {shop && (
+                    <>
+                      {" "}
+                      <span className={active ? "text-paper/70" : "text-ink/70"}>· Shop</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <h3 className="font-display text-sm font-extrabold">Raise and ascend</h3>
+          <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Card finish">
+            {FINISHES.map((f) => {
+              const active = finishId === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setFinishId(f.id);
+                    setFlipped(false);
+                  }}
+                  className={`chip-bounce rounded-xl border-2 border-ink px-2 py-1.5 text-xs font-medium ${
+                    active ? "bg-ink text-paper" : "bg-paper text-ink"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink/15 pt-4">
+          <span className="text-xs text-ink/70">Like how {word} looks?</span>
+          <Link
+            href="/play"
+            className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-4 py-2 font-display text-sm font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714]"
+          >
+            Get your free letters
+            <ArrowRight weight="bold" size={16} aria-hidden />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

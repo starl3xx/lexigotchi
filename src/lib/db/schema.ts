@@ -360,6 +360,58 @@ export const reminderMarks = pgTable(
 );
 
 /**
+ * The mailbox's notes (decisions.md #77, part 3; lib/inbox/notes.ts, lib/db/gameNotes.ts): news
+ * about a player's things, kept so they can read it in the game. The reminders write them, as a
+ * channel of their own: a sale, a payday, a bounty share, the deal alert, and a jackpot win to one
+ * account; a set's moments to everyone ("all").
+ *
+ * - **Written once:** the sender's own id for the event (`note_id`, the reminder's
+ *   notificationId or send-once mark), unique by build and audience, so a rerun writes nothing twice.
+ * - **By build:** `chain_id` and `build` (the Words contract, lowercase) say which deployment a
+ *   note is about. A redeploy resets the test build, and the game reads only the current one.
+ * - **Public facts only:** reading is unsigned, so a note says only what anyone could work out
+ *   from the chain (a sale, a payout, a win) or what every player is told (a set).
+ * - `attach`: what a note carries (a gift, part 4), or null.
+ */
+export const gameNotes = pgTable(
+  "game_notes",
+  {
+    id: serial("id").primaryKey(),
+    chainId: integer("chain_id").notNull(),
+    build: text("build").notNull(),
+    audience: text("audience").notNull(),
+    kind: text("kind").notNull(),
+    noteId: text("note_id").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    link: text("link"),
+    attach: jsonb("attach"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("game_notes_once").on(t.chainId, t.build, t.audience, t.noteId), index("game_notes_by_reader").on(t.chainId, t.build, t.audience, t.at)],
+);
+
+/**
+ * Card faces given as gifts (decisions.md #77, part 4; lib/db/gifts.ts): a face is the profile's
+ * from the moment it is sent (G-A), whether or not the player ever opens the mail it came in, which
+ * is ceremony in their browser. One row per profile account and face, by network: a test build's
+ * reset doesn't take a gift back (it isn't the chain's). Read beside the wardrobe wherever a face's
+ * owner is asked (lib/shop/owned `facesOf`, the game's `useShopScenes`).
+ */
+export const giftFaces = pgTable(
+  "gift_faces",
+  {
+    chainId: integer("chain_id").notNull(),
+    account: text("account").notNull(),
+    face: text("face").notNull(),
+    /** The mailbox note it came in (`game_notes.note_id`). */
+    noteId: text("note_id").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.chainId, t.account, t.face] })],
+);
+
+/**
  * One "Link another wallet" attempt: a code made under the account's session, then signed (inside a
  * Sign-In with Ethereum message that names the account) by the wallet joining. Kept on the server so
  * the second wallet can sign anywhere: the same browser after a wallet switch, another device, or a
@@ -400,7 +452,7 @@ export const emailCodes = pgTable(
  *
  * Keyed by the wallet that held the word, not the profile account: the session proves that wallet,
  * the bag already knows every word's holder, and linking or unlinking wallets later moves nothing. A
- * word that changes hands starts on the Stage for its new holder. Cosmetic and public: a wallet may
+ * word that changes hands starts on the stock card for its new holder. Cosmetic and public: a wallet may
  * save a scene for any dictionary word, and a row only changes what that wallet's own words show.
  * `updatedAt` is when the player picked it (their browser's clock, kept within the last 30 days),
  * so a pick made before sign-in and uploaded later still sorts by when it was made.
@@ -895,3 +947,24 @@ export const setVouchers = pgTable(
     index("set_vouchers_wallet_idx").on(t.chainId, t.setId, t.wallet),
   ],
 );
+
+/**
+ * Small values the app keeps by name (migration 0026): the operator console's settings, and what a
+ * sender has to remember between runs. One row a name; `value` is JSON, read and checked by the
+ * code that owns the name (never trusted as stored).
+ *
+ * `rev` counts the writes, so a writer can change a value only if nobody changed it since it read
+ * it (`swapValue` in lib/db/appValues.ts): the $WORD alert (lib/telegramWord.ts) moves its
+ * remembered price this way, as its send-once claim, before it posts.
+ *
+ * Names in use: `telegram.word.settings` (the console's $WORD alert settings) and
+ * `telegram.word.watch` (the alert's remembered price).
+ */
+export const appValues = pgTable("app_values", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  rev: integer("rev").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Who wrote it last: the console's admin (a wallet or a FID), or null for the app itself. */
+  updatedBy: text("updated_by"),
+});

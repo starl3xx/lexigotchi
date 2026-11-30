@@ -10,22 +10,26 @@ import { markInput, moodOfWord, stageMarks } from "../stageMarks";
 import { useForSale } from "../useForSale";
 import { CaseBadge, LetterTile, PrestigeStars } from "../LetterTile";
 import { WordSheetCard } from "../../cards/WordSheetCard";
-import { CaretRight, Check, Coins, Alarm } from "../ui/icons";
+import { CaretRight, Check } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { EngravedMark } from "../EngravedMark";
 import { promptAccountSwitch } from "../walletSwitch";
 import { stageName } from "@/lib/ascension";
 import { MISS_POINTS, STAGE_SHARE } from "@/lib/howItWorks";
 import { useAccount } from "wagmi";
 import { usePublicProfile } from "../useProfile";
+import { UsdNote } from "../UsdNote";
+import { USD_NOTE } from "@/lib/usdFigure";
 import {
-  fmtUsd,
   fmtWord,
-  showsUsd,
   hunger,
   idxToChar,
   jackpotEligible,
+  usdApprox,
   useGame,
+  wordAndUsd,
   wordCase,
+  wordUnit,
   type Hunger,
   type OwnedWord,
 } from "../state";
@@ -59,7 +63,7 @@ export function WordSheet({ word: wordKey }: { word: string }) {
   if (!word) {
     return (
       <Sheet open onClose={g.closeSheet} title="Word">
-        <p className="py-6 text-center text-ink/70">This word is no longer in your bag.</p>
+        <p className="py-6 text-center text-ink/70">This word is no longer in your collection.</p>
       </Sheet>
     );
   }
@@ -82,7 +86,9 @@ export function WordSheet({ word: wordKey }: { word: string }) {
   const snack = g.price("snack");
   const snackShort =
     word.staked && word.daysUnfed > 0 && state.freeSnackUsed && !g.canAfford(snack)
-      ? ` Waking it costs ${fmtWord(snack)} $WORD, and you don’t have enough.`
+      ? // the sentence carries its figure's words itself: no note may be on this sheet (a caretaker's
+        // view of a word at the top stage shows neither the roll nor the ascension; Bugbot on #386)
+        ` Waking it costs ${fmtWord(snack)} ${wordUnit(state)}${usdApprox(snack) ? ` (${usdApprox(snack)} ${USD_NOTE})` : ""}, and you don’t have enough.`
       : null;
   const { note, feedOff } = careNote(word, h, { snackShort, nowSec: Math.floor(Date.now() / 1000) });
 
@@ -143,7 +149,7 @@ export function WordSheet({ word: wordKey }: { word: string }) {
               ) : (
                 <>
                   <strong className="font-display">Held by {word.holder ? `${word.holder.slice(0, 6)}…${word.holder.slice(-4)}` : "a linked wallet"}.</strong>{" "}
-                  It’s part of your bag. Switch to that wallet to stake, wake, or raise it.
+                  It’s part of your collection. Switch to that wallet to stake, wake, or raise it.
                 </>
               )}
             </div>
@@ -173,7 +179,7 @@ export function WordSheet({ word: wordKey }: { word: string }) {
           title={feedOff ?? undefined}
           onClick={() => wake([word], { focus: word.word, reduced })}
         >
-          <Alarm weight="fill" /> Wake {word.staked && h === "fed" && <Check weight="bold" size={14} />}
+          Wake {word.staked && h === "fed" && <Check weight="bold" size={14} />}
         </Button>
       </div>
       {word.mine && !word.staked && offGameWallet && (
@@ -212,7 +218,12 @@ export function WordSheet({ word: wordKey }: { word: string }) {
             )}
           </div>
         )}
-        {!fullyRaised && <p className="mt-2 text-center text-xs text-ink/70">tap a lowercase letter to roll it · {fmtWord(g.price("roll"))} $WORD</p>}
+        {!fullyRaised && (
+          <>
+            <p className="mt-2 text-center text-xs text-ink/70">tap a lowercase letter to roll it · {wordAndUsd(state, g.price("roll"))}</p>
+            <UsdNote className="mt-0.5 text-center" />
+          </>
+        )}
       </Card>
 
       {/* prestige: hidden entirely while the contract has it switched off (maxLevel 0), except for
@@ -241,10 +252,11 @@ export function WordSheet({ word: wordKey }: { word: string }) {
           </div>
           {!atTop && (
             <p className="mt-2 text-xs text-ink/70">
-              A try costs {fmtWord(ascendFee + g.price("prestigeSnack"))} $WORD. A hit raises its share of earnings and the bounty{" "}
+              A try costs {wordAndUsd(state, ascendFee + g.price("prestigeSnack"))}. A hit raises its share of earnings and the bounty{" "}
               {STAGE_SHARE}. A miss never harms it and raises the next try’s odds {MISS_POINTS} points.
             </p>
           )}
+          {!atTop && <UsdNote className="mt-0.5" />}
           {/* A try that ended paid and unfinished (the store remembers it for the session): the
               cue the old inline button's "Unfinished" label gave. */}
           {unfinishedAscent && (
@@ -302,7 +314,7 @@ function EarningsRow({ word, h }: { word: OwnedWord; h: Hunger }) {
       }
       className="cel-sm press mb-3 flex w-full items-center gap-2.5 rounded-xl bg-card px-3 py-2 text-left text-sm"
     >
-      <Coins weight="fill" size={18} className="shrink-0 text-gold-ink" />
+      <GameIcon name="wordCoin" size={18} className="shrink-0" />
       <span className="min-w-0 flex-1">
         {/* What it earned. Hunger's effect on earning is the care note's to say (under Feed), so
             it isn't repeated here; a word that can't earn yet gets the step that would let it. */}

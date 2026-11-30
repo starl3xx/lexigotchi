@@ -6,8 +6,10 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {FeeRouter} from "../src/FeeRouter.sol";
+import {Cosmetics} from "../src/Cosmetics.sol";
 import {Shop, IPackPricePeg} from "../src/Shop.sol";
 import {UniV4UsdcWordAdapter, IUniversalRouter} from "../src/adapters/UniV4UsdcWordAdapter.sol";
+import {ICosmetics} from "../src/interfaces/ICosmetics.sol";
 import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
 
 interface IStateView {
@@ -143,12 +145,24 @@ contract ShopForkTest is Test {
         // A fresh FeeRouter on the real $WORD (a ClankerToken), wired like the deploy does.
         FeeRouter fr = new FeeRouter(IERC20(WORD), makeAddr("treasury"), address(this));
         fr.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10_000, 0, 0, 0));
+        fr.setSplit(FeeSource.SHOP, FeeRouter.Split(10_000, 0, 0, 0));
         fr.setBountyCarveBps(1_500);
         ForkPeg peg = new ForkPeg();
         peg.set(_midWordPerUsdc()); // a $1 pack's $WORD at the market, as the price keeper would hold it
+        Cosmetics cosmetics = new Cosmetics("", "", studio, 250, address(this));
         Shop shop = new Shop(
-            IERC20(WORD), IFeeRouter(address(fr)), IERC20(USDC), adapter, studio, peg, 1e6, 1_000, address(this)
+            IERC20(WORD),
+            IFeeRouter(address(fr)),
+            IERC20(USDC),
+            ICosmetics(address(cosmetics)),
+            adapter,
+            studio,
+            peg,
+            1e6,
+            1_000,
+            address(this)
         );
+        cosmetics.setMinter(address(shop), true);
         fr.setCollector(address(shop), true);
         uint256 id = shop.addItem(1e6, 0, 0, 0, true); // a fork-only fixture
 

@@ -34,11 +34,14 @@ const CONTRACTS = [
 
 /**
  * Contracts beside the suite, emitted as `<key>Abi` but kept out of `ABIS` (and so out of ContractKey's
- * suite checks): the Shop (decisions.md #22) and its Base Sepolia test USDC (a test mock, compiled from
- * contracts/test/mocks). A network may run the whole game without them.
+ * suite checks): the Shop (decisions.md #22), its Cosmetics, ItemFees (a Shop item's one-time $WORD fee,
+ * decisions.md #90), and the Base Sepolia test USDC (a test mock, compiled from contracts/test/mocks). A
+ * network may run the whole game without them.
  */
 const EXTRAS = [
   ["shop", "Shop"],
+  ["cosmetics", "Cosmetics"],
+  ["itemFees", "ItemFees"],
   ["mockUsdc", "MockUSDC"],
 ] as const;
 

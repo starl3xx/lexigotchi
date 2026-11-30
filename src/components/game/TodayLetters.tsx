@@ -12,7 +12,7 @@
 import { Button, Card, Countdown, SectionTitle } from "./primitives";
 import { LetterTile } from "./LetterTile";
 import { DailyUnlock, useDailyEligibility } from "./DailyUnlock";
-import { Check, Fire, Sparkle, TextAa, Ticket } from "./ui/icons";
+import { Check, Fire } from "./ui/icons";
 import { idxToChar, useGame } from "./state";
 import { useCanSpell, useEmptyStageCase } from "./useTodayPlan";
 import { wordsUnknown } from "./WordsPending";
@@ -105,7 +105,7 @@ export function TodayLetters() {
                 if (idx === null) g.toast("Already claimed today", "info");
               }}
             >
-              <Ticket weight="fill" /> Pull
+              Pull
             </Button>
           </div>
         )}
@@ -143,7 +143,7 @@ export function TodayLetters() {
           {hidden > 0 && (
             <button
               onClick={() => g.nav("bag", "letters")}
-              aria-label={`${hidden} more letters in your Bag`}
+              aria-label={`${hidden} more letters in your Collection`}
               className="cel-sm press grid h-11 w-11 place-items-center rounded-lg bg-card font-display text-sm font-extrabold text-ink/70 md:h-[52px] md:w-[52px]"
             >
               +{hidden}
@@ -155,11 +155,11 @@ export function TodayLetters() {
       <div className="mt-3 flex gap-2">
         {canSpell && (
           <Button variant="teal" className="flex-1" onClick={() => g.nav("claim")}>
-            <TextAa weight="bold" /> Spell a word
+            Spell a word
           </Button>
         )}
         <Button variant={mintLoud ? "primary" : "ghost"} className="flex-1" onClick={() => g.nav("mint")}>
-          <Sparkle weight="fill" /> {total > 0 ? "Mint more" : "Mint letters"}
+          {total > 0 ? "Mint more" : "Mint letters"}
         </Button>
       </div>
     </Card>

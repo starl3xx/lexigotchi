@@ -5,8 +5,10 @@
  */
 import { Button, Card, Countdown, SectionTitle } from "../primitives";
 import { LetterTile } from "../LetterTile";
-import { Check, Package, Ticket } from "../ui/icons";
-import { fmtUsd, fmtWord, idxToChar, showsUsd, useGame } from "../state";
+import { Check } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
+import { fmtWord, idxToChar, useGame, wordAndUsd } from "../state";
+import { UsdNote } from "../UsdNote";
 import { DailyUnlock, useDailyEligibility } from "../DailyUnlock";
 import { useState } from "react";
 import { PendingReveal } from "../PendingReveal";
@@ -87,7 +89,7 @@ export function MintScreen() {
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-ink/70">One free letter a day, on the house, until you’ve had {free?.dailyLimit ?? 10}.</span>
             <Button onClick={() => g.dailyMint()}>
-              <Ticket weight="fill" /> Pull free
+              Pull free
             </Button>
           </div>
         )}
@@ -101,7 +103,7 @@ export function MintScreen() {
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-ink/70">Five letters, on the house, for proving you’re one person.</span>
             <Button onClick={() => g.openPack()}>
-              <Ticket weight="fill" /> Open free
+              Open free
             </Button>
           </div>
         </Card>
@@ -112,9 +114,10 @@ export function MintScreen() {
         <div className="flex items-start justify-between">
           <div>
             <div className="font-display text-xl font-extrabold">Pack of 5</div>
-            <div className="text-xs text-ink/70">{showsUsd(state) ? `${fmtWord(packPrice)} $WORD · ${fmtUsd(packPrice)}` : `${fmtWord(packPrice)} $WORD`}</div>
+            <div className="text-xs text-ink/70">{wordAndUsd(state, packPrice)}</div>
+            <UsdNote className="mt-0.5" />
           </div>
-          <Package weight="fill" size={40} className="text-candy-ink" />
+          <GameIcon name="pack" size={40} />
         </div>
         <Button
           full
@@ -140,7 +143,6 @@ export function MintScreen() {
             void result.finally(() => setBuying(false));
           }}
         >
-          <Package weight="fill" />
           {soldOut ? "Sold out" : buying ? "On its way…" : g.canAfford(packPrice) ? "Rip a pack open" : "Get $WORD to rip a pack"}
         </Button>
         {free?.dictionaryFull && (

@@ -1,10 +1,12 @@
 /**
  * Today's three pots, side by side at the bottom (starl3xx, 2026-11-26): the jackpot, the week's
  * bounty, and the Rewards Pool. Each shows its $WORD amount and about what that is in dollars.
- * Pure, so the dollar rule is tested both ways: practice mode always shows dollars, and the test
- * game never does (showsUsd: test $WORD has no value).
+ * Pure, so the dollar rule is tested both ways. The real game says "about $4.20" (decisions.md #46);
+ * the test game says "≈$4.20" in "test $WORD", under the words it is read with ("at current $WORD
+ * price", the row's UsdNote: starl3xx, 2026-11-29). Neither shows a figure without a live price.
  */
 import { DEFAULT_PARAMS } from "@/lib/params";
+import { approxUsd, type LivePrice } from "@/lib/usdFigure";
 import { fmtUsdShort, fmtWord } from "@/lib/wordAmount";
 
 /** One pot as a tile shows it. */
@@ -13,20 +15,21 @@ export interface PotLine {
   amount: string;
   /** "$WORD", or "test $WORD" in the test game. */
   unit: string;
-  /** "about $4.20", or null: no dollars for test $WORD, nor for a pot not read yet. */
+  /** "about $4.20", "≈$4.20" in the test game, or null: no live price, or a pot not read yet. */
   usd: string | null;
 }
 
 /**
- * `word` is the pot in whole $WORD, null while unread. `usd` is showsUsd(state); `wordUsd` is the
- * live price of one $WORD (currentWordUsd), read when the line is drawn.
+ * `word` is the pot in whole $WORD, null while unread. `test` is the test game (isTestWord);
+ * `price` the live price (liveWordPrice), null while the game holds only the fallback.
  */
-export function potLine(word: number | null, o: { usd: boolean; wordUsd: number }): PotLine {
+export function potLine(word: number | null, o: { test: boolean; price: LivePrice | null; now?: number }): PotLine {
   const known = word != null && Number.isFinite(word);
+  const approx = known ? approxUsd(word, o.price, o.now) : null;
   return {
     amount: known ? fmtWord(word) : "–",
-    unit: o.usd ? "$WORD" : "test $WORD",
-    usd: known && o.usd && o.wordUsd > 0 ? `about ${fmtUsdShort(word * o.wordUsd)}` : null,
+    unit: o.test ? "test $WORD" : "$WORD",
+    usd: !approx || !known ? null : o.test ? approx : `about ${fmtUsdShort(word * o.price!.usd)}`,
   };
 }
 
