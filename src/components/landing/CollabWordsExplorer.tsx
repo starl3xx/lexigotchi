@@ -43,7 +43,14 @@ export function CollabWordsExplorer({
         <div>
           <h3 className="font-display text-xl font-extrabold">The illustration’s {spelledCount}</h3>
           <p className="mt-1 text-sm text-ink/70">Tap any word to preview it on the card.</p>
-          <ul className="mt-4 flex flex-col gap-2.5" aria-label={`Illustration only: ${pitch.words.join(", ")}`}>
+          {/* A row is five tiles and a rarity, and neither shrinks, so this column was never narrower
+              than a row: at 40 px a tile the page cut all three cards off at its right edge under
+              409 px wide. Under 409 px the tiles are a step smaller (TileWord lays out in pixels, so
+              each size is a render of its own and the other is hidden, as the closing HEYOO's are),
+              which fits from 360 px. Under 360 px the row is tighter too, and reaches 12 px a side
+              into the card's padding: a 320 px page then holds it with 1.5 px to spare. Measured in
+              Chromium and WebKit; tests/collab-page.test.tsx holds the sizes and the classes. */}
+          <ul className="-mx-3 mt-4 flex flex-col gap-2.5 min-[360px]:mx-0" aria-label={`Illustration only: ${pitch.words.join(", ")}`}>
             {pitch.words.map((w) => {
               const active = selected === w;
               const naturalTier = tierWith(w, NO_COLLAB);
@@ -54,13 +61,14 @@ export function CollabWordsExplorer({
                     aria-pressed={active}
                     aria-label={`Preview ${w} (${naturalTier})`}
                     onClick={() => setSelected(w)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl border-2 px-3 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-candy ${
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl border-2 px-2 py-2 text-left transition-colors min-[360px]:gap-3 min-[360px]:px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-candy ${
                       active
                         ? "border-ink bg-tileFace shadow-[2px_2px_0_#1b1714]"
                         : "border-transparent hover:border-ink/30 hover:bg-card/70"
                     }`}
                   >
-                    <TileWord word={w} upper={LOWER} detail="tile" size={40} tier={COLLAB_TIER} look={look} still />
+                    <TileWord word={w} upper={LOWER} detail="tile" size={30} tier={COLLAB_TIER} look={look} still className="min-[409px]:hidden" />
+                    <TileWord word={w} upper={LOWER} detail="tile" size={40} tier={COLLAB_TIER} look={look} still className="hidden min-[409px]:flex" />
                     <span className="shrink-0 text-xs font-medium text-ink/70">{naturalTier}</span>
                   </button>
                 </li>
