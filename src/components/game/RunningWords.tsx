@@ -10,15 +10,17 @@
  *   button wakes: game/wake) for the asleep and the sleepy, and "Stake X" for the connected
  *   wallet's own unstaked words. There is no batch stake: each Stake is its own send. A word for
  *   sale, or one in another of the player's wallets, gets a line saying so and no button.
+ * - **"Wake all" only where it is all** (`wakeAllCovers`): it wakes every sleepy word the player
+ *   has, so a card that lists some of them (the bounty's) gives each its own "Wake X" instead.
  * - **Unknown is not "none":** while the words load, or after their read failed, it says so and
  *   counts nothing.
  */
 import { useMemo, type ReactNode } from "react";
 import { Button, Card, SectionTitle } from "./primitives";
 import { GameIcon } from "./GameIcon";
-import { feedAllLabel } from "./feedAll";
+import { feedAllLabel, wordsToFeed } from "./feedAll";
 import { hunger, useGame, type OwnedWord } from "./state";
-import { runningWords, type OutWhy } from "./inTheRunning";
+import { runningWords, wakeAllCovers, type OutWhy } from "./inTheRunning";
 import { useForSale } from "./useForSale";
 import { useOpenWord } from "./useDictionary";
 import { useTierOf } from "./useRarity";
@@ -26,7 +28,7 @@ import { useWake } from "./wake/wakeRun";
 import { usePrefersReducedMotion } from "./motionPrefs";
 import { rarestFirstBy } from "@/lib/market/deals";
 
-/** Stake buttons shown before "and N more": a row of buttons, not the whole Collection. */
+/** Stake (or single Wake) buttons shown before "N more": a row of buttons, not the whole Collection. */
 const STAKE_SHOWN = 3;
 
 /** What a dimmed word's chip says to a screen reader, and on a mouse's hover. */
@@ -85,6 +87,8 @@ export function RunningWords({
   const sleepy = r.sleepy.filter((w) => r.toWake.includes(w));
   const listed = r.out.filter((o) => o.why === "forSale").map((o) => o.word);
   const away = r.out.filter((o) => o.why === "away").map((o) => o.word);
+  // one "Wake all" only when it wakes exactly this list (it wakes every sleepy word the player has)
+  const wakeAll = wakeAllCovers(r.toWake, wordsToFeed(state.words));
   // staking doesn't wake a word (its sleep clock runs while it's unstaked), so say so
   const stakeAsleep = r.toStake.filter((w) => hunger(w) === "hungry");
 
@@ -153,9 +157,24 @@ export function RunningWords({
                   .filter(Boolean)
                   .join(" ")}
               >
-                <Button size="sm" variant="teal" onClick={() => wake(r.toWake, { all: r.toWake.length > 1, focus: r.toWake[0].word, reduced })}>
-                  {feedAllLabel(r.toWake)}
-                </Button>
+                {wakeAll ? (
+                  <Button size="sm" variant="teal" onClick={() => wake(r.toWake, { all: r.toWake.length > 1, focus: r.toWake[0].word, reduced })}>
+                    {feedAllLabel(r.toWake)}
+                  </Button>
+                ) : (
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {r.toWake.slice(0, STAKE_SHOWN).map((w) => (
+                      <Button key={w.word} size="sm" variant="teal" onClick={() => wake([w], { focus: w.word, reduced })}>
+                        Wake {w.word}
+                      </Button>
+                    ))}
+                    {r.toWake.length > STAKE_SHOWN && (
+                      <Button size="sm" variant="ghost" onClick={() => g.nav("bag")}>
+                        {r.toWake.length - STAKE_SHOWN} more
+                      </Button>
+                    )}
+                  </div>
+                )}
               </Fix>
             )}
             {r.toStake.length > 0 && (

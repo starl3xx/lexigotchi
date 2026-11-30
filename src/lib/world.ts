@@ -173,6 +173,7 @@ export const DRAWS_KEPT = 30;
 
 /**
  * The jackpot's past days and every secret word revealed so far, from one read of each event.
+ * Each is absent when a read it needs failed: `drawn` needs the reveals, `draws` all three.
  *
  * - `drawn`: each revealed word → its draw number (AnswerChain's WordRevealed). The event's `day` is
  *   AnswerChain's `revealedDay`, a COUNTER (1 = the first reveal), not a calendar day, so it's never
@@ -182,22 +183,28 @@ export const DRAWS_KEPT = 30;
  *   or JackpotRolledOver) with its word paired by lib/jackpotDraws `drawsOf`, and its day the
  *   jackpot event's UTC day.
  */
-export async function scanDraws(): Promise<{ drawn: Record<string, number>; draws: WorldDraw[] }> {
+export async function scanDraws(): Promise<{ drawn?: Record<string, number>; draws?: WorldDraw[] }> {
   const client = getPublicClient();
   const range = { fromBlock: deployBlock(), toBlock: "latest" as const };
   const jackpot = addressOf("jackpot");
-  const [revealed, won, rolled] = await Promise.all([
+  // Each read fails on its own: the Market's `drawn` needs only the reveals, and a failed read of
+  // the jackpot's results must not take it away (it was the reveals alone before `draws`).
+  const [revealedR, wonR, rolledR] = await Promise.allSettled([
     client.getLogs({ address: addressOf("answerChain"), event: WORD_REVEALED, ...range }),
     client.getLogs({ address: jackpot, event: JACKPOT_WON, ...range }),
     client.getLogs({ address: jackpot, event: JACKPOT_ROLLED_OVER, ...range }),
   ]);
+  if (revealedR.status === "rejected") return {};
+  const revealed = revealedR.value;
   const drawn: Record<string, number> = {};
   for (const l of revealed) if (l.args.word) drawn[String(l.args.word).toUpperCase()] = Number(l.args.day);
+  // the days need both results: one missing would read as a day that never happened
+  if (wonR.status === "rejected" || rolledR.status === "rejected") return { drawn };
   const at = (l: { blockNumber: bigint; logIndex: number; transactionHash: string }) => ({ blockNumber: l.blockNumber, logIndex: l.logIndex, transactionHash: l.transactionHash });
   const past = drawsOf(
     [
-      ...won.map((l) => ({ ...at(l), day: Number(l.args.day ?? 0), tokenId: l.args.tokenId ?? 0n, winner: String(l.args.winner).toLowerCase(), amount: l.args.amount ?? 0n })),
-      ...rolled.map((l) => ({ ...at(l), day: Number(l.args.day ?? 0), tokenId: l.args.tokenId ?? 0n, potBalance: l.args.potBalance ?? 0n })),
+      ...wonR.value.map((l) => ({ ...at(l), day: Number(l.args.day ?? 0), tokenId: l.args.tokenId ?? 0n, winner: String(l.args.winner).toLowerCase(), amount: l.args.amount ?? 0n })),
+      ...rolledR.value.map((l) => ({ ...at(l), day: Number(l.args.day ?? 0), tokenId: l.args.tokenId ?? 0n, potBalance: l.args.potBalance ?? 0n })),
     ],
     revealed.map((l) => ({ transactionHash: l.transactionHash, word: String(l.args.word ?? "") })),
   );

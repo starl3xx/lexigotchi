@@ -3,7 +3,8 @@
  * (components/game/inTheRunning): the Jackpot page's words and its bounty half's matching words.
  */
 import { describe, expect, it } from "vitest";
-import { runningWords } from "@/components/game/inTheRunning";
+import { runningWords, wakeAllCovers } from "@/components/game/inTheRunning";
+import { wordsToFeed } from "@/components/game/feedAll";
 import { jackpotEligible, type OwnedWord } from "@/components/game/state";
 
 const F = false;
@@ -66,5 +67,28 @@ describe("the words in the running", () => {
 
   it("is empty for no words", () => {
     expect(runningWords([])).toEqual({ in: [], sleepy: [], out: [], toWake: [], toStake: [] });
+  });
+});
+
+describe("one Wake all, only where it is all", () => {
+  const sleepyMatch = word("TEASE", { daysUnfed: 1 });
+  const asleepMatch = word("VIVID", { daysUnfed: 4 });
+  const asleepOther = word("CRANE", { daysUnfed: 4 });
+  const every = wordsToFeed([sleepyMatch, asleepMatch, asleepOther]);
+
+  it("is all on the jackpot's card, which lists every word", () => {
+    const r = runningWords([sleepyMatch, asleepMatch, asleepOther]);
+    expect(wakeAllCovers(r.toWake, every)).toBe(true);
+  });
+
+  it("is not all on the bounty's card, which lists some: Wake all would wake CRANE too", () => {
+    const r = runningWords([sleepyMatch, asleepMatch]);
+    expect(r.toWake.map((w) => w.word)).toEqual(["TEASE", "VIVID"]);
+    expect(wakeAllCovers(r.toWake, every)).toBe(false);
+  });
+
+  it("is all when the card's words are the only ones that need waking", () => {
+    const r = runningWords([sleepyMatch, asleepMatch]);
+    expect(wakeAllCovers(r.toWake, wordsToFeed([sleepyMatch, asleepMatch, word("PLAID")]))).toBe(true);
   });
 });

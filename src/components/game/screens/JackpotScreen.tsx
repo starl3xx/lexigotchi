@@ -128,14 +128,14 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
     <Card tint="gold" className="overflow-hidden text-center">
       {wonToday}
       <div className="text-sm font-medium text-ink/70">Daily jackpot</div>
-      <div className="fig my-1 text-4xl text-gold-deep">
-        <TweenNumber value={state.jackpotPot} format={fmtWord} />
-      </div>
-      <div className="text-xs text-ink/70">{wordUnit(state)}</div>
-      {/* the pot at the current $WORD price, in its own words (starl3xx, 2026-11-29; decisions.md #80) */}
-      {state.potsKnown && <UsdLine word={state.jackpotPot} className="mt-0.5" />}
       {!practiceRevealed ? (
         <>
+          <div className="fig my-1 text-4xl text-gold-deep">
+            <TweenNumber value={state.jackpotPot} format={fmtWord} />
+          </div>
+          <div className="text-xs text-ink/70">{wordUnit(state)}</div>
+          {/* the pot at the current $WORD price, in its own words (starl3xx, 2026-11-29; decisions.md #80) */}
+          {state.potsKnown && <UsdLine word={state.jackpotPot} className="mt-0.5" />}
           <WaitingFaceDown
             label={state.chainBacked ? "The next secret word: a card, face down" : "Today’s secret word: a card, face down"}
             className="mx-auto my-4 max-w-[15rem]"

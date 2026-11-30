@@ -33,7 +33,10 @@ export interface Running {
   sleepy: OwnedWord[];
   /** The rest, each with why: asleep first (one tap), then unstaked, for sale, and elsewhere. */
   out: { word: OwnedWord; why: OutWhy }[];
-  /** What "Wake" wakes: every staked word this wallet may wake that isn't awake (`wordsToFeed`). */
+  /**
+   * The words of THIS list this wallet may wake that aren't awake (`wordsToFeed`). How they are
+   * woken is `wakeAllCovers`'s question: "Wake all" wakes every such word the player has.
+   */
   toWake: OwnedWord[];
   /** What "Stake" is offered for: the connected wallet's own unstaked words, none of them for sale. */
   toStake: OwnedWord[];
@@ -59,7 +62,7 @@ export function runningWords(
     out.push({ word: w, why });
   }
   out.sort((a, b) => OUT_ORDER[a.why] - OUT_ORDER[b.why]); // stable: the given order within a reason
-  // only these words: the bounty's half passes its matching words, and wakes only those
+  // only these words: the bounty's half passes its matching words (see wakeAllCovers)
   const toWake = wordsToFeed(words, hungerOf);
   return {
     in: inRunning,
@@ -68,4 +71,17 @@ export function runningWords(
     toWake,
     toStake: out.filter((o) => o.why === "unstaked").map((o) => o.word),
   };
+}
+
+/**
+ * Whether one "Wake all" button may wake `toWake`: only when it is every word the player would
+ * wake anyway. "Wake all" (`g.feedAll`) wakes EVERY sleepy and asleep word the wallet may wake,
+ * whatever list the button stood under, and each wake after the day's free one costs $WORD. So on
+ * a list that is part of the player's words (the bounty's matching words), "Wake all 2" would wake
+ * and charge for words outside it: there, each word gets a Wake of its own (`g.feed`).
+ */
+export function wakeAllCovers(toWake: readonly OwnedWord[], everyWake: readonly OwnedWord[]): boolean {
+  if (toWake.length !== everyWake.length) return false;
+  const here = new Set(toWake.map((w) => w.word));
+  return everyWake.every((w) => here.has(w.word));
 }

@@ -6013,7 +6013,9 @@ setter. All small, riding existing suite patterns.
       rest are the same chip dimmed (a dashed outline, secondary ink) with a mark for asleep or
       for sale. Under them, one tap each: "Wake all N" (`useWake`, sleepy and asleep alike) and
       "Stake X" for the connected wallet's own unstaked words (up to three, then "N more" to the
-      Collection: there is no batch stake). A word for sale or in another wallet gets a line
+      Collection: there is no batch stake). **"Wake all" only where it is all**
+      (`wakeAllCovers`): `feedAll` wakes every sleepy word the player has, so the bounty's card,
+      which lists some of them, gives each its own "Wake X" and never charges for the rest. A word for sale or in another wallet gets a line
       and no button. "Your letters spell another word" offers Spell. Unknown words say so.
     - **The recent jackpot words come from the chain** ("isn't reading from the contract, but
       it SHOULD… if there was no winner, what the words was (and its rarity), how much rolled

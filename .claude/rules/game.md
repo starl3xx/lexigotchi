@@ -161,7 +161,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   tell the rarity), only the face turning. **`RunningWords` serves the jackpot and the bounty**
   (they count the same words: staked, not asleep; rules in `inTheRunning.ts`, pure): every word
   shows, the ones out dimmed, and the fixes are one tap (Wake through `useWake`; Stake for the
-  connected wallet's own unstaked words, never one for sale; no batch stake exists). **The past
+  connected wallet's own unstaked words, never one for sale; no batch stake exists). **"Wake all"
+  only where it is all** (`wakeAllCovers`): `feedAll` wakes EVERY sleepy word the player has,
+  whatever list its button stood under, so a card listing some of them wakes each by itself. **The past
   days are the chain's** (`usePastWords` ← /api/world `draws` ← lib/world `scanDraws`): a day is
   the JACKPOT event's UTC day, never AnswerChain's counter, and a word is paired with its result
   only through `drawsOf`. A missing `draws` is unknown, an empty one is "no reveal yet". The
