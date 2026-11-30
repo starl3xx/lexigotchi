@@ -151,7 +151,7 @@ a file the rule names. Read the file before changing its area if it hasn't loade
   status marks and the Today stage, Today's dashboard, the Mint odds (`letterWeights` is the one
   weight), the jackpot's face-down card and page, the top bar, the mailbox, and the wake.
 - `dictionary.md`: the Dictionary (each line is a promise: `lib/wordNeed.ts`), the word view
-  (`LookupSheet` claims nothing), and how the Market and the Dictionary share one rule, one
+  (`LookupSheet` claims in place, through the store's `g.claim`), and how the Market and the Dictionary share one rule, one
   wording, one word view, and `statusOf`.
 - `shares.md`: word shares (`/s/<word>`: dictionary words only; raise `CARD_LOOK` when a card's look
   changes), the earnings share (every amount from the signed token), the X account (every X share

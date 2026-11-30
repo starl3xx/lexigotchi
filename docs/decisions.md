@@ -798,7 +798,12 @@ setter. All small, riding existing suite patterns.
       rank among all words, points, owner, card number, whether it has been the daily word, cost
       to make, what it would earn, whether it fits the week's bounty, whether it's for sale). It
       names other unclaimed words the same letter would finish.
-    - **It claims nothing.** A word the player can spell is handed to Spell (`spellHandoff`),
+    - **It claims nothing.** (AMENDED 2026-11-30, starl3xx: "If I click Spell [WORD] shouldn't it
+      just initiate that tx for me? And show me what it costs?" and "it's more important for us to
+      reduce player friction and steps to accomplish things they might want to do, across all tabs
+      and actions, without bloating". The word view now claims in place, "Claim X · fee", through
+      the store's one `g.claim`, so the claim's logic still lives once and the step is gone. The
+      original text follows.) A word the player can spell is handed to Spell (`spellHandoff`),
       which opens with the word on the rack. One place claims, so the owner check, the fee line,
       and the case rules live once.
     - **"Mint a pack" is offered only while the letter can still be minted:** the chain game

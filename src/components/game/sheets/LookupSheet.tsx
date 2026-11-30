@@ -7,8 +7,15 @@
  *
  * - **A promise, so it follows lib/wordNeed's rules:** only the connected wallet's letters count,
  *   and nothing is promised until the owners are known (useDictionary).
- * - **It claims nothing.** A word the player can spell is handed to Spell (../spellHandoff), where
- *   the Claim button, the owner check, and the fee line already live.
+ * - **A word the player can spell is claimed right here** (starl3xx, 2026-11-30: "If I click Spell
+ *   [WORD] shouldn't it just initiate that tx for me? And show me what it costs?", and "it's more
+ *   important for us to reduce player friction and steps"; decisions.md #31, amended). It used to
+ *   hand the word to Spell's rack, one more tap for the same claim. The button names the fee; the
+ *   claim is the store's own `g.claim` (the letter check, the proof, the fee, a set's first-day
+ *   voucher, the send), in the case Spell's list claims in (UPPERCASE first, the case the stage
+ *   above draws), so nothing about a claim lives twice. Short of the fee, it says what is needed
+ *   and opens the way to get it, as Spell's list does. It closes the sheet, as Buy does: the word
+ *   is the player's from then on, and celebrates when it lands.
  * - **"Mint a pack" is offered only while the letter can still be minted** (the chain game reads
  *   each letter's supply here; a sold-out letter points at the Market).
  * - **A word for sale is bought here** (one word view for both screens): the listing as it is now
@@ -40,12 +47,11 @@ import { timeAgo } from "../market/bits";
 import { useWorld } from "../useWorld";
 import { useDictionary } from "../useDictionary";
 import { useLetterSupply } from "../useLetterSupply";
-import { queueSpell } from "../spellHandoff";
 import { aheadLine, firstDayHeldNote, revealedSetOf } from "../sets";
 import { useMinuteClock, useSets } from "../useSets";
-import { THEMES, fmtWord, useGame, wordAndUsd } from "../state";
+import { THEMES, claimCase, fmtWord, useGame, wordAndUsd, wordUnit } from "../state";
 import { UsdNote } from "../UsdNote";
-import { aTierWord, claimLadderLive } from "@/lib/claimFee";
+import { aTierWord, claimAction, claimLadderLive } from "@/lib/claimFee";
 import { useTierOf } from "../useRarity";
 import { tileTierOf, useCollabLook } from "../collabLooksContext";
 
@@ -84,6 +90,9 @@ export function LookupSheet({ word }: { word: string }) {
   const need = useMemo(() => wordNeed(word, d.here, d.all), [word, d.here, d.all]);
   const parts = useMemo(() => needParts(need, word), [need, word]);
   const canSpell = open && d.hasLetters && need.missing.length === 0 && need.away.length === 0;
+  // The claim, here (see the top): its fee by the word's tier, and whether the player has it.
+  const fee = g.claimFee(word);
+  const afford = g.canAfford(fee);
   const counting = (open || ahead !== null) && d.hasLetters; // the player's letters are counted against this word
   const supply = useLetterSupply(counting && parts.length > 0);
 
@@ -245,20 +254,28 @@ export function LookupSheet({ word }: { word: string }) {
       {instead && <p className="mt-1 text-sm leading-snug text-ink/70">{instead}</p>}
 
       <div className="mt-3 space-y-3">
-        {canSpell && (
-          <Action hint={`Opens Spell with ${word} on the rack.`}>
-            <Button
-              full
-              variant="teal"
-              onClick={() => {
-                queueSpell(word);
-                go("claim");
-              }}
-            >
-              Spell {word}
-            </Button>
-          </Action>
-        )}
+        {canSpell &&
+          (afford ? (
+            <Action hint={`The letters above go into ${word}.`}>
+              <Button
+                full
+                variant="teal"
+                onClick={() => {
+                  // the word is the player's from here on, and celebrates when it lands: this view is done
+                  g.closeSheet();
+                  g.claim(word, claimCase(word, d.here.upper));
+                }}
+              >
+                Claim {word} · {fmtWord(fee)} {wordUnit(state)}
+              </Button>
+            </Action>
+          ) : (
+            <Action hint={`Claiming ${word} costs ${wordAndUsd(state, fee)}.`}>
+              <Button full variant="ghost" onClick={() => g.openSheet({ kind: "balance", need: { amount: fee, action: claimAction(tier) } })}>
+                Need {fmtWord(fee)} {wordUnit(state)}
+              </Button>
+            </Action>
+          ))}
         {counting && parts.length > 0 && !allSoldOut && (
           <Action hint={scarce ? `Only ${scarce.toLocaleString("en-US")} ${the!.letter}’s will ever exist.` : "Every pack holds five letters."}>
             <Button full variant="primary" onClick={() => go("mint")}>
