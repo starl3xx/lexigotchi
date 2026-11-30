@@ -69,7 +69,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `listDictionary`'s `bounty`, under every other filter, and the quick filters, the set chips,
   and its own chip count under it. `nav("dictionary", "bounty")` (the bounty card's "See every
   word that fits") turns it on; the Market's `needs:q` link turns it off, as it lets go of a set
-  (`tests/dictionary-bounty.test.ts`). Spell's search is `spellList` (pure):
+  (`tests/dictionary-bounty.test.ts`).
+  **The Dictionary's chips and search** (starl3xx, 2026-11-30, his answers to four questions;
+  `tests/dictionary-filters.test.tsx`): the rows are `ChipRow`s labelled Show, Rarity, Bounty,
+  Sets, one line that scrolls sideways on a phone and wraps from sm (Spell's rows don't scroll);
+  EVERY chip counts what tapping it would show under everything else that is on (the rarities
+  too, from one extra pass grouped by `tierOf`; Unclaimed and Claimed from `totals`, and no
+  count while the owners aren't known); a search with `?` or `_` is letters in place from the
+  first letter (`fitsPattern`), said under the box (`patternLetters`); and "No words match."
+  offers Clear filters, which keeps the search. Spell's search is `spellList` (pure):
   it narrows the list only, and a whole word it can't find says why.
   Today's next steps and the bought-letters sheet read `useTakenWords`, which counts the board's
   words too. Every list that names "the word a letter finishes" sorts with `rarestFirst`
