@@ -6134,6 +6134,29 @@ setter. All small, riding existing suite patterns.
       a case shown only while the player holds the case NFT and a linked wallet paid for that
       word) is the next PR. The player docs change in the PR that lists the case.
 
+91. **The bot answers `/leaderboard`, and tags a linked player in the group unless they turned it
+    off.** (starl3xx, 2026-11-30.) Changes what the player docs promised when Telegram linking
+    shipped (migration 0020): "Your Telegram account is never shown to anyone".
+    - **The ask:** "can you build a /leaderboard command into the bot that tags the people in TG
+      (if it's connected) and uses their player usernames if not", with `/leaderboard words`,
+      `/leaderboard letters`, `/leaderboard all time letters`, `/leaderboard month words` "etc".
+    - **His choice on consent** (asked, because the player docs promised "Your Telegram account
+      is never shown to anyone", and a tag shows which Telegram account plays which profile):
+      "Tag unless turned off". A linked player is tagged by default; the profile's Telegram row
+      has a "Tag me on leaderboards" switch; the docs' promise now says where the account is
+      shown and how to stop it; the tester note tells the players who linked under the old one.
+      The two other answers offered: tag everyone with no switch, or tag only those who turn it on.
+    - **The boards are the game's** (the shared world's, top 10 of its 25, the screen's words from
+      `lib/boardInfo`), so the bot and the screen never disagree.
+    - **My readings:** a tag only in the beta group, never in a private chat (anyone on Telegram
+      can message the bot, and a tag there pings nobody but shows the link); only a player
+      Telegram says is in the group now (players link for reminders without joining); a person
+      pinged at most once in 10 minutes, shown in between by their Telegram name with no "@"
+      (each answer can notify ten people, and anyone may ask ten times a minute); the switch
+      kept with the reminder choices under a key of its own, so no migration; and an unknown
+      board word answered with the list of boards.
+    - **Not tested:** a real tag in the group. The first one is the proof.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

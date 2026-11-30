@@ -3,6 +3,8 @@ paths:
   - "src/lib/telegram.ts"
   - "src/lib/telegramAlerts.ts"
   - "src/lib/telegramCommands.ts"
+  - "src/lib/telegramLeaderboard.ts"
+  - "src/lib/boardInfo.ts"
   - "src/lib/telegramLink.ts"
   - "src/lib/telegramRecap.ts"
   - "src/lib/telegramReports.ts"
@@ -50,7 +52,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   "Telegram webhook" workflow registers the URL and secret with Telegram. Rerun it after the token or
   secret changes. A basic group upgraded to a supergroup gets a new id; the route logs it.
   **The bot answers commands** (`src/lib/telegramCommands.ts`; `commandOf` in `lib/telegram.ts`):
-  `/help`, `/status`, `/jackpot`, `/bounty`, and `/word CRANE`, in the beta group or a private chat
+  `/help`, `/status`, `/jackpot`, `/bounty`, `/word CRANE`, and `/leaderboard` (below), in the beta group or a private chat
   with the bot, as a reply to the message that asked (after the webhook's 200: Telegram resends a
   slow update). The list is `config/telegram-commands.json`, which `/help` reads and the "Telegram
   webhook" workflow sends as the "/" menu: rerun it after adding a command. **The bot is a group
@@ -80,7 +82,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `t.me/<bot>?start=<code>`, and the bot's `/start <code>` links whoever presses Start. The code is
   the proof, so GET never returns one. One Telegram account names one profile and a profile has
   one: a new link replaces the old on both sides, in one transaction. `/unlink` (or Unlink in the
-  profile) stops it. Never public. **Telegram is a fourth reminder channel**
+  profile) stops it. Never public, with ONE exception: a `/leaderboard` tag in the beta group
+  (decisions.md #91, below), which the player can turn off. **Telegram is a fourth reminder channel**
   (`lib/notify/telegram.ts`): like email it goes to a linked player whatever else reached them,
   under a send-once mark of its own (`telegram:<kind>` in `reminder_marks`, claimed BEFORE the send,
   given back only on Telegram's clear refusal). Wired into `notifyPlayers` (sold, payday, bounty,
@@ -149,7 +152,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `bigBuyUsd` at Chainlink's ETH/USD now, at most `buysPerDay` a day: "Someone just bought
   115.01M $WORD for 0.018 ETH." It names NOBODY (a buyer is an address, and a purchase is theirs),
   and gives no dollar figure. The swaps are the v4 PoolManager's `Swap` logs filtered by the
-  pool's id (`readPoolSwaps`; `getLogsAdaptive` takes no filter, so it isn't used), whose amounts
+  pool's id (`readPoolSwaps`, through `getLogsAdaptive` with `args`, which halves a stretch the
+  RPC refuses), whose amounts
   are the SWAPPER's side: a buy is amount0 > 0 with amount1 < 0 (checked against real
   transactions' $WORD transfers). A transaction's swaps are ADDED UP first (`buysOf`): a purchase
   carries a hook's small fee swap too. The cursor (`telegram.word.buys` in `app_values`: the last
@@ -157,3 +161,26 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   nothing is posted late; each buy's send-once mark is its transaction (`reminder_marks`, kind
   "word-buy"), and a send Telegram clearly refuses, or a mark that can't be kept, leaves the
   cursor before that buy, so the next run tries it again.
+  **`/leaderboard` gives the game's own boards, top 10, and tags linked players in the group**
+  (starl3xx, 2026-11-30: "a /leaderboard command into the bot that tags the people in TG (if it's
+  connected) and uses their player usernames if not"; decisions.md #91; `lib/telegramLeaderboard.ts`).
+  `/leaderboard`, `/leaderboard letters`, `/leaderboard all time wins`, `/leaderboard month words`:
+  words in any order, words and all time when it says nothing (the screen's own start), and an
+  unknown word gets the list of boards, never what was typed. The boards and their words are the
+  game's: the shared world's (`worldSoon`, so a kept world up to a quarter of an hour old answers
+  at once) and `lib/boardInfo.ts`, which the Leaderboard screen reads too. A player is named by
+  their game name, never with an "@". **A tag shows which Telegram account plays which profile,
+  so it is given only where ALL of these hold:** the answer goes to THE beta group (never a
+  private chat, where anyone on Telegram can ask); the player's account linked Telegram; it left
+  "Tag me on leaderboards" on (the profile's Telegram row; kept in `reminder_prefs.kinds` under
+  `TELEGRAM_TAG_KEY`, which is no reminder kind: `parseChoices` skips it, `mergeStored` keeps it,
+  and `saveTelegramTag` takes `savePrefs`'s lock); Telegram says they are in the group now
+  (`groupMember`, which also gives their name there today); and they weren't pinged by a
+  leaderboard in the last 10 minutes (`tg:board-tag:<id>` in Redis, set before the send; no Redis
+  is no ping). Inside those 10 minutes they show by their Telegram name with no "@" (`plainName`),
+  which notifies nobody. A tag is "@username" (Telegram's own mention) or, with no username, the
+  first name as a `text_mention`. Every read that fails is never a tag: no links, unread links or
+  choices (`telegramTagsOff` null), or no answer from Telegram leave the game name. If Telegram
+  refuses a tag ("Bad Request"), the webhook sends the same words untagged. The player docs
+  (`docs-site/profile.mdx`, "Telegram reminders") say all of this; they promised "never shown to
+  anyone" before, so a change to who is tagged changes that page in the same PR.

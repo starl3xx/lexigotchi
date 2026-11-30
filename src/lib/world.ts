@@ -24,6 +24,7 @@ import { answerChainAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAb
 import { toWholeWord } from "@/lib/onchain/reads";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { drawsOf } from "@/lib/jackpotDraws";
+import type { BoardKey } from "@/lib/boardInfo";
 
 const TRANSFER_SINGLE = parseAbiItem(
   "event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
@@ -342,7 +343,7 @@ export async function scanDraws(): Promise<{ drawn?: Record<string, number>; dra
   return { drawn, draws };
 }
 
-export type BoardKey = "words" | "letters" | "raised" | "wins";
+export type { BoardKey } from "@/lib/boardInfo";
 export interface BoardRow {
   /** The player: their account (its first wallet), which is the wallet itself when nothing is linked. */
   address: string;

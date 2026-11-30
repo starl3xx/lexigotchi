@@ -1,6 +1,8 @@
 /**
  * What @lexigotchi_bot answers to a command (lib/telegram `commandOf`), in the beta testers' group
- * or in a private chat with the bot: `/help`, `/status`, `/jackpot`, `/bounty`, and `/word CRANE`.
+ * or in a private chat with the bot: `/help`, `/status`, `/jackpot`, `/bounty`, `/word CRANE`, and
+ * `/leaderboard month words` (lib/telegramLeaderboard, which is also the one answer that may TAG a
+ * player: in the beta group only, and only one who linked Telegram and left tags on).
  *
  * - **The list is `config/telegram-commands.json`,** in the shape Telegram's `setMyCommands` takes:
  *   the "Telegram webhook" workflow sends that same file, so the "/" menu and `/help` can't
@@ -40,11 +42,18 @@ import { tokenIdOf } from "./onchain/tokenId";
 import { cardNumberSoon } from "./onchain/cardNumbers";
 import { playerFaces } from "./profile/faces";
 import { isHeldBack } from "./sets/server";
+import { shortAddress, type TgMention } from "./telegram";
+import { answerLeaderboard } from "./telegramLeaderboard";
 
-/** An answer: its words, and for a word that is held, its card's picture to send them under. */
+/**
+ * An answer: its words, and for a word that is held, its card's picture to send them under. A
+ * leaderboard in the beta group also carries its tags (`mentions`) and its heading (`bold`).
+ */
 export interface BotReply {
   text: string;
   photoUrl?: string;
+  mentions?: TgMention[];
+  bold?: { offset: number; length: number }[];
 }
 
 const DAY = 86_400;
@@ -72,10 +81,8 @@ export function spanText(seconds: number): string {
   return m > 0 ? `${m} min` : "less than a minute";
 }
 
-/** A wallet as a player reads it when it has no name: "0x12ab…cdef". */
-export function shortAddress(address: string): string {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
-}
+// Kept in lib/telegram (the leaderboard names wallets too); exported here for its older callers.
+export { shortAddress };
 
 // ── /help ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -374,9 +381,10 @@ export function cardUrlOf(word: string, held: Pick<HeldWord, "upper" | "level">,
 /**
  * The answer to a command, or null for one that isn't ours to answer. In the group an unknown
  * command is left alone (it may be another bot's), and so is `/start`; in a private chat `/start`
- * is the greeting and an unknown command gets the list.
+ * is the greeting and an unknown command gets the list. `inGroup` is true only for THE beta group
+ * (the webhook answers in no other group): the one place a leaderboard may tag anyone.
  */
-export async function answer(cmd: { name: string; args: string }, where: { private: boolean }): Promise<BotReply | null> {
+export async function answer(cmd: { name: string; args: string }, where: { private: boolean; inGroup?: boolean }): Promise<BotReply | null> {
   const now = Math.floor(Date.now() / 1000);
   switch (cmd.name) {
     case "help":
@@ -394,6 +402,8 @@ export async function answer(cmd: { name: string; args: string }, where: { priva
       return { text: bountyText(isChainBacked() ? ((await soon(readFeeBuckets()))?.bounty ?? null) : null, now) };
     case "word":
       return answerWord(cmd.args);
+    case "leaderboard":
+      return answerLeaderboard(cmd.args, { inGroup: where.inGroup === true });
     default:
       return where.private ? { text: `I don’t know that one.\n\n${helpText()}` } : null;
   }

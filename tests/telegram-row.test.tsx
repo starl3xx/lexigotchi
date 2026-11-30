@@ -14,29 +14,31 @@ vi.mock("@/components/game/useShare", () => ({ useOpenUrl: () => async (url: str
 
 const A = "0x00000000000000000000000000000000000000aa";
 const LINK = "https://t.me/lexigotchi_bot?start=code-0123456789abcdef";
-let calls: { method: string; token?: string }[] = [];
-let linked: { name: string } | null = null;
+let calls: { method: string; token?: string; body?: unknown }[] = [];
+let linked: { name: string; tagged?: boolean | null } | null = null;
 /** How long the server says a link works. */
 let linkLifeMs = 15 * 60_000;
-let answer: (method: string) => { json: unknown };
+let answer: (method: string, body?: { tagged?: boolean }) => { json: unknown };
 
 beforeEach(() => {
   calls = [];
   linked = null;
   linkLifeMs = 15 * 60_000;
   opened.urls = [];
-  answer = (method) => {
+  answer = (method, body) => {
     if (method === "POST") return { json: { ok: true, url: LINK, expiresAt: new Date(Date.now() + linkLifeMs).toISOString() } };
     if (method === "DELETE") {
       linked = null;
       return { json: { ok: true, linked: null } };
     }
+    if (method === "PUT" && linked) linked = { ...linked, tagged: body?.tagged };
     return { json: { ok: true, linked } };
   };
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
-    calls.push({ method, token: (init.headers as Record<string, string>)?.["x-lexigotchi-session"] });
-    return { status: 200, json: async () => answer(method).json } as Response;
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ method, token: (init.headers as Record<string, string>)?.["x-lexigotchi-session"], body });
+    return { status: 200, json: async () => answer(method, body).json } as Response;
   });
 });
 afterEach(() => {
@@ -128,5 +130,30 @@ describe("Telegram reminders", () => {
     answer = (method) => (method === "POST" ? { json: { ok: false, error: "wibble" } } : { json: { ok: true, linked: null } });
     fireEvent.click(screen.getByRole("button", { name: "Link Telegram" }));
     expect(await screen.findByText("Couldn’t do that. Try again.")).toBeTruthy();
+  });
+});
+
+describe("Tag me on leaderboards", () => {
+  it("is on for a linked player, says what a tag shows, and turns off with the profile's session", async () => {
+    linked = { name: "ann_plays", tagged: true };
+    show();
+    const tag = (await screen.findByRole("switch", { name: "Tag me on leaderboards" })) as HTMLInputElement;
+    expect(tag.checked).toBe(true);
+    expect(screen.getByText(/the group sees which Telegram account is yours/)).toBeTruthy();
+    fireEvent.click(tag);
+    await waitFor(() => expect((screen.getByRole("switch", { name: "Tag me on leaderboards" }) as HTMLInputElement).checked).toBe(false));
+    expect(calls.filter((c) => c.method === "PUT")).toEqual([{ method: "PUT", token: "tok", body: { tagged: false } }]);
+  });
+
+  it("is never shown when the choice couldn't be read, nor before Telegram is linked", async () => {
+    linked = { name: "ann_plays", tagged: null };
+    show();
+    await screen.findByText("ann_plays");
+    expect(screen.queryByRole("switch")).toBeNull();
+    cleanup();
+    linked = null;
+    show();
+    await screen.findByRole("button", { name: "Link Telegram" });
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 });
