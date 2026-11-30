@@ -752,7 +752,7 @@ function SideRail({ still }: { still: boolean }) {
   }, []);
 
   // Bespoke tray scroll state (fade edges + clickable nudge pills + 3px whisper thumb)
-  const scRef = useRef<HTMLElement>(null);
+  const scRef = useRef<HTMLDivElement>(null);
   const [scrollUi, setScrollUi] = useState({ canScroll: false, showTop: false, showBot: false, thumbH: 24, thumbTop: 0, scrolling: false });
   const scrollTimer = useRef<number | undefined>(undefined);
 
@@ -865,46 +865,67 @@ function SideRail({ still }: { still: boolean }) {
           </span>
         </a>
 
-        {/* Bespoke custom scroll tray (fade edges + clickable nudge pills + 3px whisper thumb) */}
-        <div className={`tray-scroll-host ${scrollUi.canScroll ? "can-scroll" : ""} ${scrollUi.scrolling ? "is-scrolling" : ""}`}>
-          <div className={`tray-fade is-top ${scrollUi.showTop ? "is-show" : ""}`}>
-            <button
-              type="button"
-              className="tray-nudge"
-              disabled={!scrollUi.showTop}
-              tabIndex={scrollUi.showTop ? 0 : -1}
-              aria-hidden={!scrollUi.showTop}
-              aria-label="Scroll navigation up"
-              onClick={() => scRef.current?.scrollBy({ top: -96, behavior: "smooth" })}
-            >
-              ⌃
-            </button>
+        {/* Game navigation: scrollable primary rail groups + pinned $WORD & LHAW chips above the lamp dock */}
+        <nav className="flex min-h-0 flex-1 flex-col" aria-label="Game">
+          {/* Bespoke custom scroll tray (fade edges + clickable nudge pills + 3px whisper thumb) */}
+          <div className={`tray-scroll-host ${scrollUi.canScroll ? "can-scroll" : ""} ${scrollUi.scrolling ? "is-scrolling" : ""}`}>
+            <div className={`tray-fade is-top ${scrollUi.showTop ? "is-show" : ""}`}>
+              <button
+                type="button"
+                className="tray-nudge"
+                disabled={!scrollUi.showTop}
+                tabIndex={scrollUi.showTop ? 0 : -1}
+                aria-hidden={!scrollUi.showTop}
+                aria-label="Scroll navigation up"
+                onClick={() => scRef.current?.scrollBy({ top: -96, behavior: "smooth" })}
+              >
+                ⌃
+              </button>
+            </div>
+
+            <div ref={scRef} className="tray-scroll px-2.5 py-2">
+              {RAIL_GROUPS.map((group, gi) => {
+                const items =
+                  group.id === "collect" && state.chainBacked && shopEnabled()
+                    ? [group.items[0], { view: "shop" as View, label: "Shop", gameIcon: "shop" as GameIconName }, group.items[1]]
+                    : group.items;
+                return (
+                  <div key={group.id}>
+                    <div className="space-y-0.5">{items.map((it) => renderRow(it))}</div>
+                    {gi < RAIL_GROUPS.length - 1 && <hr className="tray-divider" />}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className={`tray-fade is-bot ${scrollUi.showBot ? "is-show" : ""}`}>
+              <button
+                type="button"
+                className="tray-nudge"
+                disabled={!scrollUi.showBot}
+                tabIndex={scrollUi.showBot ? 0 : -1}
+                aria-hidden={!scrollUi.showBot}
+                aria-label="Scroll navigation down"
+                onClick={() => scRef.current?.scrollBy({ top: 96, behavior: "smooth" })}
+              >
+                ⌄
+              </button>
+            </div>
+
+            <div className="tray-rail-track" aria-hidden>
+              <div className="tray-rail-thumb" style={{ height: `${scrollUi.thumbH}px`, top: `${scrollUi.thumbTop}px` }} />
+            </div>
           </div>
 
-          <nav ref={scRef} className="tray-scroll px-2.5 py-2" aria-label="Game">
-            {RAIL_GROUPS.map((group, gi) => {
-              const items =
-                group.id === "collect" && state.chainBacked && shopEnabled()
-                  ? [group.items[0], { view: "shop" as View, label: "Shop", gameIcon: "shop" as GameIconName }, group.items[1]]
-                  : group.items;
-              return (
-                <div key={group.id}>
-                  <div className="space-y-0.5">{items.map((it) => renderRow(it))}</div>
-                  {gi < RAIL_GROUPS.length - 1 && <hr className="tray-divider" />}
-                </div>
-              );
-            })}
-
-            <hr className="tray-divider" />
-
-            {/* 2-up bottom chips ($WORD & LHAW) from Hybrid 1A+1C */}
+          {/* 2-up bottom chips ($WORD & LHAW) pinned directly above the lamp dock */}
+          <div className="shrink-0 px-2.5 pb-2.5 pt-1.5">
             {collapsed ? (
               <div className="space-y-0.5">
                 {renderRow({ view: "word", label: "$WORD", gameIcon: "wordCoin" })}
                 {renderRow({ view: "lhaw", label: "Let’s Have A Word!", Icon: LhawMark })}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-1.5 px-0.5 pt-0.5">
+              <div className="grid grid-cols-2 gap-1.5 px-0.5">
                 <button
                   onClick={() => nav("word")}
                   aria-current={wordActive ? "page" : undefined}
@@ -929,26 +950,8 @@ function SideRail({ still }: { still: boolean }) {
                 </button>
               </div>
             )}
-          </nav>
-
-          <div className={`tray-fade is-bot ${scrollUi.showBot ? "is-show" : ""}`}>
-            <button
-              type="button"
-              className="tray-nudge"
-              disabled={!scrollUi.showBot}
-              tabIndex={scrollUi.showBot ? 0 : -1}
-              aria-hidden={!scrollUi.showBot}
-              aria-label="Scroll navigation down"
-              onClick={() => scRef.current?.scrollBy({ top: 96, behavior: "smooth" })}
-            >
-              ⌄
-            </button>
           </div>
-
-          <div className="tray-rail-track" aria-hidden>
-            <div className="tray-rail-thumb" style={{ height: `${scrollUi.thumbH}px`, top: `${scrollUi.thumbTop}px` }} />
-          </div>
-        </div>
+        </nav>
 
         {/* Footer Instrument Dock: Parlor Lamp · Rules Card · X · BookBookmark Docs · Collapse */}
         <div

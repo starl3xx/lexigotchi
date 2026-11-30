@@ -70,6 +70,9 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(app).toContain("tray-rail-thumb");
     expect(app).toContain("<span>$WORD</span>");
     expect(app).toContain("<span>LHAW</span>");
+    // $WORD & LHAW chips sit pinned outside the scroll region, directly above the lamp dock
+    expect(app.indexOf("tray-rail-thumb")).toBeLessThan(app.indexOf("<span>$WORD</span>"));
+    expect(app.indexOf("<span>LHAW</span>")).toBeLessThan(app.lastIndexOf("<ParlorLampButton"));
   });
 
   it("carries the Engraved Cross-Twill surface & Daylight/Night Table tokens into CSS and Mintlify docs", () => {
