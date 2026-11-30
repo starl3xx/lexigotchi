@@ -52,6 +52,7 @@ import { GameIcon } from "@/components/game/GameIcon";
 import { LhawMark } from "@/components/brand/LhawMark";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
+import { EMPTY_PITCH_AVAILABILITY, FOUNDING_SETS, type PitchAvailability } from "@/lib/admin/dictionaryPlan";
 import { illustrationOf, type Pitch } from "./collabPitches";
 import { CollabHeroCard } from "./CollabHeroCard";
 import { CollabWordsExplorer } from "./CollabWordsExplorer";
@@ -59,7 +60,7 @@ import { CollabWordsExplorer } from "./CollabWordsExplorer";
 /** What the owner decides (starl3xx, 2026-11-28), as he gave it. */
 export const TERMS = {
   /** "2 founding partner Sets will be free" */
-  foundingSets: 2,
+  foundingSets: FOUNDING_SETS,
   /** "After launch, Sponsor set will cost $2500 in USDC" */
   sponsorUsd: 2500,
   /**
@@ -135,7 +136,13 @@ const PARTNER_LIFT = [
   { n: 4, title: "Approve the card", note: "One round of feedback before reveal." },
 ] as const;
 
-export function CollabPage({ pitch }: { pitch: Pitch }) {
+export function CollabPage({
+  pitch,
+  availability = EMPTY_PITCH_AVAILABILITY,
+}: {
+  pitch: Pitch;
+  availability?: PitchAvailability;
+}) {
   const practice = !isRealEconomy();
   const testnet = isChainBacked() && NETWORK.isTestnet;
   const look = lookOf(pitch);
@@ -145,6 +152,44 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
   const own = tierWith(hero, NO_COLLAB);
   const collabFee = usd(claimFeeUsd(COLLAB_TIER));
   const sponsorPrice = `$${TERMS.sponsorUsd.toLocaleString("en-US")}`;
+  const foundingTaken = Math.max(0, Math.min(TERMS.foundingSets, availability.foundingTaken));
+  const foundingRemaining = Math.max(0, TERMS.foundingSets - foundingTaken);
+  const foundingNamed = availability.foundingPartners.length > 0 ? availability.foundingPartners.join(", ") : null;
+
+  const heroPill =
+    foundingTaken === 0
+      ? `Launch collab · ${TERMS.foundingSets} free founding sets`
+      : foundingRemaining > 0
+        ? `Launch collab · ${foundingRemaining} of ${TERMS.foundingSets} founding slots left${foundingNamed ? ` (alongside ${foundingNamed})` : ""}`
+        : `Launch collab · Founding slots filled${foundingNamed ? ` (${foundingNamed})` : ""}`;
+
+  const termsHeading =
+    foundingTaken === 0
+      ? `The first ${spelled(TERMS.foundingSets)} sets are free.`
+      : foundingRemaining > 0
+        ? `${capital(spelled(foundingRemaining))} free founding ${foundingRemaining === 1 ? "set" : "sets"} left.`
+        : `Sponsor sets are ${sponsorPrice} in USDC.`;
+
+  const termsBadge =
+    foundingTaken === 0
+      ? `Launch offer · ${TERMS.foundingSets} slots`
+      : foundingRemaining > 0
+        ? `${foundingRemaining} of ${TERMS.foundingSets} slots left`
+        : `All ${TERMS.foundingSets} slots filled`;
+
+  const termsBody =
+    foundingTaken === 0
+      ? `${capital(spelled(TERMS.foundingSets))} sets only. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
+      : foundingRemaining > 0
+        ? `${capital(spelled(TERMS.foundingSets))} launch sets total: ${spelled(foundingTaken)} ${foundingTaken === 1 ? "is" : "are"} locked${foundingNamed ? ` with ${foundingNamed}` : ""}, and ${spelled(foundingRemaining)} remains. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
+        : `All ${spelled(TERMS.foundingSets)} free launch slots are filled${foundingNamed ? ` (${foundingNamed})` : ""}. Future collab sets use the sponsor rate.`;
+
+  const closingLine =
+    foundingTaken === 0
+      ? `Send a note on X to lock in one of the ${spelled(TERMS.foundingSets)} free founding partner slots before launch.`
+      : foundingRemaining > 0
+        ? `Send a note on X to lock in the ${foundingRemaining === 1 ? "final" : "next"} free founding partner slot${foundingNamed ? ` alongside ${foundingNamed}` : ""} before launch.`
+        : "Send a note on X to plan a sponsor set.";
 
   return (
     <div className="overflow-x-clip">
@@ -173,7 +218,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
         <div>
           <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-sm font-medium">
             <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />
-            Launch collab · {TERMS.foundingSets} free founding sets
+            {heroPill}
           </p>
           <h1 className="mt-6 font-display text-[40px] font-extrabold leading-[0.98] tracking-tight sm:text-6xl lg:text-5xl xl:text-[60px]">
             Five words.
@@ -193,8 +238,23 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
             </a>
           </div>
           <p className="mt-5 text-sm font-medium text-ink">
-            First {spelled(TERMS.foundingSets)} launch sets are $0{" "}
-            <span className="font-normal text-ink/70">(normally {sponsorPrice} in USDC after launch).</span>
+            {foundingTaken === 0 ? (
+              <>
+                First {spelled(TERMS.foundingSets)} launch sets are $0{" "}
+                <span className="font-normal text-ink/70">(normally {sponsorPrice} in USDC after launch).</span>
+              </>
+            ) : foundingRemaining > 0 ? (
+              <>
+                {foundingRemaining} of {TERMS.foundingSets} free launch sets {foundingRemaining === 1 ? "remains" : "remain"}
+                {foundingNamed ? `, alongside ${foundingNamed}` : ""}{" "}
+                <span className="font-normal text-ink/70">($0, normally {sponsorPrice} in USDC after launch).</span>
+              </>
+            ) : (
+              <>
+                All {spelled(TERMS.foundingSets)} free launch sets are filled{foundingNamed ? ` (${foundingNamed})` : ""}.{" "}
+                <span className="font-normal text-ink/70">Sponsor sets are {sponsorPrice} in USDC.</span>
+              </>
+            )}
           </p>
           {practice && (
             <p className="mt-3 text-sm text-ink/70">
@@ -381,6 +441,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           look={look}
           spelledCount={spelled(COLLAB_WORDS)}
           approvalRule={TERMS.agreement[0]}
+          reservedWords={availability.reservedWords}
         />
       </section>
 
@@ -443,19 +504,18 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
 
       {/* The terms: what the owner decides, as he gave it */}
       <section id="terms" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8">
-        <SectionHead kicker="Terms" title={`The first ${spelled(TERMS.foundingSets)} sets are free.`} />
+        <SectionHead kicker="Terms" title={termsHeading} />
         <div className="mt-12 grid gap-6 md:grid-cols-2">
           <div className="cel rounded-2xl bg-tileFace p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-2xl font-extrabold leading-tight">Founding partner set</h3>
               <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">
-                Launch offer · {TERMS.foundingSets} slots
+                {termsBadge}
               </span>
             </div>
             <p className="fig mt-4 text-5xl">$0</p>
             <p className="mt-3 leading-relaxed text-ink/70">
-              {capital(spelled(TERMS.foundingSets))} sets only. Full set, reveal, and first-day gate, free for launch partners who
-              co-announce on reveal day.
+              {termsBody}
             </p>
           </div>
           <div className="cel rounded-2xl bg-paper p-6">
@@ -513,7 +573,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={96} className="hidden sm:flex" watch />
           <h2 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Got {spelled(COLLAB_WORDS)} words in mind?</h2>
           <p className="max-w-lg text-base text-paper sm:text-lg">
-            Send a note on X to lock in one of the {spelled(TERMS.foundingSets)} free founding partner slots before launch.
+            {closingLine}
           </p>
           <ContactButton size="lg" tone="gold" />
         </div>

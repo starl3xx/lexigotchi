@@ -15,18 +15,20 @@ import { WordSearch } from "./WordSearch";
 
 const RAISED = [true, true, true, true, true];
 const LOWER = [false, false, false, false, false];
-const SAMPLE_WORDS = ["TOKEN", "CHAIN", "VAULT", "TRADE", "BUILD", "SPARK"].filter(isWord);
+const SAMPLE_WORDS = ["CHAIN", "VAULT", "BUILD", "SPARK", "SCALE", "LAYER"].filter(isWord);
 
 export function CollabWordsExplorer({
   pitch,
   look,
   spelledCount,
   approvalRule,
+  reservedWords,
 }: {
   pitch: Pitch;
   look: CollabLook;
   spelledCount: string;
   approvalRule: string;
+  reservedWords?: readonly string[];
 }) {
   const [selected, setSelected] = useState<string>(pitch.words[0]);
   const ownTier = tierWith(selected, NO_COLLAB);
@@ -35,7 +37,8 @@ export function CollabWordsExplorer({
     setTier === ownTier
       ? `${ownTier} on its own · keeps ${setTier}`
       : `${ownTier} on its own · ${setTier} in a set`;
-  const suggestions = SAMPLE_WORDS.filter((w) => !pitch.words.includes(w));
+  const reservedSet = new Set((reservedWords ?? []).map((w) => w.toUpperCase()));
+  const suggestions = SAMPLE_WORDS.filter((w) => !pitch.words.includes(w) && !reservedSet.has(w));
 
   return (
     <div className="mt-12 grid items-stretch gap-6 lg:grid-cols-[0.88fr_1.12fr]">
@@ -106,7 +109,7 @@ export function CollabWordsExplorer({
           </p>
         </div>
 
-        <WordSearch onPick={setSelected} selected={selected} suggestions={suggestions} />
+        <WordSearch onPick={setSelected} selected={selected} suggestions={suggestions} reservedWords={reservedWords} />
       </div>
     </div>
   );

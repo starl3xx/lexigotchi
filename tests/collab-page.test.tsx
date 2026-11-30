@@ -12,7 +12,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import PitchRoute, { dynamicParams, generateStaticParams, metadata } from "@/app/collab/[partner]/page";
+import PitchRoute, { dynamic as pitchDynamic, metadata } from "@/app/collab/[partner]/page";
 import { CollabPage, TERMS } from "@/components/landing/CollabPage";
 import { PITCHES, PITCH_SLUGS, illustrationOf, pitchOf, type Pitch } from "@/components/landing/collabPitches";
 import { SEARCH_SHOWN, WordSearch, cleanQuery, searchLine, searchWords } from "@/components/landing/WordSearch";
@@ -318,13 +318,18 @@ describe("the search of the dictionary", () => {
 describe("every company has a page of its own", () => {
   // The owner, 2026-11-28: "can you make the bankr collab page lexigotchi.fun/collab/bankr? we'll
   // make ones for Clanker and Base as well... they help w/the pitch"
-  it("the pages are the registry's entries, and no other address is one", () => {
-    expect(generateStaticParams()).toEqual(PITCH_SLUGS.map((partner) => ({ partner })));
-    expect(dynamicParams).toBe(false); // an address that is no entry is not found
+  it("the pages are the registry's entries, and no other address is one", async () => {
+    expect(pitchDynamic).toBe("force-dynamic");
     expect(PITCH_SLUGS).toContain("bankr");
+    expect(PITCH_SLUGS).toContain("base");
+    expect(PITCH_SLUGS).not.toContain("clanker");
+    expect(PITCHES.base.words).toEqual(["BASED", "DENIM", "BUILD", "COINS", "CHAIN"]);
     for (const slug of PITCH_SLUGS) expect(slug).toMatch(/^[a-z][a-z0-9-]*$/);
     expect(pitchOf("bankr")).toBe(PITCHES.bankr);
-    for (const no of ["", "nobody", "BANKR", "__proto__", "constructor", "toString"]) expect(pitchOf(no), no).toBeNull();
+    for (const no of ["", "nobody", "clanker", "BANKR", "__proto__", "constructor", "toString"]) {
+      expect(pitchOf(no), no).toBeNull();
+    }
+    await expect(PitchRoute({ params: Promise.resolve({ partner: "clanker" }) })).rejects.toThrow();
   });
 
   it("a page shows its own company's card and names no other", async () => {
@@ -481,5 +486,45 @@ describe("every company has a page of its own", () => {
       expect(text).not.toContain(PITCHES[slug].partner.toLowerCase());
     }
     expect(metadata.alternates).toBeUndefined();
+  });
+
+  it("reflects dynamic founding-slot availability and marks sponsor-reserved words unavailable in search", () => {
+    const { container, unmount } = render(
+      <CollabPage
+        pitch={MOCK}
+        availability={{ foundingTaken: 1, foundingPartners: ["Acme"], reservedWords: ["CRANE", "CHAIN"] }}
+      />,
+    );
+    expect(container.textContent).toContain("1 of 2 founding slots left (alongside Acme)");
+    expect(container.textContent).toContain("One free founding set left.");
+    expect(container.textContent).toContain("1 of 2 slots left");
+
+    const wordsSection = container.querySelector<HTMLElement>("#words")!;
+    // Reserved suggestion words are filtered out of quick-try chips.
+    expect(within(wordsSection).queryByRole("button", { name: "CHAIN" })).toBeNull();
+
+    // Searching a prefix shows CRANE struck through as reserved and not clickable.
+    const input = within(wordsSection).getByLabelText("Search the dictionary") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "CRAN" } });
+    expect(within(wordsSection).queryByRole("button", { name: "CRANE" })).toBeNull();
+    expect(wordsSection.textContent).toContain("(reserved)");
+
+    // Typing the exact reserved word says it is reserved and hides the Preview button.
+    fireEvent.change(input, { target: { value: "CRANE" } });
+    expect(wordsSection.textContent).toContain("CRANE is in the dictionary, but already reserved for another set.");
+    expect(within(wordsSection).queryByRole("button", { name: /Preview CRANE/ })).toBeNull();
+    unmount();
+
+    // When showFoundingPartners is off (empty foundingPartners), no partner name appears.
+    const { container: quiet, unmount: unmountQuiet } = render(
+      <CollabPage
+        pitch={MOCK}
+        availability={{ foundingTaken: 1, foundingPartners: [], reservedWords: [] }}
+      />,
+    );
+    expect(quiet.textContent).toContain("1 of 2 founding slots left");
+    expect(quiet.textContent).not.toContain("alongside Acme");
+    expect(quiet.textContent).not.toContain("(alongside");
+    unmountQuiet();
   });
 });
