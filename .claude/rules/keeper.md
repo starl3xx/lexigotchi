@@ -100,3 +100,13 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   out every revealed word or the jackpot stalls at the repeat (decisions.md #20). The keeper checks each derived link against the onchain `currentCommit`
   before revealing (`src/lib/keeper/answerSchedule.ts`), so a wrong seed or a re-vendored dictionary
   stops the run. The seed is printed nowhere; it is in the file's `seed` field.
+
+- **The contracts cap the keeper's epochs** (decisions.md #95, rehearsal #5 on): the
+  YieldDistributor opens only TODAY's UTC day (`epochId` = unix day) for at most 1% of the pool
+  (`DAILY_CAP_BPS` = 100, the same as `params.staking.dailyDistributionRate`), and the Bounty only
+  the week that just ended (`epochId` = day / 7 - 1, `bountyPeriodToSettle`). A missed day can't be
+  opened later; its 1% simply stays in the pool. Changing how `openStream` numbers or sizes an
+  epoch, or the daily rate or the bounty week in `params.ts`, must keep inside these, or every
+  opening reverts (`NotToday`, `OverDailyCap`, `NotLastWeek`): `tests/owner-key-limits.test.ts`
+  holds the two sides together. The payers and the letter roles are set once too (`FeeRouter`,
+  `Letters`): see `contracts/README.md`.

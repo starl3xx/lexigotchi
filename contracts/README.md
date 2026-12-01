@@ -67,7 +67,10 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
 - **`keeper` (AnswerChain / Jackpot / distributors)** — reveals the daily word and posts the
   yield/bounty Merkle roots computed off-chain (the weights — UPPERCASE/tier/prestige/hunger/theme —
   are impractical to iterate on-chain). Trusted for fairness of the share split; **never for
-  solvency** — every payout is capped at funds actually pulled from a bucket.
+  solvency** — every payout is capped at funds actually pulled from a bucket. **Never for an epoch's
+  size or timing either** (decisions.md #95): the YieldDistributor opens only TODAY's UTC day, for at
+  most 1% of the pool (`DAILY_CAP_BPS`), and the Bounty only the week that just ended, so a rogue or
+  leaked keeper key can misdirect at most a day's 1% or a week's bounty, never a bucket at once.
 - **`priceKeeper` (the 5 price contracts — a DISTINCT hot key)** — an automated peg keeper that nudges
   on-chain prices within an owner-set `±maxMoveBps` band (no owner action per update). Separate from
   the resolution `keeper` (smaller blast radius). **Solvency-irrelevant** — it only scales future fee
@@ -75,6 +78,13 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
   daily, can't zero a live price). Defaults to `address(0)` = disabled until the owner wires it.
 - **`owner` (a single EOA — a hardware wallet, NO multisig)** — tunes splits/prices/care/caps and wires
   the keeper roles. Used rarely; the unclamped price setters are the owner's override over the keeper.
+  **It can't take the buckets or touch players' letters** (decisions.md #95; the owner, 2026-12-01):
+  `FeeRouter.setPayers` works once, in the deploy, and only names contracts that aren't the owner;
+  `Letters` adds upgraders (contracts, not the owner) only until `lockUpgraders`, which the deploy
+  calls, and names a Forge once, after which it can only switch it off. What is left is said plainly
+  in the Terms (`/terms`): the first wiring itself (checked on the chain after every deploy), the one
+  Forge it may name later, `recoverUnclaimed` of an unpaid epoch after its claim window (bounded by
+  the epoch caps above), and every price, split, and parameter setter.
   On ItemFees the owner sets each item's price and source and can re-point the FeeRouter and the peg
   (so the record of who paid outlives a new suite); a payer's `maxWordIn` bounds what any of that
   can take from them.

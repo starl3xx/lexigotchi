@@ -65,8 +65,12 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     uint32[26] public forgeCap;
     /// @notice Cumulative lowercase letters minted through `forge` (bounded by `forgeCap`).
     uint32[26] public forgeMinted;
-    /// @notice Authorized Forge contract (starts address(0) = Forge disabled at launch).
+    /// @notice Authorized Forge contract (starts address(0) = Forge disabled at launch). It can be named
+    ///         ONCE, as a contract that isn't the owner, and switched off, but never replaced
+    ///         (`setForger`; decisions.md #95).
     address public forger;
+    /// @notice True once a Forge has been named: `setForger` takes only address(0) after that.
+    bool public forgerNamed;
     /// @notice Lowercase letters that can still be sold: Σ(cap − mintedEver) minus the letters already
     ///         promised to unrevealed commits. Every commit path reserves its count here, so a fee is
     ///         never taken for a commit that could not be revealed (a sell-out with commits pending
@@ -82,6 +86,9 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     // Contracts allowed to call `upgrade`: Rolls (loose-letter rolls) AND Words (escrowed-letter
     // rolls burn/mint on Words' own escrow balance, so Words must be authorized too).
     mapping(address => bool) public isUpgrader;
+    /// @notice True once the deploy has named every upgrader (`lockUpgraders`): from then on an upgrader
+    ///         can be removed, never added (decisions.md #95).
+    bool public upgradersLocked;
 
     Commit[] public commits;
     // `dailyUsed` stores (UTC day + 1) of the last daily mint, so the default 0 means "never used"
@@ -101,6 +108,7 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     event SwapRouterSet(address swapRouter);
     event UpgraderSet(address upgrader, bool allowed);
     event ForgerSet(address indexed forger);
+    event UpgradersLocked();
     event Forged(address indexed holder, uint8[5] burned, uint8 minted);
     event FreeDailyMinted(uint256 indexed fid, address indexed buyer, uint256 indexed commitId, uint32 day);
     event FreePackMinted(uint256 indexed fid, address indexed buyer, uint256 indexed commitId, uint256 nonce);
@@ -111,6 +119,8 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
 
     error NotUpgrader();
     error NotForger();
+    error RoleLocked();
+    error RoleNotAContract();
     error BadForge();
     error ForgeCapExceeded();
     error BadCommit();
@@ -377,16 +387,49 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         emit SwapRouterSet(address(_swapRouter));
     }
 
+    /**
+     * @notice Add or remove a contract allowed to call `upgrade`. Adding works only until
+     *         `lockUpgraders`, and only for a deployed contract that isn't the owner; removing always works.
+     * @dev    The owner, 2026-12-01 (decisions.md #95): "we should make it so the owner key can't set
+     *         itself as those things", chosen as "contracts only, set once". `upgrade` burns a holder's
+     *         lowercase letter without the holder signing, so an upgrader the owner could add at will was a
+     *         way for one key to change any player's letters. The deploy adds Rolls and Words, then locks.
+     */
     function setUpgrader(address upgrader, bool allowed) external onlyOwner {
         if (upgrader == address(0)) revert ZeroAddress();
+        if (allowed) {
+            if (upgradersLocked) revert RoleLocked();
+            _checkRoleContract(upgrader);
+        }
         isUpgrader[upgrader] = allowed;
         emit UpgraderSet(upgrader, allowed);
     }
 
-    /// @notice Wire the post-launch Forge contract, or set to address(0) to disable forging.
+    /// @notice Close the list of upgraders for good. The deploy calls it once Rolls and Words are on it.
+    function lockUpgraders() external onlyOwner {
+        upgradersLocked = true;
+        emit UpgradersLocked();
+    }
+
+    /**
+     * @notice Name the post-launch Forge contract (once, ever), or set address(0) to switch forging off.
+     * @dev    `forge` burns five of a holder's lowercase letters without the holder signing, so, as with
+     *         `setUpgrader` (decisions.md #95): the Forge must be a deployed contract that isn't the owner,
+     *         and after the first one is named it can be switched off but never replaced or switched back on.
+     */
     function setForger(address _forger) external onlyOwner {
+        if (_forger != address(0)) {
+            if (forgerNamed) revert RoleLocked();
+            _checkRoleContract(_forger);
+            forgerNamed = true;
+        }
         forger = _forger;
         emit ForgerSet(_forger);
+    }
+
+    /// @dev A role that acts on players' letters is a deployed contract and never the owner key itself.
+    function _checkRoleContract(address role) internal view {
+        if (role == owner() || role.code.length == 0) revert RoleNotAContract();
     }
 
     /// @notice Set the letters' metadata URI (one template for every id; a client puts the id, as

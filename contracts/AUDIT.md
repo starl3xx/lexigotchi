@@ -27,13 +27,16 @@ suite depends on its `burn()` + `transferFrom` semantics.
 ## Trust model (intentional Phase-0 seams — NOT bugs)
 
 - **`owner`** — a single hardware-wallet EOA (no multisig). Tunes splits/prices/care/caps and wires the
-  keeper roles. Fully trusted; can re-point payers, treasury, signer, etc.
+  keeper roles. Trusted for the first wiring and every parameter, but since the tenth pass it can't
+  re-point the payers or add a letter role after the deploy (decisions.md #95); it can still re-point
+  the treasury, the signers, and the keepers.
 - **`signer`** (hot key) — decides roll/prestige outcomes (EGGS `superHen`), authorizes the FID daily,
   and signs the free-daily / free-pack vouchers. Trusted for *fairness*, never for solvency (every
   payout is bucket-capped) or for harming an asset (failures are no-ops). Replay-bound by single-use
   commit ids, KIND-tagged digests, per-FID gates (`dailyUsed`, `freePackClaimed`), and now the UTC day.
 - **`keeper`** (hot key) — reveals the daily word, posts the yield/bounty Merkle roots. Trusted for
-  fairness of the split; never for solvency (payouts capped at funded).
+  fairness of the split; never for solvency (payouts capped at funded), and since the tenth pass never
+  for an epoch's size or timing (a day's 1% of the pool, the week that just ended).
 - **`priceKeeper`** (distinct hot key) — auto-repegs prices within an `onlyPriceKeeper` clamp + a
   hardcoded per-contract cooldown. Solvency-irrelevant; can't cross zero; default-disabled.
 - **`claimSigner`** (Words; the same hot key as `signer`) — vouches for a claim of a GATED word (the
@@ -374,6 +377,40 @@ was NOT run on this diff).
   three independent reveals), `test_Rolls_roundRefusesARepeatedLetter`,
   `test_Rolls_roundRefusesALetterWithAnOpenRoll`, `test_Rolls_roundRefusesEmptyAndLettersNotHeld`.
   `forge test`: 196 pass, 1 skipped. Rolls is 8,606 bytes (the limit is 24,576).
+
+### Tenth internal pass (2026-12-01): the owner key's limits (decisions.md #95)
+
+The owner asked that the owner key not be able to name itself to the roles that move players' value
+("contracts only, set once"), and that the keeper's epochs be capped ("cap it"). Reviewed by hand
+(the `solidity-auditor` skill was NOT run on this diff).
+
+- **`FeeRouter.setPayers`** reverts `PayersAlreadySet` once any payer is set, and `PayerNotAContract`
+  for an address with no code or the owner itself (`ZeroAddress` for zero). The deploy's one call is
+  the only one. A payer bug now needs a whole-suite redeploy; the old router's payers keep paying
+  out what it holds, so nothing is stranded unless the payer itself is broken.
+- **`Letters.setUpgrader`** adds only a contract that isn't the owner, and only until
+  `lockUpgraders()` (one-way, `upgradersLocked`); removing an upgrader always works, since it only
+  takes power away (it can stop rolls: a DoS the owner already had through the signer).
+  `Deploy.s.sol` locks right after Rolls and Words (`tests/owner-key-limits.test.ts`).
+- **`Letters.setForger`** names a Forge once (`forgerNamed`), a contract that isn't the owner, then
+  takes only `address(0)`: the Forge can be switched off, never replaced or switched back on.
+- **`MerkleEpochs.openEpoch`** calls the stream's `_checkOpen` before pulling.
+  `YieldDistributor`: `epochId == block.timestamp / 1 days` and `amount <= poolBalance * 100 / 10_000`
+  (`NotToday`, `OverDailyCap`). Nothing else pays out of the pool between the keeper's read and its
+  send, so the keeper's floor(bucket × 1%) always fits. `Bounty`: `epochId == day / 7 - 1`
+  (`NotLastWeek`), weeks counted from Unix day 0, a Thursday, as the keeper's `bountyPeriodToSettle`
+  does; the bucket pays out whole each week by design, so its size needs no cap.
+- **What is left, on purpose:** the first wiring (the owner could wire a malicious contract at
+  deploy: the registry's checks after the day confirm the suite's own addresses), the one Forge
+  the owner may name later, and `recoverUnclaimed` with `setClaimWindow(0)`: a keeper could open an
+  unclaimable epoch and the owner recover it at once, bounded by the epoch caps (a day's 1%, a
+  week's bounty).
+- **Gas and size.** Each check is a few reads; Letters stays well under the limit.
+- **Tests:** `test_FeeRouter_payersAreContractsNamedOnce`,
+  `test_Letters_upgradersAreContractsAndLockForGood`, `test_Letters_forgeIsNamedOnceAndNeverReplaced`,
+  `test_Yield_aDayOpensOnlyTodayAndAtMostOnePercent`, `test_Bounty_onlyTheWeekThatJustEnded`; the
+  three existing epoch tests now open today's day at 1%, and the forge test's Forge is a contract.
+  `forge test`: 201 pass, 1 skipped.
 
 ## Suggested external focus
 

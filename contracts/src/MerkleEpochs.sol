@@ -66,10 +66,17 @@ abstract contract MerkleEpochs is Ownable2Step, ReentrancyGuard {
     ///      actually delivered (≤ bucket balance).
     function _pull(uint256 amount) internal virtual returns (uint256 got);
 
+    /// @dev Each stream's own limit on WHICH epoch may open and HOW MUCH it may pull (decisions.md
+    ///      #95): the keeper is trusted with the split of an epoch, never with its size or its timing.
+    ///      Without it a keeper key (which the owner key appoints) could open one epoch for a whole
+    ///      bucket, with a root that pays itself.
+    function _checkOpen(uint256 epochId, uint256 amount) internal view virtual;
+
     /// @notice Open an epoch: pull its total from the bucket and post the distribution root.
     function openEpoch(uint256 epochId, bytes32 root, uint256 amount, uint256 meta) external nonReentrant {
         if (msg.sender != keeper) revert NotKeeper();
         if (epochs[epochId].open) revert EpochExists();
+        _checkOpen(epochId, amount);
         uint256 got = _pull(amount);
         if (got < amount) revert Underfunded(); // bucket short — keeper must size amount ≤ bucket
         epochs[epochId] = Epoch({
