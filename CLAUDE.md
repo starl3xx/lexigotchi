@@ -21,10 +21,11 @@ Stack: Next.js App Router + TS + Tailwind + recharts; `@neynar/react` + `@farcas
 for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `tsx`/`vitest`).
 `/` is the landing page (`src/components/landing/LandingPage.tsx`, a server page with no wallet code); the game is **`/play`**, which is also the mini app's `homeUrl`. `/play` is responsive by width only (`GameApp.tsx`): the portrait app below `md` (phones, and every mini-app host, which renders ~424px wide), and a desktop page from `md` (a side rail with every destination, the page title in the header, screens in `lg` two-column grids, sheets as centered dialogs). Never branch the layout on `useViewer().environment`: it reads "loading" first. The four how-it-works steps live in `src/lib/howItWorks.ts`, shared by the landing page and the in-game onboarding. Their pictures are letters acting the step out, with no icon between letters and no letter shown at its snack (decisions.md #50, part 5; `tests/step-pictures.test.ts`); "Keep them fed" still has its trophy until the owner picks a picture.
 
-`/collab/{slug}` is a company's own collab pitch page (decisions.md #69), drawn in that
-company's real colors as a labeled illustration. **`components/landing/collabPitches.ts` is
-the ONE file that may name a real company.** Its limits (noindex, nothing links to it, no other
-company shown, the owner's `TERMS` changed only on his word) are in `.claude/rules/collab.md`.
+`/collab/{slug}` is a company's own collab pitch page (decisions.md #69, #93), drawn in that
+company's real colors as a labeled illustration and dynamically reading live founding-slot counts
+and sponsor-reserved words from Postgres (`app_values`, `admin.dictionary.plan`). Its limits
+(noindex, nothing links to it, no other pitch's card shown, the owner's `TERMS` changed only on his
+word) are in `.claude/rules/collab.md`.
 
 ## Standing rules
 
@@ -33,8 +34,10 @@ These hold everywhere, whatever file is open. The rule files hold the detail.
 - **The repository is public.** Never commit, log, or paste a reserved set's name or words, a key, a
   seed, where a key is kept, the testers' Telegram invite link, a player's email, or a tester's
   report.
-- **No real partner, name, logo, or color in the repository,** except the collab pitch entries in
-  `components/landing/collabPitches.ts` (the owner's one exception, decisions.md #69).
+- **No unapproved partner, name, logo, or color in the repository,** except the labeled collab pitch
+  illustrations in `components/landing/collabPitches.ts` (decisions.md #69) and confirmed public
+  Founding Partners explicitly approved by both sides for `/` (`LandingPage.tsx` + `public/partners/`,
+  decisions.md #93; their five-word sets still stay private in Postgres until mainnet).
 - **The owner's word first** for: the whole-suite redeploy (its plan and its date), every post on X
   (through Typefully), a Shop listing, a new sound, and a change to the collab page's `TERMS`. Jake
   runs production migrations.

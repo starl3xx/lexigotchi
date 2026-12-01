@@ -79,9 +79,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   every server key as its public address (`serverKeys.ts`, never the key) with gas and onchain wiring,
   the keeper's last resolve, every feature switch with the setting NAMES it still needs
   (`switches.ts`, shared with Notifications), and applied migrations (drizzle's own table against the
-  journal). Notifications shows all three reminder channels. **Players and System are GATED on the
-  server** (`lib/admin/serverAuth.ts`): a wallet session (the profile's SIWE token) for a wallet in
-  `NEXT_PUBLIC_ADMIN_WALLETS`, or a Quick Auth FID in `NEXT_PUBLIC_ADMIN_FIDS`; `NEXT_PUBLIC_ADMIN_OPEN`
-  does NOT open them in production, and they're `no-store`. The client sends the session through
-  `useAdminApi` and offers a sign-in on 401. Never import a server module (db, `systemStatus`) VALUE
-  into a tab: types only, or the Postgres driver lands in the browser bundle.
+  journal). Notifications shows all three reminder channels. **Dictionary** (`tabs/DictionaryTab.tsx`,
+  `/api/admin/dictionary`, pure `lib/admin/dictionaryPlan.ts`, server helper
+  `lib/admin/dictionaryPlanServer.ts`; decisions.md #93): full 4,584-word catalog browser with
+  rarity/category/status filters, candidate word-list checker (against sponsor holds, themed plans,
+  active `word_sets`, and onchain claims), private launch hold buckets (`sponsor` and `themed`),
+  Sets-JSON export for mainnet, and live collab pitch founding-slot controls. Stored in `app_values`
+  (`admin.dictionary.plan`, optimistic concurrency on `rev` via `swapValue`), completely separate
+  from testnet `word_sets` and Merkle roots, never logs words, and `themed` buckets have
+  `blockOnPitch` structurally forced `false`. **Players, System, Sets, and Dictionary are GATED on
+  the server** (`lib/admin/serverAuth.ts`): a wallet session (the profile's SIWE token) for a wallet
+  in `NEXT_PUBLIC_ADMIN_WALLETS`, or a Quick Auth FID in `NEXT_PUBLIC_ADMIN_FIDS`;
+  `NEXT_PUBLIC_ADMIN_OPEN` does NOT open them in production, and they're `no-store`. The client
+  sends the session through `useAdminApi` and offers a sign-in on 401. Never import a server module
+  (db, `systemStatus`, `dictionaryPlanServer`) VALUE into a tab: types only, or the Postgres driver
+  lands in the browser bundle.
