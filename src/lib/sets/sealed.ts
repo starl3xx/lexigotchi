@@ -30,6 +30,16 @@ export interface Draw {
 /** What sealing adds: `held` when the word isn't shown (held now, or can't tell); `drop` when it was held on its day and its set has since been released. */
 export type SealedDraw<D extends Draw> = D & { held?: true; drop?: string };
 
+/**
+ * Is a drawn word still a secret? Held back now (or the sets can't be read), and owned by nobody:
+ * a word somebody owns is public on the chain, and one owned before it was put in a set stays its
+ * owner's (a reserve can hold an owned word). The one rule for the game and the bot.
+ */
+export function isSecret(word: string, sets: Sets | null, now: Date, owned: (word: string) => boolean): boolean {
+  if (owned(word)) return false;
+  return sets === null || isHeldAt(sets, word, now);
+}
+
 /** The set a word is in, if any. */
 const setOf = (sets: Sets, word: string) => sets.find((s) => s.words.some((w) => w.word === word));
 
@@ -51,11 +61,15 @@ export function sealDraws<D extends Draw>(
   const won = new Set((draws ?? []).filter((d) => d.winner && d.word).map((d) => d.word as string));
   const shown = (w: string) => owned(w) || won.has(w);
   const sealedDraws = draws?.map((d): SealedDraw<D> => {
-    if (d.winner || !d.word || shown(d.word)) return d;
-    if (sets === null || isHeldAt(sets, d.word, now)) return { ...d, word: null, held: true };
-    const set = setOf(sets, d.word);
-    // Held on its day, released since: shown, with the set it came out with.
-    if (set && isHeldAt(sets, d.word, drawTimeOf(d.day))) return { ...d, drop: set.name };
+    if (d.winner || !d.word) return d;
+    // A word nobody owns that is held now (or can't tell) is hidden. ONE rule, `isSecret`, which
+    // the bot's read uses too (lib/sets/server `isSecretWord`).
+    if (isSecret(d.word, sets, now, shown)) return { ...d, word: null, held: true };
+    // Held on its day, and its set released since: shown, with the set it came out in. Only a
+    // RELEASED set's name is ever given: an owned word can sit in a set that isn't out yet
+    // (Bugbot on #488: an owned word kept its drop note; this keeps a draft's name out of it).
+    const set = sets ? setOf(sets, d.word) : undefined;
+    if (sets && set && set.status === "released" && isHeldAt(sets, d.word, drawTimeOf(d.day))) return { ...d, drop: set.name };
     return d;
   });
   let sealedDrawn: Record<string, number> | undefined;

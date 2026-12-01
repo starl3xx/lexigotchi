@@ -41,7 +41,7 @@ import { answerChainAbi, jackpotAbi, stakingAbi, wordsAbi } from "./onchain/abis
 import { tokenIdOf } from "./onchain/tokenId";
 import { cardNumberSoon } from "./onchain/cardNumbers";
 import { playerFaces } from "./profile/faces";
-import { isHeld } from "./sets/server";
+import { isHeld, isSecretWord } from "./sets/server";
 import { HELD_SENTENCE } from "./sets/copy";
 
 /** A held day's word in the bot's words: "part of an upcoming themed set". */
@@ -298,8 +298,9 @@ async function readLastDraw(): Promise<LastDraw | null> {
     revealed.map((l) => ({ transactionHash: l.transactionHash, word: String(l.args.word ?? "") })),
   );
   if (!last) return null;
-  // A rolled-over word that is held back is never named (decisions.md #97); "can't tell" is held.
-  if (!last.winner && last.word && (await isHeld(last.word).catch(() => null)) !== false) return { word: null, winner: null, held: true };
+  // A rolled-over word that is still a secret is never named (decisions.md #97): held back now, or
+  // can't tell, and owned by nobody. The game's rule, lib/sets/sealed `isSecret` (Bugbot on #488).
+  if (!last.winner && last.word && (await isSecretWord(last.word))) return { word: null, winner: null, held: true };
   if (!last.winner) return { word: last.word, winner: null };
   return { word: last.word, winner: { name: await nameOf(last.winner), amount: toWholeWord(last.amount ?? 0n) } };
 }

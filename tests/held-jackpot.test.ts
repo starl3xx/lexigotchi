@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { STANDARD_FIELDS, GATE_HOURS_DEFAULT, PER_PLAYER_DEFAULT, type SetStatus, type WordSet } from "@/lib/sets/rules";
-import { drawTimeOf, heldRollovers, sealDraws } from "@/lib/sets/sealed";
+import { drawTimeOf, heldRollovers, isSecret, sealDraws } from "@/lib/sets/sealed";
 import { HELD_DAY, dropNote } from "@/lib/sets/copy";
 import { jackpotText } from "@/lib/telegramCommands";
 import { recapPost } from "@/lib/telegramRecap";
@@ -84,6 +84,21 @@ describe("sealDraws", () => {
     // And a WON day's word stays in the drawn list even when it is held now.
     const wonHeld = [{ day: DAY + 3, word: W1, winner: "0xabc", amount: 9 }];
     expect(sealDraws(wonHeld, { [W1]: 5 }, sets, now).drawn?.[W1]).toBe(5);
+  });
+  it("an owned word keeps its drop note once its set is released, and never names a set that isn't out (Bugbot on #488)", () => {
+    // W3's set is released: the note shows whether or not somebody has claimed W3 since.
+    expect(sealDraws(draws, drawn, sets, now, (w) => w === W3).draws?.[2]).toEqual({ day: DAY + 1, word: W3, rolled: 20, drop: "Harvest" });
+    // W1's set is a draft: owned, the word shows, but its set's name never does.
+    const out = sealDraws(draws, drawn, sets, now, (w) => w === W1);
+    expect(out.draws?.[0]).toEqual(draws[0]);
+    expect(JSON.stringify(out)).not.toContain("Waiting");
+  });
+  it("isSecret is the one rule for the game and the bot: held (or can't tell) and owned by nobody", () => {
+    const nobody = () => false;
+    expect(isSecret(W1, sets, now, nobody)).toBe(true);
+    expect(isSecret(W1, sets, now, (w) => w === W1)).toBe(false);
+    expect(isSecret(W5, sets, now, nobody)).toBe(false);
+    expect(isSecret(W5, null, now, nobody)).toBe(true); // can't tell
   });
   it("rollovers stack: each held day keeps its own rolled pot, and nothing is merged or dropped", () => {
     const out = sealDraws(draws, drawn, sets, now);
