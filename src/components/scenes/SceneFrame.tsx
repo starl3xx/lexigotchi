@@ -59,7 +59,11 @@ function picture(key: string, make: () => string): string {
     // Bounded: the rarities and scenes make a few dozen pictures, but a collab look is any two
     // colors, and the admin's preview makes a new look for every step of a color picker.
     if (pictures.size > 120) pictures.clear();
-    pictures.set(key, (url = `url("${svgDataUri(svgDoc(make()))}")`));
+    // fill = true (`preserveAspectRatio="none"`), matching CardBack & FaceDownCard: inside a
+    // bordered 16:9 .sc-face the inner box is slightly wider than 16:9, so keeping SVG's default
+    // `meet` letterboxed the front horizontally and made left/right cream margins ~2.5px wider
+    // than top/bottom.
+    pictures.set(key, (url = `url("${svgDataUri(svgDoc(make(), CARD_W, CARD_H, true))}")`));
   }
   return url;
 }
