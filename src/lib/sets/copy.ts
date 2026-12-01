@@ -27,3 +27,6 @@ export const HELD_DAY = "That day’s word is part of an upcoming themed set. Th
 export const HELD_DAY_SHORT = "in an upcoming set";
 /** A held day's word, shown once its set is released: where it came from. */
 export const dropNote = (setName: string): string => `revealed at the ${setName} drop`;
+
+/** Under a revealed themed set's headliners: the rest of its words stay a surprise until it unlocks. */
+export const TEASER_NOTE = "Its headliners. The rest of its words stay a surprise until it unlocks.";

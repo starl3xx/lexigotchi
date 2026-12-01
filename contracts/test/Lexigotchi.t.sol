@@ -1358,6 +1358,41 @@ contract LexigotchiTest is Test {
         assertEq(words.ownerOf(tokenId), alice);
     }
 
+    /// Two days in a row on held-back words (decisions.md #97): each day rolls over whole, and the
+    /// pots stack, with the next day's fees on top. No contract change: nobody can hold a word the
+    /// root leaves out, and only a win takes from `jackpotBalance`.
+    function test_Jackpot_rollsOverTwiceInARowOnHeldBackWords() public {
+        vm.warp(1755000000);
+        // A two-day schedule, CRANE then MOTEL (the fixture's head is one day long; setHead works
+        // before the first reveal).
+        bytes32 h2 = keccak256(abi.encode("MOTEL", keccak256("salt2"), bytes32(0)));
+        answerChain.setHead(keccak256(abi.encode("CRANE", keccak256("salt1"), h2)));
+        // Hold both back: a root over the other two words only.
+        words.setDictionaryRoot(_hashPair(leaves[2], leaves[3]));
+
+        _approveAll(bob);
+        vm.prank(bob);
+        letters.commitPack(); // routes a jackpot share
+        uint256 first = feeRouter.jackpotBalance();
+        assertGt(first, 0, "a pot to roll");
+
+        vm.prank(keeper);
+        assertFalse(jackpot.resolve("CRANE", keccak256("salt1"), h2), "day one: nobody can hold it");
+        assertEq(feeRouter.jackpotBalance(), first, "day one rolls over whole");
+
+        vm.warp(block.timestamp + 1 days);
+        _approveAll(alice);
+        vm.prank(alice);
+        letters.commitPack(); // the next day's fees
+        uint256 second = feeRouter.jackpotBalance();
+        assertGt(second, first, "the next day's share adds to the rolled pot");
+
+        vm.prank(keeper);
+        assertFalse(jackpot.resolve("MOTEL", keccak256("salt2"), bytes32(0)), "day two: nobody can hold it either");
+        assertEq(feeRouter.jackpotBalance(), second, "day two rolls over whole: the two days stack");
+        assertEq(answerChain.revealedDay(), 2, "the schedule moved on two entries");
+    }
+
     function test_Jackpot_rollsOverWhenHungry() public {
         _approveAll(bob);
         vm.prank(bob);

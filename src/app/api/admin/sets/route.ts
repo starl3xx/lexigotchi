@@ -278,6 +278,14 @@ export async function POST(req: Request) {
           releaseAt: c.value.releaseAt !== undefined ? c.value.releaseAt : cur.releaseAt,
         });
         if (sched) return json({ ok: false, error: "invalid", errors: [sched] }, 400);
+        // A reserve is never revealed or released, so it takes no dates (decisions.md #97): neither
+        // set on a reserve, nor kept when a dated set becomes one.
+        const type = c.value.type ?? cur.type;
+        const revealAt = c.value.revealAt !== undefined ? c.value.revealAt : cur.revealAt;
+        const releaseAt = c.value.releaseAt !== undefined ? c.value.releaseAt : cur.releaseAt;
+        if (type === "reserve" && (revealAt || releaseAt)) {
+          return json({ ok: false, error: "invalid", errors: ["a reserve is never revealed or released, so it takes no dates: clear them first"] }, 400);
+        }
         await updateSet(chainId, id, c.value);
         forgetSets();
         return json({ ok: true });

@@ -223,6 +223,11 @@ async function main() {
     (await refused(() => replaceDrafts(CHAIN, [{ ...base("Thief"), words: [{ word: J1, headliner: false }] }], { byName: true }))) === "word_taken" &&
       (await listSets(CHAIN)).sets.filter((s) => s.status === "draft").length === 3,
   );
+  // A reserve is never revealed, even with a date past (the admin refuses the date; this is the
+  // database's own guard, and revealSet's under its lock)
+  const keptBack = (await listSets(CHAIN)).sets.find((s) => s.name === "Kept back")!;
+  await updateSet(CHAIN, keptBack.id, { revealAt: new Date(Date.now() - 60_000) });
+  check("the scheduled reveal passes a dated reserve by", !(await revealDue(CHAIN, new Date(), "unchecked")).includes(keptBack.id) && (await listSets(CHAIN)).sets.find((s) => s.id === keptBack.id)?.status === "draft");
   for (const s of (await listSets(CHAIN)).sets.filter((x) => x.name === "Kept back")) await deleteSet(CHAIN, s.id);
   const fresh = (await listSets(CHAIN)).sets.find((s) => s.name === "Fresh")!;
   check("a draft is deleted, with its words", (await refused(() => deleteSet(CHAIN, fresh.id))) === null && (await addWords(CHAIN, one, [])).added.length === 0);
