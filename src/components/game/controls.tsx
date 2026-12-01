@@ -183,15 +183,16 @@ export function TextInput({ className = "", ...rest }: InputHTMLAttributes<HTMLI
 /**
  * Tactile hold-to-confirm button for irreversible actions (Delight & Motion System #6).
  *
- * - Pointer users press and hold for `holdMs` (default 800ms) while a cel progress bar fills across
- *   the button; releasing early snaps back without firing.
- * - Keyboard users (Space/Enter) get a clean 2-step arm → confirm flow (auto-resets after 3s) so
- *   nobody has to hold a key down.
+ * - Press and hold for `holdMs` (default 800ms) to fill the cel bar left-to-right and confirm in
+ *   one gesture.
+ * - Any quick tap, click, keyboard Enter/Space, or assistive-tech activation (VoiceOver, TalkBack,
+ *   NVDA) uses a deliberate 2-step arm → confirm flow (auto-resets after 3s), so a single accidental
+ *   tap or held key repeat can never fire the destructive action.
  */
 export function HoldButton({
   onConfirm,
   holdMs = 800,
-  armedLabel = "Press again to confirm",
+  armedLabel = "Tap again to confirm",
   full = false,
   disabled = false,
   className = "",
@@ -209,7 +210,7 @@ export function HoldButton({
   const [armed, setArmed] = useState(false);
   const holdTimer = useRef<number | undefined>(undefined);
   const armTimer = useRef<number | undefined>(undefined);
-  const lastPointerAt = useRef(0);
+  const lastFiredAt = useRef(0);
 
   useEffect(
     () => () => {
@@ -219,44 +220,45 @@ export function HoldButton({
     [],
   );
 
-  const armOrConfirm = () => {
+  const fire = () => {
+    window.clearTimeout(holdTimer.current);
+    window.clearTimeout(armTimer.current);
+    lastFiredAt.current = Date.now();
+    setHolding(false);
+    setArmed(false);
+    onConfirm();
+  };
+
+  const cancelHold = () => {
+    window.clearTimeout(holdTimer.current);
+    setHolding(false);
+  };
+
+  const startHold = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (disabled || (e.button !== 0 && e.pointerType === "mouse")) return;
+    setHolding(true);
+    holdTimer.current = window.setTimeout(fire, holdMs);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    // Prevent a held Enter/Space key from auto-repeating into a second synthetic click.
+    if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+  };
+
+  const onClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (disabled) return;
+    // Suppress the trailing click emitted right after a completed pointer hold so we never fire twice.
+    if (Date.now() - lastFiredAt.current < 400) {
+      e.preventDefault();
+      return;
+    }
     if (armed) {
-      window.clearTimeout(armTimer.current);
-      setArmed(false);
-      onConfirm();
+      fire();
     } else {
       setArmed(true);
       window.clearTimeout(armTimer.current);
       armTimer.current = window.setTimeout(() => setArmed(false), 3000);
     }
-  };
-
-  const cancelHold = (stampPointer = false) => {
-    window.clearTimeout(holdTimer.current);
-    setHolding(false);
-    if (stampPointer) lastPointerAt.current = Date.now();
-  };
-
-  const startHold = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (disabled || (e.button !== 0 && e.pointerType === "mouse")) return;
-    lastPointerAt.current = Date.now();
-    setArmed(false);
-    window.clearTimeout(armTimer.current);
-    setHolding(true);
-    holdTimer.current = window.setTimeout(() => {
-      lastPointerAt.current = Date.now();
-      setHolding(false);
-      onConfirm();
-    }, holdMs);
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
-    e.preventDefault();
-    // Ignore auto-repeat while holding Space/Enter so a single held keypress cannot arm AND confirm.
-    if (e.repeat) return;
-    armOrConfirm();
   };
 
   const label = armed ? armedLabel : children;
@@ -268,20 +270,11 @@ export function HoldButton({
       data-holding={holding ? "true" : "false"}
       data-armed={armed ? "true" : "false"}
       onPointerDown={startHold}
-      onPointerUp={() => cancelHold(true)}
-      onPointerLeave={() => cancelHold(false)}
-      onPointerCancel={() => cancelHold(true)}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onPointerCancel={cancelHold}
       onKeyDown={onKeyDown}
-      onClick={(e) => {
-        // Suppress trailing mouse/touch compatibility clicks from a recent pointer interaction
-        // (even when mobile fires pointerleave between pointerup and click). Assistive tech
-        // (VoiceOver, TalkBack, browse-mode NVDA) synthesizes click with no pointer event.
-        if (Date.now() - lastPointerAt.current < 400) {
-          e.preventDefault();
-          return;
-        }
-        armOrConfirm();
-      }}
+      onClick={onClick}
       className={`hold-btn press relative inline-flex select-none items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-card px-4 py-2.5 font-display text-sm font-extrabold text-candy-ink [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none ${
         full ? "w-full" : ""
       } ${className}`}
