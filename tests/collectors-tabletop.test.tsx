@@ -39,17 +39,21 @@ describe("Daylight / Night Table theme state", () => {
 
   it("ParlorLampButton toggles Daylight <-> Night Table and swaps unlit/lit lamp icons", () => {
     const { getByRole, container } = render(<ParlorLampButton />);
-    const btn = getByRole("button", { name: "Switch to Night Table" });
+    const btn = getByRole("button", { name: "Lights off" });
+    expect(btn.getAttribute("title")).toBe("Lights off");
     expect(btn.getAttribute("aria-pressed")).toBe("false");
     expect(container.querySelector('[data-game-icon="lamp"]')).toBeTruthy();
 
     fireEvent.click(btn);
     expect(readAppTheme()).toBe("night");
+    expect(btn.getAttribute("aria-label")).toBe("Lights on");
+    expect(btn.getAttribute("title")).toBe("Lights on");
     expect(btn.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelector('[data-game-icon="lampLit"]')).toBeTruthy();
 
     fireEvent.click(btn);
     expect(readAppTheme()).toBe("light");
+    expect(btn.getAttribute("title")).toBe("Lights off");
     expect(container.querySelector('[data-game-icon="lamp"]')).toBeTruthy();
   });
 });
