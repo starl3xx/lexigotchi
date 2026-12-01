@@ -162,34 +162,40 @@ function OnboardingHost() {
 function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinishOnboarding: () => void }) {
   const { state, closeSheet } = useGame();
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
-  const quickJumpTimer = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(quickJumpTimer.current), []);
+  const [pendingQuickJump, setPendingQuickJump] = useState(false);
+  const [sheetActive, setSheetActive] = useState(state.sheet !== null);
+  const prevSheetRef = useRef<Sheet>(state.sheet);
 
   const closeQuickJump = useCallback(() => {
-    window.clearTimeout(quickJumpTimer.current);
-    quickJumpTimer.current = undefined;
+    setPendingQuickJump(false);
     setQuickJumpOpen(false);
   }, []);
 
   const openQuickJump = useCallback(() => {
-    window.clearTimeout(quickJumpTimer.current);
-    quickJumpTimer.current = undefined;
-    const sheetStillOpen =
-      state.sheet !== null || (typeof document !== "undefined" && document.querySelector("dialog.sheet-dialog[open]") !== null);
-    if (sheetStillOpen) {
+    if (state.sheet !== null || sheetActive) {
       if (state.sheet !== null) closeSheet();
-      // Wait for SheetHost's SHEET_EXIT_MS teardown so the exiting sheet's dialog.close() never
-      // steals focus back after QuickJump opens its own top-layer modal.
-      quickJumpTimer.current = window.setTimeout(() => {
-        quickJumpTimer.current = undefined;
-        if (typeof document !== "undefined" && document.querySelector("dialog.sheet-dialog[open]") !== null) return;
-        setQuickJumpOpen(true);
-      }, SHEET_EXIT_MS + 30);
+      // Wait for SheetHost to finish unmounting the exiting `<dialog>` before mounting QuickJump
+      // so two top-layer modals never overlap and the exiting dialog's close() never steals focus.
+      setPendingQuickJump(true);
     } else {
       setQuickJumpOpen(true);
     }
-  }, [state.sheet, closeSheet]);
+  }, [state.sheet, sheetActive, closeSheet]);
+
+  useEffect(() => {
+    const prevSheet = prevSheetRef.current;
+    prevSheetRef.current = state.sheet;
+    if (!pendingQuickJump) return;
+    if (prevSheet === null && state.sheet !== null) {
+      // Another sheet opened while waiting for teardown; cancel the queued palette.
+      setPendingQuickJump(false);
+      return;
+    }
+    if (state.sheet === null && !sheetActive) {
+      setPendingQuickJump(false);
+      setQuickJumpOpen(true);
+    }
+  }, [pendingQuickJump, sheetActive, state.sheet]);
 
   // Global ⌘K / Ctrl+K shortcut for the desktop Quick Jump palette (Delight & Motion System #7b).
   useEffect(() => {
@@ -199,7 +205,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
         e.preventDefault();
         // Ignore OS key-repeat so holding the shortcut cannot flicker the palette open and closed.
         if (e.repeat) return;
-        if (quickJumpOpen || quickJumpTimer.current !== undefined) {
+        if (quickJumpOpen || pendingQuickJump) {
           closeQuickJump();
         } else {
           openQuickJump();
@@ -208,7 +214,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onboarded, quickJumpOpen, openQuickJump, closeQuickJump]);
+  }, [onboarded, quickJumpOpen, pendingQuickJump, openQuickJump, closeQuickJump]);
   // The Neynar MiniAppProvider calls sdk.actions.ready() once the SDK loads, dismissing the
   // Farcaster splash screen — no manual call needed here.
   // Decided once per screen, as it mounts: animate every screen but the first one shown.
@@ -280,7 +286,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
           <BottomNav />
         </div>
         <QuickJump open={quickJumpOpen} onClose={closeQuickJump} />
-        <SheetHost />
+        <SheetHost onActiveChange={setSheetActive} />
         <AddAppHost />
         {/* Sign In With Farcaster for web players. Listens for the event useViewer().signIn()
             fires — no hidden button to synthetically click, which mobile popup blockers defeated. */}
@@ -399,10 +405,11 @@ function Screen({ view }: { view: View }) {
  * The open sheet, and for SHEET_EXIT_MS after it closes, the sheet that just closed (marked
  * closing) so it can animate out instead of vanishing. Opening another sheet shows it at once.
  */
-function SheetHost() {
+function SheetHost({ onActiveChange }: { onActiveChange?: (active: boolean) => void }) {
   const { state } = useGame();
   const [last, setLast] = useState<Sheet>(state.sheet);
   const closing = !state.sheet && !!last;
+  const active = (state.sheet ?? last) !== null;
   useEffect(() => {
     if (state.sheet) {
       setLast(state.sheet);
@@ -411,6 +418,9 @@ function SheetHost() {
     const id = window.setTimeout(() => setLast(null), SHEET_EXIT_MS);
     return () => window.clearTimeout(id);
   }, [state.sheet]);
+  useIsoLayoutEffect(() => {
+    onActiveChange?.(active);
+  }, [active, onActiveChange]);
   return (
     <SheetClosing.Provider value={closing}>
       <SheetFor sheet={state.sheet ?? last} />
