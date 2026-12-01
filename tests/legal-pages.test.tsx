@@ -46,6 +46,9 @@ import {
   SHOP_ROUTE_DELAY_DAYS,
 } from "@/lib/legal";
 import { CODE_ROW_MAX_HOURS } from "@/lib/db/cleanup";
+import { DEFAULT_PARAMS, prestigeStageFeeUsd } from "@/lib/params";
+import { HOLOGRAPHIC_LEVEL } from "@/lib/ascension";
+import { usd } from "@/lib/howItWorks";
 
 afterEach(() => {
   cleanup();
@@ -71,7 +74,7 @@ const SERVER_KEYS = "appoint the server keys";
 const RAISERS = "appoint the contracts that raise letters and words";
 const PICTURES = "where the letters’ and words’ pictures and details are served from";
 const ROYALTY = "the royalty the tokens ask other marketplaces for";
-const KEEPER = "replace the keeper that reveals the daily word";
+const KEEPER = "appoint any key as the keeper that reveals the daily word";
 const SHOP = "add, change, pause, and stop Shop items and their fees";
 const SHOP_ROUTE = "announces a change to how it swaps its share";
 
@@ -160,7 +163,9 @@ describe("/terms names every power of the owner key", () => {
 
   it("says plainly what the key can't do since decisions.md #95, and what is left", () => {
     expect(terms).toContain("never a wallet and never the owner key itself, and they can never be changed after");
-    expect(terms).toContain("cannot take what the Rewards Pool, the jackpot, or the bounty hold");
+    expect(terms).toContain("It can no longer name itself, or any wallet, to pay out of the Rewards Pool, the jackpot, or the bounty.");
+    expect(terms).toContain("But it appoints the keeper and could appoint itself");
+    expect(terms).not.toMatch(/cannot take what the Rewards Pool/);
     expect(terms).toContain("a faulty one could burn your letters");
     expect(terms).toContain(`at most ${EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool`);
   });
@@ -172,6 +177,21 @@ describe("/terms names every power of the owner key", () => {
 });
 
 // ── The contracts' numbers ─────────────────────────────────────────────────────────────────────
+
+describe("the game's prices on /terms", () => {
+  const terms = textOf(<TermsPage />);
+
+  it("give ascension's first and last stage what the game charges for them", () => {
+    // prestigeStageFeeUsd takes the word's CURRENT level: 0 for the first try (Bugbot on #482).
+    expect(terms).toContain(`An ascension try: ${usd(prestigeStageFeeUsd(0))} for the first stage, up to ${usd(prestigeStageFeeUsd(HOLOGRAPHIC_LEVEL - 1))} for the last`);
+    expect(terms).toContain("$0.50 for the first stage, up to $2.50 for the last");
+  });
+
+  it("write the royalty exactly, never rounded to a whole percent", () => {
+    expect(DEFAULT_PARAMS.market.royaltyRate).toBe(0.025);
+    expect(terms).toContain("ask other marketplaces for a 2.5% royalty");
+  });
+});
 
 describe("the numbers that live in a contract", () => {
   it("are the Solidity's", () => {

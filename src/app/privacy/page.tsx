@@ -26,7 +26,7 @@ import { X_MIN_AGE_DAYS } from "@/lib/profile/rules";
 import { SESSION_TTL_S } from "@/lib/profile/session";
 import { NOTE_DAYS } from "@/lib/inbox/notes";
 import { WISH_LIMIT } from "@/lib/wishlist";
-import { LEGAL_ENTITY, LEGAL_STATE, MIN_AGE, PRIVACY_UPDATED, RATE_LIMIT_COUNTER_MINUTES, REQUEST_DAYS } from "@/lib/legal";
+import { HELP_EMAIL, LEGAL_ENTITY, LEGAL_STATE, MIN_AGE, PRIVACY_UPDATED, RATE_LIMIT_COUNTER_MINUTES, REQUEST_DAYS } from "@/lib/legal";
 import { SITE_CARD_IMAGE } from "@/lib/site";
 
 const TITLE = "Privacy Policy";
@@ -226,6 +226,10 @@ export default function PrivacyPage() {
             <Lead>Mintlify</Lead>hosts the player docs at lexigotchi.fun/docs.
           </li>
           <li>
+            <Lead>ImprovMX</Lead>forwards the email you send to {HELP_EMAIL} to our inbox, and <Lead>Google</Lead>(Gmail) hosts that
+            inbox, so they hold your email and our replies.
+          </li>
+          <li>
             <Lead>Farcaster’s and X’s picture hosts</Lead>serve profile pictures straight to your browser, so they see your IP address.
           </li>
         </List>
@@ -273,6 +277,7 @@ export default function PrivacyPage() {
             ["Your choices in the game, picks, and wishlist", "Until you change them or ask us to delete them"],
             ["Visit counts", "Until you ask us to delete them"],
             ["Bug reports", "Until you ask us to delete them"],
+            [`Email you send to ${HELP_EMAIL}`, "Until you ask us to delete it, unless the law needs us to keep it"],
             ["Market orders", "Until the order is sold, cancelled, or expired"],
             ["Mailbox notes", `Shown for ${NOTE_DAYS} days, and kept. They hold only public facts`],
             ["Free-letter records", "As long as the game runs, even after a deletion request: they are how one free letter per person is kept"],

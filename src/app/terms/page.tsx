@@ -28,7 +28,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LINK, Lead, List, Mail, Section } from "@/components/legal/LegalPage";
 import { DEFAULT_PARAMS, prestigeStageFeeUsd } from "@/lib/params";
-import { CLAIM_FROM, CLAIM_TOP, FREE_DAILIES, FREE_PACK, days, pct, usd } from "@/lib/howItWorks";
+import { CLAIM_FROM, CLAIM_TOP, FREE_DAILIES, FREE_PACK, days, usd } from "@/lib/howItWorks";
 import { HOLOGRAPHIC_LEVEL } from "@/lib/ascension";
 import { claimLadderLive } from "@/lib/claimFee";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
@@ -72,6 +72,8 @@ const SLEEPY = P.care.peckishAfterDays;
 const ASLEEP = P.care.hungryAfterDays;
 const LISTING_DAYS = Math.round(WORD_SALE_TTL_SECONDS / 86_400);
 const pp = (x: number) => `${Math.round(x * 100)} points`;
+/** A share as a percent, exact to a hundredth: howItWorks' `pct` rounds to a whole one, which made the 2.5% royalty read 3% (Bugbot on #482). */
+const pct = (x: number) => `${Number((x * 100).toFixed(2))}%`;
 
 export default function TermsPage() {
   const beta = !isRealEconomy();
@@ -190,7 +192,7 @@ export default function TermsPage() {
             {ladder ? `from ${CLAIM_FROM}, and more for rarer words, up to ${CLAIM_TOP} for the rarest` : `${CLAIM_FROM} for every word in the test game`}.
           </li>
           <li>
-            An ascension try: {usd(prestigeStageFeeUsd(1))} for the first stage, up to {usd(prestigeStageFeeUsd(HOLOGRAPHIC_LEVEL))} for
+            An ascension try: {usd(prestigeStageFeeUsd(0))} for the first stage, up to {usd(prestigeStageFeeUsd(HOLOGRAPHIC_LEVEL - 1))} for
             the last, and it also burns {usd(P.prices.snack)} in $WORD.
           </li>
           <li>
@@ -333,9 +335,9 @@ export default function TermsPage() {
           </li>
           <li>start a new list of daily words, but only before the first word is revealed or after the last one;</li>
           <li>
-            replace the keeper that reveals the daily word and opens each day’s earnings. The contracts limit the keeper: a day’s earnings
-            can take at most {EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool, and the bounty opens at most once every{" "}
-            {days(BOUNTY_WEEK_DAYS)}, so a faulty or stolen keeper key could misdirect at most that;
+            appoint any key as the keeper that reveals the daily word and opens each day’s earnings, its own included. The contracts
+            limit the keeper: a day’s earnings can take at most {EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool, and the bounty opens at
+            most once every {days(BOUNTY_WEEK_DAYS)}, so a keeper could misdirect at most that;
           </li>
           <li>
             take back an earnings day’s unpaid shares after {CLAIM_WINDOW_DAYS} days, and shorten that wait for later days;
@@ -350,8 +352,10 @@ export default function TermsPage() {
           </li>
         </List>
         <p>
-          The owner key cannot move a word or a letter out of your wallet, cannot take back a word you staked, and cannot take what the
-          Rewards Pool, the jackpot, or the bounty hold. The contracts have not been audited by an outside firm.
+          The owner key cannot move a word or a letter out of your wallet, and cannot take back a word you staked. It can no longer name
+          itself, or any wallet, to pay out of the Rewards Pool, the jackpot, or the bounty. But it appoints the keeper and could
+          appoint itself, so it could misdirect up to a day’s {EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool and a week’s bounty that way,
+          and whoever holds the jackpot’s seed knows which words will win. The contracts have not been audited by an outside firm.
         </p>
       </Section>
 
