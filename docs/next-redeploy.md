@@ -266,9 +266,7 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      the bounty, or to act on anyone's letters, and a day's earnings can never pay out more than
      1% of the Rewards Pool. Never "can't take": it still appoints the keeper.
    - PR.
-8. **Merge #327** (the claim fee's player docs, with its own tester note), **and the legal pages
-   PR #482** (`/terms`, `/privacy`, decisions.md #96: its Terms describe the
-   owner key's limits of #95, which only the new contracts have), **and #473** (the
+8. **Merge #327** (the claim fee's player docs, with its own tester note), **and #473** (the
    round's player docs and its tester note, decisions.md #94), after the registry PR, so neither
    the docs nor the note describes a round before the game offers one. PR.
    - **And #482**, the Terms of Service and the Privacy Policy (decisions.md #96): after the
