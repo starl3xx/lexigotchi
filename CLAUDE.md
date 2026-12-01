@@ -51,6 +51,13 @@ These hold everywhere, whatever file is open. The rule files hold the detail.
   "no".
 - **Anything a player reads, sorts, filters, or is paid by uses the game's tier** (`tierWith`,
   `useTierOf()`), never `wordTier` alone (`.claude/rules/rarity.md`).
+- **Audit every affected surface before shipping:** a change in one place often touches others.
+  Before opening a PR, check all relevant surfaces and update (or confirm unaffected): Game UI
+  (`/play`, Daylight + Night Table, mobile + desktop), in-game sheets/modals/walkthroughs,
+  landing & standalone pages (`/`, `/collab/[partner]`, `/tile-lab`, embeds), share pages &
+  exports (`/s/`, `/w/`, `/l/`, `/e/`, `_og/`, Save Image/Video), `/admin` tabs, notifications &
+  bots (email templates, Farcaster, Web Push, Telegram, mailbox), player docs (`docs-site/`), and
+  repo records (`docs/decisions.md`, `CLAUDE.md`, `.claude/rules/*.md`, `schema.ts`).
 
 ## The next redeploy has one list
 
