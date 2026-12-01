@@ -49,7 +49,7 @@ Staking, Rolls, Prestige, and the Jackpot hold its address, so everything goes t
 
 ## 0. Exact merge and deploy order (all five open PRs)
 
-Nothing in the five open PRs (`#365`, `#327`, `#435`, `#436`, and `#ROUNDDOCS`, the round's player
+Nothing in the five open PRs (`#365`, `#327`, `#435`, `#436`, and `#473`, the round's player
 docs) is dropped as long as Tuesday runs in this exact sequence:
 
 | Stage | Action | Guardrail |
@@ -58,7 +58,7 @@ docs) is dropped as long as Tuesday runs in this exact sequence:
 | **2. Merge `#365`** | Merge **#365** (4,379-word dictionary, fixed top tiers, Answer Pool V2). | Confirm `contracts/config/economy.json` carries **both** the 4,379-word `caps` (65,685) and `forgeCaps` (875) and passes `tests/next-redeploy.test.ts`. |
 | **3. New v2 seed** | Generate a fresh **v2 (4,379-day)** answer chain seed (`npm run answerchain:generate -- --new-seed --out contracts/answer-chain.sepolia-v2-seed.secret.json`) and back it up offline. | Do **not** reuse the old v1 (4,584-day) head `0x54a1bf…` once `#365` is merged. Confirm output prints `answerPool: "v2"` and `4,379 days`. |
 | **4. Core deploy** | Run section 4 steps 1–6: reserve root -> `Deploy.s.sol` (with the new v2 `ANSWERCHAIN_HEAD`) -> `DeployShopTestnet.s.sol` (list all 6 Shop faces at $5 unlimited) -> seed 1B Rewards Pool -> verify chain -> update Vercel `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`. | `Letters.cap` sums to 65,685; `Letters.forgeCaps()` sums to 875; `Letters.forger()` is `address(0)`; `FeeRouter.splits(7)` is 10000/0/0/0 and `splits(8)` is 7500/1000/1000/500. |
-| **5. Registry PR + `#327` + `#ROUNDDOCS`** | Merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`) and undraft/merge **#327** (claim fee player docs) and **#ROUNDDOCS** (the round's player docs and tester note, decisions.md #94). | Right after deploy: run `delete from free_claims where chain_id = 84532;`, add new Letters/Words to CDP paymaster allowlist, then send Holidays 2026 via Broadcast (section 5, step 10). |
+| **5. Registry PR + `#327` + `#473`** | Merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`) and undraft/merge **#327** (claim fee player docs) and **#473** (the round's player docs and tester note, decisions.md #94). | Right after deploy: run `delete from free_claims where chain_id = 84532;`, add new Letters/Words to CDP paymaster allowlist, then send Holidays 2026 via Broadcast (section 5, step 10). |
 | **6. Slab case rollout (`#435` -> `#436`)** | After the registry PR is live, merge **#435** (`ItemFees.sol`, HELD for owner’s word) and **#436** (case fee app). Then run section 5, step 13: `DeployItemFees.s.sol` against the **new** `FeeRouter` and `Letters` -> `Shop.addItem` switched OFF -> `ItemFees.setFee(<id>, 1000000, 0, true)` -> registry PR adding `itemFees` -> `Shop.setActive(<id>, true)` last. | Never run `DeployItemFees.s.sol` before the core deploy (it points at the new `FeeRouter` and `Letters`), and never flip `setActive` on before `itemFees` is live in the registry. |
 
 ## 1. Decisions (all three decided 2026-11-28)
@@ -258,7 +258,7 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      them to the docs and takes them out of `NOT_OUT_YET` (section 5, step 11), and never
      Holidays 2026 before it is sent.
    - PR.
-8. **Merge #327** (the claim fee's player docs, with its own tester note), **and #ROUNDDOCS** (the
+8. **Merge #327** (the claim fee's player docs, with its own tester note), **and #473** (the
    round's player docs and its tester note, decisions.md #94), after the registry PR, so neither
    the docs nor the note describes a round before the game offers one. PR.
 9. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims
