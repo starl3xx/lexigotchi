@@ -27,6 +27,8 @@ export {
   CaretDown,
   CaretRight,
   CaretLeft,
+  CaretDoubleLeft,
+  CaretDoubleRight,
   Check,
   Plus,
   Lock,
