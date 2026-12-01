@@ -105,14 +105,52 @@ export function Segmented<T extends string>({
 }
 
 // ---------------------------------------------------------------------------
-// TweenNumber — a balance or pot that counts to its new value and tints for a moment (useTween).
+// TweenNumber — rolling odometer digits + brief directional color cue (Delight & Motion System #2)
 // ---------------------------------------------------------------------------
 
 export function TweenNumber({ value, format, className = "" }: { value: number; format: (n: number) => string; className?: string }) {
   const { value: shown, delta } = useTween(value);
+  const text = format(shown);
+  const prevRef = useRef(text);
+  const [rollKey, setRollKey] = useState(0);
+  const [changedIdx, setChangedIdx] = useState<Set<number>>(new Set());
+  const [dir, setDir] = useState<"up" | "down" | null>(null);
+
+  useEffect(() => {
+    const prev = prevRef.current;
+    if (prev === text) return;
+    const nextChanged = new Set<number>();
+    const offset = text.length - prev.length;
+    for (let i = 0; i < text.length; i++) {
+      if (/\d/.test(text[i]) && text[i] !== prev[i - offset]) nextChanged.add(i);
+    }
+    prevRef.current = text;
+    if (nextChanged.size > 0 && delta) {
+      setDir(delta);
+      setChangedIdx(nextChanged);
+      setRollKey((k) => k + 1);
+    }
+  }, [text, delta]);
+
+  useEffect(() => {
+    if (changedIdx.size === 0) return;
+    const id = window.setTimeout(() => setChangedIdx(new Set()), 420);
+    return () => window.clearTimeout(id);
+  }, [changedIdx, rollKey]);
+
   return (
-    <span data-delta={delta ?? undefined} className={`tween tabular-nums ${className}`}>
-      {format(shown)}
+    <span data-delta={delta ?? undefined} className={`tween inline-flex items-baseline tabular-nums ${className}`}>
+      {changedIdx.size === 0 || !dir
+        ? text
+        : text.split("").map((ch, i) =>
+            changedIdx.has(i) ? (
+              <span key={`${i}-${rollKey}`} className="odo-slot">
+                <span className={dir === "up" ? "odo-in-up" : "odo-in-down"}>{ch}</span>
+              </span>
+            ) : (
+              <span key={i}>{ch}</span>
+            ),
+          )}
     </span>
   );
 }
@@ -682,15 +720,40 @@ export function Toaster() {
     };
   }, []);
 
+  const [fanned, setFanned] = useState(false);
+  const stackCount = state.toasts.length;
+  useEffect(() => {
+    if (stackCount <= 1 && fanned) setFanned(false);
+  }, [stackCount, fanned]);
+
   return (
     <div ref={homeRef} className="contents">
       {hostEl &&
         createPortal(
           <>
             {busy && <BusyPill busy={busy} onDismiss={dismissBusy} />}
-            {state.toasts.map((t) => (
-              <ToastItem key={t.id} toast={t} onDone={dismissToast} />
-            ))}
+            {stackCount > 0 && (
+              <div
+                data-fanned={fanned || stackCount <= 1 ? "true" : "false"}
+                onMouseEnter={() => stackCount > 1 && setFanned(true)}
+                onMouseLeave={() => setFanned(false)}
+                onFocus={() => stackCount > 1 && setFanned(true)}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFanned(false);
+                }}
+                className="toast-stack pointer-events-auto flex w-full max-w-md flex-col-reverse items-center"
+              >
+                {state.toasts.map((t, idx) => (
+                  <ToastItem
+                    key={t.id}
+                    toast={t}
+                    onDone={dismissToast}
+                    depth={stackCount - 1 - idx}
+                    fanned={fanned || stackCount <= 1}
+                  />
+                ))}
+              </div>
+            )}
           </>,
           hostEl,
         )}
@@ -744,14 +807,29 @@ function BusyPill({ busy, onDismiss }: { busy: Busy; onDismiss: () => void }) {
  * pointing or focusing on it holds it, a click dismisses it, and a hidden tab doesn't run its
  * clock. Each toast owns its timer, so adding or removing one never resets the others.
  */
-function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => void }) {
+function ToastItem({
+  toast,
+  onDone,
+  depth = 0,
+  fanned = true,
+}: {
+  toast: Toast;
+  onDone: (id: number) => void;
+  /** 0 = newest (frontmost); 1+ = older cards peeking behind when stacked. */
+  depth?: number;
+  fanned?: boolean;
+}) {
   const [exiting, setExiting] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [swipeX, setSwipeX] = useState(0);
+  const [swiping, setSwiping] = useState(false);
+  const dragRef = useRef<{ startX: number; pointerId: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   // A toast that arrives while the tab is hidden starts held: a phone player confirming in their
   // wallet app would otherwise come back to a result that ran out while they were away.
   const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.hidden);
-  const held = hovered || focused || hidden;
+  const held = hovered || focused || hidden || swiping;
   const left = useRef(toast.ms ?? toastMs(toast.text));
 
   useEffect(() => {
@@ -776,18 +854,79 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
     };
   }, [exiting, held, toast.id, onDone]);
 
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (exiting || (e.button !== 0 && e.pointerType === "mouse")) return;
+    dragRef.current = { startX: e.clientX, pointerId: e.pointerId, moved: false };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* jsdom or synthetic pointer */
+    }
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    if (Math.abs(dx) > 6) {
+      d.moved = true;
+      setSwiping(true);
+      setSwipeX(dx);
+    }
+  };
+  const endSwipe = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const moved = d.moved;
+    dragRef.current = null;
+    setSwiping(false);
+    if (moved) suppressClickRef.current = true;
+    if (moved && Math.abs(dx) > 64) {
+      setSwipeX(dx > 0 ? 180 : -180);
+      setExiting(true);
+    } else {
+      setSwipeX(0);
+    }
+  };
+
   const tone = TOAST_TONE[toast.tone];
+  const stacked = !fanned && depth > 0;
+  const clampedDepth = Math.min(2, depth);
+  const stackStyle: React.CSSProperties = {
+    zIndex: 20 - depth,
+    ...(swipeX !== 0
+      ? { transform: `translateX(${Math.round(swipeX)}px)`, transition: swiping ? "none" : undefined }
+      : stacked
+        ? {
+            marginTop: "-34px",
+            transform: `scale(${1 - clampedDepth * 0.045})`,
+            opacity: Math.max(0.6, 1 - clampedDepth * 0.2),
+          }
+        : undefined),
+  };
+
   return (
     <button
       type="button"
       data-toast={exiting ? "exit" : "open"}
-      onClick={() => setExiting(true)}
+      onClick={() => {
+        if (suppressClickRef.current) {
+          suppressClickRef.current = false;
+          return;
+        }
+        setExiting(true);
+      }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endSwipe}
+      onPointerCancel={endSwipe}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      style={stackStyle}
       title="Dismiss"
-      className={`toast pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border-[3px] border-ink px-3 py-2 text-left text-sm font-medium ${tone.cls}`}
+      className={`toast pointer-events-auto flex max-w-full touch-pan-y items-center gap-2 rounded-xl border-[3px] border-ink px-3 py-2 text-left text-sm font-medium ${tone.cls}`}
     >
       <tone.Icon weight="fill" size={18} className="shrink-0" aria-hidden />
       <span>{toast.text}</span>

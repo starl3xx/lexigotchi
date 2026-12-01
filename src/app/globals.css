@@ -3284,7 +3284,89 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   .copy-morph-idle,
   .copy-morph-done,
   .sheet-panel-spring,
-  .tt-bubble {
+  .tt-bubble,
+  .odo-in-up,
+  .odo-in-down,
+  .toast-stack .toast,
+  .hold-fill {
     transition: none !important;
+    animation: none !important;
   }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 2 (#2 Rolling odometer digits, #5 Stacked index-card toasts,
+   #6 Hold-to-confirm button fill).
+   --------------------------------------------------------------------------------------------- */
+
+.odo-slot {
+  display: inline-flex;
+  overflow: hidden;
+  vertical-align: baseline;
+  line-height: 1.15;
+}
+@keyframes odo-in-up {
+  from {
+    transform: translateY(65%);
+    opacity: 0.25;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes odo-in-down {
+  from {
+    transform: translateY(-65%);
+    opacity: 0.25;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.odo-in-up {
+  display: inline-block;
+  animation: odo-in-up 340ms cubic-bezier(0.34, 1.32, 0.64, 1) both;
+}
+.odo-in-down {
+  display: inline-block;
+  animation: odo-in-down 340ms cubic-bezier(0.34, 1.32, 0.64, 1) both;
+}
+
+.toast-stack {
+  gap: 0.45rem;
+}
+.toast-stack .toast {
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    margin-top 240ms var(--ease-arrive),
+    opacity 200ms var(--ease-out),
+    filter 180ms ease;
+}
+
+.hold-btn {
+  touch-action: none;
+}
+.hold-fill {
+  position: absolute;
+  inset: 0;
+  background-color: #c9382e;
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  z-index: 0;
+  transition-property: transform;
+  transition-timing-function: linear;
+}
+.hold-btn[data-holding="true"],
+.hold-btn[data-armed="true"] {
+  color: #fffdf6;
+}
+.hold-btn[data-holding="true"] .hold-fill,
+.hold-btn[data-armed="true"] .hold-fill {
+  transform: scaleX(1);
+}
+:root[data-theme="night"] .hold-fill {
+  background-color: #d6493e;
 }

@@ -16,7 +16,7 @@
  * screen reader, and a wrapping <label> all work as they do for the browser's own. The drawing is
  * `.ctl-*` in globals.css. `tests/own-controls.test.tsx` holds that nothing else draws one.
  */
-import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { CaretDown } from "./ui/icons";
 
 type ControlProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "role" | "children">;
@@ -178,4 +178,106 @@ export const INPUT_CLS =
 /** A text, search, email, or amount input sharing the game's ink border and global focus ring. */
 export function TextInput({ className = "", ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`${INPUT_CLS} ${className}`} {...rest} />;
+}
+
+/**
+ * Tactile hold-to-confirm button for irreversible actions (Delight & Motion System #6).
+ *
+ * - Pointer users press and hold for `holdMs` (default 800ms) while a cel progress bar fills across
+ *   the button; releasing early snaps back without firing.
+ * - Keyboard users (Space/Enter) get a clean 2-step arm → confirm flow (auto-resets after 3s) so
+ *   nobody has to hold a key down.
+ */
+export function HoldButton({
+  onConfirm,
+  holdMs = 800,
+  armedLabel = "Press again to confirm",
+  full = false,
+  disabled = false,
+  className = "",
+  children,
+}: {
+  onConfirm: () => void;
+  holdMs?: number;
+  armedLabel?: string;
+  full?: boolean;
+  disabled?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [holding, setHolding] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const armTimer = useRef<number | undefined>(undefined);
+  const firedByHold = useRef(false);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(holdTimer.current);
+      window.clearTimeout(armTimer.current);
+    },
+    [],
+  );
+
+  const cancelHold = () => {
+    window.clearTimeout(holdTimer.current);
+    setHolding(false);
+  };
+
+  const startHold = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (disabled || (e.button !== 0 && e.pointerType === "mouse")) return;
+    firedByHold.current = false;
+    setArmed(false);
+    window.clearTimeout(armTimer.current);
+    setHolding(true);
+    holdTimer.current = window.setTimeout(() => {
+      firedByHold.current = true;
+      setHolding(false);
+      onConfirm();
+    }, holdMs);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    if (armed) {
+      window.clearTimeout(armTimer.current);
+      setArmed(false);
+      onConfirm();
+    } else {
+      setArmed(true);
+      window.clearTimeout(armTimer.current);
+      armTimer.current = window.setTimeout(() => setArmed(false), 3000);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      data-holding={holding ? "true" : "false"}
+      data-armed={armed ? "true" : "false"}
+      onPointerDown={startHold}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onPointerCancel={cancelHold}
+      onKeyDown={onKeyDown}
+      onClick={(e) => {
+        // Ignore mouse click after pointer hold; only keyboard arm/confirm uses onKeyDown.
+        if (firedByHold.current || e.detail > 0) e.preventDefault();
+      }}
+      className={`hold-btn press relative inline-flex select-none items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-card px-4 py-2.5 font-display text-sm font-extrabold text-candy-ink [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none ${
+        full ? "w-full" : ""
+      } ${className}`}
+    >
+      <span
+        aria-hidden
+        className="hold-fill"
+        style={{ transitionDuration: holding ? `${holdMs}ms` : "180ms" }}
+      />
+      <span className="relative z-[1] transition-colors">
+        {armed ? armedLabel : children}
+      </span>
+    </button>
+  );
 }
