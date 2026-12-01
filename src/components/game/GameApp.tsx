@@ -11,7 +11,7 @@
  * Overlays (sheets, onboarding, toasts) hang off the OUTER container so on desktop they cover the
  * whole window, not just the content column.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PRELAUNCH, DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { GameProvider, useGame, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
@@ -21,6 +21,7 @@ import { useOpenUrl } from "./useShare";
 import { Tooltip } from "./Tooltip";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+const QuickJumpContext = createContext<() => void>(() => {});
 import { Onboarding, OnboardingContext } from "./Onboarding";
 import { PreLaunchScreen } from "./screens/PreLaunchScreen";
 import { markOnboardedServer, postFarcasterWalletsSync } from "./campaignClient";
@@ -75,7 +76,8 @@ import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
-import { BookBookmark, CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, SkipForward, XLogo } from "./ui/icons";
+import { BookBookmark, CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, MagnifyingGlass, SkipForward, XLogo } from "./ui/icons";
+import { QuickJump } from "./QuickJump";
 import { GameIcon } from "./GameIcon";
 import { ParlorLampButton } from "./ParlorLampButton";
 import type { GameIconName } from "@/lib/gameIcons";
@@ -158,7 +160,27 @@ function OnboardingHost() {
 }
 
 function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinishOnboarding: () => void }) {
-  const { state } = useGame();
+  const { state, closeSheet } = useGame();
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const openQuickJump = useCallback(() => setQuickJumpOpen(true), []);
+
+  // Global ⌘K / Ctrl+K shortcut for the desktop Quick Jump palette (Delight & Motion System #7b).
+  useEffect(() => {
+    if (!onboarded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (quickJumpOpen) {
+          setQuickJumpOpen(false);
+        } else {
+          closeSheet();
+          setQuickJumpOpen(true);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onboarded, quickJumpOpen, closeSheet]);
   // The Neynar MiniAppProvider calls sdk.actions.ready() once the SDK loads, dismissing the
   // Farcaster splash screen — no manual call needed here.
   // Decided once per screen, as it mounts: animate every screen but the first one shown.
@@ -193,8 +215,9 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
     <IconContext.Provider value={{ weight: "bold", size: 18 }}>
       {/* The outer box is the overlay host: fixed to the viewport, so the sheets, onboarding and
           toasts below (absolute inset-0) cover the whole window on desktop, rail included. */}
-      <div className="tabletop-surface fixed inset-0 z-50 flex">
-        <SideRail still={!onboarded} />
+      <QuickJumpContext.Provider value={openQuickJump}>
+        <div className="tabletop-surface fixed inset-0 z-50 flex">
+          <SideRail still={!onboarded} />
         <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar still={!onboarded} />
           <main ref={mainRef} className="stage-scroll-fade relative mt-1 flex-1 overflow-y-auto px-4 pb-28 pt-3.5 scroll-pt-4 scroll-pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:px-8 md:pb-12 md:pt-4 md:scroll-pb-6">
@@ -228,6 +251,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
           </main>
           <BottomNav />
         </div>
+        <QuickJump open={quickJumpOpen} onClose={() => setQuickJumpOpen(false)} />
         <SheetHost />
         <AddAppHost />
         {/* Sign In With Farcaster for web players. Listens for the event useViewer().signIn()
@@ -241,7 +265,8 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
         {/* Last in the tree so Toaster's popover="manual" effect runs after any modal <dialog>
             showModal() call and stays stacked above sheets in the top layer. */}
         <Toaster />
-      </div>
+        </div>
+      </QuickJumpContext.Provider>
     </IconContext.Provider>
   );
 }
@@ -743,6 +768,7 @@ const RAIL_GROUPS: { id: string; items: RailItem[] }[] = [
 const RAIL_COLLAPSED_KEY = "lexigotchi:rail-collapsed";
 
 function SideRail({ still }: { still: boolean }) {
+  const onOpenQuickJump = useContext(QuickJumpContext);
   const { state, nav, openSheet } = useGame();
   const { isNight } = useAppTheme();
   const openUrl = useOpenUrl();
@@ -898,6 +924,35 @@ function SideRail({ still }: { still: boolean }) {
             <Lockup alive={!still} height={32} />
           </span>
         </a>
+
+        {/* Quick Jump trigger (Delight & Motion System #7b — desktop ⌘K palette) */}
+        <div className={`shrink-0 pt-2 ${collapsed ? "flex justify-center px-2" : "px-2.5"}`}>
+          {collapsed ? (
+            <Tooltip label="Quick jump ⌘K" side="right">
+              <button
+                type="button"
+                onClick={onOpenQuickJump}
+                aria-label="Quick jump"
+                className="tray-search-btn flex h-8 w-8 items-center justify-center rounded-xl"
+              >
+                <MagnifyingGlass size={15} weight="bold" aria-hidden />
+              </button>
+            </Tooltip>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenQuickJump}
+              aria-label="Quick jump"
+              className="tray-search-btn flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium"
+            >
+              <span className="flex min-w-0 items-center gap-1.5 truncate">
+                <MagnifyingGlass size={14} weight="bold" className="shrink-0" aria-hidden />
+                <span className="truncate">Jump or look up…</span>
+              </span>
+              <kbd className="qj-kbd">⌘K</kbd>
+            </button>
+          )}
+        </div>
 
         {/* Game navigation: scrollable primary rail groups + pinned $WORD & LHAW chips above the lamp dock */}
         <nav className="flex min-h-0 flex-1 flex-col" aria-label="Game">
