@@ -344,6 +344,11 @@ chain_id = 84532;`. Owner, only if he chooses it.
     Until it is sent, nothing a player reads names the face. Owner.
 11. **The player docs for what is newly listed or sent.** `docs-site/showcase-and-swap.mdx`
     (Card faces), `docs-site/shop.mdx`, and the FAQ name only the faces a player can get today.
+    - **"Nothing from the Shop can be sold, sent, or traded"** (`shop.mdx`, `faq.mdx`, and
+      `showcase-and-swap.mdx` twice) is true of the old Shop's database wardrobe, not of
+      rehearsal #5's Shop, which mints each purchase as a Cosmetics token to the buyer. Rewrite
+      those lines on the day to say what the game then does with a face whose token moves, and
+      have the Terms of Service say the same (its Shop section already holds either way).
     Since decisions.md #86 that is the nine faces that open by words, and Outer Space, the Sea
     Floor, and Synthwave in the Shop.
     - **Night Rooftop, the Zen Garden, and the Gondola:** add them to those three pages once
