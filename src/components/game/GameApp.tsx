@@ -71,7 +71,7 @@ import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
-import { BookBookmark, DotsThree, Fire, IconContext, SkipForward, XLogo } from "./ui/icons";
+import { BookBookmark, CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, SkipForward, XLogo } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import { ParlorLampButton } from "./ParlorLampButton";
 import type { GameIconName } from "@/lib/gameIcons";
@@ -1008,9 +1008,9 @@ function SideRail({ still }: { still: boolean }) {
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
-            className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold"
+            className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
           >
-            {collapsed ? "»" : "«"}
+            {collapsed ? <CaretDoubleRight size={16} weight="bold" /> : <CaretDoubleLeft size={16} weight="bold" />}
           </button>
         </div>
       </aside>
