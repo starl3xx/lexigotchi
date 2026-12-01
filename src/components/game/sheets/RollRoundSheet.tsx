@@ -56,6 +56,10 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
     const land = (o: RoundOutcome) => {
       // "not-started": nothing was spent (a cancelled signature, a refusal), so picking again is safe.
       if (o.status === "not-started") return setPhase("pick");
+      // Show the letters the round ROLLED, which may be fewer than were picked: a letter with an
+      // unfinished roll is finished instead, and the rest are left for the next round. A letter
+      // shown but missing from the results would read as "Finishing" (Bugbot on #474).
+      setPicked(o.results.map((r) => r.idx));
       setResults(o.results);
       setNote(o.note ?? "");
       setPhase("done");
@@ -131,18 +135,19 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
           </>
         )}
 
-        {/* Five results fit one row from 360 px wide: each result is its 56 px tile wide, and its label
-            ("Next 85%", a little wider) runs into the gap beside it. */}
+        {/* Five results fit one row from 360 px wide: each result is its 60 px tile wide (the smallest
+            size that still draws the letter's face, where rolling, a raise, and a shrug show), and a
+            label no wider than its tile. */}
         {phase !== "pick" && (
-          <div className="char-stage flex min-h-[160px] w-full flex-wrap items-end justify-center gap-x-2 gap-y-3 py-4">
+          <div className="char-stage flex min-h-[160px] w-full flex-wrap items-end justify-center gap-x-1 gap-y-3 py-4">
             {picked.map((i) => {
               const r = results.find((x) => x.idx === i);
               const win = phase === "done" && r?.success === true;
               const state_ =
                 phase === "rolling" || (phase === "done" && r?.success == null) ? "rolling" : win ? "upgrade" : shrug ? "peckish" : "idle";
               return (
-                <div key={i} className="flex w-14 flex-col items-center gap-1">
-                  <TileCharacter char={idxToChar(i)} upper={win} state={state_} size={56} />
+                <div key={i} className="flex w-[60px] flex-col items-center gap-1">
+                  <TileCharacter char={idxToChar(i)} upper={win} state={state_} size={60} />
                   {phase === "done" && (
                     <span className="whitespace-nowrap text-xs text-ink/70">
                       {r?.success === true ? (

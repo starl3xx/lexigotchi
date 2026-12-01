@@ -9,6 +9,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, renderHook, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { DEFAULT_PARAMS, rollSuccessProbability } from "@/lib/params";
 import {
   ROUND_MAX,
@@ -181,6 +183,26 @@ describe("the sheet", () => {
     // The miss can roll again, alone, at one roll's price.
     fireEvent.click(screen.getByRole("button", { name: /^Roll it again · 2 \$WORD/ }));
     expect(g.rollMany).toHaveBeenLastCalledWith([4]);
+  });
+
+  it("shows only the letters the round rolled (an unfinished roll finished instead), never the rest as finishing", async () => {
+    const g = fakeGame();
+    show(g.api, [0, 4, 16]);
+    fireEvent.click(screen.getByRole("button", { name: /^Roll 3 letters/ }));
+    g.settle({ status: "rolled", results: [{ idx: 4, success: false }], note: "These rolls were already paid for." });
+    await pass();
+    expect(screen.getByText("No luck this time")).toBeTruthy();
+    expect(screen.queryByText("Finishing")).toBeNull();
+    expect(screen.getAllByText(/^Next/)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^Roll it again/ })).toBeTruthy();
+  });
+
+  it("result tiles are drawn large enough to show the letter's face (rolling, a raise, a shrug)", () => {
+    // The rig draws a face from 60 px (TileCharacter's auto detail); under it, only the glyph.
+    const src = readFileSync(resolve(__dirname, "../src/components/game/sheets/RollRoundSheet.tsx"), "utf8");
+    const sizes = [...src.matchAll(/upper=\{win\} state=\{state_\} size=\{(\d+)\}/g)].map((m) => Number(m[1]));
+    expect(sizes.length).toBe(1);
+    expect(sizes[0]).toBeGreaterThanOrEqual(60);
   });
 
   it("nothing spent (cancelled): back to the pick, the same letters still picked", async () => {
