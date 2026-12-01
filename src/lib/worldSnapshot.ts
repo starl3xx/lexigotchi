@@ -84,7 +84,9 @@ async function build(): Promise<WorldNow> {
   ]);
   // A round whose word is held back shows no word until its set is released, and a held word is in
   // no list of drawn words (decisions.md #97). Sets that can't be read hide every rolled-over word.
-  const { draws, drawn } = sealDraws(past?.draws, past?.drawn, book?.known ? book.sets : null, new Date());
+  // A word somebody owns is public on the chain, so it is never sealed (lib/sets/sealed).
+  const ownedNow = new Set(snap.words.map((w) => w.word.toUpperCase()));
+  const { draws, drawn } = sealDraws(past?.draws, past?.drawn, book?.known ? book.sets : null, new Date(), (w) => ownedNow.has(w));
   // One row per player: linked wallets count toward their account (loadLinkMap never throws).
   const boards = buildLeaderboards(snap, 25, links.accountOf);
   const monthlyBoards = snap.monthly ? buildMonthlyLeaderboards(snap.monthly, 25, links.accountOf) : undefined;

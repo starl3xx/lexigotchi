@@ -26,7 +26,7 @@ import { NETWORK } from "@/lib/onchain/network";
 import { canonicalSets, commitmentOf, heldOf, reserveChange } from "@/lib/sets/rules";
 import { claimedAmong, hasGate, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
 import { addWords, createSet, setHeadliner } from "@/lib/db/sets";
-import { SETTINGS_DEFAULTS } from "@/lib/sets/rules";
+import { SETTINGS_DEFAULTS, setOfWord } from "@/lib/sets/rules";
 import { TEST_DROP, pickRandomWords } from "@/lib/sets/testCollab";
 import { WORDS } from "@/lib/dictionary";
 import type { TxIntent } from "@/lib/admin/tx";
@@ -119,12 +119,16 @@ async function main() {
   if (cmd === "test-drop") {
     // A throwaway themed set to try a release with, on a TEST network only (decisions.md #97). It
     // runs once: a second run finds the set and stops. Five words at random from the words
-    // claimable right now (in no set, not held on the chain, owned by nobody). Never printed.
+    // claimable right now (in no set at all, released ones included; not held on the chain; owned
+    // by nobody). Never printed.
     if (!NETWORK.isTestnet) throw new Error("test-drop runs on a test network only");
     if (book.sets.some((x) => x.name === TEST_DROP.name)) throw new Error(`“${TEST_DROP.name}” exists already: it runs once (delete it in the Sets tab to make another)`);
     const s = await serving();
     if (!s.ok) throw new Error(`the chain's side can't be read (${s.error})`);
-    const sample = pickRandomWords(WORDS.filter((w) => !s.held.has(w)), 60);
+    // Every word in ANY set is out, a released set's too: addWords would skip it (a word is in one
+    // set at most), and a headliner that wasn't added fails (Bugbot on #488).
+    const inSet = setOfWord(book.sets);
+    const sample = pickRandomWords(WORDS.filter((w) => !s.held.has(w) && !inSet.has(w)), 60);
     const owned = sample ? await claimedAmong(sample) : null;
     if (!sample || owned === null) throw new Error("couldn't read which words are owned: try again");
     const words = pickRandomWords(sample.filter((w) => !owned.includes(w)), TEST_DROP.words);

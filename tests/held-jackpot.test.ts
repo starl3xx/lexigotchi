@@ -76,6 +76,15 @@ describe("sealDraws", () => {
     expect(out.draws?.filter((d) => d.word).map((d) => d.word)).toEqual([W4]);
     expect(out.drawn).toBeUndefined();
   });
+  it("a word somebody owns is never sealed: owned before it was put in a set, it stays public (Bugbot on #488)", () => {
+    // W1 is held, but owned: its rolled-over day (it wasn't staked and awake) and its drawn mark show.
+    const out = sealDraws(draws, drawn, sets, now, (w) => w === W1);
+    expect(out.draws?.[0]).toEqual(draws[0]);
+    expect(out.drawn?.[W1]).toBe(5);
+    // And a WON day's word stays in the drawn list even when it is held now.
+    const wonHeld = [{ day: DAY + 3, word: W1, winner: "0xabc", amount: 9 }];
+    expect(sealDraws(wonHeld, { [W1]: 5 }, sets, now).drawn?.[W1]).toBe(5);
+  });
   it("rollovers stack: each held day keeps its own rolled pot, and nothing is merged or dropped", () => {
     const out = sealDraws(draws, drawn, sets, now);
     expect(out.draws?.map((d) => d.rolled ?? null)).toEqual([40, 30, 20, null, 5]);

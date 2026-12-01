@@ -36,16 +36,22 @@ const setOf = (sets: Sets, word: string) => sets.find((s) => s.words.some((w) =>
 /**
  * Seal the rounds and the list of drawn words. `sets` null: the sets couldn't be read, so no
  * rolled-over word is shown (unknown is never "not held") and the drawn list is left out.
- * A won round is never sealed: somebody held its word, so it was never held back.
+ *
+ * A word somebody OWNS is never sealed (`owned`): its owner is public on the chain, and a word
+ * owned before it was put in a set stays its owner's (a reserve can hold an owned word). So a won
+ * day is never sealed either, and nor is a won word in the drawn list (Bugbot on #488).
  */
 export function sealDraws<D extends Draw>(
   draws: readonly D[] | undefined,
   drawn: Record<string, number> | undefined,
   sets: Sets | null,
   now: Date,
+  owned: (word: string) => boolean = () => false,
 ): { draws: SealedDraw<D>[] | undefined; drawn: Record<string, number> | undefined } {
+  const won = new Set((draws ?? []).filter((d) => d.winner && d.word).map((d) => d.word as string));
+  const shown = (w: string) => owned(w) || won.has(w);
   const sealedDraws = draws?.map((d): SealedDraw<D> => {
-    if (d.winner || !d.word) return d;
+    if (d.winner || !d.word || shown(d.word)) return d;
     if (sets === null || isHeldAt(sets, d.word, now)) return { ...d, word: null, held: true };
     const set = setOf(sets, d.word);
     // Held on its day, released since: shown, with the set it came out with.
@@ -55,7 +61,7 @@ export function sealDraws<D extends Draw>(
   let sealedDrawn: Record<string, number> | undefined;
   if (drawn && sets !== null) {
     sealedDrawn = {};
-    for (const [w, n] of Object.entries(drawn)) if (!isHeldAt(sets, w, now)) sealedDrawn[w] = n;
+    for (const [w, n] of Object.entries(drawn)) if (shown(w) || !isHeldAt(sets, w, now)) sealedDrawn[w] = n;
   }
   return { draws: sealedDraws, drawn: sealedDrawn };
 }
