@@ -22,8 +22,8 @@ export function ParlorLampButton({
       type="button"
       onClick={toggle}
       aria-pressed={isNight}
-      aria-label={isNight ? "Switch to Daylight tabletop" : "Switch to Night Table"}
-      title={isNight ? "Daylight tabletop" : "Night Table"}
+      aria-label={isNight ? "Lights on" : "Lights off"}
+      title={isNight ? "Lights on" : "Lights off"}
       className={`hit-44 hud-circle-btn flex shrink-0 items-center justify-center rounded-full ${dim} ${className}`}
     >
       <GameIcon name={isNight ? "lampLit" : "lamp"} size={iconSize} surface={isNight ? "dark" : "light"} />
