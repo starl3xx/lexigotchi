@@ -6360,6 +6360,29 @@ setter. All small, riding existing suite patterns.
        and riffle on tap using outer-card translate/rotate only (never scaling letter tiles).
     Locked in `.claude/rules/game.md` and `tests/delight-motion.test.tsx`.
 
+99. **Concentric card corner geometry across every surface (`Outer = Inner + Padding`).**
+    (starl3xx, 2026-12-01, amending #48's `2.6%` corner rule: spotted the 45° cream-margin pinch
+    between the front corner medallion and the outer black card outline, and chose Option B
+    `2.17% / r=13` in one sweep across every card surface.)
+    - **Front frame (`lib/cardArt/looks.ts`, `scenes.ts`):** Each `33 × 33` corner medallion at
+      `o = 13` now uses an asymmetric `<path>` with outer corner `CARD_MEDALLION_OUTER_R = 13` and
+      3 inner corners `CARD_MEDALLION_INNER_R = 6` (matching the outer rule `rx = 13`). The card
+      paper corner is `13 + 13 = 26` units (`CARD_CORNER = 26 / 1200 = 2.1667%` horizontally,
+      `3.8519%` vertically) — `0.0u` diagonal margin error and generous clearance around Rare's
+      square mark.
+    - **CSS `border-box` concentricity (`globals.css`):** Because CSS `border-radius` measures the
+      OUTER edge of a border, `.card-corner`, `.sc-framed .sc-face`, `.tt-card`, `.card-stand::before`,
+      `.sc-open`, `.card-open`, and `.cc-card` use `calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw))`
+      (`--card-bw: 3px` full, `2px` thumbnail, `1px` thin, `0px` bare), matching `wordCard.tsx`'s
+      `innerR + bw` at every card size.
+    - **Back plate (`lib/cardArt/plate.ts`):** Outer rule (`o = 16`) steps to `rx = 10` (`26 - 16`),
+      second hairline (`o + 6`) to `rx = 4` (`10 - 6`), and inner field hairline (`57`) to `rx = 14`
+      around the `rx = 8` field (`63`).
+    - **Plastic collector case (`globals.css`):** `.cc-well` uses `calc(3.11cqw + 2px)` (`card + 1.1cqw`)
+      and `.cc-slab` sets `--cc-r: calc(5.71cqw + 5px)` (`well + 2.6cqw + 3px` border), which
+      `CardCase.tsx` reads for its 3D corner chords automatically.
+    Locked in `tests/card-corner.test.ts` and `tests/card-stand.test.ts`.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
