@@ -36,7 +36,7 @@ import { heldOfRoot, listSets, markReleased, newestRoot, revealDue, saveRoot, se
 import { tokenReadable } from "./firstDay";
 import { NO_COLLAB, type CollabWords } from "@/lib/rarity";
 import { collabLooksOf, type CollabLooks } from "@/lib/collabLook";
-import { dueToReveal, gateUntilFor, heldOf, publicSets, releaseChange, releaseProblems, reserveChange, revealProblems, type WordSet } from "./rules";
+import { dueToReveal, gateUntilFor, heldOf, isHeldAt, publicSets, releaseChange, releaseProblems, reserveChange, revealProblems, type WordSet } from "./rules";
 
 const BOOK_TTL_MS = 15_000;
 // Short: after the owner changes the root (a reserve, a release), a proof from the old tree
@@ -634,10 +634,31 @@ export async function planRelease(setId: number, nowSec = Math.floor(Date.now() 
   return { ok: true, setId: set.id, currentRoot: chain.root, root, added: change.added, gate: gatePlan, gateNote, intents };
 }
 
-/** Is `word` a dictionary word the game is holding back right now? (For a plain "not available yet".) */
-export async function isHeldBack(word: string): Promise<boolean | null> {
+/**
+ * THE question every path that claims, spells, features, draws, or counts a word asks (decisions.md
+ * #97): is `word` held back at `at`?
+ *
+ * - Now (no `at`): held in any set not yet released (themed, collab, or reserve), or left out of the
+ *   root the chain holds. The same answer the proof route gives.
+ * - At a past time: held in a set not yet released by then (`isHeldAt`). The chain's root at that
+ *   time isn't asked: every root this server builds follows the sets.
+ *
+ * `null` is "can't tell" (the sets or the chain couldn't be read), and is never "no": a path that
+ * SHOWS a word treats it as held, and a path that pays or plans refuses.
+ */
+export async function isHeld(word: string, at?: Date): Promise<boolean | null> {
   const w = word.trim().toUpperCase();
   if (!isWord(w)) return false;
+  if (at === undefined) {
+    const s = await serving().catch(() => null);
+    return s?.ok ? s.held.has(w) : null;
+  }
+  const book = await loadSets().catch(() => null);
+  return book?.known ? isHeldAt(book.sets, w, at) : null;
+}
+
+/** Every word held back now (for a server path that picks words, never for a reply): null when it can't be told. */
+export async function heldNow(): Promise<ReadonlySet<string> | null> {
   const s = await serving().catch(() => null);
-  return s?.ok ? s.held.has(w) : null;
+  return s?.ok ? s.held : null;
 }

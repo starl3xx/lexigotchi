@@ -515,38 +515,33 @@ describe("every company has a page of its own", () => {
     expect(metadata.alternates).toBeUndefined();
   });
 
-  it("reflects dynamic founding-slot availability and marks sponsor-reserved words unavailable in search", () => {
+  it("reflects dynamic founding-slot availability, and never marks a word as held (decisions.md #97)", () => {
     const { container, unmount } = render(
       <CollabPage
         pitch={MOCK}
-        availability={{ foundingTaken: 1, foundingPartners: ["Acme"], reservedWords: ["CRANE", "CHAIN"] }}
+        availability={{ foundingTaken: 1, foundingPartners: ["Acme"] }}
       />,
     );
     expect(container.textContent).toContain("1 of 2 founding slots left (alongside Acme)");
     expect(container.textContent).toContain("One free founding set left.");
     expect(container.textContent).toContain("1 of 2 slots left");
 
+    // The search says only whether a word is in the dictionary: the page knows of no held word.
     const wordsSection = container.querySelector<HTMLElement>("#words")!;
-    // Reserved suggestion words are filtered out of quick-try chips.
-    expect(within(wordsSection).queryByRole("button", { name: "CHAIN" })).toBeNull();
-
-    // Searching a prefix shows CRANE struck through as reserved and not clickable.
     const input = within(wordsSection).getByLabelText("Search the dictionary") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "CRAN" } });
-    expect(within(wordsSection).queryByRole("button", { name: "CRANE" })).toBeNull();
-    expect(wordsSection.textContent).toContain("(reserved)");
-
-    // Typing the exact reserved word says it is reserved and hides the Preview button.
+    expect(within(wordsSection).getByRole("button", { name: "CRANE" })).toBeTruthy();
+    expect(wordsSection.textContent).not.toContain("reserved");
     fireEvent.change(input, { target: { value: "CRANE" } });
-    expect(wordsSection.textContent).toContain("CRANE is in the dictionary, but already reserved for another set.");
-    expect(within(wordsSection).queryByRole("button", { name: /Preview CRANE/ })).toBeNull();
+    expect(wordsSection.textContent).toContain("CRANE is in the dictionary.");
+    expect(within(wordsSection).getByRole("button", { name: /Preview CRANE/ })).toBeTruthy();
     unmount();
 
     // When showFoundingPartners is off (empty foundingPartners), no partner name appears.
     const { container: quiet, unmount: unmountQuiet } = render(
       <CollabPage
         pitch={MOCK}
-        availability={{ foundingTaken: 1, foundingPartners: [], reservedWords: [] }}
+        availability={{ foundingTaken: 1, foundingPartners: [] }}
       />,
     );
     expect(quiet.textContent).toContain("1 of 2 founding slots left");

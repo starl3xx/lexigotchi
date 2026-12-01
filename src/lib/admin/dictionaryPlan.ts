@@ -93,14 +93,11 @@ export interface PitchAvailability {
   foundingTaken: number;
   /** Non-empty ONLY when `showFoundingPartners` is explicitly enabled by the operator. */
   foundingPartners: string[];
-  /** Flat sorted list of sponsor-held words with `blockOnPitch === true`. */
-  reservedWords: string[];
 }
 
 export const EMPTY_PITCH_AVAILABILITY: PitchAvailability = {
   foundingTaken: 0,
   foundingPartners: [],
-  reservedWords: [],
 };
 
 function cleanId(raw: unknown, fallbackIndex: number): string {
@@ -301,15 +298,12 @@ export function checkDictionaryPlan(raw: unknown): { ok: true; plan: DictionaryP
  * - Excludes `foundingPartners` unless `showFoundingPartners` is true.
  */
 export function pitchAvailabilityOf(plan: DictionaryPlan): PitchAvailability {
-  const reserved = new Set<string>();
-  for (const b of plan.buckets) {
-    if (b.kind !== "sponsor" || !b.blockOnPitch) continue;
-    for (const w of b.words) reserved.add(w);
-  }
+  // No held word, ever (decisions.md #97): a pitch page is public, and its props reach the browser,
+  // so a list of sponsor-held words here named them to every visitor. `blockOnPitch` stays in the
+  // plan as the operator's note; nothing public reads it.
   return {
     foundingTaken: plan.pitch.foundingTaken,
     foundingPartners: plan.pitch.showFoundingPartners ? [...plan.pitch.foundingPartners] : [],
-    reservedWords: [...reserved].sort(),
   };
 }
 
@@ -342,7 +336,7 @@ export interface ActiveSetRef {
   id: number;
   name: string;
   status: SetStatus;
-  type: "standard" | "collab";
+  type: "standard" | "collab" | "reserve";
   partnerName: string | null;
   words: string[];
 }

@@ -41,7 +41,8 @@ import { answerChainAbi, jackpotAbi, stakingAbi, wordsAbi } from "./onchain/abis
 import { tokenIdOf } from "./onchain/tokenId";
 import { cardNumberSoon } from "./onchain/cardNumbers";
 import { playerFaces } from "./profile/faces";
-import { isHeldBack } from "./sets/server";
+import { isHeld } from "./sets/server";
+import { HELD_SENTENCE } from "./sets/copy";
 import { shortAddress, type TgMention } from "./telegram";
 import { answerLeaderboard } from "./telegramLeaderboard";
 
@@ -217,7 +218,7 @@ export function wordText(word: string, held: HeldWord | null | undefined, chainB
   if (held === undefined) return [...lines, "I can’t read the chain right now, so I don’t know who holds it."].join("\n");
   // `notYet`: held back in a reserved set (decisions.md, "Reserved word sets"). A plain "not yet",
   // and never which set or when.
-  if (held === null) return [...lines, notYet ? "It isn’t available yet." : "Nobody holds it right now."].join("\n");
+  if (held === null) return [...lines, notYet ? HELD_SENTENCE : "Nobody holds it right now."].join("\n");
   lines.push(`${held.holder} holds it, ${held.staked ? "staked" : "not staked"}.`);
   if (held.upper) {
     const raised = held.upper.filter(Boolean).length;
@@ -360,7 +361,7 @@ async function answerWord(args: string): Promise<BotReply> {
   if (!isChainBacked()) return { text: wordText(arg.word, undefined, false) };
   const read = await soon(readHeld(arg.word).then((h) => ({ h })));
   const held = read === null ? undefined : read.h;
-  const notYet = held === null ? (await isHeldBack(arg.word).catch(() => null)) === true : false;
+  const notYet = held === null ? (await isHeld(arg.word).catch(() => null)) === true : false;
   const collab = await collabSoon();
   // The picture's address names the word's collab look too, as it names its stage (lib/showcase, markQuery).
   return { text: wordText(arg.word, held, true, notYet, collab), photoUrl: held ? cardUrlOf(arg.word, held, collab.get(arg.word.toUpperCase())?.mark) : undefined };

@@ -42,6 +42,7 @@ import {
   commitmentOf,
   exportSets,
   heldOf,
+  importSummary,
   parseAllowlist,
   parseSetsFile,
   releaseProblems,
@@ -85,7 +86,7 @@ export interface AdminSet {
   releasedAt: string | null;
   gateUntil: string | null;
   words: { word: string; headliner: boolean }[];
-  /** "standard", or "collab": a set made with a partner. */
+  /** "standard" (themed), "collab" (a set made with a partner), or "reserve" (held back, never shown: decisions.md #97). */
   type: SetType;
   partnerName: string | null;
   partnerUrl: string | null;
@@ -329,13 +330,28 @@ export async function POST(req: Request) {
         const book = await loadSets({ fresh: true });
         if (!book.known) return json({ ok: false, error: "try_again" }, 503);
         if (!book.migrated) return json({ ok: false, error: "not_migrated" }, 409);
-        // An import only makes drafts: a word a revealed or released set holds can't be taken.
-        const locked = new Set(setOfWord(book.sets.filter((x) => x.status !== "draft")).keys());
-        const parsed = parseSetsFile(body.text, isWord, locked);
+        // An import only makes drafts: a word a revealed or released set holds can't be taken. It
+        // replaces the drafts it names and adds the rest; every other draft stays (decisions.md #97).
+        const seen = book.sets.filter((x) => x.status !== "draft");
+        const parsed = parseSetsFile(body.text, isWord, {
+          locked: new Set(setOfWord(seen).keys()),
+          lockedNames: new Set(seen.map((x) => x.name)),
+          drafts: book.sets.filter((x) => x.status === "draft").map((x) => ({ name: x.name, words: x.words.map((w) => w.word) })),
+        });
         if (!parsed.ok) return json({ ok: false, error: "invalid", errors: parsed.errors }, 400);
-        const ids = await replaceDrafts(chainId, parsed.sets);
+        const ids = await replaceDrafts(chainId, parsed.sets, { byName: true });
         forgetSets();
-        return json({ ok: true, sets: ids.length, words: parsed.sets.reduce((n, x) => n + x.words.length, 0) });
+        // Counts only, by kind and by each word's tier in the FULL dictionary (a set never changes a
+        // tier): the summary never names a word.
+        const after = await loadSets({ fresh: true }).catch(() => null);
+        return json({
+          ok: true,
+          sets: ids.length,
+          words: parsed.sets.reduce((n, x) => n + x.words.length, 0),
+          summary: importSummary(parsed.sets, wordTier),
+          warnings: parsed.warnings,
+          heldAfter: after?.known ? heldOf(after.sets).size : null,
+        });
       }
       case "reveal": {
         const id = idOf(body.id);

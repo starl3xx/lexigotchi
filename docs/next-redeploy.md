@@ -158,6 +158,14 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    `Contracts fingerprint` in section 2 so `contracts/config/economy.json` carries the 4,379-word
    `caps` (65,685) and `forgeCaps` (875) into `Deploy.s.sol` (and so step 1's reserve root hashes
    the new 4,379-word list). Skip only if deploying without PR #365.
+0b. **The real sets, before the reserve root** (decisions.md #97, the owner, 2026-12-01: 14 themed
+   sets and 2 sponsor reserves, imported by the owner). Only once the held-words PR (#97) is live
+   on production: before it, `GET /api/dictionary/sets` sent every held word to every browser, the
+   import replaced every draft (a second file deleted the first's sets), and it ignored `kind`.
+   Then, in the Sets tab: delete the placeholder drafts you don't want held back (a draft holds its
+   words back like any set); import the themed file, then the reserves file (each updates the sets
+   it names and keeps the rest); read the summary (counts by kind and by tier) and the warnings.
+   The real sets stay drafts on the test build: never revealed or released there. Owner.
 1. **The reserve root.** On the registry PR's branch, with `"claimTiers": true` already set in
    `config/deployments.base-sepolia.json` (the old addresses still in place), run
    `npm run sets -- reserve` and take its root as `DICTIONARY_ROOT`. The run stores the root's row
