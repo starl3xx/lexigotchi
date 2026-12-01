@@ -192,7 +192,7 @@ describe("the card's own colors", () => {
     expect(video).not.toMatch(/\bmaterial:/);
     expect(video.match(/materialOf\(word\.tier\)/g)).toHaveLength(1); // the stamp's ink (which asks the look first)
     const shader = readFileSync(join(__dirname, "..", "src/components/cards/loop/loopRenderer.ts"), "utf8");
-    expect(shader).toContain("col = texture2D(tBack, vec2(1.0 - vUv.x, vUv.y)).rgb;");
+    expect(shader).toContain("col = texture2D(tBack, vec2(1.0 - sampleUv.x, sampleUv.y)).rgb;");
     expect(shader).not.toMatch(/material\(|MATERIAL_GLSL|uMat/);
     const route = readFileSync(join(__dirname, "..", "src/app/s/[text]/back/route.tsx"), "utf8");
     // the plate covers the whole picture: a collab set's two colors, or a rarity's inks

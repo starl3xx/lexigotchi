@@ -154,9 +154,10 @@ describe("concentric card corners (decisions.md #99)", () => {
     expect(read("src/app/_og/wordCard.tsx")).toContain("borderRadius: Math.round(CARD_CORNER * cardW)");
     // the server's picture of a back clips its plate to the card's own corner
     expect(read("src/app/s/[text]/back/route.tsx")).toContain("<img src={plate} width={W} height={H} style={{ position: \"absolute\", left: 0, top: 0, borderRadius: CARD_CORNER * W }} />");
-    // the video's shader measures in the card's height
+    // the video's shader measures in the card's height and draws the ink border strictly outside the face
     expect(Number(LOOP_CORNER)).toBeCloseTo((CARD_CORNER * CARD_W) / CARD_H, 4);
-    expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("rounded(vUv, ${LOOP_CORNER})");
+    expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("rounded(faceUv, uAspect, ${LOOP_CORNER})");
+    expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("rounded(vUv, uPlaneAspect, ${LOOP_OUTER_CORNER})");
   });
 
   it("frames wordCard outside its cardW × cardH face so zero right/bottom pixels clip, and respects dark/light ground borders", () => {
