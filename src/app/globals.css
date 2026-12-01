@@ -3456,55 +3456,62 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   box-shadow: 6px 6px 0 rgba(5, 10, 15, 0.72);
 }
 
-/* #8 Fanned 3-card collectible deck (outer card translate/rotate only — tiles never scale). */
+/* #8 Fanned 3-card collectible deck (outer card translate/rotate only — tiles never scale).
+   Uses authentic 2px thumbnail card outline + var(--card-r) corner clip and bottom-pivot fan
+   so cards glide smoothly without rotated hard-shadow collisions or edge-hover jitter. */
 .fan-card {
+  border: 2px solid #1b1714;
+  background: #1b1714;
+  transform-origin: 50% 92%;
+  box-shadow: 0 4px 10px rgba(27, 23, 20, 0.16);
   transition:
-    transform 340ms cubic-bezier(0.34, 1.46, 0.64, 1),
-    box-shadow 240ms ease;
+    transform 300ms var(--ease-arrive),
+    box-shadow 220ms ease;
   will-change: transform;
 }
 .fan-card[data-slot="left"] {
   z-index: 1;
-  transform: translateX(-26px) translateY(5px) rotate(-9deg);
+  transform: translateX(-20px) translateY(5px) rotate(-6deg);
 }
 .fan-card[data-slot="center"] {
   z-index: 3;
+  box-shadow: 0 10px 22px rgba(27, 23, 20, 0.24), 0 2px 5px rgba(27, 23, 20, 0.14);
   transform: translateX(0) translateY(-2px) rotate(0deg);
 }
 .fan-card[data-slot="right"] {
   z-index: 2;
-  transform: translateX(26px) translateY(5px) rotate(9deg);
+  transform: translateX(20px) translateY(5px) rotate(6deg);
 }
 
 .fan-deck[data-open="true"] .fan-card[data-slot="left"] {
-  transform: translateX(-50px) translateY(6px) rotate(-13deg);
+  transform: translateX(-48px) translateY(6px) rotate(-10deg);
 }
 .fan-deck[data-open="true"] .fan-card[data-slot="center"] {
-  transform: translateX(0) translateY(-8px) rotate(0deg);
+  transform: translateX(0) translateY(-7px) rotate(0deg);
 }
 .fan-deck[data-open="true"] .fan-card[data-slot="right"] {
-  transform: translateX(50px) translateY(6px) rotate(13deg);
+  transform: translateX(48px) translateY(6px) rotate(10deg);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .fan-deck:hover .fan-card[data-slot="left"] {
-    transform: translateX(-50px) translateY(6px) rotate(-13deg);
+    transform: translateX(-48px) translateY(6px) rotate(-10deg);
   }
   .fan-deck:hover .fan-card[data-slot="center"] {
-    transform: translateX(0) translateY(-8px) rotate(0deg);
+    transform: translateX(0) translateY(-7px) rotate(0deg);
   }
   .fan-deck:hover .fan-card[data-slot="right"] {
-    transform: translateX(50px) translateY(6px) rotate(13deg);
+    transform: translateX(48px) translateY(6px) rotate(10deg);
   }
-  .fan-deck:hover .fan-card[data-slot="left"]:hover {
-    transform: translateX(-54px) translateY(-4px) rotate(-11deg);
-  }
+  .fan-deck:hover .fan-card[data-slot="left"]:hover,
   .fan-deck:hover .fan-card[data-slot="right"]:hover {
-    transform: translateX(54px) translateY(-4px) rotate(11deg);
+    box-shadow: 0 8px 18px rgba(27, 23, 20, 0.24);
   }
 }
 
 :root[data-theme="night"] .fan-card {
-  border-color: rgba(247, 240, 224, 0.3);
-  box-shadow: 3px 3px 0 rgba(5, 10, 15, 0.65);
+  box-shadow: 0 6px 14px rgba(5, 10, 15, 0.52);
+}
+:root[data-theme="night"] .fan-card[data-slot="center"] {
+  box-shadow: 0 12px 24px rgba(5, 10, 15, 0.72), 0 2px 6px rgba(5, 10, 15, 0.45);
 }
