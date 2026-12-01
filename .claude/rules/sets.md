@@ -52,7 +52,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   words ever leaves the server** (decisions.md #97, which ended #51's "one unlabeled list"): not
   in a route, a page's props, or a picture. Which words are held back is kept slow to find, never
   secret: one word a request (`allow("proof", ip)`, and `allow` lets all through without Upstash),
-  and, before #105's salted leaves, every claim's Merkle proof on the chain told which words beside
+  and, before #106's salted leaves, every claim's Merkle proof on the chain told which words beside
   it the root leaves out (a Words with the claim ladder has salted leaves: see claims.md). **A set's
   kind** (the import's `kind`, the table's `type`): `themed` = `standard`, `collab`, `reserve`
   (never revealed, no dates, no slot, no reminder). **`isHeld(word, at?)`** (`server.ts`) is the

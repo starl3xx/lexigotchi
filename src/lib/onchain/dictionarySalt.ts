@@ -1,5 +1,5 @@
 /**
- * The dictionary's salts (decisions.md #105): each word's leaf in the Merkle tree `Words.claim`
+ * The dictionary's salts (decisions.md #106): each word's leaf in the Merkle tree `Words.claim`
  * checks is (word, tier, salt), and the salt is an HMAC of the word under a SECRET that only this
  * server and the owner's machine hold (`DICTIONARY_SALT_SECRET`, Vercel Production and
  * `.env.local`; never in this public repository, never logged).

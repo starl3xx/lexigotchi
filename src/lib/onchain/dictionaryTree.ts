@@ -24,7 +24,7 @@
  * are passed in (this module reads no set); with none, the tree is the derived dictionary's, which
  * is what `npm run derive:contracts` commits as the deploy root.
  *
- * THE SALTED FORMAT (decisions.md #105), the one a Words with the claim fee by rarity verifies: leaves
+ * THE SALTED FORMAT (decisions.md #106), the one a Words with the claim fee by rarity verifies: leaves
  * of (word, tier, salt), leaf types ["string", "uint8", "bytes32"], the salt being an HMAC of the
  * word under a server secret (lib/onchain/dictionarySalt). A claim names its salt beside its tier;
  * the proof route hands it out with the proof. Without the salts, a proof's neighbouring hashes
@@ -157,7 +157,7 @@ export function treeWithout(held: Iterable<string>, opts: TreeOptions = {}): Dic
 
 /**
  * The FULL dictionary's root, by the derived tiers. In the salted format it needs the salts
- * (`opts`), and the deploy takes the root `npm run sets -- reserve` prints instead (decisions.md #105).
+ * (`opts`), and the deploy takes the root `npm run sets -- reserve` prints instead (decisions.md #106).
  */
 export function dictionaryRoot(format: LeafFormat = "word", opts: Pick<TreeOptions, "salt" | "saltKey"> = {}): `0x${string}` {
   return treeWithout([], { format, ...opts }).root;

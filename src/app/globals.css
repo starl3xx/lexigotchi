@@ -3541,3 +3541,163 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   --fan-sh-hover: 0 10px 22px rgba(5, 10, 15, 0.72);
   --fan-sh-center: 0 12px 24px rgba(5, 10, 15, 0.72), 0 2px 6px rgba(5, 10, 15, 0.45);
 }
+
+/* ============================================================================
+   Mint: Collector's Counter & Printer's Specimen Tray (decisions.md #101)
+   Open on the tabletop (never a boxed card): 26 compartments + 2-slot colophon
+   = 28 cells (7x4 on desktop, 4x7 on phone) with zero orphan row.
+   ============================================================================ */
+.mint-desk {
+  border-top: 3px solid var(--border-ink);
+  border-bottom: 1.5px dashed var(--border-soft);
+  padding: 12px 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mint-tray {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 2px solid var(--border-ink);
+  border-left: 1.5px solid var(--border-soft);
+}
+@media (min-width: 768px) {
+  .mint-tray {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+.mint-slot {
+  border-right: 1.5px solid var(--border-soft);
+  border-bottom: 1.5px solid var(--border-soft);
+  min-width: 0;
+  display: flex;
+}
+
+.mint-cell {
+  position: relative;
+  width: 100%;
+  padding: 9px 7px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--fg-ink);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.mint-cell:hover {
+  background: var(--bg-card);
+}
+.mint-cell:focus-visible {
+  outline: 2px solid var(--border-ink);
+  outline-offset: -2px;
+  z-index: 3;
+}
+.mint-cell[aria-pressed="true"] {
+  background: var(--bg-card);
+  box-shadow: inset 0 0 0 2px var(--border-ink);
+  z-index: 2;
+}
+.mint-cell.is-grail {
+  background: rgba(224, 169, 59, 0.14);
+}
+.mint-cell.is-grail:hover,
+.mint-cell.is-grail[aria-pressed="true"] {
+  background: var(--bg-card);
+}
+.mint-cell.is-gone {
+  opacity: 0.56;
+}
+
+.mint-grail-pip {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: #9c6c11;
+  flex: none;
+}
+
+.mint-gauge {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-soft);
+  overflow: hidden;
+  margin-top: auto;
+}
+.mint-gauge-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #e0a93b;
+  transition: width 260ms var(--ease-arrive);
+}
+.mint-cell.is-grail .mint-gauge-fill {
+  background: #9c6c11;
+}
+
+.mint-colophon {
+  grid-column: span 2;
+  border-right: 1.5px solid var(--border-soft);
+  border-bottom: 1.5px solid var(--border-soft);
+  background: var(--bg-sunk);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  text-align: left;
+}
+
+.mint-inspector {
+  margin-top: 12px;
+  border: 2px solid var(--border-ink);
+  border-radius: 14px;
+  background: var(--bg-card);
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  padding: 12px 14px;
+  animation: mintInspectorIn 180ms var(--ease-arrive);
+}
+@keyframes mintInspectorIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+:root[data-theme="night"] .mint-cell.is-grail {
+  background: rgba(229, 183, 74, 0.12);
+}
+:root[data-theme="night"] .mint-cell.is-grail:hover,
+:root[data-theme="night"] .mint-cell.is-grail[aria-pressed="true"] {
+  background: var(--bg-card);
+}
+:root[data-theme="night"] .mint-grail-pip {
+  background: #f0ca6d;
+}
+:root[data-theme="night"] .mint-gauge-fill {
+  background: #e5b74a;
+}
+:root[data-theme="night"] .mint-cell.is-grail .mint-gauge-fill {
+  background: #f0ca6d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mint-cell,
+  .mint-gauge-fill {
+    transition: none;
+  }
+  .mint-inspector {
+    animation: none;
+  }
+}

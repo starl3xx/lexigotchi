@@ -56,7 +56,7 @@ function codeOf(err: unknown): string {
 
 /**
  * How this network's Words hashes a dictionary leaf: (word, tier, salt) where its Words charges the
- * claim fee by rarity (decisions.md #60, salted by #105), the word alone where it doesn't (the older
+ * claim fee by rarity (decisions.md #60, salted by #106), the word alone where it doesn't (the older
  * Words). The registry's answer.
  */
 export function leafFormat(): LeafFormat {
@@ -255,7 +255,7 @@ export async function serving(): Promise<Serving> {
   try {
     return await servingOrThrow();
   } catch (err) {
-    // No salt secret on a network whose leaves are salted (decisions.md #105): no tree can be built,
+    // No salt secret on a network whose leaves are salted (decisions.md #106): no tree can be built,
     // so nothing is served. "Try again", never the wrong tree, and said in the log by name.
     if (err instanceof MissingSaltSecret) {
       console.error(`[sets] ${err.message}: no dictionary proof can be served`);

@@ -164,7 +164,7 @@ export function wordsHaveGate(): boolean {
 
 /**
  * Does this network's Words charge the claim fee by rarity, with (word, tier, salt) leaves (decisions.md
- * #60, salted by #105)? The REGISTRY's
+ * #60, salted by #106)? The REGISTRY's
  * answer, for the reason `wordsHaveGate` gives: a failed read must never pick the claim's calldata
  * or the tree a proof comes from. False on a network with no suite (the practice game).
  */

@@ -22,7 +22,7 @@ const TOKEN = sepolia.wordToken.toLowerCase();
 const PLAYER = "0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3" as const;
 // A merkle proof element is bytes32 — a short hex value is an encoding error, not a valid stub.
 const PROOF = "0x42d44c493d4fd7d63fddcc7a777379f861156a1271a30341a31b628cd8bb692f" as const;
-/** A leaf's salt, as the proof route would send it (decisions.md #105): any bytes32 will do here. */
+/** A leaf's salt, as the proof route would send it (decisions.md #106): any bytes32 will do here. */
 const SALT = "0x5a17000000000000000000000000000000000000000000000000000000005a17" as const;
 
 const wei = (n: bigint) => n * 10n ** 18n;
@@ -135,7 +135,7 @@ describe("claim composes operator + allowance + claim, in that order", () => {
   });
 
   // The claim fee by rarity (decisions.md #60): the claim names the leaf's tier, and the allowance
-  // covers that tier's fee. And its salt (decisions.md #105): the leaf is (word, tier, salt).
+  // covers that tier's fee. And its salt (decisions.md #106): the leaf is (word, tier, salt).
   it("on a Words with the ladder, sends the tier with the claim", () => {
     const calls = A.claimCalls("CRANE", [PROOF], "Rare", SALT, 0b00101, tieredParams(), approvedPlayer());
     expect(calls[0].data!.slice(0, 10)).toBe("0x1128fa09"); // claim(string,uint8,bytes32,uint8,bytes32[])

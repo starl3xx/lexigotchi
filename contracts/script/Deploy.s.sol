@@ -37,7 +37,7 @@ import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
  *           forge script script/Deploy.s.sol:Deploy --rpc-url $BASE_RPC --broadcast --verify
  *         Required env: WORD_TOKEN, TREASURY, SIGNER, KEEPER, ANSWERCHAIN_HEAD (bytes32 — generate
  *         the chain + head with `npm run answerchain:generate`), DICTIONARY_ROOT (the salted root
- *         `npm run sets -- reserve` prints, with DICTIONARY_SALT_SECRET set: decisions.md #105).
+ *         `npm run sets -- reserve` prints, with DICTIONARY_SALT_SECRET set: decisions.md #106).
  *         Optional env: SWAP_ROUTER, *_PRICE / *_FEE, PECKISH_AFTER, HUNGRY_AFTER,
  *                       PRESTIGE_MAX_LEVEL, BOUNTY_CARVE_BPS, LETTERS_URI, WORDS_URI, ROYALTY_BPS,
  *                       WORDS_CONTRACT_URI, LETTERS_CONTRACT_URI (ERC-7572 collection metadata;
@@ -231,7 +231,7 @@ contract Deploy is Script {
         // deploys Words with the RESERVE root (`npm run sets -- reserve` prints it), so no held-back
         // word is claimable for even one block. The letter caps always come from the full
         // dictionary: a held-back word needs its letters.
-        // Salted leaves (decisions.md #105): the leaves carry salts made from the backend's secret,
+        // Salted leaves (decisions.md #106): the leaves carry salts made from the backend's secret,
         // which no committed file holds, so the root ALWAYS comes from `npm run sets -- reserve`
         // (with no sets it holds back nothing). economy.json's root is the unsalted reference and
         // would refuse every claim, so it is never the fallback: no DICTIONARY_ROOT, no deploy.
