@@ -395,7 +395,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "sellLetter") return <SellLetterSheet letterId={state.sheet.letterId} />;
   if (state.sheet?.kind === "earnings") return <EarningsSheet />;
   if (state.sheet?.kind === "inbox") return <InboxSheet />;
-  if (state.sheet?.kind === "lookup") return <LookupSheet word={state.sheet.word} />;
+  if (state.sheet?.kind === "lookup") return <LookupSheet word={state.sheet.word} cases={state.sheet.cases} />;
   if (state.sheet?.kind === "shopItem") return <ShopItemSheet id={state.sheet.id} word={state.sheet.word} />;
   if (state.sheet?.kind === "shopBought") {
     return (

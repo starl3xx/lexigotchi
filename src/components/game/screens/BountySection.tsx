@@ -25,7 +25,7 @@ import { useSets } from "../useSets";
 import { useWorld } from "../useWorld";
 import { useTierOf } from "../useRarity";
 import { useWordOrder } from "../useWishlist";
-import { queueSpell } from "../spellHandoff";
+import { useOpenWord } from "../useDictionary";
 import { DEFAULT_PARAMS } from "@/lib/params";
 
 /** Words to spell shown before "and N more". */
@@ -35,9 +35,10 @@ const TO_SPELL_SHOWN = 6;
  * The words the player could spell for this week's theme: the connected wallet's letters spell
  * them now (`spellableNow`, as Spell and Today's next steps count), and nobody holds them, none is
  * for sale, and none is held back in a set (`useTakenWords`). Rarest first, since a rarer word takes
- * a bigger slice (decisions.md #67). A tap puts the word on Spell's rack (spellHandoff), where its
- * Claim button already is: one place claims (decisions.md #31). Spell opens with its bounty filter
- * on (`nav("claim", "bounty")`), so "and N more" lands on exactly these words.
+ * a bigger slice (decisions.md #67). A tap opens the word's view (`useOpenWord` -> LookupSheet),
+ * where the player sees its rarity rank, cost to make, daily earnings, and can claim it in place.
+ * Spell opens with its bounty filter on (`nav("claim", "bounty")`), so "and N more" lands on
+ * exactly these words.
  *
  * Nothing is offered until the owners and the sets are known: a word someone holds would be a
  * claim that reverts.
@@ -45,6 +46,7 @@ const TO_SPELL_SHOWN = 6;
 function ToSpell({ test }: { test: (word: string) => boolean }) {
   const g = useGame();
   const { state } = g;
+  const openWord = useOpenWord();
   const taken = useTakenWords();
   const world = useWorld();
   const { held } = useSets();
@@ -76,11 +78,9 @@ function ToSpell({ test }: { test: (word: string) => boolean }) {
         {words.slice(0, TO_SPELL_SHOWN).map((w) => (
           <button
             key={w}
-            onClick={() => {
-              queueSpell(w);
-              g.nav("claim", "bounty");
-            }}
-            title={`Spell ${w}`}
+            type="button"
+            onClick={() => openWord(w)}
+            title={`See details and claim ${w}`}
             className="cel-sm press inline-flex items-center gap-1.5 rounded-lg bg-card px-2 py-1 text-sm font-extrabold"
           >
             {w}
