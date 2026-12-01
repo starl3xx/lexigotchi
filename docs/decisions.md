@@ -6331,6 +6331,35 @@ setter. All small, riding existing suite patterns.
       networks only, once) makes a themed draft of 5 words picked at random from the words claimable
       now, and never prints them. The real sets are imported held and never released there.
 
+98. **Tabletop Delight & Motion System: eight tactile primitives, zero extra runtime libraries.**
+    (starl3xx, 2026-12-01: reviewed `ui.shadcn.com`, `beui.dev`, and `rareui.com` for smooth UX and
+    delight; approved all eight upgrades and asked that they be locked in permanently for all future
+    design work.) Shipped across three PRs as 100% original pure-CSS springs and lightweight React
+    hooks (zero `framer-motion` / `motion` deps, zero copied third-party code), themed for both
+    Daylight and Night Table and gated under `prefers-reduced-motion: reduce`:
+    1. **Traveling spring nav highlights** (`GameApp.tsx`, `globals.css`): mobile `BottomNav`
+       glides `.nav-dock-thumb` across its 5 columns with a `-2px` active icon settle; desktop
+       `SideRail` glides `.rail-thumb` inside `.tray-scroll` via `useLayoutEffect` + `ResizeObserver`.
+    2. **Rolling odometer digits** (`TweenNumber` in `primitives.tsx`): renders pure text at rest
+       and rolls only changed digits vertically (`.odo-in-up` / `.odo-in-down`) on value changes.
+    3. **Morphing copy-to-check** (`CopyMorph.tsx`): copy buttons (`CopyLink`, `WordScreen`) morph
+       smoothly into a teal checkmark and back.
+    4. **Swipe-down-to-dismiss mobile sheets** (`Sheet` in `primitives.tsx`): grab handle +
+       pointer-drag dismiss on phone widths without fighting inner scroll or desktop modals.
+    5. **Stacked index-card toasts** (`Toaster` in `primitives.tsx`): fan-out on hover/focus plus
+       horizontal swipe-to-dismiss.
+    6. **Tactile hold-to-confirm** (`HoldButton` in `controls.tsx`, wired to `WordSheet` Dissolve):
+       800ms clipped left-to-right candy fill on hold, plus accessible 2-step arm → confirm for
+       quick taps, keyboard, and assistive tech with repeat-key and release-tracked click guards.
+    7. **Instant tabletop tooltips & desktop `⌘K` Quick Jump** (`Tooltip.tsx`, `QuickJump.tsx`):
+       crisp cel tooltips on desktop icon buttons, and a native top-layer `<dialog>` palette
+       (`⌘K` / `Ctrl+K` or `SideRail` trigger) for rooms, quick actions, and live 5-letter
+       dictionary/owned-word lookup.
+    8. **Gentle screen settle & fanned collectible deck** (`.view-in` cascade + `FannedDeck.tsx`
+       on `LandingPage.tsx`): three real one-of-one `<SceneFrame small />` cards that fan on hover
+       and riffle on tap using outer-card translate/rotate only (never scaling letter tiles).
+    Locked in `.claude/rules/game.md` and `tests/delight-motion.test.tsx`.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

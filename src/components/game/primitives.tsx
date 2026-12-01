@@ -614,7 +614,7 @@ export function Sheet({
           className="shrink-0 touch-none select-none border-b-2 border-ink/15 bg-paper px-4 pb-3 pt-2 md:touch-auto md:select-auto md:py-3"
         >
           {/* Mobile swipe-down grab handle */}
-          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-ink/25 md:hidden" aria-hidden />
+          <div className="sheet-grab-bar mx-auto mb-2 h-1.5 w-10 rounded-full bg-ink/25 md:hidden" aria-hidden />
           <div className="flex items-center justify-between">
             {title ? (
               <h1 id={titleId} className="font-display text-lg font-extrabold">

@@ -3288,7 +3288,10 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   .odo-in-up,
   .odo-in-down,
   .toast-stack .toast,
-  .hold-fill-overlay {
+  .hold-fill-overlay,
+  .qj-dialog,
+  .qj-dialog::backdrop,
+  .fan-card {
     transition: none !important;
     animation: none !important;
   }
@@ -3372,4 +3375,136 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 }
 :root[data-theme="night"] .hold-fill-overlay {
   background-color: #d6493e;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 3 (#7b Desktop ⌘K Quick Jump palette, #8 Fanned 3-card deck).
+   --------------------------------------------------------------------------------------------- */
+
+.tray-search-btn {
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-sunk);
+  color: var(--fg-ink-soft);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.tray-search-btn:hover,
+.tray-search-btn:focus-visible {
+  border-color: var(--border-ink);
+  background: var(--bg-card);
+  color: var(--fg-ink);
+}
+
+.qj-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card);
+  padding: 0 0.35rem;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--fg-ink-soft);
+}
+
+.qj-dialog {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transition:
+    opacity 160ms var(--ease-arrive),
+    transform 200ms cubic-bezier(0.34, 1.24, 0.64, 1);
+}
+.qj-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+@starting-style {
+  .qj-dialog[open] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+.qj-dialog::backdrop {
+  background: rgba(27, 23, 20, 0.45);
+  backdrop-filter: blur(2px);
+  transition: opacity 160ms ease;
+}
+:root[data-theme="night"] .qj-dialog::backdrop {
+  background: rgba(6, 12, 18, 0.68);
+}
+
+.qj-row {
+  color: var(--fg-ink);
+  background: transparent;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+.qj-row-hint {
+  color: var(--fg-ink-soft);
+}
+.qj-row.is-active {
+  background: var(--active-bg);
+  color: var(--active-fg);
+}
+.qj-row.is-active .qj-row-hint {
+  color: var(--active-fg);
+  opacity: 0.78;
+}
+:root[data-theme="night"] .qj-panel {
+  border-color: rgba(247, 240, 224, 0.28);
+  box-shadow: 6px 6px 0 rgba(5, 10, 15, 0.72);
+}
+
+/* #8 Fanned 3-card collectible deck (outer card translate/rotate only — tiles never scale). */
+.fan-card {
+  transition:
+    transform 340ms cubic-bezier(0.34, 1.46, 0.64, 1),
+    box-shadow 240ms ease;
+  will-change: transform;
+}
+.fan-card[data-slot="left"] {
+  z-index: 1;
+  transform: translateX(-26px) translateY(5px) rotate(-9deg);
+}
+.fan-card[data-slot="center"] {
+  z-index: 3;
+  transform: translateX(0) translateY(-2px) rotate(0deg);
+}
+.fan-card[data-slot="right"] {
+  z-index: 2;
+  transform: translateX(26px) translateY(5px) rotate(9deg);
+}
+
+.fan-deck[data-open="true"] .fan-card[data-slot="left"] {
+  transform: translateX(-50px) translateY(6px) rotate(-13deg);
+}
+.fan-deck[data-open="true"] .fan-card[data-slot="center"] {
+  transform: translateX(0) translateY(-8px) rotate(0deg);
+}
+.fan-deck[data-open="true"] .fan-card[data-slot="right"] {
+  transform: translateX(50px) translateY(6px) rotate(13deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fan-deck:hover .fan-card[data-slot="left"] {
+    transform: translateX(-50px) translateY(6px) rotate(-13deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="center"] {
+    transform: translateX(0) translateY(-8px) rotate(0deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="right"] {
+    transform: translateX(50px) translateY(6px) rotate(13deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="left"]:hover {
+    transform: translateX(-54px) translateY(-4px) rotate(-11deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="right"]:hover {
+    transform: translateX(54px) translateY(-4px) rotate(11deg);
+  }
+}
+
+:root[data-theme="night"] .fan-card {
+  border-color: rgba(247, 240, 224, 0.3);
+  box-shadow: 3px 3px 0 rgba(5, 10, 15, 0.65);
 }
