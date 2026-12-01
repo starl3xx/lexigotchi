@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PRELAUNCH, DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
-import { GameProvider, useGame, hunger, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
+import { GameProvider, useGame, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
 import { fmtUsdShort, fmtWordTenth } from "@/lib/wordAmount";
 import { useViewer } from "./useViewer";
 import { useOpenUrl } from "./useShare";
@@ -812,16 +812,9 @@ function SideRail({ still }: { still: boolean }) {
     };
   }, [syncScroll, collapsed, state.chainBacked]);
 
-  // Calm sleepy-word cue on Today when player is browsing another room
-  const sleepyCount =
-    state.status === "ready"
-      ? state.words.filter((w) => w.staked && hunger(w) !== "fed").length
-      : 0;
-
   const renderRow = (it: RailItem) => {
     const active = state.view === it.view;
     const darkSurface = active ? !isNight : isNight;
-    const showSleepCue = it.view === "home" && sleepyCount > 0 && !active;
     const Icon = it.Icon;
     return (
       <button
@@ -841,17 +834,6 @@ function SideRail({ still }: { still: boolean }) {
           )}
         </span>
         {!collapsed && <span className="truncate">{it.label}</span>}
-        {showSleepCue && !collapsed && (
-          <span className="room-pill-win ml-auto inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium leading-none">
-            {sleepyCount}
-          </span>
-        )}
-        {showSleepCue && collapsed && (
-          <span
-            aria-hidden
-            className="absolute right-2.5 top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-card"
-          />
-        )}
       </button>
     );
   };
