@@ -81,7 +81,7 @@ export function LettersBoard({
               : "Each tag is the lowest price for that letter, and how many are for sale. Tap a letter to see who’s selling it."}
         </p>
         <Segmented
-          className="shrink-0 sm:w-auto"
+          className="w-full shrink-0 sm:w-auto"
           value={shelfCase}
           onChange={setShelfCase}
           options={[

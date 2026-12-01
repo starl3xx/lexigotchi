@@ -73,14 +73,16 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   className?: string;
 }) {
-  const at = Math.max(0, options.findIndex((o) => o.value === value));
+  const at = options.findIndex((o) => o.value === value);
   return (
-    <div className={`relative flex rounded-xl border-[3px] border-ink bg-card p-1 text-sm font-medium ${className}`}>
-      <span
-        aria-hidden
-        className="seg-thumb absolute inset-y-1 left-1 rounded-lg bg-ink"
-        style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }}
-      />
+    <div className={`relative grid grid-flow-col auto-cols-fr rounded-xl border-[3px] border-ink bg-card p-1 text-sm font-medium ${className}`}>
+      {at >= 0 && (
+        <span
+          aria-hidden
+          className="seg-thumb absolute inset-y-1 left-1 rounded-lg bg-ink"
+          style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }}
+        />
+      )}
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -90,7 +92,7 @@ export function Segmented<T extends string>({
             aria-pressed={on}
             disabled={o.disabled}
             onClick={() => onChange(o.value)}
-            className={`relative flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 transition-colors duration-200 disabled:opacity-40 ${
+            className={`relative flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors duration-200 disabled:opacity-40 ${
               on ? "text-paper" : "text-ink/70 hover:text-ink"
             }`}
           >
