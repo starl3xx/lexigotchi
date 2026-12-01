@@ -175,10 +175,10 @@ export function LetterOdds({
               >
                 <span className="sr-only">{e.ch}:</span>
                 {(e.grail || showBag) && (
-                  <span className="flex min-h-[12px] w-full items-center justify-between text-[11px] leading-none">
+                  <span className="flex min-h-[14px] w-full items-center justify-between text-xs leading-none">
                     <span aria-hidden className={e.grail ? "mint-grail-pip" : ""} />
                     {showBag ? (
-                      <span className={`fact ${e.heldLower === 0 ? "text-teal-ink" : "text-ink/50"}`}>
+                      <span className={`fact ${e.heldLower === 0 ? "text-teal-ink" : "text-ink/70"}`}>
                         {e.heldLower === 0 ? "need" : `×${e.heldLower}`}
                       </span>
                     ) : null}
@@ -193,7 +193,7 @@ export function LetterOdds({
                 ) : e.low ? (
                   <span className="text-xs font-medium leading-tight text-candy-ink">{e.left!.toLocaleString("en-US")} left</span>
                 ) : basis === "pack" && packsRounded > 0 ? (
-                  <span className="fact text-[11px] leading-tight text-ink/60">1 in {packsRounded.toLocaleString("en-US")}</span>
+                  <span className="fact text-xs leading-tight text-ink/70">1 in {packsRounded.toLocaleString("en-US")}</span>
                 ) : null}
                 <span aria-hidden className="mint-gauge">
                   <span className="mint-gauge-fill" style={{ width: e.gone ? "0%" : `${pctW}%` }} />
@@ -204,24 +204,24 @@ export function LetterOdds({
         })}
 
         <li className="mint-colophon">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-ink/50">
+          <span className="text-xs font-medium text-ink/70">
             {rarest >= 0 ? "Rarest pull" : "Supply"}
           </span>
           {rarest >= 0 ? (
-            <p className="text-xs leading-snug text-ink/85">
+            <p className="text-xs leading-snug text-ink">
               About 1 pack in {Math.round(packsPer(odds[rarest])).toLocaleString("en-US")} has {article(ALPHABET[rarest])}{" "}
               {ALPHABET[rarest].toLowerCase()}.
             </p>
           ) : (
             <p className="text-xs leading-snug text-ink/70">No letters left in packs.</p>
           )}
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink/65">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/70">
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden className="mint-grail-pip" />5 Grails
             </span>
             {showBag && (
               <span>
-                <strong className="font-semibold text-teal-ink">need</strong> = 0 in bag
+                <span className="font-medium text-teal-ink">need</span> = 0 in bag
               </span>
             )}
           </div>
@@ -245,11 +245,11 @@ export function LetterOdds({
                 </div>
                 <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1.5">
                   <div>
-                    <dt className="text-[11px] uppercase tracking-wide text-ink/60">Per pull</dt>
+                    <dt className="text-xs text-ink/70">Per pull</dt>
                     <dd className="fig text-sm">{inspected.gone ? "–" : fmtOdds(inspected.p)}</dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] uppercase tracking-wide text-ink/60">In a pack of {PACK_DRAWS}</dt>
+                    <dt className="text-xs text-ink/70">In a pack of {PACK_DRAWS}</dt>
                     <dd className="fig text-sm">
                       {inspected.gone
                         ? "–"
@@ -257,16 +257,16 @@ export function LetterOdds({
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] uppercase tracking-wide text-ink/60">Dictionary slots</dt>
+                    <dt className="text-xs text-ink/70">Dictionary slots</dt>
                     <dd className="fig text-sm">{inspected.slots.toLocaleString("en-US")}</dd>
                   </div>
                   {held && (
                     <div>
-                      <dt className="text-[11px] uppercase tracking-wide text-ink/60">In your bag</dt>
+                      <dt className="text-xs text-ink/70">In your bag</dt>
                       <dd className={`fig text-sm ${inspected.heldLower === 0 ? "text-teal-ink" : ""}`}>
                         {inspected.heldLower}
                         {inspected.heldUpper > 0 && (
-                          <span className="fact ml-1 text-xs text-ink/65">(+{inspected.heldUpper} CAPS)</span>
+                          <span className="fact ml-1 text-xs text-ink/70">(+{inspected.heldUpper} CAPS)</span>
                         )}
                       </dd>
                     </div>
@@ -280,7 +280,7 @@ export function LetterOdds({
                 <button
                   type="button"
                   onClick={() => onFindMarket(inspected.ch)}
-                  className="press rounded-lg border-2 border-ink bg-card px-2.5 py-1.5 text-xs font-bold text-teal-ink"
+                  className="press rounded-lg border-2 border-ink bg-card px-2.5 py-1.5 text-xs font-medium text-teal-ink"
                 >
                   Find {inspected.ch} in Market
                 </button>
@@ -289,7 +289,7 @@ export function LetterOdds({
                 <button
                   type="button"
                   onClick={() => onNeedsDictionary(inspected.ch)}
-                  className="press rounded-lg border-2 border-ink bg-card px-2.5 py-1.5 text-xs font-bold text-ink"
+                  className="press rounded-lg border-2 border-ink bg-card px-2.5 py-1.5 text-xs font-medium text-ink"
                 >
                   Words needing {inspected.ch}
                 </button>
@@ -298,7 +298,7 @@ export function LetterOdds({
                 <button
                   type="button"
                   onClick={onOpenLetterpress}
-                  className="press rounded-lg border-2 border-ink bg-gold/25 px-2.5 py-1.5 text-xs font-bold text-ink"
+                  className="press rounded-lg border-2 border-ink bg-gold/25 px-2.5 py-1.5 text-xs font-medium text-ink"
                 >
                   Letterpress
                 </button>

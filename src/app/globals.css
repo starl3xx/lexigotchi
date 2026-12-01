@@ -3604,7 +3604,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   z-index: 2;
 }
 .mint-cell.is-grail {
-  background: linear-gradient(180deg, rgba(224, 169, 59, 0.16) 0%, transparent 100%);
+  background: rgba(224, 169, 59, 0.14);
 }
 .mint-cell.is-grail:hover,
 .mint-cell.is-grail[aria-pressed="true"] {
@@ -3676,7 +3676,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 }
 
 :root[data-theme="night"] .mint-cell.is-grail {
-  background: linear-gradient(180deg, rgba(229, 183, 74, 0.14) 0%, transparent 100%);
+  background: rgba(229, 183, 74, 0.12);
 }
 :root[data-theme="night"] .mint-cell.is-grail:hover,
 :root[data-theme="night"] .mint-cell.is-grail[aria-pressed="true"] {

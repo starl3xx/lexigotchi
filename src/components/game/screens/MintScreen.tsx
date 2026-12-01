@@ -69,7 +69,7 @@ export function MintScreen() {
         <Card tint="candy" className="flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-candy-ink">Sealed envelope</div>
+              <div className="text-xs font-medium text-candy-ink">Sealed envelope</div>
               <h2 className="mt-0.5 font-display text-2xl font-extrabold leading-tight">Pack of 5</h2>
               <div className="fig mt-1 text-base">{wordAndUsd(state, packPrice)}</div>
               <UsdNote className="mt-0.5" />
@@ -133,7 +133,7 @@ export function MintScreen() {
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="inline-flex items-center gap-1 text-sm font-semibold">
+                  <div className="inline-flex items-center gap-1 text-sm font-medium">
                     Pulled today <Check weight="bold" size={13} className="text-teal-ink" />
                   </div>
                   {/* the 10th was the last: no countdown to a letter that isn't coming */}
@@ -185,7 +185,7 @@ export function MintScreen() {
 
           <div className="flex items-center justify-between gap-2 border-t border-dashed border-ink/15 pt-2.5 text-xs">
             <span className="text-ink/70">Looking for one specific letter?</span>
-            <button type="button" onClick={() => g.nav("swap", "letters")} className="font-semibold text-teal-ink hover:underline">
+            <button type="button" onClick={() => g.nav("swap", "letters")} className="font-medium text-teal-ink hover:underline">
               Browse the Market
             </button>
           </div>
