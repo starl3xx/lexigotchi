@@ -215,15 +215,24 @@ async function sendRollReveals(items: readonly RollRevealItem[]): Promise<RollsR
     allowFailure: true,
     callData: encodeFunctionData({ abi: rollsAbi, functionName: "reveal", args: [i.commitId, i.success, i.signature] }),
   }));
-  const sent = await broadcast(w, () =>
-    w.writeContract({
+  const sent = await broadcast(w, async () => {
+    // With `allowFailure`, a reveal that runs out of gas fails ALONE and the batch still succeeds,
+    // so a node's estimate can settle where the last reveal starves (the 63/64 rule, and the refunds
+    // a reveal earns). Half again on top costs nothing unless used: Base charges the gas a
+    // transaction uses. Measured on a fork (scripts/round-relay-fork-check.ts): five reveals used
+    // 258,400 gas of Anvil's own 302,129 estimate. A failed estimate leaves it to writeContract.
+    const estimate = await w
+      .estimateContractGas({ account: w.account, dataSuffix: BUILDER_DATA_SUFFIX, address: MULTICALL3, abi: multicall3Abi, functionName: "aggregate3", args: [calls] })
+      .catch(() => null);
+    return w.writeContract({
       dataSuffix: BUILDER_DATA_SUFFIX, // ERC-8021: the relayer's writes are app writes too
       address: MULTICALL3,
       abi: multicall3Abi,
       functionName: "aggregate3",
       args: [calls],
-    }),
-  );
+      ...(estimate ? { gas: (estimate * 3n) / 2n } : {}),
+    });
+  });
   if (sent.kind !== "landed") return sent;
   // What the chain did to each commit, from each reveal's own event (lib/onchain/relayOutcome).
   return { kind: "mined", txHash: sent.txHash, outcomes: rollRevealOutcomes(sent.receipt.logs, rolls) };

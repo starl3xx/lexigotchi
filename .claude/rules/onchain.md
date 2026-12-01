@@ -7,6 +7,7 @@ paths:
   - "src/app/api/prestige/**/*"
   - "src/app/api/faucet/**/*"
   - "scripts/pack-relay-fork-check.ts"
+  - "scripts/round-relay-fork-check.ts"
   - "contracts/src/Letters.sol"
   - "contracts/src/Rolls.sol"
   - "src/components/game/rollRound.ts"
@@ -87,3 +88,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   registry's `rollRounds` is true (`rollsHaveRounds()`; the practice game always), and a letter
   whose result isn't known is `null`, "Finishing", never a miss: nothing is offered again until it
   is finished. A letter with an open roll is finished first (no new fee), as a single roll does.
+  The batch is sent with half again on top of the node's estimate: with `allowFailure`, a reveal
+  that runs out of gas fails alone and the batch still succeeds. `scripts/round-relay-fork-check.ts`
+  proves a round end to end on an Anvil fork (the new Rolls code set at the deployed address, five
+  letters, the real route, five outcome events in one Multicall3 transaction): rerun it after
+  touching `commitLooseRolls`, the route's round path, or `relayRollReveals`.
