@@ -7,7 +7,7 @@
  * the supply, and a stored draw is only kept on a healthy database (stickyDraw fails open), so a
  * refactor that changed even the order of an addition could hand an unrevealed commit other letters.
  * These values were recorded BEFORE the weights moved; a change here is a change to live draws.
- * Re-recorded 2026-11-28 for the re-vendor to 4,379 words (decisions.md #100): the weights are the
+ * Re-recorded 2026-11-28 for the re-vendor to 4,379 words (decisions.md #101): the weights are the
  * dictionary's letter odds, so a re-vendor MEANS to move the draw. It lands with the Sepolia reset,
  * which leaves no unrevealed commit behind.
  */

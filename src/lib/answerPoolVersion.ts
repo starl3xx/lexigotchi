@@ -1,5 +1,5 @@
 /**
- * A frozen answer pool's VERSION (decisions.md #78), and nothing else, so the browser-side registry
+ * A frozen answer pool's VERSION (decisions.md #104), and nothing else, so the browser-side registry
  * (lib/onchain/addresses.ts) can name a chain's pool without pulling in answerChain.ts and its
  * node:crypto. The pools themselves are in answerPool.ts; answerChain.ts maps a version to its pool.
  *

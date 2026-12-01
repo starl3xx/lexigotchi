@@ -103,6 +103,15 @@ describe("concentric card corners (decisions.md #99)", () => {
     expect(rule(".cc-slab")).toContain("--cc-r: calc(5.71cqw + 5px)");
   });
 
+  it("fills .sc-face edge-to-edge on card fronts (CSS + SVG preserveAspectRatio=none) so all four cream margins are equal", () => {
+    const faceFront = rule(".sc-face .cf");
+    expect(faceFront).toContain("position: absolute");
+    expect(faceFront).toContain("inset: 0");
+    expect(faceFront).toContain("height: 100%");
+    expect(faceFront).toContain("aspect-ratio: auto");
+    expect(read("src/components/scenes/SceneFrame.tsx")).toContain("svgDataUri(svgDoc(make(), CARD_W, CARD_H, true))");
+  });
+
   it("nothing that clips a card rounds it with a Tailwind class: every wrapper of a card takes .card-corner", () => {
     // the files that put a card's front in a box of their own
     const wrappers: Record<string, RegExp> = {
@@ -145,9 +154,10 @@ describe("concentric card corners (decisions.md #99)", () => {
     expect(read("src/app/_og/wordCard.tsx")).toContain("borderRadius: Math.round(CARD_CORNER * cardW)");
     // the server's picture of a back clips its plate to the card's own corner
     expect(read("src/app/s/[text]/back/route.tsx")).toContain("<img src={plate} width={W} height={H} style={{ position: \"absolute\", left: 0, top: 0, borderRadius: CARD_CORNER * W }} />");
-    // the video's shader measures in the card's height
+    // the video's shader measures in the card's height and draws the ink border strictly outside the face
     expect(Number(LOOP_CORNER)).toBeCloseTo((CARD_CORNER * CARD_W) / CARD_H, 4);
-    expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("rounded(vUv, ${LOOP_CORNER})");
+    expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("rounded(faceUv, uAspect, ${LOOP_CORNER})");
+    expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("rounded(vUv, uPlaneAspect, ${LOOP_OUTER_CORNER})");
   });
 
   it("frames wordCard outside its cardW × cardH face so zero right/bottom pixels clip, and respects dark/light ground borders", () => {

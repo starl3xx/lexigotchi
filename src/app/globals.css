@@ -1632,6 +1632,11 @@ dialog.inbox-popover:popover-open {
    ribbon, a stamp, the band of light) is covered the same way. KEEP IT, and if a letter is ever
    seen to tick by a pixel as a card starts to move, look here first. */
 .sc-face { position: absolute; inset: 0; overflow: hidden; contain: paint; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #1b1714; transform: translateZ(0); }
+/* Inside a framed turning card (.sc-face), the border takes 2px or 3px from all four edges of the
+   16:9 .sc box, leaving an inner box slightly shorter than 16:9 of its inner width. Filling the
+   face (matching .cb on the back and the <img> server back) keeps all four cream margins equal
+   instead of clipping the bottom 1.75–2.63 px off under overflow: hidden. */
+.sc-face .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 .sc-back { transform: rotateY(180deg) translateZ(0); }
 /* the face turned away takes no taps: under reduced motion the faces stack, the hidden one only
    see-through, and an inert face still caught the front's taps and swipes in Chromium (Bugbot #211) */
@@ -1931,9 +1936,11 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 .cc-label-back { transform: scaleX(-1); }
 .cc-label-back::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgb(214 232 244 / 0.3); pointer-events: none; }
 .cc-well { position: relative; padding: 1.1cqw; border-radius: calc(3.11cqw + 2px); background: rgb(27 23 20 / 0.1); box-shadow: inset 0 max(2px, 0.4cqw) 0 rgb(27 23 20 / 0.22), 0 max(1px, 0.25cqw) 0 rgb(255 255 255 / 0.7); }
-/* the card in the well: its own container, so the card's faces size themselves by the card */
-.cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; --card-bw: 2px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); background: #1b1714; }
-.cc-card::after { content: ""; position: absolute; inset: 0; z-index: 7; border: 2px solid #1b1714; border-radius: inherit; pointer-events: none; }
+/* the card in the well: its own container, so the card's faces size themselves by the card.
+   Border sits directly on .cc-card (never ::after on top of .cf) so all four cream margins keep
+   their full 13u width and stay concentric with the outer 2px ink edge. */
+.cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; --card-bw: 2px; border: 2px solid #1b1714; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); background: #1b1714; }
+.cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 /* The case's side, between the two faces, all the way round: four straight runs turned on end, and
    each rounded corner in short chords (CardCase's caseCorners places them). The runs alone left
    the corners open, and a turned case showed a side that stopped short. Each piece is ruled only
@@ -2280,6 +2287,12 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 .tray-nav-btn.is-active:hover {
   background-color: var(--active-bg);
   color: var(--active-fg);
+}
+.tray-nav-btn.is-active .tray-nav-badge,
+.qj-row.is-active .tray-nav-badge {
+  color: var(--active-fg);
+  border-color: color-mix(in srgb, var(--active-fg) 34%, transparent);
+  background-color: color-mix(in srgb, var(--active-fg) 12%, transparent);
 }
 
 .tray-chip-btn {

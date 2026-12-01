@@ -59,6 +59,7 @@ import { CheatSheet } from "./sheets/CheatSheet";
 import { AddAppSheet } from "./sheets/AddAppSheet";
 import { SceneSheet } from "./sheets/SceneSheet";
 import { ShopScreen } from "./screens/ShopScreen";
+import { LetterpressScreen } from "./screens/LetterpressScreen";
 import { shopEnabled } from "@/lib/shop/config";
 import { EarningsSheet } from "./sheets/EarningsSheet";
 import { InboxSheet } from "./sheets/InboxSheet";
@@ -397,6 +398,7 @@ function Screen({ view }: { view: View }) {
     case "lhaw": return <LhawScreen />;
     case "swap": return <MarketScreen />;
     case "shop": return <ShopScreen />;
+    case "letterpress": return <LetterpressScreen />;
     default: return <HomeScreen />;
   }
 }
@@ -739,8 +741,8 @@ function ViewerChip() {
  * connected wallet's bag is loading, or the chain read failed, the gate still shows its skeleton or
  * error, so the Dictionary never says "you own 0" before the bag arrives (Bugbot on #121).
  */
-// The Shop is one of them: anyone can look at what it sells (its sheet opened with no wallet too).
-const PUBLIC_VIEWS: ReadonlySet<View> = new Set<View>(["dictionary", "leaderboard", "word", "lhaw", "more", "shop"]);
+// The Shop and Letterpress are public too: anyone can look at what they offer with no wallet.
+const PUBLIC_VIEWS: ReadonlySet<View> = new Set<View>(["dictionary", "leaderboard", "word", "lhaw", "more", "shop", "letterpress"]);
 
 /** The page title the desktop header shows. */
 const VIEW_TITLE: Record<View, string> = {
@@ -755,6 +757,7 @@ const VIEW_TITLE: Record<View, string> = {
   lhaw: "Let’s Have A Word!",
   swap: "Market",
   shop: "Shop",
+  letterpress: "Letterpress",
   more: "More",
 };
 
@@ -769,13 +772,14 @@ const ROOM_ATMOSPHERE: Record<View, { label: string; headClass: string; pillClas
   swap:        { label: "Collect",        headClass: "stage-head-collect", pillClass: "room-pill-collect" },
   shop:        { label: "Collect",        headClass: "stage-head-collect", pillClass: "room-pill-collect" },
   dictionary:  { label: "Collect",        headClass: "stage-head-collect", pillClass: "room-pill-collect" },
+  letterpress: { label: "Collect",        headClass: "stage-head-collect", pillClass: "room-pill-collect" },
   word:        { label: "$WORD universe", headClass: "stage-head-word",    pillClass: "room-pill-word" },
   lhaw:        { label: "$WORD universe", headClass: "stage-head-word",    pillClass: "room-pill-word" },
   more:        { label: "Craft + Care",   headClass: "stage-head-care",    pillClass: "room-pill-care" },
 };
 
 type RailIcon = React.ComponentType<{ size?: number; weight?: "regular" | "fill" | "bold"; className?: string }>;
-type RailItem = { view: View; label: string; Icon?: RailIcon; gameIcon?: GameIconName };
+type RailItem = { view: View; label: string; Icon?: RailIcon; gameIcon?: GameIconName; badge?: string };
 
 const RAIL_GROUPS: { id: string; items: RailItem[] }[] = [
   {
@@ -799,6 +803,7 @@ const RAIL_GROUPS: { id: string; items: RailItem[] }[] = [
     items: [
       { view: "swap", label: "Market", gameIcon: "market" },
       { view: "dictionary", label: "Dictionary", gameIcon: "dictionary" },
+      { view: "letterpress", label: "Letterpress", gameIcon: "letterpress", badge: "Soon" },
     ],
   },
 ];
@@ -935,6 +940,11 @@ function SideRail({ still }: { still: boolean }) {
           )}
         </span>
         {!collapsed && <span className="truncate">{it.label}</span>}
+        {!collapsed && it.badge && (
+          <span className="tray-nav-badge ml-auto shrink-0 rounded-full border-[1.25px] border-gold-ink/40 bg-gold/30 px-1.5 py-0.5 text-xs font-medium leading-none text-gold-ink">
+            {it.badge}
+          </span>
+        )}
       </button>
     );
   };
@@ -1021,7 +1031,7 @@ function SideRail({ still }: { still: boolean }) {
               {RAIL_GROUPS.map((group, gi) => {
                 const items =
                   group.id === "collect" && state.chainBacked && shopEnabled()
-                    ? [group.items[0], { view: "shop" as View, label: "Shop", gameIcon: "shop" as GameIconName }, group.items[1]]
+                    ? [group.items[0], { view: "shop" as View, label: "Shop", gameIcon: "shop" as GameIconName }, ...group.items.slice(1)]
                     : group.items;
                 return (
                   <div key={group.id}>
@@ -1162,7 +1172,7 @@ const TABS: RailItem[] = [
   { view: "jackpot", label: "Win", gameIcon: "pot" },
 ];
 
-const MORE: View[] = ["more", "claim", "dictionary", "leaderboard", "word", "lhaw", "swap", "shop"];
+const MORE: View[] = ["more", "claim", "dictionary", "leaderboard", "word", "lhaw", "swap", "shop", "letterpress"];
 
 function BottomNav() {
   const { state, nav } = useGame();

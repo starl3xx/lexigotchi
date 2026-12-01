@@ -363,7 +363,7 @@ setter. All small, riding existing suite patterns.
     guaranteed not to be drawn again"). Two layers:
     - **The list covers the whole pool.** A seeded answer list defaults to every word in the frozen
       pool, once (`FULL_SCHEDULE_DAYS` = 4,584 days, about 12.5 years; 4,379 for the v2 pool of
-      every chain since #78). The old 730-day default (the
+      every chain since #104). The old 730-day default (the
       generator's, from #47) would have run out after two years, and the next list could repeat old
       answers. Sepolia's list was re-committed at full length before its first reveal (block
       63,523,610); the same seed kept its first 730 answers.
@@ -6384,14 +6384,43 @@ setter. All small, riding existing suite patterns.
       `CardCase.tsx` reads for its 3D corner chords automatically.
     Locked in `tests/card-corner.test.ts` and `tests/card-stand.test.ts`.
 
-100. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
+100. **Card Pixel-Perfection Law & automated pixel-audit guardrails across every surface.**
+     (starl3xx, 2026-12-01: *"the cards \*are\* the game, in many ways... it's critically important
+     that we get them pixel-perfect at all sizes, across all surfaces, and against all future
+     updates"* — after catching both bottom-margin clipping in `.sc-face` and horizontal SVG
+     letterboxing in `SceneFrame.tsx`.)
+     - **Three remaining border/margin bugs eliminated in one full-stack sweep:**
+       1. **Plastic Collector Case (`globals.css` `.cc-card`):** Moved `border: 2px solid #1b1714`
+          directly onto `.cc-card` (removing `.cc-card::after`, which painted 2px inward over the
+          cream margin) and added `.cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }`
+          so cased cards keep identical margins on all four sides.
+       2. **OpenSea Words Collection Banner (`lib/cardArt/collectionArt.ts`):** Sized each banner
+          card outside its ink border (`w + 2 * bw` × `h + 2 * bw`, `innerR + bw`), matching
+          `wordCard.tsx`. Bumped `COLLECTION_ART_LOOK` 5 → 6 and regenerated `public/brand/collection/*-6.png`.
+       3. **3D WebGL Share Video (`components/cards/loop/loopRenderer.ts`):** Added `LOOP_EDGE = 0.006`,
+          expanded the card plane to `(CARD_ASPECT + 2 * LOOP_EDGE) × (1 + 2 * LOOP_EDGE)`, mapped
+          front/back texture sampling strictly onto the inner `1200 × 675` `faceUv`, clipped at
+          concentric `LOOP_OUTER_CORNER`, and painted `uEdge` strictly outside `faceUv` so the
+          video border never encroaches on the cream margin.
+     - **Permanent automated pixel guardrails:**
+       - `tests/card-pixel-audit.test.ts` (runs on every `npm test`): rasterizes real front frames
+         and back plates via `sharp` at `156×86`, `316×176`, `384×213`, `534×298`, and `1200×675`
+         and asserts `≤ 1px` Top/Bot/Left/Right parity, `≤ 1.5px` 45° diagonal concentricity at all
+         four corners, and all five structural invariants across UI, Case, Banner, and Video.
+       - `scripts/card-pixel-audit.ts` (`npm run cards:audit`): mounts real `globals.css` and real
+         front/back SVGs in headless Playwright Chromium at 2× DPR across 8 card shells (`bag-160`,
+         `bag-320`, `today-390`, `today-540`, `cased-420`, `fan-160`, `back-320`, `back-540`),
+         verifying `0.0px` max margin drift across all 8 surfaces.
+     - Permanently codified as the **Card Pixel-Perfection Law** in `.claude/rules/cards.md`.
+
+101. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
     2026-11-28: "Re-vendor data/guess_words_clean.ts from Let's Have A Word now that the dictionary
     cleanup has merged there".) LHAW #338 removed 509 words from round 41 on (66 crude, offensive,
     or sensitive terms, now in `BANNED_GUESSES`, 16 → 82; 443 fragments, foreign words, names,
     brands, and obscure terms) and added 304 (293 `ROUND_41_ADDITIONS` and 11 slang words). That PR
     lists every word. The file is copied, never edited (byte-identical to LHAW at 54c06a2).
     - **What moved:** 21,895 letter slots (was 22,920); a supply of 65,685 at 3.0× (was 68,760); the
-      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #101's.
+      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #102's.
       129 existing words changed tier, five Mythics left with the cleanup (BURQA, QUINN, RAQQA,
       ZHONG, ZYNGA), and eleven dropped to Legendary:
       - **Mythic → Legendary** (11): BUGGY, FJORD, FLUFF, GIZMO, JERKY, JUDGE, JUMPS, JUNKS, KLUTZ, PUFFY, UNBOX
@@ -6407,7 +6436,7 @@ setter. All small, riding existing suite patterns.
       yield and bounty would be weighed by the new tiers. The new suite deploys with this root.
     - **No set or collab word is among the removed words.**
 
-101. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
+102. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
     tier was a percentile cut (50 / 30 / 15 / 4 / 1). Now Common is still the least rare
     `floor(N × 0.5)` and Uncommon runs to `floor(N × 0.8)`, but Mythic is exactly the 50 rarest words,
     Legendary exactly the next 200, and Rare everything between. The score and the alphabetical
@@ -6419,7 +6448,7 @@ setter. All small, riding existing suite patterns.
       longer drifts with every dictionary change: a percentile cut moved the Mythic count on each
       re-vendor (45, 46, 44).
 
-102. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
+103. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
     "After mainnet it would silently change the rarity, claim price and yield of cards people already
     own.") A word's tier is in its claim proof (the (word, tier) leaf), its claim fee, and its
     earnings, and derived tiers re-sort on every re-vendor (this one moved 129 words). So:
@@ -6439,7 +6468,7 @@ setter. All small, riding existing suite patterns.
       freeze, commit the table, build the dictionary root from it (`npm run derive:contracts`, then
       the reserve root if sets hold words back), then deploy.
 
-103. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
+104. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
     (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
     can own, including banned slurs revealed publicly as the day's word. And none of the 304 new
     words could ever be drawn.") All 509 removed words are in V1, the frozen 4,584-word pool.

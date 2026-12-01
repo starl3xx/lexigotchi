@@ -12,7 +12,7 @@
  * overlap, so the `.filter().sort()` already yields a duplicate-free list: 4,379 eligible
  * words / 21,895 letter slots. (The original spec was written for 4,438 words; Let's Have A Word
  * added 146 in round 36 (re-vendored 2026-11-21: 4,584), then its round-41 cleanup removed 509 and
- * added 304, 11 of them slang (re-vendored 2026-11-28, decisions.md #75).)
+ * added 304, 11 of them slang (re-vendored 2026-11-28, decisions.md #101).)
  *
  * We still pass the list through a `Set` defensively (so a future category edit that
  * introduces an overlap can never silently inflate the claimable set), then assert the

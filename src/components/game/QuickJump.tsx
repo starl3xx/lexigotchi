@@ -14,7 +14,7 @@ import { shopEnabled } from "@/lib/shop/config";
 import { useAppTheme } from "@/lib/theme";
 import { LhawMark } from "../brand/LhawMark";
 import { GameIcon } from "./GameIcon";
-import { TierBadge, popModalDialog, pushModalDialog, showModalDialog } from "./primitives";
+import { Pill, TierBadge, popModalDialog, pushModalDialog, showModalDialog } from "./primitives";
 import { useGame, type View } from "./state";
 import { BookBookmark, MagnifyingGlass, X, XLogo } from "./ui/icons";
 import { useTierOf } from "./useRarity";
@@ -199,6 +199,16 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
         keywords: "words search lookup rarity",
         icon: <GameIcon name="dictionary" size={18} surface={surface} />,
         run: () => go("dictionary"),
+      },
+      {
+        id: "room:letterpress",
+        group: "Rooms",
+        label: "Letterpress",
+        hint: "Press 5 extra letters into a rare Grail",
+        keywords: "forge grail rare burn letters soon",
+        badge: <Pill tone="gold" className="tray-nav-badge">Soon</Pill>,
+        icon: <GameIcon name="letterpress" size={18} surface={surface} />,
+        run: () => go("letterpress"),
       },
       {
         id: "room:word",

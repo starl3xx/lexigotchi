@@ -308,6 +308,21 @@ export function GameIcon({
         </>
       )}
 
+      {name === "letterpress" && (
+        <>
+          <path
+            d="M9.8 6.4a2.2 2.2 0 1 1 4.4 0c0 1.4-.9 2.3-.9 3.6h-2.6c0-1.3-.9-2.2-.9-3.6z"
+            fill={wood}
+            stroke={outline}
+            strokeWidth={sw}
+          />
+          <rect x="5.4" y="10" width="13.2" height="3.8" rx="1.3" fill={stone} stroke={outline} strokeWidth={sw} />
+          <rect x="6.8" y="15.8" width="10.4" height="5.4" rx="1.4" fill={gold} stroke={outline} strokeWidth={sw} />
+          {shade && <path d="M9.2 18.5h5.6" stroke={inner} strokeWidth={fine} opacity={0.65} />}
+          <path d="M4.2 6.8h1.8M18 6.8h1.8" stroke={wire} strokeWidth={size <= 16 ? 1.05 : 0.9} />
+        </>
+      )}
+
       {name === "roll" && (
         <>
           <rect x="3.5" y="3.5" width="17" height="17" rx="3.6" fill={paper} stroke={outline} strokeWidth={sw} />

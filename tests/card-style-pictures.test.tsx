@@ -134,6 +134,7 @@ describe("the look number", () => {
     // 25: vaudeville 3-finger gloves, cupped diagonal holding-hands clasp, and curved-ground link alignment (tests/tile-character.test.tsx)
     // 26: Collector's Tabletop Pure Engraved Cross-Twill (#14212b / #eae0c7) behind share cards, videos & banners
     // 27: Ground-aware card border/shadow (#3d5669 + #091016 on dark, #1b1714 on light) and exact unclipped outer box (cardW + 2*bw, concentric radius)
-    expect(CARD_LOOK).toBe(27);
+    // 28: concentric card corner geometry (decisions.md #99): CARD_CORNER 26/1200, the front's corner medallions, and the back plate's concentric rules (tests/card-corner.test.ts)
+    expect(CARD_LOOK).toBe(28);
   });
 });
