@@ -5,18 +5,30 @@
  * checked there (lib/swap/kyber: allowed pairs, the pinned router, recipient = you). The send goes
  * through the app's one write path with the builder suffix, no paymaster, and an exact-amount
  * approval for a token input. Inside Farcaster the page uses the host's own swap instead.
+ *
+ * Locked 1A redesign:
+ * - Buy/Sell segmented toggle + collapsible Slippage popover in card header.
+ * - Tactile Pay well with inline ETH/USDC switcher, live USD equivalent (`quote.amountInUsd`), and
+ *   quick-fill preset chips ($5/$10/$25/$50 USDC; 0.002/0.005/0.01/0.05 ETH; 25/50/75%/Max Sell).
+ * - Inset Receive well with live output USD (`quote.amountOutUsd`), quiet Lexigotchi pack / LHAW
+ *   entry purchasing context, minimum received, and price impact + fees.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { encodeFunctionData, erc20Abi, formatUnits, parseUnits, toHex } from "viem";
-import { Button, Card, SectionTitle, Segmented } from "./primitives";
+import { Button, Card, Segmented } from "./primitives";
 import { FilterChip } from "./controls";
+import { GameIcon } from "./GameIcon";
+import { CaretDown } from "./ui/icons";
 import { fmtWord, useGame } from "./state";
+import { BUY_URL } from "./useBuyWord";
+import { useOpenUrl } from "./useShare";
 import { sendCallsAttributed, type Call, type Eip1193Provider } from "@/lib/onchain/sendCalls";
-import { BASE } from "@/lib/onchain/network";
+import { BASE, NETWORK } from "@/lib/onchain/network";
 import { KYBER_ROUTER, MAX_IMPACT_PCT, SLIPPAGE_BPS, SWAP_TOKENS, minOut, type SwapSymbol } from "@/lib/swap/kyber";
+import { fmtUsdShort } from "@/lib/wordAmount";
 
 type Side = "buy" | "sell";
 type Other = "ETH" | "USDC";
@@ -37,12 +49,21 @@ type Balances = { ok: boolean } & Record<SwapSymbol, string>;
 /** Keep a little ETH back for gas when the player taps Max. */
 const GAS_RESERVE = 300_000_000_000_000n; // 0.0003 ETH
 const SLIPPAGES = [50, 100, 300] as const;
+const USDC_PRESETS = ["5", "10", "25", "50"] as const;
+const ETH_PRESETS = ["0.002", "0.005", "0.01", "0.05"] as const;
+const SELL_PCT_PRESETS = [25, 50, 75, 100] as const;
+const LHAW_ENTRY_USD = 3;
 
 function fmtAmount(sym: SwapSymbol, base: bigint): string {
   const n = Number(formatUnits(base, SWAP_TOKENS[sym].decimals));
   if (sym === "WORD") return `${fmtWord(n)} $WORD`;
   if (sym === "USDC") return `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC`;
   return `${n.toLocaleString("en-US", { maximumFractionDigits: n < 0.01 ? 6 : 4 })} ETH`;
+}
+
+function fmtUsdApprox(usd: number | null | undefined): string | null {
+  if (usd == null || !Number.isFinite(usd) || usd <= 0) return null;
+  return `≈ ${fmtUsdShort(usd)}`;
 }
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -56,6 +77,7 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export function SwapCard() {
   const g = useGame();
+  const openUrl = useOpenUrl();
   const qc = useQueryClient();
   const { address, connector } = useAccount();
   const { openConnectModal } = useConnectModal();
@@ -63,7 +85,25 @@ export function SwapCard() {
   const [other, setOther] = useState<Other>("ETH");
   const [amount, setAmount] = useState("");
   const [slippage, setSlippage] = useState<number>(SLIPPAGE_BPS.default);
+  const [slipOpen, setSlipOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
+  const slipWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!slipOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (slipWrapRef.current && !slipWrapRef.current.contains(e.target as Node)) setSlipOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSlipOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [slipOpen]);
 
   const from: SwapSymbol = side === "buy" ? other : "WORD";
   const to: SwapSymbol = side === "buy" ? "WORD" : other;
@@ -110,16 +150,49 @@ export function SwapCard() {
   const impactUnknown = quote != null && impact == null;
 
   const setMax = () => {
-    if (balance == null) return;
-    if (spendable == null) return;
+    if (balance == null || spendable == null) return;
     setAmount(formatUnits(spendable, SWAP_TOKENS[from].decimals));
   };
+
+  const applySellPct = (pct: number) => {
+    if (spendable == null || spendable <= 0n) return;
+    const target = pct === 100 ? spendable : (spendable * BigInt(pct)) / 100n;
+    if (target <= 0n) return;
+    setAmount(formatUnits(target, SWAP_TOKENS.WORD.decimals));
+  };
+
+  const buyContext = useMemo(() => {
+    if (side !== "buy" || !quote || out == null) return null;
+    const outUsd = quote.amountOutUsd;
+    const outWord = Number(formatUnits(out, SWAP_TOKENS.WORD.decimals));
+    // SwapCard always buys real Base mainnet $WORD. Only compare against Lexigotchi's pack price
+    // when the game itself runs on real Base mainnet (never test $WORD or practice mock balance).
+    const onRealMainnet = g.state.chainBacked && !NETWORK.isTestnet;
+    const packPrice = onRealMainnet ? g.price("pack") : 0;
+    const packs = packPrice > 0 && Number.isFinite(outWord) ? Math.floor(outWord / packPrice) : 0;
+    const coversLhaw = outUsd != null && outUsd >= LHAW_ENTRY_USD;
+    if (packs >= 1 && coversLhaw) {
+      return `Enough for ~${packs.toLocaleString("en-US")} ${packs === 1 ? "pack" : "packs"} in Lexigotchi, and covers LHAW’s ~$3 entry`;
+    }
+    if (packs >= 1) {
+      return `Enough for ~${packs.toLocaleString("en-US")} ${packs === 1 ? "pack" : "packs"} in Lexigotchi`;
+    }
+    if (coversLhaw) {
+      return "Covers Let’s Have A Word!’s ~$3 entry";
+    }
+    if (outUsd != null && outUsd > 0) {
+      const share = Math.min(99, Math.max(1, Math.round((outUsd / LHAW_ENTRY_USD) * 100)));
+      return `About ${share}% of Let’s Have A Word!’s ~$3 entry`;
+    }
+    return null;
+  }, [side, quote, out, g]);
 
   const swap = async () => {
     // What the player agreed to: the figures on screen when they tapped.
     const shown = quote;
     if (!address || !connector || !amountIn || !shown) return;
     setPhase("preparing");
+    setSlipOpen(false);
     const before = balQ.data?.ok ? balQ.data.WORD : null;
     try {
       // A fresh quote and build at the moment of sending: the pool is small and moves.
@@ -215,105 +288,176 @@ export function SwapCard() {
                       ? "Buy $WORD"
                       : "Sell $WORD";
 
+  const inUsdText = fmtUsdApprox(quote?.amountInUsd);
+  const outUsdText = fmtUsdApprox(quote?.amountOutUsd);
+
+  const otherToggle = (
+    <Segmented
+      className="w-[126px] shrink-0"
+      value={other}
+      onChange={(v) => {
+        setOther(v);
+        if (side === "buy") setAmount("");
+      }}
+      options={[
+        { value: "ETH", label: "ETH" },
+        { value: "USDC", label: "USDC" },
+      ]}
+    />
+  );
+
   return (
     <Card>
-      <SectionTitle>Swap</SectionTitle>
       <div className="space-y-3">
         {/* Locked while a swap is in flight: the card must keep showing the pair, amount, and minimum
             that went to the wallet, not a new edit (Bugbot on #133). A disabled fieldset disables
             every control inside it. */}
         <fieldset disabled={phase !== "idle"} className="m-0 min-w-0 space-y-3 border-0 p-0">
-        <Segmented
-          value={side}
-          onChange={(v) => {
-            setSide(v);
-            setAmount("");
-          }}
-          options={[
-            { value: "buy", label: "Buy" },
-            { value: "sell", label: "Sell" },
-          ]}
-        />
-        <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink/70">
-          <span>{side === "buy" ? "Pay with" : "Receive"}</span>
-          <Segmented
-            className="w-40"
-            value={other}
-            onChange={(v) => {
-              setOther(v);
-              setAmount("");
-            }}
-            options={[
-              { value: "ETH", label: "ETH" },
-              { value: "USDC", label: "USDC" },
-            ]}
-          />
-        </div>
-
-        <label className="block">
-          <span className="flex items-center justify-between text-xs font-medium text-ink/70">
-            <span>You pay ({from === "WORD" ? "$WORD" : from})</span>
-            {balance != null && (
-              <button type="button" onClick={setMax} className="underline">
-                Balance {fmtAmount(from, balance)} · Max
+          {/* Card header: Buy/Sell toggle + compact collapsible Slippage popover */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Segmented
+              className="min-w-[180px] flex-1 sm:flex-none"
+              value={side}
+              onChange={(v) => {
+                setSide(v);
+                setAmount("");
+              }}
+              options={[
+                { value: "buy", label: "Buy $WORD" },
+                { value: "sell", label: "Sell $WORD" },
+              ]}
+            />
+            <div ref={slipWrapRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={slipOpen}
+                aria-haspopup="true"
+                onClick={() => setSlipOpen((o) => !o)}
+                className="inline-flex items-center gap-1 rounded-lg border border-ink/20 bg-paper px-2.5 py-1.5 text-xs font-medium text-ink/70 transition-colors hover:border-ink hover:text-ink"
+              >
+                <span>Slippage {slippage / 100}%</span>
+                <CaretDown weight="bold" size={12} aria-hidden />
               </button>
-            )}
-          </span>
-          <input
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0.0"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-            className="mt-1 w-full rounded-xl border-2 border-ink bg-card px-3 py-2.5 fig text-xl placeholder:text-ink/40"
-          />
-        </label>
-
-        <div className="rounded-xl border-2 border-dashed border-ink/25 px-3 py-2 text-sm">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-ink/70">You get about</span>
-            <span className="fig text-lg">
-              {out != null ? fmtAmount(to, out) : requoting ? "…" : "–"}
-            </span>
+              {slipOpen && (
+                <div className="cel-sm absolute right-0 top-[calc(100%+6px)] z-20 min-w-[184px] rounded-xl bg-card p-2.5">
+                  <div className="mb-1.5 text-xs font-medium text-ink/70">Max slippage</div>
+                  <div className="flex items-center gap-1.5">
+                    {SLIPPAGES.map((bps) => (
+                      <FilterChip
+                        key={bps}
+                        size="sm"
+                        active={slippage === bps}
+                        onClick={() => {
+                          setSlippage(bps);
+                          setSlipOpen(false);
+                        }}
+                      >
+                        {bps / 100}%
+                      </FilterChip>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-          {quote && out != null && (
-            <div className="mt-1 space-y-0.5 text-xs text-ink/70">
-              <div className="flex justify-between">
-                <span>At least, with {slippage / 100}% slippage</span>
-                <span className="fact">{fmtAmount(to, minOut(out, slippage))}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Price impact and fees</span>
-                <span className={impact != null && impact > 3 ? "fig text-candy-ink" : "fact"}>
-                  {impact == null ? "–" : `${impact.toFixed(2)}%`}
+
+          {/* You pay well */}
+          <div className="rounded-xl border-2 border-ink bg-paper px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink/70">
+              <label htmlFor="swap-pay-input">You pay</label>
+              {balance != null && (
+                <button type="button" onClick={setMax} className="underline underline-offset-2">
+                  Balance {fmtAmount(from, balance)} · Max
+                </button>
+              )}
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2.5">
+              <input
+                id="swap-pay-input"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.0"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+                className="fig min-w-0 flex-1 bg-transparent text-2xl text-ink outline-none placeholder:text-ink/40"
+              />
+              {side === "buy" ? (
+                otherToggle
+              ) : (
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-ink/20 bg-card px-2.5 py-1.5 text-xs font-extrabold">
+                  <GameIcon name="wordCoin" size={16} />
+                  $WORD
                 </span>
+              )}
+            </div>
+
+            {/* Live USD value + quick-fill preset chips */}
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="fact text-xs text-ink/70">{inUsdText ?? (requoting ? "Quoting…" : "")}</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {side === "buy"
+                  ? (other === "USDC" ? USDC_PRESETS : ETH_PRESETS).map((v) => (
+                      <FilterChip key={v} size="sm" active={amount === v} onClick={() => setAmount(v)}>
+                        {other === "USDC" ? `$${v}` : v}
+                      </FilterChip>
+                    ))
+                  : spendable != null &&
+                    spendable > 0n &&
+                    SELL_PCT_PRESETS.map((pct) => (
+                      <FilterChip key={pct} size="sm" active={false} onClick={() => applySellPct(pct)}>
+                        {pct === 100 ? "Max" : `${pct}%`}
+                      </FilterChip>
+                    ))}
               </div>
             </div>
-          )}
-        </div>
+          </div>
 
-        <div className="flex items-center gap-1.5 text-xs font-medium text-ink/70">
-          <span className="mr-1">Max slippage</span>
-          {SLIPPAGES.map((bps) => (
-            <FilterChip key={bps} size="sm" active={slippage === bps} onClick={() => setSlippage(bps)}>
-              {bps / 100}%
-            </FilterChip>
-          ))}
-        </div>
+          {/* You receive well */}
+          <div className="rounded-xl border border-ink/15 bg-paper-dark/50 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink/70">
+              <span>You get about</span>
+              {side === "sell" ? otherToggle : outUsdText ? <span className="fact">{outUsdText}</span> : null}
+            </div>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <span className="fig text-2xl">{out != null ? fmtAmount(to, out) : requoting ? "…" : "–"}</span>
+              {side === "sell" && outUsdText && <span className="fact text-xs text-ink/70">{outUsdText}</span>}
+            </div>
+
+            {buyContext && <p className="mt-1.5 text-xs font-medium text-teal-ink">{buyContext}</p>}
+
+            {quote && out != null && (
+              <div className="mt-2.5 space-y-1 border-t border-ink/15 pt-2 text-xs text-ink/70">
+                <div className="flex justify-between gap-2">
+                  <span>At least (with {slippage / 100}% slippage)</span>
+                  <span className="fact">{fmtAmount(to, minOut(out, slippage))}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span>Price impact and fees</span>
+                  <span className={impact != null && impact > 3 ? "fig text-candy-ink" : "fact"}>
+                    {impact == null ? "–" : `${impact.toFixed(2)}%`}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         </fieldset>
 
         <Button
           full
+          size="lg"
           variant="primary"
           disabled={phase !== "idle" || (!!address && (!amountIn || !quote || short || tooBig || impactUnknown))}
           onClick={() => (address ? void swap() : openConnectModal?.())}
         >
           {label}
         </Button>
-        <p className="text-xs text-ink/70">
-          Swaps run on Base through KyberSwap’s router, which finds the best route to $WORD’s pool. The pool is
-          small, so check the price impact on a large trade.
-        </p>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink/70">
+          <span>Routed via KyberSwap on Base mainnet.</span>
+          <button type="button" onClick={() => void openUrl(BUY_URL)} className="font-medium underline underline-offset-2">
+            Other ways to buy ↗
+          </button>
+        </div>
       </div>
     </Card>
   );

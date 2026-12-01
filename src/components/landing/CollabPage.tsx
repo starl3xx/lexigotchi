@@ -477,7 +477,7 @@ export function CollabPage({
           <div className="cel mt-8 flex flex-col items-start justify-between gap-5 rounded-2xl bg-paper p-6 lg:flex-row lg:items-center">
             <div className="flex items-start gap-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
-                <LhawMark size={48} rounded={false} className="h-full w-full" />
+                <LhawMark variant="logo" size={48} rounded={false} className="h-full w-full" />
               </span>
               <div>
                 <h3 className="font-display text-lg font-extrabold leading-tight">
