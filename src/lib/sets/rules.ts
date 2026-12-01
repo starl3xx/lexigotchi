@@ -22,8 +22,20 @@ export type SetStatus = "draft" | "revealed" | "released";
  * A COLLAB set is one made with a partner (decisions.md, "Collab sets"): exactly five words, a
  * partner's name and link, and a card look of its own (two colors and a stamp). Collab changes how
  * the card looks and makes the word Legendary; the word itself is the same word.
+ *
+ * A RESERVE (decisions.md #97) is a holdback with no release planned: sponsor words kept for a
+ * partner who hasn't signed yet. It holds its words back like any set, and it is never teased or
+ * shown: no locked slot, no reveal, no reminder. To release its words, change its kind first.
+ *
+ * The import file calls this the set's `kind` (`SetKind`): `themed` is a standard set.
  */
-export type SetType = "standard" | "collab";
+export type SetType = "standard" | "collab" | "reserve";
+export type SetKind = "themed" | "collab" | "reserve";
+export const SET_KINDS: readonly SetKind[] = ["themed", "collab", "reserve"];
+export const TYPE_OF_KIND: Readonly<Record<SetKind, SetType>> = { themed: "standard", collab: "collab", reserve: "reserve" };
+export const KIND_OF_TYPE: Readonly<Record<SetType, SetKind>> = { standard: "themed", collab: "collab", reserve: "reserve" };
+/** A themed set's usual size: an import says so when one has another number of words (a warning, never an error). */
+export const THEMED_SET_WORDS = 20;
 
 /**
  * Who a set's first day is open to. A player must be verified in every case.
@@ -33,7 +45,7 @@ export type SetType = "standard" | "collab";
  */
 export type GateRule = "verified" | "allowlist" | "token";
 
-export const SET_TYPES: readonly SetType[] = ["standard", "collab"];
+export const SET_TYPES: readonly SetType[] = ["standard", "collab", "reserve"];
 export const GATE_RULES: readonly GateRule[] = ["verified", "allowlist", "token"];
 /** A collab set has exactly this many words. */
 export const COLLAB_WORDS = 5;
@@ -183,6 +195,7 @@ export function cleanWallet(raw: unknown): string | null {
  */
 export function revealProblems(s: Pick<WordSet, "type" | "words" | "partnerName" | "colorA" | "colorB" | "stampAt">, collabLive: boolean = COLLAB_LIVE): string[] {
   const out: string[] = [];
+  if (s.type === "reserve") return ["a reserve is never revealed: change its kind to themed or collab first"];
   if (s.words.length === 0) out.push("a set with no words can't be revealed");
   if (s.type === "collab") {
     if (!collabLive) out.push("collab sets can't be revealed just now (a draft can be made and edited)");
@@ -243,6 +256,23 @@ export function heldOf(sets: readonly Pick<WordSet, "status" | "words">[]): Set<
   const held = new Set<string>();
   for (const s of sets) if (s.status !== "released") for (const w of s.words) held.add(w.word);
   return held;
+}
+
+/**
+ * Was `word` held back by the sets at time `at` (decisions.md #97)? True while it is in a set of
+ * any kind (themed, collab, or reserve) that hadn't been released by then. A set marked released
+ * with no time read counts as released. Pure: the chain's root is the other half of "held", and
+ * `lib/sets/server` `isHeld` asks both.
+ *
+ * It knows when a set was released, not when a word was put in it, so a word added to a set after
+ * `at` reads as held at `at` too. That errs toward hiding a word, never toward showing one.
+ */
+export function isHeldAt(sets: readonly Pick<WordSet, "status" | "releasedAt" | "words">[], word: string, at: Date): boolean {
+  const w = word.trim().toUpperCase();
+  const set = sets.find((s) => s.words.some((x) => x.word === w));
+  if (!set) return false;
+  if (set.status !== "released") return true;
+  return set.releasedAt !== null && set.releasedAt.getTime() > at.getTime();
 }
 
 /** word → the set that has it. A word is in one set at most (the table's key holds that too). */
@@ -349,9 +379,16 @@ export function checkSettings(raw: Record<string, unknown>): { ok: true; value: 
 
   // What a collab adds. An empty or null value clears a field; a bad one is an error, never a guess.
   const empty = (v: unknown) => v === null || (typeof v === "string" && v.trim() === "");
+  // `kind` is the file's name for it (themed, collab, reserve); `type` is the older field and the
+  // table's. Either is taken; both must then agree.
   if (raw.type !== undefined) {
     if (SET_TYPES.includes(raw.type as SetType)) value.type = raw.type as SetType;
     else errors.push(`type must be one of: ${SET_TYPES.join(", ")}`);
+  }
+  if (raw.kind !== undefined) {
+    if (!SET_KINDS.includes(raw.kind as SetKind)) errors.push(`kind must be one of: ${SET_KINDS.join(", ")}`);
+    else if (value.type !== undefined && value.type !== TYPE_OF_KIND[raw.kind as SetKind]) errors.push(`kind "${String(raw.kind)}" and type "${value.type}" disagree`);
+    else value.type = TYPE_OF_KIND[raw.kind as SetKind];
   }
   if (raw.partnerName !== undefined) {
     if (empty(raw.partnerName)) value.partnerName = null;
@@ -463,6 +500,8 @@ export interface SetsFile {
     sort: number;
     words: string[];
     headliners: string[];
+    /** themed (the default, left out), collab, or reserve (decisions.md #97). `type` is the older name for it. */
+    kind?: SetKind;
     /** What a collab adds. Left out for a standard set with the default rule. A stamp and an allowlist are never in a file: they are their own imports. */
     type?: SetType;
     partnerName?: string | null;
@@ -494,24 +533,40 @@ export function exportSets(sets: readonly WordSet[]): SetsFile {
         sort: s.sort,
         words: s.words.map((w) => w.word).sort(),
         headliners: s.words.filter((w) => w.headliner).map((w) => w.word).sort(),
+        ...(s.type !== "standard" ? { kind: KIND_OF_TYPE[s.type] } : {}),
         ...(s.type === "collab" ? { type: s.type, partnerName: s.partnerName, partnerUrl: s.partnerUrl, colorA: s.colorA, colorB: s.colorB } : {}),
         ...(s.gateRule !== "verified" ? { gateRule: s.gateRule, gateToken: s.gateToken, gateMin: s.gateMin, gateLabel: s.gateLabel } : {}),
       })),
   };
 }
 
+/** What an import is checked against, beyond the dictionary. */
+export interface ImportContext {
+  /** Every word a revealed or released set holds: an import only makes drafts, so it can't take one. */
+  locked: ReadonlySet<string>;
+  /** The names of revealed and released sets: a file set of the same name is left as it stands (a warning). */
+  lockedNames?: ReadonlySet<string>;
+  /**
+   * Every draft now, with its words. A draft the file names is replaced by the file's set; every
+   * other draft stays as it is, so the file can't take one of its words (decisions.md #97: an import
+   * updates the sets it names and adds the rest, so two files can go in one after the other).
+   */
+  drafts?: readonly { name: string; words: readonly string[] }[];
+}
+
 /**
  * Read a pasted file into draft sets. Every problem is reported at once, and nothing is imported
- * unless the whole file is clean (half an import would leave words in the wrong sets).
+ * unless the whole file is clean (half an import would leave words in the wrong sets). Warnings
+ * (a themed set that isn't 20 words, a set left as it stands) never stop an import.
  *
- * `locked` is every word a revealed or released set already holds: an import only ever makes
- * drafts, so it can't take one of those.
+ * `ctx` may be just the locked words (the older call).
  */
 export function parseSetsFile(
   text: string,
   isWord: (w: string) => boolean,
-  locked: ReadonlySet<string>,
-): { ok: true; sets: ImportSet[] } | { ok: false; errors: string[] } {
+  ctx: ReadonlySet<string> | ImportContext,
+): { ok: true; sets: ImportSet[]; warnings: string[] } | { ok: false; errors: string[] } {
+  const { locked, lockedNames = new Set<string>(), drafts = [] }: ImportContext = ctx instanceof Set ? { locked: ctx } : (ctx as ImportContext);
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -523,8 +578,25 @@ export function parseSetsFile(
   if (list.length > IMPORT_MAX_SETS) return { ok: false, errors: [`at most ${IMPORT_MAX_SETS} sets in one file`] };
 
   const errors: string[] = [];
+  const warnings: string[] = [];
   const sets: ImportSet[] = [];
   const used = new Map<string, string>(); // word → the set in this file that took it
+  // The names of the file's sets that WILL replace a draft (a set is matched to a draft by its
+  // name), and so the drafts it leaves be. Only an entry that is imported counts: one the loop below
+  // skips (an exported revealed or released set, or a name players have seen) replaces nothing, so
+  // the draft of that name keeps its words, and the file must not take them (Bugbot on #487: the
+  // database's own match, in replaceDrafts, is by the imported sets' names alone).
+  const named = new Set<string>();
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as { name?: unknown; status?: unknown };
+    if (r.status === "revealed" || r.status === "released") continue;
+    const n = typeof r.name === "string" ? r.name.trim() : "";
+    if (n && !lockedNames.has(n)) named.add(n);
+  }
+  const kept = new Map<string, string>(); // word → the draft that keeps it
+  for (const d of drafts) if (!named.has(d.name)) for (const w of d.words) kept.set(w, d.name);
+  const seenNames = new Set<string>();
   list.forEach((raw, i) => {
     const at = `set ${i + 1}`;
     if (!raw || typeof raw !== "object") return void errors.push(`${at}: not an object`);
@@ -536,8 +608,14 @@ export function parseSetsFile(
     if (!settings.ok) return void errors.push(...settings.errors.map((e) => `${at}: ${e}`));
     const s = settings.value;
     const label = s.name ? `"${s.name}"` : at;
+    if (s.name && seenNames.has(s.name)) return void errors.push(`two sets in the file are named ${label}`);
+    if (s.name) seenNames.add(s.name);
+    // Same name as a set players have seen: that set can't change by import, so it is left as it is.
+    if (s.name && lockedNames.has(s.name)) return void warnings.push(`${label} is already revealed or released: left as it is`);
+    const type = s.type ?? SETTINGS_DEFAULTS.type;
     const sched = scheduleError({ revealAt: s.revealAt ?? null, releaseAt: s.releaseAt ?? null });
     if (sched) errors.push(`${label}: ${sched}`);
+    if (type === "reserve" && (s.revealAt || s.releaseAt)) errors.push(`${label}: a reserve is never revealed or released, so it takes no dates`);
     if (!Array.isArray(r.words)) return void errors.push(`${label}: "words" must be a list`);
     // A word is either a string or { word, headliner }; a separate "headliners" list works too.
     const flagged = new Set<string>();
@@ -563,11 +641,14 @@ export function parseSetsFile(
     if (check.unknown.length) errors.push(`${label}: not in the dictionary: ${check.unknown.join(", ")}`);
     if (check.taken.length) errors.push(`${label}: already in a revealed or released set: ${check.taken.join(", ")}`);
     for (const w of check.ok) {
-      const other = used.get(w);
+      const other = used.get(w) ?? (kept.has(w) ? `the draft "${kept.get(w)}"` : undefined);
       if (other) errors.push(`${label}: ${w} is also in ${other}`);
       else used.set(w, label);
     }
     for (const h of flagged) if (!check.ok.includes(h)) errors.push(`${label}: headliner ${h} isn't one of the set's words`);
+    const size = check.ok.length;
+    if (type === "standard" && size !== THEMED_SET_WORDS) warnings.push(`${label} has ${size} ${size === 1 ? "word" : "words"} (a themed set has ${THEMED_SET_WORDS})`);
+    if (type === "collab" && size !== COLLAB_WORDS) warnings.push(`${label} has ${size} ${size === 1 ? "word" : "words"}: a collab set needs exactly ${COLLAB_WORDS} before it can be revealed`);
     sets.push({
       ...SETTINGS_DEFAULTS,
       ...s,
@@ -576,7 +657,30 @@ export function parseSetsFile(
       words: check.ok.map((word) => ({ word, headliner: flagged.has(word) })),
     });
   });
-  return errors.length ? { ok: false, errors } : { ok: true, sets };
+  return errors.length ? { ok: false, errors } : { ok: true, sets, warnings };
+}
+
+/** An import's summary: sets and words by kind, and words by tier. Counts only: never a word. */
+export interface ImportSummary {
+  byKind: Record<SetKind, { sets: number; words: number }>;
+  /** Each word's tier in the FULL dictionary's ranking (rule: a set never changes a tier). */
+  byTier: Record<string, number>;
+  words: number;
+}
+
+/** Count what an import holds. `tierOf` is the tier in the FULL dictionary (lib/economy), never one worked out over a subset. */
+export function importSummary(sets: readonly Pick<ImportSet, "type" | "words">[], tierOf: (w: string) => string): ImportSummary {
+  const byKind = { themed: { sets: 0, words: 0 }, collab: { sets: 0, words: 0 }, reserve: { sets: 0, words: 0 } };
+  const byTier: Record<string, number> = {};
+  let words = 0;
+  for (const s of sets) {
+    const k = byKind[KIND_OF_TYPE[s.type]];
+    k.sets += 1;
+    k.words += s.words.length;
+    words += s.words.length;
+    for (const w of s.words) byTier[tierOf(w.word)] = (byTier[tierOf(w.word)] ?? 0) + 1;
+  }
+  return { byKind, byTier, words };
 }
 
 // --- the commitment ---------------------------------------------------------------------------
@@ -671,7 +775,14 @@ export interface PublicCollab {
 interface PublicShown {
   id: number;
   name: string;
+  /**
+   * A released set's words, all of them. A REVEALED themed set's headliners only (decisions.md #97:
+   * the teaser is the name and the headliners; the rest stay private until the release). A revealed
+   * collab set's five, as before: its card look and its Legendary rarity start at the reveal.
+   */
   words: SetWord[];
+  /** True when the set has more words than `words` shows: a revealed themed set's teaser. */
+  more?: boolean;
   /** Set for a collab set, null for a standard one. */
   collab: PublicCollab | null;
   /** Who the first day is open to. A token's contract and an allowlist's wallets are never sent. */
@@ -709,14 +820,18 @@ export function collabOf(s: Pick<WordSet, "id" | "type" | "partnerName" | "partn
  */
 export function publicSets(sets: readonly WordSet[]): PublicSet[] {
   return sets
+    .filter((s) => s.type !== "reserve") // never teased, never shown: not even a locked slot
     .slice()
     .sort((a, b) => a.sort - b.sort || a.id - b.id)
     .flatMap((s): PublicSet[] => {
       if (s.status === "draft") return s.words.length ? [{ kind: "locked" }] : [];
-      const words = s.words.slice().sort((a, b) => Number(b.headliner) - Number(a.headliner) || (a.word < b.word ? -1 : 1));
+      const all = s.words.slice().sort((a, b) => Number(b.headliner) - Number(a.headliner) || (a.word < b.word ? -1 : 1));
+      // The teaser: until a themed set is released, only its headliners are public.
+      const teaser = s.status === "revealed" && s.type === "standard";
+      const words = teaser ? all.filter((w) => w.headliner) : all;
       // A set with no first day has no rule to tell.
       const ruled = s.gateHours > 0 && s.gateRule !== "verified";
-      const shown: PublicShown = { id: s.id, name: s.name, words, collab: collabOf(s), firstDay: ruled ? s.gateRule : "verified", firstDayLabel: ruled ? s.gateLabel : null };
+      const shown: PublicShown = { id: s.id, name: s.name, words, ...(words.length < all.length ? { more: true } : {}), collab: collabOf(s), firstDay: ruled ? s.gateRule : "verified", firstDayLabel: ruled ? s.gateLabel : null };
       if (s.status === "revealed") {
         return [{ kind: "revealed", ...shown, releaseAt: s.releaseAt ? s.releaseAt.toISOString() : null }];
       }

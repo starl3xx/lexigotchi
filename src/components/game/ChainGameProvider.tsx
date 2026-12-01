@@ -148,6 +148,8 @@ import { authedPostJson, maybeAuthedPostJson } from "./campaignClient";
 import type { DailyStatus } from "@/app/api/mint/daily-status/route";
 import type { PublicFace } from "@/lib/profile/rules";
 import { usePlayerWallets } from "./usePlayerWallets";
+import { learnHeld } from "./heldWords";
+import { heldLine } from "@/lib/sets/copy";
 import { wordsToFeed } from "./feedAll";
 import type { WakeOutcome } from "./wake/wakeFlow";
 
@@ -2188,9 +2190,11 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             if (proof.error === "dictionary_mismatch") {
               return void toast("The word list was just updated. Claims reopen shortly.", "info");
             }
-            // Held back in a reserved set (decisions.md, "Reserved word sets"): a plain "not yet".
+            // Held back in a set (decisions.md #97): never "not a word", never which set or when.
+            // The game learns it here, one word at a time, and treats it as held from now on.
             if (proof.error === "not_released") {
-              return void toast(`${word.toUpperCase()} isn’t available yet`, "info");
+              learnHeld(word);
+              return void toast(heldLine(word), "info");
             }
             // The server couldn't answer just now (its own read failed, or too many asks from this
             // address): nothing is wrong with the word, so never say it isn't claimable.

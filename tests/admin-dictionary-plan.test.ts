@@ -91,14 +91,16 @@ describe("pitchAvailabilityOf privacy boundary", () => {
     ],
   };
 
-  it("excludes themed buckets, unblocked sponsors, bucket names, notes, and unapproved partner names", () => {
+  it("carries no held word at all, nor bucket names, notes, or unapproved partner names (decisions.md #97)", () => {
     const avail = pitchAvailabilityOf(plan);
     expect(avail).toEqual({
       foundingTaken: 1,
       foundingPartners: [],
-      reservedWords: ["CRANE", "PLUMB"],
     });
     const raw = JSON.stringify(avail);
+    // a pitch page's props reach the browser: not even a sponsor hold's words go there
+    expect(raw).not.toContain("CRANE");
+    expect(raw).not.toContain("PLUMB");
     expect(raw).not.toContain("ORBIT");
     expect(raw).not.toContain("COMET");
     expect(raw).not.toContain("SLATE");
@@ -113,7 +115,7 @@ describe("pitchAvailabilityOf privacy boundary", () => {
       pitch: { ...plan.pitch, showFoundingPartners: true },
     });
     expect(avail.foundingPartners).toEqual(["Acme"]);
-    expect(avail.reservedWords).toEqual(["CRANE", "PLUMB"]);
+    expect(avail).not.toHaveProperty("reservedWords");
   });
 });
 

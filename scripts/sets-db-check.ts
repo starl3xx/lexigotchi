@@ -204,6 +204,26 @@ async function main() {
     (await refused(() => replaceDrafts(CHAIN, [{ ...base("Thief"), words: [{ word: D, headliner: false }] }]))) === "word_taken" &&
       (await listSets(CHAIN)).sets.filter((s) => s.status === "draft").map((s) => s.name).sort().join() === "Fresh,Fresher",
   );
+  // the admin's import (decisions.md #97): only the drafts the file NAMES are replaced, so a second
+  // file adds to the first; a reserve is written and read back as one
+  const [J1, K1] = WORDS.slice(309, 311);
+  await replaceDrafts(CHAIN, [{ ...base("Kept back", { type: "reserve" }), words: [{ word: J1, headliner: false }] }], { byName: true });
+  const byName = (await listSets(CHAIN)).sets.filter((s) => s.status === "draft");
+  check("a by-name import adds a set and keeps the drafts it doesn't name", byName.map((s) => s.name).sort().join() === "Fresh,Fresher,Kept back", byName.map((s) => s.name));
+  check("a reserve is stored as a reserve", byName.find((s) => s.name === "Kept back")?.type === "reserve");
+  await replaceDrafts(CHAIN, [{ ...base("Fresher", { sort: 1 }), words: [{ word: K1, headliner: false }] }], { byName: true });
+  const renamed = (await listSets(CHAIN)).sets.filter((s) => s.status === "draft");
+  check(
+    "a by-name import replaces the draft it names, and only that one",
+    renamed.map((s) => s.name).sort().join() === "Fresh,Fresher,Kept back" && renamed.find((s) => s.name === "Fresher")?.words.map((w) => w.word).join() === K1,
+    renamed.map((s) => `${s.name}:${s.words.length}`),
+  );
+  check(
+    "a by-name import that takes a word another draft keeps changes nothing at all",
+    (await refused(() => replaceDrafts(CHAIN, [{ ...base("Thief"), words: [{ word: J1, headliner: false }] }], { byName: true }))) === "word_taken" &&
+      (await listSets(CHAIN)).sets.filter((s) => s.status === "draft").length === 3,
+  );
+  for (const s of (await listSets(CHAIN)).sets.filter((x) => x.name === "Kept back")) await deleteSet(CHAIN, s.id);
   const fresh = (await listSets(CHAIN)).sets.find((s) => s.name === "Fresh")!;
   check("a draft is deleted, with its words", (await refused(() => deleteSet(CHAIN, fresh.id))) === null && (await addWords(CHAIN, one, [])).added.length === 0);
   check("a set that isn't there is not_found", (await refused(() => addWords(CHAIN, 999_999, [A]))) === "not_found");

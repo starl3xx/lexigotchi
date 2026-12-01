@@ -26,6 +26,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState, type React
 import { TIERS, type Tier } from "@/lib/economy";
 import { claimAction, claimLadderLive } from "@/lib/claimFee";
 import { cantClaim } from "@/lib/dictionaryList";
+import { heldLine } from "@/lib/sets/copy";
 import { Button, Card, EmptyState, SectionTitle, TierBadge, Segmented } from "../primitives";
 import { ChipCount, FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
@@ -307,7 +308,7 @@ export function ClaimScreen() {
                     onClick={() => openWord(w)}
                     className="rounded-lg border-2 border-ink/30 px-2 py-1 text-sm font-medium text-ink/70 hover:border-ink hover:text-ink"
                   >
-                    {statusOf(w) === "held" ? `${w} isn’t available yet` : `${w} is already owned`}
+                    {statusOf(w) === "held" ? heldLine(w) : `${w} is already owned`}
                   </button>
                 ) : (
                   <span key={w} className="inline-flex items-center gap-1.5">
@@ -611,7 +612,7 @@ function NoMatch({
           {word} is hidden by your filters. {showAll}
         </>
       ) : why === "notYet" ? (
-        <>{word} isn’t available yet.</>
+        <>{heldLine(word)}</>
       ) : typed && hidden > 0 ? (
         // the words are there, only filtered out: never lead with "No word" (Bugbot on #352)
         <>

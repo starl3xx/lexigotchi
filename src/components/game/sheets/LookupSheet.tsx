@@ -48,6 +48,7 @@ import { useWorld } from "../useWorld";
 import { useDictionary } from "../useDictionary";
 import { useLetterSupply } from "../useLetterSupply";
 import { aheadLine, firstDayHeldNote, revealedSetOf } from "../sets";
+import { heldLine } from "@/lib/sets/copy";
 import { useMinuteClock, useSets } from "../useSets";
 import { THEMES, canSpellAs, claimCase, fmtWord, useGame, wordAndUsd, wordUnit } from "../state";
 import { UsdNote } from "../UsdNote";
@@ -175,12 +176,12 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
   } else if (ahead) {
     // In a revealed set: what the player needs for it (never "spell it": that waits for the unlock),
     // then the set and its countdown.
-    lead = d.hasLetters ? <NeedText tokens={needTokens(need, word, "lead")} /> : `${word} isn’t available yet.`;
+    lead = d.hasLetters ? <NeedText tokens={needTokens(need, word, "lead")} /> : heldLine(word);
     sub = aheadLine(word, ahead, now);
   } else if (status === "held") {
-    // Held back in a set that hasn't unlocked: a plain "not yet", and nothing to do about it here.
-    lead = `${word} isn’t available yet.`;
-    sub = "Some words unlock later, in sets. The Dictionary shows which sets are coming.";
+    // Held back (decisions.md #97): never "not a word", never which set or when.
+    lead = heldLine(word);
+    sub = "Themed sets add new words over time. Its letters are already out there, so you can get ready for it.";
   } else if (status === "taken" || status === "mineAway") {
     lead = status === "mineAway" ? `${word} is yours, in a linked wallet.` : `${word} has an owner.`;
     sub = status === "mineAway" ? "Connect that wallet to open its card." : "There’s only one of each word.";

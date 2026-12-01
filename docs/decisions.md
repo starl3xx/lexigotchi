@@ -2658,7 +2658,8 @@ setter. All small, riding existing suite patterns.
         timed, my call). `SET_REMINDERS=off` mutes them all. Its own hourly route and not a keeper
         job: the keeper is daily, and a job name outside `KEEPER_JOBS` never runs. The same route
         reveals what is due and marks releases, as a backstop for a quiet hour.
-      - **The app is told which words are held back, as one unlabeled list** (the owner's choice,
+      - **SUPERSEDED by #97 (2026-12-01): no list of held words leaves the server; the game learns
+        them one word at a time.** **The app is told which words are held back, as one unlabeled list** (the owner's choice,
         2026-11-26, between that, small batches per screen, and one word at a time: "One unlabeled
         list"). Spell, the Dictionary's list, and the Market's picks must leave held-back words
         out, so the app has to know them, and they can't be kept secret anyway. So
@@ -6275,6 +6276,48 @@ setter. All small, riding existing suite patterns.
       deploy (checked on the chain after the day); the one Forge it may name later;
       `recoverUnclaimed` after a claim window (bounded by the caps); and every price, split, and
       parameter setter.
+
+97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
+    and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never
+    put a held word anywhere public"; "we're holding words back from launch: 14 themed sets ...
+    plus sponsor reserves".) This reverses the 2026-11-26 choice of "one unlabeled list" (#51).
+    - **The kind (`kind` in the import file; the table's `type` column, no migration):** `themed`
+      (the default, stored as `standard`), `collab`, or `reserve`. A reserve holds its words back
+      like any set and is never teased or shown: no locked slot, no reveal (`revealProblems`), no
+      dates, no reminder. To release its words, change its kind first.
+    - **The import updates by name** (`replaceDrafts(..., { byName: true })`): the drafts the file
+      names are replaced, the rest are added, and every other draft stays, so two files go in one
+      after the other (the old import replaced every draft, and a second file deleted the first's
+      sets). A set players have seen is left as it is, with a warning. Checks: five letters and in
+      the dictionary; no word in two sets or reserves (the file, a revealed or released set, or a
+      draft the file leaves be); headliners from the set's own words; two sets of one name are
+      refused; a themed set of other than 20 words is a WARNING. The summary is counts only: by
+      kind, and by each word's tier in the FULL dictionary. Errors name a word to the operator
+      only, on the gated admin route.
+    - **The teaser:** a revealed THEMED set shows its name and its headliners, never its other
+      words (`publicSets`, `more: true`). A revealed collab set still shows its five: its card and
+      its Legendary rarity start at the reveal, and the server's tree reads the collab words
+      through `publicSets` (so trimming a collab's words there would change roots and payouts).
+    - **No list of held words leaves the server.** `GET /api/dictionary/sets` gives the sets and two
+      counts, and no `held` list: the dictionary is public, so a list of what is held, or of what is
+      offered, names them all. The game learns a held word one word at a time, when a claim's proof
+      answers `not_released` (`components/game/heldWords.ts`), and treats it as held from then on.
+      Until then a held word reads as unclaimed in the Dictionary and Spell, and the claim says
+      "X joins the game in an upcoming themed set." (`lib/sets/copy.ts`, the one sentence, also the
+      bot's). The collab pitch pages no longer get the admin plan's sponsor holds
+      (`pitchAvailabilityOf` carries none): their props reached every visitor's browser.
+    - **`isHeld(word, at?)`** (`lib/sets/server.ts`, replacing `isHeldBack`) is the one server
+      question: now, the sets and the chain's root; at a past time, the sets (`isHeldAt`, pure).
+      Null is "can't tell", never "no". `heldNow()` gives the whole set to a server path that picks
+      words, never to a reply.
+    - **What can only be slowed, never kept secret** (said in the admin's Sets tab): the proof
+      route answers one word at a time (60 per 10 minutes per address, and `allow()` lets every
+      request through when Upstash is down); and every claim on the chain carries a Merkle proof
+      whose neighbouring hashes say which dictionary words the tree leaves out. Keeping the list
+      secret against the chain needs salted leaves in Words: a contract change, the owner's call.
+    - **The jackpot** still reveals its word onchain at settlement (`Jackpot.resolve` →
+      `AnswerChain.reveal`, plain text in calldata and in `WordRevealed`), so a held word drawn
+      before its release is public on its day. Not changed here.
 
 ## Pricing & launch economics (decided June 2026)
 

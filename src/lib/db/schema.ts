@@ -833,7 +833,7 @@ export const wordSets = pgTable(
      * reasons (a release that returns the chain to an earlier reserve root).
      */
     releaseRoot: text("release_root"),
-    /** "standard" | "collab" (a set made with a partner: five words, its own card look). */
+    /** "standard" (themed) | "collab" (a set made with a partner: five words, its own card look) | "reserve" (held back, never shown: decisions.md #97). */
     type: text("type").notNull().default("standard"),
     /** A collab's partner, its https link, and its two card colors ("#rrggbb"). */
     partnerName: text("partner_name"),
