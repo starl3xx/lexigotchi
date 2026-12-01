@@ -9,7 +9,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { THEME_STORAGE_KEY, readAppTheme, setAppTheme, toggleAppTheme } from "@/lib/theme";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
@@ -134,5 +134,33 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"] .text-ink\\/60');
     expect(css).toContain(':root[data-theme="night"] .focus\\:bg-paper-dark\\/40:focus');
     expect(css).toContain(':root[data-theme="night"] .admin-toggle-knob');
+  });
+
+  it("covers every paper/card background, ink hover border, group-hover ink text, and gold-deep border utility used in TSX", () => {
+    const nightCss = css.slice(css.indexOf(':root[data-theme="night"]'));
+    const walk = (dir: string, out: string[] = []): string[] => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p, out);
+        else if (/\.tsx?$/.test(e.name) && !p.includes("/_og/") && !p.includes("/scenes/art") && !p.includes("cardArt")) {
+          out.push(p);
+        }
+      }
+      return out;
+    };
+    const files = [...walk(join(process.cwd(), "src/components")), ...walk(join(process.cwd(), "src/app"))];
+    const esc = (c: string) => c.replace(/([:/[\].#])/g, "\\$1");
+    const watched =
+      /^(?:(?:hover|focus|disabled|group-hover):)?(?:bg-paper(?:-dark)?|bg-card|border-gold-deep)(?:\/[\d[\].]+)?$|^(?:hover:border-ink|group-hover:text-ink)(?:\/[\d[\].]+)?$/;
+    const missing = new Set<string>();
+    for (const f of files) {
+      const src = readFileSync(f, "utf8");
+      for (const m of src.matchAll(/["'`]([^"'`]*)["'`]/g)) {
+        for (const tok of m[1].split(/\s+/)) {
+          if (watched.test(tok) && !nightCss.includes(`.${esc(tok)}`)) missing.add(tok);
+        }
+      }
+    }
+    expect([...missing].sort()).toEqual([]);
   });
 });
