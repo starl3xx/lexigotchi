@@ -8,7 +8,6 @@
  *   live listing count badge, toggling cleanly into the Seller's Desk (`SellDesk`).
  *
  * Scoped discovery & Wishlist integration:
- * - Compact live "Just sold" ticker paired with Market Pulse stats (listed count, floor, recent sales).
  * - On Words: live Wishlist alert strip whenever a wishlisted word is currently for sale, plus
  *   compact "Best deals in your balance" picks.
  * - On Letters: compact "Finishes your words" picks leading with wishlisted words, above the
@@ -21,7 +20,6 @@ import { isUpperId, letterLabel, letterMakeCost, oneLetterShort, pickDeals, type
 import { Segmented } from "../primitives";
 import { GameIcon } from "../GameIcon";
 import { CaretLeft, Heart } from "../ui/icons";
-import { TierMark } from "../TierMark";
 import { fmtWord, sectionLetter, useGame } from "../state";
 import { UsdNote } from "../UsdNote";
 import { useDictionary, useOpenWord } from "../useDictionary";
@@ -31,9 +29,8 @@ import { useWorld } from "../useWorld";
 import { useAppTheme } from "@/lib/theme";
 import { LettersBoard } from "../market/LettersBoard";
 import { SellDesk, type SellKind } from "../market/SellDesk";
-import { SoldList, SoldThing } from "../market/SoldList";
+import { SoldList } from "../market/SoldList";
 import { WordsBoard, useCostPrices } from "../market/WordsBoard";
-import { timeAgo } from "../market/bits";
 import { useTierOf } from "../useRarity";
 
 type Tab = "words" | "letters" | "sell" | "sold";
@@ -97,10 +94,6 @@ export function MarketScreen() {
     () => g.wordBoard.filter((l) => g.market.isMine(l.maker)).length + g.market.myLetters.filter((l) => l.state === "live").length,
     [g.wordBoard, g.market],
   );
-  const wordFloor = useMemo(() => {
-    if (g.wordBoard.length === 0) return null;
-    return Math.min(...g.wordBoard.map((l) => l.price));
-  }, [g.wordBoard]);
 
   const showLetter = (letterId: number) => {
     setTab("letters");
@@ -121,54 +114,6 @@ export function MarketScreen() {
         <p role="status" className="rounded-xl border-2 border-ink bg-candy/10 px-3 py-2 text-sm">
           The Market couldn’t be read just now. It tries again by itself in a few seconds.
         </p>
-      )}
-
-      {/* Live "Just sold" ticker + compact Market Pulse */}
-      {(g.market.sales.length > 0 || g.wordBoard.length > 0) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b-2 border-dashed border-ink/15 pb-2.5 text-xs text-ink/70">
-          {g.market.sales.length > 0 ? (
-            <div className="-mx-1 flex min-w-0 flex-1 items-center gap-3 overflow-x-auto overflow-y-hidden px-1" aria-label="Just sold">
-              <button
-                type="button"
-                onClick={() => setTab("sold")}
-                className="shrink-0 font-display text-xs font-extrabold text-ink underline decoration-2 underline-offset-2"
-              >
-                Just sold
-              </button>
-              {g.market.sales.slice(0, 8).map((s) => (
-                <button
-                  key={`${s.tx}:${s.kind}:${s.word ?? s.letterId}`}
-                  type="button"
-                  onClick={() => setTab("sold")}
-                  title={timeAgo(s.at)}
-                  className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-ink/70 hover:text-ink"
-                >
-                  {s.kind === "word" && s.word && <TierMark tier={tierOf(s.word)} size={12} />}
-                  <SoldThing sale={s} size={22} />
-                  {s.kind === "letter" && s.qty > 1 && <span>×{s.qty}</span>}
-                  <span className="fig text-ink">{fmtWord(s.kind === "letter" ? s.unitPrice : s.price)}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <span className="text-xs text-ink/70">Collector’s tabletop marketplace</span>
-          )}
-          <div className="flex shrink-0 items-center gap-3 text-xs">
-            <span>
-              Listed <strong className="fig text-ink">{g.wordBoard.length}</strong>
-            </span>
-            {wordFloor !== null && (
-              <span>
-                Floor <strong className="fig text-ink">{fmtWord(wordFloor)}</strong>
-              </span>
-            )}
-            {g.market.sales.length > 0 && (
-              <span>
-                Sales <strong className="fig text-ink">{g.market.sales.length}</strong>
-              </span>
-            )}
-          </div>
-        </div>
       )}
 
       {/* Primary Navigation (Locked 1A): Browse tabs on left + Your Stall action on right */}
