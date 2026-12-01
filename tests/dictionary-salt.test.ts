@@ -1,5 +1,5 @@
 /**
- * Salted dictionary leaves (decisions.md #104; lib/onchain/dictionarySalt, lib/onchain/dictionaryTree's
+ * Salted dictionary leaves (decisions.md #105; lib/onchain/dictionarySalt, lib/onchain/dictionaryTree's
  * "salted" format). The point: a claim's proof is public calldata, and with unsalted leaves its
  * neighbouring hashes are leaves anyone can compute from the public dictionary, which tells which
  * words the root leaves out. With salts, they match nothing an outsider can compute.

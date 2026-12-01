@@ -2210,7 +2210,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           const tiered = chain.params.claimTierBps !== null;
           const leafTier: Tier | null = tiered ? (isTier(proof.tierName) ? proof.tierName : null) : null;
           if (tiered && leafTier === null) return void toast("Couldn’t check that word just now. Try again in a moment.", "info");
-          // And its salt (decisions.md #104): a Words with the ladder checks salted leaves.
+          // And its salt (decisions.md #105): a Words with the ladder checks salted leaves.
           const leafSalt: `0x${string}` | null = tiered && typeof proof.salt === "string" && /^0x[0-9a-fA-F]{64}$/.test(proof.salt) ? (proof.salt as `0x${string}`) : null;
           if (tiered && leafSalt === null) return void toast("Couldn’t check that word just now. Try again in a moment.", "info");
           const fee = leafTier === null ? chain.params.word.claim : claimFeeWord(chain.params.word.claim, chain.params.claimTierBps, leafTier);

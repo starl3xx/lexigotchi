@@ -137,7 +137,7 @@ export const LEGACY_CLAIM_ABI = [
  * null means a Words without the ladder, and the call is the older three-argument claim, byte for
  * byte, at the flat price.
  *
- * `salt` is the leaf's salt, also from the proof route (decisions.md #104): a Words with the ladder
+ * `salt` is the leaf's salt, also from the proof route (decisions.md #105): a Words with the ladder
  * checks (word, tier, salt) leaves, so the claim names it beside the tier. Required with a tier;
  * ignored by the older call.
  */

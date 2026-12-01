@@ -6315,7 +6315,7 @@ setter. All small, riding existing suite patterns.
       request through when Upstash is down); and every claim on the chain carries a Merkle proof
       whose neighbouring hashes say which dictionary words the tree leaves out. Keeping the list
       secret against the chain needs salted leaves in Words: a contract change, the owner's call
-      (made the same day: #104).
+      (made the same day: #105).
     - **The jackpot** still reveals its word onchain at settlement (`Jackpot.resolve` →
       `AnswerChain.reveal`, plain text in calldata and in `WordRevealed`), so a held word drawn
       before its release is public on its day; the contracts are not changed. In the GAME the word
@@ -6384,7 +6384,7 @@ setter. All small, riding existing suite patterns.
       `CardCase.tsx` reads for its 3D corner chords automatically.
     Locked in `tests/card-corner.test.ts` and `tests/card-stand.test.ts`.
 
-104. **Salted dictionary leaves: a claim's public proof no longer tells which words are held back.**
+105. **Salted dictionary leaves: a claim's public proof no longer tells which words are held back.**
     (starl3xx, 2026-12-01: "salted sounds good... can we do for redeploy on Sepolia?") Ships with
     rehearsal #5.
     - **The leak:** every claim's Merkle proof is public calldata. With (word, tier) leaves, anyone

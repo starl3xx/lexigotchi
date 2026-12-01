@@ -412,7 +412,7 @@ The owner asked that the owner key not be able to name itself to the roles that 
   three existing epoch tests now open today's day at 1%, and the forge test's Forge is a contract.
   `forge test`: 201 pass, 1 skipped.
 
-### Eleventh internal pass (2026-12-01): salted dictionary leaves in Words (decisions.md #104)
+### Eleventh internal pass (2026-12-01): salted dictionary leaves in Words (decisions.md #105)
 
 Reviewed by hand; the auditor skill was not run.
 
