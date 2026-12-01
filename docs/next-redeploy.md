@@ -269,6 +269,18 @@ About half an hour. The game shows the old suite until the registry PR deploys.
 8. **Merge #327** (the claim fee's player docs, with its own tester note), **and #473** (the
    round's player docs and its tester note, decisions.md #94), after the registry PR, so neither
    the docs nor the note describes a round before the game offers one. PR.
+   - **And #482**, the Terms of Service and the Privacy Policy (decisions.md #96): after the
+     registry PR too, because its Terms describe the owner key's limits of #95, which only the
+     new contracts have. Set `TERMS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the
+     day it merges. PR.
+   - **Then the launch mailbox note**, once `/terms` and `/privacy` answer in production. The
+     owner chose a note to every mailbox and approved these words on 2026-12-01 ("works"). Send
+     them exactly, as a note to everyone ("news") from the console's Broadcast tab: title "Our
+     Terms of Service and Privacy Policy"; body "Lexigotchi now has a Terms of Service and a
+     Privacy Policy. They say what things cost, how the jackpot works, what we keep about you,
+     and what the game’s own key can and can’t do. Playing means you agree to the Terms."; link
+     `https://lexigotchi.fun/terms`. A broadcast reaches every active player at once: send it
+     once, never to test. Owner, or Claude with his word for the day.
 9. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims
    where chain_id = 84532;` in the production database (decided "Clear them", 2026-11-27). Its
    rows are per profile, not per deployment, so without this a tester who took the free pack and
