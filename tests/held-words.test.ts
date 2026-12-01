@@ -184,6 +184,22 @@ describe("the import", () => {
     const r = parseSetsFile(file([{ name: "Other", words: pick(5, 2) }, { name: "A", words: pick(0, 2) }]), isFake, { locked: new Set(), drafts: [{ name: "Other", words: [FAKE[1]] }] });
     expect(r.ok).toBe(true);
   });
+  it("a skipped entry replaces no draft, so that draft keeps its words (Bugbot on #487)", () => {
+    // "Shown" is a name players have seen: the file's set of that name is skipped. A draft also
+    // named "Shown" therefore stays, and the file's other set can't take its word.
+    const seenName = parseSetsFile(file([{ name: "Shown", words: pick(0, 1) }, { name: "A", words: [FAKE[9]] }]), isFake, {
+      locked: new Set(),
+      lockedNames: new Set(["Shown"]),
+      drafts: [{ name: "Shown", words: [FAKE[9]] }],
+    });
+    expect(!seenName.ok && seenName.errors.some((e) => e.includes('the draft "Shown"'))).toBe(true);
+    // The same for an exported revealed set in the file.
+    const exported = parseSetsFile(file([{ name: "Old", status: "revealed", words: pick(0, 1) }, { name: "A", words: [FAKE[9]] }]), isFake, {
+      locked: new Set(),
+      drafts: [{ name: "Old", words: [FAKE[9]] }],
+    });
+    expect(!exported.ok && exported.errors.some((e) => e.includes('the draft "Old"'))).toBe(true);
+  });
   it("two sets of one name in a file are refused (a set is matched by its name)", () => {
     const r = parseSetsFile(file([{ name: "Same", words: pick(0, 1) }, { name: "Same", words: pick(1, 1) }]), isFake, new Set());
     expect(!r.ok && r.errors.some((e) => e.includes('two sets in the file are named "Same"'))).toBe(true);

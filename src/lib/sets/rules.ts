@@ -581,11 +581,18 @@ export function parseSetsFile(
   const warnings: string[] = [];
   const sets: ImportSet[] = [];
   const used = new Map<string, string>(); // word → the set in this file that took it
-  // The names the file gives (a set is matched to a draft by its name), and the drafts it leaves be.
+  // The names of the file's sets that WILL replace a draft (a set is matched to a draft by its
+  // name), and so the drafts it leaves be. Only an entry that is imported counts: one the loop below
+  // skips (an exported revealed or released set, or a name players have seen) replaces nothing, so
+  // the draft of that name keeps its words, and the file must not take them (Bugbot on #487: the
+  // database's own match, in replaceDrafts, is by the imported sets' names alone).
   const named = new Set<string>();
   for (const raw of list) {
-    const n = raw && typeof raw === "object" ? (raw as { name?: unknown }).name : undefined;
-    if (typeof n === "string" && n.trim()) named.add(n.trim());
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as { name?: unknown; status?: unknown };
+    if (r.status === "revealed" || r.status === "released") continue;
+    const n = typeof r.name === "string" ? r.name.trim() : "";
+    if (n && !lockedNames.has(n)) named.add(n);
   }
   const kept = new Map<string, string>(); // word → the draft that keeps it
   for (const d of drafts) if (!named.has(d.name)) for (const w of d.words) kept.set(w, d.name);
