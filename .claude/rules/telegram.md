@@ -187,3 +187,32 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   refuses a tag ("Bad Request"), the webhook sends the same words untagged. The player docs
   (`docs-site/profile.mdx`, "Telegram reminders") say all of this; they promised "never shown to
   anyone" before, so a change to who is tagged changes that page in the same PR.
+
+- **Beta testers' updates** (a private Telegram group; never put its invite link anywhere public): a PR
+  that changes something testers would notice adds a `## Tester note (KIND)` section right after
+  Summary, one or two plain sentences in player language (house copy rules). Everything up to the next
+  heading, rule, or code fence is posted, so nothing else goes in that section (#208 posted its
+  diagram and file list). **KIND says what sort of
+  update it is** (starl3xx, 2026-11-24), and the post opens with it: `new` (🆕 New feature), `fix`
+  (🐛 Bug fix), `qol` (✨ Quality of life), `change` (🔄 Change, such as a price or a rule), or
+  `heads-up` (⚠️ Heads up, such as a testnet reset). A note without a kind, or with one the formatter
+  doesn't know, still posts, as 📣 Update, so always name one. The label says "New feature", so the
+  note shouldn't open with "New:". It may use **bold**, `code`, and
+  [links](https://…), which show as formatting in Telegram (`.github/scripts/tester-note.mjs` turns
+  them into Telegram's HTML; anything else shows as typed, and a note Telegram can't read goes out as
+  typed; notes too long for one message go out one by one). `.github/workflows/beta-updates.yml`
+  posts it as @lexigotchi_bot when Vercel's Production deploy of that commit succeeds, then labels the
+  PR `beta-posted` (no repost on a redeploy). No section, no post. Secrets `TELEGRAM_BOT_TOKEN` and
+  `TELEGRAM_CHAT_ID`; "Run workflow" on it checks the bot can reach the group and the formatter
+  loads, and never posts.
+  **A PR can ask the testers a question** (starl3xx, 2026-11-26): a `## Tester poll` section, a
+  question and then its answers as a list (2 to 12, each at most 100 characters; the question at
+  most 300). It goes out as a Telegram poll, as a reply to the post that carries the PR's note, so
+  no note, no poll. Anonymous unless the heading says `(named)`; `(multiple)` lets a tester pick
+  several. `testerPoll` in `tester-note.mjs` reads it; a poll Telegram would refuse is a warning on
+  the run with the reason, and a poll that fails NEVER stops its note being labelled (the note
+  would post again on every deploy). The results are in the group; nothing is stored. **Once a
+  week** (`.github/workflows/beta-pulse.yml`, Fridays 16:00 UTC) the bot asks "How was Lexigotchi
+  this week?" (`PULSE_POLL`, the same every week so the weeks compare; anonymous). Pause it by
+  disabling the workflow in GitHub; a manual run only shows the poll unless "send" is ticked.
+  `tests/beta-workflows.test.ts` runs both workflows' scripts as GitHub would, with Telegram replaced.

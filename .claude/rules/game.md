@@ -58,6 +58,10 @@ paths:
   - "src/components/game/UsdNote.tsx"
   - "src/components/game/walletTheme.ts"
   - "src/lib/db/gifts.ts"
+  - "src/lib/howItWorks.ts"
+  - "src/components/game/Onboarding.tsx"
+  - "src/components/landing/LandingPage.tsx"
+  - "tests/step-pictures*"
 ---
 
 # The game's shell and screens: the host, wallets, Today, Mint, the jackpot, the top bar, the mailbox, the $WORD and LHAW pages, and the wake
@@ -68,6 +72,8 @@ launch. Claude Code loads this file only when a session reads or edits a file th
 the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
 one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
 another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+- `/` is the landing page (`src/components/landing/LandingPage.tsx`, a server page with no wallet code); the game is **`/play`**, which is also the mini app's `homeUrl`. `/play` is responsive by width only (`GameApp.tsx`): the portrait app below `md` (phones, and every mini-app host, which renders ~424px wide), and a desktop page from `md` (a side rail with every destination, the page title in the header, screens in `lg` two-column grids, sheets as centered dialogs). Never branch the layout on `useViewer().environment`: it reads "loading" first. The four how-it-works steps live in `src/lib/howItWorks.ts`, shared by the landing page and the in-game onboarding. Their pictures are letters acting the step out, with no icon between letters and no letter shown at its snack (decisions.md #50, part 5; `tests/step-pictures.test.ts`).
 
 - `src/components/game/` → the playable mini app: `GameApp.tsx` (shell), `state.tsx` (mock store +
   reducer + seeded RNG), `Providers.tsx` (`MiniAppHost` + wagmi + RainbowKit; the
@@ -204,6 +210,20 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   and drizzle's own table holds 26 entries, as the journal does). Notes follow "What to tell me",
   so payday and the deal alert, OFF by default, are kept only for players who turned them on. 
 
+- **Care is sleep** (decisions.md #63; starl3xx, 2026-11-27: "what if instead of *feeding* them, we
+  need to *wake* them? they get sleepy and then asleep - then we don't need an image or anything to
+  *give* them?"). A staked word is **awake**, then **sleepy** (after a day: still in the jackpot,
+  half its earnings), then **asleep** (after three: out of the jackpot, earns nothing), and the
+  player **wakes** it. **Nothing is given, so nothing is named: there is no snack.** Say what
+  happens: "Waking a word costs $0.02 in $WORD. The first word you wake each day is free. What you
+  pay is burned." An ascension try "also burns $0.02 in $WORD". Never use "wake" as a noun ("a free
+  wake" reads as a vigil), and never write "keep them awake" (it reads as the opposite of care):
+  "wake them every day". The care icon is an alarm clock (the owner: "the icon for it could be an
+  alarm clock"). **The code and the contracts keep their names**, as the code says "scene" for a
+  face: `feed`, `feedAll`, `snack`, `hunger()`, the states `"fed"` / `"peckish"` / `"hungry"`, the
+  mark key `fed`, the reminder kind `hunger`, `Staking.feed`. `tests/copy-rules.test.ts` bans the old
+  words in every string a player reads and in the player docs; the operator console keeps the
+  contracts' words, and what it POSTS (the Broadcast tab) does not.
 - **Waking a word is an act** (decisions.md #64; `components/game/wake/`): the wake passes along
   the word a letter at a time as the card's ink comes back, the word raises its joined hands, and
   it bows. **Nothing looks awake before the chain says so:** while a wake is on its way a card
