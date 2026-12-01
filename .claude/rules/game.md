@@ -270,3 +270,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
      in `components/landing/FannedDeck.tsx`): keep every game screen wrapped in one root container so
      `.view-in > * > *` cascades on room switches (`animation-fill-mode: backwards`, never `both`); on
      showcases, fan outer card wrappers with translate/rotate only (`.fan-card`), never scaling letter tiles.
+- **Concentric card corners (`R_outer = R_inner + Padding`)** (decisions.md #99; `tests/card-corner.test.ts`
+  and `tests/card-stand.test.ts` hold it): `CARD_CORNER = 26 / 1200` (`2.1667%`) is the INNER paper corner
+  (`13` frame pad + `13` outer medallion arc). Every CSS card wrapper uses `.card-corner` (never Tailwind
+  `rounded-*`), which automatically adds `+ var(--card-bw)` (`3px` full, `2px` thumbnail, `1px` thin) so
+  both edges of the ink outline stay concentric at every size, matching `wordCard.tsx` (`innerR + bw`),
+  `plate.ts` (`rx=10`/`4`, `14`/`8`), and `CardCase` (`.cc-well` / `--cc-r`).

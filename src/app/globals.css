@@ -1206,13 +1206,22 @@ dialog.inbox-popover:popover-open {
    .card-corner, or this value: never a pixel radius, and never a Tailwind rounded-* class
    (tests/card-corner.test.ts). The ink outline stays the game's own line weight (3 px, 2 px on a
    thumbnail): it is the same line as the placard's and the buttons'. */
-:root { --card-r: 2.6% / 4.6222%; }
-.card-corner { border-radius: var(--card-r); }
+/* Concentric card corner geometry (decisions.md #99; Option B — Balanced Playing Card):
+   The card paper's own inner corner is 26 / 1200 = 2.1667% of width (= 3.8519% of 16:9 height),
+   matching the front medallion's outer corner (13) + its frame inset (13) = 26 with zero pinch.
+   Because CSS `border-box` measures `border-radius` on the OUTER edge of the ink outline, every
+   bordered card adds `+ var(--card-bw)` so the inner paper edge stays exact at every card width.
+   Anything that clips a card takes .card-corner (never a Tailwind rounded-* class). */
+:root { --card-rx: 2.1667%; --card-ry: 3.8519%; --card-r: 2.1667% / 3.8519%; --card-bw: 0px; }
+.card-corner { border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
+.card-corner.border { --card-bw: 1px; }
+.card-corner.border-2, .card-corner.fan-card { --card-bw: 2px; }
+.card-corner[class*="border-[3px]"] { --card-bw: 3px; }
 .tt { display: grid; width: 100%; min-width: 0; container: tt / inline-size; }
-.tt-card { position: relative; z-index: 1; border-radius: var(--card-r); }
+.tt-card { position: relative; z-index: 1; --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
 /* the blank card of a player with no word yet: the same edge, without a card to turn (inside a
    .card-stand, never on it: this clips, and the shadow is outside) */
-.tt-blank { overflow: hidden; border: 3px solid #1b1714; }
+.tt-blank { --card-bw: 3px; overflow: hidden; border: 3px solid #1b1714; }
 /* A CARD STANDING ON THE PAGE (decisions.md #50): its block shadow, with no line of the page
    between it and the card's ink edge. The edge and the shadow are the same ink. A shadow that is
    the card's own box-shadow is HOLLOW under the card (a browser never draws a shadow under the
@@ -1231,13 +1240,14 @@ dialog.inbox-popover:popover-open {
      that has the border itself: the shadow is outside it, and it must be under the border.
    - --card-sx / --card-sy: how far the shadow stands out (4 px right, 5 px down).
    - Everything on a .card-stand must be opaque to its edge: the shadow is under all of it now. */
-.card-stand { position: relative; isolation: isolate; --card-sx: 4px; --card-sy: 5px; }
+.card-stand { position: relative; isolation: isolate; --card-bw: 3px; --card-sx: 4px; --card-sy: 5px; }
+.card-stand.sc-small { --card-bw: 2px; }
 .card-stand::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: var(--card-sy) calc(-1 * var(--card-sx)) calc(-1 * var(--card-sy)) var(--card-sx);
-  border-radius: var(--card-r);
+  border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw));
   background: #1b1714;
   pointer-events: none;
 }
@@ -1249,7 +1259,7 @@ dialog.inbox-popover:popover-open {
    ends, when the card is flat and covers the rest. A card that is turning does not lean. */
 .card-stand.is-flipping::before {
   inset: 2px;
-  border-radius: calc(2.6% - 2px) / calc(4.6222% - 2px);
+  border-radius: calc(var(--card-rx) + var(--card-bw) - 2px) / calc(var(--card-ry) + var(--card-bw) - 2px);
   background: none;
   box-shadow: var(--card-sx) var(--card-sy) 0 2px #1b1714;
 }
@@ -1630,8 +1640,8 @@ dialog.inbox-popover:popover-open {
    home, WebKit (seen headless) kept drawing the back, mirrored, over the front. While the card is
    turning (.is-flipping) both faces are there, and backface-visibility picks one. */
 .sc:not(.is-flipping):not(.is-back) .sc-back, .sc.is-back:not(.is-flipping) .sc-front { visibility: hidden; }
-.sc-framed .sc-face { border: 3px solid #1b1714; border-radius: var(--card-r); }
-.sc-framed.sc-small .sc-face { border-width: 2px; }
+.sc-framed .sc-face { --card-bw: 3px; border: 3px solid #1b1714; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
+.sc-framed.sc-small .sc-face { --card-bw: 2px; border-width: 2px; }
 .sc.is-flipping { animation: sc-lift 0.85s cubic-bezier(0.2, 0.75, 0.25, 1); }
 @keyframes sc-lift { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-2%) scale(1.035); } }
 /* the scene nobody can see holds still */
@@ -1647,12 +1657,13 @@ dialog.inbox-popover:popover-open {
 .sc-flip { position: absolute; top: clamp(6px, 2.4cqw, 14px); right: clamp(6px, 2.4cqw, 14px); z-index: 6; width: clamp(36px, 7cqw, 44px); height: clamp(36px, 7cqw, 44px); display: grid; place-items: center; border-radius: 999px; border: 2px solid #1b1714; background: rgba(251, 244, 227, 0.94); color: #1b1714; box-shadow: 2px 2px 0 #1b1714; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
 .sc-small .sc-flip { width: 30px; height: 30px; top: 6px; right: 6px; }
 /* a card that opens its word: the whole card, under the flip button */
-.sc-open { position: absolute; inset: 0; z-index: 5; border-radius: var(--card-r); cursor: pointer; }
+.sc-open { position: absolute; inset: 0; z-index: 5; --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); cursor: pointer; }
+.sc-small .sc-open { --card-bw: 2px; }
 .sc-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
 /* a face-up card on the Jackpot page that opens its word: the button is AROUND the card, so the
    winner's letters still get the pointer to watch (screens/JackpotScreen, FaceUp). Like the Bag's
    card it answers with the pointer and the focus ring alone: a still card doesn't lift. */
-.card-open { border-radius: var(--card-r); cursor: pointer; }
+.card-open { --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); cursor: pointer; }
 .card-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
 .sc-flip svg { width: 58%; height: 58%; }
 .sc-flip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #1b1714; }
@@ -1768,7 +1779,7 @@ dialog.inbox-popover:popover-open {
    container the back measures itself in, as .sc is); the face inside it has the ink edge and the
    clip, so the box itself can stand on .card-stand. */
 .fd { width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; }
-.fd-face { position: absolute; inset: 0; overflow: hidden; border: 3px solid #1b1714; background: #1b1714; }
+.fd-face { position: absolute; inset: 0; --card-bw: 3px; overflow: hidden; border: 3px solid #1b1714; background: #1b1714; }
 .fd-seal { left: 50%; top: 50%; height: 74%; aspect-ratio: 1; transform: translate(-50%, -50%); background-size: 100% 100%; opacity: 0.5; pointer-events: none; }
 /* The next secret word, waiting (cards/WaitingFaceDown; starl3xx, 2026-11-29): a PEEK, one moment
    on a fixed beat (never a loop, never the rarity's beat). The face's right edge lifts off the
@@ -1894,7 +1905,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 /* a drag turns the case: it must not select the label's words on the way, and a finger's up-and-down still scrolls the page */
 .cc-drag { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .cc-drag.is-dragging { cursor: grabbing; }
-.cc-slab { --cc-t: clamp(10px, 3cqw, 18px); --cc-r: 3.4cqw; position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
+.cc-slab { --cc-t: clamp(10px, 3cqw, 18px); --cc-r: calc(5.71cqw + 5px); position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
 .cc-face { display: grid; grid-template-rows: auto auto; gap: 2cqw; padding: 2.6cqw; border: 3px solid #1b1714; border-radius: var(--cc-r); overflow: hidden; }
 .cc-frontface { position: relative; transform: translateZ(calc(var(--cc-t) / 2)); }
 .cc-backface { position: absolute; inset: 0; visibility: hidden; transform: rotateY(180deg) translateZ(calc(var(--cc-t) / 2)); }
@@ -1907,7 +1918,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
    --cc-lh: its height. --cc-b: its outer rule. --cc-in: from inside the outer rule to just inside
    the inner rule, with a gap: the seal stands that far in on three sides, so it is always inside
    the inner rule (the old seal, sized by its text, crossed it on a phone). */
-.cc-label { --cc-lh: clamp(40px, 9.4cqw, 60px); --cc-b: max(1.5px, 0.3cqw); --cc-in: calc(max(3px, 0.55cqw) + max(2px, 0.45cqw)); position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2.2cqw; height: var(--cc-lh); padding: 0 var(--cc-in); border-radius: 1.2cqw; background: #fcf7ea; border: var(--cc-b) solid var(--cc-ink); box-shadow: inset 0 0 0 max(2px, 0.4cqw) #fcf7ea, inset 0 0 0 max(3px, 0.55cqw) color-mix(in srgb, var(--cc-ink) 40%, transparent); font-family: var(--font-display); color: var(--cc-ink); line-height: 1; min-width: 0; }
+.cc-label { --cc-lh: clamp(40px, 9.4cqw, 60px); --cc-b: max(1.5px, 0.3cqw); --cc-in: calc(max(3px, 0.55cqw) + max(2px, 0.45cqw)); position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2.2cqw; height: var(--cc-lh); padding: 0 var(--cc-in); border-radius: 2.4cqw; background: #fcf7ea; border: var(--cc-b) solid var(--cc-ink); box-shadow: inset 0 0 0 max(2px, 0.4cqw) #fcf7ea, inset 0 0 0 max(3px, 0.55cqw) color-mix(in srgb, var(--cc-ink) 40%, transparent); font-family: var(--font-display); color: var(--cc-ink); line-height: 1; min-width: 0; }
 /* the game's seal, its rim in the label's ink so it reads as part of the label */
 .cc-seal { flex: none; width: calc(var(--cc-lh) - 2 * (var(--cc-b) + var(--cc-in))); aspect-ratio: 1; border-radius: 50%; border: max(1.5px, 0.3cqw) solid var(--cc-ink); background-size: cover; background-position: center; }
 .cc-auth { display: grid; gap: 0.3em; min-width: 0; white-space: nowrap; }
@@ -1919,9 +1930,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
    mirrored, as it would from behind, a little dimmed by the plastic (starl3xx, 2026-11-30). */
 .cc-label-back { transform: scaleX(-1); }
 .cc-label-back::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgb(214 232 244 / 0.3); pointer-events: none; }
-.cc-well { position: relative; padding: 1.1cqw; border-radius: 2.4cqw; background: rgb(27 23 20 / 0.1); box-shadow: inset 0 max(2px, 0.4cqw) 0 rgb(27 23 20 / 0.22), 0 max(1px, 0.25cqw) 0 rgb(255 255 255 / 0.7); }
+.cc-well { position: relative; padding: 1.1cqw; border-radius: calc(3.11cqw + 2px); background: rgb(27 23 20 / 0.1); box-shadow: inset 0 max(2px, 0.4cqw) 0 rgb(27 23 20 / 0.22), 0 max(1px, 0.25cqw) 0 rgb(255 255 255 / 0.7); }
 /* the card in the well: its own container, so the card's faces size themselves by the card */
-.cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; border-radius: var(--card-r); background: #1b1714; }
+.cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; --card-bw: 2px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); background: #1b1714; }
 .cc-card::after { content: ""; position: absolute; inset: 0; z-index: 7; border: 2px solid #1b1714; border-radius: inherit; pointer-events: none; }
 /* The case's side, between the two faces, all the way round: four straight runs turned on end, and
    each rounded corner in short chords (CardCase's caseCorners places them). The runs alone left
