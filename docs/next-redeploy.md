@@ -118,12 +118,13 @@ were deployed on their own since then, and are redeployed now only because the s
 | Bounded rare-letter Forge hook on `Letters`: immutable `forgeCap[26]` (1.5× slots on the 5 Grails from `economy.json`), `forgeMinted[26]`, owner `setForger` (starts `address(0)`), and `forge(holder, burnIndexes[5], mintIndex)` | Letters, ILetters, Deploy | owner (2026-11-30) | `Letters.forger()` is `address(0)`, `Letters.forgeCaps()` sums to `economy.json`'s `totalForgeCap` |
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
 | Several letters rolled in one transaction (a "round"): `commitLooseRolls(uint8[])` is one ordinary roll per letter, each paying the full `rollPrice` (one transfer, routed as ROLL), with its own commit id, its own pity snapshot, and its own reveal, so no odds change; a repeated letter or one with an open roll reverts `RollOpen`, an empty list `NoRolls`. Rounds are finished by the relayer through Multicall3, which needs no contract. The game offers a round only when the registry says `"rollRounds": true` (section 4, step 7) | Rolls | #94 (the owner, 2026-11-30: "make it part of tomorrow's redeploy") | `commitLooseRolls` is in the deployed ABI |
+| **The owner key can't take the pots or touch players' letters** (the owner, 2026-12-01: "we should make it so the owner key can't set itself as those things... esp. before today's redeploy"; "contracts only, set once"; "cap it"). `FeeRouter.setPayers` works ONCE, and each payer must be a deployed contract that isn't the owner (`PayersAlreadySet`, `PayerNotAContract`). `Letters.setUpgrader` adds only a contract that isn't the owner and only until `lockUpgraders()`, which `Deploy.s.sol` calls after Rolls and Words; removing always works (`RoleLocked`, `RoleNotAContract`, `upgradersLocked`, `UpgradersLocked`). `Letters.setForger` names a Forge once (a contract, not the owner), then takes only `address(0)` (`forgerNamed`). `MerkleEpochs.openEpoch` asks each stream's `_checkOpen`: `YieldDistributor` opens only TODAY's UTC day, for at most 1% of the pool (`DAILY_CAP_BPS` = 100, `NotToday`, `OverDailyCap`); `Bounty` opens only the week that just ended (`PERIOD_DAYS` = 7, `NotLastWeek`). The keeper already numbers and sizes epochs this way (`tests/owner-key-limits.test.ts`) | FeeRouter, Letters, MerkleEpochs, YieldDistributor, Bounty, Deploy | #95 | `Letters.upgradersLocked()` is true; `Letters.isUpgrader(Rolls)` and `(Words)` are true; `FeeRouter.poolPayer()`, `jackpotPayer()`, `bountyPayer()` are the new YieldDistributor, Jackpot, Bounty; `YieldDistributor.DAILY_CAP_BPS()` is 100; `Bounty.PERIOD_DAYS()` is 7; after the next 00:05 UTC run, the keeper's log shows `yield: openEpoch success` |
 | Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter, Cosmetics (what a case is now: #90) | #67 (#341), #19 (#191), #21, #18 | nothing to check |
 
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `e7807da9f314b3c7`
+Contracts fingerprint: `e49fcb122ee72ad4`
 
 ## 3. Before the day
 
@@ -259,7 +260,10 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      and a face bought in the old Shop must be bought again. It names no face that a player
      can't get yet: Night Rooftop, the Zen Garden, and the Gondola only if the same PR adds
      them to the docs and takes them out of `NOT_OUT_YET` (section 5, step 11), and never
-     Holidays 2026 before it is sent.
+     Holidays 2026 before it is sent. It also says, in player words, what decisions.md #95 changed:
+     the game's own key can no longer move what the jackpot, the Rewards Pool, or the bounty
+     hold, or touch anyone's letters, and a day's earnings can never pay out more than 1% of the
+     Rewards Pool.
    - PR.
 8. **Merge #327** (the claim fee's player docs, with its own tester note), **and #473** (the
    round's player docs and its tester note, decisions.md #94), after the registry PR, so neither

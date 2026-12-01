@@ -6249,6 +6249,29 @@ setter. All small, riding existing suite patterns.
       whose result isn't known is "Finishing", never a miss, and nothing is offered again until
       it is finished.
 
+95. **The owner key can't take the pots or touch players' letters.** (starl3xx, 2026-12-01.) Writing
+    the Terms of Service listed the owner key's powers plainly, and two stood out: `FeeRouter.setPayers`
+    let the owner key name itself (or any wallet) payer of the Rewards Pool, the jackpot, and the
+    bounty, and so take everything in them; `Letters.setUpgrader` / `setForger` appointed roles that
+    burn any holder's letters without the holder signing. His answer: "we should make it so the owner
+    key can't set itself as those things... esp. before today's redeploy". Asked how strict, he chose
+    **"contracts only, set once"**, and asked whether to cap the keeper too, **"cap it"**. In
+    rehearsal #5 (`docs/next-redeploy.md`, section 2):
+    - **Payers:** set once, in the deploy, each a deployed contract that isn't the owner. A payer bug
+      needs a whole-suite redeploy (the suite is redeployed together anyway).
+    - **Letter roles:** an upgrader is added only before `lockUpgraders()`, which the deploy calls
+      after Rolls and Words, and only as a contract that isn't the owner; removing one always works.
+      A Forge is named once (a contract, not the owner) and can be switched off, never replaced.
+    - **The keeper's epochs:** checking the keeper found the same hole one step away. It opens each
+      earnings day with a root of who gets paid, and it could open one for a whole bucket paid to any
+      wallet. Now the YieldDistributor opens only TODAY's UTC day, for at most 1% of the pool (the
+      game's own rate, a constant), and the Bounty only the week that just ended. A rogue or leaked
+      keeper key can misdirect a day's 1% or a week's bounty, never a bucket at once. The keeper
+      already numbers and sizes its epochs this way (`tests/owner-key-limits.test.ts`).
+    - **What is left, and the Terms say so:** the first wiring at deploy (checked on the chain after
+      the day), the one Forge it may name later, `recoverUnclaimed` after a claim window (bounded by
+      the caps), the keeper's split within a day's 1%, and every price, split, and parameter setter.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

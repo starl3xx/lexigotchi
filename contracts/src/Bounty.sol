@@ -26,4 +26,19 @@ contract Bounty is MerkleEpochs {
     function _pull(uint256 amount) internal override returns (uint256 got) {
         return feeRouter.payFromBounty(address(this), amount);
     }
+
+    /// @notice A bounty week, in days. Weeks count from Unix day 0, a Thursday, so a week runs Thursday
+    ///         to Wednesday (UTC), as the game's do (`params.ts` `bounty.periodDays`, held together by
+    ///         tests/owner-key-limits.test.ts).
+    uint256 public constant PERIOD_DAYS = 7;
+
+    error NotLastWeek();
+
+    /// @dev Only the week that just ended may open, once (decisions.md #95): `epochId` is the week's
+    ///      index (the keeper's `bountyPeriodToSettle`), so the bucket can't be emptied by opening old
+    ///      or future weeks. The bucket pays out whole each week by design, so its size needs no cap.
+    function _checkOpen(uint256 epochId, uint256) internal view override {
+        uint256 week = block.timestamp / 1 days / PERIOD_DAYS;
+        if (week == 0 || epochId != week - 1) revert NotLastWeek();
+    }
 }
