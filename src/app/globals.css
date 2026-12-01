@@ -2286,6 +2286,12 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   background-color: var(--active-bg);
   color: var(--active-fg);
 }
+.tray-nav-btn.is-active .tray-nav-badge,
+.qj-row.is-active .tray-nav-badge {
+  color: var(--active-fg);
+  border-color: color-mix(in srgb, var(--active-fg) 34%, transparent);
+  background-color: color-mix(in srgb, var(--active-fg) 12%, transparent);
+}
 
 .tray-chip-btn {
   color: var(--fg-ink-soft);
