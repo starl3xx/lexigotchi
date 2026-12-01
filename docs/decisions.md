@@ -6317,7 +6317,19 @@ setter. All small, riding existing suite patterns.
       secret against the chain needs salted leaves in Words: a contract change, the owner's call.
     - **The jackpot** still reveals its word onchain at settlement (`Jackpot.resolve` →
       `AnswerChain.reveal`, plain text in calldata and in `WordRevealed`), so a held word drawn
-      before its release is public on its day. Not changed here.
+      before its release is public on its day; the contracts are not changed. In the GAME the word
+      stays hidden until its set is released (`lib/sets/sealed` `sealDraws`, in the world read):
+      "That day's word is part of an upcoming themed set. The jackpot rolls over." (`HELD_DAY`), the
+      same in the bot's `/jackpot` and daily recap, and a held word is in no list of drawn words.
+      Once released, the word shows with "revealed at the X drop" (the set's name). Sets that
+      can't be read hide every rolled-over word. Nobody can own a held word, so its day always
+      rolls over in full, and rollovers stack in `FeeRouter.jackpotBalance`. The admin's Sets tab
+      counts the days that rolled over on a word held on its day (`lib/sets/rollovers`).
+    - **Search engines index a claimed word's share page only** (`/s/[text]`, `robots`): every
+      unclaimed word gets the same answer, so this says nothing about which words are held.
+    - **A test network's release is tried on a throwaway set**: `npm run sets -- test-drop` (test
+      networks only, once) makes a themed draft of 5 words picked at random from the words claimable
+      now, and never prints them. The real sets are imported held and never released there.
 
 ## Pricing & launch economics (decided June 2026)
 

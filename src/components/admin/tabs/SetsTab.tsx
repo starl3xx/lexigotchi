@@ -202,6 +202,7 @@ function ReserveCard({ data, send, reload }: { data: AdminSetsPayload; send: Sen
         <KeyVal k="Words.dictionaryRoot" v={data.chain.deployed ? short(data.chain.root) : "no deployment here"} mono />
         <KeyVal k="The full dictionary’s root" v={short(data.chain.fullRoot)} mono />
         <KeyVal k="Held back on the chain" v={data.chain.known ? `${data.chain.held} words` : "unknown root"} />
+        <KeyVal k="Jackpot days rolled over on a held word" v={data.heldRollovers === null ? "couldn’t read the chain" : String(data.heldRollovers)} />
         <KeyVal k="First-day gate" v={data.chain.gate ? "this Words has it" : "not on this Words (next redeploy)"} />
       </div>
       {!data.chain.known && (

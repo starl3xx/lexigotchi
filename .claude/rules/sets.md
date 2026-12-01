@@ -10,6 +10,7 @@ paths:
   - "src/components/admin/tabs/SetsTab.tsx"
   - "src/components/game/useSets.ts"
   - "src/components/game/heldWords.ts"
+  - "src/lib/worldSnapshot.ts"
   - "src/components/game/sets.ts"
   - "src/components/game/SetsSection.tsx"
   - "src/components/game/TodaySets.tsx"
@@ -79,8 +80,13 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   alert, the dictionary-share achievement, the admin's numbers). No tables or no database = no
   sets and the old behavior; a failed read with nothing kept answers `try_again`, never the full
   tree. `scripts/sets-db-check.ts` proves the SQL on a throwaway local Postgres (rerun it after
-  touching `lib/db/sets.ts` or `lib/db/setVouchers.ts`). The jackpot needs no special case: a
-  held-back answer rolls over like any unowned word.
+  touching `lib/db/sets.ts` or `lib/db/setVouchers.ts`). The CONTRACTS need no special case for
+  the jackpot: a held-back answer rolls over like any unowned word (and the chain names it on its
+  day). The GAME hides it until its set is released (#97): `lib/sets/sealed` `sealDraws` in the
+  world read (`held: true`, no word; `drop` = the set's name once released), the bot's
+  `readLastDraw` (`held`), copy in `lib/sets/copy` (`HELD_DAY`, `dropNote`); sets that can't be
+  read hide every rolled-over word. The admin counts held-word rollovers (`lib/sets/rollovers`).
+  A test network tries a release on `npm run sets -- test-drop` (once; never prints its words).
   **The first-day gate** (`Words.sol`: `gatedUntil`, `setGate`, `claimSigner`, and a second `claim`
   that takes a voucher; `contracts/AUDIT.md`, fifth pass): for a set's first day a claim of one of
   its words needs the server's voucher. **Built, merged, and NOT deployed: Base Sepolia's Words

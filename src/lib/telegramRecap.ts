@@ -55,6 +55,11 @@ function listed(items: readonly string[]): string {
 }
 
 function drawLine(draw: LastDraw, pot: number | null): string {
+  // Held back in a set (decisions.md #97): never the word, the set, or when it comes.
+  if (draw.held) {
+    const rolled = "The secret word is part of an upcoming themed set, so nobody could hold it and the jackpot rolled over";
+    return pot === null ? `${rolled}.` : `${rolled}: it is now ${fmtWord(pot)} $WORD.`;
+  }
   if (draw.winner) {
     const won = `${draw.winner.name} held ${draw.word ?? "the secret word"} and won the jackpot: ${fmtWord(draw.winner.amount)} $WORD.`;
     return pot === null ? won : `${won} The next one starts at ${fmtWord(pot)} $WORD.`;

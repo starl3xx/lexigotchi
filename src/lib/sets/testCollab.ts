@@ -39,6 +39,23 @@ export function pickTestWords(candidates: readonly string[], tierOf: (w: string)
   return words.length === COLLAB_WORDS ? words.sort() : null;
 }
 
+/**
+ * The throwaway THEMED set for testing a release on a test network (decisions.md #97): five words
+ * picked at random, when it is made, from the words claimable right now. The real sets are imported
+ * held and never released on a test network; this one is what a release is tried with. Its words
+ * are never written here or printed (`npm run sets -- test-drop` prints only its id and counts).
+ */
+export const TEST_DROP = { name: "Test drop", words: 5, headliners: 2 } as const;
+
+/** `n` different words from `candidates`, at random (`pick` fixed in tests). Null: not enough words. */
+export function pickRandomWords(candidates: readonly string[], n: number, pick: (n: number) => number = (k) => Math.floor(Math.random() * k)): string[] | null {
+  const pool = [...new Set(candidates)];
+  if (pool.length < n) return null;
+  const out: string[] = [];
+  while (out.length < n) out.push(pool.splice(pick(pool.length), 1)[0]);
+  return out.sort();
+}
+
 // --- the plain stamp ---------------------------------------------------------------------------
 
 const CRC = (() => {

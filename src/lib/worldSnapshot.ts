@@ -11,6 +11,8 @@
  */
 import { after } from "next/server";
 import { loadLinkMap } from "@/lib/db/walletLinks";
+import { loadSets } from "@/lib/sets/server";
+import { sealDraws } from "@/lib/sets/sealed";
 import {
   buildLeaderboards,
   buildMonthlyLeaderboards,
@@ -73,14 +75,16 @@ let inflight: Promise<WorldNow> | null = null;
 async function build(): Promise<WorldNow> {
   // The pot and the past days are extras (the Market, the Jackpot page): a failed read leaves them
   // out, never the world.
-  const [snap, links, pot, past] = await Promise.all([
+  const [snap, links, pot, past, book] = await Promise.all([
     scanWorld(),
     loadLinkMap(),
     readYieldPot().catch(() => null),
     scanDraws().catch(() => undefined),
+    loadSets().catch(() => null),
   ]);
-  const drawn = past?.drawn;
-  const draws = past?.draws;
+  // A round whose word is held back shows no word until its set is released, and a held word is in
+  // no list of drawn words (decisions.md #97). Sets that can't be read hide every rolled-over word.
+  const { draws, drawn } = sealDraws(past?.draws, past?.drawn, book?.known ? book.sets : null, new Date());
   // One row per player: linked wallets count toward their account (loadLinkMap never throws).
   const boards = buildLeaderboards(snap, 25, links.accountOf);
   const monthlyBoards = snap.monthly ? buildMonthlyLeaderboards(snap.monthly, 25, links.accountOf) : undefined;
