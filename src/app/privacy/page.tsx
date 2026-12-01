@@ -102,7 +102,7 @@ export default function PrivacyPage() {
           <Lead>Email.</Lead>
           An email address is optional. If you add one, we send a {spelled(6)}-digit code to confirm it. We keep the code only as a
           scrambled value (a keyed hash), with the address it went to. The code works for {minutes(CODE_TTL_MS)}, and its record is
-          deleted within {spelled(CODE_DAYS)} days. A confirmed address is used for the reminders you choose and, if you choose it, a
+          deleted within {spelled(CODE_DAYS)} days of expiring. A confirmed address is used for the reminders you choose and, if you choose it, a
           weekly email. Every email has a one-click unsubscribe.
         </p>
         <p>
@@ -111,7 +111,7 @@ export default function PrivacyPage() {
           reminders as a private message. If you report a bug with the bot’s <code>/bug</code> command, we keep what you wrote, your
           Telegram name and ID, where you wrote it, and a reference to any screenshot you attached, so we can tell you when it is fixed.
           The bot is an administrator of the testers’ group, so Telegram sends it every message there. It acts only on people joining
-          and on commands, and keeps only a report’s words.
+          and on commands, and of the group’s messages it keeps only the bug reports sent to it.
         </p>
         <p>
           <Lead>Browser reminders.</Lead>
@@ -158,6 +158,11 @@ export default function PrivacyPage() {
             in the testers’ Telegram group: the bot greets new members by name, names a player who makes a Mythic word or wins the
             jackpot, answers <code>/word</code> with the word’s holder, and tags a linked player in <code>/leaderboard</code> unless they
             turned that off in their profile;
+          </li>
+          <li>
+            what the game can look up from a wallet address alone, for anyone who knows the address: the card face picked for each word,
+            which words are in a case, the card faces and Shop items its profile owns, its achievements, whether it is a verified
+            wallet, whether it took today’s free letter, its balances, what its words earned, and its notes in the mailbox;
           </li>
           <li>anything you post yourself, such as a share on X or Farcaster.</li>
         </List>
@@ -247,16 +252,17 @@ export default function PrivacyPage() {
 
       <Section id="retention" title="How long we keep it">
         <p>
-          A cleanup job runs once a day. Things with no period below are kept until you remove them in the game or ask us to delete
+          A cleanup job runs once a day. If a run fails, the next day’s run deletes what it missed, so a period can run a day over.
+          Things with no period below are kept until you remove them in the game or ask us to delete
           them, and the table says so.
         </p>
         <Table
           head={["What", "Kept for"]}
           rows={[
-            ["Email confirmation codes", `Usable for ${minutes(CODE_TTL_MS)}. The code and the address it went to are deleted within ${spelled(CODE_DAYS)} days`],
+            ["Email confirmation codes", `Usable for ${minutes(CODE_TTL_MS)}. The code and the address it went to are deleted within ${spelled(CODE_DAYS)} days of expiring`],
             [
               "Link codes (X, another wallet, Telegram)",
-              `Usable for ${minutes(X_STATE_TTL_MS)} (X), ${minutes(LINK_CODE_TTL_MS)} (another wallet), or ${minutes(TELEGRAM_CODE_TTL_MS)} (Telegram). Deleted within ${spelled(CODE_DAYS)} days`,
+              `Usable for ${minutes(X_STATE_TTL_MS)} (X), ${minutes(LINK_CODE_TTL_MS)} (another wallet), or ${minutes(TELEGRAM_CODE_TTL_MS)} (Telegram). Deleted within ${spelled(CODE_DAYS)} days of expiring`,
             ],
             ["Sign-in sessions", `${SESSION_DAYS} days, on your device only`],
             ["Rate-limit counters", `Up to ${RATE_LIMIT_COUNTER_MINUTES} minutes`],
@@ -279,10 +285,10 @@ export default function PrivacyPage() {
 
       <Section id="storage" title="Cookies and what your browser keeps">
         <p>
-          Lexigotchi sets no cookies. Your session travels with each request instead. Your browser keeps some things for the game in its
+          Lexigotchi sets no cookies, in the game or in the docs. Your session travels with each request instead. Your browser keeps some things for the game in its
           own storage: your session, your unopened mail, which mailbox notes you have seen, your card face picks and wishlist (so they
           work before you sign in), your settings (theme, sound, the sidebar), and a note of the last day it told us your wallet visited.
-          Your wallet software (RainbowKit, WalletConnect, Coinbase, Farcaster) keeps its own data in the same storage. Clearing your
+          Your wallet software (RainbowKit, WalletConnect, Coinbase, Farcaster) keeps its own data in the same storage, and may set its own cookies when you use it. Clearing your
           browser’s storage for this site clears all of it: you sign in again, and your letters and words are still yours.
         </p>
       </Section>
@@ -317,7 +323,7 @@ export default function PrivacyPage() {
       <Section id="where" title="Where it is kept">
         <p>
           {LEGAL_ENTITY} is in the United States, and so are most of the companies above. If you play from another country, your data
-          is moved to the United States and kept there.
+          may be moved to, and processed in, the United States and the other countries where those companies operate.
         </p>
       </Section>
 

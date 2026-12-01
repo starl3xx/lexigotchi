@@ -208,7 +208,7 @@ describe("/privacy", () => {
   });
 
   it("says no cookies, and the app sets none", () => {
-    expect(privacy).toContain("Lexigotchi sets no cookies.");
+    expect(privacy).toContain("Lexigotchi sets no cookies, in the game or in the docs.");
     const files = (p: string): string[] =>
       statSync(p).isDirectory() ? readdirSync(p).flatMap((f) => files(join(p, f))) : /\.tsx?$/.test(p) ? [p] : [];
     const setters = files("src").filter((f) => /document\.cookie|cookies\(\)|["']set-cookie["']/i.test(src(f)));

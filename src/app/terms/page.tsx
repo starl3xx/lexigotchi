@@ -105,6 +105,10 @@ export default function TermsPage() {
           are an agreement between us and you, the person who plays. You accept them when you connect a wallet to the game, sign in, or
           use Lexigotchi in any other way. If you do not accept them, do not play.
         </p>
+        <p>
+          If a consumer protection law that cannot be waived applies to you (in the EU or the UK, for example), nothing in these terms
+          takes away a right it gives you.
+        </p>
         <p>By playing, you confirm that:</p>
         <List>
           <li>
@@ -199,7 +203,7 @@ export default function TermsPage() {
         </p>
         <p>
           <Lead>No refunds.</Lead>
-          Payments are final, and we do not refund them. A pack you paid for can always be opened. A roll or an ascension try that misses
+          Payments are final, and we do not refund them, except where the law requires it. A pack you paid for can always be opened. A roll or an ascension try that misses
           keeps its fee, and never harms your letter or word. If something you paid for went wrong because of a fault in the game, write
           to <Mail />, and we will look at it.
         </p>
@@ -452,7 +456,8 @@ export default function TermsPage() {
         </p>
         <p>
           You and we each bring claims only on our own behalf, never as a plaintiff or a class member in a class or representative
-          action. Before you start a formal dispute, write to <Mail /> and give us {DISPUTE_NOTICE_DAYS} days to try to resolve it.
+          action. Before you start a formal dispute, write to <Mail /> and give us {DISPUTE_NOTICE_DAYS} days to try to resolve it. None of
+          this takes away a right to bring a claim where you live that a consumer law gives you and that cannot be waived.
         </p>
       </Section>
 
