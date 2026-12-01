@@ -6465,6 +6465,29 @@ setter. All small, riding existing suite patterns.
        envelope with flap, red wax seal (`candy`), and crisp center diamond using `--gi-*` tokens
        for native Daylight, Night Table, and dark-surface rendering everywhere.
 
+103. **Spot-color icon polish sweep: Parlor Lamp, Sky Docs, Silver Söhne `$WORD` coin, Red Dictionary, and transparent-light accents.**
+     (starl3xx, 2026-12-01: spotted the stubby bottom rays & crushed base on Night Table `lampLit`,
+     the monochrome `BookBookmark` Docs button, wanted a silver `$WORD` coin with the authentic
+     Söhne `W` and a red Dictionary cover, and approved transparent light/sheen on `cardCase`,
+     `pot`, and `letterpress`.)
+     - **Parlor Lamp (`lamp` / `lampLit`):** Replaced the bottom ray stubs and thin dome with a
+       top finial, sleek shade, taller brass pedestal base, warm inner shade glow rim, and soft
+       translucent downward light cone when lit (no pull-chain).
+     - **Player Docs (`docs`):** Added full spot-color Sky Handbook (`sky` cover, `cardPage` pages,
+       `gold` ribbon bookmark), replacing monochrome Phosphor `BookBookmark` in `GameApp.tsx` and
+       `QuickJump.tsx` (and banning `BookBookmark` in `tests/game-icons.test.tsx`).
+     - **Silver `$WORD` Coin (`wordCoin`):** Added `--gi-silver` / `--gi-silver-glint` tokens
+       across Daylight, Night Table, and `3A` light-surface resets (`lib/gameIcons.ts`,
+       `globals.css`); drew the brushed silver coin with specular crescent, fine milled ring at
+       `24px+`, and the exact 13-vertex Söhne Fett `W` vector outline extracted from
+       `public/fonts/soehne-fett.ttf` (zero `<text>`, SSR/OG-safe).
+     - **Red Dictionary (`dictionary`):** Swapped cover from tan `wood` to crimson `candy` cloth so
+       Dictionary and Sky Docs read distinctly at a glance.
+     - **Transparent-light accents (`cardCase`, `pot`, `letterpress`):** Added translucent white
+       acrylic sheen bands on `cardCase` (replacing dark hatch lines), a soft warm treasure glow
+       behind `pot` coins, and a subtle struck-gold gleam on `letterpress` while keeping matte
+       paper/wood/card icons untouched.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
