@@ -221,21 +221,27 @@ export function GameIcon({
 
       {name === "dictionary" && (
         <>
+          <path d="M5 19.2a2 2 0 0 1 2-2h12.1v4H7a2 2 0 0 1-2-2z" fill={C.card} stroke="none" />
+          {shade && <path d="M7.6 19.3h10.8" stroke={inner} strokeWidth={fine} opacity={0.55} />}
+          <path d="M19.1 17.2v4M19.8 21.2H7a2 2 0 0 1-2-2" stroke={outline} strokeWidth={sw} />
           <path
-            d="M12 6.4C9.8 4.6 6.4 4.4 3.4 5.2v13.4c3-.8 6.4-.6 8.6 1.2 2.2-1.8 5.6-2 8.6-1.2V5.2c-3-.8-6.4-.6-8.6 1.2z"
-            fill={paper}
+            d="M5 19.2V4.8a2 2 0 0 1 2-2h11.6a1.2 1.2 0 0 1 1.2 1.2v13.2H7a2 2 0 0 0-2 2z"
+            fill={wood}
             stroke={outline}
             strokeWidth={sw}
           />
-          <path d="M12 6.4v13.4" stroke={inner} strokeWidth={sw * 0.85} />
-          {shade && (
-            <path
-              d="M5.8 9.2c1.4-.2 2.8 0 4 .5M5.8 12.2c1.4-.2 2.8 0 4 .5M14.2 9.7c1.2-.5 2.6-.7 4-.5M14.2 12.7c1.2-.5 2.6-.7 4-.5"
-              stroke={inner}
-              strokeWidth={fine}
-              opacity={0.65}
-            />
-          )}
+          <path d="M8.3 3.2v13.8" stroke={inner} strokeWidth={sw * 0.72} opacity={0.5} />
+          <rect
+            x="10.6"
+            y="6"
+            width="6.6"
+            height="4.6"
+            rx="0.9"
+            fill={C.card}
+            stroke={inner}
+            strokeWidth={sw * 0.78}
+          />
+          {shade && <path d="M12.1 8.3h3.6" stroke={inner} strokeWidth={fine} opacity={0.75} />}
         </>
       )}
 
