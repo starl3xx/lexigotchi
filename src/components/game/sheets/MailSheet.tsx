@@ -42,6 +42,7 @@ import { SoundToggle } from "../SoundToggle";
 import { bagWithMail, bestLine, countHead, countSub, finishers, hadFor, mailNumberText, mailStatus, nextTearIsQuick, revealBeats, revealOrder, tagOf, type Mail, type Pull } from "../mail/mailFlow";
 import { useTierOf } from "../useRarity";
 import { useWordOrder } from "../useWishlist";
+import { useOpenWord } from "../useDictionary";
 import { claimAction } from "@/lib/claimFee";
 
 // ── measures: one box, 328 wide, drawn larger or smaller as a whole to fit the sheet ─────────────
@@ -137,6 +138,7 @@ function MailStage({ mail }: { mail: Mail }) {
   const tierOf = useTierOf();
   // wished first, then rarest: the word a letter newly finishes is the one the player wants (./useWishlist)
   const wordOrder = useWordOrder();
+  const openWord = useOpenWord();
   const g = useGame();
   const { state } = g;
   const reduced = usePrefersReducedMotion();
@@ -516,10 +518,15 @@ function MailStage({ mail }: { mail: Mail }) {
           {first ? (
             <div className="mt-3 w-full border-t-2 border-dashed border-ink/25 pt-3">
               <p className="text-sm text-ink/70">Now you can spell</p>
-              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => openWord(first.word, first.cases)}
+                title={`See rarity, cost to make, and earnings for ${first.word}`}
+                className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2 py-1 hover:bg-ink/5"
+              >
                 <WordTiles word={first.word} upper={first.cases} size={38} still />
                 <TierBadge tier={tierOf(first.word)} />
-              </div>
+              </button>
               {fresh.length > 1 && (
                 <button
                   type="button"

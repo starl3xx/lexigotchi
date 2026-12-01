@@ -35,6 +35,7 @@ import { EngravedMark } from "../EngravedMark";
 import { THEMES, anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
 import { themePill } from "@/lib/themes";
 import { GameIcon } from "../GameIcon";
+import { CaretRight } from "../ui/icons";
 import { useWishlist } from "../useWishlist";
 import { UsdNote } from "../UsdNote";
 import { takeQueuedSpell } from "../spellHandoff";
@@ -300,24 +301,39 @@ export function ClaimScreen() {
               {spelled.map((w) =>
                 // Someone else's word: say so, rather than offer a claim the contract reverts.
                 taken(w) ? (
-                  <span key={w} className="rounded-lg border-2 border-ink/30 px-2 py-1 text-sm font-medium text-ink/70">
-                    {statusOf(w) === "held" ? `${w} isn’t available yet` : `${w} is already owned`}
-                  </span>
-                ) : (
                   <button
                     key={w}
-                    onClick={() => claim(w, rackCases(w, rack))}
-                    disabled={!canClaimWord(w) || !ownersKnown}
-                    className="inline-flex items-center gap-1 rounded-lg border-[3px] border-ink bg-teal px-2 py-1 font-display text-sm font-extrabold text-ink shadow-[2px_2px_0_#1b1714] disabled:opacity-40"
+                    type="button"
+                    onClick={() => openWord(w)}
+                    className="rounded-lg border-2 border-ink/30 px-2 py-1 text-sm font-medium text-ink/70 hover:border-ink hover:text-ink"
                   >
-                    {ownersKnown ? (
-                      <>
-                        Claim {w} <EngravedMark kind="twinkle" size={14} />
-                      </>
-                    ) : (
-                      `${w}: ${ownerWait.toLowerCase()}`
-                    )}
+                    {statusOf(w) === "held" ? `${w} isn’t available yet` : `${w} is already owned`}
                   </button>
+                ) : (
+                  <span key={w} className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => claim(w, rackCases(w, rack))}
+                      disabled={!canClaimWord(w) || !ownersKnown}
+                      className="inline-flex items-center gap-1 rounded-lg border-[3px] border-ink bg-teal px-2 py-1 font-display text-sm font-extrabold text-ink shadow-[2px_2px_0_#1b1714] disabled:opacity-40"
+                    >
+                      {ownersKnown ? (
+                        <>
+                          Claim {w} <EngravedMark kind="twinkle" size={14} />
+                        </>
+                      ) : (
+                        `${w}: ${ownerWait.toLowerCase()}`
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openWord(w, rackCases(w, rack))}
+                      title={`See rarity, cost to make, and earnings for ${w}`}
+                      className="rounded-lg border-2 border-ink/30 bg-card px-2 py-1 text-xs font-medium text-ink/70 hover:border-ink hover:text-ink"
+                    >
+                      Details
+                    </button>
+                  </span>
                 ),
               )}
             </div>
@@ -483,11 +499,21 @@ export function ClaimScreen() {
               const cases = bag.casesFor(w);
               return (
                 <div key={w} className="cel-sm flex items-center gap-3 rounded-2xl bg-card p-2.5">
-                  <WordTiles word={w} upper={cases} size={26} tier={tierOf(w)} still />
-                  <div className="flex-1">
-                    <div className="font-display text-sm font-extrabold">{w}</div>
-                    <TierBadge tier={tierOf(w)} />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openWord(w, cases)}
+                    title={`See rarity, cost to make, and earnings for ${w}`}
+                    className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
+                  >
+                    <WordTiles word={w} upper={cases} size={26} tier={tierOf(w)} still />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 font-display text-sm font-extrabold text-ink group-hover:underline">
+                        <span>{w}</span>
+                        <CaretRight size={13} weight="bold" className="text-ink/40 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+                      </div>
+                      <TierBadge tier={tierOf(w)} />
+                    </div>
+                  </button>
                   {ownersKnown && !canClaimWord(w) ? (
                     // Short of THIS word's fee: the way to get exactly that, never a dead button.
                     <Button size="sm" variant="ghost" onClick={() => getWordFor(w)} title={feeSay(w)}>
@@ -516,7 +542,7 @@ export function ClaimScreen() {
                   counting={dict.hasLetters && dict.ownersKnown}
                   tierOf={tierOf}
                   claimFee={g.claimFee}
-                  onOpen={openWord}
+                  onOpen={(w) => openWord(w)}
                   ahead={revealedWords.has(needleOf(query))}
                 />
               }

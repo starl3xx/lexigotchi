@@ -49,7 +49,7 @@ import { useDictionary } from "../useDictionary";
 import { useLetterSupply } from "../useLetterSupply";
 import { aheadLine, firstDayHeldNote, revealedSetOf } from "../sets";
 import { useMinuteClock, useSets } from "../useSets";
-import { THEMES, claimCase, fmtWord, useGame, wordAndUsd, wordUnit } from "../state";
+import { THEMES, canSpellAs, claimCase, fmtWord, useGame, wordAndUsd, wordUnit } from "../state";
 import { UsdNote } from "../UsdNote";
 import { aTierWord, claimAction, claimLadderLive } from "@/lib/claimFee";
 import { useTierOf } from "../useRarity";
@@ -65,7 +65,7 @@ const RAREST = new Map(RANKED_WORDS.map((r) => [r.word, WORD_COUNT - r.rank]));
 const STAGE = 54; // a letter character's width on the stage, px
 const idx = (letter: string) => letter.toUpperCase().charCodeAt(0) - 65;
 
-export function LookupSheet({ word }: { word: string }) {
+export function LookupSheet({ word, cases }: { word: string; cases?: boolean[] }) {
   const tierOf = useTierOf();
   // wished first, then rarest (./useWishlist): "would also finish" names a wished word first
   const wordOrder = useWordOrder();
@@ -95,6 +95,12 @@ export function LookupSheet({ word }: { word: string }) {
   const need = useMemo(() => wordNeed(word, d.here, d.all), [word, d.here, d.all]);
   const parts = useMemo(() => needParts(need, word), [need, word]);
   const canSpell = open && d.hasLetters && need.missing.length === 0 && need.away.length === 0;
+  // When opened from a case-filtered list or Spell's manual rack, preserve those exact letter cases
+  // as long as the connected wallet still holds them; otherwise default to UPPERCASE-first.
+  const spellCases = useMemo(
+    () => (cases && cases.length === 5 && canSpellAs(word, cases, d.here.lower, d.here.upper) ? cases : claimCase(word, d.here.upper)),
+    [word, cases, d.here.lower, d.here.upper],
+  );
   // The wishlist (../useWishlist): the heart by the title, and what a tap says.
   const wishes = useWishlist();
   const wishedHere = wishes.has(word);
@@ -267,7 +273,7 @@ export function LookupSheet({ word }: { word: string }) {
         ) : (
           <TileWord
             word={word}
-            upper={status === "sale" && listing ? listing.upper : canSpell ? need.upper : LOWER}
+            upper={status === "sale" && listing ? listing.upper : canSpell ? spellCases : LOWER}
             gild={status === "sale" && listing ? (Math.min(5, Math.max(0, listing.prestigeLevel)) as Gild) : 0}
             size={STAGE}
             detail="full"
@@ -291,7 +297,7 @@ export function LookupSheet({ word }: { word: string }) {
                 onClick={() => {
                   // the word is the player's from here on, and celebrates when it lands: this view is done
                   g.closeSheet();
-                  g.claim(word, claimCase(word, d.here.upper));
+                  g.claim(word, spellCases);
                 }}
               >
                 Claim {word} · {fmtWord(fee)} {wordUnit(state)}

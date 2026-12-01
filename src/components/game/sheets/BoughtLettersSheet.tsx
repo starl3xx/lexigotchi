@@ -19,6 +19,7 @@ import { useWorld } from "../useWorld";
 import { useAmount } from "../market/bits";
 import { useTierOf } from "../useRarity";
 import { useWordOrder } from "../useWishlist";
+import { useOpenWord } from "../useDictionary";
 import { claimAction } from "@/lib/claimFee";
 
 /**
@@ -85,6 +86,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   const tierOf = useTierOf();
   // wished first, then rarest (./useWishlist): the claim offered is the word the player wants
   const wordOrder = useWordOrder();
+  const openWord = useOpenWord();
   const g = useGame();
   const { state } = g;
   const amount = useAmount();
@@ -132,10 +134,15 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
         {first ? (
           <div className="w-full border-t-2 border-dashed border-ink/25 pt-3">
             <p className="text-sm text-ink/70">Now you can spell</p>
-            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => openWord(first.word, first.cases)}
+              title={`See rarity, cost to make, and earnings for ${first.word}`}
+              className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2 py-1 hover:bg-ink/5"
+            >
               <WordTiles word={first.word} upper={first.cases} size={38} still />
               <TierBadge tier={tierOf(first.word)} />
-            </div>
+            </button>
             {fresh.length > 1 && (
               <button
                 type="button"

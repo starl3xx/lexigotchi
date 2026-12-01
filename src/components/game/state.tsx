@@ -266,7 +266,7 @@ export type Sheet =
   /** The mailbox on a phone (sheets/InboxSheet; decisions.md #77): on a computer it drops from the bar instead. */
   | { kind: "inbox" }
   /** A word opened from the Dictionary (sheets/LookupSheet): what the player needs to spell it, or who has it. */
-  | { kind: "lookup"; word: string }
+  | { kind: "lookup"; word: string; cases?: boolean[] }
   /** One thing in the Shop, opened from its card (sheets/ShopItemSheet): seen large, with what it
    *  is and its Buy. `id` is the registry's; the sheet reads the item live. `word`: the player's
    *  word to show a card face on first (the face picker names the word being dressed). */

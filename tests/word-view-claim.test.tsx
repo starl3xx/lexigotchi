@@ -51,7 +51,7 @@ const give = (lower: string, upper = "") => {
   hook.hasLetters = true;
 };
 const FEE = 6_360_000;
-function inGame(afford: boolean) {
+function inGame(afford: boolean, cases?: boolean[]) {
   const api = {
     state: { chainBacked: false, status: "ready", view: "dictionary", bountyTheme: 0, words: [] },
     nav: vi.fn(),
@@ -65,7 +65,7 @@ function inGame(afford: boolean) {
   } as unknown as GameApi;
   render(
     <GameCtx.Provider value={api}>
-      <LookupSheet word="DEBUG" />
+      <LookupSheet word="DEBUG" cases={cases} />
     </GameCtx.Provider>,
   );
   return api;
@@ -112,9 +112,17 @@ describe("claiming from a word's view", () => {
     expect(screen.queryByRole("button", { name: /^Claim DEBUG/ })).toBeNull();
   });
 
+  it("preserves explicit cases when opened from Spell's case filter or rack", () => {
+    give("debug", "E");
+    const lower = [false, false, false, false, false];
+    const api = inGame(true, lower);
+    fireEvent.click(screen.getByRole("button", { name: /^Claim DEBUG · 6\.36M (test )?\$WORD$/ }));
+    expect(api.claim).toHaveBeenCalledWith("DEBUG", lower);
+  });
+
   it("claims through the store's one claim, never one of its own", () => {
     const src = readFileSync("src/components/game/sheets/LookupSheet.tsx", "utf8");
-    expect(src).toContain("g.claim(word, claimCase(word, d.here.upper))");
+    expect(src).toContain("g.claim(word, spellCases)");
     // the proof, the fee check, the voucher, and the send live in the store's claim alone
     expect(src).not.toMatch(/claimCalls|dictionary\/proof|sendCallsAttributed|sets\/voucher/);
   });
