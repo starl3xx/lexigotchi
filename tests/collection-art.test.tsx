@@ -84,6 +84,9 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   //    Corrected once, from 79aed8a3d38aea216e21, when CARD_LOOK went to 27 for framed share cards'
   //    ground-aware border and unclipped outer box: the banner draws `bare: true` fronts, unchanged.
   4: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "2e6957988832710bcb32" },
+  // 5: Concentric card corner geometry (decisions.md #99, CARD_LOOK 28): 2.1667% card corners and
+  //    r=13 outer medallion arcs on the Words banner's three cards.
+  5: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "beab2335117f94e53e93" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),

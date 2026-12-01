@@ -49,8 +49,10 @@ import { tableDoc } from "./table";
  *     CARD_LOOK 25): updates both the Letters banner and the Words banner's three card fronts.
  * 4 = Collector’s Tabletop Night Table Engraved Cross-Twill (#14212b) ground behind the Words
  *     banner's three cards (lib/showcase, CARD_LOOK 26).
+ * 5 = Concentric card corner geometry (decisions.md #99; lib/showcase, CARD_LOOK 28): updates the
+ *     Words banner's three card fronts with 2.1667% corners and r=13 outer medallion arcs.
  */
-export const COLLECTION_ART_LOOK = 4;
+export const COLLECTION_ART_LOOK = 5;
 
 export type CollectionName = "letters" | "words";
 
