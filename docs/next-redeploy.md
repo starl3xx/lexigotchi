@@ -49,8 +49,9 @@ Staking, Rolls, Prestige, and the Jackpot hold its address, so everything goes t
 
 ## 0. Exact merge and deploy order (all five open PRs)
 
-Nothing in the five open PRs (`#365`, `#327`, `#435`, `#436`, and `#473`, the round's player
-docs) is dropped as long as Tuesday runs in this exact sequence:
+Nothing in the open PRs (`#365`, `#327`, `#435`, `#436`, `#473`, the round's player docs, and
+`#482`, the Terms of Service and the Privacy Policy) is dropped as long as Tuesday runs in this
+exact sequence:
 
 | Stage | Action | Guardrail |
 | --- | --- | --- |
@@ -58,7 +59,7 @@ docs) is dropped as long as Tuesday runs in this exact sequence:
 | **2. Merge `#365`** | Merge **#365** (4,379-word dictionary, fixed top tiers, Answer Pool V2). | Confirm `contracts/config/economy.json` carries **both** the 4,379-word `caps` (65,685) and `forgeCaps` (875) and passes `tests/next-redeploy.test.ts`. |
 | **3. New v2 seed** | Generate a fresh **v2 (4,379-day)** answer chain seed (`npm run answerchain:generate -- --new-seed --out contracts/answer-chain.sepolia-v2-seed.secret.json`) and back it up offline. | Do **not** reuse the old v1 (4,584-day) head `0x54a1bf…` once `#365` is merged. Confirm output prints `answerPool: "v2"` and `4,379 days`. |
 | **4. Core deploy** | Run section 4 steps 1–6: reserve root -> `Deploy.s.sol` (with the new v2 `ANSWERCHAIN_HEAD`) -> `DeployShopTestnet.s.sol` (list all 6 Shop faces at $5 unlimited) -> seed 1B Rewards Pool -> verify chain -> update Vercel `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`. | `Letters.cap` sums to 65,685; `Letters.forgeCaps()` sums to 875; `Letters.forger()` is `address(0)`; `FeeRouter.splits(7)` is 10000/0/0/0 and `splits(8)` is 7500/1000/1000/500. |
-| **5. Registry PR + `#327` + `#473`** | Merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`) and undraft/merge **#327** (claim fee player docs) and **#473** (the round's player docs and tester note, decisions.md #94). | Right after deploy: run `delete from free_claims where chain_id = 84532;`, add new Letters/Words to CDP paymaster allowlist, then send Holidays 2026 via Broadcast (section 5, step 10). |
+| **5. Registry PR + `#327` + `#473` + `#482`** | Merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`) and undraft/merge **#327** (claim fee player docs), **#473** (the round's player docs and tester note, decisions.md #94), and **#482** (the legal pages, decisions.md #96: their Terms describe the owner key's limits of #95; set `TERMS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the day it merges). | Right after deploy: run `delete from free_claims where chain_id = 84532;`, add new Letters/Words to CDP paymaster allowlist, then send Holidays 2026 via Broadcast (section 5, step 10). |
 | **6. Slab case rollout (`#435` -> `#436`)** | After the registry PR is live, merge **#435** (`ItemFees.sol`, HELD for owner’s word) and **#436** (case fee app). Then run section 5, step 13: `DeployItemFees.s.sol` against the **new** `FeeRouter` and `Letters` -> `Shop.addItem` switched OFF -> `ItemFees.setFee(<id>, 1000000, 0, true)` -> registry PR adding `itemFees` -> `Shop.setActive(<id>, true)` last. | Never run `DeployItemFees.s.sol` before the core deploy (it points at the new `FeeRouter` and `Letters`), and never flip `setActive` on before `itemFees` is live in the registry. |
 
 ## 1. Decisions (all three decided 2026-11-28)
@@ -118,7 +119,7 @@ were deployed on their own since then, and are redeployed now only because the s
 | Bounded rare-letter Forge hook on `Letters`: immutable `forgeCap[26]` (1.5× slots on the 5 Grails from `economy.json`), `forgeMinted[26]`, owner `setForger` (starts `address(0)`), and `forge(holder, burnIndexes[5], mintIndex)` | Letters, ILetters, Deploy | owner (2026-11-30) | `Letters.forger()` is `address(0)`, `Letters.forgeCaps()` sums to `economy.json`'s `totalForgeCap` |
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
 | Several letters rolled in one transaction (a "round"): `commitLooseRolls(uint8[])` is one ordinary roll per letter, each paying the full `rollPrice` (one transfer, routed as ROLL), with its own commit id, its own pity snapshot, and its own reveal, so no odds change; a repeated letter or one with an open roll reverts `RollOpen`, an empty list `NoRolls`. Rounds are finished by the relayer through Multicall3, which needs no contract. The game offers a round only when the registry says `"rollRounds": true` (section 4, step 7) | Rolls | #94 (the owner, 2026-11-30: "make it part of tomorrow's redeploy") | `commitLooseRolls` is in the deployed ABI |
-| **The owner key can't take the pots or touch players' letters** (the owner, 2026-12-01: "we should make it so the owner key can't set itself as those things... esp. before today's redeploy"; "contracts only, set once"; "cap it"). `FeeRouter.setPayers` works ONCE, and each payer must be a deployed contract that isn't the owner (`PayersAlreadySet`, `PayerNotAContract`). `Letters.setUpgrader` adds only a contract that isn't the owner and only until `lockUpgraders()`, which `Deploy.s.sol` calls after Rolls and Words; removing always works (`RoleLocked`, `RoleNotAContract`, `upgradersLocked`, `UpgradersLocked`). `Letters.setForger` names a Forge once (a contract, not the owner), then takes only `address(0)` (`forgerNamed`). `MerkleEpochs.openEpoch` asks each stream's `_checkOpen`: `YieldDistributor` opens only TODAY's UTC day, for at most 1% of the pool (`DAILY_CAP_BPS` = 100, `NotToday`, `OverDailyCap`); `Bounty` opens only the week that just ended (`PERIOD_DAYS` = 7, `NotLastWeek`). The keeper already numbers and sizes epochs this way (`tests/owner-key-limits.test.ts`) | FeeRouter, Letters, MerkleEpochs, YieldDistributor, Bounty, Deploy | #95 | `Letters.upgradersLocked()` is true; `Letters.isUpgrader(Rolls)` and `(Words)` are true; `FeeRouter.poolPayer()`, `jackpotPayer()`, `bountyPayer()` are the new YieldDistributor, Jackpot, Bounty; `YieldDistributor.DAILY_CAP_BPS()` is 100; `Bounty.PERIOD_DAYS()` is 7; after the next 00:05 UTC run, the keeper's log shows `yield: openEpoch success` |
+| **The owner key can't name itself to the pots or the letter roles, and the keeper is capped** (the owner, 2026-12-01: "we should make it so the owner key can't set itself as those things... esp. before today's redeploy"; "contracts only, set once"; "cap it"). `FeeRouter.setPayers` works ONCE, and each payer must be a deployed contract that isn't the owner (`PayersAlreadySet`, `PayerNotAContract`). `Letters.setUpgrader` adds only a contract that isn't the owner and only until `lockUpgraders()`, which `Deploy.s.sol` calls after Rolls and Words; removing always works (`RoleLocked`, `RoleNotAContract`, `upgradersLocked`, `UpgradersLocked`). `Letters.setForger` names a Forge once (a contract, not the owner), then takes only `address(0)` (`forgerNamed`). `MerkleEpochs.openEpoch` asks each stream's `_checkOpen`: `YieldDistributor` opens only TODAY's UTC day, for at most 1% of the pool (`DAILY_CAP_BPS` = 100, `NotToday`, `OverDailyCap`); `Bounty` opens only the week that just ended (`PERIOD_DAYS` = 7, `NotLastWeek`). The keeper already numbers and sizes epochs this way (`tests/owner-key-limits.test.ts`) | FeeRouter, Letters, MerkleEpochs, YieldDistributor, Bounty, Deploy | #95 | `Letters.upgradersLocked()` is true; `Letters.isUpgrader(Rolls)` and `(Words)` are true; `FeeRouter.poolPayer()`, `jackpotPayer()`, `bountyPayer()` are the new YieldDistributor, Jackpot, Bounty; `YieldDistributor.DAILY_CAP_BPS()` is 100; `Bounty.PERIOD_DAYS()` is 7; after the next 00:05 UTC run, the keeper's log shows `yield: openEpoch success` |
 | Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter, Cosmetics (what a case is now: #90) | #67 (#341), #19 (#191), #21, #18 | nothing to check |
 
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
@@ -261,15 +262,27 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      can't get yet: Night Rooftop, the Zen Garden, and the Gondola only if the same PR adds
      them to the docs and takes them out of `NOT_OUT_YET` (section 5, step 11), and never
      Holidays 2026 before it is sent. It also says, in player words, what decisions.md #95 changed:
-     the game's own key can no longer move what the jackpot, the Rewards Pool, or the bounty
-     hold, or touch anyone's letters, and a day's earnings can never pay out more than 1% of the
-     Rewards Pool.
+     the game's own key can no longer name itself to pay out of the jackpot, the Rewards Pool, or
+     the bounty, or to act on anyone's letters, and a day's earnings can never pay out more than
+     1% of the Rewards Pool. Never "can't take": it still appoints the keeper.
    - PR.
 8. **Merge #327** (the claim fee's player docs, with its own tester note), **and the legal pages
    PR #482** (`/terms`, `/privacy`, decisions.md #96: its Terms describe the
    owner key's limits of #95, which only the new contracts have), **and #473** (the
    round's player docs and its tester note, decisions.md #94), after the registry PR, so neither
    the docs nor the note describes a round before the game offers one. PR.
+   - **And #482**, the Terms of Service and the Privacy Policy (decisions.md #96): after the
+     registry PR too, because its Terms describe the owner key's limits of #95, which only the
+     new contracts have. Set `TERMS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the
+     day it merges. PR.
+   - **Then the launch mailbox note**, once `/terms` and `/privacy` answer in production. The
+     owner chose a note to every mailbox and approved these words on 2026-12-01 ("works"). Send
+     them exactly, as a note to everyone ("news") from the console's Broadcast tab: title "Our
+     Terms of Service and Privacy Policy"; body "Lexigotchi now has a Terms of Service and a
+     Privacy Policy. They say what things cost, how the jackpot works, what we keep about you,
+     and what the game’s own key can and can’t do. Playing means you agree to the Terms."; link
+     `https://lexigotchi.fun/terms`. A broadcast reaches every active player at once: send it
+     once, never to test. Owner, or Claude with his word for the day.
 9. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims
    where chain_id = 84532;` in the production database (decided "Clear them", 2026-11-27). Its
    rows are per profile, not per deployment, so without this a tester who took the free pack and
