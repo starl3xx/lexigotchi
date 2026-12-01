@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { ALPHABET, LETTER_ODDS, LETTER_SUPPLY_CAP } from "@/lib/economy";
-import { LOW_SHARE, PACK_DRAWS, fmtOdds, isLow, letterOdds, letterWeights, packsPer } from "@/lib/letterOdds";
+import { LOW_SHARE, PACK_DRAWS, fmtOdds, isLow, letterOdds, letterWeights, packOdds, packsPer } from "@/lib/letterOdds";
 
 const idx = (ch: string) => ch.toUpperCase().charCodeAt(0) - 65;
 const FULL = new Array<number>(26).fill(1000);
@@ -90,6 +90,10 @@ describe("how the odds read", () => {
   it("about 1 pack in 100 has a q: five independent draws", () => {
     expect(PACK_DRAWS).toBe(5);
     expect(Math.round(packsPer(LETTER_ODDS.Q))).toBe(100);
+    expect(fmtOdds(packOdds(LETTER_ODDS.Q))).toBe("1.00%");
+    expect(fmtOdds(packOdds(LETTER_ODDS.E))).toBe("42.3%");
+    expect(packOdds(0)).toBe(0);
+    expect(packOdds(1)).toBe(1);
     expect(packsPer(1)).toBe(1);
     expect(packsPer(0)).toBe(Infinity);
   });

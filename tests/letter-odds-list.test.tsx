@@ -4,9 +4,10 @@
  * with its actual odds (starl3xx, 2026-11-25). With the chain's supply, a sold-out letter says so and
  * the rest rise; only a letter running low says how many are left ("only for the low ones").
  */
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
-import { ALPHABET, LETTER_SUPPLY_CAP } from "@/lib/economy";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
+import { ALPHABET, GRAILS, LETTER_SLOTS, LETTER_SUPPLY_CAP } from "@/lib/economy";
 import { LetterOdds, supplyStatus } from "@/components/game/LetterOdds";
 
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
@@ -96,6 +97,75 @@ describe("the Mint tab’s letter odds", () => {
     unmount();
     render(<LetterOdds status="failed" />);
     expect(screen.getByText(/^Couldn’t check which letters have sold out\. These are the odds with none sold out/)).toBeTruthy();
+  });
+
+  it("M1-M5: switches per-pack odds & rarest sort, marks the 5 Grails, inspects letters, and shows bag counts when held", () => {
+    const held = new Array<number>(26).fill(0);
+    held[idx("a")] = 3;
+    const heldUpper = new Array<number>(26).fill(0);
+    heldUpper[idx("q")] = 1;
+    const onMarket = vi.fn();
+    const onDict = vi.fn();
+    const onPress = vi.fn();
+
+    render(
+      <LetterOdds
+        held={held}
+        heldUpper={heldUpper}
+        onFindMarket={onMarket}
+        onNeedsDictionary={onDict}
+        onOpenLetterpress={onPress}
+      />,
+    );
+
+    // M3: exact 5 Grails marked
+    const grailLetters = rows()
+      .filter((r) => r.dataset.grail === "true")
+      .map((r) => r.dataset.letter?.toUpperCase())
+      .sort();
+    expect(grailLetters).toEqual([...GRAILS].sort());
+
+    // M5: quiet bag counts appear when the player holds at least one letter
+    expect(within(row("a")).getByText("×3")).toBeTruthy();
+    expect(within(row("q")).getByText("need")).toBeTruthy();
+
+    // M1: Per pull -> Per pack (5)
+    fireEvent.click(screen.getByRole("button", { name: "Per pack" }));
+    expect(within(row("q")).getByText("1.00%")).toBeTruthy();
+    expect(within(row("q")).getByText("1 in 100")).toBeTruthy();
+
+    // M2: A-Z (default) -> Rarest
+    fireEvent.click(screen.getByRole("button", { name: "Rarest" }));
+    expect(rows().slice(0, 5).map((r) => r.dataset.letter)).toEqual(["q", "j", "x", "z", "v"]);
+
+    // M4: Tap-a-letter Specimen Inspector with Market, Dictionary & Letterpress jumps
+    fireEvent.click(within(row("q")).getByRole("button"));
+    const region = screen.getByRole("region", { name: "Letter q details" });
+    expect(within(region).getByText("Grail")).toBeTruthy();
+    expect(within(region).getByText(String(LETTER_SLOTS.Q))).toBeTruthy();
+    expect(within(region).getByText("(+1 CAPS)")).toBeTruthy();
+
+    fireEvent.click(within(region).getByRole("button", { name: "Find q in Market" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Words needing q" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Letterpress" }));
+    expect(onMarket).toHaveBeenCalledWith("q");
+    expect(onDict).toHaveBeenCalledWith("q");
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    // Closing dismisses the inspector
+    fireEvent.click(within(region).getByRole("button", { name: "Close letter details" }));
+    expect(screen.queryByRole("region", { name: "Letter q details" })).toBeNull();
+  });
+
+  it("hides quiet bag badges when a player holds zero letters", () => {
+    render(<LetterOdds held={new Array<number>(26).fill(0)} />);
+    expect(screen.queryByText("need")).toBeNull();
+  });
+
+  it("Collector’s Counter eyebrow stays concise without redundant “5 pulls”", () => {
+    const src = readFileSync("src/components/game/screens/MintScreen.tsx", "utf8");
+    expect(src).toContain("Sealed envelope");
+    expect(src).not.toMatch(/Sealed envelope\s*·\s*5 pulls/i);
   });
 });
 
