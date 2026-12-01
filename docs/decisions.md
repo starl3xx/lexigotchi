@@ -6412,6 +6412,33 @@ setter. All small, riding existing suite patterns.
          verifying `0.0px` max margin drift across all 8 surfaces.
      - Permanently codified as the **Card Pixel-Perfection Law** in `.claude/rules/cards.md`.
 
+101. **Mint page & Letter Odds upgrade: Collector’s Counter + Printer’s Specimen Tray (M1–M5).**
+     (starl3xx, 2026-12-01, upgrading #33 to match the evolved engraved tabletop direction of
+     `$WORD`, Market, Letterpress, and Night Table: chose Printer's Specimen Tray + Collector's
+     Counter with "Sealed envelope" eyebrow — dropping redundant "5 pulls" — and all five M1–M5
+     interactive details.)
+     - **Collector’s Counter (`screens/MintScreen.tsx`):** Replaces the two stacked boxed cards
+       with an asymmetric 7/5 desktop split: one focal cel-bordered `Pack of 5` card (`Sealed
+       envelope` eyebrow, `GameIcon name="pack"`) beside an open-tabletop Daily Desk (`.mint-desk`
+       for Daily Letter, Your Free Pack when eligible, and a quiet Market link), under a top rule
+       strip that also surfaces live remaining pack supply onchain.
+     - **Printer’s Specimen Tray (`components/game/LetterOdds.tsx`, `globals.css`):** Replaces
+       the 26 thick yellow outlined pill bars with an open-tabletop 28-cell engraved type-case grid
+       (`7×4` on desktop, `4×7` on phone: 26 letter compartments + 2-slot `Rarest pull` colophon
+       so there is never an orphan row), with crisp hairline baseline gauges and full Daylight &
+       Night Table theming. Still never a boxed card; zero scaled letter tiles.
+     - **M1–M5 collector’s tools:**
+       - **M1:** `Per pull` / `Per pack` segmented toggle powered by shared `packOdds` in `lib/letterOdds.ts`.
+       - **M2:** `A–Z` (locked default) / `Rarest` segmented sort toggle.
+       - **M3:** Subtle Grail diamond pip and warm gold wash on `GRAILS` (`v, z, x, j, q`), tying
+         Mint organically into the Letterpress reserve.
+       - **M4:** Tap-a-letter Specimen Inspector below the tray showing per-pull odds, per-pack odds
+         (`%` + `1 in N`), dictionary slots, bag count (lowercase + uppercase if held), and 1-tap
+         jumps to Market (`letter:ch`), Dictionary (`needs:ch`), and Letterpress (for Grails).
+       - **M5:** Quiet `×N` / `need` bag count in each compartment, rendered only when the player
+         holds at least one letter so empty/unconnected visitors never see 26 noisy badges.
+     - Locked in `.claude/rules/game.md`, `tests/letter-odds.test.ts`, and `tests/letter-odds-list.test.tsx`.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
