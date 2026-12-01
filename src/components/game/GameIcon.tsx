@@ -257,14 +257,22 @@ export function GameIcon({
 
       {name === "shop" && (
         <>
-          <path d="M3.2 5.2h17.6v15.2H3.2z" fill={paper} stroke={outline} strokeWidth={sw} />
+          <path d="M8.8 7.8V5.8a3.2 3.2 0 0 1 6.4 0v2" stroke={outline} strokeWidth={sw} />
           <path
-            d="M3.2 5.2h17.6v3.4c-1.5 1.4-2.9 1.4-4.4 0-1.5 1.4-2.9 1.4-4.4 0-1.5 1.4-2.9 1.4-4.4 0-1.5 1.4-2.9 1.4-4.4 0z"
-            fill={candy}
+            d="M5.4 7.8h13.2l1.1 12.1a1.5 1.5 0 0 1-1.5 1.6H5.8a1.5 1.5 0 0 1-1.5-1.6z"
+            fill={paper}
             stroke={outline}
             strokeWidth={sw}
           />
-          <rect x="8.5" y="12.6" width="7" height="6.2" rx="1.4" fill={wood} stroke={inner} strokeWidth={sw * 0.85} />
+          <circle cx="8.8" cy="10.1" r="0.72" fill={C.ink} stroke="none" />
+          <circle cx="15.2" cy="10.1" r="0.72" fill={C.ink} stroke="none" />
+          <path
+            d="M12 12.1l1.05 2.15 2.15 1.05-2.15 1.05L12 18.5l-1.05-2.15L8.8 15.3l2.15-1.05z"
+            fill={candy}
+            stroke={inner}
+            strokeWidth={sw * 0.72}
+          />
+          {shade && <path d="M16.9 11.4l.7 8.1" stroke={inner} strokeWidth={fine} opacity={0.4} />}
         </>
       )}
 
