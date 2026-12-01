@@ -598,9 +598,10 @@ export async function revealDue(chainId: number, now: Date, held: HeldOnChain, o
     sql`exists (select 1 from ${setWords} where ${setWords.setId} = ${wordSets.id})`,
   ];
   // While collab reveals are switched off no collab set is revealed at all (rules.ts COLLAB_LIVE).
+  // A reserve never is (decisions.md #97; revealSet refuses one too, under its lock).
   const whole = !(opts.collabLive ?? COLLAB_LIVE)
-    ? sql`${wordSets.type} <> 'collab'`
-    : sql`(${wordSets.type} <> 'collab' or (
+    ? sql`${wordSets.type} not in ('collab', 'reserve')`
+    : sql`${wordSets.type} <> 'reserve' and (${wordSets.type} <> 'collab' or (
     (select count(*) from ${setWords} where ${setWords.setId} = ${wordSets.id}) = ${COLLAB_WORDS}
     and coalesce(btrim(${wordSets.partnerName}), '') <> ''
     and ${wordSets.colorA} is not null and ${wordSets.colorB} is not null

@@ -59,6 +59,7 @@ import { TEST_COLLAB, pickTestWords, placeholderStamp } from "@/lib/sets/testCol
 import { wordTier } from "@/lib/economy";
 import { claimedAmong, forgetSets, hasGate, heldOnChain, leafFormat, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
 import { setStats, type SetClaim, type SetStats } from "@/lib/sets/stats";
+import { heldRolloverCount } from "@/lib/sets/rollovers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -134,6 +135,8 @@ export interface AdminSetsPayload {
   sets: AdminSet[];
   /** keccak256 of the canonical JSON of every unreleased set. */
   commitment: string;
+  /** Jackpot days that rolled over on a word held on its day (decisions.md #97). Null: the chain couldn't be read. */
+  heldRollovers: number | null;
   /** The export: every unreleased set, as the file an import takes back. */
   file: ReturnType<typeof exportSets>;
 }
@@ -228,6 +231,7 @@ export async function GET(req: Request) {
         };
       }),
       commitment: commitmentOf(unreleased),
+      heldRollovers: await heldRolloverCount(sets),
       file: exportSets(sets),
     };
     return json(body);
@@ -274,6 +278,14 @@ export async function POST(req: Request) {
           releaseAt: c.value.releaseAt !== undefined ? c.value.releaseAt : cur.releaseAt,
         });
         if (sched) return json({ ok: false, error: "invalid", errors: [sched] }, 400);
+        // A reserve is never revealed or released, so it takes no dates (decisions.md #97): neither
+        // set on a reserve, nor kept when a dated set becomes one.
+        const type = c.value.type ?? cur.type;
+        const revealAt = c.value.revealAt !== undefined ? c.value.revealAt : cur.revealAt;
+        const releaseAt = c.value.releaseAt !== undefined ? c.value.releaseAt : cur.releaseAt;
+        if (type === "reserve" && (revealAt || releaseAt)) {
+          return json({ ok: false, error: "invalid", errors: ["a reserve is never revealed or released, so it takes no dates: clear them first"] }, 400);
+        }
         await updateSet(chainId, id, c.value);
         forgetSets();
         return json({ ok: true });

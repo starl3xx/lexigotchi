@@ -41,6 +41,7 @@ import { useCanSpell } from "../useTodayPlan";
 import { useOpenWord } from "../useDictionary";
 import { useMyWallets } from "../useWorld";
 import { dayDate, dayName, usePastWords, utcDay } from "../usePastWords";
+import { HELD_DAY, HELD_DAY_SHORT, dropNote } from "@/lib/sets/copy";
 
 /** Earlier days listed under the latest before "Show all". */
 const EARLIER_SHOWN = 6;
@@ -243,8 +244,14 @@ export function RecentWords() {
             </div>
           )}
           <p className="text-sm">
-            {!top.word && "That day’s word couldn’t be read. "}
-            {top.winner ? (
+            {top.held ? (
+              // Held back in a set (decisions.md #97): never the word, the set, or when it comes.
+              <>
+                {HELD_DAY} {fmtWord(top.rolled ?? 0)} {unit} rolled over to the next day.
+              </>
+            ) : null}
+            {!top.word && !top.held && "That day’s word couldn’t be read. "}
+            {top.held ? null : top.winner ? (
               iWon ? (
                 <>You held it, staked and awake, and won {fmtWord(top.amount ?? 0)} {unit}.</>
               ) : (
@@ -258,6 +265,7 @@ export function RecentWords() {
               <>Nobody held it, staked and awake, so {fmtWord(top.rolled ?? 0)} {unit} rolled over to the next day.</>
             )}
           </p>
+          {top.drop && <p className="mt-1 text-xs text-ink/70">{top.word}, {dropNote(top.drop)}.</p>}
         </div>
         {shown.length > 0 && (
           <ul className="mt-3 divide-y-2 divide-ink/10 border-t-2 border-ink/10">
@@ -270,9 +278,10 @@ export function RecentWords() {
                       {d.word}
                     </button>
                     <TierBadge tier={tierOf(d.word)} />
+                    {d.drop && <span className="text-xs text-ink/70">{dropNote(d.drop)}</span>}
                   </>
                 ) : (
-                  <span className="text-ink/70">–</span>
+                  <span className="text-ink/70">{d.held ? HELD_DAY_SHORT : "–"}</span>
                 )}
                 <span className="ml-auto inline-flex min-w-0 items-center gap-1 text-xs text-ink/70">
                   {d.winner ? (

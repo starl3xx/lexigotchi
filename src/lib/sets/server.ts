@@ -37,6 +37,7 @@ import { tokenReadable } from "./firstDay";
 import { NO_COLLAB, type CollabWords } from "@/lib/rarity";
 import { collabLooksOf, type CollabLooks } from "@/lib/collabLook";
 import { dueToReveal, gateUntilFor, heldOf, isHeldAt, publicSets, releaseChange, releaseProblems, reserveChange, revealProblems, type WordSet } from "./rules";
+import { isSecret } from "./sealed";
 
 const BOOK_TTL_MS = 15_000;
 // Short: after the owner changes the root (a reserve, a release), a proof from the old tree
@@ -655,6 +656,17 @@ export async function isHeld(word: string, at?: Date): Promise<boolean | null> {
   }
   const book = await loadSets().catch(() => null);
   return book?.known ? isHeldAt(book.sets, w, at) : null;
+}
+
+/**
+ * Is a drawn jackpot word still a secret (lib/sets/sealed `isSecret`, the game's rule): held back
+ * now, or can't tell, and owned by nobody. An ownership read that fails counts as "nobody", so the
+ * word stays hidden: unknown is never "public".
+ */
+export async function isSecretWord(word: string): Promise<boolean> {
+  const w = word.trim().toUpperCase();
+  const [book, owned] = await Promise.all([loadSets().catch(() => null), claimedAmong([w])]);
+  return isSecret(w, book?.known ? book.sets : null, new Date(), (x) => owned?.includes(x) === true);
 }
 
 /** Every word held back now (for a server path that picks words, never for a reply): null when it can't be told. */

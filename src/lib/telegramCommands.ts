@@ -41,8 +41,11 @@ import { answerChainAbi, jackpotAbi, stakingAbi, wordsAbi } from "./onchain/abis
 import { tokenIdOf } from "./onchain/tokenId";
 import { cardNumberSoon } from "./onchain/cardNumbers";
 import { playerFaces } from "./profile/faces";
-import { isHeld } from "./sets/server";
+import { isHeld, isSecretWord } from "./sets/server";
 import { HELD_SENTENCE } from "./sets/copy";
+
+/** A held day's word in the bot's words: "part of an upcoming themed set". */
+const HELD_DAY_SHORT_BOT = "part of an upcoming themed set";
 import { shortAddress, type TgMention } from "./telegram";
 import { answerLeaderboard } from "./telegramLeaderboard";
 
@@ -134,6 +137,8 @@ export interface LastDraw {
   word: string | null;
   /** Null when nobody held the word staked and fed: the pot rolled over. */
   winner: { name: string; amount: number } | null;
+  /** The word is held back in a set (or that can't be told), so it isn't named: decisions.md #97. */
+  held?: true;
 }
 
 export interface JackpotFacts {
@@ -156,7 +161,8 @@ export function jackpotText(f: JackpotFacts, nowSeconds: number): string {
   if (f.last === null) lines.push("There hasn’t been a draw yet.");
   else if (f.last) {
     const word = f.last.word ? `Last draw: ${f.last.word}. ` : "Last draw: ";
-    if (f.last.winner) lines.push(`${word}${f.last.winner.name} held ${f.last.word ? "it" : "the word"} and won ${fmtWord(f.last.winner.amount)} $WORD.`);
+    if (f.last.held) lines.push(`Last draw: the word is ${HELD_DAY_SHORT_BOT}, so nobody could hold it and the pot rolled over.`);
+    else if (f.last.winner) lines.push(`${word}${f.last.winner.name} held ${f.last.word ? "it" : "the word"} and won ${fmtWord(f.last.winner.amount)} $WORD.`);
     else lines.push(`${word}${f.last.word ? "Nobody held it" : "nobody held the word"} staked and awake, so the pot rolled over.`);
   }
   lines.push("Every word that is staked and awake is in the running.");
@@ -292,6 +298,9 @@ async function readLastDraw(): Promise<LastDraw | null> {
     revealed.map((l) => ({ transactionHash: l.transactionHash, word: String(l.args.word ?? "") })),
   );
   if (!last) return null;
+  // A rolled-over word that is still a secret is never named (decisions.md #97): held back now, or
+  // can't tell, and owned by nobody. The game's rule, lib/sets/sealed `isSecret` (Bugbot on #488).
+  if (!last.winner && last.word && (await isSecretWord(last.word))) return { word: null, winner: null, held: true };
   if (!last.winner) return { word: last.word, winner: null };
   return { word: last.word, winner: { name: await nameOf(last.winner), amount: toWholeWord(last.amount ?? 0n) } };
 }

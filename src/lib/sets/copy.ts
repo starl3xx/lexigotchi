@@ -17,3 +17,16 @@ export function heldLine(word: string): string {
 
 /** The same, for a line that doesn't name the word. */
 export const HELD_SENTENCE = `This word ${HELD_TAIL}.`;
+
+/**
+ * A jackpot day whose word is held back (lib/sets/sealed): the game never shows the word, the set,
+ * or when it comes. Nobody can hold the word, so the jackpot rolls over, in full.
+ */
+export const HELD_DAY = "That day’s word is part of an upcoming themed set. The jackpot rolls over.";
+/** The short form, for a list of past days. */
+export const HELD_DAY_SHORT = "in an upcoming set";
+/** A held day's word, shown once its set is released: where it came from. */
+export const dropNote = (setName: string): string => `revealed at the ${setName} drop`;
+
+/** Under a revealed themed set's headliners: the rest of its words stay a surprise until it unlocks. */
+export const TEASER_NOTE = "Its headliners. The rest of its words stay a surprise until it unlocks.";
