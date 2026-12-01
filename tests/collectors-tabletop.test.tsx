@@ -94,6 +94,11 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toMatch(/\.tray-fade\.is-show \.tray-nudge\s*\{\s*pointer-events:\s*auto;\s*visibility:\s*visible;/);
     expect(mintCss).toContain("--lexi-table: #eae0c7;");
     expect(mintCss).toContain("--lexi-table: #14212b;");
+    // Night Table active "Soon" badge sits on the cream active pill and must override Night gold tokens
+    const nightGoldBorder = css.indexOf(':root[data-theme="night"] .border-gold-ink\\/40');
+    const nightActiveBadge = css.indexOf(':root[data-theme="night"] .tray-nav-btn.is-active .tray-nav-badge');
+    expect(nightGoldBorder).toBeGreaterThan(-1);
+    expect(nightActiveBadge).toBeGreaterThan(nightGoldBorder);
   });
 
   it("keeps hidden tray nudge buttons non-focusable and prevents purse flash timers from sticking", () => {
