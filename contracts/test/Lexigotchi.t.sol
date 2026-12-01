@@ -906,7 +906,7 @@ contract LexigotchiTest is Test {
     /// order.
     function test_Gate_ungatedClaimIsUnchanged() public {
         vm.warp(1755000000);
-        // The selector the app calls (decisions.md #60 added the tier, #98 the salt; the gate added nothing).
+        // The selector the app calls (decisions.md #60 added the tier, #99 the salt; the gate added nothing).
         assertEq(bytes4(keccak256("claim(string,uint8,bytes32,uint8,bytes32[])")), bytes4(0x1128fa09));
         uint256 id = _tokenId("CRANE");
         assertEq(words.gatedUntil(id), 0, "never gated");
@@ -1393,7 +1393,7 @@ contract LexigotchiTest is Test {
         assertEq(answerChain.revealedDay(), 2, "the schedule moved on two entries");
     }
 
-    /// Salted leaves (decisions.md #98): the proof holds only with the leaf's own salt. A claim with
+    /// Salted leaves (decisions.md #99): the proof holds only with the leaf's own salt. A claim with
     /// any other salt, or none (zero), fails it like a word that isn't in the dictionary.
     function test_Claim_needsTheLeafsOwnSalt() public {
         _fundLower(alice, "CRANE");
@@ -1747,7 +1747,7 @@ contract LexigotchiTest is Test {
 
     // A tree built by the app's own library: OpenZeppelin's StandardMerkleTree of (word, tier, salt)
     // with leaf types ["string", "uint8", "bytes32"] (@openzeppelin/merkle-tree, as
-    // lib/onchain/dictionaryTree builds the salted format, decisions.md #98), each salt this file's
+    // lib/onchain/dictionaryTree builds the salted format, decisions.md #99), each salt this file's
     // `_salt`. If the contract's leaf ever stops matching the JS encoding, every proof below fails.
     bytes32 constant TIER_ROOT = 0xb475c9851b39afad20288e74633f74ab4d7ccf1eda37caabc52c2283a1d21330;
 
@@ -2157,7 +2157,7 @@ contract LexigotchiTest is Test {
         for (uint256 i = 0; i < 4; i++) {
             // Leaf = (word, tier, salt): the four fixture words are all Common (tier 0), so every
             // claim in the older tests pays the base fee exactly as before (decisions.md #60), and
-            // each has the test's own salt (decisions.md #98; the real ones are the backend's HMAC).
+            // each has the test's own salt (decisions.md #99; the real ones are the backend's HMAC).
             leaves[i] = keccak256(bytes.concat(keccak256(abi.encode(WORDS_[i], uint8(0), _salt(WORDS_[i])))));
         }
         bytes32 n01 = _hashPair(leaves[0], leaves[1]);
@@ -2182,7 +2182,7 @@ contract LexigotchiTest is Test {
         }
     }
 
-    /// A claim with a voucher, the word's salt filled in (decisions.md #98). One helper, so the
+    /// A claim with a voucher, the word's salt filled in (decisions.md #99). One helper, so the
     /// seven-argument call doesn't run a test function out of stack. Its one external call is the
     /// claim, so a `vm.prank` or `vm.expectRevert` before it applies to the claim.
     function _claimV(string memory w, uint8 tier, uint8 mask, bytes32[] memory proof, uint256 dl, bytes memory sig)
@@ -2192,7 +2192,7 @@ contract LexigotchiTest is Test {
         return words.claim(w, tier, _salt(w), mask, proof, dl, sig);
     }
 
-    /// A word's salt in these tests (decisions.md #98): any fixed value per word will do here. The
+    /// A word's salt in these tests (decisions.md #99): any fixed value per word will do here. The
     /// real salts are an HMAC under the backend's secret (src/lib/onchain/dictionarySalt.ts).
     function _salt(string memory w) internal pure returns (bytes32) {
         return keccak256(abi.encode("lexigotchi-test-salt", w));

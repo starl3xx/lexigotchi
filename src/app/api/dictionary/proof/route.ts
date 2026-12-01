@@ -93,7 +93,7 @@ export async function GET(req: Request) {
   // the tier the tree was built with, the game's own (collab words included), so the fee the game
   // shows and the fee the contract takes are the same tier's. Absent on an older Words.
   const tier = result.tierIndex !== null && result.tier !== null ? { tier: result.tierIndex, tierName: result.tier } : {};
-  // And on a Words with salted leaves (decisions.md #98), the leaf's salt: the claim names it beside
+  // And on a Words with salted leaves (decisions.md #99), the leaf's salt: the claim names it beside
   // the tier. It is this word's alone, and this word is claimable, so it says nothing of a held one.
   const salt = result.salt ? { salt: result.salt } : {};
   return NextResponse.json({ ok: true, word: result.word, proof: result.proof, root: s.tree.root, ...tier, ...salt, ...(gate ? { gate } : {}) });

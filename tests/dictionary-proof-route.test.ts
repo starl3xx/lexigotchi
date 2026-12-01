@@ -17,7 +17,7 @@ const get = (w: string) => new Request(`http://localhost/api/dictionary/proof?wo
 
 beforeEach(() => vi.resetModules()); // the route caches the onchain root for a minute
 
-/** A made-up secret for the salted format's tests (decisions.md #98): never a real one. */
+/** A made-up secret for the salted format's tests (decisions.md #99): never a real one. */
 const TEST_SALT_SECRET = "test-only-dictionary-salt-secret-0123456789abcdef";
 
 describe("GET /api/dictionary/proof", () => {
@@ -49,7 +49,7 @@ describe("GET /api/dictionary/proof", () => {
 
   // decisions.md #60: on a Words with the ladder the leaf is (word, tier), and the answer carries
   // the tier the claim must name: the tree's own, so the fee shown and the fee taken agree.
-  it("on a Words with the claim fee by rarity, serves the tier and the salt with a proof that verifies (decisions.md #60, #98)", async () => {
+  it("on a Words with the claim fee by rarity, serves the tier and the salt with a proof that verifies (decisions.md #60, #99)", async () => {
     vi.doMock("@/lib/onchain/addresses", async (orig) => ({
       ...(await orig<typeof import("@/lib/onchain/addresses")>()),
       wordsHaveClaimTiers: () => true,

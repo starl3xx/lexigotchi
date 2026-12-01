@@ -1210,9 +1210,9 @@ describe("collab sets: what leaves the server, and what the operator may store",
   });
 });
 
-describe("the claim fee by rarity (decisions.md #60): every root's leaves carry the game's tier, and a salt (#98)", () => {
+describe("the claim fee by rarity (decisions.md #60): every root's leaves carry the game's tier, and a salt (#99)", () => {
   const look = { type: "collab", partnerName: "P", colorA: "#112233", colorB: "#aabbcc", stampAt: new Date(0) } as const;
-  // A made-up secret, for these tests only (decisions.md #98): the salted format needs one.
+  // A made-up secret, for these tests only (decisions.md #99): the salted format needs one.
   process.env.DICTIONARY_SALT_SECRET = "test-only-dictionary-salt-secret-0123456789abcdef";
   const tiered = (root: string, word: string, tier: number, salt: string, proof: string[]) =>
     StandardMerkleTree.verify(root, ["string", "uint8", "bytes32"], [word, tier, salt], proof);
