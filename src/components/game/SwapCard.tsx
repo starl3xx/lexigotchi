@@ -26,7 +26,7 @@ import { fmtWord, useGame } from "./state";
 import { BUY_URL } from "./useBuyWord";
 import { useOpenUrl } from "./useShare";
 import { sendCallsAttributed, type Call, type Eip1193Provider } from "@/lib/onchain/sendCalls";
-import { BASE } from "@/lib/onchain/network";
+import { BASE, NETWORK } from "@/lib/onchain/network";
 import { KYBER_ROUTER, MAX_IMPACT_PCT, SLIPPAGE_BPS, SWAP_TOKENS, minOut, type SwapSymbol } from "@/lib/swap/kyber";
 import { fmtUsdShort } from "@/lib/wordAmount";
 
@@ -165,7 +165,10 @@ export function SwapCard() {
     if (side !== "buy" || !quote || out == null) return null;
     const outUsd = quote.amountOutUsd;
     const outWord = Number(formatUnits(out, SWAP_TOKENS.WORD.decimals));
-    const packPrice = g.price("pack");
+    // SwapCard always buys real Base mainnet $WORD. Only compare against Lexigotchi's pack price
+    // when the game itself runs on real Base mainnet (never test $WORD or practice mock balance).
+    const onRealMainnet = g.state.chainBacked && !NETWORK.isTestnet;
+    const packPrice = onRealMainnet ? g.price("pack") : 0;
     const packs = packPrice > 0 && Number.isFinite(outWord) ? Math.floor(outWord / packPrice) : 0;
     const coversLhaw = outUsd != null && outUsd >= LHAW_ENTRY_USD;
     if (packs >= 1 && coversLhaw) {

@@ -183,10 +183,11 @@ export function LhawScreen() {
                     </div>
                   ) : (
                     <div className="rounded-xl border border-gold-deep/50 bg-wash-gold px-3 py-2.5">
-                      <div className="text-xs font-medium text-gold-ink">Needs about $3 of $WORD to play</div>
+                      <div className="text-xs font-medium text-gold-ink">Needs ~$3 of $WORD held or staked</div>
                       <p className="mt-0.5 text-xs text-ink/70">
-                        You currently hold <span className="fact text-ink">{fmtWord(holder.balance)} $WORD</span> (about{" "}
-                        <span className="fact">{fmtUsdShort(holderUsd)}</span>). You keep it; playing spends nothing.
+                        You hold <span className="fact text-ink">{fmtWord(holder.balance)} $WORD</span> (about{" "}
+                        <span className="fact">{fmtUsdShort(holderUsd)}</span>) in your wallet; staked $WORD in LHAW also
+                        counts. You keep it; playing spends nothing.
                       </p>
                       <Button variant="ghost" size="sm" className="mt-2" onClick={() => g.nav("word")}>
                         Swap for $WORD <ArrowRight weight="bold" size={13} aria-hidden />
