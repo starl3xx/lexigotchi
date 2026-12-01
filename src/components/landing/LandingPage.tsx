@@ -53,6 +53,7 @@ const WORD_TOKEN = "0x304e649e69979298bd1aee63e175adf07885fb4b"; // $WORD on Bas
 const LINKS = {
   word: `https://basescan.org/token/${WORD_TOKEN}`,
   lhaw: "https://letshaveaword.fun",
+  clanker: "https://clanker.world",
   docs: "/docs", // the player docs (Mintlify, proxied by vercel.json)
   source: "https://github.com/starl3xx/lexigotchi",
   x: "https://x.com/lexigotchi",
@@ -371,7 +372,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       </section>
 
       {/* The facts, derived: the dictionary, the top tier, the rarest letter's supply, the free start */}
-      <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
+      <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           <Stat figure={WORDS}>words, one owner each</Stat>
           {/* the top tier wears its mark (TierMark: six corners), as it does everywhere in the game */}
@@ -397,6 +398,45 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           </Stat>
           <Stat figure={FREE_TO_START}>free letters to start</Stat>
         </div>
+      </section>
+
+      {/* Founding Partner: Clanker (publicly confirmed ahead of mainnet; five-word set stays unrevealed until launch) */}
+      <section aria-label="Founding Partner" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
+        <a
+          href={LINKS.clanker}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group cel press flex flex-col justify-between gap-4 rounded-2xl bg-card px-5 py-4 text-left sm:flex-row sm:items-center sm:px-6"
+        >
+          <div className="flex items-center gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-[3px] border-ink bg-[#faf7ef] p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- official Clanker Brand Logo Mark (#8A63D2), only scaled */}
+              <img
+                src="/partners/clanker-mark.png"
+                alt="Clanker"
+                width={32}
+                height={32}
+                className="h-full w-full object-contain"
+                draggable={false}
+              />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2.5 py-0.5 text-xs font-medium text-gold-ink">
+                  Founding Partner
+                </span>
+                <span className="font-display text-xl font-extrabold leading-tight text-ink">Clanker</span>
+              </div>
+              <p className="mt-1 text-sm leading-snug text-ink/70">
+                A five-word collab set in Clanker’s colors arrives at mainnet launch.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink/70 transition-colors group-hover:text-candy">
+            clanker.world
+            <ArrowRight weight="bold" size={16} aria-hidden />
+          </span>
+        </a>
       </section>
 
       {/* Social proof: what beta players are saying on X */}
