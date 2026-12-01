@@ -111,6 +111,92 @@ export const PITCHES = {
     back: "/collab/base-back.webp",
     words: ["BASED", "DENIM", "BUILD", "COINS", "CHAIN"],
   },
+  /**
+   * Aero. The owner (2026-12-01): "you can build /aero and /morpho and /degen".
+   *
+   * Its brand kit is aero.xyz/brand/ (downloaded official `aero-icon.png` / `aero-icon.svg`).
+   * - **The mark** is the official supplied Aero pinwheel icon (`aero-icon.png`, vivid blue
+   *   `#154afa`, periwinkle `#8c9fff`, and red `#ff1100`), only trimmed of empty canvas margin and
+   *   scaled onto transparent ground, centered on the seal's light paper disc.
+   * - **The colors** are the pinwheel mark's own two hero colors: Aero Blue `#154afa` (primary) and
+   *   Aero Red `#ff1100` (secondary). Through `collabCardLook`, Aero Blue stays exact `#154afa` for
+   *   the front frame border, ribbon, and seal rim, and Aero Red stays exact `#ff1100` for the seal
+   *   accent line.
+   * - **One thing to weigh against the brand kit:** Aero's kit supplies flat multi-color marks
+   *   without a published two-color gradient spec, while a set's tiles (`collabFinish`) and back
+   *   plate (`collabBack`) blend and deepen the two colors. The pinwheel mark itself stays untouched.
+   * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
+   *   the wall carries a faint radial wash running from Aero Blue behind the word toward Aero Red at
+   *   the corners (under a fifth of full strength), and pinstripes toned from the two colors rather
+   *   than the raw hex values so every letter keeps full contrast.
+   */
+  aero: {
+    partner: "Aero",
+    set: "The Aero Set",
+    a: "#154afa",
+    b: "#ff1100",
+    stamp: "/collab/aero-symbol.png",
+    back: "/collab/aero-back.webp",
+    words: ["WINGS", "POOLS", "SWAPS", "GAUGE", "VOTES"],
+  },
+  /**
+   * Morpho. The owner (2026-12-01): "you can build /aero and /morpho and /degen".
+   *
+   * Its brand guide is brand.morpho.org (downloaded official `Morpho-logo-symbol-lightmode.svg`).
+   * - **The mark** is the official supplied light-mode butterfly Symbol (`#004ec3` and `#2470ff`),
+   *   rasterized and scaled only, centered on the seal's light paper disc.
+   * - **The colors** are the guide's own Brand Blue `#3c80ff` (primary) and Black `#15181a`
+   *   (secondary), matching the guide's opening color rule ("Our signature blue and black hues are
+   *   inspired by the captivating Morpho butterfly"). Through `collabCardLook`, Brand Blue darkens
+   *   slightly to `#356bd0` so frame lettering meets paper contrast, while Morpho Black stays exact
+   *   `#15181a` for the seal accent line and back plate border band.
+   * - **Two details to weigh against the guide:** the guide's graphics use soft blue gradients on
+   *   clean grids rather than blending Brand Blue into Black, and its hex palette is fixed; a set's
+   *   tiles (`collabFinish`) blend the two colors and `collabCardLook` / `collabBack` darken Brand
+   *   Blue for legibility. The butterfly mark itself stays untouched.
+   * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
+   *   the wall carries a faint wash from Brand Blue behind the word toward Morpho Black at the
+   *   corners (under a fifth of full strength), and pinstripes toned from those two colors rather
+   *   than the guide's exact hex values.
+   */
+  morpho: {
+    partner: "Morpho",
+    set: "The Morpho Set",
+    a: "#3c80ff",
+    b: "#15181a",
+    stamp: "/collab/morpho-symbol.png",
+    back: "/collab/morpho-back.webp",
+    words: ["MORPH", "VAULT", "LOANS", "RATES", "STACK"],
+  },
+  /**
+   * Degen. The owner (2026-12-01): "you can build /aero and /morpho and /degen".
+   *
+   * Degen does not publish a formal PDF brand book; assets and colors come directly from its
+   * official site at degen.tips (`icon.svg` and the site's CSS palette).
+   * - **The mark** is the official supplied Top Hat mark (`degen.tips/icon.svg`), rasterized and
+   *   scaled only, centered on the seal's light paper disc (matching how degen.tips renders the
+   *   Top Hat mark in dark ink on light surfaces).
+   * - **The colors** are Degen's own Vivid Purple `#a36efd` (`purple-vivid` primary) and Deep
+   *   Purple `#412b63` (secondary purple from degen.tips). Through `collabCardLook`, Vivid Purple
+   *   darkens to `#7a54b7` so frame lettering reads cleanly on paper, while `#412b63` stays exact
+   *   for the seal accent line and back plate border band.
+   * - **One thing to weigh:** because Degen has no published formal brand rules, final confirmation
+   *   with the team should verify whether they prefer this black Top Hat mark or a purple variant
+   *   on the light seal disc, and confirm their final five dictionary words.
+   * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
+   *   the wall carries a faint wash from Vivid Purple behind the word toward Deep Purple at the
+   *   corners (under a fifth of full strength), and pinstripes toned from those two purples so
+   *   every letter keeps full contrast.
+   */
+  degen: {
+    partner: "Degen",
+    set: "The Degen Set",
+    a: "#a36efd",
+    b: "#412b63",
+    stamp: "/collab/degen-symbol.png",
+    back: "/collab/degen-back.webp",
+    words: ["DEGEN", "CASTS", "BASED", "PERKS", "PARTY"],
+  },
 } as const satisfies Record<string, Pitch>;
 
 export type PitchSlug = keyof typeof PITCHES;
