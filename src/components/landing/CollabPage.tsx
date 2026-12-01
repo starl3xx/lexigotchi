@@ -35,7 +35,7 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CLAIM_FROM, HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
+import { CLAIMABLE, CLAIM_FROM, HELD, HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
 import { COLLAB_TIER, NO_COLLAB, tierWith } from "@/lib/rarity";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, PER_PLAYER_DEFAULT } from "@/lib/sets/rules";
@@ -231,7 +231,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
       {/* The facts, derived: the dictionary, a set's size, one owner, the first day */}
       <section aria-label="A collab set in numbers" className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          <Stat figure={WORDS}>five-letter words to choose from</Stat>
+          <Stat figure={CLAIMABLE}>words to choose from at launch</Stat>
           <Stat figure={COLLAB_WORDS}>one-of-one cards in a set</Stat>
           <Stat
             figure={
@@ -364,7 +364,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
       {/* The words: interactive 5-word picker, live branded preview, and dictionary search */}
       <section id="words" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8">
         <SectionHead kicker="The words" title={`Any ${spelled(COLLAB_WORDS)} words in the dictionary.`}>
-          The dictionary has {WORDS} five-letter words. You choose the {spelled(COLLAB_WORDS)} that say who you are. Try any word on the
+          The dictionary has {WORDS} words, with {HELD} held back for themed sets and partner collabs. You choose the {spelled(COLLAB_WORDS)} that say who you are. Try any word on the
           card below.
         </SectionHead>
         <CollabWordsExplorer

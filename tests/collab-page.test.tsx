@@ -17,6 +17,7 @@ import { CollabPage, TERMS } from "@/components/landing/CollabPage";
 import { PITCHES, PITCH_SLUGS, illustrationOf, pitchOf, type Pitch } from "@/components/landing/collabPitches";
 import { SEARCH_SHOWN, WordSearch, cleanQuery, searchLine, searchWords } from "@/components/landing/WordSearch";
 import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
+import { LAUNCH_HELD } from "@/lib/launchCounts";
 import { MYTHICS, TIERS, TIER_COUNTS, wordTier } from "@/lib/economy";
 import { usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
@@ -202,7 +203,7 @@ describe("what the page says", () => {
   it("derives the game's numbers", () => {
     const { container } = render(<CollabPage pitch={MOCK} />);
     const text = container.textContent ?? "";
-    expect(text).toContain(`The dictionary has ${WORD_COUNT.toLocaleString("en-US")} five-letter words.`);
+    expect(text).toContain(`The dictionary has ${WORD_COUNT.toLocaleString("en-US")} words, with ${LAUNCH_HELD.toLocaleString("en-US")} held back for themed sets and partner collabs.`);
     expect(text).toContain(`For the first ${GATE_HOURS_DEFAULT} hours, a player can claim one word of the set.`);
     expect(text).toContain(`pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word)`);
     expect(text).toContain(`${MOCK.words[0]} is a ${wordTier(MOCK.words[0])} word on its own.`);
