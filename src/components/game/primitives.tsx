@@ -755,7 +755,7 @@ export function Toaster() {
                 onBlur={(e) => {
                   if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setStackFocused(false);
                 }}
-                className="toast-stack pointer-events-none flex max-w-full flex-col-reverse items-center"
+                className="toast-stack pointer-events-auto flex w-fit max-w-full flex-col-reverse items-center"
               >
                 {state.toasts.map((t, idx) => (
                   <ToastItem

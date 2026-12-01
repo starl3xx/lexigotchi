@@ -209,7 +209,7 @@ export function HoldButton({
   const [armed, setArmed] = useState(false);
   const holdTimer = useRef<number | undefined>(undefined);
   const armTimer = useRef<number | undefined>(undefined);
-  const sawPointerDown = useRef(false);
+  const lastPointerAt = useRef(0);
 
   useEffect(
     () => () => {
@@ -232,19 +232,20 @@ export function HoldButton({
     }
   };
 
-  const cancelHold = (clearPointer = false) => {
+  const cancelHold = (stampPointer = false) => {
     window.clearTimeout(holdTimer.current);
     setHolding(false);
-    if (clearPointer) sawPointerDown.current = false;
+    if (stampPointer) lastPointerAt.current = Date.now();
   };
 
   const startHold = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabled || (e.button !== 0 && e.pointerType === "mouse")) return;
-    sawPointerDown.current = true;
+    lastPointerAt.current = Date.now();
     setArmed(false);
     window.clearTimeout(armTimer.current);
     setHolding(true);
     holdTimer.current = window.setTimeout(() => {
+      lastPointerAt.current = Date.now();
       setHolding(false);
       onConfirm();
     }, holdMs);
@@ -267,18 +268,18 @@ export function HoldButton({
       data-holding={holding ? "true" : "false"}
       data-armed={armed ? "true" : "false"}
       onPointerDown={startHold}
-      onPointerUp={() => cancelHold(false)}
-      onPointerLeave={() => cancelHold(true)}
+      onPointerUp={() => cancelHold(true)}
+      onPointerLeave={() => cancelHold(false)}
       onPointerCancel={() => cancelHold(true)}
       onKeyDown={onKeyDown}
       onClick={(e) => {
-        if (sawPointerDown.current) {
-          // Real pointer interaction was handled by hold-to-confirm; suppress trailing click.
-          sawPointerDown.current = false;
+        // Suppress trailing mouse/touch compatibility clicks from a recent pointer interaction
+        // (even when mobile fires pointerleave between pointerup and click). Assistive tech
+        // (VoiceOver, TalkBack, browse-mode NVDA) synthesizes click with no pointer event.
+        if (Date.now() - lastPointerAt.current < 400) {
           e.preventDefault();
           return;
         }
-        // Assistive tech (VoiceOver, TalkBack, browse-mode NVDA) synthesizes clicks without pointerdown.
         armOrConfirm();
       }}
       className={`hold-btn press relative inline-flex select-none items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-card px-4 py-2.5 font-display text-sm font-extrabold text-candy-ink [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none ${
