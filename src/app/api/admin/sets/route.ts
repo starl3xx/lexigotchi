@@ -12,7 +12,6 @@ import { NextResponse } from "next/server";
 import { checkAdmin, refusalBody } from "@/lib/admin/serverAuth";
 import { isMissingTable } from "@/lib/db/profiles";
 import { WORDS, isWord } from "@/lib/dictionary";
-import { dictionaryRoot } from "@/lib/onchain/dictionaryTree";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { readClaimsBetween } from "@/lib/onchain/claims";
@@ -57,7 +56,7 @@ import {
 } from "@/lib/sets/rules";
 import { TEST_COLLAB, pickTestWords, placeholderStamp } from "@/lib/sets/testCollab";
 import { wordTier } from "@/lib/economy";
-import { claimedAmong, forgetSets, hasGate, heldOnChain, leafFormat, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
+import { claimedAmong, forgetSets, fullRootNow, hasGate, heldOnChain, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
 import { setStats, type SetClaim, type SetStats } from "@/lib/sets/stats";
 import { heldRolloverCount } from "@/lib/sets/rollovers";
 
@@ -122,7 +121,8 @@ export interface AdminSetsPayload {
     deployed: boolean;
     /** The chain's root, or null when it couldn't be read. */
     root: string | null;
-    fullRoot: string;
+    /** The full dictionary's root in this network's format. Null: the salt secret isn't set here (decisions.md #98). */
+    fullRoot: string | null;
     /** False: the chain holds a root this server never built (or the sets couldn't be read). */
     known: boolean;
     /** How many words the chain's root leaves out. */
@@ -179,7 +179,13 @@ export async function GET(req: Request) {
       chain: {
         deployed: isSuiteDeployed(),
         root: s.ok ? s.chainRoot : null,
-        fullRoot: dictionaryRoot(leafFormat()),
+        fullRoot: (() => {
+          try {
+            return fullRootNow();
+          } catch {
+            return null; // the salt secret isn't set here (decisions.md #98)
+          }
+        })(),
         known: s.ok,
         held: s.ok ? s.chainHeld.size : 0,
         gate: hasGate(),

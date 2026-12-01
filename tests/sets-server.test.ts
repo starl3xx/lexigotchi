@@ -1210,9 +1210,12 @@ describe("collab sets: what leaves the server, and what the operator may store",
   });
 });
 
-describe("the claim fee by rarity (decisions.md #60): every root's leaves carry the game's tier", () => {
+describe("the claim fee by rarity (decisions.md #60): every root's leaves carry the game's tier, and a salt (#98)", () => {
   const look = { type: "collab", partnerName: "P", colorA: "#112233", colorB: "#aabbcc", stampAt: new Date(0) } as const;
-  const tiered = (root: string, word: string, tier: number, proof: string[]) => StandardMerkleTree.verify(root, ["string", "uint8"], [word, tier], proof);
+  // A made-up secret, for these tests only (decisions.md #98): the salted format needs one.
+  process.env.DICTIONARY_SALT_SECRET = "test-only-dictionary-salt-secret-0123456789abcdef";
+  const tiered = (root: string, word: string, tier: number, salt: string, proof: string[]) =>
+    StandardMerkleTree.verify(root, ["string", "uint8", "bytes32"], [word, tier, salt], proof);
 
   it("a collab set's release puts its words in as Legendary, and the proof route says so", async () => {
     world.tiers = true;
@@ -1223,7 +1226,7 @@ describe("the claim fee by rarity (decisions.md #60): every root's leaves carry 
     const [ca, cb, plain] = [commons[10], commons[11], commons[12]];
     world.sets = [draft(1, "Collab", [ca, cb], look), draft(2, "Plain", [plain])];
     const server = await import("@/lib/sets/server");
-    expect(server.leafFormat()).toBe("tiered");
+    expect(server.leafFormat()).toBe("salted");
     const reserve = await server.planReserve();
     if (!reserve.ok) throw new Error("no reserve plan");
     world.chainRoot = reserve.root;
@@ -1240,25 +1243,28 @@ describe("the claim fee by rarity (decisions.md #60): every root's leaves carry 
     expect(wordTier(ca)).toBe("Common"); // its own tier
     expect(a.tierName).toBe("Legendary"); // the game's, in its leaf
     expect(a.tier).toBe(TIER_INDEX.Legendary);
-    expect(tiered(plan.root, ca, TIER_INDEX.Legendary, a.proof)).toBe(true);
-    expect(tiered(plan.root, ca, TIER_INDEX.Common, a.proof)).toBe(false); // claiming it as Common fails
+    expect(tiered(plan.root, ca, TIER_INDEX.Legendary, a.salt, a.proof)).toBe(true);
+    expect(tiered(plan.root, ca, TIER_INDEX.Common, a.salt, a.proof)).toBe(false); // claiming it as Common fails
+    expect(tiered(plan.root, ca, TIER_INDEX.Legendary, "0x" + "00".repeat(32), a.proof)).toBe(false); // and so does another salt
     // A word outside every set keeps its own tier.
     const other = commons[40];
     const o = await (await GET(proofReq(other))).json();
     expect(o.tierName).toBe("Common");
-    expect(tiered(plan.root, other, 0, o.proof)).toBe(true);
+    expect(tiered(plan.root, other, 0, o.salt, o.proof)).toBe(true);
     // The plain set is still held back.
     expect((await (await GET(proofReq(plain))).json()).error).toBe("not_released");
   });
 
-  it("the reserve root is built in the network's format: (word, tier) leaves where its Words has the ladder", async () => {
+  it("the reserve root is built in the network's format: (word, tier, salt) leaves where its Words has the ladder", async () => {
     world.tiers = true;
     world.sets = [draft(1, "First", [words.A])];
     const server = await import("@/lib/sets/server");
     const plan = await server.planReserve();
     if (!plan.ok) throw new Error("no plan");
     const { treeWithout } = await import("@/lib/onchain/dictionaryTree");
-    expect(plan.root).toBe(treeWithout([words.A], { format: "tiered" }).root.toLowerCase());
+    const { saltOptions } = await import("@/lib/onchain/dictionarySalt");
+    expect(plan.root).toBe(treeWithout([words.A], { format: "salted", ...saltOptions() }).root.toLowerCase());
+    expect(plan.root).not.toBe(treeWithout([words.A], { format: "tiered" }).root.toLowerCase());
     expect(plan.root).not.toBe(treeWithout([words.A]).root.toLowerCase());
   });
 });

@@ -136,11 +136,16 @@ export const LEGACY_CLAIM_ABI = [
  * with the ladder it is required (the claim names it, and the allowance covers that tier's fee);
  * null means a Words without the ladder, and the call is the older three-argument claim, byte for
  * byte, at the flat price.
+ *
+ * `salt` is the leaf's salt, also from the proof route (decisions.md #98): a Words with the ladder
+ * checks (word, tier, salt) leaves, so the claim names it beside the tier. Required with a tier;
+ * ignored by the older call.
  */
 export function claimCalls(
   word: string,
   proof: readonly `0x${string}`[],
   tier: Tier | null,
+  salt: `0x${string}` | null,
   upperMask: number,
   params: GameParams,
   player: PlayerState,
@@ -161,10 +166,11 @@ export function claimCalls(
       ? encodeFunctionData({ abi: LEGACY_CLAIM_ABI, functionName: "claim", args: [W, upperMask, p, voucher.deadline, voucher.sig] })
       : encodeFunctionData({ abi: LEGACY_CLAIM_ABI, functionName: "claim", args: [W, upperMask, p] });
   } else {
+    if (!salt) throw new Error("This Words checks salted leaves: the claim needs the proof's salt.");
     const t = TIER_INDEX[tier];
     data = voucher
-      ? encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, upperMask, p, voucher.deadline, voucher.sig] })
-      : encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, upperMask, p] });
+      ? encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, salt, upperMask, p, voucher.deadline, voucher.sig] })
+      : encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, salt, upperMask, p] });
   }
   return [
     ...operatorApprovalCalls({

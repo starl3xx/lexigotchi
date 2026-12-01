@@ -32,9 +32,11 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
   from `claimMultiple`: `CLAIM_MULTIPLE` / `CLAIM_MULTIPLE_BPS` (`lib/economy.ts`) feed
   params (`claimMultiple`, `claimFeeUsd`), `config/economy.json` (`claimTierMultiplierBps`, which
   `Deploy.s.sol` reads), and the sim (`--claim-flat` reruns the old flat fee). **Each dictionary leaf
-  is (word, tier)** (`lib/onchain/dictionaryTree`, format `"tiered"`, OZ types `["string","uint8"]`,
-  tier = `TIER_INDEX`), and `Words.claim(word, tier, upperMask, proof)` names it, so the proof checks
-  it. The leaf's tier is the GAME's (`tierWith`: a collab word is Legendary), because every tree the
+  is (word, tier, salt)** (decisions.md #98; `lib/onchain/dictionaryTree`, format `"salted"`, OZ types
+  `["string","uint8","bytes32"]`, tier = `TIER_INDEX`, salt = `lib/onchain/dictionarySalt`, an HMAC
+  under `DICTIONARY_SALT_SECRET`), and `Words.claim(word, tier, salt, upperMask, proof)` names both,
+  so the proof checks them; the proof route returns `salt` beside `tierName`. The unsalted
+  `"tiered"` format is only `derive:contracts`' reference root: no Words verifies it. The leaf's tier is the GAME's (`tierWith`: a collab word is Legendary), because every tree the
   server serves or plans is built by `lib/sets/server` `treeFor` with the revealed collab words; the
   plan builders read the sets strictly. **The claim names the tier the proof route returned**
   (`tierName`), never the client's lookup. The app prices a word with `g.claimFee(word)` /
@@ -43,7 +45,7 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
   unchanged `Claimed`; the console's Treasury tab sums it by tier (`lib/onchain/claimRevenue`). A
   network whose Words has no ladder yet (the registry's `"claimTiers"` false) is in the root's
   claim fee bullet.
-- **A claim may mix cases** (decisions.md #17): `Words.claim(word, tier, upperMask, proof)` names
+- **A claim may mix cases** (decisions.md #17): `Words.claim(word, tier, salt, upperMask, proof)` names
   each letter's case (bit k ⇒ position k UPPERCASE); in the app, `claim(word, cases)` with
   `claimCase` / `canSpellAs` / `caseMask` (`state.tsx`). Spell has one tray and no case switch: the
   rack claims exactly the tiles picked, and the word list and Today's next steps claim UPPERCASE
