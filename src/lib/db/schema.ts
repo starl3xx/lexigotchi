@@ -980,8 +980,9 @@ export const setVouchers = pgTable(
  * it (`swapValue` in lib/db/appValues.ts): the $WORD alert (lib/telegramWord.ts) moves its
  * remembered price this way, as its send-once claim, before it posts.
  *
- * Names in use: `telegram.word.settings` (the console's $WORD alert settings) and
- * `telegram.word.watch` (the alert's remembered price).
+ * Names in use: `telegram.word.settings` (the console's $WORD alert settings), `telegram.word.watch`
+ * (the alert's remembered price), `telegram.word.buys` (big-buy alert cursor), and
+ * `admin.dictionary.plan` (private operator launch holds and collab pitch founding-slot config).
  */
 export const appValues = pgTable("app_values", {
   key: text("key").primaryKey(),

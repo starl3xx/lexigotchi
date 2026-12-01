@@ -6189,6 +6189,36 @@ setter. All small, riding existing suite patterns.
       note is public, and a wish is private. My readings: a word for sale before a letter, the
       cheapest listing, the newest wish first, and the 💛 in Telegram.
 
+93. **Operator Dictionary tab with private launch holds, live collab pitch availability, and
+    Clanker as public Founding Partner #1.** (starl3xx, 2026-11-30; PRs #457 and #460.) Clanker
+    confirmed as Founding Partner #1 (taking 1 of 2 free launch collab slots), with ToadyHawk
+    approving public Founding Partner placement ahead of mainnet while keeping Clanker's five-word
+    set private until mainnet launch so testnet isn't muddied or spoiled.
+    - **Private holds outside `word_sets` (`app_values`, `admin.dictionary.plan`):** `word_sets` is
+      scoped per `chain_id` and directly drives the active network's Merkle root and locked slots.
+      Keeping pre-mainnet sponsor reservations (`kind: "sponsor"`) and internal themed-set drafts
+      (`kind: "themed"`) in `app_values` (migration 0026; no new migration) avoids muddying Base
+      Sepolia, carries cleanly across networks, and keeps every private word list out of this public
+      repository.
+    - **Strict leak boundary (`lib/admin/dictionaryPlan.ts` `pitchAvailabilityOf`):** `/collab/[partner]`
+      is `force-dynamic` and reads only `PitchAvailability` (`foundingTaken`, opt-in
+      `foundingPartners` when `showFoundingPartners` is enabled, and a flat list of `sponsor`-held
+      words with `blockOnPitch: true`). `themed` buckets have `blockOnPitch` structurally forced
+      `false` on read, write, and projection; bucket names, notes, and partner-to-word links never
+      leave the server-gated `/api/admin/dictionary` route.
+    - **Operator Dictionary tab (`tabs/DictionaryTab.tsx`):** full 4,584-word browser (search,
+      status, natural rarity via `tierWith(..., NO_COLLAB)`, category, quick-assign `+ Hold`),
+      candidate word-list checker across sponsor holds / themed plans / active sets / onchain
+      claims, optimistic concurrency on `rev` via `swapValue` (keeping the fresh POST payload in UI
+      state so rapid saves don't race `reload()`), `foundingTaken` bounded to `FOUNDING_SETS` (2),
+      and one-click export to `SetsFile` JSON for mainnet `/admin → Sets → Import`.
+    - **Collab pitch cleanup & public Founding Partner strip:** removed `/collab/clanker` and its
+      `public/collab/clanker-*` illustration files; updated Base's illustration words to `BASED`,
+      `DENIM`, `BUILD`, `COINS`, `CHAIN` and refreshed `CollabWordsExplorer` quick-try chips. Added
+      a **Founding Partner** strip right below the 4-stat bar on `/` (`LandingPage.tsx`) featuring
+      Clanker's official `#8A63D2` Brand Logo Mark (`public/partners/clanker-mark.png`, scaled only)
+      linking to `https://clanker.world`, revealing zero set words before mainnet.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
