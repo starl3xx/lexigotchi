@@ -4,7 +4,7 @@
  *
  * A native `<dialog>` top-layer palette styled as a Collector’s Tabletop index drawer: jump to any
  * room, trigger quick tabletop actions (Parlor Lamp, Cheat Sheet, $WORD wallet, Profile), or look
- * up any of the 4,584 five-letter dictionary words (opening your own card if you hold it, or the
+ * up any of the dictionary's five-letter words (opening your own card if you hold it, or the
  * LookupSheet otherwise). Zero extra runtime dependencies; respects Daylight & Night Table themes.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -195,7 +195,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
         id: "room:dictionary",
         group: "Rooms",
         label: "Dictionary",
-        hint: "Browse all 4,584 words",
+        hint: `Browse all ${WORDS.length.toLocaleString("en-US")} words`,
         keywords: "words search lookup rarity",
         icon: <GameIcon name="dictionary" size={18} surface={surface} />,
         run: () => go("dictionary"),

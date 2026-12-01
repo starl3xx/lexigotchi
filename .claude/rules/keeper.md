@@ -90,8 +90,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Output is SECRET + irreplaceable (gitignored `*.secret.json`) — back it up offline; the keeper reads it daily.
   **Mainnet uses `--new-seed`**: the whole schedule re-derives from one 64-hex secret
   (`src/lib/answerChain.ts`), which the hosted keeper holds as `ANSWER_CHAIN_SEED` (+
-  `ANSWER_CHAIN_DAYS`). **Every list covers the whole frozen pool by default** (`FULL_SCHEDULE_DAYS`
-  = 4,584, about 12.5 years): each word is drawn exactly once, so a drawn word is never drawn again
+  `ANSWER_CHAIN_DAYS`). **Every list covers the whole frozen pool by default** (`fullScheduleDays`:
+  4,379 days for the v2 pool every new chain uses, about 12 years; 4,584 for v1): each word is drawn exactly once, so a drawn word is never drawn again
   (starl3xx, 2026-11-25). A shorter list would run out and need a new chain, which could repeat an old
   answer. The same seed lengthened keeps its first days' answers (a partial shuffle), which is how
   Sepolia went from 730 to the full pool before its first reveal. **The contract enforces it too**

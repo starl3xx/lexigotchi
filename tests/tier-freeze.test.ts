@@ -1,5 +1,5 @@
 /**
- * The mainnet tier freeze (decisions.md #77), built and NOT switched on: no network is frozen in this
+ * The mainnet tier freeze (decisions.md #102), built and NOT switched on: no network is frozen in this
  * PR. A frozen table keeps every frozen word's tier through any later re-vendor; a word added later
  * takes its tier from the table's thresholds, scored with the table's own letter frequencies.
  */

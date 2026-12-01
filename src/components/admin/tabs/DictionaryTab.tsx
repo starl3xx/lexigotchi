@@ -1,6 +1,6 @@
 "use client";
 /**
- * Dictionary — full 4,584-word catalog + private launch holds (sponsors & themed-set plans) +
+ * Dictionary — full-dictionary catalog + private launch holds (sponsors & themed-set plans) +
  * sponsor candidate checker + live collab pitch slot controls.
  *
  * Stored privately in Postgres (`app_values`, migration 0026) so nothing about sponsor deals or
@@ -980,7 +980,7 @@ export function DictionaryTab() {
             />
           ))}
 
-          {/* Full 4,584-word catalog browser */}
+          {/* The whole dictionary's catalog browser */}
           <AdminCard
             title={
               <span className="flex items-center gap-2">
