@@ -206,6 +206,7 @@ Contracts fingerprint: `e49fcb122ee72ad4`
 | Decision 1: the new answer seed generated, its head recorded above | Claude | Superseded 2026-11-28 (a v1 seed; #365) |
 | Decision 1: a new V2 seed generated (`--new-seed`, 4,379 days), its head recorded above | Owner | Open (after #365 merges) |
 | Decision 1: the V2 seed file backed up offline | Owner | Open |
+| #365's four decisions: the dictionary cleanup, fixed top tiers, the tier freeze built, and answer pool V2 | PR | #365, merged in the day's window (section 4, step 0) |
 | The new role wallets (section "The wallets"): made, and each funded with Sepolia ETH | Owner | Done 2026-12-01 (read on chain that day: Ledger 0.02, signer 0.05, keeper 0.025, relayer 0.05, revenue 0.015 ETH) |
 | The CDP paymaster (Base Sepolia): the first rehearsal's 8 dead entries deleted (rolls, staking, prestige, jackpot, yieldDistributor, bounty, feeRouter, answerChain) | Owner | Done 2026-12-01 |
 | The Ledger ready for `cast`: the Ethereum app open, "Blind signing" on, and `cast wallet address --ledger` prints `0x4DDE…352e` (section "The wallets") | Owner | Open (before section 4, step 4b) |
@@ -227,17 +228,29 @@ About half an hour. The game shows the old suite until the registry PR deploys.
 
 0. **Merge #365 (the 4,379-word dictionary) in this window: after the 00:05 UTC keeper run, before
    step 1.** Merged earlier, it would make the live Words refuse every claim (its root is the old
-   dictionary's: `dictionary_mismatch`). Its merge deploys the app on the old addresses until the
+   dictionary's: `dictionary_mismatch`) and weigh the old suite's last yield by the new tiers. Its
+   merge deploys the app on the old addresses until the
    registry PR; the keeper does not run in between. Steps 1 and 2 run from a checkout that has it.
    PR.
    - **First, bring #365 up to date with main.** On 2026-12-01 it was 47 commits behind, and a test
      merge stopped on 6 files: `CLAUDE.md`, `config/deployments.base-sepolia.json`,
      `config/deployments.json`, `docs/decisions.md`, this file, and `src/lib/onchain/addresses.ts`.
      Merge main into its branch (a merge commit, never a force-push), and resolve each file. In this
-     file, keep main's text: it already carries #365's lines. In `docs/decisions.md`, give #365's
+     file, keep main's text: it already carries #365's lines (then read #365's side once more for
+     anything new since 2026-12-01). In `CLAUDE.md`, much of the text #365 changed now lives in
+     `.claude/rules/` (main's #477 moved it word for word): make #365's change in the rule file
+     instead. In `docs/decisions.md`, give #365's
      four decisions the numbers after main's last one, and change every place that cites them. Then
      run `npm run derive:contracts`, set the fingerprint in section 2 to the one
      `tests/next-redeploy.test.ts` prints, and run the whole test suite.
+   - **Files #365 never touched still say 4,584** and merge without a conflict, so fix them in the
+     same merge: `.claude/rules/economy.md` (the canonical count), `.claude/rules/admin.md` and
+     `src/components/admin/tabs/DictionaryTab.tsx` ("full 4,584-word catalog"),
+     `src/components/game/QuickJump.tsx` (a player sees "Browse all 4,584 words"), and
+     `.claude/rules/keeper.md` (the pool's day count; its block-63,523,610 line is the old chain's
+     history and stays). Then search the whole tree:
+     `git grep -n -E '4,584|4584|22,920|68,760|68760|\b890\b|46 Mythic|46 of them Mythic'`, and fix
+     every hit that isn't history (decisions.md, dated notes, and the v1 answer pool stay).
    - **Check before merging:** `contracts/config/economy.json` sums to 65,685 in `caps` and 875 in
      `forgeCaps`, and `wordCount` is 4379 (section "The letters"). If it says 68,760 or 890, the
      branch still has main's old dictionary: stop.
@@ -269,7 +282,10 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      `--private-key "$(jq -r '.[0].private_key' <its key file>)"` (the file's name is in the
      owner's notes), or `--account <keystore name>` if he imported it with `cast wallet import`.
      First, `cast wallet address <KEY>` must print `0x51E2…E1E3`. The contracts make the wallet
-     that sends the deploy their first owner, so a wrong key here makes the wrong owner.
+     that sends the deploy their first owner, so a wrong key here makes the wrong owner. The dry
+     run's "Estimated amount required" must be under the old deployer's ETH (`cast balance --ether
+     0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3 --rpc-url https://sepolia.base.org`; 0.037 on
+     2026-12-01), with room left for steps 3, 4, and 4b.
    - **The roles: the new wallets, never the registry's** (the registry still names rehearsal #4's):
      `TREASURY=0x4DDEAFa84a536b8518e2af462Af09c4dB428352e` (the Ledger),
      `SIGNER=0xc9cb11BFD8252d1B8FBdFaB67943d5D95473BCf4`,
@@ -414,8 +430,15 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      the console shows its owner actions. The update replaces the whole list, so keep the wallets
      already in it.
    - `PRICE_KEEPER_PRIVATE_KEY` stays: the price keeper didn't change.
+   - **Order:** `SIGNER_PRIVATE_KEY` last. It is the only one of these that breaks the live game on
+     a build before the registry PR (the keeper doesn't run until 00:05 UTC, and the relayer is no
+     contract's role). Just before it, check that no other pull request is about to merge
+     (`gh pr list --state open`, and ask the owner), and that the registry PR's checks are green.
    - **Check:** `npx vercel env ls production` lists each name with a new "updated" time. Then
      merge the registry PR (step 7) at once. Owner.
+   - **If another merge lands in between anyway:** don't put the old keys back. Merge the registry
+     PR at once: its build pairs the new keys with the new contracts, and reveals fail only until
+     it is live.
 7. **The registry PR.** Its merge deploys the app onto the new suite and switches on the gate's and
    the ladder's code paths. It carries:
    - `config/deployments.base-sepolia.json`: all five `roles` from "The wallets" (`owner` and
