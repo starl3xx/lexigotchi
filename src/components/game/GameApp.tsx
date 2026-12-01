@@ -162,7 +162,34 @@ function OnboardingHost() {
 function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinishOnboarding: () => void }) {
   const { state, closeSheet } = useGame();
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
-  const openQuickJump = useCallback(() => setQuickJumpOpen(true), []);
+  const quickJumpTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(quickJumpTimer.current), []);
+
+  const closeQuickJump = useCallback(() => {
+    window.clearTimeout(quickJumpTimer.current);
+    quickJumpTimer.current = undefined;
+    setQuickJumpOpen(false);
+  }, []);
+
+  const openQuickJump = useCallback(() => {
+    window.clearTimeout(quickJumpTimer.current);
+    quickJumpTimer.current = undefined;
+    const sheetStillOpen =
+      state.sheet !== null || (typeof document !== "undefined" && document.querySelector("dialog.sheet-dialog[open]") !== null);
+    if (sheetStillOpen) {
+      if (state.sheet !== null) closeSheet();
+      // Wait for SheetHost's SHEET_EXIT_MS teardown so the exiting sheet's dialog.close() never
+      // steals focus back after QuickJump opens its own top-layer modal.
+      quickJumpTimer.current = window.setTimeout(() => {
+        quickJumpTimer.current = undefined;
+        if (typeof document !== "undefined" && document.querySelector("dialog.sheet-dialog[open]") !== null) return;
+        setQuickJumpOpen(true);
+      }, SHEET_EXIT_MS + 30);
+    } else {
+      setQuickJumpOpen(true);
+    }
+  }, [state.sheet, closeSheet]);
 
   // Global ⌘K / Ctrl+K shortcut for the desktop Quick Jump palette (Delight & Motion System #7b).
   useEffect(() => {
@@ -170,17 +197,18 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (quickJumpOpen) {
-          setQuickJumpOpen(false);
+        // Ignore OS key-repeat so holding the shortcut cannot flicker the palette open and closed.
+        if (e.repeat) return;
+        if (quickJumpOpen || quickJumpTimer.current !== undefined) {
+          closeQuickJump();
         } else {
-          closeSheet();
-          setQuickJumpOpen(true);
+          openQuickJump();
         }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onboarded, quickJumpOpen, closeSheet]);
+  }, [onboarded, quickJumpOpen, openQuickJump, closeQuickJump]);
   // The Neynar MiniAppProvider calls sdk.actions.ready() once the SDK loads, dismissing the
   // Farcaster splash screen — no manual call needed here.
   // Decided once per screen, as it mounts: animate every screen but the first one shown.
@@ -251,7 +279,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
           </main>
           <BottomNav />
         </div>
-        <QuickJump open={quickJumpOpen} onClose={() => setQuickJumpOpen(false)} />
+        <QuickJump open={quickJumpOpen} onClose={closeQuickJump} />
         <SheetHost />
         <AddAppHost />
         {/* Sign In With Farcaster for web players. Listens for the event useViewer().signIn()
