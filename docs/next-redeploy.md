@@ -234,7 +234,10 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    each `contractURI()` and `Letters.uri(0)` reads what step 2 set; `Letters.forger()` is `address(0)`
    and `Letters.forgeCaps()` matches `economy.json`; `FeeRouter.splits(7)` is 10000/0/0/0 and
    `FeeRouter.splits(8)` is 7500/1000/1000/500; and (once `Cosmetics` is in) `Cosmetics.name()`,
-   `Cosmetics.isMinter(<new Shop>)` is true, and `Cosmetics.contractURI()` match step 3. Anyone can read these.
+   `Cosmetics.isMinter(<new Shop>)` is true, and `Cosmetics.contractURI()` match step 3; and
+   `commitLooseRolls` is in the new Rolls' deployed code (decisions.md #94: `cast code` on Rolls
+   contains its selector, `cast sig "commitLooseRolls(uint8[])"`), before the registry PR sets
+   `"rollRounds": true`. Anyone can read these.
 6. **Vercel `ANSWER_CHAIN_SEED`:** set it to the new file's `seed` (decision 1), after Tuesday's
    00:05 UTC run and before the registry PR merges. On standard input, never printed:
    `jq -j .seed <the new file> | npx vercel env update ANSWER_CHAIN_SEED production --yes` (`-j`: no trailing newline). Then
