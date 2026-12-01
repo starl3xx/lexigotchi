@@ -40,6 +40,7 @@ export function FannedDeck() {
     <div
       className="fan-deck relative flex h-full w-full items-center justify-center"
       data-open={tappedOpen ? "true" : "false"}
+      onMouseLeave={() => setTappedOpen(false)}
       role="group"
       aria-label="Sample one-of-one word cards"
     >
@@ -62,7 +63,7 @@ export function FannedDeck() {
                 setTappedOpen(true);
               }
             }}
-            className="fan-card absolute w-[150px] cursor-pointer rounded-lg border-2 border-ink bg-card p-0 shadow-[3px_3px_0_#1b1714] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep sm:w-[158px]"
+            className="fan-card card-corner absolute block w-[152px] cursor-pointer overflow-hidden p-0 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep sm:w-[160px]"
           >
             <SceneFrame
               small
