@@ -3460,10 +3460,13 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
    Uses authentic 2px thumbnail card outline + var(--card-r) corner clip and bottom-pivot fan
    so cards glide smoothly without rotated hard-shadow collisions or edge-hover jitter. */
 .fan-card {
+  --fan-sh: 0 4px 10px rgba(27, 23, 20, 0.16);
+  --fan-sh-hover: 0 8px 18px rgba(27, 23, 20, 0.24);
+  --fan-sh-center: 0 10px 22px rgba(27, 23, 20, 0.24), 0 2px 5px rgba(27, 23, 20, 0.14);
   border: 2px solid #1b1714;
   background: #1b1714;
   transform-origin: 50% 92%;
-  box-shadow: 0 4px 10px rgba(27, 23, 20, 0.16);
+  box-shadow: var(--fan-sh);
   transition:
     transform 300ms var(--ease-arrive),
     box-shadow 220ms ease;
@@ -3475,7 +3478,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 }
 .fan-card[data-slot="center"] {
   z-index: 3;
-  box-shadow: 0 10px 22px rgba(27, 23, 20, 0.24), 0 2px 5px rgba(27, 23, 20, 0.14);
+  box-shadow: var(--fan-sh-center);
   transform: translateX(0) translateY(-2px) rotate(0deg);
 }
 .fan-card[data-slot="right"] {
@@ -3505,13 +3508,12 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   }
   .fan-deck:hover .fan-card[data-slot="left"]:hover,
   .fan-deck:hover .fan-card[data-slot="right"]:hover {
-    box-shadow: 0 8px 18px rgba(27, 23, 20, 0.24);
+    box-shadow: var(--fan-sh-hover);
   }
 }
 
 :root[data-theme="night"] .fan-card {
-  box-shadow: 0 6px 14px rgba(5, 10, 15, 0.52);
-}
-:root[data-theme="night"] .fan-card[data-slot="center"] {
-  box-shadow: 0 12px 24px rgba(5, 10, 15, 0.72), 0 2px 6px rgba(5, 10, 15, 0.45);
+  --fan-sh: 0 6px 14px rgba(5, 10, 15, 0.52);
+  --fan-sh-hover: 0 10px 22px rgba(5, 10, 15, 0.72);
+  --fan-sh-center: 0 12px 24px rgba(5, 10, 15, 0.72), 0 2px 6px rgba(5, 10, 15, 0.45);
 }
