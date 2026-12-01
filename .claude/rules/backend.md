@@ -27,6 +27,8 @@ paths:
   - "src/components/game/screens/PreLaunchScreen.tsx"
   - "src/lib/onchain/signer.ts"
   - "vercel.json"
+  - "src/app/api/cron/cleanup/**/*"
+  - "tests/cleanup*"
 ---
 
 # The database, the campaign routes, rate limits, sticky draws, sightings, and the shared world
@@ -93,3 +95,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `migrate` skips an older-dated one and still says "applied successfully". Main's dates run ahead of
   the clock, so when `generate` stamps an earlier time, set `when` by hand just past the last entry.
   `tests/migrations.test.ts` fails on it. After a merge that renumbers one, check the table exists.
+
+- **The daily cleanup** (`lib/db/cleanup.ts`, `/api/cron/cleanup` at 03:40 UTC; the owner,
+  2026-12-01, "cleanup first", so the privacy policy names only periods the code enforces): deletes
+  a row of the single-use code tables (`email_codes`, `x_link_states`, `wallet_link_codes`,
+  `telegram_link_codes`) a day after it expires, so a code and the email it went to last at most two
+  days (`CODE_ROW_MAX_HOURS`, which /privacy imports). **A new table with an `expires_at` goes in
+  `CODE_TABLES` or in `KEPT_WITH_EXPIRY` with its reason** (`free_claims` is kept: it IS the
+  free-letter ledger); `tests/cleanup.test.ts` fails otherwise. Never delete a wallet's email codes
+  sooner (on removing the email, say): `codesSentSince` caps sends per wallet per hour, and an
+  emptied table would reset the cap. **A change to what is stored, for how long, or who receives
+  it changes `/privacy` in the same PR.**
