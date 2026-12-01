@@ -24,6 +24,7 @@ import { answerChainAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAb
 import { toWholeWord } from "@/lib/onchain/reads";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { drawsOf } from "@/lib/jackpotDraws";
+import type { BoardKey } from "@/lib/boardInfo";
 
 const TRANSFER_SINGLE = parseAbiItem(
   "event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
@@ -292,6 +293,13 @@ export interface WorldDraw {
   amount?: number;
   /** The pot it rolled over into the next day, whole $WORD; absent when someone won. */
   rolled?: number;
+  /**
+   * The word isn't shown: it is held back in a set that isn't released yet, or the sets couldn't be
+   * read (decisions.md #97, lib/sets/sealed). `word` is then null.
+   */
+  held?: true;
+  /** The word was held on its day and its set has been released since: the set's name ("revealed at the X drop"). */
+  drop?: string;
 }
 
 /** How many past days /api/world carries: the Jackpot page lists the latest of them. */
@@ -342,7 +350,7 @@ export async function scanDraws(): Promise<{ drawn?: Record<string, number>; dra
   return { drawn, draws };
 }
 
-export type BoardKey = "words" | "letters" | "raised" | "wins";
+export type { BoardKey } from "@/lib/boardInfo";
 export interface BoardRow {
   /** The player: their account (its first wallet), which is the wallet itself when nothing is linked. */
   address: string;

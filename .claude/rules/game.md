@@ -58,6 +58,10 @@ paths:
   - "src/components/game/UsdNote.tsx"
   - "src/components/game/walletTheme.ts"
   - "src/lib/db/gifts.ts"
+  - "src/lib/howItWorks.ts"
+  - "src/components/game/Onboarding.tsx"
+  - "src/components/landing/LandingPage.tsx"
+  - "tests/step-pictures*"
 ---
 
 # The game's shell and screens: the host, wallets, Today, Mint, the jackpot, the top bar, the mailbox, the $WORD and LHAW pages, and the wake
@@ -68,6 +72,8 @@ launch. Claude Code loads this file only when a session reads or edits a file th
 the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
 one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
 another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+- `/` is the landing page (`src/components/landing/LandingPage.tsx`, a server page with no wallet code); the game is **`/play`**, which is also the mini app's `homeUrl`. `/play` is responsive by width only (`GameApp.tsx`): the portrait app below `md` (phones, and every mini-app host, which renders ~424px wide), and a desktop page from `md` (a side rail with every destination, the page title in the header, screens in `lg` two-column grids, sheets as centered dialogs). Never branch the layout on `useViewer().environment`: it reads "loading" first. The four how-it-works steps live in `src/lib/howItWorks.ts`, shared by the landing page and the in-game onboarding. Their pictures are letters acting the step out, with no icon between letters and no letter shown at its snack (decisions.md #50, part 5; `tests/step-pictures.test.ts`).
 
 - `src/components/game/` → the playable mini app: `GameApp.tsx` (shell), `state.tsx` (mock store +
   reducer + seeded RNG), `Providers.tsx` (`MiniAppHost` + wagmi + RainbowKit; the
@@ -204,6 +210,20 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   and drizzle's own table holds 26 entries, as the journal does). Notes follow "What to tell me",
   so payday and the deal alert, OFF by default, are kept only for players who turned them on. 
 
+- **Care is sleep** (decisions.md #63; starl3xx, 2026-11-27: "what if instead of *feeding* them, we
+  need to *wake* them? they get sleepy and then asleep - then we don't need an image or anything to
+  *give* them?"). A staked word is **awake**, then **sleepy** (after a day: still in the jackpot,
+  half its earnings), then **asleep** (after three: out of the jackpot, earns nothing), and the
+  player **wakes** it. **Nothing is given, so nothing is named: there is no snack.** Say what
+  happens: "Waking a word costs $0.02 in $WORD. The first word you wake each day is free. What you
+  pay is burned." An ascension try "also burns $0.02 in $WORD". Never use "wake" as a noun ("a free
+  wake" reads as a vigil), and never write "keep them awake" (it reads as the opposite of care):
+  "wake them every day". The care icon is an alarm clock (the owner: "the icon for it could be an
+  alarm clock"). **The code and the contracts keep their names**, as the code says "scene" for a
+  face: `feed`, `feedAll`, `snack`, `hunger()`, the states `"fed"` / `"peckish"` / `"hungry"`, the
+  mark key `fed`, the reminder kind `hunger`, `Staking.feed`. `tests/copy-rules.test.ts` bans the old
+  words in every string a player reads and in the player docs; the operator console keeps the
+  contracts' words, and what it POSTS (the Broadcast tab) does not.
 - **Waking a word is an act** (decisions.md #64; `components/game/wake/`): the wake passes along
   the word a letter at a time as the card's ink comes back, the word raises its joined hands, and
   it bows. **Nothing looks awake before the chain says so:** while a wake is on its way a card
@@ -218,3 +238,35 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   hover's own way; the raised hands are a second drawing of the arms (`armsUp`); a small card's
   hop is the `translate` property on the tile, never a `transform` (the stance is the box's
   transform). The rig's state for a woken letter is `glad`. No sound, and no hook for one.
+- **The Tabletop Delight & Motion System** (decisions.md #98; `tests/delight-motion.test.tsx` holds all
+  eight). Zero extra motion libraries: every interaction uses pure CSS springs + lightweight React
+  hooks, supports both Daylight & Night Table themes, respects `prefers-reduced-motion: reduce`, and
+  never scales a letter tile. Reuse these primitives on every future screen, button, counter, sheet,
+  toast, or showcase instead of building ad-hoc replacements:
+  1. **Traveling nav highlights** (`GameApp.tsx`, `globals.css`): mobile `BottomNav` glides `.nav-dock-thumb`
+     across its 5 columns with a `-2px` active icon settle (`.nav-dock-ic`); desktop `SideRail` glides
+     `.rail-thumb` inside `.tray-scroll` measured via `useLayoutEffect` + `ResizeObserver`. New rail
+     items inside `.tray-scroll` keep `data-rail-active={active ? "true" : undefined}` so the pill follows.
+  2. **Rolling odometer digits** (`TweenNumber` in `primitives.tsx`, `.odo-slot` / `.odo-in-up` /
+     `.odo-in-down`): use `TweenNumber` for every live balance, pot, or payout counter. It renders pure
+     text at rest (copy-paste & screen-reader clean) and rolls only digits that changed when `value` moves.
+  3. **Morphing copy-to-check** (`CopyMorph.tsx`: `CopyMorphIcon`, `useCopied`): use on every copy button
+     (`CopyLink`, contract/address copy buttons) so the copy icon springs smoothly into a teal checkmark
+     instead of swapping abruptly.
+  4. **Swipe-down-to-dismiss mobile sheets** (`Sheet` in `primitives.tsx`, `.sheet-grab-bar`,
+     `.sheet-panel-spring`): every `Sheet` gets the grab handle and pointer-drag dismiss on phone widths
+     automatically; never build custom modal shells that bypass `Sheet`.
+  5. **Stacked index-card toasts** (`Toaster` in `primitives.tsx`, `.toast-stack`): multiple toasts fan
+     into a tight index-card stack (`w-fit`), expand on hover or focus, and dismiss on horizontal swipe.
+  6. **Tactile hold-to-confirm** (`HoldButton` in `controls.tsx`, `.hold-btn` / `.hold-fill-overlay`):
+     use for every irreversible/destructive confirmation (e.g. `WordSheet` Dissolve). Pointer users hold
+     800ms while a clipped candy-on-cream fill sweeps left-to-right; quick taps, keyboard Enter/Space, and
+     assistive tech use a clean 2-step arm → confirm flow with repeat-key and late-click guards.
+  7. **Tabletop tooltips & `⌘K` Quick Jump** (`Tooltip.tsx` + `QuickJump.tsx`): wrap every icon-only
+     desktop toolbar button in `<Tooltip label="…" side="…">` (with `aria-hidden="true"`, no native `title`
+     double-tooltip). Register any new top-level room or desktop shortcut in `QuickJump.tsx` (opened via
+     `⌘K` / `Ctrl+K` or the `SideRail` trigger; opens owned words in `WordSheet`, unowned in `LookupSheet`).
+  8. **Screen settle & fanned collectible cards** (`.view-in` in `GameApp.tsx`/`globals.css`, `FannedDeck`
+     in `components/landing/FannedDeck.tsx`): keep every game screen wrapped in one root container so
+     `.view-in > * > *` cascades on room switches (`animation-fill-mode: backwards`, never `both`); on
+     showcases, fan outer card wrappers with translate/rotate only (`.fan-card`), never scaling letter tiles.

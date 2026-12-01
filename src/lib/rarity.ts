@@ -89,7 +89,7 @@ export function tierCountsWith(collab: CollabWords): Record<Tier, number> {
  */
 export function collabWordsOf(
   sets: readonly (
-    | { type: "standard" | "collab"; status: "draft" | "revealed" | "released"; words: readonly { word: string }[] }
+    | { type: "standard" | "collab" | "reserve"; status: "draft" | "revealed" | "released"; words: readonly { word: string }[] }
     | { kind: "locked" }
     | { kind: "revealed" | "released"; collab?: object | null; words: readonly { word: string }[] }
   )[],

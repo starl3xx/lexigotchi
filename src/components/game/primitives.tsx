@@ -9,7 +9,6 @@ import { CheckCircle, CircleNotch, Info, WarningCircle, X } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import type { GameIconName } from "@/lib/gameIcons";
 import { useGame, type Hunger, type Toast } from "./state";
-import { useTween } from "./useTween";
 import { TierMark } from "./TierMark";
 import type { Busy } from "@/lib/onchain/actionGate";
 
@@ -73,14 +72,16 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   className?: string;
 }) {
-  const at = Math.max(0, options.findIndex((o) => o.value === value));
+  const at = options.findIndex((o) => o.value === value);
   return (
-    <div className={`relative flex rounded-xl border-[3px] border-ink bg-card p-1 text-sm font-medium ${className}`}>
-      <span
-        aria-hidden
-        className="seg-thumb absolute inset-y-1 left-1 rounded-lg bg-ink"
-        style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }}
-      />
+    <div className={`relative grid grid-flow-col auto-cols-fr rounded-xl border-[3px] border-ink bg-card p-1 text-sm font-medium ${className}`}>
+      {at >= 0 && (
+        <span
+          aria-hidden
+          className="seg-thumb absolute inset-y-1 left-1 rounded-lg bg-ink"
+          style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }}
+        />
+      )}
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -90,7 +91,7 @@ export function Segmented<T extends string>({
             aria-pressed={on}
             disabled={o.disabled}
             onClick={() => onChange(o.value)}
-            className={`relative flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 transition-colors duration-200 disabled:opacity-40 ${
+            className={`relative flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors duration-200 disabled:opacity-40 ${
               on ? "text-paper" : "text-ink/70 hover:text-ink"
             }`}
           >
@@ -103,14 +104,62 @@ export function Segmented<T extends string>({
 }
 
 // ---------------------------------------------------------------------------
-// TweenNumber — a balance or pot that counts to its new value and tints for a moment (useTween).
+// TweenNumber — rolling odometer digits + brief directional color cue (Delight & Motion System #2)
 // ---------------------------------------------------------------------------
 
 export function TweenNumber({ value, format, className = "" }: { value: number; format: (n: number) => string; className?: string }) {
-  const { value: shown, delta } = useTween(value);
+  const text = format(value);
+  const prevValRef = useRef(value);
+  const prevTextRef = useRef(text);
+  const [rollKey, setRollKey] = useState(0);
+  const [changedIdx, setChangedIdx] = useState<Set<number>>(new Set());
+  const [delta, setDelta] = useState<"up" | "down" | null>(null);
+
+  useEffect(() => {
+    const prevVal = prevValRef.current;
+    const prevText = prevTextRef.current;
+    prevValRef.current = value;
+    prevTextRef.current = text;
+    if (!Number.isFinite(value) || !Number.isFinite(prevVal) || prevVal === value || prevText === text) return;
+
+    const dir: "up" | "down" = value > prevVal ? "up" : "down";
+    setDelta(dir);
+    const nextChanged = new Set<number>();
+    const offset = text.length - prevText.length;
+    for (let i = 0; i < text.length; i++) {
+      if (/\d/.test(text[i]) && text[i] !== prevText[i - offset]) nextChanged.add(i);
+    }
+    if (nextChanged.size > 0) {
+      setChangedIdx(nextChanged);
+      setRollKey((k) => k + 1);
+    }
+  }, [value, text]);
+
+  useEffect(() => {
+    if (changedIdx.size === 0) return;
+    const id = window.setTimeout(() => setChangedIdx(new Set()), 380);
+    return () => window.clearTimeout(id);
+  }, [changedIdx, rollKey]);
+
+  useEffect(() => {
+    if (!delta) return;
+    const id = window.setTimeout(() => setDelta(null), 750);
+    return () => window.clearTimeout(id);
+  }, [delta, rollKey]);
+
   return (
-    <span data-delta={delta ?? undefined} className={`tween tabular-nums ${className}`}>
-      {format(shown)}
+    <span data-delta={delta ?? undefined} className={`tween inline-flex items-baseline tabular-nums ${className}`}>
+      {changedIdx.size === 0 || !delta
+        ? text
+        : text.split("").map((ch, i) =>
+            changedIdx.has(i) ? (
+              <span key={`${i}-${rollKey}`} className="odo-slot">
+                <span className={delta === "up" ? "odo-in-up" : "odo-in-down"}>{ch}</span>
+              </span>
+            ) : (
+              <span key={i}>{ch}</span>
+            ),
+          )}
     </span>
   );
 }
@@ -130,10 +179,10 @@ const PILL_TONE: Record<PillTone, string> = {
   mythic: "border-[#5d3a7e]/40 bg-[#7b4ea3]/20 text-[#5d3a7e]",
 };
 
-export function Pill({ children, tone, className = "" }: { children: ReactNode; tone?: PillTone; className?: string }) {
+export function Pill({ children, tone, title, className = "" }: { children: ReactNode; tone?: PillTone; title?: string; className?: string }) {
   const toneCls = tone ? PILL_TONE[tone] : "border-ink/25";
   return (
-    <span className={`inline-flex max-w-full items-center gap-1 rounded-full border-[1.25px] px-2 py-0.5 text-xs font-medium ${toneCls} ${className}`}>
+    <span title={title} className={`inline-flex max-w-full items-center gap-1 rounded-full border-[1.25px] px-2 py-0.5 text-xs font-medium ${toneCls} ${className}`}>
       {children}
     </span>
   );
@@ -405,6 +454,71 @@ export function Sheet({
   const closing = useContext(SheetClosing);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // Mobile swipe-down-to-dismiss state (Delight & Motion System #4). Active only on phone widths
+  // (< 768px) from the grab handle / header bar so desktop centered dialogs and inner scroll never
+  // conflict.
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [swipingOut, setSwipingOut] = useState(false);
+  const dragRef = useRef<{ startY: number; startAt: number; pointerId: number } | null>(null);
+  const wasClosing = useRef(closing);
+
+  // Reset swipe state when the sheet closes (`!open`) OR when the same SheetHost instance is
+  // reopened during its 220ms exit (`closing`: true → false). If a non-swipe close starts while
+  // dragging, freeze the current offset in place so it never springs upward mid-exit.
+  useEffect(() => {
+    if (!open || (wasClosing.current && !closing)) {
+      dragRef.current = null;
+      setDragging(false);
+      setSwipingOut(false);
+      setDragY(0);
+    } else if (closing && dragRef.current) {
+      dragRef.current = null;
+      setDragging(false);
+      setSwipingOut(true);
+    }
+    wasClosing.current = closing;
+  }, [open, closing]);
+
+  const onHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (closing || swipingOut || typeof window === "undefined" || window.innerWidth >= 768) return;
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    // Never hijack taps on the Close button or other interactive controls inside the title bar.
+    if (e.target instanceof Element && e.target.closest("button, a, input, select")) return;
+    dragRef.current = { startY: e.clientY, startAt: Date.now(), pointerId: e.pointerId };
+    setDragging(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* jsdom or synthetic pointer */
+    }
+  };
+
+  const onHeaderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId || closing) return;
+    const raw = e.clientY - d.startY;
+    // Track 1:1 downward; gently rubber-band upward so the sheet feels anchored to the tabletop.
+    setDragY(raw < 0 ? raw * 0.2 : raw);
+  };
+
+  const endHeaderDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (closing) return;
+    const raw = e.clientY - d.startY;
+    const elapsed = Math.max(1, Date.now() - d.startAt);
+    const velocity = raw / elapsed;
+    if (raw > 84 || (raw > 28 && velocity > 0.55)) {
+      // Keep the panel at the release offset without springing back up while dialog[data-closing] exits.
+      setSwipingOut(true);
+      onClose();
+    } else {
+      setDragY(0);
+    }
+  };
 
   // Promote to the browser's top layer via showModal() so focus containment, inert background,
   // Esc/back-gesture dismissal, and focus return work natively (guarded for jsdom). Use a layout
@@ -486,23 +600,38 @@ export function Sheet({
       {/* The bordered, rounded box never scrolls itself: only the body below the title bar does.
           When the box was the scroller, a browser that always shows scrollbars (Brave, or any
           macOS setup with a mouse) drew its track over the right border and the rounded corner. */}
-      <div className="sheet-panel relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-x-[3px] border-t-[3px] border-ink bg-paper shadow-[0_-6px_0_#1b1714] md:max-h-[85dvh] md:rounded-3xl md:border-[3px] md:shadow-[0_8px_0_#1b1714]">
-        <div className="flex shrink-0 items-center justify-between border-b-2 border-ink/15 bg-paper px-4 py-3">
-          {title ? (
-            <h1 id={titleId} className="font-display text-lg font-extrabold">
-              {title}
-            </h1>
-          ) : (
-            <span />
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="hit-44 round-btn flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink font-medium"
-            aria-label="Close"
-          >
-            <X weight="bold" size={16} />
-          </button>
+      <div
+        className={`sheet-panel relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-x-[3px] border-t-[3px] border-ink bg-paper shadow-[0_-6px_0_#1b1714] md:max-h-[85dvh] md:rounded-3xl md:border-[3px] md:shadow-[0_8px_0_#1b1714] ${
+          dragging || swipingOut ? "sheet-panel-dragging" : "sheet-panel-spring"
+        }`}
+        style={dragY !== 0 ? { transform: `translateY(${Math.round(dragY)}px)` } : undefined}
+      >
+        <div
+          onPointerDown={onHeaderPointerDown}
+          onPointerMove={onHeaderPointerMove}
+          onPointerUp={endHeaderDrag}
+          onPointerCancel={endHeaderDrag}
+          className="shrink-0 touch-none select-none border-b-2 border-ink/15 bg-paper px-4 pb-3 pt-2 md:touch-auto md:select-auto md:py-3"
+        >
+          {/* Mobile swipe-down grab handle */}
+          <div className="sheet-grab-bar mx-auto mb-2 h-1.5 w-10 rounded-full bg-ink/25 md:hidden" aria-hidden />
+          <div className="flex items-center justify-between">
+            {title ? (
+              <h1 id={titleId} className="font-display text-lg font-extrabold">
+                {title}
+              </h1>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="hit-44 round-btn flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink font-medium"
+              aria-label="Close"
+            >
+              <X weight="bold" size={16} />
+            </button>
+          </div>
         </div>
         {/* Default flex (0 1 auto), never flex-1: a 0% basis against the box's content-sized height
             collapses to 0 px in WebKit builds that treat it literally (iOS WKWebView, Bugbot on #115).
@@ -600,15 +729,45 @@ export function Toaster() {
     };
   }, []);
 
+  const [stackHovered, setStackHovered] = useState(false);
+  const [stackFocused, setStackFocused] = useState(false);
+  const stackCount = state.toasts.length;
+  const fanned = stackHovered || stackFocused || stackCount <= 1;
+  useEffect(() => {
+    if (stackCount <= 1) {
+      setStackHovered(false);
+      setStackFocused(false);
+    }
+  }, [stackCount]);
+
   return (
     <div ref={homeRef} className="contents">
       {hostEl &&
         createPortal(
           <>
             {busy && <BusyPill busy={busy} onDismiss={dismissBusy} />}
-            {state.toasts.map((t) => (
-              <ToastItem key={t.id} toast={t} onDone={dismissToast} />
-            ))}
+            {stackCount > 0 && (
+              <div
+                data-fanned={fanned ? "true" : "false"}
+                onMouseEnter={() => stackCount > 1 && setStackHovered(true)}
+                onMouseLeave={() => setStackHovered(false)}
+                onFocus={() => stackCount > 1 && setStackFocused(true)}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setStackFocused(false);
+                }}
+                className="toast-stack pointer-events-auto flex w-fit max-w-full flex-col-reverse items-center"
+              >
+                {state.toasts.map((t, idx) => (
+                  <ToastItem
+                    key={t.id}
+                    toast={t}
+                    onDone={dismissToast}
+                    depth={stackCount - 1 - idx}
+                    fanned={fanned}
+                  />
+                ))}
+              </div>
+            )}
           </>,
           hostEl,
         )}
@@ -662,14 +821,29 @@ function BusyPill({ busy, onDismiss }: { busy: Busy; onDismiss: () => void }) {
  * pointing or focusing on it holds it, a click dismisses it, and a hidden tab doesn't run its
  * clock. Each toast owns its timer, so adding or removing one never resets the others.
  */
-function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => void }) {
+function ToastItem({
+  toast,
+  onDone,
+  depth = 0,
+  fanned = true,
+}: {
+  toast: Toast;
+  onDone: (id: number) => void;
+  /** 0 = newest (frontmost); 1+ = older cards peeking behind when stacked. */
+  depth?: number;
+  fanned?: boolean;
+}) {
   const [exiting, setExiting] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [swipeX, setSwipeX] = useState(0);
+  const [swiping, setSwiping] = useState(false);
+  const dragRef = useRef<{ startX: number; pointerId: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   // A toast that arrives while the tab is hidden starts held: a phone player confirming in their
   // wallet app would otherwise come back to a result that ran out while they were away.
   const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.hidden);
-  const held = hovered || focused || hidden;
+  const held = hovered || focused || hidden || swiping;
   const left = useRef(toast.ms ?? toastMs(toast.text));
 
   useEffect(() => {
@@ -694,18 +868,79 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
     };
   }, [exiting, held, toast.id, onDone]);
 
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (exiting || (e.button !== 0 && e.pointerType === "mouse")) return;
+    dragRef.current = { startX: e.clientX, pointerId: e.pointerId, moved: false };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* jsdom or synthetic pointer */
+    }
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    if (Math.abs(dx) > 6) {
+      d.moved = true;
+      setSwiping(true);
+      setSwipeX(dx);
+    }
+  };
+  const endSwipe = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const moved = d.moved;
+    dragRef.current = null;
+    setSwiping(false);
+    if (moved) suppressClickRef.current = true;
+    if (moved && Math.abs(dx) > 64) {
+      setSwipeX(dx > 0 ? 180 : -180);
+      setExiting(true);
+    } else {
+      setSwipeX(0);
+    }
+  };
+
   const tone = TOAST_TONE[toast.tone];
+  const stacked = !fanned && depth > 0;
+  const clampedDepth = Math.min(2, depth);
+  const stackStyle: React.CSSProperties = {
+    zIndex: 20 - depth,
+    ...(swipeX !== 0
+      ? { transform: `translateX(${Math.round(swipeX)}px)`, transition: swiping ? "none" : undefined }
+      : stacked
+        ? {
+            marginTop: "-34px",
+            transform: `scale(${1 - clampedDepth * 0.045})`,
+            opacity: Math.max(0.6, 1 - clampedDepth * 0.2),
+          }
+        : undefined),
+  };
+
   return (
     <button
       type="button"
       data-toast={exiting ? "exit" : "open"}
-      onClick={() => setExiting(true)}
+      onClick={() => {
+        if (suppressClickRef.current) {
+          suppressClickRef.current = false;
+          return;
+        }
+        setExiting(true);
+      }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endSwipe}
+      onPointerCancel={endSwipe}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      style={stackStyle}
       title="Dismiss"
-      className={`toast pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border-[3px] border-ink px-3 py-2 text-left text-sm font-medium ${tone.cls}`}
+      className={`toast pointer-events-auto flex max-w-full touch-pan-y items-center gap-2 rounded-xl border-[3px] border-ink px-3 py-2 text-left text-sm font-medium ${tone.cls}`}
     >
       <tone.Icon weight="fill" size={18} className="shrink-0" aria-hidden />
       <span>{toast.text}</span>

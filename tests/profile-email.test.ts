@@ -63,7 +63,7 @@ describe("the email’s look (decisions.md #47: minimal, in the card’s languag
 
   it("is the card’s paper with its two frame lines, the lockup, and one button", () => {
     const m = sold();
-    expect(m.html).toContain("#fcf7ea"); // the card's own paper (lib/cardArt/looks CARD_PAPER)
+    expect(m.html).toContain("#fffcf4"); // crisp warm ivory stationery card (Collector's Tabletop)
     expect(m.html).toMatch(/border:1px solid #4a3a2c/);
     expect(m.html).toMatch(/border:1px dotted #4a3a2c/);
     // the game's lockup (decisions.md #56, part 2): a picture from the site, with its size, and the name as its
@@ -103,7 +103,7 @@ describe("the email’s look (decisions.md #47: minimal, in the card’s languag
 
   it("the code email shares the look, and escapes nothing it shouldn’t", () => {
     const c = codeEmail("p@example.com", "482913");
-    expect(c.html).toContain("#fcf7ea");
+    expect(c.html).toContain("#fffcf4");
     expect(c.html).toContain(">482913<");
     expect(c.html).not.toContain("unsubscribe");
   });

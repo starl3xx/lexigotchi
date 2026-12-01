@@ -27,6 +27,8 @@ export type RateKind =
   | "scenes-read"
   | "cases"
   | "cases-read"
+  | "wishes"
+  | "wishes-read"
   | "free-snack"
   | "free-snack-ip"
   | "usdc-faucet-ip"
@@ -99,6 +101,12 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
     // Case reads, keyed by IP: one per page load, cached by the client.
     case "cases-read":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "1 m"), prefix: "rl:cases:read" });
+    // A wish on or off, keyed by the profile account: one tap each, and a queue sent on sign-in.
+    case "wishes":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "10 m"), prefix: "rl:wishes" });
+    // Wishlist reads, keyed by the profile account: one per page load, cached by the client.
+    case "wishes-read":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "1 m"), prefix: "rl:wishes:read" });
     // Free-snack vouchers, keyed by the calling wallet: one per feed tap, and a voucher is useless to
     // anyone but that wallet, so this only bounds signing load.
     case "free-snack":

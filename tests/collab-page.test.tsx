@@ -12,12 +12,12 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import PitchRoute, { dynamicParams, generateStaticParams, metadata } from "@/app/collab/[partner]/page";
+import PitchRoute, { dynamic as pitchDynamic, metadata } from "@/app/collab/[partner]/page";
 import { CollabPage, TERMS } from "@/components/landing/CollabPage";
 import { PITCHES, PITCH_SLUGS, illustrationOf, pitchOf, type Pitch } from "@/components/landing/collabPitches";
 import { SEARCH_SHOWN, WordSearch, cleanQuery, searchLine, searchWords } from "@/components/landing/WordSearch";
 import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
-import { MYTHICS, TIERS, TIER_COUNTS, wordTier } from "@/lib/economy";
+import { MYTHICS, TIERS, TIER_COUNTS, wordTier, type Tier } from "@/lib/economy";
 import { usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
 import { COLLAB_TIER, tierWith } from "@/lib/rarity";
@@ -318,13 +318,18 @@ describe("the search of the dictionary", () => {
 describe("every company has a page of its own", () => {
   // The owner, 2026-11-28: "can you make the bankr collab page lexigotchi.fun/collab/bankr? we'll
   // make ones for Clanker and Base as well... they help w/the pitch"
-  it("the pages are the registry's entries, and no other address is one", () => {
-    expect(generateStaticParams()).toEqual(PITCH_SLUGS.map((partner) => ({ partner })));
-    expect(dynamicParams).toBe(false); // an address that is no entry is not found
+  it("the pages are the registry's entries, and no other address is one", async () => {
+    expect(pitchDynamic).toBe("force-dynamic");
     expect(PITCH_SLUGS).toContain("bankr");
+    expect(PITCH_SLUGS).toContain("base");
+    expect(PITCH_SLUGS).not.toContain("clanker");
+    expect(PITCHES.base.words).toEqual(["BASED", "DENIM", "BUILD", "COINS", "CHAIN"]);
     for (const slug of PITCH_SLUGS) expect(slug).toMatch(/^[a-z][a-z0-9-]*$/);
     expect(pitchOf("bankr")).toBe(PITCHES.bankr);
-    for (const no of ["", "nobody", "BANKR", "__proto__", "constructor", "toString"]) expect(pitchOf(no), no).toBeNull();
+    for (const no of ["", "nobody", "clanker", "BANKR", "__proto__", "constructor", "toString"]) {
+      expect(pitchOf(no), no).toBeNull();
+    }
+    await expect(PitchRoute({ params: Promise.resolve({ partner: "clanker" }) })).rejects.toThrow();
   });
 
   it("a page shows its own company's card and names no other", async () => {
@@ -332,7 +337,8 @@ describe("every company has a page of its own", () => {
       const pitch = pitchOf(slug)!;
       const { container, unmount } = render(await PitchRoute({ params: Promise.resolve({ partner: slug }) }));
       expect(container.querySelector("figure")!.firstElementChild!.textContent, slug).toBe(illustrationOf(pitch));
-      expect(container.textContent, slug).toContain(`${pitch.words[0]} is a `);
+      // "is a" or "is an": which of the two a page's own rarity takes is held by the next test
+      expect(container.textContent, slug).toContain(`${pitch.words[0]} is a`);
       for (const other of PITCH_SLUGS.filter((s) => s !== slug)) {
         const otherPitch = (PITCHES as Record<string, Pitch>)[other];
         // Never leak another pitch's set, disclaimer, or assets.
@@ -346,6 +352,32 @@ describe("every company has a page of its own", () => {
         }
       }
       unmount();
+    }
+  });
+
+  it("a rarity in a sentence takes the article its name asks for: an Uncommon word, a Rare word", () => {
+    // A page whose first word is Uncommon on its own said "… is a Uncommon word on its own": the "a"
+    // was typed, and the rarity is a value. The five names and the article each takes are written
+    // out here, not worked out, so this does not lean on the code's own rule.
+    const ARTICLE: Record<Tier, "a" | "an"> = { Common: "a", Uncommon: "an", Rare: "a", Legendary: "a", Mythic: "a" };
+    expect(Object.keys(ARTICLE), "a rarity was renamed or added: write its article here").toEqual(TIERS.map((t) => t.name));
+    const check = (pitch: Pitch, what: string) => {
+      const { container, unmount } = render(<CollabPage pitch={pitch} />);
+      const text = container.textContent ?? "";
+      const own = wordTier(pitch.words[0]);
+      // the two sentences that put an article before a rarity: the first word's own, and the one a collab word is treated as
+      expect(text, what).toContain(`${pitch.words[0]} is ${ARTICLE[own]} ${own} word on its own.`);
+      expect(text, what).toContain(`for ${ARTICLE[COLLAB_TIER]} ${COLLAB_TIER} word)`);
+      // and nowhere on the page does a rarity stand after the other article
+      for (const t of TIERS) expect(text, `${what}: ${t.name}`).not.toMatch(new RegExp(`\\b${ARTICLE[t.name] === "an" ? "a" : "an"} ${t.name}\\b`, "i"));
+      unmount();
+    };
+    // every page as it is
+    for (const slug of PITCH_SLUGS) check(pitchOf(slug)!, slug);
+    // and a first word of each rarity, whatever the entries hold on the day: the first entry, with its first word changed
+    for (const t of TIERS) {
+      const word = WORDS.find((w) => wordTier(w) === t.name && !MOCK.words.includes(w))!;
+      check({ ...MOCK, words: [word, MOCK.words[1], MOCK.words[2], MOCK.words[3], MOCK.words[4]] }, `a made-up set whose first word is ${t.name}`);
     }
   });
 
@@ -481,5 +513,40 @@ describe("every company has a page of its own", () => {
       expect(text).not.toContain(PITCHES[slug].partner.toLowerCase());
     }
     expect(metadata.alternates).toBeUndefined();
+  });
+
+  it("reflects dynamic founding-slot availability, and never marks a word as held (decisions.md #97)", () => {
+    const { container, unmount } = render(
+      <CollabPage
+        pitch={MOCK}
+        availability={{ foundingTaken: 1, foundingPartners: ["Acme"] }}
+      />,
+    );
+    expect(container.textContent).toContain("1 of 2 founding slots left (alongside Acme)");
+    expect(container.textContent).toContain("One free founding set left.");
+    expect(container.textContent).toContain("1 of 2 slots left");
+
+    // The search says only whether a word is in the dictionary: the page knows of no held word.
+    const wordsSection = container.querySelector<HTMLElement>("#words")!;
+    const input = within(wordsSection).getByLabelText("Search the dictionary") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "CRAN" } });
+    expect(within(wordsSection).getByRole("button", { name: "CRANE" })).toBeTruthy();
+    expect(wordsSection.textContent).not.toContain("reserved");
+    fireEvent.change(input, { target: { value: "CRANE" } });
+    expect(wordsSection.textContent).toContain("CRANE is in the dictionary.");
+    expect(within(wordsSection).getByRole("button", { name: /Preview CRANE/ })).toBeTruthy();
+    unmount();
+
+    // When showFoundingPartners is off (empty foundingPartners), no partner name appears.
+    const { container: quiet, unmount: unmountQuiet } = render(
+      <CollabPage
+        pitch={MOCK}
+        availability={{ foundingTaken: 1, foundingPartners: [] }}
+      />,
+    );
+    expect(quiet.textContent).toContain("1 of 2 founding slots left");
+    expect(quiet.textContent).not.toContain("alongside Acme");
+    expect(quiet.textContent).not.toContain("(alongside");
+    unmountQuiet();
   });
 });

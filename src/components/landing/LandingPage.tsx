@@ -33,6 +33,7 @@ import { NETWORK } from "@/lib/onchain/network";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
 import { TileCharacter, TileWord } from "@/components/game/TileCharacter";
 import { Lockup } from "@/components/brand/Lockup";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { TierMark } from "@/components/game/TierMark";
 import { WordStripLive } from "@/components/WordStrip";
@@ -45,6 +46,7 @@ import {
 import { LhawMark } from "@/components/brand/LhawMark";
 import { LandingHeroCard, type HeroPreset } from "./LandingHeroCard";
 import { LandingCardPlayground } from "./LandingCardPlayground";
+import { FannedDeck } from "./FannedDeck";
 import { WakeDemo } from "./WakeDemo";
 import { OnchainSpecs } from "./OnchainSpecs";
 
@@ -52,6 +54,7 @@ const WORD_TOKEN = "0x304e649e69979298bd1aee63e175adf07885fb4b"; // $WORD on Bas
 const LINKS = {
   word: `https://basescan.org/token/${WORD_TOKEN}`,
   lhaw: "https://letshaveaword.fun",
+  clanker: "https://clanker.world",
   docs: "/docs", // the player docs (Mintlify, proxied by vercel.json)
   source: "https://github.com/starl3xx/lexigotchi",
   x: "https://x.com/lexigotchi",
@@ -215,7 +218,7 @@ export function Stat({ figure, children }: { figure: ReactNode; children: ReactN
 /** One of the three short "why it's different" pieces: a picture, a line, a few sentences. */
 function Feature({ id, visual, title, children }: { id: string; visual: ReactNode; title: string; children: ReactNode }) {
   return (
-    <article id={id} className="cel flex scroll-mt-6 flex-col rounded-2xl bg-paper p-6">
+    <article id={id} className="cel flex scroll-mt-6 flex-col rounded-2xl bg-card p-6">
       <div className="flex h-[132px] items-center justify-center">{visual}</div>
       <h3 className="mt-5 font-display text-2xl font-extrabold leading-tight">{title}</h3>
       <p className="mt-3 leading-relaxed text-ink/70">{children}</p>
@@ -248,7 +251,7 @@ function Door({
   children: ReactNode;
 }) {
   return (
-    <div className="cel flex flex-col rounded-2xl bg-paper p-6">
+    <div className="cel flex flex-col rounded-2xl bg-card p-6">
       <div className="flex items-center justify-between">
         <span className={`flex h-12 w-12 items-center justify-center rounded-xl border-[3px] border-ink ${iconBg}`}>{icon}</span>
         <span className={`rounded-full border-[1.25px] px-2.5 py-0.5 text-xs font-medium ${DOOR_TAG[tag]}`}>{tag}</span>
@@ -261,7 +264,7 @@ function Door({
 
 export function Qa({ q, children }: { q: string; children: ReactNode }) {
   return (
-    <details className="group cel rounded-2xl bg-paper px-6 py-5 [&_summary::-webkit-details-marker]:hidden">
+    <details className="group cel rounded-2xl bg-card px-6 py-5 [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg font-extrabold transition-colors hover:text-candy-ink">
         {q}
         <span
@@ -324,6 +327,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             <a href={LINKS.docs} className="hover:text-candy">
               Docs
             </a>
+            <ParlorLampButton size="sm" />
             <PlayButton />
           </nav>
         </div>
@@ -369,7 +373,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       </section>
 
       {/* The facts, derived: the dictionary, the top tier, the rarest letter's supply, the free start */}
-      <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
+      <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           <Stat figure={WORDS}>words, one owner each</Stat>
           {/* the top tier wears its mark (TierMark: six corners), as it does everywhere in the game */}
@@ -395,6 +399,45 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           </Stat>
           <Stat figure={FREE_TO_START}>free letters to start</Stat>
         </div>
+      </section>
+
+      {/* Founding Partner: Clanker (publicly confirmed ahead of mainnet; five-word set stays unrevealed until launch) */}
+      <section aria-label="Founding Partner" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
+        <a
+          href={LINKS.clanker}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group cel press flex flex-col justify-between gap-4 rounded-2xl bg-card px-5 py-4 text-left sm:flex-row sm:items-center sm:px-6"
+        >
+          <div className="flex items-center gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-[3px] border-ink bg-[#faf7ef] p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- official Clanker Brand Logo Mark (#8A63D2), only scaled */}
+              <img
+                src="/partners/clanker-mark.png"
+                alt="Clanker"
+                width={32}
+                height={32}
+                className="h-full w-full object-contain"
+                draggable={false}
+              />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2.5 py-0.5 text-xs font-medium text-gold-ink">
+                  Founding Partner
+                </span>
+                <span className="font-display text-xl font-extrabold leading-tight text-ink">Clanker</span>
+              </div>
+              <p className="mt-1 text-sm leading-snug text-ink/70">
+                A five-word collab set in Clanker’s colors arrives at mainnet launch.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink/70 transition-colors group-hover:text-candy">
+            clanker.world
+            <ArrowRight weight="bold" size={16} aria-hidden />
+          </span>
+        </a>
       </section>
 
       {/* Social proof: what beta players are saying on X */}
@@ -449,8 +492,8 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           <SectionHead kicker="How it works" title="From one letter to a word that’s yours." />
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {HOW_IT_WORKS.map((s) => (
-              <li key={s.n} className="cel flex flex-col rounded-2xl bg-paper p-6">
-                <div className="flex h-[132px] items-center justify-center">{STEP_VISUALS[s.id]}</div>
+              <li key={s.n} className="cel flex flex-col rounded-2xl bg-card p-6">
+                <div className="char-stage flex h-[132px] items-center justify-center px-2">{STEP_VISUALS[s.id]}</div>
                 <div className="mt-5 flex items-center gap-2">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
                     {s.n}
@@ -467,16 +510,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       {/* Three short pieces: one owner, the pet, the ladder + Built on Base specs */}
       <section id="onchain" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
         <div className="grid gap-6 md:grid-cols-3">
-          <Feature
-            id="ownership"
-            title="Every word has one owner."
-            visual={
-              <div className="flex flex-col items-center gap-3">
-                <TileWord word="CRANE" upper={[true, false, true, false, false]} detail="full" size={42} />
-                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">1 of 1</span>
-              </div>
-            }
-          >
+          <Feature id="ownership" title="Every word has one owner." visual={<FannedDeck />}>
             Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one
             letter you’re missing, or keep the whole set.
           </Feature>
@@ -488,7 +522,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             id="ladder"
             title="Every letter starts lowercase."
             visual={
-              <div className="flex items-end justify-center gap-1.5">
+              <div className="char-stage flex h-full w-full items-end justify-center gap-1.5 px-2 pb-4">
                 <TileCharacter char="a" detail="full" state="idle" size={44} />
                 <TileCharacter char="a" upper detail="full" state="idle" size={50} />
                 <TileCharacter char="a" upper gild={2} detail="full" state="idle" size={56} />
@@ -551,7 +585,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       <section className="border-b-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-5 py-12 sm:flex-row sm:items-center sm:px-8">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
-            <LhawMark size={48} rounded={false} className="h-full w-full" />
+            <LhawMark variant="logo" size={48} rounded={false} className="h-full w-full" />
           </span>
           <p className="text-lg leading-relaxed">
             <strong className="font-display font-medium">Same dictionary as <A href={LINKS.lhaw}>Let’s Have A Word!</A></strong>{" "}

@@ -33,6 +33,13 @@ export const THEMES: { name: string; short: string; test: (w: string) => boolean
   { name: "Ends in -AL, -EL, or -LE", short: "-AL / -EL / -LE", test: (w) => /(?:AL|EL|LE)$/.test(w) },
 ];
 
+/**
+ * A theme's short name as a pill shows it, with a capital: "Bookends", "Double letters", "-ING"
+ * (starl3xx, 2026-11-30: "The bounty should also be capitalized in the pill... Bookends instead
+ * of bookends"). `short` itself stays lower case, because sentences use it ("for double letters").
+ */
+export const themePill = (short: string): string => short.charAt(0).toUpperCase() + short.slice(1);
+
 /** The theme index for a weekly period (period = floor(utcDay / 7)). */
 export function themeForPeriod(period: number): number {
   return period % THEMES.length;

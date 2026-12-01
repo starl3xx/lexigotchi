@@ -14,6 +14,9 @@ import { CARD_CORNER } from "@/lib/cardArt/looks";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
 import { cardFrame } from "@/lib/cardArt/scenes";
 import { LOOP_CORNER } from "@/components/cards/loop/loopRenderer";
+import { CARD_EDGE, CARD_SHADOW, wordCard } from "@/app/_og/wordCard";
+import { NO_LOOKS } from "@/lib/collabLook";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -111,5 +114,31 @@ describe("the card's corner is 2.6% of its width", () => {
     // the video's shader measures in the card's height
     expect(Number(LOOP_CORNER)).toBeCloseTo((CARD_CORNER * CARD_W) / CARD_H, 4);
     expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("rounded(vUv, ${LOOP_CORNER})");
+  });
+
+  it("frames wordCard outside its cardW × cardH face so zero right/bottom pixels clip, and respects dark/light ground borders", () => {
+    const tiles = [..."NIGHT"].map((char) => ({ char, upper: false }));
+    const cardW = 960;
+    const cardH = Math.round((CARD_H * cardW) / CARD_W);
+    const bw = Math.round(4 * (cardW / CARD_W));
+    const innerR = Math.round(CARD_CORNER * cardW);
+
+    const darkHtml = renderToStaticMarkup(wordCard({ tiles, scene: "winterhill", cardW, collab: NO_LOOKS, ground: "dark" }));
+    expect(darkHtml).toContain(`width:${cardW + 2 * bw}px;height:${cardH + 2 * bw}px`);
+    expect(darkHtml).toContain(`border-radius:${innerR + bw}px`);
+    expect(darkHtml).toContain(`border:${bw}px solid ${CARD_EDGE.dark}`);
+    expect(darkHtml).toContain(CARD_SHADOW.dark);
+
+    const lightHtml = renderToStaticMarkup(wordCard({ tiles, scene: "winterhill", cardW, collab: NO_LOOKS, ground: "light" }));
+    expect(lightHtml).toContain(`width:${cardW + 2 * bw}px;height:${cardH + 2 * bw}px`);
+    expect(lightHtml).toContain(`border-radius:${innerR + bw}px`);
+    expect(lightHtml).toContain(`border:${bw}px solid ${CARD_EDGE.light}`);
+
+    // bare mode (video face) keeps exact cardW × cardH with no outer border or radius
+    const bareHtml = renderToStaticMarkup(wordCard({ tiles, scene: "winterhill", cardW: CARD_W, collab: NO_LOOKS, bare: true }));
+    const bareOuter = bareHtml.slice(0, bareHtml.indexOf(">"));
+    expect(bareOuter).toContain(`width:${CARD_W}px;height:${CARD_H}px`);
+    expect(bareOuter).not.toContain("border-radius:");
+    expect(bareOuter).not.toContain("border:");
   });
 });

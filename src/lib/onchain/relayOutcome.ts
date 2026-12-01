@@ -16,7 +16,7 @@
  * from real Base Sepolia reveals (tests/relay-outcome.test.ts).
  */
 import { decodeEventLog, type Hex } from "viem";
-import { lettersAbi, prestigeAbi } from "./abis";
+import { lettersAbi, prestigeAbi, rollsAbi } from "./abis";
 
 export interface RelayLog {
   address: string;
@@ -86,4 +86,37 @@ export function lettersRevealOutcome(logs: readonly RelayLog[], letters: string)
     }
   }
   return null;
+}
+
+/**
+ * What a round's relayed reveals did (decisions.md #94), read from the ONE transaction that sent
+ * them all (Multicall3's aggregate3, lib/onchain/relayer `relayRollReveals`), by commit id:
+ *
+ *   RollSucceeded(commitId, owner, letterIndex)        raised; its letter's pity is 0
+ *   RollFailed(commitId, owner, letterIndex, pity)     not raised; its letter's pity is `pity`
+ *                                                      (unchanged when a signed success no longer
+ *                                                      applied, raised by one on a real miss)
+ *
+ * The chain's outcome, never the signed one, for the reason the ascension's reader gives. A commit
+ * with no event here had its call fail inside the batch (another request revealed it first): the
+ * caller must not guess its result.
+ */
+export function rollRevealOutcomes(logs: readonly RelayLog[], rolls: string): Map<string, { success: boolean; pity: number }> {
+  const out = new Map<string, { success: boolean; pity: number }>();
+  for (const log of logs) {
+    if (log.address.toLowerCase() !== rolls.toLowerCase()) continue;
+    try {
+      const ev = decodeEventLog({ abi: rollsAbi, data: log.data, topics: log.topics as [Hex, ...Hex[]] });
+      if (ev.eventName === "RollSucceeded") {
+        const a = ev.args as { commitId: bigint };
+        out.set(String(a.commitId), { success: true, pity: 0 });
+      } else if (ev.eventName === "RollFailed") {
+        const a = ev.args as { commitId: bigint; pity: number | bigint };
+        out.set(String(a.commitId), { success: false, pity: Number(a.pity) });
+      }
+    } catch {
+      /* another contract's event, or one of Rolls' we don't read; keep looking */
+    }
+  }
+  return out;
 }

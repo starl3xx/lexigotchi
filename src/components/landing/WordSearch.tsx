@@ -2,10 +2,6 @@
 /**
  * The collab pitch's search of the dictionary (./CollabPage): a partner types a few letters and
  * sees every word that has them, to find the five that say who they are.
- *
- * It answers one question only: is this a word of the game? It says nothing of who owns a word or
- * whether a set holds it. On the test build that is test data, and a held word of a set that is
- * not revealed must never be told apart here.
  */
 import { useMemo, useState } from "react";
 import { WORDS } from "@/lib/dictionary";
@@ -26,7 +22,10 @@ export function searchWords(q: string, words: readonly string[] = WORDS): string
 /** What the search says of its result, in one line. */
 export function searchLine(q: string, hits: readonly string[]): string {
   if (!q) return "Type a few letters to see every word that has them.";
-  if (q.length === 5) return hits.length > 0 ? `${q} is in the dictionary.` : `${q} is not in the dictionary.`;
+  if (q.length === 5) {
+    if (hits.length === 0) return `${q} is not in the dictionary.`;
+    return `${q} is in the dictionary.`;
+  }
   if (hits.length === 0) return `No word has “${q}” in it.`;
   return hits.length === 1 ? `1 word has “${q}” in it.` : `${hits.length.toLocaleString("en-US")} words have “${q}” in them.`;
 }
@@ -113,11 +112,7 @@ export function WordSearch({
             return (
               <li
                 key={w}
-                className={
-                  onPick
-                    ? undefined
-                    : "rounded-lg border-[1.25px] border-ink/25 bg-card px-2 py-0.5 text-sm font-medium tracking-wide"
-                }
+                className={onPick ? undefined : "rounded-lg border-[1.25px] border-ink/25 bg-card px-2 py-0.5 text-sm font-medium tracking-wide"}
               >
                 {onPick ? (
                   <button

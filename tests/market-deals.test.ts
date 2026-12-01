@@ -233,20 +233,58 @@ describe("picks for this player", () => {
 });
 
 describe("a typed price", () => {
-  it("reads whole numbers, with commas or spaces", async () => {
-    const { priceOf, priceUnclear } = await import("@/components/game/market/bits");
+  it("reads whole numbers, with commas or spaces, and K/M/B shorthand", async () => {
+    const { isPriceShorthand, priceOf, priceUnclear } = await import("@/components/game/market/bits");
     expect(priceOf("250000")).toBe(250_000);
     expect(priceOf("2,000,000")).toBe(2_000_000);
     expect(priceOf(" 2 000 000 ")).toBe(2_000_000);
+    expect(priceOf("350K")).toBe(350_000);
+    expect(priceOf("2.5M")).toBe(2_500_000);
+    expect(priceOf("5m")).toBe(5_000_000);
+    expect(priceOf("1.25b")).toBe(1_250_000_000);
+    expect(priceOf("0.5K")).toBe(500);
+    expect(isPriceShorthand("2.5M")).toBe(true);
+    expect(isPriceShorthand("2,500,000")).toBe(false);
     expect(priceUnclear("2,000,000")).toBe(false);
+    expect(priceUnclear("2.5M")).toBe(false);
     expect(priceUnclear("")).toBe(false);
   });
 
-  it("never turns a decimal, or anything else, into a bigger price", async () => {
+  it("never turns a bare decimal, fractional-unit shorthand, or junk into a price", async () => {
     const { priceOf, priceUnclear } = await import("@/components/game/market/bits");
-    for (const typed of ["1000.00", "10.50", "1.000.000", "5m", "-5", "1e6", ",", "abc"]) {
-      expect(priceOf(typed)).toBe(0);
-      expect(priceUnclear(typed)).toBe(true);
+    for (const typed of ["1000.00", "10.50", "1.000.000", "0.0001K", "0M", "-5", "1e6", ",", "abc"]) {
+      expect(priceOf(typed), typed).toBe(0);
+      expect(priceUnclear(typed), typed).toBe(true);
     }
+  });
+});
+
+describe("wildcard word search & dropped-zero guardrail", () => {
+  it("supports ? positional patterns in filterWords alongside substring search", async () => {
+    const { matchesWordQuery } = await import("@/lib/market/deals");
+    expect(matchesWordQuery("NIGHT", "?I??T")).toBe(true);
+    expect(matchesWordQuery("LIGHT", "?I??T")).toBe(true);
+    expect(matchesWordQuery("CRANE", "?I??T")).toBe(false);
+    expect(matchesWordQuery("QUILL", "Q????")).toBe(true);
+    expect(matchesWordQuery("NIGHT", "IGH")).toBe(true);
+  });
+
+  it("flags severe underpricing (>= 50% below ref) and suggests ×10 when a zero was likely dropped", async () => {
+    const { severeUnderprice } = await import("@/lib/market/deals");
+    // Normal / slightly under make cost: no block
+    expect(severeUnderprice(9_000_000, [{ price: 10_000_000, label: "cost to make" }])).toBeNull();
+    // Dropped zero: 1M instead of 10M -> triggers guard + ×10 suggestion
+    const g = severeUnderprice(1_000_000, [
+      { price: 10_800_000, label: "cost to make" },
+      { price: 9_800_000, label: "Rare floor" },
+    ]);
+    expect(g).not.toBeNull();
+    expect(g!.pctBelow).toBe(90);
+    expect(g!.refLabel).toBe("Rare floor");
+    expect(g!.suggestedTen).toBe(10_000_000);
+    // Tiny price where ×10 is still way below reference: triggers guard with no ×10 suggestion
+    const tiny = severeUnderprice(100_000, [{ price: 10_000_000, label: "cost to make" }]);
+    expect(tiny).not.toBeNull();
+    expect(tiny!.suggestedTen).toBeNull();
   });
 });

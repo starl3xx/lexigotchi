@@ -15,7 +15,7 @@ import { WordSearch } from "./WordSearch";
 
 const RAISED = [true, true, true, true, true];
 const LOWER = [false, false, false, false, false];
-const SAMPLE_WORDS = ["TOKEN", "CHAIN", "VAULT", "TRADE", "BUILD", "SPARK"].filter(isWord);
+const SAMPLE_WORDS = ["CHAIN", "VAULT", "BUILD", "SPARK", "SCALE", "LAYER"].filter(isWord);
 
 export function CollabWordsExplorer({
   pitch,

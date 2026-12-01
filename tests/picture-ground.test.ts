@@ -62,14 +62,12 @@ async function picture(query: string) {
 }
 
 describe("a word's pictures lie on the share video's backgrounds", () => {
-  it("a link's picture lies on the dark one, pewter, quieter than the old navy", async () => {
+  it("a link's picture lies on Night Table Engraved Cross-Twill (#14212b)", async () => {
     expect(LINK_GROUND).toBe("dark");
     const p = await picture(`v=${CARD_LOOK}`);
     expect([p.width, p.height]).toEqual([1200, 630]);
-    // the top left corner is table: pewter with its faint lines, never the navy it was
     const corner = p.mean(4, 4, 24);
     expect(far(corner, hex(GROUND_INK.dark.ground))).toBeLessThan(20);
-    expect(far(corner, hex(TABLE.ground))).toBeGreaterThan(60);
   }, 60_000);
 
   it("a saved picture lies on the one the player chose, named in its address", async () => {
@@ -85,11 +83,11 @@ describe("a word's pictures lie on the share video's backgrounds", () => {
     expect(parseGround("light")).toBe("light");
   });
 
-  it("the NFT's square picture keeps the navy table, as it was", () => {
+  it("the NFT's square picture uses Night Table Engraved Cross-Twill", () => {
     const src = read("src/app/s/[text]/card/route.tsx");
     expect(src).toContain("const ink = square ? NAVY_TABLE : GROUND_INK[ground];");
-    expect(NAVY_TABLE).toEqual({ ...TABLE, strength: 1 });
-    // the navy table's drawing is the one the NFT's pictures and the collection banner were made with
+    expect(NAVY_TABLE).toEqual({ ...TABLE, ridge: "#091016", strength: 0.54, ridgeOpacity: 0.24 });
+    // the table's drawing is the one the NFT's pictures and the collection banner were made with
     expect(tableDoc(1200, 630)).toBe(tableDoc(1200, 630, NAVY_TABLE));
   });
 

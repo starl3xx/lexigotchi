@@ -27,7 +27,7 @@ export function AdminGate() {
   // Only the Farcaster identity has a genuine loading state; the wallet is known synchronously.
   if (v.environment === "loading" && !isConnected) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-paper">
+      <div className="tabletop-surface flex min-h-screen items-center justify-center">
         <CircleNotch weight="bold" size={28} className="animate-spin text-ink/40" />
       </div>
     );
@@ -132,8 +132,8 @@ function GateScreen({
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-paper px-4">
-      <div className="cel w-full max-w-md rounded-2xl bg-paper p-6 text-center">
+    <div className="tabletop-surface flex min-h-screen items-center justify-center px-4">
+      <div className="cel w-full max-w-md rounded-2xl bg-card p-6 text-center">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-ink bg-paper-dark">
           <ShieldCheck weight="bold" size={24} />
         </div>

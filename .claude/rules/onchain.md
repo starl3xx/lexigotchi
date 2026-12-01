@@ -7,8 +7,13 @@ paths:
   - "src/app/api/prestige/**/*"
   - "src/app/api/faucet/**/*"
   - "scripts/pack-relay-fork-check.ts"
+  - "scripts/round-relay-fork-check.ts"
   - "contracts/src/Letters.sol"
   - "contracts/src/Rolls.sol"
+  - "src/components/game/rollRound.ts"
+  - "src/components/game/sheets/RollRoundSheet.tsx"
+  - "src/components/game/sheets/RollSheet.tsx"
+  - "tests/roll-round*"
   - "tests/builder-code*"
   - "tests/no-write-bypass*"
   - "tests/action-gate*"
@@ -20,6 +25,8 @@ paths:
   - "tests/roll-relay*"
   - "tests/mint-relay*"
   - "tests/pack-reveal*"
+  - "tests/network*"
+  - "tests/game-mode*"
 ---
 
 # Onchain writes: builder code, the action gate, settling, the faucet, and rolls and packs the server finishes
@@ -69,3 +76,36 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   exactly as before (`tests/mint-relay-route.test.ts`). `scripts/pack-relay-fork-check.ts` proves it
   against the deployed Letters on an Anvil fork (no real keys, no `DATABASE_URL`): rerun it after
   touching the route, the relayer, or `Letters.reveal`. 
+- **A round: several loose letters rolled at once** (decisions.md #94; `components/game/rollRound.ts`
+  pure + `tests/roll-round.test.tsx`, `sheets/RollRoundSheet.tsx`, sheet kind `rollRound`). The
+  owner's condition was "the same relative odds", so a round is ONE ORDINARY ROLL PER LETTER:
+  `Rolls.commitLooseRolls(uint8[])` gives each letter the full fee, its own commit, its own pity
+  snapshot, and its own reveal, and `/api/roll/reveal` decides each `commitIds` entry exactly as a
+  single `commitId` (`tests/roll-relay-route.test.ts` compares them). Never add a discount, a shared
+  draw, or a bonus for a bigger round. One copy of each letter (a repeat reverts `RollOpen`), at most
+  `params.roll.roundMax` (5) in the game. The relayer finishes a round in ONE transaction through
+  Multicall3 (`relayRollReveals`, `aggregate3` with `allowFailure`), and each letter's outcome is
+  its own event's (`relayOutcome` `rollRevealOutcomes`); a commit with no event in a mined batch is
+  `reverted` (broadcast: never handed to the wallet). The game offers a round only where the
+  registry's `rollRounds` is true (`rollsHaveRounds()`; the practice game always), and a letter
+  whose result isn't known is `null`, "Finishing", never a miss: nothing is offered again until it
+  is finished. A letter with an open roll is finished first (no new fee), as a single roll does.
+  The batch is sent with half again on top of the node's estimate: with `allowFailure`, a reveal
+  that runs out of gas fails alone and the batch still succeeds. `scripts/round-relay-fork-check.ts`
+  proves a round end to end on an Anvil fork (the new Rolls code set at the deployed address, five
+  letters, the real route, five outcome events in one Multicall3 transaction): rerun it after
+  touching `commitLooseRolls`, the route's round path, or `relayRollReveals`.
+
+- `src/lib/onchain/network.ts` → **the chain single-source-of-truth** (id / hex / explorer / CAIP-2),
+  selected by `NEXT_PUBLIC_CHAIN_ID`: Base mainnet (8453) when unset, Base Sepolia (84532) opt-in. An
+  unrecognised id **throws at boot** rather than falling back — a silent fallback would point a signed
+  tx at a chain nobody chose. Nothing may hardcode a chain id or explorer again. The deployment
+  registry follows it (`config/deployments.json` / `config/deployments.base-sepolia.json`) and the
+  admin's localStorage overrides are namespaced per chain. Deliberate exception: `BalanceSheet.tsx`
+  stays pinned to mainnet — it's the buy funnel for the real $WORD token.
+- **Which game runs** (`src/lib/onchain/gameMode.ts`): the chain store wherever this
+  network's registry has the whole suite, the practice (mock) store otherwise. Mainnet's registry is
+  empty until the deploy, so production flips to the real game in the same deploy that commits the
+  mainnet addresses; `NEXT_PUBLIC_CHAIN_GAME=0` is the emergency brake back to practice. In the
+  chain game the prototype buttons are gone (no skip-a-day; the faucet only on testnet), and
+  ascension hides while `Prestige.maxLevel` is 0. **`docs/web3-runtime-plan.md`** is the launch runbook.

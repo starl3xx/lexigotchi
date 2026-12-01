@@ -1,7 +1,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { ImageResponse } from "next/og";
-import { CARD_SERIF, CARD_SERIF_FILE, cornerMark, wordCard } from "../../../_og/wordCard";
+import { CARD_EDGE, CARD_SERIF, CARD_SERIF_FILE, CARD_SHADOW, cornerMark, wordCard } from "../../../_og/wordCard";
 import { NO_LOOKS } from "@/lib/collabLook";
 import { stampDataOf } from "@/lib/sets/stampData";
 import { collabSoonRead } from "@/lib/raritySoon";
@@ -54,7 +54,8 @@ const INK = "#1b1714";
 const SOFT = "rgba(27, 23, 20, 0.66)";
 const GOLD_DEEP = "#b07d20"; // the sheet's number (tailwind gold.deep: display numbers)
 const GOLD_INK = "#6f4e10";
-const SHADOW = "7px 9px 0 rgba(0, 0, 0, 0.42)"; // the card's own, so both lie on the same table
+const TAG_EDGE = CARD_EDGE[LINK_GROUND];
+const SHADOW = `7px 9px 0 ${CARD_SHADOW[LINK_GROUND]}`; // the card's own, so both lie on the same table
 
 const SERIF = CARD_SERIF;
 const RULE = "3px dashed rgba(27, 23, 20, 0.3)";
@@ -119,7 +120,7 @@ function tag(text: EarningsCardText, w: number, wide: boolean) {
         width: w,
         padding: wide ? `${pad}px ${pad + 14}px ${pad}px ${pad + 44}px` : `${pad + 24}px ${pad}px ${pad - 2}px`,
         background: CARD_PAPER,
-        border: `4px solid ${INK}`,
+        border: `4px solid ${TAG_EDGE}`,
         borderRadius: 22,
         boxShadow: SHADOW,
         transform: `rotate(${wide ? -1 : 2}deg)`,
@@ -134,7 +135,7 @@ function tag(text: EarningsCardText, w: number, wide: boolean) {
           width: 24,
           height: 24,
           borderRadius: 12,
-          border: `4px solid ${INK}`,
+          border: `4px solid ${TAG_EDGE}`,
           background: TABLE_INK.ground,
           display: "flex",
         }}
@@ -193,7 +194,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
       >
         {/* the same engraved table (lib/cardArt/table) */}
         <img src={tableImage(CARD_W, H, TABLE_INK)} width={CARD_W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
-        {tiles && wordCard({ tiles, scene, cardW, collab, stamp, gild: heroStage(snapshot, word) ?? 0 })}
+        {tiles && wordCard({ tiles, scene, cardW, collab, stamp, gild: heroStage(snapshot, word) ?? 0, ground: LINK_GROUND })}
         {tag(text, tagW, tall && !!tiles)}
         {saved && cornerMark(tall)}
       </div>

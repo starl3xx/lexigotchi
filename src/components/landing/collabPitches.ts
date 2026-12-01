@@ -79,7 +79,7 @@ export const PITCHES = {
   },
   /**
    * Base. The owner (2026-11-29): "after the collab page is updated, I want one for Base. Brand
-   * guidelines: https://brand.base.org. BASED, DENIM, BUILD, STOCK, TRADE".
+   * guidelines: https://brand.base.org." Updated 2026-11-30: BASED, DENIM, BUILD, COINS, CHAIN.
    *
    * Its guide is brand.base.org (downloaded official kit `base-brand.zip`, July 2025 assets).
    * - **The mark** is the official supplied "The Square" (`Base_square_blue.png`, Base Blue
@@ -109,44 +109,93 @@ export const PITCHES = {
     b: "#3c8aff",
     stamp: "/collab/base-symbol.png",
     back: "/collab/base-back.webp",
-    words: ["BASED", "DENIM", "BUILD", "STOCK", "TRADE"],
+    words: ["BASED", "DENIM", "BUILD", "COINS", "CHAIN"],
   },
   /**
-   * Clanker. The owner (2026-11-29): "I need a collab page for Clanker https://clanker.world/ ...
-   * you can use CLANK, SWAPS, ROBOT, CHART, DEGEN as the initial set".
+   * Aero. The owner (2026-12-01): "you can build /aero and /morpho and /degen".
    *
-   * Its guide is the Brand Assets reference in the official Clanker docs
-   * (`https://clanker.gitbook.io/clanker-documentation/references/brand-assets`, backed by
-   * `clanker-devco/DOCS`), which defines three colors — Brand `#8A63D2` ("The default Clanker
-   * purple"), Dark `#000000` ("Light backgrounds"), and White `#FFFFFF` ("Dark backgrounds and
-   * photos") — and supplies SVGs for the full logo and logo mark in each.
-   * - **The mark** is the official supplied Brand Logo Mark (`clanker-logo-mark-brand.svg`, the
-   *   three ascending bars in `#8A63D2`, 129 × 109), only scaled to PNG on a transparent ground
-   *   and centered on the seal's light paper disc.
-   * - **The colors** are Brand `#8a63d2` (primary `a`, from the Brand Assets table) and light
-   *   lavender `#c9b2f7` (secondary `b`, from `clanker.world`’s own purple palette; chosen by the
-   *   owner on 2026-11-29 over Dark `#000000` and White `#ffffff` so the pinstripes and tiles stay
-   *   purple and lavender rather than turning charcoal). On the front, `collabCardLook` darkens
-   *   `#8a63d2` slightly to `#7f5bbf` so the frame, ribbon lettering, and seal rim clear 4.5:1 on
-   *   card paper, pulls `#c9b2f7` to `#9d7ed5` for the seal's inner ring and bolder pinstripe, and
-   *   sets the ribbon tails to pale lavender `#f4f0fe`. On the back, `collabBack` deepens
-   *   `#8a63d2` to `#5b4283` for the engraved field against a `#4a4153` outer border with lavender
-   *   `#cebaf8` linework.
-   * - **The wall of its stock card, his to weigh:** the Brand Assets page lists only flat solid
-   *   values (`#8A63D2`, `#000000`, `#FFFFFF`), while a collab set's tiles blend the two colors
-   *   and the collab stock card (lib/cardArt/collabStock) lays a faint purple-to-lavender wash
-   *   over the window (under a fifth of full strength) with pinstripes that are tones of those two
-   *   colors — the hairline is `#70579a` (around a third strength), and the bolder stripe and
-   *   upper dado rule are `#9d7ed5`. The Logo Mark itself stays exact `#8A63D2` on clean paper.
+   * Its brand kit is aero.xyz/brand/ (downloaded official `aero-icon.png` / `aero-icon.svg`).
+   * - **The mark** is the official supplied Aero pinwheel icon (`aero-icon.png`, vivid blue
+   *   `#154afa`, periwinkle `#8c9fff`, and red `#ff1100`), only trimmed of empty canvas margin and
+   *   scaled onto transparent ground, centered on the seal's light paper disc.
+   * - **The colors** are the pinwheel mark's own two hero colors: Aero Blue `#154afa` (primary) and
+   *   Aero Red `#ff1100` (secondary). Through `collabCardLook`, Aero Blue stays exact `#154afa` for
+   *   the front frame border, ribbon, and seal rim, and Aero Red stays exact `#ff1100` for the seal
+   *   accent line.
+   * - **One thing to weigh against the brand kit:** Aero's kit supplies flat multi-color marks
+   *   without a published two-color gradient spec, while a set's tiles (`collabFinish`) and back
+   *   plate (`collabBack`) blend and deepen the two colors. The pinwheel mark itself stays untouched.
+   * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
+   *   the wall carries a faint radial wash running from Aero Blue behind the word toward Aero Red at
+   *   the corners (under a fifth of full strength), and pinstripes toned from the two colors rather
+   *   than the raw hex values so every letter keeps full contrast.
    */
-  clanker: {
-    partner: "Clanker",
-    set: "The Clanker Set",
-    a: "#8a63d2",
-    b: "#c9b2f7",
-    stamp: "/collab/clanker-symbol.png",
-    back: "/collab/clanker-back.webp",
-    words: ["CLANK", "SWAPS", "ROBOT", "CHART", "DEGEN"],
+  aero: {
+    partner: "Aero",
+    set: "The Aero Set",
+    a: "#154afa",
+    b: "#ff1100",
+    stamp: "/collab/aero-symbol.png",
+    back: "/collab/aero-back.webp",
+    words: ["WINGS", "POOLS", "SWAPS", "GAUGE", "VOTES"],
+  },
+  /**
+   * Morpho. The owner (2026-12-01): "you can build /aero and /morpho and /degen".
+   *
+   * Its brand guide is brand.morpho.org (downloaded official `Morpho-logo-symbol-lightmode.svg`).
+   * - **The mark** is the official supplied light-mode butterfly Symbol (`#004ec3` and `#2470ff`),
+   *   rasterized and scaled only, centered on the seal's light paper disc.
+   * - **The colors** are the guide's own Brand Blue `#3c80ff` (primary) and Black `#15181a`
+   *   (secondary), matching the guide's opening color rule ("Our signature blue and black hues are
+   *   inspired by the captivating Morpho butterfly"). Through `collabCardLook`, Brand Blue darkens
+   *   slightly to `#356bd0` so frame lettering meets paper contrast, while Morpho Black stays exact
+   *   `#15181a` for the seal accent line and back plate border band.
+   * - **Two details to weigh against the guide:** the guide's graphics use soft blue gradients on
+   *   clean grids rather than blending Brand Blue into Black, and its hex palette is fixed; a set's
+   *   tiles (`collabFinish`) blend the two colors and `collabCardLook` / `collabBack` darken Brand
+   *   Blue for legibility. The butterfly mark itself stays untouched.
+   * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
+   *   the wall carries a faint wash from Brand Blue behind the word toward Morpho Black at the
+   *   corners (under a fifth of full strength), and pinstripes toned from those two colors rather
+   *   than the guide's exact hex values.
+   */
+  morpho: {
+    partner: "Morpho",
+    set: "The Morpho Set",
+    a: "#3c80ff",
+    b: "#15181a",
+    stamp: "/collab/morpho-symbol.png",
+    back: "/collab/morpho-back.webp",
+    words: ["MORPH", "VAULT", "LOANS", "RATES", "STACK"],
+  },
+  /**
+   * Degen. The owner (2026-12-01): "you can build /aero and /morpho and /degen".
+   *
+   * Degen does not publish a formal PDF brand book; assets and colors come directly from its
+   * official site at degen.tips (`icon.svg` and the site's CSS palette).
+   * - **The mark** is the official supplied Top Hat mark (`degen.tips/icon.svg`), rasterized and
+   *   scaled only, centered on the seal's light paper disc (matching how degen.tips renders the
+   *   Top Hat mark in dark ink on light surfaces).
+   * - **The colors** are Degen's own Vivid Purple `#a36efd` (`purple-vivid` primary) and Deep
+   *   Purple `#412b63` (secondary purple from degen.tips). Through `collabCardLook`, Vivid Purple
+   *   darkens to `#7a54b7` so frame lettering reads cleanly on paper, while `#412b63` stays exact
+   *   for the seal accent line and back plate border band.
+   * - **One thing to weigh:** because Degen has no published formal brand rules, final confirmation
+   *   with the team should verify whether they prefer this black Top Hat mark or a purple variant
+   *   on the light seal disc, and confirm their final five dictionary words.
+   * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
+   *   the wall carries a faint wash from Vivid Purple behind the word toward Deep Purple at the
+   *   corners (under a fifth of full strength), and pinstripes toned from those two purples so
+   *   every letter keeps full contrast.
+   */
+  degen: {
+    partner: "Degen",
+    set: "The Degen Set",
+    a: "#a36efd",
+    b: "#412b63",
+    stamp: "/collab/degen-symbol.png",
+    back: "/collab/degen-back.webp",
+    words: ["DEGEN", "CASTS", "BASED", "PERKS", "PARTY"],
   },
 } as const satisfies Record<string, Pitch>;
 

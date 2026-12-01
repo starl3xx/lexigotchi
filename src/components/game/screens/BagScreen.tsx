@@ -16,6 +16,7 @@ import { hunger, idxToChar, useGame, mineLower, mineUpper, type OwnedWord } from
 import { GameWalletNotice } from "../GameWalletNotice";
 import { WordsPending, wordsUnknown } from "../WordsPending";
 import { EarningsLine } from "../EarningsLine";
+import { roundLetters } from "../rollRound";
 import { LETTER_SORTS, WORD_FILTERS, WORD_FILTER_LABEL, WORD_SORTS, WORD_SORT_LABEL, matchesWord, sortLetters, sortWords, wordFilterCounts, type LetterSort, type WordFilter, type WordSort } from "../bagView";
 import { useForSale } from "../useForSale";
 import { useWordCases } from "../useShop";
@@ -116,15 +117,31 @@ export function BagScreen() {
                 ))}
               </div>
             )}
+            {/* A round (decisions.md #94): several of these at once, each on its own odds. */}
+            {g.rollRounds && roundLetters(mineLower(state)).length > 1 && (
+              <Button variant="gold" size="sm" className="mt-3" onClick={() => g.openSheet({ kind: "rollRound" })}>
+                Roll several at once
+              </Button>
+            )}
           </div>
 
           {upperCount > 0 && (
             <div>
               <SectionTitle>UPPERCASE · {upperCount}</SectionTitle>
               <div className={LETTER_GRID}>
-                {upperOwned.map(({ i, c }) => (
-                  <BagLetter key={i} char={idxToChar(i)} upper count={c} title={`${idxToChar(i)} (raised)`} />
-                ))}
+                {upperOwned.map(({ i, c }) => {
+                  const canSellHere = (mineUpper(state)[i] ?? 0) > 0 && !g.market.lettersClosed;
+                  return (
+                    <BagLetter
+                      key={i}
+                      char={idxToChar(i)}
+                      upper
+                      count={c}
+                      title={canSellHere ? `${idxToChar(i)} (raised): tap to list on the Market` : `${idxToChar(i)} (raised)`}
+                      onClick={canSellHere ? () => g.openSheet({ kind: "sellLetter", letterId: i + 26 }) : undefined}
+                    />
+                  );
+                })}
               </div>
               <p className="mt-2 text-xs text-ink/70">Raised letters go into any word, with lowercase ones or on their own. Spell one in Spell.</p>
             </div>

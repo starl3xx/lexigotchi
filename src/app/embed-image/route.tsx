@@ -2,6 +2,8 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { ImageResponse } from "next/og";
 import { lockupDoc } from "@/lib/cardArt/logo";
+import { tableImage } from "@/lib/cardArt/table";
+import { GROUND_INK } from "@/lib/cardArt/videoGround";
 
 /**
  * Branded 3:2 share card used by the mini-app embed (`fc:miniapp` imageUrl) and OG previews.
@@ -23,6 +25,7 @@ const MARK = lockupDoc();
 const MARK_H = 230;
 const MARK_W = Math.round((MARK_H * MARK.width) / MARK.height);
 const MARK_SRC = `data:image/svg+xml;base64,${Buffer.from(MARK.svg).toString("base64")}`;
+const TABLE_SRC = tableImage(1200, 800, GROUND_INK.light);
 
 export function GET() {
   return new ImageResponse(
@@ -35,11 +38,13 @@ export function GET() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          background: "#f4ead2",
+          position: "relative",
+          background: GROUND_INK.light.ground,
           color: "#1b1714",
           fontFamily: "Soehne",
         }}
       >
+        <img src={TABLE_SRC} width={1200} height={800} style={{ position: "absolute", left: 0, top: 0 }} />
         <img src={MARK_SRC} width={MARK_W} height={MARK_H} />
         <div style={{ fontSize: 34, marginTop: 12, opacity: 0.75 }}>
           Raise your letters. Spell your words. Own the dictionary.

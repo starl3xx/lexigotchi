@@ -119,6 +119,8 @@ const NOTE_ICON: Record<NoteKind, ReactNode> = {
   payday: <GameIcon name="wordCoin" size={20} />,
   bounty: <GameIcon name="bounty" size={20} />,
   deal: <GameIcon name="market" size={20} />,
+  // never kept as a note: it names a word on the player's private wishlist (lib/inbox/notes)
+  wish: <GameIcon name="market" size={20} />,
   jackpot: <GameIcon name="pot" size={20} />,
   sets: <GameIcon name="dictionary" size={20} />,
   news: gameMark,

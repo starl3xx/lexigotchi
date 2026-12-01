@@ -51,7 +51,7 @@ export const BASE_APP_ID = process.env.BASE_APP_ID ?? "6a42a441852494bd76e6a47d"
  *
  * 2 = the lockup alone (#56, part 2). 1, with no number in the address, was the four letters.
  */
-export const SITE_CARD_LOOK = 2;
+export const SITE_CARD_LOOK = 3;
 /** The picture's address on this site: for a page's metadata, which resolves it against the site. */
 export const SITE_CARD_PATH = `/embed-image?v=${SITE_CARD_LOOK}`;
 /** The same, whole: for an embed or a manifest, which must carry a full address. */

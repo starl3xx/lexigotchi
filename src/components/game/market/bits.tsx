@@ -106,13 +106,13 @@ export function FormHead({ title, onClose }: { title: ReactNode; onClose: () => 
   );
 }
 
-/** A whole-number $WORD price, typed with or without commas. */
+/** A whole-number $WORD price, typed as digits (with commas/spaces) or K / M / B shorthand (350K, 2.5M). */
 export function PriceInput({ id, value, onChange, placeholder }: { id: string; value: string; onChange: (text: string) => void; placeholder: string }) {
   return (
     <input
       id={id}
       type="text"
-      inputMode="numeric"
+      inputMode="text"
       autoComplete="off"
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -121,28 +121,47 @@ export function PriceInput({ id, value, onChange, placeholder }: { id: string; v
     />
   );
 }
+
+const SHORTHAND_RE = /^(\d+(?:\.\d+)?)\s*([kmb])$/i;
+const SHORTHAND_MULT: Record<string, number> = { k: 1_000, m: 1_000_000, b: 1_000_000_000 };
+
+/** Whether the typed string uses K / M / B shorthand (used to echo the exact expanded whole number). */
+export const isPriceShorthand = (text: string): boolean => SHORTHAND_RE.test(text.trim());
+
 /**
- * The price a player typed: digits, with commas or spaces between the thousands. Anything else is no
- * price at all (0). It used to drop every non-digit, so "1000.00" listed at 100,000 and "10.50" at
- * 1,050: a hundred times what the player meant, under a field that still showed what they typed
- * (Bugbot on #219).
+ * The price a player typed: whole digits (with commas or spaces), OR K / M / B shorthand such as
+ * "350K", "2.5M", "5m", "1.25B" that resolves to an exact whole number of $WORD.
+ *
+ * Bare decimals without a suffix ("1000.00", "10.50") still return 0 so a player can never list at
+ * 100× what they meant (Bugbot on #219).
  */
 export function priceOf(text: string): number {
   const t = text.trim();
+  const sh = SHORTHAND_RE.exec(t);
+  if (sh) {
+    const mult = SHORTHAND_MULT[sh[2].toLowerCase()];
+    // Exact decimal scaling using string digits so floating point never rounds 2.5M off by 1.
+    const [whole, rawFrac = ""] = sh[1].split(".");
+    const frac = rawFrac.replace(/0+$/, "");
+    const zeros = Math.round(Math.log10(mult));
+    if (frac.length > zeros) return 0; // fractional $WORD (e.g. 0.0001K) — not a whole number
+    const n = Number(whole + frac.padEnd(zeros, "0"));
+    return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  }
   if (!/^\d[\d,\s]*$/.test(t)) return 0;
   const n = Number(t.replace(/[,\s]/g, ""));
-  return Number.isSafeInteger(n) ? n : 0;
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
 }
-/** Something is typed, and it isn't a whole number: the form says so instead of guessing. */
+/** Something is typed, and it isn't a valid whole number or K/M/B shorthand: say so instead of guessing. */
 export const priceUnclear = (text: string) => text.trim() !== "" && priceOf(text) === 0;
 export const priceText = (n: number) => n.toLocaleString("en-US");
 
-/** Shown under a price field while what's typed isn't a whole number. */
+/** Shown under a price field while what's typed isn't a whole number or K/M/B shorthand. */
 export function PriceHint({ text }: { text: string }) {
   if (!priceUnclear(text)) return null;
   return (
     <p role="alert" className="mt-1 text-xs font-medium text-candy-ink">
-      Type a whole number of $WORD, such as 250,000. No decimals.
+      Type a whole number or shorthand like 350K, 2.5M, or 5,000,000.
     </p>
   );
 }

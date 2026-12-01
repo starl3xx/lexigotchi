@@ -111,12 +111,12 @@ export function useDictionary() {
  * any other opens the word view (sheets/LookupSheet), which says who has it, what it needs, and,
  * when it is for sale, what it costs.
  */
-export function useOpenWord(): (word: string) => void {
+export function useOpenWord(): (word: string, cases?: boolean[]) => void {
   const g = useGame();
   const { openSheet } = g;
   const words = g.state.words;
   return useCallback(
-    (word: string) => openSheet(words.some((w) => w.word === word) ? { kind: "word", word } : { kind: "lookup", word }),
+    (word: string, cases?: boolean[]) => openSheet(words.some((w) => w.word === word) ? { kind: "word", word } : { kind: "lookup", word, cases }),
     [openSheet, words],
   );
 }

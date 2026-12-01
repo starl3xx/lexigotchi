@@ -37,6 +37,10 @@ export const ROOM_GAME_ICONS = [
   "bounty",
   "cardCase",
   "gift",
+  "lamp",
+  "lampLit",
+  "rulesCard",
+  "stall",
 ] as const;
 
 export const GAME_ICONS = [...CORE_GAME_ICONS, ...ROOM_GAME_ICONS] as const;
@@ -58,4 +62,50 @@ export const GAME_ICON_COLORS = {
   candy: "#d8463f",
   sky: "#bbd1fd",
   white: "#ffffff",
+  lampShade: "#e9ddc2",
+  lampLit: "#f0a617",
 } as const;
+
+/**
+ * Night Table Lamplight Tabletop tokens (locked 1A + 2A + 3A):
+ * - Deep espresso-midnight `outline` (#0d161e) on filled bodies eliminates bright cream halation.
+ * - Dedicated brushed brass-linen `wire` (#b6ab94) keeps bare un-backed strokes (handles, strings,
+ *   stems, rails, sparkles) crisp on dark slate without haloing solid shapes.
+ * - Preserves distinct `paper` (#e7ddc6) vs. `wood` (#cfa563) material hierarchy and calibrates
+ *   semantic accents for dark ambient lighting.
+ */
+export const GAME_ICON_DARK_COLORS = {
+  outline: "#0d161e",
+  wire: "#b6ab94",
+  inner: "#182129",
+  paper: "#e7ddc6",
+  tile: "#e0d4ba",
+  cardPage: "#ebe1cc",
+  wood: "#cfa563",
+  stone: "#97a6b3",
+  mutedFill: "#5b6b78",
+  gold: "#e5b74a",
+  goldGlint: "#fae6a8",
+  teal: "#3bb2a3",
+  candy: "#e15d56",
+  sky: "#98baf0",
+  white: "#f6efe0",
+  hole: "#1a2a37",
+  lampShade: "#ded2b8",
+  lampLit: "#f2ae29",
+  stallStripe: "#ebe1cc",
+} as const;
+
+/** Icons that carry bare un-backed linework stroked with the `wire` token on dark surfaces. */
+export const WIRE_GAME_ICONS: readonly GameIconName[] = [
+  "pot",
+  "asleep",
+  "wake",
+  "today",
+  "spell",
+  "market",
+  "shop",
+  "lamp",
+  "lampLit",
+  "stall",
+] as const;

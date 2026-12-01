@@ -69,7 +69,10 @@ export const GroundChooser = memo(function GroundChooser({
               className="relative block aspect-video overflow-hidden rounded-lg border-[1.5px] border-ink"
               style={{ backgroundColor: GROUND_INK[gr].ground, backgroundImage: groundThumb(gr), backgroundSize: "100% 100%" }}
             >
-              <span className="card-corner absolute left-1/2 top-1/2 block -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-ink" style={{ width: CARD_SHARE }}>
+              <span
+                className="card-corner absolute left-1/2 top-1/2 block -translate-x-1/2 -translate-y-1/2 overflow-hidden border"
+                style={{ width: CARD_SHARE, borderColor: gr === "dark" ? "#3d5669" : "#1b1714" }}
+              >
                 <SceneFrame scene={scene} word={word.word} upper={word.upper} gild={gild} tier={word.tier} animated={false} small />
               </span>
             </span>

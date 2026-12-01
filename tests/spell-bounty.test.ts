@@ -32,9 +32,10 @@ describe("Spell's bounty filter", () => {
     expect(spell).toContain("bounty: activeBounty ? theme.test : null");
     expect(spell).toMatch(/const showAll = \(\) => \{[^}]*setBountyOn\(false\);/);
     expect(spell).toContain('if (section === "bounty") setBountyOn(true);');
-    // every way the bounty half sends a player to Spell turns it on
+    // the "and N more" link opens Spell with the bounty filter on, and tapping a claimable word opens its lookup view
     const bounty = read("src/components/game/screens/BountySection.tsx");
     expect(bounty).not.toMatch(/nav\("claim"\)/);
-    expect(bounty.match(/nav\("claim", "bounty"\)/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(bounty).toContain('nav("claim", "bounty")');
+    expect(bounty).toContain("openWord(w)");
   });
 });

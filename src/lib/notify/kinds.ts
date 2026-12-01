@@ -12,7 +12,7 @@
  *
  * Pure: the profile sheet, the route, and every sender read this file.
  */
-export const REMINDER_KINDS = ["hunger", "daily", "jackpot", "sold", "bounty", "payday", "deal", "sets"] as const;
+export const REMINDER_KINDS = ["hunger", "daily", "jackpot", "sold", "bounty", "payday", "deal", "wish", "sets"] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export interface KindInfo {
@@ -34,6 +34,9 @@ export const KIND_INFO: Record<ReminderKind, KindInfo> = {
   // is how the first one gets switched off.
   payday: { label: "My words were paid", hint: "Every day your words earn $WORD: what they earned. Off unless you turn it on.", on: false },
   deal: { label: "A letter I need is for sale", hint: "When the Market has the one letter that finishes a word nobody owns. Once a day at most. Off unless you turn it on.", on: false },
+  // On (starl3xx, 2026-11-30: "Own reminder, on"): the player picked these words themselves, so
+  // it's news they asked for. Once a day at most, and each word or letter once a week.
+  wish: { label: "A word on my wishlist", hint: "When a word on your wishlist, or the one letter that finishes it, is for sale on the Market. Once a day at most.", on: true },
   // On: it comes a few times for each set (a set is rare), and its whole point is the timing.
   sets: { label: "A new set of words", hint: "When a set is revealed, when it unlocks, and when its first day ends.", on: true },
 };
@@ -51,7 +54,7 @@ export const parseCadence = (raw: unknown): EmailCadence | null => (raw === "eac
  * email as they happen, because they can't wait a week (a word about to go hungry, a jackpot win)
  * or are rare and are the player's own business (a sale, a bounty share).
  */
-export const DIGESTED_KINDS: readonly ReminderKind[] = ["daily", "payday", "deal"];
+export const DIGESTED_KINDS: readonly ReminderKind[] = ["daily", "payday", "deal", "wish"];
 
 /** Is this kind emailed as it happens, at this cadence? */
 export const emailedNow = (cadence: EmailCadence, kind: ReminderKind): boolean => cadence === "each" || !DIGESTED_KINDS.includes(kind);
@@ -97,6 +100,31 @@ export function mergeStored(stored: unknown, changes: KindChoices): Record<strin
   const row = stored && typeof stored === "object" && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
   const unknown = Object.fromEntries(Object.entries(row).filter(([k, v]) => !isKind(k) && typeof v === "boolean")) as Record<string, boolean>;
   return { ...unknown, ...changedFromDefaults({ ...(parseChoices(row) ?? {}), ...changes }) };
+}
+
+/**
+ * **"Tag me on leaderboards"** (decisions.md #91; starl3xx, 2026-11-30: the bot's `/leaderboard`
+ * "tags the people in TG (if it's connected)", and a player can turn it off). It is not a reminder, so it is not a kind
+ * and never shows under "What to tell me": it is the profile's Telegram row's own switch. It is
+ * kept in the same row as the kinds, under this key, so it needs no table of its own: `parseChoices`
+ * skips it, and `mergeStored` keeps it exactly as stored when a reminder is saved. On unless the
+ * player turned it off, and only `false` is ever stored.
+ */
+export const TELEGRAM_TAG_KEY = "telegramTag";
+
+/** Does this stored row let the bot tag the player? Yes unless it says false. */
+export function tagOnIn(stored: unknown): boolean {
+  return !(stored && typeof stored === "object" && !Array.isArray(stored) && (stored as Record<string, unknown>)[TELEGRAM_TAG_KEY] === false);
+}
+
+/**
+ * The stored row with the tag choice set: `false` kept, and the default (on) left out. Every other
+ * choice stays as stored (as `mergeStored` keeps them: true or false, nothing else).
+ */
+export function withTag(stored: unknown, on: boolean): Record<string, boolean> {
+  const row = stored && typeof stored === "object" && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+  const kept = Object.fromEntries(Object.entries(row).filter(([k, v]) => k !== TELEGRAM_TAG_KEY && typeof v === "boolean")) as Record<string, boolean>;
+  return on ? kept : { ...kept, [TELEGRAM_TAG_KEY]: false };
 }
 
 /** Only what differs from the defaults: what is worth storing. */

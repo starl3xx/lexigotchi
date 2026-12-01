@@ -60,7 +60,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `cardCase`, `gift`) draws in the same 24×24 box with a strict 1-accent cap (Gold = money/rank,
   Teal = home/care/bounty, Candy = spend/urgency/gifts, Sky = letters/cards/collectibles),
   `surface="dark"` on active `bg-ink` surfaces, and zero `<clipPath>`/`id`/gradients/`<text>`.
-  Phosphor (`ui/icons.tsx`) stays strictly monochrome utility signs + `XLogo`/`TelegramLogo`.
+  Phosphor (`ui/icons.tsx`) stays strictly monochrome utility signs + `XLogo`/`TelegramLogo`, and
+  the game's own `FarcasterArch` (Phosphor has none: `public/fc-arch-icon.png` as a mask, in the
+  text's colour) beside Cast. Share is `<ShareNetwork />` in the default weight, its circles open,
+  never `weight="fill"` (starl3xx, 2026-11-30; `tests/share-buttons.test.tsx`).
   Player-facing navigation and copy call the player's inventory **Collection** (never Bag), while
   keeping the internal `"bag"` view key. **Tags vs. controls & shadow laws** (Part 6): read-only
   pills/tags (`Pill`, `TierBadge`, `HungerBadge`, landing/collab badges) use Option A (`1.25px`
