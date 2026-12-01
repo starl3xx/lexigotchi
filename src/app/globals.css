@@ -2613,6 +2613,18 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   background-color: rgba(246, 239, 224, 0.14);
 }
 @media (hover: hover) {
+  :root[data-theme="night"] .round-btn:hover {
+    background-color: #243848;
+  }
+  :root[data-theme="night"] .ink-latch:hover:not(:disabled) {
+    background-color: #ebe2cd;
+  }
+  :root[data-theme="night"] :where(a, button).underline:not([class*="hover:text-"]):hover {
+    color: #f6efe0;
+  }
+  :root[data-theme="night"] .char-stage :where(a, button).underline:not([class*="hover:text-"]):hover {
+    color: #1b1714;
+  }
   :root[data-theme="night"] .hover\:bg-card\/70:hover {
     background-color: rgba(29, 47, 61, 0.78);
   }

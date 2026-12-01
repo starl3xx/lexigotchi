@@ -105,6 +105,8 @@ describe("Collector's Tabletop shell invariants", () => {
 
   it("adapts Today placard, status marks, pager, and rarity badges cleanly for Night Table", () => {
     expect(css).toContain(':root[data-theme="night"] .tt-plate');
+    expect(css).toContain(':root[data-theme="night"] .round-btn:hover');
+    expect(css).toContain(':root[data-theme="night"] .ink-latch:hover:not(:disabled)');
     expect(css).toContain(':root[data-theme="night"] .tt-nav');
     expect(css).toContain(':root[data-theme="night"] .tt-count');
     expect(css).toContain(':root[data-theme="night"] .tm-val');
