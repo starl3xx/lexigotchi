@@ -103,6 +103,14 @@ describe("concentric card corners (decisions.md #99)", () => {
     expect(rule(".cc-slab")).toContain("--cc-r: calc(5.71cqw + 5px)");
   });
 
+  it("fills .sc-face edge-to-edge on card fronts so the border never clips the bottom cream margin", () => {
+    const faceFront = rule(".sc-face .cf");
+    expect(faceFront).toContain("position: absolute");
+    expect(faceFront).toContain("inset: 0");
+    expect(faceFront).toContain("height: 100%");
+    expect(faceFront).toContain("aspect-ratio: auto");
+  });
+
   it("nothing that clips a card rounds it with a Tailwind class: every wrapper of a card takes .card-corner", () => {
     // the files that put a card's front in a box of their own
     const wrappers: Record<string, RegExp> = {
