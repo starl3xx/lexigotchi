@@ -131,18 +131,20 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
           </>
         )}
 
+        {/* Five results fit one row from 360 px wide: each result is its 56 px tile wide, and its label
+            ("Next 85%", a little wider) runs into the gap beside it. */}
         {phase !== "pick" && (
-          <div className="char-stage flex min-h-[160px] w-full flex-wrap items-end justify-center gap-3 px-3 py-4">
+          <div className="char-stage flex min-h-[160px] w-full flex-wrap items-end justify-center gap-x-2 gap-y-3 py-4">
             {picked.map((i) => {
               const r = results.find((x) => x.idx === i);
               const win = phase === "done" && r?.success === true;
               const state_ =
                 phase === "rolling" || (phase === "done" && r?.success == null) ? "rolling" : win ? "upgrade" : shrug ? "peckish" : "idle";
               return (
-                <div key={i} className="flex flex-col items-center gap-1">
-                  <TileCharacter char={idxToChar(i)} upper={win} state={state_} size={64} />
+                <div key={i} className="flex w-14 flex-col items-center gap-1">
+                  <TileCharacter char={idxToChar(i)} upper={win} state={state_} size={56} />
                   {phase === "done" && (
-                    <span className="text-xs text-ink/70">
+                    <span className="whitespace-nowrap text-xs text-ink/70">
                       {r?.success === true ? (
                         "Raised"
                       ) : r?.success === false ? (
