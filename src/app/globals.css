@@ -35,6 +35,25 @@
   --active-bg: #1b1714;
   --active-fg: #fffcf4;
   --gi-outline: #1b1714;
+  --gi-wire: #1b1714;
+  --gi-inner: #1b1714;
+  --gi-paper: #fbf4e3;
+  --gi-tile: #f8efdd;
+  --gi-card-page: #fbf4e3;
+  --gi-wood: #e8c98a;
+  --gi-stone: #e4ded2;
+  --gi-muted: #d4cbb8;
+  --gi-gold: #e0a93b;
+  --gi-gold-glint: #f9e29c;
+  --gi-teal: #2a9d8f;
+  --gi-candy: #d8463f;
+  --gi-sky: #bbd1fd;
+  --gi-white: #ffffff;
+  --gi-hole: #f4ead2;
+  --gi-lamp-shade: #e9ddc2;
+  --gi-lamp-lit: #f0a617;
+  --gi-stall-stripe: #f4ead2;
+  --gi-shadow: none;
   --table-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none'%3E%3Cpath d='M-5 5L5 -5M-5 15L15 -5M-5 25L25 -5M5 25L25 5M15 25L25 15' stroke='%235a462c' stroke-width='0.7' stroke-opacity='0.068'/%3E%3Cpath d='M-5 15L5 25M-5 5L15 25M-5 -5L25 25M5 -5L25 15M15 -5L25 5' stroke='%235a462c' stroke-width='0.6' stroke-opacity='0.052'/%3E%3Cpath d='M-5 10L10 -5M-5 20L20 -5M0 25L25 0M10 25L25 10' stroke='%23fffcf4' stroke-width='0.65' stroke-opacity='0.26'/%3E%3C/g%3E%3C/svg%3E");
   --table-vignette: radial-gradient(ellipse 85% 65% at 50% 8%, rgba(255, 252, 244, 0.46) 0%, rgba(196, 178, 142, 0.2) 100%);
   /* Motion (Part 7B · 4 speeds & 2 primary curves: --ease-arrive / --ease-drawer) */
@@ -80,7 +99,27 @@
   --thumb-ink: rgba(246, 239, 224, 0.34);
   --active-bg: #f6efe0;
   --active-fg: #14212b;
-  --gi-outline: #f4ead2;
+  /* Lamplight Tabletop (1A + 2A): deep espresso outline on solid forms + brushed brass-linen wire for bare strokes */
+  --gi-outline: #0d161e;
+  --gi-wire: #b6ab94;
+  --gi-inner: #182129;
+  --gi-paper: #e7ddc6;
+  --gi-tile: #e0d4ba;
+  --gi-card-page: #ebe1cc;
+  --gi-wood: #cfa563;
+  --gi-stone: #97a6b3;
+  --gi-muted: #5b6b78;
+  --gi-gold: #e5b74a;
+  --gi-gold-glint: #fae6a8;
+  --gi-teal: #3bb2a3;
+  --gi-candy: #e15d56;
+  --gi-sky: #98baf0;
+  --gi-white: #f6efe0;
+  --gi-hole: #1a2a37;
+  --gi-lamp-shade: #ded2b8;
+  --gi-lamp-lit: #f2ae29;
+  --gi-stall-stripe: #ebe1cc;
+  --gi-shadow: drop-shadow(0 1px 1.2px rgba(7, 12, 18, 0.68));
   --table-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none'%3E%3Cpath d='M-5 5L5 -5M-5 15L15 -5M-5 25L25 -5M5 25L25 5M15 25L25 15' stroke='%23f6efe0' stroke-width='0.7' stroke-opacity='0.054'/%3E%3Cpath d='M-5 15L5 25M-5 5L15 25M-5 -5L25 25M5 -5L25 15M15 -5L25 5' stroke='%23f6efe0' stroke-width='0.6' stroke-opacity='0.038'/%3E%3Cpath d='M-5 10L10 -5M-5 20L20 -5M0 25L25 0M10 25L25 10' stroke='%23091016' stroke-width='0.65' stroke-opacity='0.24'/%3E%3C/g%3E%3C/svg%3E");
   --table-vignette: radial-gradient(ellipse 80% 60% at 50% 6%, rgba(56, 94, 122, 0.34) 0%, rgba(8, 14, 19, 0.48) 100%);
 }
@@ -2877,12 +2916,33 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   border-color: rgba(246, 239, 224, 0.45);
   color: rgba(246, 239, 224, 0.65);
 }
-/* Protect physical word cards, cases & bright fills so icons and text keep dark ink outlines in Night Table */
+/* Protect cream active pills, character stages, physical word cards, cases & bright fills so icons restore full Daylight palette (3A) */
+:root[data-theme="night"] .bg-ink,
+:root[data-theme="night"] .char-stage,
 :root[data-theme="night"] .cc,
 :root[data-theme="night"] .cf,
 :root[data-theme="night"] .bg-teal,
 :root[data-theme="night"] .bg-gold {
   --gi-outline: #1b1714;
+  --gi-wire: #1b1714;
+  --gi-inner: #1b1714;
+  --gi-paper: #fbf4e3;
+  --gi-tile: #f8efdd;
+  --gi-card-page: #fbf4e3;
+  --gi-wood: #e8c98a;
+  --gi-stone: #e4ded2;
+  --gi-muted: #d4cbb8;
+  --gi-gold: #e0a93b;
+  --gi-gold-glint: #f9e29c;
+  --gi-teal: #2a9d8f;
+  --gi-candy: #d8463f;
+  --gi-sky: #bbd1fd;
+  --gi-white: #ffffff;
+  --gi-hole: #f4ead2;
+  --gi-lamp-shade: #e9ddc2;
+  --gi-lamp-lit: #f0a617;
+  --gi-stall-stripe: #f4ead2;
+  --gi-shadow: none;
 }
 :root[data-theme="night"] .cc .text-ink,
 :root[data-theme="night"] .cf .text-ink {
