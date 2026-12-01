@@ -89,6 +89,13 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the count is labelled unverified; rate-limited by IP; a FID only from a verified Quick Auth token.
   Dark (503, no client retry storm: the day is marked only on success) until 0012 is applied.
 
+- `npm run db:generate` (schema → `drizzle/` migration) → `npm run db:migrate` (apply to Neon). Needs `DATABASE_URL*` in `.env.local`.
+  Pull main first: a stale checkout stops at its own last migration. Jake runs production migrations.
+  **A new migration must be dated after the last one** (its `when` in `drizzle/meta/_journal.json`):
+  `migrate` skips an older-dated one and still says "applied successfully". Main's dates run ahead of
+  the clock, so when `generate` stamps an earlier time, set `when` by hand just past the last entry.
+  `tests/migrations.test.ts` fails on it. After a merge that renumbers one, check the table exists.
+
 - **The daily cleanup** (`lib/db/cleanup.ts`, `/api/cron/cleanup` at 03:40 UTC; the owner,
   2026-12-01, "cleanup first", so the privacy policy names only periods the code enforces): deletes
   a row of the single-use code tables (`email_codes`, `x_link_states`, `wallet_link_codes`,

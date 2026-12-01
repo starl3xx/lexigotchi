@@ -593,7 +593,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       <section className="border-b-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-5 py-12 sm:flex-row sm:items-center sm:px-8">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
-            <LhawMark size={48} rounded={false} className="h-full w-full" />
+            <LhawMark variant="logo" size={48} rounded={false} className="h-full w-full" />
           </span>
           <p className="text-lg leading-relaxed">
             <strong className="font-display font-medium">Same dictionary as <A href={LINKS.lhaw}>Let’s Have A Word!</A></strong>{" "}

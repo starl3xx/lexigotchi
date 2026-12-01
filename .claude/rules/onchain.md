@@ -25,6 +25,8 @@ paths:
   - "tests/roll-relay*"
   - "tests/mint-relay*"
   - "tests/pack-reveal*"
+  - "tests/network*"
+  - "tests/game-mode*"
 ---
 
 # Onchain writes: builder code, the action gate, settling, the faucet, and rolls and packs the server finishes
@@ -93,3 +95,17 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   proves a round end to end on an Anvil fork (the new Rolls code set at the deployed address, five
   letters, the real route, five outcome events in one Multicall3 transaction): rerun it after
   touching `commitLooseRolls`, the route's round path, or `relayRollReveals`.
+
+- `src/lib/onchain/network.ts` → **the chain single-source-of-truth** (id / hex / explorer / CAIP-2),
+  selected by `NEXT_PUBLIC_CHAIN_ID`: Base mainnet (8453) when unset, Base Sepolia (84532) opt-in. An
+  unrecognised id **throws at boot** rather than falling back — a silent fallback would point a signed
+  tx at a chain nobody chose. Nothing may hardcode a chain id or explorer again. The deployment
+  registry follows it (`config/deployments.json` / `config/deployments.base-sepolia.json`) and the
+  admin's localStorage overrides are namespaced per chain. Deliberate exception: `BalanceSheet.tsx`
+  stays pinned to mainnet — it's the buy funnel for the real $WORD token.
+- **Which game runs** (`src/lib/onchain/gameMode.ts`): the chain store wherever this
+  network's registry has the whole suite, the practice (mock) store otherwise. Mainnet's registry is
+  empty until the deploy, so production flips to the real game in the same deploy that commits the
+  mainnet addresses; `NEXT_PUBLIC_CHAIN_GAME=0` is the emergency brake back to practice. In the
+  chain game the prototype buttons are gone (no skip-a-day; the faucet only on testnet), and
+  ascension hides while `Prestige.maxLevel` is 0. **`docs/web3-runtime-plan.md`** is the launch runbook.

@@ -23,6 +23,11 @@ the root.** Keep the file under 38,000 characters: Claude Code reads only the st
 one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
 another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
 
+- **Ascension is the word ladder, ON at launch** (#19): Gilded 1–4, then **Holographic** (stage 5,
+  iridescent foil in the tile rig). A stage-N attempt costs N × `prestigeFee` (`Prestige.stageFee`;
+  `params.prestigeStageFeeUsd`) and draws at `prestige.baseByLevel[level]` (40/35/30/25/20%) + 10pp
+  per miss; each commit records its `level`, which `/api/prestige/reveal` reads. Stage names and the
+  fee multiple live in `src/lib/ascension.ts`; never write "Gilded L4"-style copy by hand.
   **A try is made in the ascend sheet** (decisions.md #36; `sheets/AscendSheet.tsx`, sheet kind
   `ascend`, rules in `components/game/ascendFlow.ts`, pure, tested): the word at full size, its
   letters nervous while a try is out (the rig's `rolling` state, out of step), then the result
