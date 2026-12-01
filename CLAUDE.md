@@ -1,477 +1,233 @@
 # CLAUDE.md — Lexigotchi
 
-Working notes for future sessions. Read `docs/spec/v0.2-changelog.md` first (it overrides
-`docs/spec/v0.1.md` on any conflict), then `docs/decisions.md`.
+Read `docs/spec/v0.2-changelog.md` first (it overrides `docs/spec/v0.1.md`), then
+`docs/decisions.md`.
 
-**Where notes live.** This file holds what applies everywhere: the standing rules, the commands,
-the mechanics, the copy rules, and an index of areas. Each area's notes are in
-`.claude/rules/<area>.md`, and Claude Code loads one when a session reads or edits a file that its
-`paths` names. Before you change an area, read its rule file if it hasn't loaded. **Add a new note
-to its area's rule file, never here**, unless it applies to every change; a new area gets a new
-rule file and a line in the index under Architecture. `tests/claude-rules.test.ts` keeps this file
-under 48,000 characters and each rule file under 38,000 (Claude Code reads only the start of a
-longer one), and checks that every `paths` pattern matches a real file.
+**Where notes live.** This file holds only what every change needs. Each area's notes are in
+`.claude/rules/<area>.md` (the index under Architecture), which Claude Code loads when a session
+reads or edits a file that its `paths` names. Read an area's file before changing the area if it
+hasn't loaded. **Add a new note to its area's rule file, never here**, unless it applies to every
+change; a new area gets a new rule file and a line in the index. `tests/claude-rules.test.ts`
+holds the sizes, the `paths` patterns, and the index.
 
 ## What this is
 
-Phase 0 prototype of Lexigotchi — a standalone onchain $WORD collection game on Base: any wallet
-plays on the web, and the same app runs as a Farcaster mini app. This repo de-risks fun +
-solvency, ships the playable game, and now carries the full **Foundry contract suite** (code-complete + tested, not yet deployed/audited — `contracts/`).
-Stack: Next.js App Router + TS + Tailwind + recharts; `@neynar/react` + `@farcaster/miniapp-sdk`
-for the mini app; sim/economy core is **zero-runtime-dependency TS** (runs via `tsx`/`vitest`).
-`/` is the landing page (`src/components/landing/LandingPage.tsx`, a server page with no wallet code); the game is **`/play`**, which is also the mini app's `homeUrl`. `/play` is responsive by width only (`GameApp.tsx`): the portrait app below `md` (phones, and every mini-app host, which renders ~424px wide), and a desktop page from `md` (a side rail with every destination, the page title in the header, screens in `lg` two-column grids, sheets as centered dialogs). Never branch the layout on `useViewer().environment`: it reads "loading" first. The four how-it-works steps live in `src/lib/howItWorks.ts`, shared by the landing page and the in-game onboarding. Their pictures are letters acting the step out, with no icon between letters and no letter shown at its snack (decisions.md #50, part 5; `tests/step-pictures.test.ts`); "Keep them fed" still has its trophy until the owner picks a picture.
-
-`/collab/{slug}` is a company's own collab pitch page (decisions.md #69, #93), drawn in that
-company's real colors as a labeled illustration and dynamically reading live founding-slot counts
-and sponsor-reserved words from Postgres (`app_values`, `admin.dictionary.plan`). Its limits
-(noindex, nothing links to it, no other pitch's card shown, the owner's `TERMS` changed only on his
-word) are in `.claude/rules/collab.md`.
+Phase 0 of Lexigotchi, a word-pet game on Base: collect living letters, raise them, and spell
+words nobody else can own. Any wallet plays on the web, and the same app runs as a Farcaster mini
+app. Next.js App Router + TS + Tailwind; `@neynar/react` + `@farcaster/miniapp-sdk` for the mini
+app; the sim and economy core are zero-runtime-dependency TS (`tsx`, `vitest`). `contracts/` is
+the Foundry suite, live on Base Sepolia (the test build) and not yet on mainnet. `/` is the landing
+page (no wallet code); `/play` is the game and the mini app's `homeUrl`, laid out by width only
+(`game.md`); `/admin` is the operator console; `/collab/{slug}` is a company's pitch page
+(`collab.md`).
 
 ## Standing rules
 
-These hold everywhere, whatever file is open. The rule files hold the detail.
-
-- **The repository is public.** Never commit, log, or paste a reserved set's name or words, a key, a
-  seed, where a key is kept, the testers' Telegram invite link, a player's email, or a tester's
+- **The repository is public.** Never commit, log, or paste a reserved set's name or words, a key,
+  a seed, where a key is kept, the testers' Telegram invite link, a player's email, or a tester's
   report.
-- **No unapproved partner, name, logo, or color in the repository,** except the labeled collab pitch
-  illustrations in `components/landing/collabPitches.ts` (decisions.md #69) and confirmed public
-  Founding Partners explicitly approved by both sides for `/` (`LandingPage.tsx` + `public/partners/`,
-  decisions.md #93; their five-word sets still stay private in Postgres until mainnet).
+- **No unapproved partner, name, logo, or color in the repository,** except the labeled pitch
+  illustrations in `components/landing/collabPitches.ts` (decisions.md #69) and the Founding
+  Partners both sides approved for `/` (`LandingPage.tsx`, `public/partners/`; #93), whose sets
+  stay private in Postgres until mainnet.
 - **The owner's word first** for: the whole-suite redeploy (its plan and its date), every post on X
-  (through Typefully), a Shop listing, a new sound, and a change to the collab page's `TERMS`. Jake
-  runs production migrations.
+  (through Typefully), a Shop listing, a new sound, and the collab page's `TERMS`. Jake runs
+  production migrations.
 - **Never** make a new VAPID pair (it orphans every subscribed browser), print the answer chain's
   seed, or send a real mailbox broadcast to test (it reaches every active player at once).
-- **Never write an artist's name** for the cards' style: say "neo-Victorian engraving illustration"
-  or "vintage ornamental illustration".
-- **A tile never changes size in an animation, and a card's letters watch the mouse:** every card a
-  person looks at passes `watch` (decisions.md #79; `tests/watching-cards.test.ts`).
-- **Unknown is not "no".** A read that is missing or failed is never shown or used as zero, none, or
-  "no".
+- **Never write an artist's name** for the cards' style: say "neo-Victorian engraving
+  illustration" or "vintage ornamental illustration".
+- **A tile never changes size in an animation, and every card a person looks at passes `watch`**
+  (decisions.md #79; `tests/watching-cards.test.ts`).
+- **Unknown is not "no".** A missing or failed read is never shown or used as zero, none, or "no".
 - **Anything a player reads, sorts, filters, or is paid by uses the game's tier** (`tierWith`,
-  `useTierOf()`), never `wordTier` alone (`.claude/rules/rarity.md`).
-- **Audit every affected surface before shipping:** a change in one place often touches others.
-  Before opening a PR, check all relevant surfaces and update (or confirm unaffected): Game UI
-  (`/play`, Daylight + Night Table, mobile + desktop), in-game sheets/modals/walkthroughs,
-  landing & standalone pages (`/`, `/collab/[partner]`, `/tile-lab`, embeds), share pages &
-  exports (`/s/`, `/w/`, `/l/`, `/e/`, `_og/`, Save Image/Video), `/admin` tabs, notifications &
-  bots (email templates, Farcaster, Web Push, Telegram, mailbox), player docs (`docs-site/`), and
-  repo records (`docs/decisions.md`, `CLAUDE.md`, `.claude/rules/*.md`, `schema.ts`).
+  `useTierOf()`), never `wordTier` alone (`rarity.md`).
+- **Every onchain write carries the builder code** (ERC-8021, `src/lib/onchain/builderCode.ts`,
+  through `sendCallsAttributed`). Without it the transaction still sends, but Base credits nobody
+  (`tests/builder-code.test.ts`).
+- **A change updates every surface that describes it, in the same PR** (starl3xx, 2026-11-24).
+  Search for the claim's words, not for files, across: the game (`/play` in Daylight and Night
+  Table, phone and desktop, its sheets, the intro, `CheatSheet`, `ConnectPanel`, `MoreScreen`,
+  locked and empty states), `/` and
+  the other pages outside the game, shares and pictures (`/s/`, `/w/`, `/l/`, `/e/`, `_og/`, saved
+  images and video), `/admin`, notifications and the bot (email, Farcaster, browser push,
+  Telegram, the mailbox), `docs-site/`, and the records (`docs/decisions.md`, this file,
+  `.claude/rules/`, `schema.ts`, `docs/web3-runtime-plan.md`). Copy about a switchable feature
+  reads its switch (`xEnabled()` / `emailEnabled()`; `usePublicProfile()` in the app), and
+  `docs-site/` changes with the switch. Say in the PR which surfaces you checked, and rerun
+  `npm run docs:shots -- <names>` when a pictured screen changes.
 
 ## The next redeploy has one list
 
-**Everything that waits for the next whole-suite redeploy is in `docs/next-redeploy.md`**, and
-nowhere else (the owner, 2026-11-28: "make sure that's in a single location for us and that any
-future changes make their way to wherever that info is stored"). A PR that adds such a thing adds
-its line there IN THE SAME PR: a contract change (and the new fingerprint), a registry flag,
-copy or a note that changes on the day, a held PR, a step or decision agreed with the owner in
-chat, and anything the reset leaves behind in the database or outside settings.
-`tests/next-redeploy.test.ts` fails on the parts a test can see (the contracts' fingerprint, a
-registry flag still `false`, a file that names the redeploy, `docs-site/contracts.mdx`'s addresses)
-and prints the fix; the rest rests on this rule. Never put a set's name or words, or where a key is
-kept, in that file: the repository is public. After a redeploy, its registry PR writes the history
-into `docs/web3-runtime-plan.md` and empties the list for the next one.
+Everything that waits for the next whole-suite redeploy is in `docs/next-redeploy.md`, and nowhere
+else (the owner, 2026-11-28). A PR that adds such a thing adds its line there in the same PR: a
+contract change and the new fingerprint, a registry flag, copy that changes on the day, a held PR,
+a step agreed with the owner in chat, and anything the reset leaves behind.
+`tests/next-redeploy.test.ts` checks what a test can see; the rest rests on this rule. After a
+redeploy, its registry PR writes the history into `docs/web3-runtime-plan.md` and empties the list.
 
 ## Commands
 
-- `npm run dev` — the app; `/` is the landing page, `/play` is the game (and the mini app).
-- `npm run sim -- --days 365 --population 1500 --seed 7` — economy/solvency report
-- `npm run derive` — regenerate `docs/economy.md`; `npm run derive:contracts` — `contracts/config/economy.json`
-- `npm test` — the vitest suite: economy + solvency invariants, the game, the routes. It runs on
-  Node 24 and 26 alike: `vitest.config.ts` turns off Node's own `localStorage` in the test workers
-  (`--no-experimental-webstorage`), which on Node 25 and later hid jsdom's and failed 50 tests.
-- `npm run build` / `npm run typecheck`
-- `npm run contracts:setup` (vendor deps) → `npm run contracts:build` / `npm run contracts:test` (forge)
+- `npm run dev` (the app), `npm run build`, `npm run typecheck`, and `npm test` (the vitest suite:
+  economy and solvency invariants, the game, the routes).
+- `npm run sim -- --days 365 --population 1500 --seed 7`: the economy and solvency report. Trust its
+  relative dynamics, not its absolute numbers (`economy.md`).
+- `npm run derive` → `docs/economy.md`; `npm run derive:contracts` → `contracts/config/economy.json`.
+- `npm run contracts:setup` (vendors the gitignored deps), then `npm run contracts:build` /
+  `npm run contracts:test`.
 - `npm run keeper -- [--resolve] [--fees] [--yield] [--bounty] [--payout] [--achievements] [--notify] [--dry]`:
-  the daily operator pass by hand. `/api/cron/keeper` runs the same jobs at 00:05 UTC
-  (`src/lib/keeper/jobs.ts`, `KEEPER_JOBS`), strictly one at a time on one key. **`repeg`, the
-  price keeper, is NOT one of its jobs:** it runs every five minutes on its own cron with its own
-  key (`PRICE_KEEPER_PRIVATE_KEY`), because two runners would race one nonce. The claim proofs it
-  stores (`reward_leaves`) are never deleted and can't be rebuilt: back them up. Test `payout`
-  only on an Anvil fork with a throwaway database, never on the real chain. The full notes (the
-  jobs, the production settings, the price rules, payout): `.claude/rules/keeper.md`.
-- `npm run answerchain:generate`: the jackpot's pre-committed answer schedule. Its output is
-  SECRET and can't be replaced (gitignored `*.secret.json`): back it up offline, and never print
-  the seed. A drawn word is never drawn again. The full notes (mainnet's `--new-seed`, the whole
-  pool, the Sepolia chain, what the keeper checks): `.claude/rules/keeper.md`.
-- `npm run db:generate` (schema → `drizzle/` migration) → `npm run db:migrate` (apply to Neon). Needs `DATABASE_URL*` in `.env.local`.
-  Pull main first: a stale checkout stops at its own last migration. Jake runs production migrations.
-  **A new migration must be dated after the last one** (its `when` in `drizzle/meta/_journal.json`):
-  `migrate` skips an older-dated one and still says "applied successfully". Main's dates run ahead of
-  the clock, so when `generate` stamps an earlier time, set `when` by hand just past the last entry.
-  `tests/migrations.test.ts` fails on it. After a merge that renumbers one, check the table exists.
-- **Redeploying production after a Vercel setting changes:** the dashboard's Redeploy works (the
-  owner fixed it on 2026-11-28), and so does merging a PR to main (every merge builds; `vercel.json`
-  skips nothing). A setting takes effect only in the NEXT build, so turning a switch off needs a
-  build too (or a rollback to a deployment built without it: `npx vercel rollback <deployment>`). **This Mac reaches Vercel
-  through `npx vercel`** (no installed binary; a stored login as starl3xx, and `.vercel/project.json`
-  links the repo): `npx vercel env ls production` lists setting NAMES, and a value is added on
-  standard input, never `--value` (`printf %s "$v" | npx vercel env add NAME production`).
-  Production only: a Preview build also runs with `NODE_ENV=production`, so a flag set there would
-  send from a preview. Check the result at `/api/profile/config` and similar switch endpoints.
-  **To see what a cron run did, read its log, never call the cron route:**
-  `npx vercel logs -e production --since <ISO time> --until <ISO time> --json` (the keeper logs at
-  00:05 UTC, the daily reminder at 13:00 UTC; each line's `data.message` is the text).
-- The operator console is at **`/admin`** (no separate command; part of the app).
+  the daily operator pass by hand; `/api/cron/keeper` runs it at 00:05 UTC. `repeg`, the price
+  keeper, is NOT one of its jobs: it has its own cron and key. Test `payout` only on an Anvil fork
+  with a throwaway database, and back up `reward_leaves`, which can't be rebuilt (`keeper.md`).
+- `npm run answerchain:generate`: the jackpot's answer schedule. Its output is SECRET and can't be
+  replaced (gitignored `*.secret.json`): back it up offline, and never print the seed (`keeper.md`).
+- `npm run db:generate` → `npm run db:migrate` (needs `DATABASE_URL*` in `.env.local`; pull main
+  first). **A new migration must be dated after the last one**, or `migrate` skips it and still
+  says "applied" (`tests/migrations.test.ts`; `backend.md`).
+- **Vercel**, through `npx vercel` (`.vercel/project.json` links the repo). A setting takes effect
+  only in the NEXT build: a merge to main or the dashboard's Redeploy (`npx vercel rollback
+  <deployment>` goes back to one built without it). `npx vercel env ls production` lists setting
+  names. Add a value on standard input and to Production only (a Preview build also runs with
+  `NODE_ENV=production`): `printf %s "$v" | npx vercel env add NAME production`, never `--value`.
+  Check a switch at `/api/profile/config` and similar. To see what a cron run did, read its log and
+  never call the route: `npx vercel logs -e production --since <ISO time> --until <ISO time> --json`
+  (the keeper at 00:05 UTC, the daily reminder at 13:00 UTC; each line's text is `data.message`).
 
 ## Architecture
 
-Each area's notes are in its rule file in `.claude/rules/`, loaded when a session reads or edits
-a file the rule names. Read the file before changing its area if it hasn't loaded.
+The area notes, each loaded when a session reads or edits a file it names:
 
-- `keeper.md`: the keeper's jobs and schedule, `repeg` (the price keeper: its limits and its checked
-  price), `payout`, the answer chain (the seed, the whole pool, `wasRevealed`), and what is set in
-  production.
-- `collab.md`: the collab pitch page and its limits; collab sets (a partner's name and link, two
-  colors, a stamp, five words); a collab word's look. Nothing of a collab reaches a browser before
-  its reveal. Never draw in its two colors as given (`collabFinish`, `collabCardLook`,
-  `collabBack`). The partner's mark is only ever scaled. A collab card's ink is its set's FIRST
-  color, and its Stock (light) is the collab stock card (`cardArt/collabStock`, LOCKED).
-- `nft.md`: the NFTs' collection metadata, a token's live card (`/w/{id}`, `/l/{id}`: a sandboxed
-  frame, so no storage, cookies, or game state), the fonts' cross-site rule (`null` for `/fonts/`,
-  never `*`), the collection art and its look numbers, and token metadata (`/api/word/{tokenId}`).
-- `rarity.md`: a word's two tiers (`wordTier` is derived; `tierWith` / `useTierOf()` is the game's;
-  a paying caller reads the sets with `{ strict: true }`), the rarity finishes (motion in moments,
-  never loops; WebKit's layers), and the tier marks.
-- `sets.md`: reserved word sets. The lists are PRIVATE and live only in the database: log
-  `codeOf(err)`, never a sets query's error whole. `publicSets` is the one public view. The order is
-  draft, reserve root, reveal, release. Also the first-day gate (built, not deployed), vouchers,
-  the game's sets screens, and set reminders.
-- `backend.md`: the database (Drizzle + Neon), the campaign routes and Quick Auth, rate limits
-  (fail open), sticky letter draws, the reconcile cron, wallet sightings, and the shared world
-  (`/api/world`).
-- `notify.md`: Farcaster notifications (three guards; an empty audience is never a broadcast; the
-  service's `uuid` must be a real UUID), `notifyPlayers`, the choices per kind (`loadPrefs()` first,
-  and a failed read sends nothing), sale receipts, browser push, email and its look, and the weekly
-  email.
-- `profile.md`: the profile sheet and its parts, profile sessions (a header token, never a cookie),
-  Link X, linked wallets and Move, caretakers, the game wallet, free things once per profile, the
-  free-letter policy and ledger, and the free snack. "You" is the player: read `usePlayerWallets()`.
-- `market.md`: letters for sale (partial Seaport orders: every amount is per letter × qty), words for
-  sale (sign `walletTypedDataJson(order)`, never `JSON.stringify`), recent sales read from the
-  chain, prices and picks, the purchase celebration (`arrive`), and the fork checks to rerun.
-- `shop.md`: the Shop contract and its switch (`shopOn`), test USDC, the wardrobe, picks per profile,
-  the Shop screen and its categories, limited editions, an item's view, and `buyOffer` (the one rule
-  for whether a thing sells). Listing an item takes three steps and the owner's word.
-- `letters.md`: the letter rig: four `<svg>` layers, and a loop goes on a layer, never on a shape
-  inside one; gilding; joined hands; the letters' gaze (`GAZE_MIN_TILE_PX`).
-- `game.md`: the game's shell (read `useMiniApp()` from `./MiniAppHost`, never from
-  `@neynar/react`), a wallet on the wrong network, the $WORD page and its swap, the LHAW page, the
-  status marks and the Today stage, Today's dashboard, the Mint odds (`letterWeights` is the one
-  weight), the jackpot's face-down card and page, the top bar, the mailbox, and the wake.
-- `dictionary.md`: the Dictionary (each line is a promise: `lib/wordNeed.ts`), the word view
-  (`LookupSheet` claims in place, through the store's `g.claim`), the wishlist (`useWordOrder`: wished first), and how the Market and the Dictionary share one rule, one
-  wording, one word view, and `statusOf`.
-- `shares.md`: word shares (`/s/<word>`: dictionary words only; raise `CARD_LOOK` when a card's look
-  changes), the earnings share (every amount from the signed token), the X account (every X share
-  tags @lexigotchi and carries a card), the site's link picture (raise `SITE_CARD_LOOK`), link
-  titles, the docs' link picture, and `/favicon.ico`.
-- `faces.md`: a card's words (front, face, back; "scene" only in code), the card faces (the list,
-  unlocks, dark faces, the Shop's faces: a face is the buyer's profile's, never the word's; the
-  faces nobody can get yet), curved ground (a hollow lifts letters; a crest and a perch cut the
-  shadow), the corner (`CARD_CORNER`) and `.card-stand`, the plastic case, a face change, sleepy
-  and asleep cards, and saved picks.
-- `drawing-faces.md`: the guide for drawing a NEW card face: the card's measures, the owner's
-  rules for the picture in his own words, what the server's renderer cannot draw, and the checks
-  that prove a face. Read it before you brief or draw one.
-- `cards.md`: the matte rule (a card is paper and ink; light is drawn in lines; the same in the
-  game, the video, and every picture), the stock's crosshatch, word cards and their backs, and the
-  share video. A card's look is done only when the game, both pictures, and a real video show it.
-- `telegram.md`: the bot: the welcome, commands, `/leaderboard` (it tags a linked player in the
-  group only, and only one who left tags on), `/bug` reports (PRIVATE: never sent to GitHub by
-  themselves), Telegram links and reminders, the console's broadcasts, the daily recap, the
-  Mythic alert, and the $WORD posts (moves and big buys; their settings in the console). The bot acts only on a join and a command, and keeps only a report's words.
-- `brand.md`: the lockup (A's tile, then EXIGOTCHI as outlines; alive in moments; the eyes never
-  invert; never set LEXIGOTCHI in type again), every place it is drawn (`docs/brand/README.md`), and
-  the logos A and B (made by `npm run brand:art`; never edit those files by hand).
-- `admin.md`: the operator console: every time on the device's clock, Execute in wallet (one send
-  at a time, and a lock after a send that may still land), the live tabs, Players and System (gated
-  on the server), and never a server module's value in a tab.
-- `onchain.md`: the Base builder code (every write goes through `sendCallsAttributed`), the action
-  gate (`track()`), settling after a send, the testnet faucet, and the rolls and packs the server
-  finishes (only an answer with no `relayed` field reaches the wallet).
-- `mail.md`: packs by mail: the envelope, each mark a true step, the daily letter's own flow
-  (`dailyPlan`), sound (off by default), unopened mail, and `mailGuard`.
-- `ascension.md`: the ascend sheet, and the attempt the server finishes.
-- `design.md`: the design language, the game's visual system, and interaction and motion.
+- `game.md`: the shell and screens (layout by width, the host, wallets, Today, Mint, the jackpot,
+  the top bar, the mailbox, the $WORD and LHAW pages), care is sleep, and the wake.
+- `letters.md`: the letter rig (four `<svg>` layers; a loop goes on a layer), gilding, the gaze.
+- `design.md`: the design language, the visual system, and interaction and motion.
+- `cards.md`: matte cards, the crosshatch stock, card backs, and the share video.
+- `faces.md`: front, face, and back; the card faces and who has which; curved ground; the case.
+- `drawing-faces.md`: the guide for drawing a NEW card face. Read it before you brief or draw one.
+- `rarity.md`: a word's two tiers, the rarity finishes, and the tier marks.
+- `dictionary.md`: the Dictionary, the word view, the wishlist, and the rules shared with the Market.
+- `claims.md`: the claim fee by rarity, and claims that mix cases.
+- `market.md`: letters and words for sale, recent sales, prices and picks.
+- `shop.md`: the Shop, test USDC, the wardrobe, limited editions, and `buyOffer`.
+- `mail.md`: packs by mail, the daily letter's own flow, and sound.
+- `ascension.md`: the word ladder's numbers, the ascend sheet, and the attempt the server finishes.
+- `onchain.md`: the chain (`network.ts`), which game runs, the action gate, settling, the faucet,
+  and the reveals the server sends.
+- `profile.md`: the profile, sessions, linked accounts and wallets, caretakers, free letters, and
+  the daily letter's keys.
+- `sets.md`: reserved word sets (PRIVATE: log `codeOf(err)`), the first-day gate, set reminders.
+- `collab.md`: the collab pitch pages, collab sets, and a collab word's look.
+- `nft.md`: collection metadata, a token's live card (a sandboxed frame), and the fonts' rule.
+- `shares.md`: word and earnings shares, the X account, link pictures and titles, `htmlLimitedBots`.
+- `brand.md`: the lockup and the logos (made by `npm run brand:art`, never by hand).
+- `notify.md`: Farcaster, browser push, email, the choices per kind, and receipts.
+- `telegram.md`: the bot, `/bug` reports (PRIVATE), reminders, news posts, tester notes and polls.
+- `keeper.md`: the keeper's jobs, `repeg`, `payout`, and the answer chain.
+- `backend.md`: the database and migrations, the campaign routes, rate limits, sticky draws, and
+  the shared world.
+- `admin.md`: the operator console (the device's clock, Execute in wallet, the gated tabs).
+- `economy.md`: the dictionary, derived numbers, params and the live price, dollar figures, the
+  sim, and seeding a pot.
+- `player-docs.md`: the player docs (`docs-site/`): numbers in step, pictures, and screenshots.
 
-**Kept here, because nearly every change leans on them:**
+**Core files:** `data/guess_words_clean.ts` (the vendored dictionary: never edit it; re-vendor and
+rerun the tests), `src/lib/dictionary.ts` (the canonical **4,584** words), `src/lib/params.ts`
+(the **only** place to tune economics; the live $WORD price feeds a call-time peg cell, and the sim
+stays on the constant), `src/lib/rng.ts` (seeded, for determinism), `src/lib/sim/` (the 4-bucket
+solvency ledger and the agents), `contracts/` (`contracts/README.md` for the trust seams,
+`GAME_DOCUMENTATION.md` for every mechanic), and `docs-site/` (the player docs; `docs/` is internal).
 
-- `data/guess_words_clean.ts` — vendored dictionary (source of truth). Do not edit; if it
-  updates upstream, re-vendor and re-run tests.
-- `src/lib/dictionary.ts` → canonical **4,584** deduped words (Let's Have A Word's list, re-vendored
-  2026-11-21). A re-vendor moves the derived economy (`npm test` pins every number), the Merkle root
-  (`npm run derive:contracts`), and, after a deploy, needs the owner's `Words.setDictionaryRoot`.
-  The jackpot schedule does NOT move: it shuffles the frozen `src/lib/answerPool.ts`.
 - `src/lib/economy.ts` → letter slots/odds/caps + rarity tiers. **Derived, never hardcoded.**
   Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 68,760; Sepolia's
   deployed Letters keeps 2.5× → 57,294 until a redeploy); tiers = `floor` percentile cuts + alphabetical
   tiebreak. Tested against the spec.
-- `src/lib/params.ts` → the **only** place to tune economics (prices/splits/odds/pity/hunger).
-  Prices are placeholders; mechanics are v0.2-decided. `WORD_USD_PRICE` is now the **fallback**
-  peg only — the live price comes from `src/lib/oracle/wordPrice.ts` (GeckoTerminal token
-  endpoint, 60s cache) via `/api/oracle/word`, pushed into params' **call-time peg cell**
-  (`currentWordUsd`/`setLiveWordUsd`, mounted via `useWordPrice` in GameApp + AdminConsole).
-  USD↔$WORD conversions read the cell at call time; the **sim stays on the constant** for
-  determinism. Never let the cell feed the sim.
-  **Dollar figures** (decisions.md #80; starl3xx, 2026-11-29): "≈$1.00" beside a $WORD amount, in
-  the test game too, ALWAYS read "at current $WORD price" on the same screen (`lib/usdFigure`:
-  `approxUsd`, `USD_NOTE`; the game's `usdApprox`, `wordAndUsd`, and `UsdNote` / `UsdLine` /
-  `UsdFig` in `components/game/UsdNote.tsx`). No figure without the oracle's LIVE price
-  (`liveWordPrice`: the cell starts at June's constant) or with one over ten minutes old. The words
-  are drawn, never a title (phones show none): a figure says them itself (`UsdLine`) or its view
-  shows `UsdNote` once. The UNIT is a separate question (`isTestWord`, `wordUnit`: "test $WORD"
-  in the test game); `showsUsd` answered both and is gone. A new screen that shows a $WORD amount
-  uses these, and the real-token screens (the $WORD page, the swap, Buy real $WORD) and everything
-  outside the game (share pictures, posts, Telegram, email) keep docs/messaging.md's rule.
-- `src/lib/rng.ts` → seeded mulberry32 (determinism).
-- `src/lib/sim/` → `ledger.ts` (4-bucket solvency core), `simulate.ts` (agents + day loop),
-  `types.ts`. `runSim(config)` returns daily metrics + ROI + findings.
-- `docs-site/` → **the player docs** (Mintlify project `lexigotchi`, synced from this folder), served
-  at **lexigotchi.fun/docs** by the Mintlify rewrites in `vercel.json` (proxy target
-  `lexigotchi.mintlify.site`; `/_mintlify/*`, `/api/request`, and `/mintlify-assets/*` must stay at the
-  root). They replace the old in-game FAQ and `FAQ.md`. Keep every number in step with `params.ts`
-  and `economy.ts` (prices, odds, hunger days, splits, tier counts); the copy-rules test covers
-  the pages, including the rule that a dollar sign in body text is written `\$` (Mintlify reads
-  `$…$` as math). Pictures in `docs-site/images/` come from `npm run docs:art` (`tests/docs-art.test.ts` fails when one
-  no longer matches what the rig draws: a change to the rig, the rig's keyframes, or the fee splits
-  needs the script rerun in the same PR)
-  (`scripts/docs-art.tsx`, the real character rig and `params.ts` splits): rerun it after changing
-  either. Screenshots (`screen-*.jpg`) come from `npm run docs:shots` against a practice-mode dev
-  server: never a wallet, so no real address is pictured. Its share shot puts CRANE on a face the practice player HAS (the Bookshelf: the practice game starts at 4 words spelled, so a face that takes 5 is locked there and its radio can't be clicked). Separate from `docs/`, which is internal.
-- **Beta testers' updates** (a private Telegram group; never put its invite link anywhere public): a PR
-  that changes something testers would notice adds a `## Tester note (KIND)` section right after
-  Summary, one or two plain sentences in player language (house copy rules). Everything up to the next
-  heading, rule, or code fence is posted, so nothing else goes in that section (#208 posted its
-  diagram and file list). **KIND says what sort of
-  update it is** (starl3xx, 2026-11-24), and the post opens with it: `new` (🆕 New feature), `fix`
-  (🐛 Bug fix), `qol` (✨ Quality of life), `change` (🔄 Change, such as a price or a rule), or
-  `heads-up` (⚠️ Heads up, such as a testnet reset). A note without a kind, or with one the formatter
-  doesn't know, still posts, as 📣 Update, so always name one. The label says "New feature", so the
-  note shouldn't open with "New:". It may use **bold**, `code`, and
-  [links](https://…), which show as formatting in Telegram (`.github/scripts/tester-note.mjs` turns
-  them into Telegram's HTML; anything else shows as typed, and a note Telegram can't read goes out as
-  typed; notes too long for one message go out one by one). `.github/workflows/beta-updates.yml`
-  posts it as @lexigotchi_bot when Vercel's Production deploy of that commit succeeds, then labels the
-  PR `beta-posted` (no repost on a redeploy). No section, no post. Secrets `TELEGRAM_BOT_TOKEN` and
-  `TELEGRAM_CHAT_ID`; "Run workflow" on it checks the bot can reach the group and the formatter
-  loads, and never posts.
-  **A PR can ask the testers a question** (starl3xx, 2026-11-26): a `## Tester poll` section, a
-  question and then its answers as a list (2 to 12, each at most 100 characters; the question at
-  most 300). It goes out as a Telegram poll, as a reply to the post that carries the PR's note, so
-  no note, no poll. Anonymous unless the heading says `(named)`; `(multiple)` lets a tester pick
-  several. `testerPoll` in `tester-note.mjs` reads it; a poll Telegram would refuse is a warning on
-  the run with the reason, and a poll that fails NEVER stops its note being labelled (the note
-  would post again on every deploy). The results are in the group; nothing is stored. **Once a
-  week** (`.github/workflows/beta-pulse.yml`, Fridays 16:00 UTC) the bot asks "How was Lexigotchi
-  this week?" (`PULSE_POLL`, the same every week so the weeks compare; anonymous). Pause it by
-  disabling the workflow in GitHub; a manual run only shows the poll unless "send" is ticked.
-  `tests/beta-workflows.test.ts` runs both workflows' scripts as GitHub would, with Telegram replaced.
-- `contracts/` → Foundry suite mirroring the sim's 4-bucket ledger: `FeeRouter` (solvency hub),
-  `Letters`/`Words`/`Rolls`/`Staking`/`Prestige`/`Jackpot`/`AnswerChain`/`YieldDistributor`/`Bounty`.
-  Deps are gitignored — run `npm run contracts:setup`. Trust seams (signer/keeper) documented in
-  `contracts/README.md`. Full mechanics reference: `GAME_DOCUMENTATION.md`; player docs: `docs-site/`.
-- **`FeeRouter.seed(uint8 bucket, uint256 amount)`** (owner-only) was added so the admin can fund the
-  Rewards Pool (bucket 0) / Bounty (bucket 2) — pulls $WORD from the owner, credits the bucket, solvency
-  invariant intact. Jackpot (bucket 1) reverts (`JackpotNotSeedable`) — it self-funds (lottery
-  compliance, `params.ts`). The only non-`route` way $WORD enters a bucket.
-- `src/lib/onchain/network.ts` → **the chain single-source-of-truth** (id / hex / explorer / CAIP-2),
-  selected by `NEXT_PUBLIC_CHAIN_ID`: Base mainnet (8453) when unset, Base Sepolia (84532) opt-in. An
-  unrecognised id **throws at boot** rather than falling back — a silent fallback would point a signed
-  tx at a chain nobody chose. Nothing may hardcode a chain id or explorer again. The deployment
-  registry follows it (`config/deployments.json` / `config/deployments.base-sepolia.json`) and the
-  admin's localStorage overrides are namespaced per chain. Deliberate exception: `BalanceSheet.tsx`
-  stays pinned to mainnet — it's the buy funnel for the real $WORD token.
-- **Which game runs** (`src/lib/onchain/gameMode.ts`): the chain store wherever this
-  network's registry has the whole suite, the practice (mock) store otherwise. Mainnet's registry is
-  empty until the deploy, so production flips to the real game in the same deploy that commits the
-  mainnet addresses; `NEXT_PUBLIC_CHAIN_GAME=0` is the emergency brake back to practice. In the
-  chain game the prototype buttons are gone (no skip-a-day; the faucet only on testnet), and
-  ascension hides while `Prestige.maxLevel` is 0. **`docs/web3-runtime-plan.md`** is the launch runbook.
+- **Nothing hardcodes a chain id or explorer:** `src/lib/onchain/network.ts` picks the chain from
+  `NEXT_PUBLIC_CHAIN_ID` (Base mainnet when unset) and throws on an unknown one. The game is the
+  chain store wherever the network's registry has the whole suite, else the practice store
+  (`gameMode.ts`; `onchain.md`). `docs/web3-runtime-plan.md` is the launch runbook.
+- **Dollar figures** beside a $WORD amount in the game use `lib/usdFigure` and `UsdNote`: a live
+  price only, always read "at current $WORD price" (decisions.md #80; `economy.md`).
 
 ## v0.2 mechanics (the ones easy to get wrong)
 
-- Mints are **100% lowercase**; uppercase exists **only** via rolls. Daily single is gated on
-  a Farcaster FID, a linked X account older than 90 days (while X is switched on), **or** a
-  Coinbase-Verified wallet (EAS attestation on Base mainnet), checked server-side in that order
-  (`src/lib/onchain/verifications.ts`, `/api/mint/free-daily`). Key ranges in the one on-chain
-  `dailyUsed` mapping (the contract never interprets the key; the offsets keep them apart): FIDs
-  < 2^32, verified wallets `2^160 | uint160(address)`, Base Verify reserved at 2^161, X
-  `2^162 | xUserId` — **always bigint, never a JS number**. **One letter a day per player**:
-  `dailyKeysFor` lists every key a request can see, and the server refuses (and the client shows
-  "claimed") if any was used today. 10 free dailies per profile in all (decisions.md #21), so a
-  skipped day isn't lost. The free pack signs under the same three key namespaces (X and Coinbase keys
-  reach `freePackClaimed`, which never reads the key). Packs of 5 for everyone. ETH accepted via
-  auto-swap → all accounting in $WORD.
-- Rolls: **40% base, +15pp pity, cap 85%** (decisions.md #19), reset on success. Pity per
-  `(owner, letterId)`. Failure never burns/downgrades the asset.
-- **Rewards first** (decisions.md #19): every paid action (pack, daily, roll, claim, ascension)
-  splits **75% pool / 10% jackpot / 10% burn / 5% treasury**; snacks stay 100% burned. The admin
-  console's split table derives from `params.ts`, and `Deploy.s.sol` sets the same table.
-- **Ascension is the word ladder, ON at launch** (#19): Gilded 1–4, then **Holographic** (stage 5,
-  iridescent foil in the tile rig). A stage-N attempt costs N × `prestigeFee` (`Prestige.stageFee`;
-  `params.prestigeStageFeeUsd`) and draws at `prestige.baseByLevel[level]` (40/35/30/25/20%) + 10pp
-  per miss; each commit records its `level`, which `/api/prestige/reveal` reads. Stage names and the
-  fee multiple live in `src/lib/ascension.ts`; never write "Gilded L4"-style copy by hand.
-  **The ascend sheet, and the server that finishes each attempt:** `.claude/rules/ascension.md`.
-  A try in flight is "Attempting ascension", never "Ascending". Only an answer with no `relayed`
-  field reaches the wallet. A paid, unfinished attempt is finished with no price and no gate.
-- Staking split: **yield is UPPERCASE-only**; **any** staked non-hungry word (any case) is
-  **jackpot-eligible**. Hunger gates both (a player reads sleep: sleepy, asleep): peckish (1–2d) halves yield; hungry (3+d) zeroes
-  yield AND drops jackpot eligibility.
-- One word = one NFT, `tokenId = keccak256(word)`, case **derived** from escrow (never stored).
-- **The claim fee follows the word's rarity** (decisions.md #60, the "gentle ladder"): the base
-  (`Words.claimPrice`, a Common word's $0.50, moved by the price keeper) × the tier's multiplier
-  (`Words.tierMultiplierBps`: 1×, 2×, 3×, 5×, 8×; owner-set within 1× to 20×). **The claim ladder
-  is NOT the earning weights** (decisions.md #67): `TIERS[].claimMultiple` (1, 2, 3, 5, 8) and
-  `TIERS[].weight` (1, 1.25, 1.75, 2.5, 4, which the keeper applies off chain to the yield and the
-  bounty) are two fields, and a change to one never moves the other (`tests/claim-fee.test.ts` pins
-  both ladders; `tests/tier-weights-docs.test.ts` holds the player docs to the weights). Derived
-  from `claimMultiple`: `CLAIM_MULTIPLE` / `CLAIM_MULTIPLE_BPS` (`lib/economy.ts`) feed
-  params (`claimMultiple`, `claimFeeUsd`), `config/economy.json` (`claimTierMultiplierBps`, which
-  `Deploy.s.sol` reads), and the sim (`--claim-flat` reruns the old flat fee). **Each dictionary leaf
-  is (word, tier)** (`lib/onchain/dictionaryTree`, format `"tiered"`, OZ types `["string","uint8"]`,
-  tier = `TIER_INDEX`), and `Words.claim(word, tier, upperMask, proof)` names it, so the proof checks
-  it. The leaf's tier is the GAME's (`tierWith`: a collab word is Legendary), because every tree the
-  server serves or plans is built by `lib/sets/server` `treeFor` with the revealed collab words; the
-  plan builders read the sets strictly. **The claim names the tier the proof route returned**
-  (`tierName`), never the client's lookup. The app prices a word with `g.claimFee(word)` /
-  `g.tierClaimFee(tier)`, never `price("claim")` (the base). **Base Sepolia's Words predates it**:
-  the registry's `"claimTiers"` (`wordsHaveClaimTiers`) is false there, so the tree is word-only,
-  the call is `LEGACY_CLAIM_ABI`'s three-argument claim byte for byte, `GameParams.claimTierBps` is
-  null, and every fee is the base. Copy about the ladder in general asks `claimLadderLive()` (true
-  in the practice game). Each claim emits `ClaimFeePaid` beside the unchanged `Claimed`; the
-  console's Treasury tab sums it by tier (`lib/onchain/claimRevenue`). The redeploy that switches it
-  on is rehearsal #5 (`docs/next-redeploy.md`).
-- **A claim may mix cases** (decisions.md #17): `Words.claim(word, tier, upperMask, proof)` names
-  each letter's case (bit k ⇒ position k UPPERCASE); in the app, `claim(word, cases)` with
-  `claimCase` / `canSpellAs` / `caseMask` (`state.tsx`). Spell has one tray and no case switch: the
-  rack claims exactly the tiles picked, and the word list and Today's next steps claim UPPERCASE
-  first. The `Claimed` event that the bag (`onchain/reads.ts`) and the keeper (`keeper/scan.ts`)
-  scan comes from the generated ABI (`getAbiItem`), never a hand copy: a copy kept the old `bool`
-  shape, and a log filter on a changed signature silently matches nothing.
-- Snacks 100% burn. The `ROYALTY` FeeSource is the word-sale fee (10%, `SaleFees.flush()`) → 100%
-  Rewards Pool (decisions.md #18; the bounty carve applies); both token
-  contracts also carry an ERC-2981 royalty **signal** (2.5% → Treasury, unenforced — open
-  composability, decisions.md "Royalty & marketplace architecture").
+- Mints are **100% lowercase**; UPPERCASE comes **only** from rolls. Packs of 5 for everyone. One
+  free daily letter a player, gated on a Farcaster FID, an X account, or a Coinbase-verified
+  wallet; its keys are **bigint, never a JS number** (`profile.md`). ETH is swapped, so all
+  accounting is in $WORD.
+- Rolls: **40% base, +15pp pity, cap 85%** (decisions.md #19), reset on success; pity per
+  `(owner, letterId)`. A failure never burns or downgrades the letter.
+- **Rewards first** (#19): every paid action (pack, daily, roll, claim, ascension) splits **75% pool
+  / 10% jackpot / 10% burn / 5% treasury**, from `params.ts` (the console's table and
+  `Deploy.s.sol` match it). Snacks burn 100%. The word-sale fee (10%, `SaleFees.flush()`) goes 100%
+  to the Rewards Pool (#18); the 2.5% ERC-2981 royalty is a signal only.
+- **Ascension is the word ladder, ON at launch**: Gilded 1–4, then **Holographic**. Stage names
+  and the fee multiple come from `src/lib/ascension.ts`, never typed by hand (`ascension.md`).
+- Staking: **only UPPERCASE words earn**; **any** staked awake word is in the jackpot. Sleepy (the
+  code's peckish, 1–2 days) halves earnings; asleep (hungry, 3+ days) earns nothing and is out of
+  the jackpot.
+- One word = one NFT, `tokenId = keccak256(word)`; its case is **derived** from escrow, never stored.
+- **The claim fee follows the word's rarity** (decisions.md #60): the base × the tier's multiple
+  (1×, 2×, 3×, 5×, 8×), which is NOT the earning weights (#67). Price a word with
+  `g.claimFee(word)`, never `price("claim")`; a claim names its tier and may mix cases
+  (`claims.md`). **Base Sepolia's Words predates it**: the registry's `"claimTiers"`
+  (`wordsHaveClaimTiers`) is false there, so the tree is word-only, the call is
+  `LEGACY_CLAIM_ABI`'s three-argument claim byte for byte, `GameParams.claimTierBps` is null, and
+  every fee is the base. The redeploy that switches it on is rehearsal #5 (`docs/next-redeploy.md`).
 
 ## Copy and messaging
 
-**`docs/messaging.md` is the source of truth for every word a player reads** (decisions.md #24):
-Lexigotchi is a word-pet game: collect living letters, raise them, and spell words nobody else can
-own. Read it before writing any copy (the app, the landing page, the docs, reminders, share text,
-bot posts). The hard rules:
+**`docs/messaging.md` is the source of truth for every word a player reads** (decisions.md #24).
+Read it before writing any copy: the app, the landing page, the docs, reminders, share text, and
+bot posts. The hard rules:
 
-- **Never name Tamagotchi or Pokémon** in player-facing copy, nor near-quote them ("gotta spell 'em
-  all", "Pokédex"). The comparison stays internal.
+- **Never name Tamagotchi or Pokémon** in player-facing copy, nor near-quote them.
 - **Say / instead of:** letters, words (not NFTs, tokens, assets); yours, one owner, onchain (not
   Web3, decentralized); raise, roll (not gamble, bet, upgrade); spell, claim a word (not mint a
-  word); wake, awake, sleepy, asleep (not feed, fed, snack, peckish, hungry, and not maintain or
-  upkeep: see "Care is sleep" below); the daily word, the jackpot, in the running (not
-  lottery, draw as a noun, ticket); earns $WORD every day (not yield, APR, returns, passive income);
-  Dictionary (not Lexidex); the Market (not marketplace, exchange); a card's front, its face or
-  card face, and its back (never scene: see "A card's words" in `.claude/rules/faces.md`).
+  word); wake, awake, sleepy, asleep (not feed, fed, snack, peckish, hungry, maintain, upkeep); the
+  daily word, the jackpot, in the running (not lottery, draw as a noun, ticket); earns $WORD every
+  day (not yield, APR, returns, passive income); Dictionary (not Lexidex); the Market (not
+  marketplace, exchange); a card's front, its face, and its back (never scene).
+- **Care is sleep** (#63): a staked word is awake, then sleepy, then asleep, and the player wakes
+  it. Nothing is given, so there is no snack. Never use "wake" as a noun, and never write "keep
+  them awake" (say "wake them every day"). The code and the contracts keep `feed`, `snack`,
+  `hunger()`, and the states `"fed"` / `"peckish"` / `"hungry"` (`game.md`).
 - **Never write:** price, pump, moon, invest, investment, "number go up", or a dollar figure for
-  $WORD or the jackpot. USD prices of game actions ("a pack is $1") are fine, and so are the
-  functional uses: a word's sale price on the Market and the $WORD page's own data. One exception
-  (decisions.md #46): Today's three pot tiles show "about $X" beside each pot, never for test
-  $WORD. A second (decisions.md #38, amended): the earnings share PICTURE says "about $X" under
-  the player's total, signed by the server at a live price, never for test $WORD. A third
-  (decisions.md #77): the top bar's balance says "85.4M $WORD (~$15 USD)" from lg (the owner's
-  line), never for test $WORD. Nowhere else
-  (a post's own words, reminders, landing, docs, bot posts) gets a dollar figure for $WORD.
-- **Waking a word is an act** (decisions.md #64; `components/game/wake/`; the full notes are in
-  `.claude/rules/game.md`). Every Wake button calls `useWake`, never `g.feed` / `g.feedAll` on
-  its own. Nothing looks awake before the chain says so, and no tile is scaled.
-- **The jackpot always carries "staked and awake".**
-- **Care is sleep** (decisions.md #63; starl3xx, 2026-11-27: "what if instead of *feeding* them, we
-  need to *wake* them? they get sleepy and then asleep - then we don't need an image or anything to
-  *give* them?"). A staked word is **awake**, then **sleepy** (after a day: still in the jackpot,
-  half its earnings), then **asleep** (after three: out of the jackpot, earns nothing), and the
-  player **wakes** it. **Nothing is given, so nothing is named: there is no snack.** Say what
-  happens: "Waking a word costs $0.02 in $WORD. The first word you wake each day is free. What you
-  pay is burned." An ascension try "also burns $0.02 in $WORD". Never use "wake" as a noun ("a free
-  wake" reads as a vigil), and never write "keep them awake" (it reads as the opposite of care):
-  "wake them every day". The care icon is an alarm clock (the owner: "the icon for it could be an
-  alarm clock"). **The code and the contracts keep their names**, as the code says "scene" for a
-  face: `feed`, `feedAll`, `snack`, `hunger()`, the states `"fed"` / `"peckish"` / `"hungry"`, the
-  mark key `fed`, the reminder kind `hunger`, `Staking.feed`. `tests/copy-rules.test.ts` bans the old
-  words in every string a player reads and in the player docs; the operator console keeps the
-  contracts' words, and what it POSTS (the Broadcast tab) does not.
-- **Lead with a pet, a word, or a rare letter, never with earning.** Letters are characters, written
-  in their case ("your q is asleep"); a reminder names the letter or word ("FUNKY is sleepy").
-- **Numbers are derived, never typed** (`src/lib/howItWorks.ts`: `WORDS`, `TOP_TIER`,
-  `RAREST_LETTER`, `FREE_PACK`/`FREE_DAILIES`/`FREE_TO_START`, `LADDER`, `days`). The top tier's name
-  comes from `TIERS`, so a tier rename flows through on its own (it reads Mythic since #23).
-- **`tests/copy-rules.test.ts` guards it**: the banned words fail the build in player-facing code
-  (`src/components` except the operator console, `src/app`, and the copy-bearing `src/lib` files) and
-  the player docs (except `contracts.mdx` and `fairness.mdx`, which keep token standards). An
-  exception goes in `VOCAB_ALLOW` with its reason.
+  $WORD or the jackpot. USD prices of game actions ("a pack is $1") are fine, and so are a word's
+  sale price on the Market and the $WORD page's own data. A dollar figure for $WORD appears only
+  where the owner allowed it: Today's pot tiles (#46), the earnings share picture (#38), the top
+  bar's balance from lg (#77: "85.4M $WORD (~$15 USD)"), and "≈$X" beside an amount in the game
+  (#80). Test $WORD gets only #80's figures. Never in a post's own words, reminders, the landing
+  page, the docs, or bot posts.
+- **The jackpot always carries "staked and awake".** Lead with a pet, a word, or a rare letter,
+  never with earning. A letter is written in its case ("your q is asleep").
+- **Numbers are derived, never typed** (`src/lib/howItWorks.ts`: `WORDS`, `TOP_TIER`, `LADDER`, …).
+- **House style:** no em dashes (a missing value shows an en dash "–"), curly apostrophes and
+  quotes, and "onchain" as one word. `tests/copy-rules.test.ts` enforces all of this in
+  player-facing code and the player docs; an exception goes in `VOCAB_ALLOW` with its reason.
 
-## Gotchas / conventions
+## Conventions
 
-- **`htmlLimitedBots: /.*/` in next.config.mjs is load-bearing** (decisions.md #71). Without it
-  Next writes a slow page's preview tags (`og:image`, `fc:miniapp`) at the END of the body for
-  every visitor but the robots it knows by name, and a claimed word's share page is slow (it reads
-  the chain). To check it, make the metadata slow first: a local build reads fast and shows the
-  tags in the head either way. `tests/preview-tags.test.ts` holds the switch.
-
-- **`package.json` `overrides: { cuer: "0.0.4" }` is load-bearing.** RainbowKit 2.2.11 pins `cuer`
-  0.0.3, which asks the `qr` library for `border: 0`. `qr` ≥ 0.6 (cuer allows `~0`) throws on that,
-  so tapping WalletConnect crashed the page (`RangeError: invalid border=0`). cuer 0.0.4 asks for
-  `border: 1` and trims it. Drop the override only once RainbowKit ships cuer ≥ 0.0.4.
-
-- The sim's **absolute** numbers depend on placeholder budgets — trust the **relative**
-  dynamics (see `docs/decisions.md` findings). Key insight: the mint sink is finite; the
-  durable economy runs on rolls + snacks.
-- The sim now models secondary letter trading as a **default-off lever** (enable it to study
-  low-budget players' options); a rarity-tiered letter floor is still owed (`docs/decisions.md`).
-  Don't draw casual-retention conclusions with the lever left off.
-- Match the surrounding style; keep the economy derivation pure + tested. If you touch
-  `economy.ts`, run `npm test` — the spec assertions are the guardrail.
-- **Before adding code, ask whether it needs to exist.** In order: does the codebase already do
-  this? the stdlib? the platform? a dependency we already ship? Prefer deleting over adding, and
-  boring over clever. Jake gates builds on evidence, not enthusiasm — see `docs/decisions.md` on
-  the swap primitive, which started as "build a marketplace" and ended as a swap escrow.
-  **Two things this does NOT license cutting**, because both looked like surplus structure right
-  up until they weren't: (1) guards, validation, and the tests that prove them — the empty-audience
-  check in `src/lib/notify/send.ts` is three lines standing between us and pushing "your words are
-  hungry" to every player; (2) the explanatory comments. In `contracts/` the NatSpec is an audit
-  deliverable someone pays to read, and elsewhere the comment carrying the *why* is usually the
-  part that stops the next person reintroducing the bug.
-- **A feature change updates every surface that describes it, in the same PR** (starl3xx,
-  2026-11-24: "update FAQ, cheat sheet, in-app UI, docs, etc on any feature changes"). #140 switched
-  X on and updated the docs and the landing page but missed the cheat sheet and the connect panel.
-  Search for the claim's words (e.g. `Coinbase`, `daily letter`, `no email`), not for files, across:
-  `docs-site/` (every page, and `faq.mdx`), `sheets/CheatSheet.tsx`, `src/lib/howItWorks.ts` and
-  `Onboarding.tsx`, the feature's own cards and sheets (`DailyUnlock`, `ProfileSheet`,
-  `BalanceSheet`, `ConnectPanel`, `MoreScreen`, `NextSteps`, locked and empty states),
-  `src/components/landing/LandingPage.tsx` (and its FAQ), `src/lib/notify/templates.ts` and
-  `src/lib/notify/email.ts`, share/OG copy (`src/lib/showcase.ts`, `src/lib/site.ts`), and
-  `CLAUDE.md` and its `.claude/rules/`, and `docs/web3-runtime-plan.md`. Copy about a switchable feature reads the switch
-  (`usePublicProfile().xEnabled`/`emailEnabled` in the app, `xEnabled()`/`emailEnabled()` on the
-  server) so it can't run ahead of production; `docs-site/` can't, so change it with the switch.
-  Say in the PR which surfaces you checked. Refresh the screenshots (`npm run docs:shots -- <names>`)
-  when a pictured screen changes.
-- **Player-facing copy follows the house rules, and `tests/copy-rules.test.ts` enforces them** on
-  every rendered string in `src/components/game`, `src/components/landing`, `howItWorks.ts`, and the
-  notification templates: no em dashes (pick the mark the sentence needs: colon, comma, period, or
-  brackets; a missing value shows an en dash "–"), curly apostrophes and quotes, and "onchain" as one
-  word. Code comments are exempt.
-- **The design language** (decisions.md #66; the full rules, with the visual system and
-  interaction and motion, are in `.claude/rules/design.md`, which loads with every component).
-  Three kinds of thing, and one test: **is it on the letter?** A letter is flat and colourful,
-  moves all the time, and never changes size. A card, and anything around a letter, is engraved
-  line work in ink on paper and moves in moments. The interface is quiet paper and ink: no
-  engraving of its own, and it moves only when touched or when something arrives. Each colour
-  means one thing: teal = grow and care, gold = chance, candy = spend, ink = "you are here".
-  Söhne for names and controls; the card's serif for figures (`.fig`) and facts (`.fact`), never
-  for a word, a letter, or a name; status is never bold. Three weights only (`font-normal`,
-  `font-medium`, and `font-extrabold` for headings and buttons), secondary text `text-ink/70`, a
-  12 px floor, no decorative capitals, and the game's own `Tick` / `Radio` / `Switch`.
-- **Builder-code attribution is mandatory**: every on-chain action routes through
-  `src/lib/onchain/builderCode.ts` (ERC-8021 suffix) or we silently forfeit Base builder rewards —
-  the tx still sends, it's just uncredited. `tests/builder-code.test.ts` is the round-trip guardrail.
+- **Before adding code, ask whether it needs to exist**: the codebase, the stdlib, the platform, or
+  a dependency we ship may already do it. Prefer deleting over adding, and boring over clever; Jake
+  gates builds on evidence (see decisions.md on the swap primitive). **This never licenses
+  cutting** guards, validation, and the tests that prove them (the empty-audience check in
+  `src/lib/notify/send.ts` stands between us and messaging every player), or the comments that
+  carry the *why* (in `contracts/` the NatSpec is an audit deliverable).
+- Match the surrounding style. Keep derivations pure and tested, and run `npm test` after touching
+  `economy.ts`.
+- **The design language** (decisions.md #66; `design.md` loads with every component). Ask "is it on
+  the letter?" A letter is flat and colourful and never changes size. A card, and anything around a
+  letter, is engraved ink on paper and moves in moments. The interface is quiet paper and ink. Teal
+  = grow and care, gold = chance, candy = spend, ink = "you are here". Söhne for words and
+  controls, the card's serif for figures and facts, and status is never bold.
+- **Load-bearing settings:** `htmlLimitedBots: /.*/` in `next.config.mjs` keeps preview tags in the
+  head (decisions.md #71; `shares.md`). `package.json`'s `overrides: { cuer: "0.0.4" }` keeps
+  WalletConnect from crashing: RainbowKit 2.2.11 pins cuer 0.0.3, whose `border: 0` makes `qr` ≥
+  0.6 throw `RangeError: invalid border=0`. Drop it only once RainbowKit ships cuer ≥ 0.0.4.
+- **A PR that changes something testers would notice** adds `## Tester note (KIND)` right after
+  Summary: one or two plain sentences in player language, and nothing else in that section (all of
+  it is posted to the testers' Telegram group). KIND is `new`, `fix`, `qol`, `change`, or
+  `heads-up`: always name one. A `## Tester poll` (a question, then 2 to 12 answers as a list) goes
+  out as a poll under the note. The details: `telegram.md`.
 
 This codebase is yours: what it's for and how it's built are your call, and you'll keep building on it.

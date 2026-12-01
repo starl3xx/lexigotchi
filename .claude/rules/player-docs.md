@@ -1,0 +1,29 @@
+---
+paths:
+  - "docs-site/**/*"
+  - "scripts/docs-art.tsx"
+  - "scripts/docs-shots.mjs"
+  - "tests/docs-art*"
+---
+
+# The player docs (`docs-site/`)
+
+Moved word for word from the root CLAUDE.md on 2026-12-01, when the root was trimmed to what
+every change needs. Claude Code loads this file only when a session reads or edits a file that
+matches `paths` above, so the root's index names it too. **Add new notes about this area here, not
+to the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
+one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in another
+rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+- `docs-site/` → **the player docs** (Mintlify project `lexigotchi`, synced from this folder), served
+  at **lexigotchi.fun/docs** by the Mintlify rewrites in `vercel.json` (proxy target
+  `lexigotchi.mintlify.site`; `/_mintlify/*`, `/api/request`, and `/mintlify-assets/*` must stay at the
+  root). They replace the old in-game FAQ and `FAQ.md`. Keep every number in step with `params.ts`
+  and `economy.ts` (prices, odds, hunger days, splits, tier counts); the copy-rules test covers
+  the pages, including the rule that a dollar sign in body text is written `\$` (Mintlify reads
+  `$…$` as math). Pictures in `docs-site/images/` come from `npm run docs:art` (`tests/docs-art.test.ts` fails when one
+  no longer matches what the rig draws: a change to the rig, the rig's keyframes, or the fee splits
+  needs the script rerun in the same PR)
+  (`scripts/docs-art.tsx`, the real character rig and `params.ts` splits): rerun it after changing
+  either. Screenshots (`screen-*.jpg`) come from `npm run docs:shots` against a practice-mode dev
+  server: never a wallet, so no real address is pictured. Its share shot puts CRANE on a face the practice player HAS (the Bookshelf: the practice game starts at 4 words spelled, so a face that takes 5 is locked there and its radio can't be clicked). Separate from `docs/`, which is internal.

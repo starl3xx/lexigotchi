@@ -32,6 +32,7 @@ paths:
   - "src/lib/onchain/cardNumbers.ts"
   - "public/fonts/**/*"
   - "docs-site/images/docs-card-*"
+  - "next.config.mjs"
 ---
 
 # Shares and link pictures: word shares, the earnings share, the X account, and the site's link card
@@ -128,3 +129,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   **`/favicon.ico` is a file in `public/`** (decisions.md #74, 6A; `lib/cardArt/ico`, made by
   `npm run brand:art`): for readers that ask for that address by habit. Never add a favicon to
   the app folder: there it is a route of its own, with its own tag.
+
+- **`htmlLimitedBots: /.*/` in next.config.mjs is load-bearing** (decisions.md #71). Without it
+  Next writes a slow page's preview tags (`og:image`, `fc:miniapp`) at the END of the body for
+  every visitor but the robots it knows by name, and a claimed word's share page is slow (it reads
+  the chain). To check it, make the metadata slow first: a local build reads fast and shows the
+  tags in the head either way. `tests/preview-tags.test.ts` holds the switch.
