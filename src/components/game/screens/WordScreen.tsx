@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { Button, Card, Pill, SectionTitle } from "../primitives";
 import { ArrowRight, Copy, Fire } from "../ui/icons";
+import { CopyMorphIcon, useCopied } from "../CopyMorph";
 import { GameIcon } from "../GameIcon";
 import { LhawMark } from "../../brand/LhawMark";
 import { fmtWord, useGame } from "../state";
@@ -67,9 +68,11 @@ export function WordScreen() {
   const s = d?.supply;
   const change = d?.pool?.priceChange24hPct ?? null;
 
+  const { copied, markCopied } = useCopied();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(WORD_TOKEN);
+      markCopied();
       g.toast("Contract address copied", "good");
     } catch {
       g.toast("Couldn’t copy. Select the address instead.", "info");
@@ -108,10 +111,14 @@ export function WordScreen() {
               type="button"
               onClick={() => void copy()}
               title={`Copy contract ${WORD_TOKEN}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-ink/20 px-2.5 py-1 font-mono text-xs text-ink/70 transition-colors hover:border-ink hover:text-ink"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs transition-colors ${
+                copied
+                  ? "border-teal-ink bg-wash-teal text-teal-ink"
+                  : "border-ink/20 text-ink/70 hover:border-ink hover:text-ink"
+              }`}
             >
-              <span>{SHORT_TOKEN}</span>
-              <Copy weight="bold" size={12} aria-hidden />
+              <span>{copied ? "Copied!" : SHORT_TOKEN}</span>
+              <CopyMorphIcon copied={copied} Icon={Copy} size={12} />
             </button>
             {d?.pool && (
               <button

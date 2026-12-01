@@ -11,13 +11,16 @@
  * Overlays (sheets, onboarding, toasts) hang off the OUTER container so on desktop they cover the
  * whole window, not just the content column.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PRELAUNCH, DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { GameProvider, useGame, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
 import { fmtUsdShort, fmtWordTenth } from "@/lib/wordAmount";
 import { useViewer } from "./useViewer";
 import { useOpenUrl } from "./useShare";
+import { Tooltip } from "./Tooltip";
+
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { Onboarding, OnboardingContext } from "./Onboarding";
 import { PreLaunchScreen } from "./screens/PreLaunchScreen";
 import { markOnboardedServer, postFarcasterWalletsSync } from "./campaignClient";
@@ -787,10 +790,40 @@ function SideRail({ still }: { still: boolean }) {
     setScrollUi((prev) => ({ ...prev, canScroll, showTop, showBot, thumbH, thumbTop }));
   }, []);
 
+  // Traveling active highlight inside `.tray-scroll` (Delight & Motion System #1)
+  const [railThumb, setRailThumb] = useState<{ top: number; height: number; ready: boolean; show: boolean }>({
+    top: 0,
+    height: 36,
+    ready: false,
+    show: false,
+  });
+
+  const syncRailThumb = useCallback(() => {
+    const sc = scRef.current;
+    if (!sc) return;
+    const activeBtn = sc.querySelector<HTMLElement>('[data-rail-active="true"]');
+    if (!activeBtn) {
+      setRailThumb((prev) => (prev.show ? { ...prev, show: false } : prev));
+      return;
+    }
+    const top = activeBtn.offsetTop;
+    const height = activeBtn.offsetHeight;
+    setRailThumb((prev) =>
+      prev.show && prev.top === top && prev.height === height && prev.ready
+        ? prev
+        : { top, height, ready: true, show: true },
+    );
+  }, []);
+
+  useIsoLayoutEffect(() => {
+    syncRailThumb();
+  }, [syncRailThumb, state.view, collapsed, state.chainBacked]);
+
   useEffect(() => {
     const sc = scRef.current;
     if (!sc) return;
     syncScroll();
+    syncRailThumb();
     const onScroll = () => {
       syncScroll();
       setScrollUi((prev) => (prev.scrolling ? prev : { ...prev, scrolling: true }));
@@ -802,7 +835,10 @@ function SideRail({ still }: { still: boolean }) {
     sc.addEventListener("scroll", onScroll, { passive: true });
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(syncScroll);
+      ro = new ResizeObserver(() => {
+        syncScroll();
+        syncRailThumb();
+      });
       ro.observe(sc);
     }
     return () => {
@@ -810,9 +846,9 @@ function SideRail({ still }: { still: boolean }) {
       ro?.disconnect();
       window.clearTimeout(scrollTimer.current);
     };
-  }, [syncScroll, collapsed, state.chainBacked]);
+  }, [syncScroll, syncRailThumb, collapsed, state.chainBacked]);
 
-  const renderRow = (it: RailItem) => {
+  const renderRow = (it: RailItem, inScrollList = true) => {
     const active = state.view === it.view;
     const darkSurface = active ? !isNight : isNight;
     const Icon = it.Icon;
@@ -821,10 +857,11 @@ function SideRail({ still }: { still: boolean }) {
         key={it.view}
         onClick={() => nav(it.view)}
         aria-current={active ? "page" : undefined}
-        title={it.label}
-        className={`tray-nav-btn relative flex w-full items-center gap-2.5 rounded-xl text-left text-sm font-medium ${
+        data-rail-active={inScrollList && active ? "true" : undefined}
+        title={collapsed ? it.label : undefined}
+        className={`tray-nav-btn relative z-[1] flex w-full items-center gap-2.5 rounded-xl text-left text-sm font-medium ${
           collapsed ? "justify-center px-0 py-2" : "px-3 py-2"
-        } ${active ? "is-active" : ""}`}
+        } ${active ? (inScrollList && railThumb.show ? "is-active is-thumb-backed" : "is-active") : ""}`}
       >
         <span className="tray-nav-ic inline-flex shrink-0">
           {it.gameIcon ? (
@@ -848,12 +885,12 @@ function SideRail({ still }: { still: boolean }) {
         collapsed ? "w-[78px]" : "w-[238px]"
       }`}
     >
-      <aside className="tray-chrome flex h-full w-full flex-col overflow-hidden rounded-2xl">
+      <aside className="tray-chrome flex h-full w-full flex-col rounded-2xl">
         {/* Real blinking Lockup — clips cleanly to the L tile when collapsed */}
         <a
           href="/"
           title="Lexigotchi home"
-          className={`flex shrink-0 items-center border-b border-dashed border-ink/15 py-3 ${
+          className={`flex shrink-0 items-center rounded-t-2xl border-b border-dashed border-ink/15 py-3 ${
             collapsed ? "justify-center px-0" : "px-4"
           }`}
         >
@@ -880,7 +917,14 @@ function SideRail({ still }: { still: boolean }) {
               </button>
             </div>
 
-            <div ref={scRef} className="tray-scroll px-2.5 py-2">
+            <div ref={scRef} className="tray-scroll relative px-2.5 py-2">
+              {railThumb.ready && (
+                <span
+                  aria-hidden
+                  className={`rail-thumb ${railThumb.show ? "is-visible" : ""}`}
+                  style={{ height: `${railThumb.height}px`, transform: `translateY(${railThumb.top}px)` }}
+                />
+              )}
               {RAIL_GROUPS.map((group, gi) => {
                 const items =
                   group.id === "collect" && state.chainBacked && shopEnabled()
@@ -888,7 +932,7 @@ function SideRail({ still }: { still: boolean }) {
                     : group.items;
                 return (
                   <div key={group.id}>
-                    <div className="space-y-0.5">{items.map((it) => renderRow(it))}</div>
+                    <div className="space-y-0.5">{items.map((it) => renderRow(it, true))}</div>
                     {gi < RAIL_GROUPS.length - 1 && <hr className="tray-divider" />}
                   </div>
                 );
@@ -918,8 +962,8 @@ function SideRail({ still }: { still: boolean }) {
           <div className="shrink-0 px-2.5 pb-2.5 pt-1.5">
             {collapsed ? (
               <div className="space-y-0.5">
-                {renderRow({ view: "word", label: "$WORD", gameIcon: "wordCoin" })}
-                {renderRow({ view: "lhaw", label: "Let’s Have A Word!", Icon: LhawMark })}
+                {renderRow({ view: "word", label: "$WORD", gameIcon: "wordCoin" }, false)}
+                {renderRow({ view: "lhaw", label: "Let’s Have A Word!", Icon: LhawMark }, false)}
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-1.5 px-0.5">
@@ -956,48 +1000,58 @@ function SideRail({ still }: { still: boolean }) {
             collapsed ? "flex-col" : "flex-row"
           }`}
         >
-          <ParlorLampButton size="sm" />
+          <Tooltip label={isNight ? "Lights on" : "Lights off"} side={collapsed ? "right" : "top"} align={collapsed ? "center" : "start"}>
+            <ParlorLampButton size="sm" suppressTitle />
+          </Tooltip>
           {!collapsed && (
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => openSheet({ kind: "cheatsheet" })}
-                title="Cheat sheet: how to play"
-                aria-label="Open the cheat sheet"
-                className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
-              >
-                <GameIcon name="rulesCard" size={17} surface={isNight ? "dark" : "light"} />
-              </button>
-              <button
-                type="button"
-                onClick={() => void openUrl(X_URL)}
-                title={`@${X_HANDLE} on X`}
-                aria-label={`@${X_HANDLE} on X`}
-                className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
-              >
-                <XLogo size={16} weight="regular" />
-              </button>
-              <button
-                type="button"
-                onClick={() => void openUrl(DOCS_URL)}
-                title="Docs"
-                aria-label="Open Lexigotchi Docs"
-                className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
-              >
-                <BookBookmark size={17} weight="regular" />
-              </button>
+              <Tooltip label="Cheat sheet" side="top">
+                <button
+                  type="button"
+                  onClick={() => openSheet({ kind: "cheatsheet" })}
+                  aria-label="Open the cheat sheet"
+                  className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+                >
+                  <GameIcon name="rulesCard" size={17} surface={isNight ? "dark" : "light"} />
+                </button>
+              </Tooltip>
+              <Tooltip label={`@${X_HANDLE} on X`} side="top">
+                <button
+                  type="button"
+                  onClick={() => void openUrl(X_URL)}
+                  aria-label={`@${X_HANDLE} on X`}
+                  className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+                >
+                  <XLogo size={16} weight="regular" />
+                </button>
+              </Tooltip>
+              <Tooltip label="Player docs ↗" side="top">
+                <button
+                  type="button"
+                  onClick={() => void openUrl(DOCS_URL)}
+                  aria-label="Open Lexigotchi Docs"
+                  className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+                >
+                  <BookBookmark size={17} weight="regular" />
+                </button>
+              </Tooltip>
             </div>
           )}
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
-            className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+          <Tooltip
+            label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            side={collapsed ? "right" : "top"}
+            align={collapsed ? "center" : "end"}
           >
-            {collapsed ? <CaretDoubleRight size={16} weight="bold" /> : <CaretDoubleLeft size={16} weight="bold" />}
-          </button>
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+            >
+              {collapsed ? <CaretDoubleRight size={16} weight="bold" /> : <CaretDoubleLeft size={16} weight="bold" />}
+            </button>
+          </Tooltip>
         </div>
       </aside>
     </div>
@@ -1005,7 +1059,7 @@ function SideRail({ still }: { still: boolean }) {
 }
 
 // ---------------------------------------------------------------------------
-// Bottom nav (below md) — floating pill dock
+// Bottom nav (below md) — floating pill dock with traveling ink highlight (#1)
 // ---------------------------------------------------------------------------
 
 const TABS: RailItem[] = [
@@ -1021,12 +1075,25 @@ function BottomNav() {
   const { state, nav } = useGame();
   const { isNight } = useAppTheme();
   const onMore = MORE.includes(state.view);
+  const tabIdx = TABS.findIndex((t) => t.view === state.view);
+  const activeIdx = onMore ? TABS.length : tabIdx;
+  const totalSlots = TABS.length + 1;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] md:hidden">
       <nav
         aria-label="Primary"
-        className="tray-chrome pointer-events-auto mx-auto flex max-w-[560px] items-stretch justify-around gap-1 rounded-2xl p-1.5"
+        className="tray-chrome pointer-events-auto relative mx-auto grid max-w-[560px] grid-cols-5 items-stretch rounded-2xl p-1.5"
       >
+        {activeIdx >= 0 && (
+          <span
+            aria-hidden
+            className="nav-dock-thumb"
+            style={{
+              width: `calc((100% - 0.75rem) / ${totalSlots})`,
+              transform: `translateX(${activeIdx * 100}%)`,
+            }}
+          />
+        )}
         {TABS.map((t) => (
           <NavBtn
             key={t.view}
@@ -1064,15 +1131,17 @@ function NavBtn({
     <button
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`tray-nav-btn flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs font-medium ${
-        active ? "is-active" : ""
+      className={`tray-nav-btn relative z-[1] flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs font-medium ${
+        active ? "is-active is-thumb-backed" : ""
       }`}
     >
-      {gameIcon ? (
-        <GameIcon name={gameIcon} size={22} surface={darkSurface ? "dark" : "light"} />
-      ) : (
-        Icon && <Icon size={22} weight={active ? "fill" : "regular"} aria-hidden />
-      )}
+      <span className="nav-dock-ic inline-flex">
+        {gameIcon ? (
+          <GameIcon name={gameIcon} size={22} surface={darkSurface ? "dark" : "light"} />
+        ) : (
+          Icon && <Icon size={22} weight={active ? "fill" : "regular"} aria-hidden />
+        )}
+      </span>
       {label}
     </button>
   );
