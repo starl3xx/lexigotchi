@@ -2798,12 +2798,19 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .border-\[\#5d3a7e\]\/40 {
   border-color: rgba(216, 180, 254, 0.45);
 }
+:root[data-theme="night"] .border-teal-ink {
+  border-color: #7fd6c8;
+}
 :root[data-theme="night"] .border-teal-ink\/35,
 :root[data-theme="night"] .border-teal-ink\/40 {
   border-color: rgba(127, 214, 200, 0.45);
 }
+:root[data-theme="night"] .border-gold-deep {
+  border-color: #f0c463;
+}
 :root[data-theme="night"] .border-gold-ink\/40,
 :root[data-theme="night"] .border-gold-deep\/40,
+:root[data-theme="night"] .border-gold-deep\/50,
 :root[data-theme="night"] .border-gold-deep\/60 {
   border-color: rgba(240, 196, 99, 0.5);
 }

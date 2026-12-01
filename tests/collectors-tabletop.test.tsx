@@ -136,7 +136,7 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"] .admin-toggle-knob');
   });
 
-  it("covers every paper/card background, ink hover border, group-hover ink text, and gold-deep border utility used in TSX", () => {
+  it("covers every paper/card background, ink hover border, group-hover ink text, and accent-ink border utility used in TSX", () => {
     const nightCss = css.slice(css.indexOf(':root[data-theme="night"]'));
     const walk = (dir: string, out: string[] = []): string[] => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -149,16 +149,30 @@ describe("Collector's Tabletop shell invariants", () => {
       return out;
     };
     const files = [...walk(join(process.cwd(), "src/components")), ...walk(join(process.cwd(), "src/app"))];
-    const esc = (c: string) => c.replace(/([:/[\].#])/g, "\\$1");
+    const escCss = (c: string) => c.replace(/([:/[\].#])/g, "\\$1");
+    const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const hasExactNightRule = (tok: string) => {
+      const pseudo = tok.startsWith("hover:")
+        ? ":hover"
+        : tok.startsWith("focus:")
+          ? ":focus"
+          : tok.startsWith("disabled:")
+            ? ":disabled"
+            : "";
+      const prefix = tok.startsWith("group-hover:") ? "\\.group:hover\\s+" : "";
+      const pat = new RegExp(
+        `:root\\[data-theme="night"\\]\\s+${prefix}\\.${escRe(escCss(tok))}${pseudo}(?=\\s*[,{])`,
+      );
+      return pat.test(nightCss);
+    };
     const watched =
-      /^(?:(?:hover|focus|disabled|group-hover):)?(?:bg-paper(?:-dark)?|bg-card|border-gold-deep)(?:\/[\d[\].]+)?$|^(?:hover:border-ink|group-hover:text-ink)(?:\/[\d[\].]+)?$/;
+      /(?<![\w:/.\[\]-])((?:(?:hover|focus|disabled|group-hover):)?(?:bg-paper(?:-dark)?|bg-card|border-gold-(?:deep|ink)|border-teal-ink|border-candy-(?:deep|ink))(?:\/[\d[\].]+)?|(?:hover:border-ink|group-hover:text-ink)(?:\/[\d[\].]+)?)(?![\w/.\[\]-])/g;
     const missing = new Set<string>();
     for (const f of files) {
       const src = readFileSync(f, "utf8");
-      for (const m of src.matchAll(/["'`]([^"'`]*)["'`]/g)) {
-        for (const tok of m[1].split(/\s+/)) {
-          if (watched.test(tok) && !nightCss.includes(`.${esc(tok)}`)) missing.add(tok);
-        }
+      for (const m of src.matchAll(watched)) {
+        const tok = m[1];
+        if (!hasExactNightRule(tok)) missing.add(tok);
       }
     }
     expect([...missing].sort()).toEqual([]);
