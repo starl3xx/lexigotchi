@@ -86,7 +86,9 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"]');
     expect(css).toContain("--bg-table: #14212b;");
     expect(css).toContain("--gi-outline: #1b1714;");
-    expect(css).toContain("--gi-outline: #f4ead2;");
+    expect(css).toContain("--gi-wire: #1b1714;");
+    expect(css).toContain("--gi-outline: #0d161e;");
+    expect(css).toContain("--gi-wire: #b6ab94;");
     expect(css).toMatch(/\.tray-nudge\s*\{\s*pointer-events:\s*none;\s*visibility:\s*hidden;/);
     expect(css).toMatch(/\.tray-fade\.is-show \.tray-nudge\s*\{\s*pointer-events:\s*auto;\s*visibility:\s*visible;/);
     expect(mintCss).toContain("--lexi-table: #eae0c7;");
