@@ -50,12 +50,12 @@ following, and nothing in this repository grants any right to them.
 
 2. Other people's work, used here under their own terms:
 
-     public/fonts/soehne-*        Söhne, by Klim Type Foundry, licensed to
-                                  Starl3xx Labs LLC. Not redistributable.
+     public/fonts/soehne-*        Söhne, by Klim Type Foundry, used under the
+                                  foundry's license. Not redistributable.
      public/fonts/sourceserif4-*  Source Serif 4, under the SIL Open Font
                                   License (public/fonts/sourceserif4-LICENSE.txt).
-     public/sfx/                  Sound effects made with ElevenLabs, licensed
-                                  to Starl3xx Labs LLC for use in the game only.
+     public/sfx/                  Sound effects made with ElevenLabs, used under
+                                  ElevenLabs' terms, in this game only.
      public/partners/, public/collab/, public/base-icon.png,
      public/fc-arch-icon.png      Marks of other companies (partners, Base,
                                   Farcaster), shown with permission or as
