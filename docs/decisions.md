@@ -6287,11 +6287,11 @@ setter. All small, riding existing suite patterns.
       The Terms carry a jackpot rules section, a sanctions clause, and a your-own-law clause (he
       chose all three, and no named list of excluded places). None is a check the game makes.
     - **The owner key's powers: "list them plainly".** Checking them found two a player would not
-      guess, both listed: `FeeRouter.setPayers` lets the owner key name itself payer of the Rewards
-      Pool, the jackpot, and the bounty, and so take everything in them; `Letters.setUpgrader` and
-      `setForger` appoint roles that change or burn any holder's letters without the holder
-      signing, the letters inside a word included. A test holds every `onlyOwner` function to
-      words on /terms.
+      guess (`FeeRouter.setPayers` let the key name itself payer of all three pots;
+      `Letters.setUpgrader` / `setForger` roles burn any holder's letters), and a third behind
+      them (the keeper could open an epoch for a whole bucket). He closed all three for rehearsal
+      #5 (#95), and the Terms list what is left. A test holds every `onlyOwner` function to words
+      on /terms.
     - **One set of Terms for the test game and the real one:** the beta section shows while
       `isRealEconomy()` is false.
     - **Retention: "cleanup first".** Nothing deleted anything on a schedule, so a daily job
@@ -6301,17 +6301,21 @@ setter. All small, riding existing suite patterns.
       and named in the policy.
     - **$WORD:** Starl3xx Labs launched it, runs Let's Have A Word, and holds the team's $WORD. The
       Terms say so.
-    - **My readings, for his review:** a player may show their word's card for their own use and
-      sell it, and the art, characters, and name stay ours (no rights in the dictionary word
-      itself); the source on GitHub gives no license beyond one in the code (there is no LICENSE
-      file); 30 days' notice before the game shuts down, and a mailbox note 14 days before a
-      change to the Terms that matters; the liability cap is 12 months' fees or $100.
+    - **My readings, each "okay" (2026-12-01):** a player may show their word's card for their own
+      use and sell it, and the art, characters, and name stay ours (no rights in the dictionary
+      word itself); 30 days' notice before the game shuts down, and a mailbox note 14 days before a
+      change to the Terms that matters; the liability cap is 12 months' fees or $100; no refunds;
+      misuse is met by refusing service, never by touching what is onchain; the connect panel's
+      notice line. **The source:** "MIT is good", then "code MIT, art reserved" (the LICENSE file,
+      its own PR). **Players whose wallet connects by itself** never see the connect line: a
+      mailbox note to everyone when the pages go live (his choice; its words go to him first).
+    - **help@lexigotchi.fun** forwards through ImprovMX (his choice: his inbox stays private): its
+      two MX records and its SPF record are in Vercel's DNS, and he made the alias.
     - **Not done here, and said so:** no counsel has read either page; the jackpot still has no
       free way in; the game checks no age, place, or sanctions list; there is no self-serve
-      account deletion (a request goes to help@lexigotchi.fun). Three docs lines are now narrower
-      than the Terms (`earning.mdx` "nothing expires" against the 90-day recovery; the Shop pages'
-      "can't be traded" against the redeploy's transferable items; `fairness.mdx` "nobody can
-      change an answer", true, but silent on the team knowing them), shown to the owner.
+      account deletion (a request goes to help@lexigotchi.fun). The docs lines that said less than
+      the Terms were fixed in their own PR, except the Shop's "can't be traded", which changes on
+      the redeploy day (`docs/next-redeploy.md`).
 
 ## Pricing & launch economics (decided June 2026)
 

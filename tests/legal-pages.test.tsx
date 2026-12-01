@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The Terms of Service (/terms) and the Privacy Policy (/privacy) (decisions.md #95).
+ * The Terms of Service (/terms) and the Privacy Policy (/privacy) (decisions.md #96).
  *
  * A legal page is a promise, so the parts a test can see are held to the code:
  * - **Every owner-only function in the contracts is named on /terms.** The owner chose "list them
@@ -33,8 +33,10 @@ vi.mock("@/lib/onchain/gameMode", async (orig) => ({
 import TermsPage, { metadata as termsMeta } from "@/app/terms/page";
 import PrivacyPage, { metadata as privacyMeta } from "@/app/privacy/page";
 import {
+  BOUNTY_WEEK_DAYS,
   CLAIM_MULTIPLE_MAX,
   CLAIM_WINDOW_DAYS,
+  EARNINGS_DAILY_CAP_PCT,
   HELP_EMAIL,
   LEGAL_ENTITY,
   RATE_LIMIT_COUNTER_MINUTES,
@@ -92,7 +94,7 @@ const OWNER_POWERS: Record<string, string> = {
   "FeeRouter.setBountyCarveBps": "change the bounty’s share",
   "FeeRouter.setCollector": "change which contracts may pay fees in",
   "FeeRouter.setTreasury": "change the treasury’s address",
-  "FeeRouter.setPayers": "the owner key could take everything in them",
+  "FeeRouter.setPayers": "name the contracts that pay out of the Rewards Pool, the jackpot, and the bounty, once",
   "ItemFees.setFee": SHOP,
   "ItemFees.setFeeRouter": SHOP,
   "ItemFees.setPeg": SHOP,
@@ -102,7 +104,8 @@ const OWNER_POWERS: Record<string, string> = {
   "Letters.setFreePackOpen": "open or close the free pack",
   "Letters.setSwapRouter": "change how a payment in ETH is swapped",
   "Letters.setUpgrader": RAISERS,
-  "Letters.setForger": "a forge that turns five lowercase letters into one",
+  "Letters.setForger": "name a forge that turns five lowercase letters into one, once",
+  "Letters.lockUpgraders": "Then the list is locked for good",
   "MerkleEpochs.recoverUnclaimed": "take back an earnings day’s unpaid shares",
   "MerkleEpochs.setClaimWindow": "shorten that wait for later days",
   "Prestige.setParams": "how many ascension stages there are and what they cost",
@@ -155,9 +158,11 @@ describe("/terms names every power of the owner key", () => {
     expect(missing, "a new owner power: say on /terms what it lets the key do, and map it in OWNER_POWERS").toEqual([]);
   });
 
-  it("says plainly the two that could take a player's things", () => {
-    expect(terms).toContain("the owner key could take everything in them");
-    expect(terms).toContain("could change or burn your letters");
+  it("says plainly what the key can't do since decisions.md #95, and what is left", () => {
+    expect(terms).toContain("never a wallet and never the owner key itself, and they can never be changed after");
+    expect(terms).toContain("cannot take what the Rewards Pool, the jackpot, or the bounty hold");
+    expect(terms).toContain("a faulty one could burn your letters");
+    expect(terms).toContain(`at most ${EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool`);
   });
 
   it("discloses who holds the jackpot's seed", () => {
@@ -176,6 +181,8 @@ describe("the numbers that live in a contract", () => {
     expect(src(`${SOL}/Shop.sol`)).toMatch(new RegExp(`ROUTE_DELAY = ${SHOP_ROUTE_DELAY_DAYS} days;`));
     expect(src(`${SOL}/Words.sol`)).toMatch(new RegExp(`MAX_TIER_MULTIPLIER = ${CLAIM_MULTIPLE_MAX} \\* MULTIPLIER_ONE;`));
     expect(src(`${SOL}/Words.sol`)).toMatch(new RegExp(`MAX_GATE = ${SET_GATE_MAX_DAYS} days;`));
+    expect(src(`${SOL}/YieldDistributor.sol`)).toMatch(new RegExp(`DAILY_CAP_BPS = ${EARNINGS_DAILY_CAP_PCT * 100};`));
+    expect(src(`${SOL}/Bounty.sol`)).toMatch(new RegExp(`PERIOD_DAYS = ${BOUNTY_WEEK_DAYS};`));
   });
 
   it("reach the page", () => {

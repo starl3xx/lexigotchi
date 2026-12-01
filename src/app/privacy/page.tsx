@@ -1,5 +1,5 @@
 /**
- * The Privacy Policy (decisions.md #95; the owner, 2026-12-01).
+ * The Privacy Policy (decisions.md #96; the owner, 2026-12-01).
  *
  * Written against the code, not from a template, under walletlink's two rules (lib/legal.ts says
  * them). Every period here is imported from the code that enforces it: the short-lived codes from

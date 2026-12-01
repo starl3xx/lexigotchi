@@ -16,7 +16,7 @@ Claude Code loads this file when a session reads or edits a file that `paths` na
 and the two places whose changes most often make them untrue (the database's tables and the
 contracts' owner powers). **Add new notes about this area here, not to the root.**
 
-- **The pages** (decisions.md #95; the owner, 2026-12-01): `/terms` and `/privacy`, server pages in
+- **The pages** (decisions.md #96; the owner, 2026-12-01): `/terms` and `/privacy`, server pages in
   `src/components/legal/LegalPage.tsx`'s frame, operated by **Starl3xx Labs LLC** (Wyoming), every
   request to **help@lexigotchi.fun** (`lib/legal.ts` holds both; the inbox must receive mail).
   Linked from the landing footer, More, the connect panel (one notice line under the buttons; it
@@ -38,10 +38,10 @@ contracts' owner powers). **Add new notes about this area here, not to the root.
   analytics or error-tracking package in `package.json`. The rest rests on this rule. A change that
   matters to players also needs the mailbox note the pages promise (Terms: `TERMS_NOTICE_DAYS`
   ahead).
-- **The owner's answers** (the memory and decisions.md #95 have them in full): the owner key's
-  powers are listed plainly, the dangerous ones too (`FeeRouter.setPayers` lets it name itself
-  payer of all three pots; `Letters.setUpgrader` / `setForger` roles burn any holder's letters,
-  escrow included); the jackpot's seed is disclosed and the team is NOT barred from playing ("disclose
+- **The owner's answers** (decisions.md #96 has them in full): the owner key's powers are listed
+  plainly; since decisions.md #95 the payers are set once, the upgraders lock, a forge is named
+  once, and the keeper's epochs are capped, and /terms says so and lists what is left (a test
+  maps every `onlyOwner` function, `lockUpgraders` included); the jackpot's seed is disclosed and the team is NOT barred from playing ("disclose
   only"); a jackpot rules section, a sanctions clause, and a your-own-law clause; one set of Terms
   for both games, the beta section shown while `isRealEconomy()` is false; $WORD was launched by
   Starl3xx Labs, which runs Let's Have A Word and holds the team's $WORD; Neynar's analytics inside

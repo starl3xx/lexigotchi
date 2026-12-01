@@ -1,5 +1,5 @@
 /**
- * The frame of the two legal pages, /terms and /privacy (decisions.md #95): the landing page's
+ * The frame of the two legal pages, /terms and /privacy (decisions.md #96): the landing page's
  * header and footer, and one readable column.
  *
  * A server component with no wallet code, as the landing page is. Interface, in the design

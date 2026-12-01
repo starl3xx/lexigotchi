@@ -265,7 +265,9 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      hold, or touch anyone's letters, and a day's earnings can never pay out more than 1% of the
      Rewards Pool.
    - PR.
-8. **Merge #327** (the claim fee's player docs, with its own tester note), **and #473** (the
+8. **Merge #327** (the claim fee's player docs, with its own tester note), **and the legal pages
+   PR** (`/terms`, `/privacy`, decisions.md #96, branch `feat/legal-pages`: its Terms describe the
+   owner key's limits of #95, which only the new contracts have), **and #473** (the
    round's player docs and its tester note, decisions.md #94), after the registry PR, so neither
    the docs nor the note describes a round before the game offers one. PR.
 9. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims

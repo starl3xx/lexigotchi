@@ -165,7 +165,7 @@ export function ConnectPanel() {
       <OrDivider />
       <SignInWithCoinbaseWallet />
 
-      {/* The Terms bind whoever connects (decisions.md #95), so the door says so, once, under the
+      {/* The Terms bind whoever connects (decisions.md #96), so the door says so, once, under the
           buttons. It records nothing: the Terms say acceptance is by playing. The pages open with
           openUrl, so a Farcaster host keeps the game. */}
       <p className="mt-3 text-center text-xs text-ink/70">

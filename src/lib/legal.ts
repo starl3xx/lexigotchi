@@ -1,7 +1,7 @@
 /**
  * The facts the Terms of Service (/terms) and the Privacy Policy (/privacy) state, in one place.
  *
- * The owner's answers of 2026-12-01 (decisions.md #95): the game is operated by Starl3xx Labs LLC,
+ * The owner's answers of 2026-12-01 (decisions.md #96): the game is operated by Starl3xx Labs LLC,
  * a Wyoming company, as walletlink.social and Pinglet are; requests go to help@lexigotchi.fun;
  * disputes go as walletlink's do; players are 18 or over.
  *
@@ -52,6 +52,12 @@ export const CLAIM_WINDOW_DAYS = 90;
 /** Shop.DEFAULT_REVENUE_BPS and MAX_REVENUE_BPS: Starl3xx Labs' share of a Shop sale, and its cap. */
 export const SHOP_REVENUE_PCT = 80;
 export const SHOP_REVENUE_MAX_PCT = 90;
+
+/** YieldDistributor.DAILY_CAP_BPS: the most a day's earnings may take from the Rewards Pool, in percent. */
+export const EARNINGS_DAILY_CAP_PCT = 1;
+
+/** Bounty.PERIOD_DAYS: the bounty opens at most once in this many days (a week). */
+export const BOUNTY_WEEK_DAYS = 7;
 
 /** Shop.ROUTE_DELAY: a change to how the Shop swaps its pool share is announced this long ahead. */
 export const SHOP_ROUTE_DELAY_DAYS = 2;

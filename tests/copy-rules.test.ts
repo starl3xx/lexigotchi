@@ -221,7 +221,7 @@ const VOCAB_ALLOW: readonly { where: string; term: string; reason: string }[] = 
   {
     where: "src/app/terms/page.tsx",
     term: "invest",
-    reason: "the Terms of Service must say in plain words that earnings are not a return on an investment and that buying letters or words is not an investment (decisions.md #95). Like the collab clause, it forbids the very thing this list forbids",
+    reason: "the Terms of Service must say in plain words that earnings are not a return on an investment and that buying letters or words is not an investment (decisions.md #96). Like the collab clause, it forbids the very thing this list forbids",
   },
   {
     where: "src/components/landing/OnchainSpecs.tsx",

@@ -1,5 +1,5 @@
 /**
- * The Terms of Service (decisions.md #95; the owner, 2026-12-01).
+ * The Terms of Service (decisions.md #96; the owner, 2026-12-01).
  *
  * Written against the code and the contracts, under walletlink's rules (lib/legal.ts). Every price,
  * split, odd, and period is imported from `params.ts` and the modules that enforce it; the few that
@@ -7,10 +7,11 @@
  * `tests/legal-pages.test.ts`.
  *
  * The owner's answers, kept here because each one shaped a section:
- * - **The owner key's powers are listed plainly**, the dangerous ones included: `FeeRouter.setPayers`
- *   lets the owner key name itself the payer of all three pots, and `Letters.setUpgrader` /
- *   `setForger` appoint roles that burn any holder's letters, escrow included. A disclosed power is
- *   not a broken promise.
+ * - **The owner key's powers are listed plainly**, the dangerous ones included. Writing this list
+ *   found two worse ones, and the owner closed them (decisions.md #95): the payers
+ *   are set once and can't be the owner, the letter roles lock, the forge is named once, and the
+ *   keeper's epochs are capped (a day's 1%, a week's bounty). What is left is listed. A disclosed power
+ *   is not a broken promise.
  * - **The jackpot's seed is disclosed, and the team is not barred** ("disclose only"): Starl3xx
  *   Labs holds the seed, so it can know future answers, and its people may play.
  * - **A jackpot rules section, a sanctions clause, and a your-own-law clause.** The game screens no
@@ -36,8 +37,10 @@ import { X_MIN_AGE_DAYS } from "@/lib/profile/rules";
 import { WORD_SALE_TTL_SECONDS } from "@/lib/onchain/wordSale";
 import { MAX_ACCOUNT_WALLETS } from "@/lib/db/walletLinks";
 import {
+  BOUNTY_WEEK_DAYS,
   CLAIM_MULTIPLE_MAX,
   CLAIM_WINDOW_DAYS,
+  EARNINGS_DAILY_CAP_PCT,
   DISPUTE_NOTICE_DAYS,
   LEGAL_ENTITY,
   LEGAL_STATE,
@@ -156,8 +159,8 @@ export default function TermsPage() {
           A word in the game is a dictionary word: holding it gives you no right to the word itself, as a name, a brand, or anything else.
         </p>
         <p>
-          The game’s source code is published on GitHub for anyone to read. Publishing it gives no right to copy or reuse it, except
-          where a license in the code says so.
+          The game’s source code is open source under the MIT license, on GitHub. That license does not cover the art, the letter
+          characters, the card faces, the name, or the logo, or other people’s work in the code: its LICENSE file lists them.
         </p>
       </Section>
 
@@ -264,7 +267,8 @@ export default function TermsPage() {
         </p>
         <p>
           Our keeper works out each word’s share away from the chain, and pays it to the wallet that holds the word. You are trusting
-          it to work out the shares as the docs describe. If a share cannot be paid, it stays reserved for {CLAIM_WINDOW_DAYS} days,
+          it to work out the shares as the docs describe. The contracts never let it take more than {EARNINGS_DAILY_CAP_PCT}% of the pool
+          on a day. If a share cannot be paid, it stays reserved for {CLAIM_WINDOW_DAYS} days,
           after which the owner key can take it back (see below).
         </p>
         <p>
@@ -299,9 +303,10 @@ export default function TermsPage() {
             change how fees are split between the Rewards Pool, the jackpot, the burn, and the treasury, including sending all of a fee to
             the treasury, and change the bounty’s share;
           </li>
+          <li>change which contracts may pay fees in;</li>
           <li>
-            change which contracts may pay fees in, and which may pay out of the Rewards Pool, the jackpot, and the bounty. By naming
-            itself as the payer, the owner key could take everything in them;
+            name the contracts that pay out of the Rewards Pool, the jackpot, and the bounty, once, when the contracts are deployed. They
+            must be contracts, never a wallet and never the owner key itself, and they can never be changed after;
           </li>
           <li>change the treasury’s address, and add $WORD to the Rewards Pool or the bounty (never to the jackpot);</li>
           <li>
@@ -309,9 +314,14 @@ export default function TermsPage() {
             {days(SET_GATE_MAX_DAYS)}) to some players;
           </li>
           <li>
-            appoint the contracts that raise letters and words, and a forge that turns five lowercase letters into one. These act on any
-            holder’s letters, the letters inside a word included, without the holder signing. One appointed wrongly could change or
-            burn your letters, and a word whose letters were burned could no longer be taken apart;
+            appoint the contracts that raise letters and words, when the contracts are deployed. Then the list is locked for good: a
+            contract can be taken off it, never added;
+          </li>
+          <li>
+            name a forge that turns five lowercase letters into one, once. It must be a contract, never a wallet or the owner key, and it
+            can be switched off but never replaced. A forge acts on any holder’s lowercase letters, the letters inside a word included,
+            without the holder signing: a faulty one could burn your letters, and a word whose letters were burned could no longer be
+            taken apart. No forge has been named yet;
           </li>
           <li>
             appoint the server keys that decide packs, rolls, and ascension tries, and that sign free letters, free wakes, and first-day
@@ -322,7 +332,11 @@ export default function TermsPage() {
             ascension stages there are and what they cost;
           </li>
           <li>start a new list of daily words, but only before the first word is revealed or after the last one;</li>
-          <li>replace the keeper that reveals the daily word and opens each day’s earnings;</li>
+          <li>
+            replace the keeper that reveals the daily word and opens each day’s earnings. The contracts limit the keeper: a day’s earnings
+            can take at most {EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool, and the bounty opens at most once every{" "}
+            {days(BOUNTY_WEEK_DAYS)}, so a faulty or stolen keeper key could misdirect at most that;
+          </li>
           <li>
             take back an earnings day’s unpaid shares after {CLAIM_WINDOW_DAYS} days, and shorten that wait for later days;
           </li>
@@ -336,8 +350,8 @@ export default function TermsPage() {
           </li>
         </List>
         <p>
-          The owner key cannot move a word or a letter out of your wallet, and cannot take back a word you staked. The contracts have not
-          been audited by an outside firm.
+          The owner key cannot move a word or a letter out of your wallet, cannot take back a word you staked, and cannot take what the
+          Rewards Pool, the jackpot, or the bounty hold. The contracts have not been audited by an outside firm.
         </p>
       </Section>
 

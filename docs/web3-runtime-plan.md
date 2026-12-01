@@ -141,10 +141,10 @@ Commit `config/deployments.json` with the addresses and the deploy block. The me
 production becomes the real game: the landing page's practice note disappears, and the keeper cron
 starts working. Then smoke-test with a small wallet.
 
-**The Terms and the Privacy Policy** (`/terms`, `/privacy`; decisions.md #95): the Terms' beta
+**The Terms and the Privacy Policy** (`/terms`, `/privacy`; decisions.md #96): the Terms' beta
 section goes away by itself in the same deploy. Before it, read both pages against the mainnet
 suite (the owner key's address and powers, the prices, the Shop), raise `TERMS_UPDATED` if
-anything changed, and settle what decisions.md #95 left open for mainnet: counsel on the jackpot
+anything changed, and settle what decisions.md #96 left open for mainnet: counsel on the jackpot
 (no free way in), and whether to check age, place, or sanctions.
 
 ## Updating the word list later
