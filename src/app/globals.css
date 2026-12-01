@@ -1632,6 +1632,11 @@ dialog.inbox-popover:popover-open {
    ribbon, a stamp, the band of light) is covered the same way. KEEP IT, and if a letter is ever
    seen to tick by a pixel as a card starts to move, look here first. */
 .sc-face { position: absolute; inset: 0; overflow: hidden; contain: paint; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #1b1714; transform: translateZ(0); }
+/* Inside a framed turning card (.sc-face), the border takes 2px or 3px from all four edges of the
+   16:9 .sc box, leaving an inner box slightly shorter than 16:9 of its inner width. Filling the
+   face (matching .cb on the back and the <img> server back) keeps all four cream margins equal
+   instead of clipping the bottom 1.75–2.63 px off under overflow: hidden. */
+.sc-face .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 .sc-back { transform: rotateY(180deg) translateZ(0); }
 /* the face turned away takes no taps: under reduced motion the faces stack, the hidden one only
    see-through, and an inert face still caught the front's taps and swipes in Chromium (Bugbot #211) */
