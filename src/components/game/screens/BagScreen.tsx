@@ -60,7 +60,12 @@ export function BagScreen() {
   // A filter whose words all left (sold, staked, woken) shows everything rather than an empty list.
   const filter = counts[wordFilter] > 0 ? wordFilter : "all";
   const filteredWords = state.words.filter((w) => matchesWord(w, filter, ctx));
-  const shown = sortWords(state.words.length >= 12 ? filterWordsByQuery(filteredWords, wordQuery) : filteredWords, wordSort, ctx.hungerOf);
+  const searchOn = state.words.length >= 12;
+  const shown = sortWords(searchOn ? filterWordsByQuery(filteredWords, wordQuery) : filteredWords, wordSort, ctx.hungerOf);
+  const hiddenByFilter =
+    searchOn && filter !== "all" && shown.length === 0 && wordQuery.trim()
+      ? filterWordsByQuery(state.words, wordQuery).length
+      : 0;
   const toFeed = wordsToFeed(state.words);
   // Wake all: every card on the screen takes its small part (cards/BagWordCard, game/wake)
   const wake = useWake();
@@ -213,12 +218,11 @@ export function BagScreen() {
         </div>
       ) : (
         <div className="space-y-3">
-          {/* C2: Ruled open-tabletop earnings ribbon + quiet staked/waking summary */}
+          {/* C2: Ruled open-tabletop earnings ribbon + quiet staked/waking summary.
+              No intermediate wrapper div so CSS `empty:hidden` hides the band cleanly when both are absent. */}
           {state.words.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-y border-dashed border-ink/15 py-2 empty:hidden">
-              <div className="min-w-0 flex-1 empty:hidden">
-                <EarningsLine />
-              </div>
+              <EarningsLine className="min-w-0 flex-1" />
               {counts.staked > 0 && (
                 <span className="fact shrink-0 text-xs text-ink/70">
                   {counts.staked} staked{counts.needsFood > 0 ? ` · ${counts.needsFood} need waking` : ""}
@@ -277,12 +281,22 @@ export function BagScreen() {
               )}
             </div>
           ) : shown.length === 0 && wordQuery.trim() ? (
-            <p className="py-4 text-sm text-ink/70">
-              No word in your collection matches “{wordQuery.trim()}”.{" "}
-              <button type="button" onClick={() => setWordQuery("")} className="font-medium text-ink underline">
-                Clear search
-              </button>
-            </p>
+            hiddenByFilter > 0 ? (
+              <p className="py-4 text-sm text-ink/70">
+                {hiddenByFilter === 1 ? "1 word" : `${hiddenByFilter} words`} matching “{wordQuery.trim()}”{" "}
+                {hiddenByFilter === 1 ? "is" : "are"} hidden by your “{WORD_FILTER_LABEL[filter]}” filter.{" "}
+                <button type="button" onClick={() => setWordFilter("all")} className="font-medium text-ink underline">
+                  Show all
+                </button>
+              </p>
+            ) : (
+              <p className="py-4 text-sm text-ink/70">
+                No word in your collection matches “{wordQuery.trim()}”.{" "}
+                <button type="button" onClick={() => setWordQuery("")} className="font-medium text-ink underline">
+                  Clear search
+                </button>
+              </p>
+            )
           ) : (
             <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 lg:grid-cols-3">
               {shown.map((w, idx) => (
