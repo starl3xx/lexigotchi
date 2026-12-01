@@ -266,7 +266,7 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      Rewards Pool.
    - PR.
 8. **Merge #327** (the claim fee's player docs, with its own tester note), **and the legal pages
-   PR** (`/terms`, `/privacy`, decisions.md #96, branch `feat/legal-pages`: its Terms describe the
+   PR #482** (`/terms`, `/privacy`, decisions.md #96: its Terms describe the
    owner key's limits of #95, which only the new contracts have), **and #473** (the
    round's player docs and its tester note, decisions.md #94), after the registry PR, so neither
    the docs nor the note describes a round before the game offers one. PR.
