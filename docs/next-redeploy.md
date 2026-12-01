@@ -88,7 +88,7 @@ owner's notes, never here.
   pass `--mnemonic-derivation-path "m/44'/60'/<n>'/0/0"` on every `--ledger` command (it works with
   hardware wallets, `cast wallet address --help`).
 
-## The letters (with #365 and the Forge)
+## The letters (with #365 and Letterpress / Forge hook)
 
 Every letter number in this file is for #365's 4,379-word dictionary, which merges in section 0,
 stage 2.
@@ -96,16 +96,17 @@ stage 2.
 - **Letter caps: 65,685 in all.** Each letter's cap is floor(3 × its slots in the dictionary), and
   4,379 words have 21,895 letter slots. `Letters.cap` holds the 26 caps; no letter is minted past
   its cap (`CapExceeded`).
-- **The Forge's caps: up to 875 more, for the five grails only.** #433 (2026-11-30) gave Letters a
-  separate, fixed Forge pool: floor(1.5 × slots) for each grail (v 387, z 160, x 148, j 111, and
-  q 69) and 0 for every other letter. A forged letter counts against `forgeMinted` and `forgeCap`,
-  never against the 65,685 (`Letters.forge`).
-- **So at most 66,560 letters can ever exist** (65,685 + 875). Until a Forge is named, the most is
-  65,685: `forger()` is `address(0)` at deploy, and `setForger` names a Forge only once
+- **Letterpress (internal Forge hook) caps: up to 875 more, for the five grails only.** #433
+  (2026-11-30) gave Letters a separate, fixed pool (`forgeCap`, player-facing name **Letterpress**
+  since #500): floor(1.5 × slots) for each grail (v 387, z 160, x 148, j 111, and q 69) and 0 for
+  every other letter. A pressed letter counts against `forgeMinted` and `forgeCap`, never against
+  the 65,685 (`Letters.forge`).
+- **So at most 66,560 letters can ever exist** (65,685 + 875). Until Letterpress is named, the most
+  is 65,685: `forger()` is `address(0)` at deploy, and `setForger` names a contract only once
   (decisions.md #95).
 - **Main's `contracts/config/economy.json` still says 68,760 and 890** (the old 4,584-word
   dictionary) until #365 merges. Never run `Deploy.s.sol` from a checkout without #365: the caps
-  and the Forge's caps are constructor arguments, and they can't change after the deploy.
+  and the `forgeCaps` are constructor arguments, and they can't change after the deploy.
 
 ## 0. Exact merge and deploy order (every open PR it waits on)
 
@@ -185,7 +186,7 @@ were deployed on their own since then, and are redeployed now only because the s
 | Letters' refresh: `setURI` emits ERC-1155's `URI` event for all 52 ids; `refreshMetadata(ids)` (owner) emits it for the ids named; `LETTER_IDS` = 52 | Letters | #73 | the functions are in the deployed ABI |
 | Shop cosmetics as ERC-1155 NFTs: `Cosmetics` (`Lexigotchi Cosmetics` / `LEXICOSMETIC`, `ERC1155Supply`, `ERC2981`, ERC-7572 `contractURI`, multi-minter `isMinter` / `setMinter(account, allowed)`, owner `mintGift` for gift-only drops); `Shop._buy` mints `itemId` 1:1 to `recipient` | Cosmetics, Shop | owner (2026-11-29, 2026-11-30) | `Cosmetics.name()`, `Cosmetics.isMinter(shop)` is true, `Shop.cosmetics()` is the new Cosmetics |
 | Decoupled fee sources: `FeeSource.SHOP` (7) and `FeeSource.FORGE` (8), `COUNT = 9`; `Shop` routes through `SHOP` (still 0% jackpot) so `ROYALTY` (Market fees) can later route independently; `FORGE` defaults to 75/10/10/5 | IFeeRouter, FeeRouter, Shop, Deploy, DeployShop, DeployShopTestnet | owner (2026-11-30) | `FeeRouter.splits(7)` is 10000/0/0/0, `FeeRouter.splits(8)` is 7500/1000/1000/500 |
-| Bounded rare-letter Forge hook on `Letters`: immutable `forgeCap[26]` (1.5× slots on the 5 Grails from `economy.json`), `forgeMinted[26]`, owner `setForger` (starts `address(0)`), and `forge(holder, burnIndexes[5], mintIndex)` | Letters, ILetters, Deploy | owner (2026-11-30), #433 | `Letters.forger()` is `address(0)`, `Letters.forgeCaps()` sums to 875, `economy.json`'s `totalForgeCap` with #365 (v 387, z 160, x 148, j 111, q 69; every other letter 0) |
+| Bounded rare-letter Forge hook on `Letters` (player-facing: **Letterpress**, #500): immutable `forgeCap[26]` (1.5× slots on the 5 Grails from `economy.json`), `forgeMinted[26]`, owner `setForger` (starts `address(0)`), and `forge(holder, burnIndexes[5], mintIndex)` | Letters, ILetters, Deploy | owner (2026-11-30), #433 | `Letters.forger()` is `address(0)`, `Letters.forgeCaps()` sums to 875, `economy.json`'s `totalForgeCap` with #365 (v 387, z 160, x 148, j 111, q 69; every other letter 0) |
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
 | Several letters rolled in one transaction (a "round"): `commitLooseRolls(uint8[])` is one ordinary roll per letter, each paying the full `rollPrice` (one transfer, routed as ROLL), with its own commit id, its own pity snapshot, and its own reveal, so no odds change; a repeated letter or one with an open roll reverts `RollOpen`, an empty list `NoRolls`. Rounds are finished by the relayer through Multicall3, which needs no contract. The game offers a round only when the registry says `"rollRounds": true` (section 4, step 7) | Rolls | #94 (the owner, 2026-11-30: "make it part of tomorrow's redeploy") | `commitLooseRolls` is in the deployed ABI |
 | **Salted dictionary leaves**: a leaf is (word, tier, salt) and both `claim` overloads take `bytes32 salt` after `tier` (selectors `0x1128fa09` and `0x4d4ac725`). Every claim's proof is public calldata, and unsalted, its neighbouring hashes told which dictionary words the root leaves out (a simulation found 162 of a 307-word held set from 60 proofs). The salt is an HMAC of the word under `DICTIONARY_SALT_SECRET` (`lib/onchain/dictionarySalt`); the proof route hands it out with the proof. The voucher check moves to `_checkVoucher` (stack depth; same checks, same order). `Deploy.s.sol` now REQUIRES `DICTIONARY_ROOT`: `economy.json`'s root is unsalted and would refuse every claim | Words, Deploy | #105 (the owner, 2026-12-01: "salted sounds good... can we do for redeploy on Sepolia?") | a claim through the game succeeds (its salt came from the proof route); `Words.dictionaryRoot()` is the root `npm run sets -- reserve` printed |
@@ -195,7 +196,7 @@ were deployed on their own since then, and are redeployed now only because the s
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `0dc0d4661b619b68`
+Contracts fingerprint: `eaa2087432a2cea4`
 
 ## 3. Before the day
 
@@ -668,7 +669,13 @@ for any file that names the redeploy and isn't here.
 - `contracts/erc7730/calldata-Words.json` (the clear-signing draft) still describes the old claim
   without a tier. It is a mainnet-only draft with placeholder addresses, so it waits for the
   mainnet steps in `contracts/erc7730/README.md`.
-- **The player docs' letter total when a Forge is named.** With #365, the docs say "65,685 letters
-  in all" (`docs-site/letters.mdx`, `docs-site/faq.mdx`). That stays true while `forger()` is
-  `address(0)`. The PR that names a Forge (`setForger`) must also say that the five grails can grow
-  by up to 875 forged letters, to at most 66,560 letters in all (section "The letters").
+- **Letterpress launch (`setForger`):** With #365, the player docs say "65,685 letters in all"
+  (`docs-site/letters.mdx`, `docs-site/faq.mdx`), and `/play` shows a **Coming soon** preview tab
+  (`src/components/game/screens/LetterpressScreen.tsx`, #500) whose reserved Grail pool follows
+  `src/lib/economy.ts` automatically (875 once #365 merges). That stays true while `forger()` is
+  `address(0)`. The PR that deploys `Letterpress.sol` and calls `Letters.setForger` must also:
+  1. Update `docs-site/letters.mdx` and `docs-site/faq.mdx` to note that the five grails can grow by
+     up to 875 Letterpress letters, to at most 66,560 letters in all (section "The letters").
+  2. Flip `src/components/game/screens/LetterpressScreen.tsx` from Coming soon to the live press
+     workbench and remove the `Soon` / `Coming soon` badges in `GameApp.tsx`, `MoreScreen.tsx`, and
+     `QuickJump.tsx`.

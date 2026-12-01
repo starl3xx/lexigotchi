@@ -202,7 +202,9 @@ export type View =
   | "lhaw"
   | "swap"
   /** The Shop (decisions.md #22, #55), behind SHOP_ENABLED (screens/ShopScreen). */
-  | "shop";
+  | "shop"
+  /** Letterpress: burn 5 lowercase letters + $WORD fee for 1 guaranteed Grail (screens/LetterpressScreen). */
+  | "letterpress";
 
 /**
  * A part of a screen a link can land on: GameApp scrolls `main` to the element with this
