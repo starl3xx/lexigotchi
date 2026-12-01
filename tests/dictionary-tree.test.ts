@@ -8,7 +8,7 @@ import economy from "../contracts/config/economy.json";
  * The word-only root (leaves of the word alone): what a Words from before the claim fee by rarity
  * verifies (decisions.md #60; Base Sepolia's until the redeploy of 2026-12-01). Pinned, because the
  * committed config now holds the tiered root: it must never move while such a contract is live.
- * The 2026-11-28 re-vendor (LHAW #338, decisions.md #75) moved it from 0xdd0d…862f, the root the
+ * The 2026-11-28 re-vendor (LHAW #338, decisions.md #100) moved it from 0xdd0d…862f, the root the
  * Sepolia Words of 2026-11-25 holds. That is why that PR merges only in the window between the
  * redeploy day's 00:05 UTC keeper run and the deploy itself, which replaces that Words with a tiered one.
  */
@@ -48,7 +48,7 @@ describe("rebuilt dictionary tree", () => {
   it("returns a stable proof for a known word", () => {
     const p = proofFor("CRANE")!;
     expect(p.proof).toHaveLength(12);
-    expect(p.proof[0]).toBe("0x42efaf16460bf30b8efb6d8146c64fe1d96cba7ba67a27dea0b300a6ca818114"); // 4,584-word tree
+    expect(p.proof[0]).toBe("0x42efaf16460bf30b8efb6d8146c64fe1d96cba7ba67a27dea0b300a6ca818114"); // the current dictionary's tree
   });
 
   it("returns null for a non-dictionary word rather than an unverifiable proof", () => {
@@ -57,7 +57,7 @@ describe("rebuilt dictionary tree", () => {
   });
 
   it("covers the full vendored dictionary", () => {
-    // Spot-check across the alphabet rather than all 4,584 — the root assertion already covers
+    // Spot-check across the alphabet rather than every word — the root assertion already covers
     // completeness, this catches an indexing bug that a single lookup would miss.
     for (const w of ["ABACK", "CRANE", "MOTOR", "SLATE", "ZONAL"]) {
       const p = proofFor(w);

@@ -26,6 +26,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState, type React
 import { TIERS, type Tier } from "@/lib/economy";
 import { claimAction, claimLadderLive } from "@/lib/claimFee";
 import { cantClaim } from "@/lib/dictionaryList";
+import { heldLine } from "@/lib/sets/copy";
 import { Button, Card, EmptyState, SectionTitle, TierBadge, Segmented } from "../primitives";
 import { ChipCount, FilterChip, INPUT_CLS } from "../controls";
 import { TierMark } from "../TierMark";
@@ -33,7 +34,10 @@ import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { EngravedMark } from "../EngravedMark";
 import { THEMES, anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
+import { themePill } from "@/lib/themes";
 import { GameIcon } from "../GameIcon";
+import { CaretRight } from "../ui/icons";
+import { useWishlist } from "../useWishlist";
 import { UsdNote } from "../UsdNote";
 import { takeQueuedSpell } from "../spellHandoff";
 import { useDictionary, useOpenWord } from "../useDictionary";
@@ -193,10 +197,12 @@ export function ClaimScreen() {
   // never lags behind the keys (the list draws each word's letters).
   const [q, setQ] = useState("");
   const query = useDeferredValue(q);
+  // the player's wishlist: a wished word leads "Rarest first" (../useWishlist)
+  const wishes = useWishlist();
   const quick = useMemo(
     () =>
-      spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, bounty: activeBounty ? theme.test : null, order }, tierOf),
-    [spellable, query, activeTier, activeSet, setWords, activeBounty, theme, order, tierOf],
+      spellList(spellable, { query, tier: activeTier, set: activeSet ? setWords.get(activeSet.id)! : null, bounty: activeBounty ? theme.test : null, order, wished: wishes.set }, tierOf),
+    [spellable, query, activeTier, activeSet, setWords, activeBounty, theme, order, wishes.set, tierOf],
   );
   // A search that finds nothing says why (../spellList): the words of a revealed set are the only
   // held words it may show, as the Dictionary shows them.
@@ -296,24 +302,39 @@ export function ClaimScreen() {
               {spelled.map((w) =>
                 // Someone else's word: say so, rather than offer a claim the contract reverts.
                 taken(w) ? (
-                  <span key={w} className="rounded-lg border-2 border-ink/30 px-2 py-1 text-sm font-medium text-ink/70">
-                    {statusOf(w) === "held" ? `${w} isn’t available yet` : `${w} is already owned`}
-                  </span>
-                ) : (
                   <button
                     key={w}
-                    onClick={() => claim(w, rackCases(w, rack))}
-                    disabled={!canClaimWord(w) || !ownersKnown}
-                    className="inline-flex items-center gap-1 rounded-lg border-[3px] border-ink bg-teal px-2 py-1 font-display text-sm font-extrabold text-ink shadow-[2px_2px_0_#1b1714] disabled:opacity-40"
+                    type="button"
+                    onClick={() => openWord(w)}
+                    className="rounded-lg border-2 border-ink/30 px-2 py-1 text-sm font-medium text-ink/70 hover:border-ink hover:text-ink"
                   >
-                    {ownersKnown ? (
-                      <>
-                        Claim {w} <EngravedMark kind="twinkle" size={14} />
-                      </>
-                    ) : (
-                      `${w}: ${ownerWait.toLowerCase()}`
-                    )}
+                    {statusOf(w) === "held" ? heldLine(w) : `${w} is already owned`}
                   </button>
+                ) : (
+                  <span key={w} className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => claim(w, rackCases(w, rack))}
+                      disabled={!canClaimWord(w) || !ownersKnown}
+                      className="inline-flex items-center gap-1 rounded-lg border-[3px] border-ink bg-teal px-2 py-1 font-display text-sm font-extrabold text-ink shadow-[2px_2px_0_#1b1714] disabled:opacity-40"
+                    >
+                      {ownersKnown ? (
+                        <>
+                          Claim {w} <EngravedMark kind="twinkle" size={14} />
+                        </>
+                      ) : (
+                        `${w}: ${ownerWait.toLowerCase()}`
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openWord(w, rackCases(w, rack))}
+                      title={`See rarity, cost to make, and earnings for ${w}`}
+                      className="rounded-lg border-2 border-ink/30 bg-card px-2 py-1 text-xs font-medium text-ink/70 hover:border-ink hover:text-ink"
+                    >
+                      Details
+                    </button>
+                  </span>
                 ),
               )}
             </div>
@@ -464,7 +485,7 @@ export function ClaimScreen() {
             <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">
               <FilterChip active={activeBounty} onClick={() => setBountyOn((on) => !on)} title={`This week’s bounty: ${theme.name}`}>
                 <GameIcon name="bounty" size={14} surface={activeBounty ? "dark" : "light"} />
-                Bounty: {theme.short}
+                Bounty: {themePill(theme.short)}
                 <ChipCount n={bountyCount} active={activeBounty} />
               </FilterChip>
             </div>
@@ -479,11 +500,21 @@ export function ClaimScreen() {
               const cases = bag.casesFor(w);
               return (
                 <div key={w} className="cel-sm flex items-center gap-3 rounded-2xl bg-card p-2.5">
-                  <WordTiles word={w} upper={cases} size={26} tier={tierOf(w)} still />
-                  <div className="flex-1">
-                    <div className="font-display text-sm font-extrabold">{w}</div>
-                    <TierBadge tier={tierOf(w)} />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openWord(w, cases)}
+                    title={`See rarity, cost to make, and earnings for ${w}`}
+                    className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
+                  >
+                    <WordTiles word={w} upper={cases} size={26} tier={tierOf(w)} still />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 font-display text-sm font-extrabold text-ink group-hover:underline">
+                        <span>{w}</span>
+                        <CaretRight size={13} weight="bold" className="text-ink/40 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+                      </div>
+                      <TierBadge tier={tierOf(w)} />
+                    </div>
+                  </button>
                   {ownersKnown && !canClaimWord(w) ? (
                     // Short of THIS word's fee: the way to get exactly that, never a dead button.
                     <Button size="sm" variant="ghost" onClick={() => getWordFor(w)} title={feeSay(w)}>
@@ -512,7 +543,7 @@ export function ClaimScreen() {
                   counting={dict.hasLetters && dict.ownersKnown}
                   tierOf={tierOf}
                   claimFee={g.claimFee}
-                  onOpen={openWord}
+                  onOpen={(w) => openWord(w)}
                   ahead={revealedWords.has(needleOf(query))}
                 />
               }
@@ -581,7 +612,7 @@ function NoMatch({
           {word} is hidden by your filters. {showAll}
         </>
       ) : why === "notYet" ? (
-        <>{word} isn’t available yet.</>
+        <>{heldLine(word)}</>
       ) : typed && hidden > 0 ? (
         // the words are there, only filtered out: never lead with "No word" (Bugbot on #352)
         <>

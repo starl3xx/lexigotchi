@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WordStripLive } from "@/components/WordStrip";
 import { Lockup } from "@/components/brand/Lockup";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { parseShowcase } from "@/lib/showcase";
 import { parseLinkScene } from "@/lib/scenes";
 import { earningsCardPath, earningsCardUrl, earningsShareUrl, parseTz, type EarningsShareLook } from "@/lib/earningsShare";
@@ -62,7 +63,10 @@ export default async function EarningsSharePage({ params, searchParams }: Props)
   const look = lookOf(await searchParams);
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-8 bg-paper px-4 py-12 text-ink">
+    <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
+      <div className="absolute right-4 top-4">
+        <ParlorLampButton size="sm" />
+      </div>
       {/* the game's lockup, alive, as on a word's share page (decisions.md #56, part 3) */}
       <Link href="/" aria-label="Lexigotchi: how it works">
         <Lockup alive height={40} />

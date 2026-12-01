@@ -1,0 +1,66 @@
+MIT License, with the exclusions below
+
+Copyright (c) 2026 Starl3xx Labs LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+What this license does NOT cover
+-------------------------------------------------------------------------------
+
+The MIT license above covers the game's source code. It does not cover the
+following, and nothing in this repository grants any right to them.
+
+1. Lexigotchi's artwork and brand, which Starl3xx Labs LLC keeps with all
+   rights reserved: the designs of the letter characters, the card faces, the
+   card fronts, backs, frames and ribbons, and the name Lexigotchi, its logo,
+   and its lockup, whether as image files or as the code that draws them. That
+   includes everything under:
+
+     src/lib/cardArt/
+     src/components/brand/
+     src/components/scenes/
+     public/brand/
+     docs/brand/
+     docs/icon/
+     docs-site/images/
+     docs-site/logo/
+
+   and these files: src/components/game/TileCharacter.tsx,
+   src/components/game/tileShapes.ts, src/components/game/TileFinish.tsx,
+   src/app/_og/tile.tsx, public/icon.png, public/icon-192.png,
+   public/icon-512.png, public/favicon.ico, docs-site/favicon.png, and
+   public/lhaw-icon.png (the mark of Let's Have A Word, also Starl3xx Labs').
+
+2. Other people's work, used here under their own terms:
+
+     public/fonts/soehne-*        Söhne, by Klim Type Foundry, used under the
+                                  foundry's license. Not redistributable.
+     public/fonts/sourceserif4-*  Source Serif 4, under the SIL Open Font
+                                  License (public/fonts/sourceserif4-LICENSE.txt).
+     public/sfx/                  Sound effects made with ElevenLabs, used under
+                                  ElevenLabs' terms, in this game only.
+     public/partners/, public/collab/, public/base-icon.png,
+     public/fc-arch-icon.png      Marks of other companies (partners, Base,
+                                  Farcaster), shown with permission or as
+                                  labeled illustrations. They belong to their
+                                  owners.
+
+The Terms of Service at https://lexigotchi.fun/terms say what players may do
+with the cards of the words they hold.

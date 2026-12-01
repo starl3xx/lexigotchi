@@ -319,6 +319,27 @@ export function commitLooseRollCalls(letterIndex: number, params: GameParams, pl
   ];
 }
 
+/**
+ * A round (decisions.md #94): one roll per letter in ONE transaction (Rolls.commitLooseRolls). The
+ * approval covers every letter's full fee: under-approving reverts the whole round. Only on a Rolls
+ * the registry says has it (`rollsHaveRounds`).
+ */
+export function commitLooseRollsCalls(letterIndexes: readonly number[], params: GameParams, player: PlayerState): Call[] {
+  const rolls = addressOf("rolls");
+  return [
+    ...erc20ApprovalCalls({
+      token: wordTokenAddress(),
+      spender: rolls,
+      current: player.allowance.rolls,
+      needed: params.wei.roll * BigInt(letterIndexes.length),
+    }),
+    {
+      to: rolls,
+      data: encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRolls", args: [letterIndexes as number[]] }),
+    },
+  ];
+}
+
 export function commitWordRollCalls(tokenId: bigint, pos: number, params: GameParams, player: PlayerState): Call[] {
   const rolls = addressOf("rolls");
   return [

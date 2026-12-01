@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { Button, Sheet } from "../primitives";
 import { GameIcon } from "../GameIcon";
 import { fmtWord, useGame, wordAndUsd } from "../state";
+import { ROUND_MAX } from "../rollRound";
 import { UsdNote } from "../UsdNote";
 import { useOnboarding } from "../Onboarding";
 import { useOpenUrl } from "../useShare";
@@ -71,6 +72,12 @@ export function CheatSheet() {
             hurts the letter, and every miss raises your odds on the next roll.
           </li>
           <li>Roll loose letters, or the letters inside a word you own: whichever you like first.</li>
+          {g.rollRounds && (
+            <li>
+              <strong>Roll several at once</strong> from your Collection: up to {ROUND_MAX} different letters in one go,
+              each on its own odds and at one roll’s price. Get lucky and they all come up UPPERCASE.
+            </li>
+          )}
         </Step>
 
         <Step n={3} icon={<GameIcon name="spell" size={18} />} title="Spell words">

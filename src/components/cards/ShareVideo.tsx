@@ -190,7 +190,7 @@ export function ShareVideo({ word, text, scene, ground, onMaking }: { word: Owne
         {canShareVideo() ? (
           // the whole row in a host, where there's no Save video beside it
           <Button variant="primary" className={inHost ? "col-span-2" : ""} onClick={() => void share()}>
-            <ShareNetwork weight="fill" /> Share video
+            <ShareNetwork /> Share video
           </Button>
         ) : null}
         {!inHost && (

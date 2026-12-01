@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SITE_CARD_IMAGE } from "@/lib/site";
+import { THEME_INIT_SCRIPT } from "@/lib/themeInit";
 
 const SITE_URL = process.env.NEXT_PUBLIC_URL ?? "https://lexigotchi.vercel.app";
 
@@ -34,7 +35,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="motion-safe:scroll-smooth">
+    <html lang="en" className="motion-safe:scroll-smooth" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="font-body min-h-screen">{children}</body>
     </html>
   );

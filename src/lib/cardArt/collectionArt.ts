@@ -47,8 +47,10 @@ import { tableDoc } from "./table";
  *     address this site has served keeps what it served.
  * 3 = vaudeville 3-finger character gloves and cupped diagonal holding-hands clasps (lib/showcase,
  *     CARD_LOOK 25): updates both the Letters banner and the Words banner's three card fronts.
+ * 4 = Collector’s Tabletop Night Table Engraved Cross-Twill (#14212b) ground behind the Words
+ *     banner's three cards (lib/showcase, CARD_LOOK 26).
  */
-export const COLLECTION_ART_LOOK = 3;
+export const COLLECTION_ART_LOOK = 4;
 
 export type CollectionName = "letters" | "words";
 

@@ -10,46 +10,8 @@ import { FilterChip } from "../controls";
 import { fmtWord, useGame } from "../state";
 import { PlayerChip } from "../PlayerChip";
 import { useMyWallets, useWorld } from "../useWorld";
-import type { BoardKey } from "@/lib/world";
-
-type BoardScope = "all" | "month";
-
-const BOARDS: {
-  key: BoardKey;
-  label: string;
-  unit: (n: number) => string;
-  blurbAll: string;
-  blurbMonth: (month: string) => string;
-}[] = [
-  {
-    key: "words",
-    label: "Words",
-    unit: (n) => (n === 1 ? "word" : "words"),
-    blurbAll: "Words owned, staked or held.",
-    blurbMonth: (m) => `Words spelled in ${m}.`,
-  },
-  {
-    key: "letters",
-    label: "Letters",
-    unit: (n) => (n === 1 ? "letter" : "letters"),
-    blurbAll: "Every letter, loose or spelled into words.",
-    blurbMonth: (m) => `Letters opened in ${m}.`,
-  },
-  {
-    key: "raised",
-    label: "UPPERCASE",
-    unit: (n) => (n === 1 ? "letter" : "letters"),
-    blurbAll: "UPPERCASE letters, loose or in words.",
-    blurbMonth: (m) => `Letters raised to UPPERCASE in ${m}.`,
-  },
-  {
-    key: "wins",
-    label: "Jackpot wins",
-    unit: (n) => (n === 1 ? "win" : "wins"),
-    blurbAll: "Daily jackpots won.",
-    blurbMonth: (m) => `Daily jackpots won in ${m}.`,
-  },
-];
+// What each board counts is one wording, shared with the bot's /leaderboard (lib/telegramLeaderboard).
+import { BOARD_INFO as BOARDS, type BoardKey, type BoardScope } from "@/lib/boardInfo";
 
 export function LeaderboardScreen() {
   const { state } = useGame();

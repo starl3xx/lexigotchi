@@ -37,6 +37,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CLAIMABLE, CLAIM_FROM, HELD, HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
+import { aTierWord } from "@/lib/claimFee";
 import { COLLAB_TIER, NO_COLLAB, tierWith } from "@/lib/rarity";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, PER_PLAYER_DEFAULT } from "@/lib/sets/rules";
 import { collabCardLook, type CollabLook } from "@/lib/collabLook";
@@ -50,7 +51,9 @@ import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { ArrowRight, Bell, Lock, SealCheck, XLogo } from "@/components/game/ui/icons";
 import { GameIcon } from "@/components/game/GameIcon";
 import { LhawMark } from "@/components/brand/LhawMark";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
+import { EMPTY_PITCH_AVAILABILITY, FOUNDING_SETS, type PitchAvailability } from "@/lib/admin/dictionaryPlan";
 import { illustrationOf, type Pitch } from "./collabPitches";
 import { CollabHeroCard } from "./CollabHeroCard";
 import { CollabWordsExplorer } from "./CollabWordsExplorer";
@@ -58,7 +61,7 @@ import { CollabWordsExplorer } from "./CollabWordsExplorer";
 /** What the owner decides (starl3xx, 2026-11-28), as he gave it. */
 export const TERMS = {
   /** "2 founding partner Sets will be free" */
-  foundingSets: 2,
+  foundingSets: FOUNDING_SETS,
   /** "After launch, Sponsor set will cost $2500 in USDC" */
   sponsorUsd: 2500,
   /**
@@ -123,7 +126,7 @@ const MOMENTS: readonly { title: string; icon: ReactNode; body: string }[] = [
   {
     title: "Open to all",
     icon: <GameIcon name="pot" size={22} />,
-    body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for a ${COLLAB_TIER} word) and owns it: the one card of that word, a one-of-one NFT on Base.`,
+    body: `After that, every word that’s left is open to every player. Whoever spells a word first pays its claim fee (${usd(claimFeeUsd(COLLAB_TIER))} for ${aTierWord(COLLAB_TIER)}) and owns it: the one card of that word, a one-of-one NFT on Base.`,
   },
 ];
 
@@ -134,16 +137,61 @@ const PARTNER_LIFT = [
   { n: 4, title: "Approve the card", note: "One round of feedback before reveal." },
 ] as const;
 
-export function CollabPage({ pitch }: { pitch: Pitch }) {
+export function CollabPage({
+  pitch,
+  availability = EMPTY_PITCH_AVAILABILITY,
+}: {
+  pitch: Pitch;
+  availability?: PitchAvailability;
+}) {
   const practice = !isRealEconomy();
   const testnet = isChainBacked() && NETWORK.isTestnet;
   const look = lookOf(pitch);
   // the frame's ink and the second color, as the card works them out from the two (lib/collabLook)
   const inks = collabCardLook(look);
   const hero = pitch.words[0];
+  // the first word's own rarity. A sentence writes it with aTierWord ("an Uncommon word"): a typed "a" before it read "a Uncommon word"
   const own = tierWith(hero, NO_COLLAB);
   const collabFee = usd(claimFeeUsd(COLLAB_TIER));
   const sponsorPrice = `$${TERMS.sponsorUsd.toLocaleString("en-US")}`;
+  const foundingTaken = Math.max(0, Math.min(TERMS.foundingSets, availability.foundingTaken));
+  const foundingRemaining = Math.max(0, TERMS.foundingSets - foundingTaken);
+  const foundingNamed = availability.foundingPartners.length > 0 ? availability.foundingPartners.join(", ") : null;
+
+  const heroPill =
+    foundingTaken === 0
+      ? `Launch collab · ${TERMS.foundingSets} free founding sets`
+      : foundingRemaining > 0
+        ? `Launch collab · ${foundingRemaining} of ${TERMS.foundingSets} founding slots left${foundingNamed ? ` (alongside ${foundingNamed})` : ""}`
+        : `Launch collab · Founding slots filled${foundingNamed ? ` (${foundingNamed})` : ""}`;
+
+  const termsHeading =
+    foundingTaken === 0
+      ? `The first ${spelled(TERMS.foundingSets)} sets are free.`
+      : foundingRemaining > 0
+        ? `${capital(spelled(foundingRemaining))} free founding ${foundingRemaining === 1 ? "set" : "sets"} left.`
+        : `Sponsor sets are ${sponsorPrice} in USDC.`;
+
+  const termsBadge =
+    foundingTaken === 0
+      ? `Launch offer · ${TERMS.foundingSets} slots`
+      : foundingRemaining > 0
+        ? `${foundingRemaining} of ${TERMS.foundingSets} slots left`
+        : `All ${TERMS.foundingSets} slots filled`;
+
+  const termsBody =
+    foundingTaken === 0
+      ? `${capital(spelled(TERMS.foundingSets))} sets only. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
+      : foundingRemaining > 0
+        ? `${capital(spelled(TERMS.foundingSets))} launch sets total: ${spelled(foundingTaken)} ${foundingTaken === 1 ? "is" : "are"} locked${foundingNamed ? ` with ${foundingNamed}` : ""}, and ${spelled(foundingRemaining)} remains. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
+        : `All ${spelled(TERMS.foundingSets)} free launch slots are filled${foundingNamed ? ` (${foundingNamed})` : ""}. Future collab sets use the sponsor rate.`;
+
+  const closingLine =
+    foundingTaken === 0
+      ? `Send a note on X to lock in one of the ${spelled(TERMS.foundingSets)} free founding partner slots before launch.`
+      : foundingRemaining > 0
+        ? `Send a note on X to lock in the ${foundingRemaining === 1 ? "final" : "next"} free founding partner slot${foundingNamed ? ` alongside ${foundingNamed}` : ""} before launch.`
+        : "Send a note on X to plan a sponsor set.";
 
   return (
     <div className="overflow-x-clip">
@@ -162,6 +210,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           <a href="#terms" className="hidden hover:text-candy md:inline">
             Terms
           </a>
+          <ParlorLampButton size="sm" />
           <ContactButton />
         </nav>
       </header>
@@ -171,7 +220,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
         <div>
           <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-sm font-medium">
             <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />
-            Launch collab · {TERMS.foundingSets} free founding sets
+            {heroPill}
           </p>
           <h1 className="mt-6 font-display text-[40px] font-extrabold leading-[0.98] tracking-tight sm:text-6xl lg:text-5xl xl:text-[60px]">
             Five words.
@@ -191,8 +240,23 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
             </a>
           </div>
           <p className="mt-5 text-sm font-medium text-ink">
-            First {spelled(TERMS.foundingSets)} launch sets are $0{" "}
-            <span className="font-normal text-ink/70">(normally {sponsorPrice} in USDC after launch).</span>
+            {foundingTaken === 0 ? (
+              <>
+                First {spelled(TERMS.foundingSets)} launch sets are $0{" "}
+                <span className="font-normal text-ink/70">(normally {sponsorPrice} in USDC after launch).</span>
+              </>
+            ) : foundingRemaining > 0 ? (
+              <>
+                {foundingRemaining} of {TERMS.foundingSets} free launch sets {foundingRemaining === 1 ? "remains" : "remain"}
+                {foundingNamed ? `, alongside ${foundingNamed}` : ""}{" "}
+                <span className="font-normal text-ink/70">($0, normally {sponsorPrice} in USDC after launch).</span>
+              </>
+            ) : (
+              <>
+                All {spelled(TERMS.foundingSets)} free launch sets are filled{foundingNamed ? ` (${foundingNamed})` : ""}.{" "}
+                <span className="font-normal text-ink/70">Sponsor sets are {sponsorPrice} in USDC.</span>
+              </>
+            )}
           </p>
           {practice && (
             <p className="mt-3 text-sm text-ink/70">
@@ -251,7 +315,14 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
       <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <SectionHead kicker="What you get" title="Your look, built to stay in front of players." />
         <div className="mt-12 grid gap-6 md:grid-cols-2">
-          <Feature title="Daily presence, not a one-day drop." visual={<TileWord word={pitch.words[1]} upper={[true, false, true, false, false]} detail="full" size={44} tier={COLLAB_TIER} look={look} />}>
+          <Feature
+            title="Daily presence, not a one-day drop."
+            visual={
+              <div className="char-stage flex h-full w-full items-center justify-center px-2">
+                <TileWord word={pitch.words[1]} upper={[true, false, true, false, false]} detail="full" size={44} tier={COLLAB_TIER} look={look} />
+              </div>
+            }
+          >
             The frame and tiles of all {spelled(COLLAB_WORDS)} cards wear your two colors, tuned so every letter reads cleanly, and each card
             starts on a wall pinstriped in them. Because
             players wake staked words every day to earn $WORD and stay in the daily jackpot, your set stays in their daily routine, on X
@@ -295,8 +366,8 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
               </div>
             }
           >
-            A collab word is {COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its rarity. {hero} is
-            a {own} word on its own.
+            A collab word is {COLLAB_TIER} from the day its set is revealed, and a word that is rarer on its own keeps its
+            rarity. {hero} is {aTierWord(own)} on its own.
           </Feature>
         </div>
       </section>
@@ -405,7 +476,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           <div className="cel mt-8 flex flex-col items-start justify-between gap-5 rounded-2xl bg-paper p-6 lg:flex-row lg:items-center">
             <div className="flex items-start gap-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
-                <LhawMark size={48} rounded={false} className="h-full w-full" />
+                <LhawMark variant="logo" size={48} rounded={false} className="h-full w-full" />
               </span>
               <div>
                 <h3 className="font-display text-lg font-extrabold leading-tight">
@@ -434,19 +505,18 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
 
       {/* The terms: what the owner decides, as he gave it */}
       <section id="terms" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8">
-        <SectionHead kicker="Terms" title={`The first ${spelled(TERMS.foundingSets)} sets are free.`} />
+        <SectionHead kicker="Terms" title={termsHeading} />
         <div className="mt-12 grid gap-6 md:grid-cols-2">
           <div className="cel rounded-2xl bg-tileFace p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-2xl font-extrabold leading-tight">Founding partner set</h3>
               <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">
-                Launch offer · {TERMS.foundingSets} slots
+                {termsBadge}
               </span>
             </div>
             <p className="fig mt-4 text-5xl">$0</p>
             <p className="mt-3 leading-relaxed text-ink/70">
-              {capital(spelled(TERMS.foundingSets))} sets only. Full set, reveal, and first-day gate, free for launch partners who
-              co-announce on reveal day.
+              {termsBody}
             </p>
           </div>
           <div className="cel rounded-2xl bg-paper p-6">
@@ -504,7 +574,7 @@ export function CollabPage({ pitch }: { pitch: Pitch }) {
           <TileWord word="HEYOO" upper={RAISED} state="celebrate" detail="full" size={96} className="hidden sm:flex" watch />
           <h2 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Got {spelled(COLLAB_WORDS)} words in mind?</h2>
           <p className="max-w-lg text-base text-paper sm:text-lg">
-            Send a note on X to lock in one of the {spelled(TERMS.foundingSets)} free founding partner slots before launch.
+            {closingLine}
           </p>
           <ContactButton size="lg" tone="gold" />
         </div>

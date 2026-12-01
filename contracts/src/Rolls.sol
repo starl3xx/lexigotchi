@@ -75,6 +75,7 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     error BadSignature();
     error ZeroAddress();
     error RollOpen();
+    error NoRolls();
 
     constructor(
         IERC20 _word,
@@ -97,6 +98,32 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         if (letterIndex > 25 || letters.balanceOf(msg.sender, letterIndex) == 0) revert NoSuchLetter();
         _collect(msg.sender, rollPrice, FeeSource.ROLL);
         commitId = _commit(msg.sender, letterIndex, KIND_LOOSE, 0, 0);
+    }
+
+    /// @notice Roll several loose lowercase letters you hold, in one transaction (decisions.md #94:
+    ///         a "round"). It is exactly one `commitLooseRoll` per letter, in the order given: each
+    ///         letter pays the full `rollPrice` (taken in one transfer, routed as ROLL like a single
+    ///         roll), gets its own commit id (consecutive, from `firstId`), snapshots its OWN pity,
+    ///         and is revealed on its own. So a round never changes a letter's odds; several letters
+    ///         raised at once is only the product of their separate chances.
+    ///
+    ///         One letter at most once per round: `_commit` reverts `RollOpen` on a repeat, because
+    ///         the first commit opened that letter's roll. That is the same rule as a single roll
+    ///         (two open rolls on one letter would share a pity snapshot and let a player bank
+    ///         signed successes), and it caps a round at 26 letters without a separate limit. A
+    ///         letter with an unfinished roll reverts the same way: finish (reveal) it first.
+    function commitLooseRolls(uint8[] calldata letterIndexes) external nonReentrant returns (uint256 firstId) {
+        uint256 n = letterIndexes.length;
+        if (n == 0) revert NoRolls();
+        for (uint256 i; i < n; ++i) {
+            uint8 li = letterIndexes[i];
+            if (li > 25 || letters.balanceOf(msg.sender, li) == 0) revert NoSuchLetter();
+        }
+        _collect(msg.sender, rollPrice * n, FeeSource.ROLL);
+        firstId = commits.length;
+        for (uint256 i; i < n; ++i) {
+            _commit(msg.sender, letterIndexes[i], KIND_LOOSE, 0, 0);
+        }
     }
 
     /// @notice Roll the `pos`-th escrowed letter of a Word you beneficially own, or of a staked Word

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { showcaseCardUrl } from "@/lib/showcase";
 import { commandOf, sendMessage, sendPhoto, telegramConfigured, webhookSecretMatches, welcomeFor, type TgMessage, type TgUpdate } from "@/lib/telegram";
-import { answer } from "@/lib/telegramCommands";
+import { answer, type BotReply } from "@/lib/telegramCommands";
 import { fileReport } from "@/lib/telegramReports";
 import { linkFromStart, unlinkFrom } from "@/lib/telegramLink";
 import { afterResponse } from "@/lib/afterResponse";
@@ -19,9 +19,10 @@ export const maxDuration = 60;
  *
  * - **Greets a new member** of the beta testers' group with the HEYOO card (`/s/HEYOO/card`, the
  *   Showcase card drawing; HEYOO isn't a dictionary word, so it is one of lib/showcase's HOUSE_CARDS).
- * - **Answers a command** (`/help`, `/status`, `/jackpot`, `/bounty`, `/word CRANE`:
- *   lib/telegramCommands), in the beta group or in a private chat with the bot, as a reply to the
- *   message that asked.
+ * - **Answers a command** (`/help`, `/status`, `/jackpot`, `/bounty`, `/word CRANE`,
+ *   `/leaderboard month words`: lib/telegramCommands), in the beta group or in a private chat with
+ *   the bot, as a reply to the message that asked. A leaderboard in the group may tag players
+ *   (lib/telegramLeaderboard says when).
  * - **Files a report** (`/bug what went wrong`: lib/telegramReports), kept for the team alone.
  * - **Links a Telegram account to a profile** (`/start <code>` from the profile's own link, and
  *   `/unlink`: lib/telegramLink), so that player's reminders can come as a private message.
@@ -92,13 +93,14 @@ function commandAllowedIn(m: TgMessage, chatId: string): boolean {
 }
 
 /** What to answer a command with, or null for one that isn't ours to answer. */
-async function replyTo(m: TgMessage, cmd: { name: string; args: string }): Promise<{ text: string; photoUrl?: string } | null> {
+async function replyTo(m: TgMessage, cmd: { name: string; args: string }): Promise<BotReply | null> {
   // /bug is the one command that keeps what was typed: the words after it, as a report.
   if (cmd.name === "bug") return { text: await fileReport(m, cmd.args) };
   if (cmd.name === "unlink") return { text: await unlinkFrom(m) };
   // "/start <code>" is a profile's own link (lib/telegramLink); a plain /start is the greeting.
   const linked = cmd.name === "start" ? await linkFromStart(m, cmd.args) : null;
-  return linked ? { text: linked } : answer(cmd, { private: m.chat.type === "private" });
+  // `inGroup`: THE beta group, the one place a leaderboard may tag a player.
+  return linked ? { text: linked } : answer(cmd, { private: m.chat.type === "private", inGroup: String(m.chat.id) === process.env.TELEGRAM_CHAT_ID });
 }
 
 /** How long an update's number is remembered: Telegram gives up on an update long before a day. */
@@ -154,7 +156,17 @@ async function answerCommand(updateId: number | undefined, m: TgMessage, cmd: { 
         console.warn(`[telegram] /${cmd.name}: picture refused, sending the words alone:`, err.message);
       }
     }
-    await sendMessage(m.chat.id, reply.text, to);
+    const opts = { ...to, bold: reply.bold };
+    try {
+      await sendMessage(m.chat.id, reply.text, { ...opts, mentions: reply.mentions });
+    } catch (err) {
+      // A leaderboard's tags: if Telegram won't make one, answer with the same words untagged
+      // rather than not at all, as the welcome does. Only on a clear refusal: after a timeout the
+      // answer may already be in the chat.
+      if (!reply.mentions?.length || !(err instanceof Error && /Bad Request/i.test(err.message))) throw err;
+      console.warn(`[telegram] /${cmd.name}: tags refused, sending without:`, err.message);
+      await sendMessage(m.chat.id, reply.text, opts);
+    }
   } catch (err) {
     console.error(`[telegram] /${cmd.name} failed:`, err instanceof Error ? err.message : err);
   }

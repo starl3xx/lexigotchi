@@ -72,16 +72,26 @@ export function rankedDeals(
   isMine: (maker: string) => boolean,
   /** The game's tiers (lib/rarity.ts): a collab word ranks as Legendary. The derived ones when left out. */
   tierOf: (word: string) => Tier = wordTier,
+  /**
+   * The player's wishlist (decisions.md #92): a letter that finishes a wished word ranks first, and
+   * names that word, as the Market's picks do (lib/market/deals `pickDeals`).
+   */
+  wished?: ReadonlySet<string> | null,
 ): DealPick[] {
-  // Best first: the rarer word, then the lower ask, then a fixed order so two runs agree.
+  // Best first: a wished word, then the rarer word, then the lower ask, then a fixed order so two runs agree.
+  const isWished = (w: string) => Number(!!wished?.has(w));
   const byBest = (a: DealPick, b: DealPick) =>
-    TIER_RANK[tierOf(b.word)] - TIER_RANK[tierOf(a.word)] || a.from - b.from || a.word.localeCompare(b.word) || a.wallet.localeCompare(b.wallet);
+    isWished(b.word) - isWished(a.word) ||
+    TIER_RANK[tierOf(b.word)] - TIER_RANK[tierOf(a.word)] ||
+    a.from - b.from ||
+    a.word.localeCompare(b.word) ||
+    a.wallet.localeCompare(b.wallet);
   const bag = (letters: readonly number[]) => ({ lower: letters.slice(0, 26), upper: letters.slice(26, 52) });
   // every wallet of the player, added up: a letter held anywhere is a move, never one to buy
   const all = bag(Array.from({ length: 52 }, (_, i) => wallets.reduce((a, w) => a + (w.letters[i] ?? 0), 0)));
   const byLetter = new Map<string, DealPick>();
   for (const w of wallets) {
-    const short = oneLetterShort(bag(w.letters), all, unclaimed, tierOf);
+    const short = oneLetterShort(bag(w.letters), all, unclaimed, tierOf, wished);
     for (const [i, words] of short) {
       // either case of the letter finishes the word
       const asks = [lowestOtherAsk(book, i, isMine), lowestOtherAsk(book, i + 26, isMine)].filter((n): n is number => n !== undefined);
@@ -130,6 +140,12 @@ export interface DealDeps {
   book: Readonly<Record<number, LetterBook>>;
   /** The game's tiers (lib/rarity.ts), so the "rarest word" of a deal counts a collab word as Legendary. */
   tierOf?: (word: string) => Tier;
+  /**
+   * Each player's wishlist (decisions.md #92): a wished word leads, as on the Market. Its alert
+   * (lib/notify/wishes) runs first and takes the same letter-and-word mark, so the two never tell
+   * of one letter for one word twice in a week.
+   */
+  wishesOf?: (account: string) => ReadonlySet<string> | null;
   /** The two throttles (lib/db/reminderMarks). "unavailable" (no table, a failed write) ends the pass. */
   marks: DealMarks;
 }
@@ -158,7 +174,7 @@ export async function dealNotes(deps: DealDeps, day: number, opts: { dry?: boole
   const notes: DealNote[] = [];
   players: for (const account of accounts) {
     const wallets = deps.walletsOf(account).flatMap((w) => (letters[w.toLowerCase()] ? [{ wallet: w, letters: letters[w.toLowerCase()] }] : []));
-    const ranked = rankedDeals(wallets, deps.unclaimed, deps.book, (maker) => deps.accountOf(maker).toLowerCase() === account, deps.tierOf);
+    const ranked = rankedDeals(wallets, deps.unclaimed, deps.book, (maker) => deps.accountOf(maker).toLowerCase() === account, deps.tierOf, deps.wishesOf?.(account));
     if (ranked.length === 0) continue;
     if (opts.dry) {
       notes.push(dealNote(account, ranked[0], day));

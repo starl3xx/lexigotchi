@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { allow } from "@/lib/ratelimit";
 import { clientIp } from "@/lib/auth/clientIp";
 import { getDb } from "@/lib/db/client";
@@ -8,12 +8,11 @@ import { isMissingTable } from "@/lib/db/profiles";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { SEAPORT, seaportAbi, orderComponentsArg, orderTypedData } from "@/lib/onchain/seaport";
 import { addressOf, isSuiteDeployed, wordTokenAddress } from "@/lib/onchain/addresses";
-import { prestigeAbi, stakingAbi, wordsAbi } from "@/lib/onchain/abis";
+import { wordsAbi } from "@/lib/onchain/abis";
 import { tokenIdOf } from "@/lib/onchain/tokenId";
 import { checkWordSaleOrder, type SeaportOrder } from "@/lib/onchain/wordSale";
 import { marketFaces } from "@/lib/market/faces";
-import { lastWordSales } from "@/lib/db/market";
-import { NETWORK } from "@/lib/onchain/network";
+import { forgetWordBoard, ours, readStatus, readWordBoard, spent, wordBoardAge } from "@/lib/market/wordBoard";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -38,40 +37,9 @@ export const runtime = "nodejs";
  * the client to cancel before listing it again.
  */
 
-type Row = typeof wordListings.$inferSelect;
-type Status = readonly [boolean, boolean, bigint, bigint]; // isValidated, isCancelled, totalFilled, totalSize
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
-/** Rows whose order can never fill again: filled, cancelled, expired, or superseded by a counter bump. */
-function spent(row: Row, status: Status | undefined, counter: bigint | undefined, now: number): boolean {
-  const o = JSON.parse(row.orderJson) as SeaportOrder;
-  if (!status) return false; // couldn't read: keep, decide next time
-  const [, cancelled, filled] = status;
-  return cancelled || filled > 0n || Number(o.endTime) <= now || (counter !== undefined && counter !== BigInt(o.counter));
-}
-
-async function readStatus(rows: Row[]) {
-  const client = getPublicClient();
-  const makers = [...new Set(rows.map((r) => r.maker))] as `0x${string}`[];
-  const [status, counters] = await Promise.all([
-    client.multicall({
-      allowFailure: true,
-      contracts: rows.map((r) => ({
-        address: SEAPORT, abi: seaportAbi, functionName: "getOrderStatus" as const, args: [r.orderHash as `0x${string}`],
-      })),
-    }),
-    client.multicall({
-      allowFailure: true,
-      contracts: makers.map((m) => ({ address: SEAPORT, abi: seaportAbi, functionName: "getCounter" as const, args: [m] })),
-    }),
-  ]);
-  const counterOf = new Map(makers.map((m, i) => [m, counters[i].status === "success" ? (counters[i].result as bigint) : undefined]));
-  return rows.map((r, i) => ({
-    status: status[i].status === "success" ? (status[i].result as unknown as Status) : undefined,
-    counter: counterOf.get(r.maker as `0x${string}`),
-  }));
-}
 
 export async function POST(req: Request) {
   if (!(await allow("market-list", clientIp(req)))) return json({ ok: false, error: "rate_limited" }, 429);
@@ -145,7 +113,7 @@ export async function POST(req: Request) {
         orderHash: orderHash.result as string,
       })
       .onConflictDoNothing();
-    board = null;
+    forgetWordBoard();
     return json({ ok: true, orderHash: orderHash.result });
   } catch (err) {
     if (isMissingTable(err)) return json({ ok: false, error: "not_configured" }, 503);
@@ -155,102 +123,6 @@ export async function POST(req: Request) {
 }
 
 /** The most rows one board read takes, newest first. Far above the Market's size; a guard, not a page. */
-const MAX_ROWS = 1_500;
-const BOARD_TTL_MS = 8_000;
-let board: { at: number; listings: unknown[]; makers: string[] } | null = null;
-
-const WEI = 10n ** 18n;
-const same = (a: string | undefined, b: string) => (a ?? "").toLowerCase() === b.toLowerCase();
-
-/** Signed for these contracts? A shared database may hold another network's rows: never shown, never pruned. */
-function ours(o: SeaportOrder): boolean {
-  return same(o.offer?.[0]?.token, addressOf("words")) && same(o.consideration?.[1]?.recipient, addressOf("saleFees")) && same(o.consideration?.[0]?.token, wordTokenAddress());
-}
-
-async function readBoard(now: number): Promise<{ at: number; listings: unknown[]; makers: string[] }> {
-  if (board && Date.now() - board.at < BOARD_TTL_MS) return board;
-  const db = getDb();
-  const all = await db.select().from(wordListings).orderBy(desc(wordListings.createdAt)).limit(MAX_ROWS);
-  const rows = all.filter((r) => ours(JSON.parse(r.orderJson) as SeaportOrder));
-  if (rows.length === 0) return (board = { at: Date.now(), listings: [], makers: [] });
-  const states = await readStatus(rows);
-  const open: Row[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    if (spent(rows[i], states[i].status, states[i].counter, now)) {
-      await db.delete(wordListings).where(eq(wordListings.id, rows[i].id));
-    } else {
-      open.push(rows[i]);
-    }
-  }
-  if (open.length === 0) return (board = { at: Date.now(), listings: [], makers: [] });
-
-  // The word's state, live: a listing's snapshot could be days old.
-  const words = addressOf("words");
-  const staking = addressOf("staking");
-  const prestige = addressOf("prestige");
-  const makers = [...new Set(open.map((r) => r.maker))] as `0x${string}`[];
-  const client = getPublicClient();
-  const PER = 11;
-  const [detail, alls, lastSales] = await Promise.all([
-    client.multicall({
-      allowFailure: true,
-      batchSize: 8_192,
-      contracts: open.flatMap((r) => {
-        const id = BigInt(r.tokenId);
-        return [
-          { address: words, abi: wordsAbi, functionName: "ownerOf" as const, args: [id] },
-          { address: words, abi: wordsAbi, functionName: "getApproved" as const, args: [id] },
-          { address: words, abi: wordsAbi, functionName: "claimedAt" as const, args: [id] },
-          { address: words, abi: wordsAbi, functionName: "prestigeLevel" as const, args: [id] },
-          { address: prestige, abi: prestigeAbi, functionName: "prestigePity" as const, args: [id] },
-          { address: staking, abi: stakingAbi, functionName: "lastFed" as const, args: [id] },
-          ...Array.from({ length: 5 }, (_, pos) => ({
-            address: words, abi: wordsAbi, functionName: "escrowLetter" as const, args: [id, pos] as const,
-          })),
-        ];
-      }),
-    }),
-    client.multicall({
-      allowFailure: true,
-      contracts: makers.map((m) => ({ address: words, abi: wordsAbi, functionName: "isApprovedForAll" as const, args: [m, SEAPORT] })),
-    }),
-    // A word's last sale is a reference beside its price; without the sales table there is none.
-    lastWordSales(NETWORK.id, [...new Set(open.map((r) => r.word))]).catch(() => new Map<string, { priceWei: string; soldAt: Date }>()),
-  ]);
-  const allOf = new Map(makers.map((m, i) => [m, alls[i].status === "success" && alls[i].result === true]));
-
-  const listings = [];
-  for (let i = 0; i < open.length; i++) {
-    const r = open[i];
-    const d = detail.slice(i * PER, i * PER + PER);
-    const ok = (k: number) => d[k].status === "success";
-    const owner = ok(0) ? String(d[0].result).toLowerCase() : null;
-    const approved = (ok(1) && String(d[1].result).toLowerCase() === SEAPORT.toLowerCase()) || allOf.get(r.maker as `0x${string}`) === true;
-    const claimedAt = ok(2) ? Number(d[2].result) : -1;
-    // Fillable now: the seller still holds it, unstaked, approved, and it's the same claim it was.
-    if (owner !== r.maker || !approved || claimedAt !== r.claimedAt) continue;
-    const lastFedRaw = ok(5) ? Number(d[5].result) : 0;
-    const lastFedAt = lastFedRaw < claimedAt ? 0 : lastFedRaw;
-    const last = lastSales.get(r.word);
-    listings.push({
-      maker: r.maker,
-      word: r.word,
-      tokenId: r.tokenId,
-      priceWei: r.priceWei,
-      orderHash: r.orderHash,
-      upper: Array.from({ length: 5 }, (_, pos) => {
-        const e = d[6 + pos];
-        return e.status === "success" ? Boolean((e.result as unknown as readonly [number, boolean])[1]) : false;
-      }),
-      prestigeLevel: ok(3) ? Number(d[3].result) : 0,
-      prestigePity: ok(4) ? Number(d[4].result) : 0,
-      lastFedAt,
-      listedAt: r.createdAt.toISOString(),
-      lastSale: last ? { price: Number(BigInt(last.priceWei) / WEI), at: last.soldAt.getTime() } : undefined,
-    });
-  }
-  return (board = { at: Date.now(), listings, makers: [...new Set(listings.map((l) => l.maker))] });
-}
 
 export async function GET(req: Request) {
   if (!(await allow("market-read", clientIp(req)))) return json({ ok: false, error: "rate_limited" }, 429);
@@ -269,7 +141,7 @@ export async function GET(req: Request) {
       const [state] = await readStatus(rows);
       if (spent(rows[0], state.status, state.counter, now)) {
         await db.delete(wordListings).where(eq(wordListings.id, rows[0].id));
-        board = null;
+        forgetWordBoard();
         return json({ ok: false, error: "gone" }, 404);
       }
       return json({ ok: true, order, signature: rows[0].signature, word: rows[0].word });
@@ -284,8 +156,8 @@ export async function GET(req: Request) {
     }
 
     // After a purchase or a cancel: read the chain again, unless the kept board is under 2 s old.
-    if (url.searchParams.get("fresh") === "1" && board && Date.now() - board.at >= 2_000) board = null;
-    const { listings, makers } = await readBoard(now);
+    if (url.searchParams.get("fresh") === "1" && wordBoardAge() >= 2_000) forgetWordBoard();
+    const { listings, makers } = await readWordBoard(now);
     return json({ ok: true, listings, profiles: await marketFaces(makers) });
   } catch (err) {
     if (isMissingTable(err)) return json({ ok: true, listings: [], profiles: {} });

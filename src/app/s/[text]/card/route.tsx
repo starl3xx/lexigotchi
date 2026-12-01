@@ -112,7 +112,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   const no = cardNo(number);
 
   // The front without its letters (`letters=0`, only with `face=1`): the share video draws them itself.
-  const card = wordCard({ tiles, scene, cardW, collab, stamp, no, gild: level ?? 0, bare: face, letters: !(face && url.searchParams.get("letters") === "0") });
+  const card = wordCard({
+    tiles,
+    scene,
+    cardW,
+    collab,
+    stamp,
+    no,
+    gild: level ?? 0,
+    bare: face,
+    letters: !(face && url.searchParams.get("letters") === "0"),
+    ground: square ? LINK_GROUND : ground,
+  });
 
   // A known number is for good, and so is a card with none to wait for: a day in browsers, a week
   // at the edge (CARD_LOOK in the address starts every cache again when the look changes). A word

@@ -14,5 +14,6 @@ export const KIND_SHORT: Record<ReminderKind, string> = {
   bounty: "bounty share",
   payday: "payday",
   deal: "letter deals",
+  wish: "wishlist",
   sets: "new sets",
 };

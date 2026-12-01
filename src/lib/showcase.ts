@@ -208,8 +208,12 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     (a collab word's address also names its set and stamp, `c`, which this does not change).
  * 25: vaudeville 3-finger character gloves, cupped diagonal holding-hands clasp, and curved-ground
  *     arm/clasp alignment on hills, globes, bridges, and wires (tileShapes, OgTile, wordCard).
+ * 26: Collector's Tabletop Pure Engraved Cross-Twill (#14212b / #eae0c7) behind share cards, videos & banners.
+ * 27: Ground-aware card border/shadow (#3d5669 + #091016 on dark, #1b1714 on light) and exact
+ *     unclipped outer card box (cardW + 2*bw, concentric radius CARD_CORNER*cardW + bw) so all 4
+ *     corners sit symmetrically inside the 2.6% corner radius.
  */
-export const CARD_LOOK = 25;
+export const CARD_LOOK = 27;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {

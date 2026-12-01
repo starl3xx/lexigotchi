@@ -19,6 +19,12 @@ paths:
   - "tests/set-filters*"
   - "src/components/game/MiniTiles.tsx"
   - "src/components/game/sets.ts"
+  - "src/components/game/useWishlist.ts"
+  - "src/lib/wishlist.ts"
+  - "src/lib/db/wordWishes.ts"
+  - "src/app/api/wishes/**/*"
+  - "tests/wishlist*"
+  - "tests/wishes-*"
 ---
 
 # The Dictionary, the word view, and how they think like the Market
@@ -40,8 +46,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   letters. A word someone else holds and isn't selling is faded; unclaimed and for-sale words are
   not. A tap opens `sheets/LookupSheet` (sheet kind `lookup`): the letter characters, still, with a
   slot per missing letter, what's needed, how to get it, and the word's facts; the player's own
-  words open their card. **It claims nothing:** "Spell X" queues the word (`spellHandoff.ts`) and
-  navigates to Spell, which loads it on the rack. "Mint a pack" hides when the chain says the
+  words open their card. **It claims in place** (decisions.md #31, amended 2026-11-30: "it's more
+  important for us to reduce player friction and steps"): "Claim X · fee" calls the store's own
+  `g.claim` in Spell's case (UPPERCASE first), closes the sheet, and the word celebrates when it
+  lands; short of the fee it is "Need fee", which opens the balance sheet. Never build a claim in
+  the sheet (`tests/word-view-claim.test.tsx`). `spellHandoff.ts` still serves the Jackpot page. "Mint a pack" hides when the chain says the
   letter is minted out (`readLetterSupply`, read by the sheet). "Closest first" and the quick
   filters are `lib/dictionaryList.ts` (pure, tested; "Can spell" is exactly Spell's list).
   **The Market and the Dictionary think alike** (decisions.md #32). (1) *One rule* for "this
@@ -69,7 +78,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `listDictionary`'s `bounty`, under every other filter, and the quick filters, the set chips,
   and its own chip count under it. `nav("dictionary", "bounty")` (the bounty card's "See every
   word that fits") turns it on; the Market's `needs:q` link turns it off, as it lets go of a set
-  (`tests/dictionary-bounty.test.ts`). Spell's search is `spellList` (pure):
+  (`tests/dictionary-bounty.test.ts`).
+  **The Dictionary's chips and search** (starl3xx, 2026-11-30, his answers to four questions;
+  `tests/dictionary-filters.test.tsx`): the rows are `ChipRow`s labelled Show, Rarity, Bounty,
+  Sets, one line that scrolls sideways on a phone and wraps from sm (Spell's rows don't scroll);
+  EVERY chip counts what tapping it would show under everything else that is on (the rarities
+  too, from one extra pass grouped by `tierOf`; Unclaimed and Claimed from `totals`, and no
+  count while the owners aren't known); a search with `?` or `_` is letters in place from the
+  first letter (`fitsPattern`), said under the box (`patternLetters`); and "No words match."
+  offers Clear filters, which keeps the search. Spell's search is `spellList` (pure):
   it narrows the list only, and a whole word it can't find says why.
   Today's next steps and the bought-letters sheet read `useTakenWords`, which counts the board's
   words too. Every list that names "the word a letter finishes" sorts with `rarestFirst`
@@ -81,3 +98,23 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   its effect on `state.navSeq` too, or the same link followed twice does nothing. Rarity chips read rarest first on Spell,
   the Dictionary, and the Market. Two chip shapes remain (the Dictionary's and Spell's pill; the
   Bag's and the Market's taller press chip): one chip for all four is its own change.
+- **The wishlist** (decisions.md #92; starl3xx, 2026-11-30: a wished word should come first "if it
+  became available to spell (instead of other random words)"; his answers: a new table, the first
+  two alerts, private, 12 words). `lib/wishlist` is the rule (pure: `WISH_LIMIT`, `wishedFirst`,
+  `applyWishOps`, `wishToggle`); `lib/db/wordWishes` the store (table `word_wishes`, migration
+  0027, under every key of the profile, the limit counted under the profile's advisory lock;
+  `scripts/wishes-db-check.ts` proves it on a throwaway local Postgres); `/api/wishes` the route,
+  PRIVATE both ways (the profile's own session; no `?wallets=` form, ever), one word a PUT, never
+  the whole list. `components/game/useWishlist` is the game's: kept in the browser first, per
+  wallet (practice: "practice"), so a heart never asks for a signature; `useWishlistSync` (mounted
+  once in GameApp) reads the profile's list, lays the waiting changes over it, and only THEN sends
+  them, never while a read is on its way (a read that predated a send took the sent wish off the
+  list in a test); a failed read keeps the list and the queue; a word the player holds comes off.
+  **Every list that names "the word" for the player takes `useWordOrder()`** (`rarestFirstBy(tierOf,
+  wished)`), never a plain `rarestFirstBy(tierOf)`, or two screens name different words for one
+  letter; Today's next steps, Spell's "Rarest first", the Market's `oneLetterShort` and
+  `pickDeals`, and `listDictionary` (the `wished` filter, and "Closest first" within words as
+  close) take the set. The heart is on the word view's title (`aria-pressed`, ink, not on the
+  player's own words); the Wishlist chip shows once the list has a word; `DictionaryEntry` takes
+  `wished` as a prop (it calls no hook). The alerts (kind `wish`, on by default) are
+  `lib/notify/wishes.ts`: see `notify.md`.

@@ -95,6 +95,13 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   only by a success reveal, so several open rolls would let a player reveal the misses, hold the
   signed successes, and keep every later roll at the 85% cap. A new roll on that letter reverts
   `RollOpen` until the open one is revealed (by anyone: the reveal is permissionless).
+- **A round: several loose letters at once** (decisions.md #94; `Rolls.commitLooseRolls`, from the
+  Base Sepolia redeploy of 2026-12-01, behind the registry's `rollRounds`). One transaction, one
+  ordinary roll per letter: each pays the full price, gets its own commit, snapshots its own pity,
+  and is revealed on its own, so a round changes no odds (three fresh letters: all three raised 6.4%
+  of the time). One copy of each letter a round (a repeat reverts `RollOpen`), at most 5 letters in
+  the game (`params.roll.roundMax`). The server finishes a round's reveals in one Multicall3
+  transaction.
 
 ---
 
@@ -132,7 +139,7 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   regret — so people claim boldly.
 - The canonical claimable set is **4,379 words** (deduped): Let’s Have A Word’s list, re-vendored
   2026-11-28 after its round-41 cleanup (LHAW #338: 509 words out, 66 of them now banned, and 304 in;
-  decisions.md #75). It was 4,584 after LHAW's round-36 additions.
+  decisions.md #100). It was 4,584 after LHAW's round-36 additions.
 - **Reserved word sets** (decisions.md #51): some of those words are held back at launch in themed
   **sets** and released later. A held-back word is one the published root leaves out, so it can’t
   be claimed; a release is a new root that includes the set’s words (never one that removes a
@@ -193,7 +200,7 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
 
 Each word's rarity score is `−Σ log₁₀(letterFrequency)` over its 5 letters (rarer letters → higher
 score). Words are ranked ascending, with an alphabetical tiebreak. The bottom two tiers are floor
-shares of the dictionary; the top two are fixed counts (decisions.md #76), so "50 Mythic words" holds
+shares of the dictionary; the top two are fixed counts (decisions.md #101), so "50 Mythic words" holds
 however the dictionary changes; Rare is everything between.
 
 | Tier | Cut | Count | Stake weight | Claim fee |
@@ -209,8 +216,8 @@ multiple of the base are two ladders, set apart by decisions.md #67: the weights
 the same numbers as the fee, until then.
 
 (Each count is exact for 4,379 words, and `npm test` pins all five. Percentile cuts at 50/80/95/99%
-gave 2,292/1,375/687/184/46 for 4,584 words until #76; the spec's Appendix B was written for 4,438
-words.) **Mainnet freezes its tiers at its deploy** (decisions.md #77, `npm run tiers:freeze`): from
+gave 2,292/1,375/687/184/46 for 4,584 words until #101; the spec's Appendix B was written for 4,438
+words.) **Mainnet freezes its tiers at its deploy** (decisions.md #102, `npm run tiers:freeze`): from
 then on a word's tier never changes, and a word added later takes its tier from the frozen score
 thresholds, so the counts may drift above 50 and 200. Base Sepolia derives them. **JAZZY** is
 the apex crown — the only word combining two distinct ultra-rares with a double letter.
@@ -277,7 +284,7 @@ A staked word's care state is a function of days since last fed:
   dependency: the game runs the jackpot on its own clock.
 - **A word is drawn at most once, ever** (decisions.md #20): the committed list holds every word in
   the frozen pool once (4,379 days for the v2 pool every new chain uses; the Sepolia chain of
-  2026-11-25 commits to v1's 4,584, decisions.md #78), and `AnswerChain` refuses to reveal a word it has revealed
+  2026-11-25 commits to v1's 4,584, decisions.md #103), and `AnswerChain` refuses to reveal a word it has revealed
   before (`wasRevealed`), even in a list rotated in later.
 - **Resolution is a single lookup:** does `keccak256(todaysWord)` exist, is it staked, and is it not
   hungry? If yes → its owner wins the **entire pot**. If no → it **rolls over** and grows. **Case is

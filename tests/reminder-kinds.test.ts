@@ -14,12 +14,15 @@ const B = "0x00000000000000000000000000000000000000bb";
 describe("the kinds", () => {
   it("every kind that existed before choices did is on by default: nothing changes for a player who changes nothing", () => {
     for (const k of ["hunger", "daily", "jackpot", "sold"] as const) expect(wantsKind(undefined, k)).toBe(true);
-    expect(effectiveKinds(null)).toEqual({ hunger: true, daily: true, jackpot: true, sold: true, bounty: true, payday: false, deal: false, sets: true });
+    expect(effectiveKinds(null)).toEqual({ hunger: true, daily: true, jackpot: true, sold: true, bounty: true, payday: false, deal: false, wish: true, sets: true });
   });
 
   it("a kind that comes every day starts OFF: a second daily message nobody chose gets the first one switched off", () => {
     expect(wantsKind(undefined, "payday")).toBe(false);
     expect(wantsKind(undefined, "deal")).toBe(false); // up to once a day, too
+    // The one exception, on the owner's word (2026-11-30, "Own reminder, on"; decisions.md #92): the
+    // wishlist alert comes only when something the player asked for is for sale, each thing once a week.
+    expect(wantsKind(undefined, "wish")).toBe(true);
     expect(wantsKind({ payday: true }, "payday")).toBe(true);
     // a weekly one at most starts on
     expect(wantsKind(undefined, "bounty")).toBe(true);
@@ -37,7 +40,7 @@ describe("the kinds", () => {
   it("a choice wins over the default, kind by kind", () => {
     expect(wantsKind({ daily: false }, "daily")).toBe(false);
     expect(wantsKind({ daily: false }, "hunger")).toBe(true);
-    expect(effectiveKinds({ daily: false, sold: false })).toEqual({ hunger: true, daily: false, jackpot: true, sold: false, bounty: true, payday: false, deal: false, sets: true });
+    expect(effectiveKinds({ daily: false, sold: false })).toEqual({ hunger: true, daily: false, jackpot: true, sold: false, bounty: true, payday: false, deal: false, wish: true, sets: true });
   });
 
   it("takes only known kinds with true or false from outside", () => {
@@ -106,7 +109,7 @@ describe("the book of everyone’s choices", () => {
 
 describe("how often email comes", () => {
   it("a weekly digest stands in for the kinds that can come every day, and only those", () => {
-    expect([...DIGESTED_KINDS].sort()).toEqual(["daily", "deal", "payday"]);
+    expect([...DIGESTED_KINDS].sort()).toEqual(["daily", "deal", "payday", "wish"]);
     for (const k of REMINDER_KINDS) expect(emailedNow("each", k)).toBe(true);
     // these can't wait a week, or are rare and the player's own business
     for (const k of ["hunger", "jackpot", "sold", "bounty"] as const) expect(emailedNow("weekly", k)).toBe(true);

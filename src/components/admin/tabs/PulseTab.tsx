@@ -8,11 +8,13 @@
 import type { PulsePayload } from "@/lib/admin/metrics";
 import type { LivePayload } from "@/app/api/admin/live/route";
 import { currentWordUsd, fmtNum, fmtPct, fmtUsd, fmtWordCompact } from "@/lib/admin/format";
+import { useAppTheme } from "@/lib/theme";
 import { ErrorState, MetricCard, Scorecard, SectionLabel, Spinner, RefreshButton, useFetch } from "../ui";
 import { TrendChart } from "../charts";
 import { Coins, CurrencyDollar, Fire, Package, Sparkle, Stack, Trophy, TrendUp, Users, Wallet } from "../icons";
 
 export function PulseTab() {
+  const { isNight } = useAppTheme();
   const { data, loading, error, reload } = useFetch<PulsePayload>("/api/admin/pulse");
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorState msg={error} onRetry={reload} />;
@@ -60,10 +62,10 @@ export function PulseTab() {
       <section className="space-y-2">
         <SectionLabel>Projection · trends · {data.config.days} days · pop {fmtNum(data.config.population)}</SectionLabel>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <TrendChart title="Rewards Pool & Jackpot (USD)" data={data.trend} lines={[{ key: "pool", color: "#2a9d8f", label: "Pool" }, { key: "jackpot", color: "#e0a93b", label: "Jackpot" }]} />
-          <TrendChart title="Cumulative burn & treasury (USD)" data={data.trend} lines={[{ key: "burnedTotal", color: "#d8463f", label: "Burned" }, { key: "treasuryTotal", color: "#7b4ea3", label: "Treasury" }]} />
-          <TrendChart title="Collection progress" data={data.trend} lines={[{ key: "totalClaims", color: "#1b1714", label: "Claimed" }, { key: "uppercaseWords", color: "#e0a93b", label: "UPPERCASE" }]} />
-          <TrendChart title="Daily activity (USD routed) & yield" data={data.trend} lines={[{ key: "grossRoutedToday", color: "#2a9d8f", label: "$WORD routed/day" }, { key: "distributionToday", color: "#b07d20", label: "Yield/day" }]} />
+          <TrendChart title="Rewards Pool & Jackpot (USD)" data={data.trend} lines={[{ key: "pool", color: isNight ? "#5bc2b3" : "#2a9d8f", label: "Pool" }, { key: "jackpot", color: isNight ? "#f0c463" : "#e0a93b", label: "Jackpot" }]} />
+          <TrendChart title="Cumulative burn & treasury (USD)" data={data.trend} lines={[{ key: "burnedTotal", color: isNight ? "#f26a63" : "#d8463f", label: "Burned" }, { key: "treasuryTotal", color: isNight ? "#c084fc" : "#7b4ea3", label: "Treasury" }]} />
+          <TrendChart title="Collection progress" data={data.trend} lines={[{ key: "totalClaims", color: isNight ? "#f6efe0" : "#1b1714", label: "Claimed" }, { key: "uppercaseWords", color: isNight ? "#f0c463" : "#e0a93b", label: "UPPERCASE" }]} />
+          <TrendChart title="Daily activity (USD routed) & yield" data={data.trend} lines={[{ key: "grossRoutedToday", color: isNight ? "#5bc2b3" : "#2a9d8f", label: "$WORD routed/day" }, { key: "distributionToday", color: isNight ? "#f0c463" : "#b07d20", label: "Yield/day" }]} />
         </div>
       </section>
     </div>

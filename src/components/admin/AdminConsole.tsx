@@ -5,9 +5,11 @@
  * keyboard shortcuts (LHAW parity). Rendered in Lexigotchi's cel / aged-paper design language.
  */
 import { Lockup } from "@/components/brand/Lockup";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { useEffect, useState, type ReactNode } from "react";
 import { StatusStrip } from "./StatusStrip";
 import {
+  BookOpen,
   ChartLineUp,
   Cube,
   Faders,
@@ -41,6 +43,7 @@ import { ReportsTab } from "./tabs/ReportsTab";
 import { SystemTab } from "./tabs/SystemTab";
 import { ShopTab } from "./tabs/ShopTab";
 import { SetsTab } from "./tabs/SetsTab";
+import { DictionaryTab } from "./tabs/DictionaryTab";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
 
 type TabId =
@@ -59,7 +62,8 @@ type TabId =
   | "broadcast"
   | "notifications"
   | "shop"
-  | "sets";
+  | "sets"
+  | "dictionary";
 
 interface TabDef {
   id: TabId;
@@ -84,6 +88,7 @@ const TABS: TabDef[] = [
   { id: "access", label: "Access & Safety", section: "Operations", icon: <ShieldCheck weight="bold" size={15} />, render: () => <AccessTab /> },
   // After the first ten on purpose: the digit shortcuts of the tabs above keep their numbers.
   { id: "sets", label: "Sets", section: "Operations", icon: <Cube weight="bold" size={15} />, render: () => <SetsTab /> },
+  { id: "dictionary", label: "Dictionary", section: "Operations", icon: <BookOpen weight="bold" size={15} />, render: () => <DictionaryTab /> },
   { id: "deployments", label: "Deployments", section: "Settings", icon: <ListChecks weight="bold" size={15} />, render: () => <DeploymentsTab /> },
   { id: "broadcast", label: "Broadcast", section: "Settings", icon: <Megaphone weight="bold" size={15} />, render: () => <BroadcastTab /> },
   { id: "notifications", label: "Notifications", section: "Settings", icon: <BellRinging weight="bold" size={15} />, render: () => <NotificationsTab /> },
@@ -119,7 +124,7 @@ export function AdminConsole({ operator }: { operator: { label: string; kind: "f
   const activeTab = TABS.find((t) => t.id === active)!;
 
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="tabletop-surface min-h-screen">
       <div className="mx-auto max-w-6xl px-4 py-8">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -135,9 +140,12 @@ export function AdminConsole({ operator }: { operator: { label: string; kind: "f
               </span>
             </p>
           </div>
-          <a href="/play" className="rounded-lg border-2 border-ink bg-paper px-3 py-1.5 text-sm font-bold active:translate-y-[1px]">
-            ▶ Open game
-          </a>
+          <div className="flex items-center gap-2">
+            <ParlorLampButton size="sm" />
+            <a href="/play" className="rounded-lg border-2 border-ink bg-card px-3 py-1.5 text-sm font-bold active:translate-y-[1px]">
+              ▶ Open game
+            </a>
+          </div>
         </header>
 
         <StatusStrip />
@@ -156,7 +164,7 @@ export function AdminConsole({ operator }: { operator: { label: string; kind: "f
                       key={t.id}
                       onClick={() => setActive(t.id)}
                       className={`inline-flex items-center gap-1.5 rounded-xl border-[3px] border-ink px-3 py-1.5 text-sm font-extrabold shadow-[2px_2px_0_#1b1714] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
-                        on ? "bg-candy text-paper" : "bg-paper text-ink"
+                        on ? "bg-candy text-paper" : "bg-card text-ink"
                       }`}
                       title={idx <= SHORTCUT_MAX ? `${t.label} (${idx === 10 ? 0 : idx})` : t.label}
                     >

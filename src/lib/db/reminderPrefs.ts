@@ -9,13 +9,15 @@
  *     OFF and we can't see it. Sending then would break the one promise a choice makes, so the book
  *     says no to everything (`known: false`), and a sender skips its pass and logs why.
  */
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { reminderPrefs } from "./schema";
 import { isMissingTable } from "./profiles";
-import { emailedNow, mergeStored, parseCadence, parseChoices, wantsKind, type EmailCadence, type KindChoices, type ReminderKind } from "@/lib/notify/kinds";
+import { emailedNow, mergeStored, parseCadence, parseChoices, tagOnIn, wantsKind, withTag, type EmailCadence, type KindChoices, type ReminderKind } from "@/lib/notify/kinds";
 
 const lower = (a: string) => a.toLowerCase();
+/** The one lock for an account's row: every writer of it takes this, in its transaction. */
+const lockKey = (account: string) => `lexigotchi:reminder_prefs:${account}`;
 
 /** Every player's choices, read once for a pass. */
 export interface PrefsBook {
@@ -90,8 +92,8 @@ export async function savePrefs(account: string, changes: { kinds?: KindChoices;
   return getDb().transaction(async (tx) => {
     // One save at a time per account. A row lock isn't enough for the FIRST save, when there is no
     // row to lock: two boxes changed together would each read "nothing stored" and the later write
-    // would drop the earlier one's change.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`lexigotchi:reminder_prefs:${a}`}))`);
+    // would drop the earlier one's change. The tag switch (`saveTelegramTag`) takes the same lock.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey(a)}))`);
     const rows = await tx.select({ kinds: reminderPrefs.kinds, emailCadence: reminderPrefs.emailCadence }).from(reminderPrefs).where(eq(reminderPrefs.account, a)).limit(1);
     // Kinds this build doesn't know stay in the row as they are (mergeStored says why).
     const next = mergeStored(rows[0]?.kinds, changes.kinds ?? {});
@@ -103,5 +105,56 @@ export async function savePrefs(account: string, changes: { kinds?: KindChoices;
       .values({ account: a, kinds: next, emailCadence: stored, updatedAt: new Date() })
       .onConflictDoUpdate({ target: reminderPrefs.account, set: { kinds: next, emailCadence: stored, updatedAt: new Date() } });
     return { choices: parseChoices(next) ?? {}, cadence };
+  });
+}
+
+// ── "Tag me on leaderboards" (lib/notify/kinds `TELEGRAM_TAG_KEY`) ─────────────────────────────────
+
+/**
+ * Which of these accounts turned the bot's leaderboard tag OFF, for `/leaderboard`
+ * (lib/telegramLeaderboard). No table is nobody (the default is on); a read that FAILED is null,
+ * and the caller then tags nobody: someone may have turned it off, and unknown is not "on".
+ */
+export async function telegramTagsOff(accounts: readonly string[]): Promise<Set<string> | null> {
+  const list = [...new Set(accounts.map(lower))];
+  if (list.length === 0) return new Set();
+  try {
+    const rows = await getDb().select({ account: reminderPrefs.account, kinds: reminderPrefs.kinds }).from(reminderPrefs).where(inArray(reminderPrefs.account, list));
+    return new Set(rows.filter((r) => !tagOnIn(r.kinds)).map((r) => lower(r.account)));
+  } catch (err) {
+    if (isMissingTable(err)) return new Set();
+    console.error("[telegram] couldn’t read who turned leaderboard tags off, so nobody is tagged:", String((err as Error)?.message ?? err).slice(0, 160));
+    return null;
+  }
+}
+
+/** One account's tag choice, for its profile's Telegram row: on unless it turned it off (on before the migration). Throws on a real failure. */
+export async function telegramTagOf(account: string): Promise<boolean> {
+  try {
+    const rows = await getDb().select({ kinds: reminderPrefs.kinds }).from(reminderPrefs).where(eq(reminderPrefs.account, lower(account))).limit(1);
+    return tagOnIn(rows[0]?.kinds);
+  } catch (err) {
+    if (isMissingTable(err)) return true;
+    throw err;
+  }
+}
+
+/**
+ * Turn the tag on or off for an account, under the same lock as `savePrefs`, so a reminder choice
+ * saved at the same moment is kept and keeps this. Returns what is now stored. Throws when the table
+ * is missing (the route answers `not_configured`): a choice that can't be kept must not look saved.
+ */
+export async function saveTelegramTag(account: string, on: boolean): Promise<boolean> {
+  const a = lower(account);
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey(a)}))`);
+    const rows = await tx.select({ kinds: reminderPrefs.kinds }).from(reminderPrefs).where(eq(reminderPrefs.account, a)).limit(1);
+    const next = withTag(rows[0]?.kinds, on);
+    // A first row keeps the email cadence's default (null), as `savePrefs` stores it.
+    await tx
+      .insert(reminderPrefs)
+      .values({ account: a, kinds: next, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: reminderPrefs.account, set: { kinds: next, updatedAt: new Date() } });
+    return tagOnIn(next);
   });
 }

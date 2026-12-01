@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { WORDS } from "@/lib/dictionary";
 import { listDictionary, type DictQuery, type EntryStatus } from "@/lib/dictionaryList";
 import { bagTotals, distanceOf, type LetterBag } from "@/lib/wordNeed";
-import { THEMES } from "@/lib/themes";
+import { THEMES, themePill } from "@/lib/themes";
 
 const read = (f: string) => readFileSync(f, "utf8");
 const bag = (lower: string): LetterBag => {
@@ -51,7 +51,7 @@ describe("the Dictionary's bounty filter", () => {
   it("is the screen's: one chip with its own count, let go by the Market's link, and switched on by the bounty's", () => {
     const dict = read("src/components/game/screens/DictionaryScreen.tsx");
     expect(dict).toContain("const theme = THEMES[g.state.bountyTheme];");
-    expect(dict).toContain("set: pick, bounty }");
+    expect(dict).toContain("set: pick, bounty, wished }");
     expect(dict).toContain('if (g.state.section === "bounty") setBountyOn(true);');
     // the Market's "and 45 more words" promises a number of cards: the bounty can't be left on under it
     expect(dict).toMatch(/setFilter\("letter"\);[\s\S]*?setSetId\(null\);\s*setBountyOn\(false\);/);
@@ -59,5 +59,18 @@ describe("the Dictionary's bounty filter", () => {
     expect(dict).toContain("<ChipCount n={bountyCount} active={bountyOn} />");
     // the bounty's theme card links here
     expect(read("src/components/game/screens/BountySection.tsx")).toContain('g.nav("dictionary", "bounty")');
+  });
+});
+
+describe("the bounty's pill", () => {
+  // starl3xx, 2026-11-30: "The bounty should also be capitalized in the pill... Bookends instead of bookends"
+  it("names the theme with a capital, and leaves the theme's own short name for sentences", () => {
+    expect(themePill("bookends")).toBe("Bookends");
+    expect(themePill("double letters")).toBe("Double letters");
+    expect(themePill("-ING")).toBe("-ING");
+    expect(themePill("3+ vowels")).toBe("3+ vowels");
+    for (const t of THEMES) expect(themePill(t.short)[0], t.short).toBe(themePill(t.short)[0].toUpperCase());
+    expect(read("src/components/game/screens/DictionaryScreen.tsx")).toContain("{themePill(theme.short)}");
+    expect(read("src/components/game/screens/ClaimScreen.tsx")).toContain("Bounty: {themePill(theme.short)}");
   });
 });

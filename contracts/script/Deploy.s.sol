@@ -136,6 +136,7 @@ contract Deploy is Script {
 
         a.letters.setUpgrader(address(a.rolls), true); // loose-letter rolls
         a.letters.setUpgrader(address(a.words), true); // escrowed-letter rolls mutate Words' escrow
+        a.letters.lockUpgraders(); // no upgrader can be added after this (decisions.md #95)
         if (c.swapRouter != address(0)) a.letters.setSwapRouter(ISwapRouter(c.swapRouter));
 
         // EIP-2981 royalty SIGNAL (unenforced — open composability): 2.5% default → treasury,

@@ -77,16 +77,20 @@ describe("the purse", () => {
   });
 });
 
+// These hold the rules, not the order of a class list: #447 added `shrink-0` to the chips and made the
+// title `truncate` (which keeps it on one line too), and the old patterns, written for one exact order,
+// failed on main from then on although every rule still held.
 describe("what gives way on a phone", () => {
   it("the Testnet chip shows from md only: on a phone, \"test $WORD\" beside the figure says it", () => {
-    expect(bar).toMatch(/className="hidden whitespace-nowrap rounded-full [^"]*md:inline"[\s\S]{0,140}Testnet/);
+    expect(bar).toMatch(/className="hidden [^"]*\bwhitespace-nowrap rounded-full [^"]*md:inline"[\s\S]{0,140}Testnet/);
   });
 
   it("the practice game's streak chip shows from md only", () => {
-    expect(bar).toMatch(/className="hidden items-center gap-0\.5 rounded-full [^"]*md:inline-flex">\s*<Fire/);
+    expect(bar).toMatch(/className="hidden [^"]*\bitems-center gap-0\.5 rounded-full [^"]*md:inline-flex">\s*<Fire/);
   });
 
   it("a page title stays on one line", () => {
-    expect(bar).toMatch(/<h1 className="hidden whitespace-nowrap /);
+    // `truncate` is overflow hidden, an ellipsis, and `white-space: nowrap`
+    expect(bar).toMatch(/<h1 className="hidden [^"]*\b(whitespace-nowrap|truncate)\b[^"]*"/);
   });
 });

@@ -198,20 +198,22 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
     <Sheet open onClose={close} title={`Ascend ${word.word}`}>
       <div className="flex flex-col items-center gap-3 pb-2">
         {/* The word. Nothing is drawn over it while a try is out; a hit's rays turn behind it. */}
-        <div ref={stage} className="relative flex w-full items-end justify-center pt-3" style={{ minHeight: Math.round(size * 1.5) }}>
-          {cheering && <div aria-hidden className={`asc-rays ${shown.level >= HOLOGRAPHIC_LEVEL ? "asc-rays-holo" : ""}`} style={{ "--asc-glory": GLORY_CSS } as CSSProperties} />}
-          <TileWord
-            word={word.word}
-            upper={word.upper}
-            state={wordState}
-            gild={gildOf(shown.level)}
-            states={wave?.states}
-            gilds={wave?.gilds}
-            size={size}
-            detail="full"
-            tier={word.tier}
-            className="relative"
-          />
+        <div className="char-stage w-full px-3 py-3">
+          <div ref={stage} className="relative flex w-full items-end justify-center pt-1" style={{ minHeight: Math.round(size * 1.5) }}>
+            {cheering && <div aria-hidden className={`asc-rays ${shown.level >= HOLOGRAPHIC_LEVEL ? "asc-rays-holo" : ""}`} style={{ "--asc-glory": GLORY_CSS } as CSSProperties} />}
+            <TileWord
+              word={word.word}
+              upper={word.upper}
+              state={wordState}
+              gild={gildOf(shown.level)}
+              states={wave?.states}
+              gilds={wave?.gilds}
+              size={size}
+              detail="full"
+              tier={word.tier}
+              className="relative"
+            />
+          </div>
         </div>
 
         <Ladder level={shown.level} max={maxLevel} goal={atTop ? null : goal} pulsing={waiting} />

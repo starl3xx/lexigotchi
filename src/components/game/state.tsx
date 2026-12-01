@@ -238,6 +238,9 @@ export type Sheet =
    *  It shows the store's `mail`, so the sheet carries nothing of its own. */
   | { kind: "mail" }
   | { kind: "roll"; target: RollTarget }
+  /** Roll several loose letters at once (sheets/RollRoundSheet, decisions.md #94). `picked`: the
+   *  letters to start with (the roll sheet passes the one it was showing). */
+  | { kind: "rollRound"; picked?: number[] }
   /** Try to ascend a staked, all-UPPERCASE word a stage (sheets/AscendSheet), from its word sheet. */
   | { kind: "ascend"; word: string }
   // `need` = the action the player just got price-blocked on; BalanceSheet renders the shortfall
@@ -259,11 +262,14 @@ export type Sheet =
   /** Pick a word's scene, from the Today stage or an opened word (sheets/SceneSheet). `fromWord`:
    *  opened from the word's own sheet, so closing it goes back there. */
   | { kind: "scene"; word: string; fromWord?: boolean }
+  /** Collector's Appraisal & Listing sheet (sheets/SellAppraisalSheet), shared across Market and Collection. */
+  | { kind: "sellWord"; word: string; fromWord?: boolean }
+  | { kind: "sellLetter"; letterId: number }
   | { kind: "earnings" }
   /** The mailbox on a phone (sheets/InboxSheet; decisions.md #77): on a computer it drops from the bar instead. */
   | { kind: "inbox" }
   /** A word opened from the Dictionary (sheets/LookupSheet): what the player needs to spell it, or who has it. */
-  | { kind: "lookup"; word: string }
+  | { kind: "lookup"; word: string; cases?: boolean[] }
   /** One thing in the Shop, opened from its card (sheets/ShopItemSheet): seen large, with what it
    *  is and its Buy. `id` is the registry's; the sheet reads the item live. `word`: the player's
    *  word to show a card face on first (the face picker names the word being dressed). */
@@ -827,6 +833,7 @@ import {
 } from "./market/practiceMarket";
 import { addPracticeDay, practiceEarnings, practicePayout, type PlayerEarnings, type PracticeEarned } from "./earnings";
 import { PRACTICE_MAIL_MS, type Mail } from "./mail/mailFlow";
+import { ROUND_MAX, ROUND_NOT_STARTED, type RoundOutcome } from "./rollRound";
 export type { ActionOutcome };
 
 /** What a move did: sent, or why it didn't send. */
@@ -912,12 +919,23 @@ export interface GameApi {
   rollLoose: (idx: number) => boolean | null | Promise<ActionOutcome>;
   rollWord: (word: string, pos: number) => boolean | null | Promise<ActionOutcome>;
   /**
+   * Whether the game offers a round (decisions.md #94): the practice game always; the chain game
+   * once the registry says its Rolls has `commitLooseRolls` (`rollsHaveRounds`).
+   */
+  rollRounds: boolean;
+  /**
+   * Roll several loose lowercase letters at once, one ordinary roll each (its own fee and its own
+   * odds), in one transaction (decisions.md #94). One of each letter, at most `ROUND_MAX`. The chain
+   * store answers with a promise, for the reason `rollLoose` gives.
+   */
+  rollMany: (idxs: number[]) => RoundOutcome | Promise<RoundOutcome>;
+  /**
    * Claim `word` with each letter in the case `cases` names (true = UPPERCASE; any mix,
    * decisions.md #17). A quick claim passes `claimCase(word, mineUpper(state))`; the Spell rack
    * passes the tiles the player picked.
    */
   claim: (word: string, cases: boolean[]) => void;
-  toggleStake: (word: string) => void;
+  toggleStake: (word: string) => void | Promise<boolean>;
   /**
    * Wake a word, or every word that needs it (the code's "feed"). Each answers how it ended:
    * the words read back awake, it was sent but not seen yet, or nothing was sent. The cards act
@@ -1161,6 +1179,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const success = r.chance(rollSuccessProbability(state.pity[idx]));
         dispatch({ t: "rollLoose", idx, success });
         return success;
+      },
+      rollRounds: true,
+      rollMany: (idxs) => {
+        const letters = [...new Set(idxs)];
+        // One of each letter the player holds, at most a round's limit: the contract's rules.
+        if (letters.length === 0 || letters.length !== idxs.length || letters.length > ROUND_MAX) return ROUND_NOT_STARTED;
+        if (letters.some((i) => i < 0 || i > 25 || state.lower[i] <= 0)) return ROUND_NOT_STARTED;
+        const cost = COST.roll * letters.length;
+        if (state.balance < cost) {
+          needWord(cost, letters.length === 1 ? "a roll" : `${letters.length} rolls`);
+          return ROUND_NOT_STARTED;
+        }
+        // Each letter on its own odds, exactly as a single roll of it would be.
+        const results = letters.map((idx) => ({ idx, success: r.chance(rollSuccessProbability(state.pity[idx])) }));
+        for (const x of results) dispatch({ t: "rollLoose", idx: x.idx, success: x.success });
+        return { status: "rolled", results };
       },
       rollWord: (word, pos) => {
         const w = state.words.find((x) => x.word === word);

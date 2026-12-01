@@ -1358,6 +1358,41 @@ contract LexigotchiTest is Test {
         assertEq(words.ownerOf(tokenId), alice);
     }
 
+    /// Two days in a row on held-back words (decisions.md #97): each day rolls over whole, and the
+    /// pots stack, with the next day's fees on top. No contract change: nobody can hold a word the
+    /// root leaves out, and only a win takes from `jackpotBalance`.
+    function test_Jackpot_rollsOverTwiceInARowOnHeldBackWords() public {
+        vm.warp(1755000000);
+        // A two-day schedule, CRANE then MOTEL (the fixture's head is one day long; setHead works
+        // before the first reveal).
+        bytes32 h2 = keccak256(abi.encode("MOTEL", keccak256("salt2"), bytes32(0)));
+        answerChain.setHead(keccak256(abi.encode("CRANE", keccak256("salt1"), h2)));
+        // Hold both back: a root over the other two words only.
+        words.setDictionaryRoot(_hashPair(leaves[2], leaves[3]));
+
+        _approveAll(bob);
+        vm.prank(bob);
+        letters.commitPack(); // routes a jackpot share
+        uint256 first = feeRouter.jackpotBalance();
+        assertGt(first, 0, "a pot to roll");
+
+        vm.prank(keeper);
+        assertFalse(jackpot.resolve("CRANE", keccak256("salt1"), h2), "day one: nobody can hold it");
+        assertEq(feeRouter.jackpotBalance(), first, "day one rolls over whole");
+
+        vm.warp(block.timestamp + 1 days);
+        _approveAll(alice);
+        vm.prank(alice);
+        letters.commitPack(); // the next day's fees
+        uint256 second = feeRouter.jackpotBalance();
+        assertGt(second, first, "the next day's share adds to the rolled pot");
+
+        vm.prank(keeper);
+        assertFalse(jackpot.resolve("MOTEL", keccak256("salt2"), bytes32(0)), "day two: nobody can hold it either");
+        assertEq(feeRouter.jackpotBalance(), second, "day two rolls over whole: the two days stack");
+        assertEq(answerChain.revealedDay(), 2, "the schedule moved on two entries");
+    }
+
     function test_Jackpot_rollsOverWhenHungry() public {
         _approveAll(bob);
         vm.prank(bob);
@@ -1917,31 +1952,93 @@ contract LexigotchiTest is Test {
         vm.prank(bob);
         letters.commitPack(); // grows the pool
         uint256 pool = feeRouter.poolBalance();
-        uint256 amount = pool / 2;
+        uint256 amount = pool / 100; // a day pays at most 1% of the pool
+        uint256 today = block.timestamp / 1 days;
 
         // a single-leaf "tree": root == leaf, empty proof
         uint256 tokenId = 777;
         bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(tokenId, alice, amount))));
 
         vm.prank(keeper);
-        yield_.openEpoch(1, leaf, amount, 0);
+        yield_.openEpoch(today, leaf, amount, 0);
         assertEq(feeRouter.poolBalance(), pool - amount, "pulled from pool");
 
         bytes32[] memory empty = new bytes32[](0);
         uint256 before = word.balanceOf(alice);
-        yield_.claim(1, tokenId, alice, amount, empty);
+        yield_.claim(today, tokenId, alice, amount, empty);
         assertEq(word.balanceOf(alice) - before, amount, "alice received yield");
 
         // double claim reverts
         vm.expectRevert(MerkleEpochs.AlreadyClaimed.selector);
-        yield_.claim(1, tokenId, alice, amount, empty);
+        yield_.claim(today, tokenId, alice, amount, empty);
     }
 
     function test_Bounty_openEpochCannotExceedBucket() public {
         // bounty bucket is empty (carve is 0 by default) → opening any positive epoch underfunds
+        vm.warp(14 days); // week 2 (days 14 to 20): week 1 may open
         vm.prank(keeper);
         vm.expectRevert(MerkleEpochs.Underfunded.selector);
         bounty.openEpoch(1, bytes32(uint256(1)), 1e18, 0);
+    }
+
+    // A keeper key opens an epoch's SPLIT, never its size or its timing (decisions.md #95).
+
+    function test_Yield_aDayOpensOnlyTodayAndAtMostOnePercent() public {
+        _approveAll(bob);
+        vm.prank(bob);
+        letters.commitPack(); // grows the pool
+        uint256 pool = feeRouter.poolBalance();
+        vm.warp(30 days + 5 minutes); // 00:05 UTC on day 30
+        uint256 today = block.timestamp / 1 days;
+        bytes32 root = bytes32(uint256(1));
+
+        vm.startPrank(keeper);
+        // Not tomorrow, not yesterday.
+        vm.expectRevert(YieldDistributor.NotToday.selector);
+        yield_.openEpoch(today + 1, root, pool / 100, 0);
+        vm.expectRevert(YieldDistributor.NotToday.selector);
+        yield_.openEpoch(today - 1, root, pool / 100, 0);
+        // Not a cent over 1%: the whole pool, half of it, or 1% and one wei.
+        vm.expectRevert(YieldDistributor.OverDailyCap.selector);
+        yield_.openEpoch(today, root, pool, 0);
+        vm.expectRevert(YieldDistributor.OverDailyCap.selector);
+        yield_.openEpoch(today, root, pool / 2, 0);
+        vm.expectRevert(YieldDistributor.OverDailyCap.selector);
+        yield_.openEpoch(today, root, pool / 100 + 1, 0);
+        // Exactly 1% opens, once.
+        yield_.openEpoch(today, root, pool / 100, 0);
+        vm.expectRevert(MerkleEpochs.EpochExists.selector);
+        yield_.openEpoch(today, root, 1, 0);
+        vm.stopPrank();
+        assertEq(feeRouter.poolBalance(), pool - pool / 100, "the pool keeps 99%");
+    }
+
+    function test_Bounty_onlyTheWeekThatJustEnded() public {
+        feeRouter.setBountyCarveBps(1500);
+        _approveAll(alice);
+        vm.prank(alice);
+        letters.commitPack(); // funds the bounty bucket
+        uint256 bucket = feeRouter.bountyBalance();
+        assertGt(bucket, 0);
+
+        bytes32 root = bytes32(uint256(1));
+        vm.startPrank(keeper);
+        // In week 0 there is no ended week to settle.
+        vm.expectRevert(Bounty.NotLastWeek.selector);
+        bounty.openEpoch(0, root, bucket, 0);
+
+        vm.warp(21 days + 5 minutes); // the first day of week 3 (a Thursday, 00:05 UTC)
+        // Not this week, not an older one.
+        vm.expectRevert(Bounty.NotLastWeek.selector);
+        bounty.openEpoch(3, root, bucket, 0);
+        vm.expectRevert(Bounty.NotLastWeek.selector);
+        bounty.openEpoch(1, root, bucket, 0);
+        // Week 2 opens, for the whole bucket, once.
+        bounty.openEpoch(2, root, bucket, 0);
+        vm.expectRevert(MerkleEpochs.EpochExists.selector);
+        bounty.openEpoch(2, root, 0, 0);
+        vm.stopPrank();
+        assertEq(feeRouter.bountyBalance(), 0);
     }
 
     function test_BountyCarve_divertsPoolShare() public {
@@ -1960,23 +2057,24 @@ contract LexigotchiTest is Test {
         _approveAll(bob);
         vm.prank(bob);
         letters.commitPack(); // grow the pool
-        uint256 amount = feeRouter.poolBalance() / 4;
+        uint256 amount = feeRouter.poolBalance() / 100;
         uint256 tokenId = 555;
+        uint256 today = block.timestamp / 1 days;
         bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(tokenId, alice, amount))));
         vm.prank(keeper);
-        yield_.openEpoch(2, leaf, amount, 0);
+        yield_.openEpoch(today, leaf, amount, 0);
 
         // shrinking the global window can't retroactively unlock a live epoch (it's snapshotted at open)
         yield_.setClaimWindow(0);
 
         // the owner cannot pull funds out of a LIVE epoch (players may still hold valid proofs)
         vm.expectRevert(MerkleEpochs.ClaimWindowOpen.selector);
-        yield_.recoverUnclaimed(2, treasury);
+        yield_.recoverUnclaimed(today, treasury);
 
         // …only after the claim window elapses
         vm.warp(block.timestamp + 91 days);
         uint256 before = word.balanceOf(treasury);
-        yield_.recoverUnclaimed(2, treasury);
+        yield_.recoverUnclaimed(today, treasury);
         assertEq(word.balanceOf(treasury) - before, amount, "remainder swept after window");
     }
 
@@ -2492,6 +2590,111 @@ contract LexigotchiTest is Test {
         assertEq(rolls.pityOf(alice, 0), 1, "pity follows the curve");
     }
 
+    /// A round (decisions.md #94) is one ordinary roll per letter: full fee each, consecutive ids, each
+    /// letter's OWN pity snapshot, and each revealed on its own, so a round never changes the odds.
+    function test_Rolls_roundIsOneRollPerLetter() public {
+        _fundLower(alice, "AABC");
+        _approveAll(alice);
+        // A has one miss behind it, so its snapshot must be 1 while B's and C's are 0.
+        vm.prank(alice);
+        uint256 miss = rolls.commitLooseRoll(0);
+        rolls.reveal(miss, false, _signRoll(miss, alice, 0, false));
+
+        uint8[] memory round = new uint8[](3);
+        round[0] = 0;
+        round[1] = 1;
+        round[2] = 2;
+        uint256 balBefore = word.balanceOf(alice);
+        uint256 poolBefore = feeRouter.poolBalance();
+        uint256 nextId = rolls.commitCount();
+        vm.prank(alice);
+        uint256 first = rolls.commitLooseRolls(round);
+
+        assertEq(first, nextId, "the first id is the next commit");
+        assertEq(rolls.commitCount(), nextId + 3, "one commit per letter");
+        assertEq(balBefore - word.balanceOf(alice), 3 * ROLL, "one full fee per letter");
+        assertEq(feeRouter.poolBalance() - poolBefore, (3 * ROLL * 7500) / 10000, "routed as ROLL (75% pool)");
+        uint32[3] memory wantPity = [uint32(1), 0, 0];
+        for (uint256 k; k < 3; k++) {
+            (address owner, uint8 li, uint8 kind,, bool revealed, uint32 p,) = rolls.commits(first + k);
+            assertEq(owner, alice, "owner");
+            assertEq(li, round[k], "in the order given");
+            assertEq(kind, 0, "loose");
+            assertFalse(revealed, "open");
+            assertEq(p, wantPity[k], "each letter snapshots its own pity");
+            assertTrue(rolls.hasOpenRoll(alice, round[k]), "each letter has its own open roll");
+        }
+
+        // Each reveal stands alone: A hits, B misses, C hits.
+        rolls.reveal(first, true, _signRoll(first, alice, 0, true));
+        rolls.reveal(first + 1, false, _signRoll(first + 1, alice, 1, false));
+        rolls.reveal(first + 2, true, _signRoll(first + 2, alice, 2, true));
+        assertEq(letters.balanceOf(alice, 0), 1, "one lowercase A left");
+        assertEq(letters.balanceOf(alice, 26), 1, "A raised");
+        assertEq(letters.balanceOf(alice, 1), 1, "B untouched by its miss");
+        assertEq(letters.balanceOf(alice, 27), 0, "B not raised");
+        assertEq(letters.balanceOf(alice, 28), 1, "C raised");
+        assertEq(rolls.pityOf(alice, 0), 0, "A's hit reset its pity");
+        assertEq(rolls.pityOf(alice, 1), 1, "B's miss raised its pity");
+        assertEq(rolls.pityOf(alice, 2), 0, "C's hit kept it at 0");
+    }
+
+    /// A letter appears in a round at most once: a repeat would put two open rolls on one letter.
+    function test_Rolls_roundRefusesARepeatedLetter() public {
+        _fundLower(alice, "AAB");
+        _approveAll(alice);
+        uint8[] memory round = new uint8[](3);
+        round[0] = 0;
+        round[1] = 1;
+        round[2] = 0;
+        uint256 balBefore = word.balanceOf(alice);
+        vm.prank(alice);
+        vm.expectRevert(Rolls.RollOpen.selector);
+        rolls.commitLooseRolls(round);
+        assertEq(word.balanceOf(alice), balBefore, "nothing charged");
+        assertFalse(rolls.hasOpenRoll(alice, 1), "nothing opened");
+    }
+
+    /// A letter whose roll is still open can't join a round until that roll is revealed.
+    function test_Rolls_roundRefusesALetterWithAnOpenRoll() public {
+        _fundLower(alice, "AB");
+        _approveAll(alice);
+        vm.prank(alice);
+        uint256 open = rolls.commitLooseRoll(0);
+        uint8[] memory round = new uint8[](2);
+        round[0] = 1;
+        round[1] = 0;
+        vm.prank(alice);
+        vm.expectRevert(Rolls.RollOpen.selector);
+        rolls.commitLooseRolls(round);
+
+        rolls.reveal(open, false, _signRoll(open, alice, 0, false));
+        vm.prank(alice);
+        uint256 first = rolls.commitLooseRolls(round); // free once it is revealed
+        (,,,,, uint32 p,) = rolls.commits(first + 1);
+        assertEq(p, 1, "A's snapshot carries the miss");
+    }
+
+    function test_Rolls_roundRefusesEmptyAndLettersNotHeld() public {
+        _fundLower(alice, "A");
+        _approveAll(alice);
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoRolls.selector);
+        rolls.commitLooseRolls(new uint8[](0));
+
+        uint8[] memory round = new uint8[](2);
+        round[0] = 0;
+        round[1] = 1; // alice holds no lowercase B
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoSuchLetter.selector);
+        rolls.commitLooseRolls(round);
+
+        round[1] = 26; // an uppercase id is not a letter index
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoSuchLetter.selector);
+        rolls.commitLooseRolls(round);
+    }
+
     /// A stale signed success (the letter is gone by reveal) is a no-op, and it still frees the letter.
     function test_Rolls_noopRevealStillClearsTheOpenRoll() public {
         _fundLower(alice, "A");
@@ -2895,6 +3098,7 @@ contract LexigotchiTest is Test {
 
     function test_Letters_forgeBurnsFiveAndMintsFromSeparateForgeCap() public {
         address forgerAddr = makeAddr("forger");
+        vm.etch(forgerAddr, hex"00"); // a Forge must be a contract (decisions.md #95)
         letters.setForger(forgerAddr);
         assertEq(letters.forger(), forgerAddr);
 
@@ -2960,6 +3164,95 @@ contract LexigotchiTest is Test {
         vm.prank(forgerAddr);
         vm.expectRevert(Letters.NotForger.selector);
         letters.forge(alice, dup5, 9);
+    }
+
+    // --- the owner key can't name itself, a wallet, or a new contract to a role that moves players' value
+    //     (decisions.md #95; the owner, 2026-12-01: "contracts only, set once") ----------------------
+
+    function test_FeeRouter_payersAreContractsNamedOnce() public {
+        FeeRouter fresh = new FeeRouter(word, treasury, address(this));
+        address wallet = makeAddr("wallet");
+
+        // A wallet can't be a payer, and neither can the owner (this test contract is the owner).
+        vm.expectRevert(FeeRouter.PayerNotAContract.selector);
+        fresh.setPayers(wallet, address(jackpot), address(bounty));
+        vm.expectRevert(FeeRouter.PayerNotAContract.selector);
+        fresh.setPayers(address(yield_), address(this), address(bounty));
+        vm.expectRevert(FeeRouter.ZeroAddress.selector);
+        fresh.setPayers(address(yield_), address(jackpot), address(0));
+
+        fresh.setPayers(address(yield_), address(jackpot), address(bounty));
+        assertEq(fresh.poolPayer(), address(yield_));
+
+        // Once named, never again: not to another contract, not even to the same three.
+        vm.expectRevert(FeeRouter.PayersAlreadySet.selector);
+        fresh.setPayers(address(jackpot), address(yield_), address(bounty));
+        vm.expectRevert(FeeRouter.PayersAlreadySet.selector);
+        fresh.setPayers(address(yield_), address(jackpot), address(bounty));
+
+        // And the suite's own router, wired in setUp, is closed too.
+        vm.expectRevert(FeeRouter.PayersAlreadySet.selector);
+        feeRouter.setPayers(address(yield_), address(jackpot), address(bounty));
+    }
+
+    function test_Letters_upgradersAreContractsAndLockForGood() public {
+        // Not a wallet, not the owner.
+        vm.expectRevert(Letters.RoleNotAContract.selector);
+        letters.setUpgrader(makeAddr("wallet"), true);
+        vm.expectRevert(Letters.RoleNotAContract.selector);
+        letters.setUpgrader(address(this), true);
+
+        letters.setUpgrader(address(prestige), true); // any deployed contract, before the lock
+        assertTrue(letters.isUpgrader(address(prestige)));
+
+        vm.expectEmit(false, false, false, true, address(letters));
+        emit Letters.UpgradersLocked();
+        letters.lockUpgraders();
+        assertTrue(letters.upgradersLocked());
+
+        // After the lock nothing can be added, but a role can still be taken away.
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setUpgrader(address(staking), true);
+        letters.setUpgrader(address(prestige), false);
+        assertFalse(letters.isUpgrader(address(prestige)));
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setUpgrader(address(prestige), true);
+
+        // Rolls and Words, named before the lock, still raise letters.
+        assertTrue(letters.isUpgrader(address(rolls)));
+        assertTrue(letters.isUpgrader(address(words)));
+
+        // Only the owner locks.
+        vm.prank(alice);
+        vm.expectRevert();
+        letters.lockUpgraders();
+    }
+
+    function test_Letters_forgeIsNamedOnceAndNeverReplaced() public {
+        address first = makeAddr("forge-1");
+        address second = makeAddr("forge-2");
+        vm.etch(first, hex"00");
+        vm.etch(second, hex"00");
+
+        vm.expectRevert(Letters.RoleNotAContract.selector);
+        letters.setForger(makeAddr("wallet"));
+        vm.expectRevert(Letters.RoleNotAContract.selector);
+        letters.setForger(address(this));
+        assertFalse(letters.forgerNamed());
+
+        letters.setForger(first);
+        assertTrue(letters.forgerNamed());
+
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setForger(second);
+
+        // Switching it off always works; switching it back on, or to another, never does.
+        letters.setForger(address(0));
+        assertEq(letters.forger(), address(0));
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setForger(first);
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setForger(second);
     }
 
     function test_FeeRouter_acceptsShopAndForgeSources() public {

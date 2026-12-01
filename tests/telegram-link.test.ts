@@ -65,6 +65,23 @@ vi.mock("@/lib/db/telegramLinks", () => {
   };
 });
 
+// "Tag me on leaderboards", kept with the reminder choices (the rest of that module is real).
+const tags = vi.hoisted(() => ({ off: new Set<string>(), broken: false }));
+vi.mock("@/lib/db/reminderPrefs", async (orig) => ({
+  ...(await orig<typeof import("@/lib/db/reminderPrefs")>()),
+  telegramTagOf: async (account: string) => {
+    if (db.missing) return true;
+    if (tags.broken) throw new Error("connection refused");
+    return !tags.off.has(account.toLowerCase());
+  },
+  saveTelegramTag: async (account: string, on: boolean) => {
+    if (db.missing) throw Object.assign(new Error("Failed query"), { cause: { code: "42P01" } });
+    if (on) tags.off.delete(account.toLowerCase());
+    else tags.off.add(account.toLowerCase());
+    return on;
+  },
+}));
+
 const session = vi.hoisted(() => ({ account: null as string | null, profiles: true }));
 vi.mock("@/lib/profile/account", () => ({ sessionAccountOf: async () => session.account }));
 vi.mock("@/lib/profile/session", async (orig) => ({ ...(await orig<typeof import("@/lib/profile/session")>()), profilesEnabled: () => session.profiles }));
@@ -94,6 +111,8 @@ beforeEach(() => {
   db.missing = false;
   db.broken = false;
   db.ready = true;
+  tags.off.clear();
+  tags.broken = false;
   session.account = ACCOUNT;
   session.profiles = true;
   limits.refuse.clear();
@@ -249,10 +268,30 @@ describe("the profile's Telegram route", () => {
     db.links.set(ACCOUNT, { telegramId: 555, name: "ann_plays" });
     db.codes.set("code-0123456789abcdef", { account: ACCOUNT, used: false });
     const got = await (await GET(call("GET"))).json();
-    expect(got).toEqual({ ok: true, linked: { name: "ann_plays" } });
+    expect(got).toEqual({ ok: true, linked: { name: "ann_plays", tagged: true } });
     expect(JSON.stringify(got)).not.toMatch(/555|code-/);
     expect(await (await DELETE(call("DELETE"))).json()).toEqual({ ok: true, linked: null });
     expect(db.links.size).toBe(0);
+  });
+
+  it("turns leaderboard tags off and on again, and never shows a choice it couldn't read", async () => {
+    const { GET, PUT } = await import("@/app/api/profile/telegram/route");
+    db.links.set(ACCOUNT, { telegramId: 555, name: "ann_plays" });
+    const put = (body: unknown) => PUT(new Request("http://localhost/api/profile/telegram", { method: "PUT", body: JSON.stringify(body) }));
+    expect(await (await put({ tagged: false })).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: false } });
+    expect(tags.off.has(ACCOUNT)).toBe(true);
+    expect(await (await GET(call("GET"))).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: false } });
+    expect(await (await put({ tagged: true })).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: true } });
+    // Only true or false.
+    for (const body of [{}, { tagged: "no" }, null]) expect((await put(body)).status).toBe(400);
+    // A choice that can't be read is unknown (the card hides the switch), never "on".
+    tags.broken = true;
+    expect(await (await GET(call("GET"))).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: null } });
+    tags.broken = false;
+    // Without a session, nothing changes.
+    session.account = null;
+    expect((await put({ tagged: false })).status).toBe(401);
+    expect(tags.off.size).toBe(0);
   });
 
   it("answers not_configured before the migration, and slows a flood", async () => {
@@ -285,10 +324,51 @@ describe("the profile's Telegram route", () => {
 describe("a reminder as a Telegram message", () => {
   const note = { title: "Your free letter is ready", body: "Come see who showed up." };
 
-  it("is its title, its body, and where to go", async () => {
-    const { telegramText } = await import("@/lib/notify/telegram");
-    expect(telegramText(note)).toMatch(/^Your free letter is ready\nCome see who showed up\.\n\nhttps?:\/\/[^\s]+\/play$/);
-    expect(telegramText({ ...note, targetUrl: "https://lexigotchi.fun/play?tab=bag" })).toBe("Your free letter is ready\nCome see who showed up.\n\nhttps://lexigotchi.fun/play?tab=bag");
+  it("is the kind's emoji, its title in bold, its body, and where to go", async () => {
+    const { telegramMessage } = await import("@/lib/notify/telegram");
+    const m = telegramMessage("daily", note);
+    expect(m.text).toMatch(/^✉️ Your free letter is ready\nCome see who showed up\.\n\nhttps?:\/\/[^\s]+\/play$/);
+    expect(telegramMessage("daily", { ...note, targetUrl: "https://lexigotchi.fun/play?tab=bag" }).text).toBe("✉️ Your free letter is ready\nCome see who showed up.\n\nhttps://lexigotchi.fun/play?tab=bag");
+    // the bold covers exactly the title, counted in UTF-16 as Telegram counts (✉️ is two units, then a space)
+    expect(m.bold).toEqual([{ offset: 3, length: note.title.length }]);
+    expect(m.text.slice(m.bold[0].offset, m.bold[0].offset + m.bold[0].length)).toBe(note.title);
+  });
+
+  it("gives every kind its own emoji, with the title in bold after it", async () => {
+    const { telegramMessage, TELEGRAM_EMOJI } = await import("@/lib/notify/telegram");
+    const { REMINDER_KINDS } = await import("@/lib/notify/kinds");
+    const sold = { title: "Your word sold", body: "STORE found a new home, for 2.50M $WORD. Your share is in your wallet." };
+    // the owner's own example: a sale is a price tag
+    expect(telegramMessage("sold", sold).text.startsWith("🏷️ Your word sold\n")).toBe(true);
+    const seen = new Set<string>();
+    for (const kind of REMINDER_KINDS) {
+      const emoji = TELEGRAM_EMOJI[kind];
+      expect(emoji, kind).toMatch(/^\p{Extended_Pictographic}\uFE0F?$/u);
+      expect(seen.has(emoji), `${kind} shares ${emoji}`).toBe(false);
+      seen.add(emoji);
+      const m = telegramMessage(kind, sold);
+      expect(m.bold, kind).toHaveLength(1);
+      expect(m.text.slice(m.bold[0].offset, m.bold[0].offset + m.bold[0].length), kind).toBe(sold.title);
+    }
+  });
+
+  it("sends the bold to Telegram as an entity, never as a parse mode", async () => {
+    const { telegramMessage } = await import("@/lib/notify/telegram");
+    const { sendMessage } = await import("@/lib/telegram");
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+    });
+    try {
+      const m = telegramMessage("sold", { title: "Your *word* sold", body: "_STORE_ found a new home." });
+      await sendMessage(11, m.text, { bold: m.bold }, "t");
+      expect(bodies[0].parse_mode).toBeUndefined();
+      expect(bodies[0].text).toBe(m.text);
+      expect(bodies[0].entities).toEqual([{ type: "bold", offset: 4, length: "Your *word* sold".length }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("is armed only on the production deployment, with the bot's token, and not when muted", async () => {
@@ -318,8 +398,8 @@ describe("a reminder as a Telegram message", () => {
           return res;
         },
         release: async (account: string, mark: string) => void log.push(`release ${account} ${mark}`),
-        send: async (chat: number, text: string) => {
-          log.push(`send ${chat} ${text.split("\n")[0]}`);
+        send: async (chat: number, m: { text: string }) => {
+          log.push(`send ${chat} ${m.text.split("\n")[0]}`);
           opts.send?.(chat);
         },
         forget: async (chat: number) => void log.push(`forget ${chat}`),
@@ -332,15 +412,15 @@ describe("a reminder as a Telegram message", () => {
   it("goes only to a linked player, with the mark claimed before the send", async () => {
     const { telegramNotes } = await import("@/lib/notify/telegram");
     const t = deps({ chats: { "0xa": 11 } });
-    expect(await telegramNotes(notes(["0xa", "0xb"]), t.d)).toEqual({ sent: 1, skipped: 0, failed: 0, dropped: 0, gone: 0 });
-    expect(t.log).toEqual(["claim 0xa daily-20784: claimed", "send 11 Your free letter is ready"]);
+    expect(await telegramNotes("daily", notes(["0xa", "0xb"]), t.d)).toEqual({ sent: 1, skipped: 0, failed: 0, dropped: 0, gone: 0 });
+    expect(t.log).toEqual(["claim 0xa daily-20784: claimed", "send 11 ✉️ Your free letter is ready"]);
     expect(t.reached).toEqual(["0xa"]);
   });
 
   it("is sent once: a taken mark, or no mark to keep, sends nothing", async () => {
     const { telegramNotes } = await import("@/lib/notify/telegram");
     const t = deps({ chats: { "0xa": 11, "0xb": 22 }, claim: { "0xa": "taken", "0xb": "unavailable" } });
-    expect(await telegramNotes(notes(["0xa", "0xb"]), t.d)).toEqual({ sent: 0, skipped: 2, failed: 0, dropped: 0, gone: 0 });
+    expect(await telegramNotes("daily", notes(["0xa", "0xb"]), t.d)).toEqual({ sent: 0, skipped: 2, failed: 0, dropped: 0, gone: 0 });
     expect(t.log.filter((l) => l.startsWith("send"))).toEqual([]);
     expect(t.reached).toEqual([]);
   });
@@ -354,17 +434,17 @@ describe("a reminder as a Telegram message", () => {
         if (chat === 22) throw new Error("sendMessage: Bad Request: message is too long");
       },
     });
-    expect(await telegramNotes(notes(["0xa", "0xb", "0xc"]), t.d)).toEqual({ sent: 1, skipped: 0, failed: 2, dropped: 0, gone: 1 });
+    expect(await telegramNotes("daily", notes(["0xa", "0xb", "0xc"]), t.d)).toEqual({ sent: 1, skipped: 0, failed: 2, dropped: 0, gone: 1 });
     expect(t.log).toEqual([
       "claim 0xa daily-20784: claimed",
-      "send 11 Your free letter is ready",
+      "send 11 ✉️ Your free letter is ready",
       "forget 11",
       "release 0xa daily-20784",
       "claim 0xb daily-20784: claimed",
-      "send 22 Your free letter is ready",
+      "send 22 ✉️ Your free letter is ready",
       "release 0xb daily-20784",
       "claim 0xc daily-20784: claimed",
-      "send 33 Your free letter is ready",
+      "send 33 ✉️ Your free letter is ready",
     ]);
     // one player's failure is their own
     expect(t.reached).toEqual(["0xc"]);
@@ -373,24 +453,24 @@ describe("a reminder as a Telegram message", () => {
   it("keeps the mark after a timeout: the message may have arrived, so it isn't sent again", async () => {
     const { telegramNotes } = await import("@/lib/notify/telegram");
     const t = deps({ chats: { "0xa": 11 }, send: () => { throw new Error("The operation was aborted due to timeout"); } });
-    expect(await telegramNotes(notes(["0xa"]), t.d)).toEqual({ sent: 0, skipped: 0, failed: 1, dropped: 0, gone: 0 });
+    expect(await telegramNotes("daily", notes(["0xa"]), t.d)).toEqual({ sent: 0, skipped: 0, failed: 1, dropped: 0, gone: 0 });
     expect(t.log.filter((l) => l.startsWith("release") || l.startsWith("forget"))).toEqual([]);
   });
 
   it("gives the mark back and stops when Telegram says “not now”: a rate limit delivered nothing", async () => {
     const { telegramNotes } = await import("@/lib/notify/telegram");
     const t = deps({ chats: { "0xa": 11, "0xb": 22 }, send: () => { throw new Error("sendMessage: Too Many Requests: retry after 31"); } });
-    expect(await telegramNotes(notes(["0xa", "0xb"]), t.d)).toEqual({ sent: 0, skipped: 0, failed: 1, dropped: 1, gone: 0 });
+    expect(await telegramNotes("daily", notes(["0xa", "0xb"]), t.d)).toEqual({ sent: 0, skipped: 0, failed: 1, dropped: 1, gone: 0 });
     // 0xa's mark is free again for the next pass; 0xb was never claimed
-    expect(t.log).toEqual(["claim 0xa daily-20784: claimed", "send 11 Your free letter is ready", "release 0xa daily-20784"]);
+    expect(t.log).toEqual(["claim 0xa daily-20784: claimed", "send 11 ✉️ Your free letter is ready", "release 0xa daily-20784"]);
   });
 
   it("stops the pass when Telegram doesn't answer: an outage costs one wait, not one per player", async () => {
     const { telegramNotes } = await import("@/lib/notify/telegram");
     // 0xa is sent; Telegram then stops answering at 0xb; 0xc and 0xd are never tried, nor claimed
     const t = deps({ chats: { "0xa": 11, "0xb": 22, "0xc": 33, "0xd": 44 }, send: (chat) => { if (chat !== 11) throw new Error("sendMessage: 502"); } });
-    expect(await telegramNotes(notes(["0xa", "0xb", "0xnot-linked", "0xc", "0xd"]), t.d)).toEqual({ sent: 1, skipped: 0, failed: 1, dropped: 2, gone: 0 });
-    expect(t.log).toEqual(["claim 0xa daily-20784: claimed", "send 11 Your free letter is ready", "claim 0xb daily-20784: claimed", "send 22 Your free letter is ready"]);
+    expect(await telegramNotes("daily", notes(["0xa", "0xb", "0xnot-linked", "0xc", "0xd"]), t.d)).toEqual({ sent: 1, skipped: 0, failed: 1, dropped: 2, gone: 0 });
+    expect(t.log).toEqual(["claim 0xa daily-20784: claimed", "send 11 ✉️ Your free letter is ready", "claim 0xb daily-20784: claimed", "send 22 ✉️ Your free letter is ready"]);
     expect(t.reached).toEqual(["0xa"]);
   });
 

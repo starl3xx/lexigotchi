@@ -36,7 +36,7 @@ The whole economy flows through one accounting hub, mirroring the sim's four-buc
 | **FeeRouter** | Splits every fee into pool/jackpot/burn/treasury (tunable bps). Holds the pool/jackpot/bounty buckets; `payFrom*` caps each payout at its balance → **solvency by construction**. The bounty carve diverts a slice of the pool share zero-sum. Owner-only `seed(bucket, amount)` tops up the Pool (0) or Bounty (2) by pulling $WORD from the owner (the only non-`route` inflow); the Jackpot (1) reverts — it self-funds from fees (lottery compliance). |
 | **Letters** | 52-id ERC-1155 (lowercase `i`=`i`, uppercase `i`=`26+i`). 100%-lowercase demand-mirrored draws with per-letter caps; commit→server-signed reveal (no expiry, so fees are never forfeited). Pack-of-5 + a FREE FID-gated daily single + signer-issued free vouchers (free daily / one-time free-pack airdrop); $WORD-only at launch (an ETH auto-swap path exists, deferred). Clamped `priceKeeper` repeg. EIP-2981 royalty **signal** (2.5% → treasury, unenforced). `upgrade` (Rolls/Words only) burns a lowercase, mints its uppercase — conserving supply. |
 | **Words** | One ERC-721 per dictionary word, `tokenId = keccak256(word)`; membership via Merkle proof of the leaf (word, tier) (OZ leaf types `["string","uint8"]`; the claim names the tier and the proof checks it). The claim fee is `claimFee(tier)` = `claimPrice` (the base, Common's, price-keeper repegged) × `tierMultiplierBps[tier]` / 10,000 (owner-set within 1×–20×; deploy 1/2/3/5/8× from `config/economy.json`: the claim ladder, its own numbers, independent of the tiers' earning weights 1/1.25/1.75/2.5/4, which the keeper applies off chain; decisions.md #67); each claim emits `ClaimFeePaid` (decisions.md #60). Escrows 5 letters, each in the case the claimer names (`upperMask`; any mix, decisions.md #17); **case is derived from the escrow, never stored**. In-place upgrade rolls; dissolve recovers letters + frees the name. `tokenURI` = owner-set base + decimal id (metadata is dynamic — case lives in escrow); EIP-2981 royalty **signal** (2.5% → treasury, unenforced). |
-| **Rolls** | EGGS commit→**server-signed** reveal. Failure is an explicit no-op (asset untouched). Pity per `(beneficialOwner, letter)` — resolved through staking custody so escrowed-letter pity can't be shared/pumped. |
+| **Rolls** | EGGS commit→**server-signed** reveal. Failure is an explicit no-op (asset untouched). Pity per `(beneficialOwner, letter)` — resolved through staking custody so escrowed-letter pity can't be shared/pumped. One open roll per `(owner, letter)`. `commitLooseRolls(uint8[])` is a "round" (decisions.md #94): one ordinary loose roll per letter in one transaction, each at the full `rollPrice` (one transfer) with its own commit, pity snapshot, and reveal; a repeated letter reverts `RollOpen`. |
 | **Staking** | Custodial Word staking + the hunger clock (feed = snack, 100% burned). One free snack per profile per UTC day, on a signer voucher (`feedWithSnack`, keyed `freeSnackDayPlusOne[profile]`); plain `feed`/`feedMany` always pay. Caretakers (`setCaretaker`). Owns the eligibility truth (staked + not-hungry) read by Jackpot. |
 | **SaleFees** | Receives the 10% fee on word sales settled through Seaport (the in-game board) and routes it through FeeSource.ROYALTY into the Rewards Pool. `flush()` is permissionless (the keeper calls it daily); no owner. Registered with `FeeRouter.setCollector`; `script/DeploySaleFees.s.sol` adds it to a deployed suite, and `Deploy.s.sol` deploys it with the rest. |
 | **ItemFees** (decisions.md #90) | A Shop item's one-time $WORD fee to use it on one target (the case: $1 a word). The owner sets each item's dollar price and the FeeRouter source whose split it takes; a payer pays at Letters' peg (the Shop's own conversion), capped by `maxWordIn`, straight into the FeeRouter, and `paid[item][target][payer]` is set for good. It checks nobody's holdings (a staked word is the Staking contract's; a player's wallets are linked off chain): the game decides what a paid fee allows. Registered with `FeeRouter.setCollector`; `script/DeployItemFees.s.sol` adds it beside a deployed suite. |
@@ -67,7 +67,10 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
 - **`keeper` (AnswerChain / Jackpot / distributors)** — reveals the daily word and posts the
   yield/bounty Merkle roots computed off-chain (the weights — UPPERCASE/tier/prestige/hunger/theme —
   are impractical to iterate on-chain). Trusted for fairness of the share split; **never for
-  solvency** — every payout is capped at funds actually pulled from a bucket.
+  solvency** — every payout is capped at funds actually pulled from a bucket. **Never for an epoch's
+  size or timing either** (decisions.md #95): the YieldDistributor opens only TODAY's UTC day, for at
+  most 1% of the pool (`DAILY_CAP_BPS`), and the Bounty only the week that just ended, so a rogue or
+  leaked keeper key can misdirect at most a day's 1% or a week's bounty, never a bucket at once.
 - **`priceKeeper` (the 5 price contracts — a DISTINCT hot key)** — an automated peg keeper that nudges
   on-chain prices within an owner-set `±maxMoveBps` band (no owner action per update). Separate from
   the resolution `keeper` (smaller blast radius). **Solvency-irrelevant** — it only scales future fee
@@ -75,6 +78,15 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
   daily, can't zero a live price). Defaults to `address(0)` = disabled until the owner wires it.
 - **`owner` (a single EOA — a hardware wallet, NO multisig)** — tunes splits/prices/care/caps and wires
   the keeper roles. Used rarely; the unclamped price setters are the owner's override over the keeper.
+  **It can't name itself to the buckets or to a role over players' letters** (decisions.md #95; the
+  owner, 2026-12-01):
+  `FeeRouter.setPayers` works once, in the deploy, and only names contracts that aren't the owner;
+  `Letters` adds upgraders (contracts, not the owner) only until `lockUpgraders`, which the deploy
+  calls, and names a Forge once, after which it can only switch it off. What is left is said plainly
+  in the Terms (`/terms`): it appoints the keeper and could appoint itself, so it could misdirect up
+  to the epoch caps (a day's 1% of the pool, a week's bounty), the first wiring itself (checked on the chain after every deploy), the one
+  Forge it may name later, `recoverUnclaimed` of an unpaid epoch after its claim window (bounded by
+  the epoch caps above), and every price, split, and parameter setter.
   On ItemFees the owner sets each item's price and source and can re-point the FeeRouter and the peg
   (so the record of who paid outlives a new suite); a payer's `maxWordIn` bounds what any of that
   can take from them.

@@ -44,6 +44,8 @@ export {
   FlowArrow,
   Scales,
   Cube,
+  BookOpen,
+  MagnifyingGlass,
   Confetti,
   // affordances
   ArrowRight,

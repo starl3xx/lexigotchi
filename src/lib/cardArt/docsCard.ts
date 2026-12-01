@@ -22,9 +22,11 @@
  */
 import { DOCS_URL } from "../site";
 import { LOCKUP, lockupDoc } from "./logo";
+import { tableDoc } from "./table";
+import { GROUND_INK } from "./videoGround";
 
-/** Raise when the picture's look changes (see above). 1 = paper, the lockup, "Docs" on an ink pill. */
-export const DOCS_CARD_LOOK = 1;
+/** Raise when the picture's look changes (see above). 2 = Daylight Engraved Cross-Twill tabletop, the lockup, "Docs" on an ink pill. */
+export const DOCS_CARD_LOOK = 2;
 /** 1200 × 630: the size the docs platform's own pictures had, and the wide shape X shows whole. */
 export const DOCS_CARD = { width: 1200, height: 630, lockupHeight: 190 } as const;
 /** Where `npm run brand:art` writes it, from the repository's root. */
@@ -41,9 +43,10 @@ export function docsCardPage(fett: string): string {
   const h = DOCS_CARD.lockupHeight;
   const w = Math.round((h * mark.width) / mark.height);
   const src = `data:image/svg+xml;base64,${Buffer.from(mark.svg).toString("base64")}`;
+  const tableSrc = `data:image/svg+xml;base64,${Buffer.from(tableDoc(DOCS_CARD.width, DOCS_CARD.height, GROUND_INK.light)).toString("base64")}`;
   const css = [
     `@font-face{font-family:Soehne;font-weight:800;src:url(${fett})}`,
-    `body{margin:0;width:${DOCS_CARD.width}px;height:${DOCS_CARD.height}px;background:${LOCKUP.paper};display:flex;flex-direction:column;align-items:center;justify-content:center}`,
+    `body{margin:0;width:${DOCS_CARD.width}px;height:${DOCS_CARD.height}px;background:${GROUND_INK.light.ground} url("${tableSrc}") 0 0/100% 100% no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center}`,
     `.where{margin-top:40px;padding:18px 44px 20px;border-radius:999px;background:${LOCKUP.ink};color:${LOCKUP.paper};font:800 54px/1 Soehne}`,
   ].join("");
   return `<!doctype html><meta charset="utf-8"><style>${css}</style><body><img src="${src}" width="${w}" height="${h}" alt=""><div class="where">Docs</div></body>`;

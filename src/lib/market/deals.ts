@@ -17,6 +17,7 @@ import { ALPHABET, RANKED_WORDS, TIERS, wordTier, type Tier } from "@/lib/econom
 import { costToMake, dailyEarnEstimate, letterCost, rollsPerRaise, roundPrice, type CostPrices } from "@/lib/wordCost";
 import { bagTotals, distanceOf, elsewhereTotals, finishingLetter, type LetterBag } from "@/lib/wordNeed";
 import type { LetterAsk, LetterBook, LetterSaleStat, TierSaleStat } from "./types";
+import { wishedFirst } from "@/lib/wishlist";
 
 export const TIER_RANK: Record<Tier, number> = Object.fromEntries(TIERS.map((t, i) => [t.name, i])) as Record<Tier, number>;
 
@@ -143,9 +144,14 @@ export const rarestFirst = (a: string, b: string): number => (RARITY.get(b) ?? 0
  * it is treated as, and within a tier the order is word by word as before. With the derived tiers
  * this IS `rarestFirst`, because a tier is a band of the same ranking; so only a collab word moves.
  * Every list that used `rarestFirst` in the game passes the game's tiers here, and stays one order.
+ *
+ * **The player's wishlist goes first** (`wished`; decisions.md #92, lib/wishlist): a wished word
+ * comes before every other word, so the moment a letter finishes NIGHT, every list names NIGHT. The
+ * game takes this order from one hook (components/game/useWishlist `useWordOrder`), so no two
+ * screens name different words for one letter.
  */
-export const rarestFirstBy = (tierOf: (word: string) => Tier): ((a: string, b: string) => number) =>
-  tierOf === wordTier ? rarestFirst : (a, b) => TIER_RANK[tierOf(b)] - TIER_RANK[tierOf(a)] || rarestFirst(a, b);
+export const rarestFirstBy = (tierOf: (word: string) => Tier, wished?: ReadonlySet<string> | null): ((a: string, b: string) => number) =>
+  wishedFirst(wished, tierOf === wordTier ? rarestFirst : (a, b) => TIER_RANK[tierOf(b)] - TIER_RANK[tierOf(a)] || rarestFirst(a, b));
 
 /**
  * The words the player is exactly ONE letter short of, by the letter that finishes them (0-25), each
@@ -159,7 +165,14 @@ export const rarestFirstBy = (tierOf: (word: string) => Tier): ((a: string, b: s
  * AND another moved is not finished by the purchase. This used to count the connected wallet alone,
  * and offered to sell a player a letter they already held.
  */
-export function oneLetterShort(here: LetterBag, all: LetterBag, unclaimed: Iterable<string>, tierOf: (word: string) => Tier = wordTier): Map<number, string[]> {
+export function oneLetterShort(
+  here: LetterBag,
+  all: LetterBag,
+  unclaimed: Iterable<string>,
+  tierOf: (word: string) => Tier = wordTier,
+  /** The player's wishlist: a wished word leads its letter's list (`rarestFirstBy`). */
+  wished?: ReadonlySet<string> | null,
+): Map<number, string[]> {
   const hereTotal = bagTotals(here);
   const elsewhere = elsewhereTotals(here, all);
   const out = new Map<number, string[]>();
@@ -168,7 +181,7 @@ export function oneLetterShort(here: LetterBag, all: LetterBag, unclaimed: Itera
     if (letter >= 0) (out.get(letter) ?? out.set(letter, []).get(letter)!).push(word);
   }
   // Word by word, as the word view's "would also finish" sorts, so both name the same word first.
-  const order = rarestFirstBy(tierOf);
+  const order = rarestFirstBy(tierOf, wished);
   for (const words of out.values()) words.sort(order);
   return out;
 }
@@ -186,17 +199,32 @@ export interface WordForSale {
   listedAt?: string;
 }
 
-export type WordSort = "deal" | "low" | "high" | "new" | "rare";
-export type CaseFilter = "all" | "upper" | "lower";
+export type WordSort = "deal" | "low" | "high" | "yield" | "rare" | "gild" | "serial" | "new";
+export type CaseFilter = "all" | "upper" | "mixed" | "lower";
+export type AscensionFilter = "all" | "g1" | "g3" | "g5" | "pity";
 
 export interface WordFilter {
-  /** Letters typed in the search box: the word contains them, in order. */
+  /** Letters typed in the search box: substring, or positional pattern with `?` as any letter (`?I??T`). */
   q: string;
   tier: Tier | "all";
-  /** "upper": every letter raised (it earns once staked). "lower": none raised. */
+  /** "upper": every letter raised (earns once staked). "lower": none raised. "mixed": some raised. */
   cases: CaseFilter;
   /** Only what this much $WORD can buy; null to show everything. */
   within: number | null;
+  /** Keep only words on this wishlist set, when non-null. */
+  wished?: ReadonlySet<string> | null;
+  /** Keep only words listed below their cost to make (`makeCost` required when true). */
+  underMake?: boolean;
+  makeCost?: (l: WordForSale) => number | null;
+  /** Keep only words matching the weekly bounty predicate. */
+  bounty?: ((word: string) => boolean) | null;
+  /** Ascension / pity filter. */
+  ascension?: AscensionFilter;
+  /** Keep only words in this set (collab / themed set). */
+  setWords?: ReadonlySet<string> | null;
+  /** Exclude the player's own listings. */
+  hideMine?: boolean;
+  isMine?: (maker: string) => boolean;
 }
 
 /**
@@ -206,33 +234,110 @@ export interface WordFilter {
  */
 export type TierOf = (word: string) => Tier;
 
-export function filterWords<T extends WordForSale>(listings: readonly T[], f: WordFilter, tierOf: TierOf = wordTier): T[] {
-  const q = f.q.trim().toUpperCase().replace(/[^A-Z]/g, "");
+/** Match a listing word against a search query (substring, or positional `?` wildcards like `?I??T`). */
+export function matchesWordQuery(word: string, raw: string): boolean {
+  const q = raw.trim().toUpperCase().replace(/[^A-Z?]/g, "");
+  if (!q) return true;
+  if (q.includes("?")) {
+    if (q.length > word.length) return false;
+    for (let i = 0; i < q.length; i++) {
+      if (q[i] !== "?" && word[i] !== q[i]) return false;
+    }
+    return true;
+  }
+  return word.includes(q);
+}
+
+export function filterWords<T extends WordForSale & { prestigePity?: number }>(listings: readonly T[], f: WordFilter, tierOf: TierOf = wordTier): T[] {
   return listings.filter((l) => {
-    if (q && !l.word.includes(q)) return false;
+    if (!matchesWordQuery(l.word, f.q)) return false;
     if (f.tier !== "all" && tierOf(l.word) !== f.tier) return false;
-    if (f.cases === "upper" && !l.upper.every(Boolean)) return false;
-    if (f.cases === "lower" && l.upper.some(Boolean)) return false;
+    const allUp = l.upper.every(Boolean);
+    const noneUp = !l.upper.some(Boolean);
+    if (f.cases === "upper" && !allUp) return false;
+    if (f.cases === "lower" && !noneUp) return false;
+    if (f.cases === "mixed" && (allUp || noneUp)) return false;
     if (f.within !== null && l.price > f.within) return false;
+    if (f.wished && !f.wished.has(l.word)) return false;
+    if (f.underMake && f.makeCost) {
+      const c = f.makeCost(l);
+      if (c === null || !(l.price < c)) return false;
+    }
+    if (f.bounty && !f.bounty(l.word)) return false;
+    if (f.ascension && f.ascension !== "all") {
+      if (f.ascension === "g1" && l.prestigeLevel < 1) return false;
+      if (f.ascension === "g3" && l.prestigeLevel < 3) return false;
+      if (f.ascension === "g5" && l.prestigeLevel < 5) return false;
+      if (f.ascension === "pity" && !(l.prestigePity && l.prestigePity > 0)) return false;
+    }
+    if (f.setWords && !f.setWords.has(l.word)) return false;
+    if (f.hideMine && f.isMine?.(l.maker)) return false;
     return true;
   });
 }
 
+export interface SortWordsOpts<T extends WordForSale> {
+  /** When passed, wishlisted words float first in `"deal"` sort. */
+  wished?: ReadonlySet<string> | null;
+  /** Estimated daily $WORD earn when staked & fed, for `"yield"` sort. */
+  yieldOf?: (l: T) => number;
+  /** Card mint serial number, for `"serial"` sort (lowest first). */
+  serialOf?: (word: string) => number | undefined;
+}
+
 /**
- * Sort the words. "deal" puts the lowest price against the cost to make first (a word with no known
- * cost goes last); "rare" is rarest first, then lowest price. Every sort ends on the word, so the
- * order never jitters between polls.
+ * Sort the words. "deal" puts wishlisted words first (when given) then the lowest price against the
+ * cost to make (a word with no known cost goes last); "rare" is rarest first, then lowest price.
+ * Every sort ends on the word, so the order never jitters between polls.
  */
-export function sortWords<T extends WordForSale>(listings: readonly T[], sort: WordSort, makeCost: (l: T) => number | null, tierOf: TierOf = wordTier): T[] {
+export function sortWords<T extends WordForSale & { prestigePity?: number }>(
+  listings: readonly T[],
+  sort: WordSort,
+  makeCost: (l: T) => number | null,
+  tierOf: TierOf = wordTier,
+  opts: SortWordsOpts<T> = {},
+): T[] {
   const ratio = (l: T) => versus(l.price, makeCost(l)) ?? Number.POSITIVE_INFINITY;
+  const wished = (w: string) => Number(!!opts.wished?.has(w));
   const by: Record<WordSort, (a: T, b: T) => number> = {
-    deal: (a, b) => ratio(a) - ratio(b),
+    deal: (a, b) => wished(b.word) - wished(a.word) || ratio(a) - ratio(b),
     low: (a, b) => a.price - b.price,
     high: (a, b) => b.price - a.price,
-    new: (a, b) => (b.listedAt ?? "").localeCompare(a.listedAt ?? ""),
+    yield: (a, b) => (opts.yieldOf?.(b) ?? 0) - (opts.yieldOf?.(a) ?? 0) || a.price - b.price,
     rare: (a, b) => TIER_RANK[tierOf(b.word)] - TIER_RANK[tierOf(a.word)] || a.price - b.price,
+    gild: (a, b) => b.prestigeLevel - a.prestigeLevel || (b.prestigePity ?? 0) - (a.prestigePity ?? 0) || a.price - b.price,
+    serial: (a, b) => (opts.serialOf?.(a.word) ?? Number.POSITIVE_INFINITY) - (opts.serialOf?.(b.word) ?? Number.POSITIVE_INFINITY),
+    new: (a, b) => (b.listedAt ?? "").localeCompare(a.listedAt ?? ""),
   };
   return [...listings].sort((a, b) => by[sort](a, b) || a.price - b.price || a.word.localeCompare(b.word));
+}
+
+/**
+ * Severe-underpricing / dropped-zero guardrail for sell forms (words & letters): fires when a typed
+ * price is at least 50% below the lower of its reference anchors (make cost and current floor).
+ * Offers a 1-tap `×10` suggestion when multiplying by 10 lands back inside a realistic range.
+ */
+export interface SevereUnderprice {
+  pctBelow: number;
+  refPrice: number;
+  refLabel: string;
+  suggestedTen: number | null;
+}
+
+export function severeUnderprice(
+  price: number,
+  refs: readonly { price: number | null | undefined; label: string }[],
+): SevereUnderprice | null {
+  if (!(price > 0)) return null;
+  const valid = refs.filter((r): r is { price: number; label: string } => typeof r.price === "number" && Number.isFinite(r.price) && r.price > 0);
+  if (valid.length === 0) return null;
+  const lowest = valid.reduce((a, b) => (b.price < a.price ? b : a));
+  const highest = valid.reduce((a, b) => (b.price > a.price ? b : a));
+  if (price > lowest.price * 0.5) return null;
+  const pctBelow = Math.round((1 - price / lowest.price) * 100);
+  const ten = price * 10;
+  const suggestedTen = Number.isSafeInteger(ten) && ten >= lowest.price * 0.4 && ten <= highest.price * 2.5 ? ten : null;
+  return { pctBelow, refPrice: lowest.price, refLabel: lowest.label, suggestedTen };
 }
 
 /** The lowest price among the words of one rarity that someone else is selling. */
@@ -271,6 +376,8 @@ export function pickDeals(a: {
   limit?: number;
   /** The game's tiers (see `TierOf`); the derived ones when left out. */
   tierOf?: TierOf;
+  /** The player's wishlist: a letter that finishes a wished word is picked first (decisions.md #92). */
+  wished?: ReadonlySet<string> | null;
 }): Deal[] {
   const limit = a.limit ?? 3;
   const tierOf = a.tierOf ?? wordTier;
@@ -283,7 +390,12 @@ export function pickDeals(a: {
     const ask = [cheapest(index), cheapest(index + 26)].filter((x): x is LetterAsk => !!x).sort((x, y) => x.unitPrice - y.unitPrice)[0];
     if (ask && words.length > 0) finish.push({ kind: "finish", ask, word: words[0], alsoFinishes: words.length - 1 });
   }
-  finish.sort((x, y) => (x.kind === "finish" && y.kind === "finish" ? TIER_RANK[tierOf(y.word)] - TIER_RANK[tierOf(x.word)] || x.ask.unitPrice - y.ask.unitPrice : 0));
+  const wished = (w: string) => Number(!!a.wished?.has(w));
+  finish.sort((x, y) =>
+    x.kind === "finish" && y.kind === "finish"
+      ? wished(y.word) - wished(x.word) || TIER_RANK[tierOf(y.word)] - TIER_RANK[tierOf(x.word)] || x.ask.unitPrice - y.ask.unitPrice
+      : 0,
+  );
 
   const taken = new Set(finish.map((p) => (p.kind === "finish" ? p.ask.orderHash : "")));
   const under: Deal[] = [];
