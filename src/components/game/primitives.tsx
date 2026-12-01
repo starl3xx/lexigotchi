@@ -414,17 +414,24 @@ export function Sheet({
   const [dragging, setDragging] = useState(false);
   const [swipingOut, setSwipingOut] = useState(false);
   const dragRef = useRef<{ startY: number; startAt: number; pointerId: number } | null>(null);
+  const wasClosing = useRef(closing);
 
-  // Only reset swipe offset once the sheet is actually closed (!open), never when `closing`
-  // begins — otherwise the panel springs upward while dialog[data-closing] slides downward.
+  // Reset swipe state when the sheet closes (`!open`) OR when the same SheetHost instance is
+  // reopened during its 220ms exit (`closing`: true → false). If a non-swipe close starts while
+  // dragging, freeze the current offset in place so it never springs upward mid-exit.
   useEffect(() => {
-    if (!open) {
+    if (!open || (wasClosing.current && !closing)) {
       dragRef.current = null;
       setDragging(false);
       setSwipingOut(false);
       setDragY(0);
+    } else if (closing && dragRef.current) {
+      dragRef.current = null;
+      setDragging(false);
+      setSwipingOut(true);
     }
-  }, [open]);
+    wasClosing.current = closing;
+  }, [open, closing]);
 
   const onHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (closing || swipingOut || typeof window === "undefined" || window.innerWidth >= 768) return;
@@ -442,7 +449,7 @@ export function Sheet({
 
   const onHeaderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
+    if (!d || d.pointerId !== e.pointerId || closing) return;
     const raw = e.clientY - d.startY;
     // Track 1:1 downward; gently rubber-band upward so the sheet feels anchored to the tabletop.
     setDragY(raw < 0 ? raw * 0.2 : raw);
@@ -453,6 +460,7 @@ export function Sheet({
     if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
     setDragging(false);
+    if (closing) return;
     const raw = e.clientY - d.startY;
     const elapsed = Math.max(1, Date.now() - d.startAt);
     const velocity = raw / elapsed;
