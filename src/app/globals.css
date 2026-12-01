@@ -3101,3 +3101,190 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   background-color: #f6efe0;
   border-color: #091016;
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 1 (#1 Traveling nav pill, #3 Copy morph, #4 Sheet drag,
+   #7a Instant Tabletop Tooltips). All pure CSS springs using existing semantic theme tokens.
+   --------------------------------------------------------------------------------------------- */
+
+.tray-nav-btn.is-active.is-thumb-backed,
+.tray-nav-btn.is-active.is-thumb-backed:hover {
+  background-color: transparent;
+}
+
+.nav-dock-thumb {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  border-radius: 12px;
+  background-color: var(--active-bg);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 280ms cubic-bezier(0.34, 1.38, 0.64, 1);
+  will-change: transform;
+}
+
+.rail-thumb {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  border-radius: 12px;
+  background-color: var(--active-bg);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    height 200ms var(--ease-arrive),
+    opacity 150ms ease;
+  will-change: transform;
+}
+.rail-thumb.is-visible {
+  opacity: 1;
+}
+
+.nav-dock-ic {
+  transition: transform 260ms cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+.tray-nav-btn.is-active .nav-dock-ic {
+  transform: translateY(-2px);
+}
+
+/* #3: Morphing copy-to-check icon cross-scale */
+.copy-morph-idle,
+.copy-morph-done {
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    opacity 160ms ease;
+}
+.copy-morph-ic[data-copied="false"] .copy-morph-idle {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+.copy-morph-ic[data-copied="false"] .copy-morph-done {
+  opacity: 0;
+  transform: scale(0.45) rotate(-24deg);
+}
+.copy-morph-ic[data-copied="true"] .copy-morph-idle {
+  opacity: 0;
+  transform: scale(0.45) rotate(24deg);
+}
+.copy-morph-ic[data-copied="true"] .copy-morph-done {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* #4: Mobile bottom-sheet swipe-down physics */
+.sheet-panel-dragging {
+  transition: none !important;
+}
+.sheet-panel-spring {
+  transition: transform 240ms cubic-bezier(0.34, 1.25, 0.64, 1);
+}
+
+/* #7a: Instant Collector's Tabletop tooltips */
+.tt-bubble {
+  position: absolute;
+  z-index: 60;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 130ms ease,
+    visibility 130ms ease,
+    transform 170ms cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+.tt-bubble[data-side="top"] {
+  bottom: calc(100% + 8px);
+}
+.tt-bubble[data-side="top"][data-align="center"] {
+  left: 50%;
+  transform: translateX(-50%) translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="top"][data-align="start"] {
+  left: 0;
+  transform: translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="top"][data-align="end"] {
+  right: 0;
+  transform: translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="bottom"] {
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px) scale(0.96);
+}
+.tt-bubble[data-side="right"] {
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px) scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="center"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="start"],
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="end"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="bottom"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="right"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(-50%) translateX(0) scale(1);
+  }
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="center"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="start"],
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="end"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="bottom"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="right"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-dock-thumb,
+  .rail-thumb,
+  .nav-dock-ic,
+  .copy-morph-idle,
+  .copy-morph-done,
+  .sheet-panel-spring,
+  .tt-bubble {
+    transition: none !important;
+  }
+}

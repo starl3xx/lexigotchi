@@ -407,6 +407,71 @@ export function Sheet({
   const closing = useContext(SheetClosing);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // Mobile swipe-down-to-dismiss state (Delight & Motion System #4). Active only on phone widths
+  // (< 768px) from the grab handle / header bar so desktop centered dialogs and inner scroll never
+  // conflict.
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [swipingOut, setSwipingOut] = useState(false);
+  const dragRef = useRef<{ startY: number; startAt: number; pointerId: number } | null>(null);
+  const wasClosing = useRef(closing);
+
+  // Reset swipe state when the sheet closes (`!open`) OR when the same SheetHost instance is
+  // reopened during its 220ms exit (`closing`: true → false). If a non-swipe close starts while
+  // dragging, freeze the current offset in place so it never springs upward mid-exit.
+  useEffect(() => {
+    if (!open || (wasClosing.current && !closing)) {
+      dragRef.current = null;
+      setDragging(false);
+      setSwipingOut(false);
+      setDragY(0);
+    } else if (closing && dragRef.current) {
+      dragRef.current = null;
+      setDragging(false);
+      setSwipingOut(true);
+    }
+    wasClosing.current = closing;
+  }, [open, closing]);
+
+  const onHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (closing || swipingOut || typeof window === "undefined" || window.innerWidth >= 768) return;
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    // Never hijack taps on the Close button or other interactive controls inside the title bar.
+    if (e.target instanceof Element && e.target.closest("button, a, input, select")) return;
+    dragRef.current = { startY: e.clientY, startAt: Date.now(), pointerId: e.pointerId };
+    setDragging(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* jsdom or synthetic pointer */
+    }
+  };
+
+  const onHeaderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId || closing) return;
+    const raw = e.clientY - d.startY;
+    // Track 1:1 downward; gently rubber-band upward so the sheet feels anchored to the tabletop.
+    setDragY(raw < 0 ? raw * 0.2 : raw);
+  };
+
+  const endHeaderDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (closing) return;
+    const raw = e.clientY - d.startY;
+    const elapsed = Math.max(1, Date.now() - d.startAt);
+    const velocity = raw / elapsed;
+    if (raw > 84 || (raw > 28 && velocity > 0.55)) {
+      // Keep the panel at the release offset without springing back up while dialog[data-closing] exits.
+      setSwipingOut(true);
+      onClose();
+    } else {
+      setDragY(0);
+    }
+  };
 
   // Promote to the browser's top layer via showModal() so focus containment, inert background,
   // Esc/back-gesture dismissal, and focus return work natively (guarded for jsdom). Use a layout
@@ -488,23 +553,38 @@ export function Sheet({
       {/* The bordered, rounded box never scrolls itself: only the body below the title bar does.
           When the box was the scroller, a browser that always shows scrollbars (Brave, or any
           macOS setup with a mouse) drew its track over the right border and the rounded corner. */}
-      <div className="sheet-panel relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-x-[3px] border-t-[3px] border-ink bg-paper shadow-[0_-6px_0_#1b1714] md:max-h-[85dvh] md:rounded-3xl md:border-[3px] md:shadow-[0_8px_0_#1b1714]">
-        <div className="flex shrink-0 items-center justify-between border-b-2 border-ink/15 bg-paper px-4 py-3">
-          {title ? (
-            <h1 id={titleId} className="font-display text-lg font-extrabold">
-              {title}
-            </h1>
-          ) : (
-            <span />
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="hit-44 round-btn flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink font-medium"
-            aria-label="Close"
-          >
-            <X weight="bold" size={16} />
-          </button>
+      <div
+        className={`sheet-panel relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-x-[3px] border-t-[3px] border-ink bg-paper shadow-[0_-6px_0_#1b1714] md:max-h-[85dvh] md:rounded-3xl md:border-[3px] md:shadow-[0_8px_0_#1b1714] ${
+          dragging || swipingOut ? "sheet-panel-dragging" : "sheet-panel-spring"
+        }`}
+        style={dragY !== 0 ? { transform: `translateY(${Math.round(dragY)}px)` } : undefined}
+      >
+        <div
+          onPointerDown={onHeaderPointerDown}
+          onPointerMove={onHeaderPointerMove}
+          onPointerUp={endHeaderDrag}
+          onPointerCancel={endHeaderDrag}
+          className="shrink-0 touch-none select-none border-b-2 border-ink/15 bg-paper px-4 pb-3 pt-2 md:touch-auto md:select-auto md:py-3"
+        >
+          {/* Mobile swipe-down grab handle */}
+          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-ink/25 md:hidden" aria-hidden />
+          <div className="flex items-center justify-between">
+            {title ? (
+              <h1 id={titleId} className="font-display text-lg font-extrabold">
+                {title}
+              </h1>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="hit-44 round-btn flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink font-medium"
+              aria-label="Close"
+            >
+              <X weight="bold" size={16} />
+            </button>
+          </div>
         </div>
         {/* Default flex (0 1 auto), never flex-1: a 0% basis against the box's content-sized height
             collapses to 0 px in WebKit builds that treat it literally (iOS WKWebView, Bugbot on #115).
