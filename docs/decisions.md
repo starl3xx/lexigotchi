@@ -6385,6 +6385,11 @@ setter. All small, riding existing suite patterns.
       changed secret is mended by a new root (`npm run sets -- reserve`, then `setDictionaryRoot`).
     - **What is left:** the proof route still answers one word at a time whether a word is offered,
       limited per address (Upstash checked in production, 2026-12-01: 60 answered, then 429s).
+    - **The owner's condition** (2026-12-01, in the redeploy session: "I'm good with salted leaves as
+      long as it doesn't affect anything negatively in terms of player experience"): met. The salt
+      comes in the proof route's same answer, a claim is still one transaction, and its token id,
+      fee, and who may claim are unchanged (about 500 more gas). The first claim after the deploy is
+      its real test.
 
 ## Pricing & launch economics (decided June 2026)
 
