@@ -220,9 +220,10 @@ export function GameIcon({
 
       {name === "pack" && (
         <>
-          <rect x="8.3" y="3" width="7.4" height="7.8" rx="1.5" fill={wood} stroke={outline} strokeWidth={sw * 0.88} />
-          <path d="M3.1 9.2h17.8v10.2a1.6 1.6 0 0 1-1.6 1.6H4.7a1.6 1.6 0 0 1-1.6-1.6z" fill={paper} stroke={outline} strokeWidth={sw} />
-          <path d="M3.4 9.7L12 15.4l8.6-5.7" stroke={inner} strokeWidth={sw} />
+          <rect x="2.7" y="4.5" width="18.6" height="15" rx="3.1" fill={paper} stroke={outline} strokeWidth={sw} />
+          <path d="M3.6 6.2L12 12.4l8.4-6.2" stroke={inner} strokeWidth={sw * 0.92} />
+          <circle cx="12" cy="12.4" r="3.1" fill={candy} stroke={inner} strokeWidth={sw * 0.85} />
+          <path d="M12 10.6l1.3 1.8-1.3 1.8-1.3-1.8z" fill={paper} stroke="none" />
         </>
       )}
 
