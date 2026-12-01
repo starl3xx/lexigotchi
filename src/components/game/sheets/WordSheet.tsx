@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { Button, Card, Sheet, TierBadge } from "../primitives";
+import { HoldButton } from "../controls";
 import { StatusMarks } from "../StatusMarks";
 import { markInput, moodOfWord, stageMarks } from "../stageMarks";
 import { useForSale } from "../useForSale";
@@ -276,9 +277,9 @@ export function WordSheet({ word: wordKey }: { word: string }) {
       <div className={`pt-1 ${word.mine ? "" : "hidden"}`}>
         {confirmDissolve ? (
           <div className="flex items-center gap-2">
-            <Button full variant="danger" onClick={() => g.dissolve(word.word)}>
-              Burn & recover 5 letters
-            </Button>
+            <HoldButton full onConfirm={() => g.dissolve(word.word)} armedLabel="Press again to burn">
+              Hold to burn & recover 5 letters
+            </HoldButton>
             <Button variant="ghost" onClick={() => setConfirmDissolve(false)}>
               Keep
             </Button>
