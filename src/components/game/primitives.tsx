@@ -412,18 +412,22 @@ export function Sheet({
   // conflict.
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [swipingOut, setSwipingOut] = useState(false);
   const dragRef = useRef<{ startY: number; startAt: number; pointerId: number } | null>(null);
 
+  // Only reset swipe offset once the sheet is actually closed (!open), never when `closing`
+  // begins — otherwise the panel springs upward while dialog[data-closing] slides downward.
   useEffect(() => {
-    if (!open || closing) {
+    if (!open) {
       dragRef.current = null;
       setDragging(false);
+      setSwipingOut(false);
       setDragY(0);
     }
-  }, [open, closing]);
+  }, [open]);
 
   const onHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (closing || typeof window === "undefined" || window.innerWidth >= 768) return;
+    if (closing || swipingOut || typeof window === "undefined" || window.innerWidth >= 768) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
     // Never hijack taps on the Close button or other interactive controls inside the title bar.
     if (e.target instanceof Element && e.target.closest("button, a, input, select")) return;
@@ -453,7 +457,8 @@ export function Sheet({
     const elapsed = Math.max(1, Date.now() - d.startAt);
     const velocity = raw / elapsed;
     if (raw > 84 || (raw > 28 && velocity > 0.55)) {
-      setDragY(0);
+      // Keep the panel at the release offset without springing back up while dialog[data-closing] exits.
+      setSwipingOut(true);
       onClose();
     } else {
       setDragY(0);
@@ -542,7 +547,7 @@ export function Sheet({
           macOS setup with a mouse) drew its track over the right border and the rounded corner. */}
       <div
         className={`sheet-panel relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-x-[3px] border-t-[3px] border-ink bg-paper shadow-[0_-6px_0_#1b1714] md:max-h-[85dvh] md:rounded-3xl md:border-[3px] md:shadow-[0_8px_0_#1b1714] ${
-          dragging ? "sheet-panel-dragging" : "sheet-panel-spring"
+          dragging || swipingOut ? "sheet-panel-dragging" : "sheet-panel-spring"
         }`}
         style={dragY !== 0 ? { transform: `translateY(${Math.round(dragY)}px)` } : undefined}
       >

@@ -3200,8 +3200,10 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   color: var(--active-fg);
   box-shadow: 0 3px 0 var(--shadow-ink);
   opacity: 0;
+  visibility: hidden;
   transition:
     opacity 130ms ease,
+    visibility 130ms ease,
     transform 170ms cubic-bezier(0.34, 1.35, 0.64, 1);
 }
 .tt-bubble[data-side="top"] {
@@ -3233,37 +3235,45 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .tt-host:hover > .tt-bubble[data-side="top"][data-align="center"] {
     opacity: 1;
+    visibility: visible;
     transform: translateX(-50%) translateY(0) scale(1);
   }
   .tt-host:hover > .tt-bubble[data-side="top"][data-align="start"],
   .tt-host:hover > .tt-bubble[data-side="top"][data-align="end"] {
     opacity: 1;
+    visibility: visible;
     transform: translateY(0) scale(1);
   }
   .tt-host:hover > .tt-bubble[data-side="bottom"] {
     opacity: 1;
+    visibility: visible;
     transform: translateX(-50%) translateY(0) scale(1);
   }
   .tt-host:hover > .tt-bubble[data-side="right"] {
     opacity: 1;
+    visibility: visible;
     transform: translateY(-50%) translateX(0) scale(1);
   }
 }
 .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="center"] {
   opacity: 1;
+  visibility: visible;
   transform: translateX(-50%) translateY(0) scale(1);
 }
 .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="start"],
 .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="end"] {
   opacity: 1;
+  visibility: visible;
   transform: translateY(0) scale(1);
 }
 .tt-host:has(:focus-visible) > .tt-bubble[data-side="bottom"] {
   opacity: 1;
+  visibility: visible;
   transform: translateX(-50%) translateY(0) scale(1);
 }
 .tt-host:has(:focus-visible) > .tt-bubble[data-side="right"] {
   opacity: 1;
+  visibility: visible;
   transform: translateY(-50%) translateX(0) scale(1);
 }
 

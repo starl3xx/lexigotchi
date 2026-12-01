@@ -28,7 +28,8 @@ export function Tooltip({
   return (
     <span className={`tt-host relative inline-flex ${className}`}>
       {children}
-      <span role="tooltip" data-side={side} data-align={align} className="tt-bubble">
+      {/* Purely visual caption for icon controls that already carry their own aria-label. */}
+      <span aria-hidden="true" data-side={side} data-align={align} className="tt-bubble">
         {label}
       </span>
     </span>
