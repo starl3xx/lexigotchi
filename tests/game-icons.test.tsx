@@ -83,6 +83,7 @@ describe("GameIcon drawings", () => {
       "Medal",
       "Package",
       "Gift",
+      "BookBookmark",
     ];
     for (const name of banned) {
       expect(iconsSrc, `${name} should be removed from ui/icons.tsx`).not.toMatch(new RegExp(`^\\s+${name},$`, "m"));

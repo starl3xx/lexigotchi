@@ -5,7 +5,7 @@
  * - Theme state persists in localStorage and syncs `document.documentElement.dataset.theme`.
  * - ParlorLampButton renders our homespun pleated parlor lamp (`lamp` in Daylight, `lampLit` in Night).
  * - Hybrid 1A+1C tray keeps Craft + Care / Win / Collect (with Shop) + 2-up $WORD & LHAW chips,
- *   bespoke custom scroll, Rules Card cheat sheet, BookBookmark docs, and XLogo.
+ *   bespoke custom scroll, Rules Card cheat sheet, Sky Handbook docs, and XLogo.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
@@ -68,6 +68,7 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(app).toContain('label: "Win"');
     expect(app).toContain('label: "Collect"');
     expect(app).toContain('name="rulesCard"');
+    expect(app).toContain('name="docs"');
     expect(app).toContain("<ParlorLampButton");
     expect(app).toContain("tray-scroll-host");
     expect(app).toContain("stage-scroll-fade");
