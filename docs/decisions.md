@@ -6439,6 +6439,32 @@ setter. All small, riding existing suite patterns.
          holds at least one letter so empty/unconnected visitors never see 26 noisy badges.
      - Locked in `.claude/rules/game.md`, `tests/letter-odds.test.ts`, and `tests/letter-odds-list.test.tsx`.
 
+102. **Collection & Spell tabletop polish + sealed wax-stamp `pack` icon.**
+     (starl3xx, 2026-12-01: approved C1–C4 on Collection, S1–S3 & S5 on Spell — skipping S4 so
+     Spell word rows keep the same `.cel-sm` outline as Dictionary entries — and adopted the sealed
+     wax-stamp envelope with center diamond as the shared `GameIcon name="pack"`.)
+     - **Collection (`screens/BagScreen.tsx`, `bagView.ts`):**
+       - **C1:** Unified top bar pairing the `Words / Letters` switch with contextual actions (`Wake
+         all`, `+ Spell`, `Mint packs`) and dropping the redundant `"Claimed words"` heading.
+       - **C2:** Ruled open-tabletop earnings ribbon framing `EarningsLine` alongside a quiet
+         staked/waking count.
+       - **C3:** Engraved `Part` headers on Letters (`Roll several at once` right in the lowercase
+         header) + compact tabletop footer strip replacing the two stacked full-width desktop buttons.
+       - **C4:** `Rarest` letter sort (`LETTER_ODDS` ascending, matching Mint) + inline quick search
+         when holding 12+ words.
+     - **Spell (`screens/ClaimScreen.tsx`):**
+       - **S1:** Asymmetric `1fr / 1.15fr` Spelling Desk on desktop placing the focal cel-bordered
+         Spelling Rack card beside the open-tabletop Unused Letters tray (stacks cleanly on phone).
+       - **S2:** Deduplicated claim-fee copy into one concise top rule strip + one inline fee ladder
+         under the Possible Words `Part` header.
+       - **S3:** Rack rarity, bounty, and wishlist preview pills + tactile `Button` (`Claim WORD · fee`).
+       - **S4 skipped:** Possible word rows keep `.cel-sm` so Spell visually matches Dictionary entries.
+       - **S5:** Compact 2-row filter bar (Search + `Rarest first / A–Z` on row 1; Rarity + Bounty
+         chips on row 2).
+     - **Sealed wax-stamp `pack` icon (`GameIcon.tsx`):** Updated `name="pack"` to the rounded cream
+       envelope with flap, red wax seal (`candy`), and crisp center diamond using `--gi-*` tokens
+       for native Daylight, Night Table, and dark-surface rendering everywhere.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

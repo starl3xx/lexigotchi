@@ -1,34 +1,24 @@
 "use client";
 /**
  * Spell: build a word from any 5 of your letters, in any mix of lowercase and UPPERCASE, and claim a
- * valid dictionary word (decisions.md #17). The rack claims exactly the tiles picked; a word from the
- * list claims each letter UPPERCASE where the bag has one (claimCase, "UPPERCASE first"). A filter
- * (All, lowercase, UPPERCASE; filterBag) narrows the tray and the list to one case, and says so when
- * a case is empty or spells nothing alone.
+ * valid dictionary word (decisions.md #17, #102).
  *
- * It used to take five letters of ONE case, behind a lowercase/UPPERCASE switch that locked until
- * five letters were raised. A tester with four raised letters saw UPPERCASE locked and those letters
- * missing from the tray, with nothing saying why.
- *
- * A claim COSTS $WORD on top of the 5 letters it locks inside the Word NFT, and the fee follows the
- * word's rarity (decisions.md #60: the base, a Common word's, times the tier's claim multiple, which
- * is not its earning weight since decisions.md #67;
- * `g.claimFee(word)`, the contract's live numbers). A tester found out from the wallet's "−2.3M
- * WORD" line, so the fee is said up front: in the intro, on every Claim button with the word's
- * tier ("Rare word: … to claim"), and, when the balance is short, with a way to get exactly that.
- *
- * The word list can be searched and narrowed to one set (the owner, 2026-11-28: "Spell tab needs:
- * search / typing ability; ability to filter by Sets"). The rules are ../spellList: the search
- * narrows the list only, and a search that finds nothing says why, a whole word as the Dictionary
- * shows it.
+ * Polished (decisions.md #102, S1-S3, S5; S4 skipped so word rows keep the same `.cel-sm` outline
+ * as Dictionary entries):
+ * - S1: Side-by-side Spelling Desk on desktop (focal cel-bordered Rack card on the left beside the
+ *       open-tabletop Unused Letters tray on the right; stacks cleanly on phone).
+ * - S2: Single top rule strip + single concise claim-fee ladder above Possible Words.
+ * - S3: Instant rarity, bounty, and wishlist preview on the rack + tactile Button.
+ * - S5: Compact 2-row filter bar (Search + Rarest/A-Z on row 1; Rarity + Bounty chips on row 2).
  */
 import { useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { TIERS, type Tier } from "@/lib/economy";
 import { claimAction, claimLadderLive } from "@/lib/claimFee";
 import { cantClaim } from "@/lib/dictionaryList";
 import { heldLine } from "@/lib/sets/copy";
-import { Button, Card, EmptyState, SectionTitle, TierBadge, Segmented } from "../primitives";
+import { Button, Card, EmptyState, Pill, TierBadge, Segmented } from "../primitives";
 import { ChipCount, FilterChip, INPUT_CLS } from "../controls";
+import { Part } from "../market/bits";
 import { TierMark } from "../TierMark";
 import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
@@ -236,234 +226,247 @@ export function ClaimScreen() {
     });
 
   // The claim fee by rarity (decisions.md #60): each word's own, by the tier the game shows.
-  // "1.94M test $WORD (≈$0.50)": the screen's note (UsdNote, under the intro) says what ≈ means.
+  // "1.94M test $WORD (≈$0.50)": the screen's note (UsdNote, in the top rule strip) says what ≈ means.
   const amountText = (fee: number) => wordAndUsd(state, fee);
   const ladder = claimLadderLive();
   const baseFee = g.tierClaimFee("Common");
-  const topFee = g.tierClaimFee(TIERS[TIERS.length - 1].name);
   const feeOf = (w: string) => g.claimFee(w);
   const canClaimWord = (w: string) => g.canAfford(feeOf(w));
-  // The balance sheet opens with exactly what this word needs (its Buy pre-fills from it).
-  // Why a word costs what it does: its tier, where the ladder is live; the plain fee where every
-  // word costs the base (a Words without the ladder: saying "Rare word" there would be untrue).
   const feeSay = (w: string) => (ladder ? `${tierOf(w)} word: ${amountText(feeOf(w))} to claim` : `Claiming costs ${amountText(feeOf(w))}`);
   const getWordFor = (w: string) => g.openSheet({ kind: "balance", need: { amount: feeOf(w), action: claimAction(tierOf(w)) } });
 
+  const claimableOnRack = spelled.filter((w) => !taken(w));
+
   return (
-    <div className="space-y-3">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold md:hidden">Spell a word</h1>
-        <p className="text-sm text-ink/70">
-          Any five letters, any mix of lowercase and UPPERCASE.{" "}
-          {ladder ? (
-            <>
-              Claiming a dictionary word costs from <strong className="font-medium text-ink">{amountText(baseFee)}</strong> for a
-              Common word to {amountText(topFee)} for a {TIERS[TIERS.length - 1].name} one: rarer words cost more. It locks the
-              word’s five letters inside it.
-            </>
-          ) : (
-            <>
-              Claiming a dictionary word costs <strong className="font-medium text-ink">{amountText(baseFee)}</strong> and locks its
-              five letters inside it.
-            </>
-          )}{" "}
-          The word is yours alone: every word has one owner.
-        </p>
-        <UsdNote className="mt-0.5" />
+    <div className="space-y-4">
+      {/* S2: Single clean top rule strip (no repeated claim-fee paragraphs) */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-dashed border-ink/15 pb-2.5">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold md:hidden">Spell a word</h1>
+          <p className="text-sm text-ink/70">
+            Any five letters, any mix of lowercase and UPPERCASE. Claiming locks all five inside your one-of-one word.
+          </p>
+        </div>
+        <UsdNote />
       </div>
 
-      {/* rack */}
-      <Card>
-        <div className="flex items-center justify-center gap-1.5">
-          {Array.from({ length: 5 }).map((_, slot) => {
-            const tile = rack[slot];
-            return tile === undefined ? (
-              <div key={slot} className="h-12 w-12 rounded-lg border-[3px] border-dashed border-ink/30" />
-            ) : (
-              <LetterTile
-                key={slot}
-                char={idxToChar(tile.i)}
-                upper={tile.upper}
-                size={48}
-                onClick={() => setRack((prev) => prev.filter((_, s) => s !== slot))}
-                title="remove"
-              />
-            );
-          })}
-        </div>
+      {/* S1: Side-by-side Spelling Desk on desktop (focal Rack card left + open-tabletop Tray right) */}
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr] lg:items-start">
+        {/* Rack card */}
+        <Card>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-extrabold">Spelling rack</h2>
+            {rack.length > 0 && (
+              <button type="button" onClick={() => setRack([])} className="text-xs font-medium text-ink/70 underline hover:text-ink">
+                Clear rack
+              </button>
+            )}
+          </div>
 
-        {/* result */}
-        <div className="mt-3 min-h-[2.25rem] text-center">
-          {rack.length < 5 ? (
-            <span className="text-sm text-ink/70">{5 - rack.length} more letter{rack.length === 4 ? "" : "s"}…</span>
-          ) : spelled.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className="text-xs text-ink/70">spells</span>
-              {spelled.map((w) =>
-                // Someone else's word: say so, rather than offer a claim the contract reverts.
-                taken(w) ? (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => openWord(w)}
-                    className="rounded-lg border-2 border-ink/30 px-2 py-1 text-sm font-medium text-ink/70 hover:border-ink hover:text-ink"
-                  >
-                    {statusOf(w) === "held" ? heldLine(w) : `${w} is already owned`}
-                  </button>
-                ) : (
-                  <span key={w} className="inline-flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => claim(w, rackCases(w, rack))}
-                      disabled={!canClaimWord(w) || !ownersKnown}
-                      className="inline-flex items-center gap-1 rounded-lg border-[3px] border-ink bg-teal px-2 py-1 font-display text-sm font-extrabold text-ink shadow-[2px_2px_0_#1b1714] disabled:opacity-40"
-                    >
-                      {ownersKnown ? (
-                        <>
-                          Claim {w} <EngravedMark kind="twinkle" size={14} />
-                        </>
-                      ) : (
-                        `${w}: ${ownerWait.toLowerCase()}`
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openWord(w, rackCases(w, rack))}
-                      title={`See rarity, cost to make, and earnings for ${w}`}
-                      className="rounded-lg border-2 border-ink/30 bg-card px-2 py-1 text-xs font-medium text-ink/70 hover:border-ink hover:text-ink"
-                    >
-                      Details
-                    </button>
-                  </span>
-                ),
-              )}
-            </div>
-          ) : (
-            <span className="text-sm font-medium text-candy-ink">not a dictionary word</span>
-          )}
-        </div>
-        {/* The fee only for a word the rack spells that you could claim, not one someone else owns:
-            the word's tier, its fee, and a way to get exactly that when the balance is short. */}
-        {rack.length === 5 &&
-          spelled
-            .filter((w) => !taken(w))
-            .map((w) => (
-              <FeeLine
-                key={w}
-                text={`${feeSay(w)}${ladder && spelled.filter((x) => !taken(x)).length > 1 ? ` ${w}` : ""}.`}
-                canClaim={canClaimWord(w)}
-                onGetWord={() => getWordFor(w)}
-              />
-            ))}
-        {rack.length > 0 && (
-          <button onClick={() => setRack([])} className="mx-auto mt-2 block text-xs font-medium text-ink/70 underline">
-            clear rack
-          </button>
-        )}
-      </Card>
-
-      {/* tray */}
-      <div>
-        {/* Unused: letters already spelled into your words are locked inside them and never show
-            here. "your letters" read as everything you own. */}
-        <SectionTitle>Your unused letters</SectionTitle>
-        <p className="-mt-1 mb-2 text-xs text-ink/70">Letters already in your words stay in them, so they aren’t listed.</p>
-        <Segmented
-          className="mb-3 md:max-w-sm"
-          value={show}
-          onChange={setShow}
-          options={[
-            { value: "all", label: <FilterLabel name="All" count={lowerCount + upperCount} /> },
-            { value: "lower", label: <FilterLabel name="lowercase" count={lowerCount} /> },
-            { value: "upper", label: <FilterLabel name="UPPERCASE" count={upperCount} /> },
-          ]}
-        />
-        {trayLetters.length === 0 ? (
-          // Never a filter that empties the tray without saying why (a locked, silent UPPERCASE
-          // switch is what a tester hit).
-          show === "upper" ? (
-            <EmptyState icon="collection" title="No UPPERCASE letters yet" sub="Roll a letter to raise it. A raised letter can go into any word." />
-          ) : show === "lower" ? (
-            <EmptyState icon="collection" title="No lowercase letters" sub="Mint a pack to fill your collection." />
-          ) : (
-            <EmptyState icon="collection" title="No letters" sub="Mint a pack to fill your collection." />
-          )
-        ) : (
-          <div className="grid grid-cols-6 gap-2.5 md:grid-cols-[repeat(auto-fill,52px)]">
-            {trayLetters.map((t) => {
-              const avail = t.c - rackCount(t);
-              const ch = t.upper ? idxToChar(t.i) : idxToChar(t.i).toLowerCase();
-              return (
+          <div className="flex items-center justify-center gap-1.5 border-b-[3px] border-ink pb-3">
+            {Array.from({ length: 5 }).map((_, slot) => {
+              const tile = rack[slot];
+              return tile === undefined ? (
+                <div key={slot} className="h-12 w-12 rounded-lg border-2 border-dashed border-ink/30 bg-paper-dark/60" />
+              ) : (
                 <LetterTile
-                  key={`${t.upper ? "U" : "l"}${t.i}`}
-                  char={idxToChar(t.i)}
-                  upper={t.upper}
-                  count={avail}
-                  dim={avail <= 0}
-                  onClick={avail > 0 && rack.length < 5 ? () => addLetter(t) : undefined}
-                  title={`add ${ch}`}
+                  key={slot}
+                  char={idxToChar(tile.i)}
+                  upper={tile.upper}
+                  size={48}
+                  onClick={() => setRack((prev) => prev.filter((_, s) => s !== slot))}
+                  title="remove"
                 />
               );
             })}
           </div>
-        )}
+
+          {/* S3: Rack result with rarity/bounty/wishlist preview + tactile Button */}
+          <div className="mt-3 min-h-[2.5rem] text-center">
+            {rack.length < 5 ? (
+              <span className="text-sm text-ink/70">
+                {5 - rack.length} more letter{rack.length === 4 ? "" : "s"}…
+              </span>
+            ) : spelled.length > 0 ? (
+              <div className="space-y-2.5">
+                {spelled.map((w) =>
+                  // Someone else's word: say so, rather than offer a claim the contract reverts.
+                  taken(w) ? (
+                    <div key={w}>
+                      <button
+                        type="button"
+                        onClick={() => openWord(w)}
+                        className="rounded-lg border-2 border-ink/30 px-2.5 py-1 text-sm font-medium text-ink/70 hover:border-ink hover:text-ink"
+                      >
+                        {statusOf(w) === "held" ? heldLine(w) : `${w} is already owned`}
+                      </button>
+                    </div>
+                  ) : (
+                    <div key={w} className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-center gap-1.5">
+                        <TierBadge tier={tierOf(w)} />
+                        {theme.test(w) && <Pill tone="teal">Bounty match</Pill>}
+                        {wishes.set.has(w) && <Pill tone="candy">Wished</Pill>}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {ownersKnown && !canClaimWord(w) ? (
+                          <Button size="sm" variant="ghost" onClick={() => getWordFor(w)} title={feeSay(w)}>
+                            Need {fmtWord(feeOf(w))}
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="teal"
+                            disabled={!ownersKnown}
+                            onClick={() => claim(w, rackCases(w, rack))}
+                            title={feeSay(w)}
+                          >
+                            {ownersKnown ? (
+                              <>
+                                Claim {w} · {fmtWord(feeOf(w))} <EngravedMark kind="twinkle" size={14} />
+                              </>
+                            ) : (
+                              `${w}: ${ownerWait.toLowerCase()}`
+                            )}
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openWord(w, rackCases(w, rack))}
+                          title={`See rarity, cost to make, and earnings for ${w}`}
+                        >
+                          Details
+                        </Button>
+                      </div>
+                      <FeeLine
+                        text={`${feeSay(w)}${ladder && claimableOnRack.length > 1 ? ` ${w}` : ""}.`}
+                        canClaim={canClaimWord(w)}
+                        onGetWord={() => getWordFor(w)}
+                      />
+                    </div>
+                  ),
+                )}
+              </div>
+            ) : (
+              <span className="text-sm font-medium text-candy-ink">Not a dictionary word</span>
+            )}
+          </div>
+        </Card>
+
+        {/* Open-tabletop Unused Letters tray */}
+        <div className="border-t-[3px] border-ink pt-2.5">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              {/* Unused: letters already spelled into your words are locked inside them and never show here. */}
+              <h2 className="font-display text-base font-extrabold">Your unused letters</h2>
+              <p className="text-xs text-ink/70">Letters already in your words stay in them, so they aren’t listed.</p>
+            </div>
+            <Segmented
+              className="w-full text-xs sm:w-auto"
+              value={show}
+              onChange={setShow}
+              options={[
+                { value: "all", label: <FilterLabel name="All" count={lowerCount + upperCount} /> },
+                { value: "lower", label: <FilterLabel name="lowercase" count={lowerCount} /> },
+                { value: "upper", label: <FilterLabel name="UPPERCASE" count={upperCount} /> },
+              ]}
+            />
+          </div>
+
+          {trayLetters.length === 0 ? (
+            // Never a filter that empties the tray without saying why (a locked, silent UPPERCASE
+            // switch is what a tester hit).
+            show === "upper" ? (
+              <EmptyState icon="collection" title="No UPPERCASE letters yet" sub="Roll a letter to raise it. A raised letter can go into any word." />
+            ) : show === "lower" ? (
+              <EmptyState icon="collection" title="No lowercase letters" sub="Mint a pack to fill your collection." />
+            ) : (
+              <EmptyState icon="collection" title="No letters" sub="Mint a pack to fill your collection." />
+            )
+          ) : (
+            <div className="grid grid-cols-6 gap-2.5 md:grid-cols-[repeat(auto-fill,52px)]">
+              {trayLetters.map((t) => {
+                const avail = t.c - rackCount(t);
+                const ch = t.upper ? idxToChar(t.i) : idxToChar(t.i).toLowerCase();
+                return (
+                  <LetterTile
+                    key={`${t.upper ? "U" : "l"}${t.i}`}
+                    char={idxToChar(t.i)}
+                    upper={t.upper}
+                    count={avail}
+                    dim={avail <= 0}
+                    onClick={avail > 0 && rack.length < 5 ? () => addLetter(t) : undefined}
+                    title={`add ${ch}`}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          {/* A filtered case that spells nothing on its own: say so, and where the words are. */}
+          {spellable.length === 0 && show !== "all" && trayLetters.length > 0 && (
+            <p className="mt-3 text-sm text-ink/70">
+              Your {show === "upper" ? "UPPERCASE" : "lowercase"} letters don’t spell a word on their own yet. Show{" "}
+              <button type="button" onClick={() => setShow("all")} className="font-medium text-ink underline">
+                All
+              </button>{" "}
+              to mix them with your {show === "upper" ? "lowercase" : "UPPERCASE"} ones.
+            </p>
+          )}
+        </div>
       </div>
 
-      {/* A filtered case that spells nothing on its own: say so, and where the words are. */}
-      {spellable.length === 0 && show !== "all" && trayLetters.length > 0 && (
-        <p className="text-sm text-ink/70">
-          Your {show === "upper" ? "UPPERCASE" : "lowercase"} letters don’t spell a word on their own yet. Show{" "}
-          <button onClick={() => setShow("all")} className="font-medium text-ink underline">
-            All
-          </button>{" "}
-          to mix them with your {show === "upper" ? "lowercase" : "UPPERCASE"} ones.
-        </p>
-      )}
-
-      {/* every word you can spell now */}
+      {/* Every word you can spell now */}
       {spellable.length > 0 && (
-        <div>
-          {/* A count of words the letters can each spell ALONE, not all at once: spelling one uses
-              five letters another may need (starl3xx: "You can spell 1,570 words now" misled). */}
-          <SectionTitle>
-            {show === "upper" ? "Your UPPERCASE letters" : show === "lower" ? "Your lowercase letters" : "Your letters"} can spell{" "}
-            {spellable.length === 1 ? "1 possible word" : `${spellable.length.toLocaleString("en-US")} possible words`}
-          </SectionTitle>
-          {spellable.length > 1 && (
-            <p className="-mt-1 mb-1 text-xs text-ink/70">One at a time: each word uses five of your letters, so spelling one can use letters another needs.</p>
-          )}
-          {show === "upper" && <p className="-mt-1 mb-1 text-xs text-ink/70">All five raised: each earns $WORD from day one once staked.</p>}
+        <Part
+          className="pt-1"
+          title={
+            <>
+              {show === "upper" ? "Your UPPERCASE letters" : show === "lower" ? "Your lowercase letters" : "Your letters"} can spell{" "}
+              {spellable.length === 1 ? "1 possible word" : `${spellable.length.toLocaleString("en-US")} possible words`}
+            </>
+          }
+          aside={spellable.length > 1 ? "One at a time · each uses 5 letters" : undefined}
+        >
+          {show === "upper" && <p className="mb-1 text-xs text-ink/70">All five raised: each earns $WORD from day one once staked.</p>}
+          {/* S2: Concise single claim-fee ladder */}
           <p className="text-xs text-ink/70">
             {ladder ? (
               <>
-                The claim fee follows the word’s rarity:{" "}
-                {TIERS.map((t, i) => (
-                  <span key={t.name}>
-                    {i > 0 ? " · " : ""}
-                    {t.name} <strong className="font-medium text-ink">{fmtWord(g.tierClaimFee(t.name))}</strong>
-                  </span>
-                ))}{" "}
+                Claim fee by rarity:{" "}
+                {TIERS.map((t, i) => {
+                  const fee = fmtWord(g.tierClaimFee(t.name));
+                  return (
+                    <span key={t.name}>
+                      {i > 0 ? " · " : ""}
+                      {t.name} <span className="fig text-ink">{fee}</span>
+                    </span>
+                  );
+                })}{" "}
                 $WORD.
               </>
             ) : (
               <>
-                Each claim costs <strong className="font-medium text-ink">{amountText(baseFee)}</strong>.
+                Each claim costs <span className="fig text-ink">{amountText(baseFee)}</span>.
               </>
             )}
           </p>
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search the words you can spell…"
-            aria-label="Search the words you can spell"
-            autoComplete="off"
-            spellCheck={false}
-            className={`${INPUT_CLS} mt-3 w-full font-display placeholder:font-body placeholder:font-normal`}
-          />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+
+          {/* S5: Compact 2-row filter bar (Row 1: Search + Order; Row 2: Rarity + Bounty) */}
+          <div className="mt-3 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search the words you can spell…"
+              aria-label="Search the words you can spell"
+              autoComplete="off"
+              spellCheck={false}
+              className={`${INPUT_CLS} min-w-0 flex-1 font-display placeholder:font-body placeholder:font-normal`}
+            />
             <Segmented
-              className="w-full sm:w-64"
+              className="w-full shrink-0 sm:w-56"
               value={order}
               onChange={setOrder}
               options={[
@@ -471,6 +474,9 @@ export function ClaimScreen() {
                 { value: "az", label: "A–Z" },
               ]}
             />
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rarity">
               {SPELL_TIERS.filter((t) => t === "All" || tierCounts[t]).map((t) => (
                 <FilterChip key={t} active={activeTier === t} onClick={() => setTier(t)}>
@@ -480,20 +486,26 @@ export function ClaimScreen() {
                 </FilterChip>
               ))}
             </div>
+            {bountyCount > 0 && (
+              <>
+                <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-ink/15 sm:inline-block" />
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">
+                  <FilterChip active={activeBounty} onClick={() => setBountyOn((on) => !on)} title={`This week’s bounty: ${theme.name}`}>
+                    <GameIcon name="bounty" size={14} surface={activeBounty ? "dark" : "light"} />
+                    Bounty: {themePill(theme.short)}
+                    <ChipCount n={bountyCount} active={activeBounty} />
+                  </FilterChip>
+                </div>
+              </>
+            )}
           </div>
-          {bountyCount > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">
-              <FilterChip active={activeBounty} onClick={() => setBountyOn((on) => !on)} title={`This week’s bounty: ${theme.name}`}>
-                <GameIcon name="bounty" size={14} surface={activeBounty ? "dark" : "light"} />
-                Bounty: {themePill(theme.short)}
-                <ChipCount n={bountyCount} active={activeBounty} />
-              </FilterChip>
-            </div>
-          )}
-          <div className="mt-2">
+
+          <div className="mt-2 empty:hidden">
             <SetChips sets={offered} counts={setCounts} chosen={activeSet?.id ?? null} onChoose={setSetId} />
           </div>
-          <div className="mt-2 space-y-2 lg:grid lg:grid-cols-2 lg:gap-2.5 lg:space-y-0">
+
+          {/* Word rows keep `.cel-sm` outline matching DictionaryEntry (S4 skipped per starl3xx) */}
+          <div className="mt-2.5 space-y-2 lg:grid lg:grid-cols-2 lg:gap-2.5 lg:space-y-0">
             {quick.slice(0, shown).map((w) => {
               // The case the filter claims in (filterBag): under All, each letter UPPERCASE where the
               // bag has one ("UPPERCASE first"). The tiles show exactly that.
@@ -554,7 +566,7 @@ export function ClaimScreen() {
               Show {Math.min(SPELL_PAGE, quick.length - shown)} more · {(quick.length - shown).toLocaleString("en-US")} left
             </Button>
           )}
-        </div>
+        </Part>
       )}
     </div>
   );
@@ -592,7 +604,7 @@ function NoMatch({
   entry: ReactNode;
 }) {
   const showAll = (
-    <button onClick={onShowAll} className="font-medium text-ink underline">
+    <button type="button" onClick={onShowAll} className="font-medium text-ink underline">
       Show all
     </button>
   );
@@ -618,7 +630,7 @@ function NoMatch({
         <>
           {hidden === 1
             ? `One word you can spell has “${typed}” in it, but your filters hide it.`
-            : `${hidden.toLocaleString("en-US")} words you can spell have “${typed}” in them, but your filters hide them.`}{" "}
+            : `${hidden.toLocaleString("en-US")} words you can spell have “${typed}” in it, but your filters hide them.`}{" "}
           {showAll}
         </>
       ) : typed ? (
@@ -639,7 +651,7 @@ function FeeLine({ text, canClaim, onGetWord }: { text: string; canClaim: boolea
       {!canClaim && (
         <>
           {" "}You don’t have enough.{" "}
-          <button onClick={onGetWord} className="font-medium text-candy-ink underline">
+          <button type="button" onClick={onGetWord} className="font-medium text-candy-ink underline">
             Get $WORD
           </button>
         </>

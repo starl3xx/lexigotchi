@@ -1,6 +1,6 @@
 /** The Bag's filters and sorts (src/components/game/bagView.ts). */
 import { describe, it, expect } from "vitest";
-import { matchesWord, sortLetters, sortWords, validChoice, wordFilterCounts, WORD_FILTERS, WORD_SORTS } from "@/components/game/bagView";
+import { filterWordsByQuery, LETTER_SORTS, matchesWord, sortLetters, sortWords, validChoice, wordFilterCounts, WORD_FILTERS, WORD_SORTS } from "@/components/game/bagView";
 import type { Hunger, OwnedWord } from "@/components/game/state";
 
 const word = (w: string, o: Partial<OwnedWord> = {}): OwnedWord => ({
@@ -57,10 +57,18 @@ describe("sorts", () => {
     expect(validChoice("rarest", WORD_SORTS, "best")).toBe("best"); // a stored "rarest" falls back
   });
 
-  it("letters A to Z, or most held first", () => {
-    const xs = [{ i: 4, c: 1 }, { i: 2, c: 3 }, { i: 0, c: 3 }, { i: 1, c: 1 }];
-    expect(sortLetters(xs, "az").map((x) => x.i)).toEqual([0, 1, 2, 4]);
-    expect(sortLetters(xs, "most").map((x) => x.i)).toEqual([0, 2, 1, 4]); // the 3s A to Z, then the 1s
+  it("letters A to Z, most held first, or rarest first (matching Mint)", () => {
+    const xs = [{ i: 4, c: 1 }, { i: 2, c: 3 }, { i: 0, c: 3 }, { i: 16, c: 1 }, { i: 9, c: 2 }]; // e, c, a, q, j
+    expect(LETTER_SORTS).toEqual(["az", "most", "rare"]);
+    expect(sortLetters(xs, "az").map((x) => x.i)).toEqual([0, 2, 4, 9, 16]);
+    expect(sortLetters(xs, "most").map((x) => x.i)).toEqual([0, 2, 9, 4, 16]); // 3s A-Z, then 2, then 1s A-Z
+    expect(sortLetters(xs, "rare").map((x) => x.i)).toEqual([16, 9, 2, 0, 4]); // q, j, c, a, e
+  });
+
+  it("narrows owned words by typed substring (case-insensitive)", () => {
+    expect(names(filterWordsByQuery(bag, "gr"))).toEqual(["GRAVY"]);
+    expect(names(filterWordsByQuery(bag, "  "))).toEqual(names(bag));
+    expect(names(filterWordsByQuery(bag, "zzz"))).toEqual([]);
   });
 });
 
