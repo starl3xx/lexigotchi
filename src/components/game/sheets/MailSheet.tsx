@@ -42,7 +42,7 @@ import { SoundToggle } from "../SoundToggle";
 import { bagWithMail, bestLine, countHead, countSub, finishers, hadFor, mailNumberText, mailStatus, nextTearIsQuick, revealBeats, revealOrder, tagOf, type Mail, type Pull } from "../mail/mailFlow";
 import { useTierOf } from "../useRarity";
 import { useWordOrder } from "../useWishlist";
-import { useOpenWord } from "../useDictionary";
+import { LookupSheet } from "./LookupSheet";
 import { claimAction } from "@/lib/claimFee";
 
 // ── measures: one box, 328 wide, drawn larger or smaller as a whole to fit the sheet ─────────────
@@ -134,11 +134,10 @@ const WindowEyes = memo(function WindowEyes({ count, look, asleep, gone, still }
 type Pos = "in" | "peek" | "out";
 
 /** One envelope, from wherever its purchase stands to the count. Keyed by the mail's `seq`. */
-function MailStage({ mail }: { mail: Mail }) {
+function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases: boolean[]) => void }) {
   const tierOf = useTierOf();
   // wished first, then rarest: the word a letter newly finishes is the one the player wants (./useWishlist)
   const wordOrder = useWordOrder();
-  const openWord = useOpenWord();
   const g = useGame();
   const { state } = g;
   const reduced = usePrefersReducedMotion();
@@ -520,7 +519,7 @@ function MailStage({ mail }: { mail: Mail }) {
               <p className="text-sm text-ink/70">Now you can spell</p>
               <button
                 type="button"
-                onClick={() => openWord(first.word, first.cases)}
+                onClick={() => onPeek(first.word, first.cases)}
                 title={`See rarity, cost to make, and earnings for ${first.word}`}
                 className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2 py-1 hover:bg-ink/5"
               >
@@ -613,10 +612,19 @@ function useRarity(pulls: readonly Pull[] | null): { odds: string; packs: number
 export function MailSheet() {
   const g = useGame();
   const mail = g.mail;
+  const [peek, setPeek] = useState<{ seq: number; word: string; cases: boolean[] } | null>(null);
+  const activePeek = peek && mail && peek.seq === mail.seq ? peek : null;
   const title = !mail ? "Mail" : mail.count === 1 ? "Your letter" : mail.free ? "Your free pack" : "Pack of 5";
   return (
-    <Sheet open onClose={g.closeSheet} title={title}>
-      {mail ? <MailStage key={mail.seq} mail={mail} /> : <p className="py-6 text-center text-ink/70">There’s no mail to open right now.</p>}
-    </Sheet>
+    <>
+      <Sheet open onClose={g.closeSheet} title={title}>
+        {mail ? (
+          <MailStage key={mail.seq} mail={mail} onPeek={(word, cases) => setPeek({ seq: mail.seq, word, cases })} />
+        ) : (
+          <p className="py-6 text-center text-ink/70">There’s no mail to open right now.</p>
+        )}
+      </Sheet>
+      {activePeek && <LookupSheet word={activePeek.word} cases={activePeek.cases} onClose={() => setPeek(null)} />}
+    </>
   );
 }

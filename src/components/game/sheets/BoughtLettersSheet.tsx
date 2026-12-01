@@ -8,7 +8,7 @@
  * "Now you can spell" is only said of a word the bag could NOT spell before these letters came: a
  * word it could already spell is in Today's next steps, and saying "now" of it would be untrue.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { isUpperId, letterLabel, letterOf, rarestFirst } from "@/lib/market/deals";
 import { Button, Sheet, TierBadge } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
@@ -19,7 +19,7 @@ import { useWorld } from "../useWorld";
 import { useAmount } from "../market/bits";
 import { useTierOf } from "../useRarity";
 import { useWordOrder } from "../useWishlist";
-import { useOpenWord } from "../useDictionary";
+import { LookupSheet } from "./LookupSheet";
 import { claimAction } from "@/lib/claimFee";
 
 /**
@@ -86,7 +86,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   const tierOf = useTierOf();
   // wished first, then rarest (./useWishlist): the claim offered is the word the player wants
   const wordOrder = useWordOrder();
-  const openWord = useOpenWord();
+  const [peek, setPeek] = useState<{ word: string; cases: boolean[] } | null>(null);
   const g = useGame();
   const { state } = g;
   const amount = useAmount();
@@ -110,7 +110,8 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   const claim = first ? g.claimFee(first.word) : g.tierClaimFee("Common");
 
   return (
-    <Sheet open onClose={g.closeSheet} title="Congrats!">
+    <>
+      <Sheet open onClose={g.closeSheet} title="Congrats!">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
         <div className="char-stage flex w-full flex-wrap items-center justify-center gap-2 px-3 py-3">
           {Array.from({ length: shown }, (_, k) => (
@@ -136,7 +137,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
             <p className="text-sm text-ink/70">Now you can spell</p>
             <button
               type="button"
-              onClick={() => openWord(first.word, first.cases)}
+              onClick={() => setPeek({ word: first.word, cases: first.cases })}
               title={`See rarity, cost to make, and earnings for ${first.word}`}
               className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2 py-1 hover:bg-ink/5"
             >
@@ -189,6 +190,8 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
           </>
         )}
       </div>
-    </Sheet>
+      </Sheet>
+      {peek && <LookupSheet word={peek.word} cases={peek.cases} onClose={() => setPeek(null)} />}
+    </>
   );
 }

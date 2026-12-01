@@ -65,7 +65,7 @@ const RAREST = new Map(RANKED_WORDS.map((r) => [r.word, WORD_COUNT - r.rank]));
 const STAGE = 54; // a letter character's width on the stage, px
 const idx = (letter: string) => letter.toUpperCase().charCodeAt(0) - 65;
 
-export function LookupSheet({ word, cases }: { word: string; cases?: boolean[] }) {
+export function LookupSheet({ word, cases, onClose }: { word: string; cases?: boolean[]; onClose?: () => void }) {
   const tierOf = useTierOf();
   // wished first, then rarest (./useWishlist): "would also finish" names a wished word first
   const wordOrder = useWordOrder();
@@ -235,7 +235,7 @@ export function LookupSheet({ word, cases }: { word: string; cases?: boolean[] }
   return (
     <Sheet
       open
-      onClose={g.closeSheet}
+      onClose={onClose ?? g.closeSheet}
       title={
         <span className="flex items-center gap-2">
           {word} <TierBadge tier={tier} />
@@ -296,6 +296,7 @@ export function LookupSheet({ word, cases }: { word: string; cases?: boolean[] }
                 variant="teal"
                 onClick={() => {
                   // the word is the player's from here on, and celebrates when it lands: this view is done
+                  onClose?.();
                   g.closeSheet();
                   g.claim(word, spellCases);
                 }}
