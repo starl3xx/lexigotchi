@@ -484,6 +484,8 @@ function TopBar({ still }: { still: boolean }) {
             <Lockup alive={!still} height={28} className={state.chainBacked ? LOCKUP_UNDER_360 : LOCKUP_UNDER_390} />
           </span>
           {/* Desktop: the floating collector's tray shows the brand, so the room header names the page + room. */}
+          {state.view === "word" && <GameIcon name="wordCoin" size={20} className="hidden shrink-0 md:inline-block" />}
+          {state.view === "lhaw" && <LhawMark size={20} className="hidden shrink-0 md:inline-block" />}
           <h1 className="hidden min-w-0 truncate font-display text-xl font-extrabold tracking-tight md:block">{VIEW_TITLE[state.view]}</h1>
           <span className={`hidden shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium lg:inline-flex ${room.pillClass}`}>
             {room.label}

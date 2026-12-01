@@ -73,10 +73,10 @@ describe("the serif's two voices", () => {
   });
 
   it("a shared value slot stays Söhne where it can hold a word or a name", () => {
-    // Let's Have A Word!: last round's WORD stands in the same place as the pot's figure
+    // Let's Have A Word!: last round's WORD stays Söhne (five engraved tiles), while the live pot is serif
     const lhaw = readFileSync("src/components/game/screens/LhawScreen.tsx", "utf8");
-    expect(lhaw).toMatch(/<Stat label=\{`Round \$\{d\.last\.round\}’s word`\} big>\s*\{d\.last\.word\}/);
-    expect(lhaw).toContain("<Stat label={`Round ${d.live.round} pot`} big fig>");
+    expect(lhaw).toMatch(/data-last-round-word[\s\S]*?font-display text-xl font-extrabold/);
+    expect(lhaw).toMatch(/Current Round \{d\.live\.round\} pot[\s\S]*?className="fig text-3xl/);
     // the $WORD page's ledger: where it trades is a name
     expect(readFileSync("src/components/game/screens/WordScreen.tsx", "utf8")).toContain('["Where it trades", "Uniswap v4 on Base", "name"],');
     // the card's facts: who found it, its set, and its partner are names
