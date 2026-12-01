@@ -210,22 +210,49 @@ export function HoldButton({
   const [armed, setArmed] = useState(false);
   const holdTimer = useRef<number | undefined>(undefined);
   const armTimer = useRef<number | undefined>(undefined);
-  const lastFiredAt = useRef(0);
+  const holdCompleted = useRef(false);
+  const suppressClickUntil = useRef(0);
+  const releaseCleanup = useRef<(() => void) | null>(null);
+
+  const clearReleaseWatch = () => {
+    releaseCleanup.current?.();
+    releaseCleanup.current = null;
+  };
 
   useEffect(
     () => () => {
       window.clearTimeout(holdTimer.current);
       window.clearTimeout(armTimer.current);
+      releaseCleanup.current?.();
+      releaseCleanup.current = null;
     },
     [],
   );
 
-  const fire = () => {
+  const fire = (fromHold: boolean) => {
     window.clearTimeout(holdTimer.current);
     window.clearTimeout(armTimer.current);
-    lastFiredAt.current = Date.now();
     setHolding(false);
     setArmed(false);
+    if (fromHold) {
+      // The pointer is still down; suppress the trailing click whenever the user eventually
+      // releases on this button (even >400ms later), while clearing if they release outside
+      // or a wallet modal steals focus.
+      holdCompleted.current = true;
+      clearReleaseWatch();
+      const onOutsideRelease = () => {
+        holdCompleted.current = false;
+        clearReleaseWatch();
+      };
+      window.addEventListener("pointerup", onOutsideRelease);
+      window.addEventListener("pointercancel", onOutsideRelease);
+      window.addEventListener("blur", onOutsideRelease);
+      releaseCleanup.current = () => {
+        window.removeEventListener("pointerup", onOutsideRelease);
+        window.removeEventListener("pointercancel", onOutsideRelease);
+        window.removeEventListener("blur", onOutsideRelease);
+      };
+    }
     onConfirm();
   };
 
@@ -236,24 +263,52 @@ export function HoldButton({
 
   const startHold = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabled || (e.button !== 0 && e.pointerType === "mouse")) return;
+    holdCompleted.current = false;
+    suppressClickUntil.current = 0;
+    clearReleaseWatch();
     setHolding(true);
-    holdTimer.current = window.setTimeout(fire, holdMs);
+    holdTimer.current = window.setTimeout(() => fire(true), holdMs);
+  };
+
+  const onPointerUp = () => {
+    cancelHold();
+    if (holdCompleted.current) {
+      holdCompleted.current = false;
+      clearReleaseWatch();
+      suppressClickUntil.current = Date.now() + 400;
+    }
+  };
+
+  const onPointerCancel = () => {
+    cancelHold();
+    holdCompleted.current = false;
+    clearReleaseWatch();
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
     // Prevent a held Enter/Space key from auto-repeating into a second synthetic click.
-    if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+    if (e.repeat) {
+      e.preventDefault();
+      return;
+    }
+    holdCompleted.current = false;
+    suppressClickUntil.current = 0;
+    clearReleaseWatch();
   };
 
   const onClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (disabled) return;
-    // Suppress the trailing click emitted right after a completed pointer hold so we never fire twice.
-    if (Date.now() - lastFiredAt.current < 400) {
+    // Suppress the trailing click emitted after a completed pointer hold so we never re-arm or fire twice.
+    if (holdCompleted.current || Date.now() < suppressClickUntil.current) {
+      holdCompleted.current = false;
+      suppressClickUntil.current = 0;
+      clearReleaseWatch();
       e.preventDefault();
       return;
     }
     if (armed) {
-      fire();
+      fire(false);
     } else {
       setArmed(true);
       window.clearTimeout(armTimer.current);
@@ -270,9 +325,9 @@ export function HoldButton({
       data-holding={holding ? "true" : "false"}
       data-armed={armed ? "true" : "false"}
       onPointerDown={startHold}
-      onPointerUp={cancelHold}
+      onPointerUp={onPointerUp}
       onPointerLeave={cancelHold}
-      onPointerCancel={cancelHold}
+      onPointerCancel={onPointerCancel}
       onKeyDown={onKeyDown}
       onClick={onClick}
       className={`hold-btn press relative inline-flex select-none items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-card px-4 py-2.5 font-display text-sm font-extrabold text-candy-ink [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none ${
