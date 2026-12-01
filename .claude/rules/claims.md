@@ -32,7 +32,7 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
   from `claimMultiple`: `CLAIM_MULTIPLE` / `CLAIM_MULTIPLE_BPS` (`lib/economy.ts`) feed
   params (`claimMultiple`, `claimFeeUsd`), `config/economy.json` (`claimTierMultiplierBps`, which
   `Deploy.s.sol` reads), and the sim (`--claim-flat` reruns the old flat fee). **Each dictionary leaf
-  is (word, tier, salt)** (decisions.md #99; `lib/onchain/dictionaryTree`, format `"salted"`, OZ types
+  is (word, tier, salt)** (decisions.md #104; `lib/onchain/dictionaryTree`, format `"salted"`, OZ types
   `["string","uint8","bytes32"]`, tier = `TIER_INDEX`, salt = `lib/onchain/dictionarySalt`, an HMAC
   under `DICTIONARY_SALT_SECRET`), and `Words.claim(word, tier, salt, upperMask, proof)` names both,
   so the proof checks them; the proof route returns `salt` beside `tierName`. The unsalted
