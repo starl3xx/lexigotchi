@@ -1,5 +1,5 @@
 /**
- * Freeze a network's word tiers (decisions.md #103): `npm run tiers:freeze -- --network base`.
+ * Freeze a network's word tiers (decisions.md #104): `npm run tiers:freeze -- --network base`.
  *
  * Writes `src/lib/tierTables/{network}.v1.ts` (its export is `TIER_TABLE_V1`) and rewrites
  * `src/lib/tierTables/index.ts` to register it. From then on that network's `wordTier` answers from
@@ -37,7 +37,7 @@ export function renderTierIndex(files: readonly string[]): string {
     ? ` * FROZEN: ${entries.map((e) => `${e.network} (${e.chainId})`).join(", ")}. Every other network derives its tiers.`
     : " * NONE IS FROZEN YET: every network derives its tiers. Base mainnet is frozen at its own deploy.";
   return `/**
- * Frozen tier tables, by chain id. decisions.md #103; see \`TierTable\` in src/lib/economy.ts for what
+ * Frozen tier tables, by chain id. decisions.md #104; see \`TierTable\` in src/lib/economy.ts for what
  * a table holds and why.
  *
  * \`npm run tiers:freeze -- --network base\` writes \`base.v1.ts\` here (its export is \`TIER_TABLE_V1\`,
@@ -61,7 +61,7 @@ export function frozenTierTableFor(chainId: string | undefined): TierTable | und
 export function renderTierTable(table: TierTable): string {
   const counts = TIERS.map((t) => `${t.name} ${table.words[t.name].length}`).join(", ");
   return `/**
- * FROZEN tier table for ${table.network} (chain ${table.chainId}), version 1: decisions.md #103.
+ * FROZEN tier table for ${table.network} (chain ${table.chainId}), version 1: decisions.md #104.
  * Written by \`npm run tiers:freeze\` on ${table.frozenAt}. NEVER EDIT: a word's tier is in its claim
  * proof (the (word, tier) leaf), its claim fee, and its earnings. A new table is a new version.
  *

@@ -1,5 +1,5 @@
 /**
- * With a frozen table switched on, EVERY consumer follows `wordTier` (decisions.md #103): the
+ * With a frozen table switched on, EVERY consumer follows `wordTier` (decisions.md #104): the
  * dictionary tree's (word, tier) leaves, the claim fee, the keeper's yield and bounty weights, the
  * counts, and the collab layer on top. The table here is doctored so that its answers differ from
  * the derived tiers: CRANE (derived Common) is frozen Mythic, JAZZY (derived Mythic) frozen Common.

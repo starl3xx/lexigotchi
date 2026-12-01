@@ -363,7 +363,7 @@ setter. All small, riding existing suite patterns.
     guaranteed not to be drawn again"). Two layers:
     - **The list covers the whole pool.** A seeded answer list defaults to every word in the frozen
       pool, once (`FULL_SCHEDULE_DAYS` = 4,584 days, about 12.5 years; 4,379 for the v2 pool of
-      every chain since #104). The old 730-day default (the
+      every chain since #105). The old 730-day default (the
       generator's, from #47) would have run out after two years, and the next list could repeat old
       answers. Sepolia's list was re-committed at full length before its first reveal (block
       63,523,610); the same seed kept its first 730 answers.
@@ -6413,14 +6413,41 @@ setter. All small, riding existing suite patterns.
          verifying `0.0px` max margin drift across all 8 surfaces.
      - Permanently codified as the **Card Pixel-Perfection Law** in `.claude/rules/cards.md`.
 
-101. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
+101. **Mint page & Letter Odds upgrade: Collector’s Counter + Printer’s Specimen Tray (M1–M5).**
+     (starl3xx, 2026-12-01, upgrading #33 to match the evolved engraved tabletop direction of
+     `$WORD`, Market, Letterpress, and Night Table: chose Printer's Specimen Tray + Collector's
+     Counter with "Sealed envelope" eyebrow — dropping redundant "5 pulls" — and all five M1–M5
+     interactive details.)
+     - **Collector’s Counter (`screens/MintScreen.tsx`):** Replaces the two stacked boxed cards
+       with an asymmetric 7/5 desktop split: one focal cel-bordered `Pack of 5` card (`Sealed
+       envelope` eyebrow, `GameIcon name="pack"`) beside an open-tabletop Daily Desk (`.mint-desk`
+       for Daily Letter, Your Free Pack when eligible, and a quiet Market link), under a top rule
+       strip that also surfaces live remaining pack supply onchain.
+     - **Printer’s Specimen Tray (`components/game/LetterOdds.tsx`, `globals.css`):** Replaces
+       the 26 thick yellow outlined pill bars with an open-tabletop 28-cell engraved type-case grid
+       (`7×4` on desktop, `4×7` on phone: 26 letter compartments + 2-slot `Rarest pull` colophon
+       so there is never an orphan row), with crisp hairline baseline gauges and full Daylight &
+       Night Table theming. Still never a boxed card; zero scaled letter tiles.
+     - **M1–M5 collector’s tools:**
+       - **M1:** `Per pull` / `Per pack` segmented toggle powered by shared `packOdds` in `lib/letterOdds.ts`.
+       - **M2:** `A–Z` (locked default) / `Rarest` segmented sort toggle.
+       - **M3:** Subtle Grail diamond pip and warm gold wash on `GRAILS` (`v, z, x, j, q`), tying
+         Mint organically into the Letterpress reserve.
+       - **M4:** Tap-a-letter Specimen Inspector below the tray showing per-pull odds, per-pack odds
+         (`%` + `1 in N`), dictionary slots, bag count (lowercase + uppercase if held), and 1-tap
+         jumps to Market (`letter:ch`), Dictionary (`needs:ch`), and Letterpress (for Grails).
+       - **M5:** Quiet `×N` / `need` bag count in each compartment, rendered only when the player
+         holds at least one letter so empty/unconnected visitors never see 26 noisy badges.
+     - Locked in `.claude/rules/game.md`, `tests/letter-odds.test.ts`, and `tests/letter-odds-list.test.tsx`.
+
+102. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
     2026-11-28: "Re-vendor data/guess_words_clean.ts from Let's Have A Word now that the dictionary
     cleanup has merged there".) LHAW #338 removed 509 words from round 41 on (66 crude, offensive,
     or sensitive terms, now in `BANNED_GUESSES`, 16 → 82; 443 fragments, foreign words, names,
     brands, and obscure terms) and added 304 (293 `ROUND_41_ADDITIONS` and 11 slang words). That PR
     lists every word. The file is copied, never edited (byte-identical to LHAW at 54c06a2).
     - **What moved:** 21,895 letter slots (was 22,920); a supply of 65,685 at 3.0× (was 68,760); the
-      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #102's.
+      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #103's.
       129 existing words changed tier, five Mythics left with the cleanup (BURQA, QUINN, RAQQA,
       ZHONG, ZYNGA), and eleven dropped to Legendary:
       - **Mythic → Legendary** (11): BUGGY, FJORD, FLUFF, GIZMO, JERKY, JUDGE, JUMPS, JUNKS, KLUTZ, PUFFY, UNBOX
@@ -6436,7 +6463,7 @@ setter. All small, riding existing suite patterns.
       yield and bounty would be weighed by the new tiers. The new suite deploys with this root.
     - **No set or collab word is among the removed words.**
 
-102. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
+103. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
     tier was a percentile cut (50 / 30 / 15 / 4 / 1). Now Common is still the least rare
     `floor(N × 0.5)` and Uncommon runs to `floor(N × 0.8)`, but Mythic is exactly the 50 rarest words,
     Legendary exactly the next 200, and Rare everything between. The score and the alphabetical
@@ -6448,7 +6475,7 @@ setter. All small, riding existing suite patterns.
       longer drifts with every dictionary change: a percentile cut moved the Mythic count on each
       re-vendor (45, 46, 44).
 
-103. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
+104. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
     "After mainnet it would silently change the rarity, claim price and yield of cards people already
     own.") A word's tier is in its claim proof (the (word, tier) leaf), its claim fee, and its
     earnings, and derived tiers re-sort on every re-vendor (this one moved 129 words). So:
@@ -6468,7 +6495,7 @@ setter. All small, riding existing suite patterns.
       freeze, commit the table, build the dictionary root from it (`npm run derive:contracts`, then
       the reserve root if sets hold words back), then deploy.
 
-104. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
+105. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
     (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
     can own, including banned slurs revealed publicly as the day's word. And none of the 304 new
     words could ever be drawn.") All 509 removed words are in V1, the frozen 4,584-word pool.

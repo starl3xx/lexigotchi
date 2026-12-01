@@ -10,7 +10,7 @@
  * rotation.
  *
  * Words are drawn from a FROZEN answer pool (src/lib/answerPool.ts; `--pool`, default v2, the pool of
- * every new chain since decisions.md #104), UPPERCASE, matching `Words.claim` / the on-chain
+ * every new chain since decisions.md #105), UPPERCASE, matching `Words.claim` / the on-chain
  * `tokenId = keccak256(bytes(word))`, no repeats. The file records the pool, and the network's
  * registry must name the same one (`answerPool`): the keeper derives from the registry's.
  *

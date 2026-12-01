@@ -13,12 +13,12 @@
  *   - Tiers:        rank words by score asc, ties broken alphabetically (stable, deterministic).
  *                   Common is the least rare floor(N×0.5), Uncommon runs to floor(N×0.8), the 50
  *                   rarest words are Mythic, the next 200 Legendary, and Rare is everything
- *                   between (decisions.md #102). This gives Common=2189, Uncommon=1314, Rare=626,
+ *                   between (decisions.md #103). This gives Common=2189, Uncommon=1314, Rare=626,
  *                   Legendary=200, Mythic=50 and the exact 50-Mythic list, all pinned by tests.
- *                   (Percentile cuts .50/.80/.95/.99 until #102: 2292/1375/687/184/46 for 4,584
+ *                   (Percentile cuts .50/.80/.95/.99 until #103: 2292/1375/687/184/46 for 4,584
  *                   words; the spec's 4,438-word figures were 2219/1330/667/177/45.)
  *   - Frozen tiers: once a network's tiers are frozen (`npm run tiers:freeze`, src/lib/tierTables/,
- *                   decisions.md #103), `wordTier` answers from that table, and a word added later
+ *                   decisions.md #104), `wordTier` answers from that table, and a word added later
  *                   takes its tier from the table's score thresholds. None is frozen yet.
  */
 import { WORDS } from "./dictionary";
@@ -157,7 +157,7 @@ export const TIERS: readonly TierMeta[] = Object.freeze([
 ]);
 
 /**
- * How the tiers are sized (decisions.md #102). The bottom two are shares of the dictionary, cut at
+ * How the tiers are sized (decisions.md #103). The bottom two are shares of the dictionary, cut at
  * floor(N × share) as they always were; the top two are FIXED COUNTS, so "50 Mythic words" stays
  * true however the dictionary grows; Rare is everything between.
  */
@@ -264,7 +264,7 @@ export function rankWords(words: readonly string[], score: (word: string) => num
 }
 
 // ---------------------------------------------------------------------------
-// Frozen tiers (decisions.md #103): built now, switched on at the mainnet deploy
+// Frozen tiers (decisions.md #104): built now, switched on at the mainnet deploy
 // ---------------------------------------------------------------------------
 
 /**

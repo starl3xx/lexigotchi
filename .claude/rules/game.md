@@ -138,11 +138,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   how to get in, and `state.wordsLoading` (chain store) so a returning player never sees the
   newcomer's invitation while their words load (Today, Bag).
 
-- **The Mint tab lists every letter's actual odds** (decisions.md #33; `components/game/LetterOdds.tsx`,
-  `lib/letterOdds.ts`): the whole alphabet, A to Z, not a card. `letterWeights` is the ONE weight: the
-  signer's `drawLetters` draws by it and the list shows it normalized, so never give the draw or the
-  screen its own copy, and never change the draw's arithmetic (`tests/draw-pinned.test.ts` holds its
-  letters for fixed seeds; a paid commit's letters depend on them). The chain game reads supply
+- **The Mint tab uses the Collector’s Counter & Printer’s Specimen Tray** (decisions.md #33, #101;
+  `screens/MintScreen.tsx`, `components/game/LetterOdds.tsx`, `lib/letterOdds.ts`): asymmetric 7/5
+  top counter (focal cel-bordered Pack of 5 card with concise "Sealed envelope" eyebrow, beside an
+  open-tabletop Daily Desk) above the 28-cell engraved Specimen Tray (`7×4` desktop / `4×7` phone:
+  26 letter compartments + 2-slot Rarest Pull colophon, open on the tabletop, never a card).
+  `letterWeights` is the ONE weight: the signer's `drawLetters` draws by it and the tray shows it
+  normalized (`letterOdds`, `packOdds`, `packsPer`), so never give the draw or the screen its own
+  copy, and never change the draw's arithmetic (`tests/draw-pinned.test.ts` holds its letters for
+  fixed seeds; a paid commit's letters depend on them). Includes M1–M5: Per pull / Per pack switch,
+  A–Z (default) / Rarest sort, Grail diamond + wash on `GRAILS` (`v, z, x, j, q`), tap-a-letter
+  Specimen Inspector (with Market, Dictionary, and Letterpress jumps), and quiet `×N` / `need` bag
+  counts shown only when the player holds at least one letter. The chain game reads supply
   (`useLetterSupply`, shared with the lookup sheet): a sold-out letter shows "Sold out" and the rest
   rise; "N left" shows only at a tenth of the chain's cap or less (`LOW_SHARE`). The docs' odds table
   (`docs-site/letters.mdx`) is pinned to the code by `tests/letter-odds.test.ts`.

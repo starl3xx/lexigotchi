@@ -4,7 +4,7 @@
  * Two sources, in order:
  *   1. ANSWER_CHAIN_SEED (+ ANSWER_CHAIN_DAYS, default the whole pool: 4,584 days for v1, 4,379 for
  *      v2): the seeded schedule, rebuilt in memory from the pool the network's registry names
- *      (`answerPool`, decisions.md #104)
+ *      (`answerPool`, decisions.md #105)
  *      (src/lib/answerChain.ts). This is what a hosted, scheduled keeper uses: a 64-hex secret fits
  *      a hosting secret where the 200+ KB file does not.
  *   2. ANSWER_CHAIN_FILE: a generated schedule file. Defaults to the throwaway Sepolia rehearsal

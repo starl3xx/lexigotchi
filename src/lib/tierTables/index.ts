@@ -1,5 +1,5 @@
 /**
- * Frozen tier tables, by chain id. decisions.md #103; see `TierTable` in src/lib/economy.ts for what
+ * Frozen tier tables, by chain id. decisions.md #104; see `TierTable` in src/lib/economy.ts for what
  * a table holds and why.
  *
  * `npm run tiers:freeze -- --network base` writes `base.v1.ts` here (its export is `TIER_TABLE_V1`,

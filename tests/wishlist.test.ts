@@ -65,7 +65,7 @@ describe("the shared order (lib/market/deals rarestFirstBy)", () => {
 
 describe("the Market", () => {
   // THING, missing only its G: the G finishes it, as it finishes NIGHT, which ranks first unwished
-  // (both Rare since the 4,379-word dictionary, decisions.md #102; NIGHT itself led until then)
+  // (both Rare since the 4,379-word dictionary, decisions.md #103; NIGHT itself led until then)
   const here = bag("NIHT");
   const unclaimed = WORDS.filter((w) => w !== "THING").concat("THING");
   it("a wished word leads its letter's list", () => {

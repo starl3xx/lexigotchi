@@ -8,7 +8,7 @@ import economy from "../contracts/config/economy.json";
  * The word-only root (leaves of the word alone): what a Words from before the claim fee by rarity
  * verifies (decisions.md #60; Base Sepolia's until the redeploy of 2026-12-01). Pinned, because the
  * committed config now holds the tiered root: it must never move while such a contract is live.
- * The 2026-11-28 re-vendor (LHAW #338, decisions.md #101) moved it from 0xdd0d…862f, the root the
+ * The 2026-11-28 re-vendor (LHAW #338, decisions.md #102) moved it from 0xdd0d…862f, the root the
  * Sepolia Words of 2026-11-25 holds. That is why that PR merges only in the window between the
  * redeploy day's 00:05 UTC keeper run and the deploy itself, which replaces that Words with a tiered one.
  */
