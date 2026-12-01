@@ -3288,7 +3288,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   .odo-in-up,
   .odo-in-down,
   .toast-stack .toast,
-  .hold-fill {
+  .hold-fill-overlay {
     transition: none !important;
     animation: none !important;
   }
@@ -3344,29 +3344,32 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
     opacity 200ms var(--ease-out),
     filter 180ms ease;
 }
+.toast-stack .toast[data-toast="exit"] {
+  transition-duration: 180ms;
+}
 
 .hold-btn {
   touch-action: none;
 }
-.hold-fill {
+.hold-fill-overlay {
   position: absolute;
   inset: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: inherit;
   background-color: #c9382e;
-  transform-origin: left center;
-  transform: scaleX(0);
+  color: #fffdf6;
   pointer-events: none;
-  z-index: 0;
-  transition-property: transform;
+  clip-path: inset(0 100% 0 0);
+  transition-property: clip-path;
   transition-timing-function: linear;
 }
-.hold-btn[data-holding="true"],
-.hold-btn[data-armed="true"] {
-  color: #fffdf6;
+.hold-btn[data-holding="true"] .hold-fill-overlay,
+.hold-btn[data-armed="true"] .hold-fill-overlay {
+  clip-path: inset(0 0% 0 0);
 }
-.hold-btn[data-holding="true"] .hold-fill,
-.hold-btn[data-armed="true"] .hold-fill {
-  transform: scaleX(1);
-}
-:root[data-theme="night"] .hold-fill {
+:root[data-theme="night"] .hold-fill-overlay {
   background-color: #d6493e;
 }

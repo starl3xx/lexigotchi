@@ -209,7 +209,7 @@ export function HoldButton({
   const [armed, setArmed] = useState(false);
   const holdTimer = useRef<number | undefined>(undefined);
   const armTimer = useRef<number | undefined>(undefined);
-  const firedByHold = useRef(false);
+  const sawPointerDown = useRef(false);
 
   useEffect(
     () => () => {
@@ -219,27 +219,8 @@ export function HoldButton({
     [],
   );
 
-  const cancelHold = () => {
-    window.clearTimeout(holdTimer.current);
-    setHolding(false);
-  };
-
-  const startHold = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (disabled || (e.button !== 0 && e.pointerType === "mouse")) return;
-    firedByHold.current = false;
-    setArmed(false);
-    window.clearTimeout(armTimer.current);
-    setHolding(true);
-    holdTimer.current = window.setTimeout(() => {
-      firedByHold.current = true;
-      setHolding(false);
-      onConfirm();
-    }, holdMs);
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
-    e.preventDefault();
+  const armOrConfirm = () => {
+    if (disabled) return;
     if (armed) {
       window.clearTimeout(armTimer.current);
       setArmed(false);
@@ -251,6 +232,34 @@ export function HoldButton({
     }
   };
 
+  const cancelHold = (clearPointer = false) => {
+    window.clearTimeout(holdTimer.current);
+    setHolding(false);
+    if (clearPointer) sawPointerDown.current = false;
+  };
+
+  const startHold = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (disabled || (e.button !== 0 && e.pointerType === "mouse")) return;
+    sawPointerDown.current = true;
+    setArmed(false);
+    window.clearTimeout(armTimer.current);
+    setHolding(true);
+    holdTimer.current = window.setTimeout(() => {
+      setHolding(false);
+      onConfirm();
+    }, holdMs);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    // Ignore auto-repeat while holding Space/Enter so a single held keypress cannot arm AND confirm.
+    if (e.repeat) return;
+    armOrConfirm();
+  };
+
+  const label = armed ? armedLabel : children;
+
   return (
     <button
       type="button"
@@ -258,25 +267,33 @@ export function HoldButton({
       data-holding={holding ? "true" : "false"}
       data-armed={armed ? "true" : "false"}
       onPointerDown={startHold}
-      onPointerUp={cancelHold}
-      onPointerLeave={cancelHold}
-      onPointerCancel={cancelHold}
+      onPointerUp={() => cancelHold(false)}
+      onPointerLeave={() => cancelHold(true)}
+      onPointerCancel={() => cancelHold(true)}
       onKeyDown={onKeyDown}
       onClick={(e) => {
-        // Ignore mouse click after pointer hold; only keyboard arm/confirm uses onKeyDown.
-        if (firedByHold.current || e.detail > 0) e.preventDefault();
+        if (sawPointerDown.current) {
+          // Real pointer interaction was handled by hold-to-confirm; suppress trailing click.
+          sawPointerDown.current = false;
+          e.preventDefault();
+          return;
+        }
+        // Assistive tech (VoiceOver, TalkBack, browse-mode NVDA) synthesizes clicks without pointerdown.
+        armOrConfirm();
       }}
       className={`hold-btn press relative inline-flex select-none items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-card px-4 py-2.5 font-display text-sm font-extrabold text-candy-ink [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none ${
         full ? "w-full" : ""
       } ${className}`}
     >
+      <span className="relative z-[1]">{label}</span>
+      {/* Clipped fill overlay: sweeps cream-on-candy across the button at the exact leading edge
+          of the progress wave so contrast stays 100% crisp on both Daylight and Night Table. */}
       <span
-        aria-hidden
-        className="hold-fill"
+        aria-hidden="true"
+        className="hold-fill-overlay"
         style={{ transitionDuration: holding ? `${holdMs}ms` : "180ms" }}
-      />
-      <span className="relative z-[1] transition-colors">
-        {armed ? armedLabel : children}
+      >
+        {label}
       </span>
     </button>
   );

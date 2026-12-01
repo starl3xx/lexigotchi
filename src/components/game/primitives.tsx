@@ -9,7 +9,6 @@ import { CheckCircle, CircleNotch, Info, WarningCircle, X } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import type { GameIconName } from "@/lib/gameIcons";
 import { useGame, type Hunger, type Toast } from "./state";
-import { useTween } from "./useTween";
 import { TierMark } from "./TierMark";
 import type { Busy } from "@/lib/onchain/actionGate";
 
@@ -109,43 +108,53 @@ export function Segmented<T extends string>({
 // ---------------------------------------------------------------------------
 
 export function TweenNumber({ value, format, className = "" }: { value: number; format: (n: number) => string; className?: string }) {
-  const { value: shown, delta } = useTween(value);
-  const text = format(shown);
-  const prevRef = useRef(text);
+  const text = format(value);
+  const prevValRef = useRef(value);
+  const prevTextRef = useRef(text);
   const [rollKey, setRollKey] = useState(0);
   const [changedIdx, setChangedIdx] = useState<Set<number>>(new Set());
-  const [dir, setDir] = useState<"up" | "down" | null>(null);
+  const [delta, setDelta] = useState<"up" | "down" | null>(null);
 
   useEffect(() => {
-    const prev = prevRef.current;
-    if (prev === text) return;
+    const prevVal = prevValRef.current;
+    const prevText = prevTextRef.current;
+    prevValRef.current = value;
+    prevTextRef.current = text;
+    if (!Number.isFinite(value) || !Number.isFinite(prevVal) || prevVal === value || prevText === text) return;
+
+    const dir: "up" | "down" = value > prevVal ? "up" : "down";
+    setDelta(dir);
     const nextChanged = new Set<number>();
-    const offset = text.length - prev.length;
+    const offset = text.length - prevText.length;
     for (let i = 0; i < text.length; i++) {
-      if (/\d/.test(text[i]) && text[i] !== prev[i - offset]) nextChanged.add(i);
+      if (/\d/.test(text[i]) && text[i] !== prevText[i - offset]) nextChanged.add(i);
     }
-    prevRef.current = text;
-    if (nextChanged.size > 0 && delta) {
-      setDir(delta);
+    if (nextChanged.size > 0) {
       setChangedIdx(nextChanged);
       setRollKey((k) => k + 1);
     }
-  }, [text, delta]);
+  }, [value, text]);
 
   useEffect(() => {
     if (changedIdx.size === 0) return;
-    const id = window.setTimeout(() => setChangedIdx(new Set()), 420);
+    const id = window.setTimeout(() => setChangedIdx(new Set()), 380);
     return () => window.clearTimeout(id);
   }, [changedIdx, rollKey]);
 
+  useEffect(() => {
+    if (!delta) return;
+    const id = window.setTimeout(() => setDelta(null), 750);
+    return () => window.clearTimeout(id);
+  }, [delta, rollKey]);
+
   return (
     <span data-delta={delta ?? undefined} className={`tween inline-flex items-baseline tabular-nums ${className}`}>
-      {changedIdx.size === 0 || !dir
+      {changedIdx.size === 0 || !delta
         ? text
         : text.split("").map((ch, i) =>
             changedIdx.has(i) ? (
               <span key={`${i}-${rollKey}`} className="odo-slot">
-                <span className={dir === "up" ? "odo-in-up" : "odo-in-down"}>{ch}</span>
+                <span className={delta === "up" ? "odo-in-up" : "odo-in-down"}>{ch}</span>
               </span>
             ) : (
               <span key={i}>{ch}</span>
@@ -720,11 +729,16 @@ export function Toaster() {
     };
   }, []);
 
-  const [fanned, setFanned] = useState(false);
+  const [stackHovered, setStackHovered] = useState(false);
+  const [stackFocused, setStackFocused] = useState(false);
   const stackCount = state.toasts.length;
+  const fanned = stackHovered || stackFocused || stackCount <= 1;
   useEffect(() => {
-    if (stackCount <= 1 && fanned) setFanned(false);
-  }, [stackCount, fanned]);
+    if (stackCount <= 1) {
+      setStackHovered(false);
+      setStackFocused(false);
+    }
+  }, [stackCount]);
 
   return (
     <div ref={homeRef} className="contents">
@@ -734,14 +748,14 @@ export function Toaster() {
             {busy && <BusyPill busy={busy} onDismiss={dismissBusy} />}
             {stackCount > 0 && (
               <div
-                data-fanned={fanned || stackCount <= 1 ? "true" : "false"}
-                onMouseEnter={() => stackCount > 1 && setFanned(true)}
-                onMouseLeave={() => setFanned(false)}
-                onFocus={() => stackCount > 1 && setFanned(true)}
+                data-fanned={fanned ? "true" : "false"}
+                onMouseEnter={() => stackCount > 1 && setStackHovered(true)}
+                onMouseLeave={() => setStackHovered(false)}
+                onFocus={() => stackCount > 1 && setStackFocused(true)}
                 onBlur={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFanned(false);
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setStackFocused(false);
                 }}
-                className="toast-stack pointer-events-auto flex w-full max-w-md flex-col-reverse items-center"
+                className="toast-stack pointer-events-none flex max-w-full flex-col-reverse items-center"
               >
                 {state.toasts.map((t, idx) => (
                   <ToastItem
@@ -749,7 +763,7 @@ export function Toaster() {
                     toast={t}
                     onDone={dismissToast}
                     depth={stackCount - 1 - idx}
-                    fanned={fanned || stackCount <= 1}
+                    fanned={fanned}
                   />
                 ))}
               </div>
