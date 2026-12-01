@@ -78,11 +78,13 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
   daily, can't zero a live price). Defaults to `address(0)` = disabled until the owner wires it.
 - **`owner` (a single EOA — a hardware wallet, NO multisig)** — tunes splits/prices/care/caps and wires
   the keeper roles. Used rarely; the unclamped price setters are the owner's override over the keeper.
-  **It can't take the buckets or touch players' letters** (decisions.md #95; the owner, 2026-12-01):
+  **It can't name itself to the buckets or to a role over players' letters** (decisions.md #95; the
+  owner, 2026-12-01):
   `FeeRouter.setPayers` works once, in the deploy, and only names contracts that aren't the owner;
   `Letters` adds upgraders (contracts, not the owner) only until `lockUpgraders`, which the deploy
   calls, and names a Forge once, after which it can only switch it off. What is left is said plainly
-  in the Terms (`/terms`): the first wiring itself (checked on the chain after every deploy), the one
+  in the Terms (`/terms`): it appoints the keeper and could appoint itself, so it could misdirect up
+  to the epoch caps (a day's 1% of the pool, a week's bounty), the first wiring itself (checked on the chain after every deploy), the one
   Forge it may name later, `recoverUnclaimed` of an unpaid epoch after its claim window (bounded by
   the epoch caps above), and every price, split, and parameter setter.
   On ItemFees the owner sets each item's price and source and can re-point the FeeRouter and the peg

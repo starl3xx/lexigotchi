@@ -6249,7 +6249,8 @@ setter. All small, riding existing suite patterns.
       whose result isn't known is "Finishing", never a miss, and nothing is offered again until
       it is finished.
 
-95. **The owner key can't take the pots or touch players' letters.** (starl3xx, 2026-12-01.) Writing
+95. **The owner key can't name itself to the pots or the letter roles, and the keeper is capped.**
+    (starl3xx, 2026-12-01.) Writing
     the Terms of Service listed the owner key's powers plainly, and two stood out: `FeeRouter.setPayers`
     let the owner key name itself (or any wallet) payer of the Rewards Pool, the jackpot, and the
     bounty, and so take everything in them; `Letters.setUpgrader` / `setForger` appointed roles that
@@ -6268,9 +6269,12 @@ setter. All small, riding existing suite patterns.
       game's own rate, a constant), and the Bounty only the week that just ended. A rogue or leaked
       keeper key can misdirect a day's 1% or a week's bounty, never a bucket at once. The keeper
       already numbers and sizes its epochs this way (`tests/owner-key-limits.test.ts`).
-    - **What is left, and the Terms say so:** the first wiring at deploy (checked on the chain after
-      the day), the one Forge it may name later, `recoverUnclaimed` after a claim window (bounded by
-      the caps), the keeper's split within a day's 1%, and every price, split, and parameter setter.
+    - **What is left, and the Terms say so:** the owner key still appoints the keeper and could
+      appoint itself, so it could misdirect up to a day's 1% of the pool and a week's bounty (never
+      "can't take the pots"); the seed's holder knows the jackpot's words; the first wiring at
+      deploy (checked on the chain after the day); the one Forge it may name later;
+      `recoverUnclaimed` after a claim window (bounded by the caps); and every price, split, and
+      parameter setter.
 
 ## Pricing & launch economics (decided June 2026)
 
