@@ -9,8 +9,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { encodeAbiParameters, encodeEventTopics, getAbiItem } from "viem";
-import { lettersRevealOutcome, prestigeRevealOutcome, type RelayLog } from "@/lib/onchain/relayOutcome";
-import { lettersAbi } from "@/lib/onchain/abis";
+import { lettersRevealOutcome, prestigeRevealOutcome, rollRevealOutcomes, type RelayLog } from "@/lib/onchain/relayOutcome";
+import { lettersAbi, rollsAbi } from "@/lib/onchain/abis";
 import { LETTERS, PACK_BUYER, PACK_COMMIT, PACK_LETTERS, PACK_REVEAL_LOGS } from "./pack-reveal-logs";
 
 const PRESTIGE = "0x20D4D992Ac077cA5d70a61f16575FA7f57190940";
@@ -101,5 +101,40 @@ describe("lettersRevealOutcome, on a real Base Sepolia pack reveal", () => {
       data: encodeAbiParameters([{ type: "uint256[]" }], [[26n]]),
     };
     expect(lettersRevealOutcome([log], LETTERS)).toBeNull();
+  });
+});
+
+/**
+ * A round's reveals in one Multicall3 transaction (decisions.md #94). These logs are built with the
+ * generated ABI, so they are exactly what Rolls emits; the batch adds no events of its own.
+ */
+describe("rollRevealOutcomes, a round's reveals in one transaction", () => {
+  const ROLLS = "0x5BA540B19F3572A852f640bEB30C1b0E93728440";
+  const OWNER = "0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3";
+  const hit = (commitId: bigint, letterIndex: number): RelayLog => ({
+    address: ROLLS.toLowerCase(),
+    topics: encodeEventTopics({ abi: rollsAbi, eventName: "RollSucceeded", args: { commitId, owner: OWNER } }) as RelayLog["topics"],
+    data: encodeAbiParameters([{ type: "uint8" }], [letterIndex]),
+  });
+  const miss = (commitId: bigint, letterIndex: number, pity: number): RelayLog => ({
+    address: ROLLS.toLowerCase(),
+    topics: encodeEventTopics({ abi: rollsAbi, eventName: "RollFailed", args: { commitId, owner: OWNER } }) as RelayLog["topics"],
+    data: encodeAbiParameters([{ type: "uint8" }, { type: "uint32" }], [letterIndex, pity]),
+  });
+
+  it("reads each commit's own outcome by its id, past the letters' transfers", () => {
+    const transfer: RelayLog = { address: LETTERS, topics: [`0x${"11".repeat(32)}`], data: "0x" };
+    const out = rollRevealOutcomes([hit(20n, 4), transfer, miss(21n, 16, 3), hit(22n, 25)], ROLLS);
+    expect(Object.fromEntries(out)).toEqual({
+      "20": { success: true, pity: 0 },
+      "21": { success: false, pity: 3 },
+      "22": { success: true, pity: 0 },
+    });
+  });
+
+  it("a commit whose call failed in the batch has no event, so no outcome is made up for it", () => {
+    const out = rollRevealOutcomes([hit(20n, 4)], ROLLS);
+    expect(out.has("21")).toBe(false);
+    expect(rollRevealOutcomes([hit(20n, 4)], LETTERS).size).toBe(0);
   });
 });

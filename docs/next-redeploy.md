@@ -47,10 +47,10 @@ Staking, Rolls, Prestige, and the Jackpot hold its address, so everything goes t
   Tuesday. So the old suite's week, from Thursday 2026-11-26, ends early and is never settled
   (test $WORD only). The new suite's first week starts Thursday 2026-12-03.
 
-## 0. Exact merge and deploy order (all four open PRs)
+## 0. Exact merge and deploy order (all five open PRs)
 
-Nothing in the four open PRs (`#365`, `#327`, `#435`, `#436`) is dropped as long as Tuesday runs in
-this exact sequence:
+Nothing in the five open PRs (`#365`, `#327`, `#435`, `#436`, and `#473`, the round's player
+docs) is dropped as long as Tuesday runs in this exact sequence:
 
 | Stage | Action | Guardrail |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ this exact sequence:
 | **2. Merge `#365`** | Merge **#365** (4,379-word dictionary, fixed top tiers, Answer Pool V2). | Confirm `contracts/config/economy.json` carries **both** the 4,379-word `caps` (65,685) and `forgeCaps` (875) and passes `tests/next-redeploy.test.ts`. |
 | **3. New v2 seed** | Generate a fresh **v2 (4,379-day)** answer chain seed (`npm run answerchain:generate -- --new-seed --out contracts/answer-chain.sepolia-v2-seed.secret.json`) and back it up offline. | Do **not** reuse the old v1 (4,584-day) head `0x54a1bf…` once `#365` is merged. Confirm output prints `answerPool: "v2"` and `4,379 days`. |
 | **4. Core deploy** | Run section 4 steps 1–6: reserve root -> `Deploy.s.sol` (with the new v2 `ANSWERCHAIN_HEAD`) -> `DeployShopTestnet.s.sol` (list all 6 Shop faces at $5 unlimited) -> seed 1B Rewards Pool -> verify chain -> update Vercel `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`. | `Letters.cap` sums to 65,685; `Letters.forgeCaps()` sums to 875; `Letters.forger()` is `address(0)`; `FeeRouter.splits(7)` is 10000/0/0/0 and `splits(8)` is 7500/1000/1000/500. |
-| **5. Registry PR + `#327`** | Merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, all new addresses + `cosmetics`) and undraft/merge **#327** (claim fee player docs). | Right after deploy: run `delete from free_claims where chain_id = 84532;`, add new Letters/Words to CDP paymaster allowlist, then send Holidays 2026 via Broadcast (section 5, step 10). |
+| **5. Registry PR + `#327` + `#473`** | Merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`) and undraft/merge **#327** (claim fee player docs) and **#473** (the round's player docs and tester note, decisions.md #94). | Right after deploy: run `delete from free_claims where chain_id = 84532;`, add new Letters/Words to CDP paymaster allowlist, then send Holidays 2026 via Broadcast (section 5, step 10). |
 | **6. Slab case rollout (`#435` -> `#436`)** | After the registry PR is live, merge **#435** (`ItemFees.sol`, HELD for owner’s word) and **#436** (case fee app). Then run section 5, step 13: `DeployItemFees.s.sol` against the **new** `FeeRouter` and `Letters` -> `Shop.addItem` switched OFF -> `ItemFees.setFee(<id>, 1000000, 0, true)` -> registry PR adding `itemFees` -> `Shop.setActive(<id>, true)` last. | Never run `DeployItemFees.s.sol` before the core deploy (it points at the new `FeeRouter` and `Letters`), and never flip `setActive` on before `itemFees` is live in the registry. |
 
 ## 1. Decisions (all three decided 2026-11-28)
@@ -117,12 +117,13 @@ were deployed on their own since then, and are redeployed now only because the s
 | Decoupled fee sources: `FeeSource.SHOP` (7) and `FeeSource.FORGE` (8), `COUNT = 9`; `Shop` routes through `SHOP` (still 0% jackpot) so `ROYALTY` (Market fees) can later route independently; `FORGE` defaults to 75/10/10/5 | IFeeRouter, FeeRouter, Shop, Deploy, DeployShop, DeployShopTestnet | owner (2026-11-30) | `FeeRouter.splits(7)` is 10000/0/0/0, `FeeRouter.splits(8)` is 7500/1000/1000/500 |
 | Bounded rare-letter Forge hook on `Letters`: immutable `forgeCap[26]` (1.5× slots on the 5 Grails from `economy.json`), `forgeMinted[26]`, owner `setForger` (starts `address(0)`), and `forge(holder, burnIndexes[5], mintIndex)` | Letters, ILetters, Deploy | owner (2026-11-30) | `Letters.forger()` is `address(0)`, `Letters.forgeCaps()` sums to `economy.json`'s `totalForgeCap` |
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
+| Several letters rolled in one transaction (a "round"): `commitLooseRolls(uint8[])` is one ordinary roll per letter, each paying the full `rollPrice` (one transfer, routed as ROLL), with its own commit id, its own pity snapshot, and its own reveal, so no odds change; a repeated letter or one with an open roll reverts `RollOpen`, an empty list `NoRolls`. Rounds are finished by the relayer through Multicall3, which needs no contract. The game offers a round only when the registry says `"rollRounds": true` (section 4, step 7) | Rolls | #94 (the owner, 2026-11-30: "make it part of tomorrow's redeploy") | `commitLooseRolls` is in the deployed ABI |
 | Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter, Cosmetics (what a case is now: #90) | #67 (#341), #19 (#191), #21, #18 | nothing to check |
 
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `0f1b2b017655a449`
+Contracts fingerprint: `e7807da9f314b3c7`
 
 ## 3. Before the day
 
@@ -233,7 +234,10 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    each `contractURI()` and `Letters.uri(0)` reads what step 2 set; `Letters.forger()` is `address(0)`
    and `Letters.forgeCaps()` matches `economy.json`; `FeeRouter.splits(7)` is 10000/0/0/0 and
    `FeeRouter.splits(8)` is 7500/1000/1000/500; and (once `Cosmetics` is in) `Cosmetics.name()`,
-   `Cosmetics.isMinter(<new Shop>)` is true, and `Cosmetics.contractURI()` match step 3. Anyone can read these.
+   `Cosmetics.isMinter(<new Shop>)` is true, and `Cosmetics.contractURI()` match step 3; and
+   `commitLooseRolls` is in the new Rolls' deployed code (decisions.md #94: `cast code` on Rolls
+   contains its selector, `cast sig "commitLooseRolls(uint8[])"`), before the registry PR sets
+   `"rollRounds": true`. Anyone can read these.
 6. **Vercel `ANSWER_CHAIN_SEED`:** set it to the new file's `seed` (decision 1), after Tuesday's
    00:05 UTC run and before the registry PR merges. On standard input, never printed:
    `jq -j .seed <the new file> | npx vercel env update ANSWER_CHAIN_SEED production --yes` (`-j`: no trailing newline). Then
@@ -243,7 +247,9 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    the ladder's code paths. It carries:
    - `config/deployments.base-sepolia.json`: `roles.priceKeeper` = the price keeper's own address;
      every address, `deployBlock`, the Shop's block (`shop`, `cosmetics` once shipped,
-     `usdc`, `adapter`, `deployBlock`), `"wordsGate": true`, and `"claimTiers": true`;
+     `usdc`, `adapter`, `deployBlock`), `"wordsGate": true`, `"claimTiers": true`, and
+     `"rollRounds": true` (decisions.md #94: the new Rolls has `commitLooseRolls`, so the game
+     offers "Roll several letters"; the old Rolls has not, so it stays `false` until this PR);
    - `docs-site/contracts.mdx`: every address in its table (the test holds them to the registry);
    - the copy and notes in section 6;
    - `npm run derive:abis`: no diff expected (none on 2026-11-28);
@@ -255,7 +261,9 @@ About half an hour. The game shows the old suite until the registry PR deploys.
      them to the docs and takes them out of `NOT_OUT_YET` (section 5, step 11), and never
      Holidays 2026 before it is sent.
    - PR.
-8. **Merge #327** (the claim fee's player docs, with its own tester note). PR.
+8. **Merge #327** (the claim fee's player docs, with its own tester note), **and #473** (the
+   round's player docs and its tester note, decisions.md #94), after the registry PR, so neither
+   the docs nor the note describes a round before the game offers one. PR.
 9. **Clear the free-letter ledger** right after the registry PR deploys: `delete from free_claims
    where chain_id = 84532;` in the production database (decided "Clear them", 2026-11-27). Its
    rows are per profile, not per deployment, so without this a tester who took the free pack and
@@ -377,6 +385,13 @@ chain_id = 84532;`. Owner, only if he chooses it.
        panel at 390 and 768 px.
     Nothing a player reads offers the fee until the registry names ItemFees. Claude, with the
     owner.
+14. **A round, end to end** (decisions.md #94): with a test wallet holding three different
+    lowercase letters, roll all three from "Roll several letters" (the Collection, or a letter's
+    roll sheet). One wallet confirmation (an ERC-5792 wallet: the approval and the round in one
+    send), one relayed reveal (the relayer's Multicall3 transaction, with one `RollSucceeded` or
+    `RollFailed` per letter), the fees moved by three times the roll split, and each letter's
+    result and new odds in the sheet. Then "Roll it again" on a miss, and a round from a plain
+    wallet (two transactions: the approval, then the round). Claude, with the owner.
 
 ## 6. Copy and notes that change on the day
 

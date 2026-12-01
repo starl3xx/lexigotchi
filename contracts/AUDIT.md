@@ -343,6 +343,38 @@ both files (four vector scanners, all 170 vectors classified; the local skill is
   `test_LettersSetURI_emitsTheUriEventForEveryLetter` (52 events in id order, `uri` agrees), and
   `test_LettersRefreshMetadata_emitsForEachIdAndChangesNothing`. `forge test`: 166 pass. Words is
   16,344 bytes and Letters 16,155 (the limit is 24,576).
+### Ninth internal pass (2026-11-30): a round of rolls in Rolls (decisions.md #94)
+
+`Rolls.commitLooseRolls(uint8[] letterIndexes)` commits one ordinary loose roll per letter in one
+transaction. It checks every index (`> 25` or not held reverts `NoSuchLetter`; an empty list
+reverts `NoRolls`), takes `rollPrice * n` in ONE `_collect` routed as `FeeSource.ROLL`, then calls
+the existing `_commit` once per letter, in order. No other function changed and no constructor
+changed. Reviewed by hand, line by line against the single-roll path (the `solidity-auditor` skill
+was NOT run on this diff).
+
+- **The odds can't move.** Each `_commit` snapshots its own `(owner, letter)` pity, exactly as
+  `commitLooseRoll` does, and the reveal is unchanged. A repeated letter reverts `RollOpen` at its
+  second `_commit` (the first opened that letter's roll), so a round can never hold two open rolls
+  on one letter: the banking hole the one-open-roll rule closed stays closed. A letter with an
+  unfinished roll reverts the same way. The repeat rule also bounds a round at 26 commits.
+- **Money.** The fee is collected before the commits; any revert after it (a repeat, an open roll)
+  reverts the whole transaction, transfer included, so nothing is charged for a refused round
+  (`test_Rolls_roundRefusesARepeatedLetter` checks the balance). `rollPrice * n` is checked
+  arithmetic. One routed amount splits within a few wei of n separate ones (bps rounding).
+- **Reentrancy and gas.** `nonReentrant`, like every commit; the only external calls are the
+  Letters balance view and the trusted token and FeeRouter, as in a single roll. An over-long list
+  only costs its own caller: past 26 distinct indexes the next one must repeat and reverts.
+- **No caretaker path.** Loose letters are `msg.sender`'s own, as in `commitLooseRoll`; word rolls
+  are unchanged.
+- **Reveals.** Unchanged. The server finishes a round through Multicall3 (`aggregate3` with
+  `allowFailure`); `reveal` is permissionless and binds the commit's stored owner, so the caller
+  being Multicall3 changes nothing.
+- **Tests:** `test_Rolls_roundIsOneRollPerLetter` (three fees, consecutive ids, each letter's own
+  snapshot including a letter with a miss behind it, the 75% pool share of the routed fee, and
+  three independent reveals), `test_Rolls_roundRefusesARepeatedLetter`,
+  `test_Rolls_roundRefusesALetterWithAnOpenRoll`, `test_Rolls_roundRefusesEmptyAndLettersNotHeld`.
+  `forge test`: 196 pass, 1 skipped. Rolls is 8,606 bytes (the limit is 24,576).
+
 ## Suggested external focus
 
 Commit-reveal + voucher signature surface (digest layouts, replay, the KIND tags); FeeRouter

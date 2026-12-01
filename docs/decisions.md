@@ -6219,6 +6219,36 @@ setter. All small, riding existing suite patterns.
       Clanker's official `#8A63D2` Brand Logo Mark (`public/partners/clanker-mark.png`, scaled only)
       linking to `https://clanker.world`, revealing zero set words before mainnet.
 
+94. **A round: several loose letters rolled at once, each an ordinary roll.** (starl3xx, 2026-11-30.)
+    A tester asked: "Like you have all your lowercase letters and you want to take a shot at raising
+    more than one to a capital letter in one go… maybe get real lucky and 3 get raised on rare
+    occasions." His condition: "I would only consider it possible if it retained the same relative
+    odds." Then, after the feasibility answer: "yeah you can build it and make it part of tomorrow's
+    redeploy (along with the corresponding UI updates, doc updates, etc)."
+    - **Same odds, by construction.** A round is one ordinary roll per letter: its own full fee, its
+      own commit, its own pity snapshot, and its own reveal, decided by the same draw as a single
+      roll (`drawSuccess` on the commit id). "Three raised at once" is only the product of the
+      chances: three fresh letters at 40% raise all three 6.4% of the time (about 1 in 16), two
+      28.8%, one 43.2%, none 21.6%. No discount, no shared draw, no bonus for a bigger round, so the
+      sim and the solvency results don't move.
+    - **One copy of each letter a round.** Rolls allows one open roll per (owner, letter) (the audit
+      fix: two open rolls on one letter would share a pity snapshot, and a player could bank signed
+      successes at the cap), and the new call keeps that rule: a repeat reverts `RollOpen`. A player
+      with three e's puts one in a round, and the next round's e rolls at the pity the first left.
+    - **The contract** (Rolls, shipped with Base Sepolia rehearsal #5): `commitLooseRolls(uint8[])`,
+      one transaction for every wallet, one transfer of the fees, routed as ROLL. The reveal needs
+      nothing new: `/api/roll/reveal` takes `commitIds` and the relayer finishes a round in ONE
+      transaction through Multicall3 (`aggregate3`, `allowFailure`), reading each letter's outcome
+      from its own event. One request is one rate-limit step. The registry's `rollRounds` says a
+      network's Rolls has the call; the game offers a round only then (the practice game always).
+    - **My readings:** a round holds at most 5 letters (`params.roll.roundMax`; a UI limit, so "pick
+      for me" can't cost more than a player expects; I proposed it and he said build it); loose
+      letters only, since a word's letters can be rolled one at a time and a word with a repeated
+      letter could put only some of them in; "Pick for me" picks the best odds first; the sheet
+      says the chance that all of them are raised; a miss can roll again from the result. A roll
+      whose result isn't known is "Finishing", never a miss, and nothing is offered again until
+      it is finished.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
