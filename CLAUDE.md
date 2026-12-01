@@ -129,6 +129,8 @@ The area notes, each loaded when a session reads or edits a file it names:
 - `economy.md`: the dictionary, derived numbers, params and the live price, dollar figures, the
   sim, and seeding a pot.
 - `player-docs.md`: the player docs (`docs-site/`): numbers in step, pictures, and screenshots.
+- `legal.md`: the Terms of Service and the Privacy Policy (Starl3xx Labs LLC's). A change to what is
+  stored about a player, who receives it, a price, or an owner power changes them in the same PR.
 
 **Core files:** `data/guess_words_clean.ts` (the vendored dictionary: never edit it; re-vendor and
 rerun the tests), `src/lib/dictionary.ts` (the canonical **4,584** words), `src/lib/params.ts`

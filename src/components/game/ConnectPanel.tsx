@@ -32,10 +32,12 @@ import { useEffect, useRef, useState } from "react";
 import { useConnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { NETWORK } from "@/lib/onchain/network";
+import { PRIVACY_URL, TERMS_URL } from "@/lib/site";
 import { useViewer } from "./useViewer";
 import { usePublicProfile } from "./useProfile";
 import { OrDivider, SignInWithCoinbaseWallet } from "./SignInWithCoinbaseWallet";
 import { Check, Wallet } from "./ui/icons";
+import { useOpenUrl } from "./useShare";
 
 /**
  * Did the wallet refuse the chain as unknown (EIP-1193 4902)? viem/wagmi wrap the wallet's error and
@@ -55,6 +57,7 @@ export function ConnectPanel() {
   const { openConnectModal, connectModalOpen } = useConnectModal();
   const viewer = useViewer();
   const { xEnabled } = usePublicProfile();
+  const openUrl = useOpenUrl();
 
   // ── Inside a Farcaster host: the host's wallet ───────────────────────────────────────────────
   const inHost = viewer.environment === "farcaster";
@@ -161,6 +164,21 @@ export function ConnectPanel() {
 
       <OrDivider />
       <SignInWithCoinbaseWallet />
+
+      {/* The Terms bind whoever connects (decisions.md #95), so the door says so, once, under the
+          buttons. It records nothing: the Terms say acceptance is by playing. The pages open with
+          openUrl, so a Farcaster host keeps the game. */}
+      <p className="mt-3 text-center text-xs text-ink/70">
+        By connecting a wallet, you agree to the{" "}
+        <button type="button" onClick={() => void openUrl(TERMS_URL)} className="font-medium underline">
+          Terms of Service
+        </button>{" "}
+        and have read the{" "}
+        <button type="button" onClick={() => void openUrl(PRIVACY_URL)} className="font-medium underline">
+          Privacy Policy
+        </button>
+        .
+      </p>
 
       {/* ── OPTIONAL · LINK ──────────────────────────────────────────────────────────────── */}
       <div className="mt-5 border-t-2 border-dashed border-ink/15 pt-4">

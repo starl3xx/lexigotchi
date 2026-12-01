@@ -24,7 +24,7 @@ import { getAddress, isAddress, verifyMessage, type Hex } from "viem";
 import { createSiweMessage, parseSiweMessage } from "viem/siwe";
 
 export const SESSION_HEADER = "x-lexigotchi-session";
-const SESSION_TTL_S = 30 * 24 * 60 * 60;
+export const SESSION_TTL_S = 30 * 24 * 60 * 60;
 const CHALLENGE_TTL_MS = 10 * 60_000;
 const CLOCK_SKEW_MS = 60_000;
 

@@ -716,6 +716,12 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             <a href={LINKS.source} target="_blank" rel="noopener noreferrer" className="hover:text-candy">
               Source
             </a>
+            <Link href="/terms" className="hover:text-candy">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:text-candy">
+              Privacy
+            </Link>
           </nav>
         </div>
       </footer>

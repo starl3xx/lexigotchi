@@ -14,6 +14,9 @@ export const X_URL = `https://x.com/${X_HANDLE}`;
 /** The player docs (docs-site/, Mintlify), proxied at /docs by the rewrites in vercel.json. Absolute,
  *  because a mini-app host opens links with sdk.actions.openUrl, and `next dev` has no rewrites. */
 export const DOCS_URL = "https://lexigotchi.fun/docs";
+/** The Terms of Service and the Privacy Policy (decisions.md #95). Absolute, as DOCS_URL is, so a host opens them with openUrl. */
+export const TERMS_URL = "https://lexigotchi.fun/terms";
+export const PRIVACY_URL = "https://lexigotchi.fun/privacy";
 /** Base's list of Base Sepolia ETH faucets (testnet gas). The same page docs-site/contracts.mdx links. */
 export const BASE_SEPOLIA_FAUCETS_URL = "https://docs.base.org/base-chain/network-information/network-faucets";
 

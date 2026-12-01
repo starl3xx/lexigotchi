@@ -6272,6 +6272,47 @@ setter. All small, riding existing suite patterns.
       the day), the one Forge it may name later, `recoverUnclaimed` after a claim window (bounded by
       the caps), the keeper's split within a day's 1%, and every price, split, and parameter setter.
 
+96. **A Terms of Service and a Privacy Policy, Starl3xx Labs LLC's, written against the code.**
+    (starl3xx, 2026-12-01: "research and put together a Privacy Policy and Terms of Service for
+    Lexigotchi for me? They can go under my company Starl3xx Labs. I believe I also have them for
+    walletlink, if that helps.") Modelled on walletlink's pages: plain words, and every period and
+    figure read from the code that enforces it (`lib/legal.ts`; `.claude/rules/legal.md`). His
+    answers, each asked:
+    - **Where:** site pages, `/terms` and `/privacy`, linked from the landing footer, More, the
+      connect panel, and the docs' footer. **Contact:** help@lexigotchi.fun. **Disputes:** as
+      walletlink's (Wyoming law and courts, no arbitration, a class waiver, 30 days to resolve
+      first). **Age:** 18, or the age of majority where the player lives.
+    - **The jackpot's seed: "disclose only".** Starl3xx Labs holds the seed, so it can know future
+      answers, and the Terms say so; its people are not barred from playing (I recommended a bar).
+      The Terms carry a jackpot rules section, a sanctions clause, and a your-own-law clause (he
+      chose all three, and no named list of excluded places). None is a check the game makes.
+    - **The owner key's powers: "list them plainly".** Checking them found two a player would not
+      guess, both listed: `FeeRouter.setPayers` lets the owner key name itself payer of the Rewards
+      Pool, the jackpot, and the bounty, and so take everything in them; `Letters.setUpgrader` and
+      `setForger` appoint roles that change or burn any holder's letters without the holder
+      signing, the letters inside a word included. A test holds every `onlyOwner` function to
+      words on /terms.
+    - **One set of Terms for the test game and the real one:** the beta section shows while
+      `isRealEconomy()` is false.
+    - **Retention: "cleanup first".** Nothing deleted anything on a schedule, so a daily job
+      (`/api/cron/cleanup`, its own PR before this one) deletes the single-use codes a day after
+      they expire, and the policy can say "within two days". Everything else is "until you ask us".
+    - **Neynar's analytics inside Farcaster and Base App** (Amplitude, `analyticsEnabled`): kept,
+      and named in the policy.
+    - **$WORD:** Starl3xx Labs launched it, runs Let's Have A Word, and holds the team's $WORD. The
+      Terms say so.
+    - **My readings, for his review:** a player may show their word's card for their own use and
+      sell it, and the art, characters, and name stay ours (no rights in the dictionary word
+      itself); the source on GitHub gives no license beyond one in the code (there is no LICENSE
+      file); 30 days' notice before the game shuts down, and a mailbox note 14 days before a
+      change to the Terms that matters; the liability cap is 12 months' fees or $100.
+    - **Not done here, and said so:** no counsel has read either page; the jackpot still has no
+      free way in; the game checks no age, place, or sanctions list; there is no self-serve
+      account deletion (a request goes to help@lexigotchi.fun). Three docs lines are now narrower
+      than the Terms (`earning.mdx` "nothing expires" against the 90-day recovery; the Shop pages'
+      "can't be traded" against the redeploy's transferable items; `fairness.mdx` "nobody can
+      change an answer", true, but silent on the team knowing them), shown to the owner.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

@@ -7,7 +7,7 @@ import { shopEnabled } from "@/lib/shop/config";
 import { useGame } from "../state";
 import { usePublicProfile } from "../useProfile";
 import { useOpenUrl } from "../useShare";
-import { DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
+import { DOCS_URL, PRIVACY_URL, TERMS_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { QuickGrid } from "../QuickGrid";
 import { ReminderToggle } from "../ReminderToggle";
 import { SoundToggle } from "../SoundToggle";
@@ -70,6 +70,12 @@ export function MoreScreen() {
         </button>
         <button onClick={() => void openUrl(X_URL)} className="text-xs font-medium text-ink/70 underline">
           Follow @{X_HANDLE} on X ↗
+        </button>
+        <button onClick={() => void openUrl(TERMS_URL)} className="text-xs font-medium text-ink/70 underline">
+          Terms of Service ↗
+        </button>
+        <button onClick={() => void openUrl(PRIVACY_URL)} className="text-xs font-medium text-ink/70 underline">
+          Privacy Policy ↗
         </button>
       </div>
     </div>

@@ -1,0 +1,297 @@
+// @vitest-environment jsdom
+/**
+ * The Terms of Service (/terms) and the Privacy Policy (/privacy) (decisions.md #95).
+ *
+ * A legal page is a promise, so the parts a test can see are held to the code:
+ * - **Every owner-only function in the contracts is named on /terms.** The owner chose "list them
+ *   plainly", so a new `onlyOwner` power fails here until the Terms say what it lets the key do
+ *   (`OWNER_POWERS` maps each one to the words that cover it).
+ * - **The numbers that live in a contract** (`lib/legal.ts`) are read back out of the Solidity.
+ * - **The policy's periods are the code's**: the cleanup's two days, the longest rate-limit window.
+ * - **"No cookies" stays true**, and any analytics or error-tracking package the app adds must be
+ *   named on /privacy.
+ * - **The beta section shows only while the game spends no real $WORD.**
+ * - **Both pages are linked** from the landing footer, the game's More screen, the connect panel,
+ *   and the docs' footer.
+ */
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const mode = vi.hoisted(() => {
+  // jsdom has no matchMedia, and the lockup's motion settings ask it as the module loads.
+  window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  return { real: false, chain: true };
+});
+vi.mock("@/lib/onchain/gameMode", async (orig) => ({
+  ...(await orig<typeof import("@/lib/onchain/gameMode")>()),
+  isRealEconomy: () => mode.real,
+  isChainBacked: () => mode.chain,
+}));
+
+import TermsPage, { metadata as termsMeta } from "@/app/terms/page";
+import PrivacyPage, { metadata as privacyMeta } from "@/app/privacy/page";
+import {
+  CLAIM_MULTIPLE_MAX,
+  CLAIM_WINDOW_DAYS,
+  HELP_EMAIL,
+  LEGAL_ENTITY,
+  RATE_LIMIT_COUNTER_MINUTES,
+  SET_GATE_MAX_DAYS,
+  SHOP_REVENUE_MAX_PCT,
+  SHOP_REVENUE_PCT,
+  SHOP_ROUTE_DELAY_DAYS,
+} from "@/lib/legal";
+import { CODE_ROW_MAX_HOURS } from "@/lib/db/cleanup";
+
+afterEach(() => {
+  cleanup();
+  mode.real = false;
+  mode.chain = true;
+});
+
+/** A page's words, as a reader sees them: tags gone, spaces collapsed. */
+function textOf(el: React.ReactElement): string {
+  const { container } = render(el);
+  return (container.textContent ?? "").replace(/\s+/g, " ");
+}
+
+const src = (p: string) => readFileSync(p, "utf8");
+const SOL = "contracts/src";
+
+// ── Every owner power is on /terms ─────────────────────────────────────────────────────────────
+
+const PRICES = "change what every action costs";
+const PRICE_KEEPER = "appoint a price keeper";
+const PRICE_STEP = "set how far it may move them";
+const SERVER_KEYS = "appoint the server keys";
+const RAISERS = "appoint the contracts that raise letters and words";
+const PICTURES = "where the letters’ and words’ pictures and details are served from";
+const ROYALTY = "the royalty the tokens ask other marketplaces for";
+const KEEPER = "replace the keeper that reveals the daily word";
+const SHOP = "add, change, pause, and stop Shop items and their fees";
+const SHOP_ROUTE = "announces a change to how it swaps its share";
+
+/** `Contract.function` (or `*.function` for any contract) to the words on /terms that cover it. */
+const OWNER_POWERS: Record<string, string> = {
+  "*.setPriceKeeper": PRICE_KEEPER,
+  "*.setMaxMoveBps": PRICE_STEP,
+  "*.setURI": PICTURES,
+  "*.setBaseURI": PICTURES,
+  "*.setContractURI": PICTURES,
+  "*.refreshMetadata": PICTURES,
+  "*.refreshAllMetadata": PICTURES,
+  "*.setDefaultRoyalty": ROYALTY,
+  "*.setKeeper": KEEPER,
+  "*.setSigner": SERVER_KEYS,
+  "AnswerChain.setHead": "start a new list of daily words",
+  "Cosmetics.mintGift": "give card faces as gifts",
+  "FeeRouter.seed": "add $WORD to the Rewards Pool or the bounty (never to the jackpot)",
+  "FeeRouter.setSplit": "change how fees are split",
+  "FeeRouter.setBountyCarveBps": "change the bounty’s share",
+  "FeeRouter.setCollector": "change which contracts may pay fees in",
+  "FeeRouter.setTreasury": "change the treasury’s address",
+  "FeeRouter.setPayers": "the owner key could take everything in them",
+  "ItemFees.setFee": SHOP,
+  "ItemFees.setFeeRouter": SHOP,
+  "ItemFees.setPeg": SHOP,
+  "ItemFees.pause": SHOP,
+  "ItemFees.unpause": SHOP,
+  "Letters.setPrices": PRICES,
+  "Letters.setFreePackOpen": "open or close the free pack",
+  "Letters.setSwapRouter": "change how a payment in ETH is swapped",
+  "Letters.setUpgrader": RAISERS,
+  "Letters.setForger": "a forge that turns five lowercase letters into one",
+  "MerkleEpochs.recoverUnclaimed": "take back an earnings day’s unpaid shares",
+  "MerkleEpochs.setClaimWindow": "shorten that wait for later days",
+  "Prestige.setParams": "how many ascension stages there are and what they cost",
+  "Rolls.setStaking": RAISERS,
+  "Rolls.setRollPrice": PRICES,
+  "Shop.addItem": SHOP,
+  "Shop.updateItem": SHOP,
+  "Shop.setActive": SHOP,
+  "Shop.pause": SHOP,
+  "Shop.unpause": SHOP,
+  "Shop.setRevenueWallet": "share of Shop sales",
+  "Shop.setSplit": "share of Shop sales",
+  "Shop.setMaxSlippageBps": SHOP_ROUTE,
+  "Shop.setMaxSweepUsdc": SHOP_ROUTE,
+  "Shop.proposeRoute": SHOP_ROUTE,
+  "Shop.acceptRoute": SHOP_ROUTE,
+  "Shop.cancelRoute": SHOP_ROUTE,
+  "Staking.setCareParams": "change when a word gets sleepy and falls asleep, what waking costs",
+  "Staking.setFreeDailySnack": "whether the first wake each day is free",
+  "Words.setDictionaryRoot": "change which words can be claimed",
+  "Words.setGate": "limit a set’s first day",
+  "Words.setClaimSigner": SERVER_KEYS,
+  "Words.setClaimPrice": PRICES,
+  "Words.setTierMultiplier": "claim fee by its rarity",
+  "Words.setRolls": RAISERS,
+  "Words.setPrestige": RAISERS,
+};
+
+/** Every `onlyOwner` function in the contracts, as `Contract.function`. */
+function ownerFunctions(): string[] {
+  const out: string[] = [];
+  for (const f of readdirSync(SOL).filter((f) => f.endsWith(".sol"))) {
+    const s = src(join(SOL, f));
+    for (const m of s.matchAll(/function\s+(\w+)\s*\(([^{;]*?)\{/gs)) if (/\bonlyOwner\b/.test(m[2])) out.push(`${f.replace(".sol", "")}.${m[1]}`);
+  }
+  return out;
+}
+
+describe("/terms names every power of the owner key", () => {
+  const terms = textOf(<TermsPage />);
+  const fns = ownerFunctions();
+
+  it("finds the contracts' owner functions", () => expect(fns.length).toBeGreaterThan(60));
+
+  it("covers each one, in words a player can read", () => {
+    const missing = fns.filter((fn) => {
+      const words = OWNER_POWERS[fn] ?? OWNER_POWERS[`*.${fn.split(".")[1]}`];
+      return !words || !terms.includes(words);
+    });
+    expect(missing, "a new owner power: say on /terms what it lets the key do, and map it in OWNER_POWERS").toEqual([]);
+  });
+
+  it("says plainly the two that could take a player's things", () => {
+    expect(terms).toContain("the owner key could take everything in them");
+    expect(terms).toContain("could change or burn your letters");
+  });
+
+  it("discloses who holds the jackpot's seed", () => {
+    expect(terms).toContain(`comes from a secret seed that ${LEGAL_ENTITY} holds`);
+    expect(terms).toContain("The people who run the game may also play.");
+  });
+});
+
+// ── The contracts' numbers ─────────────────────────────────────────────────────────────────────
+
+describe("the numbers that live in a contract", () => {
+  it("are the Solidity's", () => {
+    expect(src(`${SOL}/MerkleEpochs.sol`)).toMatch(new RegExp(`claimWindow = ${CLAIM_WINDOW_DAYS} days;`));
+    expect(src(`${SOL}/Shop.sol`)).toMatch(new RegExp(`DEFAULT_REVENUE_BPS = ${SHOP_REVENUE_PCT / 10}_000;`));
+    expect(src(`${SOL}/Shop.sol`)).toMatch(new RegExp(`MAX_REVENUE_BPS = ${SHOP_REVENUE_MAX_PCT / 10}_000;`));
+    expect(src(`${SOL}/Shop.sol`)).toMatch(new RegExp(`ROUTE_DELAY = ${SHOP_ROUTE_DELAY_DAYS} days;`));
+    expect(src(`${SOL}/Words.sol`)).toMatch(new RegExp(`MAX_TIER_MULTIPLIER = ${CLAIM_MULTIPLE_MAX} \\* MULTIPLIER_ONE;`));
+    expect(src(`${SOL}/Words.sol`)).toMatch(new RegExp(`MAX_GATE = ${SET_GATE_MAX_DAYS} days;`));
+  });
+
+  it("reach the page", () => {
+    const terms = textOf(<TermsPage />);
+    expect(terms).toContain(`after ${CLAIM_WINDOW_DAYS} days`);
+    expect(terms).toContain(`${SHOP_REVENUE_PCT}% goes to ${LEGAL_ENTITY}`);
+    expect(terms).toContain(`(up to ${SHOP_REVENUE_MAX_PCT}%)`);
+  });
+});
+
+// ── The policy's periods and promises ──────────────────────────────────────────────────────────
+
+describe("/privacy", () => {
+  const privacy = textOf(<PrivacyPage />);
+
+  it("names the cleanup's period", () => {
+    expect(CODE_ROW_MAX_HOURS).toBe(48);
+    expect(privacy).toContain("deleted within two days");
+  });
+
+  it("keeps a rate-limit counter no longer than it says", () => {
+    const unit = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
+    const windows = [...src("src/lib/ratelimit.ts").matchAll(/slidingWindow\(\d+,\s*"(\d+)\s*([smhd])"\)/g)].map(
+      ([, n, u]) => Number(n) * unit[u as keyof typeof unit],
+    );
+    expect(windows.length).toBeGreaterThan(5);
+    // Upstash's sliding window keeps a key for twice its window and a second.
+    expect(2 * Math.max(...windows) + 1_000).toBeLessThanOrEqual(RATE_LIMIT_COUNTER_MINUTES * 60_000);
+    expect(privacy).toContain(`expires within ${RATE_LIMIT_COUNTER_MINUTES} minutes`);
+  });
+
+  it("says no cookies, and the app sets none", () => {
+    expect(privacy).toContain("Lexigotchi sets no cookies.");
+    const files = (p: string): string[] =>
+      statSync(p).isDirectory() ? readdirSync(p).flatMap((f) => files(join(p, f))) : /\.tsx?$/.test(p) ? [p] : [];
+    const setters = files("src").filter((f) => /document\.cookie|cookies\(\)|["']set-cookie["']/i.test(src(f)));
+    expect(setters).toEqual([]);
+  });
+
+  it("names Neynar's analytics while the game turns them on", () => {
+    if (/analyticsEnabled/.test(src("src/components/game/MiniAppHost.tsx"))) expect(privacy).toContain("Amplitude");
+  });
+
+  it("names any analytics or error-tracking package the app ships", () => {
+    const deps = Object.keys((JSON.parse(src("package.json")) as { dependencies: Record<string, string> }).dependencies);
+    const known: Record<string, string> = {
+      "@vercel/analytics": "Vercel Analytics",
+      "@vercel/speed-insights": "Speed Insights",
+      "posthog-js": "PostHog",
+      "@sentry/nextjs": "Sentry",
+      "@amplitude/analytics-browser": "Amplitude",
+      "mixpanel-browser": "Mixpanel",
+      "@segment/analytics-next": "Segment",
+      "react-ga4": "Google Analytics",
+      "@next/third-parties": "Google",
+    };
+    const unnamed = deps.filter((d) => known[d] && !privacy.includes(known[d]));
+    expect(unnamed).toEqual([]);
+  });
+
+  it("never shows the email, and says so", () => expect(privacy).toContain("Never your email address"));
+});
+
+// ── The beta ───────────────────────────────────────────────────────────────────────────────────
+
+describe("the beta section", () => {
+  it("shows while the game spends no real $WORD", () => {
+    mode.real = false;
+    expect(textOf(<TermsPage />)).toContain("Test $WORD has no value");
+  });
+
+  it("says a practice game is one, never a test network", () => {
+    mode.real = false;
+    mode.chain = false;
+    const terms = textOf(<TermsPage />);
+    expect(terms).toContain("running as a practice game");
+    expect(terms).not.toContain("Test $WORD has no value");
+  });
+
+  it("goes away by itself on the real game", () => {
+    mode.real = true;
+    expect(textOf(<TermsPage />)).not.toContain("Test $WORD has no value");
+  });
+});
+
+// ── Both pages, and where they are linked ──────────────────────────────────────────────────────
+
+describe("the pages", () => {
+  it("name the company and the help address, and link each other", () => {
+    for (const el of [<TermsPage key="t" />, <PrivacyPage key="p" />]) {
+      const { container } = render(el);
+      expect(container.textContent).toContain(LEGAL_ENTITY);
+      expect(container.querySelector(`a[href="mailto:${HELP_EMAIL}"]`)).not.toBeNull();
+      expect(container.querySelector('a[href="/terms"]')).not.toBeNull();
+      expect(container.querySelector('a[href="/privacy"]')).not.toBeNull();
+      cleanup();
+    }
+  });
+
+  it("preview as themselves, at their own address", () => {
+    expect(termsMeta.alternates?.canonical).toBe("/terms");
+    expect(privacyMeta.alternates?.canonical).toBe("/privacy");
+    expect((termsMeta.openGraph as { url?: string }).url).toBe("/terms");
+    expect((privacyMeta.openGraph as { url?: string }).url).toBe("/privacy");
+  });
+
+  it("are linked from the landing footer, More, the connect panel, and the docs", () => {
+    const landing = src("src/components/landing/LandingPage.tsx");
+    expect(landing).toContain('href="/terms"');
+    expect(landing).toContain('href="/privacy"');
+    for (const f of ["src/components/game/screens/MoreScreen.tsx", "src/components/game/ConnectPanel.tsx"]) {
+      expect(src(f)).toContain("openUrl(TERMS_URL)");
+      expect(src(f)).toContain("openUrl(PRIVACY_URL)");
+    }
+    const docs = src("docs-site/docs.json");
+    expect(docs).toContain("https://lexigotchi.fun/terms");
+    expect(docs).toContain("https://lexigotchi.fun/privacy");
+  });
+});
