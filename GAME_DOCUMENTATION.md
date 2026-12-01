@@ -95,6 +95,13 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   only by a success reveal, so several open rolls would let a player reveal the misses, hold the
   signed successes, and keep every later roll at the 85% cap. A new roll on that letter reverts
   `RollOpen` until the open one is revealed (by anyone: the reveal is permissionless).
+- **A round: several loose letters at once** (decisions.md #94; `Rolls.commitLooseRolls`, from the
+  Base Sepolia redeploy of 2026-12-01, behind the registry's `rollRounds`). One transaction, one
+  ordinary roll per letter: each pays the full price, gets its own commit, snapshots its own pity,
+  and is revealed on its own, so a round changes no odds (three fresh letters: all three raised 6.4%
+  of the time). One copy of each letter a round (a repeat reverts `RollOpen`), at most 5 letters in
+  the game (`params.roll.roundMax`). The server finishes a round's reveals in one Multicall3
+  transaction.
 
 ---
 

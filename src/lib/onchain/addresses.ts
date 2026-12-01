@@ -50,6 +50,13 @@ type Registry = {
    * leaves, a flat `claimPrice`, the three-argument `claim`).
    */
   claimTiers?: boolean;
+  /**
+   * Was this network's Rolls deployed WITH `commitLooseRolls` (decisions.md #94: several loose
+   * letters rolled in one transaction, one ordinary roll each)? Written here by the PR that records
+   * the redeploy, like `claimTiers`. Absent or false: the older Rolls, one letter per transaction,
+   * and the game doesn't offer a round.
+   */
+  rollRounds?: boolean;
   /** The Shop beside the suite (decisions.md #22): never part of isSuiteDeployed. */
   shop?: { shop: string | null; cosmetics?: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
 };
@@ -162,6 +169,15 @@ export function wordsHaveGate(): boolean {
  */
 export function wordsHaveClaimTiers(): boolean {
   return REGISTRY.claimTiers === true && isSuiteDeployed();
+}
+
+/**
+ * Can this network's Rolls take several letters in one call (`commitLooseRolls`)? The REGISTRY's
+ * answer, for the reason `wordsHaveGate` gives: a failed read must never pick calldata the contract
+ * doesn't have. False on a network with no suite (the practice game offers rounds on its own).
+ */
+export function rollsHaveRounds(): boolean {
+  return REGISTRY.rollRounds === true && isSuiteDeployed();
 }
 
 /** True when the whole suite resolves — the gate for showing real on-chain UI at all. */

@@ -76,6 +76,7 @@ import {
   readOpenPrestigeCommits,
   waitForNewPrestigeCommit,
   readOpenRollFor,
+  waitForRoundCommits,
   readOpenPrestigeFor,
   readPrestigeAttempt,
   type PrestigeAttempt,
@@ -90,7 +91,7 @@ import { buildLetterSaleOrder, buyLettersCalls, lettersPriceWei, prepareLetterLi
 import { letterLabel } from "@/lib/market/deals";
 import { fetchLetterOrder, fetchWordOrder, useChainMarket } from "./market/useChainMarket";
 import { getPublicClient, toWordWei } from "@/lib/onchain/reads";
-import { addressOf, shopAddress, usdcAddress, wordTokenAddress } from "@/lib/onchain/addresses";
+import { addressOf, rollsHaveRounds, shopAddress, usdcAddress, wordTokenAddress } from "@/lib/onchain/addresses";
 import { SHOP_BUY_LABEL, approveCall, buyCall, buyRoute, buyWithPermitCall, isUnsupported, permitTypedDataJson, type BuyRoute } from "@/lib/shop/buy";
 import { recordBoughtItemInCache } from "./useShop";
 import { TEST_USDC_FAUCET, fmtUsdc } from "@/lib/shop/rules";
@@ -101,6 +102,7 @@ import {
   commitFreeDailyCalls,
   revealCalls,
   commitLooseRollCalls,
+  commitLooseRollsCalls,
   commitWordRollCalls,
   rollRevealCalls,
   commitPrestigeCalls,
@@ -134,6 +136,7 @@ import type { Call, Eip1193Provider, SendResult } from "@/lib/onchain/sendCalls"
 import { orThrowAfter, settleSend, shortHash, withTimeout, type SendTrace } from "@/lib/onchain/traceSend";
 import { readUntil } from "@/lib/onchain/settle";
 import { knownPityAfter, overlayPity, pruneNotes, type PityNote } from "@/lib/onchain/pityOverlay";
+import { ROUND_MAX, ROUND_NOT_STARTED, type RoundOutcome, type RoundResult } from "./rollRound";
 import { overlayStage, pruneStageNotes, pruneUnfinished, type Stage, type StageNote } from "@/lib/onchain/stageOverlay";
 import { answerLost, ascendResult, revealPlan, type RevealAnswer } from "@/lib/onchain/ascendResult";
 import { failedAsk, openPacks, packRevealPlan, waitingCommits, type PackRevealAnswer, type PackRevealPlan } from "@/lib/onchain/packReveal";
@@ -204,6 +207,9 @@ interface RollReveal extends OutcomeReveal {
   relayed?: "mined" | "pending" | "reverted" | "already";
   pity?: number;
 }
+
+/** One roll of a round in /api/roll/reveal's `reveals` (decisions.md #94), or why it has no answer. */
+type RoundReveal = (RollReveal & { commitId: string; error?: undefined }) | { commitId: string; error: string };
 
 /**
  * Send one batch inside an action (see `track`): its label, and a builder for the calls. Each
@@ -1411,6 +1417,67 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     [address, toast, revealRoll],
   );
 
+  /**
+   * Reveal a round's KNOWN, already-paid commits (decisions.md #94) in one request: the server
+   * decides each as it does a single roll and finishes them all in one relayed send. Answers each
+   * letter's result; a letter missing from the answer, or `null`, is a paid roll still finishing,
+   * never a miss. The same rules as `revealRoll`, applied to each: only an answer with no `relayed`
+   * field reaches the wallet, and then every such reveal goes in ONE wallet send.
+   */
+  const revealRolls = useCallback(
+    async (ids: readonly bigint[], run: RunFn): Promise<RoundResult[]> => {
+      const draw = await openPostJson<{ reveals: RoundReveal[] }>("/api/roll/reveal", { commitIds: ids.map(String), relay: true });
+      if (!draw?.ok || !Array.isArray(draw.reveals)) {
+        toast(authError(draw?.error, "Roll"), "bad");
+        return [];
+      }
+      const results: RoundResult[] = [];
+      const toSign: (RollReveal & { commitId: string })[] = [];
+      let relayed = false;
+      for (const r of draw.reveals) {
+        if (r.error !== undefined) continue; // unknown here: its letter stays "finishing"
+        if (!r.relayed) {
+          toSign.push(r);
+          continue;
+        }
+        relayed = true;
+        if (r.relayed === "mined" || r.relayed === "already") {
+          revealedRolls.current.add(r.commitId);
+          if (r.relayed === "mined" && Number.isInteger(r.pity)) notePity(r.owner, r.letterIndex, r.pity!);
+          results.push({ idx: r.letterIndex, success: r.success });
+        } else {
+          // Broadcast, not seen to land: the chain finishes it, and a second reveal would only revert.
+          results.push({ idx: r.letterIndex, success: null });
+        }
+      }
+      if (relayed) {
+        // No send of ours to refresh after, so re-read everything a reveal changes, on a stagger.
+        const reread = () => {
+          void chain.refresh();
+          void Promise.all([pityQ.refetch(), wordsQ.refetch(), pendingQ.refetch()]);
+        };
+        reread();
+        for (const delay of [2_000, 6_000, 15_000]) setTimeout(reread, delay);
+      }
+      if (toSign.length) {
+        const ok = await run("Reveal", () => toSign.flatMap((r) => rollRevealCalls(BigInt(r.commitId), r.success, r.signature)));
+        for (const r of toSign) {
+          if (!ok) {
+            results.push({ idx: r.letterIndex, success: null });
+            continue;
+          }
+          // Sent, so this is what the chain will say: show the new pity now, as `revealRoll` does.
+          const known = Number.isInteger(r.pityAtCommit) ? knownPityAfter(r.success, r.pityAtCommit) : null;
+          if (known !== null) notePity(r.owner, r.letterIndex, known);
+          results.push({ idx: r.letterIndex, success: r.success });
+        }
+        if (ok) for (const delay of [2_000, 6_000, 15_000]) setTimeout(() => void pityQ.refetch(), delay);
+      }
+      return results;
+    },
+    [openPostJson, toast, authError, pityQ, wordsQ, pendingQ, chain, notePity],
+  );
+
   /** Too few letters left for a commit of `count`: the contract would revert SoldOut. */
   const soldOutFor = useCallback(
     (count: number) => {
@@ -1872,6 +1939,61 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           markPaid(); // the fee is taken from here on — no failure past this point is retryable
           return finishRoll(before, run);
         }), NOT_STARTED),
+
+      rollRounds: rollsHaveRounds(),
+      /**
+       * A round (decisions.md #94): one commit per letter in ONE transaction, then one request that
+       * finishes them all. Each letter is an ordinary roll, so its odds and fee are a single roll's.
+       * The money rule is `guardedAction`'s: once the fees may have moved, nothing is "not started",
+       * and a letter whose result isn't known is `null` (still finishing), never a miss.
+       */
+      rollMany: (idxs: number[]) =>
+        track(
+          idxs.length === 1 ? `Rolling your ${String.fromCharCode(97 + idxs[0])}` : `Rolling ${idxs.length} letters`,
+          async (run): Promise<RoundOutcome> => {
+            const letters = [...new Set(idxs)];
+            if (!chain.params || !chain.player || !address || !rollsHaveRounds()) return ROUND_NOT_STARTED;
+            if (letters.length === 0 || letters.length !== idxs.length || letters.length > ROUND_MAX) return ROUND_NOT_STARTED;
+            const finishing = (note: string): RoundOutcome => ({ status: "rolled", results: letters.map((idx) => ({ idx, success: null })), note });
+            const again = "Your rolls are paid for. Rolling those letters again finishes them first, with no new fee.";
+            let paid = false;
+            try {
+              // A letter with an open roll can't join a round (Rolls reverts RollOpen). Finish those
+              // first: they are paid for, and finishing is the only way they roll again.
+              const open = await readOpenRolls(address, letters);
+              if (open.length) {
+                const ids = (await Promise.all(open.map((li) => readOpenRollFor(address, li, revealedRolls.current)))).filter(
+                  (id): id is bigint => id !== null,
+                );
+                if (ids.length) {
+                  toast("Finishing your unfinished rolls on these letters first", "info");
+                  paid = true; // paid at their commits
+                  const got = await revealRolls(ids, run);
+                  return {
+                    status: "rolled",
+                    results: open.map((idx) => got.find((r) => r.idx === idx) ?? { idx, success: null }),
+                    note: "These rolls were already paid for, so nothing new was charged. Roll again for the rest.",
+                  };
+                }
+              }
+              const before = await readOpenRollCommits(address);
+              if (!(await run("Roll", () => commitLooseRollsCalls(letters, chain.params!, chain.player!)))) return ROUND_NOT_STARTED;
+              paid = true; // every fee is taken from here on: no failure past this point is retryable
+              toast("Rolling…", "info");
+              // Skip confirmed reveals too: a lagging read of one is not a commit just sent.
+              const found = await waitForRoundCommits(address, [...before, ...[...revealedRolls.current].map(BigInt)], letters);
+              if (!found.length) return finishing(again);
+              const got = await revealRolls(found.map((f) => f.id), run);
+              const results = letters.map((idx) => got.find((r) => r.idx === idx) ?? { idx, success: null });
+              return results.some((r) => r.success === null) ? { status: "rolled", results, note: again } : { status: "rolled", results };
+            } catch (err) {
+              const m = err instanceof Error ? err.message : String(err ?? "unknown error");
+              toast(`Something went wrong: ${m.slice(0, 70)}`, "bad");
+              return paid ? finishing(again) : ROUND_NOT_STARTED;
+            }
+          },
+          ROUND_NOT_STARTED,
+        ),
 
       rollWord: (word: string, pos: number) =>
         track(`Rolling a letter in ${word}`, (run) => guarded(async (markPaid) => {
@@ -2901,7 +3023,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         );
       },
     }),
-    [tierOf, state, chain, address, connector, qc, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, runFaucet, traceSent],
+    [tierOf, state, chain, address, connector, qc, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, revealRolls, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, runFaucet, traceSent],
   );
 
   return <GameCtx.Provider value={api}>{children}</GameCtx.Provider>;

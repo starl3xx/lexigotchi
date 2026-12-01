@@ -2492,6 +2492,111 @@ contract LexigotchiTest is Test {
         assertEq(rolls.pityOf(alice, 0), 1, "pity follows the curve");
     }
 
+    /// A round (decisions.md #94) is one ordinary roll per letter: full fee each, consecutive ids, each
+    /// letter's OWN pity snapshot, and each revealed on its own, so a round never changes the odds.
+    function test_Rolls_roundIsOneRollPerLetter() public {
+        _fundLower(alice, "AABC");
+        _approveAll(alice);
+        // A has one miss behind it, so its snapshot must be 1 while B's and C's are 0.
+        vm.prank(alice);
+        uint256 miss = rolls.commitLooseRoll(0);
+        rolls.reveal(miss, false, _signRoll(miss, alice, 0, false));
+
+        uint8[] memory round = new uint8[](3);
+        round[0] = 0;
+        round[1] = 1;
+        round[2] = 2;
+        uint256 balBefore = word.balanceOf(alice);
+        uint256 poolBefore = feeRouter.poolBalance();
+        uint256 nextId = rolls.commitCount();
+        vm.prank(alice);
+        uint256 first = rolls.commitLooseRolls(round);
+
+        assertEq(first, nextId, "the first id is the next commit");
+        assertEq(rolls.commitCount(), nextId + 3, "one commit per letter");
+        assertEq(balBefore - word.balanceOf(alice), 3 * ROLL, "one full fee per letter");
+        assertEq(feeRouter.poolBalance() - poolBefore, (3 * ROLL * 7500) / 10000, "routed as ROLL (75% pool)");
+        uint32[3] memory wantPity = [uint32(1), 0, 0];
+        for (uint256 k; k < 3; k++) {
+            (address owner, uint8 li, uint8 kind,, bool revealed, uint32 p,) = rolls.commits(first + k);
+            assertEq(owner, alice, "owner");
+            assertEq(li, round[k], "in the order given");
+            assertEq(kind, 0, "loose");
+            assertFalse(revealed, "open");
+            assertEq(p, wantPity[k], "each letter snapshots its own pity");
+            assertTrue(rolls.hasOpenRoll(alice, round[k]), "each letter has its own open roll");
+        }
+
+        // Each reveal stands alone: A hits, B misses, C hits.
+        rolls.reveal(first, true, _signRoll(first, alice, 0, true));
+        rolls.reveal(first + 1, false, _signRoll(first + 1, alice, 1, false));
+        rolls.reveal(first + 2, true, _signRoll(first + 2, alice, 2, true));
+        assertEq(letters.balanceOf(alice, 0), 1, "one lowercase A left");
+        assertEq(letters.balanceOf(alice, 26), 1, "A raised");
+        assertEq(letters.balanceOf(alice, 1), 1, "B untouched by its miss");
+        assertEq(letters.balanceOf(alice, 27), 0, "B not raised");
+        assertEq(letters.balanceOf(alice, 28), 1, "C raised");
+        assertEq(rolls.pityOf(alice, 0), 0, "A's hit reset its pity");
+        assertEq(rolls.pityOf(alice, 1), 1, "B's miss raised its pity");
+        assertEq(rolls.pityOf(alice, 2), 0, "C's hit kept it at 0");
+    }
+
+    /// A letter appears in a round at most once: a repeat would put two open rolls on one letter.
+    function test_Rolls_roundRefusesARepeatedLetter() public {
+        _fundLower(alice, "AAB");
+        _approveAll(alice);
+        uint8[] memory round = new uint8[](3);
+        round[0] = 0;
+        round[1] = 1;
+        round[2] = 0;
+        uint256 balBefore = word.balanceOf(alice);
+        vm.prank(alice);
+        vm.expectRevert(Rolls.RollOpen.selector);
+        rolls.commitLooseRolls(round);
+        assertEq(word.balanceOf(alice), balBefore, "nothing charged");
+        assertFalse(rolls.hasOpenRoll(alice, 1), "nothing opened");
+    }
+
+    /// A letter whose roll is still open can't join a round until that roll is revealed.
+    function test_Rolls_roundRefusesALetterWithAnOpenRoll() public {
+        _fundLower(alice, "AB");
+        _approveAll(alice);
+        vm.prank(alice);
+        uint256 open = rolls.commitLooseRoll(0);
+        uint8[] memory round = new uint8[](2);
+        round[0] = 1;
+        round[1] = 0;
+        vm.prank(alice);
+        vm.expectRevert(Rolls.RollOpen.selector);
+        rolls.commitLooseRolls(round);
+
+        rolls.reveal(open, false, _signRoll(open, alice, 0, false));
+        vm.prank(alice);
+        uint256 first = rolls.commitLooseRolls(round); // free once it is revealed
+        (,,,,, uint32 p,) = rolls.commits(first + 1);
+        assertEq(p, 1, "A's snapshot carries the miss");
+    }
+
+    function test_Rolls_roundRefusesEmptyAndLettersNotHeld() public {
+        _fundLower(alice, "A");
+        _approveAll(alice);
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoRolls.selector);
+        rolls.commitLooseRolls(new uint8[](0));
+
+        uint8[] memory round = new uint8[](2);
+        round[0] = 0;
+        round[1] = 1; // alice holds no lowercase B
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoSuchLetter.selector);
+        rolls.commitLooseRolls(round);
+
+        round[1] = 26; // an uppercase id is not a letter index
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoSuchLetter.selector);
+        rolls.commitLooseRolls(round);
+    }
+
     /// A stale signed success (the letter is gone by reveal) is a no-op, and it still frees the letter.
     function test_Rolls_noopRevealStillClearsTheOpenRoll() public {
         _fundLower(alice, "A");

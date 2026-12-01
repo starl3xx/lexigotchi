@@ -9,6 +9,10 @@ paths:
   - "scripts/pack-relay-fork-check.ts"
   - "contracts/src/Letters.sol"
   - "contracts/src/Rolls.sol"
+  - "src/components/game/rollRound.ts"
+  - "src/components/game/sheets/RollRoundSheet.tsx"
+  - "src/components/game/sheets/RollSheet.tsx"
+  - "tests/roll-round*"
   - "tests/builder-code*"
   - "tests/no-write-bypass*"
   - "tests/action-gate*"
@@ -69,3 +73,17 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   exactly as before (`tests/mint-relay-route.test.ts`). `scripts/pack-relay-fork-check.ts` proves it
   against the deployed Letters on an Anvil fork (no real keys, no `DATABASE_URL`): rerun it after
   touching the route, the relayer, or `Letters.reveal`. 
+- **A round: several loose letters rolled at once** (decisions.md #94; `components/game/rollRound.ts`
+  pure + `tests/roll-round.test.tsx`, `sheets/RollRoundSheet.tsx`, sheet kind `rollRound`). The
+  owner's condition was "the same relative odds", so a round is ONE ORDINARY ROLL PER LETTER:
+  `Rolls.commitLooseRolls(uint8[])` gives each letter the full fee, its own commit, its own pity
+  snapshot, and its own reveal, and `/api/roll/reveal` decides each `commitIds` entry exactly as a
+  single `commitId` (`tests/roll-relay-route.test.ts` compares them). Never add a discount, a shared
+  draw, or a bonus for a bigger round. One copy of each letter (a repeat reverts `RollOpen`), at most
+  `params.roll.roundMax` (5) in the game. The relayer finishes a round in ONE transaction through
+  Multicall3 (`relayRollReveals`, `aggregate3` with `allowFailure`), and each letter's outcome is
+  its own event's (`relayOutcome` `rollRevealOutcomes`); a commit with no event in a mined batch is
+  `reverted` (broadcast: never handed to the wallet). The game offers a round only where the
+  registry's `rollRounds` is true (`rollsHaveRounds()`; the practice game always), and a letter
+  whose result isn't known is `null`, "Finishing", never a miss: nothing is offered again until it
+  is finished. A letter with an open roll is finished first (no new fee), as a single roll does.

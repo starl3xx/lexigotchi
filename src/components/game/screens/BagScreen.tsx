@@ -16,6 +16,7 @@ import { hunger, idxToChar, useGame, mineLower, mineUpper, type OwnedWord } from
 import { GameWalletNotice } from "../GameWalletNotice";
 import { WordsPending, wordsUnknown } from "../WordsPending";
 import { EarningsLine } from "../EarningsLine";
+import { roundLetters } from "../rollRound";
 import { LETTER_SORTS, WORD_FILTERS, WORD_FILTER_LABEL, WORD_SORTS, WORD_SORT_LABEL, matchesWord, sortLetters, sortWords, wordFilterCounts, type LetterSort, type WordFilter, type WordSort } from "../bagView";
 import { useForSale } from "../useForSale";
 import { useWordCases } from "../useShop";
@@ -115,6 +116,12 @@ export function BagScreen() {
                   />
                 ))}
               </div>
+            )}
+            {/* A round (decisions.md #94): several of these at once, each on its own odds. */}
+            {g.rollRounds && roundLetters(mineLower(state)).length > 1 && (
+              <Button variant="gold" size="sm" className="mt-3" onClick={() => g.openSheet({ kind: "rollRound" })}>
+                Roll several at once
+              </Button>
             )}
           </div>
 
