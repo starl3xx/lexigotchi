@@ -152,6 +152,9 @@ export function wordCard({
   bare = false,
   letters = true,
   ground = "dark",
+  tierOverride,
+  collabOverride,
+  artOpacity = 1,
 }: {
   tiles: readonly ShowcaseTile[];
   scene: SceneId;
@@ -166,15 +169,21 @@ export function wordCard({
   letters?: boolean;
   /** Table ground behind the framed card: picks the border and shadow ink (Daylight Linen vs Night Table). */
   ground?: Ground;
+  /** Admin Card Studio override: force a specific rarity tier (or `null` for plain/no ribbon) on any word. */
+  tierOverride?: Tier | null;
+  /** Admin Card Studio override: force custom collab primary/secondary colors on any word. */
+  collabOverride?: { a: string; b: string } | null;
+  /** Optional scene art opacity override (default 1). */
+  artOpacity?: number;
 }): ReactElement {
   const k = cardW / CARD_W; // pixels per card unit
   const cardH = Math.round(CARD_H * k);
   const word = tiles.map((t) => t.char).join("");
-  const tier = cardTier(tiles, collab);
+  const tier = tierOverride !== undefined ? (tierOverride ?? undefined) : cardTier(tiles, collab);
   // A collab word's card is the collab stock in its set's two colors (lib/collabLook.ts), as in
   // the game: the look takes the place of the rarity's on the frame, the stock card's wash, the
   // ribbon, and the tiles. Its rarity still names the ribbon.
-  const mine = collab.get(word.toUpperCase());
+  const mine = collabOverride !== undefined ? collabOverride : collab.get(word.toUpperCase());
   const collabLook = mine ? collabCardLook(mine) : undefined;
   const look = collabLook ?? CARD_LOOKS[tier ?? PLAIN];
   const tileTier = mine ? tintOf(mine) : tier;
@@ -277,7 +286,7 @@ export function wordCard({
             }),
       }}
     >
-      <img src={image(cardArt(scene, tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
+      <img src={image(cardArt(scene, tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
       <img src={image(cardFrame(tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
       {/* The card's stock (lib/cardArt/stock): the crosshatch the game presses into every card, over
           the art and the frame and UNDER the letters, as in the game. The frame is drawn before the

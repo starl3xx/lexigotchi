@@ -21,7 +21,7 @@
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { TileCharacter, type Gild } from "../../game/TileCharacter";
+import { TileCharacter, type Gild, type TileState } from "../../game/TileCharacter";
 import { FOOT_Y, VB, leanFor, toRigFooting } from "../../game/tileShapes";
 import { FOOT_SHARE, wordFootings, wordLayout } from "../../scenes/layout";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
@@ -104,6 +104,10 @@ export interface LiveFrontSpec {
   /** Its ascension stage: its letters wear it. */
   gild: number;
   scene: SceneId;
+  /** Optional letter care mood (default `"idle"` = awake). */
+  state?: TileState;
+  /** Optional raised joined hands pose (curtain call). */
+  armsUp?: boolean;
   /** The card's front without its letters (lib/showcase, showcaseStagePath), from this site. */
   stage: CanvasImageSource;
   /** Söhne 800 as a data: address. */
@@ -162,11 +166,14 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
   // floor piece is cut from that drawing too. The floor piece is still made and still drawn:
   // the shoes are on it, and a letter on a wire keeps its shoes.
   const perch = PERCH_SCENES.has(spec.scene);
+  const tileState: TileState = spec.state ?? "idle";
   const drawings = [...spec.word].map((ch, i) =>
     drawLetter(
       <TileCharacter
         char={ch}
         upper={spec.upper[i] ?? false}
+        state={tileState}
+        armsUp={spec.armsUp ?? false}
         gild={gild}
         tier={spec.tier}
         index={i}
@@ -189,15 +196,18 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
     const sprites: Sprite[] = [];
     for (const svg of drawings) {
       const body = async (eyes: Eyes) => {
-        const c = await raster(pieceOf(svg, "body", withEyes(eyes)));
+        const c = await raster(pieceOf(svg, "body", tileState === "hungry" ? undefined : withEyes(eyes)));
         if (!c) throw new Error("a letter has no body");
         return c;
       };
+      const asleepBody = tileState === "hungry" ? await body("shut") : null;
       sprites.push({
         floor: await raster(pieceOf(svg, "floor")),
         rings: await raster(pieceOf(svg, "rings")),
         legs: await raster(pieceOf(svg, "legs")),
-        body: { open: await body("open"), shut: await body("shut"), left: await body("left"), right: await body("right") },
+        body: asleepBody
+          ? { open: asleepBody, shut: asleepBody, left: asleepBody, right: asleepBody }
+          : { open: await body("open"), shut: await body("shut"), left: await body("left"), right: await body("right") },
         top: await raster(pieceOf(svg, "top")),
       });
     }
