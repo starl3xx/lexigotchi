@@ -10,6 +10,9 @@ paths:
   - "src/lib/telegramReports.ts"
   - "src/lib/telegramWord.ts"
   - "src/lib/telegramWordSettings.ts"
+  - "src/lib/telegramPacks.ts"
+  - "scripts/telegram-stickers.tsx"
+  - "tests/telegram-packs.test.ts"
   - "src/lib/onchain/blockAt.ts"
   - "src/lib/db/appValues.ts"
   - "src/lib/notify/telegram.ts"
@@ -216,3 +219,24 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   this week?" (`PULSE_POLL`, the same every week so the weeks compare; anonymous). Pause it by
   disabling the workflow in GitHub; a manual run only shows the poll unless "send" is ticked.
   `tests/beta-workflows.test.ts` runs both workflows' scripts as GitHub would, with Telegram replaced.
+
+- **The game's Telegram packs** (starl3xx, 2026-12-02: "We should have emoji of all of the letter
+  tiles plain plus the logo in both versions and stickers of a handful of moving words like HEYOO
+  GRAIL"; `lib/telegramPacks.ts` is the plan, `scripts/telegram-stickers.tsx` draws and uploads,
+  `npm run telegram:stickers`, `tests/telegram-packs.test.ts`). An EMOJI pack (logo A, the round
+  seal B, then every letter tile with no rarity or gilding, a to z and A to Z: still, 100 × 100)
+  and a STICKER pack (moving words as VP9 WebM, then the two logos still). Files go to
+  `out/telegram-stickers/` (gitignored). A letter is the rig (`components/brand/flatLetter`) with
+  Söhne Fett in the page, recorded a frame at a time: every loop is paused and set, and run at the
+  speed that ends the clip where it began (`loopRate`; the raised letter's rays repeat every
+  twelfth of a turn, `RAY_SYMMETRY`). A moving word stands on ONE still die-cut of the card's paper
+  with an ink line, cut round everywhere its letters reach (the confetti and rays fly past it),
+  because the rig's arms, legs, and shoes are ink and vanish on a dark chat. Every video is read
+  back after it is made (under 3 s, at most 256 KB, no sound, the clear ground decoded with libvpx,
+  its last frame against its first) and the run stops on a fault. **A sticker word is never a
+  dictionary word the owner didn't name** (`OWNER_WORDS`): held words are private (decisions.md
+  #97). **Uploading is the owner's word**, every time (`--upload --owner <his Telegram user id>`):
+  the packs are his account's, his id is never written in the repository, and the token is in every
+  request's address, so no address or whole error is printed. It never changes a pack that is
+  already there. The bot may use the emoji in its own messages to private chats and groups because
+  its owner has Premium (Bot API 9.4, 2026-02-09): not built.
