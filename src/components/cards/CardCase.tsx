@@ -97,8 +97,8 @@ const seal = () => (sealUri ??= svgDataUri(svgDoc(logoB({ round: true }), LOGO, 
 /** The sticker's made-up barcode is shared with the server's pictures of a cased card (lib/cardArt/caseArt). */
 export { BAR_MODULES, barcodeBars };
 
-/** How many chords draw each rounded corner of the case's side. */
-export const CORNER_STEPS = 3;
+/** How many chords draw each rounded corner of the case's side (9 keeps chord sag <0.4% of radius). */
+export const CORNER_STEPS = 9;
 
 /**
  * The pieces of the side's four rounded corners, as numbers: each corner's centre (`right` and
@@ -170,14 +170,23 @@ function Sticker({ since, code }: { since?: number | null; code: string }) {
 export function CardCase({
   word,
   front,
+  backContent,
+  ink: inkProp,
+  code: codeProp,
   since,
   drag = false,
   onFlip,
   className = "",
 }: {
-  word: OwnedWord;
+  word?: OwnedWord;
   /** The card's front: the word standing in its scene (scenes/SceneFrame). */
   front: ReactNode;
+  /** Optional custom card back (used by Shop preview, /s/[text] share page, and /admin Card Studio). */
+  backContent?: ReactNode;
+  /** Optional sticker ink override (defaults to the word's collab/rarity look, or Rare). */
+  ink?: string;
+  /** Optional barcode seed & accessible name when `word` is omitted. */
+  code?: string;
   /** When the word went into its case (ms), for the sticker's "Authenticated" day. Unknown: the sticker leaves it out. */
   since?: number | null;
   /** Turn it with a drag too (an opened word's card). Off where a drag means something else. */
@@ -301,9 +310,11 @@ export function CardCase({
   };
   // The case's sticker is lettered in the ink of the card inside it: a collab word's own look's
   // (lib/collabLook.ts), in place of its rarity's.
-  const mine = useCollabLook(word.word);
-  const look = mine ? collabCardLook(mine) : CARD_LOOKS[word.tier];
-  const W = word.word;
+  const mine = useCollabLook(word?.word ?? "");
+  const look = mine ? collabCardLook(mine) : CARD_LOOKS[word?.tier ?? "Rare"];
+  const ink = inkProp ?? look.ink;
+  const W = word?.word ?? codeProp ?? "case";
+  const barcodeSeed = word?.word ?? codeProp ?? "lexigotchi";
   const flipButton = (isBack: boolean) => (
     <button
       ref={isBack ? backBtn : frontBtn}
@@ -316,7 +327,7 @@ export function CardCase({
       <FlipIcon />
     </button>
   );
-  const sticker = <Sticker since={since} code={W} />;
+  const sticker = <Sticker since={since} code={barcodeSeed} />;
   const face = (isBack: boolean, card: ReactNode) => (
     <div
       ref={(el) => {
@@ -344,7 +355,7 @@ export function CardCase({
   return (
     <div
       className={`cc ${back ? "is-back" : ""} ${dragging ? "is-dragging" : ""} ${drag && !reduced ? "cc-drag" : ""} ${className}`}
-      style={{ "--cc-ink": look.ink } as CSSProperties}
+      style={{ "--cc-ink": ink } as CSSProperties}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -355,7 +366,7 @@ export function CardCase({
     >
       <div ref={slab} className="cc-slab">
         {face(false, front)}
-        {face(true, seen ? <CardBack word={word} /> : null)}
+        {face(true, seen ? (backContent ?? (word ? <CardBack word={word} /> : null)) : null)}
         {/* the side, between the two faces: four straight runs, and the corners in chords */}
         <i aria-hidden className="cc-edge cc-edge-l" />
         <i aria-hidden className="cc-edge cc-edge-r" />

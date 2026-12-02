@@ -55,7 +55,7 @@ export function BagScreen() {
   const [wordQuery, setWordQuery] = useState("");
   const forSale = useForSale();
   const cases = useWordCases();
-  const ctx = { hungerOf: (w: OwnedWord) => hunger(w), forSale: new Set(forSale.keys()) };
+  const ctx = { hungerOf: (w: OwnedWord) => hunger(w), forSale: new Set(forSale.keys()), cased: new Set(cases.cased.keys()) };
   const counts = wordFilterCounts(state.words, ctx);
   // A filter whose words all left (sold, staked, woken) shows everything rather than an empty list.
   const filter = counts[wordFilter] > 0 ? wordFilter : "all";

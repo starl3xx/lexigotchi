@@ -206,5 +206,68 @@ describe("POST /api/admin/card-studio/render", () => {
     expect(backRes.headers.get(NUMBERED_HEADER)).toBe("1");
     const backBytes = new Uint8Array(await backRes.arrayBuffer());
     expect(Array.from(backBytes.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    // 1080p bare front/x and back dimensions
+    const dvFront = new DataView(frontBytes.buffer, frontBytes.byteOffset, frontBytes.byteLength);
+    expect([dvFront.getUint32(16), dvFront.getUint32(20)]).toEqual([1920, 1080]);
+    const dvBack = new DataView(backBytes.buffer, backBytes.byteOffset, backBytes.byteLength);
+    expect([dvBack.getUint32(16), dvBack.getUint32(20)]).toEqual([1920, 1080]);
+  }, 30_000);
+
+  it("renders valid cased PNGs (framed 1080p and cased back) when Collector's case is enabled", async () => {
+    delete process.env.NEXT_PUBLIC_ADMIN_WALLETS;
+    delete process.env.NEXT_PUBLIC_ADMIN_FIDS;
+
+    const casedX = await renderPost(
+      new Request("http://localhost/api/admin/card-studio/render", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          word: "THUMP",
+          upper: [true, true, true, true, true],
+          scene: "rooftop",
+          tier: "Rare",
+          gild: 0,
+          mood: "idle",
+          number: 1,
+          collab: null,
+          cased: true,
+          caseDate: "2026-12-02",
+          format: "x",
+          ground: "light",
+          watermark: true,
+          back: {},
+        }),
+      }),
+    );
+    expect(casedX.status).toBe(200);
+    const xBuf = Buffer.from(await casedX.arrayBuffer());
+    expect([xBuf.readUInt32BE(16), xBuf.readUInt32BE(20)]).toEqual([1920, 1080]);
+
+    const casedBack = await renderPost(
+      new Request("http://localhost/api/admin/card-studio/render", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          word: "THUMP",
+          upper: [true, true, true, true, true],
+          scene: "rooftop",
+          tier: "Rare",
+          gild: 0,
+          mood: "idle",
+          number: 1,
+          collab: null,
+          cased: true,
+          caseDate: null,
+          format: "back",
+          ground: "dark",
+          watermark: false,
+          back: {},
+        }),
+      }),
+    );
+    expect(casedBack.status).toBe(200);
+    expect(casedBack.headers.get(NUMBERED_HEADER)).toBe("1");
+    const backBuf = Buffer.from(await casedBack.arrayBuffer());
+    expect(Array.from(backBuf.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
   }, 30_000);
 });

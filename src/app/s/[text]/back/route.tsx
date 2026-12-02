@@ -273,6 +273,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   );
   // In its case: the slab seen from behind, this back in its well (the case's ink edge round it, as
   // `.cc-card`), the whole back drawn at its own 1200 by 675 and scaled to the well's card.
+  // Bare backs also support `?hd=1` (1920×1080) for 1080p share videos while keeping default 1200×675.
+  const hd = url.searchParams.get("hd") === "1";
+  const outW = hd ? 1920 : W;
+  const outH = hd ? 1080 : H;
   const g = cased.since ? caseVideoGeometry() : null;
   const c = g?.card;
   return new ImageResponse(
@@ -294,12 +298,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
           gloss: false,
         })}
       </div>
+    ) : hd ? (
+      <div style={{ display: "flex", width: outW, height: outH }}>
+        <div style={{ display: "flex", flexShrink: 0, width: W, height: H, transform: `scale(${outW / W}, ${outH / H})`, transformOrigin: "top left" }}>{back}</div>
+      </div>
     ) : (
       back
     ),
     {
-      width: g ? g.w : W,
-      height: g ? g.h : H,
+      width: g ? g.w : outW,
+      height: g ? g.h : outH,
       fonts: [
         { name: "Soehne", data: soehneBold, weight: 800, style: "normal" },
         { name: "Soehne", data: soehneBook, weight: 400, style: "normal" },
