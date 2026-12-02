@@ -99,13 +99,13 @@ describe("the Spell screen's case filter", () => {
 
   it("All spells in any mix and claims UPPERCASE first", () => {
     const { bag, words } = spells("all");
-    expect(words).toHaveLength(158);
+    expect(words).toHaveLength(140); // 158 before the 2026-11-28 cleanup (4,584 words)
     expect(bag.casesFor("CREAM")).toEqual([true, false, false, true, false]); // the raised C and A
   });
 
   it("lowercase spells from lowercase letters alone, all claimed lowercase", () => {
     const { bag, words } = spells("lower");
-    expect(words).toHaveLength(40); // what the tester's Spell screen offered before
+    expect(words).toHaveLength(35); // what the tester's Spell screen offered before, less the words the cleanup removed (40 for 4,584 words)
     expect(bag.upper.every((c) => c === 0)).toBe(true);
     expect(bag.casesFor("MINES")).toEqual([false, false, false, false, false]);
   });

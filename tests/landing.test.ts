@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { HOW_IT_WORKS, pct } from "@/lib/howItWorks";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { WORD_COUNT } from "@/lib/dictionary";
+import { LAUNCH_HELD } from "@/lib/launchCounts";
 import { metadata } from "@/app/page";
 
 /**
@@ -17,10 +18,10 @@ import { metadata } from "@/app/page";
 const ROOT = resolve(__dirname, "..");
 
 describe("how-it-works copy", () => {
-  it("states the roll odds and dictionary size the economy actually uses", () => {
+  it("states the roll odds the economy uses, and the words claimable at launch (decisions.md #97)", () => {
     const text = HOW_IT_WORKS.map((s) => s.body).join(" ");
     expect(text).toContain(`odds start at ${pct(DEFAULT_PARAMS.roll.baseSuccess)}`);
-    expect(text).toContain(`${WORD_COUNT.toLocaleString("en-US")}-word dictionary`);
+    expect(text).toContain(`launches with ${(WORD_COUNT - LAUNCH_HELD).toLocaleString("en-US")} claimable words`);
   });
 
   it("is four numbered steps, in order", () => {
