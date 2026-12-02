@@ -6,7 +6,7 @@
 > `0xfe23…ffae8` and the salted reserve root `0x9aff…2e4a`: 308 words held back, 14 themed sets and
 > 2 reserves, imported on Sepolia after the two placeholder sets released in November were deleted.
 > The Rewards Pool holds 1B test $WORD, every owned contract belongs to the Ledger, and all 81
-> on-chain checks of section 4, step 5 pass. The registry PR (#513) went live at 15:35 UTC. Section
+> onchain checks of section 4, step 5 pass. The registry PR (#513) went live at 15:35 UTC. Section
 > 4, steps 8 and 9 are done (the free-letter ledger cleared, the paymaster's Letters and Words
 > swapped), and the **first salted claims passed** (section 5, step 4): a Common and a Rare word on
 > the new Words, paying 1× and 3× `claimPrice`, which the price keeper had already moved to
