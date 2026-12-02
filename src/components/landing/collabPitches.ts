@@ -201,6 +201,40 @@ export const PITCHES = {
     back: "/collab/moonwell-back.webp",
     words: ["LUNAR", "WELLS", "ORBIT", "VAULT", "LENDS"],
   },
+  /**
+   * Doodles. The owner (2026-12-01): "I have a connection at Doodles... can you prep a page for
+   * them? with DOODS, MELLO (we can add that later if they join), etc?"
+   *
+   * Doodles does not publish a public PDF brand book; assets and colors come directly from its
+   * official Rainbow Puke avatar / `$DOOD` mark (used across `@doodles` and CoinGecko).
+   * - **The mark** is the official supplied 250x250 Rainbow Puke Doodle icon, masked cleanly into
+   *   a circle on transparent ground so it sits concentric inside the seal's light paper disc
+   *   without redrawing or recoloring.
+   * - **The colors** are sampled straight from that official mark: Doodles Pastel Pink `#ffaddb`
+   *   (primary) and Hoodie Sky Blue `#7eb1f7` (secondary). Because both pastels are light,
+   *   `collabCardLook` deepens `#ffaddb` to `#8d5e74` for frame lettering contrast on paper and
+   *   `collabBack` deepens both on the back plate while keeping `#ffaddb` for the engraved lines
+   *   and both pastels on the tile faces.
+   * - **Words note:** `DOODS` is already in the dictionary (`MELLO` is not yet in `dictionary.ts`
+   *   and can be added if they come on board), paired with four existing Doodles-world dictionary
+   *   words: `TOAST` (Burnt Toast), `DREAM` (DreamNet), `SPACE` (Space Doodles), and `CLOUD`.
+   * - **One thing to weigh:** because Doodles has no published brand book, confirm with the team
+   *   whether they prefer this circular Rainbow Puke avatar or a standalone wordmark/character
+   *   mark, and confirm their final two colors and five words (including whether to add `MELLO`).
+   * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
+   *   the wall carries a faint wash from Doodles Pink behind the word toward Sky Blue at the
+   *   corners (under a fifth of full strength), and pinstripes toned from those two pastels so
+   *   every letter keeps full contrast.
+   */
+  doodles: {
+    partner: "Doodles",
+    set: "The Doodles Set",
+    a: "#ffaddb",
+    b: "#7eb1f7",
+    stamp: "/collab/doodles-symbol.png",
+    back: "/collab/doodles-back.webp",
+    words: ["DOODS", "TOAST", "DREAM", "SPACE", "CLOUD"],
+  },
 } as const satisfies Record<string, Pitch>;
 
 export type PitchSlug = keyof typeof PITCHES;

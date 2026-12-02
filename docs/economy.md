@@ -55,7 +55,7 @@ ABUZZ, BUZZY, DIZZY, FIZZY, FRIZZ, FUZZY, JAZZY, MEZZE, MEZZO, PIZZA, TIZZY, WHI
 Word rarity score = −Σ log₁₀(letter frequency) over its 5 letters, ranked with an alphabetical
 tiebreak. Common is the least rare 50% (a floor cut), Uncommon runs to 80%, the
 50 rarest words are Mythic, the next 200 Legendary, and Rare is everything between
-(decisions.md #103).
+(decisions.md #105).
 
 | Tier | Words | Share | Stake weight | Claim fee | All its words, claimed once |
 |---|---:|---:|---:|---:|---:|

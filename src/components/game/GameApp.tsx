@@ -77,7 +77,7 @@ import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
-import { BookBookmark, CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, MagnifyingGlass, SkipForward, XLogo } from "./ui/icons";
+import { CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, MagnifyingGlass, SkipForward, XLogo } from "./ui/icons";
 import { QuickJump } from "./QuickJump";
 import { GameIcon } from "./GameIcon";
 import { ParlorLampButton } from "./ParlorLampButton";
@@ -1097,7 +1097,7 @@ function SideRail({ still }: { still: boolean }) {
           </div>
         </nav>
 
-        {/* Footer Instrument Dock: Parlor Lamp · Rules Card · X · BookBookmark Docs · Collapse */}
+        {/* Footer Instrument Dock: Parlor Lamp · Rules Card · X · Sky Docs · Collapse */}
         <div
           className={`flex shrink-0 items-center justify-between gap-1.5 border-t border-dashed border-ink/15 px-2.5 py-2.5 ${
             collapsed ? "flex-col" : "flex-row"
@@ -1135,7 +1135,7 @@ function SideRail({ still }: { still: boolean }) {
                   aria-label="Open Lexigotchi Docs"
                   className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
                 >
-                  <BookBookmark size={17} weight="regular" />
+                  <GameIcon name="docs" size={17} surface={isNight ? "dark" : "light"} />
                 </button>
               </Tooltip>
             </div>

@@ -99,7 +99,7 @@ describe("letter economy (Appendix A)", () => {
 
 describe("rarity tiers (Appendix B)", () => {
   it("tiers sum to the full dictionary: half Common, Uncommon to 80%, 50 Mythic, 200 Legendary", () => {
-    // decisions.md #103. Cuts at floor(4379 × .50) = 2189, floor(4379 × .80) = 3503, then the 250
+    // decisions.md #105. Cuts at floor(4379 × .50) = 2189, floor(4379 × .80) = 3503, then the 250
     // rarest: 4129 and 4329.
     expect(tierCuts(4379)).toEqual([2189, 3503, 4129, 4329]);
     expect(TIER_COUNTS.Common).toBe(2189);
@@ -122,7 +122,7 @@ describe("rarity tiers (Appendix B)", () => {
   });
 });
 
-describe("tier sizes (decisions.md #103): fixed counts at the top", () => {
+describe("tier sizes (decisions.md #105): fixed counts at the top", () => {
   // Any dictionary of at least 2,000 words: synthetic five-letter words, scored by a stand-in that
   // spreads them out, so the cut rule is tested apart from the real dictionary.
   const synthetic = (n: number) =>

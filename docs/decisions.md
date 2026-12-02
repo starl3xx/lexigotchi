@@ -363,7 +363,7 @@ setter. All small, riding existing suite patterns.
     guaranteed not to be drawn again"). Two layers:
     - **The list covers the whole pool.** A seeded answer list defaults to every word in the frozen
       pool, once (`FULL_SCHEDULE_DAYS` = 4,584 days, about 12.5 years; 4,379 for the v2 pool of
-      every chain since #105). The old 730-day default (the
+      every chain since #107). The old 730-day default (the
       generator's, from #47) would have run out after two years, and the next list could repeat old
       answers. Sepolia's list was re-committed at full length before its first reveal (block
       63,523,610); the same seed kept its first 730 answers.
@@ -6277,6 +6277,11 @@ setter. All small, riding existing suite patterns.
       deploy (checked on the chain after the day); the one Forge it may name later;
       `recoverUnclaimed` after a claim window (bounded by the caps); and every price, split, and
       parameter setter.
+    - **Missed, and found by Bugbot on #482 the same day:** `Words.setRolls`, `Words.setPrestige`,
+      and `Rolls.setStaking` stay open (any nonzero address, at any time, the owner key's own
+      included). A replacement could raise any word's letters or add ascension stages past the
+      last, free, so it is one more way to steer a day's 1% and a week's bounty. /terms says so;
+      whether to lock them is open (`docs/next-redeploy.md` section 1).
 
 97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
     and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never
@@ -6440,14 +6445,63 @@ setter. All small, riding existing suite patterns.
          holds at least one letter so empty/unconnected visitors never see 26 noisy badges.
      - Locked in `.claude/rules/game.md`, `tests/letter-odds.test.ts`, and `tests/letter-odds-list.test.tsx`.
 
-102. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
+102. **Collection & Spell tabletop polish + sealed wax-stamp `pack` icon.**
+     (starl3xx, 2026-12-01: approved C1–C4 on Collection, S1–S3 & S5 on Spell — skipping S4 so
+     Spell word rows keep the same `.cel-sm` outline as Dictionary entries — and adopted the sealed
+     wax-stamp envelope with center diamond as the shared `GameIcon name="pack"`.)
+     - **Collection (`screens/BagScreen.tsx`, `bagView.ts`):**
+       - **C1:** Unified top bar pairing the `Words / Letters` switch with contextual actions (`Wake
+         all`, `+ Spell`, `Mint packs`) and dropping the redundant `"Claimed words"` heading.
+       - **C2:** Ruled open-tabletop earnings ribbon framing `EarningsLine` alongside a quiet
+         staked/waking count.
+       - **C3:** Engraved `Part` headers on Letters (`Roll several at once` right in the lowercase
+         header) + compact tabletop footer strip replacing the two stacked full-width desktop buttons.
+       - **C4:** `Rarest` letter sort (`LETTER_ODDS` ascending, matching Mint) + inline quick search
+         when holding 12+ words.
+     - **Spell (`screens/ClaimScreen.tsx`):**
+       - **S1:** Asymmetric `1fr / 1.15fr` Spelling Desk on desktop placing the focal cel-bordered
+         Spelling Rack card beside the open-tabletop Unused Letters tray (stacks cleanly on phone).
+       - **S2:** Deduplicated claim-fee copy into one concise top rule strip + one inline fee ladder
+         under the Possible Words `Part` header.
+       - **S3:** Rack rarity, bounty, and wishlist preview pills + tactile `Button` (`Claim WORD · fee`).
+       - **S4 skipped:** Possible word rows keep `.cel-sm` so Spell visually matches Dictionary entries.
+       - **S5:** Compact 2-row filter bar (Search + `Rarest first / A–Z` on row 1; Rarity + Bounty
+         chips on row 2).
+     - **Sealed wax-stamp `pack` icon (`GameIcon.tsx`):** Updated `name="pack"` to the rounded cream
+       envelope with flap, red wax seal (`candy`), and crisp center diamond using `--gi-*` tokens
+       for native Daylight, Night Table, and dark-surface rendering everywhere.
+
+103. **Spot-color icon polish sweep: Parlor Lamp, Sky Docs, Silver Söhne `$WORD` coin, Red Dictionary, and transparent-light accents.**
+     (starl3xx, 2026-12-01: spotted the stubby bottom rays & crushed base on Night Table `lampLit`,
+     the monochrome `BookBookmark` Docs button, wanted a silver `$WORD` coin with the authentic
+     Söhne `W` and a red Dictionary cover, and approved transparent light/sheen on `cardCase`,
+     `pot`, and `letterpress`.)
+     - **Parlor Lamp (`lamp` / `lampLit`):** Replaced the bottom ray stubs and thin dome with a
+       top finial, sleek shade, taller brass pedestal base, warm inner shade glow rim, and soft
+       translucent downward light cone when lit (no pull-chain).
+     - **Player Docs (`docs`):** Added full spot-color Sky Handbook (`sky` cover, `cardPage` pages,
+       `gold` ribbon bookmark), replacing monochrome Phosphor `BookBookmark` in `GameApp.tsx` and
+       `QuickJump.tsx` (and banning `BookBookmark` in `tests/game-icons.test.tsx`).
+     - **Silver `$WORD` Coin (`wordCoin`):** Added `--gi-silver` / `--gi-silver-glint` tokens
+       across Daylight, Night Table, and `3A` light-surface resets (`lib/gameIcons.ts`,
+       `globals.css`); drew the brushed silver coin with specular crescent, fine milled ring at
+       `24px+`, and the exact 13-vertex Söhne Fett `W` vector outline extracted from
+       `public/fonts/soehne-fett.ttf` (zero `<text>`, SSR/OG-safe).
+     - **Red Dictionary (`dictionary`):** Swapped cover from tan `wood` to crimson `candy` cloth so
+       Dictionary and Sky Docs read distinctly at a glance.
+     - **Transparent-light accents (`cardCase`, `pot`, `letterpress`):** Added translucent white
+       acrylic sheen bands on `cardCase` (replacing dark hatch lines), a soft warm treasure glow
+       behind `pot` coins, and a subtle struck-gold gleam on `letterpress` while keeping matte
+       paper/wood/card icons untouched.
+
+104. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
     2026-11-28: "Re-vendor data/guess_words_clean.ts from Let's Have A Word now that the dictionary
     cleanup has merged there".) LHAW #338 removed 509 words from round 41 on (66 crude, offensive,
     or sensitive terms, now in `BANNED_GUESSES`, 16 → 82; 443 fragments, foreign words, names,
     brands, and obscure terms) and added 304 (293 `ROUND_41_ADDITIONS` and 11 slang words). That PR
     lists every word. The file is copied, never edited (byte-identical to LHAW at 54c06a2).
     - **What moved:** 21,895 letter slots (was 22,920); a supply of 65,685 at 3.0× (was 68,760); the
-      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #103's.
+      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #105's.
       129 existing words changed tier, five Mythics left with the cleanup (BURQA, QUINN, RAQQA,
       ZHONG, ZYNGA), and eleven dropped to Legendary:
       - **Mythic → Legendary** (11): BUGGY, FJORD, FLUFF, GIZMO, JERKY, JUDGE, JUMPS, JUNKS, KLUTZ, PUFFY, UNBOX
@@ -6463,7 +6517,7 @@ setter. All small, riding existing suite patterns.
       yield and bounty would be weighed by the new tiers. The new suite deploys with this root.
     - **No set or collab word is among the removed words.**
 
-103. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
+105. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
     tier was a percentile cut (50 / 30 / 15 / 4 / 1). Now Common is still the least rare
     `floor(N × 0.5)` and Uncommon runs to `floor(N × 0.8)`, but Mythic is exactly the 50 rarest words,
     Legendary exactly the next 200, and Rare everything between. The score and the alphabetical
@@ -6475,7 +6529,7 @@ setter. All small, riding existing suite patterns.
       longer drifts with every dictionary change: a percentile cut moved the Mythic count on each
       re-vendor (45, 46, 44).
 
-104. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
+106. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
     "After mainnet it would silently change the rarity, claim price and yield of cards people already
     own.") A word's tier is in its claim proof (the (word, tier) leaf), its claim fee, and its
     earnings, and derived tiers re-sort on every re-vendor (this one moved 129 words). So:
@@ -6495,7 +6549,7 @@ setter. All small, riding existing suite patterns.
       freeze, commit the table, build the dictionary root from it (`npm run derive:contracts`, then
       the reserve root if sets hold words back), then deploy.
 
-105. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
+107. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
     (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
     can own, including banned slurs revealed publicly as the day's word. And none of the 304 new
     words could ever be drawn.") All 509 removed words are in V1, the frozen 4,584-word pool.

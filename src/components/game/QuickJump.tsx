@@ -16,7 +16,7 @@ import { LhawMark } from "../brand/LhawMark";
 import { GameIcon } from "./GameIcon";
 import { Pill, TierBadge, popModalDialog, pushModalDialog, showModalDialog } from "./primitives";
 import { useGame, type View } from "./state";
-import { BookBookmark, MagnifyingGlass, X, XLogo } from "./ui/icons";
+import { MagnifyingGlass, X, XLogo } from "./ui/icons";
 import { useTierOf } from "./useRarity";
 import { useOpenUrl } from "./useShare";
 
@@ -285,7 +285,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
         label: "Player docs",
         hint: "Opens in a new tab",
         keywords: "documentation faq guide",
-        icon: <BookBookmark size={18} weight="regular" />,
+        icon: <GameIcon name="docs" size={18} surface={surface} />,
         run: () => {
           onClose();
           void openUrl(DOCS_URL);

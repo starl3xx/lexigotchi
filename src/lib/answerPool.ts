@@ -398,7 +398,7 @@ export const ANSWER_POOL_V1: readonly string[] = Object.freeze([
 export const ANSWER_POOL_V1_SHA256 = "f830f138be8fa4b781f1b10b3c0ec2fc5b1e4f5e97ad6d758970b7ef15188cfb";
 
 /**
- * The FROZEN word pool for answer-chain scheme seeded-v2 (decisions.md #105): the Base Sepolia reset of
+ * The FROZEN word pool for answer-chain scheme seeded-v2 (decisions.md #107): the Base Sepolia reset of
  * 2026-12-01 and mainnet.
  *
  * A snapshot of the canonical dictionary on 2026-11-28 (4379 words, after the Let's Have A Word

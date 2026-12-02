@@ -118,14 +118,14 @@ exact sequence:
 | Stage | Action | Guardrail |
 | --- | --- | --- |
 | **1. Wait** | Let Tuesday’s **00:05 UTC** keeper run finish on the old Sepolia suite. | Do **not** merge `#365` before this run, or claims on the old Words contract break with `dictionary_mismatch`. |
-| **2. Merge `#365`** | Merge **#365** (4,379-word dictionary, fixed top tiers, Answer Pool V2). **First check that it is still up to date with main:** `gh pr view 365 --json mergeStateStatus` must say `CLEAN`. Its conflicts were resolved on 2026-12-01 (three times: its decisions are now #102–#105, after main's #100 and #101). If main has moved since and it conflicts again, merge main into its branch (never a force-push) and resolve: in this file, keep main's text (it already carries #365's lines); in `docs/decisions.md`, renumber #365's four decisions to follow main's last number, and their citations on #365's own lines with them; then `npm run derive:contracts`, and set the fingerprint the test prints. Section 4, step 0. | Confirm `contracts/config/economy.json` carries **both** the 4,379-word `caps` (65,685) and `forgeCaps` (875), and that `tests/next-redeploy.test.ts` passes. The section "The letters" explains both numbers. |
+| **2. Merge `#365`** | Merge **#365** (4,379-word dictionary, fixed top tiers, Answer Pool V2). **First check that it is still up to date with main:** `gh pr view 365 --json mergeStateStatus` must say `CLEAN`. Its conflicts were resolved on 2026-12-01 and 2026-12-02 (four times: its decisions are now #104–#107, after main's #100–#103). If main has moved since and it conflicts again, merge main into its branch (never a force-push) and resolve: in this file, keep main's text (it already carries #365's lines); in `docs/decisions.md`, renumber #365's four decisions to follow main's last number, and their citations on #365's own lines with them; then `npm run derive:contracts`, and set the fingerprint the test prints. Section 4, step 0. | Confirm `contracts/config/economy.json` carries **both** the 4,379-word `caps` (65,685) and `forgeCaps` (875), and that `tests/next-redeploy.test.ts` passes. The section "The letters" explains both numbers. |
 | **2b. The owner decides `#492`, then merge `#489`** | **#492, salted dictionary leaves (decisions.md #99), is HELD for the owner's word.** It changes Words, which can't change after the deploy: decide before stage 4, or it waits for mainnet. **If yes:** merge it right after #365, resolving the overlap its session found on 2026-12-01 (`src/lib/onchain/dictionaryTree.ts`'s header keeps #492's salted-format paragraph with #365's "4,379 leaves"; `docs/decisions.md` keeps #99 first, then #100–#103; set the fingerprint `tests/next-redeploy.test.ts` prints), and set `DICTIONARY_SALT_SECRET` in Vercel Production and `.env.local` before the reserve root (its own section 3 row). **If no:** deploy without it. **Then #489** (the docs and landing say 4,072 claimable of 4,379, decisions.md #97): its base is #365's branch, so point it at main once #365 merges (`gh pr edit 489 --base main`) if GitHub hasn't. | With #492 in, `Deploy.s.sol` refuses to run without `DICTIONARY_ROOT`, and only the salted reserve root works (section 4, steps 1 and 2). Without it, stage 4 runs as written. |
 | **3. New v2 seed** | Generate a fresh **v2 (4,379-day)** answer chain seed (`npm run answerchain:generate -- --new-seed --out contracts/answer-chain.sepolia-v2-seed.secret.json`) and back it up offline. | Do **not** reuse the old v1 (4,584-day) head `0x54a1bf…` once `#365` is merged. Confirm output prints `answerPool: "v2"` and `4,379 days`. |
 | **4. Core deploy** | Run section 4, steps 1 to 5, in order: reserve root -> `Deploy.s.sol` (sent from the old deployer, with the new roles and the new v2 `ANSWERCHAIN_HEAD`) -> `DeployShopTestnet.s.sol` (the old deployer; list all 6 Shop faces at $5 unlimited) -> seed the 1B Rewards Pool (the old deployer) -> **4b: give ownership of all 14 owned contracts to the Ledger** -> verify the chain. | `Letters.cap` sums to 65,685; `Letters.forgeCaps()` sums to 875; `Letters.forger()` is `address(0)`; `FeeRouter.splits(7)` is 10000/0/0/0 and `splits(8)` is 7500/1000/1000/500; every owned contract's `owner()` is the Ledger, `0x4DDE…352e`, and no `pendingOwner()` is left. |
 | **5. Registry PR + `#327` + `#473` + `#482`** | **First, section 4, step 6, in Vercel:** the v2 `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`; the new signer's, keeper's, and relayer's keys; and the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. **Then, with no other merge in between,** merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`, and the five new `roles` from "The wallets") and undraft/merge **#327** (claim fee player docs), **#473** (the round's player docs and tester note, decisions.md #94), and **#482** (the legal pages, decisions.md #96: their Terms describe the owner key's limits of #95; set `TERMS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the day it merges). | A Vercel change goes live with the next build. If anything else merges after step 6 and before the registry PR, the live game runs the new signer against the old contracts, and every reveal fails. Right after deploy: run `delete from free_claims where chain_id = 84532;`, swap the old Letters and Words for the new ones in the CDP paymaster's allowlist (section 5, step 1), then send Holidays 2026 via Broadcast (section 5, step 10). |
 | **6. Slab case rollout (`#435` -> `#436`)** | After the registry PR is live, merge **#435** (`ItemFees.sol`, HELD for owner’s word) and **#436** (case fee app). Then run section 5, step 13: `DeployItemFees.s.sol` against the **new** `FeeRouter` and `Letters` -> `Shop.addItem` switched OFF -> `ItemFees.setFee(<id>, 1000000, 0, true)` -> registry PR adding `itemFees` -> `Shop.setActive(<id>, true)` last. | Never run `DeployItemFees.s.sol` before the core deploy (it points at the new `FeeRouter` and `Letters`), and never flip `setActive` on before `itemFees` is live in the registry. |
 
-## 1. Decisions (all three decided 2026-11-28)
+## 1. Decisions (three decided 2026-11-28, one open)
 
 The owner's answers, 2026-11-28: "yes, new answer seed", "don't keep old sales", and "yes, seed
 the rewards pool (1B)".
@@ -166,6 +166,24 @@ the rewards pool (1B)".
    deployer seeds it, before ownership moves (section 4, step 4): it held 752.6M test $WORD on
    2026-12-01 (read on chain), so it mints the rest first. Sepolia's test $WORD has a
    permissionless `mint`, and a 1B mint to the owner simulated cleanly. Section 4, step 4.
+4. **OPEN, the owner's call (found 2026-12-01): lock Words' raisers and Rolls' staking too?**
+   `Words.setRolls`, `Words.setPrestige`, and `Rolls.setStaking` still take any nonzero address at
+   any time, the owner key's own included: decisions.md #95 locked only FeeRouter's payers and
+   Letters' roles. Whoever is `Words.rolls` can raise any word's letters to UPPERCASE with no fee
+   and no roll (`applyUpgrade`; Words stays a Letters upgrader after the lock), and whoever is
+   `Words.prestige` can add stages past `Prestige.maxLevel` (`bumpPrestige` has no cap, and the
+   keeper weights 1.10 to the level), so either could steer a day's 1% and a week's bounty.
+   `Rolls.setStaking` decides who Rolls treats as a staked word's holder. Found by Bugbot on #482;
+   /terms (#482) says it plainly as the code stands.
+   - **If locked** ("contracts only, set once", as #95): each takes a deployed contract that isn't
+     the owner, once, and the deploy's calls are the only ones. The cost: Prestige and Rolls can
+     never be replaced on a live Words (`DeployPrestigeLadder.s.sol` re-points Prestige that way
+     today), so a bug in either needs a whole-suite redeploy, which on mainnet means new words. A
+     contract change: a new fingerprint, contract tests, and /terms change with it.
+   - **If left open:** nothing changes, and /terms already says so. "Contracts only, but
+     replaceable" would refuse the owner key's own address but not a contract it deploys, so it is
+     no real limit, and /terms could not call it one.
+   - Decide before mainnet. It goes into this rehearsal only if the owner says so before the deploy.
 
 ## 2. What the contracts ship
 
@@ -209,7 +227,7 @@ Contracts fingerprint: `610f21a3128fc0af`
 | Decision 1: the new answer seed generated, its head recorded above | Claude | Superseded 2026-11-28 (a v1 seed; #365) |
 | Decision 1: a new V2 seed generated (`--new-seed`, 4,379 days), its head recorded above | Owner | Open (after #365 merges) |
 | Decision 1: the V2 seed file backed up offline | Owner | Open |
-| #365's four decisions: the dictionary cleanup (#102), fixed top tiers (#103), the tier freeze built (#104), and answer pool V2 (#105) | PR | #365, merged in the day's window (section 4, step 0) |
+| #365's four decisions: the dictionary cleanup (#104), fixed top tiers (#105), the tier freeze built (#106), and answer pool V2 (#107) | PR | #365, merged in the day's window (section 4, step 0) |
 | The new role wallets (section "The wallets"): made, and each funded with Sepolia ETH | Owner | Done 2026-12-01 (read on chain that day: Ledger 0.02, signer 0.05, keeper 0.025, relayer 0.05, revenue 0.015 ETH) |
 | The CDP paymaster (Base Sepolia): the first rehearsal's 8 dead entries deleted (rolls, staking, prestige, jackpot, yieldDistributor, bounty, feeRouter, answerChain) | Owner | Done 2026-12-01 |
 | The Ledger ready for `cast`: the Ethereum app open, "Blind signing" on, and `cast wallet address --ledger` prints `0x4DDE…352e` (section "The wallets") | Owner | Open (before section 4, step 4b) |
@@ -223,7 +241,7 @@ Contracts fingerprint: `610f21a3128fc0af`
 | Seven more card faces (decisions.md #86): the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the Gondola; a ground that lifts letters; no shadow under a letter that perches | PR | Done (#410). No contract change, no migration, no setting. Right after its deploy, on 2026-11-29, the Sea Floor and Synthwave were listed on the OLD Shop as its items 3 and 4, by hand, on the owner's word of that day (5 test USDC each, no supply limit). What it owes the day: section 4, steps 3 and 7, and section 5, steps 11 and 12 |
 | NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
 | Shop cosmetics as ERC-1155 NFTs (owner, 2026-11-29): thin `Cosmetics.sol` (ERC-1155 + ERC-1155Supply + ERC-2981 royalties to `REVENUE_WALLET` at 2.5% + ERC-7572 `contractURI`, minted by `Shop._buy()` on `itemId` 1:1, plus owner `mintGift` for gift-only faces like Holidays 2026); `wardrobeOf` reads live onchain `balanceOfBatch` across linked wallets (equipping stays offchain); metadata routes `/api/cosmetic/{id}` and `/api/collection/cosmetics` | PR | Done (this PR: `Cosmetics.sol`, `Shop.sol`, deploy scripts, Foundry + Vitest suites, metadata routes) |
-| PR #365 dictionary refresh (4,379 words) + re-derived contract config (`caps` 65,685, `forgeCaps` 875, `Contracts fingerprint` updated) | PR | Up to date with main since 2026-12-01 (its 6 conflicts resolved, its decisions renumbered #102–#105, the files it left at 4,584 fixed). Open: merge it in the day's window (section 4, step 0) |
+| PR #365 dictionary refresh (4,379 words) + re-derived contract config (`caps` 65,685, `forgeCaps` 875, `Contracts fingerprint` updated) | PR | Up to date with main since 2026-12-01 (its 6 conflicts resolved, its decisions renumbered #104–#107, the files it left at 4,584 fixed). Open: merge it in the day's window (section 4, step 0) |
 
 ## 4. On the day
 

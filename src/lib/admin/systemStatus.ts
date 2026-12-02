@@ -54,7 +54,7 @@ export interface SystemPayload {
     jobsError: string | null;
     answerSeed: boolean;
     answerDays: number | null;
-    /** The answer pool the registry names for this network's AnswerChain (decisions.md #105), and its size. Null: missing or unreadable. */
+    /** The answer pool the registry names for this network's AnswerChain (decisions.md #107), and its size. Null: missing or unreadable. */
     answerPool: { version: string; words: number } | null;
     /**
      * Today's chain day (UTC days since the epoch) and the jackpot's last resolved day (the day of
