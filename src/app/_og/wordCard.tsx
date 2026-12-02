@@ -18,6 +18,7 @@ import { CREST_SCENES, PERCH_SCENES, cardArt, cardFrame } from "@/lib/cardArt/sc
 import type { Ground } from "@/lib/cardArt/videoGround";
 import { weaveSheet } from "@/lib/cardArt/stock";
 import { CASE_INK } from "@/lib/cardArt/caseArt";
+import { desaturateSvgColors } from "@/lib/admin/cardStudio";
 
 /**
  * A word's card as a picture draws it (decisions.md #34): the card's own paper, the scene's art in
@@ -166,6 +167,10 @@ export function wordCard({
   letters = true,
   ground = "dark",
   cased = false,
+  tierOverride,
+  collabOverride,
+  artOpacity = 1,
+  artSaturation = 1,
 }: {
   tiles: readonly ShowcaseTile[];
   scene: SceneId;
@@ -182,15 +187,23 @@ export function wordCard({
   ground?: Ground;
   /** In its case: the case's ink edge, and no shadow of its own. */
   cased?: boolean;
+  /** Admin Card Studio override: force a specific rarity tier (or `null` for plain/no ribbon) on any word. */
+  tierOverride?: Tier | null;
+  /** Admin Card Studio override: force custom collab primary/secondary colors on any word. */
+  collabOverride?: { a: string; b: string } | null;
+  /** Optional scene art opacity override (default 1). */
+  artOpacity?: number;
+  /** Optional scene art color saturation override 0–1 (default 1). */
+  artSaturation?: number;
 }): ReactElement {
   const k = cardW / CARD_W; // pixels per card unit
   const cardH = Math.round(CARD_H * k);
   const word = tiles.map((t) => t.char).join("");
-  const tier = cardTier(tiles, collab);
+  const tier = tierOverride !== undefined ? (tierOverride ?? undefined) : cardTier(tiles, collab);
   // A collab word's card is the collab stock in its set's two colors (lib/collabLook.ts), as in
   // the game: the look takes the place of the rarity's on the frame, the stock card's wash, the
   // ribbon, and the tiles. Its rarity still names the ribbon.
-  const mine = collab.get(word.toUpperCase());
+  const mine = collabOverride !== undefined ? collabOverride : collab.get(word.toUpperCase());
   const collabLook = mine ? collabCardLook(mine) : undefined;
   const look = collabLook ?? CARD_LOOKS[tier ?? PLAIN];
   const tileTier = mine ? tintOf(mine) : tier;
@@ -294,7 +307,11 @@ export function wordCard({
             }),
       }}
     >
-      <img src={image(cardArt(scene, tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
+      {artSaturation < 1 ? (
+        <img src={image(desaturateSvgColors(cardArt(scene, tier ?? PLAIN, collabLook), artSaturation))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
+      ) : (
+        <img src={image(cardArt(scene, tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
+      )}
       <img src={image(cardFrame(tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
       {/* The card's stock (lib/cardArt/stock): the crosshatch the game presses into every card, over
           the art and the frame and UNDER the letters, as in the game. The frame is drawn before the
