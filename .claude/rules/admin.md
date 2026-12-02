@@ -25,7 +25,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `UtcClock`, `localized`; decisions.md #72).** Never format a time in a tab, never print UTC there,
   and never write a zone in the code; `tests/admin-time.test.tsx` scans for it. The game's DAY stays
   UTC, and so does whatever leaves the console (a `cast` command, the Safe JSON). Shell: `AdminConsole.tsx` (sectioned tabs) gated by
-  `AdminGate.tsx`. Lib in `src/lib/admin/`: `metrics.ts` (memoized `runSim` → Pulse/Economy API payloads,
+  `AdminGate.tsx`. **Every tab has its own address** (`/admin/<tab>`, `/admin` is Pulse; `lib/admin/tabs.ts`
+  holds the slugs, order, and titles, `app/admin/[[...tab]]/page.tsx` builds one page a tab and 404s
+  any other). The gate and console live in `app/admin/layout.tsx`, and a tab switch is
+  `history.pushState` read back through `usePathname`, so it never remounts the console, a form, or
+  Execute in wallet's lock. Never rename a slug: the owner saves these links (`tests/admin-tabs.test.ts`). Lib in `src/lib/admin/`: `metrics.ts` (memoized `runSim` → Pulse/Economy API payloads,
   served by `src/app/api/admin/{pulse,economy}`), `contracts.ts` (the typed operator surface — every
   owner/keeper fn + ctor, drives Parameters/Keeper/Access/Launch), `tx.ts` (`TxIntent` → `cast` cmd +
   Safe batch; no viem), `deployments.ts` (address registry,

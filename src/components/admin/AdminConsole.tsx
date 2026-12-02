@@ -3,10 +3,14 @@
  * The operator console shell — modeled on the Griddle admin dashboard: sectioned tab groups
  * (Analytics · Operations · Settings), each tab self-contained, with a persistent status strip and
  * keyboard shortcuts (LHAW parity). Rendered in Lexigotchi's cel / aged-paper design language.
+ *
+ * Each tab is an address (`/admin/<tab>`, `lib/admin/tabs`): the buttons are links, so a tab can be
+ * saved, shared, or opened in a new browser tab, and back and forward move between tabs.
  */
 import { Lockup } from "@/components/brand/Lockup";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type MouseEvent, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { StatusStrip } from "./StatusStrip";
 import {
   BookOpen,
@@ -47,67 +51,63 @@ import { SetsTab } from "./tabs/SetsTab";
 import { DictionaryTab } from "./tabs/DictionaryTab";
 import { CardStudioTab } from "./tabs/CardStudioTab";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
+import {
+  ADMIN_SECTIONS,
+  ADMIN_TABS,
+  DEFAULT_TAB,
+  adminTabFromPath,
+  adminTabOfKey,
+  adminTabPath,
+  adminTabShortcut,
+  adminTabTitle,
+  type AdminTabSlug,
+} from "@/lib/admin/tabs";
 
-type TabId =
-  | "pulse"
-  | "players"
-  | "reports"
-  | "system"
-  | "economy"
-  | "supply"
-  | "launch"
-  | "treasury"
-  | "parameters"
-  | "keeper"
-  | "access"
-  | "deployments"
-  | "broadcast"
-  | "notifications"
-  | "shop"
-  | "sets"
-  | "dictionary"
-  | "cards";
+/** What each tab draws, by its address (`lib/admin/tabs` holds the order, labels, and sections). */
+const TAB_VIEW: Record<AdminTabSlug, { icon: ReactNode; render: () => ReactNode }> = {
+  pulse: { icon: <Gauge weight="bold" size={15} />, render: () => <PulseTab /> },
+  players: { icon: <UserList weight="bold" size={15} />, render: () => <PlayersTab /> },
+  reports: { icon: <TelegramLogo weight="bold" size={15} />, render: () => <ReportsTab /> },
+  economy: { icon: <ChartLineUp weight="bold" size={15} />, render: () => <EconomyTab /> },
+  supply: { icon: <Stack weight="bold" size={15} />, render: () => <SupplyTab /> },
+  system: { icon: <GearSix weight="bold" size={15} />, render: () => <SystemTab /> },
+  launch: { icon: <RocketLaunch weight="bold" size={15} />, render: () => <LaunchTab /> },
+  treasury: { icon: <Wallet weight="bold" size={15} />, render: () => <TreasuryTab /> },
+  shop: { icon: <Storefront weight="bold" size={15} />, render: () => <ShopTab /> },
+  parameters: { icon: <Faders weight="bold" size={15} />, render: () => <ParametersTab /> },
+  keeper: { icon: <Wrench weight="bold" size={15} />, render: () => <KeeperTab /> },
+  access: { icon: <ShieldCheck weight="bold" size={15} />, render: () => <AccessTab /> },
+  sets: { icon: <Cube weight="bold" size={15} />, render: () => <SetsTab /> },
+  dictionary: { icon: <BookOpen weight="bold" size={15} />, render: () => <DictionaryTab /> },
+  "card-studio": { icon: <Sparkle weight="bold" size={15} />, render: () => <CardStudioTab /> },
+  deployments: { icon: <ListChecks weight="bold" size={15} />, render: () => <DeploymentsTab /> },
+  broadcast: { icon: <Megaphone weight="bold" size={15} />, render: () => <BroadcastTab /> },
+  notifications: { icon: <BellRinging weight="bold" size={15} />, render: () => <NotificationsTab /> },
+};
 
-interface TabDef {
-  id: TabId;
-  label: string;
-  section: "Analytics" | "Operations" | "Settings";
-  icon: ReactNode;
-  render: () => ReactNode;
+/**
+ * Open a tab by its address without a page load. The browser's own history call: Next keeps
+ * `usePathname` in step with it and draws nothing again, so the console (in the layout) keeps its
+ * forms and Execute in wallet's lock. Back and forward come through `usePathname` as well.
+ */
+function openTab(slug: AdminTabSlug) {
+  const path = adminTabPath(slug);
+  if (window.location.pathname !== path) window.history.pushState(null, "", path);
 }
 
-const TABS: TabDef[] = [
-  { id: "pulse", label: "Pulse", section: "Analytics", icon: <Gauge weight="bold" size={15} />, render: () => <PulseTab /> },
-  { id: "players", label: "Players", section: "Analytics", icon: <UserList weight="bold" size={15} />, render: () => <PlayersTab /> },
-  { id: "reports", label: "Reports", section: "Analytics", icon: <TelegramLogo weight="bold" size={15} />, render: () => <ReportsTab /> },
-  { id: "economy", label: "Economy", section: "Analytics", icon: <ChartLineUp weight="bold" size={15} />, render: () => <EconomyTab /> },
-  { id: "supply", label: "Supply", section: "Analytics", icon: <Stack weight="bold" size={15} />, render: () => <SupplyTab /> },
-  { id: "system", label: "System", section: "Operations", icon: <GearSix weight="bold" size={15} />, render: () => <SystemTab /> },
-  { id: "launch", label: "Launch", section: "Operations", icon: <RocketLaunch weight="bold" size={15} />, render: () => <LaunchTab /> },
-  { id: "treasury", label: "Treasury & Pools", section: "Operations", icon: <Wallet weight="bold" size={15} />, render: () => <TreasuryTab /> },
-  { id: "shop", label: "Shop", section: "Operations", icon: <Storefront weight="bold" size={15} />, render: () => <ShopTab /> },
-  { id: "parameters", label: "Parameters", section: "Operations", icon: <Faders weight="bold" size={15} />, render: () => <ParametersTab /> },
-  { id: "keeper", label: "Keeper", section: "Operations", icon: <Wrench weight="bold" size={15} />, render: () => <KeeperTab /> },
-  { id: "access", label: "Access & Safety", section: "Operations", icon: <ShieldCheck weight="bold" size={15} />, render: () => <AccessTab /> },
-  // After the first ten on purpose: the digit shortcuts of the tabs above keep their numbers.
-  { id: "sets", label: "Sets", section: "Operations", icon: <Cube weight="bold" size={15} />, render: () => <SetsTab /> },
-  { id: "dictionary", label: "Dictionary", section: "Operations", icon: <BookOpen weight="bold" size={15} />, render: () => <DictionaryTab /> },
-  { id: "cards", label: "Card Studio", section: "Operations", icon: <Sparkle weight="bold" size={15} />, render: () => <CardStudioTab /> },
-  { id: "deployments", label: "Deployments", section: "Settings", icon: <ListChecks weight="bold" size={15} />, render: () => <DeploymentsTab /> },
-  { id: "broadcast", label: "Broadcast", section: "Settings", icon: <Megaphone weight="bold" size={15} />, render: () => <BroadcastTab /> },
-  { id: "notifications", label: "Notifications", section: "Settings", icon: <BellRinging weight="bold" size={15} />, render: () => <NotificationsTab /> },
-];
-
-/** Digits 1–9 and 0 map onto the first ten tabs; anything past that is mouse-only. */
-const SHORTCUT_MAX = 10;
-
-const SECTIONS = ["Analytics", "Operations", "Settings"] as const;
-
 export function AdminConsole({ operator }: { operator: { label: string; kind: "fid" | "wallet" | "dev" } }) {
-  const [active, setActive] = useState<TabId>("pulse");
+  // The tab is the address (`/admin/<tab>`); an address the route doesn't know never draws this
+  // (it answers 404), so the fallback is only for the moment before the router reports a path.
+  const active: AdminTabSlug = adminTabFromPath(usePathname()) ?? DEFAULT_TAB;
   // Live $WORD peg — every USD→wei the console builds (TxPlan, Treasury, Launch ctor args) reads
   // the peg cell at call time, so this top-level mount is what prices them off the market.
   useWordPrice();
+
+  // The browser tab names the console tab, so a row of them (or the history list) says which is
+  // which. The route sets it on a page load; a switch inside the console sets it here.
+  useEffect(() => {
+    document.title = adminTabTitle(active);
+  }, [active]);
 
   // Keyboard shortcuts 1–9,0 → tab order (skip when typing in a field).
   useEffect(() => {
@@ -115,17 +115,20 @@ export function AdminConsole({ operator }: { operator: { label: string; kind: "f
       if (e.metaKey || e.ctrlKey || e.altKey) return; // don't hijack Cmd/Ctrl/Alt+number
       const t = e.target as HTMLElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      // Only ten digits exist, so only the first ten tabs get a shortcut. Guarding on SHORTCUT_MAX
-      // rather than TABS.length keeps key "0" bound to the tenth tab as more tabs are added — the
-      // eleventh would otherwise be labelled with the tenth's shortcut and be unreachable anyway.
-      const n = e.key === "0" ? 10 : Number(e.key);
-      if (n >= 1 && n <= Math.min(SHORTCUT_MAX, TABS.length)) setActive(TABS[n - 1].id);
+      const slug = adminTabOfKey(e.key);
+      if (slug) openTab(slug);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const activeTab = TABS.find((t) => t.id === active)!;
+  // A plain click switches in place; a click that asks for a new browser tab or window (Cmd, Ctrl,
+  // Shift, the middle button) is left to the browser, which opens the tab's own address.
+  const onTabClick = (e: MouseEvent<HTMLAnchorElement>, slug: AdminTabSlug) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    openTab(slug);
+  };
 
   return (
     <div className="tabletop-surface min-h-screen">
@@ -154,35 +157,39 @@ export function AdminConsole({ operator }: { operator: { label: string; kind: "f
 
         <StatusStrip />
 
-        {SECTIONS.map((section) => {
-          const tabs = TABS.filter((t) => t.section === section);
-          return (
-            <div key={section} className="mb-4">
-              <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink/40">{section}</div>
-              <div className="flex flex-wrap gap-2">
-                {tabs.map((t) => {
-                  const idx = TABS.indexOf(t) + 1;
-                  const on = t.id === active;
-                  return (
-                    <button
-                      key={t.id}
-                      onClick={() => setActive(t.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border-[3px] border-ink px-3 py-1.5 text-sm font-extrabold shadow-[2px_2px_0_#1b1714] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
-                        on ? "bg-candy text-paper" : "bg-card text-ink"
-                      }`}
-                      title={idx <= SHORTCUT_MAX ? `${t.label} (${idx === 10 ? 0 : idx})` : t.label}
-                    >
-                      {t.icon}
-                      {t.label}
-                    </button>
-                  );
-                })}
+        <nav aria-label="Console tabs">
+          {ADMIN_SECTIONS.map((section) => {
+            const tabs = ADMIN_TABS.filter((t) => t.section === section);
+            return (
+              <div key={section} className="mb-4">
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink/40">{section}</div>
+                <div className="flex flex-wrap gap-2">
+                  {tabs.map((t) => {
+                    const on = t.slug === active;
+                    const key = adminTabShortcut(t.slug);
+                    return (
+                      <a
+                        key={t.slug}
+                        href={adminTabPath(t.slug)}
+                        onClick={(e) => onTabClick(e, t.slug)}
+                        aria-current={on ? "page" : undefined}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border-[3px] border-ink px-3 py-1.5 text-sm font-extrabold shadow-[2px_2px_0_#1b1714] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
+                          on ? "bg-candy text-paper" : "bg-card text-ink"
+                        }`}
+                        title={key ? `${t.label} (${key})` : t.label}
+                      >
+                        {TAB_VIEW[t.slug].icon}
+                        {t.label}
+                      </a>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </nav>
 
-        <div className="mt-6">{activeTab.render()}</div>
+        <div className="mt-6">{TAB_VIEW[active].render()}</div>
       </div>
     </div>
   );
