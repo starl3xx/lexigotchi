@@ -6609,6 +6609,29 @@ setter. All small, riding existing suite patterns.
       fee, and who may claim are unchanged (about 500 more gas). The first claim after the deploy is
       its real test.
 
+109. **The bot's messages wear the game's own icons, and the game's art is two Telegram packs.**
+    (starl3xx, 2026-12-02: "emoji of all of the letter tiles plain plus the logo in both versions
+    and stickers of a handful of moving words like HEYOO GRAIL"; then "Heck yeah bot messages with
+    them! Maybe custom emoji/icons from our in-game set?" and "your recommendations are great!")
+    - **The packs** (`docs/brand/README.md`; drawn by `npm run telegram:stickers`): "Lexigotchi
+      letters", custom emoji: logos A and B, every letter tile with its eyes (no rarity, no
+      gilding), then the game's 33 icons (the 25 game objects, the five rarity marks, the star,
+      crown, and twinkle), drawn for 32 px on a thin paper edge so their ink reads on a dark chat.
+      "Lexigotchi", stickers: HEYOO, gm, gn, GRAIL, GG, and oops moving on a die-cut of the card's
+      paper, then A and B. Made through @lexigotchi_bot, and his account owns them.
+    - **The icons in messages** (`lib/telegramSigns`): a heading the bot writes itself opens with
+      an emoji for its kind, and the bot lays the game's icon over it. ⏰ is the alarm clock, ✉️ the
+      envelope, 🎉 and 📅 (the daily recap opens with the jackpot draw) the pot, 🏷️ the Market's
+      tag, 🎯 the rosette, 💰 and 🐋 the $WORD coin, 🛒 the stall, 📚 the red book, 💎 the Mythic
+      mark, and 🏆 the podium. 💛 (no heart icon), 📈, and 📉 (the arrow says which way) stay
+      plain, and so do the welcome, the console's Broadcast (as typed), and the tester notes. The
+      plain emoji stays under the icon, so no words change: Telegram shows it where an icon can't
+      be, such as a phone's notification.
+    - **Why it may:** the bot's owner has Telegram Premium (Bot API 9.4). Proven in his own chat on
+      2026-12-02: Telegram kept an icon over its own emoji, over another emoji with a variation
+      selector, and in a picture's caption. A message Telegram refuses with its icon goes again
+      without it, so an icon never costs a message.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

@@ -11,8 +11,11 @@ paths:
   - "src/lib/telegramWord.ts"
   - "src/lib/telegramWordSettings.ts"
   - "src/lib/telegramPacks.ts"
+  - "src/lib/telegramSigns.ts"
+  - "config/telegram-emoji.json"
   - "scripts/telegram-stickers.tsx"
   - "tests/telegram-packs.test.ts"
+  - "tests/telegram-signs.test.ts"
   - "src/lib/onchain/blockAt.ts"
   - "src/lib/db/appValues.ts"
   - "src/lib/notify/telegram.ts"
@@ -224,7 +227,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   tiles plain plus the logo in both versions and stickers of a handful of moving words like HEYOO
   GRAIL"; `lib/telegramPacks.ts` is the plan, `scripts/telegram-stickers.tsx` draws and uploads,
   `npm run telegram:stickers`, `tests/telegram-packs.test.ts`). An EMOJI pack (logo A, the round
-  seal B, then every letter tile with no rarity or gilding, a to z and A to Z: still, 100 × 100)
+  seal B, then every letter tile with no rarity or gilding, a to z and A to Z, then the game's 33
+  icons, `ICONS`, drawn for 32 px on a thin paper edge: still, 100 × 100)
   and a STICKER pack (moving words as VP9 WebM, then the two logos still). Files go to
   `out/telegram-stickers/` (gitignored). A letter is the rig (`components/brand/flatLetter`) with
   Söhne Fett in the page, recorded a frame at a time: every loop is paused and set, and run at the
@@ -245,5 +249,24 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   owner runs the upload himself, with the token copied from @BotFather and read from the clipboard
   (`"$(pbpaste)"`), never typed (the script's comment has the line). **Both packs were made on 2026-12-02** on his word ("you're
   good to upload"; the tile with its eyes, and the paper edge): their links are in
-  `docs/brand/README.md`. The bot may use the emoji in its own messages to private chats and groups
-  because its owner has Premium (Bot API 9.4, 2026-02-09): not built.
+  `docs/brand/README.md`. **A new emoji goes at the pack's END** (`EMOJI`'s order is the pack's):
+  the upload adds only past the pack's last, matches each id to its item by place, and records the
+  ids in `config/telegram-emoji.json` (committed) only after Telegram's first emoji for every place
+  matches the plan's (each icon opens with one no other item has).
+
+- **The bot's messages wear the game's icons** (decisions.md #109; `lib/telegramSigns`, starl3xx,
+  2026-12-02: "Heck yeah bot messages with them! Maybe custom emoji/icons from our in-game set?").
+  A heading the bot writes itself opens with its kind's emoji, and with `SendOptions.sign` the bot
+  lays the game's icon over it as a custom emoji (`SIGN_ICONS`: ⏰ the alarm clock, ✉️ the envelope,
+  🎉 and 📅 the pot, 🏷️ the tag, 🎯 the rosette, 💰 and 🐋 the coin, 🛒 the stall, 📚 the book,
+  💎 the Mythic mark, 🏆 the podium; `PLAIN` keeps 💛 📈 📉 with their reasons). The plain emoji
+  stays under it: Telegram shows it where an icon can't be (a notification), so no words change.
+  `sign` is on for the reminders, the recap, the Mythic alert, the $WORD posts, and the commands'
+  answers, and NEVER on what someone typed: the Broadcast goes out as typed, the welcome is left
+  alone, `/word` repeats only plain letters, and only the emoji a text OPENS with is covered.
+  Allowed because the bot's owner has Premium (Bot API 9.4); proven in his chat 2026-12-02 (kept
+  over its own emoji, over ✉️, and in a caption). A send Telegram refuses ("Bad Request") with the
+  icon goes once more without it; never after a timeout or a server error. An icon with no id in
+  `config/telegram-emoji.json` leaves the plain emoji, and `tests/telegram-signs.test.ts` fails on
+  it, on a heading emoji that is neither an icon nor plain for a reason, and on ids out of the
+  pack's order. The tester notes (`.github/scripts/tester-note.mjs`) stay plain.

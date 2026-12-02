@@ -129,7 +129,7 @@ async function runMoves(settings: WordAlertSettings, nowS: number, usd: number):
 
   const post = movePost({ change: move.change, since: nowS - watch.at, packNow, packThen: watch.pack, testnet: testnetGame() });
   try {
-    await sendMessage(process.env.TELEGRAM_CHAT_ID!, post.text, { bold: post.bold });
+    await sendMessage(process.env.TELEGRAM_CHAT_ID!, post.text, { bold: post.bold, sign: true });
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     // Nothing was posted, so the next run measures from the old watch again.
@@ -185,7 +185,7 @@ async function runBuys(settings: WordAlertSettings, nowS: number, ethUsd: number
     }
     try {
       const post = buyPost(buy);
-      await sendMessage(chatId, post.text, { bold: post.bold });
+      await sendMessage(chatId, post.text, { bold: post.bold, sign: true });
       posted.push(nowS);
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
