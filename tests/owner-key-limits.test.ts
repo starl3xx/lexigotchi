@@ -68,4 +68,15 @@ describe("the deploy", () => {
   });
 
   it("names no forge (forging is off at launch)", () => expect(deploy).not.toMatch(/\.setForger\(/));
+
+  // The owner, 2026-12-01: "add a lock, use it later". The deploy names Words' raisers and Rolls'
+  // Staking once each and leaves them unlocked, so a Prestige can still be replaced while testing;
+  // the owner locks them by hand (docs/next-redeploy.md section 7), and /terms says which.
+  it("names Words' raisers and Rolls' Staking once, and leaves the locks to the owner", () => {
+    expect(deploy.match(/\.setRolls\(/g)?.length).toBe(1);
+    expect(deploy.match(/\.setPrestige\(/g)?.length).toBe(1);
+    expect(deploy.match(/\.setStaking\(/g)?.length).toBe(1);
+    const code = deploy.replace(/\/\/.*$/gm, ""); // its comment names the locks
+    expect(code).not.toMatch(/\.lockRaisers\(\)|\.lockStaking\(\)/);
+  });
 });

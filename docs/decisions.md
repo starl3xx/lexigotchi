@@ -6279,8 +6279,16 @@ setter. All small, riding existing suite patterns.
     - **Missed, and found by Bugbot on #482 the same day:** `Words.setRolls`, `Words.setPrestige`,
       and `Rolls.setStaking` stay open (any nonzero address, at any time, the owner key's own
       included). A replacement could raise any word's letters or add ascension stages past the
-      last, free, so it is one more way to steer a day's 1% and a week's bounty. /terms says so;
-      whether to lock them is open (`docs/next-redeploy.md` section 1).
+      last, free, so it is one more way to steer a day's 1% and a week's bounty. /terms says so.
+      **Decided the same night: "Add a lock, use it later."** Each now takes only a deployed
+      contract that isn't the owner (Rolls' Staking may also be unset), until the owner's one-way
+      `Words.lockRaisers()` / `Rolls.lockStaking()`. The deploy calls neither, so Prestige can still
+      be replaced while the game is tested; the owner locks them before mainnet, when Rolls,
+      Prestige, and Staking are final (`docs/next-redeploy.md` section 7), and /terms changes that
+      day. Until then it is a lock, not a limit: the owner could name a contract it deployed.
+      "Contract only" (here and for the payers, upgraders, and Forge above) is `code.length > 0`,
+      which a wallet with an EIP-7702 delegation passes: the checks refuse the owner key itself,
+      not every wallet, and the Terms say only that.
 
 97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
     and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never

@@ -81,7 +81,8 @@ describe("GET /api/dictionary/proof", () => {
     const none = await (await import("@/app/api/dictionary/proof/route")).GET(get("crane"));
     expect((await none.json()).error).toBe("try_again");
     vi.doUnmock("@/lib/onchain/addresses");
-  });
+    // Five whole-dictionary trees: about 2 s alone, past vitest's 5 s default in a loaded full run.
+  }, 30_000);
 
   it("still 404s a word that isn't in the dictionary at all", async () => {
     const { GET } = await import("@/app/api/dictionary/proof/route");

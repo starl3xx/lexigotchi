@@ -411,7 +411,8 @@ The owner asked that the owner key not be able to name itself to the roles that 
   upgrader after the lock), and `Words.prestige` can bump a word past `Prestige.maxLevel`
   (`bumpPrestige` has no cap, and the keeper weights 1.10 to the level). Either moves earnings and
   bounty weight for free, bounded in money by the epoch caps above. `Rolls.setStaking` decides who
-  Rolls treats as a staked word's holder. Left open for the owner (`docs/next-redeploy.md` section 1).
+  Rolls treats as a staked word's holder. Left open for the owner (`docs/next-redeploy.md` section 1);
+  he chose a lock used later: see the eleventh pass.
 - **Gas and size.** Each check is a few reads; Letters stays well under the limit.
 - **Tests:** `test_FeeRouter_payersAreContractsNamedOnce`,
   `test_Letters_upgradersAreContractsAndLockForGood`, `test_Letters_forgeIsNamedOnceAndNeverReplaced`,
@@ -419,7 +420,33 @@ The owner asked that the owner key not be able to name itself to the roles that 
   three existing epoch tests now open today's day at 1%, and the forge test's Forge is a contract.
   `forge test`: 201 pass, 1 skipped.
 
-### Eleventh internal pass (2026-12-01): salted dictionary leaves in Words (decisions.md #108)
+### Eleventh internal pass (2026-12-01): Words' raisers and Rolls' Staking lock when the owner says
+
+The tenth pass missed three setters (Bugbot on #482). Asked, the owner chose "add a lock, use it
+later": the roles stay replaceable while the game is tested, and lock for good when he says.
+Reviewed by hand (the `solidity-auditor` skill was NOT run on this diff).
+
+- **`Words.setRolls` / `setPrestige`** go through `_checkRaiser`: `RoleLocked` once
+  `raisersLocked`, `ZeroAddress`, and `RoleNotAContract` for the owner or an address with no code.
+  `lockRaisers()` is one-way and refuses while either role is unset (a lock on zero would end word
+  rolls or ascension for good). Locking does not stop the named Rolls or Prestige from working.
+- **`Rolls.setStaking`** takes a contract that isn't the owner, or `address(0)` (unsetting only
+  stops the staked-word paths: `beneficialOwnerOf` and the caretaker check skip a zero Staking),
+  until the one-way `lockStaking()`, which refuses while it is unset.
+- **What is left, on purpose:** until the locks, the owner can still name a contract it deployed
+  (contract-only refuses its own key, not its code), so the Terms call this a lock, not a limit,
+  until it is used. `Deploy.s.sol` names each role once and calls neither lock
+  (`tests/owner-key-limits.test.ts`); locking is a mainnet step (`docs/next-redeploy.md` section 7).
+- **"Contract only" is `code.length > 0`**, here and in the tenth pass (payers, upgraders, the
+  Forge). A wallet with an EIP-7702 delegation has code (23 bytes: checked in a throwaway forge test
+  with `vm.signAndAttachDelegation`), so it passes. What every one of these checks guarantees is
+  "not the owner key itself", so the Terms and these records never say "never a wallet".
+- **Size.** A flag, two errors, and one check each.
+- **Tests:** `test_Words_raisersAreContractsAndLockWhenTheOwnerSays` (a word roll still raises a
+  letter after the lock), `test_Rolls_stakingIsAContractAndLocksWhenTheOwnerSays`. `forge test`:
+  204 pass, 1 skipped.
+
+### Twelfth internal pass (2026-12-01): salted dictionary leaves in Words (decisions.md #108)
 
 Reviewed by hand; the auditor skill was not run.
 
@@ -444,7 +471,7 @@ Reviewed by hand; the auditor skill was not run.
   reserve`); `economy.json`'s root is the unsalted reference and is never the fallback.
 - **Tests:** `test_Claim_needsTheLeafsOwnSalt` (no salt, another word's salt, its own); the tier
   tests' tree regenerated with salts by the app's own library; every claim in the suite names its
-  salt. `forge test`: 203 pass, 1 skipped.
+  salt. `forge test`: 205 pass, 1 skipped (with the eleventh pass's tests).
 
 ## Suggested external focus
 
