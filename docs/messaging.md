@@ -6,7 +6,8 @@ Lexigotchi is a word-pet game: collect living letters, raise them, and spell wor
 That makes "word pets" the category, and Lexigotchi the first game in it. The line covers the three things no other game puts together:
 - Pets: care, moods, a reason to come back every day. "Your letters nod off. Wake your words."
 - Collecting and raising: rarity, chasing the rare one, a glow-up you earn. "Every letter starts lowercase. The rare ones are really rare."
-- Words: a finite dictionary everyone already knows. "4,379 words. One owner each."
+- Words: a finite dictionary everyone already knows. "4,072 words at launch. One owner each." Themed sets add new words over time (decisions.md #97). Where the full dictionary matters: "a 4,379-word dictionary, with 307 words held back for themed sets and partner collabs". Never quote the 4,584-word answer pool as the dictionary's size.
+- A held-back word: "X joins the game in an upcoming themed set." Never "not a word", never which set or when (`lib/sets/copy.ts`).
 
 Being onchain is the fourth ingredient, but it's proof, not the pitch. It's why "yours" means yours: you can sell a word, sell a letter, or keep the whole set, and nobody can take it back. Lead with the pet and the word, and let ownership answer "so what?"
 
@@ -59,7 +60,7 @@ The claim fee follows the word's rarity (owner, 2026-11-27, decisions.md #60): C
 | Headline | Raise your letters. Spell your words. Own the dictionary. (keep) |
 | Subhead | Collect little letter characters, raise them to UPPERCASE, and spell five-letter words nobody else can own. Wake them every day, and every word you hold is in the running when the day's word is drawn. |
 | Main button | Get your free letters |
-| Fact strip | 4,379 words, one owner each · 50 Mythic words · 138 q's, ever · 15 free letters to start |
+| Fact strip | 4,072 words at launch, one owner each · 50 Mythic words · 138 q's, ever · 15 free letters to start |
 | How it works | From one letter to a word that's yours. (keep the four steps) |
 | Ownership | Every word has one owner. Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one letter you're missing, or keep the whole set. |
 | Care | They nod off. An awake word bounces. Miss a day and it's sleepy; miss three and it's asleep, and it sits out the jackpot until you wake it. The first word you wake each day is free. |

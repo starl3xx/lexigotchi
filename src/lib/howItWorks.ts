@@ -11,6 +11,7 @@
  */
 import { HOLOGRAPHIC_LEVEL, stageName } from "@/lib/ascension";
 import { WORD_COUNT } from "@/lib/dictionary";
+import { LAUNCH_CLAIMABLE, LAUNCH_HELD } from "@/lib/launchCounts";
 import { LETTERS_BY_FREQUENCY, LETTER_SUPPLY_CAP, TIERS, TIER_COUNTS } from "@/lib/economy";
 import { FREE_LETTERS } from "@/lib/freeLetters";
 import { DEFAULT_PARAMS, claimFeeUsd } from "@/lib/params";
@@ -28,6 +29,9 @@ export const count = (n: number) => n.toLocaleString("en-US");
 
 /** The dictionary's size, formatted: "4,379". */
 export const WORDS = count(WORD_COUNT);
+/** The words claimable at launch, and the words held back then (lib/launchCounts; decisions.md #97). */
+export const CLAIMABLE = count(LAUNCH_CLAIMABLE);
+export const HELD = count(LAUNCH_HELD);
 
 const TOP = TIERS[TIERS.length - 1].name;
 /**
@@ -95,7 +99,7 @@ export const HOW_IT_WORKS: readonly HowItWorksStep[] = [
     n: 3,
     id: "spell",
     title: "Spell words",
-    body: `Five letters make a word from the ${WORDS}-word dictionary, and that word is yours alone: every word has one owner. ${claimLadderLive() ? `Claiming one costs from ${CLAIM_FROM} in $WORD, and a rarer word costs more.` : `Claiming one costs about ${CLAIM_FROM} in $WORD.`}`,
+    body: `Five letters make a word, and that word is yours alone: every word has one owner. Lexigotchi launches with ${CLAIMABLE} claimable words, and themed sets add new ones over time. ${claimLadderLive() ? `Claiming one costs from ${CLAIM_FROM} in $WORD, and a rarer word costs more.` : `Claiming one costs about ${CLAIM_FROM} in $WORD.`}`,
   },
   {
     n: 4,

@@ -6345,6 +6345,10 @@ setter. All small, riding existing suite patterns.
     - **A test network's release is tried on a throwaway set**: `npm run sets -- test-drop` (test
       networks only, once) makes a themed draft of 5 words picked at random from the words claimable
       now, and never prints them. The real sets are imported held and never released there.
+    - **The launch counts in the docs and on the landing page** (`lib/launchCounts.ts`, counts only:
+      307 held, 280 in 14 themed sets and 27 in 2 reserves, by tier) give "Lexigotchi launches with
+      4,072 claimable words"; `tests/launch-counts.test.ts` holds every quoted count to them. The
+      game counts live from the database instead.
 
 98. **Tabletop Delight & Motion System: eight tactile primitives, zero extra runtime libraries.**
     (starl3xx, 2026-12-01: reviewed `ui.shadcn.com`, `beui.dev`, and `rareui.com` for smooth UX and

@@ -27,3 +27,11 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
   (`scripts/docs-art.tsx`, the real character rig and `params.ts` splits): rerun it after changing
   either. Screenshots (`screen-*.jpg`) come from `npm run docs:shots` against a practice-mode dev
   server: never a wallet, so no real address is pictured. Its share shot puts CRANE on a face the practice player HAS (the Bookshelf: the practice game starts at 4 words spelled, so a face that takes 5 is locked there and its radio can't be clicked). Separate from `docs/`, which is internal.
+- **The launch counts** (decisions.md #97): the docs and the landing page say "Lexigotchi launches
+  with 4,072 claimable words" and, where the whole dictionary matters, "a 4,379-word dictionary, with
+  307 words held back for themed sets and partner collabs". Those numbers come from
+  `src/lib/launchCounts.ts` (counts only, never a word: the held lists live in the database), and
+  `tests/launch-counts.test.ts` holds every "N claimable words" and "N held back for themed sets" in
+  `docs-site/` to it, with words.mdx's "Claimable at launch" column. The game counts live instead
+  (`releasedWordCount`). Change the module only when the launch's sets change, by count. Never quote
+  the 4,584-word answer pool as the dictionary's size.
