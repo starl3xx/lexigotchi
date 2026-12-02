@@ -8,9 +8,6 @@ import {
   LETTER_SUPPLY_CAP,
   TOTAL_SUPPLY_CAP,
   TIER_COUNTS,
-  MYTHICS,
-  Q_WORDS,
-  DOUBLED_ULTRA_RARES,
   ALPHABET,
   COMMON_SHARE,
   LEGENDARY_COUNT,
@@ -21,6 +18,7 @@ import {
   stakeWeight,
   tierCuts,
 } from "@/lib/economy";
+import { MYTHICS, Q_WORDS, DOUBLED_ULTRA_RARES } from "@/lib/ranking";
 
 // The spec's Appendix A and B tables were published for the 4,438-word dictionary. Let's Have A Word
 // added 146 words in round 36 (LHAW #326, #327), the re-vendor on 2026-11-21 moved the canon to

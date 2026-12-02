@@ -13,7 +13,7 @@
  * A pick is a listing worth showing THIS player first: a letter that finishes a word their bag is one
  * letter short of, or something listed under what it costs to make.
  */
-import { ALPHABET, RANKED_WORDS, TIERS, wordTier, type Tier } from "@/lib/economy";
+import { ALPHABET, TIERS, rarerFirst, wordTier, type Tier } from "@/lib/economy";
 import { costToMake, dailyEarnEstimate, letterCost, rollsPerRaise, roundPrice, type CostPrices } from "@/lib/wordCost";
 import { bagTotals, distanceOf, elsewhereTotals, finishingLetter, type LetterBag } from "@/lib/wordNeed";
 import type { LetterAsk, LetterBook, LetterSaleStat, TierSaleStat } from "./types";
@@ -128,16 +128,13 @@ export function lowestOtherAsk(book: Readonly<Record<number, LetterBook>>, lette
 
 // ── one letter short ───────────────────────────────────────────────────────────────────────────
 
-/** Higher = rarer: the word-by-word order the Dictionary and the word view use. */
-const RARITY = new Map(RANKED_WORDS.map((r) => [r.word, r.rank]));
-
 /**
  * Rarest first, word by word, then A to Z. ONE order for every list that names "the word this
  * letter finishes": the Market's pick, the bought-letters sheet that follows the purchase
  * (sheets/BoughtLettersSheet), the Dictionary's "Only needs" filter, and the word view's "would
  * also finish". A list that sorted another way would name another word for the same letter.
  */
-export const rarestFirst = (a: string, b: string): number => (RARITY.get(b) ?? 0) - (RARITY.get(a) ?? 0) || a.localeCompare(b);
+export const rarestFirst = (a: string, b: string): number => rarerFirst(a, b) || a.localeCompare(b);
 
 /**
  * That one order with the game's tiers on top (lib/rarity.ts): a collab word sorts as the Legendary

@@ -11,7 +11,7 @@
  *
  * Pure, and no word list beyond the pool: the playground imports it in the browser.
  */
-import { HOUSE_CARDS } from "./showcase";
+import { HOUSE_CARDS } from "./houseCards";
 
 /** In order of preference. Longer than `EXAMPLE_COUNT`, so a word the game doesn't offer is passed over. */
 export const EXAMPLE_POOL: readonly string[] = Object.freeze([

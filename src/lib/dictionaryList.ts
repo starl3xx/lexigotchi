@@ -26,7 +26,7 @@
  *   (`fitsPattern`: "?a??e").
  */
 import { WORDS } from "./dictionary";
-import { RANKED_WORDS, TIERS, wordTier, type Tier } from "./economy";
+import { TIERS, rarerFirst, wordTier, type Tier } from "./economy";
 import { finishingLetter, type Distance } from "./wordNeed";
 
 /**
@@ -156,8 +156,6 @@ export function patternLetters(query: string): { letter: string; place: number }
   return [...p].flatMap((c, i) => (c === "?" || c === "_" ? [] : [{ letter: c.toLowerCase(), place: i + 1 }]));
 }
 
-/** Higher = rarer. */
-const RANK = new Map(RANKED_WORDS.map((r) => [r.word, r.rank]));
 const TIER_INDEX = Object.fromEntries(TIERS.map((t, i) => [t.name, i])) as Record<Tier, number>;
 const CLAIMED: ReadonlySet<EntryStatus> = new Set<EntryStatus>(["mine", "mineAway", "sale", "taken"]);
 const AFTER: Partial<Record<EntryStatus, number>> = { sale: 100, taken: 101, mineAway: 102, mine: 103, unknown: 99 };
@@ -230,10 +228,10 @@ export function listDictionary(
   if (q.sort === "closest" && distances) {
     // Rarer first among equally close words: by the game's tier (a collab word counts as
     // Legendary), then word by word. With the derived tiers this is the ranking itself.
-    const rarity = (w: string) => TIER_INDEX[tierOf(w)] * RANKED_WORDS.length + (RANK.get(w) ?? 0);
+    const rarer = (a: string, b: string) => TIER_INDEX[tierOf(b)] - TIER_INDEX[tierOf(a)] || rarerFirst(a, b);
     // a wished word first among words as close (decisions.md #92)
     const wished = (w: string) => Number(!!q.wished?.has(w));
-    rows.sort((a, b) => a.key - b.key || wished(b.word) - wished(a.word) || rarity(b.word) - rarity(a.word) || a.word.localeCompare(b.word));
+    rows.sort((a, b) => a.key - b.key || wished(b.word) - wished(a.word) || rarer(a.word, b.word) || a.word.localeCompare(b.word));
   }
   return { words: rows.map((r) => r.word), counts, totals };
 }

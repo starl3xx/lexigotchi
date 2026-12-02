@@ -70,7 +70,7 @@ describe("the example words the pages outside the game show", () => {
 
   it("the hero leads with the rarest word on offer, and nothing without one", async () => {
     const { slotsFor } = await import("@/lib/sets/landingExamples");
-    const { MYTHICS } = await import("@/lib/economy");
+    const { MYTHICS } = await import("@/lib/ranking");
     const held = new Set(MYTHICS.slice(0, 5)); // made up: the five rarest
     expect(slotsFor(new Set(WORDS.filter((w) => !held.has(w))))!.rarest).toBe(MYTHICS[5]);
     expect(slotsFor(new Set(WORDS.filter((w) => !MYTHICS.includes(w))))).toBeNull();

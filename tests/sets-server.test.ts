@@ -989,7 +989,7 @@ describe("the collab words a rarity is read with", () => {
     await expect(epochTiers("yield epoch 9", undefined, async () => {})).rejects.toThrow(/no epoch is opened/);
     // Back up: the next run reads, and weighs by the collab words.
     world.fail = false;
-    const { wordsByTier } = await import("@/lib/economy");
+    const { wordsByTier } = await import("@/lib/ranking");
     world.sets = [draft(2, "Shown", [wordsByTier("Common")[0]], { ...look, status: "revealed" })];
     expect((await epochTiers("yield epoch 10", undefined, async () => {}))(wordsByTier("Common")[0])).toBe("Legendary");
     log.mockRestore();
@@ -1025,7 +1025,8 @@ describe("the collab words a rarity is read with", () => {
   });
 
   it("the server's card picture, the Telegram alert, and the word answer use them", async () => {
-    const { wordsByTier, TIER_COUNTS } = await import("@/lib/economy");
+    const { wordsByTier } = await import("@/lib/ranking");
+    const { TIER_COUNTS } = await import("@/lib/economy");
     const common = wordsByTier("Common")[0];
     const collab = new Set([common]);
     const { cardTier } = await import("@/app/_og/wordCard");
@@ -1231,7 +1232,7 @@ describe("the claim fee by rarity (decisions.md #60): every root's leaves carry 
   it("a collab set's release puts its words in as Legendary, and the proof route says so", async () => {
     world.tiers = true;
     const { wordTier, TIER_INDEX } = await import("@/lib/economy");
-    const { RANKED_WORDS } = await import("@/lib/economy");
+    const { RANKED_WORDS } = await import("@/lib/ranking");
     // Two Common words for the collab set, one for a plain set beside it.
     const commons = RANKED_WORDS.filter((r) => r.tier === "Common").map((r) => r.word);
     const [ca, cb, plain] = [commons[10], commons[11], commons[12]];

@@ -5,7 +5,7 @@
  * Null while the words on offer can't be read: the page then shows the house card (`HOUSE_SLOTS`).
  */
 import { unstable_cache } from "next/cache";
-import { MYTHICS } from "@/lib/economy";
+import { MYTHICS } from "@/lib/ranking";
 import { exampleSlots, offeredExamples, type ExampleSlots } from "@/lib/examples";
 import { releasedWords } from "./server";
 

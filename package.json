@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "derive": "tsx scripts/derive-economy.ts",
+    "derive:stats": "tsx scripts/derive-dictionary-stats.ts",
     "sim": "tsx scripts/run-sim.ts",
     "keeper": "tsx --env-file-if-exists=.env.local scripts/keeper.ts",
     "sets": "tsx --env-file-if-exists=.env.local scripts/sets.ts",

@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import pack from "../config/telegram-emoji.json";
-import { MYTHICS } from "@/lib/economy";
+import { MYTHICS } from "@/lib/ranking";
 import { TELEGRAM_EMOJI, telegramMessage } from "@/lib/notify/telegram";
 import { NO_COLLAB } from "@/lib/rarity";
 import { sendMessage, sendPhoto } from "@/lib/telegram";

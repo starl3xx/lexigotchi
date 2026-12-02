@@ -32,7 +32,8 @@
  */
 import { useMemo, type ReactNode } from "react";
 import { WORD_COUNT } from "@/lib/dictionary";
-import { LETTER_ODDS, LETTER_SUPPLY_CAP, RANKED_WORDS } from "@/lib/economy";
+import { LETTER_ODDS, LETTER_SUPPLY_CAP } from "@/lib/economy";
+import { RANKED_WORDS } from "@/lib/ranking";
 import { cardNumber, wordPoints } from "@/lib/cardFacts";
 import { stageName } from "@/lib/ascension";
 import { dailyEarnEstimate } from "@/lib/wordCost";
