@@ -456,6 +456,15 @@ function fileFor(pack: "emoji" | "stickers", item: EmojiItem | StickerItem): { p
  *
  *   TELEGRAM_BOT_TOKEN=… npm run telegram:stickers -- --upload --owner <the owner's Telegram user id>
  *
+ * or, with the token from Vercel and never typed (the file is gitignored; delete it after):
+ *
+ *   npx vercel env pull --environment=production --yes .vercel/.env.upload
+ *   npm run telegram:stickers -- --upload --env-file .vercel/.env.upload --owner <id>
+ *   rm .vercel/.env.upload
+ *
+ * The file is read by Node's own parser (quotes and escapes as Vercel writes them), and the token
+ * is trimmed. If Telegram doesn't know the token, the run says what shape it has: never the token.
+ *
  * The packs belong to the owner's own Telegram account (he can edit them in @Stickers), so he must
  * have started a chat with the bot. His id is given on the command line and never kept in the
  * repository. The token is in every request's address, so no address and no whole error is ever
@@ -463,7 +472,9 @@ function fileFor(pack: "emoji" | "stickers", item: EmojiItem | StickerItem): { p
  * each pack is done.
  */
 async function upload() {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const envFile = flag("--env-file");
+  if (envFile) process.loadEnvFile(envFile);
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
   const owner = Number(flag("--owner"));
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set");
   if (!Number.isSafeInteger(owner) || owner <= 0) throw new Error("--owner <the owner's Telegram user id> is required");
@@ -486,7 +497,16 @@ async function upload() {
       throw new Error(`${method}: ${answer.description ?? "refused"}`);
     }
   };
-  const me = await call<{ username: string }>("getMe", {});
+  // the bot's id (before the colon) is public; the part after it is the secret and is never shown
+  const shape = (t: string) => {
+    const m = /^(\d+):([A-Za-z0-9_-]+)$/.exec(t);
+    return m
+      ? `it has a bot token's shape (bot ${m[1]}, ${m[2].length} characters after the colon)`
+      : `it is ${t.length} characters and not in a bot token's shape (digits, a colon, then letters)`;
+  };
+  const me = await call<{ username: string }>("getMe", {}).catch((e: Error) => {
+    throw new Error(`${e.message}: Telegram doesn't know this token, and ${shape(token)}`);
+  });
   const packs = [
     { key: "emoji", items: EMOJI, type: "custom_emoji", link: "addemoji" },
     { key: "stickers", items: STICKERS, type: "regular", link: "addstickers" },
