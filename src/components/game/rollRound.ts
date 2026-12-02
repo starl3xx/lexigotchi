@@ -34,6 +34,51 @@ export type WordRoundOutcome = { status: "not-started" } | { status: "rolled"; r
 export const ROUND_NOT_STARTED: RoundOutcome = { status: "not-started" };
 export const WORD_ROUND_NOT_STARTED: WordRoundOutcome = { status: "not-started" };
 
+/**
+ * In-flight word rounds launched directly from a button click (e.g. WordSheet's inline Raise card).
+ * Starting `rollWordMany` in the click handler and handing the sheet a `launchId` means a React
+ * remount of `WordRollRoundSheet` can never fire a second paid roll or drop the first outcome.
+ */
+export interface WordRoundLaunch {
+  outcome: WordRoundOutcome | Promise<WordRoundOutcome>;
+  startedAt: number;
+  settled?: WordRoundOutcome;
+  rejected?: boolean;
+}
+let nextWordRoundLaunchId = 1;
+const wordRoundLaunches = new Map<number, WordRoundLaunch>();
+
+export function registerWordRoundLaunch(outcome: WordRoundOutcome | Promise<WordRoundOutcome>): number {
+  const now = Date.now();
+  // Prune stale entries (>10 min) in case a sheet was abandoned via navigation without calling close.
+  for (const [k, v] of wordRoundLaunches) {
+    if (now - v.startedAt > 600_000) wordRoundLaunches.delete(k);
+  }
+  const id = nextWordRoundLaunchId++;
+  const entry: WordRoundLaunch = { outcome, startedAt: now };
+  if (outcome instanceof Promise) {
+    void outcome
+      .then((res) => {
+        entry.settled = res;
+      })
+      .catch(() => {
+        entry.rejected = true;
+      });
+  } else {
+    entry.settled = outcome;
+  }
+  wordRoundLaunches.set(id, entry);
+  return id;
+}
+
+export function getWordRoundLaunch(id: number): WordRoundLaunch | undefined {
+  return wordRoundLaunches.get(id);
+}
+
+export function clearWordRoundLaunch(id: number): void {
+  wordRoundLaunches.delete(id);
+}
+
 /** All lowercase slot positions of a word, in word order (0..4). */
 export function wordLowerPositions(word: string, upper: readonly boolean[]): number[] {
   const out: number[] = [];

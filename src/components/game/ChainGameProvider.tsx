@@ -2078,6 +2078,35 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             });
             const again = "Your rolls are paid for. Rolling those letters again finishes them first, with no new fee.";
             let paid = false;
+            let beforeSet: Set<string> | null = null;
+            let sendAttempted = false;
+
+            // On a legacy EOA without ERC-5792, rejecting or throwing on tx #2 after tx #1 landed
+            // can leave an earlier commit already onchain: check and finish any newly landed commits
+            // for this word before treating the round as unstarted.
+            const recoverLandedCommits = async (reasonNote: string): Promise<WordRoundOutcome | null> => {
+              if (!beforeSet || uniquePos.length <= 1 || rollsHaveWordRounds()) return null;
+              const nowOpen = await readOpenRolls(owner, letterIndexes);
+              if (!nowOpen.length) return null;
+              const infos = (await Promise.all(nowOpen.map((li) => readOpenRollInfoFor(owner, li, revealedRolls.current)))).filter(
+                (x): x is NonNullable<typeof x> =>
+                  x !== null && !beforeSet!.has(String(x.id)) && x.kind === 1 && x.tokenId === tid && uniquePos.includes(x.pos),
+              );
+              if (!infos.length) return null;
+              paid = true;
+              const got = await revealRolls(infos.map((i) => i.id), run);
+              refreshOwnerPity();
+              return {
+                status: "rolled",
+                results: infos.map((i) => ({
+                  pos: i.pos,
+                  idx: i.letterIndex,
+                  success: got.find((r) => r.idx === i.letterIndex)?.success ?? null,
+                })),
+                note: reasonNote,
+              };
+            };
+
             try {
               // Finish any already-open roll on these letters first (Rolls reverts RollOpen otherwise).
               const open = await readOpenRolls(owner, letterIndexes);
@@ -2112,35 +2141,12 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               }
 
               const before = await readOpenRollCommits(owner);
-              const beforeSet = new Set(before.map(String));
+              beforeSet = new Set(before.map(String));
+              sendAttempted = true;
               const sent = await run("Roll", () => commitWordRollsCalls(tid, uniquePos, chain.params!, chain.player!));
               if (!sent) {
-                // On a legacy EOA without ERC-5792, rejecting tx #2 after tx #1 was sent can leave
-                // an earlier commit already onchain: check and finish any landed commits for this word.
-                if (uniquePos.length > 1 && !rollsHaveWordRounds()) {
-                  const nowOpen = await readOpenRolls(owner, letterIndexes);
-                  if (nowOpen.length) {
-                    const infos = (await Promise.all(nowOpen.map((li) => readOpenRollInfoFor(owner, li, revealedRolls.current)))).filter(
-                      (x): x is NonNullable<typeof x> =>
-                        x !== null && !beforeSet.has(String(x.id)) && x.kind === 1 && x.tokenId === tid && uniquePos.includes(x.pos),
-                    );
-                    if (infos.length) {
-                      paid = true;
-                      const got = await revealRolls(infos.map((i) => i.id), run);
-                      refreshOwnerPity();
-                      return {
-                        status: "rolled",
-                        results: infos.map((i) => ({
-                          pos: i.pos,
-                          idx: i.letterIndex,
-                          success: got.find((r) => r.idx === i.letterIndex)?.success ?? null,
-                        })),
-                        note: "Finished the rolls that went through before you cancelled.",
-                      };
-                    }
-                  }
-                }
-                return WORD_ROUND_NOT_STARTED;
+                const recovered = await recoverLandedCommits("Finished the rolls that went through before you cancelled.");
+                return recovered ?? WORD_ROUND_NOT_STARTED;
               }
 
               paid = true;
@@ -2156,6 +2162,16 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               });
               return results.some((r) => r.success === null) ? { status: "rolled", results, note: again } : { status: "rolled", results };
             } catch (err) {
+              if (!paid && sendAttempted && beforeSet && uniquePos.length > 1 && !rollsHaveWordRounds()) {
+                try {
+                  const recovered = await recoverLandedCommits("Finished the rolls that went through before the error.");
+                  if (recovered) return recovered;
+                } catch {
+                  // Cannot confirm whether an earlier sequential tx landed; stay conservative.
+                  toast("Some rolls may have gone through. Reopen to finish them before rolling again", "bad");
+                  return finishing(again);
+                }
+              }
               const m = err instanceof Error ? err.message : String(err ?? "unknown error");
               toast(`Something went wrong: ${m.slice(0, 70)}`, "bad");
               return paid ? finishing(again) : WORD_ROUND_NOT_STARTED;

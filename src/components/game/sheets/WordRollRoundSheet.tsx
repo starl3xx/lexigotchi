@@ -17,6 +17,8 @@ import { charToIdx, fmtWord, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import {
   allRaisedPercent,
+  clearWordRoundLaunch,
+  getWordRoundLaunch,
   roundHeadline,
   sanitizeWordPick,
   tally,
@@ -32,12 +34,12 @@ type Phase = "pick" | "rolling" | "done";
 export function WordRollRoundSheet({
   word: wordKey,
   positions: startPositions,
-  autoStart = false,
+  launchId,
 }: {
   word: string;
   positions: number[];
-  /** Start rolling `positions` immediately (from WordSheet's inline Raise card). */
-  autoStart?: boolean;
+  /** Already-started `rollWordMany` run registered on button click (never started inside an effect). */
+  launchId?: number;
 }) {
   const g = useGame();
   const { state } = g;
@@ -61,13 +63,16 @@ export function WordRollRoundSheet({
     const clean = sanitizeWordPick(wordText, upperNow, startPositions);
     return clean.length > 0 ? clean : wordRoundPositions(wordText, upperNow);
   });
-  const [phase, setPhase] = useState<Phase>(autoStart && picked.length > 0 ? "rolling" : "pick");
+  const hasLaunch = launchId !== undefined && getWordRoundLaunch(launchId) !== undefined;
+  const [phase, setPhase] = useState<Phase>(hasLaunch && picked.length > 0 ? "rolling" : "pick");
   const [results, setResults] = useState<WordRoundResult[]>([]);
   const [note, setNote] = useState("");
   const [syncOutcome, setSyncOutcome] = useState<WordRoundOutcome | null>(null);
   const [shrug, setShrug] = useState(false);
 
-  const startedRef = useRef(false);
+  // Track the initial positions for launchId recovery without re-running the launch effect when
+  // subsequent user clicks update `picked`.
+  const launchPositionsRef = useRef(picked);
   const aliveRef = useRef(true);
   useEffect(() => {
     aliveRef.current = true;
@@ -84,9 +89,10 @@ export function WordRollRoundSheet({
   }, [phase]);
 
   const close = useCallback(() => {
+    if (launchId !== undefined) clearWordRoundLaunch(launchId);
     if (wordObj) g.openSheet({ kind: "word", word: wordObj.word });
     else g.closeSheet();
-  }, [g, wordObj]);
+  }, [g, wordObj, launchId]);
 
   const land = useCallback((o: WordRoundOutcome) => {
     if (!aliveRef.current) return;
@@ -100,8 +106,54 @@ export function WordRollRoundSheet({
     setPhase("done");
   }, []);
 
-  // Practice-mode reveal animation timer kept outside the autoStart effect so React StrictMode
-  // remounts re-schedule it cleanly instead of stranding the sheet in "rolling".
+  const landLost = useCallback(
+    (positions: number[]) => {
+      if (!aliveRef.current) return;
+      setResults(positions.map((pos) => ({ pos, idx: charToIdx(wordText[pos]), success: null })));
+      setNote("We lost track of these rolls. Rolling those letters again finishes them first, with no new fee.");
+      setPhase("done");
+    },
+    [wordText],
+  );
+
+  // Attach to an already-started run launched from WordSheet's Roll click. Never invokes
+  // `rollWordMany` from an effect, so React remounts can neither double-charge nor drop the result.
+  useEffect(() => {
+    if (launchId === undefined) return;
+    const launch = getWordRoundLaunch(launchId);
+    if (!launch) return;
+    let cancelled = false;
+    if (launch.rejected) {
+      landLost(launchPositionsRef.current);
+      return;
+    }
+    if (launch.outcome instanceof Promise) {
+      if (launch.settled) {
+        land(launch.settled);
+        return;
+      }
+      void launch.outcome
+        .then((o) => {
+          if (!cancelled) land(o);
+        })
+        .catch(() => {
+          if (!cancelled) landLost(launchPositionsRef.current);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+    const remainingMs = Math.max(0, 850 - (Date.now() - launch.startedAt));
+    const id = window.setTimeout(() => {
+      if (!cancelled) land(launch.outcome as WordRoundOutcome);
+    }, remainingMs);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
+  }, [launchId, land, landLost]);
+
+  // Practice-mode reveal animation timer for rolls initiated directly inside this sheet.
   useEffect(() => {
     if (!syncOutcome) return;
     const id = window.setTimeout(() => {
@@ -114,18 +166,14 @@ export function WordRollRoundSheet({
   const roll = useCallback(
     (positions: number[]) => {
       if (positions.length === 0) return;
+      if (launchId !== undefined) clearWordRoundLaunch(launchId);
       setPicked(positions);
       setResults([]);
       setNote("");
       const out = g.rollWordMany(wordText, positions);
       if (out instanceof Promise) {
         setPhase("rolling");
-        void out.then(land).catch(() => {
-          if (!aliveRef.current) return;
-          setResults(positions.map((pos) => ({ pos, idx: charToIdx(wordText[pos]), success: null })));
-          setNote("We lost track of these rolls. Rolling those letters again finishes them first, with no new fee.");
-          setPhase("done");
-        });
+        void out.then(land).catch(() => landLost(positions));
         return;
       }
       if (out.status === "not-started") {
@@ -135,20 +183,12 @@ export function WordRollRoundSheet({
       setPhase("rolling");
       setSyncOutcome(out);
     },
-    [g, wordText, land],
+    [g, wordText, land, landLost, launchId],
   );
-
-  // When launched from WordSheet's inline Raise card, begin rolling immediately once.
-  useEffect(() => {
-    if (!autoStart || startedRef.current) return;
-    startedRef.current = true;
-    if (picked.length > 0) roll(picked);
-    else setPhase("pick");
-  }, [autoStart, picked, roll]);
 
   if (!wordObj) {
     return (
-      <Sheet open onClose={g.closeSheet} title={`Roll letters in ${wordKey}`}>
+      <Sheet open onClose={close} title={`Roll letters in ${wordKey}`}>
         <p className="py-6 text-center text-sm text-ink/70">This word is no longer in your collection.</p>
       </Sheet>
     );

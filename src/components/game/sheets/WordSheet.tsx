@@ -39,6 +39,7 @@ import {
 } from "../state";
 import {
   allRaisedPercent,
+  registerWordRoundLaunch,
   sanitizeWordPick,
   toggleWordPosition,
   wordHasDuplicateLower,
@@ -419,7 +420,13 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
             variant="gold"
             className="mt-2.5"
             disabled={!canAct || picked.length === 0 || !g.canAfford(cost)}
-            onClick={() => g.openSheet({ kind: "wordRollRound", word: word.word, positions: picked, autoStart: true })}
+            onClick={() => {
+              const run = g.rollWordMany(word.word, picked);
+              // Practice store already toasted/opened balance sheet if nothing started.
+              if (!(run instanceof Promise) && run.status === "not-started") return;
+              const launchId = registerWordRoundLaunch(run);
+              g.openSheet({ kind: "wordRollRound", word: word.word, positions: picked, launchId });
+            }}
           >
             {picked.length === 0
               ? "Pick letters to roll"

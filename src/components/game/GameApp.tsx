@@ -455,7 +455,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "roll") return <RollSheet target={state.sheet.target} />;
   if (state.sheet?.kind === "rollRound") return <RollRoundSheet picked={state.sheet.picked} />;
   if (state.sheet?.kind === "wordRollRound") {
-    return <WordRollRoundSheet word={state.sheet.word} positions={state.sheet.positions} autoStart={state.sheet.autoStart} />;
+    return <WordRollRoundSheet word={state.sheet.word} positions={state.sheet.positions} launchId={state.sheet.launchId} />;
   }
   if (state.sheet?.kind === "ascend") return <AscendSheet word={state.sheet.word} />;
   if (state.sheet?.kind === "balance") return <BalanceSheet />;

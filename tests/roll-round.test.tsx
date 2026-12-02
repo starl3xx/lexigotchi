@@ -18,6 +18,7 @@ import {
   allRaisedPercent,
   pickForMe,
   raisedChances,
+  registerWordRoundLaunch,
   roundHeadline,
   roundLetters,
   sanitizeWordPick,
@@ -300,9 +301,9 @@ describe("word rounds (inline multi-roll on word cards)", () => {
     expect(result.current.state.balance).toBe(balNow);
   });
 
-  it("WordRollRoundSheet auto-starts from the word card, draws 60px face tiles, and offers Roll again / Roll remaining", async () => {
+  it("WordRollRoundSheet attaches to a click-launched run without double-rolling on remount, draws 60px tiles, and offers Roll remaining", async () => {
     let settle!: (o: WordRoundOutcome) => void;
-    const rollWordMany = vi.fn(() => new Promise<WordRoundOutcome>((resolve) => (settle = resolve)));
+    const rollWordMany = vi.fn((_word: string, _positions: number[]) => new Promise<WordRoundOutcome>((resolve) => (settle = resolve)));
     const apple = { word: "APPLE", upper: [false, false, false, false, false], mine: true, care: false, staked: false, prestigeLevel: 0, prestigePity: 0, tier: "Common", daysUnfed: 0 };
     const api = {
       state: { lower: Array(26).fill(0), upper: Array(26).fill(0), pity: Array(26).fill(0), words: [apple], wallets: null, network: "practice" },
@@ -317,16 +318,25 @@ describe("word rounds (inline multi-roll on word cards)", () => {
       rollWordMany,
     } as unknown as GameApi;
 
+    // Simulate WordSheet's Roll click: starts rollWordMany once and registers its launchId.
+    const launchId = registerWordRoundLaunch(rollWordMany("APPLE", [0, 1, 3, 4]));
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={qc}>
-        <GameCtx.Provider value={api}>
-          <WordRollRoundSheet word="APPLE" positions={[0, 1, 3, 4]} autoStart />
-        </GameCtx.Provider>
-      </QueryClientProvider>,
-    );
+    const mount = () =>
+      render(
+        <QueryClientProvider client={qc}>
+          <GameCtx.Provider value={api}>
+            <WordRollRoundSheet word="APPLE" positions={[0, 1, 3, 4]} launchId={launchId} />
+          </GameCtx.Provider>
+        </QueryClientProvider>,
+      );
 
+    // Unmount and remount mid-flight: must NOT call rollWordMany a second time and must still receive the outcome.
+    const first = mount();
+    first.unmount();
+    mount();
+    expect(rollWordMany).toHaveBeenCalledTimes(1);
     expect(rollWordMany).toHaveBeenCalledWith("APPLE", [0, 1, 3, 4]);
+
     // All 4 hit -> only the second 'p' (pos 2) remains lowercase, so the sheet offers "Roll p · 2 $WORD"
     settle({
       status: "rolled",
@@ -342,6 +352,7 @@ describe("word rounds (inline multi-roll on word cards)", () => {
     });
     expect(screen.getByText("All 4 raised!")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Roll p · 2 \$WORD/ }));
+    expect(rollWordMany).toHaveBeenCalledTimes(2);
     expect(rollWordMany).toHaveBeenLastCalledWith("APPLE", [2]);
 
     // Source check: result tiles use 60px so the full character face rig renders

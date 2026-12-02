@@ -243,8 +243,9 @@ export type Sheet =
   /** Roll several loose letters at once (sheets/RollRoundSheet, decisions.md #94). `picked`: the
    *  letters to start with (the roll sheet passes the one it was showing). */
   | { kind: "rollRound"; picked?: number[] }
-  /** Roll one or more lowercase letters inside one word at once (sheets/WordRollRoundSheet). */
-  | { kind: "wordRollRound"; word: string; positions: number[]; autoStart?: boolean }
+  /** Roll one or more lowercase letters inside one word at once (sheets/WordRollRoundSheet).
+   *  `launchId`: an already-started `rollWordMany` run registered on click (never started in an effect). */
+  | { kind: "wordRollRound"; word: string; positions: number[]; launchId?: number }
   /** Try to ascend a staked, all-UPPERCASE word a stage (sheets/AscendSheet), from its word sheet. */
   | { kind: "ascend"; word: string }
   // `need` = the action the player just got price-blocked on; BalanceSheet renders the shortfall
