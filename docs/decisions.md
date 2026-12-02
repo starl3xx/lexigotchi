@@ -6889,6 +6889,14 @@ setter. All small, riding existing suite patterns.
       offer (`pastPick`), so never one for sale. Left as they are, by his choice: the collab pitch
       pages' words (a pitch shows a partner its own set), the sticker word he named himself, and
       the console's samples.
+    - **The Telegram bot counts only the words on offer** (the owner, 2026-12-02, of the Mythic
+      alert: "still shows 50 words"). The alert says "one of the game's 44 Mythic words", and
+      `/word` "one of N <tier> words", each counted among the words the game offers now
+      (`tierCountsIn`, `raritySoon` `offeredSoon`); when they can't be read, no number ("a Mythic
+      word"), never the dictionary's. `/word` gives a held word nobody holds the game's one line
+      (`heldLine`), with no rarity: it used to add its rarity and count to that line. While the
+      words on offer can't be read, `/word` shows nobody's word. The cards' backs still say "One
+      of 50 Mythic words" (the dictionary's count, drawn into the NFT pictures): the owner's call.
 
 112. **Collector's Case polish pass & 1080p exports.** (starl3xx, 2026-12-02.)
     - **1080p exports (`CARD_LOOK = 29`):** Saved images (`?saved=1`) export at `1920×1080` (16:9; `1920×1280` for 3:2) while crawler OG cards stay fast `1200×630` / `1200×800`. Share videos (`support.ts`, `makeLoop.ts`) encode `1920×1080` @ 30fps (8 Mbps, H.264 Level 4.0/4.1) with automatic `1280×720` fallback for devices capped at Level 3.1; bare video textures load via `?hd=1` (`1920×1080`) and cased video slabs render at `CASE_VIDEO = { width: 1140, px: 4/3, cssScale: 1.5 }` (~1520px). Admin Card Studio upgrades X (`1920×1080`), Farcaster (`1920×1280`), front (`1920×1080`), back (`1920×1080`), and 3D MP4 to 1080p.

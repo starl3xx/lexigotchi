@@ -31,7 +31,7 @@ const opening = (text: string) => [...new Intl.Segmenter("en", { granularity: "g
 const HEADINGS: Record<string, string> = {
   ...Object.fromEntries(Object.keys(TELEGRAM_EMOJI).map((kind) => [`reminder ${kind}`, telegramMessage(kind as keyof typeof TELEGRAM_EMOJI, { title: "T", body: "B" }).text])),
   recap: recapPost({ draw: { word: "CRANE", winner: null }, pot: 1, made: [], newTheme: null }).text,
-  mythic: alertPost({ word: MYTHICS[0], upper: [false, false, false, false, false] }, "ann", NO_COLLAB).text,
+  mythic: alertPost({ word: MYTHICS[0], upper: [false, false, false, false, false] }, "ann", NO_COLLAB, null).text,
   "word up": movePost({ change: 0.12, since: 86400, packNow: 1, packThen: 2, testnet: true }).text,
   "word down": movePost({ change: -0.12, since: 86400, packNow: 2, packThen: 1, testnet: true }).text,
   "big buy": buyPost({ word: 1_000_000, eth: 0.02 }).text,

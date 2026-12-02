@@ -82,7 +82,7 @@ Page title and share description: "Lexigotchi: a word-pet game on Base. Collect 
 ## Social (reference only; nothing to build)
 Letter reveal: "Meet q. Rarest letter in the game. Only 138 will ever exist. Most players will never hold one."
 Daily word: "Today's word: CRANE. Held by @name, staked and awake. The pot is theirs." / "Today's word: GLOAT. Nobody had it staked and awake, so the pot rolls over."
-A Mythic is claimed: "FUZZY has an owner. 1 of 50 Mythic words. 49 still out there."
+A Mythic is claimed: "FUZZY has an owner. 1 of 44 Mythic words in the game. 43 still out there." (Count the words on offer, never the dictionary's 50: a word held back for a set isn't out there yet. decisions.md #111.)
 Word nerd: "The cheapest word to spell in Lexigotchi is EASES. We didn't write the dictionary. We just respect it."
 The pet: "somewhere, a lowercase y is nodding off. wake your words."
 Glow-up: "lowercase → UPPERCASE → Gilded → Holographic. First Holographic word in the game: PUFFY, raised by @name."

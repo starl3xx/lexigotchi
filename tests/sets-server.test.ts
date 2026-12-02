@@ -1035,11 +1035,14 @@ describe("the collab words a rarity is read with", () => {
     expect(cardTier(tiles, new Set())).toBe("Common");
     expect(cardTier([..."HEYOO"].map((char) => ({ char, upper: true })), collab)).toBeUndefined(); // a house card has no rarity
     const { wordText } = await import("@/lib/telegramCommands");
-    expect(wordText(common, undefined, false, false, collab)).toBe(`${common} is one of ${TIER_COUNTS.Legendary + 1} Legendary words.`);
-    expect(wordText(common, undefined, false)).toBe(`${common} is one of ${TIER_COUNTS.Common.toLocaleString("en-US")} Common words.`);
+    // every word on offer here: the counts are the dictionary's, with the collab word raised
+    const all = new Set((await import("@/lib/dictionary")).WORDS);
+    expect(wordText(common, undefined, false, all, collab)).toBe(`${common} is one of ${TIER_COUNTS.Legendary + 1} Legendary words.`);
+    expect(wordText(common, undefined, false, all)).toBe(`${common} is one of ${TIER_COUNTS.Common.toLocaleString("en-US")} Common words.`);
     const { alertPost, isAlertWord, ALERT_TIERS } = await import("@/lib/telegramAlerts");
+    const { tierCountsIn } = await import("@/lib/rarity");
     expect(isAlertWord(common, collab)).toBe(ALERT_TIERS.includes("Legendary"));
-    expect(alertPost({ word: common, upper: [false, false, false, false, false] }, "ann", collab).text).toContain(`one of the game’s ${TIER_COUNTS.Legendary + 1} Legendary words.`);
+    expect(alertPost({ word: common, upper: [false, false, false, false, false] }, "ann", collab, tierCountsIn(all, collab)).text).toContain(`one of the game’s ${TIER_COUNTS.Legendary + 1} Legendary words.`);
   });
 });
 

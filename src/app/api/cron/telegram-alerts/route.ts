@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { isChainBacked } from "@/lib/onchain/gameMode";
 import { mayPostUnasked, sendMessage, sendPhoto, telegramConfigured } from "@/lib/telegram";
 import { ALERTS_PER_RUN, alertMark, alertPost, readAlertClaims } from "@/lib/telegramAlerts";
-import { collabSoon } from "@/lib/raritySoon";
+import { collabSoon, offeredSoon } from "@/lib/raritySoon";
+import { tierCountsIn } from "@/lib/rarity";
+import type { Tier } from "@/lib/economy";
 import { nameOf } from "@/lib/telegramCommands";
 import { claimMark, hasMark, releaseMark } from "@/lib/db/reminderMarks";
 
@@ -65,6 +67,9 @@ export async function GET(req: Request) {
   }
 
   const chatId = process.env.TELEGRAM_CHAT_ID!;
+  // How many words of each tier the game offers (decisions.md #111), read once and only when there
+  // is a claim to tell: null (can't tell) leaves the number out of the post.
+  let offered: Record<Tier, number> | null | undefined;
   const posted: string[] = [];
   let failed = 0;
   for (const claim of claims) {
@@ -73,7 +78,11 @@ export async function GET(req: Request) {
     // Told already (or it can't be told whether it was): nothing to do, and nothing to fetch.
     if ((await hasMark(MARK.account, MARK.kind, mark)) !== false) continue;
     // The slow work first, the claim last: see the route's header.
-    const post = alertPost(claim, await nameOf(claim.owner), collab);
+    if (offered === undefined) {
+      const words = await offeredSoon(5_000);
+      offered = words ? tierCountsIn(words, collab) : null;
+    }
+    const post = alertPost(claim, await nameOf(claim.owner), collab, offered);
     // The card, uploaded by us as the welcome's is; without it the words still go.
     const card = await fetch(post.photoUrl, { signal: AbortSignal.timeout(15_000) })
       .then((res) => (res.ok ? res.blob() : null))

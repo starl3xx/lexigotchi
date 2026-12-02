@@ -28,3 +28,19 @@ export async function collabSoonRead(ms = 1200): Promise<{ looks: CollabLooks; k
     return { looks: NO_COLLAB, known: false };
   }
 }
+
+/**
+ * The words the game offers now (decisions.md #111), for a server answer that names a word or
+ * counts a tier (a Telegram post, a reply): quick, and null when they can't be worked out in
+ * time. Null is "can't tell": never count the whole dictionary then, and never show a word as
+ * one on offer.
+ */
+export async function offeredSoon(ms = 1200): Promise<ReadonlySet<string> | null> {
+  try {
+    const { releasedWords } = await import("@/lib/sets/server");
+    const got = await Promise.race([releasedWords(), new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
+    return got ? new Set(got) : null;
+  } catch {
+    return null;
+  }
+}

@@ -13,11 +13,29 @@ import {
   spanText,
   statusText,
   wordText,
+  OFFER_UNREAD,
   type HeldWord,
 } from "@/lib/telegramCommands";
-import { TIER_COUNTS, wordTier } from "@/lib/economy";
+import { WORDS } from "@/lib/dictionary";
+import { wordsByTier } from "@/lib/ranking";
+import { NO_COLLAB, tierCountsIn } from "@/lib/rarity";
+import { heldLine } from "@/lib/sets/copy";
+
+// The words on offer (decisions.md #111): a made-up held block, five words of CRANE's own tier, so
+// a count of the words on offer differs from the dictionary's. `known` false: they can't be read.
+const HELD = vi.hoisted(() => ({ block: [] as string[], known: true }));
+vi.mock("@/lib/raritySoon", async (orig) => ({
+  ...(await orig<typeof import("@/lib/raritySoon")>()),
+  offeredSoon: async () => (HELD.known ? new Set((await import("@/lib/dictionary")).WORDS.filter((w) => !HELD.block.includes(w))) : null),
+}));
+import { wordTier } from "@/lib/economy";
 import { THEMES, themeForPeriod } from "@/lib/themes";
 import { tokenIdOf } from "@/lib/onchain/tokenId";
+
+HELD.block = wordsByTier(wordTier("CRANE")).filter((w) => w !== "CRANE").slice(0, 5);
+const OFFERED: ReadonlySet<string> = new Set(WORDS.filter((w) => !HELD.block.includes(w)));
+/** CRANE's tier, counted among the words on offer. */
+const CRANE_OF = tierCountsIn(OFFERED, NO_COLLAB)[wordTier("CRANE")];
 
 const DAY = 86_400;
 /** A message that opens with a command, as Telegram marks it. */
@@ -210,7 +228,7 @@ describe("/bounty", () => {
 
 describe("/word", () => {
   const held: HeldWord = { holder: "ann", staked: true, upper: [true, true, true, false, false], level: 0, daysUnfed: 0, number: 12 };
-  const first = `CRANE is one of ${TIER_COUNTS[wordTier("CRANE")].toLocaleString("en-US")} ${wordTier("CRANE")} words.`;
+  const first = `CRANE is one of ${CRANE_OF.toLocaleString("en-US")} ${wordTier("CRANE")} words.`;
 
   it("finds the word in what was typed, and repeats nothing that isn't plain letters", () => {
     expect(parseWordArg("")).toEqual({ kind: "none" });
@@ -221,26 +239,26 @@ describe("/word", () => {
   });
 
   it("says who holds it, how many letters are UPPERCASE, and its card number", () => {
-    expect(wordText("CRANE", held)).toBe([first, "ann holds it, staked.", "3 of its 5 letters are UPPERCASE.", "Card #0012."].join("\n"));
-    expect(wordText("CRANE", { ...held, staked: false, upper: [false, false, false, false, false], number: null })).toBe(
+    expect(wordText("CRANE", held, true, OFFERED)).toBe([first, "ann holds it, staked.", "3 of its 5 letters are UPPERCASE.", "Card #0012."].join("\n"));
+    expect(wordText("CRANE", { ...held, staked: false, upper: [false, false, false, false, false], number: null }, true, OFFERED)).toBe(
       [first, "ann holds it, not staked.", "Its letters are all lowercase."].join("\n"),
     );
-    expect(wordText("CRANE", { ...held, upper: [true, true, true, true, true], level: 2 })).toContain("All of its letters are UPPERCASE.\nIt has ascended to Gilded 2.");
+    expect(wordText("CRANE", { ...held, upper: [true, true, true, true, true], level: 2 }, true, OFFERED)).toContain("All of its letters are UPPERCASE.\nIt has ascended to Gilded 2.");
   });
 
   it("says when a staked word is peckish or hungry, and never for one that isn't staked", () => {
     const all = [true, true, true, true, true];
-    expect(wordText("CRANE", { ...held, upper: all, daysUnfed: 1 })).toContain("It is sleepy: it earns half until it is woken.");
-    expect(wordText("CRANE", { ...held, upper: all, daysUnfed: 3 })).toContain("It is asleep: it earns nothing and sits out the jackpot until it is woken.");
-    expect(wordText("CRANE", { ...held, staked: false, daysUnfed: 9 })).not.toMatch(/asleep|sleepy/);
+    expect(wordText("CRANE", { ...held, upper: all, daysUnfed: 1 }, true, OFFERED)).toContain("It is sleepy: it earns half until it is woken.");
+    expect(wordText("CRANE", { ...held, upper: all, daysUnfed: 3 }, true, OFFERED)).toContain("It is asleep: it earns nothing and sits out the jackpot until it is woken.");
+    expect(wordText("CRANE", { ...held, staked: false, daysUnfed: 9 }, true, OFFERED)).not.toMatch(/asleep|sleepy/);
   });
 
   it("tells only an all-UPPERCASE word what hunger does to its earnings: no other word earns", () => {
     // 3 of 5 raised, and a word whose case couldn't be read
     for (const upper of [held.upper, null]) {
-      expect(wordText("CRANE", { ...held, upper, daysUnfed: 1 })).toContain("It is sleepy: wake it before it falls asleep.");
-      expect(wordText("CRANE", { ...held, upper, daysUnfed: 3 })).toContain("It is asleep: it sits out the jackpot until it is woken.");
-      expect(wordText("CRANE", { ...held, upper, daysUnfed: 3 })).not.toMatch(/earns/);
+      expect(wordText("CRANE", { ...held, upper, daysUnfed: 1 }, true, OFFERED)).toContain("It is sleepy: wake it before it falls asleep.");
+      expect(wordText("CRANE", { ...held, upper, daysUnfed: 3 }, true, OFFERED)).toContain("It is asleep: it sits out the jackpot until it is woken.");
+      expect(wordText("CRANE", { ...held, upper, daysUnfed: 3 }, true, OFFERED)).not.toMatch(/earns/);
     }
   });
 
@@ -258,10 +276,31 @@ describe("/word", () => {
   });
 
   it("leaves out what it couldn't read, and tells nobody apart from not knowing", () => {
-    expect(wordText("CRANE", { ...held, upper: null, level: null, daysUnfed: null, number: null })).toBe([first, "ann holds it, staked."].join("\n"));
-    expect(wordText("CRANE", null)).toBe([first, "Nobody holds it right now."].join("\n"));
-    expect(wordText("CRANE", undefined)).toBe([first, "I can’t read the chain right now, so I don’t know who holds it."].join("\n"));
-    expect(wordText("CRANE", undefined, false)).toBe(first);
+    expect(wordText("CRANE", { ...held, upper: null, level: null, daysUnfed: null, number: null }, true, OFFERED)).toBe([first, "ann holds it, staked."].join("\n"));
+    expect(wordText("CRANE", null, true, OFFERED)).toBe([first, "Nobody holds it right now."].join("\n"));
+    expect(wordText("CRANE", undefined, true, OFFERED)).toBe([first, "I can’t read the chain right now, so I don’t know who holds it."].join("\n"));
+    expect(wordText("CRANE", undefined, false, OFFERED)).toBe(first);
+  });
+
+  it("counts only the words on offer: the dictionary's count would include the held ones (decisions.md #111)", () => {
+    expect(CRANE_OF).toBe(wordsByTier(wordTier("CRANE")).length - HELD.block.length);
+    expect(wordText("CRANE", null, true, OFFERED).split("\n")[0]).toBe(first);
+  });
+
+  it("says a held word nobody holds in the game's one line: no rarity, no set, no date", () => {
+    const h = HELD.block[0];
+    for (const [held, chain] of [[null, true], [undefined, true], [undefined, false]] as const) {
+      expect(wordText(h, held, chain, OFFERED)).toBe(heldLine(h));
+    }
+    // a held word somebody already holds (it was theirs before the set) is theirs to show, counted in
+    expect(wordText(h, held, true, OFFERED).split("\n")[0]).toBe(`${h} is one of ${(CRANE_OF + 1).toLocaleString("en-US")} ${wordTier(h)} words.`);
+  });
+
+  it("shows nobody's word while the words on offer can't be read, and counts nothing", () => {
+    expect(wordText("CRANE", null, true, null)).toBe(OFFER_UNREAD);
+    expect(wordText("CRANE", undefined, false, null)).toBe(OFFER_UNREAD);
+    // a word somebody holds is shown, its rarity with no number
+    expect(wordText("CRANE", held, true, null).split("\n")[0]).toBe(`CRANE is a ${wordTier("CRANE")} word.`);
   });
 });
 
@@ -334,10 +373,22 @@ describe("the webhook route answers commands", () => {
     await withTelegram(async (sent) => {
       await POST(post(typed("/word crane"), 4));
       await vi.waitFor(() => expect(sent.length).toBe(1));
-      expect(sent[0][1].text).toBe(`CRANE is one of ${TIER_COUNTS[wordTier("CRANE")].toLocaleString("en-US")} ${wordTier("CRANE")} words.`);
+      expect(sent[0][1].text).toBe(`CRANE is one of ${CRANE_OF.toLocaleString("en-US")} ${wordTier("CRANE")} words.`);
       await POST(post(typed("/word zzzzz"), 5));
       await vi.waitFor(() => expect(sent.length).toBe(2));
       expect(sent[1][1].text).toBe("ZZZZZ isn’t in the game’s dictionary.");
+      // a held word: the game's one line (decisions.md #111), and nothing while the words can't be read
+      await POST(post(typed(`/word ${HELD.block[0].toLowerCase()}`), 6));
+      await vi.waitFor(() => expect(sent.length).toBe(3));
+      expect(sent[2][1].text).toBe(heldLine(HELD.block[0]));
+      HELD.known = false;
+      try {
+        await POST(post(typed("/word crane"), 7));
+        await vi.waitFor(() => expect(sent.length).toBe(4));
+        expect(sent[3][1].text).toBe(OFFER_UNREAD);
+      } finally {
+        HELD.known = true;
+      }
     });
   });
 
@@ -389,12 +440,15 @@ describe("the bot's words follow the house copy rules", () => {
       jackpotText({ pot: 5, last: { word: null, winner: null }, lastDrawDay: 20_799 }, 20_800 * DAY + 60),
       jackpotText({ pot: 5, last: { word: null, winner: null }, lastDrawDay: 20_700 }, now),
       bountyText(5, now),
-      wordText("CRANE", held),
-      wordText("CRANE", { ...held, daysUnfed: 1 }),
-      wordText("CRANE", { ...held, upper: [true, true, true, true, true], daysUnfed: 1 }),
-      wordText("CRANE", { ...held, upper: [true, true, true, true, true] }),
-      wordText("CRANE", null),
-      wordText("CRANE", undefined),
+      wordText("CRANE", held, true, OFFERED),
+      wordText("CRANE", { ...held, daysUnfed: 1 }, true, OFFERED),
+      wordText("CRANE", { ...held, upper: [true, true, true, true, true], daysUnfed: 1 }, true, OFFERED),
+      wordText("CRANE", { ...held, upper: [true, true, true, true, true] }, true, OFFERED),
+      wordText("CRANE", null, true, OFFERED),
+      wordText("CRANE", undefined, true, OFFERED),
+      wordText(HELD.block[0], null, true, OFFERED),
+      wordText("CRANE", null, true, null),
+      wordText("CRANE", held, true, null),
     ].join("\n");
     expect(all).not.toMatch(/—/);
     expect(all).not.toMatch(/[A-Za-z]'[A-Za-z]/);

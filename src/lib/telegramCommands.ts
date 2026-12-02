@@ -25,9 +25,10 @@ import { getAbiItem } from "viem";
 import { drawState, drawsOf, type DrawLog } from "./jackpotDraws";
 import commands from "../../config/telegram-commands.json";
 import { isWord } from "./dictionary";
-import { NO_COLLAB, tierCountsWith, tierWith, type CollabWords } from "./rarity";
-import { collabSoon } from "./raritySoon";
-import { cardNumber, tierCount } from "./cardFacts";
+import { NO_COLLAB, tierCountsIn, tierWith, type CollabWords } from "./rarity";
+import { collabSoon, offeredSoon } from "./raritySoon";
+import type { Tier } from "./economy";
+import { cardNumber } from "./cardFacts";
 import { stageName } from "./ascension";
 import { fmtWord } from "./wordAmount";
 import { DEFAULT_PARAMS } from "./params";
@@ -41,8 +42,8 @@ import { answerChainAbi, jackpotAbi, stakingAbi, wordsAbi } from "./onchain/abis
 import { tokenIdOf } from "./onchain/tokenId";
 import { cardNumberSoon } from "./onchain/cardNumbers";
 import { playerFaces } from "./profile/faces";
-import { isHeld, isSecretWord } from "./sets/server";
-import { HELD_SENTENCE } from "./sets/copy";
+import { isSecretWord } from "./sets/server";
+import { heldLine } from "./sets/copy";
 
 /** A held day's word in the bot's words: "part of an upcoming themed set". */
 const HELD_DAY_SHORT_BOT = "part of an upcoming themed set";
@@ -208,23 +209,40 @@ export function parseWordArg(args: string): { kind: "none" } | { kind: "unknown"
   return { kind: "ok", word };
 }
 
-/** Its rarity, as the cards count it: "CRANE is one of 229 Rare words." */
-function tierLine(word: string, collab: CollabWords): string {
+/** What the bot says while the words on offer can't be read: no rarity, nothing of the word. */
+export const OFFER_UNREAD = "I can’t read the game’s words right now. Try again in a minute.";
+
+/**
+ * Its rarity, counted among the words the game OFFERS (decisions.md #111: a held word is never
+ * counted where a player reads it): "CRANE is one of 2,076 Common words." `offered` null (couldn't
+ * be read): no number, never the whole dictionary's. A word somebody holds that is held back in a
+ * set (it was theirs before the set) counts itself in.
+ */
+function tierLine(word: string, collab: CollabWords, offered: { words: ReadonlySet<string>; counts: Readonly<Record<Tier, number>> } | null): string {
   const tier = tierWith(word, collab);
-  return `${word} is one of ${tierCount(tier, tierCountsWith(collab)).toLocaleString("en-US")} ${tier} words.`;
+  if (!offered) return `${word} is ${/^[AEIOU]/.test(tier) ? "an" : "a"} ${tier} word.`;
+  const n = offered.counts[tier] + (offered.words.has(word) ? 0 : 1);
+  return `${word} is one of ${n.toLocaleString("en-US")} ${tier} words.`;
 }
 
 /**
  * `held`: the word's holder and state; null when nobody holds it; undefined when the chain couldn't
- * be read (or in practice mode, where there is no chain to read: `chainBacked` false).
+ * be read (or in practice mode, where there is no chain to read: `chainBacked` false). `offered`:
+ * the words the game offers now (`offeredSoon`), or null when they couldn't be read.
+ *
+ * **A held word nobody holds is ONE line** (decisions.md #111; `heldLine`: "X joins the game in an
+ * upcoming themed set."), with no rarity and never a set or a date, as the game's own word view.
+ * While the words on offer can't be read, nobody's word is shown at all (unknown is not "no").
  */
-export function wordText(word: string, held: HeldWord | null | undefined, chainBacked = true, notYet = false, collab: CollabWords = NO_COLLAB): string {
-  const lines = [tierLine(word, collab)];
+export function wordText(word: string, held: HeldWord | null | undefined, chainBacked = true, offered: ReadonlySet<string> | null = null, collab: CollabWords = NO_COLLAB): string {
+  if (!held) {
+    if (offered === null) return OFFER_UNREAD;
+    if (!offered.has(word)) return heldLine(word);
+  }
+  const lines = [tierLine(word, collab, offered && { words: offered, counts: tierCountsIn(offered, collab) })];
   if (!chainBacked) return lines[0];
   if (held === undefined) return [...lines, "I can’t read the chain right now, so I don’t know who holds it."].join("\n");
-  // `notYet`: held back in a reserved set (decisions.md, "Reserved word sets"). A plain "not yet",
-  // and never which set or when.
-  if (held === null) return [...lines, notYet ? HELD_SENTENCE : "Nobody holds it right now."].join("\n");
+  if (held === null) return [...lines, "Nobody holds it right now."].join("\n");
   lines.push(`${held.holder} holds it, ${held.staked ? "staked" : "not staked"}.`);
   if (held.upper) {
     const raised = held.upper.filter(Boolean).length;
@@ -367,13 +385,13 @@ async function answerWord(args: string): Promise<BotReply> {
   const arg = parseWordArg(args);
   if (arg.kind === "none") return { text: "Name a word, like this: /word CRANE" };
   if (arg.kind === "unknown") return { text: arg.shown ? `${arg.shown} isn’t in the game’s dictionary.` : "That isn’t in the game’s dictionary." };
-  if (!isChainBacked()) return { text: wordText(arg.word, undefined, false) };
+  // The words on offer, and the game's tiers, asked at once: what the answer may show and count.
+  const [offered, collab] = await Promise.all([offeredSoon(READ_WAIT_MS), collabSoon()]);
+  if (!isChainBacked()) return { text: wordText(arg.word, undefined, false, offered, collab) };
   const read = await soon(readHeld(arg.word).then((h) => ({ h })));
   const held = read === null ? undefined : read.h;
-  const notYet = held === null ? (await isHeld(arg.word).catch(() => null)) === true : false;
-  const collab = await collabSoon();
   // The picture's address names the word's collab look too, as it names its stage (lib/showcase, markQuery).
-  return { text: wordText(arg.word, held, true, notYet, collab), photoUrl: held ? cardUrlOf(arg.word, held, collab.get(arg.word.toUpperCase())?.mark) : undefined };
+  return { text: wordText(arg.word, held, true, offered, collab), photoUrl: held ? cardUrlOf(arg.word, held, collab.get(arg.word.toUpperCase())?.mark) : undefined };
 }
 
 /**
