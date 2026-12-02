@@ -2728,6 +2728,144 @@ contract LexigotchiTest is Test {
         rolls.commitLooseRolls(round);
     }
 
+    /// Rolling several letters inside one Word (`commitWordRolls`) is one ordinary `commitWordRoll`
+    /// per position: full fee each in one transfer, consecutive commit ids, each letter's OWN pity
+    /// snapshot, and independent reveals that upgrade only the slots that hit.
+    function test_Rolls_wordRoundIsOneRollPerPosition() public {
+        uint256 tokenId = _claimLower(alice, 0); // CRANE (C=2, R=17, A=0, N=13, E=4)
+        // Give C one prior miss so its pity snapshot is 1 while A and E are 0.
+        _fundLower(alice, "C");
+        vm.prank(alice);
+        uint256 miss = rolls.commitLooseRoll(2);
+        rolls.reveal(miss, false, _signRoll(miss, alice, 2, false));
+
+        uint8[] memory positions = new uint8[](3);
+        positions[0] = 0; // C (pity 1)
+        positions[1] = 2; // A (pity 0)
+        positions[2] = 4; // E (pity 0)
+        uint256 balBefore = word.balanceOf(alice);
+        uint256 poolBefore = feeRouter.poolBalance();
+        uint256 nextId = rolls.commitCount();
+
+        vm.prank(alice);
+        uint256 first = rolls.commitWordRolls(tokenId, positions);
+
+        assertEq(first, nextId, "first commit id");
+        assertEq(rolls.commitCount(), nextId + 3, "one commit per position");
+        assertEq(balBefore - word.balanceOf(alice), 3 * ROLL, "one full fee per position");
+        assertEq(feeRouter.poolBalance() - poolBefore, (3 * ROLL * 7500) / 10000, "routed as ROLL");
+
+        uint8[3] memory wantLi = [uint8(2), 0, 4];
+        uint32[3] memory wantPity = [uint32(1), 0, 0];
+        for (uint256 k; k < 3; k++) {
+            _assertWordCommit(first + k, alice, wantLi[k], positions[k], wantPity[k], tokenId);
+        }
+
+        // Reveal: C hits, A misses, E hits.
+        rolls.reveal(first, true, _signRoll(first, alice, 2, true));
+        rolls.reveal(first + 1, false, _signRoll(first + 1, alice, 0, false));
+        rolls.reveal(first + 2, true, _signRoll(first + 2, alice, 4, true));
+
+        (, bool up0) = words.escrowLetter(tokenId, 0);
+        (, bool up2) = words.escrowLetter(tokenId, 2);
+        (, bool up4) = words.escrowLetter(tokenId, 4);
+        assertTrue(up0, "C raised");
+        assertFalse(up2, "A untouched on miss");
+        assertTrue(up4, "E raised");
+        assertEq(rolls.pityOf(alice, 2), 0, "C pity reset");
+        assertEq(rolls.pityOf(alice, 0), 1, "A pity bumped");
+        assertEq(rolls.pityOf(alice, 4), 0, "E pity reset");
+    }
+
+    function _assertWordCommit(
+        uint256 commitId,
+        address wantOwner,
+        uint8 wantLi,
+        uint8 wantPos,
+        uint32 wantPity,
+        uint256 wantTokenId
+    ) internal view {
+        (address owner, uint8 li, uint8 kind, uint8 pos, bool revealed, uint32 p, uint256 tid) = rolls.commits(commitId);
+        assertEq(owner, wantOwner, "beneficial owner");
+        assertEq(li, wantLi, "letter index");
+        assertEq(kind, 1, "KIND_WORD");
+        assertEq(pos, wantPos, "position");
+        assertFalse(revealed, "open");
+        assertEq(p, wantPity, "pity snapshot");
+        assertEq(tid, wantTokenId, "tokenId");
+    }
+
+    /// A caretaker of a staked Word may call `commitWordRolls`, paying from `msg.sender` while
+    /// keying commits and pity on the staker. An unrelated caller reverts `NotBeneficialOwner`.
+    function test_Rolls_wordRoundAllowsCaretakerOnStakedWord() public {
+        uint256 tokenId = _claimLower(alice, 0); // CRANE
+        _stake(alice, tokenId);
+        _approveAll(bob);
+
+        uint8[] memory positions = new uint8[](2);
+        positions[0] = 1; // R
+        positions[1] = 3; // N
+
+        vm.prank(bob);
+        vm.expectRevert(Rolls.NotBeneficialOwner.selector);
+        rolls.commitWordRolls(tokenId, positions);
+
+        vm.prank(alice);
+        staking.setCaretaker(bob, true);
+
+        uint256 aliceBal = word.balanceOf(alice);
+        uint256 bobBal = word.balanceOf(bob);
+        vm.prank(bob);
+        uint256 first = rolls.commitWordRolls(tokenId, positions);
+
+        assertEq(word.balanceOf(alice), aliceBal, "staker pays nothing");
+        assertEq(bobBal - word.balanceOf(bob), 2 * ROLL, "caretaker pays both rolls");
+        (address owner0,,,,,,) = rolls.commits(first);
+        (address owner1,,,,,,) = rolls.commits(first + 1);
+        assertEq(owner0, alice, "keyed on staker");
+        assertEq(owner1, alice, "keyed on staker");
+    }
+
+    /// `commitWordRolls` refuses empty lists, already-raised slots, repeated positions, and two
+    /// positions holding the same letter (`APPLE` has two P's -> `RollOpen`), charging nothing.
+    function test_Rolls_wordRoundGuards() public {
+        // Single-leaf tree for APPLE so we can verify two positions with the same letter ('P').
+        bytes32 appleLeaf = keccak256(bytes.concat(keccak256(abi.encode("APPLE", uint8(0), _salt("APPLE")))));
+        words.setDictionaryRoot(appleLeaf);
+        _fundLower(alice, "APPLE");
+        _approveAll(alice);
+        vm.prank(alice);
+        uint256 tokenId = words.claim("APPLE", 0, _salt("APPLE"), 0, new bytes32[](0));
+
+        uint256 balBefore = word.balanceOf(alice);
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoRolls.selector);
+        rolls.commitWordRolls(tokenId, new uint8[](0));
+
+        // Same letter at two distinct positions (pos 1 = P, pos 2 = P) reverts RollOpen.
+        uint8[] memory dupLetter = new uint8[](3);
+        dupLetter[0] = 0; // A
+        dupLetter[1] = 1; // P
+        dupLetter[2] = 2; // P
+        vm.prank(alice);
+        vm.expectRevert(Rolls.RollOpen.selector);
+        rolls.commitWordRolls(tokenId, dupLetter);
+        assertEq(word.balanceOf(alice), balBefore, "nothing charged on dup letter");
+        assertFalse(rolls.hasOpenRoll(alice, 0), "nothing left open");
+
+        // Raise pos 0 (A), then try to include pos 0 in a round -> AlreadyRaised.
+        vm.prank(alice);
+        uint256 single = rolls.commitWordRoll(tokenId, 0);
+        rolls.reveal(single, true, _signRoll(single, alice, 0, true));
+
+        uint8[] memory withRaised = new uint8[](2);
+        withRaised[0] = 0; // already UPPERCASE
+        withRaised[1] = 3; // L
+        vm.prank(alice);
+        vm.expectRevert(Rolls.AlreadyRaised.selector);
+        rolls.commitWordRolls(tokenId, withRaised);
+    }
+
     /// A stale signed success (the letter is gone by reveal) is a no-op, and it still frees the letter.
     function test_Rolls_noopRevealStillClearsTheOpenRoll() public {
         _fundLower(alice, "A");

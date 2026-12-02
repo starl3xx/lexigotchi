@@ -3,7 +3,10 @@
  * Word detail: the word's card (its scene, its back, its scene picker and share buttons), then stake,
  * feed, raise letters to UPPERCASE, ascend (prestige), sell, or dissolve.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { readPity } from "@/lib/onchain/reads";
+import { NETWORK } from "@/lib/onchain/network";
 import { Button, Card, Sheet, TierBadge } from "../primitives";
 import { HoldButton } from "../controls";
 import { StatusMarks } from "../StatusMarks";
@@ -19,12 +22,12 @@ import { stageName } from "@/lib/ascension";
 import { MISS_POINTS, STAGE_SHARE } from "@/lib/howItWorks";
 import { useAccount } from "wagmi";
 import { usePublicProfile } from "../useProfile";
-import { UsdNote } from "../UsdNote";
+import { UsdLine, UsdNote } from "../UsdNote";
 import { USD_NOTE } from "@/lib/usdFigure";
 import {
+  charToIdx,
   fmtWord,
   hunger,
-  idxToChar,
   jackpotEligible,
   usdApprox,
   useGame,
@@ -34,6 +37,14 @@ import {
   type Hunger,
   type OwnedWord,
 } from "../state";
+import {
+  allRaisedPercent,
+  registerWordRoundLaunch,
+  sanitizeWordPick,
+  toggleWordPosition,
+  wordHasDuplicateLower,
+  wordRoundPositions,
+} from "../rollRound";
 import { careNote } from "../careNote";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { useWakeAct } from "../wake/useWakeAct";
@@ -192,40 +203,8 @@ export function WordSheet({ word: wordKey }: { word: string }) {
       {word.care && <p className="mb-3 mt-2 text-xs text-ink/70">{note}</p>}
       {!word.mine && !word.care && <div className="mb-3" />}
 
-      {/* raise letters: the owner, or a caretaker of a staked word (Rolls.commitWordRoll) */}
-      <Card className={`mb-3 ${word.mine || word.care ? "" : "pointer-events-none opacity-40"}`}>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="font-display font-extrabold">Raise to UPPERCASE</span>
-          <span className="text-xs text-ink/70">{word.upper.filter(Boolean).length}/5 · earns $WORD at 5/5</span>
-        </div>
-        {fullyRaised ? (
-          <div className="flex items-center justify-center gap-1 rounded-xl bg-gold/15 py-2 text-center text-sm font-medium text-gold-ink">
-            Fully raised <EngravedMark kind="crown" size={16} className="text-ink" />
-          </div>
-        ) : (
-          <div className="flex items-center justify-center gap-1.5">
-            {[...word.word].map((ch, i) =>
-              word.upper[i] ? (
-                <LetterTile key={i} char={ch} upper size={42} />
-              ) : (
-                <LetterTile
-                  key={i}
-                  char={ch}
-                  size={42}
-                  onClick={() => g.openSheet({ kind: "roll", target: { kind: "word", word: word.word, pos: i } })}
-                  title={`raise ${ch}`}
-                />
-              ),
-            )}
-          </div>
-        )}
-        {!fullyRaised && (
-          <>
-            <p className="mt-2 text-center text-xs text-ink/70">tap a lowercase letter to roll it · {wordAndUsd(state, g.price("roll"))}</p>
-            <UsdNote className="mt-0.5 text-center" />
-          </>
-        )}
-      </Card>
+      {/* raise letters: inline multi-select right inside the word card (owner or caretaker of a staked word) */}
+      <RaiseWordCard word={word} />
 
       {/* prestige: hidden entirely while the contract has it switched off (maxLevel 0), except for
           a word with a paid, unfinished attempt: that one keeps its way to the sheet that finishes it */}
@@ -291,6 +270,184 @@ export function WordSheet({ word: wordKey }: { word: string }) {
         )}
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * Inline "Raise to UPPERCASE" card on the word sheet (decisions.md #94, starl3xx 2026-12-02):
+ * lowercase slots start pre-selected (one copy per distinct letter, matching Rolls' one-open-roll-
+ * per-letter rule), show each slot's live odds underneath, and toggle cleanly on tap so rolling
+ * one letter or the whole word happens right from the word card with one Roll button.
+ */
+function RaiseWordCard({ word }: { word: OwnedWord }) {
+  const g = useGame();
+  const { state } = g;
+  const canAct = Boolean(word.mine || word.care);
+  const raisedCount = word.upper.filter(Boolean).length;
+  const fullyRaised = raisedCount === 5;
+  const upperKey = word.upper.map((u) => (u ? "1" : "0")).join("");
+
+  // A caretaker rolls in the staker's name, so show the staker's live pity odds.
+  const stakerPity = useQuery({
+    queryKey: ["pity", NETWORK.id, word.care ? word.holder?.toLowerCase() : null],
+    queryFn: () => readPity(word.holder as `0x${string}`),
+    enabled: Boolean(word.care && word.holder && !fullyRaised),
+    staleTime: 30_000,
+  });
+  const pitySource =
+    word.care && word.holder
+      ? g.pityOf(word.holder, stakerPity.data ?? Array.from({ length: 26 }, () => 0))
+      : state.pity;
+
+  const [picked, setPicked] = useState<number[]>(() => wordRoundPositions(word.word, word.upper));
+  // Reset when switching words; prune raised slots (and re-seed if all picked slots just landed).
+  useEffect(() => {
+    setPicked(wordRoundPositions(word.word, word.upper));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [word.word]);
+  useEffect(() => {
+    setPicked((prev) => {
+      const next = sanitizeWordPick(word.word, word.upper, prev);
+      return next.length > 0 ? next : wordRoundPositions(word.word, word.upper);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upperKey]);
+
+  const distinctLower = wordRoundPositions(word.word, word.upper);
+  const hasDup = wordHasDuplicateLower(word.word, word.upper);
+  const pickedChars = new Set(picked.map((p) => word.word[p]?.toUpperCase()));
+  const pickedLetterIndexes = picked.map((p) => charToIdx(word.word[p]));
+  const price = g.price("roll");
+  const cost = price * picked.length;
+  const unit = wordUnit(state);
+
+  return (
+    <Card className={`mb-3 ${canAct ? "" : "pointer-events-none opacity-40"}`}>
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="font-display font-extrabold">Raise to UPPERCASE</span>
+        <span className="text-xs text-ink/70">
+          <span className="fact">{raisedCount}/5</span> · earns $WORD at 5/5
+        </span>
+      </div>
+      {fullyRaised ? (
+        <div className="flex items-center justify-center gap-1 rounded-xl bg-gold/15 py-2 text-center text-sm font-medium text-gold-ink">
+          Fully raised <EngravedMark kind="crown" size={16} className="text-ink" />
+        </div>
+      ) : (
+        <>
+          <div className="flex items-start justify-center gap-1.5">
+            {[...word.word].map((ch, i) => {
+              const isUp = word.upper[i];
+              const on = picked.includes(i);
+              const dupBlocked = !isUp && !on && pickedChars.has(ch.toUpperCase());
+              const pity = pitySource[charToIdx(ch)] ?? 0;
+              return (
+                <div key={i} className="flex w-[48px] flex-col items-center gap-1">
+                  {isUp ? (
+                    <LetterTile char={ch} upper size={44} />
+                  ) : (
+                    <LetterTile
+                      char={ch}
+                      size={44}
+                      selected={on}
+                      dim={dupBlocked}
+                      onClick={canAct ? () => setPicked((p) => toggleWordPosition(word.word, word.upper, p, i)) : undefined}
+                      title={
+                        on
+                          ? `Leave ${ch.toLowerCase()} out`
+                          : dupBlocked
+                            ? `Swap to this ${ch.toLowerCase()}`
+                            : `Pick ${ch.toLowerCase()}`
+                      }
+                    />
+                  )}
+                  {isUp ? (
+                    <span className="text-xs text-ink/70">Raised</span>
+                  ) : dupBlocked ? (
+                    <span className="text-xs text-ink/70">Next</span>
+                  ) : (
+                    <span className="fact text-xs text-ink/70">{Math.round(g.rollProb(pity) * 100)}%</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-ink/70">
+              {picked.length === 0 ? (
+                "Tap lowercase tiles to pick"
+              ) : picked.length === 1 ? (
+                <>
+                  Odds for <span className="font-medium text-ink">{word.word[picked[0]].toLowerCase()}</span>:{" "}
+                  <span className="fact text-ink">{Math.round(g.rollProb(pitySource[pickedLetterIndexes[0]] ?? 0) * 100)}%</span>
+                </>
+              ) : (
+                <>
+                  All {picked.length} raised at once:{" "}
+                  <span className="fact text-ink">{allRaisedPercent(pitySource, pickedLetterIndexes)}%</span>
+                </>
+              )}
+            </span>
+            {distinctLower.length > 1 && (
+              <span className="flex items-center gap-3">
+                {picked.length < distinctLower.length && (
+                  <button
+                    type="button"
+                    disabled={!canAct}
+                    onClick={() => setPicked(distinctLower)}
+                    className="font-medium text-ink underline decoration-ink/40 underline-offset-2"
+                  >
+                    Select all
+                  </button>
+                )}
+                {picked.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={!canAct}
+                    onClick={() => setPicked([])}
+                    className="font-medium text-ink/70 underline decoration-ink/40 underline-offset-2"
+                  >
+                    Clear
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+
+          <Button
+            full
+            variant="gold"
+            className="mt-2.5"
+            disabled={!canAct || picked.length === 0 || !g.canAfford(cost)}
+            onClick={() => {
+              const run = g.rollWordMany(word.word, picked);
+              // Practice store already toasted/opened balance sheet if nothing started.
+              if (!(run instanceof Promise) && run.status === "not-started") return;
+              const launchId = registerWordRoundLaunch(run);
+              g.openSheet({ kind: "wordRollRound", word: word.word, positions: picked, launchId });
+            }}
+          >
+            {picked.length === 0
+              ? "Pick letters to roll"
+              : picked.length === 1
+                ? `Roll ${word.word[picked[0]].toLowerCase()} · ${fmtWord(cost)} ${unit}`
+                : `Roll ${picked.length} letters · ${fmtWord(cost)} ${unit}`}
+          </Button>
+          {picked.length > 0 ? (
+            <UsdLine word={cost} className="mt-1.5 text-center" />
+          ) : (
+            <>
+              <p className="mt-1.5 text-center text-xs text-ink/70">Each letter rolls on its own odds · {wordAndUsd(state, price)}</p>
+              <UsdNote className="mt-0.5 text-center" />
+            </>
+          )}
+          {hasDup && (
+            <p className="mt-1 text-center text-xs text-ink/70">One copy of a repeated letter rolls per round. Tap the other to swap.</p>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 

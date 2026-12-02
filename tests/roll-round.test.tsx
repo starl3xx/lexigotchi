@@ -11,17 +11,25 @@ import { render, renderHook, screen, fireEvent, cleanup, act } from "@testing-li
 import type { ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DEFAULT_PARAMS, rollSuccessProbability } from "@/lib/params";
 import {
   ROUND_MAX,
   allRaisedPercent,
   pickForMe,
   raisedChances,
+  registerWordRoundLaunch,
   roundHeadline,
   roundLetters,
+  sanitizeWordPick,
   tally,
   togglePick,
+  toggleWordPosition,
+  wordHasDuplicateLower,
+  wordLowerPositions,
+  wordRoundPositions,
   type RoundOutcome,
+  type WordRoundOutcome,
 } from "@/components/game/rollRound";
 
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
@@ -29,6 +37,7 @@ vi.mock("@/components/game/DailyUnlock", () => ({ useDailyEligibility: () => ({ 
 
 const { GameCtx, GameProvider, useGame } = await import("@/components/game/state");
 const { RollRoundSheet } = await import("@/components/game/sheets/RollRoundSheet");
+const { WordRollRoundSheet } = await import("@/components/game/sheets/WordRollRoundSheet");
 type GameApi = ReturnType<typeof useGame>;
 
 afterEach(cleanup);
@@ -244,5 +253,164 @@ describe("the sheet", () => {
     cleanup();
     show(fakeGame().api);
     expect((screen.getByRole("button", { name: "Pick letters to roll" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("word rounds (inline multi-roll on word cards)", () => {
+  it("picks one slot per distinct lowercase letter and swaps cleanly on repeated letters like APPLE", () => {
+    expect(wordLowerPositions("CRANE", [true, true, false, false, false])).toEqual([2, 3, 4]);
+    expect(wordRoundPositions("SPARK", [false, false, false, false, false])).toEqual([0, 1, 2, 3, 4]);
+    expect(wordRoundPositions("APPLE", [false, false, false, false, false])).toEqual([0, 1, 3, 4]);
+    expect(wordHasDuplicateLower("APPLE", [false, false, false, false, false])).toBe(true);
+    expect(wordHasDuplicateLower("APPLE", [false, true, false, false, false])).toBe(false);
+
+    // Tapping slot 2 (second 'p') swaps cleanly from slot 1 (first 'p') while keeping word order.
+    const swapped = toggleWordPosition("APPLE", [false, false, false, false, false], [0, 1, 3, 4], 2);
+    expect(swapped).toEqual([0, 2, 3, 4]);
+    // Tapping an already-picked slot removes it.
+    expect(toggleWordPosition("APPLE", [false, false, false, false, false], swapped, 2)).toEqual([0, 3, 4]);
+    // Raised slots are ignored.
+    expect(toggleWordPosition("CRANE", [true, false, false, false, false], [1, 2], 0)).toEqual([1, 2]);
+    // Sanitize prunes raised slots and duplicates.
+    expect(sanitizeWordPick("APPLE", [true, false, false, false, false], [0, 1, 2, 4])).toEqual([1, 4]);
+  });
+
+  it("practice store rolls word positions at one full fee each and refuses duplicate letters or raised slots", () => {
+    const wrapper = ({ children }: { children: ReactNode }) => <GameProvider>{children}</GameProvider>;
+    const { result } = renderHook(() => useGame(), { wrapper });
+    const w = result.current.state.words.find((x) => wordRoundPositions(x.word, x.upper).length >= 2);
+    expect(w).toBeTruthy();
+    if (!w) return;
+    const positions = wordRoundPositions(w.word, w.upper).slice(0, 2);
+    const balBefore = result.current.state.balance;
+    let out!: WordRoundOutcome;
+    act(() => {
+      out = result.current.rollWordMany(w.word, positions) as WordRoundOutcome;
+    });
+    expect(out.status).toBe("rolled");
+    if (out.status !== "rolled") return;
+    expect(out.results.map((r) => r.pos)).toEqual(positions);
+    expect(balBefore - result.current.state.balance).toBeCloseTo(result.current.price("roll") * 2, 6);
+
+    // Invalid calls charge nothing
+    const balNow = result.current.state.balance;
+    act(() => {
+      expect((result.current.rollWordMany(w.word, []) as WordRoundOutcome).status).toBe("not-started");
+      expect((result.current.rollWordMany(w.word, [0, 0]) as WordRoundOutcome).status).toBe("not-started");
+    });
+    expect(result.current.state.balance).toBe(balNow);
+  });
+
+  it("WordRollRoundSheet attaches to a click-launched run without double-rolling on remount, draws 60px tiles, and offers Roll remaining", async () => {
+    let settle!: (o: WordRoundOutcome) => void;
+    const rollWordMany = vi.fn((_word: string, _positions: number[]) => new Promise<WordRoundOutcome>((resolve) => (settle = resolve)));
+    const apple = { word: "APPLE", upper: [false, false, false, false, false], mine: true, care: false, staked: false, prestigeLevel: 0, prestigePity: 0, tier: "Common", daysUnfed: 0 };
+    const api = {
+      state: { lower: Array(26).fill(0), upper: Array(26).fill(0), pity: Array(26).fill(0), words: [apple], wallets: null, network: "practice" },
+      rollRounds: true,
+      rollProb: (p: number) => rollSuccessProbability(p),
+      pityOf: (_w: string, p: number[]) => p,
+      price: () => 2,
+      canAfford: () => true,
+      closeSheet: vi.fn(),
+      openSheet: vi.fn(),
+      toast: vi.fn(),
+      rollWordMany,
+    } as unknown as GameApi;
+
+    // Simulate WordSheet's Roll click: starts rollWordMany once and registers its launchId.
+    const launchId = registerWordRoundLaunch(rollWordMany("APPLE", [0, 1, 3, 4]));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const mount = () =>
+      render(
+        <QueryClientProvider client={qc}>
+          <GameCtx.Provider value={api}>
+            <WordRollRoundSheet word="APPLE" positions={[0, 1, 3, 4]} launchId={launchId} />
+          </GameCtx.Provider>
+        </QueryClientProvider>,
+      );
+
+    // Unmount and remount mid-flight: must NOT call rollWordMany a second time and must still receive the outcome.
+    const first = mount();
+    first.unmount();
+    mount();
+    expect(rollWordMany).toHaveBeenCalledTimes(1);
+    expect(rollWordMany).toHaveBeenCalledWith("APPLE", [0, 1, 3, 4]);
+
+    // All 4 hit -> only the second 'p' (pos 2) remains lowercase, so the sheet offers "Roll p · 2 $WORD"
+    settle({
+      status: "rolled",
+      results: [
+        { pos: 0, idx: 0, success: true },
+        { pos: 1, idx: 15, success: true },
+        { pos: 3, idx: 11, success: true },
+        { pos: 4, idx: 4, success: true },
+      ],
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText("All 4 raised!")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Roll p · 2 \$WORD/ }));
+    expect(rollWordMany).toHaveBeenCalledTimes(2);
+    expect(rollWordMany).toHaveBeenLastCalledWith("APPLE", [2]);
+
+    // Source check: result tiles use 60px so the full character face rig renders
+    const src = readFileSync(resolve(__dirname, "../src/components/game/sheets/WordRollRoundSheet.tsx"), "utf8");
+    const sizes = [...src.matchAll(/upper=\{win\} state=\{state_\} size=\{(\d+)\}/g)].map((m) => Number(m[1]));
+    expect(sizes.length).toBe(1);
+    expect(sizes[0]).toBeGreaterThanOrEqual(60);
+  });
+
+  it("WordRollRoundSheet keeps all rolled positions when a synchronous practice launch already raised them", () => {
+    vi.useFakeTimers();
+    try {
+      // Practice store already flipped all 5 slots to UPPERCASE synchronously before the sheet mounts.
+      const spark = { word: "SPARK", upper: [true, true, true, true, true], mine: true, care: false, staked: false, prestigeLevel: 0, prestigePity: 0, tier: "Common", daysUnfed: 0 };
+      const syncOut: WordRoundOutcome = {
+        status: "rolled",
+        results: [0, 1, 2, 3, 4].map((pos) => ({ pos, idx: spark.word.charCodeAt(pos) - 65, success: true })),
+      };
+      const launchId = registerWordRoundLaunch(syncOut);
+      const api = {
+        state: { lower: Array(26).fill(0), upper: Array(26).fill(0), pity: Array(26).fill(0), words: [spark], wallets: null, network: "practice" },
+        rollRounds: true,
+        rollProb: (p: number) => rollSuccessProbability(p),
+        pityOf: (_w: string, p: number[]) => p,
+        price: () => 2,
+        canAfford: () => true,
+        closeSheet: vi.fn(),
+        openSheet: vi.fn(),
+        toast: vi.fn(),
+        rollWordMany: vi.fn(),
+      } as unknown as GameApi;
+
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <GameCtx.Provider value={api}>
+            <WordRollRoundSheet word="SPARK" positions={[0, 1, 2, 3, 4]} launchId={launchId} />
+          </GameCtx.Provider>
+        </QueryClientProvider>,
+      );
+
+      // Must start in "rolling", NOT "pick"
+      expect(screen.getByRole("button", { name: "Rolling…" })).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+      expect(screen.getByText("All 5 raised!")).toBeTruthy();
+      expect(api.rollWordMany).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Collection > Letters places Roll several at once in Part's action slot with cel-shadow spacing", () => {
+    const bagSrc = readFileSync(resolve(__dirname, "../src/components/game/screens/BagScreen.tsx"), "utf8");
+    const bitsSrc = readFileSync(resolve(__dirname, "../src/components/game/market/bits.tsx"), "utf8");
+    expect(bagSrc).toContain("action={");
+    expect(bagSrc).toContain("Roll several at once");
+    expect(bitsSrc).toContain("items-center justify-between gap-2.5 border-b-[3px] border-ink pb-3");
   });
 });

@@ -9,7 +9,7 @@ import { Button, PityMeter, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
 import { charToIdx, fmtWord, idxToChar, mineLower, useGame, type RollTarget } from "../state";
 import { UsdLine } from "../UsdNote";
-import { roundLetters } from "../rollRound";
+import { roundLetters, wordRoundPositions } from "../rollRound";
 
 type Phase = "ready" | "rolling" | "win" | "miss" | "stranded";
 
@@ -191,6 +191,23 @@ export function RollSheet({ target }: { target: RollTarget }) {
               className="text-xs font-medium text-ink underline decoration-ink/40 underline-offset-2"
             >
               Roll several letters at once
+            </button>
+          </div>
+        )}
+        {phase === "ready" && !loose && word && wordRoundPositions(word.word, word.upper).length > 1 && (
+          <div className="mt-2 text-center">
+            <button
+              type="button"
+              onClick={() =>
+                g.openSheet({
+                  kind: "wordRollRound",
+                  word: word.word,
+                  positions: wordRoundPositions(word.word, word.upper),
+                })
+              }
+              className="text-xs font-medium text-ink underline decoration-ink/40 underline-offset-2"
+            >
+              Roll several letters in {word.word} at once
             </button>
           </div>
         )}

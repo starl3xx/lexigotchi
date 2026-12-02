@@ -152,15 +152,14 @@ export function BagScreen() {
           {/* C3: Engraved tabletop Part header for lowercase letters */}
           <Part
             title={<>lowercase · {lowerCount}</>}
-            aside={
+            action={
               canRollSeveral ? (
                 <Button variant="gold" size="sm" onClick={() => g.openSheet({ kind: "rollRound" })}>
                   Roll several at once
                 </Button>
-              ) : lowerOwned.length > 0 ? (
-                "tap to raise →"
               ) : undefined
             }
+            aside={!canRollSeveral && lowerOwned.length > 0 ? "tap to raise →" : undefined}
           >
             {lowerOwned.length === 0 ? (
               <EmptyState

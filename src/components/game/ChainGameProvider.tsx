@@ -76,6 +76,7 @@ import {
   readOpenPrestigeCommits,
   waitForNewPrestigeCommit,
   readOpenRollFor,
+  readOpenRollInfoFor,
   waitForRoundCommits,
   readOpenPrestigeFor,
   readPrestigeAttempt,
@@ -91,7 +92,7 @@ import { buildLetterSaleOrder, buyLettersCalls, lettersPriceWei, prepareLetterLi
 import { letterLabel } from "@/lib/market/deals";
 import { fetchLetterOrder, fetchWordOrder, useChainMarket } from "./market/useChainMarket";
 import { getPublicClient, toWordWei } from "@/lib/onchain/reads";
-import { addressOf, itemFeesAddress, rollsHaveRounds, shopAddress, usdcAddress, wordTokenAddress } from "@/lib/onchain/addresses";
+import { addressOf, itemFeesAddress, rollsHaveRounds, rollsHaveWordRounds, shopAddress, usdcAddress, wordTokenAddress } from "@/lib/onchain/addresses";
 import { CASE_FEE_LABEL } from "@/lib/shop/cases";
 import { SHOP_BUY_LABEL, approveCall, buyCall, buyRoute, buyWithPermitCall, isUnsupported, permitTypedDataJson, type BuyRoute } from "@/lib/shop/buy";
 import { recordBoughtItemInCache } from "./useShop";
@@ -105,6 +106,7 @@ import {
   commitLooseRollCalls,
   commitLooseRollsCalls,
   commitWordRollCalls,
+  commitWordRollsCalls,
   rollRevealCalls,
   commitPrestigeCalls,
   setCaretakerCalls,
@@ -138,7 +140,15 @@ import type { Call, Eip1193Provider, SendResult } from "@/lib/onchain/sendCalls"
 import { orThrowAfter, settleSend, shortHash, withTimeout, type SendTrace } from "@/lib/onchain/traceSend";
 import { readUntil } from "@/lib/onchain/settle";
 import { knownPityAfter, overlayPity, pruneNotes, type PityNote } from "@/lib/onchain/pityOverlay";
-import { ROUND_MAX, ROUND_NOT_STARTED, type RoundOutcome, type RoundResult } from "./rollRound";
+import {
+  ROUND_MAX,
+  ROUND_NOT_STARTED,
+  WORD_ROUND_NOT_STARTED,
+  type RoundOutcome,
+  type RoundResult,
+  type WordRoundOutcome,
+  type WordRoundResult,
+} from "./rollRound";
 import { overlayStage, pruneStageNotes, pruneUnfinished, type Stage, type StageNote } from "@/lib/onchain/stageOverlay";
 import { answerLost, ascendResult, revealPlan, type RevealAnswer } from "@/lib/onchain/ascendResult";
 import { failedAsk, openPacks, packRevealPlan, waitingCommits, type PackRevealAnswer, type PackRevealPlan } from "@/lib/onchain/packReveal";
@@ -1477,7 +1487,14 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           if (known !== null) notePity(r.owner, r.letterIndex, known);
           results.push({ idx: r.letterIndex, success: r.success });
         }
-        if (ok) for (const delay of [2_000, 6_000, 15_000]) setTimeout(() => void pityQ.refetch(), delay);
+        if (ok) {
+          for (const delay of [2_000, 6_000, 15_000]) {
+            setTimeout(() => {
+              void pityQ.refetch();
+              void wordsQ.refetch();
+            }, delay);
+          }
+        }
       }
       return results;
     },
@@ -2028,6 +2045,142 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           refreshOwnerPity();
           return outcome;
         }), NOT_STARTED),
+
+      /**
+       * Roll one or more lowercase positions inside a single word (decisions.md #94). Uses native
+       * `Rolls.commitWordRolls` once deployed (`wordRollRounds`), and batches `commitWordRoll`
+       * calls through `sendCallsAttributed` before then (1 confirmation on ERC-5792 smart wallets,
+       * sequential fallback on legacy EOAs with recovery if cancelled mid-way). Reveals all commits
+       * together in one relayed transaction through `/api/roll/reveal`.
+       */
+      rollWordMany: (word: string, positions: number[]) =>
+        track(
+          positions.length === 1 ? `Rolling a letter in ${word}` : `Rolling ${positions.length} letters in ${word}`,
+          async (run): Promise<WordRoundOutcome> => {
+            const uniquePos = [...new Set(positions)];
+            const target = state.words.find((x) => x.word === word);
+            if (!chain.params || !chain.player || !address || !target) return WORD_ROUND_NOT_STARTED;
+            if (uniquePos.length === 0 || uniquePos.length !== positions.length || uniquePos.length > 5) return WORD_ROUND_NOT_STARTED;
+            if (uniquePos.some((p) => p < 0 || p > 4 || target.upper[p])) return WORD_ROUND_NOT_STARTED;
+            const letterIndexes = uniquePos.map((p) => word.toUpperCase().charCodeAt(p) - 65);
+            if (new Set(letterIndexes).size !== uniquePos.length) return WORD_ROUND_NOT_STARTED;
+
+            const owner = (target.care && target.holder ? target.holder : address) as `0x${string}`;
+            const tid = tokenIdOf(word);
+            const refreshOwnerPity = () => {
+              if (owner.toLowerCase() === address.toLowerCase()) return;
+              for (const ms of [0, 4_000, 10_000]) {
+                setTimeout(() => void qc.invalidateQueries({ queryKey: ["pity", NETWORK.id, owner.toLowerCase()] }), ms);
+              }
+            };
+            const finishing = (note: string): WordRoundOutcome => ({
+              status: "rolled",
+              results: uniquePos.map((pos, k) => ({ pos, idx: letterIndexes[k], success: null })),
+              note,
+            });
+            const again = "Your rolls are paid for. Rolling those letters again finishes them first, with no new fee.";
+            let paid = false;
+            let beforeSet: Set<string> | null = null;
+            let sendAttempted = false;
+
+            // On a legacy EOA without ERC-5792, rejecting or throwing on tx #2 after tx #1 landed
+            // can leave an earlier commit already onchain: check and finish any newly landed commits
+            // for this word before treating the round as unstarted.
+            const recoverLandedCommits = async (reasonNote: string): Promise<WordRoundOutcome | null> => {
+              if (!beforeSet || uniquePos.length <= 1 || rollsHaveWordRounds()) return null;
+              const nowOpen = await readOpenRolls(owner, letterIndexes);
+              if (!nowOpen.length) return null;
+              const infos = (await Promise.all(nowOpen.map((li) => readOpenRollInfoFor(owner, li, revealedRolls.current)))).filter(
+                (x): x is NonNullable<typeof x> =>
+                  x !== null && !beforeSet!.has(String(x.id)) && x.kind === 1 && x.tokenId === tid && uniquePos.includes(x.pos),
+              );
+              if (!infos.length) return null;
+              paid = true;
+              const got = await revealRolls(infos.map((i) => i.id), run);
+              refreshOwnerPity();
+              return {
+                status: "rolled",
+                results: infos.map((i) => ({
+                  pos: i.pos,
+                  idx: i.letterIndex,
+                  success: got.find((r) => r.idx === i.letterIndex)?.success ?? null,
+                })),
+                note: reasonNote,
+              };
+            };
+
+            try {
+              // Finish any already-open roll on these letters first (Rolls reverts RollOpen otherwise).
+              const open = await readOpenRolls(owner, letterIndexes);
+              if (open.length) {
+                const infos = (await Promise.all(open.map((li) => readOpenRollInfoFor(owner, li, revealedRolls.current)))).filter(
+                  (x): x is NonNullable<typeof x> => x !== null,
+                );
+                if (infos.length) {
+                  toast("Finishing your unfinished rolls on these letters first", "info");
+                  paid = true;
+                  const got = await revealRolls(infos.map((i) => i.id), run);
+                  refreshOwnerPity();
+                  const forThisWord = infos.filter((i) => i.kind === 1 && i.tokenId === tid && uniquePos.includes(i.pos));
+                  if (forThisWord.length > 0) {
+                    return {
+                      status: "rolled",
+                      results: forThisWord.map((i) => ({
+                        pos: i.pos,
+                        idx: i.letterIndex,
+                        success: got.find((r) => r.idx === i.letterIndex)?.success ?? null,
+                      })),
+                      note: "These rolls were already paid for, so nothing new was charged. Roll again for the rest.",
+                    };
+                  }
+                  if (got.some((r) => r.success === null)) {
+                    toast("Finishing an earlier roll on those letters first. Try again in a moment", "info");
+                  } else {
+                    toast(`Finished an earlier roll on those letters. Roll again for ${word}`, "info");
+                  }
+                  return WORD_ROUND_NOT_STARTED;
+                }
+              }
+
+              const before = await readOpenRollCommits(owner);
+              beforeSet = new Set(before.map(String));
+              sendAttempted = true;
+              const sent = await run("Roll", () => commitWordRollsCalls(tid, uniquePos, chain.params!, chain.player!));
+              if (!sent) {
+                const recovered = await recoverLandedCommits("Finished the rolls that went through before you cancelled.");
+                return recovered ?? WORD_ROUND_NOT_STARTED;
+              }
+
+              paid = true;
+              toast("Rolling…", "info");
+              const found = await waitForRoundCommits(owner, [...before, ...[...revealedRolls.current].map(BigInt)], letterIndexes);
+              if (!found.length) return finishing(again);
+              const got = await revealRolls(found.map((f) => f.id), run);
+              refreshOwnerPity();
+              const results: WordRoundResult[] = uniquePos.map((pos, k) => {
+                const idx = letterIndexes[k];
+                const r = got.find((x) => x.idx === idx);
+                return { pos, idx, success: r ? r.success : null };
+              });
+              return results.some((r) => r.success === null) ? { status: "rolled", results, note: again } : { status: "rolled", results };
+            } catch (err) {
+              if (!paid && sendAttempted && beforeSet && uniquePos.length > 1 && !rollsHaveWordRounds()) {
+                try {
+                  const recovered = await recoverLandedCommits("Finished the rolls that went through before the error.");
+                  if (recovered) return recovered;
+                } catch {
+                  // Cannot confirm whether an earlier sequential tx landed; stay conservative.
+                  toast("Some rolls may have gone through. Reopen to finish them before rolling again", "bad");
+                  return finishing(again);
+                }
+              }
+              const m = err instanceof Error ? err.message : String(err ?? "unknown error");
+              toast(`Something went wrong: ${m.slice(0, 70)}`, "bad");
+              return paid ? finishing(again) : WORD_ROUND_NOT_STARTED;
+            }
+          },
+          WORD_ROUND_NOT_STARTED,
+        ),
 
       prestige: (word: string, opts?: { finishOnly?: boolean }) =>
         // "Attempting", never "Ascending" (starl3xx, 2026-11-25): a try may miss, and the status

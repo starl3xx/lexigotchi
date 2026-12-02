@@ -608,11 +608,24 @@ export async function waitForRoundCommits(
  * so the scan passes over them and keeps looking: stopping there would miss a later roll that
  * really is open (Bugbot on #181).
  */
-export async function readOpenRollFor(
+export interface OpenRollInfo {
+  id: bigint;
+  letterIndex: number;
+  kind: number;
+  pos: number;
+  tokenId: bigint;
+}
+
+/**
+ * The unrevealed roll on (owner, letter), with its kind, word tokenId, and escrow position, so a
+ * word round can tell whether an unfinished roll belongs to THIS word slot or to a loose letter /
+ * another word.
+ */
+export async function readOpenRollInfoFor(
   owner: `0x${string}`,
   letterIndex: number,
   skip?: ReadonlySet<string>,
-): Promise<bigint | null> {
+): Promise<OpenRollInfo | null> {
   const rolls = addressOf("rolls");
   const client = getPublicClient();
   const logs = await client.getLogs({ address: rolls, event: ROLL_COMMITTED, args: { owner }, fromBlock: deployBlock(), toBlock: "latest" });
@@ -621,9 +634,20 @@ export async function readOpenRollFor(
     const id = l.args.commitId as bigint;
     if (skip?.has(String(id))) continue;
     const c = (await client.readContract({ address: rolls, abi: rollsAbi, functionName: "commits", args: [id] })) as unknown as readonly [string, number, number, number, boolean, number, bigint];
-    if (!c[4]) return id;
+    if (!c[4]) {
+      return { id, letterIndex: Number(c[1]), kind: Number(c[2]), pos: Number(c[3]), tokenId: c[6] };
+    }
   }
   return null;
+}
+
+export async function readOpenRollFor(
+  owner: `0x${string}`,
+  letterIndex: number,
+  skip?: ReadonlySet<string>,
+): Promise<bigint | null> {
+  const info = await readOpenRollInfoFor(owner, letterIndex, skip);
+  return info ? info.id : null;
 }
 
 /**
