@@ -74,7 +74,7 @@ function finish(req: Request, ret: "redirect" | "page", result: keyof typeof COP
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4ead2;color:#1b1714;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px}
 main{max-width:360px;background:#fbf4e3;border:3px solid #1b1714;border-radius:20px;box-shadow:4px 4px 0 #1b1714;padding:24px;text-align:center}
 main>svg{display:block;margin:0 auto 16px}h1{margin:0 0 6px;font-size:22px}.who{font-weight:800;margin:0 0 6px}p{margin:0 0 16px;color:#1b1714b3}
-a{display:inline-block;background:#bd3d35;color:#fbf4e3;font-weight:800;text-decoration:none;border:3px solid #1b1714;border-radius:14px;padding:10px 18px}</style></head>
+a{display:inline-block;background:#bd3d35;color:#fbf4e3;font-weight:800;text-decoration:none;border:3px solid #1b1714;border-radius:14px;box-shadow:3px 3px 0 #1b1714;padding:10px 18px}</style></head>
 <body><main>${MARK}<h1>${c.title}</h1>${who}<p>${c.body} You can close this tab and go back to Lexigotchi.</p><a href="${origin}/play">Open the game</a></main></body></html>`;
   return new NextResponse(html, { status: result === "failed" ? 400 : 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

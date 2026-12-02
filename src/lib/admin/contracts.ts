@@ -106,7 +106,9 @@ export const FEE_SOURCES: FeeSourceDef[] = [
   { id: 3, key: "CLAIM", label: "Claim", bps: bpsOf(SPLITS.claim), note: "claim a word" },
   { id: 4, key: "SNACK", label: "Snack", bps: bpsOf(SPLITS.snack), note: "100% burn" },
   { id: 5, key: "PRESTIGE", label: "Prestige", bps: bpsOf(SPLITS.prestige ?? SPLITS.roll), note: "ascension attempt fee" },
-  { id: 6, key: "ROYALTY", label: "Word sale fee", bps: bpsOf(SPLITS.royalty), note: "10% of a word sale (SaleFees) → Rewards Pool (decisions.md #18)" },
+  { id: 6, key: "ROYALTY", label: "Market sale fee", bps: bpsOf(SPLITS.royalty), note: "10% of a word or letter sale (SaleFees) → Rewards Pool by default; tunable independently from Shop" },
+  { id: 7, key: "SHOP", label: "Shop buyback", bps: bpsOf(SPLITS.royalty), note: "20% of USDC Shop sales swapped to $WORD → Rewards Pool (0% jackpot enforced by Shop.sol)" },
+  { id: 8, key: "FORGE", label: "Rare-letter Forge", bps: bpsOf(SPLITS.roll), note: "post-launch Forge fee → standard 75 / 10 / 10 / 5 split" },
 ];
 
 /** The three FeeRouter buckets the operator can seed (jackpot deliberately excluded — see Treasury tab). */
@@ -143,6 +145,9 @@ function ownable(): ContractFn[] {
 }
 
 // --- shared price-keeper config (identical across the 5 price contracts) ------------------------
+
+/** The five contracts that carry `priceKeeper` (the console's price keeper card sets all five). */
+export const PRICED_CONTRACTS: readonly ContractKey[] = ["letters", "words", "rolls", "staking", "prestige"];
 
 function priceKeeperRoles(): ContractFn[] {
   return [
@@ -252,7 +257,7 @@ export const CONTRACTS: ContractDef[] = [
         fn: "setPayers",
         signature: "setPayers(address,address,address)",
         title: "Set payers",
-        desc: "Set the YieldDistributor / Jackpot / Bounty payout contracts. Set during deploy wiring.",
+        desc: "Set the YieldDistributor / Jackpot / Bounty payout contracts. ONCE, in deploy wiring: each must be a contract and not the owner, and a second call reverts PayersAlreadySet (decisions.md #95).",
         kind: "owner",
         group: "Wiring",
         danger: true,
@@ -274,6 +279,7 @@ export const CONTRACTS: ContractDef[] = [
       { name: "word", type: "address", help: "$WORD" },
       { name: "feeRouter", type: "address" },
       { name: "cap", type: "uint32[26]", help: "per-letter caps (from economy.json)" },
+      { name: "forgeCap", type: "uint32[26]", help: "separate rare-letter Forge caps (from economy.json)" },
       { name: "packPrice", type: "uint256", default: WEI.pack },
       { name: "dailyPrice", type: "uint256", default: WEI.daily },
       { name: "signer", type: "address", help: "backend draw signer" },
@@ -316,7 +322,7 @@ export const CONTRACTS: ContractDef[] = [
         fn: "setUpgrader",
         signature: "setUpgrader(address,bool)",
         title: "Set upgrader",
-        desc: "Whitelist Rolls and Words to call upgrade(). Set during deploy wiring.",
+        desc: "Whitelist Rolls and Words to call upgrade(), in deploy wiring, before lockUpgraders. Adding takes a contract that isn't the owner and reverts RoleLocked after the lock; removing (allowed = false) always works (decisions.md #95).",
         kind: "owner",
         group: "Wiring",
         danger: true,
@@ -326,13 +332,51 @@ export const CONTRACTS: ContractDef[] = [
         ],
       },
       {
+        fn: "lockUpgraders",
+        signature: "lockUpgraders()",
+        title: "Lock upgraders",
+        desc: "Close the list of upgraders for good: no contract can be added after this (removing still works). The deploy calls it once Rolls and Words are on the list (decisions.md #95).",
+        kind: "owner",
+        group: "Wiring",
+        danger: true,
+        args: [],
+      },
+      {
+        fn: "setForger",
+        signature: "setForger(address)",
+        title: "Set rare-letter forger",
+        desc: "Wire the post-launch Forge contract allowed to burn 5 lowercase letters and mint 1 from forgeCap, or pass 0x0 to disable forging. A Forge can be named ONCE (a contract, not the owner): after that only 0x0 works (decisions.md #95).",
+        kind: "owner",
+        group: "Wiring",
+        danger: true,
+        args: [{ name: "forger", type: "address" }],
+      },
+      {
         fn: "setURI",
         signature: "setURI(string)",
         title: "Set metadata URI",
-        desc: "Update the ERC-1155 metadata URI.",
+        desc: "Update the ERC-1155 metadata URI: one template for all 52 letters, with {id} where a client puts the id as 64 lowercase hex digits. A Letters deployed with decisions.md #73 also emits ERC-1155's URI event for every letter, so marketplaces read each one again. Deploy env: LETTERS_URI.",
         kind: "owner",
         group: "Metadata",
-        args: [{ name: "newuri", type: "string" }],
+        args: [{ name: "newuri", type: "string", help: "e.g. https://lexigotchi.fun/api/letter/{id}" }],
+      },
+      {
+        fn: "refreshMetadata",
+        signature: "refreshMetadata(uint256[])",
+        title: "Refresh letters’ metadata",
+        desc: "Tell marketplaces and indexers (ERC-1155’s URI event) to read these letters again, for a change behind the same URI: a new picture or trait. It only emits events; nothing is stored and no letter moves. Ids 0–25 are lowercase, 26–51 UPPERCASE. Only on a Letters deployed with it (decisions.md #73).",
+        kind: "owner",
+        group: "Metadata",
+        args: [{ name: "ids", type: "uint256[]", help: "[0,1,…,51] for every letter" }],
+      },
+      {
+        fn: "setContractURI",
+        signature: "setContractURI(string)",
+        title: "Set collection metadata URI",
+        desc: "ERC-7572 contractURI(): where the Letters collection’s own metadata is (its name, description, picture, and banner on a marketplace’s collection page). Emits ContractURIUpdated. Only on a Letters deployed with it (decisions.md #73). Deploy env: LETTERS_CONTRACT_URI.",
+        kind: "owner",
+        group: "Metadata",
+        args: [{ name: "newuri", type: "string", help: "e.g. https://lexigotchi.fun/api/collection/letters" }],
       },
       {
         fn: "setDefaultRoyalty",
@@ -458,6 +502,15 @@ export const CONTRACTS: ContractDef[] = [
         args: [{ name: "uri", type: "string", help: "e.g. https://lexigotchi.fun/api/word/" }],
       },
       {
+        fn: "setContractURI",
+        signature: "setContractURI(string)",
+        title: "Set collection metadata URI",
+        desc: "ERC-7572 contractURI(): where the Words collection’s own metadata is (its name, description, picture, and banner on a marketplace’s collection page). Emits ContractURIUpdated. Only on a Words deployed with it (decisions.md #73). Deploy env: WORDS_CONTRACT_URI.",
+        kind: "owner",
+        group: "Metadata",
+        args: [{ name: "uri", type: "string", help: "e.g. https://lexigotchi.fun/api/collection/words" }],
+      },
+      {
         fn: "refreshMetadata",
         signature: "refreshMetadata(uint256[])",
         title: "Refresh words’ metadata",
@@ -491,7 +544,7 @@ export const CONTRACTS: ContractDef[] = [
         fn: "setRolls",
         signature: "setRolls(address)",
         title: "Set Rolls",
-        desc: "Whitelist the Rolls contract to apply escrow upgrades. Set during deploy wiring.",
+        desc: "Name the Rolls contract that may raise the letters inside any word. Set during deploy wiring. Takes an address with code that isn't the owner, and reverts RoleLocked after lockRaisers (decisions.md #95).",
         kind: "owner",
         group: "Wiring",
         danger: true,
@@ -501,11 +554,21 @@ export const CONTRACTS: ContractDef[] = [
         fn: "setPrestige",
         signature: "setPrestige(address)",
         title: "Set Prestige",
-        desc: "Whitelist the Prestige contract to bump prestige levels. Set during deploy wiring.",
+        desc: "Name the Prestige contract that may ascend any word. Set during deploy wiring, or to replace Prestige before the lock. Takes an address with code that isn't the owner, and reverts RoleLocked after lockRaisers (decisions.md #95).",
         kind: "owner",
         group: "Wiring",
         danger: true,
         args: [{ name: "prestige", type: "address" }],
+      },
+      {
+        fn: "lockRaisers",
+        signature: "lockRaisers()",
+        title: "Lock Rolls and Prestige",
+        desc: "Fix Words' Rolls and Prestige for good: neither can change after this, so a Prestige or Rolls bug then needs a whole-suite redeploy. The deploy does NOT call it; call it once both are final, and update /terms the same day (decisions.md #95).",
+        kind: "owner",
+        group: "Wiring",
+        danger: true,
+        args: [],
       },
       {
         fn: "repegClaimPrice",
@@ -557,11 +620,21 @@ export const CONTRACTS: ContractDef[] = [
         fn: "setStaking",
         signature: "setStaking(address)",
         title: "Set Staking",
-        desc: "Set the Staking contract used to resolve the beneficial owner of staked words. Set during deploy wiring.",
+        desc: "Set the Staking contract used to resolve the beneficial owner of staked words. Set during deploy wiring. Takes an address with code that isn't the owner (or 0 to unset), and reverts RoleLocked after lockStaking (decisions.md #95).",
         kind: "owner",
         group: "Wiring",
         danger: true,
         args: [{ name: "staking", type: "address" }],
+      },
+      {
+        fn: "lockStaking",
+        signature: "lockStaking()",
+        title: "Lock Staking",
+        desc: "Fix Rolls' Staking for good: it can't change after this. The deploy does NOT call it; call it once Staking is final, and update /terms the same day (decisions.md #95).",
+        kind: "owner",
+        group: "Wiring",
+        danger: true,
+        args: [],
       },
       {
         fn: "repegRollPrice",
@@ -781,11 +854,11 @@ export const CONTRACTS: ContractDef[] = [
         fn: "openEpoch",
         signature: "openEpoch(uint256,bytes32,uint256,uint256)",
         title: "Open a yield epoch",
-        desc: "Post the Merkle root of this epoch's UPPERCASE yield shares and pull the funding amount from the Pool (capped at the bucket balance).",
+        desc: "Post the Merkle root of this epoch's UPPERCASE yield shares and pull the funding amount from the Pool. Only TODAY's UTC day opens, once, for at most 1% of the Pool (DAILY_CAP_BPS; decisions.md #95).",
         kind: "keeper",
         group: "Epochs",
         args: [
-          { name: "epochId", type: "uint256", help: "monotonic epoch number" },
+          { name: "epochId", type: "uint256", help: "today's UTC day (unix time / 86400)" },
           { name: "root", type: "bytes32", help: "Merkle root of (tokenId, account, amount)" },
           { name: "amount", type: "uint256", help: "$WORD wei to pull from the Pool" },
           { name: "meta", type: "uint256", help: "unused for yield — pass 0", default: "0" },
@@ -842,11 +915,11 @@ export const CONTRACTS: ContractDef[] = [
         fn: "openEpoch",
         signature: "openEpoch(uint256,bytes32,uint256,uint256)",
         title: "Open a bounty period",
-        desc: "Post the Merkle root of this period's theme-matching shares and pull the funding amount from the Bounty bucket. meta carries the themeId.",
+        desc: "Post the Merkle root of this period's theme-matching shares and pull the funding amount from the Bounty bucket. meta carries the themeId. Only the week that just ended opens, once (decisions.md #95).",
         kind: "keeper",
         group: "Periods",
         args: [
-          { name: "epochId", type: "uint256", help: "monotonic period number" },
+          { name: "epochId", type: "uint256", help: "the week that just ended (UTC day / 7, minus 1)" },
           { name: "root", type: "bytes32", help: "Merkle root of (tokenId, account, amount)" },
           { name: "amount", type: "uint256", help: "$WORD wei to pull from the Bounty bucket" },
           { name: "meta", type: "uint256", help: "themeId for this period", default: "0" },
@@ -914,7 +987,7 @@ export const CONTRACTS: ContractDef[] = [
     name: "Shop",
     order: 12,
     purpose:
-      "Cosmetics for USDC at fixed prices (decisions.md #22). Each sale sends revenueBps (80%) to the revenue wallet and swaps the rest to $WORD for the Rewards Pool (ROYALTY), in the same transaction. The registry deploys EMPTY: what an item is (name, kind, art) goes in the shop_items table. Never add an item on mainnet without one. Deploy with DeployShop.s.sol (mainnet, ask the owner) or DeployShopTestnet.s.sol; must be a FeeRouter collector.",
+      "Cosmetics for USDC at fixed prices (decisions.md #22). Each sale sends revenueBps (80%) to the revenue wallet and swaps the rest to $WORD for the Rewards Pool (FeeSource.SHOP, 0% jackpot enforced onchain), in the same transaction. The registry deploys EMPTY: what an item is (name, kind, art) goes in the shop_items table. Never add an item on mainnet without one. Deploy with DeployShop.s.sol (mainnet, ask the owner) or DeployShopTestnet.s.sol; must be a FeeRouter collector.",
     ctor: [
       { name: "word", type: "address" },
       { name: "feeRouter", type: "address" },

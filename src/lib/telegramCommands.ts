@@ -1,6 +1,8 @@
 /**
  * What @lexigotchi_bot answers to a command (lib/telegram `commandOf`), in the beta testers' group
- * or in a private chat with the bot: `/help`, `/status`, `/jackpot`, `/bounty`, and `/word CRANE`.
+ * or in a private chat with the bot: `/help`, `/status`, `/jackpot`, `/bounty`, `/word CRANE`, and
+ * `/leaderboard month words` (lib/telegramLeaderboard, which is also the one answer that may TAG a
+ * player: in the beta group only, and only one who linked Telegram and left tags on).
  *
  * - **The list is `config/telegram-commands.json`,** in the shape Telegram's `setMyCommands` takes:
  *   the "Telegram webhook" workflow sends that same file, so the "/" menu and `/help` can't
@@ -20,6 +22,7 @@
  * `wordText`), tested without a chain; `answer` reads the facts and picks the words.
  */
 import { getAbiItem } from "viem";
+import { drawState, drawsOf, type DrawLog } from "./jackpotDraws";
 import commands from "../../config/telegram-commands.json";
 import { isWord } from "./dictionary";
 import { NO_COLLAB, tierCountsWith, tierWith, type CollabWords } from "./rarity";
@@ -38,12 +41,23 @@ import { answerChainAbi, jackpotAbi, stakingAbi, wordsAbi } from "./onchain/abis
 import { tokenIdOf } from "./onchain/tokenId";
 import { cardNumberSoon } from "./onchain/cardNumbers";
 import { playerFaces } from "./profile/faces";
-import { isHeldBack } from "./sets/server";
+import { isHeld, isSecretWord } from "./sets/server";
+import { HELD_SENTENCE } from "./sets/copy";
 
-/** An answer: its words, and for a word that is held, its card's picture to send them under. */
+/** A held day's word in the bot's words: "part of an upcoming themed set". */
+const HELD_DAY_SHORT_BOT = "part of an upcoming themed set";
+import { shortAddress, type TgMention } from "./telegram";
+import { answerLeaderboard } from "./telegramLeaderboard";
+
+/**
+ * An answer: its words, and for a word that is held, its card's picture to send them under. A
+ * leaderboard in the beta group also carries its tags (`mentions`) and its heading (`bold`).
+ */
 export interface BotReply {
   text: string;
   photoUrl?: string;
+  mentions?: TgMention[];
+  bold?: { offset: number; length: number }[];
 }
 
 const DAY = 86_400;
@@ -71,10 +85,8 @@ export function spanText(seconds: number): string {
   return m > 0 ? `${m} min` : "less than a minute";
 }
 
-/** A wallet as a player reads it when it has no name: "0x12ab…cdef". */
-export function shortAddress(address: string): string {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
-}
+// Kept in lib/telegram (the leaderboard names wallets too); exported here for its older callers.
+export { shortAddress };
 
 // ── /help ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -97,20 +109,9 @@ export interface StatusFacts {
   lastDrawDay: number | null;
 }
 
-/** How long after midnight UTC the daily run (00:05) may take before "due any minute" becomes "behind". */
-const DRAW_GRACE_S = 20 * 60;
-
-/**
- * Where the daily draw stands, from the chain's clock and the jackpot's last resolved day (a draw
- * can only happen for the current UTC day, so "done" is the two being equal; 0 is "never"). One rule
- * for /status and /jackpot, so the two can't disagree in the minutes after midnight.
- */
-export function drawState(chainTime: number, lastDrawDay: number): { state: "never" | "done" | "due" | "behind"; behind: number } {
-  const behind = Math.floor(chainTime / DAY) - lastDrawDay;
-  if (lastDrawDay === 0) return { state: "never", behind: 0 };
-  if (behind <= 0) return { state: "done", behind: 0 };
-  return { state: behind === 1 && chainTime % DAY < DRAW_GRACE_S ? "due" : "behind", behind };
-}
+// The day's reveal, and how a result is paired with its word, are one rule with the Jackpot page's
+// (lib/jackpotDraws): re-exported here, where the bot's callers and tests have always found them.
+export { drawState, type DrawLog } from "./jackpotDraws";
 
 export function statusText(f: StatusFacts): string {
   if (!f.chainBacked) return "Lexigotchi is in practice mode here: nothing is onchain yet.";
@@ -136,6 +137,8 @@ export interface LastDraw {
   word: string | null;
   /** Null when nobody held the word staked and fed: the pot rolled over. */
   winner: { name: string; amount: number } | null;
+  /** The word is held back in a set (or that can't be told), so it isn't named: decisions.md #97. */
+  held?: true;
 }
 
 export interface JackpotFacts {
@@ -158,7 +161,8 @@ export function jackpotText(f: JackpotFacts, nowSeconds: number): string {
   if (f.last === null) lines.push("There hasn’t been a draw yet.");
   else if (f.last) {
     const word = f.last.word ? `Last draw: ${f.last.word}. ` : "Last draw: ";
-    if (f.last.winner) lines.push(`${word}${f.last.winner.name} held ${f.last.word ? "it" : "the word"} and won ${fmtWord(f.last.winner.amount)} $WORD.`);
+    if (f.last.held) lines.push(`Last draw: the word is ${HELD_DAY_SHORT_BOT}, so nobody could hold it and the pot rolled over.`);
+    else if (f.last.winner) lines.push(`${word}${f.last.winner.name} held ${f.last.word ? "it" : "the word"} and won ${fmtWord(f.last.winner.amount)} $WORD.`);
     else lines.push(`${word}${f.last.word ? "Nobody held it" : "nobody held the word"} staked and awake, so the pot rolled over.`);
   }
   lines.push("Every word that is staked and awake is in the running.");
@@ -220,7 +224,7 @@ export function wordText(word: string, held: HeldWord | null | undefined, chainB
   if (held === undefined) return [...lines, "I can’t read the chain right now, so I don’t know who holds it."].join("\n");
   // `notYet`: held back in a reserved set (decisions.md, "Reserved word sets"). A plain "not yet",
   // and never which set or when.
-  if (held === null) return [...lines, notYet ? "It isn’t available yet." : "Nobody holds it right now."].join("\n");
+  if (held === null) return [...lines, notYet ? HELD_SENTENCE : "Nobody holds it right now."].join("\n");
   lines.push(`${held.holder} holds it, ${held.staked ? "staked" : "not staked"}.`);
   if (held.upper) {
     const raised = held.upper.filter(Boolean).length;
@@ -262,32 +266,17 @@ async function readStatus(): Promise<StatusFacts> {
   return { ...base, chainTime, lastDrawDay: lastDraw === null ? null : Number(lastDraw) };
 }
 
-/** A draw as the jackpot logged it: JackpotWon carries a winner and an amount, JackpotRolledOver neither. */
-export interface DrawLog {
-  blockNumber: bigint;
-  logIndex: number;
-  transactionHash: string;
-  tokenId: bigint;
-  winner?: string;
-  amount?: bigint;
-}
-
 /**
- * The latest draw and its word, or null when there has never been one.
- *
- * The word comes from the reveal in the draw's OWN transaction (Jackpot.resolve calls
- * AnswerChain.reveal), and only if it hashes to the draw's tokenId: a reveal that doesn't match
- * both is not named, so the answer can never pair one day's word with another day's result.
+ * The latest draw and its word, or null when there has never been one: the first of
+ * lib/jackpotDraws `drawsOf`, which says how a result is paired with its word (the reveal in the
+ * result's OWN transaction, and only if it hashes to the result's tokenId).
  */
 export function lastDrawOf(
   draws: readonly DrawLog[],
   reveals: readonly { transactionHash: string; word: string }[],
 ): { word: string | null; winner: string | null; amount: bigint | null } | null {
-  const last = [...draws].sort((x, y) => (x.blockNumber === y.blockNumber ? x.logIndex - y.logIndex : x.blockNumber < y.blockNumber ? -1 : 1)).at(-1);
-  if (!last) return null;
-  const said = reveals.find((r) => r.transactionHash === last.transactionHash)?.word;
-  const word = said && tokenIdOf(said) === last.tokenId ? said.toUpperCase() : null;
-  return { word, winner: last.winner ?? null, amount: last.winner ? (last.amount ?? 0n) : null };
+  const last = drawsOf(draws, reveals)[0];
+  return last ? { word: last.word, winner: last.winner, amount: last.amount } : null;
 }
 
 /** The last draw, from the jackpot's own events: null when there has never been one. Throws when unread. */
@@ -309,6 +298,9 @@ async function readLastDraw(): Promise<LastDraw | null> {
     revealed.map((l) => ({ transactionHash: l.transactionHash, word: String(l.args.word ?? "") })),
   );
   if (!last) return null;
+  // A rolled-over word that is still a secret is never named (decisions.md #97): held back now, or
+  // can't tell, and owned by nobody. The game's rule, lib/sets/sealed `isSecret` (Bugbot on #488).
+  if (!last.winner && last.word && (await isSecretWord(last.word))) return { word: null, winner: null, held: true };
   if (!last.winner) return { word: last.word, winner: null };
   return { word: last.word, winner: { name: await nameOf(last.winner), amount: toWholeWord(last.amount ?? 0n) } };
 }
@@ -378,7 +370,7 @@ async function answerWord(args: string): Promise<BotReply> {
   if (!isChainBacked()) return { text: wordText(arg.word, undefined, false) };
   const read = await soon(readHeld(arg.word).then((h) => ({ h })));
   const held = read === null ? undefined : read.h;
-  const notYet = held === null ? (await isHeldBack(arg.word).catch(() => null)) === true : false;
+  const notYet = held === null ? (await isHeld(arg.word).catch(() => null)) === true : false;
   const collab = await collabSoon();
   // The picture's address names the word's collab look too, as it names its stage (lib/showcase, markQuery).
   return { text: wordText(arg.word, held, true, notYet, collab), photoUrl: held ? cardUrlOf(arg.word, held, collab.get(arg.word.toUpperCase())?.mark) : undefined };
@@ -399,9 +391,10 @@ export function cardUrlOf(word: string, held: Pick<HeldWord, "upper" | "level">,
 /**
  * The answer to a command, or null for one that isn't ours to answer. In the group an unknown
  * command is left alone (it may be another bot's), and so is `/start`; in a private chat `/start`
- * is the greeting and an unknown command gets the list.
+ * is the greeting and an unknown command gets the list. `inGroup` is true only for THE beta group
+ * (the webhook answers in no other group): the one place a leaderboard may tag anyone.
  */
-export async function answer(cmd: { name: string; args: string }, where: { private: boolean }): Promise<BotReply | null> {
+export async function answer(cmd: { name: string; args: string }, where: { private: boolean; inGroup?: boolean }): Promise<BotReply | null> {
   const now = Math.floor(Date.now() / 1000);
   switch (cmd.name) {
     case "help":
@@ -419,6 +412,8 @@ export async function answer(cmd: { name: string; args: string }, where: { priva
       return { text: bountyText(isChainBacked() ? ((await soon(readFeeBuckets()))?.bounty ?? null) : null, now) };
     case "word":
       return answerWord(cmd.args);
+    case "leaderboard":
+      return answerLeaderboard(cmd.args, { inGroup: where.inGroup === true });
     default:
       return where.private ? { text: `I don’t know that one.\n\n${helpText()}` } : null;
   }

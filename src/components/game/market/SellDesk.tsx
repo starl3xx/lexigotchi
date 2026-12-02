@@ -1,119 +1,150 @@
 "use client";
 /**
- * Sell, on the Market itself (decisions.md #30; starl3xx, 2026-11-25: "I should be able to list words
- * and letters both from the Market"). Two parts:
- * - **what to sell**: a switch between the player's words and their loose letters, each one tap from
- *   the other. They used to be stacked, words first, and a player with several words never found
- *   their letters under them ("where do i see my loose letters to list for sale?", the same day).
- *   A word opens the sell form; a letter asks how many and for how much each.
- * - **what they have for sale now**, from every wallet of theirs, with a way to take each off sale
- *   (a paused letter listing too: it would go back on sale by itself, at its old price).
- *
- * Only the connected wallet signs, so the words and letters offered here are that wallet's; letters
- * in the player's other wallets are counted, with the way to bring them here.
+ * Your Stall — Sell & Manage Active Listings (Locked 4A + 5A):
+ * - Left: visual card picker for your words (unstaked ready to list + dimmed staked words with a
+ *   1-tap "Unstake to list" button and a "Show staked" toggle) and a loose-letters tray showing
+ *   each letter's live market floor. Tapping any word or letter opens the shared Collector's
+ *   Appraisal modal (`sellWord` / `sellLetter`).
+ * - Right: your active word & letter listings with direct 1-tap `Reprice` / `Change` (also
+ *   opening the shared Appraisal modal) and `Take off sale`, plus sale notifications.
  */
 import { useState } from "react";
-import { DEFAULT_PARAMS } from "@/lib/params";
-import { MIN_LETTER_PRICE } from "@/lib/onchain/letterSale";
-import { roundPrice } from "@/lib/wordCost";
-import { isUpperId, letterLabel, letterMakeCost, letterPriceIdeas, lowestOtherAsk } from "@/lib/market/deals";
-import { Button, Segmented } from "../primitives";
-import { LetterTile, WordTiles } from "../LetterTile";
-import { fmtWord, idxToChar, mineLower, mineUpper, useGame } from "../state";
+import { costToMake } from "@/lib/wordCost";
+import { isUpperId, letterLabel, lowestOtherAsk } from "@/lib/market/deals";
+import { SceneFrame } from "../../scenes/SceneFrame";
+import type { Gild } from "../TileCharacter";
+import { Button, Pill, Segmented } from "../primitives";
+import { FilterChip } from "../controls";
+import { LetterTile } from "../LetterTile";
+import { fmtWord, idxToChar, mineLower, mineUpper, useGame, wordUnit } from "../state";
+import { UsdFig } from "../UsdNote";
 import { shortAddress } from "../useWorld";
 import { byBest } from "../stagePick";
-import { SellWord } from "./SellWord";
 import { ReminderToggle } from "../ReminderToggle";
-import { FormHead, Part, PriceHint, PriceIdeas, PriceInput, Qty, Versus, priceOf, priceText, useAmount } from "./bits";
-
-const LETTER_FEE = DEFAULT_PARAMS.market.letterSaleFee;
+import { useCostPrices } from "./WordsBoard";
+import { useTierOf } from "../useRarity";
 
 export type SellKind = "words" | "letters";
 
 export function SellDesk({
   kind,
   setKind,
-  letter,
-  setLetter,
 }: {
-  /** Which of the player's things the page shows to sell. */
+  /** Which of the player's things the picker shows to list. */
   kind: SellKind;
   setKind: (kind: SellKind) => void;
-  /** The letter id whose form is open, or null. */
-  letter: number | null;
-  setLetter: (letterId: number | null) => void;
 }) {
+  const tierOf = useTierOf();
   const g = useGame();
   const { state } = g;
-  const [word, setWord] = useState<string | null>(null);
+  const prices = useCostPrices();
+  const [showStaked, setShowStaked] = useState(true);
 
   const myWordListings = g.wordBoard.filter((l) => g.market.isMine(l.maker));
   const listed = new Set(myWordListings.map((l) => l.word));
-  const sellable = state.words.filter((w) => w.mine && !w.staked && !listed.has(w.word)).sort(byBest);
-  const staked = state.words.filter((w) => w.mine && w.staked).length;
+  const readyWords = state.words.filter((w) => w.mine && !w.staked && !listed.has(w.word)).sort(byBest);
+  const stakedWords = state.words.filter((w) => w.mine && w.staked && !listed.has(w.word)).sort(byBest);
+  const shownWords = showStaked ? [...readyWords, ...stakedWords] : readyWords;
+
   const tray = [
     ...mineUpper(state).map((c, i) => ({ id: i + 26, c })),
     ...mineLower(state).map((c, i) => ({ id: i, c })),
   ].filter((x) => x.c > 0);
   const here = tray.reduce((n, t) => n + t.c, 0);
-  // Letters in the player's other wallets: in the bag, but only their own wallet can list them.
   const elsewhere = state.lower.reduce((a, b) => a + b, 0) + state.upper.reduce((a, b) => a + b, 0) - here;
   const nothingListed = myWordListings.length === 0 && g.market.myLetters.length === 0 && g.market.oldSwaps.length === 0;
+  const liveCount = myWordListings.length + g.market.myLetters.filter((l) => l.state === "live").length;
 
   return (
-    <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:space-y-0">
-      <div data-section="sellLetters">
-        <Segmented
-          className="mb-3"
-          value={kind}
-          onChange={(k) => {
-            setKind(k);
-            setWord(null);
-            setLetter(null);
-          }}
-          options={[
-            { value: "words", label: `Your words · ${sellable.length}` },
-            { value: "letters", label: `Your letters · ${here}` },
-          ]}
-        />
+    <div className="space-y-5 lg:grid lg:grid-cols-[1.35fr_1fr] lg:items-start lg:gap-5 lg:space-y-0">
+      {/* Left: Ready to List Picker */}
+      <section data-section="sellLetters" className="rounded-2xl border-2 border-ink bg-card p-3.5 shadow-[0_3px_0_var(--shadow-ink)]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-ink/15 pb-2.5">
+          <div>
+            <h2 className="font-display text-base font-extrabold text-ink">Ready to list</h2>
+            <p className="text-xs text-ink/70">Pick a word or letter to appraise &amp; list with a free signature.</p>
+          </div>
+          <Segmented
+            className="w-full sm:w-auto"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "words", label: `Your words · ${readyWords.length}` },
+              { value: "letters", label: `Your letters · ${here}` },
+            ]}
+          />
+        </div>
+
         {kind === "words" && (
           <div>
-            {sellable.length === 0 ? (
-              <p className="text-sm text-ink/70">
-                {staked > 0
-                  ? "Your words are all staked. Unstake one in your bag to sell it: only a word in your wallet can be sold."
+            {stakedWords.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-ink/70">
+                  {readyWords.length} ready · {stakedWords.length} staked
+                </span>
+                <FilterChip active={showStaked} onClick={() => setShowStaked((v) => !v)}>
+                  Show staked ({stakedWords.length})
+                </FilterChip>
+              </div>
+            )}
+
+            {shownWords.length === 0 ? (
+              <p className="py-4 text-sm text-ink/70">
+                {stakedWords.length > 0
+                  ? "Your remaining words are staked. Turn on Show staked above to unstake one to list."
                   : "No words in this wallet to sell."}
               </p>
             ) : (
-              <ul className="divide-y-2 divide-dashed divide-ink/15">
-                {sellable.map((w) => (
-                  <li key={w.word} className="py-2">
-                    {word === w.word ? (
-                      <>
-                        <div className="mb-2 flex justify-start">
-                          <WordTiles word={w.word} upper={w.upper} size={26} tier={w.tier} still />
-                        </div>
-                        <SellWord word={w} startOpen onClose={() => setWord(null)} />
-                      </>
-                    ) : (
-                      <div className="flex items-center justify-between gap-3">
-                        <WordTiles word={w.word} upper={w.upper} size={26} tier={w.tier} still />
-                        <Button size="sm" variant="ghost" onClick={() => setWord(w.word)}>
-                          Sell
-                        </Button>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {shownWords.map((w) => {
+                  const gild = Math.max(0, Math.min(5, Math.round(w.prestigeLevel))) as Gild;
+                  const make = costToMake({ word: w.word, upper: w.upper, prestigeLevel: w.prestigeLevel }, prices).total;
+                  return (
+                    <div
+                      key={w.word}
+                      className={`flex flex-col gap-2 rounded-xl border-2 p-2.5 ${
+                        w.staked ? "border-dashed border-ink/25 bg-paper-dark/30 opacity-80" : "border-ink/20 bg-paper-dark/40"
+                      }`}
+                    >
+                      <div className="card-corner overflow-hidden border-2 border-ink">
+                        <SceneFrame scene="stock" word={w.word} upper={w.upper} gild={gild} tier={w.tier} animated={false} small />
                       </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {sellable.length > 0 && staked > 0 && (
-              <p className="mt-2 text-xs text-ink/70">
-                {staked} more {staked === 1 ? "is" : "are"} staked. Unstake a word to sell it.
-              </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-display text-sm font-extrabold text-ink">{w.word}</span>
+                            {w.staked && <Pill tone="neutral">Staked</Pill>}
+                          </div>
+                          {Number.isFinite(make) && make > 0 && (
+                            <div className="text-xs text-ink/70">Make ~{fmtWord(make)}</div>
+                          )}
+                        </div>
+                        {w.staked ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => g.openSheet({ kind: "sellWord", word: w.word })}
+                          >
+                            Unstake to list
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="teal"
+                            onClick={() => g.openSheet({ kind: "sellWord", word: w.word })}
+                          >
+                            List
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
+
         {kind === "letters" && (
           <div>
             {g.market.lettersClosed ? (
@@ -124,63 +155,109 @@ export function SellDesk({
               </p>
             ) : (
               <>
+                <p className="mb-2.5 text-xs text-ink/70">
+                  Tap a letter to sell one or several at a price each. Live market floor is shown below each tile.
+                </p>
                 <div className="flex flex-wrap gap-2">
-                  {tray.map(({ id, c }) => (
-                    <LetterTile key={id} char={letterLabel(id)} upper={isUpperId(id)} count={c} size={40} selected={letter === id} onClick={() => setLetter(letter === id ? null : id)} />
-                  ))}
+                  {tray.map(({ id, c }) => {
+                    const floor = lowestOtherAsk(g.market.letterBook, id, g.market.isMine);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => g.openSheet({ kind: "sellLetter", letterId: id })}
+                        className="press tile-press flex flex-col items-center gap-1 rounded-xl border-2 border-ink/20 bg-paper-dark/40 px-2 py-2 hover:border-ink"
+                      >
+                        <LetterTile char={letterLabel(id)} upper={isUpperId(id)} count={c} size={40} />
+                        <span className="text-xs text-ink/70">
+                          {floor !== undefined ? (
+                            <>
+                              Floor <strong className="fig text-ink">{fmtWord(floor)}</strong>
+                            </>
+                          ) : (
+                            "No asks"
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                {letter !== null && tray.some((t) => t.id === letter) ? (
-                  <SellLetters key={letter} letterId={letter} onDone={() => setLetter(null)} />
-                ) : (
-                  <p className="mt-2 text-xs text-ink/70">
-                    Tap a letter to sell it: one or several, at a price each. They stay in your bag until they sell, and a buyer can take any number
-                    of them.
-                  </p>
-                )}
               </>
+            )}
+            {elsewhere > 0 && !g.market.lettersClosed && (
+              <p className="mt-3 text-xs text-ink/70">
+                {elsewhere} more {elsewhere === 1 ? "is" : "are"} in your other wallets. Only the wallet that holds a letter can list it: switch to that
+                wallet, or{" "}
+                <button type="button" className="font-medium text-teal-ink underline" onClick={() => g.openSheet({ kind: "profile", focus: "move" })}>
+                  move them here
+                </button>
+                .
+              </p>
             )}
           </div>
         )}
-        {kind === "letters" && elsewhere > 0 && !g.market.lettersClosed && (
-          <p className="mt-2 text-xs text-ink/70">
-            {elsewhere} more {elsewhere === 1 ? "is" : "are"} in your other wallets. Only the wallet that holds a letter can list it: switch to that
-            wallet, or{" "}
-            <button type="button" className="font-medium text-teal-ink underline" onClick={() => g.openSheet({ kind: "profile", focus: "move" })}>
-              move them here
-            </button>
-            .
-          </p>
-        )}
-      </div>
+      </section>
 
-      <Part title="For sale by you">
+      {/* Right: Your Active Listings */}
+      <section className="rounded-2xl border-2 border-ink bg-card p-3.5 shadow-[0_3px_0_var(--shadow-ink)]">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-dashed border-ink/15 pb-2.5">
+          <div>
+            <h2 className="font-display text-base font-extrabold text-ink">For sale by you</h2>
+            <p className="text-xs text-ink/70">90% to you · 10% Rewards Pool · instant sale</p>
+          </div>
+          {liveCount > 0 && <Pill tone="gold">{liveCount} live</Pill>}
+        </div>
+
         {nothingListed ? (
-          <p className="text-sm text-ink/70">Nothing of yours is for sale yet.</p>
+          <p className="py-3 text-sm text-ink/70">Nothing of yours is for sale yet.</p>
         ) : (
           <ul className="divide-y-2 divide-dashed divide-ink/15">
-            {myWordListings.map((l) => (
-              <li key={l.orderHash} className="flex items-center justify-between gap-3 py-2">
-                <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                  <WordTiles word={l.word} upper={l.upper} size={22} still />
-                  <span className="text-sm">
-                    <span className="fig">{fmtWord(l.price)}</span> <span className="text-xs text-ink/70">$WORD</span>
-                  </span>
-                </span>
-                {g.market.isHere(l.maker) ? (
-                  <button type="button" onClick={() => g.cancelWordListing(l.orderHash)} className="shrink-0 text-xs font-medium text-ink/70 underline">
-                    Take off sale
-                  </button>
-                ) : (
-                  <span className="shrink-0 text-right text-xs leading-tight text-ink/70">From {shortAddress(l.maker)}. Switch to it to change it.</span>
-                )}
-              </li>
-            ))}
+            {myWordListings.map((l) => {
+              const gild = Math.max(0, Math.min(5, Math.round(l.prestigeLevel))) as Gild;
+              const tier = tierOf(l.word);
+              return (
+                <li key={l.orderHash} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="card-corner w-[78px] shrink-0 overflow-hidden border border-ink">
+                      <SceneFrame scene="stock" word={l.word} upper={l.upper} gild={gild} tier={tier} animated={false} small />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-display text-sm font-extrabold text-ink">{l.word}</div>
+                      <div className="text-xs">
+                        <span className="fig text-sm text-ink">{fmtWord(l.price)}</span>{" "}
+                        <span className="text-ink/70">{wordUnit(g.state)}</span> <UsdFig word={l.price} inline />
+                      </div>
+                    </div>
+                  </div>
+                  {g.market.isHere(l.maker) ? (
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => g.openSheet({ kind: "sellWord", word: l.word })}>
+                        Reprice
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => g.cancelWordListing(l.orderHash)}
+                        className="text-xs font-medium text-ink/70 underline"
+                      >
+                        Take off sale
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="shrink-0 text-right text-xs leading-tight text-ink/70">
+                      From {shortAddress(l.maker)}. Switch to it to change it.
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+
             {g.market.myLetters.map((l) => (
-              <li key={l.orderHash} className="flex items-center justify-between gap-3 py-2">
-                <span className="flex min-w-0 items-center gap-3">
+              <li key={l.orderHash} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   <LetterTile char={letterLabel(l.letterId)} upper={isUpperId(l.letterId)} size={34} count={l.unsold} dim={l.state === "paused"} />
                   <span className="min-w-0 text-sm">
-                    <span className="fig">{fmtWord(l.unitPrice)}</span> <span className="text-xs text-ink/70">$WORD each</span>
+                    <span className="fig">{fmtWord(l.unitPrice)}</span> <span className="text-xs text-ink/70">{wordUnit(g.state)} each</span>{" "}
+                    <UsdFig word={l.unitPrice} inline />
                     <span className="block text-xs text-ink/70">
                       {l.state === "live"
                         ? l.available < l.unsold
@@ -195,15 +272,10 @@ export function SellDesk({
                     {l.state === "live" && (
                       <button
                         type="button"
-                        // The form lives on the letters tab: go there, or Change does nothing from Your words (Bugbot on #221).
-                        onClick={() => {
-                          setKind("letters");
-                          setWord(null);
-                          setLetter(l.letterId);
-                        }}
+                        onClick={() => g.openSheet({ kind: "sellLetter", letterId: l.letterId })}
                         className="text-teal-ink underline"
                       >
-                        Change
+                        Reprice
                       </button>
                     )}
                     <button type="button" onClick={() => g.market.cancelLetterListing(l.orderHash)} className="text-ink/70 underline">
@@ -211,12 +283,15 @@ export function SellDesk({
                     </button>
                   </span>
                 ) : (
-                  <span className="shrink-0 text-right text-xs leading-tight text-ink/70">From {shortAddress(l.maker)}. Switch to it to change it.</span>
+                  <span className="shrink-0 text-right text-xs leading-tight text-ink/70">
+                    From {shortAddress(l.maker)}. Switch to it to change it.
+                  </span>
                 )}
               </li>
             ))}
+
             {g.market.oldSwaps.map((o) => (
-              <li key={o.orderHash} className="flex items-center justify-between gap-3 py-2">
+              <li key={o.orderHash} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
                   <LetterTile char={idxToChar(o.giveId % 26)} upper={o.giveId >= 26} size={30} />
                   <span className="text-ink/70">for</span>
@@ -234,86 +309,8 @@ export function SellDesk({
             ))}
           </ul>
         )}
-        {/* Asked where the reason is on screen: something is for sale. It renders nothing where
-            browser reminders can't exist, or once they are on (ReminderToggle). */}
         {!nothingListed && <ReminderToggle compact label="Tell me when something sells" />}
-      </Part>
+      </section>
     </div>
   );
 }
-
-function SellLetters({ letterId, onDone }: { letterId: number; onDone: () => void }) {
-  const g = useGame();
-  const amount = useAmount();
-  const name = letterLabel(letterId);
-  const held = (isUpperId(letterId) ? mineUpper(g.state) : mineLower(g.state))[letterId % 26] ?? 0;
-  const current = g.market.myLetters.find((l) => l.letterId === letterId && g.market.isHere(l.maker));
-  const [qty, setQty] = useState(Math.min(held, current?.unsold ?? 1));
-  const [text, setText] = useState(current ? priceText(current.unitPrice) : "");
-  const [busy, setBusy] = useState(false);
-  const price = priceOf(text);
-  const fee = Math.ceil(price * LETTER_FEE);
-  const make = letterMakeCost(letterId, { pack: g.price("pack"), roll: g.price("roll") });
-  const lowest = lowestOtherAsk(g.market.letterBook, letterId, g.market.isMine);
-  const ideas = letterPriceIdeas({ makeCost: make, lowestAsk: lowest, stat: g.market.letterStats[letterId], minPrice: MIN_LETTER_PRICE });
-  const count = Math.min(qty, held);
-  return (
-    <form
-      className="mt-3 rounded-xl border-2 border-ink bg-card px-3 py-3"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (busy || price <= 0 || count < 1) return;
-        setBusy(true);
-        const ok = await g.market.listLetters(letterId, count, price);
-        setBusy(false);
-        if (ok) onDone();
-      }}
-    >
-      <FormHead title={current ? `Change your ${name} listing` : `Sell ${name}`} onClose={onDone} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-medium text-ink/70">
-          How many{held > 1 ? `, of your ${held}` : ""}
-        </span>
-        <span className="flex items-center gap-2">
-          <Qty value={count} max={held} onChange={setQty} label={`How many ${name}`} />
-          {held > 2 && count < held && (
-            <button type="button" onClick={() => setQty(held)} className="text-xs font-medium text-teal-ink underline">
-              All {held}
-            </button>
-          )}
-        </span>
-      </div>
-
-      <div className="mt-3">
-        <PriceIdeas ideas={ideas} current={price} onPick={(n) => setText(priceText(n))} />
-      </div>
-      <label className="mt-3 block text-xs font-medium text-ink/70" htmlFor={`sell-letter-${letterId}`}>
-        {current ? "New price for each, in $WORD" : "Price for each, in $WORD"}
-      </label>
-      <div className="mt-1 flex gap-2">
-        <PriceInput id={`sell-letter-${letterId}`} value={text} onChange={setText} placeholder={priceText(Math.max(MIN_LETTER_PRICE, roundPrice(make)))} />
-        <Button size="sm" variant="teal" type="submit" disabled={busy || price <= 0 || count < 1}>
-          {current ? "Set it" : `List ${count} × ${name}`}
-        </Button>
-      </div>
-      <PriceHint text={text} />
-      {price > 0 && (
-        <p className="mt-2 flex flex-wrap gap-x-2 text-xs">
-          {lowest !== undefined && <Versus price={price} reference={lowest} what={`the lowest ${name} for sale`} />}
-          <Versus price={price} reference={make} />
-        </p>
-      )}
-      <p className="mt-2 text-xs text-ink/70">
-        {price > 0
-          ? `A buyer pays ${amount(price)} for each. You get ${fmtWord(price - fee)} $WORD for each${count > 1 ? `, ${fmtWord((price - fee) * count)} for all ${count}` : ""}, and ${fmtWord(fee)} of each goes to the Rewards Pool.`
-          : `A buyer pays your price for each letter. You get ${100 - LETTER_FEE * 100}%, and ${LETTER_FEE * 100}% goes to the Rewards Pool.`}{" "}
-        Listing is a free signature. Listed letters stay in your bag until they sell: spell or move one, and the listing gets smaller.
-        {current && " Your old listing is cancelled in the same step."}
-      </p>
-      <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={onDone}>
-        Cancel
-      </Button>
-    </form>
-  );
-}
-

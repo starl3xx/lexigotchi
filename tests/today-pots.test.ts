@@ -1,8 +1,8 @@
 /**
  * Today's three pots (src/components/game/todayPots.ts): each pot's $WORD amount and about what
- * that is in dollars, and the player's place in today's jackpot. What must hold: dollars only
- * where the game shows dollars at all (never for test $WORD), an unread pot is a dash and never
- * "0", and every line about getting into the jackpot says "staked and fed".
+ * that is in dollars, and the player's place in today's jackpot. What must hold: a dollar figure
+ * only at a live price, test $WORD named as test $WORD with its "≈" figure, an unread pot a dash
+ * and never "0", and every line about getting into the jackpot says "staked and fed".
  */
 import { describe, it, expect } from "vitest";
 import { POOL_DAILY_SHARE, jackpotStanding, potLine } from "@/components/game/todayPots";
@@ -10,29 +10,36 @@ import { fmtUsdShort } from "@/lib/wordAmount";
 import { DEFAULT_PARAMS } from "@/lib/params";
 
 describe("potLine", () => {
-  const live = { usd: true, wordUsd: 0.000_000_2 };
+  const NOW = 1_800_000_000_000;
+  const price = { usd: 0.000_000_2, fetchedAt: NOW - 30_000 };
+  const live = { test: false, price, now: NOW };
+  const test = { test: true, price, now: NOW };
 
-  it("shows the $WORD amount and about what it is in dollars", () => {
+  it("shows the $WORD amount and about what it is in dollars (the owner's words, decisions.md #46)", () => {
     expect(potLine(18_500_000, live)).toEqual({ amount: "18.50M", unit: "$WORD", usd: "about $3.70" });
     expect(potLine(9_400_000_000, live)).toEqual({ amount: "9.40B", unit: "$WORD", usd: "about $1.9K" });
   });
 
-  it("shows no dollars for test $WORD, which has no value", () => {
-    expect(potLine(18_500_000, { usd: false, wordUsd: 0.000_000_23 })).toEqual({ amount: "18.50M", unit: "test $WORD", usd: null });
+  it("shows test $WORD as test $WORD, with its figure at the current $WORD price (starl3xx, 2026-11-29)", () => {
+    // the "≈" figure, never "about": the row's note says what it is read at (UsdNote)
+    expect(potLine(18_500_000, test)).toEqual({ amount: "18.50M", unit: "test $WORD", usd: "≈$3.70" });
   });
 
   it("shows a dash for a pot not read yet, and no dollar figure for it", () => {
     expect(potLine(null, live)).toEqual({ amount: "–", unit: "$WORD", usd: null });
     expect(potLine(Number.NaN, live).amount).toBe("–");
-    expect(potLine(null, { usd: false, wordUsd: 1 })).toEqual({ amount: "–", unit: "test $WORD", usd: null });
+    expect(potLine(null, test)).toEqual({ amount: "–", unit: "test $WORD", usd: null });
   });
 
   it("shows an empty pot as 0, which is a real answer", () => {
     expect(potLine(0, live)).toEqual({ amount: "0", unit: "$WORD", usd: "about $0.00" });
   });
 
-  it("shows no dollar figure without a price", () => {
-    expect(potLine(18_500_000, { usd: true, wordUsd: 0 }).usd).toBeNull();
+  it("shows no dollar figure without a live price, or with a stale one", () => {
+    // the cell starts at June's constant: that is no "current" price
+    expect(potLine(18_500_000, { test: false, price: null, now: NOW }).usd).toBeNull();
+    expect(potLine(18_500_000, { test: true, price: null, now: NOW }).usd).toBeNull();
+    expect(potLine(18_500_000, { test: true, price: { ...price, fetchedAt: NOW - 60 * 60_000 }, now: NOW }).usd).toBeNull();
   });
 });
 

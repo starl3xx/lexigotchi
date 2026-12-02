@@ -45,6 +45,11 @@ export interface NextStepsInput {
    * spend rolls on, so neither step offers one.
    */
   forSale?: ReadonlySet<string>;
+  /**
+   * The player's wishlist (decisions.md #92): a wished word the letters spell comes first among
+   * the words to claim, ahead of the ones with more UPPERCASE letters.
+   */
+  wished?: ReadonlySet<string> | null;
 }
 
 /** Most items per kind, so the card stays a short list and not the whole bag. */
@@ -70,9 +75,11 @@ export function nextSteps(i: NextStepsInput): NextStep[] {
   // is born earning, and the rest start closest to it. Each word is offered once (Bugbot on #119).
   const offered = new Set([...i.words.map((w) => w.word), ...(i.taken ?? [])]);
   const raised = (cases: boolean[]) => cases.filter(Boolean).length;
+  // A wished word comes first of all (decisions.md #92): the player said it is the one they want.
+  const wished = (w: string) => Number(!!i.wished?.has(w));
   const spells = spellableNow(i.lower, i.upper, offered, Infinity)
     .map((word) => ({ word, cases: claimCase(word, i.upper) }))
-    .sort((a, b) => raised(b.cases) - raised(a.cases)); // stable: dictionary order within a count
+    .sort((a, b) => wished(b.word) - wished(a.word) || raised(b.cases) - raised(a.cases)); // stable: dictionary order within a count
   for (const s of spells.slice(0, MAX.spell)) steps.push({ kind: "spell", ...s });
 
   // Letters to raise inside words: staked words first (they earn once fully UPPERCASE), then the

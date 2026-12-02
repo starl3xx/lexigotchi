@@ -6,8 +6,8 @@ import { walletsOfAccount } from "@/lib/db/walletLinks";
 import { saveScenePicks, scenePicksFor } from "@/lib/db/wordPicks";
 import { sessionAccountOf } from "@/lib/profile/account";
 import { profilesEnabled, sessionAddress } from "@/lib/profile/session";
-import { isShopScene } from "@/lib/scenes";
-import { boughtScenesOf } from "@/lib/shop/owned";
+import { needsRecord } from "@/lib/scenes";
+import { facesOf } from "@/lib/shop/owned";
 import { parsePicks, parseWallets } from "@/lib/sceneSaves";
 
 /**
@@ -19,8 +19,11 @@ import { parsePicks, parseWallets } from "@/lib/sceneSaves";
  * profile's public view: a scene is cosmetic, and anyone can see it on a share card anyway.
  * PUT `{ picks: [{ word, scene, at, wallet? }] }` — save picks, under a profile session
  * (`x-lexigotchi-session`), for words held by any wallet in the session's profile; a newer pick
- * already saved is never overwritten. A Shop scene is saved only for a profile that has bought it
- * (lib/shop/owned): such a pick is otherwise left out, and its word comes back in `refused`.
+ * already saved is never overwritten. A Shop scene, or the gift-only face, is saved only for a
+ * profile that has it (lib/shop/owned `facesOf`: bought, or given by mail): such a pick is
+ * otherwise left out, and its word comes back in `refused`. A face that opens by words is saved
+ * unchecked, as it always was: the server keeps no count of words spelled, the game never offers a
+ * locked face, and a saved pick of one only shows once the game's own count says so.
  *
  * Dark with profiles (PROFILES_ENABLED, the secret, a database), and "not_configured" until
  * migration 0011 runs (before 0016, picks are kept by wallet in word_scenes). The client then keeps
@@ -57,14 +60,15 @@ export async function PUT(req: Request) {
   const mine = new Set((await walletsOfAccount(account)).map((w) => w.toLowerCase()));
   mine.add(wallet.toLowerCase());
   if (asked.some((p) => !mine.has(p.wallet))) return json({ ok: false, error: "not_your_wallet" }, 403);
-  // A Shop scene is saved only for a profile that has bought it (decisions.md #41). A pick of one it
-  // hasn't bought, or one the server can't check right now, is left out and named in `refused`, so
-  // the rest of the save still lands and the browser keeps that pick to offer again.
+  // A face that needs a record (lib/scenes `needsRecord`: a Shop face, or the gift-only face) is
+  // saved only for a profile that has it: bought (decisions.md #41) or given as a gift (#77). A
+  // pick of one it doesn't have, or one the server can't check right now, is left out and named in
+  // `refused`, so the rest of the save still lands and the browser keeps that pick to offer again.
   let picks = asked;
   let refused: string[] = [];
-  if (asked.some((p) => isShopScene(p.scene))) {
-    const bought = await boughtScenesOf([...mine]).catch(() => null);
-    picks = asked.filter((p) => !isShopScene(p.scene) || bought?.has(p.scene) === true);
+  if (asked.some((p) => needsRecord(p.scene))) {
+    const bought = await facesOf(account, [...mine]).catch(() => null);
+    picks = asked.filter((p) => !needsRecord(p.scene) || bought?.has(p.scene) === true);
     refused = asked.filter((p) => !picks.includes(p)).map((p) => p.word);
     if (picks.length === 0) return json({ ok: true, refused });
   }

@@ -63,7 +63,7 @@ export function ReminderToggle({ compact = false, label = "Remind me before a wo
       )}
       {state === "off" && (
         <Button full variant="teal" className="mt-3" onClick={enable}>
-          <Bell weight="bold" /> Turn on reminders
+          Turn on reminders
         </Button>
       )}
       {/* Neutral while a change is in flight: it may be turning on OR off. */}

@@ -10,8 +10,11 @@
 import { useMemo, useState } from "react";
 import { Button, Card, Pill, Sheet, TweenNumber } from "../primitives";
 import { WordTiles, careState } from "../LetterTile";
-import { Coins, DownloadSimple, ShareNetwork, XLogo } from "../ui/icons";
-import { fmtUsd, fmtWord, hunger, showsUsd, useGame, type OwnedWord } from "../state";
+import { DownloadSimple, FarcasterArch, ShareNetwork, XLogo } from "../ui/icons";
+import { CopyLink } from "../CopyLink";
+import { GameIcon } from "../GameIcon";
+import { fmtWord, hunger, usdApprox, useGame, wordUnit, type OwnedWord } from "../state";
+import { USD_NOTE } from "@/lib/usdFigure";
 import { earningStatus, payoutPhrase, payoutTimeLocal, payoutWhen, type EarningStatus } from "../earnings";
 import { usePostToX, useSaveImage, useShare } from "../useShare";
 import { useWordScene } from "../../scenes/useWordScene";
@@ -57,7 +60,7 @@ export function EarningsSheet() {
     <Sheet open onClose={g.closeSheet} title="Your earnings">
       <Card tint="gold" className="text-center">
         <div className="flex items-center justify-center gap-1.5 text-ink/70">
-          <Coins weight="fill" />
+          <GameIcon name="wordCoin" size={18} />
           <span className="text-sm font-medium">Earned by your words</span>
         </div>
         {e ? (
@@ -65,8 +68,11 @@ export function EarningsSheet() {
             <div className="fig mt-1 text-4xl text-gold-deep">
               <TweenNumber value={e.total} format={fmtWord} />
             </div>
-            {/* dollars hide on testnet, as everywhere (showsUsd): test $WORD isn't worth them */}
-            <div className="text-sm text-ink/70">{showsUsd(state) ? `${fmtUsd(e.total)} · $WORD` : state.chainBacked ? "test $WORD" : "$WORD"}</div>
+            {/* "test $WORD · ≈$12.34 at current $WORD price": the unit, then the figure in its own words */}
+            <div className="text-sm text-ink/70">
+              {wordUnit(state)}
+              {usdApprox(e.total) ? ` · ${usdApprox(e.total)} ${USD_NOTE}` : ""}
+            </div>
             <div className="mt-1 text-sm">
               {when && e.latest > 0 ? (
                 <>
@@ -94,8 +100,8 @@ export function EarningsSheet() {
 
       {g.earningsShare && hero && (
         <>
-          <Button full variant={sharing ? "primary" : "ghost"} className="mt-3" aria-expanded={sharing} onClick={() => setSharing((on) => !on)}>
-            <ShareNetwork weight="fill" /> Share
+          <Button full variant={sharing ? "ink" : "ghost"} className="mt-3" aria-expanded={sharing} onClick={() => setSharing((on) => !on)}>
+            <ShareNetwork /> Share
           </Button>
           {/* Mounted only when asked for: it draws the card, and saving fetches it ahead on phones. */}
           {sharing && <ShareEarnings token={g.earningsShare} hero={hero} />}
@@ -109,7 +115,7 @@ export function EarningsSheet() {
             <strong>{fmtWord(waiting)} $WORD</strong> hasn’t been paid out yet. It goes out by itself with the next payout, or you can collect it now.
           </p>
           <Button full variant="teal" className="mt-2" onClick={() => g.claimEarnings()}>
-            <Coins weight="fill" /> Collect {fmtWord(waiting)}
+            Collect {fmtWord(waiting)}
           </Button>
         </Card>
       )}
@@ -171,14 +177,17 @@ function ShareEarnings({ token, hero }: { token: string; hero: OwnedWord }) {
         alt={`${hero.word}’s card, beside a tag that says what your words have earned`}
         className="block h-auto w-full rounded-xl border-2 border-ink bg-paper-dark/40"
       />
-      <Button full variant="primary" onClick={() => postToX({ text: words("x"), url })}>
-        <XLogo weight="bold" /> Post my earnings on X
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" className="min-w-0 flex-1" onClick={() => postToX({ text: words("x"), url })}>
+          <XLogo weight="bold" /> Post my earnings on X
+        </Button>
+        <CopyLink url={url} compact />
+      </div>
       {/* The same wait as a word's card: X reads a new link before it shows the picture. */}
       <p className="text-center text-xs text-ink/70">X adds the picture once it reads the link.</p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" onClick={() => share({ text: words("fc"), embed: url })}>
-          <ShareNetwork weight="fill" /> Cast
+          <FarcasterArch /> Cast
         </Button>
         <Button variant="ghost" onClick={() => void saveImage()}>
           <DownloadSimple weight="bold" /> Save image

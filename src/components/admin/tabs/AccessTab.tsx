@@ -17,8 +17,8 @@ import { NETWORK } from "@/lib/onchain/network";
 const WIRING = [
   "FeeRouter.setCollector(Letters / Words / Rolls / Staking / Prestige, true)",
   "FeeRouter.setPayers(YieldDistributor, Jackpot, Bounty)",
-  "FeeRouter.setSplit(× all 7 fee sources)",
-  "Letters.setUpgrader(Rolls, true) · Letters.setUpgrader(Words, true)",
+  "FeeRouter.setSplit(× all 9 fee sources)",
+  "Letters.setUpgrader(Rolls, true) · Letters.setUpgrader(Words, true) · Letters.lockUpgraders()",
   "Words.setRolls(Rolls) · Words.setPrestige(Prestige)",
   "Rolls.setStaking(Staking)",
   "AnswerChain.setKeeper(Jackpot)",

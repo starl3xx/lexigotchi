@@ -3,7 +3,10 @@
  * worked out from the word itself.
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
+  STAKED_SAYS,
   ascensionLabel,
   cardDigits,
   cardNo,
@@ -164,5 +167,19 @@ describe("the word's own facts", () => {
 
   it("writes a day the same everywhere (UTC)", () => {
     expect(cardDate(Date.UTC(2026, 10, 25, 23, 59) / 1000)).toBe("25 Nov 2026");
+  });
+});
+
+describe("how a back says a staked word is doing", () => {
+  it("in the sleep words, never the old care words (decisions.md #63)", () => {
+    expect(STAKED_SAYS).toEqual({ fed: "awake", peckish: "sleepy", hungry: "asleep" });
+    // the copy rules pass a one-word string as a code value, and these three are prose
+    for (const said of Object.values(STAKED_SAYS)) expect(said).not.toMatch(/\b(fed|full|feed|snack|peckish|hungr\w*)\b/i);
+  });
+
+  it("the back reads its wording from here, and spells none of its own", () => {
+    const back = readFileSync(join(__dirname, "../src/components/cards/CardBack.tsx"), "utf8");
+    expect(back).toContain('{f.staked ? `Yes, ${STAKED_SAYS[f.mood]}` : "No"}');
+    expect(back).not.toMatch(/["'`](full|peckish|hungry)["'`]\s*[,}]/);
   });
 });

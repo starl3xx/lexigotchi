@@ -6,6 +6,7 @@
  * The job code below moved here unchanged from scripts/keeper.ts; see that file's header for what
  * each job does and the environment it needs.
  */
+import { noteRowsOf } from "@/lib/inbox/notes";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { createWalletClient, publicActions } from "viem";
 import { rpcTransport } from "@/lib/onchain/transport";
@@ -13,15 +14,14 @@ import { privateKeyToAccount } from "viem/accounts";
 import { ACTIVE_CHAIN } from "@/lib/onchain/chain";
 import { addressOf, achievementsSchema, deployBlock, wordTokenAddress } from "@/lib/onchain/addresses";
 import { BUILDER_DATA_SUFFIX } from "@/lib/onchain/builderCode";
-import { erc20Abi, jackpotAbi, lettersAbi, rollsAbi, saleFeesAbi, shopAbi, wordsAbi, stakingAbi, prestigeAbi, yieldDistributorAbi } from "@/lib/onchain/abis";
+import { erc20Abi, jackpotAbi, saleFeesAbi, shopAbi, yieldDistributorAbi } from "@/lib/onchain/abis";
 import { shopAddress } from "@/lib/onchain/addresses";
 import { MIN_SWEEP_USDC, holderProfiles, sweepMinWordOut } from "@/lib/keeper/shop";
 import { catchUp as catchUpWardrobe } from "@/lib/shop/indexer";
 import { catchUpSales } from "@/lib/market/sales";
 import { clearPicksOffLeftWords } from "@/lib/db/wordPicks";
-import { readGameParams } from "@/lib/onchain/reads";
 import { fetchWordPrice } from "@/lib/oracle/wordPrice";
-import { planRepeg, type PricePoint } from "@/lib/keeper/repeg";
+import { runRepeg } from "@/lib/keeper/repegRun";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
 import { scanAllWords } from "@/lib/keeper/scan";
 import { yieldLeaves, bountyLeaves, leavesTotal } from "@/lib/keeper/shares";
@@ -53,6 +53,9 @@ import { sendWebPush } from "@/lib/notify/webPush";
 import { notifySold } from "@/lib/notify/sold";
 import { notifyPaid, shareKey, type LandedShare } from "@/lib/notify/paid";
 import { DEAL_AGAIN_SECONDS, DEAL_DAILY_SECONDS, tellDeals } from "@/lib/notify/deals";
+import { WISH_AGAIN_SECONDS, WISH_DAILY_SECONDS, tellWishes } from "@/lib/notify/wishes";
+import { allWishRows } from "@/lib/db/wordWishes";
+import { readWordBoard } from "@/lib/market/wordBoard";
 import { notifyPlayers } from "@/lib/notify/players";
 import { claimMark, claimMarkEvery, releaseMark } from "@/lib/db/reminderMarks";
 import { tellByTelegram, telegramRemindersOn } from "@/lib/notify/telegram";
@@ -200,6 +203,8 @@ export function createKeeper(opts: { dry: boolean }) {
       if (!(await loadPrefs()).wants(links.accountOf(winner), "jackpot")) {
         return void console.log(`resolve: winner ${winner.slice(0, 10)} isn't told (turned off, or choices unreadable)`);
       }
+      // Kept in the game's mailbox first (decisions.md #77, part 3), by the day's id: once.
+      await (await import("@/lib/db/gameNotes")).keepNotes(noteRowsOf("jackpot", [{ account: links.accountOf(winner), note: jackpotWon(word, `${(amount / 10n ** 18n).toLocaleString("en-US")} $WORD`) }]));
       // Email first and independently: a player who opted in hears about a win however else we reach them.
       await notifyWinnerEmail(links.accountOf(winner), jackpotWon(word, `${(amount / 10n ** 18n).toLocaleString("en-US")} $WORD`));
       // And by Telegram, as independently: a winner who linked it hears there too.
@@ -582,6 +587,8 @@ export function createKeeper(opts: { dry: boolean }) {
     try {
       await notifyHunger();
     } finally {
+      // the wishlist alert first: it takes the letter-and-word mark the deal alert also asks for
+      await notifyWishes();
       await notifyDeals();
       await notifyDigest();
     }
@@ -652,6 +659,8 @@ export function createKeeper(opts: { dry: boolean }) {
       const accounts = prefs.chose("deal", true);
       if (accounts.length === 0) return void console.log("deals: nobody turned the deal alert on");
       const [links, words, book, now, offered] = await Promise.all([loadLinkMap(), scanAllWords(), readLetterBook(), readChainTime(), releasedWords()]);
+      // each player's wishlist leads, as on the Market; unreadable, the deal alert is as it was
+      const wishes = await loadWishes(links.accountOf);
       // A word held back in a reserved set can't be claimed: a deal that "finishes" one is no deal.
       if (!offered) return void console.log("deals: the words on offer couldn’t be read; no alert this run");
       const claimed = new Set(words.map((w) => w.word.toUpperCase()));
@@ -670,6 +679,7 @@ export function createKeeper(opts: { dry: boolean }) {
           // "The rarest word a letter finishes" counts a collab word as Legendary. A courtesy, so
           // an unreadable sets table falls back to the derived tiers rather than skip the alert.
           tierOf: tierFn((await collabNow().catch(() => null))?.words ?? NO_COLLAB),
+          wishesOf: (account) => (wishes ? new Set(wishes.get(account.toLowerCase()) ?? []) : null),
           marks: {
             claimDay: (account) => claimMarkEvery(account, "deal-day", "last", DEAL_DAILY_SECONDS),
             releaseDay: (account) => releaseMark(account, "deal-day", "last"),
@@ -690,6 +700,95 @@ export function createKeeper(opts: { dry: boolean }) {
       if (DRY) notes.forEach((n) => console.log(`  [dry] would tell ${n.account.slice(0, 10)}: ${n.note.body}`));
     } catch (err) {
       console.error("deals: the deal alert failed:", String((err as Error)?.message ?? err).slice(0, 200));
+    }
+  }
+
+  /**
+   * Every account's wished words (lib/db/wordWishes), newest first, or null when they can't be read
+   * (before migration 0027, or a failed read). Server-side only: a wishlist is private.
+   */
+  async function loadWishes(accountOf: (address: string) => string): Promise<Map<string, string[]> | null> {
+    try {
+      const out = new Map<string, string[]>();
+      for (const r of await allWishRows()) {
+        const account = accountOf(r.profile).toLowerCase();
+        const list = out.get(account) ?? [];
+        if (!list.includes(r.word)) list.push(r.word);
+        out.set(account, list);
+      }
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The wishlist alert (lib/notify/wishes.ts; decisions.md #92): for each player with a wish who
+   * keeps it on (the default), a wished word for sale, or the letter that finishes one. Part of
+   * the `notify` job, before the deal alert. Never throws: a courtesy must not fail the job.
+   */
+  async function notifyWishes() {
+    try {
+      const prefs = await loadPrefs();
+      // The kind is on by default: unreadable choices may hide a player who turned it off.
+      if (!prefs.known) return void console.log("wishes: the choices couldn't be read, nothing sent");
+      const links = await loadLinkMap();
+      const all = await loadWishes(links.accountOf);
+      if (!all) return void console.log("wishes: the wishlists couldn't be read; no alert this run");
+      const wishes = new Map([...all].filter(([account]) => prefs.wants(account, "wish")));
+      if (wishes.size === 0) return void console.log("wishes: nobody has a wish with the alert on");
+      // Two halves, each needing its own reads (Bugbot on #456): a word for sale needs only the
+      // Market's board; a letter needs who owns what, which words are released, and the letters
+      // for sale. Either half that can't be read is left out of this run, never guessed: the
+      // other still goes.
+      const [words, book, now, offered, board] = await Promise.all([
+        scanAllWords().catch(() => null),
+        readLetterBook().catch(() => null),
+        readChainTime(),
+        // a word held back in a reserved set can't be claimed: a letter that "finishes" one is no deal
+        releasedWords().catch(() => null),
+        readWordBoard(Math.floor(Date.now() / 1000)).catch(() => null),
+      ]);
+      const letters = words && book && offered ? { words, book, offered } : null;
+      if (!board && !letters) return void console.log("wishes: neither the words for sale nor the letters could be read; no alert this run");
+      if (!board) console.log("wishes: the words for sale couldn’t be read; letters only this run");
+      if (!letters) console.log("wishes: the letters couldn’t be read; words for sale only this run");
+      const claimed = new Set((letters?.words ?? []).map((w) => w.word.toUpperCase()));
+      const WEI = 10n ** 18n;
+      const { notes, told } = await tellWishes(
+        {
+          wishes,
+          walletsOf: links.walletsOf,
+          accountOf: links.accountOf,
+          lettersOf: async (wallets) => {
+            const balances = await readWalletBalances(wallets as `0x${string}`[]);
+            return Object.fromEntries(Object.entries(balances).map(([w, b]) => [w, b.letters]));
+          },
+          // no letter half: nothing is unclaimed and no letter is for sale, so no letter is told of
+          unclaimed: new Set((letters?.offered ?? []).filter((w) => !claimed.has(w))),
+          book: letters?.book ?? {},
+          board: (board?.listings ?? []).map((l) => ({ word: l.word, maker: l.maker, price: Number(BigInt(l.priceWei) / WEI) })),
+          tierOf: tierFn((await collabNow().catch(() => null))?.words ?? NO_COLLAB),
+          marks: {
+            claimDay: (account) => claimMarkEvery(account, "wish-day", "last", WISH_DAILY_SECONDS),
+            releaseDay: (account) => releaseMark(account, "wish-day", "last"),
+            claim: (account, kind, mark) => claimMarkEvery(account, kind, mark, WISH_AGAIN_SECONDS),
+            release: (account, kind, mark) => releaseMark(account, kind, mark),
+          },
+          tell: async (toTell) => {
+            const reached = new Set<string>();
+            await notifyPlayers("wish", () => toTell, { onReached: (account) => reached.add(account.toLowerCase()) });
+            return reached;
+          },
+        },
+        Math.floor(now / 86_400),
+        { dry: DRY },
+      );
+      console.log(`wishes: ${wishes.size} player(s) with a wish, ${notes.length} alert(s) to send${DRY ? "" : `, ${told} told`}`);
+      // the words are private: a dry run names the player and the kind of pick, never the word
+      if (DRY) notes.forEach((n) => console.log(`  [dry] would tell ${n.account.slice(0, 10)}: a ${n.mark.kind === "wish-seen" ? "word" : "letter"} for sale`));
+    } catch (err) {
+      console.error("wishes: the wishlist alert failed:", String((err as Error)?.message ?? err).slice(0, 200));
     }
   }
 
@@ -885,72 +984,12 @@ export function createKeeper(opts: { dry: boolean }) {
 
 
   /**
-   * The price keeper: keep each onchain price near its USD target as $WORD moves
-   * (src/lib/keeper/repeg.ts holds the rules). A DISTINCT hot key (PRICE_KEEPER_PRIVATE_KEY) from
-   * the resolution keeper, and a no-op until the owner wires it as each contract's `priceKeeper`.
+   * The price keeper by hand (`--repeg`, or `repeg` in KEEPER_JOBS): the same run the five-minute
+   * cron makes (`/api/cron/repeg`, lib/keeper/repegRun.ts; decisions.md #78). Not in the scheduled
+   * defaults: the cron owns it, and two runners would race the one price key.
    */
   async function repegPrices() {
-    const key = process.env.PRICE_KEEPER_PRIVATE_KEY;
-    if (!key) return void console.log("repeg: PRICE_KEEPER_PRIVATE_KEY not set — skipped");
-    const account = privateKeyToAccount(key as `0x${string}`);
-    const client = getPublicClient();
-    const [params, live] = await Promise.all([readGameParams(), fetchWordPrice()]);
-    const P = DEFAULT_PARAMS.prices;
-    const snackUsd = P.snack * DEFAULT_PARAMS.prestige.snacksPerAttempt;
-
-    // One call per contract, each carrying ALL of that contract's prices (an unchanged one is
-    // passed through as-is, which the contract treats as "no change").
-    const targets = [
-      { key: "letters" as const, abi: lettersAbi, fn: "repegPrices" as const,
-        points: [{ item: "pack", currentWei: params.wei.pack, targetUsd: P.pack }, { item: "daily", currentWei: params.wei.daily, targetUsd: P.dailyMint }] },
-      { key: "rolls" as const, abi: rollsAbi, fn: "repegRollPrice" as const,
-        points: [{ item: "roll", currentWei: params.wei.roll, targetUsd: P.roll }] },
-      { key: "words" as const, abi: wordsAbi, fn: "repegClaimPrice" as const,
-        points: [{ item: "claim", currentWei: params.wei.claim, targetUsd: P.claim }] },
-      { key: "staking" as const, abi: stakingAbi, fn: "repegSnackPrice" as const,
-        points: [{ item: "snack", currentWei: params.wei.snack, targetUsd: P.snack }] },
-      { key: "prestige" as const, abi: prestigeAbi, fn: "repegFees" as const,
-        points: [
-          { item: "prestige", currentWei: params.wei.prestigeFee, targetUsd: DEFAULT_PARAMS.prestige.commitFeeUsd },
-          { item: "prestigeSnack", currentWei: params.wei.prestigeSnackCost, targetUsd: snackUsd },
-        ] },
-    ] satisfies { key: string; abi: unknown; fn: string; points: PricePoint[] }[];
-
-    const w = createWalletClient({
-      account,
-      chain: ACTIVE_CHAIN,
-      transport: rpcTransport(process.env.NEXT_PUBLIC_RPC_URL || undefined),
-    }).extend(publicActions);
-
-    for (const t of targets) {
-      const address = addressOf(t.key);
-      const [wired, maxMoveBps] = await Promise.all([
-        client.readContract({ address, abi: t.abi as typeof lettersAbi, functionName: "priceKeeper" }) as Promise<string>,
-        client.readContract({ address, abi: t.abi as typeof lettersAbi, functionName: "maxMoveBps" }) as Promise<number>,
-      ]);
-      if (wired.toLowerCase() !== account.address.toLowerCase()) {
-        console.log(`repeg: ${t.key} — this key is not its priceKeeper (${wired}); skipped`);
-        continue;
-      }
-      const plan = planRepeg(live, t.points, Number(maxMoveBps));
-      if (!plan.ok) return void console.log(`repeg: no moves — ${plan.reason}`); // same reason for every contract
-      if (plan.moves.length === 0) {
-        console.log(`repeg: ${t.key} — within the drift threshold`);
-        continue;
-      }
-      const next = t.points.map((p) => plan.moves.find((m) => m.item === p.item)?.toWei ?? p.currentWei);
-      for (const m of plan.moves) {
-        console.log(`repeg: ${t.key}.${m.item} ${m.fromWei / 10n ** 18n} → ${m.toWei / 10n ** 18n} $WORD${m.clamped ? " (clamped; continues next run)" : ""}`);
-      }
-      if (DRY) continue;
-      const hash = await w.writeContract({
-        dataSuffix: BUILDER_DATA_SUFFIX, // ERC-8021: the keeper's writes are app writes too
-        address, abi: t.abi as typeof lettersAbi, functionName: t.fn as "repegPrices",
-        args: next as [bigint, bigint],
-      });
-      const rcpt = await w.waitForTransactionReceipt({ hash });
-      console.log(`repeg: ${t.key} ${rcpt.status} in block ${rcpt.blockNumber} (${hash})`);
-    }
+    await runRepeg({ dry: DRY });
   }
 
   /**

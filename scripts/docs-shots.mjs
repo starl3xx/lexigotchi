@@ -1,7 +1,7 @@
 /**
  * Screenshots of the real game for the player docs (docs-site/images/screen-*.jpg).
  *
- *   NEXT_PUBLIC_CHAIN_ID= npm run dev          # practice (mock) mode: seeded bag, no wallet
+ *   NEXT_PUBLIC_CHAIN_GAME=0 NEXT_PUBLIC_CHAIN_ID= npm run dev  # practice (mock) mode: seeded collection, no wallet
  *   npm run docs:shots [-- http://localhost:3000/play] [today bag cards share market bounty word earnings mail profile]
  *
  * Names after the URL remake only those shots; with none, it remakes them all. Always practice
@@ -45,14 +45,19 @@ await page.addStyleTag({ content: 'nextjs-portal,[aria-label="Skip a day"]{displ
 
 const shot = (file, clip) => page.screenshot({ path: join(out, `screen-${file}.jpg`), type: "jpeg", quality: 82, clip });
 
-for (const [name, file] of [["Today", "today"], ["Bag", "cards"], ["Bag", "bag"], ["Jackpot", "bounty"], ["$WORD", "word"]]) {
+const navItem = (name) => {
+  const rx = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s+\\d+)?$`);
+  return page.locator("nav").getByRole("button", { name: rx }).or(page.locator("nav").getByRole("link", { name: rx }));
+};
+
+for (const [name, file] of [["Today", "today"], ["Collection", "cards"], ["Collection", "bag"], ["Jackpot", "bounty"], ["$WORD", "word"]]) {
   if (!want(file)) continue;
-  const item = page.locator("nav").getByRole("button", { name, exact: true }).or(page.locator("nav").getByRole("link", { name, exact: true }));
+  const item = navItem(name);
   if (!(await item.count())) throw new Error(`no rail item "${name}"`);
   await item.first().click();
   await page.waitForTimeout(name === "$WORD" ? 4000 : 1500);
   if (file === "bag") {
-    // The Bag opens on Words (screen-cards); the letters page pictures its Letters side.
+    // Collection opens on Words (screen-cards); the letters page pictures its Letters side.
     await page.getByRole("radio", { name: /^Letters/ }).or(page.getByRole("button", { name: /^Letters/ })).first().click();
     await page.waitForTimeout(800);
   }
@@ -66,10 +71,14 @@ for (const [name, file] of [["Today", "today"], ["Bag", "cards"], ["Bag", "bag"]
   }
   console.log(`wrote docs-site/images/screen-${file}.jpg`);
 }
-// Sharing a word: CRANE, three letters raised, opened from the Bag, its card face set to Spring, with
-// Share open under its card. (Picking the face from the opened word comes back to it on Done.)
+// Sharing a word: CRANE, three letters raised, opened from Collection, its card face set to the
+// Bookshelf, with Share open under its card. (Picking the face from the opened word comes back to
+// it on Done.) The face must be one the practice player HAS: the practice game starts with 4 words
+// spelled, so the Stage, the Bookshelf, and the Writer's Desk are open (3 words) and Bedtime,
+// Spring, and Winter Hill are not (5: lib/scenes SCENE_WORDS). A locked face's radio is disabled,
+// and the click would wait for it until it timed out.
 if (want("share")) {
-  await page.locator("nav").getByRole("button", { name: "Bag", exact: true }).first().click();
+  await page.locator("nav").getByRole("button", { name: "Collection", exact: true }).first().click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: /^Words/ }).first().click(); // the bag shot left it on Letters
   await page.waitForTimeout(1200);
@@ -77,11 +86,14 @@ if (want("share")) {
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Face", exact: true }).click();
   await page.waitForTimeout(600);
-  await page.getByRole("radio", { name: "Spring", exact: true }).click();
+  await page.getByRole("radio", { name: "Bookshelf", exact: true }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.waitForTimeout(1200);
+  // the whole share panel in view, down to the video's background and its button (decisions.md #83)
+  await page.getByRole("button", { name: /Make a video of the card/ }).evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await page.waitForTimeout(400);
   await shot("share");
   console.log("wrote docs-site/images/screen-share.jpg");
   await page.keyboard.press("Escape");
@@ -102,7 +114,7 @@ if (want("market")) {
 // Your earnings: wake VIVID (it is asleep), let a practice day pass so it earns, and open the sheet from
 // the line under the stage. Last of the practice shots, because it changes the practice game.
 if (want("earnings")) {
-  await page.locator("nav").getByRole("button", { name: "Today", exact: true }).first().click();
+  await navItem("Today").first().click();
   await page.waitForTimeout(1000);
   await page.getByRole("button", { name: /Wake VIVID/ }).first().click();
   await page.waitForTimeout(800);
@@ -142,6 +154,8 @@ if (want("profile")) {
   } else {
     const p = await browser.newPage({ viewport: { width: W, height: 1080 }, deviceScaleFactor: 1.5, reducedMotion: "reduce" });
     p.on("pageerror", (e) => errors.push(String(e)));
+    // The pretend docs wallet is never Coinbase-verified; answer locally so the shot stays offline-safe.
+    await p.route("**/api/verify/status*", (route) => route.fulfill({ json: { ok: true, verified: false } }));
     // An EIP-6963 wallet that knows only its address and Base, so the game connects to it on load.
     await p.addInitScript((addr) => {
       const provider = {
@@ -167,7 +181,7 @@ if (want("profile")) {
     if (await skipIntro.count()) await skipIntro.first().click();
     await p.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     await p.getByRole("button", { name: "Your profile and linked accounts" }).first().click();
-    const sheet = p.getByRole("dialog").filter({ hasText: "Linked accounts" }).first();
+    const sheet = p.getByRole("dialog").filter({ hasText: "Your profile" }).first();
     await sheet.getByText("Check again").waitFor({ timeout: 20_000 }); // the Coinbase check has answered
     await sheet.getByText("Your X account will show publicly", { exact: false }).waitFor({ timeout: 20_000 });
     await p.waitForTimeout(600);

@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { HOW_IT_WORKS, pct } from "@/lib/howItWorks";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { WORD_COUNT } from "@/lib/dictionary";
+import { LAUNCH_HELD } from "@/lib/launchCounts";
 import { metadata } from "@/app/page";
 
 /**
@@ -17,10 +18,10 @@ import { metadata } from "@/app/page";
 const ROOT = resolve(__dirname, "..");
 
 describe("how-it-works copy", () => {
-  it("states the roll odds and dictionary size the economy actually uses", () => {
+  it("states the roll odds the economy uses, and the words claimable at launch (decisions.md #97)", () => {
     const text = HOW_IT_WORKS.map((s) => s.body).join(" ");
     expect(text).toContain(`odds start at ${pct(DEFAULT_PARAMS.roll.baseSuccess)}`);
-    expect(text).toContain(`${WORD_COUNT.toLocaleString("en-US")}-word dictionary`);
+    expect(text).toContain(`launches with ${(WORD_COUNT - LAUNCH_HELD).toLocaleString("en-US")} claimable words`);
   });
 
   it("is four numbered steps, in order", () => {
@@ -42,19 +43,37 @@ describe("landing page", () => {
     }
   });
 
-  it("shows the rarest word as its own card: the engraved Stage, one render at every width, the label under it", () => {
+  it("shows the rarest word as a live turning card: engraved Stage with watch, one render at every width, and a face switcher", () => {
     const src = readFileSync(resolve(ROOT, "src/components/landing/LandingPage.tsx"), "utf8");
+    const heroCard = readFileSync(resolve(ROOT, "src/components/landing/LandingHeroCard.tsx"), "utf8");
     const hero = src.slice(src.indexOf("function Stage()"), src.indexOf("const STEP_VISUALS"));
-    expect(hero).toContain('<SceneFrame scene="stage" word={RAREST_WORD} upper={upper} tier="Mythic" />');
+    // `watch`: its letters look at a mouse over them, as on every large card outside the game
+    expect(hero).toContain('<SceneFrame scene="stage" word={RAREST_WORD} upper={HERO_UPPER} tier="Mythic" watch />');
+    expect(hero).toContain("<LandingHeroCard");
+    expect(heroCard).toContain("<CardTurn");
     // a card sizes its letters to itself: the word is not drawn once for each screen width
     expect(hero).not.toContain("TileWord");
     expect(hero).not.toMatch(/sm:hidden|lg:hidden|xl:flex/);
-    // it stands on the page as a card does, with its corner, and nothing is drawn over its art
-    expect(hero).toMatch(/className="card-stand w-full"[\s\S]*className="card-corner overflow-hidden border-\[3px\] border-ink"/);
-    expect(hero).not.toContain("absolute");
-    expect(hero.indexOf("The rarest word")).toBeGreaterThan(hero.indexOf("<SceneFrame"));
+    expect(heroCard).toContain("card-stand w-full");
+    expect(heroCard).toContain("The rarest word:");
     // the flat stage is gone
     expect(src).not.toMatch(/bg-curtain|radial-gradient\(circle at 50% 0, #7b1e26/);
+  });
+
+  it("includes social proof quotes linking to X, the live playground, and the Built on Base specs block", () => {
+    const src = readFileSync(resolve(ROOT, "src/components/landing/LandingPage.tsx"), "utf8");
+    expect(src).toContain("https://x.com/Based_Buddy/status/2126122151929655660");
+    expect(src).toContain("https://x.com/Council_of_LP/status/2127084782257426499");
+    expect(src).toContain("<LandingCardPlayground");
+    expect(src).toContain("<OnchainSpecs");
+  });
+
+  it("shows Clanker as Founding Partner linking to clanker.world without revealing any reserved set words", () => {
+    const src = readFileSync(resolve(ROOT, "src/components/landing/LandingPage.tsx"), "utf8");
+    expect(src).toContain("Founding Partner");
+    expect(src).toContain("https://clanker.world");
+    expect(src).toContain("/partners/clanker-mark.png");
+    expect(readFileSync(resolve(ROOT, "public/partners/clanker-mark.png")).length).toBeGreaterThan(100);
   });
 
   it("keeps the mini-app launch card on shared root links, launching the game at /play", () => {

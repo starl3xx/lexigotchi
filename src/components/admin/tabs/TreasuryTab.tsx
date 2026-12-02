@@ -14,7 +14,8 @@ import { useDeployments } from "../useDeployments";
 import { castCommand, safeBatchJson, validateIntent, type TxIntent } from "@/lib/admin/tx";
 import { currentWordUsd, fmtUsd, fmtWordCompact, isAddress, shortAddr, usdToWordWei, WEI } from "@/lib/admin/format";
 import { AdminCard, Banner, CopyButton, ErrorState, Field, KeyVal, MetricCard, SectionLabel, Select, Spinner, TextField, useFetch } from "../ui";
-import { Coins, Info, Lock, Trophy, Wallet, Warning } from "../icons";
+import { Coins, Info, Trophy, Wallet, Warning } from "../icons";
+import { ExecuteButton } from "../ExecuteButton";
 import { NETWORK } from "@/lib/onchain/network";
 import { TIERS } from "@/lib/economy";
 
@@ -157,7 +158,7 @@ function FundingCard({ deployments }: { deployments: Deployments | null }) {
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
           Owner action. Two transactions: <strong>approve</strong> the FeeRouter to pull your $WORD, then{" "}
-          <strong>seed</strong> the bucket. Run from the owner wallet (a hardware wallet).
+          <strong>seed</strong> the bucket. Send them from the owner wallet: one batch where the wallet can, else one after the other.
         </span>
       </Banner>
 
@@ -196,11 +197,8 @@ function FundingCard({ deployments }: { deployments: Deployments | null }) {
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-2">
-        <button disabled className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border-[3px] border-ink/40 bg-paper px-3 py-1.5 text-xs font-extrabold text-ink/40">
-          <Lock weight="bold" size={13} /> Execute in wallet
-        </button>
-        <span className="text-[11px] text-ink/45">{feeRouter ? "live once a wallet layer is wired" : "set the FeeRouter address in Deployments"}</span>
+      <div className="mt-3">
+        <ExecuteButton intents={intents} ready={ready} confirmPhrase="seed" label="Approve and seed in wallet" />
       </div>
     </AdminCard>
   );

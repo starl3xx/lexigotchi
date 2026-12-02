@@ -6,7 +6,7 @@
  * hidden on the other at once, and on the first frame (a read in an effect would show it for a
  * frame each time a screen opened). A hidden notice stays hidden until it names a wallet it didn't
  * name before (`adviceKeys` in lib/profile/gameWalletAdvice.ts). Nothing is lost by hiding it: the
- * profile's Wallets card shows every wallet's holdings and offers Move.
+ * profile's Wallets part shows every wallet's holdings and offers Move.
  */
 import { useSyncExternalStore } from "react";
 import { hideNotice } from "@/lib/profile/gameWalletAdvice";

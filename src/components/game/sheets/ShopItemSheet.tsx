@@ -20,7 +20,8 @@
  *   view never falls back to the test network's placeholder card.
  */
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Button, Pill, Sheet } from "../primitives";
+import { Button, Sheet } from "../primitives";
+import { FilterChip } from "../controls";
 import { careState } from "../LetterTile";
 import { CircleNotch, MagnifyingGlass } from "../ui/icons";
 import { useGame, type OwnedWord } from "../state";
@@ -101,16 +102,14 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
               {[null, ...words].map((w) => {
                 const picked = (w?.word ?? null) === (on?.word ?? null);
                 return (
-                  <button
+                  <FilterChip
                     key={w?.word ?? ""}
-                    type="button"
                     role="radio"
-                    aria-checked={picked}
+                    active={picked}
                     onClick={() => setChoice({ word: w?.word ?? null })}
-                    className="group round-btn shrink-0 rounded-full"
                   >
-                    <Pill className={picked ? "bg-ink text-paper" : "bg-card transition-colors group-hover:bg-paper-dark"}>{w ? w.word : "No word"}</Pill>
-                  </button>
+                    {w ? w.word : "No word"}
+                  </FilterChip>
                 );
               })}
             </div>
@@ -135,7 +134,7 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
             {about.have && <div className="font-medium text-teal-ink">{about.owned > 1 ? `You have ${about.owned}` : "You have it"}</div>}
           </div>
         )}
-        <ShopBuy card={card} about={about} size="md" />
+        <ShopBuy card={card} about={about} size="md" word={on?.word} />
         {/* Only on a positive "you have it" (the offer's own answer), and only for the word shown. */}
         {face && on && about.offer.kind === "have" && <PutOn scene={face} w={on} />}
         <ul className="space-y-1.5 border-t-2 border-ink/15 pt-3 text-xs text-ink/70">
@@ -157,14 +156,15 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
 
 /** A card face with the player's word standing on it, as the face picker shows it: clear, never
  *  faded by hunger (the player is looking at the face). */
-function OnWord({ scene, w }: { scene: SceneId; w: OwnedWord }) {
+export function OnWord({ scene, w }: { scene: SceneId; w: OwnedWord }) {
   const number = useCardNumber(w.word);
   const gild = Math.max(0, Math.min(5, Math.round(w.prestigeLevel))) as Gild; // 5 = Holographic
-  return <SceneFrame scene={scene} word={w.word} upper={w.upper} state={careState(w)} gild={gild} tier={w.tier} number={number} />;
+  return <SceneFrame scene={scene} word={w.word} upper={w.upper} state={careState(w)} gild={gild} tier={w.tier} number={number} watch />;
 }
 
 /** Put a face the player has on the word shown: the face picker's own save, from here. */
-function PutOn({ scene, w }: { scene: SceneId; w: OwnedWord }) {
+/** Put a face the player has on the word shown (the Shop's item view, and a gift in the mailbox). */
+export function PutOn({ scene, w }: { scene: SceneId; w: OwnedWord }) {
   const { scene: showing, set } = useWordScene(w.word);
   if (showing === scene) return <p className="text-center text-sm font-medium text-ink/70">{w.word}’s card has this face.</p>;
   return (

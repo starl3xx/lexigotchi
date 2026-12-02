@@ -12,7 +12,9 @@ import {MockERC20} from "./mocks/MockERC20.sol";
 import {MockUSDC} from "./mocks/MockUSDC.sol";
 import {MockUsdcWordAdapter, IMintableWord} from "./mocks/MockUsdcWordAdapter.sol";
 import {FeeRouter} from "../src/FeeRouter.sol";
+import {Cosmetics} from "../src/Cosmetics.sol";
 import {Shop, IPackPricePeg} from "../src/Shop.sol";
+import {ICosmetics} from "../src/interfaces/ICosmetics.sol";
 import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
 import {IUsdcSwapAdapter} from "../src/interfaces/IUsdcSwapAdapter.sol";
 
@@ -147,6 +149,7 @@ contract ShopTest is Test {
         usdc = new MockUSDC(faucetSigner, address(this));
         feeRouter = new FeeRouter(word, treasury, address(this));
         feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10_000, 0, 0, 0));
+        feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(10_000, 0, 0, 0));
         feeRouter.setBountyCarveBps(CARVE);
         peg = new MockPeg(PEG);
         adapter = new MockUsdcWordAdapter(usdc, IMintableWord(address(word)), PEG, address(this));
@@ -165,10 +168,12 @@ contract ShopTest is Test {
         s.acceptRoute();
     }
 
-    function _newShop(IUsdcSwapAdapter a) internal returns (Shop) {
-        return new Shop(
-            word, IFeeRouter(address(feeRouter)), usdc, a, studio, peg, PACK_USDC, SLIPPAGE, address(this)
+    function _newShop(IUsdcSwapAdapter a) internal returns (Shop s) {
+        Cosmetics c = new Cosmetics("", "", studio, 250, address(this));
+        s = new Shop(
+            word, IFeeRouter(address(feeRouter)), usdc, ICosmetics(address(c)), a, studio, peg, PACK_USDC, SLIPPAGE, address(this)
         );
+        c.setMinter(address(s), true);
     }
 
     // --- fixtures (test-only items; never in a script, seed, or app config) -----------------------
@@ -435,7 +440,7 @@ contract ShopTest is Test {
 
     function test_deferred_jackpotShare() public {
         uint256 id = _item(1e6);
-        feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(9_000, 1_000, 0, 0));
+        feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(9_000, 1_000, 0, 0));
         vm.expectEmit(true, false, false, true, address(shop));
         emit Shop.SwapDeferred(id, 200_000, abi.encodeWithSelector(Shop.JackpotShare.selector));
         vm.prank(alice);
@@ -443,6 +448,18 @@ contract ShopTest is Test {
         assertEq(feeRouter.jackpotBalance(), 0);
         vm.expectRevert(Shop.JackpotShare.selector);
         shop.sweep(0);
+    }
+
+    function test_royaltyJackpotShareDoesNotBlockShop() public {
+        uint256 id = _item(1e6);
+        // Market sale fees (ROYALTY) can route a slice to the jackpot without blocking Shop swaps,
+        // because Shop routes through its own FeeSource.SHOP slot (still 0% jackpot).
+        feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(7_500, 1_500, 1_000, 0));
+        vm.prank(alice);
+        shop.buy(id, alice, 0);
+        assertEq(shop.pendingUsdc(), 0, "Shop swap succeeds when ROYALTY funds jackpot");
+        assertEq(feeRouter.jackpotBalance(), 0, "no Shop money reaches jackpot");
+        assertGt(feeRouter.poolBalance(), 0, "Shop $WORD routes to Rewards Pool");
     }
 
     function test_deferred_liarAdapterDeliversNothing() public {

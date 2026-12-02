@@ -11,10 +11,9 @@ import { clientIp } from "@/lib/auth/clientIp";
 import { parseWallets } from "@/lib/sceneSaves";
 import { shopEnabled } from "@/lib/shop/config";
 import { catchUp } from "@/lib/shop/indexer";
-import { wardrobeOf } from "@/lib/db/shop";
+import { readWardrobe } from "@/lib/shop/onchainWardrobe";
 import { accountsOf, walletsOfAccount } from "@/lib/db/walletLinks";
-import { shopAddress } from "@/lib/onchain/addresses";
-import { NETWORK } from "@/lib/onchain/network";
+import { cosmeticsAddress } from "@/lib/onchain/addresses";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,7 +28,7 @@ export async function GET(req: Request) {
   if (!(await allow("wardrobe-read", clientIp(req)))) {
     return NextResponse.json({ ok: false, error: "rate_limited" }, { status: 429 });
   }
-  if (Date.now() - lastCatchUp > CATCH_UP_EVERY_MS) {
+  if (!cosmeticsAddress() && Date.now() - lastCatchUp > CATCH_UP_EVERY_MS) {
     lastCatchUp = Date.now();
     // A failed catch-up still answers with what's recorded; the next read tries again.
     await catchUp().catch((err) => console.warn("[wardrobe] catch-up failed:", String(err?.message ?? err).slice(0, 120)));
@@ -39,7 +38,16 @@ export async function GET(req: Request) {
   for (const account of new Set(accounts.values())) {
     for (const w of await walletsOfAccount(account).catch(() => [account])) all.add(w.toLowerCase());
   }
-  const owned = await wardrobeOf(NETWORK.id, shopAddress()!, [...all]);
+  let owned;
+  try {
+    owned = await readWardrobe([...all]);
+  } catch (err) {
+    console.warn("[wardrobe] read failed:", String((err as Error)?.message ?? err).slice(0, 120));
+    return NextResponse.json(
+      { ok: false, error: "try_again" },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
   return NextResponse.json(
     { ok: true, items: owned.map((o) => ({ itemId: o.itemId, count: o.count, firstAt: o.firstAt.getTime() })) },
     { headers: { "Cache-Control": "private, no-store" } },

@@ -1,38 +1,41 @@
 {
-  "_comment": "Base Sepolia REHEARSAL deployment (2026-11-25, the fourth one, a full redeploy with the owner's go-ahead). Not production. It adds mixed-case claims (Words.claim names each letter's case, decisions.md #17) and one free snack per profile (Staking.feedWithSnack, a signer voucher; plain feed always pays), on top of caretakers, Staking's guard against Words sent to it directly, the pre-mainnet audit fixes, and the 4,584-word dictionary. $WORD here is contracts/test/mocks/MockERC20.sol (permissionless mint(), the in-game testnet faucet), reused from the first rehearsal. No swap router ($WORD-only, as at launch). The AnswerChain head is the throwaway rehearsal schedule. The bounty carve is 1500 bps from deploy. Economy retune (decisions.md #19, with the owner's go-ahead, 2026-11-25, block 63342833, contracts/script/DeployPrestigeLadder.s.sol): every paid split is 75/10/10/5, and Prestige is the word-ladder contract (5 stages, stage fee = base x stage); the old Prestige 0xbE4a96e3a6D49F6f2E623486b4E6FA9459Ec91C6 is no longer a FeeRouter collector, and Words points at the new one.",
+  "_comment": "Base Sepolia REHEARSAL deployment (2026-12-02, the fifth one, a full redeploy with the owner's go-ahead). Not production. Deployed by contracts/script/Deploy.s.sol from the old deployer (blocks 66,508,217 to 66,508,232), then every owned contract handed to the owner's Ledger (Ownable2Step: transferOwnership, then acceptOwnership from the Ledger; docs/next-redeploy.md section 4, step 4b). It adds the first-day gate (wordsGate), the claim fee by rarity with salted (word, tier, salt) leaves (claimTiers; decisions.md #60, #108), the 4,379-word dictionary and answer pool v2 (decisions.md #104 to #107), rounds of rolls (rollRounds; decisions.md #94), the owner key's limits (decisions.md #95, with #510's contracts-only raisers, not locked), 3.0x letter caps (65,685) and Letterpress caps (875, no forger named), and Shop cosmetics as ERC-1155 tokens. The Rewards Pool was seeded with 1B test $WORD. Rehearsal #4's suite (2026-11-25, block 63,309,448) is retired.",
   "network": "base-sepolia",
   "chainId": 84532,
-  "deployedAt": "2026-11-25",
-  "deployBlock": 63309448,
-  "wordsGate": false,
-  "claimTiers": false,
+  "deployedAt": "2026-12-02",
+  "deployBlock": 66508217,
+  "wordsGate": true,
+  "claimTiers": true,
+  "answerPool": "v2",
+  "rollRounds": true,
   "wordToken": "0x4abE1BC87fc508aF1A9D2Ac31E5AC1Af2a1122Ea",
   "roles": {
-    "treasury": "0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3",
-    "signer": "0xc60062CBc714dBBc570D6A3E33bB7f59C0125490",
-    "keeper": "0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3",
-    "owner": "0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3",
-    "priceKeeper": "0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3"
+    "treasury": "0x4DDEAFa84a536b8518e2af462Af09c4dB428352e",
+    "signer": "0xc9cb11BFD8252d1B8FBdFaB67943d5D95473BCf4",
+    "keeper": "0xfbA6289cF19CB836fdC42C08017d88859465E4D7",
+    "owner": "0x4DDEAFa84a536b8518e2af462Af09c4dB428352e",
+    "priceKeeper": "0xF2f49296651756EaB9d6F99c8308125F2a7a1043"
   },
   "contracts": {
-    "feeRouter": "0x38369ca5b694946cBBc4e2dd1D9529ff87DeD209",
-    "letters": "0xb6e3B233Ff7cEB709f20A36FA947a53E47e600CC",
-    "words": "0xc1b4e6625e1b1588AEeA70913526c4418f390F91",
-    "rolls": "0x5BA540B19F3572A852f640bEB30C1b0E93728440",
-    "staking": "0xC4A3Dbb64F9e569BEbD9042a4B55e1d25e7b1b5b",
-    "prestige": "0x20D4D992Ac077cA5d70a61f16575FA7f57190940",
-    "answerChain": "0x3D92037B5F9EB7799F5307B1E68d3BB023867cb0",
-    "jackpot": "0x96B1eef8c6C784db0B9bBc61368aF64990E6D187",
-    "yieldDistributor": "0xb645E749689257D35E395EE4aE154032DB786942",
-    "bounty": "0x6F1Cb2a721840e1DCb14CaBB6dfaB26F8C2ab01b",
-    "saleFees": "0xAD3514EC8ce07D92eB3f61C5161812Be660635Ce"
+    "feeRouter": "0x4140C1238Cf21Ef30B22722A3C34349975488917",
+    "letters": "0xC657e90D5d1B6a39989E7C0CAB77f1C39d857Fa4",
+    "words": "0x7EF2AD21fB26E75C7CA65F34a32152484A32Cc47",
+    "rolls": "0xdC0951a5284D02FA4726F716BBe83Bf4a37050eE",
+    "staking": "0x8A4414d1660eEe6625E4C70CC801Eff833Bf95B4",
+    "prestige": "0x542fBdc99F8a10cEBFBdB02ADc9769140C496499",
+    "answerChain": "0x20D53457B8765ecD94882Dd8384993cE83CbCF86",
+    "jackpot": "0xA81dc5dFDfFC676c01ae49496d4B66e6615c214e",
+    "yieldDistributor": "0x1fb4b5D84968d13c3c18FdD50F41C319D32bA098",
+    "bounty": "0x0370D9D1410f798BF336E89c16cEfF1463Ee7438",
+    "saleFees": "0x0dB7B2718EE14F14A32ca4e437cFAcCc80d0483E"
   },
   "easAchievementsSchema": "0x6db0014788aac7bfd20d8e8a434aab51cd583466b2cc6f6cd8a83d0e3767293b",
   "shop": {
-    "_comment": "The Shop (decisions.md #22), beside the suite: not in `contracts`, so a network can run the whole game without it. Deployed 2026-11-25 by contracts/script/DeployShopTestnet.s.sol (blocks 63,566,156 to 63,566,186), with the owner's go-ahead for Base Sepolia only, and registered with the FeeRouter (setCollector). `usdc` is MockUSDC (test USDC: Circle's permit name and version, 25 a profile a day vouched by the signer); `adapter` is MockUsdcWordAdapter (test USDC to test $WORD at the peg, 4.22M per USDC, minted with the test token's permissionless mint, so it needs no funding). The registry deployed empty. Item 1 is the 1 test USDC placeholder (no `shop_items` row, so a plain Test item card): switched off 2026-11-27 with the owner's word (setActive(1, false), tx 0x1b41049d09661a16628a9f4938f2c7fe2f8f7930f01cf5ca66bba2a9ced4e3dd), after 4 sales, so it no longer shows. Item 2 is the Outer Space scene (decisions.md #41): 5 test USDC, no end, a limited edition of 5 (capped the day it was listed, with the owner's word: updateItem, tx 0x1382f7014eaab415cfc171911165cab4357e38f227c0c45c3e912f8ebc6f0cc9), listed 2026-11-27 with the owner's word (addItem switched off, the `shop_items` row with kind scene and art space, then setActive). A redeployed Shop starts empty again and its items need new rows under the new address.",
-    "shop": "0xf2Fd59d8F92Ab0A21FbE5b72719f7C1f5bc84210",
-    "usdc": "0x167778FcD07778e50Bb95c6F86d98F33F756a169",
-    "adapter": "0x1fb8e74995a23aEF10DCBeD2ab11D72F1827A14d",
-    "deployBlock": 63566156
+    "_comment": "The Shop (decisions.md #22), beside the suite: not in `contracts`, so a network can run the whole game without it. Deployed 2026-12-02 by contracts/script/DeployShopTestnet.s.sol against this suite's FeeRouter and Letters (blocks 66,508,678 to 66,508,679), registered with the FeeRouter (setCollector), and handed to the owner's Ledger with the suite. `cosmetics` is the ERC-1155 each purchase mints (2.5% royalties to the revenue wallet). `usdc` is MockUSDC (test USDC, 25 a profile a day vouched by the signer); `adapter` is MockUsdcWordAdapter (test USDC to test $WORD at the peg). Items 1 to 6 are the six card faces at 5 test USDC each, no start, no end, no supply limit (decisions.md #86; the owner, 2026-11-29: all six, $5, unlimited), each with its `shop_items` row: Outer Space, Sea Floor, Night Rooftop, Zen Garden, Synthwave, Gondola. Outer Space's old edition of 5 ended with the old Shop.",
+    "shop": "0x44Bce09750F03187FECD4A3aE14F503055143930",
+    "cosmetics": "0x52bC0381edDEA3a93B47f004F4Bcb31122eBFcdE",
+    "usdc": "0x0bD7Eca2B9D25BB0f67a645a97c96Dfe1cFb2ad8",
+    "adapter": "0xC77C5806110d0772142995553AF4CCF497Ed822e",
+    "deployBlock": 66508678
   }
 }

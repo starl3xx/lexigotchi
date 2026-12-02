@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { Button, Card, SectionTitle } from "./primitives";
-import { Coins, Sparkle, Ticket, TextAa } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import { EngravedMark } from "./EngravedMark";
 import { fmtWord, hunger, mineLower, mineUpper, useGame } from "./state";
 import { pickStage } from "./stagePick";
@@ -13,6 +13,8 @@ import { nextSteps, type NextStep } from "./todaySteps";
 import { useTakenWords } from "./useTodayPlan";
 import { useForSale } from "./useForSale";
 import { useTierOf } from "./useRarity";
+import { useWishlist } from "./useWishlist";
+import { useOpenWord } from "./useDictionary";
 import { claimAction } from "@/lib/claimFee";
 
 /** Rows shown before "Show more": a list of five read as a to-do list, not a nudge. */
@@ -20,11 +22,13 @@ const SHOWN = 3;
 
 export function NextSteps() {
   const g = useGame();
+  const openWord = useOpenWord();
   const tierOf = useTierOf();
   const { state } = g;
   const [all, setAll] = useState(false);
   const taken = useTakenWords();
   const forSale = useForSale();
+  const wishes = useWishlist();
   if (state.status !== "ready") return null;
 
   // Don't ask twice: the Today stage already asks for an unstaked star to be staked, and for a
@@ -43,6 +47,7 @@ export function NextSteps() {
     rollProb: g.rollProb,
     taken,
     forSale: forSaleSet,
+    wished: wishes.set,
   }).filter((s) => !(s.kind === "stake" && s.word === stagedStake) && s.kind !== "start");
   if (steps.length === 0) return null;
   const visible = all ? steps : steps.slice(0, SHOWN);
@@ -56,7 +61,7 @@ export function NextSteps() {
       <SectionTitle>Your next steps</SectionTitle>
       <ul className="divide-y-2 divide-ink/10">
         {visible.map((s, i) => (
-          <Row key={keyOf(s)} step={s} reveal={i >= SHOWN ? i - SHOWN : undefined}>
+          <Row key={keyOf(s)} step={s} openWord={openWord} reveal={i >= SHOWN ? i - SHOWN : undefined}>
             {/* "Collect", never "Claim" (claiming is spelling a word); teal, as care and growth are */}
             {s.kind === "rewards" && (
               <Button size="sm" variant="teal" onClick={g.claimEarnings}>
@@ -115,8 +120,18 @@ function keyOf(s: NextStep): string {
 }
 
 /** One step: an icon, what to do and why, and the button that does it. */
-function Row({ step, reveal, children }: { step: NextStep; reveal?: number; children: ReactNode }) {
-  const { icon, text } = describe(step);
+function Row({
+  step,
+  openWord,
+  reveal,
+  children,
+}: {
+  step: NextStep;
+  openWord: (word: string, cases?: boolean[]) => void;
+  reveal?: number;
+  children: ReactNode;
+}) {
+  const { icon, text } = describe(step, openWord);
   return (
     // Rows revealed by "Show more" slide in one after another (globals.css, .row-in).
     <li
@@ -132,11 +147,20 @@ function Row({ step, reveal, children }: { step: NextStep; reveal?: number; chil
   );
 }
 
-function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
+function describe(s: NextStep, openWord: (word: string, cases?: boolean[]) => void): { icon: ReactNode; text: ReactNode } {
+  const wordLink = (word: string, cases?: boolean[]) => (
+    <button
+      type="button"
+      onClick={() => openWord(word, cases)}
+      className="font-display font-extrabold text-ink underline decoration-2 underline-offset-2"
+    >
+      {word}
+    </button>
+  );
   switch (s.kind) {
     case "rewards":
       return {
-        icon: <Coins weight="fill" size={20} />,
+        icon: <GameIcon name="wordCoin" size={20} />,
         text: (
           <>
             <strong>{fmtWord(s.amount)} $WORD</strong> your words earned hasn’t been paid out yet.
@@ -145,10 +169,10 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
       };
     case "stake":
       return {
-        icon: <Ticket weight="fill" size={20} />,
+        icon: <GameIcon name="pot" size={20} />,
         text: (
           <>
-            {s.word} isn’t staked. Stake it to enter the daily jackpot
+            {wordLink(s.word)} isn’t staked. Stake it to enter the daily jackpot
             {s.earns ? " and earn $WORD every day" : ""}.
           </>
         ),
@@ -157,21 +181,21 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
       // A claim may mix cases (decisions.md #17); say how many of its letters go in raised.
       const raised = s.cases.filter(Boolean).length;
       return {
-        icon: <TextAa weight="bold" size={20} />,
+        icon: <GameIcon name="spell" size={20} />,
         text:
           raised === 5 ? (
             <>
-              You can spell {s.word} with your UPPERCASE letters. It earns $WORD
+              You can spell {wordLink(s.word, s.cases)} with your UPPERCASE letters. It earns $WORD
               from day one once staked.
             </>
           ) : raised > 0 ? (
             <>
-              You can spell {s.word} with your letters, {raised} of them
+              You can spell {wordLink(s.word, s.cases)} with your letters, {raised} of them
               UPPERCASE.
             </>
           ) : (
             <>
-              You can spell {s.word} with your letters.
+              You can spell {wordLink(s.word, s.cases)} with your letters.
             </>
           ),
       };
@@ -181,14 +205,14 @@ function describe(s: NextStep): { icon: ReactNode; text: ReactNode } {
         icon: <EngravedMark kind="crown" size={20} className="text-ink" />,
         text: (
           <>
-            Roll the <strong className="font-display">{s.letter}</strong> in {s.word} to
+            Roll the <strong className="font-display">{s.letter}</strong> in {wordLink(s.word)} to
             raise it: {Math.round(s.odds * 100)}% odds.
           </>
         ),
       };
     case "start":
       return {
-        icon: <Sparkle weight="fill" size={20} />,
+        icon: <GameIcon name="pack" size={20} />,
         text: <>Get your first letters: your free pack and daily letters, or a pack of 5.</>,
       };
   }

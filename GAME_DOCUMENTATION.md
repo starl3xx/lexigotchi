@@ -38,12 +38,12 @@ Two renewable late-game loops sit on top: a **weekly theme bounty** (broad, casu
   appear via a successful roll, which **burns the lowercase and mints the uppercase**, conserving
   total per-letter supply.
 - **Mint odds are demand-mirrored** (spec Appendix A): a letter's probability of being pulled equals
-  its share of all letter slots in the dictionary. The dictionary has **22,920 slots** (= 5 × 4,584
+  its share of all letter slots in the dictionary. The dictionary has **21,895 slots** (= 5 × 4,379
   words). Common letters (S, E, A, …) are frequent; **Q, Z, X, J** are the grails. A letter that has
   sold out leaves the draw, and the others rise. The Mint tab lists every letter's odds, A to Z, from
   the weights the draw itself uses (`src/lib/letterOdds.ts`, decisions.md #33).
 - **Per-letter supply caps** = `floor(slots × 3.0)` (the demand multiple, 3.0 since decisions.md #21;
-  Sepolia's deployed Letters keeps 2.5×). They sum to a global cap of **68,760 letters**. The sim
+  on Sepolia too since its reset of 2026-12-02). They sum to a global cap of **65,685 letters**. The sim
   (1,500 players, a year) shows 99% of the dictionary claimed around day 50 and all letters minted
   out around day 59; after that the durable economy runs on rolls + snacks, not minting.
 
@@ -95,6 +95,13 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   only by a success reveal, so several open rolls would let a player reveal the misses, hold the
   signed successes, and keep every later roll at the 85% cap. A new roll on that letter reverts
   `RollOpen` until the open one is revealed (by anyone: the reveal is permissionless).
+- **A round: several loose letters at once** (decisions.md #94; `Rolls.commitLooseRolls`, from the
+  Base Sepolia redeploy of 2026-12-01, behind the registry's `rollRounds`). One transaction, one
+  ordinary roll per letter: each pays the full price, gets its own commit, snapshots its own pity,
+  and is revealed on its own, so a round changes no odds (three fresh letters: all three raised 6.4%
+  of the time). One copy of each letter a round (a repeat reverts `RollOpen`), at most 5 letters in
+  the game (`params.roll.roundMax`). The server finishes a round's reveals in one Multicall3
+  transaction.
 
 ---
 
@@ -126,12 +133,13 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   about $4,200 to claim once at these prices; the flat $0.50 was about $2,300. Dissolving and claiming
   a word again pays its tier's fee again. On chain: `Words.claimFee(tier)` = `claimPrice ×
   tierMultiplierBps[tier] / 10,000`; the price keeper moves the base (`claimPrice`), so every tier moves
-  with it. Base Sepolia's Words predates it (flat $0.50) until the held redeploy (rehearsal #5).
+  with it. Base Sepolia has it since its reset of 2026-12-02.
 - **Dissolution:** burn the Word, recover its 5 escrowed letters (in their current case), and free the
   name for re-claim. Trophy history persists by word. The only liquidity escape hatch for a claim you
   regret — so people claim boldly.
-- The canonical claimable set is **4,584 words** (deduped): Let’s Have A Word’s list, re-vendored
-  2026-11-21 after its round-36 additions (146 words, none removed).
+- The canonical claimable set is **4,379 words** (deduped): Let’s Have A Word’s list, re-vendored
+  2026-11-28 after its round-41 cleanup (LHAW #338: 509 words out, 66 of them now banned, and 304 in;
+  decisions.md #104). It was 4,584 after LHAW's round-36 additions.
 - **Reserved word sets** (decisions.md #51): some of those words are held back at launch in themed
   **sets** and released later. A held-back word is one the published root leaves out, so it can’t
   be claimed; a release is a new root that includes the set’s words (never one that removes a
@@ -176,31 +184,42 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   to filters, sort order, and tier counts, and to the tier a sale is recorded at. It does not
   change letter supply, mint odds, or the word’s rank. It takes effect from the next daily yield
   and bounty the keeper opens after the reveal. A collab word’s card wears its set’s look in place of its rarity’s: its two colors on the tiles,
-  the frame, the stock card, and the back, and the set’s stamp on a small plate at the front’s
-  upper left. The colors are thinned, darkened, or deepened where needed so letters and type
-  always read. Case still owns a tile’s border, and ascension its rings and rainbow.
+  the frame, the stock card, and the back, and the set’s stamp in a seal at the front’s
+  upper left. The frame’s border, the ribbon’s outline and lettering, and the seal’s rim take the
+  set’s FIRST color, the brand’s primary, on every face (decisions.md #87; it was the darker of the two
+  before), and the ribbon’s tails and the seal’s line come from the second. A collab word’s
+  Stock (light) is a drawing of its own, the collab stock card: the stock card with a pinstriped
+  wall in the set’s two colors, under the stock card’s two-color wash (`lib/cardArt/collabStock`,
+  held to the picture the owner approved by `tests/collab-stock.test.ts`). The colors are thinned,
+  darkened, or deepened where needed so letters and type always read. Case still owns a tile’s
+  border, and ascension its rings and rainbow.
 
 ---
 
 ## 6. Rarity tiers
 
 Each word's rarity score is `−Σ log₁₀(letterFrequency)` over its 5 letters (rarer letters → higher
-score). Words are ranked ascending and cut at floor percentiles, with an alphabetical tiebreak.
+score). Words are ranked ascending, with an alphabetical tiebreak. The bottom two tiers are floor
+shares of the dictionary; the top two are fixed counts (decisions.md #105), so "50 Mythic words" holds
+however the dictionary changes; Rare is everything between.
 
-| Tier | Percentile cut | Count | Stake weight | Claim fee |
+| Tier | Cut | Count | Stake weight | Claim fee |
 |---|---|---|---|---|
-| Common | ≤ 50% | 2,292 | 1 | 1× |
-| Uncommon | ≤ 80% | 1,375 | 1.25 | 2× |
-| Rare | ≤ 95% | 687 | 1.75 | 3× |
-| Legendary | ≤ 99% | 184 | 2.5 | 5× |
-| Mythic | top 1% | 46 | 4 | 8× |
+| Common | the least rare `floor(N × 0.5)` | 2,189 | 1 | 1× |
+| Uncommon | up to `floor(N × 0.8)` | 1,314 | 1.25 | 2× |
+| Rare | everything between | 626 | 1.75 | 3× |
+| Legendary | the 200 below the Mythics | 200 | 2.5 | 5× |
+| Mythic | the 50 rarest words | 50 | 4 | 8× |
 
 The stake weight (a word's share of the daily yield and the weekly bounty) and the claim fee's
 multiple of the base are two ladders, set apart by decisions.md #67: the weights were 1/2/3/5/8,
 the same numbers as the fee, until then.
 
-(Each count is exact at the `floor(4,584 × p)` cuts, and `npm test` pins all five. The spec's
-Appendix B was written for 4,438 words.) **JAZZY** is
+(Each count is exact for 4,379 words, and `npm test` pins all five. Percentile cuts at 50/80/95/99%
+gave 2,292/1,375/687/184/46 for 4,584 words until #105; the spec's Appendix B was written for 4,438
+words.) **Mainnet freezes its tiers at its deploy** (decisions.md #106, `npm run tiers:freeze`): from
+then on a word's tier never changes, and a word added later takes its tier from the frozen score
+thresholds, so the counts may drift above 50 and 200. Base Sepolia derives them. **JAZZY** is
 the apex crown — the only word combining two distinct ultra-rares with a double letter.
 
 ---
@@ -264,7 +283,8 @@ A staked word's care state is a function of days since last fed:
   This is **decoupled from LHAW** (which runs on irregular rounds, not days), removing the old Phase-3
   dependency: the game runs the jackpot on its own clock.
 - **A word is drawn at most once, ever** (decisions.md #20): the committed list holds every word in
-  the frozen pool once (4,584 days), and `AnswerChain` refuses to reveal a word it has revealed
+  the frozen pool once (4,379 days for the v2 pool every new chain uses; the Sepolia chain of
+  2026-11-25 commits to v1's 4,584, decisions.md #107), and `AnswerChain` refuses to reveal a word it has revealed
   before (`wasRevealed`), even in a list rotated in later.
 - **Resolution is a single lookup:** does `keccak256(todaysWord)` exist, is it staked, and is it not
   hungry? If yes → its owner wins the **entire pot**. If no → it **rolls over** and grows. **Case is
@@ -335,23 +355,42 @@ A staked word's care state is a function of days since last fed:
   word on it, its FACE is the picture on the front behind the word (the code still calls it a
   scene), and its BACK is the back. A word's card is an object: its own paper,
   its face in a window, a frame in the rarity's ink with the rarity's mark in its corners, and a
-  ribbon ("one of one", the card's number, the rarity). It shows on the Today stage, in the Bag,
+  ribbon in one piece ("one of one", the card's number, the rarity; its small diamonds are one
+  grey on every card: decisions.md #81). It shows on the Today stage, in the Bag,
   and on the share picture (`src/lib/scenes.ts`, `src/lib/cardArt/`, `src/components/scenes/`).
-  Every word starts on the light stock face ("Stock (light)": pale grey, the rarity as an overtone);
-  the dark stock face ("Stock (dark)", decisions.md #57: the same engraving on a pewter plate) and
-  the Stage are free for everyone too; the Trophy Case and Spring unlock once a player has held 3 words, and stay
-  unlocked. Picture Day, Summer, Fall, and Winter are retired. The Bookshelf and Outer Space are the Shop's
-  (decisions.md #41): a player's only once their profile buys one, for every word they hold, and never the word's (a
-  sold word reaches its buyer on the stock face). Outer Space is listed on Base Sepolia; the
-  Bookshelf is not listed. The Shop is a screen of its own (decisions.md #55), with two categories
+  Every word starts on the light stock face ("Stock (light)": pale grey, the rarity as an overtone),
+  and every player has the dark stock face too ("Stock (dark)", decisions.md #57: the same engraving
+  on a pewter plate). The other faces open as a player spells (decisions.md #81, #86): the Stage, the
+  Bookshelf, and the Writer's Desk at 3 words; Bedtime, Spring, and Winter Hill at 5; the Trophy
+  Case, the Marquee, and the Telephone Wire at 10; and they stay open. The
+  count is the words the player spelled themselves, across their profile's wallets, each word once:
+  a bought word never counts, and a spelled word still counts after it is dissolved or sold.
+  Picture Day, Summer, Fall, and Winter are retired (the retired id `winter` is not Winter Hill's
+  `winterhill`). Six faces are the Shop's (decisions.md #41, #86): Outer Space, the Sea Floor, Night
+  Rooftop, the Zen Garden, Synthwave, and the Gondola. One is a player's only once their profile buys
+  it, for every word they hold, and never the word's (a sold word reaches its buyer on the stock
+  face). Outer Space is listed on Base Sepolia (a limited edition of 5); the Sea Floor and Synthwave
+  are listed there too since 2026-11-29 (items 3 and 4: 5 test USDC each, no supply limit, with
+  the owner's word); Night Rooftop, the Zen Garden, and the Gondola are in the code and not listed,
+  so nobody can get them and nothing a player reads names them
+  (`tests/faces-not-out-yet.test.ts`; `docs/next-redeploy.md` says when that changes). Holidays 2026
+  is only ever given: sent to players' mailboxes from the
+  operator console (decisions.md #77), never sold, and not sent yet. The sixteen faces that are
+  places are locked drawings, each held to the picture the owner approved
+  (`tests/face-pins.test.ts`). Three of them have ground that curves UP to both sides (the Zen
+  Garden's bridge, the Gondola's deck, the Telephone Wire's cable), so the outer letters stand
+  above the feet line and lean in; and on the Telephone Wire the letters perch, so they have no
+  ground shadow at all (decisions.md #86). The Shop is a screen of its own (decisions.md #55), with two categories
   (Card faces, Accessories), and an item with a supply limit is a limited edition: its card says
   how many were made and how many are left. The Shop can
   also sell a plastic case for a word's card (decisions.md #42): one case holds one word, the word
   shows in it on Today and when opened, and it turns with a drag. Not listed yet either.
   A face is a still engraving and
   never moves; the card in focus catches a faint light and leans a little toward a pointer.
-  A face greys and fills with fog as its word gets hungry (thinner fog on the two dark faces, the
-  dark stock face and Outer Space, so the plate stays dark). Cosmetic and offchain: each word's pick
+  A face fades toward the card's paper as its word gets sleepy, and most of the way when it is
+  asleep (decisions.md #61: there is no fog; it fades less on the dark faces, the dark stock face,
+  Outer Space, Night Rooftop, the Marquee, Bedtime, Winter Hill, and Synthwave, so the plate stays
+  dark). Cosmetic and offchain: each word's pick
   is saved in the browser, and to the player's profile when they're signed in (table `word_scenes`,
   keyed by the wallet holding the word; decisions.md #15).
 - **The Market** (decisions.md #18, #30): words and letters sell for $WORD through Seaport orders
@@ -397,10 +436,15 @@ in the simulation.
 
 ## 14. Pricing
 
-- **USD-pegged, auto-repegged.** Prices are USD targets; an automated **`priceKeeper`** hot key
-  re-sets the on-chain $WORD amounts within a clamped `±maxMoveBps` band as the peg moves (no
-  multisig; the owner keeps an unclamped override, and the keeper can never cross zero). The sim runs
-  in USD; `priceWord(usd)` converts at the live peg.
+- **USD-pegged, auto-repegged every five minutes** (decisions.md #78). Prices are USD targets; an
+  automated **`priceKeeper`** hot key re-sets the on-chain $WORD amounts as $WORD moves
+  (`/api/cron/repeg`, every five minutes: the contracts' own cooldown, so as close to real time as
+  they allow). It moves a price once it is more than 1% off, at most 20% a move (`maxMoveBps`) and
+  25% a day from the price 24 hours before, and only on a price two sources agree on: the
+  WORD/WETH pool's own price times Chainlink's ETH/USD, read on Base mainnet, checked against
+  GeckoTerminal within 5%. No multisig; the owner keeps an unclamped override, and the keeper can
+  never cross zero. A purchase pays the price the contract holds when it lands (no maximum price
+  in the call). The sim runs in USD; `priceWord(usd)` converts at the live peg.
 - **$WORD:** ERC-20 on Base, `0x304e649e69979298bd1aee63e175adf07885fb4b`. ~100B supply, micro-cap
   (~$23.5K FDV, ~$21K liquidity as of June 2026), paired with WETH.
 - **Price ladder:** daily **free** · pack **$1.00** · roll **$0.25** · claim **from $0.50, by
@@ -424,7 +468,7 @@ roll:     baseSuccess 0.40 · pityStep +0.15 · pityCap 0.85
 staking:  dailyDistributionRate 0.01 · yieldRequiresUppercase true
 care:     peckishAfterDays 1 · hungryAfterDays 3 · peckishYieldFactor 0.5 · freeDailySnack true
 jackpot:  eligibilityRequiresNotHungry true
-supply:   demandMultiple 3.0  (→ 68,760 total cap; Sepolia's deployed caps stay at 2.5× → 57,294)
+supply:   demandMultiple 3.0  (→ 65,685 total cap, Sepolia included since 2026-12-02)
 prestige: levels 5 · commitFee $0.50 × stage · baseByLevel 0.40/0.35/0.30/0.25/0.20 / +0.10 / cap 0.85 · 1.10× per stage  (sim lever OFF; game ON)
 bounty:   periodDays 7 · carveFraction 0.15 · chaseProbability 0.5 · rarityWeight 1.0  (default OFF)
 ```
@@ -444,7 +488,7 @@ trust model, and the deploy + pre-mainnet checklist.
 |---|---|
 | `FeeRouter` | The four-bucket ledger: split fees, hold pool/jackpot/bounty, cap every payout at balance |
 | `Letters` | 52-id ERC-1155: demand-mirrored capped draws, commit/reveal, FID daily + free vouchers (free daily / free-pack airdrop), ETH swap, clamped `priceKeeper` repeg, `upgrade` |
-| `Words` | One ERC-721 per word, Merkle dictionary (the owner’s root decides which words are claimable: reserved sets), letter escrow, case-as-state, dissolve, prestige level, the first-day gate (`setGate`, `gatedUntil`, a `claim` form that takes the `claimSigner`’s voucher), and the claim fee by rarity (decisions.md #60): each leaf is (word, tier), OpenZeppelin leaf types `["string","uint8"]`, tiers 0 Common … 4 Mythic; `claim(word, tier, upperMask, proof)` names the tier and the proof checks it; the fee is `claimFee(tier)` = `claimPrice × tierMultiplierBps[tier] / 10,000` (owner-set, 1× to 20×, `TierMultiplierSet`), and every claim emits `ClaimFeePaid(tokenId, payer, tier, fee)` beside an unchanged `Claimed`. The token id never involves the tier |
+| `Words` | One ERC-721 per word, Merkle dictionary (the owner’s root decides which words are claimable: reserved sets), letter escrow, case-as-state, dissolve, prestige level, the first-day gate (`setGate`, `gatedUntil`, a `claim` form that takes the `claimSigner`’s voucher), and the claim fee by rarity (decisions.md #60): each leaf is (word, tier, salt), OpenZeppelin leaf types `["string","uint8","bytes32"]`, tiers 0 Common … 4 Mythic, the salt an HMAC under the backend's secret so a public proof can't tell which words the root leaves out (decisions.md #108); `claim(word, tier, salt, upperMask, proof)` names the tier and the salt and the proof checks both; the fee is `claimFee(tier)` = `claimPrice × tierMultiplierBps[tier] / 10,000` (owner-set, 1× to 20×, `TierMultiplierSet`), and every claim emits `ClaimFeePaid(tokenId, payer, tier, fee)` beside an unchanged `Claimed`. The token id never involves the tier |
 | `Rolls` | Commit→signed-reveal upgrades; fail no-op; pity per `(beneficialOwner, letter)` |
 | `Staking` | Word custody + hunger clock + snack feed; the eligibility truth read by Jackpot |
 | `Prestige` | Ascension of full-UPPERCASE staked words (signed reveal, monotonic, fail no-op) |

@@ -36,10 +36,13 @@ import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
  *         Usage:
  *           forge script script/Deploy.s.sol:Deploy --rpc-url $BASE_RPC --broadcast --verify
  *         Required env: WORD_TOKEN, TREASURY, SIGNER, KEEPER, ANSWERCHAIN_HEAD (bytes32 — generate
- *         the chain + head with `npm run answerchain:generate`).
+ *         the chain + head with `npm run answerchain:generate`), DICTIONARY_ROOT (the salted root
+ *         `npm run sets -- reserve` prints, with DICTIONARY_SALT_SECRET set: decisions.md #108).
  *         Optional env: SWAP_ROUTER, *_PRICE / *_FEE, PECKISH_AFTER, HUNGRY_AFTER,
  *                       PRESTIGE_MAX_LEVEL, BOUNTY_CARVE_BPS, LETTERS_URI, WORDS_URI, ROYALTY_BPS,
- *                       DICTIONARY_ROOT (the reserve root, when words are held back at launch).
+ *                       WORDS_CONTRACT_URI, LETTERS_CONTRACT_URI (ERC-7572 collection metadata;
+ *                       decisions.md #73). Each URI left empty stays unset, and the owner sets it
+ *                       later (`setBaseURI`, `setURI`, `setContractURI`).
  *         SIGNER is also Words' claim signer (the first-day gate's vouchers).
  */
 contract Deploy is Script {
@@ -64,8 +67,11 @@ contract Deploy is Script {
         uint16 maxMoveBps;
         string lettersUri;
         string wordsUri;
+        string wordsContractUri;
+        string lettersContractUri;
         uint96 royaltyBps;
         uint32[26] cap;
+        uint32[26] forgeCap;
         bytes32 dictRoot;
         uint32[5] claimTierBps;
     }
@@ -91,8 +97,9 @@ contract Deploy is Script {
         vm.startBroadcast();
 
         a.feeRouter = new FeeRouter(c.word, c.treasury, deployer);
-        a.letters =
-            new Letters(c.word, a.feeRouter, c.cap, c.packPrice, c.dailyPrice, c.signer, c.lettersUri, deployer);
+        a.letters = new Letters(
+            c.word, a.feeRouter, c.cap, c.forgeCap, c.packPrice, c.dailyPrice, c.signer, c.lettersUri, deployer
+        );
         a.words = new Words(
             c.word, a.feeRouter, ILetters(address(a.letters)), c.dictRoot, c.claimPrice, c.claimTierBps, c.signer, deployer
         );
@@ -129,6 +136,7 @@ contract Deploy is Script {
 
         a.letters.setUpgrader(address(a.rolls), true); // loose-letter rolls
         a.letters.setUpgrader(address(a.words), true); // escrowed-letter rolls mutate Words' escrow
+        a.letters.lockUpgraders(); // no upgrader can be added after this (decisions.md #95)
         if (c.swapRouter != address(0)) a.letters.setSwapRouter(ISwapRouter(c.swapRouter));
 
         // EIP-2981 royalty SIGNAL (unenforced — open composability): 2.5% default → treasury,
@@ -138,7 +146,12 @@ contract Deploy is Script {
             a.words.setDefaultRoyalty(c.treasury, c.royaltyBps);
         }
         if (bytes(c.wordsUri).length > 0) a.words.setBaseURI(c.wordsUri);
+        if (bytes(c.wordsContractUri).length > 0) a.words.setContractURI(c.wordsContractUri);
+        if (bytes(c.lettersContractUri).length > 0) a.letters.setContractURI(c.lettersContractUri);
 
+        // Contracts only, never the owner (decisions.md #95). NOT locked here: the owner calls
+        // Words.lockRaisers() and Rolls.lockStaking() once Rolls, Prestige, and Staking are final
+        // (the owner, 2026-12-01: "add a lock, use it later"), so a Prestige can still be replaced.
         a.words.setRolls(address(a.rolls));
         a.words.setPrestige(address(a.prestige));
         a.rolls.setStaking(IStaking(address(a.staking)));
@@ -174,9 +187,13 @@ contract Deploy is Script {
         fr.setSplit(FeeSource.CLAIM, paid);
         fr.setSplit(FeeSource.PRESTIGE, paid);
         fr.setSplit(FeeSource.SNACK, FeeRouter.Split(0, 0, 10000, 0)); // snacks stay 100% burned
-        // The word-sale fee (10%, SaleFees) → the Rewards Pool (starl3xx, 2026-11-25; was 100% Treasury
-        // for an in-house swap fee that never shipped). The bounty carve takes its share of the pool.
+        // The Market sale fee (10%, SaleFees) → the Rewards Pool by default; kept separate from SHOP
+        // so the owner can later route a slice of Market fees to the jackpot without affecting the Shop.
         fr.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10000, 0, 0, 0));
+        // The Shop USDC→$WORD buyback → the Rewards Pool (0% jackpot enforced by Shop.sol).
+        fr.setSplit(FeeSource.SHOP, FeeRouter.Split(10000, 0, 0, 0));
+        // The post-launch rare-letter Forge fee → standard 75 / 10 / 10 / 5 split (including yield).
+        fr.setSplit(FeeSource.FORGE, paid);
     }
 
     function _config() internal view returns (Config memory c) {
@@ -208,20 +225,26 @@ contract Deploy is Script {
         c.maxMoveBps = uint16(vm.envOr("MAX_MOVE_BPS", uint256(2000))); // ±20% per repeg
         c.lettersUri = vm.envOr("LETTERS_URI", string(""));
         c.wordsUri = vm.envOr("WORDS_URI", string(""));
+        c.wordsContractUri = vm.envOr("WORDS_CONTRACT_URI", string(""));
+        c.lettersContractUri = vm.envOr("LETTERS_CONTRACT_URI", string(""));
         c.royaltyBps = uint96(vm.envOr("ROYALTY_BPS", uint256(250))); // 2.5% EIP-2981 signal; 0 = skip
 
-        (c.cap, c.dictRoot, c.claimTierBps) = _readEconomy();
+        (c.cap, c.forgeCap, c.dictRoot, c.claimTierBps) = _readEconomy();
         // Reserved word sets (decisions.md, "Reserved word sets"): a launch that holds words back
         // deploys Words with the RESERVE root (`npm run sets -- reserve` prints it), so no held-back
-        // word is claimable for even one block. Unset, the full dictionary's root, as before. The
-        // letter caps always come from the full dictionary: a held-back word needs its letters.
-        c.dictRoot = vm.envOr("DICTIONARY_ROOT", c.dictRoot);
+        // word is claimable for even one block. The letter caps always come from the full
+        // dictionary: a held-back word needs its letters.
+        // Salted leaves (decisions.md #108): the leaves carry salts made from the backend's secret,
+        // which no committed file holds, so the root ALWAYS comes from `npm run sets -- reserve`
+        // (with no sets it holds back nothing). economy.json's root is the unsalted reference and
+        // would refuse every claim, so it is never the fallback: no DICTIONARY_ROOT, no deploy.
+        c.dictRoot = vm.envBytes32("DICTIONARY_ROOT");
     }
 
     function _readEconomy()
         internal
         view
-        returns (uint32[26] memory cap, bytes32 dictRoot, uint32[5] memory claimTierBps)
+        returns (uint32[26] memory cap, uint32[26] memory forgeCap, bytes32 dictRoot, uint32[5] memory claimTierBps)
     {
         string memory json = vm.readFile("config/economy.json");
         dictRoot = vm.parseJsonBytes32(json, ".dictionaryRoot");
@@ -229,6 +252,11 @@ contract Deploy is Script {
         require(caps.length == 26, "economy.json: expected 26 letters");
         for (uint256 i = 0; i < 26; i++) {
             cap[i] = uint32(caps[i]);
+        }
+        uint256[] memory forgeCaps = vm.parseJsonUintArray(json, ".forgeCaps");
+        require(forgeCaps.length == 26, "economy.json: expected 26 forgeCaps");
+        for (uint256 i = 0; i < 26; i++) {
+            forgeCap[i] = uint32(forgeCaps[i]);
         }
         // Each tier's claim fee as basis points of the base, from the tiers' claim multiples
         // (lib/economy.ts TIERS[].claimMultiple; decisions.md #60), never the earning weights

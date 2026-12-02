@@ -13,4 +13,8 @@ interface ILetters is IERC1155 {
     /// @notice Burn one lowercase `letterIndex` from `holder` and mint the uppercase counterpart
     ///         to `holder`. Conserves total supply (no `mintedEver` change). Roller-only.
     function upgrade(address holder, uint8 letterIndex) external;
+
+    /// @notice Burn five lowercase letters from `holder` and mint one lowercase `mintIndex` from the
+    ///         separate `forgeCap` pool. Forger-only; never touches primary `cap` or `mintedEver`.
+    function forge(address holder, uint8[5] calldata burnIndexes, uint8 mintIndex) external;
 }

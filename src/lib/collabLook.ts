@@ -10,8 +10,8 @@
  * side until that holds:
  *  - the TILE keeps its own ink (the letter's color belongs to its case), so the tint is thinned
  *    until the letter reads on it;
- *  - the card's FRAME and ribbon are printed on paper, so the ink is the darker color, darkened
- *    until it reads, and plain graphite if it never does;
+ *  - the card's FRAME and ribbon are printed on paper, so the ink is the set's FIRST color (the
+ *    brand's primary), darkened until it reads, and plain graphite if it never does;
  *  - the BACK is deep, with cream type, so each color is deepened until cream reads on it.
  *
  * One lookup carries a word to its look on both sides: `collabLooksOf(sets)`, a map of word →
@@ -73,22 +73,41 @@ export function collabLooksOf(sets: readonly ({ kind: "locked" } | { kind: "reve
 
 // --- the card's front -------------------------------------------------------------------------
 
-/** A collab card's front: the stock card's look in the set's two colors (`tint2` is the wash's second color). */
+/**
+ * A collab card's front: the stock card's look in the set's two colors (`tint2` is the wash's
+ * second color). `accent` is the set's second ink, for the line round its seal
+ * (lib/cardArt/collabSeal) and the bolder pinstripe of its stock card (lib/cardArt/collabStock).
+ * Only a collab look has one: a rarity's look had an accent for the ribbon's diamonds, which are
+ * one graphite on every card now (lib/cardArt/looks, RIBBON_DIAMOND).
+ */
 export interface CollabCardLook extends CardLook {
   tint2: string;
+  accent: string;
 }
 
 /**
- * The frame's ink, the stock's two-color wash, the ribbon's tails, and its diamonds. The ink is
- * printed on the card's paper and letters the ribbon, so it must READ there: the darker color,
- * darkened until it does, and graphite if it never does. The tails are a pale shade the ink reads
- * on. The diamonds only have to show.
+ * The frame's ink, the stock's two-color wash, the ribbon's tails, and the seal's line.
+ *
+ * **THE FIRST COLOR IS THE CARD'S INK, whichever of the two is darker** (decisions.md #87).
+ * The owner, 2026-11-29:
+ * "the brand's primary color should be the color of the border and ribbon, like
+ * [the second entry's collab pitch page]". So the frame's border, the ribbon's outline and lettering,
+ * and the seal's rim take the set's FIRST color, the brand's primary. Until then the ink was the
+ * DARKER of the two, whichever was typed first, so a brand whose primary is its lighter color got
+ * its second color as its border. A set is typed primary first, and its card takes this on EVERY
+ * face, not only the stock.
+ *
+ * The ink is printed on the card's paper and letters the ribbon, so it must READ there: the first
+ * color, darkened only as far as that needs, and graphite if it never reads. The ribbon's tails
+ * (`ground`) are a pale shade of the SECOND color that the ink reads on (he asked the same day,
+ * "maybe the tails should take secondary?": they do). The seal's line (`accent`, drawn on the
+ * seal's paper disc) is the second color too, and only has to show.
  */
 export function collabCardLook(look: Pick<CollabLook, "a" | "b">): CollabCardLook {
-  const [dark, light] = luminance(look.a) <= luminance(look.b) ? [look.a, look.b] : [look.b, look.a];
-  const ink = moved(dark, "#1b1714", (c) => contrast(c, CARD_PAPER) >= READS) ?? GRAPHITE;
-  const ground = moved(mixHex(light, "#ffffff", 0.6), "#ffffff", (c) => contrast(ink, c) >= READS) ?? "#ffffff";
-  const accent = moved(light === dark ? ink : light, ink, (c) => contrast(c, CARD_PAPER) >= SHOWS) ?? ink;
+  const [first, second] = [look.a, look.b];
+  const ink = moved(first, "#1b1714", (c) => contrast(c, CARD_PAPER) >= READS) ?? GRAPHITE;
+  const ground = moved(mixHex(second, "#ffffff", 0.6), "#ffffff", (c) => contrast(ink, c) >= READS) ?? "#ffffff";
+  const accent = moved(second === first ? ink : second, ink, (c) => contrast(c, CARD_PAPER) >= SHOWS) ?? ink;
   // The stock card stays grey first (cardArt/looks.ts): a wash, never a fill.
   return { ink, tint: look.a, tint2: look.b, wash: 0.6, ground, accent };
 }

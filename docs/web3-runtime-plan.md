@@ -80,9 +80,9 @@ Still to do on Sepolia:
 | Signer key | Vercel `SIGNER_PRIVATE_KEY` | The mint authority: it can sign free packs. Never reuse Sepolia's. |
 | Draw secret | Vercel `SIGNER_DRAW_SECRET` | Random and permanent. Changing it re-rolls every unrevealed commit. |
 | Keeper key | Vercel `KEEPER_PRIVATE_KEY` | Fund it with a little ETH for gas |
-| Price-keeper key | Vercel `PRICE_KEEPER_PRIVATE_KEY` | A third key. Fund it with a little ETH. |
+| Price-keeper key | Vercel `PRICE_KEEPER_PRIVATE_KEY` | A third key, its own (never the keeper's: its cron runs every five minutes and would race the keeper's nonce). Production only. Fund it with a little ETH, and make its address each contract's `priceKeeper` (`PRICE_KEEPER` at deploy). decisions.md #78. |
 | Relayer key | Vercel `RELAYER_PRIVATE_KEY` | A fourth key. It sends each roll's and each ascension attempt's result, and opens each pack, so players confirm once per roll, attempt, or pack and the wallet never previews or interrupts the outcome (decisions.md #14, #44, #49). Fund it with a little ETH; a roll's or an attempt's reveal costs it under a cent, and a pack's reveal mints five letters, so it costs a few times that. Never the keeper's key. Without it, or when it is out of gas, all three fall back to the player's wallet sending the reveal. |
-| Answer seed | Vercel `ANSWER_CHAIN_SEED`, `ANSWER_CHAIN_DAYS` | From `npm run answerchain:generate -- --new-seed`: every pool word once by default (4,584 days; leave `ANSWER_CHAIN_DAYS` empty or set it to 4584). Back up the file offline and the seed on paper. |
+| Answer seed | Vercel `ANSWER_CHAIN_SEED`, `ANSWER_CHAIN_DAYS` | From `npm run answerchain:generate -- --new-seed`: every word of answer pool v2 once by default (4,379 days; leave `ANSWER_CHAIN_DAYS` empty or set it to 4379), and the registry's `answerPool` must say `v2` (decisions.md #107). Back up the file offline and the seed on paper. |
 | Free-letter budget | Vercel `FREE_LETTER_BUDGET` (optional) | Every free pack (5) and daily (1) letter comes out of it; unset = 30,000 (decisions.md #21). Needs migration 0015 (`free_claims` ledger columns). |
 
 The seed is never printed. It is the `seed` field of the generated file. Whoever holds it wins
@@ -242,70 +242,10 @@ predates it.
 
 ### Base Sepolia redeploy for the gate (rehearsal #5): TUESDAY 2026-12-01 (the owner, 2026-11-27: "let's do it this coming tuesday")
 
-A full redeploy of the suite: Staking, Rolls, Prestige, and the Jackpot hold the Words address for
-good, so Words can't be swapped alone. **It resets every tester's letters, words, stakes, and
-earnings on the test build.** It also carries the 3.0× letter supply caps (68,760; decisions.md
-#21), which have waited for a redeploy since 2026-11-25, and the claim fee by rarity (decisions.md
-#60: (word, tier) leaves, `claim` names the tier, Common 1× … Mythic 8× the base).
-
-**The date: Tuesday 2026-12-01, right after the 00:05 UTC keeper run** (the owner, 2026-11-27,
-first "Hold for now", then "let's do it this coming tuesday... and send a note to the TG group via
-the bot, with upgrades that will be included"; the heads-up went out with #326's merge). A Thursday
-was proposed (bounty weeks start on Thursdays); he chose Tuesday, so the old suite's bounty week
-that began Thursday 2026-11-26 ends early and is never settled (test $WORD only). The new suite's
-first bounty week starts Thursday 2026-12-03 as usual. `WORD_TOKEN` stays the registry's
-`wordToken`, so testers keep their test $WORD; letters, words, stakes, listings, and the Shop's
-wardrobe start over.
-
-Before the day:
-1. The gate's PR is merged, and migrations 0021, 0022, and 0023 are run. `Words.sol` has the
-   owner's metadata refresh (his choice, 2026-11-27; decisions.md #53; tested and audited,
-   `contracts/AUDIT.md` sixth pass): Words can't change afterwards.
-2. The sets are in the Sets tab (placeholders are fine: a draft stays editable).
-3. A `heads-up` tester note goes out ahead: the test build resets on the day. (Done: #326's note,
-   with the upgrades it brings.)
-
-On the day (about half an hour; the game shows the old suite until step 5 deploys):
-1. On the registry PR's branch, with **`"claimTiers": true`** already in
-   `config/deployments.base-sepolia.json` (the old addresses still in place): `npm run sets --
-   reserve`, and take its root as `DICTIONARY_ROOT` (its row is stored by that run). The root is
-   built in the format the registry names, so run on main's registry and it is a word-only root
-   that the new Words refuses for every claim. With no sets at all, leave `DICTIONARY_ROOT` unset:
-   `config/economy.json`'s root is the tiered full dictionary.
-2. A dry run, then `forge script script/Deploy.s.sol:Deploy --rpc-url https://sepolia.base.org
-   --broadcast`, with the rehearsal's environment: the registry's roles, `ANSWERCHAIN_HEAD` from
-   the same seeded list, `PRESTIGE_MAX_LEVEL=5`, `BOUNTY_CARVE_BPS=1500`, and `DICTIONARY_ROOT`.
-3. `DeployShopTestnet` against the new FeeRouter and Letters (the Shop's route and peg name the old
-   ones), then the one Test item again, and Outer Space again (item, `shop_items` row, a limit of
-   5: the three steps under "The Shop's scenes" in CLAUDE.md). Purchases on the old Shop don't
-   carry over.
-4. Check on the chain: `Words.claimSigner()` is the signer, `Words.dictionaryRoot()` is the reserve
-   root, `Letters.cap` sums to 68,760, and `Words.tierMultiplierBps(0…4)` reads 10000, 20000,
-   30000, 50000, 80000 (`Words.claimFee(4)` = 8 × `claimPrice`).
-5. A registry PR (`config/deployments.base-sepolia.json`: addresses, deploy block, the Shop's block,
-   **`"wordsGate": true`**, and **`"claimTiers": true`**). Its merge deploys the app onto the new
-   suite and switches the gate's and the ladder's code paths on, with a `heads-up` tester note.
-   Then merge the held player-docs PR for the ladder; it carries its own tester note (the claim
-   fee by rarity). Before it merges, it must stop saying the fee is the earning weight: the
-   weights are 1 / 1.25 / 1.75 / 2.5 / 4 and the ladder is its own 1× to 8× (decisions.md #67).
-
-After:
-1. The owner adds the new Letters and Words addresses to the CDP paymaster's allowlist.
-2. The Sets tab: **Check the chain** (the chain holds the reserve root from its first block).
-3. The gate, end to end, with a throwaway set: reveal it, release it (gate first, then root), claim
-   one word with a verified profile, see a second word refused and another profile succeed, and
-   see it open to everyone after the gate. Then the second tester note (the first-day rule).
-4. The ladder, end to end: claim a Common and a Rare word, and see each pay its tier's fee (Spell
-   says "Rare word: … to claim"; the console's Treasury tab lists the fees by tier).
-5. Read the first keeper run on the new suite (00:05 UTC the next day).
-
-**The free-letter ledger** (`free_claims`): decided, "Clear them" (the owner, 2026-11-27). Its rows
-are per profile, not per deployment, so after a reset a tester who took the free pack and dailies
-would have none left on the new suite. On the day, right after the registry PR deploys, the owner
-runs `delete from free_claims where chain_id = 84532;` in the production database (a deletion, so
-it is his to run, never the app's or an agent's). The other tables that name the old contracts
-(listings, sales, the wardrobe, reward leaves) are keyed by address or root and simply go quiet;
-each is checked on the day.
+**Everything for this redeploy is one list: [`docs/next-redeploy.md`](next-redeploy.md)**: what
+the contracts ship, the decisions still open, the steps before, on, and after the day, and what the
+registry PR must change. This heading stays because decisions.md and CLAUDE.md cite it; the plan
+itself is kept only there (`tests/next-redeploy.test.ts` holds what a test can see).
 
 ## Collab sets (decisions.md #53)
 
@@ -323,8 +263,10 @@ To put the placeholder on the test build (the owner's steps, in this order):
    look shows from this moment), then **Build the release** and send it.
 4. Merge the two docs drafts (#286 sets, then #300 collabs). Each carries its tester note.
 
-For a real partner later: a draft with type Collab, the partner's name and link, the two colors,
-and the stamp (PNG or JPEG, **the mark made for a light background**: it stands on a pale plate).
+For a real partner later: a draft with type Collab, the partner's name and link, the two colors
+(**the brand's primary FIRST**: Color 1 is the card's border and ribbon, Color 2 the wall's bolder
+stripes and the ribbon's tails; decisions.md #87), and the stamp (PNG or JPEG, **the mark made for a
+light background**: it stands in a seal, on a disc of pale paper).
 The first day can be open to every verified player, to a pasted list of wallets, or to holders of a
 token on Base; the player claims with the wallet that qualifies. To stop every collab reveal for a
 while, set `COLLAB_LIVE` to false in `lib/sets/rules.ts`.
@@ -345,7 +287,7 @@ id, so the owner points Words at it once per network:
 3. After a change the chain can't see (a collab set's reveal for words somebody already holds, a
    new look for every card): **Refresh words' metadata** with the set's token ids (the Sets tab
    copies them), or **Refresh every word's metadata**. These two need a Words deployed with the
-   refresh (it rides the redeploy above); `applyUpgrade` and ascension already emit the event
+   refresh (it rides the next redeploy: `docs/next-redeploy.md`); `applyUpgrade` and ascension already emit the event
    themselves.
 
 ## The Shop (decisions.md #22)
@@ -409,7 +351,7 @@ Two more notes come out when a switch flips, not with the launch PR:
      `https:` contact, if you want one other than the site), then `WEB_PUSH_ENABLED=true`.
   2. *Farcaster.* Check `NEYNAR_API_KEY` is set (System lists it under "Farcaster notifications"
      when it is missing), then set `NOTIFICATIONS_ENABLED=true`.
-  3. Merge a PR (the public key is read at build time, and the dashboard's Redeploy hasn't worked):
+  3. Build again, with the dashboard's Redeploy (it works since 2026-11-28) or by merging a PR (the public key is read at build time):
      the one that removes the two docs notes above does it.
   4. Check `/admin` → System: "Browser push" and "Farcaster notifications" read on, with nothing
      missing. Then open the game in a browser, tap **Turn on reminders** (More, or your profile):

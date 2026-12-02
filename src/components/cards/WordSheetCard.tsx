@@ -6,7 +6,7 @@
  * word's scene, and share it. A word in a case (./CardCase, decisions.md #42) shows in it, and the
  * Case button puts a word in a case or takes it out.
  */
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { NETWORK } from "@/lib/onchain/network";
 import { caseOffer, type CaseOffer } from "@/lib/shop/cases";
 import { usdcLabel } from "@/lib/shop/rules";
@@ -18,13 +18,16 @@ import { useWordScene } from "../scenes/useWordScene";
 import type { Gild } from "../game/TileCharacter";
 import { careState } from "../game/LetterTile";
 import { Button } from "../game/primitives";
-import { CircleNotch, DownloadSimple, Package, Palette, ShareNetwork, XLogo } from "../game/ui/icons";
+import { CircleNotch, DownloadSimple, FarcasterArch, ShareNetwork, XLogo } from "../game/ui/icons";
+import { CopyLink } from "../game/CopyLink";
+import { GameIcon } from "../game/GameIcon";
 import { useGame, type OwnedWord } from "../game/state";
 import { usePostToX, useSaveImage, useShare } from "../game/useShare";
 import { showcaseCardPath, showcasePostText, showcaseUrl, showcaseWordText, showcaseXText } from "@/lib/showcase";
 import { SceneCard } from "./SceneCard";
 import { CardMore } from "./CardBack";
 import { ShareVideo } from "./ShareVideo";
+import { GroundChooser, useGround } from "./GroundChooser";
 import { useCardNumber } from "./useCardNumber";
 import { flipKey, useFlipOf } from "./useFlipOf";
 import { useCollabLook } from "@/components/game/collabLooksContext";
@@ -64,7 +67,7 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
           drag
           since={cases.cased.get(word.word)}
           onFlip={setBack}
-          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} />}
+          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} watch />}
         />
       ) : (
         <SceneCard
@@ -73,20 +76,20 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
           flipped={back}
           live={!making}
           onFlip={setBack}
-          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} />}
+          front={<SceneFrame scene={scene} word={word.word} upper={word.upper} state={face} {...woke} gild={gild} tier={word.tier} number={number} animated={!back} watch />}
         />
       )}
       {back && <CardMore word={word} />}
       <div className={`sc-actions ${caseDoor ? "sc-actions-3" : ""}`}>
         <Button variant="ghost" onClick={() => g.openSheet({ kind: "scene", word: word.word, fromWord: true })}>
-          <Palette weight="fill" /> Face
+          <GameIcon name="cardFace" size={18} /> Face
         </Button>
-        <Button variant={sharing ? "primary" : "ghost"} aria-expanded={sharing} onClick={() => setSharing((s) => !s)}>
-          <ShareNetwork weight="fill" /> Share
+        <Button variant={sharing ? "ink" : "ghost"} aria-expanded={sharing} onClick={() => setSharing((s) => !s)}>
+          <ShareNetwork /> Share
         </Button>
         {caseDoor && (
-          <Button variant={casing ? "primary" : "ghost"} aria-expanded={casing} onClick={() => setCasing((c) => !c)}>
-            <Package weight="fill" /> Case
+          <Button variant={casing ? "ink" : "ghost"} aria-expanded={casing} onClick={() => setCasing((c) => !c)}>
+            <GameIcon name="cardCase" size={18} surface={casing ? "dark" : "light"} /> Case
           </Button>
         )}
       </div>
@@ -98,8 +101,12 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
 }
 
 /**
- * Share the word in its scene: X first, Farcaster second (lib/showcase), or keep the picture. The
+ * Share the word in its scene: X first, the link alone beside it, Farcaster second (lib/showcase),
+ * or keep the picture. Share wears Phosphor's share-network with open circles, and Cast the
+ * Farcaster arch (starl3xx, 2026-11-30). The
  * link's card draws the word in this scene; a saved picture carries the game's name in a corner.
+ * What the player keeps (the saved picture and the video) lies on the background they pick
+ * (./GroundChooser; decisions.md #84); a link's picture lies on the dark one.
  */
 function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boolean) => void }) {
   const share = useShare();
@@ -107,25 +114,43 @@ function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boo
   const { scene } = useWordScene(word.word);
   const text = showcaseWordText(word.word, word.upper);
   const look = useCollabLook(word.word);
-  const saveImage = useSaveImage(showcaseCardPath(text, "x", scene, true, word.prestigeLevel, look?.mark), `lexigotchi-${word.word.toLowerCase()}-${scene}.png`);
+  const [ground, setGround] = useGround();
+  // the choice holds still while a video is made (the video would be let go)
+  const [making, setMakingHere] = useState(false);
+  const videoMaking = useCallback(
+    (m: boolean) => {
+      setMakingHere(m);
+      onMaking(m);
+    },
+    [onMaking],
+  );
+  const saveImage = useSaveImage(
+    showcaseCardPath(text, "x", scene, true, word.prestigeLevel, look?.mark, ground),
+    `lexigotchi-${word.word.toLowerCase()}-${scene}${ground === "dark" ? "-dark" : ""}.png`,
+  );
   return (
     <div className="space-y-2 rounded-2xl border-2 border-ink bg-card p-2.5">
-      <Button full variant="primary" onClick={() => postToX({ text: showcaseXText(text), url: showcaseUrl(text, scene, word.prestigeLevel) })}>
-        <XLogo weight="bold" /> Post {word.word} on X
-      </Button>
+      {/* the link alone beside it, for a player who just wants the address (../game/CopyLink) */}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" className="min-w-0 flex-1" onClick={() => postToX({ text: showcaseXText(text), url: showcaseUrl(text, scene, word.prestigeLevel) })}>
+          <XLogo weight="bold" /> Post {word.word} on X
+        </Button>
+        <CopyLink url={showcaseUrl(text, scene, word.prestigeLevel)} />
+      </div>
       {/* X's composer shows no card for a link it hasn't read yet, and each new word or scene is a
           new link: the card comes once X has read it (tested 2026-11-24, even with a fast image). */}
       <p className="text-center text-xs text-ink/70">X adds the picture once it reads the link.</p>
+      <GroundChooser word={word} scene={scene} ground={ground} disabled={making} onPick={setGround} />
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" onClick={() => share({ text: showcasePostText(text), embed: showcaseUrl(text, scene, word.prestigeLevel) })}>
-          <ShareNetwork weight="fill" /> Cast
+          <FarcasterArch /> Cast
         </Button>
         <Button variant="ghost" onClick={() => void saveImage()}>
           <DownloadSimple weight="bold" /> Save image
         </Button>
       </div>
       {/* the card turning over, as a video to post or keep (made only when asked: ./ShareVideo) */}
-      <ShareVideo word={word} text={text} scene={scene} onMaking={onMaking} />
+      <ShareVideo word={word} text={text} scene={scene} ground={ground} onMaking={videoMaking} />
     </div>
   );
 }

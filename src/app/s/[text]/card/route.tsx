@@ -6,7 +6,8 @@ import { cardPictureCache, parseLinkMark, parseLinkStage, parseShowcase } from "
 import { parseLinkScene } from "@/lib/scenes";
 import { cardNo } from "@/lib/cardFacts";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
-import { TABLE, tableImage } from "@/lib/cardArt/table";
+import { NAVY_TABLE, tableImage } from "@/lib/cardArt/table";
+import { GROUND_INK, LINK_GROUND, parseGround } from "@/lib/cardArt/videoGround";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { collabSoonRead } from "@/lib/raritySoon";
 import { stampDataOf } from "@/lib/sets/stampData";
@@ -26,6 +27,9 @@ import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
  *   letters stand on (cards/loop/liveFront draws them in the player's browser).
  * - **`?face=1` is the card's front alone,** 1200×675, edge to edge with no table: the share loop
  *   turns it over (components/cards/loop), beside the back's picture.
+ * - **`?square=1` is the NFT's picture** (decisions.md #73): the card on the table, 2048×2048 (the
+ *   owner's choice over OpenSea's 3000: a cold 3000 took 34 to 37 seconds on Vercel); the token
+ *   metadata names it (lib/wordMetadata, `showcaseSquarePath`).
  * - **The card is drawn by `_og/wordCard`,** which the earnings share's picture draws too.
  * - **The art and the frame are the game's own pictures** (lib/cardArt), each placed as one image.
  * - **The ribbon's lettering is Source Serif 4,** the card's serif in the game too (decisions.md
@@ -47,23 +51,38 @@ import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
  * alone (Save image), so it carries a quiet wordmark in the table's corner.
  */
 
+/**
+ * The NFT picture's side. OpenSea asks for 3000×3000, but a cold 3000 card took 34 to 37 seconds on
+ * Vercel (2026-11-28), and a marketplace's first fetch may not wait that long: the owner chose
+ * "2048" (about half the time). A letter's picture stays 3000 (`/l/{id}/card`, about 11 seconds).
+ */
+const SQUARE = 2048;
+/** A cold card still takes seconds to draw: room for one. */
+export const maxDuration = 60;
+
 // TTF and OTF: Satori (next/og) can't read the app's woff2 (same as /embed-image).
 const soehneBold = readFileSync(join(process.cwd(), "public/fonts/soehne-fett.ttf"));
 const serifBold = readFileSync(join(process.cwd(), CARD_SERIF_FILE));
 
 export async function GET(req: Request, { params }: { params: Promise<{ text: string }> }) {
   const tiles = parseShowcase((await params).text);
-  if (!tiles) return new Response("Not a showcase", { status: 404 });
+  if (!tiles) return new Response("No such card", { status: 404 });
 
   const url = new URL(req.url);
   const face = url.searchParams.get("face") === "1";
-  const tall = !face && url.searchParams.get("ratio") === "3x2";
-  const saved = !face && url.searchParams.get("saved") === "1";
+  const square = !face && url.searchParams.get("square") === "1";
+  const tall = !face && !square && url.searchParams.get("ratio") === "3x2";
+  const saved = !face && !square && url.searchParams.get("saved") === "1";
   const scene = parseLinkScene(url.searchParams.get("scene"));
   // The picture, and the card on it.
-  const W = CARD_W;
-  const H = face ? CARD_H : tall ? 800 : 630;
-  const cardW = face ? CARD_W : tall ? 1080 : 960;
+  const W = square ? SQUARE : CARD_W;
+  const H = square ? SQUARE : face ? CARD_H : tall ? 800 : 630;
+  const cardW = square ? Math.round(SQUARE * 0.88) : face ? CARD_W : tall ? 1080 : 960;
+  // The table under the card (decisions.md #84): the NFT's square keeps the navy table; a saved
+  // picture lies on the background the player chose (the dark one if the address names none, as
+  // the Telegram welcome's does); a link's picture on the dark one, as the share video's dark one.
+  const ground = saved ? (parseGround(url.searchParams.get("ground")) ?? LINK_GROUND) : LINK_GROUND;
+  const ink = square ? NAVY_TABLE : GROUND_INK[ground];
 
   // The word's rarity, from the word itself: a link can't claim a tier. A house card (HEYOO) isn't
   // a dictionary word, so it has none and stays plain.
@@ -82,15 +101,29 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // what is known. The video's front (`face`) is asked for by the player's own browser, beside the
   // back's picture (app/s/[text]/back), which waits for its reads: the front waits for the same
   // ones, so the two faces of one video can never disagree about the word's number or its
-  // gilding (Bugbot on #247: a slow read gave an ungilded front and a gilded back).
+  // gilding (Bugbot on #247: a slow read gave an ungilded front and a gilded back). The NFT's
+  // square picture waits too (Bugbot on #360): a marketplace keeps the first picture it is given at
+  // an address, and its metadata waited for the number and the stage, so the picture must as well.
+  const waits = face || square;
   const [number, level] = await Promise.all([
-    tier ? (face ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
-    tier && isSuiteDeployed() ? (face ? cardLevelOf(word, hint) : cardLevelSoon(word, hint)) : 0,
+    tier ? (waits ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
+    tier && isSuiteDeployed() ? (waits ? cardLevelOf(word, hint) : cardLevelSoon(word, hint)) : 0,
   ]);
   const no = cardNo(number);
 
   // The front without its letters (`letters=0`, only with `face=1`): the share video draws them itself.
-  const card = wordCard({ tiles, scene, cardW, collab, stamp, no, gild: level ?? 0, bare: face, letters: !(face && url.searchParams.get("letters") === "0") });
+  const card = wordCard({
+    tiles,
+    scene,
+    cardW,
+    collab,
+    stamp,
+    no,
+    gild: level ?? 0,
+    bare: face,
+    letters: !(face && url.searchParams.get("letters") === "0"),
+    ground: square ? LINK_GROUND : ground,
+  });
 
   // A known number is for good, and so is a card with none to wait for: a day in browsers, a week
   // at the edge (CARD_LOOK in the address starts every cache again when the look changes). A word
@@ -109,13 +142,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
           width: W,
           height: H,
           fontFamily: "Soehne",
-          backgroundColor: TABLE.ground,
+          backgroundColor: ink.ground,
         }}
       >
         {/* the table, engraved (lib/cardArt/table): a still picture under the card, placed as a scene is */}
-        <img src={tableImage(W, H)} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
+        <img src={tableImage(W, H, ink)} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
         {card}
-        {saved && cornerMark(tall)}
+        {saved && cornerMark(tall, ground)}
       </div>
     ),
     {

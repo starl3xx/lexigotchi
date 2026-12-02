@@ -59,20 +59,25 @@ describe("the share video's corner", () => {
 
   it("draws the lockup's own pictures, and sets the name in type only if they fail: a video is always made", () => {
     const src = read("src/components/cards/loop/makeLoop.ts");
-    expect(src).toContain("lockupDoc({ pose })");
+    // in its dark-ground drawing on the dark background (decisions.md #83): the eyes never invert
+    expect(src).toContain('lockupDoc({ pose, tone: ground === "dark" ? "dark" : "paper" })');
     expect(src).toMatch(/drawImage\(mark\.eyes\[markEyes\(t\)\]/);
     expect(src).toMatch(/catch \(err\) \{\s*if \(err instanceof LoopCancelled\) throw err;\s*return null;/);
     expect(src).toMatch(/if \(mark\) \{[\s\S]*?return;\s*\}\s*g\.save\(\);[\s\S]*?fillText\("LEXIGOTCHI"/);
-    expect(src).toContain("drawMark(g, mark, i / VIDEO_FPS)");
+    expect(src).toContain("drawMark(g, mark, i / VIDEO_FPS, ground)");
   });
 });
 
 describe("the pictures the server draws", () => {
-  it("a SAVED picture's corner is the lockup on the dark table, for a word's card and the earnings picture; a link card has no name", () => {
-    expect(read("src/app/_og/wordCard.tsx")).toContain('lockupDoc({ tone: "dark" })');
-    for (const route of ["src/app/s/[text]/card/route.tsx", "src/app/e/[token]/card/route.tsx"]) {
+  it("a SAVED picture's corner is the lockup in its drawing for the table under it, for a word's card and the earnings picture; a link card has no name", () => {
+    // paper on the dark table, ink on the light one (decisions.md #84): the eyes never invert
+    expect(read("src/app/_og/wordCard.tsx")).toContain('const cornerDocs = { dark: lockupDoc({ tone: "dark" }), light: lockupDoc({ tone: "paper" }) };');
+    for (const [route, call] of [
+      ["src/app/s/[text]/card/route.tsx", "{saved && cornerMark(tall, ground)}"],
+      ["src/app/e/[token]/card/route.tsx", "{saved && cornerMark(tall)}"],
+    ]) {
       const src = read(route);
-      expect(src, route).toContain("{saved && cornerMark(tall)}");
+      expect(src, route).toContain(call);
       expect(src.match(/cornerMark\(/g), route).toHaveLength(1);
       expect(src, route).not.toMatch(/>\s*LEXIGOTCHI\s*</);
     }

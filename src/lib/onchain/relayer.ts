@@ -25,14 +25,15 @@
  * same commit on the same instance reuses the first send (`inflight`); across instances a rare
  * duplicate reverts on chain (AlreadyRevealed) and costs a fraction of a cent.
  */
-import { createWalletClient, decodeEventLog, publicActions, type Hash, type Hex } from "viem";
+import { createWalletClient, decodeEventLog, encodeFunctionData, publicActions, type Hash, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { ACTIVE_CHAIN } from "./chain";
 import { rpcTransport } from "./transport";
 import { BUILDER_DATA_SUFFIX } from "./builderCode";
 import { lettersAbi, prestigeAbi, rollsAbi, wordsAbi } from "./abis";
 import { addressOf } from "./addresses";
-import { lettersRevealOutcome, prestigeRevealOutcome } from "./relayOutcome";
+import { lettersRevealOutcome, prestigeRevealOutcome, rollRevealOutcomes } from "./relayOutcome";
+import { MULTICALL3, multicall3Abi } from "@/lib/keeper/payout";
 
 /**
  * What happened to a relayed reveal.
@@ -47,6 +48,21 @@ import { lettersRevealOutcome, prestigeRevealOutcome } from "./relayOutcome";
 type Unmined = { kind: "pending"; txHash: Hash } | { kind: "reverted"; txHash: Hash } | { kind: "unavailable"; reason: string };
 
 export type RollRelay = { kind: "mined"; txHash: Hash; success: boolean; pity: number } | Unmined;
+
+/**
+ * A round's relayed reveals (decisions.md #94), all in one transaction. `mined` carries each
+ * commit's outcome from its own event, keyed by commit id; a commit with NO outcome there had its
+ * call fail inside the batch (another request revealed it first), so the chain holds its result
+ * and nobody may send it again.
+ */
+export type RollsRelay = { kind: "mined"; txHash: Hash; outcomes: Map<string, { success: boolean; pity: number }> } | Unmined;
+
+/** One reveal of a round, as the route signed it. */
+export interface RollRevealItem {
+  commitId: bigint;
+  success: boolean;
+  signature: Hex;
+}
 
 /**
  * An ascension's relayed reveal. `mined` carries where the reveal left the word: its stage and its
@@ -69,14 +85,14 @@ const NONCE_RACE = /nonce too low|nonce has already been used|replacement transa
  * Sends in flight, by contract AND commit: "roll:7", "prestige:7", and "letters:7" are different
  * commits (each contract counts its own), and one key for all would answer one with another's result.
  */
-const inflight = new Map<string, Promise<RollRelay | PrestigeRelay | LettersRelay>>();
+const inflight = new Map<string, Promise<RollRelay | RollsRelay | PrestigeRelay | LettersRelay>>();
 
 export function relayerConfigured(): boolean {
   return !!process.env.RELAYER_PRIVATE_KEY;
 }
 
 /** One send per (contract, commit) at a time on this instance; repeats get the first one's answer. */
-function once<T extends RollRelay | PrestigeRelay | LettersRelay>(key: string, send: () => Promise<T>): Promise<T> {
+function once<T extends RollRelay | RollsRelay | PrestigeRelay | LettersRelay>(key: string, send: () => Promise<T>): Promise<T> {
   const existing = inflight.get(key);
   if (existing) return existing as Promise<T>;
   const p = send().finally(() => {
@@ -90,6 +106,17 @@ function once<T extends RollRelay | PrestigeRelay | LettersRelay>(key: string, s
 /** Send `Rolls.reveal(commitId, success, signature)` from the relayer key and wait for it. */
 export function relayRollReveal(commitId: bigint, success: boolean, signature: Hex): Promise<RollRelay> {
   return once(`roll:${commitId}`, () => sendRollReveal(commitId, success, signature));
+}
+
+/**
+ * Send a round's reveals (decisions.md #94) from the relayer key in ONE transaction, and wait for
+ * it: Multicall3's aggregate3 with `allowFailure`, so a reveal that can't land never stops the
+ * rest. One transaction, not one per letter: the route holds the request while it waits, and
+ * several sends from one key at once would race for its nonce. `Rolls.reveal` is permissionless,
+ * so Multicall3 calling it is the same as the relayer calling it.
+ */
+export function relayRollReveals(items: readonly RollRevealItem[]): Promise<RollsRelay> {
+  return once(`rolls:${items.map((i) => String(i.commitId)).join(",")}`, () => sendRollReveals(items));
 }
 
 /** Send `Prestige.reveal(commitId, success, signature)` from the relayer key and wait for it. */
@@ -176,6 +203,39 @@ async function sendRollReveal(commitId: bigint, success: boolean, signature: Hex
   }
   // Mined and successful, but no outcome event: impossible for Rolls.reveal. Say only what we know.
   return { kind: "pending", txHash: sent.txHash };
+}
+
+async function sendRollReveals(items: readonly RollRevealItem[]): Promise<RollsRelay> {
+  const pk = process.env.RELAYER_PRIVATE_KEY;
+  if (!pk) return { kind: "unavailable", reason: "no_relayer" };
+  const rolls = addressOf("rolls");
+  const w = relayerClient(pk);
+  const calls = items.map((i) => ({
+    target: rolls,
+    allowFailure: true,
+    callData: encodeFunctionData({ abi: rollsAbi, functionName: "reveal", args: [i.commitId, i.success, i.signature] }),
+  }));
+  const sent = await broadcast(w, async () => {
+    // With `allowFailure`, a reveal that runs out of gas fails ALONE and the batch still succeeds,
+    // so a node's estimate can settle where the last reveal starves (the 63/64 rule, and the refunds
+    // a reveal earns). Half again on top costs nothing unless used: Base charges the gas a
+    // transaction uses. Measured on a fork (scripts/round-relay-fork-check.ts): five reveals used
+    // 258,400 gas of Anvil's own 302,129 estimate. A failed estimate leaves it to writeContract.
+    const estimate = await w
+      .estimateContractGas({ account: w.account, dataSuffix: BUILDER_DATA_SUFFIX, address: MULTICALL3, abi: multicall3Abi, functionName: "aggregate3", args: [calls] })
+      .catch(() => null);
+    return w.writeContract({
+      dataSuffix: BUILDER_DATA_SUFFIX, // ERC-8021: the relayer's writes are app writes too
+      address: MULTICALL3,
+      abi: multicall3Abi,
+      functionName: "aggregate3",
+      args: [calls],
+      ...(estimate ? { gas: (estimate * 3n) / 2n } : {}),
+    });
+  });
+  if (sent.kind !== "landed") return sent;
+  // What the chain did to each commit, from each reveal's own event (lib/onchain/relayOutcome).
+  return { kind: "mined", txHash: sent.txHash, outcomes: rollRevealOutcomes(sent.receipt.logs, rolls) };
 }
 
 async function sendPrestigeReveal(commitId: bigint, success: boolean, signature: Hex): Promise<PrestigeRelay> {

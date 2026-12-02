@@ -8,15 +8,18 @@
  * "Now you can spell" is only said of a word the bag could NOT spell before these letters came: a
  * word it could already spell is in Today's next steps, and saying "now" of it would be untrue.
  */
-import { useMemo } from "react";
-import { isUpperId, letterLabel, letterOf, rarestFirst, rarestFirstBy } from "@/lib/market/deals";
+import { useMemo, useState } from "react";
+import { isUpperId, letterLabel, letterOf, rarestFirst } from "@/lib/market/deals";
 import { Button, Sheet, TierBadge } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { claimCase, fmtWord, mineLower, mineUpper, spellableNow, useGame } from "../state";
+import { UsdNote } from "../UsdNote";
 import { useTakenWords } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useAmount } from "../market/bits";
 import { useTierOf } from "../useRarity";
+import { useWordOrder } from "../useWishlist";
+import { LookupSheet } from "./LookupSheet";
 import { claimAction } from "@/lib/claimFee";
 
 /**
@@ -81,6 +84,9 @@ export function newlySpellableWith(
 
 export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letterId: number; count: number; unitPrice: number; had: number }) {
   const tierOf = useTierOf();
+  // wished first, then rarest (./useWishlist): the claim offered is the word the player wants
+  const wordOrder = useWordOrder();
+  const [peek, setPeek] = useState<{ word: string; cases: boolean[] } | null>(null);
   const g = useGame();
   const { state } = g;
   const amount = useAmount();
@@ -94,8 +100,8 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   // hidden for good (Bugbot on #223).
   const checking = state.chainBacked && !world.data?.owners && world.isPending === true;
   const fresh = useMemo(
-    () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, rarestFirstBy(tierOf))),
-    [checking, lower, upper, letterId, count, had, taken, tierOf],
+    () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, wordOrder)),
+    [checking, lower, upper, letterId, count, had, taken, wordOrder],
   );
   const first = fresh[0];
   const name = letterLabel(letterId);
@@ -104,9 +110,10 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   const claim = first ? g.claimFee(first.word) : g.tierClaimFee("Common");
 
   return (
-    <Sheet open onClose={g.closeSheet} title="Congrats!">
+    <>
+      <Sheet open onClose={g.closeSheet} title="Congrats!">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
+        <div className="char-stage flex w-full flex-wrap items-center justify-center gap-2 px-3 py-3">
           {Array.from({ length: shown }, (_, k) => (
             <div key={k} className="animate-drop" style={{ animationDelay: `${k * 0.11}s` }}>
               <LetterTile char={letterOf(letterId)} upper={isUpperId(letterId)} size={tileSize(shown)} state="celebrate" />
@@ -123,14 +130,20 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
           Bought for <strong className="font-display text-ink">{amount(unitPrice * count)}</strong>
           {count > 1 ? `, ${fmtWord(unitPrice)} each.` : "."}
         </p>
+        <UsdNote className="-mt-2" />
 
         {first ? (
           <div className="w-full border-t-2 border-dashed border-ink/25 pt-3">
             <p className="text-sm text-ink/70">Now you can spell</p>
-            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPeek({ word: first.word, cases: first.cases })}
+              title={`See rarity, cost to make, and earnings for ${first.word}`}
+              className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2 py-1 hover:bg-ink/5"
+            >
               <WordTiles word={first.word} upper={first.cases} size={38} still />
               <TierBadge tier={tierOf(first.word)} />
-            </div>
+            </button>
             {fresh.length > 1 && (
               <button
                 type="button"
@@ -169,7 +182,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
         ) : (
           <>
             <p className="max-w-[30ch] text-balance text-sm text-ink/70" aria-live="polite">
-              {checking ? "Checking what you can spell now…" : `${count === 1 ? "It’s" : "They’re"} in your bag, ready to spell with.`}
+              {checking ? "Checking what you can spell now…" : `${count === 1 ? "It’s" : "They’re"} in your collection, ready to spell with.`}
             </p>
             <Button variant="ghost" full onClick={g.closeSheet}>
               Done
@@ -177,6 +190,8 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
           </>
         )}
       </div>
-    </Sheet>
+      </Sheet>
+      {peek && <LookupSheet word={peek.word} cases={peek.cases} onClose={() => setPeek(null)} />}
+    </>
   );
 }

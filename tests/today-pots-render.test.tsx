@@ -2,7 +2,8 @@
 /**
  * Today's pots as drawn (TodayPots in src/components/game/screens/HomeScreen.tsx): three tiles in
  * one row, each one button into its pot's own place. Run on the test network, where the chain
- * game must show "test $WORD" and no dollars, while practice mode shows dollars.
+ * game shows "test $WORD" with an "≈$X" read at the current $WORD price (decisions.md #80), while
+ * practice mode shows the real game's "about $X".
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
@@ -13,6 +14,9 @@ window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListene
 const { GameCtx, useGame } = await import("@/components/game/state");
 const { TodayPots } = await import("@/components/game/screens/HomeScreen");
 const { NETWORK } = await import("@/lib/onchain/network");
+const { setLiveWordUsd } = await import("@/lib/params");
+// The oracle has answered: a dollar figure shows only at a live price (decisions.md #80).
+setLiveWordUsd(0.000_000_2, Date.now());
 type GameApi = ReturnType<typeof useGame>;
 
 function fakeGame(state: Partial<GameApi["state"]> = {}) {
@@ -49,7 +53,7 @@ const tiles = () => within(screen.getByRole("region", { name: "Today’s pots" }
 afterEach(cleanup);
 
 describe("Today's pots", () => {
-  it("runs on the test network (the case the chain game must hide dollars on)", () => {
+  it("runs on the test network (the case the chain game names test $WORD on)", () => {
     expect(NETWORK.isTestnet).toBe(true);
   });
 
@@ -64,12 +68,15 @@ describe("Today's pots", () => {
     expect(t[2].textContent).toContain("1% shared every day");
   });
 
-  it("shows test $WORD and no dollars in the chain game on a test network", () => {
+  it("shows test $WORD with its ≈ figure, read at the current $WORD price, in the chain game on a test network", () => {
     fakeGame({ chainBacked: true });
     for (const t of tiles()) {
       expect(t.textContent).toContain("test $WORD");
-      expect(t.textContent).not.toMatch(/about \$/);
+      expect(t.textContent).toMatch(/≈\$/);
+      expect(t.textContent).not.toMatch(/about \$/); // the real game's words, never test $WORD's
     }
+    // the words the figures are read with, drawn under the row (a title never shows on a phone)
+    expect(screen.getByText("Dollar figures (≈) are at current $WORD price.")).toBeTruthy();
   });
 
   it("shows a dash, never 0, for pots not read yet", () => {

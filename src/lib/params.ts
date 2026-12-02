@@ -40,9 +40,21 @@ let liveWordUsd = WORD_USD_PRICE;
 export function currentWordUsd(): number {
   return liveWordUsd;
 }
-/** Guarded: a NaN/zero/negative peg would mis-size every conversion, so garbage is ignored. */
-export function setLiveWordUsd(priceUsd: number): void {
-  if (Number.isFinite(priceUsd) && priceUsd > 0) liveWordUsd = priceUsd;
+/** When the cell last took the oracle's LIVE price (the oracle's own read time, ms), or null. */
+let liveFetchedAt: number | null = null;
+/**
+ * Guarded: a NaN/zero/negative peg would mis-size every conversion, so garbage is ignored.
+ * `fetchedAt` marks the price as the oracle's live one (lib/usdFigure shows a dollar figure only
+ * then); without it the cell moves and nothing is called live.
+ */
+export function setLiveWordUsd(priceUsd: number, fetchedAt?: number | null): void {
+  if (!(Number.isFinite(priceUsd) && priceUsd > 0)) return;
+  liveWordUsd = priceUsd;
+  if (fetchedAt != null && Number.isFinite(fetchedAt)) liveFetchedAt = fetchedAt;
+}
+/** The oracle's live price and when it was read, or null while the cell holds the fallback. */
+export function liveWordPrice(): { usd: number; fetchedAt: number } | null {
+  return liveFetchedAt === null ? null : { usd: liveWordUsd, fetchedAt: liveFetchedAt };
 }
 
 /** Convert a USD price target to the $WORD amount to set on-chain at a given peg. */
@@ -110,6 +122,13 @@ export interface Params {
     baseSuccess: number;
     pityStep: number;
     pityCap: number;
+    /**
+     * The most letters one round may roll at once (decisions.md #94: several loose letters in one
+     * transaction, each an ordinary roll at its own odds and full fee). A UI limit, so a "pick for
+     * me" tap can't cost more than the player expects; the contract's own limit is one roll per
+     * letter (26). Odds and fees are untouched by it, so the sim never reads it.
+     */
+    roundMax: number;
   };
 
   /** Staking & yield (v0.2 §1.5). */
@@ -353,6 +372,7 @@ export const DEFAULT_PARAMS: Params = {
     baseSuccess: 0.4,
     pityStep: 0.15,
     pityCap: 0.85,
+    roundMax: 5,
   },
   staking: {
     dailyDistributionRate: 0.01,

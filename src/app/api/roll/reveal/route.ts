@@ -8,7 +8,7 @@ import { signDigest, drawSuccess } from "@/lib/onchain/signer";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { rollsAbi } from "@/lib/onchain/abis";
 import { rollSuccessProbability } from "@/lib/params";
-import { relayRollReveal, relayerConfigured, RELAY_WAIT_MS } from "@/lib/onchain/relayer";
+import { relayRollReveal, relayRollReveals, relayerConfigured, RELAY_WAIT_MS } from "@/lib/onchain/relayer";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,6 +16,12 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const ZERO = "0x0000000000000000000000000000000000000000";
+
+/** A round names one roll per letter (Rolls.commitLooseRolls), so it can never hold more than 26. */
+const MAX_ROUND = 26;
+
+// Rolls.commits: (owner, letterIndex, kind, pos, revealed, pityAtCommit, tokenId)
+type CommitTuple = readonly [string, number, number, number, boolean, number, bigint];
 
 /**
  * POST — decide and sign a roll outcome. Body: `{ commitId: "123" }`
@@ -42,6 +48,14 @@ const ZERO = "0x0000000000000000000000000000000000000000";
  * signature. Without a relayer key, or when the send is refused before broadcast, the answer is the
  * signature as before and the player's wallet sends it. An already-revealed commit answers with
  * its outcome under relay (a lost response is a normal case there), and 409 otherwise.
+ *
+ * A ROUND (`{ commitIds: ["12", "13", "14"], relay: true }`, decisions.md #94): several rolls the
+ * player paid for in one transaction (Rolls.commitLooseRolls). Each is decided exactly as a single
+ * roll is, from its own commit and its own pity snapshot, by the same draw, so a round changes no
+ * one's odds. They are finished in ONE relayed transaction (`relayRollReveals`), and the answer is
+ * `reveals`: one entry per id, in the order asked, each shaped like a single roll's `reveal` (or
+ * `{ commitId, error }` for an id the chain doesn't know, or one already revealed without relay).
+ * One request is one rate-limit step, however many letters it names.
  */
 export async function POST(req: Request) {
   const fid = await getAuthedFid(req);
@@ -49,13 +63,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "rate_limited" }, { status: 429 });
 
   let raw: string | undefined;
+  let rawIds: unknown;
   let wantRelay = false;
   try {
     const body = await req.json();
     raw = body?.commitId;
+    rawIds = body?.commitIds;
     wantRelay = body?.relay === true;
   } catch {
     /* handled below */
+  }
+  if (rawIds !== undefined) {
+    const ids = Array.isArray(rawIds) ? rawIds.map(String) : [];
+    if (ids.length === 0 || ids.length > MAX_ROUND || !ids.every((id) => /^\d+$/.test(id)) || new Set(ids).size !== ids.length) {
+      return NextResponse.json({ ok: false, error: "bad_commit_ids" }, { status: 400 });
+    }
+    return revealRound(ids.map((id) => BigInt(id)), wantRelay);
   }
   if (!raw || !/^\d+$/.test(String(raw))) {
     return NextResponse.json({ ok: false, error: "bad_commit_id" }, { status: 400 });
@@ -140,4 +163,73 @@ export async function POST(req: Request) {
       probability,
     },
   });
+}
+
+/** One commit as the chain has it, or null when the id is out of range (the array read panics). */
+async function readCommit(rolls: `0x${string}`, commitId: bigint): Promise<CommitTuple | null> {
+  try {
+    const c = (await getPublicClient().readContract({
+      address: rolls,
+      abi: rollsAbi,
+      functionName: "commits",
+      args: [commitId],
+    })) as unknown as CommitTuple;
+    return c[0] && c[0] !== ZERO ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A round (decisions.md #94): each roll decided as a single one is, all finished in one send. */
+async function revealRound(ids: bigint[], wantRelay: boolean) {
+  const rolls = addressOf("rolls");
+  const commits = await Promise.all(ids.map((id) => readCommit(rolls, id)));
+
+  type Facts = { commitId: string; pityAtCommit: number; letterIndex: number; owner: string; probability: number; success: boolean };
+  const reveals: Record<string, unknown>[] = [];
+  const open: { at: number; id: bigint; facts: Facts; signature: `0x${string}` }[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const c = commits[i];
+    if (!c) {
+      reveals.push({ commitId: String(ids[i]), error: "unknown_commit" });
+      continue;
+    }
+    const [owner, letterIndex, , , revealed, pityAtCommit] = c;
+    // From the SNAPSHOT, by the same draw as a single roll: a round changes no one's odds.
+    const probability = rollSuccessProbability(Number(pityAtCommit));
+    const success = drawSuccess("roll", rolls, ids[i], probability);
+    const facts: Facts = { commitId: String(ids[i]), pityAtCommit: Number(pityAtCommit), letterIndex: Number(letterIndex), owner, probability, success };
+    if (revealed) {
+      reveals.push(wantRelay ? { ...facts, relayed: "already" } : { commitId: String(ids[i]), error: "already_revealed" });
+      continue;
+    }
+    const signature = await signDigest(
+      rollsRevealDigest({ rolls, commitId: ids[i], owner: owner as `0x${string}`, letterIndex: Number(letterIndex), success }),
+    );
+    reveals.push({}); // filled below, in the order asked
+    open.push({ at: reveals.length - 1, id: ids[i], facts, signature });
+  }
+
+  if (open.length && wantRelay && relayerConfigured()) {
+    const r = await relayRollReveals(open.map((o) => ({ commitId: o.id, success: o.facts.success, signature: o.signature })));
+    if (r.kind === "mined") {
+      for (const o of open) {
+        const got = r.outcomes.get(o.facts.commitId);
+        // No event for it: its call failed inside the batch (revealed by another request first).
+        // Broadcast all the same, so the wallet must not send it; the chain holds its result.
+        reveals[o.at] = got
+          ? { ...o.facts, success: got.success, pity: got.pity, relayed: "mined", txHash: r.txHash }
+          : { ...o.facts, relayed: "reverted", txHash: r.txHash };
+      }
+      return NextResponse.json({ ok: true, reveals });
+    }
+    if (r.kind === "pending" || r.kind === "reverted") {
+      for (const o of open) reveals[o.at] = { ...o.facts, relayed: r.kind, txHash: r.txHash };
+      return NextResponse.json({ ok: true, reveals });
+    }
+    console.warn(`[roll/reveal] relay unavailable (${r.reason}); the player's wallet sends ${open.length} reveals`);
+    // Nothing was broadcast: fall through to the signatures, and the wallet sends them.
+  }
+  for (const o of open) reveals[o.at] = { ...o.facts, signature: o.signature };
+  return NextResponse.json({ ok: true, reveals });
 }

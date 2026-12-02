@@ -17,14 +17,17 @@
 import { useEffect, useId, useMemo, useRef } from "react";
 import { lockup } from "@/lib/cardArt/logo";
 import { useLowPower, usePrefersReducedMotion } from "../game/motionPrefs";
+import { useAppTheme } from "@/lib/theme";
 
 /** How long the eyes stay shut, and how long a glance is held (ms). */
 export const BLINK_MS = 130;
 export const GLANCE_MS = 1500;
 
-export function Lockup({ height, alive = false, tone = "paper", className = "" }: { /** The whole drawing's height in px: the tile is 88% of it, the capitals 51%. */ height: number; alive?: boolean; tone?: "paper" | "dark"; className?: string }) {
+export function Lockup({ height, alive = false, tone = "auto", className = "" }: { /** The whole drawing's height in px: the tile is 88% of it, the capitals 51%. */ height: number; alive?: boolean; tone?: "paper" | "dark" | "auto"; className?: string }) {
+  const { isNight } = useAppTheme();
+  const resolvedTone: "paper" | "dark" = tone === "auto" ? (isNight ? "dark" : "paper") : tone;
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const art = useMemo(() => lockup({ tone, alive, prefix: `lk${id}-` }), [tone, alive, id]);
+  const art = useMemo(() => lockup({ tone: resolvedTone, alive, prefix: `lk${id}-` }), [resolvedTone, alive, id]);
   const ref = useRef<SVGSVGElement>(null);
   const reduced = usePrefersReducedMotion();
   const lowPower = useLowPower();

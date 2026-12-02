@@ -5,6 +5,10 @@ export const metadata: Metadata = {
   title: "Lexigotchi · Operator",
   description: "Owner / operator console for Lexigotchi — metrics, economy, contract launch, and reward-pool funding.",
   robots: { index: false, follow: false },
+  // No link preview (the share picture audit, 2A): a link to the console drew the game's picture
+  // under the landing page's title. `null` drops what the root layout would hand down.
+  openGraph: null,
+  twitter: null,
 };
 
 /**

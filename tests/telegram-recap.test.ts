@@ -91,12 +91,13 @@ describe("the recap's words", () => {
 
   it("names the new bounty theme on a week's first day only", async () => {
     const { recapPost, newThemeOn } = await vi.importActual<typeof import("@/lib/telegramRecap")>("@/lib/telegramRecap");
-    const { THEMES } = await import("@/lib/themes");
-    // Day 20797 opens period 2971, whose theme is 2971 % 5 = 1.
-    expect(newThemeOn(20_797)).toBe(THEMES[1].name);
+    const { THEMES, themeForPeriod } = await import("@/lib/themes");
+    const theme = THEMES[themeForPeriod(2971)];
+    // Day 20797 opens period 2971.
+    expect(newThemeOn(20_797)).toBe(theme.name);
     for (const d of [20_796, 20_798, 20_800]) expect(newThemeOn(d)).toBeNull();
-    const post = recapPost({ draw: rolled, pot: 1, made: [], newTheme: THEMES[1].name });
-    expect(post.text.split("\n\n")[1]).toBe(`A new bounty week starts today. The theme: ${THEMES[1].name}.`);
+    const post = recapPost({ draw: rolled, pot: 1, made: [], newTheme: theme.name });
+    expect(post.text.split("\n\n")[1]).toBe(`A new bounty week starts today. The theme: ${theme.name}.`);
   });
 
   it("follows the house copy rules, and never writes an “@”", async () => {

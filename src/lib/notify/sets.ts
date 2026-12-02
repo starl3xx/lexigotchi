@@ -68,6 +68,11 @@ export interface SetTellDeps {
   release: (mark: string) => Promise<void>;
   /** Send one note to everyone who keeps the kind on; how many players (or messages) it reached. */
   send: (note: Notification) => Promise<number>;
+  /**
+   * Keep it in the game's mailbox, to everyone (decisions.md #77, part 3), once the mark is taken.
+   * Kept by the mark, so a pass that reached nobody and tries again keeps nothing twice.
+   */
+  keep?: (event: SetEvent) => Promise<unknown>;
 }
 
 export interface SetTellResult {
@@ -87,6 +92,7 @@ export async function tellSetEvents(events: readonly SetEvent[], deps: SetTellDe
       out.push({ ...base, outcome: claim === "taken" ? "already" : "no_mark", reached: 0 });
       continue;
     }
+    if (deps.keep) await deps.keep(e).catch(() => {});
     let reached = 0;
     try {
       reached = await deps.send(e.note);

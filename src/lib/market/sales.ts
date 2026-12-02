@@ -35,7 +35,7 @@ const ERC20 = 1;
 const ERC721 = 2;
 const ERC1155 = 3;
 
-/** Token id → word, for the whole dictionary. Built on first use (4,584 hashes, a few milliseconds). */
+/** Token id → word, for the whole dictionary. Built on first use (4,379 hashes, a few milliseconds). */
 let wordOfToken: Map<bigint, string> | null = null;
 export function wordOfTokenId(id: bigint): string | null {
   wordOfToken ??= new Map(WORDS.map((w) => [tokenIdOf(w), w.toUpperCase()]));

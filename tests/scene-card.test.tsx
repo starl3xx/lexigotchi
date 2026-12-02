@@ -117,6 +117,38 @@ describe("the letters stay put when the card leans", () => {
   });
 });
 
+describe("the turn button stays in front of the card while it turns", () => {
+  it("leans with the card, never turns with it, and is never in the card's 3D space", () => {
+    // starl3xx, 2026-11-28: "this flip/reverse button disappearing and reappearing when a card is
+    // flipped ... both on desktop and mobile". `.sc-lean` was preserve-3d, so the button lay flat
+    // in the card's 3D space where the card rests, and whichever half of the turning card swung
+    // toward the viewer was drawn in front of it, in Chrome and WebKit: gone for about a quarter
+    // of a turn over and nearly half of a turn home (its whole overshoot), back when the card
+    // stopped. Flat, the turning card is one picture under its
+    // buttons. jsdom draws nothing, so the rule is held here; the frames were counted in both
+    // engines (globals.css says what was seen).
+    const css = readFileSync("src/app/globals.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const rule = (sel: string) => new RegExp(`\\n${sel.replace(/\./g, "\\.")} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+    // nothing makes the layer the buttons are in 3D, in any rule that names it
+    for (const m of css.matchAll(/([^{}]*\.sc-lean[^{}]*)\{([^}]*)\}/g)) expect(m[2], m[1].trim()).not.toContain("preserve-3d");
+    // it gives the turn the card's own perspective, so the turn looks as it did
+    const persp = /perspective: (\d+px)/.exec(rule(".sc"))?.[1];
+    expect(persp).toBeTruthy();
+    expect(rule(".sc-lean")).toContain(`perspective: ${persp};`);
+    // the 3D space starts at the part that turns, and the faces are in it: backface-visibility
+    // picks the side that shows
+    expect(rule(".sc-inner")).toContain("transform-style: preserve-3d;");
+    const { container } = render(<SceneCard word={word("CRANE")} front={<p>scene</p>} small onOpen={() => {}} />);
+    const lean = container.querySelector(".sc-lean")!;
+    const inner = container.querySelector(".sc-inner")!;
+    for (const b of container.querySelectorAll("button")) {
+      // inside what leans, beside what turns
+      expect(b.parentElement).toBe(lean);
+      expect(inner.contains(b)).toBe(false);
+    }
+  });
+});
+
 describe("the card's own light (decisions.md #34)", () => {
   // One frame at a time: the card asks for a frame, and the test runs it.
   let frames: FrameRequestCallback[] = [];

@@ -2,27 +2,54 @@
  * Scenes: what a word's card shows behind it. A word stands in its scene on the Today stage, on
  * its card in the Bag, and on the picture a share links to (`/s/<word>?scene=<id>`).
  *
- * The line-up (decisions.md #34; starl3xx, 2026-11-25):
- * - **The stock card** is where every word starts: no place at all, the card's own engraving in
- *   grey with the word's rarity as an overtone. Every player has it.
- * - **The dark stock face** is the stock face's other side (decisions.md #57; starl3xx, 2026-11-27):
- *   the same engraving on a pewter plate in pale line, the rarity still an overtone. Every player
- *   has it. Its id, "darkstock", is in share links and saved picks, so it never changes.
- * - **The Stage** is free for everyone too.
- * - **The Trophy Case and Spring** unlock together once the player has held SCENE_UNLOCK_WORDS
- *   words (starl3xx, 2026-11-24: "an Unlock for reaching, say, 3 words spelled"), and stay open
- *   after that ("unlock should stay open after 3 words, even if one is dissolved"). So the count is
- *   every word the player has EVER held, counted once (the chain store reads it from the same
- *   transfer scan as the bag, readWordsHeld), linked wallets' words included, because a linked
- *   wallet is the same player (union bag, decisions.md). A dissolved or sold word still counts.
- * - **The Bookshelf and Outer Space are the Shop's** (decisions.md #41; starl3xx, 2026-11-25: "add
- *   bookshelf, outer space (maybe as shop items, but still good to build)"). A player has one only
- *   once their profile has bought it (lib/shop/scenes says what "bought" is). Until the Shop lists
- *   one, nobody has it and the picker doesn't show it. Outer Space is listed on Base Sepolia
- *   (2026-11-27); the Bookshelf is not. A bought scene is the PROFILE's, for every word it holds,
+ * The line-up, and how a player gets each face (decisions.md #81 and #86). This is the owner's
+ * plan, in his words (starl3xx, 2026-11-29, with every face now drawn; he first set it out on
+ * 2026-11-28, when seven of these faces did not exist yet): "Account creation: Stock (light),
+ * Stock (dark) / Unlocked at 3 words
+ * spelled: Stage, Bookshelf, Writer’s desk / Unlocked at 5 words spelled: Bedtime, Spring, Winter
+ * hill / Unlocked at 10 words spelled: Trophy case, Marquee, Telephone wire / Shop ($5 USDC each):
+ * Outer space, Sea floor, Night rooftop, Zen garden, Synthwave, Gondola". Holidays 2026 is the one
+ * face outside that list: of it he said, on 2026-11-28, "Given to everyone for free
+ * (airdrop/airmail)".
+ *
+ * - **Every player, from the start** (FREE_SCENES): the stock card, where every word starts (no
+ *   place at all, the card's own engraving in grey with the word's rarity as an overtone), and the
+ *   dark stock face, its other side (decisions.md #57). The id "darkstock" is in share links and
+ *   saved picks, so it never changes. The same is true of every id here. ("winter" is a RETIRED
+ *   id, below, and reads as the stock card: it is not "winterhill".)
+ * - **By words spelled** (SCENE_WORDS): the Stage, the Bookshelf, and the Writer's Desk at 3;
+ *   Bedtime, Spring, and Winter Hill at 5; the Trophy Case, the Marquee, and the Telephone Wire at
+ *   10. Once open, a face stays open.
+ *   **The count is the words the player has SPELLED:** words their own profile claimed, each
+ *   counted once. A word they bought on the Market, or were sent, does not count (the owner,
+ *   2026-11-28, of a count that took every word ever held: "bought words shouldn't count"). A word
+ *   they spelled and then dissolved or sold still counts (starl3xx, 2026-11-24: "unlock should
+ *   stay open after 3 words, even if one is dissolved"). The profile's wallets count together,
+ *   because "you" is the player: a word spelled in one of them and moved to another was spelled
+ *   once. The chain game reads it from the claims themselves (lib/onchain/reads `readWordsHeld`,
+ *   `spelled`); the practice game counts in its own store.
+ * - **Bought in the Shop** (SHOP_SCENES; decisions.md #41): Outer Space, the Sea Floor, Night
+ *   Rooftop, the Zen Garden, Synthwave, the Gondola. A player has one only once their profile has
+ *   bought it (lib/shop/scenes says what "bought" is). Until the Shop lists one, nobody has it and
+ *   the picker doesn't show it. **Which of the six the Shop lists is the owner's, a step at a
+ *   time** (2026-11-29): "keep Outer space in the shop as it is (5 only), and only add Sea floor
+ *   and Synthwave for $5 USDC but don't cap them at 5 each; they should be unlimited. Then on
+ *   Tuesday we'll redeploy with all 6 in the shop ($5, unlimited)." So Outer Space is listed on
+ *   Base Sepolia (2026-11-27, a limited edition of 5); the Sea Floor and Synthwave are listed
+ *   there too (2026-11-29, no supply limit); and Night Rooftop, the Zen Garden, and the Gondola
+ *   are in the code and nobody can get them yet, so nothing a player reads names one
+ *   (tests/faces-not-out-yet.test.ts). A bought face is the PROFILE's, for every word it holds,
  *   and never the word's: a word that is sold reaches its buyer on the stock card.
+ * - **Given by mail, never sold** (GIFT_SCENES): Holidays 2026. A profile has it only when the
+ *   owner's console GAVE it (decisions.md #77, part 4: lib/inbox/gifts, table `gift_faces`).
+ * - **A gift is a gift, of any face.** The Bookshelf was the Shop's until 2026-11-28, never
+ *   listed, and the console could give it. A profile that was given a face that now opens by
+ *   words has it at any count (`canUseScene`).
  * - **Retired:** Picture Day, Summer, Fall, and Winter. They were free, so nobody lost a purchase.
  *   A saved pick or a link that names one reads as the stock card (`storedScene`).
+ *
+ * These rules say what a PLAYER may put on their own word. They never say what a link shows: a
+ * share link or a picture draws whatever face it names, whoever looks.
  *
  * A scene is cosmetic and offchain. Each word's choice is saved in the browser at once, and to the
  * player's profile (table word_scenes, /api/scenes) under a profile session they already have, so
@@ -32,7 +59,31 @@
  * Pure (no React), so the server's share picture and the client read the same list.
  */
 
-export const SCENE_IDS = ["stock", "darkstock", "stage", "trophy", "spring", "bookshelf", "space"] as const;
+/**
+ * Every face, in the picker's order: by how a face is got, then by how many words it takes, and
+ * within one count in the order the owner's plan names them (the header quotes it). An id is
+ * forever: share links and saved picks carry it.
+ */
+export const SCENE_IDS = [
+  "stock",
+  "darkstock",
+  "stage",
+  "bookshelf",
+  "writersdesk",
+  "bedtime",
+  "spring",
+  "winterhill",
+  "trophy",
+  "marquee",
+  "telephonewire",
+  "space",
+  "seafloor",
+  "rooftop",
+  "zengarden",
+  "synthwave",
+  "gondola",
+  "holidays2026",
+] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 
 /** Where a word stands when nobody picked a scene for it: the stock card. */
@@ -41,41 +92,92 @@ export const DEFAULT_SCENE: SceneId = "stock";
 /**
  * What a share link with no `scene` in it means: the Stage. Links were made that way before the
  * stock card existed (the Stage was the default and took no parameter), and they are posted for
- * good, so they keep their meaning. Every scene but the Stage is written into its link.
+ * good, so they keep their meaning. Every scene but the Stage is written into its link. This is
+ * about what a LINK shows, to anyone: the Stage opening at 3 words changes nothing here.
  */
 export const LINK_DEFAULT_SCENE: SceneId = "stage";
 
-/** The faces every player has from their first word. */
-export const FREE_SCENES: readonly SceneId[] = ["stock", "darkstock", "stage"];
+/** The faces every player has from the start. */
+export const FREE_SCENES: readonly SceneId[] = ["stock", "darkstock"];
 
-/** The scenes that open with the 3-word unlock. */
-export const UNLOCK_SCENES: readonly SceneId[] = ["trophy", "spring"];
+/**
+ * The faces that open by words: each face, and how many words the player must have SPELLED (the
+ * header says what counts). Open for good once reached.
+ */
+export const SCENE_WORDS: Readonly<Partial<Record<SceneId, number>>> = {
+  stage: 3,
+  bookshelf: 3,
+  writersdesk: 3,
+  bedtime: 5,
+  spring: 5,
+  winterhill: 5,
+  trophy: 10,
+  marquee: 10,
+  telephonewire: 10,
+};
+
+/** How many words spelled open this face, or null for a face that words never open. */
+export function wordsToOpen(id: SceneId): number | null {
+  return SCENE_WORDS[id] ?? null;
+}
 
 /** The scenes the Shop sells: a player's only once their profile has bought one. */
-export const SHOP_SCENES: readonly SceneId[] = ["bookshelf", "space"];
+export const SHOP_SCENES: readonly SceneId[] = ["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola"];
 
 export function isShopScene(id: SceneId): boolean {
   return SHOP_SCENES.includes(id);
 }
 
-/** Words a player must have held before the scenes past the free ones open, for good. */
-export const SCENE_UNLOCK_WORDS = 3;
+/**
+ * The faces that are only ever GIVEN: sent to players' mailboxes from the owner's console, and a
+ * profile's only when a gift row says so. A class of its own, apart from the Shop's, because such a
+ * face is never sold: no Shop item can grant it (lib/shop/scenes `sceneOfItem` reads SHOP_SCENES
+ * alone), the Shop never offers it, and the console can always give it (a Shop face can be given
+ * only while the Shop doesn't list it: lib/inbox/gifts).
+ */
+export const GIFT_SCENES: readonly SceneId[] = ["holidays2026"];
+
+export function isGiftScene(id: SceneId): boolean {
+  return GIFT_SCENES.includes(id);
+}
+
+/**
+ * Whether a face is a profile's ONLY when a record says so: a purchase (a Shop face) or a gift (a
+ * gift-only face). No count of words opens one. Everything that guards such a face asks this one
+ * question: the server's save check (/api/scenes), the picker's list, `canUseScene`, `sceneShows`.
+ */
+export function needsRecord(id: SceneId): boolean {
+  return isShopScene(id) || isGiftScene(id);
+}
 
 export interface SceneMeta {
   id: SceneId;
   name: string;
   /** One short line for the picker. */
   blurb: string;
+  /** The name inside a sentence, where it isn't the name as it stands ("the Stage"). */
+  inline?: string;
 }
 
 export const SCENES: readonly SceneMeta[] = [
   { id: "stock", name: "Stock (light)", blurb: "The card’s own engraving, in the word’s rarity." },
   { id: "darkstock", name: "Stock (dark)", blurb: "The same engraving, on a pewter plate." },
-  { id: "stage", name: "The Stage", blurb: "Curtains up, lights on." },
-  { id: "trophy", name: "Trophy Case", blurb: "On the shelf with the cups." },
+  { id: "stage", name: "Stage", blurb: "Curtains up, lights on.", inline: "the Stage" },
+  { id: "bookshelf", name: "Bookshelf", blurb: "A shelf of its own, among the books.", inline: "the Bookshelf" },
+  { id: "writersdesk", name: "Writer’s Desk", blurb: "On the blotter, under the lamp.", inline: "the Writer’s Desk" },
+  { id: "bedtime", name: "Bedtime", blurb: "On the quilt, by the bedside lamp." },
   { id: "spring", name: "Spring", blurb: "A green hill under the blossom." },
-  { id: "bookshelf", name: "Bookshelf", blurb: "A shelf of its own, among the books." },
+  { id: "winterhill", name: "Winter Hill", blurb: "A snowy hill under the northern lights." },
+  { id: "trophy", name: "Trophy Case", blurb: "On the shelf with the cups.", inline: "the Trophy Case" },
+  { id: "marquee", name: "Marquee", blurb: "Up in lights, at the theater.", inline: "the Marquee" },
+  { id: "telephonewire", name: "Telephone Wire", blurb: "Perched on the line at sunset.", inline: "the Telephone Wire" },
   { id: "space", name: "Outer Space", blurb: "A small world under the stars." },
+  { id: "seafloor", name: "Sea Floor", blurb: "Pale sand under shafts of light.", inline: "the Sea Floor" },
+  { id: "rooftop", name: "Night Rooftop", blurb: "A city roof under a string of lights." },
+  { id: "zengarden", name: "Zen Garden", blurb: "A rope bridge over raked sand.", inline: "the Zen Garden" },
+  { id: "synthwave", name: "Synthwave", blurb: "A grid road into a setting sun." },
+  { id: "gondola", name: "Gondola", blurb: "Along a gondola, on a Venetian canal.", inline: "the Gondola" },
+  { id: "holidays2026", name: "Holidays 2026", blurb: "A rug by the fire, snow at the window." },
 ];
 
 /**
@@ -124,45 +226,90 @@ export function parseLinkScene(raw: unknown): SceneId {
   return parseScene(Array.isArray(raw) ? raw[0] : raw);
 }
 
+const NONE: ReadonlySet<SceneId> = new Set();
+
 export function sceneMeta(id: SceneId): SceneMeta {
   return SCENES.find((s) => s.id === id) ?? SCENES[0];
 }
 
-/** Are the 3-word scenes open to a player who has held `wordsHeld` words (ever, counted once)? */
-export function scenesUnlocked(wordsHeld: number): boolean {
-  return wordsHeld >= SCENE_UNLOCK_WORDS;
+/** A face's name inside a sentence: "the Stage", "Spring". */
+export function sceneInline(id: SceneId): string {
+  const meta = sceneMeta(id);
+  return meta.inline ?? meta.name;
 }
 
 /**
- * Can this player use `id` now? The free scenes always; the 3-word scenes once unlocked; a Shop
- * scene only when the player's profile has bought it (`bought`: the Shop scenes it has).
+ * The next count of words that opens something for a player who has spelled `wordsSpelled`, and
+ * the faces it opens, in the picker's order: what the picker tells a player to aim for. A face the
+ * profile already has (`has`: one it was given) is not something to aim for. Null once every face
+ * that opens by words is open.
  */
-export function canUseScene(id: SceneId, wordsHeld: number, bought: ReadonlySet<SceneId> = NONE): boolean {
-  if (FREE_SCENES.includes(id)) return true;
-  if (isShopScene(id)) return bought.has(id);
-  return scenesUnlocked(wordsHeld);
+export function nextWordFaces(wordsSpelled: number, has: ReadonlySet<SceneId> = NONE): { need: number; faces: SceneId[] } | null {
+  const locked = SCENE_IDS.filter((id) => (wordsToOpen(id) ?? 0) > wordsSpelled && !has.has(id));
+  if (locked.length === 0) return null;
+  const need = Math.min(...locked.map((id) => wordsToOpen(id) ?? 0));
+  return { need, faces: locked.filter((id) => wordsToOpen(id) === need) };
 }
-const NONE: ReadonlySet<SceneId> = new Set();
+
+/** "the Stage and the Bookshelf"; "a, b, and c". */
+const andList = (names: readonly string[]) => (names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`);
 
 /**
- * Whether a word's saved pick SHOWS, in the running game, where an answer may not be in yet:
- * - a free scene always;
- * - a 3-word scene once `unlocked` (the caller counts "words not known yet" as unlocked);
- * - a Shop scene when the profile has bought it, or while that isn't known (`shopKnown` false: the
- *   wardrobe is loading, its read failed, or the Shop is switched off). Unknown is not "no": taking
- *   a paid scene off a buyer's card because a read failed would be the worse mistake.
- * What the picker OFFERS is stricter: a Shop scene only on a positive answer.
+ * The picker's line about the faces that open by words: the next count to reach and the faces it
+ * opens, by name ("Spell 5 words to unlock Bedtime, Spring, and Winter Hill for good. You’ve
+ * spelled 3."). There are three counts (3, 5, 10), each of three faces, so the line names the next
+ * count only, and each locked tile says its own. It says SPELL, never own or collect: a bought
+ * word doesn't count. (The line once said "every scene", which stopped being true the day the Shop
+ * listed one: words never open a Shop face.) Null once nothing is left to open by words.
  */
-export function sceneShows(id: SceneId, a: { unlocked: boolean; bought: ReadonlySet<SceneId>; shopKnown: boolean }): boolean {
+export function wordsNotice(wordsSpelled: number, has: ReadonlySet<SceneId> = NONE): string | null {
+  const next = nextWordFaces(wordsSpelled, has);
+  if (!next) return null;
+  return `Spell ${next.need} words to unlock ${andList(next.faces.map(sceneInline))} for good. You’ve spelled ${wordsSpelled}.`;
+}
+
+/**
+ * Can this player use `id` now?
+ * - a free face: always;
+ * - a face their profile HAS (`has`: bought in the Shop, or given by mail): yes, whatever kind it
+ *   is. A gift is a gift: a profile that was given the Bookshelf keeps it with no words at all;
+ * - a face that opens by words: once they have spelled that many (`wordsSpelled`);
+ * - a Shop face or a gift-only face they don't have: no, however many words they have spelled.
+ */
+export function canUseScene(id: SceneId, wordsSpelled: number, has: ReadonlySet<SceneId> = NONE): boolean {
   if (FREE_SCENES.includes(id)) return true;
-  if (isShopScene(id)) return a.bought.has(id) || !a.shopKnown;
-  return a.unlocked;
+  if (has.has(id)) return true;
+  const need = wordsToOpen(id);
+  return need !== null && wordsSpelled >= need;
+}
+
+/**
+ * Whether a word's saved pick SHOWS, in the running game, where an answer may not be in yet.
+ * Unknown is not "no", for the answer a face depends on:
+ * - a free face always, and any face the profile has (`has`);
+ * - a face that opens by words: once the player has spelled enough, or while the count isn't known
+ *   (`wordsKnown` false: still loading, or the read failed; "0 words" would be wrong). A player
+ *   short of the words sees it only on a positive "it was given to you": while the gifts can't be
+ *   read, it does NOT show. Showing it then would hand the Stage to every player under 3 words
+ *   whenever that read is slow or down, and the plan is that they wait for 3;
+ * - a Shop face: when the profile has it, or while that isn't known (`shopKnown` false: the
+ *   wardrobe or the gifts are loading, a read failed, or the Shop is switched off). Taking a paid
+ *   face off a buyer's card because a read failed would be the worse mistake;
+ * - a gift-only face: when the profile was given it, or while the gifts aren't known (`giftsKnown`
+ *   false). The Shop has no say in it.
+ * What the picker OFFERS is stricter: a Shop or gift-only face only on a positive answer.
+ */
+export function sceneShows(id: SceneId, a: { wordsSpelled: number; wordsKnown: boolean; has: ReadonlySet<SceneId>; shopKnown: boolean; giftsKnown: boolean }): boolean {
+  if (FREE_SCENES.includes(id) || a.has.has(id)) return true;
+  const need = wordsToOpen(id);
+  if (need !== null) return !a.wordsKnown || a.wordsSpelled >= need;
+  return isGiftScene(id) ? !a.giftsKnown : !a.shopKnown;
 }
 
 /**
  * The scene to draw for a word: the player’s choice if they can use it, else the stock card
- * (before the unlock, without the purchase, or while the words read is still loading).
+ * (before the words are spelled, without the purchase or the gift).
  */
-export function shownScene(chosen: SceneId | null | undefined, wordsHeld: number, bought: ReadonlySet<SceneId> = NONE): SceneId {
-  return chosen && canUseScene(chosen, wordsHeld, bought) ? chosen : DEFAULT_SCENE;
+export function shownScene(chosen: SceneId | null | undefined, wordsSpelled: number, has: ReadonlySet<SceneId> = NONE): SceneId {
+  return chosen && canUseScene(chosen, wordsSpelled, has) ? chosen : DEFAULT_SCENE;
 }

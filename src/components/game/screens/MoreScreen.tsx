@@ -1,7 +1,8 @@
 "use client";
 /** More — the full "Do something" directory (the bottom-nav tab that used to dump into Claim). */
-import { Button, SectionTitle } from "../primitives";
-import { EnvelopeSimple, ShoppingBag, TelegramLogo } from "../ui/icons";
+import { Button, Pill, SectionTitle } from "../primitives";
+import { EnvelopeSimple, TelegramLogo } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { shopEnabled } from "@/lib/shop/config";
 import { useGame } from "../state";
 import { usePublicProfile } from "../useProfile";
@@ -22,13 +23,23 @@ export function MoreScreen() {
       {/* The Shop (decisions.md #22, #55): a screen of its own, and no entry while SHOP_ENABLED is off. */}
       {state.chainBacked && shopEnabled() && (
         <button onClick={() => nav("shop")} className="cel-sm flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left press">
-          <ShoppingBag size={26} weight="bold" className="press-icon text-candy-ink" />
+          <GameIcon name="shop" size={26} className="press-icon" />
           <span>
             <span className="block font-display text-sm font-extrabold">Shop</span>
             <span className="block text-xs text-ink/70">Card faces and accessories for your words’ cards</span>
           </span>
         </button>
       )}
+      <button onClick={() => nav("letterpress")} className="cel-sm flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left press">
+        <GameIcon name="letterpress" size={26} className="press-icon" />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-display text-sm font-extrabold">Letterpress</span>
+            <Pill tone="gold">Coming soon</Pill>
+          </span>
+          <span className="block text-xs text-ink/70">Press 5 extra lowercase letters into a rare Grail</span>
+        </span>
+      </button>
       <ReminderToggle />
       <SoundToggle />
       {/* Email reminders live in the profile; this makes them findable where the other reminders are. */}
@@ -42,7 +53,7 @@ export function MoreScreen() {
             words win the jackpot or a share of the bounty. Each one as it happens, or one email a week. Your email is
             never shown to anyone.
           </p>
-          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile" })}>
+          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile", focus: "reminders" })}>
             Set up in your profile
           </Button>
         </div>
@@ -54,7 +65,7 @@ export function MoreScreen() {
             <TelegramLogo weight="bold" /> Telegram reminders
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink/70">The same reminders, as a message from the Lexigotchi bot in Telegram.</p>
-          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile" })}>
+          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile", focus: "reminders" })}>
             Set up in your profile
           </Button>
         </div>

@@ -26,7 +26,8 @@ import { confirmShareCast, fetchCampaignStatus } from "../campaignClient";
 import { TileCharacter, TileWord } from "../TileCharacter";
 import { Button } from "../primitives";
 import { Lockup } from "../../brand/Lockup";
-import { Check, CircleNotch, Gift, Plus, ShareNetwork } from "../ui/icons";
+import { Check, CircleNotch, Plus, ShareNetwork } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { EngravedMark } from "../EngravedMark";
 
 /** What the player posts. Embeds the /play link so the cast renders a launchable Lexigotchi card. */
@@ -132,14 +133,8 @@ export function PreLaunchScreen() {
     : "Lexigotchi opens soon. Add the app and share a cast now to be there for opening night.";
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-paper">
-      <div className="relative flex h-full w-full max-w-[560px] flex-col overflow-hidden bg-paper">
-        {/* faint aged-paper grain */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-60"
-          style={{ backgroundImage: "radial-gradient(#e7d7b0 0.5px, transparent 0.5px)", backgroundSize: "14px 14px" }}
-        />
-
+    <div className="tabletop-surface fixed inset-0 z-50 flex justify-center">
+      <div className="tabletop-surface relative flex h-full w-full max-w-[560px] flex-col overflow-hidden">
         {/* header — brand + "coming soon" badge */}
         <header className="relative z-10 flex items-center justify-between border-b-[3px] border-ink bg-paper-dark/70 px-4 py-2.5">
           <Lockup alive height={28} />
@@ -152,7 +147,9 @@ export function PreLaunchScreen() {
         <main className="relative flex-1 overflow-y-auto px-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-6">
           {/* hero — the mascot tile + the pitch (adapts once both steps are done) */}
           <div className="flex flex-col items-center gap-4 text-center">
-            <TileCharacter char="L" detail="full" state={done ? "celebrate" : "idle"} size={132} />
+            <div className="char-stage flex w-full justify-center py-3">
+              <TileCharacter char="L" detail="full" state={done ? "celebrate" : "idle"} size={132} />
+            </div>
             <div>
               <h1 className="font-display text-2xl font-extrabold leading-tight">{heroTitle}</h1>
               <p className="mx-auto mt-1.5 max-w-[22rem] text-sm leading-relaxed text-ink/70">{heroSub}</p>
@@ -162,7 +159,7 @@ export function PreLaunchScreen() {
           {/* what every verified player gets at launch (not exclusive to this campaign) */}
           <div className="cel mt-6 rounded-2xl bg-wash-gold p-4">
             <div className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-gold-ink">
-              <Gift weight="fill" size={14} /> Free letters at launch
+              <GameIcon name="gift" size={16} /> Free letters at launch
             </div>
             <div className="flex items-end justify-center py-1">
               <TileWord word="early" upper={[false, false, false, false, false]} detail="bust" size={48} />
@@ -202,7 +199,7 @@ export function PreLaunchScreen() {
                   <DoneTag>Shared</DoneTag>
                 ) : (
                   <Button size="sm" variant="teal" onClick={handleShare} disabled={loading}>
-                    <ShareNetwork weight="fill" size={15} /> Share
+                    <ShareNetwork size={15} /> Share
                   </Button>
                 )}
               </StepRow>

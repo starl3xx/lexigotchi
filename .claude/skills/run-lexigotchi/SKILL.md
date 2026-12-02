@@ -43,7 +43,7 @@ node .claude/skills/run-lexigotchi/driver.mjs --shot mock --goto Bag
 Verified output:
 
 ```
-HEADER     : "LEXIGOTCHI\n6\n32.00M\n$7.54 · $WORD"
+HEADER     : "2\n32.0M\n$WORD"     ← the leading 2 is the mailbox's count (VIVID asleep, CRANE sleepy: decisions.md #77)
 --- CONSOLE ERRORS: 0 ---
 NaN in DOM : false
 ```
@@ -51,9 +51,11 @@ NaN in DOM : false
 The Bag shows the seeded mock letters (`i l n o r s t u×2`, UPPERCASE `E R`). Screenshot at
 `/tmp/lexi-shots/mock.png`.
 
-**Quickest way to tell the modes apart:** the header's leading `6` is the daily streak chip, which
-only the mock renders — the chain store has no streak concept, so it hides the chip rather than show
-a hardcoded `0` that reads as a streak you just lost.
+**Quickest way to tell the modes apart:** the header's "Skip a day" button, which only the mock
+renders (onchain, time moves on its own). The mock's daily streak chip shows from 768 px only
+(decisions.md #77), so the driver's 430 px page doesn't print it; the chain store never draws it (it
+has no streak concept, and a hardcoded `0` would read as a streak you just lost). On a phone the
+balance's second line is "$WORD" (or "test $WORD" on Base Sepolia); the dollar figure is from 1024 px.
 
 Poll the port — don't `sleep`. Next compiles `/play` on demand and the first load takes ~10s.
 **macOS has no `timeout(1)`**; an `until` loop is the portable wait.
@@ -83,13 +85,13 @@ Verified output:
 
 ```
 # no wallet
-HEADER     : "LEXIGOTCHI\n–\n$WORD"        ← "–" (en dash), never 0. See Gotchas.
+HEADER     : "–\ntest $WORD"   ← "–" (en dash), never 0. See Gotchas. "test $WORD" from the first frame on Base Sepolia.
 "Connect to play"
 --- CONSOLE ERRORS: 0 ---
 
 # --wallet
 wallet     : 0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3
-HEADER     : "LEXIGOTCHI\n90.67M\n$21.37 · $WORD"
+HEADER     : "90.7M\ntest $WORD"      ← the format since decisions.md #77 (with the mailbox's count first when something is new); not re-run with a wallet
 --- CONSOLE ERRORS: 0 ---
 ```
 

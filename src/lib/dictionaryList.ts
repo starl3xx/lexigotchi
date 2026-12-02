@@ -13,6 +13,17 @@
  *   (decisions.md #32). So "and 45 more words" in the Market lands on those 46 cards.
  * - Distances are null when there is nothing to count (no letters, or the owners aren't known):
  *   then the list is A to Z and the distance filters match nothing.
+ * - **A set** (`set`) narrows the list to one set's words, under every other filter (the owner,
+ *   2026-11-28: "Dictionary needs Sets filter"). A held-back word is never in the list, with ONE
+ *   exception: the words of the chosen set when that set is REVEALED (`ahead`). Those are public
+ *   (the Sets section above names them) and are drawn as its box draws them, counted but never
+ *   claimable. They come only from the chosen set's own words, never from the list of held words,
+ *   so a word of a set nobody has seen can't show this way. They are never counted as open: not
+ *   as spellable, one or two away, finished by a letter, or unclaimed.
+ * - **This week's bounty** (`bounty`, the theme's own test) narrows the list the same way, under
+ *   every other filter, and the quick filters count under it (starl3xx, 2026-11-30).
+ * - **The search** matches anywhere in the word, or, with a `?` or `_` in it, letters in place
+ *   (`fitsPattern`: "?a??e").
  */
 import { WORDS } from "./dictionary";
 import { RANKED_WORDS, TIERS, wordTier, type Tier } from "./economy";
@@ -71,7 +82,7 @@ export const isTaken = (status: EntryStatus): boolean => status === "taken" || s
 export const cantClaim = (status: EntryStatus): boolean => isTaken(status) || status === "held";
 
 export type DictSort = "closest" | "az";
-export type DictFilter = "all" | "can" | "one" | "two" | "letter" | "unclaimed" | "claimed";
+export type DictFilter = "all" | "can" | "one" | "two" | "letter" | "unclaimed" | "claimed" | "wished";
 
 export const DICT_SORTS: readonly DictSort[] = ["closest", "az"];
 
@@ -83,6 +94,21 @@ export interface DictQuery {
   sort: DictSort;
   /** The letter (0-25) the `letter` filter asks about; counted whenever it is set. */
   letter?: number | null;
+  /** One set's words, or null for every word. `ahead`: the set is revealed and not yet unlocked. */
+  set?: SetPick | null;
+  /** This week's bounty theme's test (lib/themes), or null (or absent) for every word. */
+  bounty?: ((word: string) => boolean) | null;
+  /**
+   * The player's wishlist (decisions.md #92): the `wished` filter shows exactly these words, and
+   * "Closest first" puts a wished word ahead of every other word as close.
+   */
+  wished?: ReadonlySet<string> | null;
+}
+
+/** The set a list is narrowed to: its words, and whether it is a revealed set (its words held back). */
+export interface SetPick {
+  words: ReadonlySet<string>;
+  ahead: boolean;
 }
 
 export interface DictList {
@@ -90,6 +116,35 @@ export interface DictList {
   words: string[];
   /** unclaimed words under the search and the rarity, by distance: the quick filters' counts (`letter`: the words `q.letter` finishes) */
   counts: { can: number; one: number; two: number; letter: number };
+  /**
+   * The other quick filters' counts, under the same search, rarity, set, and bounty: every word
+   * the list could show (`all`), nobody's (`unclaimed`), and someone's (`claimed`). Whether the
+   * owners are known is the screen's to ask: before they are, nothing is `unclaimed`. `wished`:
+   * the player's wished words among them (the Wishlist chip).
+   */
+  totals: { all: number; unclaimed: number; claimed: number; wished: number };
+}
+
+/**
+ * The search as letters in place (starl3xx, 2026-11-30: "Yes, ? is a blank"): a query with a `?`
+ * or `_` in it is read from the word's first letter, each `?` or `_` any letter, so "?a??e" finds
+ * the words with a as their second letter and e as their fifth, and "?a" (half typed) those with a
+ * second. Any other query matches anywhere in the word, as before. `query` is upper case and trimmed.
+ */
+export const isPattern = (query: string): boolean => /[?_]/.test(query);
+export function fitsPattern(word: string, pattern: string): boolean {
+  if (pattern.length > word.length) return false;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c !== "?" && c !== "_" && c !== word[i]) return false;
+  }
+  return true;
+}
+/** The letters a pattern puts in place, in order: what the screen says under the search. */
+export function patternLetters(query: string): { letter: string; place: number }[] {
+  const p = query.trim().toUpperCase();
+  if (!isPattern(p)) return [];
+  return [...p].flatMap((c, i) => (c === "?" || c === "_" ? [] : [{ letter: c.toLowerCase(), place: i + 1 }]));
 }
 
 /** Higher = rarer. */
@@ -116,19 +171,27 @@ export function listDictionary(
   tierOf: (word: string) => Tier = wordTier,
 ): DictList {
   const needle = q.query.trim().toUpperCase();
+  const pattern = isPattern(needle);
   const counts = { can: 0, one: 0, two: 0, letter: 0 };
+  const totals = { all: 0, unclaimed: 0, claimed: 0, wished: 0 };
   const letter = q.letter ?? -1;
   const rows: { word: string; key: number }[] = [];
   for (let i = 0; i < WORDS.length; i++) {
     const w = WORDS[i];
-    if (needle && !w.includes(needle)) continue;
+    if (needle && !(pattern ? fitsPattern(w, needle) : w.includes(needle))) continue;
     if (q.tier !== "All" && tierOf(w) !== q.tier) continue;
+    if (q.set && !q.set.words.has(w)) continue;
+    if (q.bounty && !q.bounty(w)) continue;
     const status = statusOf(w);
+    // A revealed set's word, with that set chosen: listed whatever its status says, and never open
+    // (the list of held words is its own read, and while it is missing such a word reads as open).
+    const ahead = !!q.set?.ahead;
     // A held-back word isn't in the Dictionary's list at all: the list is the words the game
-    // offers. A revealed set's words show in the Sets section, which says when they unlock.
-    if (status === "held") continue;
+    // offers. A revealed set's words show in the Sets section, which says when they unlock, and
+    // here only under that set's own chip.
+    if (status === "held" && !ahead) continue;
     const d = distances?.[i];
-    const open = status === "open";
+    const open = status === "open" && !ahead;
     const spellable = open && !!d && d.missing === 0 && d.away === 0;
     if (spellable) counts.can++;
     else if (open && d && d.missing === 1) counts.one++;
@@ -136,6 +199,11 @@ export function listDictionary(
     // a word this letter finishes is also "one away": it is counted under both
     const finished = open && !!d && letter >= 0 && finishingLetter(d) === letter;
     if (finished) counts.letter++;
+    totals.all++;
+    if (open) totals.unclaimed++;
+    if (CLAIMED.has(status)) totals.claimed++;
+    const wished = !!q.wished?.has(w);
+    if (wished) totals.wished++;
 
     if (q.filter === "can" && !spellable) continue;
     if (q.filter === "one" && !(open && d && d.missing === 1)) continue;
@@ -143,6 +211,7 @@ export function listDictionary(
     if (q.filter === "letter" && !finished) continue;
     if (q.filter === "unclaimed" && !open) continue;
     if (q.filter === "claimed" && !CLAIMED.has(status)) continue;
+    if (q.filter === "wished" && !wished) continue;
     rows.push({ word: w, key: closeness(status, d) });
   }
   // The dictionary is alphabetical already. Closest first needs distances to mean anything.
@@ -150,7 +219,9 @@ export function listDictionary(
     // Rarer first among equally close words: by the game's tier (a collab word counts as
     // Legendary), then word by word. With the derived tiers this is the ranking itself.
     const rarity = (w: string) => TIER_INDEX[tierOf(w)] * WORDS.length + (RANK.get(w) ?? 0);
-    rows.sort((a, b) => a.key - b.key || rarity(b.word) - rarity(a.word) || a.word.localeCompare(b.word));
+    // a wished word first among words as close (decisions.md #92)
+    const wished = (w: string) => Number(!!q.wished?.has(w));
+    rows.sort((a, b) => a.key - b.key || wished(b.word) - wished(a.word) || rarity(b.word) - rarity(a.word) || a.word.localeCompare(b.word));
   }
-  return { words: rows.map((r) => r.word), counts };
+  return { words: rows.map((r) => r.word), counts, totals };
 }

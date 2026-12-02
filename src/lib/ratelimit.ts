@@ -27,6 +27,8 @@ export type RateKind =
   | "scenes-read"
   | "cases"
   | "cases-read"
+  | "wishes"
+  | "wishes-read"
   | "free-snack"
   | "free-snack-ip"
   | "usdc-faucet-ip"
@@ -38,7 +40,8 @@ export type RateKind =
   | "telegram-report"
   | "proof"
   | "set-voucher"
-  | "set-voucher-ip";
+  | "set-voucher-ip"
+  | "inbox-read";
 
 // Limits are generous: the splash retries verify-cast a few times per share, and players re-tap.
 // `verify-cast` is the Neynar-bound one, so it gets a wider window; the rest just deter abuse.
@@ -98,6 +101,12 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
     // Case reads, keyed by IP: one per page load, cached by the client.
     case "cases-read":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "1 m"), prefix: "rl:cases:read" });
+    // A wish on or off, keyed by the profile account: one tap each, and a queue sent on sign-in.
+    case "wishes":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "10 m"), prefix: "rl:wishes" });
+    // Wishlist reads, keyed by the profile account: one per page load, cached by the client.
+    case "wishes-read":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "1 m"), prefix: "rl:wishes:read" });
     // Free-snack vouchers, keyed by the calling wallet: one per feed tap, and a voucher is useless to
     // anyone but that wallet, so this only bounds signing load.
     case "free-snack":
@@ -112,6 +121,9 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
     case "usdc-faucet-ip":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "10 m"), prefix: "rl:usdc-faucet:ip" });
     // Wardrobe reads, keyed by IP: one per Shop open, and each may read the chain's new events.
+    // The mailbox's notes (decisions.md #77, part 3), by IP: the game asks every few minutes.
+    case "inbox-read":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, "1 m"), prefix: "rl:inbox:read" });
     case "wardrobe-read":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, "1 m"), prefix: "rl:wardrobe:read" });
     // Purchase records, keyed by IP: a buyer's app asks a few times while the transaction lands.

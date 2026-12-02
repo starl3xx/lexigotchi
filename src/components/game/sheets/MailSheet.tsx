@@ -31,6 +31,7 @@ import { TileCharacter, usePrefersReducedMotion, useWordLife, type TileState } f
 import { Button, Sheet, TierBadge } from "../primitives";
 import { WordTiles } from "../LetterTile";
 import { fmtWord, mineLower, mineUpper, useGame } from "../state";
+import { UsdLine } from "../UsdNote";
 import { useTakenWords } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useLetterSupply } from "../useLetterSupply";
@@ -40,8 +41,9 @@ import { useMailCues } from "../useSound";
 import { SoundToggle } from "../SoundToggle";
 import { bagWithMail, bestLine, countHead, countSub, finishers, hadFor, mailNumberText, mailStatus, nextTearIsQuick, revealBeats, revealOrder, tagOf, type Mail, type Pull } from "../mail/mailFlow";
 import { useTierOf } from "../useRarity";
+import { useWordOrder } from "../useWishlist";
+import { LookupSheet } from "./LookupSheet";
 import { claimAction } from "@/lib/claimFee";
-import { rarestFirstBy } from "@/lib/market/deals";
 
 // ── measures: one box, 328 wide, drawn larger or smaller as a whole to fit the sheet ─────────────
 const W = 328;
@@ -132,8 +134,10 @@ const WindowEyes = memo(function WindowEyes({ count, look, asleep, gone, still }
 type Pos = "in" | "peek" | "out";
 
 /** One envelope, from wherever its purchase stands to the count. Keyed by the mail's `seq`. */
-function MailStage({ mail }: { mail: Mail }) {
+function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases: boolean[]) => void }) {
   const tierOf = useTierOf();
+  // wished first, then rarest: the word a letter newly finishes is the one the player wants (./useWishlist)
+  const wordOrder = useWordOrder();
   const g = useGame();
   const { state } = g;
   const reduced = usePrefersReducedMotion();
@@ -177,8 +181,8 @@ function MailStage({ mail }: { mail: Mail }) {
   }, [letters, mail.had]);
   const fresh = useMemo(() => {
     if (!letters || plain || checking) return [];
-    return newlySpellableWith(lower, upper, added, taken, rarestFirstBy(tierOf));
-  }, [letters, plain, added, checking, lower, upper, taken, tierOf]);
+    return newlySpellableWith(lower, upper, added, taken, wordOrder);
+  }, [letters, plain, added, checking, lower, upper, taken, wordOrder]);
   // The letters' standing is fixed at the tear, so a word list that lands a moment later can't
   // reorder letters that are already climbing out.
   const [pulls, setPulls] = useState<Pull[] | null>(null);
@@ -189,7 +193,7 @@ function MailStage({ mail }: { mail: Mail }) {
     // often a few seconds behind the reveal, and the tear comes inside them. So which letter
     // finishes a word is worked out from the bag as the chain has it (`bagWithMail`), not from a
     // read that may not show the letters yet. Only the count's claim waits for the bag itself.
-    const words = plain || checking ? [] : newlySpellableWith(bagWithMail(lower, mail.had, letters), upper, added, taken, rarestFirstBy(tierOf)).map((f) => f.word);
+    const words = plain || checking ? [] : newlySpellableWith(bagWithMail(lower, mail.had, letters), upper, added, taken, wordOrder).map((f) => f.word);
     // A plain piece measures "new" from a bag that holds every letter (`hadFor`): none is called new.
     return revealOrder(letters, hadFor(mail), finishers(words, before));
   };
@@ -410,7 +414,9 @@ function MailStage({ mail }: { mail: Mail }) {
 
   return (
     <div className="flex flex-col items-center pb-1">
-      <div ref={fit} className="w-full">
+      {/* Reserve identical horizontal inset (border + px-2) before and after `counted` so `fit` never shrinks when the Night Table stage mat appears. */}
+      <div className={cx("w-full border-2 border-transparent px-2", counted && "char-stage mb-3 py-2.5")}>
+        <div ref={fit} className="w-full">
         <div className="mail-stage mx-auto" style={{ width: W * k, height: (counted ? ROW_H : BOX_H) * k }}>
           {/* The box is drawn k times its size to fit the sheet (a fixed size, never a moving one).
               Inside it, only the lift is ever in motion. */}
@@ -487,13 +493,14 @@ function MailStage({ mail }: { mail: Mail }) {
                 if (!tag) return null;
                 return (
                   <span key={i} className="mail-tag absolute flex justify-center" style={{ left: slotX(i, n) - 14, width: size + 28, top: FEET + 8, zIndex: 4, animationDelay: `${i * 70}ms` }}>
-                    <span className={cx("rounded-full border-2 border-ink px-1.5 text-[11px] font-medium leading-[1.35]", tag.kind === "word" ? "bg-teal/25 text-teal-ink" : tag.kind === "rare" ? "bg-gold/30 text-gold-ink" : "bg-card text-ink")}>{tag.text}</span>
+                    <span className={cx("rounded-full border-[1.25px] px-1.5 text-[11px] font-medium leading-[1.35]", tag.kind === "word" ? "border-teal-ink/40 bg-teal/20 text-teal-ink" : tag.kind === "rare" ? "border-gold-ink/40 bg-gold/30 text-gold-ink" : "border-ink/25 bg-card text-ink")}>{tag.text}</span>
                   </span>
                 );
               })}
           </div>
           </div>
         </div>
+      </div>
       </div>
 
       {!counted && (
@@ -510,10 +517,15 @@ function MailStage({ mail }: { mail: Mail }) {
           {first ? (
             <div className="mt-3 w-full border-t-2 border-dashed border-ink/25 pt-3">
               <p className="text-sm text-ink/70">Now you can spell</p>
-              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => onPeek(first.word, first.cases)}
+                title={`See rarity, cost to make, and earnings for ${first.word}`}
+                className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2 py-1 hover:bg-ink/5"
+              >
                 <WordTiles word={first.word} upper={first.cases} size={38} still />
                 <TierBadge tier={tierOf(first.word)} />
-              </div>
+              </button>
               {fresh.length > 1 && (
                 <button
                   type="button"
@@ -550,6 +562,7 @@ function MailStage({ mail }: { mail: Mail }) {
               <button type="button" className="mt-2.5 w-full text-center text-xs font-medium text-candy-ink underline" onClick={again}>
                 or rip {n === 1 ? "a" : "another"} pack · {fmtWord(packPrice)} $WORD
               </button>
+              <UsdLine word={packPrice} className="mt-1 text-center" />
             </div>
           ) : (
             <>
@@ -566,6 +579,7 @@ function MailStage({ mail }: { mail: Mail }) {
                   {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
                 </Button>
               </div>
+              <UsdLine word={packPrice} className="mt-1.5 text-center" />
             </>
           )}
         </div>
@@ -598,10 +612,19 @@ function useRarity(pulls: readonly Pull[] | null): { odds: string; packs: number
 export function MailSheet() {
   const g = useGame();
   const mail = g.mail;
+  const [peek, setPeek] = useState<{ seq: number; word: string; cases: boolean[] } | null>(null);
+  const activePeek = peek && mail && peek.seq === mail.seq ? peek : null;
   const title = !mail ? "Mail" : mail.count === 1 ? "Your letter" : mail.free ? "Your free pack" : "Pack of 5";
   return (
-    <Sheet open onClose={g.closeSheet} title={title}>
-      {mail ? <MailStage key={mail.seq} mail={mail} /> : <p className="py-6 text-center text-ink/70">There’s no mail to open right now.</p>}
-    </Sheet>
+    <>
+      <Sheet open onClose={g.closeSheet} title={title}>
+        {mail ? (
+          <MailStage key={mail.seq} mail={mail} onPeek={(word, cases) => setPeek({ seq: mail.seq, word, cases })} />
+        ) : (
+          <p className="py-6 text-center text-ink/70">There’s no mail to open right now.</p>
+        )}
+      </Sheet>
+      {activePeek && <LookupSheet word={activePeek.word} cases={activePeek.cases} onClose={() => setPeek(null)} />}
+    </>
   );
 }

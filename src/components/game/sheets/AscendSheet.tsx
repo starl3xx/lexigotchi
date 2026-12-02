@@ -22,6 +22,7 @@ import { TileWord, usePrefersReducedMotion, type Gild, type TileState } from "..
 import { Button, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
 import { fmtWord, useGame, wordCase, type ActionOutcome } from "../state";
+import { UsdLine } from "../UsdNote";
 import { nextTry, phaseAfter, resultToast, shownStage, stageAfter, waveOf, type AscendPhase } from "../ascendFlow";
 
 /** The practice game has no chain to wait for: its letters still get a moment to be nervous in. */
@@ -98,7 +99,7 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
   if (!word) {
     return (
       <Sheet open onClose={g.closeSheet} title="Ascend">
-        <p className="py-6 text-center text-ink/70">This word is no longer in your bag.</p>
+        <p className="py-6 text-center text-ink/70">This word is no longer in your collection.</p>
       </Sheet>
     );
   }
@@ -197,20 +198,22 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
     <Sheet open onClose={close} title={`Ascend ${word.word}`}>
       <div className="flex flex-col items-center gap-3 pb-2">
         {/* The word. Nothing is drawn over it while a try is out; a hit's rays turn behind it. */}
-        <div ref={stage} className="relative flex w-full items-end justify-center pt-3" style={{ minHeight: Math.round(size * 1.5) }}>
-          {cheering && <div aria-hidden className={`asc-rays ${shown.level >= HOLOGRAPHIC_LEVEL ? "asc-rays-holo" : ""}`} style={{ "--asc-glory": GLORY_CSS } as CSSProperties} />}
-          <TileWord
-            word={word.word}
-            upper={word.upper}
-            state={wordState}
-            gild={gildOf(shown.level)}
-            states={wave?.states}
-            gilds={wave?.gilds}
-            size={size}
-            detail="full"
-            tier={word.tier}
-            className="relative"
-          />
+        <div className="char-stage w-full px-3 py-3">
+          <div ref={stage} className="relative flex w-full items-end justify-center pt-1" style={{ minHeight: Math.round(size * 1.5) }}>
+            {cheering && <div aria-hidden className={`asc-rays ${shown.level >= HOLOGRAPHIC_LEVEL ? "asc-rays-holo" : ""}`} style={{ "--asc-glory": GLORY_CSS } as CSSProperties} />}
+            <TileWord
+              word={word.word}
+              upper={word.upper}
+              state={wordState}
+              gild={gildOf(shown.level)}
+              states={wave?.states}
+              gilds={wave?.gilds}
+              size={size}
+              detail="full"
+              tier={word.tier}
+              className="relative"
+            />
+          </div>
         </div>
 
         <Ladder level={shown.level} max={maxLevel} goal={atTop ? null : goal} pulsing={waiting} />
@@ -329,6 +332,7 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
                 ? "Stake it first to ascend."
                 : `The price includes ${fmtWord(g.price("prestigeSnack"))} $WORD that is burned with each try.`}
         </p>
+        {offered && !unfinished && word.staked && <UsdLine word={total} className="mt-0.5 text-center" />}
         {offered && !waiting && !unfinished && word.staked && short && <GetMore amount={total} />}
       </div>
     </Sheet>

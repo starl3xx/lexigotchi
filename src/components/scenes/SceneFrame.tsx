@@ -24,15 +24,17 @@
  */
 import { useContext, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { TileCharacter, leanFor, useFinishMoment, useGaze, usePrefersReducedMotion, useWordLife, type Gild, type TileState } from "../game/TileCharacter";
+import { toRigFooting } from "../game/tileShapes";
 import { TierMark } from "../game/TierMark";
 import type { Tier } from "@/lib/economy";
 import { swapSide, type SceneId } from "@/lib/scenes";
 import { cardNo } from "@/lib/cardFacts";
 import { CARD_H, CARD_W, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { CARD_LOOKS, type CardLook } from "@/lib/cardArt/looks";
-import { collabCardLook, type CollabLook } from "@/lib/collabLook";
+import { collabSealUri } from "@/lib/cardArt/collabSeal";
+import { collabCardLook, type CollabCardLook, type CollabLook } from "@/lib/collabLook";
 import { tileTierOf, useCollabLook } from "../game/collabLooksContext";
-import { DARK_SCENES, PALE_SCENES, RARITY_FACES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
+import { CREST_SCENES, DARK_SCENES, PALE_SCENES, PERCH_SCENES, RARITY_FACES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import { LIGHT_INK, lightLines, type LightInk } from "@/lib/cardArt/light";
 import { CardLit } from "./cardLit";
 import { useLinesBitmap } from "./useLinesBitmap";
@@ -57,14 +59,31 @@ function picture(key: string, make: () => string): string {
     // Bounded: the rarities and scenes make a few dozen pictures, but a collab look is any two
     // colors, and the admin's preview makes a new look for every step of a color picker.
     if (pictures.size > 120) pictures.clear();
-    pictures.set(key, (url = `url("${svgDataUri(svgDoc(make()))}")`));
+    // fill = true (`preserveAspectRatio="none"`), matching CardBack & FaceDownCard: inside a
+    // bordered 16:9 .sc-face the inner box is slightly wider than 16:9, so keeping SVG's default
+    // `meet` letterboxed the front horizontally and made left/right cream margins ~2.5px wider
+    // than top/bottom.
+    pictures.set(key, (url = `url("${svgDataUri(svgDoc(make(), CARD_W, CARD_H, true))}")`));
   }
   return url;
 }
 /** A collab look's own key for the pictures kept here: its two colors (the stamp is not in these pictures). */
 const lookKey = (look: CollabLook | undefined) => (look ? `${look.a}${look.b}` : "");
+// A collab seal's picture, one a pair of inks, built the first time a card in them shows. Kept as
+// the pictures above are, and emptied the same way: the console's preview makes a new pair of inks
+// at every step of a color being picked (Bugbot on #344).
+const seals = new Map<string, string>();
+function sealImage(ink: string, accent: string): string {
+  const key = `${ink}${accent}`;
+  let url = seals.get(key);
+  if (!url) {
+    if (seals.size > 120) seals.clear();
+    seals.set(key, (url = `url("${collabSealUri(ink, accent)}")`));
+  }
+  return url;
+}
 /** A collab word's card look in place of its rarity's, or undefined for any other word. */
-const cardLookOf = (look: CollabLook | undefined): (CardLook & { tint2?: string }) | undefined => (look ? collabCardLook(look) : undefined);
+const cardLookOf = (look: CollabLook | undefined): CollabCardLook | undefined => (look ? collabCardLook(look) : undefined);
 
 /** A face's art as a CSS image, kept per rarity (and per collab look) for the faces that are printed in it (RARITY_FACES). */
 export function sceneArtImage(scene: SceneId, tier: Tier, look?: CollabLook): string {
@@ -93,6 +112,7 @@ export function SceneFrame({
   animated = true,
   enter = null,
   onWord,
+  watch = false,
   wordLabel,
   onSwipe,
   overlay,
@@ -136,6 +156,17 @@ export function SceneFrame({
   enter?: "next" | "prev" | null;
   /** Tapping the word (the Today stage opens its sheet). */
   onWord?: () => void;
+  /**
+   * The letters look at the pointer though the word is not a button (decisions.md #79): every card
+   * a person looks at, outside the game (the landing page's hero, a word's share page, the collab
+   * pitch page, a token's live card) and in it (an opened word, the face picker, a celebration, a
+   * Shop item or a gift on a word, the jackpot winner). On the Today stage the word is a button,
+   * and it looks by that (`onWord`). Only the eyes, only while a mouse is over the letters, and
+   * only on a card big enough for a pupil to move a pixel (TileCharacter, GAZE_MIN_TILE_PX).
+   * A thumbnail (`small`) and a still card (`animated={false}`) don't. tests/watching-cards.test.ts
+   * holds every card in the app to it.
+   */
+  watch?: boolean;
   wordLabel?: string;
   /** A sideways swipe across the card: 1 for the next word (swiped left), -1 for the one before. */
   onSwipe?: (step: 1 | -1) => void;
@@ -163,7 +194,9 @@ export function SceneFrame({
   // (decisions.md, "Collab sets"): its look takes the place of its rarity's on the frame, the
   // stock card's wash, the ribbon, and the tiles. Its rarity (Legendary) still names the ribbon.
   const mine = useCollabLook(word, collab);
-  const look = cardLookOf(mine) ?? CARD_LOOKS[tier ?? PLAIN];
+  // the set's own look: it alone has the second ink, for the line round the seal
+  const mineLook = cardLookOf(mine);
+  const look: CardLook = mineLook ?? CARD_LOOKS[tier ?? PLAIN];
   // The card's light (./cardLit): only the card in focus has one. Its ink is the rarity's, or the
   // plain white for a collab word, whose card is its set's colors and no metal.
   const lit = useContext(CardLit);
@@ -202,6 +235,25 @@ export function SceneFrame({
   // draw a face twice (same key; Bugbot on #164).
   const was = swap.was !== scene ? swap.was : null;
   const coming = was ? (change === "slide" ? `scene-slide-${swap.side}` : "scene-fade-in") : "";
+  // A letter's shadow stops at a crest (CREST_SCENES). While a face change is in flight the old
+  // face is still drawn under the new one, and the letters still stand on the OLD ground until
+  // they have glided to the new. So for as long as the old face is kept, the shadow is a crest's
+  // if EITHER face is a crest, and its three upper lines come back only when the change has ended.
+  // Asked of the new face alone, a change away from Outer Space gave every letter its whole
+  // shadow at once: its upper lines stood in the sky above the arc until the new face had slid
+  // over the letter (seen in held frames of the running game, 2026-11-29; the owner's rule is "the
+  // shadows shouldn't go above the arc"). No timer of its own: `was` is the old face, for exactly
+  // as long as it is drawn, in the picker's slide and in the plain fade alike.
+  const crest = CREST_SCENES.has(scene) || (was !== null && CREST_SCENES.has(was));
+  // A letter that perches has no shadow at all (PERCH_SCENES: the Telephone Wire's cable, with
+  // only air behind the shoes and under them). The same rule for a change, for the same reason:
+  // while EITHER face that is drawn is a perch, no letter has a shadow, and it comes back only
+  // when the change has ended. Asked of the new face alone, a change away from the wire would
+  // hang a whole shadow in the air under each letter until the new face had slid over it; asked
+  // of the old face alone, a change to the wire would keep one under a letter already on the
+  // cable. A perch wins over a crest (a change between a hill and the wire has both): the rig
+  // draws the least shadow (tileShapes, shadowLines).
+  const perch = PERCH_SCENES.has(scene) || (was !== null && PERCH_SCENES.has(was));
 
   // Nothing moves where it can't be seen: while the card is off screen its tiles and their finishes
   // hold still (globals.css, .scene-offscreen), which keeps a long page cheap.
@@ -255,11 +307,14 @@ export function SceneFrame({
     return s === "idle" || s === "peckish";
   });
   useWordLife(wordRow, lively && calm);
-  const gaze = useGaze(wordRow, lively && !!onWord);
+  const gaze = useGaze(wordRow, lively && (!!onWord || watch));
 
   // The characters hold hands (each overlaps the last, as in TileWord), sized in percent of the
   // row, each with its own small lean (leanFor: the same in the app, a still card, and a share).
-  // Where the scene's ground is curved, each stands on the curve (layout.ts, wordFootings).
+  // Where the scene's ground is curved, each stands on the curve (layout.ts, wordFootings): lowered
+  // on a hill, and LIFTED above the feet line in a hollow (a bridge's deck, a boat's, a wire), where
+  // a footing's drop is negative. Where the curve is a crest with sky behind it, a letter's shadow
+  // stops at the crest (CREST_SCENES); where it is a perch, the letter has none (PERCH_SCENES).
   const tiles = (
     <div ref={wordRow} className={`flex items-end ${moment ? "rf-moment" : ""}`} onPointerEnter={play} {...gaze}>
       {[...word].map((ch, i, all) => {
@@ -290,6 +345,11 @@ export function SceneFrame({
               tier={tileTierOf(tier, mine)}
               index={i}
               still={!animated}
+              crest={crest}
+              perch={perch}
+              footing={toRigFooting(f, L.tileW)}
+              leftFooting={i > 0 ? toRigFooting(footings[i - 1], L.tileW) : undefined}
+              rightFooting={i < all.length - 1 ? toRigFooting(footings[i + 1], L.tileW) : undefined}
             />
           </div>
         );
@@ -313,6 +373,10 @@ export function SceneFrame({
     </svg>
   );
 
+  // The fold that joins the band to a tail (globals.css, .cf-fold): the ribbon's underside, a small
+  // dark piece from the band's lower corner to the tail's lower edge.
+  const fold = (side: "l" | "r") => <i aria-hidden className={`cf-fold cf-fold-${side}`} />;
+
   return (
     <div
       ref={box}
@@ -320,7 +384,7 @@ export function SceneFrame({
       // stances (globals.css, .cf-stand). A stance is written in units of the card's width, so a
       // glide that was always on also ran on every resize: the letters drifted for half a second.
       className={`cf ${small ? "cf-small" : ""} ${DARK_SCENES.has(scene) ? "cf-dark" : PALE_SCENES.has(scene) ? "cf-pale" : ""} ${was ? "cf-changing" : ""} ${offscreen ? "scene-offscreen" : ""} ${animated ? "" : "scene-still"} ${className}`}
-      style={{ "--cf-ink": look.ink, "--cf-accent": look.accent, "--cf-ground": look.ground, ...(onSwipe ? { touchAction: "pan-y" } : {}) } as CSSProperties}
+      style={{ "--cf-ink": look.ink, "--cf-ground": look.ground, ...(onSwipe ? { touchAction: "pan-y" } : {}) } as CSSProperties}
       {...swipe}
     >
       {/* The face's art, as ONE GROUP, and the group takes the hunger tone (globals.css, .scene-tone).
@@ -342,12 +406,18 @@ export function SceneFrame({
           <i ref={lines} style={{ backgroundImage: linesBitmap ?? linesPicture }} />
         </i>
       )}
-      {/* The set's stamp, in ONE fixed place on every collab card: the window's upper left, clear of
-          the word, the ribbon, and the turn-over button. A picture the operator uploaded, served by
-          this site (never an SVG). A thumbnail is too small for it (globals.css). */}
-      {mine?.stamp && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="cf-stamp" src={mine.stamp} alt="" draggable={false} />
+      {/* The set's seal, in ONE fixed place on every collab card: the window's upper left, clear of
+          the word, the ribbon, and the turn-over button. The seal is the card's own drawing, in
+          the frame's ink (lib/cardArt/collabSeal); the mark in it is the picture the operator
+          uploaded, served by this site (never an SVG), in its own colors and only ever scaled. A
+          card under 240 px wide is too small for it, a thumbnail or not (globals.css). */}
+      {mine?.stamp && mineLook && (
+        // Its shapes are worked out with sines, like the art's and the frame's: the server and the
+        // browser can differ in a last digit, and either picture is right (Bugbot on #344).
+        <span className="cf-seal" style={{ backgroundImage: sealImage(mineLook.ink, mineLook.accent) }} suppressHydrationWarning>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="cf-stamp" src={mine.stamp} alt="" draggable={false} />
+        </span>
       )}
       {word && (
         <div
@@ -375,11 +445,15 @@ export function SceneFrame({
       )}
       {/* The ribbon, set into the frame's lower edge: "one of one", the number, the rarity, in that
           order (starl3xx, 2026-11-25). A phone-sized card drops "one of one" (globals.css). The
-          word itself is never lettered here. */}
+          word itself is never lettered here. It is ONE piece: the two tails behind the band, and
+          a fold at each lower corner where the band turns back into its tail (the owner,
+          2026-11-28). The diamonds between its words are one graphite on every card. */}
       {tier && !small && (
         <div className="cf-ribbon">
           {tail("l")}
           {tail("r")}
+          {fold("l")}
+          {fold("r")}
           <div className="cf-ribbon-in">
             <span className="cf-oneof cf-caps">One of one</span>
             <i aria-hidden className="cf-oneof" />

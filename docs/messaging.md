@@ -6,7 +6,8 @@ Lexigotchi is a word-pet game: collect living letters, raise them, and spell wor
 That makes "word pets" the category, and Lexigotchi the first game in it. The line covers the three things no other game puts together:
 - Pets: care, moods, a reason to come back every day. "Your letters nod off. Wake your words."
 - Collecting and raising: rarity, chasing the rare one, a glow-up you earn. "Every letter starts lowercase. The rare ones are really rare."
-- Words: a finite dictionary everyone already knows. "4,584 words. One owner each."
+- Words: a finite dictionary everyone already knows. "4,072 words at launch. One owner each." Themed sets add new words over time (decisions.md #97). Where the full dictionary matters: "a 4,379-word dictionary, with 307 words held back for themed sets and partner collabs". Never quote the 4,584-word answer pool as the dictionary's size.
+- A held-back word: "X joins the game in an upcoming themed set." Never "not a word", never which set or when (`lib/sets/copy.ts`).
 
 Being onchain is the fourth ingredient, but it's proof, not the pitch. It's why "yours" means yours: you can sell a word, sell a letter, or keep the whole set, and nobody can take it back. Lead with the pet and the word, and let ownership answer "so what?"
 
@@ -49,7 +50,7 @@ The Tamagotchi/Pokémon comparison stays internal: both are guarded trademarks, 
 | the front (the side of a card with the word on it) | the scene, the face (for the side) |
 | the face, a card face (the picture on the front, behind the word) | scene, background, skin |
 | the back (the side with the word's story) | the reverse |
-Never write: price, pump, moon, invest, investment, "number go up", or any dollar figure for $WORD or for the jackpot. Prices of game actions in USD ("a pack is $1") are fine. One exception (owner, 2026-11-26, decisions.md #46): Today's three pot tiles (the jackpot, the bounty, the Rewards Pool) show "about $X" beside each $WORD amount, and never for test $WORD. A second exception (owner, 2026-11-26, decisions.md #38 as amended): the earnings share PICTURE says "about $X" under what the player's words have earned, from a figure the server signed at a live price, and never for test $WORD. Share text (the post's own words), reminders, the landing page, the docs, and bot posts keep the rule.
+Never write: price, pump, moon, invest, investment, "number go up", or any dollar figure for $WORD or for the jackpot. Prices of game actions in USD ("a pack is $1") are fine. One exception (owner, 2026-11-26, decisions.md #46): Today's three pot tiles (the jackpot, the bounty, the Rewards Pool) show "about $X" beside each $WORD amount, and never for test $WORD. A second exception (owner, 2026-11-26, decisions.md #38 as amended): the earnings share PICTURE says "about $X" under what the player's words have earned, from a figure the server signed at a live price, and never for test $WORD. Share text (the post's own words), reminders, the landing page, the docs, and bot posts keep the rule. Inside the game, beside a $WORD amount (owner, 2026-11-29, decisions.md #80): "≈$1.00", in the test game too, always read "at current $WORD price" on the same screen, and never without a live price. It says what an amount is at that price, never that test $WORD has a value, and the amount still says "test $WORD". It changes the pot tiles' "never for test $WORD" (the test game says "≈$X" there), and the jackpot and the bounty show it on their own pages too (owner, 2026-11-29); the earnings picture and everything outside the game keep their rule.
 
 The claim fee follows the word's rarity (owner, 2026-11-27, decisions.md #60): Common $0.50, Uncommon $1, Rare $1.50, Legendary $2.50, Mythic $4. Write "$0.50" only where it is plainly a Common word's fee ("Your first Common is still $0.50"); anywhere else say "from $0.50", and say why a price is what it is by its tier ("Rare word: $1.50 to claim"). Where prices are listed (the docs, the cheat sheet), give the ladder as a table or one line per tier.
 
@@ -59,7 +60,7 @@ The claim fee follows the word's rarity (owner, 2026-11-27, decisions.md #60): C
 | Headline | Raise your letters. Spell your words. Own the dictionary. (keep) |
 | Subhead | Collect little letter characters, raise them to UPPERCASE, and spell five-letter words nobody else can own. Wake them every day, and every word you hold is in the running when the day's word is drawn. |
 | Main button | Get your free letters |
-| Fact strip | 4,584 words, one owner each · 46 Mythic words · 138 q's, ever · 15 free letters to start |
+| Fact strip | 4,072 words at launch, one owner each · 50 Mythic words · 138 q's, ever · 15 free letters to start |
 | How it works | From one letter to a word that's yours. (keep the four steps) |
 | Ownership | Every word has one owner. Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one letter you're missing, or keep the whole set. |
 | Care | They nod off. An awake word bounces. Miss a day and it's sleepy; miss three and it's asleep, and it sits out the jackpot until you wake it. The first word you wake each day is free. |
@@ -74,14 +75,15 @@ Page title and share description: "Lexigotchi: a word-pet game on Base. Collect 
 - Reminders: the pet voice, naming the letter or word: "your q is asleep", "FUNKY is sleepy", "your free letter is here".
 - A pack comes **by mail** (decisions.md #49; the owner: "We should use 'Mail' instead of Post"): an envelope, a stamp, a postmark with its number, torn open by the player. Say mail, envelope, tear, "is waiting"; never post, parcel, delivery, or shipping. The envelope says "For @handle" (else "For you"), "from the Lexigotchi Mint", and "Contents: 5 letters". Its status line says only what is true at that moment ("Paid. It's in the mail.", "No. 4,512 is yours. Minting your letters…", "They're here. Tear along the top."). Letters from the Market never come by mail.
 - Empty states: an empty bag says "No letters yet. Your free pack is waiting." An empty word list says "No words yet. Five letters make one."
-- Card backs keep "1 of 1" and "One of 46 Mythic words".
+- Card backs keep "1 of 1" and "One of 50 Mythic words".
 - Bot posts write like the game, not like a changelog: short, using the letter's case.
+- When $WORD moves (owner, 2026-11-29, decisions.md #85, his choice A), the bot's post gives the move as a percent over the time it took ("$WORD is up 12% in the last 3 days") and what it did to a pack's cost in the game, in (test) $WORD. Never a dollar figure for $WORD there, and never the word "price". A big buy says what was bought and what was paid ("Someone just bought 115.01M $WORD for 0.018 ETH"), names nobody, and gives no dollar figure either.
 
 ## Social (reference only; nothing to build)
 Letter reveal: "Meet q. Rarest letter in the game. Only 138 will ever exist. Most players will never hold one."
 Daily word: "Today's word: CRANE. Held by @name, staked and awake. The pot is theirs." / "Today's word: GLOAT. Nobody had it staked and awake, so the pot rolls over."
-A Mythic is claimed: "JAZZY has an owner. 1 of 46 Mythic words. 45 still out there."
-Word nerd: "The cheapest word to spell in Lexigotchi is ASSES. We didn't write the dictionary. We just respect it."
+A Mythic is claimed: "JAZZY has an owner. 1 of 50 Mythic words. 49 still out there."
+Word nerd: "The cheapest word to spell in Lexigotchi is EASES. We didn't write the dictionary. We just respect it."
 The pet: "somewhere, a lowercase y is nodding off. wake your words."
 Glow-up: "lowercase → UPPERCASE → Gilded → Holographic. First Holographic word in the game: PUFFY, raised by @name."
 Weekly bounty: "This week's bounty: words that end in Y. Hold one, staked and awake, and you share the pool. Rarer words take a bigger share."
@@ -92,13 +94,14 @@ Jake's builder posts stay in Jake's own voice.
 
 _Notes kept outside the guide (the guide above is verbatim, decisions.md #24):_
 
+- **The Collection rename has landed** (Parts 5 & 6): player-facing UI, landing/collab pages, docs (`docs-site/`), emails, and NFT metadata call the player's inventory **Collection** (`your collection`, `Collection`) rather than Bag. Internal code identifiers (`view: "bag"`, `BagScreen`, `unionBag`) stay unchanged for stability.
 - **The tier rename has landed** (decisions.md #23, PR #203): the 46 rarest words are Mythic, as the
   guide says, and the old Epic tier is now Legendary. The app and the landing page render the top
   tier's name from the code (`TIERS` in `src/lib/economy.ts`), so a future rename follows on its own;
   the docs site types the names.
 - **Every number in app copy is derived, never typed** (`src/lib/howItWorks.ts`): the word count,
-  the top-tier count, the rarest letter's supply (138 q's at the mainnet 3.0× supply; Sepolia's
-  deployed Letters keeps 2.5×, 115), and the free letters to start (the free pack plus
+  the top-tier count, the rarest letter's supply (138 q's at the 3.0× supply, on Sepolia too since
+  its reset of 2026-12-02), and the free letters to start (the free pack plus
   `freeDailyLimit`).
 - **The guard:** `tests/copy-rules.test.ts` fails on the never-write list and the "Instead of" terms
   in player-facing code and the player docs (contracts.mdx and fairness.mdx keep their technical

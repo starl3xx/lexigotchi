@@ -7,24 +7,23 @@ import {
   ARM_REST,
   ARM_REST_R,
   BOT,
-  CLASP,
+  CLASP_CUFF,
+  CLASP_SHAPES,
   CX,
   DARTS_FROM,
   FOOT_LX,
   FOOT_RX,
   FOOT_Y,
+  GLOVE,
+  GLOVE_CUFF,
+  GLOVE_STROKE,
   HOLO_STOPS,
   LAUREL_LEAF,
   LEG_L,
   LEG_R,
   LIMB_W,
-  LINK_L,
-  LINK_R,
   MID,
-  MITT,
   PIP_NUDGE,
-  PITCH,
-  SHADOW_LINES,
   SHADOW_LINE_OPACITY,
   SHINE_FROM,
   SHOE,
@@ -33,15 +32,19 @@ import {
   VB,
   eyeBox,
   laurel,
+  linkGeometry,
   mittAt,
   pipPath,
   pupilOf,
   ringOuter,
   ringRects,
+  shadowLines,
   type Hand,
+  type RigFooting,
   type RingPart,
   haloPath,
   tileOuter,
+  star4,
 } from "@/components/game/tileShapes";
 
 /**
@@ -219,42 +222,42 @@ function finishGlints(fin: Finish, index: number): ReactElement[] {
 
 const limb = (key: string, d: string): ReactElement => <path key={key} d={d} stroke={INK} strokeWidth={LIMB_W} fill="none" strokeLinecap="round" />;
 
-/** A mitt at a hand (tileShapes, MITT): a thumb, a palm, a cuff, and on big tiles two stitches. */
+/** A vaudeville 3-finger glove at a hand (tileShapes: GLOVE, GLOVE_CUFF, GLOVE_STROKE). */
 function mitt(key: string, hand: Hand, darts: boolean): ReactElement {
-  const { thumb, palm, cuff } = MITT;
+  const shape = GLOVE[hand.pose ?? "rest"];
   return (
     <g key={key} transform={mittAt(hand)}>
-      <ellipse cx={thumb.cx} cy={thumb.cy} rx={thumb.rx} ry={thumb.ry} transform={`rotate(${thumb.rot} ${thumb.cx} ${thumb.cy})`} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      <ellipse {...palm} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
-      {darts ? <path d={MITT.darts} stroke={INK} strokeWidth={1.7} strokeLinecap="round" fill="none" /> : null}
-      <rect {...cuff} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
+      <path d={shape.outline} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />
+      {shape.crease ? <path d={shape.crease} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.inner} strokeLinecap="round" /> : null}
+      {darts && shape.darts ? <path d={shape.darts} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.dart} strokeLinecap="round" /> : null}
+      <path d={GLOVE_CUFF} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
     </g>
   );
 }
 
 /**
- * The hands two letters hold (tileShapes, CLASP). The rig lets the letter on the right draw both
- * hands, a little past its own left edge; Satori clips a drawing to its box, so here each letter
- * draws its own hand: the left letter the hand under (`mine: "under"`, carried one letter's pitch
- * to the right into its own space), the right letter its thumb and the hand over. The right letter
- * is the later sibling, so its hand still lands on top.
+ * The hands two letters hold (tileShapes, CLASP_SHAPES.rest). Satori clips a drawing to its box,
+ * so each letter draws its own half: the left letter draws the hand under (`mine: "under"`, placed
+ * at `claspUnder` in its own space), and the right letter draws the hand over (`mine: "over"`,
+ * placed at `clasp`). The right letter is the later sibling, so its hand still lands on top.
  */
-function claspHalf(mine: "under" | "over", darts: boolean): ReactElement {
-  const { cuff, cuffs, under, thumb, over } = CLASP;
+function claspHalf(mine: "under" | "over", pos: { x: number; y: number; tilt: number }, darts: boolean): ReactElement {
+  const shape = CLASP_SHAPES.rest;
+  const at = pos.tilt ? `translate(${pos.x} ${pos.y}) rotate(${pos.tilt})` : `translate(${pos.x} ${pos.y})`;
   if (mine === "under") {
     return (
-      <g key="clasp-under" transform={`translate(${PITCH} 0)`}>
-        <rect {...cuff} transform={cuffs[0]} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-        <ellipse {...under} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
+      <g key="clasp-under" transform={at}>
+        <path d={CLASP_CUFF} transform={shape.cuffL} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
+        <path d={shape.under} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />
       </g>
     );
   }
   return (
-    <g key="clasp-over">
-      <rect {...cuff} transform={cuffs[1]} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      <ellipse cx={thumb.cx} cy={thumb.cy} rx={thumb.rx} ry={thumb.ry} transform={`rotate(${thumb.rot} ${thumb.cx} ${thumb.cy})`} fill={EYE_WHITE} stroke={INK} strokeWidth={2.6} />
-      <ellipse {...over} fill={EYE_WHITE} stroke={INK} strokeWidth={2.8} />
-      {darts ? <path d={CLASP.darts} stroke={INK} strokeWidth={1.7} strokeLinecap="round" fill="none" /> : null}
+    <g key="clasp-over" transform={at}>
+      <path d={CLASP_CUFF} transform={shape.cuffR} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.cuff} strokeLinejoin="round" />
+      <path d={shape.over} fill={EYE_WHITE} stroke={INK} strokeWidth={GLOVE_STROKE.out} strokeLinejoin="round" />
+      <path d={shape.creases} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.inner} strokeLinecap="round" />
+      {darts ? <path d={shape.darts} fill="none" stroke={INK} strokeWidth={GLOVE_STROKE.dart} strokeLinecap="round" /> : null}
     </g>
   );
 }
@@ -298,6 +301,13 @@ export function OgTile({
   linkLeft = false,
   linkRight = false,
   lean = 0,
+  points,
+  spark = false,
+  crest = false,
+  perch = false,
+  footing,
+  leftFooting,
+  rightFooting,
 }: {
   char: string;
   upper?: boolean;
@@ -320,6 +330,31 @@ export function OgTile({
   linkRight?: boolean;
   /** Its resting lean in degrees, about its feet (tileShapes, leanFor). */
   lean?: number;
+  /**
+   * A lowercase letter's point value, printed in the tile's lower right corner as the rig prints
+   * it. Only a letter's own picture passes it (decisions.md #73): a word's share picture has
+   * never carried the points, and leaving it out keeps every one of those as it was.
+   */
+  points?: number;
+  /** A rare letter's corner twinkle (the rig's mark, `TWINKLE_LETTERS`), for a letter's own picture. */
+  spark?: boolean;
+  /**
+   * The letter stands on a crest (a hill's top, a small world's horizon), with sky behind: only the
+   * part of its ground shadow at or below the line its shoes rest on is drawn, as in the game
+   * (tileShapes, SHADOW_LINES_CREST; the owner, 2026-11-28: "the shadows shouldn't go above the arc").
+   * A word's card passes it for the faces in lib/cardArt/scenes CREST_SCENES.
+   */
+  crest?: boolean;
+  /**
+   * The letter perches (the Telephone Wire's cable: only air behind the shoes and under them): no
+   * line of its ground shadow is drawn, as in the game (tileShapes, SHADOW_LINES_PERCH; the owner,
+   * 2026-11-29, with that face). The shoes stay. A word's card passes it for the faces in
+   * lib/cardArt/scenes PERCH_SCENES, and a perch wins over a crest, as in the rig.
+   */
+  perch?: boolean;
+  footing?: RigFooting;
+  leftFooting?: RigFooting;
+  rightFooting?: RigFooting;
 }): ReactElement {
   const glyph = upper ? char.toUpperCase() : char.toLowerCase();
   // crop: full character (with limbs) vs a tight tile+head box (icon)
@@ -346,6 +381,7 @@ export function OgTile({
   // the lean, about the feet; the shoes, the shadow, and the held hands stay upright
   const tilt = `rotate(${lean} ${CX} ${BOT})`;
   const darts = w >= DARTS_FROM;
+  const links = linkGeometry("rest", "rest", footing, leftFooting, rightFooting);
   const foot = (x: number, flip: 1 | -1) => `translate(${x} ${FOOT_Y}) scale(${flip} 1)`;
 
   return (
@@ -363,8 +399,8 @@ export function OgTile({
         )}
         {limbs && (
           <g>
-            {/* the ground shadow as ruled lines (tileShapes, SHADOW_LINES): every attribute given, for Satori */}
-            {SHADOW_LINES.map((l) => (
+            {/* the ground shadow as ruled lines (tileShapes, SHADOW_LINES; on a crest, only those at or below the feet line; on a perch, none): every attribute given, for Satori */}
+            {shadowLines(crest, perch).map((l) => (
               <path key={l.y} d={`M ${l.x0} ${l.y} H ${l.x1}`} fill="none" stroke={INK} strokeOpacity={SHADOW_LINE_OPACITY} strokeWidth={l.w} strokeLinecap="round" />
             ))}
             <path d={SHOE} transform={foot(FOOT_LX, -1)} fill={INK} />
@@ -386,8 +422,8 @@ export function OgTile({
         </g>
 
         {/* the arms that reach for a neighbour's hand: upright, over the ring and under the face */}
-        {limbs && linkLeft ? limb("link-l", LINK_L) : null}
-        {limbs && linkRight ? limb("link-r", LINK_R) : null}
+        {limbs && linkLeft ? limb("link-l", links.linkL) : null}
+        {limbs && linkRight ? limb("link-r", links.linkR) : null}
 
         <g transform={tilt}>
           {/* the free arms hang at rest, each ending in its mitt */}
@@ -408,11 +444,13 @@ export function OgTile({
           {/* pie-eyes on the top edge, wide open */}
           {eye("eye-l", CX - eyes.dx, eyes.y, eyes.rx, eyes.ry, -1)}
           {eye("eye-r", CX + eyes.dx, eyes.y, eyes.rx, eyes.ry, 1)}
+          {/* a rare letter's twinkle in the tile's corner, where the rig draws it */}
+          {spark && g === 0 ? <path d={star4(T.x + T.w - 6, T.y + 6, 6, 2.2)} fill={GOLD} stroke={INK} strokeWidth={0.8} /> : null}
         </g>
 
         {/* the held hands, on top (claspHalf says why each letter draws its own) */}
-        {limbs && linkRight ? claspHalf("under", darts) : null}
-        {limbs && linkLeft ? claspHalf("over", darts) : null}
+        {limbs && linkRight ? claspHalf("under", links.claspUnder, darts) : null}
+        {limbs && linkLeft ? claspHalf("over", links.clasp, darts) : null}
       </svg>
 
       {/* the printed letter — Söhne via Satori text, centred on the tile face, leaning with it
@@ -438,6 +476,28 @@ export function OgTile({
       >
         {glyph}
       </div>
+
+      {/* a lowercase letter's points, where the rig prints them: right-aligned 14 units in from the
+          face's right edge, their baseline 13 units above its bottom, 20 units tall */}
+      {points !== undefined && !upper && (
+        <div
+          style={{
+            position: "absolute",
+            left: faceLeft,
+            top: (BOT - 13 - 20 * 0.85 - vb.y) * sy,
+            width: (T.w - 14) * sx,
+            height: 20 * sy,
+            display: "flex",
+            justifyContent: "flex-end",
+            fontSize: 20 * sy,
+            lineHeight: 1,
+            fontWeight: 800,
+            color: INK,
+          }}
+        >
+          {String(points)}
+        </div>
+      )}
 
       {/* The glints, over the letter as in the app, and then the stage's pips OVER the glints, as the
           rig paints them (its pips come after its shine): a Mythic word's glint sits on the lower

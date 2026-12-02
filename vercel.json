@@ -24,6 +24,18 @@
     {
       "path": "/api/cron/telegram-alerts",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/repeg",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/telegram-word",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/cleanup",
+      "schedule": "40 3 * * *"
     }
   ],
   "rewrites": [

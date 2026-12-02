@@ -14,11 +14,11 @@ import { SceneFrame } from "../../scenes/SceneFrame";
 import { useWordScene } from "../../scenes/useWordScene";
 import { TileWord, type Gild } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
-import { Eye, Ticket } from "../ui/icons";
 import { hunger, useGame, type OwnedWord } from "../state";
 import { useWorld } from "../useWorld";
 import { useCostToMake } from "../WordValue";
 import { Versus, useAmount } from "../market/bits";
+import { UsdNote } from "../UsdNote";
 
 export function CelebrateSheet({ word, bought }: { word: string; bought?: { price: number } }) {
   const g = useGame();
@@ -63,7 +63,7 @@ function StakeButton({ w, className = "" }: { w: OwnedWord; className?: string }
         g.toggleStake(w.word);
       }}
     >
-      <Ticket weight="fill" /> Stake it
+      Stake it
     </Button>
   );
 }
@@ -74,8 +74,9 @@ function ClaimedWord({ w }: { w: OwnedWord }) {
   return (
     <Sheet open onClose={g.closeSheet} title="A new word">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
-        <div className="pt-2">
-          <TileWord word={w.word} upper={w.upper} state="celebrate" size={54} detail="full" tier={w.tier} />
+        <div className="char-stage flex w-full justify-center px-3 py-3">
+          {/* `watch`: the new word looks at a mouse over it, as a card's letters do (decisions.md #79) */}
+          <TileWord word={w.word} upper={w.upper} state="celebrate" size={54} detail="full" tier={w.tier} watch />
         </div>
         <div className="font-display text-2xl font-extrabold">{w.word} is yours.</div>
         {/* The practice store stakes a word as it is claimed, so ask only when it isn't staked:
@@ -113,7 +114,7 @@ function BoughtWord({ w, price }: { w: OwnedWord; price: number }) {
         {/* its block shadow falls straight down (globals.css, .card-stand, says why the shadow is on a box of its own) */}
         <div className="card-stand animate-drop w-full" style={{ "--card-sx": "0px" } as CSSProperties}>
           <div className="card-corner overflow-hidden border-[3px] border-ink">
-            <SceneFrame scene={scene} word={w.word} upper={w.upper} state="celebrate" gild={gild} tier={w.tier} />
+            <SceneFrame scene={scene} word={w.word} upper={w.upper} state="celebrate" gild={gild} tier={w.tier} watch />
           </div>
         </div>
         <div className="pt-1 font-display text-2xl font-extrabold">{w.word} is yours.</div>
@@ -121,10 +122,11 @@ function BoughtWord({ w, price }: { w: OwnedWord; price: number }) {
           Bought for <strong className="font-display text-ink">{amount(price)}</strong>
           <BoughtUnder price={price} reference={cost?.total} />
         </p>
+        <UsdNote className="-mt-1" />
         <p className="max-w-[36ch] text-balance text-sm text-ink/70">One of one: nobody else can own it while you do. {step.line}</p>
         <div className="flex w-full gap-2 pt-1">
           <Button variant="ghost" className="flex-1" onClick={seeCard}>
-            <Eye weight="fill" /> See its card
+            See its card
           </Button>
           {step.offer && <StakeButton w={w} className="flex-1" />}
         </div>

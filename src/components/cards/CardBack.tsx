@@ -36,9 +36,9 @@ import { TierMark } from "../game/TierMark";
 import type { Tier } from "@/lib/economy";
 import type { CSSProperties, ReactNode } from "react";
 import { fmtWord, useGame, type OwnedWord } from "../game/state";
-import { ascensionLabel, cardDigits } from "@/lib/cardFacts";
+import { STAKED_SAYS, ascensionLabel, cardDigits } from "@/lib/cardFacts";
 import { footSetName } from "@/lib/backPicture";
-import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
+import { CARD_H, CARD_W, svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { SEAL, sealInk } from "@/lib/cardArt/seal";
 import { rackPaths } from "@/lib/cardArt/rack";
 import { tokenIdOf } from "@/lib/onchain/tokenId";
@@ -88,7 +88,6 @@ function useCollabBack(word: string): { style: CSSProperties; line: string; base
 function useBackInk(word: OwnedWord): string {
   return useCollabBack(word.word)?.line ?? MATERIAL_LINE[materialOf(word.tier)];
 }
-const MOOD: Record<string, string> = { fed: "full", peckish: "peckish", hungry: "hungry" };
 
 // One picture a plate: a rarity's, or a collab set's inks, built the first time a back in it shows.
 const plates = new Map<string, string>();
@@ -96,7 +95,9 @@ function plateImage(key: string, make: () => string): string {
   let url = plates.get(key);
   if (!url) {
     if (plates.size > 40) plates.clear(); // an admin dragging a color picker makes many inks
-    plates.set(key, (url = `url("${svgDataUri(svgDoc(make()))}")`));
+    // `fill`: the plate is the back's whole ground, border and all, so it is stretched to the back's
+    // own box (a little wider than 16:9: lib/cardArt/engrave svgDoc says what showed otherwise).
+    plates.set(key, (url = `url("${svgDataUri(svgDoc(make(), CARD_W, CARD_H, true))}")`));
   }
   return url;
 }
@@ -257,7 +258,7 @@ function FullBody({ word }: { word: OwnedWord }) {
             {f.ascension} <Pips level={f.level} />
           </Stat>
           <Stat label="Yours since">{f.since ?? DASH}</Stat>
-          <Stat label="Staked">{f.staked ? `Yes, ${MOOD[f.mood]}` : "No"}</Stat>
+          <Stat label="Staked">{f.staked ? `Yes, ${STAKED_SAYS[f.mood]}` : "No"}</Stat>
           <Stat label="Earned so far" more>
             {s.earned}
           </Stat>

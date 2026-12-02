@@ -17,7 +17,7 @@ export const MAX_LOG_RANGES = 400;
 export async function getLogsAdaptive<E extends AbiEvent>(
   client: PublicClient,
   /** `args` filters on the event's indexed arguments, as viem's `getLogs` does (a list is "any of"). */
-  a: { address: `0x${string}`; event: E; fromBlock: bigint; toBlock?: bigint; args?: Record<string, unknown> },
+  a: { address: `0x${string}` | readonly `0x${string}`[]; event: E; fromBlock: bigint; toBlock?: bigint; args?: Record<string, unknown> },
 ): Promise<Log<bigint, number, false, E>[]> {
   const latest = a.toBlock ?? (await client.getBlockNumber());
   const out: Log<bigint, number, false, E>[] = [];

@@ -12,6 +12,7 @@ import { useDeployments } from "../useDeployments";
 import { AdminCard, Banner, KeyVal, SectionLabel } from "../ui";
 import { OperationForm } from "../TxPlan";
 import { Info, Key, Wrench } from "../icons";
+import { UtcClock } from "../time";
 import { NETWORK } from "@/lib/onchain/network";
 
 const SIGNER_DUTIES = [
@@ -33,7 +34,7 @@ export function KeeperTab() {
       </div>
 
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
-        These run by themselves: <code>/api/cron/keeper</code> at 00:05 UTC (vercel.json), the jobs in <code>KEEPER_JOBS</code>, one at
+        These run by themselves: <code>/api/cron/keeper</code> at <UtcClock at="00:05" /> (vercel.json has it as 00:05 UTC), the jobs in <code>KEEPER_JOBS</code>, one at
         a time. The forms below are for running one by hand. The System tab shows the keys, their gas, and whether today&apos;s
         jackpot resolved.
       </Banner>

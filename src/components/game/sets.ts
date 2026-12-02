@@ -8,6 +8,7 @@
  */
 import type { GateRule, PublicSet } from "@/lib/sets/rules";
 import { firstDayWho } from "./setGate";
+import { nameList } from "@/lib/wordNeed";
 
 /** How long is left, for a countdown line. Null once the time has come. */
 export function leftText(ms: number): string | null {
@@ -161,9 +162,85 @@ export function setsPollMs(sets: readonly PublicSet[], nowMs: number): number {
   return soon ? 8_000 : 60_000;
 }
 
+/** How many of a set's words: "one word", "3 words". */
+const wordsOf = (n: number) => (n === 1 ? "one word" : `${n} words`);
+
+export interface SetStanding {
+  /** How many of the set's words have owners: "2 of 5 claimed", "All 5 are claimed". Null: none, or not known yet. */
+  claimed: string | null;
+  /** The player has the words a first day allows them: said plainly, with when the rest open to all. Null otherwise. */
+  limit: string | null;
+}
+
+/**
+ * Where a RELEASED set stands, for the Dictionary's Sets section: how many of its words have
+ * owners, and whether the player already has the words its first day allows them (the owner,
+ * 2026-11-28: "also needs to show words that have been claimed, let me know that I've already
+ * claimed my limit"). `statuses` is each word's status, in the set's order (lib/dictionaryList).
+ *
+ * The limit is counted from the words of the set the player HOLDS, in any of their wallets. The
+ * server counts the words they CLAIMED, and it is the judge when a claim is made. The two differ
+ * both ways: a word bought on the Market during the day counts here and not there (the line comes
+ * a word early), and a claimed word that was sold or moved away counts there and not here (the
+ * line is late, or never comes, and the claim's own refusal says it).
+ * Nothing is said while any owner is unknown, and nothing of a limit where no first day is running.
+ */
+export function setStanding(set: Extract<PublicSet, { kind: "released" }>, statuses: readonly string[], nowMs: number, gate = true): SetStanding {
+  if (statuses.length === 0 || statuses.some((s) => s === "unknown")) return { claimed: null, limit: null };
+  const total = statuses.length;
+  const owned = statuses.filter((s) => s === "mine" || s === "mineAway" || s === "sale" || s === "taken").length;
+  const mine = statuses.filter((s) => s === "mine" || s === "mineAway").length;
+  const claimed = owned === 0 ? null : owned === total ? (total === 1 ? "It is claimed" : `All ${total} are claimed`) : `${owned} of ${total} claimed`;
+  const left = gate && set.gateUntil ? leftText(Date.parse(set.gateUntil) - nowMs) : null;
+  if (!left || mine < Math.max(1, set.perPlayerLimit)) return { claimed, limit: null };
+  const have = `You have your ${wordsOf(Math.max(1, set.perPlayerLimit))} of the first day.`;
+  // with every word claimed there is nothing left to open to anyone
+  return { claimed, limit: owned === total ? have : `${have} The rest open to everyone in ${left}.` };
+}
+
+/**
+ * For a word's own view, in its set's first day: the player already holds the words that day
+ * allows them, so this one is told plainly before they try to claim it (the owner, 2026-11-28, of
+ * a word's view that said "Spell it and it's yours alone" of a set he had a word of: "isn't it
+ * that I can't claim this because I claimed one?"). Null unless a first day is running and the
+ * player holds that many words of the set (setStanding).
+ *
+ * Three facts, and no promise: the words they hold, the day's rule, and when the rest open to
+ * everyone. It never says the claim WILL be refused: the count is of words held, and the server
+ * counts claims (setStanding says how the two can differ), so the Spell button stays.
+ */
+export function firstDayHeldNote(set: Extract<PublicSet, { kind: "released" }>, statuses: readonly string[], nowMs: number, gate = true): string | null {
+  if (!setStanding(set, statuses, nowMs, gate).limit || !set.gateUntil) return null;
+  const left = leftText(Date.parse(set.gateUntil) - nowMs);
+  if (!left) return null;
+  const mine = set.words.filter((_, i) => statuses[i] === "mine" || statuses[i] === "mineAway").map((w) => w.word);
+  const limit = Math.max(1, set.perPlayerLimit);
+  return `You hold ${nameList(mine)} from this set. In its first day each player can claim ${wordsOf(limit)}. The rest open to everyone in ${left}.`;
+}
+
 /** word → the name of the RELEASED set it belongs to (the label a card's back carries). */
 export function releasedSetNames(sets: readonly PublicSet[]): Map<string, string> {
   const m = new Map<string, string>();
   for (const s of sets) if (s.kind === "released") for (const w of s.words) m.set(w.word, s.name);
   return m;
+}
+
+/**
+ * The sets a Sets filter offers (the owner, 2026-11-28: "Spell tab needs ... ability to filter by
+ * Sets. Likewise, Dictionary needs Sets filter"), soonest news first (`byNews`), never a locked
+ * slot. Spell offers RELEASED sets only, since nothing else can be claimed; the Dictionary offers
+ * revealed sets too (`withRevealed`), whose words its Sets section already names.
+ */
+export function filterSets(sets: readonly PublicSet[], nowMs: number, withRevealed: boolean): ShownSet[] {
+  return byNews(sets, nowMs).filter((s) => withRevealed || s.kind === "released");
+}
+
+/** What a list narrows to for one set: its words, and whether they are still held back (a revealed set). */
+export function setPick(set: ShownSet): { words: ReadonlySet<string>; ahead: boolean } {
+  return { words: new Set(set.words.map((w) => w.word)), ahead: set.kind === "revealed" };
+}
+
+/** The chosen set, while the filter still offers it; null when it has gone (or none is chosen). */
+export function chosenSet(offered: readonly ShownSet[], id: number | null): ShownSet | null {
+  return id === null ? null : (offered.find((s) => s.id === id) ?? null);
 }

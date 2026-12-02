@@ -10,7 +10,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { Button } from "./primitives";
-import { Plus } from "./ui/icons";
 import { useGame } from "./state";
 import { useOpenUrl } from "./useShare";
 import { erc20Abi } from "@/lib/onchain/abis";
@@ -47,7 +46,7 @@ export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
           any other: a plain wallet pays its gas, a sponsored one doesn't. */}
       <div className={usdcOn ? "grid grid-cols-2 gap-2" : ""}>
         <Button full size={size} variant="teal" onClick={g.addDemoBalance}>
-          <Plus weight="bold" /> Get test $WORD
+          Get test $WORD
         </Button>
         {usdcOn && (
           <Button
@@ -56,7 +55,7 @@ export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
             variant="teal"
             onClick={() => void g.getTestUsdc().then((ok) => ok && void usdcBal.refetch())}
           >
-            <Plus weight="bold" /> Get test USDC
+            Get test USDC
           </Button>
         )}
       </div>

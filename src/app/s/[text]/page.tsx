@@ -4,11 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { Lockup } from "@/components/brand/Lockup";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { WordStripLive } from "@/components/WordStrip";
 import { tierWith } from "@/lib/rarity";
 import { collabSoon } from "@/lib/raritySoon";
 import { isWord } from "@/lib/dictionary";
-import { parseLinkStage, parseShowcase, showcaseCardUrl, showcaseText, showcaseUrl } from "@/lib/showcase";
+import { parseLinkStage, parseShowcase, showcaseCardUrl, showcaseText, showcaseTitle, showcaseUrl } from "@/lib/showcase";
 import { cardLevelSoon } from "@/lib/onchain/cardLevel";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import type { Gild } from "@/components/game/TileCharacter";
@@ -31,7 +32,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!tiles) return {};
   const scene = parseLinkScene((await searchParams).scene);
   const text = showcaseText(tiles);
-  const title = `${text} · a Lexigotchi showcase`;
+  const title = showcaseTitle(text, isWord(tiles.map((t) => t.char).join("")));
   const description = "Lexigotchi is a word-pet game on Base. Collect letters, raise them, and spell words only you can own.";
   // The pictures' addresses name the word's stage (read from the chain, never from this link), so a
   // word shared again after an ascension gets pictures at new addresses (lib/showcase, stageQuery).
@@ -42,7 +43,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const mark = (await collabSoon()).get(plain.toUpperCase())?.mark;
   const card = { url: showcaseCardUrl(text, "x", scene, false, stage, mark), width: 1200, height: 630, alt: `${text} in Lexigotchi tiles, ${sceneMeta(scene).name}` };
   const embeds = embedsWithImage(showcaseCardUrl(text, "fc", scene, false, stage, mark));
+  // Search engines index a claimed word's page only (decisions.md #97). A word nobody holds may be
+  // held back in a set, and every unclaimed word gets the same answer, so this says nothing about
+  // which; a number that can't be read in time is "unclaimed" here, never the other way.
+  const unclaimed = isWord(plain) && (await cardNumberSoon(plain)) === null;
   return {
+    ...(unclaimed ? { robots: { index: false, follow: true } } : {}),
     title,
     description,
     alternates: { canonical: showcaseUrl(text, scene) },
@@ -83,15 +89,19 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
   const [number, stage] = await Promise.all([tier ? cardNumberSoon(word) : null, stageOf(word, parseLinkStage((await searchParams).g))]);
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-8 bg-paper px-4 py-12 text-ink">
+    <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
+      <div className="absolute right-4 top-4">
+        <ParlorLampButton size="sm" />
+      </div>
       {/* the game's lockup, alive, where a gold label said "A Lexigotchi showcase" (decisions.md #56, part 3) */}
       <Link href="/" aria-label="Lexigotchi: how it works">
         <Lockup alive height={40} />
       </Link>
-      {/* the card stands on the page (globals.css, .card-stand): its block shadow is on a box of its own, under its ink edge */}
+      {/* the card stands on the page (globals.css, .card-stand): its block shadow is on a box of its own, under its ink edge.
+          Its letters look at a mouse that is over them (`watch`), as on every large card outside the game. */}
       <div className="card-stand w-full max-w-3xl" style={{ "--card-sy": "4px" } as CSSProperties}>
         <div className="card-corner overflow-hidden border-[3px] border-ink">
-          <SceneFrame scene={scene} word={word} upper={upper} tier={tier} number={number} gild={(stage ?? 0) as Gild} collab={look} />
+          <SceneFrame scene={scene} word={word} upper={upper} tier={tier} number={number} gild={(stage ?? 0) as Gild} collab={look} watch />
         </div>
       </div>
       <h1 className="sr-only">{text}</h1>
@@ -101,7 +111,7 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/play"
-          className="inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy px-6 py-3.5 font-display text-lg font-extrabold text-paper shadow-[3px_3px_0_#1b1714] transition-all hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_#1b1714] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy"
+          className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-6 py-3.5 font-display text-lg font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep"
         >
           Play Lexigotchi
         </Link>

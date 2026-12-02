@@ -11,6 +11,14 @@ import { STANDARD_FIELDS, type WordSet } from "@/lib/sets/rules";
 
 vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", "84532");
 vi.stubEnv("DATABASE_URL", "postgresql://stand-in");
+// What a set moves doesn't depend on the leaf format or the first-day gate: this file runs on a Words
+// with word-only leaves and no gate, as it was written, whatever the registry's Words has (Sepolia's
+// has both since 2026-12-02, decisions.md #51, #108).
+vi.mock("@/lib/onchain/addresses", async (orig) => ({
+  ...(await orig<typeof import("@/lib/onchain/addresses")>()),
+  wordsHaveClaimTiers: () => false,
+  wordsHaveGate: () => false,
+}));
 
 const world = vi.hoisted(() => ({ sets: [] as WordSet[], chainRoot: "", roots: new Map<string, string[]>() }));
 

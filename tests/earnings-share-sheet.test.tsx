@@ -36,7 +36,7 @@ const word = (w: string, upper: boolean) => ({ word: w, tier: "Common", upper: A
 let game: Record<string, unknown>;
 vi.mock("@/components/game/state", async (orig) => {
   const real = await orig<typeof import("@/components/game/state")>();
-  return { ...real, showsUsd: () => false, useGame: () => game };
+  return { ...real, useGame: () => game };
 });
 
 const { EarningsSheet } = await import("@/components/game/sheets/EarningsSheet");

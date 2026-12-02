@@ -4,6 +4,11 @@
  * scenes to choose from underneath. A pick applies at once (and to the word's card and its share
  * picture, which read the same saved choice). Opened from the word's own sheet (`fromWord`), closing
  * it goes back to the word.
+ *
+ * Done is the sheet's foot: it stays in view while the card and the faces scroll above it. It was
+ * the last thing in the scrolling body, and from three rows of faces (nine or more, which a player
+ * can have, and more faces are coming) the sheet's lower edge cut it on a computer (seen at
+ * 1280 x 900 with eleven faces, 2026-11-29). The body is still the one part that scrolls.
  */
 import { Button, Sheet } from "../primitives";
 import { careState } from "../LetterTile";
@@ -24,8 +29,17 @@ export function SceneSheet({ word, fromWord = false }: { word: string; fromWord?
   const close = fromWord ? () => g.openSheet({ kind: "word", word }) : g.closeSheet;
   const gild = Math.max(0, Math.min(5, Math.round(w.prestigeLevel))) as Gild; // 5 = Holographic
   return (
-    <Sheet open onClose={close} title={`${word}’s card face`}>
-      <div className="space-y-3 pb-2">
+    <Sheet
+      open
+      onClose={close}
+      title={`${word}’s card face`}
+      foot={
+        <Button variant="ghost" full onClick={close}>
+          Done
+        </Button>
+      }
+    >
+      <div className="space-y-3">
         <SceneFrame
           scene={scene}
           word={w.word}
@@ -39,14 +53,12 @@ export function SceneSheet({ word, fromWord = false }: { word: string; fromWord?
           // the player is switching faces and watching this card: a new face slides in
           change="slide"
           className="card-corner border-[3px] border-ink"
+          watch
         />
         <p className="text-center text-sm text-ink/70">
           <strong className="text-ink">{sceneMeta(scene).name}.</strong> {sceneMeta(scene).blurb}
         </p>
         <ScenePicker word={w.word} tier={w.tier} />
-        <Button variant="ghost" full onClick={close}>
-          Done
-        </Button>
       </div>
     </Sheet>
   );

@@ -35,6 +35,12 @@ import {IStaking} from "../src/interfaces/IStaking.sol";
 ///         four-bucket solvency, one-word-one-NFT + case-as-state, fail-is-a-no-op rolls, pity keyed
 ///         on the beneficial owner, hunger-gated jackpot, the pre-committed AnswerChain, monotonic
 ///         prestige, and the Merkle-epoch yield/bounty distributors.
+/// ERC-7572 (contract-level metadata), with the owner's setter, as Words and Letters both carry it.
+interface IContractURI {
+    function contractURI() external view returns (string memory);
+    function setContractURI(string calldata uri) external;
+}
+
 contract LexigotchiTest is Test {
     MockERC20 word;
     MockSwapRouter swap;
@@ -76,10 +82,17 @@ contract LexigotchiTest is Test {
         feeRouter = new FeeRouter(word, treasury, address(this));
 
         uint32[26] memory cap;
+        uint32[26] memory fCap;
         for (uint8 i = 0; i < 26; i++) {
             cap[i] = 1000;
         }
-        letters = new LettersHarness(word, feeRouter, cap, PACK, DAILY, signer, "ipfs://letters/", address(this));
+        // Separate Forge caps on the 5 Grails (Q=16, J=9, X=23, Z=25, V=21).
+        fCap[16] = 2; // Q
+        fCap[9] = 3; // J
+        fCap[23] = 4; // X
+        fCap[25] = 5; // Z
+        fCap[21] = 6; // V
+        letters = new LettersHarness(word, feeRouter, cap, fCap, PACK, DAILY, signer, "ipfs://letters/", address(this));
 
         _buildTree();
         words = new Words(word, feeRouter, ILetters(address(letters)), dictRoot, CLAIM, _ladder(), signer, address(this));
@@ -578,7 +591,7 @@ contract LexigotchiTest is Test {
         word.approve(address(words), type(uint256).max);
         letters.setApprovalForAll(address(words), true);
         vm.expectRevert(Words.AlreadyClaimed.selector);
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
         vm.stopPrank();
     }
 
@@ -588,7 +601,7 @@ contract LexigotchiTest is Test {
         word.approve(address(words), type(uint256).max);
         letters.setApprovalForAll(address(words), true);
         vm.expectRevert(Words.NotInDictionary.selector);
-        words.claim("ZZZZZ", 0, 0, _proof(0)); // wrong proof / not a leaf
+        words.claim("ZZZZZ", 0, _salt("ZZZZZ"), 0, _proof(0)); // wrong proof / not a leaf
         vm.stopPrank();
     }
 
@@ -606,7 +619,7 @@ contract LexigotchiTest is Test {
         vm.startPrank(bob);
         word.approve(address(words), type(uint256).max);
         letters.setApprovalForAll(address(words), true);
-        uint256 reId = words.claim("CRANE", 0, 0, _proof(0));
+        uint256 reId = words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
         vm.stopPrank();
         assertEq(words.ownerOf(reId), bob, "bob re-claimed");
     }
@@ -630,7 +643,7 @@ contract LexigotchiTest is Test {
         vm.expectEmit(true, true, false, true, address(words));
         emit Words.Claimed(id, alice, "CRANE", C_A_RAISED);
         vm.prank(alice);
-        uint256 tokenId = words.claim("CRANE", 0, C_A_RAISED, _proof(0));
+        uint256 tokenId = words.claim("CRANE", 0, _salt("CRANE"), C_A_RAISED, _proof(0));
 
         assertEq(uint8(words.caseOf(tokenId)), uint8(CaseState.Mixed), "starts Mixed");
         (uint8 c, bool cUp) = words.escrowLetter(tokenId, 0);
@@ -657,7 +670,7 @@ contract LexigotchiTest is Test {
         _approveAll(alice);
         vm.prank(alice);
         vm.expectRevert();
-        words.claim("CRANE", 0, C_A_RAISED, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), C_A_RAISED, _proof(0));
     }
 
     function test_Claim_rejectsMaskBeyondFivePositions() public {
@@ -665,7 +678,7 @@ contract LexigotchiTest is Test {
         _approveAll(alice);
         vm.prank(alice);
         vm.expectRevert(Words.BadCaseMask.selector);
-        words.claim("CRANE", 0, 0x20, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0x20, _proof(0));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -691,46 +704,46 @@ contract LexigotchiTest is Test {
         // No voucher: the plain claim is refused while the gate is up.
         vm.prank(alice);
         vm.expectRevert(Words.VoucherRequired.selector);
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
 
         // Another key's signature.
         vm.prank(alice);
         vm.expectRevert(Words.BadSignature.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl, _signClaimAs(0xBADBAD, address(words), alice, id, dl));
+        _claimV("CRANE", 0, 0, _proof(0), dl, _signClaimAs(0xBADBAD, address(words), alice, id, dl));
 
         // Someone else's voucher: bob's, read out of the mempool, is no use to alice.
         bytes memory bobs = _signClaim(bob, id, dl);
         vm.prank(alice);
         vm.expectRevert(Words.BadSignature.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl, bobs);
+        _claimV("CRANE", 0, 0, _proof(0), dl, bobs);
 
         // A voucher for another word.
         bytes memory forMotel = _signClaim(alice, _tokenId("MOTEL"), dl);
         vm.prank(alice);
         vm.expectRevert(Words.BadSignature.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl, forMotel);
+        _claimV("CRANE", 0, 0, _proof(0), dl, forMotel);
 
         // A deadline other than the one signed.
         bytes memory good = _signClaim(alice, id, dl);
         vm.prank(alice);
         vm.expectRevert(Words.BadSignature.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl + 1, good);
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0), dl + 1, good);
 
         // A voucher made out to another contract (another deployment's Words), same signer.
         vm.prank(alice);
         vm.expectRevert(Words.BadSignature.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl, _signClaimAs(SIGNER_PK, address(staking), alice, id, dl));
+        _claimV("CRANE", 0, 0, _proof(0), dl, _signClaimAs(SIGNER_PK, address(staking), alice, id, dl));
 
         // Nothing at all where the signature goes.
         vm.prank(alice);
         vm.expectRevert(); // OpenZeppelin's own "invalid signature length"
-        words.claim("CRANE", 0, 0, _proof(0), dl, "");
+        _claimV("CRANE", 0, 0, _proof(0), dl, "");
 
         // Expired.
         vm.warp(dl + 1);
         vm.prank(alice);
         vm.expectRevert(Words.VoucherExpired.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl, good);
+        _claimV("CRANE", 0, 0, _proof(0), dl, good);
 
         // A good one, still inside the gate.
         uint256 dl2 = block.timestamp + 600;
@@ -738,7 +751,7 @@ contract LexigotchiTest is Test {
         vm.expectEmit(true, true, false, true, address(words));
         emit Words.Claimed(id, alice, "CRANE", 0);
         vm.prank(alice);
-        assertEq(words.claim("CRANE", 0, 0, _proof(0), dl2, fresh), id);
+        assertEq(words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0), dl2, fresh), id);
         assertEq(words.ownerOf(id), alice);
     }
 
@@ -759,11 +772,11 @@ contract LexigotchiTest is Test {
         _approveAll(alice);
         vm.prank(alice);
         vm.expectRevert(Words.VoucherRequired.selector);
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
 
         vm.warp(until); // open
         vm.prank(alice);
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
         assertEq(words.ownerOf(crane), alice);
 
         // A claim sent with a voucher just as the gate lifts doesn't fail for the voucher: an
@@ -771,7 +784,7 @@ contract LexigotchiTest is Test {
         _fundLower(bob, "MOTEL");
         _approveAll(bob);
         vm.prank(bob);
-        words.claim("MOTEL", 0, 0, _proof(1), 0, hex"00");
+        words.claim("MOTEL", 0, _salt("MOTEL"), 0, _proof(1), 0, hex"00");
         assertEq(words.ownerOf(motel), bob);
     }
 
@@ -810,7 +823,7 @@ contract LexigotchiTest is Test {
         _fundLower(bob, "MOTEL");
         _approveAll(bob);
         vm.prank(bob);
-        words.claim("MOTEL", 0, 0, _proof(1));
+        words.claim("MOTEL", 0, _salt("MOTEL"), 0, _proof(1));
     }
 
     function testFuzz_Gate_neverPastTheCap(uint64 until) public {
@@ -839,17 +852,17 @@ contract LexigotchiTest is Test {
         words.setGate(_ids(id), uint64(block.timestamp + 1 days)); // 1: the gate, on a word not in the root
         vm.prank(alice);
         vm.expectRevert(Words.NotInDictionary.selector); // still held back
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
 
         words.setDictionaryRoot(dictRoot); // 2: the release
         vm.prank(alice);
         vm.expectRevert(Words.VoucherRequired.selector); // released, and gated from its first block
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
 
         uint256 dl = block.timestamp + 600;
         bytes memory sig = _signClaim(alice, id, dl);
         vm.prank(alice);
-        words.claim("CRANE", 0, 0, _proof(0), dl, sig);
+        _claimV("CRANE", 0, 0, _proof(0), dl, sig);
         assertEq(words.ownerOf(id), alice);
     }
 
@@ -866,10 +879,10 @@ contract LexigotchiTest is Test {
         bytes memory sig = _signClaim(alice, id, dl);
 
         vm.prank(alice);
-        words.claim("CRANE", 0, 0, _proof(0), dl, sig);
+        _claimV("CRANE", 0, 0, _proof(0), dl, sig);
         vm.prank(alice);
         vm.expectRevert(Words.AlreadyClaimed.selector); // a held word is never claimed twice
-        words.claim("CRANE", 0, 0, _proof(0), dl, sig);
+        _claimV("CRANE", 0, 0, _proof(0), dl, sig);
 
         vm.prank(alice);
         words.dissolve(id, "CRANE");
@@ -878,13 +891,13 @@ contract LexigotchiTest is Test {
         _approveAll(bob);
         vm.prank(bob);
         vm.expectRevert(Words.VoucherRequired.selector);
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
         vm.prank(bob);
         vm.expectRevert(Words.BadSignature.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl, sig);
+        _claimV("CRANE", 0, 0, _proof(0), dl, sig);
         // ...and alice's own still claims her the same word, until its deadline.
         vm.prank(alice);
-        words.claim("CRANE", 0, 0, _proof(0), dl, sig);
+        _claimV("CRANE", 0, 0, _proof(0), dl, sig);
         assertEq(words.ownerOf(id), alice);
     }
 
@@ -893,30 +906,30 @@ contract LexigotchiTest is Test {
     /// order.
     function test_Gate_ungatedClaimIsUnchanged() public {
         vm.warp(1755000000);
-        // The selector the app calls (decisions.md #60 added the tier; the gate added nothing).
-        assertEq(bytes4(keccak256("claim(string,uint8,uint8,bytes32[])")), bytes4(0xee9681f9));
+        // The selector the app calls (decisions.md #60 added the tier, #108 the salt; the gate added nothing).
+        assertEq(bytes4(keccak256("claim(string,uint8,bytes32,uint8,bytes32[])")), bytes4(0x1128fa09));
         uint256 id = _tokenId("CRANE");
         assertEq(words.gatedUntil(id), 0, "never gated");
 
         // The reverts, in the order they were always checked.
         vm.startPrank(alice);
         vm.expectRevert(Words.WrongLength.selector);
-        words.claim("CRAN", 0, 0, _proof(0));
+        words.claim("CRAN", 0, _salt("CRAN"), 0, _proof(0));
         vm.expectRevert(Words.BadCaseMask.selector);
-        words.claim("CRANE", 0, 0x20, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0x20, _proof(0));
         vm.expectRevert(Words.NotInDictionary.selector);
-        words.claim("ZZZZZ", 0, 0, _proof(0));
+        words.claim("ZZZZZ", 0, _salt("ZZZZZ"), 0, _proof(0));
         vm.stopPrank();
 
         _fundLower(alice, "CRANE");
         _approveAll(alice);
         uint256 balBefore = word.balanceOf(alice);
-        // By the raw call the app sends: the word, its tier, the case mask, the proof.
+        // By the raw call the app sends: the word, its tier, its salt, the case mask, the proof.
         vm.expectEmit(true, true, false, true, address(words));
         emit Words.Claimed(id, alice, "CRANE", 0);
         vm.prank(alice);
         (bool ok, bytes memory ret) =
-            address(words).call(abi.encodeWithSelector(bytes4(0xee9681f9), "CRANE", uint8(0), uint8(0), _proof(0)));
+            address(words).call(abi.encodeWithSelector(bytes4(0x1128fa09), "CRANE", uint8(0), _salt("CRANE"), uint8(0), _proof(0)));
         assertTrue(ok);
         assertEq(abi.decode(ret, (uint256)), id);
         assertEq(words.ownerOf(id), alice);
@@ -929,13 +942,13 @@ contract LexigotchiTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(Words.AlreadyClaimed.selector);
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
 
         // The other overload on an ungated word is the same claim: the voucher isn't read.
         _fundLower(bob, "MOTEL");
         _approveAll(bob);
         vm.prank(bob);
-        words.claim("MOTEL", 0, 0, _proof(1), 0, "");
+        words.claim("MOTEL", 0, _salt("MOTEL"), 0, _proof(1), 0, "");
         assertEq(words.ownerOf(_tokenId("MOTEL")), bob);
     }
 
@@ -999,6 +1012,90 @@ contract LexigotchiTest is Test {
         assertTrue(words.supportsInterface(bytes4(0x49064906)));
     }
 
+    // --- collection metadata (decisions.md #73) ---------------------------------------------------
+
+    /// The names explorers and wallets show. ERC-1155 has none of its own, so Letters carries them.
+    function test_CollectionNames() public view {
+        assertEq(words.name(), "Lexigotchi Words");
+        assertEq(words.symbol(), "LEXIWORD");
+        assertEq(letters.name(), "Lexigotchi Letters");
+        assertEq(letters.symbol(), "LEXILETTER");
+        assertEq(letters.LETTER_IDS(), 52);
+    }
+
+    /// ERC-7572 on both: empty until set; the owner sets it, `ContractURIUpdated()` says so, and
+    /// nobody else can. It touches nothing else (the token URIs stay as they were).
+    function test_ContractURI_ownerSetsItAndSaysSo() public {
+        address[2] memory tokens = [address(words), address(letters)];
+        for (uint256 t = 0; t < 2; t++) {
+            IContractURI c = IContractURI(tokens[t]);
+            assertEq(c.contractURI(), "");
+            vm.recordLogs();
+            c.setContractURI("https://lexigotchi.fun/api/collection/x");
+            Vm.Log[] memory logs = vm.getRecordedLogs();
+            assertEq(logs.length, 1, "one event, nothing else");
+            assertEq(logs[0].emitter, tokens[t]);
+            assertEq(logs[0].topics.length, 1);
+            assertEq(logs[0].topics[0], keccak256("ContractURIUpdated()"));
+            assertEq(logs[0].data.length, 0);
+            assertEq(c.contractURI(), "https://lexigotchi.fun/api/collection/x");
+
+            vm.prank(alice);
+            vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+            c.setContractURI("https://evil.example/");
+            assertEq(c.contractURI(), "https://lexigotchi.fun/api/collection/x");
+        }
+        assertEq(letters.uri(0), "ipfs://letters/", "the letters' own URI is untouched");
+    }
+
+    /// ERC-1155: a URI change MUST emit `URI` per id. `setURI` emits it for all 52, in id order,
+    /// with the new template, and `uri` agrees with the latest event.
+    function test_LettersSetURI_emitsTheUriEventForEveryLetter() public {
+        string memory next = "https://lexigotchi.fun/api/letter/{id}";
+        vm.recordLogs();
+        letters.setURI(next);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 52);
+        for (uint256 i = 0; i < 52; i++) {
+            assertEq(logs[i].emitter, address(letters));
+            assertEq(logs[i].topics[0], keccak256("URI(string,uint256)"));
+            assertEq(uint256(logs[i].topics[1]), i, "the id is the indexed topic");
+            assertEq(abi.decode(logs[i].data, (string)), next);
+        }
+        assertEq(letters.uri(51), next);
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        letters.setURI("https://evil.example/{id}");
+    }
+
+    /// The letters' refresh: one `URI` event per id named, with the current URI, and nothing else.
+    /// No balance moves, the URI stays, and it is the owner's alone.
+    function test_LettersRefreshMetadata_emitsForEachIdAndChangesNothing() public {
+        uint256[] memory ids = new uint256[](3);
+        ids[0] = 0;
+        ids[1] = 51;
+        ids[2] = 99; // outside 0..51: harmless to name
+        vm.recordLogs();
+        letters.refreshMetadata(ids);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 3, "one event per id, and no other event");
+        for (uint256 i = 0; i < 3; i++) {
+            assertEq(logs[i].topics[0], keccak256("URI(string,uint256)"));
+            assertEq(uint256(logs[i].topics[1]), ids[i]);
+            assertEq(abi.decode(logs[i].data, (string)), "ipfs://letters/");
+        }
+        assertEq(letters.uri(0), "ipfs://letters/");
+
+        vm.recordLogs();
+        letters.refreshMetadata(new uint256[](0));
+        assertEq(vm.getRecordedLogs().length, 0);
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        letters.refreshMetadata(ids);
+    }
+
     function test_Gate_claimSigner() public {
         vm.warp(1755000000);
         assertEq(words.claimSigner(), signer);
@@ -1025,9 +1122,9 @@ contract LexigotchiTest is Test {
         bytes memory old = _signClaim(alice, id, dl);
         vm.prank(alice);
         vm.expectRevert(Words.BadSignature.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl, old);
+        _claimV("CRANE", 0, 0, _proof(0), dl, old);
         vm.prank(alice);
-        words.claim("CRANE", 0, 0, _proof(0), dl, _signClaimAs(newPk, address(words), alice, id, dl));
+        _claimV("CRANE", 0, 0, _proof(0), dl, _signClaimAs(newPk, address(words), alice, id, dl));
     }
 
     /// A voucher of another kind from the same key can't pass for a gated claim: a free-snack
@@ -1051,7 +1148,7 @@ contract LexigotchiTest is Test {
         for (uint256 i = 0; i < 3; i++) {
             vm.prank(alice);
             vm.expectRevert(Words.BadSignature.selector);
-            words.claim("CRANE", 0, 0, _proof(0), dl, others[i]);
+            _claimV("CRANE", 0, 0, _proof(0), dl, others[i]);
         }
     }
 
@@ -1067,7 +1164,7 @@ contract LexigotchiTest is Test {
         vm.chainId(block.chainid + 1);
         vm.prank(alice);
         vm.expectRevert(Words.BadSignature.selector);
-        words.claim("CRANE", 0, 0, _proof(0), dl, sig);
+        _claimV("CRANE", 0, 0, _proof(0), dl, sig);
     }
 
     function test_Words_tokenURI_ownerSetBase() public {
@@ -1237,14 +1334,14 @@ contract LexigotchiTest is Test {
         _approveAll(alice);
         vm.prank(alice);
         vm.expectRevert(Words.NotInDictionary.selector);
-        words.claim("CRANE", 0, 0, _proof(0));
+        words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
 
         // A word still in the root claims with a proof from the new tree.
         _fundLower(bob, "MOTEL");
         bytes32[] memory motel = new bytes32[](1);
         motel[0] = n23;
         vm.prank(bob);
-        words.claim("MOTEL", 0, 0, motel);
+        words.claim("MOTEL", 0, _salt("MOTEL"), 0, motel);
 
         uint256 pot = feeRouter.jackpotBalance();
         assertGt(pot, 0, "a pot to roll");
@@ -1257,8 +1354,59 @@ contract LexigotchiTest is Test {
         // Released later: the root includes it again, and it claims as any word does.
         words.setDictionaryRoot(dictRoot);
         vm.prank(alice);
-        uint256 tokenId = words.claim("CRANE", 0, 0, _proof(0));
+        uint256 tokenId = words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
         assertEq(words.ownerOf(tokenId), alice);
+    }
+
+    /// Two days in a row on held-back words (decisions.md #97): each day rolls over whole, and the
+    /// pots stack, with the next day's fees on top. No contract change: nobody can hold a word the
+    /// root leaves out, and only a win takes from `jackpotBalance`.
+    function test_Jackpot_rollsOverTwiceInARowOnHeldBackWords() public {
+        vm.warp(1755000000);
+        // A two-day schedule, CRANE then MOTEL (the fixture's head is one day long; setHead works
+        // before the first reveal).
+        bytes32 h2 = keccak256(abi.encode("MOTEL", keccak256("salt2"), bytes32(0)));
+        answerChain.setHead(keccak256(abi.encode("CRANE", keccak256("salt1"), h2)));
+        // Hold both back: a root over the other two words only.
+        words.setDictionaryRoot(_hashPair(leaves[2], leaves[3]));
+
+        _approveAll(bob);
+        vm.prank(bob);
+        letters.commitPack(); // routes a jackpot share
+        uint256 first = feeRouter.jackpotBalance();
+        assertGt(first, 0, "a pot to roll");
+
+        vm.prank(keeper);
+        assertFalse(jackpot.resolve("CRANE", keccak256("salt1"), h2), "day one: nobody can hold it");
+        assertEq(feeRouter.jackpotBalance(), first, "day one rolls over whole");
+
+        vm.warp(block.timestamp + 1 days);
+        _approveAll(alice);
+        vm.prank(alice);
+        letters.commitPack(); // the next day's fees
+        uint256 second = feeRouter.jackpotBalance();
+        assertGt(second, first, "the next day's share adds to the rolled pot");
+
+        vm.prank(keeper);
+        assertFalse(jackpot.resolve("MOTEL", keccak256("salt2"), bytes32(0)), "day two: nobody can hold it either");
+        assertEq(feeRouter.jackpotBalance(), second, "day two rolls over whole: the two days stack");
+        assertEq(answerChain.revealedDay(), 2, "the schedule moved on two entries");
+    }
+
+    /// Salted leaves (decisions.md #108): the proof holds only with the leaf's own salt. A claim with
+    /// any other salt, or none (zero), fails it like a word that isn't in the dictionary.
+    function test_Claim_needsTheLeafsOwnSalt() public {
+        _fundLower(alice, "CRANE");
+        _approveAll(alice);
+        vm.startPrank(alice);
+        vm.expectRevert(Words.NotInDictionary.selector);
+        words.claim("CRANE", 0, bytes32(0), 0, _proof(0));
+        vm.expectRevert(Words.NotInDictionary.selector);
+        words.claim("CRANE", 0, _salt("MOTEL"), 0, _proof(0)); // another word's salt
+        uint256 tokenId = words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
+        vm.stopPrank();
+        assertEq(words.ownerOf(tokenId), alice, "its own salt claims it");
+        assertEq(tokenId, uint256(keccak256(bytes("CRANE"))), "the token id is still the word's own hash");
     }
 
     function test_Jackpot_rollsOverWhenHungry() public {
@@ -1597,10 +1745,11 @@ contract LexigotchiTest is Test {
     // Claim fee by rarity (decisions.md #60, "gentle ladder"): leaf = (word, tier)
     // ---------------------------------------------------------------------------------------------
 
-    // A tree built by the app's own library: OpenZeppelin's StandardMerkleTree of (word, tier) with
-    // leaf types ["string", "uint8"] (@openzeppelin/merkle-tree, as lib/onchain/dictionaryTree builds
-    // it). If the contract's leaf ever stops matching the JS encoding, every proof below fails.
-    bytes32 constant TIER_ROOT = 0x0a77afed76edc7751adace164eee97d75b3198c1fadcb295d1d9ad6042f5dca9;
+    // A tree built by the app's own library: OpenZeppelin's StandardMerkleTree of (word, tier, salt)
+    // with leaf types ["string", "uint8", "bytes32"] (@openzeppelin/merkle-tree, as
+    // lib/onchain/dictionaryTree builds the salted format, decisions.md #108), each salt this file's
+    // `_salt`. If the contract's leaf ever stops matching the JS encoding, every proof below fails.
+    bytes32 constant TIER_ROOT = 0xb475c9851b39afad20288e74633f74ab4d7ccf1eda37caabc52c2283a1d21330;
 
     function _tierWord(uint8 tier) internal pure returns (string memory) {
         if (tier == 0) return "AMBER";
@@ -1611,29 +1760,28 @@ contract LexigotchiTest is Test {
     }
 
     function _tierProof(uint8 tier) internal pure returns (bytes32[] memory p) {
-        if (tier == 3) {
-            p = new bytes32[](2);
-            p[0] = 0x1d052307476288697e47bdfb6170733474e6ed65ee7c3e11c0fd1fbb56ae12ad;
-            p[1] = 0xa99e556ad1804fe82a8d6b486dff26de4c36b553fd83fbf0b8d346babd49f12e;
-            return p;
-        }
-        p = new bytes32[](3);
         if (tier == 0) {
-            p[0] = 0x6d230cc74021fa5285b5ab5624bc75ffbab78546b003406a4b0ae4bbd3e49b26;
-            p[1] = 0xa52f23acd67c4ecf3af88c11bec1a2ff4174c90c01bd0ef66267a0bbf09cc102;
-            p[2] = 0x78dbef162b3ca14374de1a1597dbdbbc399154df3ad0e6b4fa3de347fe021118;
+            p = new bytes32[](2);
+            p[0] = 0x265a3e431c02f7903ae75f40955ddb1da9b9e5708b9724000abce49b662f808d;
+            p[1] = 0x6f2083a7d58b4f536186c5a996c7d9b9fbe9efc6c854670d325791688011e02d;
         } else if (tier == 1) {
-            p[0] = 0x83633decfc7881abaf2c0c266c5c1ebb676797358b902cd840eda8b10fcfd034;
-            p[1] = 0x34eb40fbc2acfe1ac35dbb5b9b371bd893116daa2231642363bfb7669fac436a;
-            p[2] = 0x78dbef162b3ca14374de1a1597dbdbbc399154df3ad0e6b4fa3de347fe021118;
+            p = new bytes32[](2);
+            p[0] = 0x3969b42257ba5c4eaf8ebf00c5fbf2ce64230e2399982b45faae9d2613a35844;
+            p[1] = 0x023b1c1c45a451fc99cddc81e8af8a748009e1e1285a6f9f177d07152d6268bb;
         } else if (tier == 2) {
-            p[0] = 0x800b627c2f40209742f6f73d4109b14ac9a9a1b5446a059377ca1dc48639f377;
-            p[1] = 0xa52f23acd67c4ecf3af88c11bec1a2ff4174c90c01bd0ef66267a0bbf09cc102;
-            p[2] = 0x78dbef162b3ca14374de1a1597dbdbbc399154df3ad0e6b4fa3de347fe021118;
-        } else {
-            p[0] = 0x1ad4a2575a658c86c530fadf5bf3819db730527a6d97817a679b34a74f0172a2;
-            p[1] = 0xf0e3cc33f0f78bc9f2595d2a9eb8aa74ac13da79202de9170a55529dc8922a0c;
-            p[2] = 0xa99e556ad1804fe82a8d6b486dff26de4c36b553fd83fbf0b8d346babd49f12e;
+            p = new bytes32[](3);
+            p[0] = 0x0f389de382b67e1eadb8c508181f960d0b6d2f2bd0d9ef57453aa091dc5aef0f;
+            p[1] = 0xa26478cff1f4cdb9d842997563433699d5b49947b422b89bbe6c14743d1df051;
+            p[2] = 0x6f2083a7d58b4f536186c5a996c7d9b9fbe9efc6c854670d325791688011e02d;
+        } else if (tier == 3) {
+            p = new bytes32[](3);
+            p[0] = 0x0577fd7c4f11d1ceb6cecc2665846420dc43400e0a120df1f0903cc823866bf8;
+            p[1] = 0xa26478cff1f4cdb9d842997563433699d5b49947b422b89bbe6c14743d1df051;
+            p[2] = 0x6f2083a7d58b4f536186c5a996c7d9b9fbe9efc6c854670d325791688011e02d;
+        } else if (tier == 4) {
+            p = new bytes32[](2);
+            p[0] = 0x3049f94b8409e288812465a6494de1a672a4b09bc6f9d77ac344bba501f40fc7;
+            p[1] = 0x023b1c1c45a451fc99cddc81e8af8a748009e1e1285a6f9f177d07152d6268bb;
         }
     }
 
@@ -1649,7 +1797,7 @@ contract LexigotchiTest is Test {
         _approveAll(who);
         uint256 before = word.balanceOf(who);
         vm.prank(who);
-        tokenId = words.claim(w, tier, 0, _tierProof(tier));
+        tokenId = words.claim(w, tier, _salt(w), 0, _tierProof(tier));
         paid = before - word.balanceOf(who);
     }
 
@@ -1669,7 +1817,7 @@ contract LexigotchiTest is Test {
             vm.expectEmit(true, true, false, true, address(words));
             emit Words.ClaimFeePaid(id, alice, t, expected);
             vm.prank(alice);
-            assertEq(words.claim(w, t, 0, _tierProof(t)), id, "tokenId is still keccak256(word)");
+            assertEq(words.claim(w, t, _salt(w), 0, _tierProof(t)), id, "tokenId is still keccak256(word)");
             assertEq(before - word.balanceOf(alice), expected, "paid the tier's fee, once");
         }
         // The ladder in whole bases: Common 1x, Uncommon 2x, Rare 3x, Legendary 5x, Mythic 8x.
@@ -1686,16 +1834,16 @@ contract LexigotchiTest is Test {
         for (uint8 t = 0; t < 5; t++) {
             if (t == 3) continue;
             vm.expectRevert(Words.NotInDictionary.selector);
-            words.claim("DWELT", t, 0, _tierProof(3));
+            words.claim("DWELT", t, _salt("DWELT"), 0, _tierProof(3));
         }
         // A tier outside the five is refused before the proof is read.
         vm.expectRevert(Words.BadTier.selector);
-        words.claim("DWELT", 5, 0, _tierProof(3));
+        words.claim("DWELT", 5, _salt("DWELT"), 0, _tierProof(3));
         // The gated overload checks the same proof.
         vm.expectRevert(Words.NotInDictionary.selector);
-        words.claim("DWELT", 0, 0, _tierProof(3), block.timestamp, "");
+        words.claim("DWELT", 0, _salt("DWELT"), 0, _tierProof(3), block.timestamp, "");
         // The right tier claims.
-        words.claim("DWELT", 3, 0, _tierProof(3));
+        words.claim("DWELT", 3, _salt("DWELT"), 0, _tierProof(3));
         vm.stopPrank();
         assertEq(words.ownerOf(_tokenId("DWELT")), alice);
         vm.expectRevert(Words.BadTier.selector);
@@ -1771,7 +1919,7 @@ contract LexigotchiTest is Test {
         _approveAll(alice);
         vm.prank(alice);
         vm.expectRevert(Words.VoucherRequired.selector);
-        words.claim("FJORD", 4, 0, _tierProof(4));
+        words.claim("FJORD", 4, _salt("FJORD"), 0, _tierProof(4));
 
         uint256 dl = block.timestamp + 1 hours;
         // The voucher is the gate's as it always was: (contract, chain, kind, caller, tokenId, deadline).
@@ -1780,7 +1928,7 @@ contract LexigotchiTest is Test {
         vm.expectEmit(true, true, false, true, address(words));
         emit Words.ClaimFeePaid(id, alice, 4, CLAIM * 8);
         vm.prank(alice);
-        words.claim("FJORD", 4, 0, _tierProof(4), dl, sig);
+        _claimV("FJORD", 4, 0, _tierProof(4), dl, sig);
         assertEq(before - word.balanceOf(alice), CLAIM * 8, "the gated claim pays the Mythic fee");
     }
 
@@ -1793,7 +1941,7 @@ contract LexigotchiTest is Test {
         // Alice has her five letters back; claiming again pays the Legendary fee again.
         uint256 before = word.balanceOf(alice);
         vm.prank(alice);
-        assertEq(words.claim("DWELT", 3, 0, _tierProof(3)), id, "the same id");
+        assertEq(words.claim("DWELT", 3, _salt("DWELT"), 0, _tierProof(3)), id, "the same id");
         assertEq(before - word.balanceOf(alice), CLAIM * 5, "paid again, at the tier's fee");
     }
 
@@ -1820,31 +1968,93 @@ contract LexigotchiTest is Test {
         vm.prank(bob);
         letters.commitPack(); // grows the pool
         uint256 pool = feeRouter.poolBalance();
-        uint256 amount = pool / 2;
+        uint256 amount = pool / 100; // a day pays at most 1% of the pool
+        uint256 today = block.timestamp / 1 days;
 
         // a single-leaf "tree": root == leaf, empty proof
         uint256 tokenId = 777;
         bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(tokenId, alice, amount))));
 
         vm.prank(keeper);
-        yield_.openEpoch(1, leaf, amount, 0);
+        yield_.openEpoch(today, leaf, amount, 0);
         assertEq(feeRouter.poolBalance(), pool - amount, "pulled from pool");
 
         bytes32[] memory empty = new bytes32[](0);
         uint256 before = word.balanceOf(alice);
-        yield_.claim(1, tokenId, alice, amount, empty);
+        yield_.claim(today, tokenId, alice, amount, empty);
         assertEq(word.balanceOf(alice) - before, amount, "alice received yield");
 
         // double claim reverts
         vm.expectRevert(MerkleEpochs.AlreadyClaimed.selector);
-        yield_.claim(1, tokenId, alice, amount, empty);
+        yield_.claim(today, tokenId, alice, amount, empty);
     }
 
     function test_Bounty_openEpochCannotExceedBucket() public {
         // bounty bucket is empty (carve is 0 by default) → opening any positive epoch underfunds
+        vm.warp(14 days); // week 2 (days 14 to 20): week 1 may open
         vm.prank(keeper);
         vm.expectRevert(MerkleEpochs.Underfunded.selector);
         bounty.openEpoch(1, bytes32(uint256(1)), 1e18, 0);
+    }
+
+    // A keeper key opens an epoch's SPLIT, never its size or its timing (decisions.md #95).
+
+    function test_Yield_aDayOpensOnlyTodayAndAtMostOnePercent() public {
+        _approveAll(bob);
+        vm.prank(bob);
+        letters.commitPack(); // grows the pool
+        uint256 pool = feeRouter.poolBalance();
+        vm.warp(30 days + 5 minutes); // 00:05 UTC on day 30
+        uint256 today = block.timestamp / 1 days;
+        bytes32 root = bytes32(uint256(1));
+
+        vm.startPrank(keeper);
+        // Not tomorrow, not yesterday.
+        vm.expectRevert(YieldDistributor.NotToday.selector);
+        yield_.openEpoch(today + 1, root, pool / 100, 0);
+        vm.expectRevert(YieldDistributor.NotToday.selector);
+        yield_.openEpoch(today - 1, root, pool / 100, 0);
+        // Not a cent over 1%: the whole pool, half of it, or 1% and one wei.
+        vm.expectRevert(YieldDistributor.OverDailyCap.selector);
+        yield_.openEpoch(today, root, pool, 0);
+        vm.expectRevert(YieldDistributor.OverDailyCap.selector);
+        yield_.openEpoch(today, root, pool / 2, 0);
+        vm.expectRevert(YieldDistributor.OverDailyCap.selector);
+        yield_.openEpoch(today, root, pool / 100 + 1, 0);
+        // Exactly 1% opens, once.
+        yield_.openEpoch(today, root, pool / 100, 0);
+        vm.expectRevert(MerkleEpochs.EpochExists.selector);
+        yield_.openEpoch(today, root, 1, 0);
+        vm.stopPrank();
+        assertEq(feeRouter.poolBalance(), pool - pool / 100, "the pool keeps 99%");
+    }
+
+    function test_Bounty_onlyTheWeekThatJustEnded() public {
+        feeRouter.setBountyCarveBps(1500);
+        _approveAll(alice);
+        vm.prank(alice);
+        letters.commitPack(); // funds the bounty bucket
+        uint256 bucket = feeRouter.bountyBalance();
+        assertGt(bucket, 0);
+
+        bytes32 root = bytes32(uint256(1));
+        vm.startPrank(keeper);
+        // In week 0 there is no ended week to settle.
+        vm.expectRevert(Bounty.NotLastWeek.selector);
+        bounty.openEpoch(0, root, bucket, 0);
+
+        vm.warp(21 days + 5 minutes); // the first day of week 3 (a Thursday, 00:05 UTC)
+        // Not this week, not an older one.
+        vm.expectRevert(Bounty.NotLastWeek.selector);
+        bounty.openEpoch(3, root, bucket, 0);
+        vm.expectRevert(Bounty.NotLastWeek.selector);
+        bounty.openEpoch(1, root, bucket, 0);
+        // Week 2 opens, for the whole bucket, once.
+        bounty.openEpoch(2, root, bucket, 0);
+        vm.expectRevert(MerkleEpochs.EpochExists.selector);
+        bounty.openEpoch(2, root, 0, 0);
+        vm.stopPrank();
+        assertEq(feeRouter.bountyBalance(), 0);
     }
 
     function test_BountyCarve_divertsPoolShare() public {
@@ -1863,23 +2073,24 @@ contract LexigotchiTest is Test {
         _approveAll(bob);
         vm.prank(bob);
         letters.commitPack(); // grow the pool
-        uint256 amount = feeRouter.poolBalance() / 4;
+        uint256 amount = feeRouter.poolBalance() / 100;
         uint256 tokenId = 555;
+        uint256 today = block.timestamp / 1 days;
         bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(tokenId, alice, amount))));
         vm.prank(keeper);
-        yield_.openEpoch(2, leaf, amount, 0);
+        yield_.openEpoch(today, leaf, amount, 0);
 
         // shrinking the global window can't retroactively unlock a live epoch (it's snapshotted at open)
         yield_.setClaimWindow(0);
 
         // the owner cannot pull funds out of a LIVE epoch (players may still hold valid proofs)
         vm.expectRevert(MerkleEpochs.ClaimWindowOpen.selector);
-        yield_.recoverUnclaimed(2, treasury);
+        yield_.recoverUnclaimed(today, treasury);
 
         // …only after the claim window elapses
         vm.warp(block.timestamp + 91 days);
         uint256 before = word.balanceOf(treasury);
-        yield_.recoverUnclaimed(2, treasury);
+        yield_.recoverUnclaimed(today, treasury);
         assertEq(word.balanceOf(treasury) - before, amount, "remainder swept after window");
     }
 
@@ -1896,7 +2107,9 @@ contract LexigotchiTest is Test {
         feeRouter.setSplit(FeeSource.CLAIM, paid);
         feeRouter.setSplit(FeeSource.SNACK, FeeRouter.Split(0, 0, 10000, 0));
         feeRouter.setSplit(FeeSource.PRESTIGE, paid);
-        feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10000, 0, 0, 0)); // word-sale fee → pool
+        feeRouter.setSplit(FeeSource.ROYALTY, FeeRouter.Split(10000, 0, 0, 0)); // Market sale fee → pool
+        feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(10000, 0, 0, 0)); // Shop buyback → pool
+        feeRouter.setSplit(FeeSource.FORGE, paid); // Forge fee → standard paid split
     }
 
     function _approveAll(address who) internal {
@@ -1928,23 +2141,24 @@ contract LexigotchiTest is Test {
         _fundLower(who, WORDS_[wordIndex]);
         _approveAll(who);
         vm.prank(who);
-        tokenId = words.claim(WORDS_[wordIndex], 0, 0, _proof(wordIndex));
+        tokenId = words.claim(WORDS_[wordIndex], 0, _salt(WORDS_[wordIndex]), 0, _proof(wordIndex));
     }
 
     function _claimUpper(address who, uint256 wordIndex) internal returns (uint256 tokenId) {
         _fundUpper(who, WORDS_[wordIndex]);
         _approveAll(who);
         vm.prank(who);
-        tokenId = words.claim(WORDS_[wordIndex], 0, 0x1F, _proof(wordIndex));
+        tokenId = words.claim(WORDS_[wordIndex], 0, _salt(WORDS_[wordIndex]), 0x1F, _proof(wordIndex));
     }
 
     // --- Merkle (4 leaves, sorted-pair, matching OZ MerkleProof) ---
 
     function _buildTree() internal {
         for (uint256 i = 0; i < 4; i++) {
-            // Leaf = (word, tier): the four fixture words are all Common (tier 0), so every claim in
-            // the older tests pays the base fee exactly as before (decisions.md #60).
-            leaves[i] = keccak256(bytes.concat(keccak256(abi.encode(WORDS_[i], uint8(0)))));
+            // Leaf = (word, tier, salt): the four fixture words are all Common (tier 0), so every
+            // claim in the older tests pays the base fee exactly as before (decisions.md #60), and
+            // each has the test's own salt (decisions.md #108; the real ones are the backend's HMAC).
+            leaves[i] = keccak256(bytes.concat(keccak256(abi.encode(WORDS_[i], uint8(0), _salt(WORDS_[i])))));
         }
         bytes32 n01 = _hashPair(leaves[0], leaves[1]);
         bytes32 n23 = _hashPair(leaves[2], leaves[3]);
@@ -1966,6 +2180,22 @@ contract LexigotchiTest is Test {
             p[0] = leaves[2];
             p[1] = _hashPair(leaves[0], leaves[1]);
         }
+    }
+
+    /// A claim with a voucher, the word's salt filled in (decisions.md #108). One helper, so the
+    /// seven-argument call doesn't run a test function out of stack. Its one external call is the
+    /// claim, so a `vm.prank` or `vm.expectRevert` before it applies to the claim.
+    function _claimV(string memory w, uint8 tier, uint8 mask, bytes32[] memory proof, uint256 dl, bytes memory sig)
+        internal
+        returns (uint256)
+    {
+        return words.claim(w, tier, _salt(w), mask, proof, dl, sig);
+    }
+
+    /// A word's salt in these tests (decisions.md #108): any fixed value per word will do here. The
+    /// real salts are an HMAC under the backend's secret (src/lib/onchain/dictionarySalt.ts).
+    function _salt(string memory w) internal pure returns (bytes32) {
+        return keccak256(abi.encode("lexigotchi-test-salt", w));
     }
 
     function _hashPair(bytes32 a, bytes32 b) internal pure returns (bytes32) {
@@ -2393,6 +2623,111 @@ contract LexigotchiTest is Test {
         assertEq(rolls.pityOf(alice, 0), 1, "pity follows the curve");
     }
 
+    /// A round (decisions.md #94) is one ordinary roll per letter: full fee each, consecutive ids, each
+    /// letter's OWN pity snapshot, and each revealed on its own, so a round never changes the odds.
+    function test_Rolls_roundIsOneRollPerLetter() public {
+        _fundLower(alice, "AABC");
+        _approveAll(alice);
+        // A has one miss behind it, so its snapshot must be 1 while B's and C's are 0.
+        vm.prank(alice);
+        uint256 miss = rolls.commitLooseRoll(0);
+        rolls.reveal(miss, false, _signRoll(miss, alice, 0, false));
+
+        uint8[] memory round = new uint8[](3);
+        round[0] = 0;
+        round[1] = 1;
+        round[2] = 2;
+        uint256 balBefore = word.balanceOf(alice);
+        uint256 poolBefore = feeRouter.poolBalance();
+        uint256 nextId = rolls.commitCount();
+        vm.prank(alice);
+        uint256 first = rolls.commitLooseRolls(round);
+
+        assertEq(first, nextId, "the first id is the next commit");
+        assertEq(rolls.commitCount(), nextId + 3, "one commit per letter");
+        assertEq(balBefore - word.balanceOf(alice), 3 * ROLL, "one full fee per letter");
+        assertEq(feeRouter.poolBalance() - poolBefore, (3 * ROLL * 7500) / 10000, "routed as ROLL (75% pool)");
+        uint32[3] memory wantPity = [uint32(1), 0, 0];
+        for (uint256 k; k < 3; k++) {
+            (address owner, uint8 li, uint8 kind,, bool revealed, uint32 p,) = rolls.commits(first + k);
+            assertEq(owner, alice, "owner");
+            assertEq(li, round[k], "in the order given");
+            assertEq(kind, 0, "loose");
+            assertFalse(revealed, "open");
+            assertEq(p, wantPity[k], "each letter snapshots its own pity");
+            assertTrue(rolls.hasOpenRoll(alice, round[k]), "each letter has its own open roll");
+        }
+
+        // Each reveal stands alone: A hits, B misses, C hits.
+        rolls.reveal(first, true, _signRoll(first, alice, 0, true));
+        rolls.reveal(first + 1, false, _signRoll(first + 1, alice, 1, false));
+        rolls.reveal(first + 2, true, _signRoll(first + 2, alice, 2, true));
+        assertEq(letters.balanceOf(alice, 0), 1, "one lowercase A left");
+        assertEq(letters.balanceOf(alice, 26), 1, "A raised");
+        assertEq(letters.balanceOf(alice, 1), 1, "B untouched by its miss");
+        assertEq(letters.balanceOf(alice, 27), 0, "B not raised");
+        assertEq(letters.balanceOf(alice, 28), 1, "C raised");
+        assertEq(rolls.pityOf(alice, 0), 0, "A's hit reset its pity");
+        assertEq(rolls.pityOf(alice, 1), 1, "B's miss raised its pity");
+        assertEq(rolls.pityOf(alice, 2), 0, "C's hit kept it at 0");
+    }
+
+    /// A letter appears in a round at most once: a repeat would put two open rolls on one letter.
+    function test_Rolls_roundRefusesARepeatedLetter() public {
+        _fundLower(alice, "AAB");
+        _approveAll(alice);
+        uint8[] memory round = new uint8[](3);
+        round[0] = 0;
+        round[1] = 1;
+        round[2] = 0;
+        uint256 balBefore = word.balanceOf(alice);
+        vm.prank(alice);
+        vm.expectRevert(Rolls.RollOpen.selector);
+        rolls.commitLooseRolls(round);
+        assertEq(word.balanceOf(alice), balBefore, "nothing charged");
+        assertFalse(rolls.hasOpenRoll(alice, 1), "nothing opened");
+    }
+
+    /// A letter whose roll is still open can't join a round until that roll is revealed.
+    function test_Rolls_roundRefusesALetterWithAnOpenRoll() public {
+        _fundLower(alice, "AB");
+        _approveAll(alice);
+        vm.prank(alice);
+        uint256 open = rolls.commitLooseRoll(0);
+        uint8[] memory round = new uint8[](2);
+        round[0] = 1;
+        round[1] = 0;
+        vm.prank(alice);
+        vm.expectRevert(Rolls.RollOpen.selector);
+        rolls.commitLooseRolls(round);
+
+        rolls.reveal(open, false, _signRoll(open, alice, 0, false));
+        vm.prank(alice);
+        uint256 first = rolls.commitLooseRolls(round); // free once it is revealed
+        (,,,,, uint32 p,) = rolls.commits(first + 1);
+        assertEq(p, 1, "A's snapshot carries the miss");
+    }
+
+    function test_Rolls_roundRefusesEmptyAndLettersNotHeld() public {
+        _fundLower(alice, "A");
+        _approveAll(alice);
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoRolls.selector);
+        rolls.commitLooseRolls(new uint8[](0));
+
+        uint8[] memory round = new uint8[](2);
+        round[0] = 0;
+        round[1] = 1; // alice holds no lowercase B
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoSuchLetter.selector);
+        rolls.commitLooseRolls(round);
+
+        round[1] = 26; // an uppercase id is not a letter index
+        vm.prank(alice);
+        vm.expectRevert(Rolls.NoSuchLetter.selector);
+        rolls.commitLooseRolls(round);
+    }
+
     /// A stale signed success (the letter is gone by reveal) is a no-op, and it still frees the letter.
     function test_Rolls_noopRevealStillClearsTheOpenRoll() public {
         _fundLower(alice, "A");
@@ -2428,10 +2763,11 @@ contract LexigotchiTest is Test {
     /// commits could never be revealed (no expiry, no refund). Now the commit itself refuses.
     function test_Letters_soldOutRefusesBeforeTakingTheFee() public {
         uint32[26] memory tiny;
+        uint32[26] memory noForge;
         for (uint8 i = 0; i < 26; i++) {
             tiny[i] = 1; // 26 letters in the whole game
         }
-        LettersHarness l = new LettersHarness(word, feeRouter, tiny, PACK, DAILY, signer, "", address(this));
+        LettersHarness l = new LettersHarness(word, feeRouter, tiny, noForge, PACK, DAILY, signer, "", address(this));
         feeRouter.setCollector(address(l), true);
         assertEq(l.unreservedSupply(), 26);
 
@@ -2730,7 +3066,7 @@ contract LexigotchiTest is Test {
         vm.startPrank(bob);
         letters.safeBatchTransferFrom(alice, bob, ids, amounts, "");
         word.transferFrom(alice, bob, CLAIM);
-        uint256 t = words.claim("CRANE", 0, 0, _proof(0));
+        uint256 t = words.claim("CRANE", 0, _salt("CRANE"), 0, _proof(0));
         vm.stopPrank();
         assertEq(words.ownerOf(t), bob, "the word lands in the acting wallet");
         assertEq(word.balanceOf(bob), bobBal, "the fee came from alice's wallet, through bob");
@@ -2773,5 +3109,274 @@ contract LexigotchiTest is Test {
         assertEq(words.ownerOf(t), alice, "the Word stays with its owner");
         _stake(alice, t);
         assertEq(staking.stakerOf(t), alice, "stake() still works");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Letters — bounded rare-letter Forge hook
+    // ---------------------------------------------------------------------------------------------
+
+    function test_Letters_forgeDisabledByDefaultAndOwnerGated() public {
+        assertEq(letters.forger(), address(0));
+        uint8[5] memory burn5 = [uint8(0), 1, 2, 3, 4];
+
+        vm.prank(alice);
+        vm.expectRevert(Letters.NotForger.selector);
+        letters.forge(alice, burn5, 16);
+
+        // Non-owner cannot wire forger.
+        vm.prank(alice);
+        vm.expectRevert();
+        letters.setForger(alice);
+    }
+
+    function test_Letters_forgeBurnsFiveAndMintsFromSeparateForgeCap() public {
+        address forgerAddr = makeAddr("forger");
+        vm.etch(forgerAddr, hex"00"); // a Forge must be a contract (decisions.md #95)
+        letters.setForger(forgerAddr);
+        assertEq(letters.forger(), forgerAddr);
+
+        // Fund alice with 5 distinct lowercase letters + 5 duplicate 'E's (id 4).
+        letters.mintLower(alice, 0, 1);
+        letters.mintLower(alice, 1, 1);
+        letters.mintLower(alice, 2, 1);
+        letters.mintLower(alice, 3, 1);
+        letters.mintLower(alice, 4, 6);
+
+        uint256 unreservedBefore = letters.unreservedSupply();
+        uint32 mintedEverQBefore = letters.mintedEver(16);
+
+        // 1) Forge 5 distinct lowercase letters into Q (id 16, forgeCap = 2).
+        uint8[5] memory distinct5 = [uint8(0), 1, 2, 3, 4];
+        vm.prank(forgerAddr);
+        vm.expectEmit(true, false, false, true, address(letters));
+        emit Letters.Forged(alice, distinct5, 16);
+        letters.forge(alice, distinct5, 16);
+
+        assertEq(letters.balanceOf(alice, 0), 0);
+        assertEq(letters.balanceOf(alice, 4), 5);
+        assertEq(letters.balanceOf(alice, 16), 1);
+        assertEq(letters.forgeMinted(16), 1);
+        assertEq(letters.mintedEver(16), mintedEverQBefore, "primary mintedEver untouched");
+        assertEq(letters.unreservedSupply(), unreservedBefore, "primary unreservedSupply untouched");
+
+        // 2) Forge 5 identical lowercase E's into the second (last) Q in forgeCap.
+        uint8[5] memory dup5 = [uint8(4), 4, 4, 4, 4];
+        vm.prank(forgerAddr);
+        letters.forge(alice, dup5, 16);
+        assertEq(letters.balanceOf(alice, 4), 0);
+        assertEq(letters.balanceOf(alice, 16), 2);
+        assertEq(letters.forgeMinted(16), 2);
+
+        // 3) Third Q reverts ForgeCapExceeded even if alice has letters.
+        letters.mintLower(alice, 4, 5);
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.ForgeCapExceeded.selector);
+        letters.forge(alice, dup5, 16);
+
+        // 4) Non-grail (e.g. 'A' = 0, forgeCap = 0) always reverts ForgeCapExceeded.
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.ForgeCapExceeded.selector);
+        letters.forge(alice, dup5, 0);
+
+        // 5) Uppercase input (>= 26) or out-of-range mintIndex or zero holder reverts BadForge.
+        uint8[5] memory withUpper = [uint8(4), 4, 4, 4, 30];
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.BadForge.selector);
+        letters.forge(alice, withUpper, 9);
+
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.BadForge.selector);
+        letters.forge(alice, dup5, 26);
+
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.BadForge.selector);
+        letters.forge(address(0), dup5, 9);
+
+        // 6) Owner can disable the Forge by setting forger back to address(0).
+        letters.setForger(address(0));
+        vm.prank(forgerAddr);
+        vm.expectRevert(Letters.NotForger.selector);
+        letters.forge(alice, dup5, 9);
+    }
+
+    // --- the owner key can't name itself, a wallet, or a new contract to a role that moves players' value
+    //     (decisions.md #95; the owner, 2026-12-01: "contracts only, set once") ----------------------
+
+    function test_FeeRouter_payersAreContractsNamedOnce() public {
+        FeeRouter fresh = new FeeRouter(word, treasury, address(this));
+        address wallet = makeAddr("wallet");
+
+        // A wallet can't be a payer, and neither can the owner (this test contract is the owner).
+        vm.expectRevert(FeeRouter.PayerNotAContract.selector);
+        fresh.setPayers(wallet, address(jackpot), address(bounty));
+        vm.expectRevert(FeeRouter.PayerNotAContract.selector);
+        fresh.setPayers(address(yield_), address(this), address(bounty));
+        vm.expectRevert(FeeRouter.ZeroAddress.selector);
+        fresh.setPayers(address(yield_), address(jackpot), address(0));
+
+        fresh.setPayers(address(yield_), address(jackpot), address(bounty));
+        assertEq(fresh.poolPayer(), address(yield_));
+
+        // Once named, never again: not to another contract, not even to the same three.
+        vm.expectRevert(FeeRouter.PayersAlreadySet.selector);
+        fresh.setPayers(address(jackpot), address(yield_), address(bounty));
+        vm.expectRevert(FeeRouter.PayersAlreadySet.selector);
+        fresh.setPayers(address(yield_), address(jackpot), address(bounty));
+
+        // And the suite's own router, wired in setUp, is closed too.
+        vm.expectRevert(FeeRouter.PayersAlreadySet.selector);
+        feeRouter.setPayers(address(yield_), address(jackpot), address(bounty));
+    }
+
+    function test_Letters_upgradersAreContractsAndLockForGood() public {
+        // Not an address without code, and not the owner. (A wallet with an EIP-7702 delegation has
+        // code, so it would pass: the check refuses the owner key, not every wallet.)
+        vm.expectRevert(Letters.RoleNotAContract.selector);
+        letters.setUpgrader(makeAddr("wallet"), true);
+        vm.expectRevert(Letters.RoleNotAContract.selector);
+        letters.setUpgrader(address(this), true);
+
+        letters.setUpgrader(address(prestige), true); // any deployed contract, before the lock
+        assertTrue(letters.isUpgrader(address(prestige)));
+
+        vm.expectEmit(false, false, false, true, address(letters));
+        emit Letters.UpgradersLocked();
+        letters.lockUpgraders();
+        assertTrue(letters.upgradersLocked());
+
+        // After the lock nothing can be added, but a role can still be taken away.
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setUpgrader(address(staking), true);
+        letters.setUpgrader(address(prestige), false);
+        assertFalse(letters.isUpgrader(address(prestige)));
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setUpgrader(address(prestige), true);
+
+        // Rolls and Words, named before the lock, still raise letters.
+        assertTrue(letters.isUpgrader(address(rolls)));
+        assertTrue(letters.isUpgrader(address(words)));
+
+        // Only the owner locks.
+        vm.prank(alice);
+        vm.expectRevert();
+        letters.lockUpgraders();
+    }
+
+    function test_Letters_forgeIsNamedOnceAndNeverReplaced() public {
+        address first = makeAddr("forge-1");
+        address second = makeAddr("forge-2");
+        vm.etch(first, hex"00");
+        vm.etch(second, hex"00");
+
+        vm.expectRevert(Letters.RoleNotAContract.selector);
+        letters.setForger(makeAddr("wallet"));
+        vm.expectRevert(Letters.RoleNotAContract.selector);
+        letters.setForger(address(this));
+        assertFalse(letters.forgerNamed());
+
+        letters.setForger(first);
+        assertTrue(letters.forgerNamed());
+
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setForger(second);
+
+        // Switching it off always works; switching it back on, or to another, never does.
+        letters.setForger(address(0));
+        assertEq(letters.forger(), address(0));
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setForger(first);
+        vm.expectRevert(Letters.RoleLocked.selector);
+        letters.setForger(second);
+    }
+
+    /// decisions.md #95, the owner's "add a lock, use it later" (Bugbot on #482): Words' two raisers
+    /// take only a contract that isn't the owner, stay replaceable until `lockRaisers`, and never
+    /// change after it. The deploy doesn't lock (tests/owner-key-limits.test.ts).
+    function test_Words_raisersAreContractsAndLockWhenTheOwnerSays() public {
+        vm.expectRevert(Words.RoleNotAContract.selector);
+        words.setRolls(makeAddr("wallet"));
+        vm.expectRevert(Words.RoleNotAContract.selector);
+        words.setPrestige(address(this));
+        vm.expectRevert(Words.ZeroAddress.selector);
+        words.setRolls(address(0));
+
+        // Before the lock a contract can still be replaced (a new Prestige, as DeployPrestigeLadder does).
+        words.setPrestige(address(staking));
+        assertEq(words.prestige(), address(staking));
+        words.setPrestige(address(prestige));
+        assertFalse(words.raisersLocked());
+
+        vm.prank(alice);
+        vm.expectRevert();
+        words.lockRaisers();
+
+        vm.expectEmit(false, false, false, true, address(words));
+        emit Words.RaisersLocked();
+        words.lockRaisers();
+        assertTrue(words.raisersLocked());
+
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setRolls(address(staking));
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setPrestige(address(staking));
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setPrestige(address(prestige)); // not even the same one again
+        assertEq(words.rolls(), address(rolls));
+        assertEq(words.prestige(), address(prestige));
+
+        // The locked raisers still work: a word roll raises its letter.
+        uint256 t = _claimLower(alice, 0);
+        _approveAll(alice);
+        vm.prank(alice);
+        uint256 id = rolls.commitWordRoll(t, 0);
+        rolls.reveal(id, true, _signRoll(id, alice, 2, true));
+        (, bool isUp) = words.escrowLetter(t, 0);
+        assertTrue(isUp, "a roll after the lock still raises the letter");
+    }
+
+    /// The same for Rolls' Staking: a contract that isn't the owner (or unset), until `lockStaking`.
+    function test_Rolls_stakingIsAContractAndLocksWhenTheOwnerSays() public {
+        vm.expectRevert(Rolls.RoleNotAContract.selector);
+        rolls.setStaking(IStaking(makeAddr("wallet")));
+        vm.expectRevert(Rolls.RoleNotAContract.selector);
+        rolls.setStaking(IStaking(address(this)));
+
+        // Unsetting only takes power away, so it works before the lock; locking it unset doesn't.
+        rolls.setStaking(IStaking(address(0)));
+        vm.expectRevert(Rolls.ZeroAddress.selector);
+        rolls.lockStaking();
+        rolls.setStaking(IStaking(address(staking)));
+
+        vm.prank(alice);
+        vm.expectRevert();
+        rolls.lockStaking();
+
+        vm.expectEmit(false, false, false, true, address(rolls));
+        emit Rolls.StakingLocked();
+        rolls.lockStaking();
+        assertTrue(rolls.stakingLocked());
+
+        vm.expectRevert(Rolls.RoleLocked.selector);
+        rolls.setStaking(IStaking(address(0)));
+        vm.expectRevert(Rolls.RoleLocked.selector);
+        rolls.setStaking(IStaking(address(prestige)));
+        assertEq(address(rolls.staking()), address(staking));
+    }
+
+    function test_FeeRouter_acceptsShopAndForgeSources() public {
+        uint256 amt = 1000e18;
+        word.mint(address(feeRouter), amt * 2);
+
+        feeRouter.setCollector(address(this), true);
+        uint256 poolBefore = feeRouter.poolBalance();
+        uint256 jpBefore = feeRouter.jackpotBalance();
+
+        feeRouter.route(FeeSource.SHOP, amt);
+        assertEq(feeRouter.poolBalance(), poolBefore + amt, "SHOP routes 100% to pool");
+        assertEq(feeRouter.jackpotBalance(), jpBefore, "SHOP sends 0 to jackpot");
+
+        feeRouter.route(FeeSource.FORGE, amt);
+        assertEq(feeRouter.poolBalance(), poolBefore + amt + (amt * 7500) / 10000, "FORGE routes 75% to pool");
+        assertEq(feeRouter.jackpotBalance(), jpBefore + (amt * 1000) / 10000, "FORGE routes 10% to jackpot");
     }
 }

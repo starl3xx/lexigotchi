@@ -7,6 +7,7 @@
  */
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
+import { useAppTheme } from "@/lib/theme";
 import { Check, CircleNotch, ArrowsClockwise, Copy, Warning } from "./icons";
 
 export type Tone = "ok" | "warning" | "error" | "accent";
@@ -16,6 +17,12 @@ const TONE_HEX: Record<Tone, string> = {
   warning: "#e0a93b",
   error: "#d8463f",
   accent: "#2a9d8f",
+};
+const TONE_HEX_NIGHT: Record<Tone, string> = {
+  ok: "#f6efe0",
+  warning: "#f0c463",
+  error: "#f26a63",
+  accent: "#5bc2b3",
 };
 const TONE_TEXT: Record<Tone, string> = {
   ok: "text-ink",
@@ -46,7 +53,7 @@ export function AdminCard({
   action?: ReactNode;
 }) {
   return (
-    <div className={`cel rounded-2xl bg-paper p-4 ${className}`}>
+    <div className={`cel rounded-2xl bg-card p-4 ${className}`}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h3 className="font-display text-sm font-extrabold">{title}</h3>}
@@ -130,12 +137,14 @@ export function MetricCard({
   delta?: number | null;
   deltaKind?: "abs" | "pct";
 }) {
+  const { isNight } = useAppTheme();
+  const sparkHex = (isNight ? TONE_HEX_NIGHT : TONE_HEX)[tone];
   const rawId = useId();
   const gid = `spark-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const pill = deltaPill(delta, deltaKind);
   const data = series?.map((value) => ({ value })) ?? [];
   return (
-    <div className="cel flex flex-col gap-1 rounded-2xl bg-paper p-3.5">
+    <div className="cel flex flex-col gap-1 rounded-2xl bg-card p-3.5">
       <div className={`flex items-center gap-1.5 ${TONE_ICON[tone]}`}>
         {icon}
         <span className="text-[10px] font-bold uppercase tracking-wider text-ink/50">{label}</span>
@@ -153,11 +162,11 @@ export function MetricCard({
             <AreaChart data={data} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={TONE_HEX[tone]} stopOpacity={0.35} />
-                  <stop offset="100%" stopColor={TONE_HEX[tone]} stopOpacity={0} />
+                  <stop offset="0%" stopColor={sparkHex} stopOpacity={0.35} />
+                  <stop offset="100%" stopColor={sparkHex} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <Area type="monotone" dataKey="value" stroke={TONE_HEX[tone]} strokeWidth={1.5} fill={`url(#${gid})`} isAnimationActive={false} />
+              <Area type="monotone" dataKey="value" stroke={sparkHex} strokeWidth={1.5} fill={`url(#${gid})`} isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -188,7 +197,7 @@ export function Scorecard({
   detail: string;
 }) {
   return (
-    <div className="cel rounded-2xl bg-paper p-3.5">
+    <div className="cel rounded-2xl bg-card p-3.5">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-bold uppercase tracking-wider text-ink/50">{label}</span>
         <span className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT[status]}`} />
@@ -236,7 +245,7 @@ export function TextField({
 }: { invalid?: boolean } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`w-full rounded-xl border-[3px] ${invalid ? "border-candy" : "border-ink"} bg-paper px-3 py-2 font-mono text-sm outline-none focus:bg-paper-dark/40 ${className}`}
+      className={`w-full rounded-xl border-[3px] ${invalid ? "border-candy" : "border-ink"} bg-card px-3 py-2 font-mono text-sm outline-none focus:bg-paper-dark/40 ${className}`}
       {...rest}
     />
   );
@@ -255,7 +264,7 @@ export function Select({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full rounded-xl border-[3px] border-ink bg-paper px-3 py-2 text-sm font-bold outline-none"
+      className="w-full rounded-xl border-[3px] border-ink bg-card px-3 py-2 text-sm font-bold outline-none"
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -275,7 +284,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-pressed={checked}
     >
       <span className={`flex h-6 w-10 items-center rounded-full border-2 border-ink px-0.5 transition-colors ${checked ? "bg-teal" : "bg-paper-dark"}`}>
-        <span className={`h-4 w-4 rounded-full border-2 border-ink bg-paper transition-transform ${checked ? "translate-x-4" : ""}`} />
+        <span className={`admin-toggle-knob h-4 w-4 rounded-full border-2 border-ink bg-paper transition-transform ${checked ? "translate-x-4" : ""}`} />
       </span>
       {label && <span className="text-sm font-bold">{label}</span>}
     </button>
@@ -354,11 +363,18 @@ export function ConfirmButton({
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {/* The phrase is said in full, never only as a placeholder: a narrow field cut "setPriceKeeper"
+          off, and a placeholder goes the moment the operator starts typing. */}
+      <p className="w-full text-[11px] text-ink/60">
+        Type <code className="rounded bg-ink/[0.06] px-1 font-mono text-[11px] text-ink">{phrase}</code> to confirm.
+      </p>
       <TextField
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
-        placeholder={`type ${phrase}`}
-        className="max-w-[180px]"
+        placeholder={phrase}
+        aria-label={`Type ${phrase} to confirm`}
+        style={{ width: `${Math.max(phrase.length + 6, 12)}ch` }}
+        className="max-w-full"
         autoFocus
       />
       <button

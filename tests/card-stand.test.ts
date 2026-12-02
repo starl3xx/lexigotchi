@@ -25,9 +25,9 @@ describe("a card standing on the page", () => {
   const turning = rule(".card-stand.is-flipping::before");
 
   it("has a solid shadow under it: the card's own shape, moved by the shadow's distance, filled with ink", () => {
-    // the card's size and corner, moved right and down
+    // the card's size and corner (outer border edge = paper corner + border width), moved right and down
     expect(under).toContain("inset: var(--card-sy) calc(-1 * var(--card-sx)) calc(-1 * var(--card-sy)) var(--card-sx)");
-    expect(under).toContain("border-radius: var(--card-r)");
+    expect(under).toContain("border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw))");
     // solid: a leaning card's edge uncovers the shadow, never the page through a hollow
     expect(under).toContain("background: #1b1714");
     expect(under).not.toContain("box-shadow");
@@ -47,14 +47,18 @@ describe("a card standing on the page", () => {
     expect(inside).toBeGreaterThan(0);
     // the same distance in, and back out: the hollow shadow has the solid one's outline
     expect(turning).toContain(`box-shadow: var(--card-sx) var(--card-sy) 0 ${inside}px #1b1714`);
-    expect(turning).toContain(`border-radius: calc(2.6% - ${inside}px) / calc(4.6222% - ${inside}px)`);
+    expect(turning).toContain(`border-radius: calc(var(--card-rx) + var(--card-bw) - ${inside}px) / calc(var(--card-ry) + var(--card-bw) - ${inside}px)`);
     // and its cut stays under every ink edge that stands on it
     const edges = [/border:\s*(\d+)px solid #1b1714/.exec(rule(".sc-framed .sc-face"))?.[1], /border:\s*(\d+)px solid #1b1714/.exec(rule(".tt-blank"))?.[1]].map(Number);
     for (const w of edges) expect(inside).toBeLessThan(w);
   });
 
   it("is turning, lit, and standing on one element, and a card that is turning does not lean", () => {
-    const card = read("src/components/cards/SceneCard.tsx");
+    // the turn is cards/CardTurn's: the game's card (SceneCard) and a card outside the game both turn with it
+    const card = read("src/components/cards/CardTurn.tsx");
+    const game = read("src/components/cards/SceneCard.tsx");
+    expect(game).toContain("<CardTurn");
+    expect(game).toContain("className={className}"); // the caller's classes reach the turn's own root
     // the root carries the turn's class and the caller's classes (.card-stand) together
     expect(card).toMatch(/className=\{`sc \$\{back \? "is-back" : ""\} \$\{turning \? "is-flipping" : ""\}[^`]*\$\{className\}`\}/);
     // the lean is live only while the card is not turning: the hollow shadow never meets a leaning edge

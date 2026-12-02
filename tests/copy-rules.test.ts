@@ -15,7 +15,7 @@ import ts from "typescript";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOTS = ["src/components/game", "src/components/cards", "src/lib/cardFacts.ts", "src/components/landing", "src/components/scenes", "src/lib/scenes.ts", "src/lib/howItWorks.ts", "src/lib/notify/templates.ts", "src/lib/market/deals.ts", "src/lib/earningsShare.ts", "src/lib/notify/kinds.ts", "src/lib/telegramCommands.ts", "src/lib/telegramRecap.ts", "src/lib/telegramAlerts.ts", "src/lib/telegramReports.ts", "src/lib/telegramLink.ts"];
+const ROOTS = ["src/components/game", "src/components/cards", "src/lib/cardFacts.ts", "src/components/landing", "src/components/scenes", "src/lib/scenes.ts", "src/lib/howItWorks.ts", "src/lib/notify/templates.ts", "src/lib/market/deals.ts", "src/lib/earningsShare.ts", "src/lib/notify/kinds.ts", "src/lib/telegramCommands.ts", "src/lib/telegramRecap.ts", "src/lib/telegramAlerts.ts", "src/lib/telegramReports.ts", "src/lib/telegramLink.ts", "src/lib/telegramWord.ts", "src/lib/telegramLeaderboard.ts", "src/lib/boardInfo.ts"];
 const CODE_ATTR = /^(className|href|src|key|id|type|d|viewBox|fill|stroke|style|rel|target|role|method|name|htmlFor|transform|points|xmlns|preserveAspectRatio|mode|as|lang|dir|inputMode|autoComplete)$/;
 
 function files(p: string): string[] {
@@ -169,6 +169,9 @@ const VOCAB_ROOTS = [
   "src/lib/telegramLink.ts",
   "src/lib/telegramRecap.ts",
   "src/lib/telegramAlerts.ts",
+  "src/lib/telegramWord.ts",
+  "src/lib/telegramLeaderboard.ts",
+  "src/lib/boardInfo.ts",
   "src/lib/ascension.ts",
   "src/lib/market/deals.ts", // the sell forms' price ideas and the comparisons
   "src/lib/earningsShare.ts", // the earnings share card's words and the post's
@@ -200,6 +203,26 @@ const VOCAB_ALLOW: readonly { where: string; term: string; reason: string }[] = 
     term,
     reason: "the operator console names the contracts' own parameters and events and the reminder's stored kind (the Broadcast tab is not excused)",
   })),
+  {
+    where: "src/components/landing/CollabPage.tsx",
+    term: "invest",
+    reason: "the collab agreement's own clause, in the owner's words (decisions.md, \"The collab pitch page\"): \"Neither side markets the words' earnings as an investment\". It forbids the very thing this list forbids",
+  },
+  {
+    where: "src/components/landing/collabPitches.ts",
+    term: "yield",
+    reason: "YIELD is one of the illustration set's five WORDS, the owner's choice (\"SMILE should be YIELD\"): a word of the dictionary, drawn in tiles. It is not copy about what a word earns, which stays \"earns $WORD every day\"",
+  },
+  {
+    where: "src/components/landing/CollabPage.tsx",
+    term: "NFT",
+    reason: "the pitch page is read by a possible PARTNER, never by a player, and the owner asked for the word there (decisions.md, \"The collab pitch page\": \"collab page should mention that the cards are one-of-one NFTs on Base\"). The page's title and description stay without it (app/collab/page.tsx)",
+  },
+  {
+    where: "src/components/landing/OnchainSpecs.tsx",
+    term: "NFT",
+    reason: "dedicated 'Built on Base: what’s actually onchain' technical ownership block requested by the owner (2026-11-29) to explain ERC-1155 letters and 1-of-1 ERC-721 words; the rest of the landing page stays pet- and word-first without it",
+  },
 ];
 const allowed = (where: string, term: string) =>
   VOCAB_ALLOW.some((a) => a.term === term && where.startsWith(a.where) && !where.startsWith("src/components/admin/tabs/BroadcastTab.tsx"));

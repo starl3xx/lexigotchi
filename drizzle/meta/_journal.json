@@ -169,6 +169,34 @@
       "when": 1795814916169,
       "tag": "0023_collab_sets",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795917086889,
+      "tag": "0024_game_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795918361205,
+      "tag": "0025_gift_faces",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795987390239,
+      "tag": "0026_app_values",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796076480261,
+      "tag": "0027_word_wishes",
+      "breakpoints": true
     }
   ]
 }

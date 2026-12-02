@@ -28,6 +28,7 @@ import {
 import { clamp, LIMITS } from "@/lib/notify/limits"; // NOT ./send — see limits.ts
 import { AdminCard, Banner, KeyVal, SectionLabel, StatusBadge, useFetch, Spinner } from "../ui";
 import { Info, Megaphone, ShieldCheck, Warning } from "../icons";
+import { UtcClock, clockOf } from "../time";
 
 interface StatusPayload {
   armed: boolean;
@@ -53,7 +54,7 @@ const SAMPLE_HASH = "0x4f2c1d8e9a0b3c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a
 function gallery(day: number): { kind: "nudge" | "receipt"; when: string; note: Notification }[] {
   return [
     { kind: "nudge", when: "keeper, daily — staked words near the hunger line", note: hungerWarning({ word: "FUNKY", words: 3, hoursLeft: 6 }, day) },
-    { kind: "nudge", when: "cron 13:00 UTC — hasn't pulled, played in the last 7 days", note: dailyReady(day) },
+    { kind: "nudge", when: `cron ${clockOf("13:00")} — hasn't pulled, played in the last 7 days`, note: dailyReady(day) },
     { kind: "receipt", when: "keeper — on a winning resolve", note: jackpotWon("cabin", "1,250,000 $WORD", day) },
     { kind: "nudge", when: "not yet wired — pot crossed a threshold", note: jackpotRollover("4,800,000 $WORD", day) },
     { kind: "receipt", when: "not yet wired — a payout paid the player’s words", note: earningsPaid("42,000 $WORD", day) },
@@ -141,9 +142,10 @@ export function NotificationsTab() {
       {data?.channels && (
         <AdminCard title="Every reminder channel">
           <p className="mb-2 text-xs text-ink/60">
-            The keeper (00:05 UTC) sends hunger warnings on each channel that is on: Farcaster first, browser push for wallets
+            The keeper (<UtcClock at="00:05" />) sends hunger warnings on each channel that is on: Farcaster first, browser push for wallets
             Farcaster can&apos;t reach, email to wallets that opted in, and a Telegram message to profiles that linked it. The
-            13:00 UTC cron sends the daily-letter reminder. Each channel has its own switch.
+            {" "}
+            <UtcClock at="13:00" /> cron sends the daily-letter reminder. Each channel has its own switch.
           </p>
           <div className="divide-y divide-ink/10">
             {data.channels.map((c) => (

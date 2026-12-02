@@ -12,40 +12,48 @@ import {
   Q_WORDS,
   DOUBLED_ULTRA_RARES,
   ALPHABET,
+  COMMON_SHARE,
+  LEGENDARY_COUNT,
+  MYTHIC_COUNT,
+  TIERS,
+  UNCOMMON_CUMULATIVE_SHARE,
+  rankWords,
   stakeWeight,
+  tierCuts,
 } from "@/lib/economy";
 
 // The spec's Appendix A and B tables were published for the 4,438-word dictionary. Let's Have A Word
-// added 146 words in round 36 (LHAW #326, #327; no removals), and the re-vendor on 2026-11-21 moved
-// the canon to 4,584. These are the same derivations, re-run on that list: a CHANGE to any value
-// here means the dictionary or the formulas moved, which is exactly what this file exists to catch.
+// added 146 words in round 36 (LHAW #326, #327), the re-vendor on 2026-11-21 moved the canon to
+// 4,584, and its round-41 cleanup (LHAW #338: 509 words out, 304 in; re-vendored 2026-11-28) to
+// 4,379. These are the same derivations, re-run on that list: a CHANGE to any value here means the
+// dictionary or the formulas moved, which is exactly what this file exists to catch.
 
-// ---- Appendix A: letter economy (re-derived for 4,584 words) ----
+// ---- Appendix A: letter economy (re-derived for 4,379 words) ----
 const SPEC_SLOTS: Record<string, number> = {
-  E: 2387, S: 2378, A: 1950, R: 1554, O: 1532, T: 1327, I: 1311, L: 1269,
-  N: 1091, D: 946, U: 820, C: 798, P: 731, M: 662, H: 644, Y: 614, B: 536,
-  G: 531, K: 473, F: 417, W: 355, V: 287, Z: 100, X: 91, J: 70, Q: 46,
+  E: 2312, S: 2281, A: 1809, O: 1461, R: 1454, L: 1241, T: 1239, I: 1221,
+  N: 1006, D: 898, U: 794, C: 759, P: 716, M: 635, Y: 607, H: 600, B: 531,
+  G: 514, K: 457, F: 412, W: 364, V: 258, Z: 107, X: 99, J: 74, Q: 46,
 };
 const SPEC_CAPS: Record<string, number> = {
-  E: 7161, S: 7134, A: 5850, R: 4662, O: 4596, T: 3981, I: 3933, L: 3807,
-  N: 3273, D: 2838, U: 2460, C: 2394, P: 2193, M: 1986, H: 1932, Y: 1842,
-  B: 1608, G: 1593, K: 1419, F: 1251, W: 1065, V: 861, Z: 300, X: 273, J: 210, Q: 138,
+  E: 6936, S: 6843, A: 5427, O: 4383, R: 4362, L: 3723, T: 3717, I: 3663,
+  N: 3018, D: 2694, U: 2382, C: 2277, P: 2148, M: 1905, Y: 1821, H: 1800,
+  B: 1593, G: 1542, K: 1371, F: 1236, W: 1092, V: 774, Z: 321, X: 297, J: 222, Q: 138,
 };
 
-// ---- Appendix B: the 46 Mythic words (rarest first; JAZZY is still the apex; the spec called this tier Legendary) ----
-const SPEC_MYTHICS = "JAZZY FUZZY FIZZY DIZZY ABUZZ JIFFY RAQQA JUMPY QUICK PIZZA MEZZO QUACK JUMBO QUIRK JUICY AFFIX OXBOW ZIPPY JANKY XEROX DJING WOOZY WHIFF QUARK ZUMBA ZHONG QUINN JIVED BURQA JUKED HIJAB QUALM PUFFY KLUTZ FJORD JUMPS UNBOX NIQAB JUDGE ZYNGA JUNKS GIZMO QUINT JERKY FLUFF BUGGY".split(" ");
+// ---- Appendix B: the 50 Mythic words (rarest first; JAZZY is still the apex; the spec called this tier Legendary) ----
+const SPEC_MYTHICS = "JAZZY FUZZY BUZZY WHIZZ FIZZY DIZZY FRIZZ ABUZZ JIFFY TIZZY QUAFF QUICK JUMPY JUNKY PIZZA QUACK MEZZO KUDZU JUMBO QUBIT QUIRK WOJAK JAMMY JUICY AFFIX JANKY BUXOM MEZZE QUOTH ZIPPY OXBOW ZINGY DJING MIXUP QUARK DIVVY WHIFF GAUZY XEROX JIVED HUFFY WOOZY ZUMBA QUALM BHAJI HIJAB SQUIB NIQAB QUINT JUKED".split(" ");
 
-const SPEC_Q_WORDS = "BURQA EQUAL EQUIP ESQUE NIQAB PIQUE QUACK QUADS QUAIL QUAKE QUALM QUANT QUARK QUART QUASH QUASI QUAYS QUEEN QUEER QUELL QUERY QUESO QUEST QUEUE QUICK QUIET QUILL QUILT QUINN QUINT QUIPS QUIRK QUITE QUITO QUITS QUORA QUOTA QUOTE QURAN RAQQA ROQUE SQUAD SQUAT SQUID TUQUE".split(" ");
+const SPEC_Q_WORDS = "EQUAL EQUIP IRAQI NIQAB PIQUE QUACK QUADS QUAFF QUAIL QUAKE QUALM QUANT QUARK QUART QUASH QUASI QUAYS QUBIT QUEEN QUEER QUELL QUERY QUESO QUEST QUEUE QUICK QUIET QUILL QUILT QUINT QUIPS QUIRK QUITE QUITO QUITS QUORA QUOTA QUOTE QUOTH QURAN SQUAD SQUAT SQUIB SQUID TOQUE TUQUE".split(" ");
 
 describe("canonical dictionary", () => {
-  it("resolves to exactly 4,584 eligible words (vendored export is already unique)", () => {
-    expect(WORD_COUNT).toBe(4584);
-    expect(RAW_WORD_LIST.length).toBe(4584); // file's filter+sort already yields a unique list
+  it("resolves to exactly 4,379 eligible words (vendored export is already unique)", () => {
+    expect(WORD_COUNT).toBe(4379);
+    expect(RAW_WORD_LIST.length).toBe(4379); // file's filter+sort already yields a unique list
     expect(RAW_WORD_LIST.length - WORD_COUNT).toBe(0); // our Set() is a defensive no-op here
   });
 
-  it("removes exactly the 16 banned words", () => {
-    expect(BANNED.length).toBe(16);
+  it("removes exactly the 82 banned words", () => {
+    expect(BANNED.length).toBe(82);
     for (const b of BANNED) expect(WORDS).not.toContain(b);
   });
 
@@ -57,8 +65,8 @@ describe("canonical dictionary", () => {
 });
 
 describe("letter economy (Appendix A)", () => {
-  it("totals 22,920 letter slots", () => {
-    expect(TOTAL_SLOTS).toBe(22920);
+  it("totals 21,895 letter slots", () => {
+    expect(TOTAL_SLOTS).toBe(21895);
     expect(TOTAL_SLOTS).toBe(WORD_COUNT * 5);
   });
 
@@ -71,45 +79,90 @@ describe("letter economy (Appendix A)", () => {
     expect(sum).toBeCloseTo(1, 12);
   });
 
-  it("matches the supply cap (3.0× the slots) for every letter, totalling 68,760", () => {
+  it("matches the supply cap (3.0× the slots) for every letter, totalling 65,685", () => {
     for (const L of ALPHABET) expect(LETTER_SUPPLY_CAP[L]).toBe(SPEC_CAPS[L]);
     // decisions.md #21: 3.0×. Every slot count × 3 is a whole number, so the per-ID caps lose nothing
-    // to flooring and sum to exactly 3 × 22,920. (At 2.5× they summed to 57,294; for 4,438 words at
-    // 2.5×: 55,475 and 55,467.)
+    // to flooring and sum to exactly 3 × 21,895. (68,760 for 4,584 words; at 2.5× they summed to
+    // 57,294; for 4,438 words at 2.5×: 55,475 and 55,467.)
     expect(DEMAND_MULTIPLE).toBe(3);
-    expect(TOTAL_SUPPLY_CAP).toBe(68760);
-    expect(TOTAL_SLOTS * 3).toBe(68760);
+    expect(TOTAL_SUPPLY_CAP).toBe(65685);
+    expect(TOTAL_SLOTS * 3).toBe(65685);
   });
 
-  it("Q is the scarcest letter: 46 slots, 45 Q-words (RAQQA's double explains the gap)", () => {
+  it("Q is the scarcest letter: 46 slots, 46 Q-words, so 138 q's ever (RAQQA, the one double, left in the cleanup)", () => {
     expect(LETTER_SLOTS.Q).toBe(46);
-    expect(Q_WORDS.length).toBe(45);
+    expect(Q_WORDS.length).toBe(46);
+    expect(LETTER_SUPPLY_CAP.Q).toBe(138);
     expect([...Q_WORDS].sort()).toEqual([...SPEC_Q_WORDS].sort());
   });
 });
 
 describe("rarity tiers (Appendix B)", () => {
-  it("tiers sum to the full dictionary at the floor(N × p) cuts", () => {
-    // cuts at floor(4584 × .50/.80/.95/.99) = 2292 / 3667 / 4354 / 4538
-    expect(TIER_COUNTS.Common).toBe(2292);
-    expect(TIER_COUNTS.Uncommon).toBe(1375);
-    expect(TIER_COUNTS.Rare).toBe(687);
-    expect(TIER_COUNTS.Legendary).toBe(184);
-    expect(TIER_COUNTS.Mythic).toBe(46);
+  it("tiers sum to the full dictionary: half Common, Uncommon to 80%, 50 Mythic, 200 Legendary", () => {
+    // decisions.md #105. Cuts at floor(4379 × .50) = 2189, floor(4379 × .80) = 3503, then the 250
+    // rarest: 4129 and 4329.
+    expect(tierCuts(4379)).toEqual([2189, 3503, 4129, 4329]);
+    expect(TIER_COUNTS.Common).toBe(2189);
+    expect(TIER_COUNTS.Uncommon).toBe(1314);
+    expect(TIER_COUNTS.Rare).toBe(626);
+    expect(TIER_COUNTS.Legendary).toBe(200);
+    expect(TIER_COUNTS.Mythic).toBe(50);
     const total = Object.values(TIER_COUNTS).reduce((a, b) => a + b, 0);
-    expect(total).toBe(4584);
+    expect(total).toBe(4379);
   });
 
-  it("reproduces the exact 46-Mythic set, rarest-first order intact for the top of the list", () => {
-    expect([...MYTHICS].sort()).toEqual([...SPEC_MYTHICS].sort());
-    // ordering check: JAZZY is the apex, the published top-10 order holds
-    expect(MYTHICS.slice(0, 10)).toEqual(SPEC_MYTHICS.slice(0, 10));
+  it("reproduces the exact 50-Mythic list, rarest first", () => {
+    expect(MYTHICS).toEqual(SPEC_MYTHICS);
   });
 
-  it("identifies all 9 doubled-grail crowns (a grail letter twice; ABUZZ is new)", () => {
+  it("identifies all 13 doubled-grail crowns (a grail letter twice)", () => {
     expect([...DOUBLED_ULTRA_RARES].sort()).toEqual(
-      ["ABUZZ", "DIZZY", "FIZZY", "FUZZY", "JAZZY", "MEZZO", "PIZZA", "RAQQA", "XEROX"],
+      ["ABUZZ", "BUZZY", "DIZZY", "FIZZY", "FRIZZ", "FUZZY", "JAZZY", "MEZZE", "MEZZO", "PIZZA", "TIZZY", "WHIZZ", "XEROX"],
     );
+  });
+});
+
+describe("tier sizes (decisions.md #105): fixed counts at the top", () => {
+  // Any dictionary of at least 2,000 words: synthetic five-letter words, scored by a stand-in that
+  // spreads them out, so the cut rule is tested apart from the real dictionary.
+  const synthetic = (n: number) =>
+    Array.from({ length: n }, (_, i) => {
+      let x = i;
+      let w = "";
+      for (let k = 0; k < 5; k++) {
+        w += String.fromCharCode(65 + (x % 26));
+        x = Math.floor(x / 26);
+      }
+      return w;
+    });
+  const stand = (word: string) => [...word].reduce((a, c, i) => a + (c.charCodeAt(0) - 64) * (i + 1), 0);
+
+  for (const n of [2000, 2001, 3333, 4379, 4584, 6000, 10007]) {
+    it(`gives ${n} words exactly ${MYTHIC_COUNT} Mythic and ${LEGENDARY_COUNT} Legendary, the shares below them, one tier each`, () => {
+      const ranked = rankWords(synthetic(n), stand);
+      const count = (t: string) => ranked.filter((r) => r.tier === t).length;
+      expect(count("Mythic")).toBe(MYTHIC_COUNT);
+      expect(count("Legendary")).toBe(LEGENDARY_COUNT);
+      expect(count("Common")).toBe(Math.floor(n * COMMON_SHARE));
+      expect(count("Common") + count("Uncommon")).toBe(Math.floor(n * UNCOMMON_CUMULATIVE_SHARE));
+      expect(count("Rare")).toBe(n - Math.floor(n * UNCOMMON_CUMULATIVE_SHARE) - MYTHIC_COUNT - LEGENDARY_COUNT);
+      // every word exactly once, in exactly one tier
+      expect(ranked).toHaveLength(n);
+      expect(new Set(ranked.map((r) => r.word)).size).toBe(n);
+      expect(ranked.every((r) => TIERS.some((t) => t.name === r.tier))).toBe(true);
+      // and the tiers follow the score: no word outranks a rarer tier's word
+      const order = TIERS.map((t) => t.name);
+      for (let i = 1; i < ranked.length; i++) {
+        expect(order.indexOf(ranked[i].tier)).toBeGreaterThanOrEqual(order.indexOf(ranked[i - 1].tier));
+      }
+    });
+  }
+
+  it("keeps the counts named next to TIERS", () => {
+    expect(MYTHIC_COUNT).toBe(50);
+    expect(LEGENDARY_COUNT).toBe(200);
+    expect(COMMON_SHARE).toBe(0.5);
+    expect(UNCOMMON_CUMULATIVE_SHARE).toBe(0.8);
   });
 });
 

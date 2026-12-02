@@ -20,6 +20,7 @@
 import { isWord } from "./dictionary";
 import { LINK_DEFAULT_SCENE, type SceneId } from "./scenes";
 import { SITE_URL, X_HANDLE } from "./site";
+import type { Ground } from "./cardArt/videoGround";
 
 /**
  * The game's own cards, drawn though they are not dictionary words: the beta group's welcome
@@ -49,6 +50,18 @@ export function parseShowcase(raw: string): ShowcaseTile[] | null {
 /** The tiles back as the path text: UPPERCASE tiles as capitals, lowercase as small letters. */
 export function showcaseText(tiles: readonly ShowcaseTile[]): string {
   return tiles.map((t) => (t.upper ? t.char.toUpperCase() : t.char.toLowerCase())).join("");
+}
+
+/**
+ * The title of a word's link, as an app shows it under the link: "CRANE · a word on Lexigotchi".
+ * True of every dictionary word, held or not, in whatever case the link names. A house card
+ * (HEYOO) is no word of the dictionary, so its title is its letters and the game's name.
+ *
+ * It said "· a Lexigotchi showcase" until 2026-11-28: the Showcase screen folded into the word
+ * cards (decisions.md #25), and the owner chose this wording from the share picture audit (1A).
+ */
+export function showcaseTitle(text: string, isDictionaryWord: boolean): string {
+  return isDictionaryWord ? `${text} · a word on Lexigotchi` : `${text} · Lexigotchi`;
 }
 
 /** A word's path text from its letters and their case: CRANE with C, R, A raised is "CRAne". */
@@ -138,8 +151,73 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     picture changes for Legendary, Mythic, and collab words: their corner scrollwork is gone.
  * 16: every picture of a card carries the stock's crosshatch, front and back, as the game does (the
  *     owner, 2026-11-27: "crosshatch isn't in the share cards images/videos, either").
+ * 17: a collab set's mark stands in a seal, in its own colors (the owner, 2026-11-28: "the mark
+ *     needs to be color, and look premium (and card-like) like a stamp or seal"). The front's
+ *     picture changes for collab words; the plate it stood on is gone.
+ * 18: the medallion behind the word on the two stock faces sits 38 units lower (the owner,
+ *     2026-11-28: "too close to the top edge"; decisions.md #75). The front's picture changes for
+ *     every word on Stock (light) or Stock (dark).
+ * 19: the ground shadow under each letter's shoes is wider: 86 units to each side, where it was
+ *     76 (the owner, 2026-11-28: "the characters' shadow underneath the feet should be a little
+ *     bit wider"; decisions.md #76). Every picture with a standing letter changes: a word's front
+ *     on every face, the earnings picture's card, and a letter's own picture (`/l/{id}/card`).
+ * 20: the new card faces, and three changes to every card (the owner, 2026-11-28: "ship it!").
+ *     Raised ONCE for all of it, since it is one deploy. Five faces are redrawn on their own
+ *     layouts (the Stage, Trophy Case, Spring, Outer Space, the Bookshelf) and four are new (Sea
+ *     Floor, the Marquee, Night Rooftop, Holidays 2026). The ribbon is one piece: its band sits
+ *     higher, with round corners, a fold that joins it to each flag, the flags clear of the card's
+ *     border, graphite diamonds, and the diamonds and the rarity's mark on the middle of the
+ *     capitals. And on a crest (Spring's hill, Outer Space's world) a letter's ground shadow stops
+ *     at the line its shoes rest on. The ribbon alone changes the front's picture for EVERY word
+ *     that has a rarity, on every face; a house card (HEYOO) has no ribbon and stands on the
+ *     Stage, which is redrawn. The back's picture is as it was; its address moves with this
+ *     number all the same, as it always has.
+ * 21: the Marquee's frame is a truer red (the owner, 2026-11-29: "it doesn't look red enough to
+ *     me"; of three reds shown, "N2-A is much better, yeah"; decisions.md #82). The front's
+ *     picture changes for a word on the Marquee, and for no other word: the other ten faces, the
+ *     letters, the ribbon, and the back are as they were. Every card picture's address moves with
+ *     this number all the same.
+ * 22: the table under the card is the share video's background (decisions.md #84; the owner,
+ *     2026-11-29: "yes, save image should have the choice / yes the link and saved pictures should
+ *     be updated"). A link's picture lies on the dark one (pewter, quieter than the old navy); a
+ *     saved picture on the one the player chose (`ground`), and its corner mark is the lockup's
+ *     drawing for that ground. The NFT's square picture keeps the navy table, unchanged.
+ * 23: seven more card faces, and one new rule for a letter's shadow (decisions.md #86; the
+ *     owner, 2026-11-29, each face locked on its own: the Writer's Desk, Bedtime, Winter Hill,
+ *     the Telephone Wire, the Zen Garden, Synthwave, the Gondola). Raised ONCE for all of it,
+ *     since it is one deploy. The
+ *     rule: a letter that PERCHES has no ground shadow (lib/cardArt/scenes, PERCH_SCENES: the
+ *     Telephone Wire's cable, with only air under the shoes), in the game, in these pictures,
+ *     and in the video. And on the three faces whose ground is a hollow (the Telephone Wire, the
+ *     Zen Garden's bridge, the Gondola's deck) the outer letters stand ABOVE the feet line and
+ *     lean in. The eleven faces that were out, the letters, the ribbon, and the back are as they
+ *     were: no picture that could be drawn before is drawn differently. The number moves for the
+ *     seven: until now an address that named one of their ids drew the stock card (a face the
+ *     game does not know reads as the stock card), and a picture is kept for a week at the edge,
+ *     so without a new number such a kept copy could stand in for the new face.
+ * 24: a collab word's card (decisions.md #87; the owner, 2026-11-29). Its Stock (light) face is a drawing of its
+ *     own, the stock card with a pinstriped wall in the set's two colors under the stock's
+ *     two-color wash (lib/cardArt/collabStock; "i want a modified version of the stock card for
+ *     collabs. the pinstripes one", and of the drawing with the wash, "C1-B is g2g"). And on EVERY
+ *     face its border, its ribbon's outline and lettering, and its seal's rim take the set's FIRST
+ *     color, where they took the darker of the two ("the brand's primary color should be the color
+ *     of the border and ribbon"). The front's picture changes for a collab word on Stock (light),
+ *     and on every face for a collab word whose set was typed lighter color first. No other word's
+ *     picture changes: a rarity's stock card, the dark stock card, every place, the letters, and
+ *     the back are as they were. Every card picture's address moves with this number all the same
+ *     (a collab word's address also names its set and stamp, `c`, which this does not change).
+ * 25: vaudeville 3-finger character gloves, cupped diagonal holding-hands clasp, and curved-ground
+ *     arm/clasp alignment on hills, globes, bridges, and wires (tileShapes, OgTile, wordCard).
+ * 26: Collector's Tabletop Pure Engraved Cross-Twill (#14212b / #eae0c7) behind share cards, videos & banners.
+ * 27: Ground-aware card border/shadow (#3d5669 + #091016 on dark, #1b1714 on light) and exact
+ *     unclipped outer card box (cardW + 2*bw, concentric radius CARD_CORNER*cardW + bw) so all 4
+ *     corners sit symmetrically inside the 2.6% corner radius.
+ * 28: Concentric card corner geometry (decisions.md #99; Option B — Balanced Playing Card):
+ *     CARD_CORNER = 26/1200 (2.1667%), front corner medallions with outer r=13 / inner r=6 matching
+ *     the outer rule (13 + 13 = 26), and concentric back plate rules (o=16 -> rx=10 -> hairline 4;
+ *     field 63 rx=8 -> field hairline 57 rx=14).
  */
-export const CARD_LOOK = 16;
+export const CARD_LOOK = 28;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {
@@ -153,9 +231,13 @@ export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: S
  * `saved`: the picture travels alone (Save image, and later the share video), so it carries a
  * quiet wordmark in its corner. A link card carries no name: X shows the site under it and the
  * post names @lexigotchi, and Farcaster's card has the game's button (decisions.md #23).
+ *
+ * `ground`: a saved picture's background, the player's choice (decisions.md #84; the share video's
+ * two, lib/cardArt/videoGround). Named in the address, since a picture is kept by its address. A
+ * link's picture has no choice (it is on the dark one), so the address names none.
  */
-export function showcaseCardPath(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {
-  return `/s/${text}/card${sceneQuery(scene, { ...(ratio === "fc" ? { ratio: "3x2" } : {}), ...(saved ? { saved: "1" } : {}), v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
+export function showcaseCardPath(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, ground?: Ground | null): string {
+  return `/s/${text}/card${sceneQuery(scene, { ...(ratio === "fc" ? { ratio: "3x2" } : {}), ...(saved ? { saved: "1" } : {}), ...(saved && ground ? { ground } : {}), v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
 }
 
 /** How long a card's picture is kept: a day in browsers and a week at the edge, or five minutes. */
@@ -180,6 +262,17 @@ export function cardPictureCache({ waiting, level, hint, mark = null, look = nul
  */
 export function showcaseFacePath(text: string, scene?: SceneId, stage?: number | null, mark?: string | null): string {
   return `/s/${text}/card${sceneQuery(scene, { face: "1", v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
+}
+
+/**
+ * The NFT's picture (decisions.md #73: "Card on a square plate"): the card's front on the engraved
+ * table, 2048×2048 (the owner's choice: OpenSea asks for 3000, which took over 30 seconds to draw
+ * cold), so a square grid crops nothing. Its address names
+ * the look, the stage, and the collab mark, as the other card pictures' do, so a word whose look
+ * changes gets a new picture rather than a kept one.
+ */
+export function showcaseSquarePath(text: string, scene?: SceneId, stage?: number | null, mark?: string | null): string {
+  return `/s/${text}/card${sceneQuery(scene, { square: "1", v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
 }
 
 /**

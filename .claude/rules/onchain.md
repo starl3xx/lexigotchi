@@ -1,0 +1,111 @@
+---
+paths:
+  - "src/lib/onchain/**/*"
+  - "src/components/game/ChainGameProvider.tsx"
+  - "src/app/api/roll/**/*"
+  - "src/app/api/mint/**/*"
+  - "src/app/api/prestige/**/*"
+  - "src/app/api/faucet/**/*"
+  - "scripts/pack-relay-fork-check.ts"
+  - "scripts/round-relay-fork-check.ts"
+  - "contracts/src/Letters.sol"
+  - "contracts/src/Rolls.sol"
+  - "src/components/game/rollRound.ts"
+  - "src/components/game/sheets/RollRoundSheet.tsx"
+  - "src/components/game/sheets/RollSheet.tsx"
+  - "tests/roll-round*"
+  - "tests/builder-code*"
+  - "tests/no-write-bypass*"
+  - "tests/action-gate*"
+  - "tests/settle*"
+  - "tests/trace-send*"
+  - "tests/send-calls*"
+  - "tests/relayer*"
+  - "tests/relay-outcome*"
+  - "tests/roll-relay*"
+  - "tests/mint-relay*"
+  - "tests/pack-reveal*"
+  - "tests/network*"
+  - "tests/game-mode*"
+---
+
+# Onchain writes: builder code, the action gate, settling, the faucet, and rolls and packs the server finishes
+
+Moved word for word from the root CLAUDE.md on 2026-11-29, when it was split to load less at
+launch. Claude Code loads this file only when a session reads or edits a file that matches
+`paths` above, so the root's index names it too. **Add new notes about this area here, not to
+the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
+one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
+another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+- `src/lib/onchain/builderCode.ts` → **Base Builder Code attribution (ERC-8021)**. Our code
+  `bc_bu1cyzms` (base.dev) → `Attribution.toDataSuffix` (the `ox` lib) → a calldata suffix that credits
+  our txs on Base. **Every on-chain write the app originates MUST carry it**: ERC-5792 wallets via
+  `builderCapabilities()` on `wallet_sendCalls` (wagmi `useSendCalls` or the mini-app EIP-1193
+  provider), raw `eth_sendTransaction` via `appendBuilderSuffix(data)`. The single write chokepoint that
+  injects it is `src/lib/onchain/sendCalls.ts` (`sendCallsAttributed`) — every contract write routes
+  through it. **Every player action also runs through the action gate**
+  (`src/lib/onchain/actionGate.ts`, `track()` in `ChainGameProvider`): the BusyPill shows it from the
+  tap (preparing → confirm in your wallet → waiting for the chain), and a second tap while one is in
+  flight sends nothing. Wrap any new action in `track`, or its tap looks ignored during the
+  proof/voucher/read work before the wallet opens, and send with the `run` it hands the flow (each
+  action's own, so an action abandoned with Hide can't drive a newer one's status). Claim, stake, unstake, and feed then **re-read the words until the change shows** (`sendAndSettle`, `src/lib/onchain/settle.ts`: reads at 0, 2, 5, 10, and 20 s) and announce it with the word; one read right after a send misses it, because a send returns when the wallet accepts and the words are a log scan. The testnet **faucet**
+  settles on the mint's OWN result, on the same schedule (`settleSend` in `src/lib/onchain/traceSend.ts`:
+  the receipt on Base Sepolia, or `wallet_getCallsStatus` for a batch, whose "failed" beats a
+  bundler receipt that succeeded), and names any other outcome: never reached Base Sepolia, another
+  network, reverted, or pending. The balance is only the fallback for a send nobody can trace, from a
+  fresh read (a cached baseline both missed real mints and passed off earlier ones). Every read is
+  capped, since the action gate waits on them. "Sent" proved nothing: a tester's wallet said sent
+  and broadcast nothing (2026-11-24). **Rolls (and ascension attempts, see the word ladder below) are
+  finished by the server** (decisions.md #14): `revealRoll` posts `{ relay: true }` and
+  `/api/roll/reveal` sends `Rolls.reveal` from `RELAYER_PRIVATE_KEY` (`src/lib/onchain/relayer.ts`),
+  so the wallet never previews the result; the answer's `relayed` field says what happened, and only
+  "nothing broadcast" returns a signature for the wallet to send. **The server opens packs too**
+  (decisions.md #49; `revealCommit`, `/api/mint/reveal` with `{ relay: true }`, `relayLettersReveal`):
+  a pack, a free pack, and a daily letter whose reveal didn't ride its commit are ONE wallet
+  confirmation. What the game does with each answer is `lib/onchain/packReveal.ts` (pure, tested):
+  **only an answer with no `relayed` field reaches the wallet**; "mined" and "already" name the
+  letters the CHAIN minted (the reveal's own `Revealed` event, `relayOutcome`), never the stored draw
+  (which is served again only while it can still mint, so it can name different letters for a pack
+  long since opened); "pending" and "reverted" name none, and the game waits for
+  `commits(id).revealed`, then asks once more. A lost answer is "ask the chain" (`answerLost`). A
+  commit seen revealed goes in `revealedPacks` and is skipped by every search for an open pack
+  (`openPacks`): a lagging node would hand the old pack back as the new one. The free daily's bundle
+  (commit + reveal in one send) is NOT relayed, and a paid pack can never be bundled: a pre-signed
+  reveal would show the letters before the price is paid. Without `relay: true` the route answers
+  exactly as before (`tests/mint-relay-route.test.ts`). `scripts/pack-relay-fork-check.ts` proves it
+  against the deployed Letters on an Anvil fork (no real keys, no `DATABASE_URL`): rerun it after
+  touching the route, the relayer, or `Letters.reveal`. 
+- **A round: several loose letters rolled at once** (decisions.md #94; `components/game/rollRound.ts`
+  pure + `tests/roll-round.test.tsx`, `sheets/RollRoundSheet.tsx`, sheet kind `rollRound`). The
+  owner's condition was "the same relative odds", so a round is ONE ORDINARY ROLL PER LETTER:
+  `Rolls.commitLooseRolls(uint8[])` gives each letter the full fee, its own commit, its own pity
+  snapshot, and its own reveal, and `/api/roll/reveal` decides each `commitIds` entry exactly as a
+  single `commitId` (`tests/roll-relay-route.test.ts` compares them). Never add a discount, a shared
+  draw, or a bonus for a bigger round. One copy of each letter (a repeat reverts `RollOpen`), at most
+  `params.roll.roundMax` (5) in the game. The relayer finishes a round in ONE transaction through
+  Multicall3 (`relayRollReveals`, `aggregate3` with `allowFailure`), and each letter's outcome is
+  its own event's (`relayOutcome` `rollRevealOutcomes`); a commit with no event in a mined batch is
+  `reverted` (broadcast: never handed to the wallet). The game offers a round only where the
+  registry's `rollRounds` is true (`rollsHaveRounds()`; the practice game always), and a letter
+  whose result isn't known is `null`, "Finishing", never a miss: nothing is offered again until it
+  is finished. A letter with an open roll is finished first (no new fee), as a single roll does.
+  The batch is sent with half again on top of the node's estimate: with `allowFailure`, a reveal
+  that runs out of gas fails alone and the batch still succeeds. `scripts/round-relay-fork-check.ts`
+  proves a round end to end on an Anvil fork (the new Rolls code set at the deployed address, five
+  letters, the real route, five outcome events in one Multicall3 transaction): rerun it after
+  touching `commitLooseRolls`, the route's round path, or `relayRollReveals`.
+
+- `src/lib/onchain/network.ts` → **the chain single-source-of-truth** (id / hex / explorer / CAIP-2),
+  selected by `NEXT_PUBLIC_CHAIN_ID`: Base mainnet (8453) when unset, Base Sepolia (84532) opt-in. An
+  unrecognised id **throws at boot** rather than falling back — a silent fallback would point a signed
+  tx at a chain nobody chose. Nothing may hardcode a chain id or explorer again. The deployment
+  registry follows it (`config/deployments.json` / `config/deployments.base-sepolia.json`) and the
+  admin's localStorage overrides are namespaced per chain. Deliberate exception: `BalanceSheet.tsx`
+  stays pinned to mainnet — it's the buy funnel for the real $WORD token.
+- **Which game runs** (`src/lib/onchain/gameMode.ts`): the chain store wherever this
+  network's registry has the whole suite, the practice (mock) store otherwise. Mainnet's registry is
+  empty until the deploy, so production flips to the real game in the same deploy that commits the
+  mainnet addresses; `NEXT_PUBLIC_CHAIN_GAME=0` is the emergency brake back to practice. In the
+  chain game the prototype buttons are gone (no skip-a-day; the faucet only on testnet), and
+  ascension hides while `Prestige.maxLevel` is 0. **`docs/web3-runtime-plan.md`** is the launch runbook.

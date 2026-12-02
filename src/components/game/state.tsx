@@ -22,15 +22,18 @@ import {
 } from "react";
 import { ALPHABET, LETTER_ODDS, wordTier, type Tier } from "@/lib/economy";
 import { WORDS } from "@/lib/dictionary";
+import type { SceneId } from "@/lib/scenes";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { PRACTICE_TIER_BPS, claimFeeWord } from "@/lib/claimFee";
 import {
   DEFAULT_PARAMS,
   currentWordUsd,
+  liveWordPrice,
   priceWord,
   rollSuccessProbability,
   prestigeSuccessProbability,
 } from "@/lib/params";
+import { approxUsd } from "@/lib/usdFigure";
 import { Rng } from "@/lib/rng";
 import { NETWORK } from "@/lib/onchain/network";
 
@@ -53,7 +56,7 @@ for (const w of WORDS) {
 /** Dictionary words that are exact anagrams of the given letters (any order). */
 export function anagramsOf(letters: string[]): string[] {
   if (letters.length !== 5) return [];
-  return ANAGRAM.get([...letters].sort().join("")) ?? [];
+  return ANAGRAM.get(letters.toSorted().join("")) ?? [];
 }
 const A = 65;
 export const idxToChar = (i: number) => ALPHABET[i];
@@ -199,7 +202,9 @@ export type View =
   | "lhaw"
   | "swap"
   /** The Shop (decisions.md #22, #55), behind SHOP_ENABLED (screens/ShopScreen). */
-  | "shop";
+  | "shop"
+  /** Letterpress: burn 5 lowercase letters + $WORD fee for 1 guaranteed Grail (screens/LetterpressScreen). */
+  | "letterpress";
 
 /**
  * A part of a screen a link can land on: GameApp scrolls `main` to the element with this
@@ -211,7 +216,8 @@ export type View =
  * The Market and the Dictionary link into each other (decisions.md #32): on the Market, "words" and
  * "letters" open that part, and `letter:q` opens the Letters shelf with q's sellers showing (the
  * word view's "Find a q in the Market"); on the Dictionary, `needs:q` shows the words one more q
- * finishes (the Market's "and 45 more words"). Read the letter with `sectionLetter`. A link is
+ * finishes (the Market's "and 45 more words"). Read the letter with `sectionLetter`. "bounty" on
+ * Spell or the Dictionary turns on its bounty chip (the Jackpot page's bounty half). A link is
  * state, not a value handed over once, so it also works when the screen is already showing: a
  * screen keys its effect on `navSeq` as well as the section, so the same link lands twice.
  *
@@ -234,14 +240,17 @@ export type Sheet =
    *  It shows the store's `mail`, so the sheet carries nothing of its own. */
   | { kind: "mail" }
   | { kind: "roll"; target: RollTarget }
+  /** Roll several loose letters at once (sheets/RollRoundSheet, decisions.md #94). `picked`: the
+   *  letters to start with (the roll sheet passes the one it was showing). */
+  | { kind: "rollRound"; picked?: number[] }
   /** Try to ascend a staked, all-UPPERCASE word a stage (sheets/AscendSheet), from its word sheet. */
   | { kind: "ascend"; word: string }
   // `need` = the action the player just got price-blocked on; BalanceSheet renders the shortfall
   // banner so every "not enough $WORD" moment lands on the Buy path instead of a dead toast.
   | { kind: "balance"; need?: { amount: number; action: string } }
-  /** Linked accounts, the free daily letter, and your name and picture (sheets/ProfileSheet). */
-  /** `focus: "move"` opens the Wallets card's Move panel (a game wallet notice sends players there). */
-  | { kind: "profile"; focus?: "move" }
+  /** You, Accounts, Wallets, Reminders, This device (sheets/ProfileSheet; decisions.md #68). */
+  /** `focus` brings a part into view: "reminders" (More), "wallets", or "move", which also opens the Move panel (a game wallet notice sends players there). */
+  | { kind: "profile"; focus?: "move" | "wallets" | "reminders" }
   /** The core loop on one screen (sheets/CheatSheet), behind the header's "?". */
   | { kind: "cheatsheet" }
   | { kind: "addapp" }
@@ -255,14 +264,31 @@ export type Sheet =
   /** Pick a word's scene, from the Today stage or an opened word (sheets/SceneSheet). `fromWord`:
    *  opened from the word's own sheet, so closing it goes back there. */
   | { kind: "scene"; word: string; fromWord?: boolean }
+  /** Collector's Appraisal & Listing sheet (sheets/SellAppraisalSheet), shared across Market and Collection. */
+  | { kind: "sellWord"; word: string; fromWord?: boolean }
+  | { kind: "sellLetter"; letterId: number }
   | { kind: "earnings" }
+  /** The mailbox on a phone (sheets/InboxSheet; decisions.md #77): on a computer it drops from the bar instead. */
+  | { kind: "inbox" }
   /** A word opened from the Dictionary (sheets/LookupSheet): what the player needs to spell it, or who has it. */
-  | { kind: "lookup"; word: string }
+  | { kind: "lookup"; word: string; cases?: boolean[] }
   /** One thing in the Shop, opened from its card (sheets/ShopItemSheet): seen large, with what it
    *  is and its Buy. `id` is the registry's; the sheet reads the item live. `word`: the player's
    *  word to show a card face on first (the face picker names the word being dressed). */
   | { kind: "shopItem"; id: number; word?: string }
+  /** A Shop purchase or airmail gift face just landed (sheets/ShopBoughtSheet): celebrates the
+   *  new item and lets the player put a new card face on one of their words right away. */
+  | { kind: "shopBought"; id: number; name: string; scene: SceneId | null; isCase: boolean; word?: string; note?: { title: string; body: string } }
   | null;
+
+export interface ShopBuyRequest {
+  id: number;
+  priceUsdc: bigint;
+  name?: string;
+  scene?: SceneId | null;
+  isCase?: boolean;
+  word?: string;
+}
 
 export interface Toast {
   id: number;
@@ -297,10 +323,18 @@ export interface GameState {
   pity: number[]; // [26] loose-letter pity streak
   words: OwnedWord[];
   /**
-   * How many distinct words the player has ever held, across the bag (a dissolved or sold word
-   * still counts). The scenes unlock reads it, so it stays open once reached (lib/scenes).
+   * How many distinct words the player has SPELLED: claimed themselves, in any of their wallets,
+   * each counted once. A word they bought or were sent does not count; one they spelled and then
+   * dissolved or sold still does (lib/scenes says the rule and whose it is). The card faces that
+   * open by words read it, so a face stays open once reached. It was `wordsEverHeld`, a count of
+   * every word held, until the owner ruled "bought words shouldn't count" (2026-11-28).
    */
-  wordsEverHeld: number;
+  wordsSpelled: number;
+  /**
+   * Practice only: the words behind that count, so a word dissolved and spelled again counts once.
+   * (The chain store counts token ids, in lib/onchain/unionBag.)
+   */
+  spelledWords?: string[];
   /**
    * The words are still on their way (the chain store's first read; never in practice). `status` can be
    * "ready" before they land, and an empty `words` then would read as "no words yet".
@@ -423,11 +457,27 @@ import { fmtWord } from "@/lib/wordAmount";
 export { fmtWord };
 export const fmtUsd = (word: number) => `$${usdOf(word).toFixed(2)}`;
 /**
- * Whether $WORD amounts get a dollar figure. Not in the chain game on a testnet: test $WORD has no
- * value, and a dollar figure beside it is what made a tester expect their real $WORD to count. The
- * practice game keeps them (it previews the real prices).
+ * The chain game on a test network: its $WORD is test $WORD, and every amount says so ("test $WORD").
+ * This is the UNIT question only. Whether a dollar figure shows is `usdApprox`'s: since 2026-11-29
+ * (starl3xx) the test game shows one too, read "at current $WORD price" (lib/usdFigure), because a
+ * dollar figure beside a bare "$WORD" is what once made a tester expect their real $WORD to count.
  */
-export const showsUsd = (state: Pick<GameState, "chainBacked">) => !(state.chainBacked && NETWORK.isTestnet);
+export const isTestWord = (state: Pick<GameState, "chainBacked">) => state.chainBacked && NETWORK.isTestnet;
+/** "test $WORD" in the test game, else "$WORD". */
+export const wordUnit = (state: Pick<GameState, "chainBacked">) => (isTestWord(state) ? "test $WORD" : "$WORD");
+/**
+ * "≈$1.00": a whole-$WORD amount at the live price, or null (unknown amount, no live price yet, or a
+ * stale one). Read at call time, like `usdOf`; GameApp's useWordPrice re-renders on a new price.
+ * Never shown without `USD_NOTE` ("at current $WORD price") visible in the same view (`UsdNote`).
+ */
+export const usdApprox = (word: number | null | undefined) => (word === 0 ? null : approxUsd(word, liveWordPrice()));
+// (Nothing beside nothing: a 0 balance's "≈$0.00" says nothing. A pot's 0 keeps its "about $0.00",
+// todayPots' own call, where an empty pot is a real answer.)
+/** "3.88M test $WORD (≈$1.00)": an amount in its unit, with its dollar figure when there is one. */
+export const wordAndUsd = (state: Pick<GameState, "chainBacked">, word: number) => {
+  const usd = usdApprox(word);
+  return `${fmtWord(word)} ${wordUnit(state)}${usd ? ` (${usd})` : ""}`;
+};
 
 // ---------------------------------------------------------------------------
 // Seed (a populated starting save so every screen has life)
@@ -435,6 +485,17 @@ export const showsUsd = (state: Pick<GameState, "chainBacked">) => !(state.chain
 
 /** Now, in unix seconds: when a practice word came to the player (OwnedWord.since). */
 const practiceNow = () => Math.floor(Date.now() / 1000);
+
+/**
+ * The practice store's count after the player spells `word`: a word counts once, however often it
+ * is dissolved and spelled again. `|| 0`: a state made before the field existed (a hot reload keeps
+ * the old one) has none.
+ */
+export function spellOnce(s: Pick<GameState, "wordsSpelled" | "spelledWords">, word: string): Pick<GameState, "wordsSpelled" | "spelledWords"> {
+  const before = s.spelledWords ?? [];
+  if (before.includes(word)) return { wordsSpelled: s.wordsSpelled || 0, spelledWords: before };
+  return { wordsSpelled: (s.wordsSpelled || 0) + 1, spelledWords: [...before, word] };
+}
 
 export function seedState(): GameState {
   const lower = new Array(26).fill(0);
@@ -468,7 +529,11 @@ export function seedState(): GameState {
     upper,
     pity: new Array(26).fill(0),
     words,
-    wordsEverHeld: words.length,
+    // The starter words stand in for words the player made, so they count as spelled: a practice
+    // player starts with the three 3-word faces open (the Stage, the Bookshelf, the Writer's Desk)
+    // and the three 5-word faces one word away (Bedtime, Spring, Winter Hill).
+    wordsSpelled: words.length,
+    spelledWords: words.map((w) => w.word),
     streak: 6,
     day: 0,
     dailyMinted: false,
@@ -503,10 +568,11 @@ type Action =
   /**
    * Something the player bought has arrived: celebrate it with `sheet`, unless another sheet is open
    * (the chain can take 20 s to show a purchase, and the player may have opened something since),
-   * in which case say it with a toast and leave what they're doing alone. Decided here, in the
-   * reducer, because a store's own copy of `state.sheet` is as old as the tap.
+   * in which case say it with a toast and leave what they're doing alone. When `replaceShopItem`
+   * matches an open `shopItem` sheet for that same item, the celebration takes its place. Decided
+   * here, in the reducer, because a store's own copy of `state.sheet` is as old as the tap.
    */
-  | { t: "arrive"; sheet: NonNullable<Sheet>; text: string }
+  | { t: "arrive"; sheet: NonNullable<Sheet>; text: string; replaceShopItem?: number }
   | { t: "toast"; text: string; tone: Toast["tone"]; ms?: number }
   | { t: "untoast"; id: number }
   | { t: "dailyMint"; idx: number }
@@ -535,7 +601,9 @@ export function reducer(s: GameState, a: Action): GameState {
     case "sheet":
       return { ...s, sheet: a.sheet };
     case "arrive":
-      if (!s.sheet) return { ...s, sheet: a.sheet };
+      if (!s.sheet || (a.replaceShopItem !== undefined && s.sheet.kind === "shopItem" && s.sheet.id === a.replaceShopItem)) {
+        return { ...s, sheet: a.sheet };
+      }
       return { ...s, toasts: [...s.toasts, { id: s.nextToastId, text: a.text, tone: "good" }], nextToastId: s.nextToastId + 1 };
     case "toast":
       return {
@@ -632,7 +700,7 @@ export function reducer(s: GameState, a: Action): GameState {
         lower,
         upper,
         words: [word, ...s.words],
-        wordsEverHeld: Math.max(s.wordsEverHeld || 0, s.words.length) + 1,
+        ...spellOnce(s, info),
         balance: spend(s, a.fee),
       } as GameState;
     }
@@ -767,6 +835,7 @@ import {
 } from "./market/practiceMarket";
 import { addPracticeDay, practiceEarnings, practicePayout, type PlayerEarnings, type PracticeEarned } from "./earnings";
 import { PRACTICE_MAIL_MS, type Mail } from "./mail/mailFlow";
+import { ROUND_MAX, ROUND_NOT_STARTED, type RoundOutcome } from "./rollRound";
 export type { ActionOutcome };
 
 /** What a move did: sent, or why it didn't send. */
@@ -852,12 +921,23 @@ export interface GameApi {
   rollLoose: (idx: number) => boolean | null | Promise<ActionOutcome>;
   rollWord: (word: string, pos: number) => boolean | null | Promise<ActionOutcome>;
   /**
+   * Whether the game offers a round (decisions.md #94): the practice game always; the chain game
+   * once the registry says its Rolls has `commitLooseRolls` (`rollsHaveRounds`).
+   */
+  rollRounds: boolean;
+  /**
+   * Roll several loose lowercase letters at once, one ordinary roll each (its own fee and its own
+   * odds), in one transaction (decisions.md #94). One of each letter, at most `ROUND_MAX`. The chain
+   * store answers with a promise, for the reason `rollLoose` gives.
+   */
+  rollMany: (idxs: number[]) => RoundOutcome | Promise<RoundOutcome>;
+  /**
    * Claim `word` with each letter in the case `cases` names (true = UPPERCASE; any mix,
    * decisions.md #17). A quick claim passes `claimCase(word, mineUpper(state))`; the Spell rack
    * passes the tiles the player picked.
    */
   claim: (word: string, cases: boolean[]) => void;
-  toggleStake: (word: string) => void;
+  toggleStake: (word: string) => void | Promise<boolean>;
   /**
    * Wake a word, or every word that needs it (the code's "feed"). Each answers how it ended:
    * the words read back awake, it was sent but not seen yet, or nothing was sent. The cards act
@@ -898,6 +978,14 @@ export interface GameApi {
    *   the bag: this is ceremony, and nothing may depend on it (lib/mailbox).
    */
   pendingReveals: number;
+  /**
+   * Whether `pendingReveals` is known yet: the chain store reads waiting packs and this browser's
+   * unopened envelopes after it mounts, and counts 0 until then. Absent (the practice store): known.
+   * The mailbox's count leaves mail alone while it isn't (inbox/inbox.ts; Bugbot on #371).
+   */
+  mailKnown?: boolean;
+  /** Whether `claimables` is known yet (the chain store reads it from the server). Absent: known. */
+  sharesKnown?: boolean;
   /** How many letters the piece `openPending` would open holds (the card draws it), or null: none waits. */
   nextMail: 1 | 5 | null;
   /**
@@ -953,7 +1041,7 @@ export interface GameApi {
    * connected wallet in USDC. Batched approve + buy where the wallet can, else a USDC permit, else
    * approve then buy. Resolves true once the purchase landed.
    */
-  buyShopItem: (item: { id: number; priceUsdc: bigint }) => Promise<boolean>;
+  buyShopItem: (item: ShopBuyRequest) => Promise<boolean>;
   /** Test USDC (Base Sepolia only): 25 a profile a day from MockUSDC's faucet. Resolves true on arrival. */
   getTestUsdc: () => Promise<boolean>;
   // selectors
@@ -1093,6 +1181,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const success = r.chance(rollSuccessProbability(state.pity[idx]));
         dispatch({ t: "rollLoose", idx, success });
         return success;
+      },
+      rollRounds: true,
+      rollMany: (idxs) => {
+        const letters = [...new Set(idxs)];
+        // One of each letter the player holds, at most a round's limit: the contract's rules.
+        if (letters.length === 0 || letters.length !== idxs.length || letters.length > ROUND_MAX) return ROUND_NOT_STARTED;
+        if (letters.some((i) => i < 0 || i > 25 || state.lower[i] <= 0)) return ROUND_NOT_STARTED;
+        const cost = COST.roll * letters.length;
+        if (state.balance < cost) {
+          needWord(cost, letters.length === 1 ? "a roll" : `${letters.length} rolls`);
+          return ROUND_NOT_STARTED;
+        }
+        // Each letter on its own odds, exactly as a single roll of it would be.
+        const results = letters.map((idx) => ({ idx, success: r.chance(rollSuccessProbability(state.pity[idx])) }));
+        for (const x of results) dispatch({ t: "rollLoose", idx: x.idx, success: x.success });
+        return { status: "rolled", results };
       },
       rollWord: (word, pos) => {
         const w = state.words.find((x) => x.word === word);
@@ -1267,7 +1371,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           dispatch({
             t: "arrive",
             sheet: { kind: "boughtLetters", letterId: ask.letterId, count: take, unitPrice: ask.unitPrice, had },
-            text: `${take} × ${ask.letterId >= 26 ? ch : ch.toLowerCase()} in your bag`,
+            text: `${take} × ${ask.letterId >= 26 ? ch : ch.toLowerCase()} in your collection`,
           });
           return true;
         },

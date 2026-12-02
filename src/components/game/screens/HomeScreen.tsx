@@ -21,10 +21,12 @@
  */
 import type { ReactNode } from "react";
 import { Countdown, SectionTitle, TINT, TweenNumber } from "../primitives";
-import { Coins, Eye, Medal, Trophy } from "../ui/icons";
-import { THEMES, jackpotEligible, showsUsd, useGame } from "../state";
+import { Eye } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
+import { THEMES, isTestWord, jackpotEligible, useGame } from "../state";
+import { UsdNote } from "../UsdNote";
 import { POOL_DAILY_SHARE, jackpotStanding, potLine } from "../todayPots";
-import { currentWordUsd } from "@/lib/params";
+import { liveWordPrice } from "@/lib/params";
 import { QuickGrid } from "../QuickGrid";
 import { PendingReveal } from "../PendingReveal";
 import { WalletMismatch } from "../WalletMismatch";
@@ -115,7 +117,7 @@ export function TodayPots() {
   });
   return (
     <section aria-label="Today’s pots" className="grid grid-cols-3 gap-2 md:gap-4 lg:col-span-2">
-      <PotTile label="Jackpot" word={state.jackpotPot} tone="gold" icon={<Trophy weight="fill" size={24} />} onClick={() => g.nav("jackpot")}>
+      <PotTile label="Jackpot" word={state.jackpotPot} tone="gold" icon={<GameIcon name="pot" size={26} />} onClick={() => g.nav("jackpot")}>
         <span className="block">
           Draws in <Countdown />
         </span>
@@ -142,12 +144,14 @@ export function TodayPots() {
           </span>
         )}
       </PotTile>
-      <PotTile label="Bounty" word={state.bountyPool} tone="teal" icon={<Medal weight="fill" size={24} />} onClick={() => g.nav("jackpot", "bounty")}>
+      <PotTile label="Bounty" word={state.bountyPool} tone="teal" icon={<GameIcon name="bounty" size={24} />} onClick={() => g.nav("jackpot", "bounty")}>
         <span className="block font-display text-sm font-extrabold leading-tight text-ink">{theme.name}</span>
       </PotTile>
-      <PotTile label="Rewards Pool" word={state.rewardsPool} tone="teal" icon={<Coins weight="fill" size={24} />} onClick={() => g.openSheet({ kind: "earnings" })}>
+      <PotTile label="Rewards Pool" word={state.rewardsPool} tone="teal" icon={<GameIcon name="wordCoin" size={24} />} onClick={() => g.openSheet({ kind: "earnings" })}>
         <span className="block">{POOL_DAILY_SHARE} shared every day</span>
       </PotTile>
+      {/* the test game's "≈$" is read with its words (the real game's "about $X" stands alone, #46) */}
+      {isTestWord(state) && <UsdNote className="col-span-3 -mt-1" />}
     </section>
   );
 }
@@ -174,7 +178,7 @@ function PotTile({
   children: ReactNode;
 }) {
   const { state } = useGame();
-  const o = { usd: showsUsd(state), wordUsd: currentWordUsd() };
+  const o = { test: isTestWord(state), price: liveWordPrice() };
   const known = state.potsKnown;
   const line = potLine(known ? word : null, o);
   const t = TILE_TONE[tone];

@@ -51,7 +51,8 @@ describe("the practice Market", () => {
     const after = reducer(s, { t: "marketBuyWord", orderHash: l.orderHash, at: AT });
     expect(after.words.find((w) => w.word === l.word)).toMatchObject({ staked: false, upper: l.upper, mine: true });
     expect(after.balance).toBe(s.balance - l.price);
-    expect(after.wordsEverHeld).toBe(s.wordsEverHeld + 1);
+    // in the bag, and not spelled: a bought word opens no card face (tests/words-spelled.test.ts)
+    expect(after.wordsSpelled).toBe(s.wordsSpelled);
     expect(after.market!.words.some((x) => x.orderHash === l.orderHash)).toBe(false);
     expect(after.market!.sales[0]).toMatchObject({ kind: "word", word: l.word, price: l.price });
   });

@@ -22,9 +22,10 @@ import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { TileCharacter, type Gild } from "../../game/TileCharacter";
-import { FOOT_Y, VB, leanFor } from "../../game/tileShapes";
+import { FOOT_Y, VB, leanFor, toRigFooting } from "../../game/tileShapes";
 import { FOOT_SHARE, wordFootings, wordLayout } from "../../scenes/layout";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
+import { CREST_SCENES, PERCH_SCENES } from "@/lib/cardArt/scenes";
 import type { SceneId } from "@/lib/scenes";
 import type { Tier } from "@/lib/economy";
 import { BREATH_UNITS, GLANCE_UNITS, LEG_STRETCH, breathAt, eyesAt, type Eyes } from "./score";
@@ -153,8 +154,36 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
     return diff > px * py * 0.004;
   };
 
+  // On a crest face (Spring's hill, Outer Space's world) the rig draws only the part of each
+  // letter's shadow at or below its feet line, and the floor piece is cut from that drawing: so
+  // the video's shadow stops at the crest as the game's and the server's picture's do.
+  const crest = CREST_SCENES.has(spec.scene);
+  // On a perch face (the Telephone Wire's cable) the rig draws no shadow line at all, and the
+  // floor piece is cut from that drawing too. The floor piece is still made and still drawn:
+  // the shoes are on it, and a letter on a wire keeps its shoes.
+  const perch = PERCH_SCENES.has(spec.scene);
   const drawings = [...spec.word].map((ch, i) =>
-    drawLetter(<TileCharacter char={ch} upper={spec.upper[i] ?? false} gild={gild} tier={spec.tier} index={i} linkLeft={i > 0} linkRight={i < n - 1} lean={leanFor(spec.word, i)} size={L.tileW} detail="full" flat still />),
+    drawLetter(
+      <TileCharacter
+        char={ch}
+        upper={spec.upper[i] ?? false}
+        gild={gild}
+        tier={spec.tier}
+        index={i}
+        linkLeft={i > 0}
+        linkRight={i < n - 1}
+        lean={leanFor(spec.word, i)}
+        size={L.tileW}
+        detail="full"
+        flat
+        still
+        crest={crest}
+        perch={perch}
+        footing={toRigFooting(footings[i], L.tileW)}
+        leftFooting={i > 0 ? toRigFooting(footings[i - 1], L.tileW) : undefined}
+        rightFooting={i < n - 1 ? toRigFooting(footings[i + 1], L.tileW) : undefined}
+      />,
+    ),
   );
   const build = async (): Promise<Sprite[]> => {
     const sprites: Sprite[] = [];
@@ -201,7 +230,8 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
       const f = footings[i];
       g.save();
       if (f.drop || f.deg) {
-        // a letter on curved ground stands on the curve, turned to it about its feet (as the card's picture does)
+        // a letter on curved ground stands on the curve, turned to it about its feet (as the card's
+        // picture does). The drop keeps its sign: down on a hill, UP in a hollow (a deck, a wire).
         const ox = x + L.tileW / 2;
         const oy = y + L.tileH * FOOT_SHARE;
         g.translate(ox, oy + f.drop);
@@ -222,7 +252,7 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
         g.restore();
       }
       g.drawImage(s.body[eyesAt(i, n, t)], x, y - up, L.tileW, L.tileH);
-      if (s.top) g.drawImage(s.top, x, y, L.tileW, L.tileH);
+      if (s.top) g.drawImage(s.top, x, y - up * 0.72, L.tileW, L.tileH);
       g.restore();
     }
   };

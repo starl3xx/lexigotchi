@@ -1,7 +1,16 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { SITE_CARD_IMAGE } from "@/lib/site";
+import { THEME_INIT_SCRIPT } from "@/lib/themeInit";
 
 const SITE_URL = process.env.NEXT_PUBLIC_URL ?? "https://lexigotchi.vercel.app";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Required for env(safe-area-inset-*) padding in BottomNav and Sheet footers on iOS Safari / standalone PWA.
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -17,15 +26,19 @@ export const metadata: Metadata = {
     description: "Collect letters, raise them, and spell words only you can own.",
     url: SITE_URL,
     siteName: "Lexigotchi",
-    // The branded 1200×800 PNG card the mini-app embed already uses (og:image must be PNG/JPG).
-    images: [{ url: "/embed-image", width: 1200, height: 800, alt: "Lexigotchi" }],
+    // The game's own link picture, by the address that names its look (lib/site SITE_CARD_LOOK): the
+    // 1200×800 PNG the mini-app embed uses too (og:image must be PNG/JPG).
+    images: [SITE_CARD_IMAGE],
   },
   twitter: { card: "summary_large_image", site: "@lexigotchi" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="motion-safe:scroll-smooth">
+    <html lang="en" className="motion-safe:scroll-smooth" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="font-body min-h-screen">{children}</body>
     </html>
   );

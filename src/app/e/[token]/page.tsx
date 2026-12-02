@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WordStripLive } from "@/components/WordStrip";
 import { Lockup } from "@/components/brand/Lockup";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { parseShowcase } from "@/lib/showcase";
 import { parseLinkScene } from "@/lib/scenes";
 import { earningsCardPath, earningsCardUrl, earningsShareUrl, parseTz, type EarningsShareLook } from "@/lib/earningsShare";
@@ -62,7 +63,10 @@ export default async function EarningsSharePage({ params, searchParams }: Props)
   const look = lookOf(await searchParams);
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-8 bg-paper px-4 py-12 text-ink">
+    <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
+      <div className="absolute right-4 top-4">
+        <ParlorLampButton size="sm" />
+      </div>
       {/* the game's lockup, alive, as on a word's share page (decisions.md #56, part 3) */}
       <Link href="/" aria-label="Lexigotchi: how it works">
         <Lockup alive height={40} />
@@ -79,7 +83,7 @@ export default async function EarningsSharePage({ params, searchParams }: Props)
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/play"
-          className="inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy px-6 py-3.5 font-display text-lg font-extrabold text-paper shadow-[3px_3px_0_#1b1714] transition-all hover:-translate-x-px hover:-translate-y-px hover:shadow-[4px_4px_0_#1b1714] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy"
+          className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-6 py-3.5 font-display text-lg font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep"
         >
           Play Lexigotchi
         </Link>

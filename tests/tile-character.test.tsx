@@ -11,8 +11,28 @@ import type { ReactElement } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, renderHook } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TileCharacter, TileWord, forgetWebKit, useGaze, useWordLife, type TileState } from "@/components/game/TileCharacter";
-import { ARM_REST, ARM_REST_R, BOT, CLASP, CX, LINK_L, LINK_R, PITCH, WORD_LEAN, leanFor } from "@/components/game/tileShapes";
+import { GAZE_MIN_TILE_PX, TileCharacter, TileWord, forgetWebKit, useGaze, useWordLife, type TileState } from "@/components/game/TileCharacter";
+import {
+  ARM_DROOP,
+  ARM_REST,
+  ARM_REST_R,
+  ARM_SLEEP,
+  BOT,
+  CLASP,
+  CLASP_SHAPES,
+  CX,
+  LINK_L,
+  LINK_L_BRACE,
+  LINK_L_DROOP,
+  LINK_L_SLEEP,
+  LINK_L_UP,
+  LINK_R,
+  PITCH,
+  WORD_LEAN,
+  leanFor,
+  linkGeometry,
+  toRigFooting,
+} from "@/components/game/tileShapes";
 import { OgTile } from "@/app/_og/tile";
 
 beforeEach(() => {
@@ -22,7 +42,7 @@ beforeEach(() => {
 
 const STATES: TileState[] = ["idle", "peckish", "hungry", "glad", "rolling", "upgrade", "celebrate"];
 /** The loops: each may only ever be on a layer (a whole <svg>). */
-const LOOP = /animate-tc-(breathe|legbreathe|sigh|legsigh|sleep|eat|hop|leghop|jump|legjump|brace|knock|zzz|sweat|ray|confetti)\b/;
+const LOOP = /animate-tc-(breathe|legbreathe|sigh|legsigh|sleep|eat|hop|leghop|jump|legjump|brace|knock|claspbreathe|claspsigh|claspsleep|claspbrace|claspjump|wave|zzz|sweat|ray|confetti)\b/;
 /**
  * What may run inside a layer: short, or one letter in a sheet, or a swap in steps (the peek, which
  * redraws nothing between its two halves). Never a sleeping word's zzz: a hungry word sleeps on the
@@ -364,6 +384,55 @@ describe("a word holds hands", () => {
     const row = renderToStaticMarkup(<TileWord word="crane" upper={[]} size={44} />);
     expect(row).not.toContain(`d="${LINK_L}"`);
   });
+
+  it("uses state-aware arms & clasps: sleepy droop, asleep slack, rolling nervous squeeze, celebrate raised cheer, upgrade wave layer", () => {
+    const peckish = renderToStaticMarkup(<TileWord word="crane" upper={[]} state="peckish" size={110} still />);
+    expect(peckish).toContain(`d="${ARM_DROOP.d}"`);
+    expect(peckish).toContain(`d="${LINK_L_DROOP}"`);
+
+    const hungry = renderToStaticMarkup(<TileWord word="crane" upper={[]} state="hungry" size={110} still />);
+    expect(hungry).toContain(`d="${ARM_SLEEP.d}"`);
+    expect(hungry).toContain(`d="${LINK_L_SLEEP}"`);
+
+    const rolling = render(<TileWord word="vivid" upper={[true, true, true, true, true]} state="rolling" size={110} />);
+    expect(rolling.container.innerHTML).toContain(`d="${LINK_L_BRACE}"`);
+    expect(rolling.container.innerHTML).toContain(CLASP_SHAPES.brace.over);
+    expect(rolling.container.querySelectorAll("svg.animate-tc-claspbrace")).toHaveLength(4);
+
+    const celebrate = render(<TileWord word="heyoo" upper={[true, true, true, true, true]} state="celebrate" size={110} />);
+    expect(celebrate.container.innerHTML).toContain(`d="${LINK_L_UP}"`);
+    expect(celebrate.container.innerHTML).toContain(CLASP_SHAPES.up.over);
+    expect(celebrate.container.querySelectorAll("svg.animate-tc-claspjump")).toHaveLength(4);
+
+    const upgrade = render(<TileCharacter char="r" upper state="upgrade" size={140} />);
+    const wave = upgrade.container.querySelector('svg[data-layer="wave"].animate-tc-wave')!;
+    const body = upgrade.container.querySelector('svg[data-layer="body"]')!;
+    const rings = upgrade.container.querySelector('svg[data-layer="rings"]')!;
+    expect(wave).not.toBeNull();
+    // wave arm paints over UPPERCASE rings and under the tile face (ARM_WAVE is front: false)
+    expect(rings.compareDocumentPosition(wave) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wave.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("aligns clasps and arms seamlessly on curved ground (hills, globes, wire)", () => {
+    const fL = toRigFooting({ drop: 20, deg: -6 }, 180)!;
+    const fR = toRigFooting({ drop: 6, deg: -3 }, 180)!;
+    const left = linkGeometry("rest", "rest", fL, undefined, fR);
+    const right = linkGeometry("rest", "rest", fR, fL, undefined);
+    // Transform both clasp centres into world space: left's claspUnder and right's clasp must coincide
+    const toWorld = (pt: { x: number; y: number }, tileX: number, f: { drop: number; deg: number }) => {
+      const rad = (f.deg * Math.PI) / 180;
+      const dx = pt.x - CX;
+      const dy = pt.y - 302;
+      return { x: tileX + CX + dx * Math.cos(rad) - dy * Math.sin(rad), y: f.drop + 302 + dx * Math.sin(rad) + dy * Math.cos(rad) };
+    };
+    const wUnder = toWorld(left.claspUnder, 0, fL);
+    const wOver = toWorld(right.clasp, PITCH, fR);
+    expect(Math.hypot(wUnder.x - wOver.x, wUnder.y - wOver.y)).toBeLessThan(0.5);
+    // OgTile on curved ground emits clean valid SVG attributes
+    const og = renderToStaticMarkup(OgTile({ char: "h", upper: true, w: 180, linkLeft: true, linkRight: true, footing: fR, leftFooting: fL }));
+    expect(og).not.toMatch(/undefined|NaN/);
+  });
 });
 
 describe("a word that can't look (the ascend sheet)", () => {
@@ -582,9 +651,14 @@ describe("the eyes follow the pointer (useGaze)", () => {
     vi.restoreAllMocks();
     document.body.innerHTML = "";
   });
-  const row = () => {
+  // Each letter `width` px wide, centred on x = 0 with its eyes on y = 0 (jsdom lays nothing out,
+  // so a letter is measured as nothing wide unless it is given a box).
+  const row = (width = 60) => {
     const el = document.createElement("div");
     el.innerHTML = `<i data-tc=""><b class="tc-pupil"></b><b class="tc-pupil"></b></i><i data-tc=""><b class="tc-pupil"></b></i>`;
+    for (const tile of Array.from(el.children) as HTMLElement[]) {
+      tile.getBoundingClientRect = () => ({ left: -width / 2, right: width / 2, top: 0, bottom: 0, x: -width / 2, y: 0, width, height: 0, toJSON: () => ({}) });
+    }
     document.body.append(el);
     return el;
   };
@@ -656,5 +730,37 @@ describe("the eyes follow the pointer (useGaze)", () => {
     rerender({ on: false }); // the word went still, or off screen
     expect(result.current).toEqual({});
     expect(pupils(el)[0].style.transform).toBe("");
+  });
+
+  // decisions.md #79, part 2: a card "big enough" is one whose letters can move a pupil a pixel
+  it("follows only with letters at least GAZE_MIN_TILE_PX wide: a pupil can't move a pixel in a smaller one", () => {
+    expect(GAZE_MIN_TILE_PX).toBe(44); // 240 units a letter, a pupil's 5.5 at full look
+    const small = row(GAZE_MIN_TILE_PX - 1);
+    const a = renderHook(() => useGaze({ current: small }, true));
+    a.result.current.onPointerMove?.(move(40, 0));
+    frame();
+    for (const p of pupils(small)) expect(p.style.transform).toBe("");
+    const big = row(GAZE_MIN_TILE_PX);
+    const b = renderHook(() => useGaze({ current: big }, true));
+    b.result.current.onPointerMove?.(move(40, 0));
+    frame();
+    for (const p of pupils(big)) expect(p.style.transform).toBe("translate(5.50px, 0.00px)");
+  });
+
+  it("a word that shrinks under the pointer below the size lets go of the place it was given", () => {
+    const el = row(60);
+    const { result } = renderHook(() => useGaze({ current: el }, true));
+    result.current.onPointerMove?.(move(40, 0));
+    frame();
+    expect(pupils(el)[0].style.transform).not.toBe("");
+    for (const tile of Array.from(el.children) as HTMLElement[]) {
+      tile.getBoundingClientRect = () => ({ left: -15, right: 15, top: 0, bottom: 0, x: -15, y: 0, width: 30, height: 0, toJSON: () => ({}) });
+    }
+    result.current.onPointerMove?.(move(30, 0));
+    frame();
+    for (const p of pupils(el)) {
+      expect(p.style.transform).toBe("");
+      expect(p.style.transition).toBe("");
+    }
   });
 });

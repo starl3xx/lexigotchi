@@ -19,17 +19,7 @@ import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ErrorState, MetricCard, RefreshButton, SectionLabel, Spinner, StatusBadge, Toggle } from "../ui";
 import { Info, Plugs, TelegramLogo, Users, UserList, Warning } from "../icons";
 import { PlayerReach } from "./PlayerReach";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "Nov 24, 19:05 UTC": the console works in UTC, like the game's day. */
-export function whenUtc(iso: string | null): string {
-  if (!iso) return "–";
-  const d = new Date(iso);
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mm = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${hh}:${mm} UTC`;
-}
+import { when } from "../time";
 
 /** "4 min ago", "3 h ago", "2 d ago". */
 export function ago(iso: string | null, now: number): string {
@@ -68,7 +58,7 @@ export function PlayersTab() {
         <div className="flex items-center gap-2">
           <UserList weight="bold" size={18} />
           <h2 className="font-display text-lg font-extrabold">Players</h2>
-          {data && <span className="text-xs text-ink/50">as of {whenUtc(new Date(data.at).toISOString())} · {data.network.name}</span>}
+          {data && <span className="text-xs text-ink/50">as of {when(data.at)} · {data.network.name}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {teamCount > 0 && <Toggle checked={showTeam} onChange={setShowTeam} label={`Show the team (${teamCount})`} />}
@@ -264,7 +254,7 @@ function PlayerTable({ rows, now, testnet }: { rows: PlayerGroup[]; now: number;
                           href={basescanAddress(w.address)}
                           target="_blank"
                           rel="noreferrer"
-                          title={w.lastSeen ? `last seen ${whenUtc(w.lastSeen)}` : undefined}
+                          title={w.lastSeen ? `last seen ${when(w.lastSeen)}` : undefined}
                           className="block font-mono text-[11px] text-ink/50 underline"
                         >
                           {shortAddr(w.address)}
@@ -281,7 +271,7 @@ function PlayerTable({ rows, now, testnet }: { rows: PlayerGroup[]; now: number;
                   </div>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
-                  {whenUtc(r.firstSeen)}
+                  {when(r.firstSeen)}
                   {r.sighting && <div className="text-[11px] text-ink/45">via {r.sighting.firstVia}</div>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">

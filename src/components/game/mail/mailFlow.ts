@@ -197,7 +197,7 @@ export function countSub(pulls: readonly Pull[], rarity?: { odds: string; packs:
     const what = isRarest(best.idx) ? "The rarest letter" : "One of the rarest letters";
     return rarity && Number.isFinite(rarity.packs) ? `${what}: ${rarity.odds} of pulls, about one pack in ${Math.max(2, Math.round(rarity.packs))}.` : `${what} in the game.`;
   }
-  const where = pulls.length === 1 ? "It’s in your bag." : "All in your bag.";
+  const where = pulls.length === 1 ? "It’s in your collection." : "All in your collection.";
   // Letters the bag held no copy of (a second copy in the same piece is not counted twice).
   const firsts = pulls.filter((p) => p.isNew);
   if (firsts.length === 0) return where;

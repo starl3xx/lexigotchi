@@ -9,6 +9,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {FeeCollector} from "./FeeCollector.sol";
+import {ICosmetics} from "./interfaces/ICosmetics.sol";
 import {IFeeRouter, FeeSource} from "./interfaces/IFeeRouter.sol";
 import {IUsdcSwapAdapter} from "./interfaces/IUsdcSwapAdapter.sol";
 
@@ -19,7 +20,7 @@ interface IPackPricePeg {
 }
 
 /// @dev FeeRouter's public `splits` getter (the Split struct as a tuple).
-interface IRoyaltySplit {
+interface IShopSplit {
     function splits(uint8 source) external view returns (uint16 pool, uint16 jackpot, uint16 burn, uint16 treasury);
 }
 
@@ -27,14 +28,15 @@ interface IRoyaltySplit {
  * @title Shop
  * @notice Sells cosmetics for USDC at fixed prices (decisions.md #22). Each purchase splits in the same
  *         transaction: `revenueBps` (80% by default) goes straight from the buyer to `revenueWallet`,
- *         and the rest is swapped to $WORD through `adapter` and routed through the FeeRouter's ROYALTY
- *         split, which sends it to the Rewards Pool less the bounty carve, like the word-sale fee
- *         (SaleFees). What an item IS lives off chain: the registry holds only prices, windows, and
- *         supply. The registry starts empty; the owner adds items.
+ *         and the rest is swapped to $WORD through `adapter` and routed through the FeeRouter's SHOP
+ *         split, which sends it to the Rewards Pool less the bounty carve. Keeping SHOP separate from
+ *         ROYALTY lets Market fees (SaleFees) be tuned independently without ever affecting the Shop's
+ *         0% jackpot guarantee. What an item IS lives off chain: the registry holds only prices,
+ *         windows, and supply. The registry starts empty; the owner adds items.
  *
  *         The swap never blocks a sale. It runs in its own call frame (`swapAndRoute`, callable only by
  *         this contract) inside try/catch, so a failed swap (the pool moved past the floor, the adapter
- *         or the peg is broken, the FeeRouter hasn't registered the Shop, the ROYALTY split carries a
+ *         or the peg is broken, the FeeRouter hasn't registered the Shop, the SHOP split carries a
  *         jackpot share) reverts that frame alone: the USDC stays here, `SwapDeferred` says why, and the
  *         purchase still completes. Anyone may `sweep` the waiting USDC through the same route and floor
  *         later; the keeper does it daily. A caller who sends too little gas can also make the inner
@@ -61,7 +63,7 @@ interface IRoyaltySplit {
  *         the peg; a lower peg loosens the floor (more room for a sandwich), never the route.
  *
  *         No shop money reaches the jackpot (the Customization Spec's rule): a swap refuses to route
- *         while the ROYALTY split gives the jackpot anything, and waits instead.
+ *         while the SHOP split gives the jackpot anything, and waits instead.
  */
 contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
@@ -93,6 +95,8 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
     }
 
     IERC20 public immutable usdc;
+    /// @notice The ERC-1155 Cosmetics collection minted on every purchase (`itemId` = token id).
+    ICosmetics public immutable cosmetics;
 
     /// @notice Items are numbered 1..itemCount, in the order they were added.
     uint256 public itemCount;
@@ -171,6 +175,7 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
         IERC20 _word,
         IFeeRouter _feeRouter,
         IERC20 _usdc,
+        ICosmetics _cosmetics,
         IUsdcSwapAdapter _adapter,
         address _revenueWallet,
         IPackPricePeg _pegSource,
@@ -178,11 +183,15 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
         uint16 _maxSlippageBps,
         address initialOwner
     ) FeeCollector(_word, _feeRouter) Ownable(initialOwner) {
-        if (address(_usdc) == address(0) || address(_adapter) == address(0) || _revenueWallet == address(0)) {
+        if (
+            address(_usdc) == address(0) || address(_cosmetics) == address(0) || address(_adapter) == address(0)
+                || _revenueWallet == address(0)
+        ) {
             revert ZeroAddress();
         }
         if (_maxSlippageBps > MAX_SLIPPAGE_BPS) revert SlippageTooHigh();
         usdc = _usdc;
+        cosmetics = _cosmetics;
         // The first adapter takes effect at once: the Shop holds nothing yet.
         adapter = _adapter;
         revenueWallet = _revenueWallet;
@@ -250,6 +259,7 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
             deferred = toSwap;
             emit SwapDeferred(itemId, toSwap, reason);
         }
+        cosmetics.mint(recipient, itemId, 1);
         emit Purchased(msg.sender, recipient, itemId, price, toStudio, wordOut, deferred);
     }
 
@@ -269,7 +279,7 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
         uint256 stray = word.balanceOf(address(this));
         if (stray != 0) {
             _requireNoJackpotShare();
-            _routeHeld(stray, FeeSource.ROYALTY);
+            _routeHeld(stray, FeeSource.SHOP);
         }
         emit Swept(usdcIn, wordOut, stray);
     }
@@ -291,11 +301,11 @@ contract Shop is FeeCollector, Ownable2Step, ReentrancyGuard, Pausable {
         usdc.forceApprove(address(a), 0);
         wordOut = word.balanceOf(address(this)) - before;
         if (wordOut < minOut) revert InsufficientWordOut(wordOut, minOut);
-        _routeHeld(wordOut, FeeSource.ROYALTY);
+        _routeHeld(wordOut, FeeSource.SHOP);
     }
 
     function _requireNoJackpotShare() private view {
-        (, uint16 toJackpot,,) = IRoyaltySplit(address(feeRouter)).splits(FeeSource.ROYALTY);
+        (, uint16 toJackpot,,) = IShopSplit(address(feeRouter)).splits(FeeSource.SHOP);
         if (toJackpot != 0) revert JackpotShare();
     }
 

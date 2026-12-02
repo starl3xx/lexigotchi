@@ -14,7 +14,8 @@ import { useAdminApi } from "../useAdminApi";
 import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ErrorState, RefreshButton, Spinner, StatusBadge, TextField, Toggle, type Tone } from "../ui";
 import { Info, TelegramLogo, Warning } from "../icons";
-import { ago, whenUtc } from "./PlayersTab";
+import { ago } from "./PlayersTab";
+import { when } from "../time";
 
 const STATUS_TONE: Record<ReportRow["status"], Tone> = { open: "warning", fixed: "ok", closed: "accent" };
 
@@ -119,7 +120,7 @@ function ReportCard({ report, api, onMoved }: { report: ReportRow; api: ReturnTy
           <span>#{report.id}</span>
           <StatusBadge tone={STATUS_TONE[report.status]}>{report.status}</StatusBadge>
           <span className="text-xs font-normal text-ink/55">
-            {report.reporter} · {whenUtc(report.at)} ({ago(report.at, Date.now())}){report.private ? " · in a private chat" : ""}
+            {report.reporter} · {when(report.at)} ({ago(report.at, Date.now())}){report.private ? " · in a private chat" : ""}
           </span>
         </span>
       }

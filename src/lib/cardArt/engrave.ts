@@ -8,13 +8,13 @@
  *
  * Everything is in the card's own space: CARD_W × CARD_H units, the game's 16:9 card.
  *
- * Rules a drawing keeps (tests/card-art.test.ts holds them):
+ * Rules a drawing keeps (tests/scenes.test.tsx holds them):
  * - plain shapes, gradients, patterns, clip paths, and `<use>`; no `<text>`, no filters, no CSS,
  *   no scripts, nothing fetched (the server's renderer, resvg, draws it as it stands);
  * - every number is finite and rounded (a `NaN` in a path drops the path without a word);
  * - an id is unique inside its own document (each art is its own document, so two scenes may
  *   both call a pattern "wood");
- * - a row of beads is drawn as circles (`beadRing`, `beadsOnCurve`), never as a dashed stroke with
+ * - a row of beads is drawn as circles (`beadRing`, ./kit's `beadsAlong`), never as a dashed stroke with
  *   zero-length dashes and round caps. Browsers and today's resvg draw that as dots, but it is the
  *   kind of corner a renderer gets wrong, and a share picture that lost its beads would say nothing.
  */
@@ -77,35 +77,8 @@ export function beadRing(cx: number, cy: number, r: number, gap: number, size: n
   return `<path d="${d}" fill="${color}" opacity="${opacity}"/>`;
 }
 
-/**
- * Round beads `gap` apart along a quadratic curve from (x0, y0) to (x1, y1) with its control point
- * at (qx, qy), one at each end, as ONE path.
- */
-export function beadsOnCurve(x0: number, y0: number, qx: number, qy: number, x1: number, y1: number, gap: number, size: number, color: string): string {
-  // the curve as short straight pieces, each with the length walked so far
-  const STEPS = 80;
-  const pts: [number, number, number][] = [];
-  let len = 0;
-  for (let i = 0; i <= STEPS; i++) {
-    const t = i / STEPS;
-    const x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * qx + t * t * x1;
-    const y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * qy + t * t * y1;
-    if (i) len += Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]);
-    pts.push([x, y, len]);
-  }
-  const count = Math.max(1, Math.round(len / gap));
-  let d = "";
-  let k = 1;
-  for (let i = 0; i <= count; i++) {
-    const at = (i / count) * len;
-    while (k < STEPS && pts[k][2] < at) k++;
-    const [ax, ay, al] = pts[k - 1];
-    const [bx, by, bl] = pts[k];
-    const f = bl > al ? (at - al) / (bl - al) : 0;
-    d += bead(ax + (bx - ax) * f, ay + (by - ay) * f, size);
-  }
-  return `<path d="${d}" fill="${color}"/>`;
-}
+// (Beads along a curve are ./kit's `beadsAlong`: it takes any curve. The first Stage's valance had a
+// piece of its own here, for one quadratic curve; it went with that drawing, 2026-11-28.)
 
 /** A small four-point star (a compass point), for a sky or an ornament. */
 export function star(x: number, y: number, r: number, color: string, thin = 0.22): string {
@@ -136,9 +109,17 @@ export function chain(id: string, len: number, h: number, ink: string, transform
   return `<pattern id="${id}" width="${len.toFixed(3)}" height="${h}" patternUnits="userSpaceOnUse" patternTransform="${transform}"><path d="${wave(1)}${wave(-1)}" fill="none" stroke="${ink}" stroke-width="1.5"/><circle cx="${n1(q)}" cy="${n1(m)}" r="${n1(h * 0.085)}" fill="${ink}"/><circle cx="${n1(3 * q)}" cy="${n1(m)}" r="${n1(h * 0.085)}" fill="${ink}"/></pattern>`;
 }
 
-/** The art's markup as one SVG document, the card's size. */
-export function svgDoc(inner: string, w = CARD_W, h = CARD_H): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inner}</svg>`;
+/**
+ * The art's markup as one SVG document, the card's size.
+ *
+ * `fill`: the picture is stretched to whatever box it is drawn in, and no longer keeps its own
+ * shape inside it. A picture that IS a box's whole ground needs it: a card's face is the card less
+ * its ink outline, which is a little wider than 16:9, and a picture that kept its shape there left
+ * about 2 px bare down each side, in whatever color lay under it (the owner, 2026-11-28, of a
+ * collab card's back: "are these non-blue lines on the L and R side of the card intentional?").
+ */
+export function svgDoc(inner: string, w = CARD_W, h = CARD_H, fill = false): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${fill ? ' preserveAspectRatio="none"' : ""}>${inner}</svg>`;
 }
 
 /** A document as an address an image can load: a browser's `<img>` or CSS `url()`. */

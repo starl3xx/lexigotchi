@@ -157,7 +157,7 @@ describe("a card's back is an engraved plate (part 2: \"13A dark plate is defini
     const back = read("src/components/cards/CardBack.tsx");
     expect(back).not.toMatch(/LiveMaterial|drawLive|Facets|cb-brush|cb-glitter|cb-fire|cb-frame|Scroll\b/);
     expect(back).toContain('<div className="cb-mat" style={{ backgroundImage: plate }}>');
-    expect(read("src/components/cards/SceneCard.tsx")).not.toMatch(/askForTilt|canDrawLive/);
+    for (const f of ["src/components/cards/SceneCard.tsx", "src/components/cards/CardTurn.tsx"]) expect(read(f), f).not.toMatch(/askForTilt|canDrawLive/);
     const shader = read("src/components/cards/loop/loopRenderer.ts");
     expect(shader).not.toMatch(/MATERIAL_GLSL|material\(|uMat|uLight/);
   });
@@ -237,10 +237,11 @@ describe("the front's light is a ruled band (part 3: \"I love the ruled band, bu
     // the lines are the one drawing, shown as a picture or as a bitmap made of that picture (the pointer moves the band)
     expect(frame).toContain("const linesPicture = cardLightImage(lightInk);");
     expect(frame).toContain("const linesBitmap = useLinesBitmap(lines, linesPicture, lit);");
-    // the card draws no band of its own over the whole front any more
-    const card = read("src/components/cards/SceneCard.tsx");
+    // the card draws no band of its own over the whole front any more (the turn and the light are cards/CardTurn's)
+    const card = read("src/components/cards/CardTurn.tsx");
     expect(card).toContain("<CardLit.Provider value={light.lit}>{front}</CardLit.Provider>");
     expect(card).not.toMatch(/sc-sheen/);
+    expect(read("src/components/cards/SceneCard.tsx")).not.toMatch(/sc-sheen/);
     expect(css).not.toMatch(/sc-sheen/);
     expect(read("src/components/cards/useCardLight.ts")).not.toMatch(/CARD_SHEEN|linear-gradient/);
   });
@@ -283,8 +284,7 @@ describe("the front's light is a ruled band (part 3: \"I love the ruled band, bu
     // a round white light is a hot spot, and it lay over the letters: none is left in the styles or the card
     expect(css).not.toMatch(/sc-glare/);
     expect(css).not.toMatch(/radial-gradient\(closest-side, rgb\(255 255 255/);
-    const card = read("src/components/cards/SceneCard.tsx");
-    expect(card).not.toMatch(/glare/);
+    for (const f of ["src/components/cards/SceneCard.tsx", "src/components/cards/CardTurn.tsx"]) expect(read(f), f).not.toMatch(/glare/);
     // the card finds the front's band and stands it under the pointer: transforms, written straight to the two elements
     const hook = read("src/components/cards/useCardLight.ts");
     expect(hook).toContain('querySelector<HTMLElement>(".sc-front .cf-light")');
@@ -436,7 +436,7 @@ describe("the stock is in every place a card is drawn: the game, the share pictu
   it("the video is made of those two pictures and draws no stock of its own", () => {
     const maker = read("src/components/cards/loop/makeLoop.ts");
     expect(maker).toContain("loadImage(live.stage, { signal })"); // the front without its letters: the server's picture
-    expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("col = texture2D(tBack, vec2(1.0 - vUv.x, vUv.y)).rgb;");
+    expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("col = texture2D(tBack, vec2(1.0 - sampleUv.x, sampleUv.y)).rgb;");
     expect(maker + read("src/components/cards/loop/loopRenderer.ts")).not.toMatch(/weave|crosshatch/i);
   });
 });

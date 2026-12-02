@@ -12,7 +12,6 @@ import { NextResponse } from "next/server";
 import { checkAdmin, refusalBody } from "@/lib/admin/serverAuth";
 import { isMissingTable } from "@/lib/db/profiles";
 import { WORDS, isWord } from "@/lib/dictionary";
-import { dictionaryRoot } from "@/lib/onchain/dictionaryTree";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { readClaimsBetween } from "@/lib/onchain/claims";
@@ -42,6 +41,7 @@ import {
   commitmentOf,
   exportSets,
   heldOf,
+  importSummary,
   parseAllowlist,
   parseSetsFile,
   releaseProblems,
@@ -56,8 +56,9 @@ import {
 } from "@/lib/sets/rules";
 import { TEST_COLLAB, pickTestWords, placeholderStamp } from "@/lib/sets/testCollab";
 import { wordTier } from "@/lib/economy";
-import { claimedAmong, forgetSets, hasGate, heldOnChain, leafFormat, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
+import { claimedAmong, forgetSets, fullRootNow, hasGate, heldOnChain, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
 import { setStats, type SetClaim, type SetStats } from "@/lib/sets/stats";
+import { heldRolloverCount } from "@/lib/sets/rollovers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -85,7 +86,7 @@ export interface AdminSet {
   releasedAt: string | null;
   gateUntil: string | null;
   words: { word: string; headliner: boolean }[];
-  /** "standard", or "collab": a set made with a partner. */
+  /** "standard" (themed), "collab" (a set made with a partner), or "reserve" (held back, never shown: decisions.md #97). */
   type: SetType;
   partnerName: string | null;
   partnerUrl: string | null;
@@ -120,7 +121,8 @@ export interface AdminSetsPayload {
     deployed: boolean;
     /** The chain's root, or null when it couldn't be read. */
     root: string | null;
-    fullRoot: string;
+    /** The full dictionary's root in this network's format. Null: the salt secret isn't set here (decisions.md #108). */
+    fullRoot: string | null;
     /** False: the chain holds a root this server never built (or the sets couldn't be read). */
     known: boolean;
     /** How many words the chain's root leaves out. */
@@ -133,6 +135,8 @@ export interface AdminSetsPayload {
   sets: AdminSet[];
   /** keccak256 of the canonical JSON of every unreleased set. */
   commitment: string;
+  /** Jackpot days that rolled over on a word held on its day (decisions.md #97). Null: the chain couldn't be read. */
+  heldRollovers: number | null;
   /** The export: every unreleased set, as the file an import takes back. */
   file: ReturnType<typeof exportSets>;
 }
@@ -175,7 +179,13 @@ export async function GET(req: Request) {
       chain: {
         deployed: isSuiteDeployed(),
         root: s.ok ? s.chainRoot : null,
-        fullRoot: dictionaryRoot(leafFormat()),
+        fullRoot: (() => {
+          try {
+            return fullRootNow();
+          } catch {
+            return null; // the salt secret isn't set here (decisions.md #108)
+          }
+        })(),
         known: s.ok,
         held: s.ok ? s.chainHeld.size : 0,
         gate: hasGate(),
@@ -227,6 +237,7 @@ export async function GET(req: Request) {
         };
       }),
       commitment: commitmentOf(unreleased),
+      heldRollovers: await heldRolloverCount(sets),
       file: exportSets(sets),
     };
     return json(body);
@@ -273,6 +284,14 @@ export async function POST(req: Request) {
           releaseAt: c.value.releaseAt !== undefined ? c.value.releaseAt : cur.releaseAt,
         });
         if (sched) return json({ ok: false, error: "invalid", errors: [sched] }, 400);
+        // A reserve is never revealed or released, so it takes no dates (decisions.md #97): neither
+        // set on a reserve, nor kept when a dated set becomes one.
+        const type = c.value.type ?? cur.type;
+        const revealAt = c.value.revealAt !== undefined ? c.value.revealAt : cur.revealAt;
+        const releaseAt = c.value.releaseAt !== undefined ? c.value.releaseAt : cur.releaseAt;
+        if (type === "reserve" && (revealAt || releaseAt)) {
+          return json({ ok: false, error: "invalid", errors: ["a reserve is never revealed or released, so it takes no dates: clear them first"] }, 400);
+        }
         await updateSet(chainId, id, c.value);
         forgetSets();
         return json({ ok: true });
@@ -329,13 +348,28 @@ export async function POST(req: Request) {
         const book = await loadSets({ fresh: true });
         if (!book.known) return json({ ok: false, error: "try_again" }, 503);
         if (!book.migrated) return json({ ok: false, error: "not_migrated" }, 409);
-        // An import only makes drafts: a word a revealed or released set holds can't be taken.
-        const locked = new Set(setOfWord(book.sets.filter((x) => x.status !== "draft")).keys());
-        const parsed = parseSetsFile(body.text, isWord, locked);
+        // An import only makes drafts: a word a revealed or released set holds can't be taken. It
+        // replaces the drafts it names and adds the rest; every other draft stays (decisions.md #97).
+        const seen = book.sets.filter((x) => x.status !== "draft");
+        const parsed = parseSetsFile(body.text, isWord, {
+          locked: new Set(setOfWord(seen).keys()),
+          lockedNames: new Set(seen.map((x) => x.name)),
+          drafts: book.sets.filter((x) => x.status === "draft").map((x) => ({ name: x.name, words: x.words.map((w) => w.word) })),
+        });
         if (!parsed.ok) return json({ ok: false, error: "invalid", errors: parsed.errors }, 400);
-        const ids = await replaceDrafts(chainId, parsed.sets);
+        const ids = await replaceDrafts(chainId, parsed.sets, { byName: true });
         forgetSets();
-        return json({ ok: true, sets: ids.length, words: parsed.sets.reduce((n, x) => n + x.words.length, 0) });
+        // Counts only, by kind and by each word's tier in the FULL dictionary (a set never changes a
+        // tier): the summary never names a word.
+        const after = await loadSets({ fresh: true }).catch(() => null);
+        return json({
+          ok: true,
+          sets: ids.length,
+          words: parsed.sets.reduce((n, x) => n + x.words.length, 0),
+          summary: importSummary(parsed.sets, wordTier),
+          warnings: parsed.warnings,
+          heldAfter: after?.known ? heldOf(after.sets).size : null,
+        });
       }
       case "reveal": {
         const id = idOf(body.id);

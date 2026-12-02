@@ -37,6 +37,13 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     using SafeERC20 for IERC20;
 
     uint8 public constant PACK_SIZE = 5;
+    /// @notice The collection's name and symbol, as explorers and wallets show them. ERC-1155 has
+    ///         no name of its own, so these are plain getters (decisions.md #73; the owner,
+    ///         2026-11-28: "Lexigotchi Words / Letters").
+    string public constant name = "Lexigotchi Letters";
+    string public constant symbol = "LEXILETTER";
+    /// @notice Every id this contract mints: 0..25 lowercase, 26..51 UPPERCASE.
+    uint256 public constant LETTER_IDS = 52;
 
     // Voucher KIND tags — bound into the free-mint signer digests so a voucher for one path can never
     // be replayed onto another (or onto the paid daily, whose digest carries no kind field at all).
@@ -49,9 +56,21 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         bool revealed;
     }
 
-    // Letter economy (set at deploy from the canonical dictionary; tunable by the multisig).
+    // Letter economy (set at deploy from the canonical dictionary; immutable once deployed).
     uint32[26] public cap; // per-letter supply cap = floor(slots × demandMultiple)
-    uint32[26] public mintedEver; // cumulative primary lowercase mints (rolls don't change this)
+    uint32[26] public mintedEver; // cumulative primary lowercase mints (rolls and forges don't change this)
+    /// @notice Separate per-letter supply cap for the post-launch rare-letter Forge (immutable once
+    ///         deployed). Non-zero only for the Forge pool letters (e.g. the 5 Grails); never
+    ///         overlaps primary `cap`, `mintedEver`, or `unreservedSupply`.
+    uint32[26] public forgeCap;
+    /// @notice Cumulative lowercase letters minted through `forge` (bounded by `forgeCap`).
+    uint32[26] public forgeMinted;
+    /// @notice Authorized Forge contract (starts address(0) = Forge disabled at launch). It can be named
+    ///         ONCE, as a contract that isn't the owner, and switched off, but never replaced
+    ///         (`setForger`; decisions.md #95).
+    address public forger;
+    /// @notice True once a Forge has been named: `setForger` takes only address(0) after that.
+    bool public forgerNamed;
     /// @notice Lowercase letters that can still be sold: Σ(cap − mintedEver) minus the letters already
     ///         promised to unrevealed commits. Every commit path reserves its count here, so a fee is
     ///         never taken for a commit that could not be revealed (a sell-out with commits pending
@@ -67,6 +86,9 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     // Contracts allowed to call `upgrade`: Rolls (loose-letter rolls) AND Words (escrowed-letter
     // rolls burn/mint on Words' own escrow balance, so Words must be authorized too).
     mapping(address => bool) public isUpgrader;
+    /// @notice True once the deploy has named every upgrader (`lockUpgraders`): from then on an upgrader
+    ///         can be removed, never added (decisions.md #95).
+    bool public upgradersLocked;
 
     Commit[] public commits;
     // `dailyUsed` stores (UTC day + 1) of the last daily mint, so the default 0 means "never used"
@@ -76,6 +98,7 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     // owner's kill-switch to close the campaign.
     mapping(uint256 fid => bool claimed) public freePackClaimed;
     bool public freePackOpen = true;
+    string internal contractMetadataURI; // ERC-7572 contractURI(): the collection's own metadata (decisions.md #73)
 
     event Committed(uint256 indexed commitId, address indexed buyer, uint8 count);
     event Revealed(uint256 indexed commitId, address indexed buyer, uint256[] letterIds);
@@ -84,12 +107,22 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     event SignerSet(address signer);
     event SwapRouterSet(address swapRouter);
     event UpgraderSet(address upgrader, bool allowed);
+    event ForgerSet(address indexed forger);
+    event UpgradersLocked();
+    event Forged(address indexed holder, uint8[5] burned, uint8 minted);
     event FreeDailyMinted(uint256 indexed fid, address indexed buyer, uint256 indexed commitId, uint32 day);
     event FreePackMinted(uint256 indexed fid, address indexed buyer, uint256 indexed commitId, uint256 nonce);
     event FreePackOpenSet(bool open);
     event RoyaltySet(address receiver, uint96 bps);
+    /// @notice ERC-7572's update signal: read `contractURI()` again.
+    event ContractURIUpdated();
 
     error NotUpgrader();
+    error NotForger();
+    error RoleLocked();
+    error RoleNotAContract();
+    error BadForge();
+    error ForgeCapExceeded();
     error BadCommit();
     error BadReveal();
     error AlreadyRevealed();
@@ -107,6 +140,7 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         IERC20 _word,
         IFeeRouter _feeRouter,
         uint32[26] memory _cap,
+        uint32[26] memory _forgeCap,
         uint256 _packPrice,
         uint256 _dailyPrice,
         address _signer,
@@ -114,6 +148,7 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         address initialOwner
     ) ERC1155(_uri) Ownable(initialOwner) FeeCollector(_word, _feeRouter) {
         cap = _cap;
+        forgeCap = _forgeCap;
         for (uint256 i = 0; i < 26; i++) {
             unreservedSupply += _cap[i];
         }
@@ -287,6 +322,26 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         _mint(holder, uint256(letterIndex) + 26, 1, ""); // mint the uppercase counterpart
     }
 
+    // --- forge (post-launch rare-letter forge) ----------------------------------------------------
+
+    /// @inheritdoc ILetters
+    /// @dev Burns five lowercase letters (0..25) from `holder` and mints one lowercase letter from
+    ///      the separate `forgeCap` pool. Looping `_burn` handles duplicate inputs (e.g. five E's)
+    ///      cleanly. Never touches `cap`, `mintedEver`, or `unreservedSupply`.
+    function forge(address holder, uint8[5] calldata burnIndexes, uint8 mintIndex) external nonReentrant {
+        if (msg.sender != forger) revert NotForger();
+        if (holder == address(0) || mintIndex > 25) revert BadForge();
+        if (forgeMinted[mintIndex] >= forgeCap[mintIndex]) revert ForgeCapExceeded();
+        for (uint256 k = 0; k < 5; k++) {
+            uint8 idx = burnIndexes[k];
+            if (idx > 25) revert BadForge();
+            _burn(holder, idx, 1);
+        }
+        forgeMinted[mintIndex] += 1;
+        _mint(holder, mintIndex, 1, "");
+        emit Forged(holder, burnIndexes, mintIndex);
+    }
+
     // --- views / admin ----------------------------------------------------------------------------
 
     function commitCount() external view returns (uint256) {
@@ -295,6 +350,10 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
 
     function caps() external view returns (uint32[26] memory) {
         return cap;
+    }
+
+    function forgeCaps() external view returns (uint32[26] memory) {
+        return forgeCap;
     }
 
     function _newCommit(address buyer, uint8 count) internal returns (uint256 commitId) {
@@ -328,14 +387,85 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
         emit SwapRouterSet(address(_swapRouter));
     }
 
+    /**
+     * @notice Add or remove a contract allowed to call `upgrade`. Adding works only until
+     *         `lockUpgraders`, and only for a deployed contract that isn't the owner; removing always works.
+     * @dev    The owner, 2026-12-01 (decisions.md #95): "we should make it so the owner key can't set
+     *         itself as those things", chosen as "contracts only, set once". `upgrade` burns a holder's
+     *         lowercase letter without the holder signing, so an upgrader the owner could add at will was a
+     *         way for one key to change any player's letters. The deploy adds Rolls and Words, then locks.
+     */
     function setUpgrader(address upgrader, bool allowed) external onlyOwner {
         if (upgrader == address(0)) revert ZeroAddress();
+        if (allowed) {
+            if (upgradersLocked) revert RoleLocked();
+            _checkRoleContract(upgrader);
+        }
         isUpgrader[upgrader] = allowed;
         emit UpgraderSet(upgrader, allowed);
     }
 
+    /// @notice Close the list of upgraders for good. The deploy calls it once Rolls and Words are on it.
+    function lockUpgraders() external onlyOwner {
+        upgradersLocked = true;
+        emit UpgradersLocked();
+    }
+
+    /**
+     * @notice Name the post-launch Forge contract (once, ever), or set address(0) to switch forging off.
+     * @dev    `forge` burns five of a holder's lowercase letters without the holder signing, so, as with
+     *         `setUpgrader` (decisions.md #95): the Forge must be a deployed contract that isn't the owner,
+     *         and after the first one is named it can be switched off but never replaced or switched back on.
+     */
+    function setForger(address _forger) external onlyOwner {
+        if (_forger != address(0)) {
+            if (forgerNamed) revert RoleLocked();
+            _checkRoleContract(_forger);
+            forgerNamed = true;
+        }
+        forger = _forger;
+        emit ForgerSet(_forger);
+    }
+
+    /// @dev A role that acts on players' letters is a deployed contract and never the owner key itself.
+    function _checkRoleContract(address role) internal view {
+        if (role == owner() || role.code.length == 0) revert RoleNotAContract();
+    }
+
+    /// @notice Set the letters' metadata URI (one template for every id; a client puts the id, as
+    ///         64 lowercase hex digits, where it says `{id}`). ERC-1155: "Changes to the URI MUST
+    ///         emit the URI event", so this emits it for each of the 52 ids, which also tells a
+    ///         marketplace to read each letter again.
     function setURI(string calldata newuri) external onlyOwner {
         _setURI(newuri);
+        for (uint256 id = 0; id < LETTER_IDS; id++) {
+            emit URI(newuri, id);
+        }
+    }
+
+    /// @notice Tell marketplaces and indexers to read these letters again (ERC-1155's `URI` event,
+    ///         which is how they refresh an ERC-1155), for a change behind the same URI: a new
+    ///         picture, a new trait (decisions.md #73; the owner, 2026-11-28: "Yes, add it").
+    /// @dev    Emits and nothing else, as `Words.refreshMetadata` does: no storage is written, and
+    ///         an id outside 0..51 is harmless to name. Owner-only so the signal stays worth acting
+    ///         on. It is here before it is needed because Letters can't change after deploy.
+    function refreshMetadata(uint256[] calldata ids) external onlyOwner {
+        string memory current = uri(0);
+        for (uint256 i = 0; i < ids.length; i++) {
+            emit URI(current, ids[i]);
+        }
+    }
+
+    /// @notice ERC-7572: where the collection's own metadata is (its name, description, picture,
+    ///         and banner). Empty until the owner sets it.
+    function contractURI() external view returns (string memory) {
+        return contractMetadataURI;
+    }
+
+    /// @notice Point `contractURI()` somewhere new (owner only), and tell indexers to read it again.
+    function setContractURI(string calldata newuri) external onlyOwner {
+        contractMetadataURI = newuri;
+        emit ContractURIUpdated();
     }
 
     /// @notice EIP-2981 royalty — a SIGNAL only (decisions.md "Royalty & marketplace architecture"):
