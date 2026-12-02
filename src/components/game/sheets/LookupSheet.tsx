@@ -31,9 +31,9 @@
  * The player's own words never open here: they open their card (sheets/WordSheet).
  */
 import { useMemo, type ReactNode } from "react";
-import { WORD_COUNT } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { LETTER_ODDS, LETTER_SUPPLY_CAP } from "@/lib/economy";
-import { RANKED_WORDS } from "@/lib/ranking";
+import { rankBy, useWordLookup } from "../useWordLookup";
 import { cardNumber, wordPoints } from "@/lib/cardFacts";
 import { stageName } from "@/lib/ascension";
 import { dailyEarnEstimate } from "@/lib/wordCost";
@@ -62,8 +62,6 @@ import { tileTierOf, useCollabLook } from "../collabLooksContext";
 
 const LOWER = [false, false, false, false, false];
 const ALL_UPPER = [true, true, true, true, true];
-/** 1 = the rarest word in the dictionary. */
-const RAREST = new Map(RANKED_WORDS.map((r) => [r.word, WORD_COUNT - r.rank]));
 const STAGE = 54; // a letter character's width on the stage, px
 const idx = (letter: string) => letter.toUpperCase().charCodeAt(0) - 65;
 
@@ -149,7 +147,9 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
   const drawn = !state.chainBacked ? "never" : world.data?.live && world.data.drawn ? (world.data.drawn[word] ?? "never") : null;
   const theme = THEMES[state.bountyTheme];
   const number = d.numbers?.[word];
-  const rarest = RAREST.get(word);
+  // "the Nth rarest" (1 = the rarest word): the server's rank, asked once a word (decisions.md #111:
+  // the browser has no word list). Not asked for a held word of a set nobody has seen.
+  const rarest = rankBy(useWordLookup(status === "held" && !ahead ? null : word));
 
   // ── the first line, and the line under it ────────────────────────────────────────────────────
   const the = parts.length === 1 ? parts[0] : null;
@@ -399,7 +399,7 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
         {number ? <Fact label="Card" fact>{cardNumber(number)}</Fact> : null}
         {rarest ? (
           <Fact label="Rarity" fact>
-            {tier} · the {ordinal(rarest)} rarest of {WORD_COUNT.toLocaleString("en-US")}
+            {tier} · the {ordinal(rarest)} rarest of {DICTIONARY_SIZE.toLocaleString("en-US")}
           </Fact>
         ) : null}
         <Fact label="Points" fact>{wordPoints(word)}</Fact>

@@ -25,7 +25,6 @@
  * - **The search** matches anywhere in the word, or, with a `?` or `_` in it, letters in place
  *   (`fitsPattern`: "?a??e").
  */
-import { WORDS } from "./dictionary";
 import { TIERS, rarerFirst, wordTier, type Tier } from "./economy";
 import { finishingLetter, type Distance } from "./wordNeed";
 
@@ -178,7 +177,8 @@ export function listDictionary(
   distances: readonly Distance[] | null,
   /** The game's tiers (lib/rarity.ts): a collab word filters as Legendary. The derived ones when left out. */
   tierOf: (word: string) => Tier = wordTier,
-  words: readonly string[] = WORDS,
+  /** The words to list: the words on offer (decisions.md #111; the browser has no other list). */
+  words: readonly string[],
 ): DictList {
   const needle = q.query.trim().toUpperCase();
   const pattern = isPattern(needle);

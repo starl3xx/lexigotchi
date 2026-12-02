@@ -17,7 +17,6 @@
  * posted link must keep drawing after both. So a hand-typed link can still draw a dictionary word
  * the sender doesn't own, in any case and scene. That is the limit, and it is harmless.
  */
-import { isWord } from "./dictionary";
 import { LINK_DEFAULT_SCENE, type SceneId } from "./scenes";
 import { SITE_URL, X_HANDLE } from "./site";
 import type { Ground } from "./cardArt/videoGround";
@@ -26,23 +25,13 @@ import { HOUSE_CARDS } from "./houseCards";
 
 export { HOUSE_CARDS };
 
+// `parseShowcase` (a link's text → its tiles, dictionary words and house cards only) is in
+// lib/showcaseServer.ts: it checks the word against the whole dictionary, which no page's
+// browser code loads (decisions.md #111).
+
 export interface ShowcaseTile {
   char: string;
   upper: boolean;
-}
-
-/** A dictionary word (or a house card), A to Z in either case. Anything else is not a showcase. */
-export function parseShowcase(raw: string): ShowcaseTile[] | null {
-  let text = raw;
-  try {
-    text = decodeURIComponent(raw);
-  } catch {
-    return null;
-  }
-  if (!/^[A-Za-z]+$/.test(text)) return null;
-  const key = text.toUpperCase();
-  if (!isWord(key) && !HOUSE_CARDS.includes(key)) return null;
-  return [...text].map((c) => ({ char: c.toUpperCase(), upper: c === c.toUpperCase() }));
 }
 
 /** The tiles back as the path text: UPPERCASE tiles as capitals, lowercase as small letters. */

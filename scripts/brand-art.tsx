@@ -138,7 +138,7 @@ async function main() {
     // The Words banner: three fronts, each the server's own picture of that card (no number, no gilding).
     const { ImageResponse } = await import("next/og");
     const { wordCard, CARD_SERIF, CARD_SERIF_FILE } = await import("../src/app/_og/wordCard");
-    const { parseShowcase } = await import("../src/lib/showcase");
+    const { parseShowcase } = await import("../src/lib/showcaseServer");
     const { NO_LOOKS } = await import("../src/lib/collabLook");
     const { CARD_W, CARD_H } = await import("../src/lib/cardArt/engrave");
     const fonts = [

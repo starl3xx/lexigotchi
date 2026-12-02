@@ -10,7 +10,7 @@
  * Tiers come from the FULL dictionary's ranking (lib/economy): a held word keeps its tier, and a
  * release never moves anyone's.
  */
-import { WORD_COUNT } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { TIERS, TIER_COUNTS, type Tier } from "@/lib/economy";
 
 /** The themed sets that release over time, and the sponsor reserves kept for partner collabs. */
@@ -23,7 +23,7 @@ export const LAUNCH_HELD_BY_TIER: Readonly<Record<Tier, number>> = Object.freeze
 export const LAUNCH_HELD = LAUNCH_SETS.themedWords + LAUNCH_SETS.reserveWords;
 
 /** How many words can be claimed at launch. */
-export const LAUNCH_CLAIMABLE = WORD_COUNT - LAUNCH_HELD;
+export const LAUNCH_CLAIMABLE = DICTIONARY_SIZE - LAUNCH_HELD;
 
 /** The words claimable at launch, by tier. */
 export const LAUNCH_CLAIMABLE_BY_TIER: Readonly<Record<Tier, number>> = Object.freeze(

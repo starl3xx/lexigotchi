@@ -56,7 +56,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   held words: the owner chose that (#111). A set's name, grouping, headliners, and dates stay
   private. #108's salted leaves keep a claim's proof from telling more (see claims.md). **A set's
   kind** (the import's `kind`, the table's `type`): `themed` = `standard`, `collab`, `reserve`
-  (never revealed, no dates, no slot, no reminder). **`isHeld(word, at?)`** (`server.ts`) is the
+  (never revealed, no dates, no slot, no reminder). **The browser has no word list** (#111): a whole typed word missing from the words on offer is
+  asked of `GET /api/dictionary/word` (`useWordLookup`: on offer with its rank, held, or no word;
+  one word a request, its own `word` limit), which never says more of a held word than the
+  proof route does. **`isHeld(word, at?)`** (`server.ts`) is the
   one question for any path that claims, spells, features, draws, or counts a word; null is
   "can't tell", which a path that SHOWS a word treats as held. **Proofs follow the chain** (`lib/sets/server.ts`
   `serving`): every root the server builds is stored with the words it leaves out BEFORE its

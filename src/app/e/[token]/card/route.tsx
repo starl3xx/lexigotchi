@@ -5,7 +5,8 @@ import { CARD_EDGE, CARD_SERIF, CARD_SERIF_FILE, CARD_SHADOW, cornerMark, wordCa
 import { NO_LOOKS } from "@/lib/collabLook";
 import { stampDataOf } from "@/lib/sets/stampData";
 import { collabSoonRead } from "@/lib/raritySoon";
-import { CARD_CACHE_LONG, CARD_CACHE_SHORT, parseShowcase, type ShowcaseTile } from "@/lib/showcase";
+import { CARD_CACHE_LONG, CARD_CACHE_SHORT, type ShowcaseTile } from "@/lib/showcase";
+import { parseShowcase } from "@/lib/showcaseServer";
 import { parseLinkScene } from "@/lib/scenes";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
 import { tableImage } from "@/lib/cardArt/table";

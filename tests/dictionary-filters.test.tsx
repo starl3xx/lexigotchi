@@ -32,11 +32,11 @@ describe("letters in place", () => {
   it("finds exactly the words with those letters in those places", () => {
     const q: DictQuery = { query: "?a??e", tier: "All", filter: "all", sort: "az" };
     const open = (): EntryStatus => "open";
-    const words = listDictionary(q, open, null).words;
+    const words = listDictionary(q, open, null, wordTier, WORDS).words;
     expect(words).toEqual(WORDS.filter((w) => w[1] === "A" && w[4] === "E"));
     expect(words.length).toBeGreaterThan(20);
     // without a ? it is the old search: anywhere in the word
-    expect(listDictionary({ ...q, query: "ae" }, open, null).words).toEqual(WORDS.filter((w) => w.includes("AE")));
+    expect(listDictionary({ ...q, query: "ae" }, open, null, wordTier, WORDS).words).toEqual(WORDS.filter((w) => w.includes("AE")));
   });
 
   it("names the letters it puts in place, lower case, in order", () => {
@@ -54,13 +54,13 @@ describe("the list's totals", () => {
     const taken = new Set(["CRANE", "JAZZY", "QUAKE"]);
     const statusOf = (w: string): EntryStatus => (taken.has(w) ? "taken" : "open");
     const q: DictQuery = { query: "", tier: "All", filter: "all", sort: "az" };
-    const all = listDictionary(q, statusOf, null);
+    const all = listDictionary(q, statusOf, null, wordTier, WORDS);
     expect(all.totals).toEqual({ all: WORDS.length, unclaimed: WORDS.length - 3, claimed: 3, wished: 0 });
-    expect(listDictionary({ ...q, filter: "unclaimed" }, statusOf, null).words.length).toBe(all.totals.unclaimed);
-    expect(listDictionary({ ...q, filter: "claimed" }, statusOf, null).words.length).toBe(all.totals.claimed);
+    expect(listDictionary({ ...q, filter: "unclaimed" }, statusOf, null, wordTier, WORDS).words.length).toBe(all.totals.unclaimed);
+    expect(listDictionary({ ...q, filter: "claimed" }, statusOf, null, wordTier, WORDS).words.length).toBe(all.totals.claimed);
     // the totals don't move with the quick filter chosen: they are its chips' counts
-    expect(listDictionary({ ...q, filter: "claimed" }, statusOf, null).totals).toEqual(all.totals);
-    const mythic = listDictionary({ ...q, tier: "Mythic" }, statusOf, null);
+    expect(listDictionary({ ...q, filter: "claimed" }, statusOf, null, wordTier, WORDS).totals).toEqual(all.totals);
+    const mythic = listDictionary({ ...q, tier: "Mythic" }, statusOf, null, wordTier, WORDS);
     expect(mythic.totals.all).toBe(WORDS.filter((w) => wordTier(w) === "Mythic").length);
   });
 });

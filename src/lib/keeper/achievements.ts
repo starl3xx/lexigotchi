@@ -1,5 +1,5 @@
 import { LETTERS_BY_FREQUENCY, ALPHABET } from "@/lib/economy";
-import { WORD_COUNT } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import type { KeeperWord } from "./shares";
 
 /**
@@ -53,7 +53,7 @@ export function computeAchievements(
   words: readonly KeeperWord[],
   letterCounts: ReadonlyMap<string, readonly number[]>,
   /** The words the game offers now (the dictionary less every word held back in a reserved set). */
-  dictionarySize: number = WORD_COUNT,
+  dictionarySize: number = DICTIONARY_SIZE,
 ): AchievementLeaf[] {
   const out: AchievementLeaf[] = [];
   const wordsByOwner = new Map<string, KeeperWord[]>();

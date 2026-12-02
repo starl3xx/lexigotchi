@@ -4,7 +4,8 @@
  * a profile session and only for the session's own profile account.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { MAX_PICKS_PER_SAVE, MAX_WALLETS_PER_READ, newestPick, parsePicks, parseStoredPick, parseWallets, readSavedPicks } from "@/lib/sceneSaves";
+import { MAX_PICKS_PER_SAVE, MAX_WALLETS_PER_READ, newestPick, parseStoredPick, parseWallets, readSavedPicks } from "@/lib/sceneSaves";
+import { parsePicks } from "@/lib/sceneSavesServer";
 import { BANNED } from "@/lib/dictionary";
 
 // Made-up wallets: never anyone's real address.

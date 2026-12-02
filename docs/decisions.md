@@ -6833,11 +6833,19 @@ setter. All small, riding existing suite patterns.
         to `lib/ranking.ts`, for the server. "Rarest first" sorts by score, and breaks a tie as
         the ranking does (the later word in A to Z first): 599 pairs of words share a score.
         No word was taken out of the bundle yet: other paths still load the list.
-      - **Still to come:** the word view's "the Nth rarest of 4,379" (a rank from the server, one
-        word a request, behind the proof route's limit), "not a word" against "held" for a
-        typed word (the same), the practice game's own list, the operator console's lists, a
-        frozen tier table split into its thresholds (browser) and its words (server), and the
-        test over the built code.
+      - **Part 2, one word asked of the server.** `GET /api/dictionary/word?w=` answers one word:
+        on offer with its rank, held (a rank only once its set's reveal shows the word), or no
+        word; a dictionary word counts against its own limit (`word`, 200 in 10 minutes an
+        address, so word views never use up the claims' `proof` limit). The game asks it
+        (`components/game/useWordLookup`) only of a whole typed word missing from the words on
+        offer (Spell, the landing playground, the collab search: "not a word" against the held
+        line) and for the word view's "the Nth rarest of 4,379". The words on offer stay the
+        judge of what is offered; nothing is said while an answer is on its way. The word count
+        comes from `lib/dictionaryStats`, and the two parsers that check a word against the
+        whole list moved to the server (`lib/showcaseServer`, `lib/sceneSavesServer`).
+      - **Still to come:** the practice game's own list, the operator console's lists, a frozen
+        tier table split into its thresholds (browser) and its words (server), and the test over
+        the built code.
 
 ## Pricing & launch economics (decided June 2026)
 

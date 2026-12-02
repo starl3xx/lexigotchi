@@ -54,37 +54,37 @@ it("the made-up sets are dictionary words", () => {
 
 describe("the Dictionary's list, narrowed to a set", () => {
   it("shows only that set's words, under every other filter, and counts under it", () => {
-    expect(listDictionary(q({ sort: "az", set: setPick(GARDEN) }), statusOf, DIST).words).toEqual(["ABODE", "ACORN", "JAZZY", "QUAKE"]);
-    const can = listDictionary(q({ filter: "can", set: setPick(GARDEN) }), statusOf, DIST);
+    expect(listDictionary(q({ sort: "az", set: setPick(GARDEN) }), statusOf, DIST, wordTier, WORDS).words).toEqual(["ABODE", "ACORN", "JAZZY", "QUAKE"]);
+    const can = listDictionary(q({ filter: "can", set: setPick(GARDEN) }), statusOf, DIST, wordTier, WORDS);
     expect(can.words.sort()).toEqual(["ABODE", "ACORN"]);
     expect(can.counts.can).toBe(2);
-    expect(listDictionary(q({ query: "orn", set: setPick(GARDEN) }), statusOf, DIST).words).toEqual(["ACORN"]);
-    expect(listDictionary(q({ filter: "claimed", set: setPick(GARDEN) }), statusOf, DIST).words).toEqual(["JAZZY"]);
+    expect(listDictionary(q({ query: "orn", set: setPick(GARDEN) }), statusOf, DIST, wordTier, WORDS).words).toEqual(["ACORN"]);
+    expect(listDictionary(q({ filter: "claimed", set: setPick(GARDEN) }), statusOf, DIST, wordTier, WORDS).words).toEqual(["JAZZY"]);
   });
 
   it("a held word is listed only under its own REVEALED set's chip, and never from the list of held words", () => {
-    const all = listDictionary(q(), statusOf, DIST).words;
+    const all = listDictionary(q(), statusOf, DIST, wordTier, WORDS).words;
     for (const w of HELD) expect(all).not.toContain(w);
-    expect(listDictionary(q({ sort: "az", set: setPick(KITCHEN) }), statusOf, DIST).words).toEqual(["ACRID", "ACTED"]);
+    expect(listDictionary(q({ sort: "az", set: setPick(KITCHEN) }), statusOf, DIST, wordTier, WORDS).words).toEqual(["ACRID", "ACTED"]);
     // a held word of a set nobody has seen stays out, even in a set's words when that set is released
     const stray = setPick({ ...GARDEN, words: [...GARDEN.words, word("ABUSE")] });
-    expect(listDictionary(q({ set: stray }), statusOf, DIST).words).not.toContain("ABUSE");
+    expect(listDictionary(q({ set: stray }), statusOf, DIST, wordTier, WORDS).words).not.toContain("ABUSE");
   });
 
   it("a revealed set's words are never counted as open: not spellable, one or two away, finished, or unclaimed", () => {
     // the bag spells ACRID and ACTED, and the list of held words may be missing: they read as open
     const readsOpen = (w: string): EntryStatus => (w === "JAZZY" ? "sale" : "open");
     for (const status of [statusOf, readsOpen]) {
-      const r = listDictionary(q({ set: setPick(KITCHEN), letter: 0 }), status, DIST);
+      const r = listDictionary(q({ set: setPick(KITCHEN), letter: 0 }), status, DIST, wordTier, WORDS);
       expect(r.counts).toEqual({ can: 0, one: 0, two: 0, letter: 0 });
-      for (const filter of ["can", "one", "two", "unclaimed", "letter"] as const) expect(listDictionary(q({ filter, letter: 0, set: setPick(KITCHEN) }), status, DIST).words).toEqual([]);
+      for (const filter of ["can", "one", "two", "unclaimed", "letter"] as const) expect(listDictionary(q({ filter, letter: 0, set: setPick(KITCHEN) }), status, DIST, wordTier, WORDS).words).toEqual([]);
     }
   });
 
   it("“Can spell” with a set is exactly Spell's list for that set", () => {
     const spellable = WORDS.filter((w, i) => statusOf(w) === "open" && DIST[i].missing === 0 && DIST[i].away === 0);
     for (const s of [GARDEN, ROCKS]) {
-      const dict = listDictionary(q({ filter: "can", sort: "az", set: setPick(s) }), statusOf, DIST).words;
+      const dict = listDictionary(q({ filter: "can", sort: "az", set: setPick(s) }), statusOf, DIST, wordTier, WORDS).words;
       const spell = spellList(spellable, { query: "", tier: "All", set: setPick(s).words, order: "az" }, wordTier);
       expect(dict).toEqual(spell);
     }
@@ -120,7 +120,7 @@ describe("Spell's list", () => {
   it("says why a whole word isn't listed, only when the list is empty", () => {
     const everything = new Set(spellable);
     const revealed = (w: string) => KITCHEN.words.some((x) => x.word === w);
-    const why = (typed: string, listed: string[] = []) => typedWhy(typed, listed, everything, statusOf, revealed);
+    const why = (typed: string, listed: string[] = []) => typedWhy(typed, listed, everything, statusOf, revealed, true, isWord);
     expect(why("zzzzz")).toBe("notWord");
     expect(why("abort")).toBe("hidden");
     expect(why("ABUSE")).toBe("notYet"); // held, in a set nobody has seen: named in no set
@@ -177,6 +177,8 @@ function offeredLess(held: ReadonlySet<string> | null) {
   const offeredWords = held ? WORDS.filter((w) => !held.has(w)) : WORDS;
   return { offeredWords, offered: new Set(offeredWords) };
 }
+// the server's one-word answer, from the bundled list (decisions.md #111: the browser has none)
+vi.mock("@/components/game/useWordLookup", () => import("./word-lookup-mock"));
 vi.mock("@/components/game/useSets", () => ({
   useSets: () => ({ held: fake.held, collab: new Map(), known: fake.known, sets: fake.list, setNameOf: () => undefined, released: undefined, gate: false, ...offeredLess(fake.held) }),
   useMinuteClock: () => NOW,

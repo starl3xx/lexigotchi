@@ -39,6 +39,7 @@ export type RateKind =
   | "telegram"
   | "telegram-report"
   | "proof"
+  | "word"
   | "set-voucher"
   | "set-voucher-ip"
   | "inbox-read";
@@ -142,6 +143,12 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
     // whole held-back list slow to gather (it can't be secret: the dictionary is public).
     case "proof":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "10 m"), prefix: "rl:proof" });
+    // One word looked up (/api/dictionary/word), keyed by IP: each word view asks once for its rank,
+    // and a typed word the game doesn't offer asks whether it is a word. Like a proof, each answer
+    // says whether a word is held back, so it is limited; its own limit, wider than a claim's,
+    // because a player opens many words in a sitting and must never use up their claims.
+    case "word":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(200, "10 m"), prefix: "rl:word" });
     // First-day vouchers (the gate on a newly released set), by wallet and by IP: each is chain
     // reads, a profile check, and a signature. A player asks once a claim.
     case "set-voucher":

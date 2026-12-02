@@ -31,6 +31,8 @@ afterEach(cleanup);
 // test holds some back, and not known at all while `known` is false. Made-up held words only: a
 // whole block of the example pool, never a guess at a real set.
 const offeredMock = vi.hoisted(() => ({ held: new Set<string>(), known: true }));
+// the server's one-word answer, from the bundled list (decisions.md #111: the browser has none)
+vi.mock("@/components/game/useWordLookup", () => import("./word-lookup-mock"));
 vi.mock("@/components/landing/useOfferedWords", async () => {
   const { WORDS: ALL } = await import("@/lib/dictionary");
   return {

@@ -32,6 +32,8 @@ import { COLLAB_WORDS, GATE_HOURS_DEFAULT, STAMP_MAX_BYTES, sniffStamp } from "@
 
 // The words the game offers (GET /api/dictionary/words, decisions.md #111): every word unless a test says otherwise.
 const offeredMock = vi.hoisted(() => ({ words: null as readonly string[] | null }));
+// the server's one-word answer, from the bundled list (decisions.md #111: the browser has none)
+vi.mock("@/components/game/useWordLookup", () => import("./word-lookup-mock"));
 vi.mock("@/components/landing/useOfferedWords", async () => {
   const { WORDS } = await import("@/lib/dictionary");
   offeredMock.words ??= WORDS;
@@ -272,19 +274,24 @@ describe("the search of the dictionary", () => {
   });
 
   it("finds every word that has the letters, the ones that begin with them first", () => {
-    const hits = searchWords("ANK");
+    const hits = searchWords("ANK", WORDS);
     expect(hits).toEqual([...WORDS.filter((w) => w.startsWith("ANK")), ...WORDS.filter((w) => w.includes("ANK") && !w.startsWith("ANK"))]);
     expect(hits).toContain(MOCK.words[0]);
-    expect(searchWords("")).toEqual([]);
+    expect(searchWords("", WORDS)).toEqual([]);
   });
 
   it("says what it found in one line", () => {
-    expect(searchLine("", [])).toBe("Type a few letters to see every word that has them.");
-    expect(searchLine("QQ", [])).toBe("No word has “QQ” in it.");
-    expect(searchLine("ANK", ["ANKLE", "BANKS"])).toBe("2 words have “ANK” in them.");
-    expect(searchLine("JAZ", ["JAZZY"])).toBe("1 word has “JAZ” in it.");
-    expect(searchLine("CRANE", ["CRANE"])).toBe("CRANE is in the dictionary.");
-    expect(searchLine("XXXXX", [])).toBe("XXXXX is not in the dictionary.");
+    const all = new Set(WORDS);
+    expect(searchLine("", [], all, null)).toBe("Type a few letters to see every word that has them.");
+    expect(searchLine("QQ", [], all, null)).toBe("No word has “QQ” in it.");
+    expect(searchLine("ANK", ["ANKLE", "BANKS"], all, null)).toBe("2 words have “ANK” in them.");
+    expect(searchLine("JAZ", ["JAZZY"], all, null)).toBe("1 word has “JAZ” in it.");
+    expect(searchLine("CRANE", ["CRANE"], all, null)).toBe("CRANE is in the dictionary.");
+    // a whole word it didn't find: what the server says (the browser has no word list, #111)
+    expect(searchLine("XXXXX", [], all, null)).toBe("Looking up XXXXX…");
+    expect(searchLine("XXXXX", [], all, { status: "none" })).toBe("XXXXX is not in the dictionary.");
+    expect(searchLine("CRANE", [], all, { status: "held" })).toBe("CRANE joins the game in an upcoming themed set.");
+    expect(searchLine("CRANE", [], null, null)).toBe("Opening the dictionary…");
   });
 
   it("lists what it finds, a page of it at most, and says nothing of who owns or holds a word", () => {
@@ -292,7 +299,7 @@ describe("the search of the dictionary", () => {
     const input = screen.getByLabelText("Search the dictionary") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "a" } });
     expect(input.value).toBe("A");
-    const all = searchWords("A");
+    const all = searchWords("A", WORDS);
     expect(all.length).toBeGreaterThan(SEARCH_SHOWN);
     const items = within(screen.getByRole("list", { name: "Words found" })).getAllByRole("listitem");
     expect(items.slice(0, SEARCH_SHOWN).map((li) => li.textContent)).toEqual(all.slice(0, SEARCH_SHOWN));

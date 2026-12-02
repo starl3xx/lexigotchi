@@ -10,7 +10,7 @@
  * and the client render format identically.
  */
 import { HOLOGRAPHIC_LEVEL, stageName } from "@/lib/ascension";
-import { WORD_COUNT } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { LAUNCH_CLAIMABLE, LAUNCH_HELD } from "@/lib/launchCounts";
 import { LETTERS_BY_FREQUENCY, LETTER_SUPPLY_CAP, TIERS, TIER_COUNTS } from "@/lib/economy";
 import { FREE_LETTERS } from "@/lib/freeLetters";
@@ -28,7 +28,7 @@ export const count = (n: number) => n.toLocaleString("en-US");
 // ---------------------------------------------------------------------------
 
 /** The dictionary's size, formatted: "4,379". */
-export const WORDS = count(WORD_COUNT);
+export const WORDS = count(DICTIONARY_SIZE);
 /** The words claimable at launch, and the words held back then (lib/launchCounts; decisions.md #97). */
 export const CLAIMABLE = count(LAUNCH_CLAIMABLE);
 export const HELD = count(LAUNCH_HELD);

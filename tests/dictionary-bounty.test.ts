@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { WORDS } from "@/lib/dictionary";
+import { wordTier } from "@/lib/economy";
 import { listDictionary, type DictQuery, type EntryStatus } from "@/lib/dictionaryList";
 import { bagTotals, distanceOf, type LetterBag } from "@/lib/wordNeed";
 import { THEMES, themePill } from "@/lib/themes";
@@ -27,25 +28,25 @@ const ing = THEMES.find((t) => t.short === "-ING")!;
 describe("the Dictionary's bounty filter", () => {
   it("keeps exactly the words that fit the theme", () => {
     for (const theme of THEMES) {
-      expect(listDictionary(q({ bounty: theme.test }), open, DIST).words, theme.short).toEqual(WORDS.filter(theme.test));
+      expect(listDictionary(q({ bounty: theme.test }), open, DIST, wordTier, WORDS).words, theme.short).toEqual(WORDS.filter(theme.test));
     }
   });
 
   it("changes nothing when it is off", () => {
-    expect(listDictionary(q({ bounty: null }), open, DIST).words).toEqual(listDictionary(q(), open, DIST).words);
+    expect(listDictionary(q({ bounty: null }), open, DIST, wordTier, WORDS).words).toEqual(listDictionary(q(), open, DIST, wordTier, WORDS).words);
   });
 
   it("works under every other filter, and the quick filters count under it", () => {
-    const all = listDictionary(q(), open, DIST);
-    const on = listDictionary(q({ bounty: ing.test }), open, DIST);
+    const all = listDictionary(q(), open, DIST, wordTier, WORDS);
+    const on = listDictionary(q({ bounty: ing.test }), open, DIST, wordTier, WORDS);
     // "Can spell" with the bounty on: the words both rules keep, and its count says so
-    const can = listDictionary(q({ filter: "can", bounty: ing.test }), open, DIST);
-    expect(can.words).toEqual(listDictionary(q({ filter: "can" }), open, DIST).words.filter(ing.test));
+    const can = listDictionary(q({ filter: "can", bounty: ing.test }), open, DIST, wordTier, WORDS);
+    expect(can.words).toEqual(listDictionary(q({ filter: "can" }), open, DIST, wordTier, WORDS).words.filter(ing.test));
     expect(can.words.length).toBe(on.counts.can);
     expect(on.counts.can).toBeLessThan(all.counts.can);
-    expect(on.counts.one).toBe(listDictionary(q({ filter: "one" }), open, DIST).words.filter(ing.test).length);
+    expect(on.counts.one).toBe(listDictionary(q({ filter: "one" }), open, DIST, wordTier, WORDS).words.filter(ing.test).length);
     // the search and the rarity too
-    expect(listDictionary(q({ query: "zz", bounty: doubles.test }), open, DIST).words).toEqual(WORDS.filter((w) => w.includes("ZZ")));
+    expect(listDictionary(q({ query: "zz", bounty: doubles.test }), open, DIST, wordTier, WORDS).words).toEqual(WORDS.filter((w) => w.includes("ZZ")));
   });
 
   it("is the screen's: one chip with its own count, let go by the Market's link, and switched on by the bounty's", () => {

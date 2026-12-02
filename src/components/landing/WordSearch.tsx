@@ -4,8 +4,8 @@
  * sees every word that has them, to find the five that say who they are.
  */
 import { useMemo, useState } from "react";
-import { WORDS, isWord } from "@/lib/dictionary";
 import { heldLine } from "@/lib/sets/copy";
+import { useWordLookup, type WordLookup } from "@/components/game/useWordLookup";
 import { useOfferedWords } from "./useOfferedWords";
 
 /** Words listed before "and N more": a short query matches hundreds. */
@@ -15,7 +15,7 @@ export const SEARCH_SHOWN = 60;
 export const cleanQuery = (raw: string) => raw.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
 
 /** Every word that has `q` in it: the ones that begin with it first, then by the alphabet. */
-export function searchWords(q: string, words: readonly string[] = WORDS): string[] {
+export function searchWords(q: string, words: readonly string[]): string[] {
   if (!q) return [];
   const hits = words.filter((w) => w.includes(q));
   return [...hits.filter((w) => w.startsWith(q)), ...hits.filter((w) => !w.startsWith(q))];
@@ -24,14 +24,17 @@ export function searchWords(q: string, words: readonly string[] = WORDS): string
 /**
  * What the search says of its result, in one line. `offered` is the words the game offers
  * (decisions.md #111): a dictionary word it doesn't offer is held back for a set, and says so in
- * the game's one sentence. Null while it isn't known.
+ * the game's one sentence. Null while it isn't known. `typed` is the server's answer for a whole
+ * word the search didn't find (`useWordLookup`: the browser has no word list), null while unknown.
  */
-export function searchLine(q: string, hits: readonly string[], offered?: ReadonlySet<string> | null): string {
+export function searchLine(q: string, hits: readonly string[], offered: ReadonlySet<string> | null, typed: WordLookup | null): string {
   if (!q) return "Type a few letters to see every word that has them.";
   if (offered === null) return "Opening the dictionary…";
   if (q.length === 5) {
-    if (hits.length === 0) return offered && isWord(q) && !offered.has(q) ? heldLine(q) : `${q} is not in the dictionary.`;
-    return `${q} is in the dictionary.`;
+    if (hits.length > 0) return `${q} is in the dictionary.`;
+    if (typed === null) return `Looking up ${q}…`;
+    // a word, and not among the words on offer: held back (the words on offer are the judge)
+    return typed.status === "none" ? `${q} is not in the dictionary.` : heldLine(q);
   }
   if (hits.length === 0) return `No word has “${q}” in it.`;
   return hits.length === 1 ? `1 word has “${q}” in it.` : `${hits.length.toLocaleString("en-US")} words have “${q}” in them.`;
@@ -57,6 +60,8 @@ export function WordSearch({
   const shownSuggestions = useMemo(() => (offered && suggestions ? suggestions.filter((w) => offered.has(w)) : []), [offered, suggestions]);
   const more = hits.length - SEARCH_SHOWN;
   const exactHit = q.length === 5 && hits.length > 0 ? hits[0] : null;
+  // a whole word the list doesn't have: a word held back, or no word? The server says (#111)
+  const typed = useWordLookup(pool && q.length === 5 && hits.length === 0 ? q : null);
 
   return (
     <div className="cel rounded-2xl bg-paper p-6">
@@ -82,7 +87,7 @@ export function WordSearch({
         className="mt-4 w-full rounded-xl border-2 border-ink bg-card px-4 py-3 text-lg font-medium tracking-wide text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-ink/40"
       />
       <p className="mt-3 text-sm text-ink/70" aria-live="polite">
-        {searchLine(q, hits, offered)}
+        {searchLine(q, hits, offered, typed)}
       </p>
       {onPick && exactHit && (
         <div className="mt-3">
