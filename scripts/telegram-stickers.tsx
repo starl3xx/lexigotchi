@@ -571,14 +571,38 @@ async function upload() {
       console.log(`${name} already has ${have} stickers: left as it is`);
     } else {
       // one file at a time, each sent just before it is added
-      const input = async (item: EmojiItem | StickerItem) => {
+      const input = async (item: EmojiItem | StickerItem, bytes?: Buffer, fileName?: string) => {
         const { path, format } = fileFor(p.key, item);
         const form = new FormData();
         form.set("user_id", String(owner));
         form.set("sticker_format", format);
-        form.set("sticker", new Blob([readFileSync(path)]), basename(path));
+        form.set("sticker", new Blob([bytes ?? readFileSync(path)]), fileName ?? basename(path));
         const file = await call<{ file_id: string }>("uploadStickerFile", form);
         return { sticker: file.file_id, format, emoji_list: item.emoji, keywords: item.keywords };
+      };
+      // Telegram sometimes can't process a still it took ("IMAGE_PROCESS_FAILED", 2026-12-02, on
+      // one of the icons, with no word on which): the same file once more after a pause, then the
+      // same picture as lossless WEBP, which it takes for a still too. Nothing was added by a
+      // refused add, so trying again never puts an item out of its place; if every try is
+      // refused, the run stops there, naming the item.
+      const add = async (item: EmojiItem | StickerItem) => {
+        const { path, format } = fileFor(p.key, item);
+        const tries: (() => Promise<Record<string, unknown>>)[] = [() => input(item), () => input(item)];
+        if (format === "static") tries.push(async () => input(item, await sharp(readFileSync(path)).webp({ lossless: true }).toBuffer(), `${fileOf(item)}.webp`));
+        const refusals: string[] = [];
+        for (const [i, sticker] of tries.entries()) {
+          try {
+            await call("addStickerToSet", { user_id: owner, name, sticker: await sticker() });
+            if (refusals.length) console.log(`${fileOf(item)}: added on try ${i + 1}`);
+            return;
+          } catch (e) {
+            const why = (e as Error).message;
+            if (!/IMAGE_PROCESS_FAILED/.test(why)) throw new Error(`${fileOf(item)}: ${why}`);
+            refusals.push(why);
+            await new Promise((r) => setTimeout(r, 5000));
+          }
+        }
+        throw new Error(`${fileOf(item)}: Telegram couldn't process it, ${refusals.length} times (the PNG twice, then as WEBP)`);
       };
       let missing = p.items.slice(have);
       if (!before) {
@@ -587,7 +611,7 @@ async function upload() {
         await call("createNewStickerSet", { user_id: owner, name, title: PACKS[p.key].title, sticker_type: p.type, stickers: first });
         missing = missing.slice(TELEGRAM.firstCall);
       }
-      for (const item of missing) await call("addStickerToSet", { user_id: owner, name, sticker: await input(item) });
+      for (const item of missing) await add(item);
     }
     const set = (await read())!;
     // An id is matched to its item by its PLACE in the pack, so the pack must still be in our
