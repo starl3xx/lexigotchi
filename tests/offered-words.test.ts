@@ -50,6 +50,33 @@ describe("a word's status asks the words on offer", () => {
   });
 });
 
+describe("the example words the pages outside the game show", () => {
+  it("are dictionary words from one pool, longer than the pages need, and every slot takes one of the first offered", async () => {
+    const { EXAMPLE_POOL, EXAMPLE_COUNT, offeredExamples, exampleSlots, HOUSE_SLOTS, HOUSE_WORD } = await import("@/lib/examples");
+    const { isWord } = await import("@/lib/dictionary");
+    expect(EXAMPLE_POOL.every(isWord)).toBe(true);
+    expect(new Set(EXAMPLE_POOL).size).toBe(EXAMPLE_POOL.length);
+    expect(EXAMPLE_POOL.length).toBeGreaterThanOrEqual(EXAMPLE_COUNT * 3);
+    // a made-up held block: every other word of the pool
+    const offeredHere = new Set(WORDS.filter((w) => EXAMPLE_POOL.indexOf(w) % 2 !== 0));
+    const picks = offeredExamples(offeredHere);
+    expect(picks).toEqual(EXAMPLE_POOL.filter((_, i) => i % 2 === 1).slice(0, EXAMPLE_COUNT));
+    const slots = exampleSlots("ZZZZZ", picks)!;
+    for (const w of [slots.lead, ...slots.hero, ...slots.deck, ...slots.quick]) expect(picks).toContain(w);
+    expect(exampleSlots("ZZZZZ", picks.slice(0, EXAMPLE_COUNT - 1))).toBeNull(); // too few: can't tell, the house card
+    expect(isWord(HOUSE_WORD)).toBe(false);
+    expect(HOUSE_SLOTS.quick).toEqual([]);
+  });
+
+  it("the hero leads with the rarest word on offer, and nothing without one", async () => {
+    const { slotsFor } = await import("@/lib/sets/landingExamples");
+    const { MYTHICS } = await import("@/lib/economy");
+    const held = new Set(MYTHICS.slice(0, 5)); // made up: the five rarest
+    expect(slotsFor(new Set(WORDS.filter((w) => !held.has(w))))!.rarest).toBe(MYTHICS[5]);
+    expect(slotsFor(new Set(WORDS.filter((w) => !MYTHICS.includes(w))))).toBeNull();
+  });
+});
+
 describe("the game asks for the words on offer again at a release", () => {
   it("asks by the count, so a release is a new address and no copy from before it comes back", () => {
     expect(offeredPath(null)).toBe("/api/dictionary/words");

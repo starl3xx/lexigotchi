@@ -212,7 +212,7 @@ describe("Tabletop Delight & Motion System (decisions.md #98)", () => {
   });
 
   it("#8 FannedDeck renders 3 one-of-one cards with authentic card-corner clipping and brings a clicked side card to the front", () => {
-    render(<FannedDeck />);
+    render(<FannedDeck words={["QUILL", "CRANE", "JAZZY"]} />);
     const quill = screen.getByRole("button", { name: /QUILL/ });
     const crane = screen.getByRole("button", { name: /CRANE/ });
     expect(crane.className).toContain("card-corner");

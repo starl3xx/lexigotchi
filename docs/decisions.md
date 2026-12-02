@@ -6796,6 +6796,15 @@ setter. All small, riding existing suite patterns.
       either, so an outage never hides a word people hold and share).
     - **A revealed set's words keep their teaser** (his choice): its headliners, or a collab's five,
       under its chip, counted against the player's letters, with no heart and no claim.
+    - **The pages outside the game show only words on offer.** The landing page's example words (the
+      hero's cards, the fanned deck, the step's tiles, a sentence, the playground's first card and
+      picks) are picked on the server (`lib/sets/landingExamples`, kept a minute; `/` is a static
+      page made again at most once a minute): the hero leads with the rarest Mythic on offer, and
+      every other slot takes one of the first six words on offer of ONE ordered pool
+      (`lib/examples` `EXAMPLE_POOL`), so no slot is singled out. Can't tell: the house card and no
+      dictionary word at all. The playground checks again in the browser. Prose elsewhere (the
+      player docs, the game's copy) is not changed word by word: a diff that swaps only some words
+      would say which are held. That waits on the owner.
     - **The wishlist:** the heart is gone from every held word, and `PUT /api/wishes` refuses one
       (409 `not_offered`, which the game's queue drops; 503 when it can't tell). A wish made before
       is kept in the table and taken off as always; no list shows it, and the wish alerts already

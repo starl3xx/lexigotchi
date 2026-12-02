@@ -6,7 +6,8 @@
  */
 import { WORDS } from "@/lib/howItWorks";
 
-export function OnchainSpecs() {
+/** `example`: a word the game offers (decisions.md #111), or null while they can't be read. */
+export function OnchainSpecs({ example }: { example: string | null }) {
   return (
     <div className="cel mt-8 rounded-2xl bg-card p-6 sm:p-7">
       <div className="flex flex-wrap items-center gap-3">
@@ -40,7 +41,7 @@ export function OnchainSpecs() {
             <span className="fact rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-0.5 text-xs">ERC-721 · 1 of 1</span>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-ink/70">
-            Each of the {WORDS} dictionary words is a 1-of-1 NFT on Base. Only one wallet can hold CRANE at a time: keep it, sell it, or dissolve it.
+            Each of the {WORDS} dictionary words is a 1-of-1 NFT on Base. Only one wallet can hold {example ?? "a word"} at a time: keep it, sell it, or dissolve it.
           </p>
         </div>
 

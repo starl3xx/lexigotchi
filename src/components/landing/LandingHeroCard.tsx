@@ -87,7 +87,8 @@ export function LandingHeroCard({
       {/* Side switcher + caption */}
       <div className="flex w-full items-center justify-between gap-3">
         <p className="min-w-0 text-xs text-ink/70 sm:text-sm">
-          {idx === 0 ? (
+          {/* the first card is the rarest word on offer; the house card (words can't be read) is no such word */}
+          {idx === 0 && tier === "Mythic" ? (
             <>
               The rarest word: <span className="font-medium text-ink">{preset.word}</span>
             </>
