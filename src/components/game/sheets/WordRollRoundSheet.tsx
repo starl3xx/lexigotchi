@@ -59,11 +59,14 @@ export function WordRollRoundSheet({
       ? g.pityOf(wordObj.holder, stakerPity.data ?? Array.from({ length: 26 }, () => 0))
       : state.pity;
 
+  const hasLaunch = launchId !== undefined && getWordRoundLaunch(launchId) !== undefined;
   const [picked, setPicked] = useState<number[]>(() => {
+    // A synchronous practice launch has already raised winning slots in `upperNow` before this
+    // sheet mounts, so keep the exact rolled `startPositions` for the rolling animation.
+    if (hasLaunch && startPositions.length > 0) return [...startPositions];
     const clean = sanitizeWordPick(wordText, upperNow, startPositions);
     return clean.length > 0 ? clean : wordRoundPositions(wordText, upperNow);
   });
-  const hasLaunch = launchId !== undefined && getWordRoundLaunch(launchId) !== undefined;
   const [phase, setPhase] = useState<Phase>(hasLaunch && picked.length > 0 ? "rolling" : "pick");
   const [results, setResults] = useState<WordRoundResult[]>([]);
   const [note, setNote] = useState("");

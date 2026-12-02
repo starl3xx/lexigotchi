@@ -362,6 +362,50 @@ describe("word rounds (inline multi-roll on word cards)", () => {
     expect(sizes[0]).toBeGreaterThanOrEqual(60);
   });
 
+  it("WordRollRoundSheet keeps all rolled positions when a synchronous practice launch already raised them", () => {
+    vi.useFakeTimers();
+    try {
+      // Practice store already flipped all 5 slots to UPPERCASE synchronously before the sheet mounts.
+      const spark = { word: "SPARK", upper: [true, true, true, true, true], mine: true, care: false, staked: false, prestigeLevel: 0, prestigePity: 0, tier: "Common", daysUnfed: 0 };
+      const syncOut: WordRoundOutcome = {
+        status: "rolled",
+        results: [0, 1, 2, 3, 4].map((pos) => ({ pos, idx: spark.word.charCodeAt(pos) - 65, success: true })),
+      };
+      const launchId = registerWordRoundLaunch(syncOut);
+      const api = {
+        state: { lower: Array(26).fill(0), upper: Array(26).fill(0), pity: Array(26).fill(0), words: [spark], wallets: null, network: "practice" },
+        rollRounds: true,
+        rollProb: (p: number) => rollSuccessProbability(p),
+        pityOf: (_w: string, p: number[]) => p,
+        price: () => 2,
+        canAfford: () => true,
+        closeSheet: vi.fn(),
+        openSheet: vi.fn(),
+        toast: vi.fn(),
+        rollWordMany: vi.fn(),
+      } as unknown as GameApi;
+
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <GameCtx.Provider value={api}>
+            <WordRollRoundSheet word="SPARK" positions={[0, 1, 2, 3, 4]} launchId={launchId} />
+          </GameCtx.Provider>
+        </QueryClientProvider>,
+      );
+
+      // Must start in "rolling", NOT "pick"
+      expect(screen.getByRole("button", { name: "Rolling…" })).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+      expect(screen.getByText("All 5 raised!")).toBeTruthy();
+      expect(api.rollWordMany).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Collection > Letters places Roll several at once in Part's action slot with cel-shadow spacing", () => {
     const bagSrc = readFileSync(resolve(__dirname, "../src/components/game/screens/BagScreen.tsx"), "utf8");
     const bitsSrc = readFileSync(resolve(__dirname, "../src/components/game/market/bits.tsx"), "utf8");
