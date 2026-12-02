@@ -1,0 +1,343 @@
+"use client";
+/**
+ * Roll one or more lowercase letters inside one word at once (decisions.md #94).
+ *
+ * Opened directly from the inline Raise card on `WordSheet` (`autoStart: true` — jumps straight
+ * into rolling the picked tiles) or from a word's single-letter `RollSheet` (`autoStart: false` —
+ * lets the player review/toggle slots first). Each slot is an ordinary roll at its own letter's
+ * odds and one roll's fee. A miss never harms the word or its letters.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { readPity } from "@/lib/onchain/reads";
+import { NETWORK } from "@/lib/onchain/network";
+import { TileCharacter } from "../TileCharacter";
+import { Button, Sheet } from "../primitives";
+import { charToIdx, fmtWord, useGame, wordUnit } from "../state";
+import { UsdLine } from "../UsdNote";
+import {
+  allRaisedPercent,
+  roundHeadline,
+  sanitizeWordPick,
+  tally,
+  toggleWordPosition,
+  wordHasDuplicateLower,
+  wordRoundPositions,
+  type WordRoundOutcome,
+  type WordRoundResult,
+} from "../rollRound";
+
+type Phase = "pick" | "rolling" | "done";
+
+export function WordRollRoundSheet({
+  word: wordKey,
+  positions: startPositions,
+  autoStart = false,
+}: {
+  word: string;
+  positions: number[];
+  /** Start rolling `positions` immediately (from WordSheet's inline Raise card). */
+  autoStart?: boolean;
+}) {
+  const g = useGame();
+  const { state } = g;
+  const wordObj = state.words.find((w) => w.word === wordKey);
+  const wordText = wordObj?.word ?? wordKey;
+  const upperNow = wordObj?.upper ?? [true, true, true, true, true];
+
+  // A caretaker rolls in the staker's name, so the odds come from the staker's pity.
+  const stakerPity = useQuery({
+    queryKey: ["pity", NETWORK.id, wordObj?.care ? wordObj.holder?.toLowerCase() : null],
+    queryFn: () => readPity(wordObj!.holder as `0x${string}`),
+    enabled: Boolean(wordObj?.care && wordObj.holder),
+    staleTime: 30_000,
+  });
+  const pitySource =
+    wordObj?.care && wordObj.holder
+      ? g.pityOf(wordObj.holder, stakerPity.data ?? Array.from({ length: 26 }, () => 0))
+      : state.pity;
+
+  const [picked, setPicked] = useState<number[]>(() => {
+    const clean = sanitizeWordPick(wordText, upperNow, startPositions);
+    return clean.length > 0 ? clean : wordRoundPositions(wordText, upperNow);
+  });
+  const [phase, setPhase] = useState<Phase>(autoStart && picked.length > 0 ? "rolling" : "pick");
+  const [results, setResults] = useState<WordRoundResult[]>([]);
+  const [note, setNote] = useState("");
+  const [syncOutcome, setSyncOutcome] = useState<WordRoundOutcome | null>(null);
+  const [shrug, setShrug] = useState(false);
+
+  const startedRef = useRef(false);
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "done") return;
+    setShrug(true);
+    const id = window.setTimeout(() => setShrug(false), 1200);
+    return () => window.clearTimeout(id);
+  }, [phase]);
+
+  const close = useCallback(() => {
+    if (wordObj) g.openSheet({ kind: "word", word: wordObj.word });
+    else g.closeSheet();
+  }, [g, wordObj]);
+
+  const land = useCallback((o: WordRoundOutcome) => {
+    if (!aliveRef.current) return;
+    if (o.status === "not-started") {
+      setPhase("pick");
+      return;
+    }
+    setPicked(o.results.map((r) => r.pos));
+    setResults(o.results);
+    setNote(o.note ?? "");
+    setPhase("done");
+  }, []);
+
+  // Practice-mode reveal animation timer kept outside the autoStart effect so React StrictMode
+  // remounts re-schedule it cleanly instead of stranding the sheet in "rolling".
+  useEffect(() => {
+    if (!syncOutcome) return;
+    const id = window.setTimeout(() => {
+      land(syncOutcome);
+      setSyncOutcome(null);
+    }, 850);
+    return () => window.clearTimeout(id);
+  }, [syncOutcome, land]);
+
+  const roll = useCallback(
+    (positions: number[]) => {
+      if (positions.length === 0) return;
+      setPicked(positions);
+      setResults([]);
+      setNote("");
+      const out = g.rollWordMany(wordText, positions);
+      if (out instanceof Promise) {
+        setPhase("rolling");
+        void out.then(land).catch(() => {
+          if (!aliveRef.current) return;
+          setResults(positions.map((pos) => ({ pos, idx: charToIdx(wordText[pos]), success: null })));
+          setNote("We lost track of these rolls. Rolling those letters again finishes them first, with no new fee.");
+          setPhase("done");
+        });
+        return;
+      }
+      if (out.status === "not-started") {
+        setPhase("pick");
+        return;
+      }
+      setPhase("rolling");
+      setSyncOutcome(out);
+    },
+    [g, wordText, land],
+  );
+
+  // When launched from WordSheet's inline Raise card, begin rolling immediately once.
+  useEffect(() => {
+    if (!autoStart || startedRef.current) return;
+    startedRef.current = true;
+    if (picked.length > 0) roll(picked);
+    else setPhase("pick");
+  }, [autoStart, picked, roll]);
+
+  if (!wordObj) {
+    return (
+      <Sheet open onClose={g.closeSheet} title={`Roll letters in ${wordKey}`}>
+        <p className="py-6 text-center text-sm text-ink/70">This word is no longer in your collection.</p>
+      </Sheet>
+    );
+  }
+
+  const price = g.price("roll");
+  const unit = wordUnit(state);
+  const cost = price * picked.length;
+  const distinctLower = wordRoundPositions(wordText, upperNow);
+  const hasDup = wordHasDuplicateLower(wordText, upperNow);
+  const pickedChars = new Set(picked.map((p) => wordText[p]?.toUpperCase()));
+  const pickedLetterIndexes = picked.map((p) => charToIdx(wordText[p]));
+
+  const { raised, missed, finishing } = tally(results);
+  const misses = results.filter((r) => r.success === false).map((r) => r.pos);
+  // Combine live upper state with newly raised results from this round (in case chain refresh lags).
+  const afterUpper = upperNow.map((up, i) => up || results.some((r) => r.pos === i && r.success === true));
+  const nowFullyRaised = afterUpper.every(Boolean);
+  const remainingDistinct = wordRoundPositions(wordText, afterUpper);
+  const nextPositions = misses.length > 0 ? misses : remainingDistinct;
+  const nextCost = price * nextPositions.length;
+  const canRollNext = phase === "done" && finishing === 0 && nextPositions.length > 0;
+
+  return (
+    <Sheet open onClose={close} title={`Roll letters in ${wordText}`}>
+      <div className="flex flex-col gap-3 pb-2">
+        {phase === "pick" && (
+          <>
+            <p className="text-sm text-ink/70">
+              Pick the lowercase letters to roll at once. Each one rolls on its own odds and costs one roll. A miss never
+              harms the letter.
+            </p>
+            <div className="flex items-start justify-center gap-1.5 py-1">
+              {[...wordText].map((ch, i) => {
+                const isUp = upperNow[i];
+                const on = picked.includes(i);
+                const dupBlocked = !isUp && !on && pickedChars.has(ch.toUpperCase());
+                const pity = pitySource[charToIdx(ch)] ?? 0;
+                return (
+                  <div key={i} className="flex w-[54px] flex-col items-center gap-1">
+                    <TileCharacter
+                      char={ch}
+                      upper={isUp}
+                      size={50}
+                      selected={!isUp && on}
+                      dim={dupBlocked}
+                      title={
+                        isUp
+                          ? `${ch} is already UPPERCASE`
+                          : on
+                            ? `Leave ${ch.toLowerCase()} out`
+                            : dupBlocked
+                              ? `Swap to this ${ch.toLowerCase()}`
+                              : `Pick ${ch.toLowerCase()}`
+                      }
+                      onClick={!isUp ? () => setPicked((p) => toggleWordPosition(wordText, upperNow, p, i)) : undefined}
+                    />
+                    {isUp ? (
+                      <span className="text-xs text-ink/70">Raised</span>
+                    ) : dupBlocked ? (
+                      <span className="text-xs text-ink/70">Next</span>
+                    ) : (
+                      <span className="fact text-xs text-ink/70">{Math.round(g.rollProb(pity) * 100)}%</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {hasDup && (
+              <p className="text-center text-xs text-ink/70">
+                One copy of a repeated letter can roll per round. Tap the other copy to swap.
+              </p>
+            )}
+            {distinctLower.length > 1 && (
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+                <button
+                  type="button"
+                  className="font-medium text-ink underline decoration-ink/40 underline-offset-2"
+                  onClick={() => setPicked(distinctLower)}
+                >
+                  Pick all available
+                </button>
+                {picked.length > 0 && (
+                  <button
+                    type="button"
+                    className="font-medium text-ink/70 underline decoration-ink/40 underline-offset-2"
+                    onClick={() => setPicked([])}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
+            {picked.length > 1 && (
+              <p className="text-center text-sm text-ink/70">
+                All {picked.length} raised at once: <span className="fact text-ink">{allRaisedPercent(pitySource, pickedLetterIndexes)}%</span>.
+              </p>
+            )}
+          </>
+        )}
+
+        {/* 60 px tiles so the character rig draws its full face (rolling, upgrade, shrug). */}
+        {phase !== "pick" && (
+          <div className="char-stage flex min-h-[160px] w-full flex-wrap items-end justify-center gap-x-1 gap-y-3 py-4">
+            {picked.map((pos) => {
+              const ch = wordText[pos] ?? "?";
+              const li = charToIdx(ch);
+              const r = results.find((x) => x.pos === pos);
+              const win = phase === "done" && r?.success === true;
+              const state_ =
+                phase === "rolling" || (phase === "done" && r?.success == null) ? "rolling" : win ? "upgrade" : shrug ? "peckish" : "idle";
+              return (
+                <div key={pos} className="flex w-[60px] flex-col items-center gap-1">
+                  <TileCharacter char={ch} upper={win} state={state_} size={60} />
+                  {phase === "done" && (
+                    <span className="whitespace-nowrap text-xs text-ink/70">
+                      {r?.success === true ? (
+                        "Raised"
+                      ) : r?.success === false ? (
+                        <>
+                          Next <span className="fact">{Math.round(g.rollProb(pitySource[li] ?? 0) * 100)}%</span>
+                        </>
+                      ) : (
+                        "Finishing"
+                      )}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {phase === "done" && (
+          <div className="text-center">
+            <h3 className={`font-display text-2xl font-extrabold ${raised > 0 ? "text-gold-deep" : finishing > 0 ? "text-ink" : "text-candy-ink"}`}>
+              {roundHeadline(results)}
+            </h3>
+            {raised > 0 && (
+              <p className="text-sm text-ink/70">
+                {nowFullyRaised
+                  ? `All five letters of ${wordText} are UPPERCASE now. Stake and wake it to earn $WORD.`
+                  : `${raised === 1 ? "That letter is" : "Those letters are"} UPPERCASE inside ${wordText} now.`}
+              </p>
+            )}
+            {missed > 0 && (
+              <p className="text-sm text-ink/70">The letters that missed are untouched, never burned, and their next roll is likelier.</p>
+            )}
+            {note && <p className="mt-1 text-sm text-ink/70">{note}</p>}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3">
+        {phase === "pick" && (
+          <>
+            <Button full size="lg" variant="gold" disabled={picked.length === 0 || !g.canAfford(cost)} onClick={() => roll(picked)}>
+              {picked.length === 0
+                ? "Pick letters to roll"
+                : picked.length === 1
+                  ? `Roll ${wordText[picked[0]].toLowerCase()} · ${fmtWord(cost)} ${unit}`
+                  : `Roll ${picked.length} letters · ${fmtWord(cost)} ${unit}`}
+            </Button>
+            {picked.length > 0 && <UsdLine word={cost} className="mt-1.5 text-center" />}
+          </>
+        )}
+        {phase === "rolling" && (
+          <Button full size="lg" variant="gold" disabled>
+            Rolling…
+          </Button>
+        )}
+        {phase === "done" && (
+          <div className="flex gap-2">
+            <Button full={!canRollNext} variant="ghost" onClick={close}>
+              {finishing > 0 ? "Close (we’ll finish it)" : "Done"}
+            </Button>
+            {canRollNext && (
+              <Button variant="gold" className="flex-1" disabled={!g.canAfford(nextCost)} onClick={() => roll(nextPositions)}>
+                {misses.length > 0
+                  ? `${misses.length === 1 ? "Roll it again" : `Roll ${misses.length} again`} · ${fmtWord(nextCost)} ${unit}`
+                  : nextPositions.length === 1
+                    ? `Roll ${wordText[nextPositions[0]].toLowerCase()} · ${fmtWord(nextCost)} ${unit}`
+                    : `Roll ${nextPositions.length} left · ${fmtWord(nextCost)} ${unit}`}
+              </Button>
+            )}
+          </div>
+        )}
+        {canRollNext && <UsdLine word={nextCost} className="mt-1.5 text-center" />}
+      </div>
+    </Sheet>
+  );
+}

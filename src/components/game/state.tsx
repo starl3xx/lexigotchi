@@ -243,6 +243,8 @@ export type Sheet =
   /** Roll several loose letters at once (sheets/RollRoundSheet, decisions.md #94). `picked`: the
    *  letters to start with (the roll sheet passes the one it was showing). */
   | { kind: "rollRound"; picked?: number[] }
+  /** Roll one or more lowercase letters inside one word at once (sheets/WordRollRoundSheet). */
+  | { kind: "wordRollRound"; word: string; positions: number[]; autoStart?: boolean }
   /** Try to ascend a staked, all-UPPERCASE word a stage (sheets/AscendSheet), from its word sheet. */
   | { kind: "ascend"; word: string }
   // `need` = the action the player just got price-blocked on; BalanceSheet renders the shortfall
@@ -835,7 +837,7 @@ import {
 } from "./market/practiceMarket";
 import { addPracticeDay, practiceEarnings, practicePayout, type PlayerEarnings, type PracticeEarned } from "./earnings";
 import { PRACTICE_MAIL_MS, type Mail } from "./mail/mailFlow";
-import { ROUND_MAX, ROUND_NOT_STARTED, type RoundOutcome } from "./rollRound";
+import { ROUND_MAX, ROUND_NOT_STARTED, WORD_ROUND_NOT_STARTED, type RoundOutcome, type WordRoundOutcome } from "./rollRound";
 export type { ActionOutcome };
 
 /** What a move did: sent, or why it didn't send. */
@@ -931,6 +933,12 @@ export interface GameApi {
    * store answers with a promise, for the reason `rollLoose` gives.
    */
   rollMany: (idxs: number[]) => RoundOutcome | Promise<RoundOutcome>;
+  /**
+   * Roll one or more lowercase positions inside one word at once, one ordinary roll per position
+   * (its own fee and its own letter's odds). Positions must be lowercase and hold distinct letters
+   * (Rolls enforces one open roll per (owner, letter)).
+   */
+  rollWordMany: (word: string, positions: number[]) => WordRoundOutcome | Promise<WordRoundOutcome>;
   /**
    * Claim `word` with each letter in the case `cases` names (true = UPPERCASE; any mix,
    * decisions.md #17). A quick claim passes `claimCase(word, mineUpper(state))`; the Spell rack
@@ -1211,6 +1219,28 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const success = r.chance(rollSuccessProbability(state.pity[li]));
         dispatch({ t: "rollWord", word, pos, success });
         return success;
+      },
+      rollWordMany: (word, positions) => {
+        const w = state.words.find((x) => x.word === word);
+        const uniquePos = [...new Set(positions)];
+        if (!w || uniquePos.length === 0 || uniquePos.length !== positions.length || uniquePos.length > 5) {
+          return WORD_ROUND_NOT_STARTED;
+        }
+        if (uniquePos.some((p) => p < 0 || p > 4 || w.upper[p])) return WORD_ROUND_NOT_STARTED;
+        const letterIndexes = uniquePos.map((p) => charToIdx(w.word[p]));
+        // Rolls enforces one open roll per (owner, letter), so two slots with the same letter cannot share a round.
+        if (new Set(letterIndexes).size !== uniquePos.length) return WORD_ROUND_NOT_STARTED;
+        const cost = COST.roll * uniquePos.length;
+        if (state.balance < cost) {
+          needWord(cost, uniquePos.length === 1 ? "a roll" : `${uniquePos.length} rolls`);
+          return WORD_ROUND_NOT_STARTED;
+        }
+        const results = uniquePos.map((pos, k) => {
+          const idx = letterIndexes[k];
+          return { pos, idx, success: r.chance(rollSuccessProbability(state.pity[idx])) };
+        });
+        for (const x of results) dispatch({ t: "rollWord", word, pos: x.pos, success: x.success });
+        return { status: "rolled", results };
       },
       claim: (word, cases) => {
         if (!WORD_SET.has(word) || state.words.some((w) => w.word === word) || !canSpellAs(word, cases, state.lower, state.upper)) {

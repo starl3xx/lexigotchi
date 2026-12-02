@@ -272,3 +272,38 @@ describe("a Shop item's one-time fee (ItemFees, decisions.md #90)", () => {
     expect(calls[0].to).toBe(FEES);
   });
 });
+
+describe("word multi-roll (commitWordRollsCalls)", () => {
+  it("batches commitWordRoll calls when native is false, and emits commitWordRolls when native is true", () => {
+    const p = params();
+    const pl = { allowance: { rolls: 0n } } as unknown as Parameters<typeof A.commitWordRollsCalls>[3];
+
+    // Batched path (Sepolia before commitWordRolls ships): approve + 3 commitWordRoll calls
+    const batched = A.commitWordRollsCalls(42n, [0, 2, 4], p as never, pl, { native: false });
+    expect(batched).toHaveLength(4);
+    expect(decodeFunctionData({ abi: abis.rollsAbi, data: batched[1].data! })).toEqual({
+      functionName: "commitWordRoll",
+      args: [42n, 0],
+    });
+    expect(decodeFunctionData({ abi: abis.rollsAbi, data: batched[3].data! })).toEqual({
+      functionName: "commitWordRoll",
+      args: [42n, 4],
+    });
+
+    // Native path (mainnet Rolls with commitWordRolls): approve + 1 commitWordRolls call
+    const native = A.commitWordRollsCalls(42n, [0, 2, 4], p as never, pl, { native: true });
+    expect(native).toHaveLength(2);
+    expect(decodeFunctionData({ abi: abis.rollsAbi, data: native[1].data! })).toEqual({
+      functionName: "commitWordRolls",
+      args: [42n, [0, 2, 4]],
+    });
+
+    // Single position always uses commitWordRoll
+    const single = A.commitWordRollsCalls(42n, [3], p as never, pl, { native: true });
+    expect(single).toHaveLength(2);
+    expect(decodeFunctionData({ abi: abis.rollsAbi, data: single[1].data! })).toEqual({
+      functionName: "commitWordRoll",
+      args: [42n, 3],
+    });
+  });
+});

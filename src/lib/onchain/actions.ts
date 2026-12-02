@@ -13,7 +13,7 @@
  */
 import { encodeFunctionData, maxUint256 } from "viem";
 import type { Call } from "./sendCalls";
-import { addressOf, wordTokenAddress } from "./addresses";
+import { addressOf, rollsHaveWordRounds, wordTokenAddress } from "./addresses";
 import { lettersAbi, wordsAbi, rollsAbi, stakingAbi, prestigeAbi, erc20Abi, merkleEpochsAbi, itemFeesAbi } from "./abis";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { claimFeeWei } from "@/lib/claimFee";
@@ -356,6 +356,45 @@ export function commitWordRollCalls(tokenId: bigint, pos: number, params: GamePa
       needed: params.wei.roll,
     }),
     { to: rolls, data: encodeFunctionData({ abi: rollsAbi, functionName: "commitWordRoll", args: [tokenId, pos] }) },
+  ];
+}
+
+/**
+ * Roll one or more escrowed lowercase positions of a single Word in one send (decisions.md #94).
+ * Uses native `Rolls.commitWordRolls` when the deployed Rolls has it (`wordRollRounds`), and
+ * otherwise batches individual `commitWordRoll` calls (one wallet confirmation on ERC-5792 smart
+ * wallets, sequential fallback on legacy EOAs). A single position always calls `commitWordRoll`.
+ */
+export function commitWordRollsCalls(
+  tokenId: bigint,
+  positions: readonly number[],
+  params: GameParams,
+  player: PlayerState,
+  opts: { native?: boolean } = {},
+): Call[] {
+  if (positions.length === 1) return commitWordRollCalls(tokenId, positions[0], params, player);
+  const rolls = addressOf("rolls");
+  const approval = erc20ApprovalCalls({
+    token: wordTokenAddress(),
+    spender: rolls,
+    current: player.allowance.rolls,
+    needed: params.wei.roll * BigInt(positions.length),
+  });
+  if (opts.native ?? rollsHaveWordRounds()) {
+    return [
+      ...approval,
+      {
+        to: rolls,
+        data: encodeFunctionData({ abi: rollsAbi, functionName: "commitWordRolls", args: [tokenId, positions as number[]] }),
+      },
+    ];
+  }
+  return [
+    ...approval,
+    ...positions.map((pos) => ({
+      to: rolls,
+      data: encodeFunctionData({ abi: rollsAbi, functionName: "commitWordRoll", args: [tokenId, pos] }),
+    })),
   ];
 }
 
