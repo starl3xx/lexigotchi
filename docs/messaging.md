@@ -100,8 +100,8 @@ _Notes kept outside the guide (the guide above is verbatim, decisions.md #24):_
   tier's name from the code (`TIERS` in `src/lib/economy.ts`), so a future rename follows on its own;
   the docs site types the names.
 - **Every number in app copy is derived, never typed** (`src/lib/howItWorks.ts`): the word count,
-  the top-tier count, the rarest letter's supply (138 q's at the mainnet 3.0× supply; Sepolia's
-  deployed Letters keeps 2.5×, 115), and the free letters to start (the free pack plus
+  the top-tier count, the rarest letter's supply (138 q's at the 3.0× supply, on Sepolia too since
+  its reset of 2026-12-02), and the free letters to start (the free pack plus
   `freeDailyLimit`).
 - **The guard:** `tests/copy-rules.test.ts` fails on the never-write list and the "Instead of" terms
   in player-facing code and the player docs (contracts.mdx and fairness.mdx keep their technical

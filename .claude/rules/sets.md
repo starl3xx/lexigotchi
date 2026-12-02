@@ -131,8 +131,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   claimed first and given back when it reached nobody; nothing older than six hours is announced;
   `SET_REMINDERS=off` mutes them. The same route reveals what is due and marks releases. The
   "A new set of words" choice shows in the profile only once a set exists. Player docs:
-  `docs-site/sets.mdx` (its first-day section says the limit starts on the test build with its
-  next reset: the redeploy's PR removes that sentence). Never name a reserved word in public copy.
+  `docs-site/sets.mdx` (its first-day section explains the limit; the test build has it since
+  the reset of 2026-12-02). Never name a reserved word in public copy.
   **A word in a set's box is the Dictionary's own entry** (`components/game/DictionaryEntry`, the
   one the list draws; decisions.md #62): the letters held and missing, "You can spell it", whose
   it is, "Yours". Never a second, simpler chip: change the entry, and both change. `compact` in a
