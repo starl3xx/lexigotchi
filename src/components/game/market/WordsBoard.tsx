@@ -37,6 +37,7 @@ import { useOpenWord } from "../useDictionary";
 import { useWishlist } from "../useWishlist";
 import { useMinuteClock, useSets } from "../useSets";
 import { chosenSet, filterSets, setPick } from "../sets";
+import { isSignedOut } from "../signedOut";
 import { THEMES, fmtWord, useGame, wordUnit, type WordListing } from "../state";
 import { UsdFig } from "../UsdNote";
 import { useStoredChoice } from "../useStoredChoice";
@@ -80,6 +81,7 @@ export function WordsBoard({
 } = {}) {
   const tierOf = useTierOf();
   const g = useGame();
+  const signedOut = isSignedOut(g.state);
   const wishes = useWishlist();
   const openWord = useOpenWord();
   const amount = useAmount();
@@ -146,18 +148,21 @@ export function WordsBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listings, tierOf, wishes.set, prices, theme, g.state.balance]);
 
+  const activeWithinBal = !signedOut && withinBal;
+  const activeHideMine = !signedOut && hideMine;
+
   const filter: WordFilter = {
     q,
     tier,
     cases,
-    within: withinBal ? g.state.balance : null,
+    within: activeWithinBal ? g.state.balance : null,
     wished: wishOnly ? wishes.set : null,
     underMake,
     makeCost,
     bounty: bountyOn ? theme.test : null,
     ascension,
     setWords: pickedSetWords,
-    hideMine,
+    hideMine: activeHideMine,
     isMine: g.market.isMine,
   };
   const rows = sortWords(filterWords(listings, filter, tierOf), sort, makeCost, tierOf, {
@@ -172,14 +177,14 @@ export function WordsBoard({
     Number(cases !== "all") +
     Number(ascension !== "all") +
     Number(pickedSet !== null) +
-    Number(hideMine);
+    Number(activeHideMine);
 
   const narrowed =
     q.trim() !== "" ||
     wishOnly ||
     underMake ||
     bountyOn ||
-    withinBal ||
+    activeWithinBal ||
     tier2ActiveCount > 0;
 
   const clearAll = () => {
@@ -202,11 +207,15 @@ export function WordsBoard({
         <p className="text-sm text-ink/70">
           {g.market.loading ? "Reading what’s for sale…" : "No words are for sale right now."}
         </p>
-        {!g.market.loading && onOpenStall && (
+        {!g.market.loading && (signedOut ? (
+          <Button size="sm" variant="primary" className="mt-3" onClick={() => g.nav("home")}>
+            Connect a wallet to list
+          </Button>
+        ) : onOpenStall ? (
           <Button size="sm" variant="teal" className="mt-3" onClick={onOpenStall}>
             List one of yours
           </Button>
-        )}
+        ) : null)}
       </div>
     );
   }
@@ -347,16 +356,18 @@ export function WordsBoard({
           Weekly bounty
           <ChipCount n={counts.bounty} active={bountyOn} />
         </FilterChip>
-        <FilterChip
-          active={withinBal}
-          onClick={() => {
-            setWithinBal(!withinBal);
-            setLimit(PAGE);
-          }}
-        >
-          Within my $WORD
-          <ChipCount n={counts.afford} active={withinBal} />
-        </FilterChip>
+        {!signedOut && (
+          <FilterChip
+            active={withinBal}
+            onClick={() => {
+              setWithinBal(!withinBal);
+              setLimit(PAGE);
+            }}
+          >
+            Within my $WORD
+            <ChipCount n={counts.afford} active={withinBal} />
+          </FilterChip>
+        )}
       </div>
 
       {/* Tier 2 Collapsible Collector Filter Tray */}
@@ -439,9 +450,11 @@ export function WordsBoard({
                   {s.name}
                 </FilterChip>
               ))}
-              <FilterChip active={hideMine} onClick={() => { setHideMine(!hideMine); setLimit(PAGE); }}>
-                Hide my listings
-              </FilterChip>
+              {!signedOut && (
+                <FilterChip active={hideMine} onClick={() => { setHideMine(!hideMine); setLimit(PAGE); }}>
+                  Hide my listings
+                </FilterChip>
+              )}
             </div>
           </div>
         </div>
@@ -470,7 +483,7 @@ export function WordsBoard({
               Set: {pickedSet.name} ×
             </button>
           )}
-          {hideMine && (
+          {activeHideMine && (
             <button type="button" onClick={() => setHideMine(false)} className="rounded-full border border-teal-ink bg-wash-teal px-2.5 py-0.5 font-medium text-teal-ink">
               Hiding yours ×
             </button>
@@ -561,6 +574,10 @@ export function WordsBoard({
                         ) : (
                           <span className="text-xs text-ink/70">{shortAddress(l.maker)}</span>
                         )
+                      ) : signedOut ? (
+                        <Button size="sm" variant="primary" onClick={() => g.nav("home")}>
+                          Connect
+                        </Button>
                       ) : (
                         <Button size="sm" variant="teal" onClick={() => g.buyWord(l.orderHash)}>
                           Buy
@@ -629,6 +646,7 @@ function WordShowcaseCard({
 }) {
   const tierOf = useTierOf();
   const g = useGame();
+  const signedOut = isSignedOut(g.state);
   const amount = useAmount();
   const openWord = useOpenWord();
   const mine = g.market.isMine(l.maker);
@@ -737,6 +755,10 @@ function WordShowcaseCard({
               Switch to {shortAddress(l.maker)}
             </span>
           )
+        ) : signedOut ? (
+          <Button size="sm" variant="primary" onClick={() => g.nav("home")}>
+            Connect to buy
+          </Button>
         ) : (
           <Button size="sm" variant="teal" onClick={() => g.buyWord(l.orderHash)}>
             Buy

@@ -14,6 +14,7 @@ import { LetterTile } from "../LetterTile";
 import { MiniTiles } from "../MiniTiles";
 import { NeedText } from "../NeedText";
 import { PlayerChip } from "../PlayerChip";
+import { isSignedOut } from "../signedOut";
 import { fmtWord, mineLower, mineUpper, useGame, wordUnit } from "../state";
 import { UsdFig } from "../UsdNote";
 import { useOpenWord } from "../useDictionary";
@@ -293,6 +294,7 @@ function Asks({ letterId, book }: { letterId: number; book?: LetterBook }) {
 
 function AskRow({ ask, make, best, amount }: { ask: LetterAsk; make: number; best: boolean; amount: (n: number) => string }) {
   const g = useGame();
+  const signedOut = isSignedOut(g.state);
   const [count, setCount] = useState(1);
   const [busy, setBusy] = useState(false);
   const mine = g.market.isMine(ask.maker);
@@ -330,6 +332,10 @@ function AskRow({ ask, make, best, amount }: { ask: LetterAsk; make: number; bes
         ) : (
           <span className="shrink-0 text-right text-xs leading-tight text-ink/70">From another of your wallets.</span>
         )
+      ) : signedOut ? (
+        <Button size="sm" variant="primary" onClick={() => g.nav("home")}>
+          Connect to buy
+        </Button>
       ) : (
         <div className="flex shrink-0 items-center gap-2">
           {ask.available > 1 && <Qty value={take} max={ask.available} onChange={setCount} label="How many" />}

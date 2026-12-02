@@ -4,6 +4,8 @@ import type { ComponentType } from "react";
 import { GameIcon } from "./GameIcon";
 import type { GameIconName } from "@/lib/gameIcons";
 import { LhawMark } from "../brand/LhawMark";
+import { Lock } from "./ui/icons";
+import { isSignedOut, isWalletOnlyView } from "./signedOut";
 import { useGame, type View } from "./state";
 import { WORD_COUNT } from "@/lib/dictionary";
 import { useSets } from "./useSets";
@@ -28,7 +30,8 @@ const MORE_TILES: GridTile[] = [
 ];
 
 export function QuickGrid({ extended = false }: { extended?: boolean }) {
-  const { nav } = useGame();
+  const { nav, state } = useGame();
+  const signedOut = isSignedOut(state);
   // The Dictionary's count is the words the game offers now: the dictionary less those held back
   // in sets that haven't unlocked (decisions.md, "Reserved word sets"). Until that is known, all of it.
   const { released } = useSets();
@@ -37,21 +40,27 @@ export function QuickGrid({ extended = false }: { extended?: boolean }) {
   );
   return (
     <div className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${extended ? "lg:grid-cols-4" : "xl:grid-cols-6"}`}>
-      {tiles.map((t) => (
-        <button
-          key={t.label}
-          onClick={() => nav(t.to)}
-          className="cel-sm flex flex-col gap-1 rounded-2xl bg-card p-3 text-left press"
-        >
-          {t.gameIcon ? (
-            <GameIcon name={t.gameIcon} size={26} className="press-icon" />
-          ) : (
-            t.Icon && <t.Icon size={26} weight="bold" className="press-icon text-ink" />
-          )}
-          <span className="font-display text-sm font-extrabold leading-tight">{t.label}</span>
-          <span className="text-xs text-ink/70">{t.sub}</span>
-        </button>
-      ))}
+      {tiles.map((t) => {
+        const locked = signedOut && isWalletOnlyView(t.to);
+        return (
+          <button
+            key={t.label}
+            onClick={() => nav(t.to)}
+            className="cel-sm flex flex-col gap-1 rounded-2xl bg-card p-3 text-left press"
+          >
+            <span className="flex w-full items-start justify-between gap-2">
+              {t.gameIcon ? (
+                <GameIcon name={t.gameIcon} size={26} className="press-icon" />
+              ) : (
+                t.Icon && <t.Icon size={26} weight="bold" className="press-icon text-ink" />
+              )}
+              {locked && <Lock size={13} weight="bold" aria-hidden className="shrink-0 text-ink/40" />}
+            </span>
+            <span className="font-display text-sm font-extrabold leading-tight">{t.label}</span>
+            <span className="text-xs text-ink/70">{t.sub}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

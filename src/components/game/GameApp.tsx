@@ -26,7 +26,7 @@ import { Onboarding, OnboardingContext } from "./Onboarding";
 import { PreLaunchScreen } from "./screens/PreLaunchScreen";
 import { markOnboardedServer, postFarcasterWalletsSync } from "./campaignClient";
 import { forgetVerifiedWallets } from "./useVerifiedWallet";
-import { SHEET_EXIT_MS, SheetClosing, Toaster, TweenNumber } from "./primitives";
+import { Button, SHEET_EXIT_MS, SheetClosing, Toaster, TweenNumber } from "./primitives";
 import { Lockup } from "../brand/Lockup";
 import { LhawMark } from "../brand/LhawMark";
 import { ScreenErrorBoundary, ChainGate } from "./ChainGate";
@@ -77,7 +77,8 @@ import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
-import { CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, MagnifyingGlass, SkipForward, XLogo } from "./ui/icons";
+import { CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, Lock, MagnifyingGlass, SkipForward, XLogo } from "./ui/icons";
+import { focusConnectDoor, isSignedOut, isWalletOnlyView } from "./signedOut";
 import { QuickJump } from "./QuickJump";
 import { GameIcon } from "./GameIcon";
 import { ParlorLampButton } from "./ParlorLampButton";
@@ -506,9 +507,11 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
  * `still`: the intro is up, and its own lockup is the living one (one living mark at a time).
  */
 function TopBar({ still }: { still: boolean }) {
-  const { state, skipDay, openSheet } = useGame();
+  const { state, skipDay, openSheet, nav } = useGame();
   const { isNight } = useAppTheme();
   const room = ROOM_ATMOSPHERE[state.view];
+  const signedOut = isSignedOut(state);
+  const onGated = isWalletOnlyView(state.view);
   // The mailbox: on a computer a panel drops from the bar; on a phone it is a sheet (decisions.md #77).
   const inbox = useInbox();
   const mdUp = useMdUp();
@@ -594,50 +597,63 @@ function TopBar({ still }: { still: boolean }) {
               <SkipForward weight="fill" size={14} />
             </button>
           )}
-          <InboxButton
-            ref={inboxBtn}
-            count={inbox.count}
-            open={inboxOpen && mdUp}
-            onPointerDown={() => {
-              if (mdUp && inboxOpen && typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover")) {
-                skipNextInboxClick.current = true;
-                clearSkipListeners.current?.();
-                const reset = () => {
-                  clearSkipListeners.current?.();
-                  // Clear after the click turn so a pointerup/pointercancel that never produces a
-                  // click (e.g. dragging off the button) cannot leave the skip flag stuck.
-                  window.clearTimeout(skipResetTimer.current);
-                  skipResetTimer.current = window.setTimeout(() => {
+          {signedOut ? (
+            <Button
+              size="sm"
+              variant={onGated ? "ghost" : "primary"}
+              onClick={() => (onGated ? focusConnectDoor() : nav("home"))}
+            >
+              <span className="sm:hidden">Connect</span>
+              <span className="hidden sm:inline">Connect wallet</span>
+            </Button>
+          ) : (
+            <>
+              <InboxButton
+                ref={inboxBtn}
+                count={inbox.count}
+                open={inboxOpen && mdUp}
+                onPointerDown={() => {
+                  if (mdUp && inboxOpen && typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover")) {
+                    skipNextInboxClick.current = true;
+                    clearSkipListeners.current?.();
+                    const reset = () => {
+                      clearSkipListeners.current?.();
+                      // Clear after the click turn so a pointerup/pointercancel that never produces a
+                      // click (e.g. dragging off the button) cannot leave the skip flag stuck.
+                      window.clearTimeout(skipResetTimer.current);
+                      skipResetTimer.current = window.setTimeout(() => {
+                        skipNextInboxClick.current = false;
+                      }, 0);
+                    };
+                    window.addEventListener("pointerup", reset, { once: true });
+                    window.addEventListener("pointercancel", reset, { once: true });
+                    clearSkipListeners.current = () => {
+                      window.removeEventListener("pointerup", reset);
+                      window.removeEventListener("pointercancel", reset);
+                      clearSkipListeners.current = null;
+                    };
+                  }
+                }}
+                onClick={() => {
+                  if (skipNextInboxClick.current) {
                     skipNextInboxClick.current = false;
-                  }, 0);
-                };
-                window.addEventListener("pointerup", reset, { once: true });
-                window.addEventListener("pointercancel", reset, { once: true });
-                clearSkipListeners.current = () => {
-                  window.removeEventListener("pointerup", reset);
-                  window.removeEventListener("pointercancel", reset);
-                  clearSkipListeners.current = null;
-                };
-              }
-            }}
-            onClick={() => {
-              if (skipNextInboxClick.current) {
-                skipNextInboxClick.current = false;
-                window.clearTimeout(skipResetTimer.current);
-                clearSkipListeners.current?.();
-                return;
-              }
-              if (mdUp) setInboxOpen((o) => !o);
-              else openSheet({ kind: "inbox" });
-            }}
-          />
-          {/* The player's corner, at the far right, where players look for their account. */}
-          <div className="flex shrink-0 items-center">
-            <PurseButton />
-            <ViewerChip />
-          </div>
+                    window.clearTimeout(skipResetTimer.current);
+                    clearSkipListeners.current?.();
+                    return;
+                  }
+                  if (mdUp) setInboxOpen((o) => !o);
+                  else openSheet({ kind: "inbox" });
+                }}
+              />
+              {/* The player's corner, at the far right, where players look for their account. */}
+              <div className="flex shrink-0 items-center">
+                <PurseButton />
+                <ViewerChip />
+              </div>
+            </>
+          )}
         </div>
-        {inboxOpen && mdUp && <InboxPanel inbox={inbox} button={inboxBtn} onClose={closeInbox} />}
+        {!signedOut && inboxOpen && mdUp && <InboxPanel inbox={inbox} button={inboxBtn} onClose={closeInbox} />}
       </header>
     </div>
   );
@@ -741,8 +757,19 @@ function ViewerChip() {
  * connected wallet's bag is loading, or the chain read failed, the gate still shows its skeleton or
  * error, so the Dictionary never says "you own 0" before the bag arrives (Bugbot on #121).
  */
-// The Shop and Letterpress are public too: anyone can look at what they offer with no wallet.
-const PUBLIC_VIEWS: ReadonlySet<View> = new Set<View>(["dictionary", "leaderboard", "word", "lhaw", "more", "shop", "letterpress"]);
+// Shared live-world screens stay open with no wallet; only the player's personal desk
+// (`Today`, `Collection`, `Mint`, `Spell`) waits for a wallet.
+export const PUBLIC_VIEWS: ReadonlySet<View> = new Set<View>([
+  "jackpot",
+  "leaderboard",
+  "swap",
+  "shop",
+  "dictionary",
+  "letterpress",
+  "word",
+  "lhaw",
+  "more",
+]);
 
 /** The page title the desktop header shows. */
 const VIEW_TITLE: Record<View, string> = {
@@ -917,8 +944,11 @@ function SideRail({ still }: { still: boolean }) {
     };
   }, [syncScroll, syncRailThumb, collapsed, state.chainBacked]);
 
+  const signedOut = isSignedOut(state);
+
   const renderRow = (it: RailItem, inScrollList = true) => {
     const active = state.view === it.view;
+    const locked = signedOut && isWalletOnlyView(it.view);
     const darkSurface = active ? !isNight : isNight;
     const Icon = it.Icon;
     return (
@@ -927,7 +957,7 @@ function SideRail({ still }: { still: boolean }) {
         onClick={() => nav(it.view)}
         aria-current={active ? "page" : undefined}
         data-rail-active={inScrollList && active ? "true" : undefined}
-        title={collapsed ? it.label : undefined}
+        title={collapsed ? (locked ? `${it.label} (connect wallet)` : it.label) : undefined}
         className={`tray-nav-btn relative z-[1] flex w-full items-center gap-2.5 rounded-xl text-left text-sm font-medium ${
           collapsed ? "justify-center px-0 py-2" : "px-3 py-2"
         } ${active ? (inScrollList && railThumb.show ? "is-active is-thumb-backed" : "is-active") : ""}`}
@@ -944,6 +974,14 @@ function SideRail({ still }: { still: boolean }) {
           <span className="tray-nav-badge ml-auto shrink-0 rounded-full border-[1.25px] border-gold-ink/40 bg-gold/30 px-1.5 py-0.5 text-xs font-medium leading-none text-gold-ink">
             {it.badge}
           </span>
+        )}
+        {!collapsed && !it.badge && locked && (
+          <Lock
+            size={13}
+            weight="bold"
+            aria-hidden
+            className={`ml-auto shrink-0 ${active ? "opacity-70" : "text-ink/40"}`}
+          />
         )}
       </button>
     );
@@ -1172,15 +1210,24 @@ const TABS: RailItem[] = [
   { view: "jackpot", label: "Win", gameIcon: "pot" },
 ];
 
+const SIGNED_OUT_TABS: RailItem[] = [
+  { view: "home", label: "Today", gameIcon: "today" },
+  { view: "jackpot", label: "Win", gameIcon: "pot" },
+  { view: "swap", label: "Market", gameIcon: "market" },
+  { view: "dictionary", label: "Words", gameIcon: "dictionary" },
+];
+
 const MORE: View[] = ["more", "claim", "dictionary", "leaderboard", "word", "lhaw", "swap", "shop", "letterpress"];
 
 function BottomNav() {
   const { state, nav } = useGame();
   const { isNight } = useAppTheme();
-  const onMore = MORE.includes(state.view);
-  const tabIdx = TABS.findIndex((t) => t.view === state.view);
-  const activeIdx = onMore ? TABS.length : tabIdx;
-  const totalSlots = TABS.length + 1;
+  const signedOut = isSignedOut(state);
+  const tabs = signedOut ? SIGNED_OUT_TABS : TABS;
+  const tabIdx = tabs.findIndex((t) => t.view === state.view);
+  const onMore = signedOut ? tabIdx < 0 : MORE.includes(state.view);
+  const activeIdx = onMore ? tabs.length : tabIdx;
+  const totalSlots = tabs.length + 1;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] md:hidden">
       <nav
@@ -1197,7 +1244,7 @@ function BottomNav() {
             }}
           />
         )}
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <NavBtn
             key={t.view}
             active={state.view === t.view}

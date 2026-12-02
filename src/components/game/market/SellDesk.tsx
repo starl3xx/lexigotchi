@@ -16,6 +16,7 @@ import type { Gild } from "../TileCharacter";
 import { Button, Pill, Segmented } from "../primitives";
 import { FilterChip } from "../controls";
 import { LetterTile } from "../LetterTile";
+import { isSignedOut } from "../signedOut";
 import { fmtWord, idxToChar, mineLower, mineUpper, useGame, wordUnit } from "../state";
 import { UsdFig } from "../UsdNote";
 import { shortAddress } from "../useWorld";
@@ -39,6 +40,20 @@ export function SellDesk({
   const { state } = g;
   const prices = useCostPrices();
   const [showStaked, setShowStaked] = useState(true);
+
+  if (isSignedOut(state)) {
+    return (
+      <section className="rounded-2xl border-2 border-ink bg-card p-6 text-center shadow-[0_3px_0_var(--shadow-ink)]">
+        <h2 className="font-display text-lg font-extrabold text-ink">Your Stall</h2>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-ink/70">
+          Connect a wallet to appraise and list your words and letters for sale.
+        </p>
+        <Button size="sm" variant="primary" className="mt-4" onClick={() => g.nav("home")}>
+          Connect wallet
+        </Button>
+      </section>
+    );
+  }
 
   const myWordListings = g.wordBoard.filter((l) => g.market.isMine(l.maker));
   const listed = new Set(myWordListings.map((l) => l.word));

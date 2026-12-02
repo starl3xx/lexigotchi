@@ -20,6 +20,7 @@ import { isUpperId, letterLabel, letterMakeCost, oneLetterShort, pickDeals, type
 import { Segmented } from "../primitives";
 import { GameIcon } from "../GameIcon";
 import { CaretLeft, Heart } from "../ui/icons";
+import { isSignedOut } from "../signedOut";
 import { fmtWord, sectionLetter, useGame } from "../state";
 import { UsdNote } from "../UsdNote";
 import { useDictionary, useOpenWord } from "../useDictionary";
@@ -41,6 +42,7 @@ export function MarketScreen() {
   const { isNight } = useAppTheme();
   const g = useGame();
   const { state } = g;
+  const signedOut = isSignedOut(state);
   const world = useWorld().data;
   const prices = useCostPrices();
   const openWord = useOpenWord();
@@ -84,8 +86,8 @@ export function MarketScreen() {
     wished: wishes.set,
   });
 
-  const wordDeals = deals.filter((d): d is Extract<Deal, { kind: "word" }> => d.kind === "word");
-  const letterDeals = deals.filter((d): d is Exclude<Deal, { kind: "word" }> => d.kind !== "word");
+  const wordDeals = signedOut ? [] : deals.filter((d): d is Extract<Deal, { kind: "word" }> => d.kind === "word");
+  const letterDeals = signedOut ? [] : deals.filter((d): d is Exclude<Deal, { kind: "word" }> => d.kind !== "word");
   const wishedForSale = useMemo(
     () => g.wordBoard.filter((l) => !g.market.isMine(l.maker) && wishes.set.has(l.word)),
     [g.wordBoard, g.market, wishes.set],
