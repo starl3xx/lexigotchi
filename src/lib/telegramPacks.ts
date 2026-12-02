@@ -141,7 +141,7 @@ export const ICONS: IconEmoji[] = [
   { kind: "icon", icon: "dictionary", emoji: ["📚", "📕"], keywords: ["dictionary", "book", "set"] },
   { kind: "icon", icon: "market", emoji: ["🏷️"], keywords: ["market", "sale", "sold"] },
   { kind: "icon", icon: "shop", emoji: ["🛍️"], keywords: ["shop"] },
-  { kind: "icon", icon: "letterpress", emoji: ["🖨️"], keywords: ["letterpress", "press"] },
+  { kind: "icon", icon: "letterpress", emoji: ["🖨️"], keywords: ["letterpress", "stamp"] },
   { kind: "icon", icon: "roll", emoji: ["🎲"], keywords: ["roll", "die"] },
   { kind: "icon", icon: "bounty", emoji: ["🎯", "🎖️"], keywords: ["bounty", "theme"] },
   { kind: "icon", icon: "cardCase", emoji: ["🖼️"], keywords: ["case"] },

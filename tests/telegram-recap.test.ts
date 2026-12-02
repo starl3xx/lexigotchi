@@ -216,7 +216,7 @@ describe("the recap's route", () => {
     expect(r).toMatchObject({ status: 200, body: { ok: true, posted: 20_784 } });
     expect(marks.log).toEqual(["claim telegram:group recap 20784"]);
     expect(r.sent).toHaveLength(1);
-    expect(r.sent[0]).toMatchObject({ method: "sendMessage", chat_id: "-5000000001", entities: [{ type: "bold", offset: 3, length: 11 }], link_preview_options: { is_disabled: true } });
+    expect(r.sent[0]).toMatchObject({ method: "sendMessage", chat_id: "-5000000001", entities: [{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }], link_preview_options: { is_disabled: true } }); // the pot over 📅
     expect(r.sent[0].text).toContain("The secret word was CRANE.");
     expect(r.sent[0]).not.toHaveProperty("parse_mode");
   });
