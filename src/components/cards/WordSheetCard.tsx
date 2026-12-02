@@ -142,7 +142,7 @@ function ShareWord({ word, caseSince, onMaking }: { word: OwnedWord; /** when th
     },
     [onMaking],
   );
-  const saveImage = useSaveImage(
+  const { save: saveImage, saving: savingImage } = useSaveImage(
     showcaseCardPath(text, "x", scene, true, word.prestigeLevel, look?.mark, ground, caseDay),
     `lexigotchi-${word.word.toLowerCase()}-${scene}${ground === "dark" ? "-dark" : ""}.png`,
   );
@@ -158,13 +158,14 @@ function ShareWord({ word, caseSince, onMaking }: { word: OwnedWord; /** when th
       {/* X's composer shows no card for a link it hasn't read yet, and each new word or scene is a
           new link: the card comes once X has read it (tested 2026-11-24, even with a fast image). */}
       <p className="text-center text-xs text-ink/70">X adds the picture once it reads the link.</p>
-      <GroundChooser word={word} scene={scene} ground={ground} caseSince={caseSince} disabled={making} onPick={setGround} />
+      <GroundChooser word={word} scene={scene} ground={ground} caseSince={caseSince} disabled={making || savingImage} onPick={setGround} />
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" onClick={() => share({ text: showcasePostText(text), embed: link })}>
           <FarcasterArch /> Cast
         </Button>
-        <Button variant="ghost" onClick={() => void saveImage()}>
-          <DownloadSimple weight="bold" /> Save image
+        <Button variant="ghost" disabled={savingImage} aria-busy={savingImage || undefined} onClick={() => void saveImage()}>
+          {savingImage ? <CircleNotch weight="bold" className="animate-spin" /> : <DownloadSimple weight="bold" />}
+          {savingImage ? "Saving image…" : "Save image"}
         </Button>
       </div>
       {/* the card turning over, as a video to post or keep (made only when asked: ./ShareVideo) */}

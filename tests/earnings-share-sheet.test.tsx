@@ -27,7 +27,7 @@ vi.mock("@/components/game/useShare", () => ({
   useShare: () => (p: { text: string; embed?: string }) => void posted.cast.push(p),
   useSaveImage: (src: string | null, name: string) => {
     posted.src.push(src);
-    return async () => void posted.saved.push(name);
+    return { save: async () => void posted.saved.push(name), saving: false };
   },
 }));
 vi.mock("@/components/scenes/useWordScene", () => ({ useWordScene: () => ({ scene: "spring" }) }));

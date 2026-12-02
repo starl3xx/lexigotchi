@@ -10,7 +10,7 @@
 import { useMemo, useState } from "react";
 import { Button, Card, Pill, Sheet, TweenNumber } from "../primitives";
 import { WordTiles, careState } from "../LetterTile";
-import { DownloadSimple, FarcasterArch, ShareNetwork, XLogo } from "../ui/icons";
+import { CircleNotch, DownloadSimple, FarcasterArch, ShareNetwork, XLogo } from "../ui/icons";
 import { CopyLink } from "../CopyLink";
 import { GameIcon } from "../GameIcon";
 import { fmtWord, hunger, usdApprox, useGame, wordUnit, type OwnedWord } from "../state";
@@ -163,7 +163,7 @@ function ShareEarnings({ token, hero }: { token: string; hero: OwnedWord }) {
   const look: EarningsShareLook = { hero: showcaseWordText(hero.word, hero.upper), scene, tz: -new Date().getTimezoneOffset() };
   // The picture that travels alone is 16:9 and carries the game's name in a corner.
   const picture = earningsCardPath(token, "wide", look, true);
-  const saveImage = useSaveImage(picture, "lexigotchi-earnings.png");
+  const { save: saveImage, saving: savingImage } = useSaveImage(picture, "lexigotchi-earnings.png");
   if (!snapshot) return null;
   const words = (on: "x" | "fc") => earningsPostText(snapshot, { testnet: NETWORK.isTestnet, hero: hero.word, on });
   const url = earningsShareUrl(token, look);
@@ -189,8 +189,9 @@ function ShareEarnings({ token, hero }: { token: string; hero: OwnedWord }) {
         <Button variant="ghost" onClick={() => share({ text: words("fc"), embed: url })}>
           <FarcasterArch /> Cast
         </Button>
-        <Button variant="ghost" onClick={() => void saveImage()}>
-          <DownloadSimple weight="bold" /> Save image
+        <Button variant="ghost" disabled={savingImage} aria-busy={savingImage || undefined} onClick={() => void saveImage()}>
+          {savingImage ? <CircleNotch weight="bold" className="animate-spin" /> : <DownloadSimple weight="bold" />}
+          {savingImage ? "Saving image…" : "Save image"}
         </Button>
       </div>
     </div>
