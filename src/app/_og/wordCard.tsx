@@ -17,6 +17,7 @@ import { mix } from "@/lib/cardArt/faceParts";
 import { CREST_SCENES, PERCH_SCENES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import type { Ground } from "@/lib/cardArt/videoGround";
 import { weaveSheet } from "@/lib/cardArt/stock";
+import { desaturateSvgColors } from "@/lib/admin/cardStudio";
 
 /**
  * A word's card as a picture draws it (decisions.md #34): the card's own paper, the scene's art in
@@ -155,6 +156,7 @@ export function wordCard({
   tierOverride,
   collabOverride,
   artOpacity = 1,
+  artSaturation = 1,
 }: {
   tiles: readonly ShowcaseTile[];
   scene: SceneId;
@@ -175,6 +177,8 @@ export function wordCard({
   collabOverride?: { a: string; b: string } | null;
   /** Optional scene art opacity override (default 1). */
   artOpacity?: number;
+  /** Optional scene art color saturation override 0–1 (default 1). */
+  artSaturation?: number;
 }): ReactElement {
   const k = cardW / CARD_W; // pixels per card unit
   const cardH = Math.round(CARD_H * k);
@@ -286,7 +290,11 @@ export function wordCard({
             }),
       }}
     >
-      <img src={image(cardArt(scene, tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
+      {artSaturation < 1 ? (
+        <img src={image(desaturateSvgColors(cardArt(scene, tier ?? PLAIN, collabLook), artSaturation))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
+      ) : (
+        <img src={image(cardArt(scene, tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
+      )}
       <img src={image(cardFrame(tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
       {/* The card's stock (lib/cardArt/stock): the crosshatch the game presses into every card, over
           the art and the frame and UNDER the letters, as in the game. The frame is drawn before the

@@ -255,3 +255,30 @@ export function studioFileName(
         : `${scene}-${format}-${ground}`;
   return `lexigotchi-${safeWord}-${suffix}.${ext}`;
 }
+
+/**
+ * Apply the W3C CSS `saturate(s)` Rec. 709 color matrix (`L = 0.2126R + 0.7152G + 0.0722B`) to
+ * SVG paint colors (`fill`, `stroke`, `stop-color`, `color`) without touching `url(#id)` or
+ * `href="#id"` references. Used by server PNG/stage exports so desaturated moods match the live
+ * CSS preview (`saturate(0.55)` / `saturate(0.12)`).
+ */
+export function desaturateSvgColors(svg: string, saturation: number): string {
+  const s = Math.max(0, Math.min(1, saturation));
+  if (s >= 1) return svg;
+  const clampByte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  const hex2 = (n: number) => clampByte(n).toString(16).padStart(2, "0");
+  return svg.replace(
+    /((?:fill|stroke|stop-color|color)(?:\s*=\s*"|\s*:\s*))#(?!url)([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g,
+    (_, prefix: string, hex: string) => {
+      const full = hex.length === 3 ? `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}` : hex;
+      const r = parseInt(full.slice(0, 2), 16);
+      const g = parseInt(full.slice(2, 4), 16);
+      const b = parseInt(full.slice(4, 6), 16);
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const nr = lum + (r - lum) * s;
+      const ng = lum + (g - lum) * s;
+      const nb = lum + (b - lum) * s;
+      return `${prefix}#${hex2(nr)}${hex2(ng)}${hex2(nb)}`;
+    },
+  );
+}

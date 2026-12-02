@@ -110,6 +110,7 @@ export async function POST(req: Request) {
   const darkScene = DARK_SCENES.has(p.scene);
   const artOpacity =
     p.mood === "hungry" ? (darkScene ? 0.6 : 0.34) : p.mood === "peckish" ? (darkScene ? 0.82 : 0.66) : 1;
+  const artSaturation = p.mood === "hungry" ? 0.12 : p.mood === "peckish" ? 0.55 : 1;
 
   const card = wordCard({
     tiles,
@@ -125,6 +126,7 @@ export async function POST(req: Request) {
     tierOverride: p.tier,
     collabOverride: p.collab ? { a: p.collab.a, b: p.collab.b } : null,
     artOpacity,
+    artSaturation,
   });
 
   return new ImageResponse(

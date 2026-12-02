@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
   applyCasePreset,
+  desaturateSvgColors,
   isValidStampDataUrl,
   parseCardStudioRenderPayload,
   sanitizeStudioWord,
@@ -104,6 +105,20 @@ describe("lib/admin/cardStudio helpers", () => {
         collab: { a: "#0052ff", b: "#ffffff", stampDataUrl: "https://evil.example/logo.png" },
       }).ok,
     ).toBe(false);
+  });
+
+  it("desaturates SVG paint colors with Rec. 709 luminance while preserving fragment references", () => {
+    const sample = '<rect fill="#ff0000" stroke="#00ff00" /><path fill="url(#abc123)" style="stop-color:#0000ff" />';
+    expect(desaturateSvgColors(sample, 1)).toBe(sample);
+    const grey = desaturateSvgColors(sample, 0);
+    // Pure red (255,0,0) -> luminance 0.2126*255 ≈ 54 = 0x36
+    expect(grey).toContain('fill="#363636"');
+    // Pure green (0,255,0) -> luminance 0.7152*255 ≈ 182 = 0xb6
+    expect(grey).toContain('stroke="#b6b6b6"');
+    // Pure blue (0,0,255) -> luminance 0.0722*255 ≈ 18 = 0x12
+    expect(grey).toContain("stop-color:#121212");
+    // Fragment id reference untouched
+    expect(grey).toContain('fill="url(#abc123)"');
   });
 });
 
