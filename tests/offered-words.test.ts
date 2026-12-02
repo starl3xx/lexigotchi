@@ -13,6 +13,8 @@ import { WORDS } from "@/lib/dictionary";
 import { entryStatus, listDictionary, type WordHolders } from "@/lib/dictionaryList";
 import { spellableNow } from "@/components/game/state";
 import { typedWhy } from "@/components/game/spellList";
+import { offeredPath, offeredPollMs } from "@/components/game/sets";
+import { readdirSync, statSync } from "node:fs";
 
 const ROOT = join(__dirname, "..");
 /** A made-up held set: the first three words of the dictionary. */
@@ -48,6 +50,21 @@ describe("a word's status asks the words on offer", () => {
   });
 });
 
+describe("the game asks for the words on offer again at a release", () => {
+  it("asks by the count, so a release is a new address and no copy from before it comes back", () => {
+    expect(offeredPath(null)).toBe("/api/dictionary/words");
+    expect(offeredPath(4072)).toBe("/api/dictionary/words?n=4072");
+    expect(offeredPath(4092)).not.toBe(offeredPath(4072));
+  });
+
+  it("asks again soon while the list disagrees with the count, and every five minutes once it agrees", () => {
+    expect(offeredPollMs(OFFERED_WORDS, OFFERED_WORDS.length + 20)).toBe(8_000); // a list from before the release
+    expect(offeredPollMs(OFFERED_WORDS, OFFERED_WORDS.length)).toBe(300_000);
+    expect(offeredPollMs(null, 10)).toBe(300_000); // nothing yet: the query's own retry asks
+    expect(offeredPollMs(OFFERED_WORDS, null)).toBe(300_000); // no count to compare
+  });
+});
+
 describe("every list draws from the words on offer", () => {
   it("the Dictionary lists exactly the words it is given", () => {
     const statusOf = (w: string) => entryStatus(w, holders({ offered: OFFERED }));
@@ -74,16 +91,26 @@ describe("every list draws from the words on offer", () => {
     expect(typedWhy(H0, [], new Set(), () => "held", () => false, true)).toBe("notYet");
   });
 
-  it("no screen that lists or searches words reads the whole dictionary", () => {
-    for (const file of [
-      "src/components/game/screens/DictionaryScreen.tsx",
-      "src/components/game/screens/MarketScreen.tsx",
-      "src/components/game/sheets/LookupSheet.tsx",
-      "src/components/game/QuickJump.tsx",
-    ]) {
-      const src = readFileSync(join(ROOT, file), "utf8");
-      expect(src, file).not.toMatch(/import \{[^}]*\bWORDS\b[^}]*\} from "@\/lib\/dictionary"/);
-    }
+  it("no component reads the whole dictionary, but for the few that never list it", () => {
+    // Each of these keeps WORDS for something other than a list a player sees. Add a file here only
+    // with its reason; anything that lists, searches, or suggests words takes the words on offer.
+    const ALLOWED: Record<string, string> = {
+      "src/components/game/state.tsx": "isWord-style checks, the practice store's own jackpot word, and spellableNow's default for pure tests",
+      "src/components/game/ConnectPanel.tsx": "a count, shown only where the sets read gave none",
+      "src/components/landing/WordSearch.tsx": "searchWords' default for pure tests; the page passes the words on offer",
+      "src/components/admin/tabs/DictionaryTab.tsx": "the operator console, behind the admin gate",
+    };
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(join(ROOT, dir))) {
+        const rel = `${dir}/${name}`;
+        if (statSync(join(ROOT, rel)).isDirectory()) walk(rel);
+        else if (/\.tsx?$/.test(name)) files.push(rel);
+      }
+    };
+    walk("src/components");
+    const readers = files.filter((f) => /import \{[^}]*\bWORDS\b[^}]*\} from "@\/lib\/dictionary"/.test(readFileSync(join(ROOT, f), "utf8")));
+    expect(readers.sort()).toEqual(Object.keys(ALLOWED).sort());
     // the pages outside the game ask for the words on offer, too
     for (const file of ["src/components/landing/WordSearch.tsx", "src/components/landing/LandingCardPlayground.tsx"]) {
       expect(readFileSync(join(ROOT, file), "utf8"), file).toContain("useOfferedWords()");

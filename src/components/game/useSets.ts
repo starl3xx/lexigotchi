@@ -13,7 +13,7 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { QueryClient, QueryClientContext, keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { SetsPayload } from "@/app/api/dictionary/sets/route";
 import type { OfferedPayload } from "@/app/api/dictionary/words/route";
-import { releasedSetNames, setsPollMs } from "./sets";
+import { offeredPath, offeredPollMs, releasedSetNames, setsPollMs } from "./sets";
 import { collabLooksOf } from "@/lib/collabLook";
 import { knownHeld, useLearnedHeld } from "./heldWords";
 
@@ -46,9 +46,10 @@ export function useSets() {
   /**
    * The words the game offers now (GET /api/dictionary/words; decisions.md #111): the ONLY list of
    * dictionary words the game draws from. A held word is in no list, search, or word view, and
-   * while this isn't known nothing is offered (unknown is not "every word"). Asked again whenever
-   * the count of offered words changes (a release), and every five minutes; the last good list is
-   * kept while a new one loads or a read fails.
+   * while this isn't known nothing is offered (unknown is not "every word"). Asked for by the count
+   * of offered words (`offeredPath`), so a release asks again at a new address, sooner while the
+   * list disagrees with the count, and every five minutes; the last good list is kept while a new
+   * one loads or a read fails.
    */
   const releasedCount = q.data?.released ?? null;
   const w = useQuery(
@@ -56,12 +57,13 @@ export function useSets() {
       enabled: client !== undefined,
       queryKey: ["offered", releasedCount],
       queryFn: async (): Promise<OfferedPayload> => {
-        const res = await fetch("/api/dictionary/words");
+        const res = await fetch(offeredPath(releasedCount));
         if (!res.ok) throw new Error(`offered ${res.status}`);
         return res.json();
       },
       staleTime: 60_000,
-      refetchInterval: 5 * 60_000,
+      // Sooner while the list disagrees with the count (a copy from before a release).
+      refetchInterval: (query) => offeredPollMs(query.state.data?.ok ? query.state.data.words : null, releasedCount),
       placeholderData: keepPreviousData,
     },
     client ?? IDLE,

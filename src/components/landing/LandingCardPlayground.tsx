@@ -61,6 +61,16 @@ export function LandingCardPlayground() {
   const notInDict = query.length === 5 && !isWord(query);
   // A dictionary word the game doesn't offer: held back for a set. One line, and no card.
   const held = query.length === 5 && isWord(query) && offered !== null && !offered.has(query);
+  // The page's own examples follow the same rule: once the words on offer are known, a held one is
+  // dropped, and a card on show that isn't offered moves to the first example that is.
+  const quick = useMemo(() => (offered ? QUICK_WORDS.filter((w) => offered.has(w)) : QUICK_WORDS), [offered]);
+  useEffect(() => {
+    if (!offered || offered.has(word)) return;
+    const next = quick[0] ?? pool?.[0];
+    if (!next) return;
+    setWord(next);
+    setQuery(next);
+  }, [offered, word, quick, pool]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -190,7 +200,7 @@ export function LandingCardPlayground() {
           )}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Sample words">
             <span className="mr-0.5 text-xs text-ink/70">Try:</span>
-            {QUICK_WORDS.map((w) => {
+            {quick.map((w) => {
               const active = word === w;
               return (
                 <button

@@ -6773,10 +6773,13 @@ setter. All small, riding existing suite patterns.
       private is what #97 kept private: a set's name, which words go together, its headliners, and
       its dates (`publicSets`). #108's salted leaves stay, and no contract changes.
     - **The one list** (`GET /api/dictionary/words`, `releasedWords()`): every word the game offers
-      now, A to Z. Can't be worked out: 503, never the whole dictionary. Kept at the edge ten
-      seconds, as the sets are. The game asks for it again when the sets' count of offered words
-      changes (a release) and every five minutes (`useSets().offeredWords` / `offered`); a page
-      outside the game reads it once (`components/landing/useOfferedWords`).
+      now, A to Z. Can't be worked out: 503, never the whole dictionary; with no database and no
+      sets, every word. Kept at the edge ten seconds, as the sets are. The game asks for it by the
+      sets read's count of offered words (`?n=`, `sets.ts` `offeredPath`), so a release is a new
+      address and no copy from before it comes back; every 8 seconds while the list's length and
+      that count disagree, else every five minutes (`offeredPollMs`; `useSets().offeredWords` /
+      `offered`). A page outside the game reads it once (`components/landing/useOfferedWords`),
+      and the landing playground drops a held example word.
     - **Every list draws from it**, never from `WORDS`: the Dictionary (`useDictionary().words`:
       the offered words, a revealed set's public words for its chip, and the player's own), Spell
       and its rack, Today's next steps and "you can spell", the bought-letters sheet, the bounty's

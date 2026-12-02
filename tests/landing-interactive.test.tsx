@@ -9,7 +9,7 @@
  * - The whole page: a row that scrolls in its own box sits in grid boxes that may shrink, so the
  *   hero fits a phone.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { LandingHeroCard, type HeroPreset } from "@/components/landing/LandingHeroCard";
 import { LandingCardPlayground } from "@/components/landing/LandingCardPlayground";
@@ -21,6 +21,18 @@ import { WORDS } from "@/lib/howItWorks";
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 
 afterEach(cleanup);
+
+// The words the game offers (GET /api/dictionary/words, decisions.md #111): every word unless a test holds some back.
+const offeredMock = vi.hoisted(() => ({ held: new Set<string>() }));
+vi.mock("@/components/landing/useOfferedWords", async () => {
+  const { WORDS: ALL } = await import("@/lib/dictionary");
+  return {
+    useOfferedWords: () => {
+      const words = ALL.filter((w) => !offeredMock.held.has(w));
+      return { words, offered: new Set(words), failed: false };
+    },
+  };
+});
 
 const PRESETS: readonly HeroPreset[] = [
   { word: "JAZZY", scene: "stage", faceName: "Stage", upper: [true, true, false, false, false], gild: 0 },
@@ -68,6 +80,23 @@ describe("interactive landing modules", () => {
     // Flip button turns to back
     fireEvent.click(screen.getByRole("button", { name: "Flip to back" }));
     expect(screen.getByRole("button", { name: "Show front" })).toBeTruthy();
+  });
+
+  it("LandingCardPlayground never draws or offers a word held back for a set (decisions.md #111)", () => {
+    offeredMock.held = new Set(["CRANE", "JAZZY"]);
+    try {
+      render(<LandingCardPlayground />);
+      const input = screen.getByRole("searchbox", { name: /Try any 5-letter dictionary word/ }) as HTMLInputElement;
+      // the default word is held: the card moves to the first example on offer, and the held one isn't a pick
+      expect(input.value).toBe("QUILL");
+      expect(screen.queryByRole("button", { name: "JAZZY" })).toBeNull();
+      expect(screen.getByRole("button", { name: "QUILL" })).toBeTruthy();
+      // typed in, a held word is the game's one line
+      fireEvent.change(input, { target: { value: "jazzy" } });
+      expect(screen.getByText("JAZZY joins the game in an upcoming themed set.")).toBeTruthy();
+    } finally {
+      offeredMock.held = new Set();
+    }
   });
 
   it("WakeDemo toggles sleeping y awake on tap", () => {

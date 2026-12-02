@@ -844,10 +844,21 @@ describe("GET /api/dictionary/sets: what any visitor is told", () => {
     expect(body.released).toBe(WORD_COUNT - 3);
     expect(body.total).toBe(WORD_COUNT);
     expect(body.gate).toBe(false);
-    // NO list of held words (decisions.md #97, reversing 2026-11-26's "one unlabeled list"): the
-    // dictionary is public, so a list names every held word at once. Counts only.
+    // No word list here: the sets and two counts (decisions.md #97). The words on offer are their
+    // own read (#111, the next test), and no held word is in either.
     expect(Object.keys(body).sort()).toEqual(["gate", "ok", "released", "sets", "total"]);
     for (const w of [words.A, words.B, words.C]) expect(text).not.toContain(w);
+
+    // GET /api/dictionary/words, on the same sets and chain: every word but the held ones, and as
+    // many as the sets read counts (the game polls until the two agree: sets.ts offeredPollMs).
+    const offered = await import("@/app/api/dictionary/words/route");
+    const wres = await offered.GET();
+    expect(wres.status).toBe(200);
+    const wtext = await wres.text();
+    const list = JSON.parse(wtext).words as string[];
+    expect(list).toHaveLength(body.released);
+    for (const w of [words.A, words.B, words.C]) expect(list).not.toContain(w);
+    for (const secret of ["SecretName", "EmptyDraft", "Shown", "2027-03-04", "2026-12-24"]) expect(wtext).not.toContain(secret);
   });
 
   it("a released set shows its words and its gate", async () => {

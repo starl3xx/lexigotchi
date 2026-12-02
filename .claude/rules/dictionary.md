@@ -120,6 +120,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   letter; Today's next steps, Spell's "Rarest first", the Market's `oneLetterShort` and
   `pickDeals`, and `listDictionary` (the `wished` filter, and "Closest first" within words as
   close) take the set. The heart is on the word view's title (`aria-pressed`, ink, not on the
-  player's own words); the Wishlist chip shows once the list has a word; `DictionaryEntry` takes
+  player's own words, never on a held word: decisions.md #111, and `PUT /api/wishes` refuses one
+  with 409 `not_offered`, which the queue drops); the Wishlist chip shows once the list has a word; `DictionaryEntry` takes
   `wished` as a prop (it calls no hook). The alerts (kind `wish`, on by default) are
   `lib/notify/wishes.ts`: see `notify.md`.

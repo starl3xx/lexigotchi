@@ -383,6 +383,15 @@ describe("the word view, for a word of a revealed set", () => {
     expect(screen.getByText("Get letters")).toBeTruthy();
   });
 
+  it("an open word shows its letters, its rarity, and a heart (the control for the held word below)", () => {
+    hook.sets = [locked];
+    hook.status = {};
+    const { container } = inGame(<LookupSheet word="ABOUT" />);
+    expect(screen.getByRole("img", { name: "ABOUT" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /wishlist/i })).toBeTruthy();
+    expect(container.textContent).toMatch(/Common|Uncommon|Rare|Legendary|Mythic/);
+  });
+
   it("a held word of a set nobody has seen is one line: no set, no card, no rarity, no heart, nothing offered (decisions.md #111)", () => {
     // The word is held back, and the only revealed set is another one: nothing may say where it is.
     hook.sets = [locked, revealed(1, iso(NOW + 2 * H), { name: "Kitchen" } as Partial<ShownSet>)];
