@@ -15,8 +15,9 @@ import { useAppTheme } from "@/lib/theme";
 import { LhawMark } from "../brand/LhawMark";
 import { GameIcon } from "./GameIcon";
 import { Pill, TierBadge, popModalDialog, pushModalDialog, showModalDialog } from "./primitives";
+import { isSignedOut, isWalletOnlyView } from "./signedOut";
 import { useGame, type View } from "./state";
-import { MagnifyingGlass, X, XLogo } from "./ui/icons";
+import { Lock, MagnifyingGlass, Wallet, X, XLogo } from "./ui/icons";
 import { useTierOf } from "./useRarity";
 import { useOpenUrl } from "./useShare";
 
@@ -29,6 +30,7 @@ interface JumpEntry {
   hint?: string;
   keywords?: string;
   badge?: ReactNode;
+  locked?: boolean;
   icon: ReactNode;
   run: () => void;
 }
@@ -46,6 +48,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
   const [activeIdx, setActiveIdx] = useState(0);
 
   const surface: "dark" | "light" = isNight ? "dark" : "light";
+  const signedOut = isSignedOut(state);
   const ownedSet = useMemo(() => new Set(state.words.map((w) => w.word)), [state.words]);
 
   // Reset search state every time the palette opens.
@@ -114,121 +117,138 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
       nav(view);
     };
 
-    const rooms: JumpEntry[] = [
-      {
-        id: "room:home",
-        group: "Rooms",
-        label: "Today",
-        hint: "Daily desk & awake words",
-        keywords: "home wake daily desk",
-        icon: <GameIcon name="today" size={18} surface={surface} />,
-        run: () => go("home"),
-      },
-      {
-        id: "room:bag",
-        group: "Rooms",
-        label: "Collection",
-        hint: "Your words and letters",
-        keywords: "bag words letters inventory",
-        icon: <GameIcon name="collection" size={18} surface={surface} />,
-        run: () => go("bag"),
-      },
-      {
-        id: "room:mint",
-        group: "Rooms",
-        label: "Mint letters",
-        hint: "Free daily letter & packs",
-        keywords: "pack draw odds free letter",
-        icon: <GameIcon name="pack" size={18} surface={surface} />,
-        run: () => go("mint"),
-      },
-      {
-        id: "room:claim",
-        group: "Rooms",
-        label: "Spell a word",
-        hint: "Lock 5 letters into a word card",
-        keywords: "claim spell rack craft",
-        icon: <GameIcon name="spell" size={18} surface={surface} />,
-        run: () => go("claim"),
-      },
-      {
-        id: "room:jackpot",
-        group: "Rooms",
-        label: "Jackpot & bounty",
-        hint: "Daily draw & weekly theme pool",
-        keywords: "win pot bounty theme draw",
-        icon: <GameIcon name="pot" size={18} surface={surface} />,
-        run: () => go("jackpot"),
-      },
-      {
-        id: "room:leaderboard",
-        group: "Rooms",
-        label: "Leaderboard",
-        hint: "Top collectors",
-        keywords: "ranks top collectors players",
-        icon: <GameIcon name="leaderboard" size={18} surface={surface} />,
-        run: () => go("leaderboard"),
-      },
-      {
-        id: "room:swap",
-        group: "Rooms",
-        label: "Market",
-        hint: "Buy and sell words or letters",
-        keywords: "trade buy sell listings asks",
-        icon: <GameIcon name="market" size={18} surface={surface} />,
-        run: () => go("swap"),
-      },
-      ...(state.chainBacked && shopEnabled()
-        ? [
-            {
-              id: "room:shop",
-              group: "Rooms" as const,
-              label: "Shop",
-              hint: "Card faces & collector cases",
-              keywords: "faces cases accessories cosmetics",
-              icon: <GameIcon name="shop" size={18} surface={surface} />,
-              run: () => go("shop"),
-            },
-          ]
-        : []),
-      {
-        id: "room:dictionary",
-        group: "Rooms",
-        label: "Dictionary",
-        hint: `Browse all ${WORDS.length.toLocaleString("en-US")} words`,
-        keywords: "words search lookup rarity",
-        icon: <GameIcon name="dictionary" size={18} surface={surface} />,
-        run: () => go("dictionary"),
-      },
-      {
-        id: "room:letterpress",
-        group: "Rooms",
-        label: "Letterpress",
-        hint: "Press 5 extra letters into a rare Grail",
-        keywords: "forge grail rare burn letters soon",
-        badge: <Pill tone="gold" className="tray-nav-badge">Soon</Pill>,
-        icon: <GameIcon name="letterpress" size={18} surface={surface} />,
-        run: () => go("letterpress"),
-      },
-      {
-        id: "room:word",
-        group: "Rooms",
-        label: "$WORD",
-        hint: "Swap, price, pool & burns",
-        keywords: "token swap buy price burn market cap",
-        icon: <GameIcon name="wordCoin" size={18} surface={surface} />,
-        run: () => go("word"),
-      },
-      {
-        id: "room:lhaw",
-        group: "Rooms",
-        label: "Let’s Have A Word!",
-        hint: "Sibling daily guessing game",
-        keywords: "lhaw sibling game base farcaster",
-        icon: <LhawMark size={18} />,
-        run: () => go("lhaw"),
-      },
-    ];
+    const rooms: JumpEntry[] = (
+      [
+        {
+          id: "room:home",
+          view: "home" as View,
+          group: "Rooms" as const,
+          label: "Today",
+          hint: "Daily desk & awake words",
+          keywords: "home wake daily desk",
+          icon: <GameIcon name="today" size={18} surface={surface} />,
+          run: () => go("home"),
+        },
+        {
+          id: "room:bag",
+          view: "bag" as View,
+          group: "Rooms" as const,
+          label: "Collection",
+          hint: "Your words and letters",
+          keywords: "bag words letters inventory",
+          icon: <GameIcon name="collection" size={18} surface={surface} />,
+          run: () => go("bag"),
+        },
+        {
+          id: "room:mint",
+          view: "mint" as View,
+          group: "Rooms" as const,
+          label: "Mint letters",
+          hint: "Free daily letter & packs",
+          keywords: "pack draw odds free letter",
+          icon: <GameIcon name="pack" size={18} surface={surface} />,
+          run: () => go("mint"),
+        },
+        {
+          id: "room:claim",
+          view: "claim" as View,
+          group: "Rooms" as const,
+          label: "Spell a word",
+          hint: "Lock 5 letters into a word card",
+          keywords: "claim spell rack craft",
+          icon: <GameIcon name="spell" size={18} surface={surface} />,
+          run: () => go("claim"),
+        },
+        {
+          id: "room:jackpot",
+          view: "jackpot" as View,
+          group: "Rooms" as const,
+          label: "Jackpot & bounty",
+          hint: "Daily draw & weekly theme pool",
+          keywords: "win pot bounty theme draw",
+          icon: <GameIcon name="pot" size={18} surface={surface} />,
+          run: () => go("jackpot"),
+        },
+        {
+          id: "room:leaderboard",
+          view: "leaderboard" as View,
+          group: "Rooms" as const,
+          label: "Leaderboard",
+          hint: "Top collectors",
+          keywords: "ranks top collectors players",
+          icon: <GameIcon name="leaderboard" size={18} surface={surface} />,
+          run: () => go("leaderboard"),
+        },
+        {
+          id: "room:swap",
+          view: "swap" as View,
+          group: "Rooms" as const,
+          label: "Market",
+          hint: "Buy and sell words or letters",
+          keywords: "trade buy sell listings asks",
+          icon: <GameIcon name="market" size={18} surface={surface} />,
+          run: () => go("swap"),
+        },
+        ...(state.chainBacked && shopEnabled()
+          ? [
+              {
+                id: "room:shop",
+                view: "shop" as View,
+                group: "Rooms" as const,
+                label: "Shop",
+                hint: "Card faces & collector cases",
+                keywords: "faces cases accessories cosmetics",
+                icon: <GameIcon name="shop" size={18} surface={surface} />,
+                run: () => go("shop"),
+              },
+            ]
+          : []),
+        {
+          id: "room:dictionary",
+          view: "dictionary" as View,
+          group: "Rooms" as const,
+          label: "Dictionary",
+          hint: `Browse all ${WORDS.length.toLocaleString("en-US")} words`,
+          keywords: "words search lookup rarity",
+          icon: <GameIcon name="dictionary" size={18} surface={surface} />,
+          run: () => go("dictionary"),
+        },
+        {
+          id: "room:letterpress",
+          view: "letterpress" as View,
+          group: "Rooms" as const,
+          label: "Letterpress",
+          hint: "Press 5 extra letters into a rare Grail",
+          keywords: "forge grail rare burn letters soon",
+          badge: <Pill tone="gold" className="tray-nav-badge">Soon</Pill>,
+          icon: <GameIcon name="letterpress" size={18} surface={surface} />,
+          run: () => go("letterpress"),
+        },
+        {
+          id: "room:word",
+          view: "word" as View,
+          group: "Rooms" as const,
+          label: "$WORD",
+          hint: "Swap, price, pool & burns",
+          keywords: "token swap buy price burn market cap",
+          icon: <GameIcon name="wordCoin" size={18} surface={surface} />,
+          run: () => go("word"),
+        },
+        {
+          id: "room:lhaw",
+          view: "lhaw" as View,
+          group: "Rooms" as const,
+          label: "Let’s Have A Word!",
+          hint: "Sibling daily guessing game",
+          keywords: "lhaw sibling game base farcaster",
+          icon: <LhawMark size={18} />,
+          run: () => go("lhaw"),
+        },
+      ] as (JumpEntry & { view: View })[]
+    ).map(({ view, ...entry }) => ({
+      ...entry,
+      locked: signedOut && isWalletOnlyView(view),
+    }));
 
     const actions: JumpEntry[] = [
       {
@@ -243,30 +263,44 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
           toggleTheme();
         },
       },
-      {
-        id: "act:balance",
-        group: "Actions",
-        label: "Your $WORD wallet",
-        hint: "Balance and top-up",
-        keywords: "purse balance wallet buy",
-        icon: <GameIcon name="wordCoin" size={18} surface={surface} />,
-        run: () => {
-          onClose();
-          openSheet({ kind: "balance" });
-        },
-      },
-      {
-        id: "act:profile",
-        group: "Actions",
-        label: "Profile & linked accounts",
-        hint: "Wallets, Farcaster, X & reminders",
-        keywords: "account wallets link farcaster email reminders",
-        icon: <GameIcon name="awake" size={18} surface={surface} />,
-        run: () => {
-          onClose();
-          openSheet({ kind: "profile" });
-        },
-      },
+      ...(signedOut
+        ? [
+            {
+              id: "act:connect",
+              group: "Actions" as const,
+              label: "Connect wallet",
+              hint: "Start playing and claim your free letters",
+              keywords: "connect wallet sign in login account",
+              icon: <Wallet size={17} weight="bold" />,
+              run: () => go("home"),
+            },
+          ]
+        : [
+            {
+              id: "act:balance",
+              group: "Actions" as const,
+              label: "Your $WORD wallet",
+              hint: "Balance and top-up",
+              keywords: "purse balance wallet buy",
+              icon: <GameIcon name="wordCoin" size={18} surface={surface} />,
+              run: () => {
+                onClose();
+                openSheet({ kind: "balance" });
+              },
+            },
+            {
+              id: "act:profile",
+              group: "Actions" as const,
+              label: "Profile & linked accounts",
+              hint: "Wallets, Farcaster, X & reminders",
+              keywords: "account wallets link farcaster email reminders",
+              icon: <GameIcon name="awake" size={18} surface={surface} />,
+              run: () => {
+                onClose();
+                openSheet({ kind: "profile" });
+              },
+            },
+          ]),
       {
         id: "act:cheatsheet",
         group: "Actions",
@@ -357,7 +391,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
     }
 
     return [...ownedMatches, ...matchedRooms, ...matchedActions, ...dictMatches];
-  }, [query, state.chainBacked, ownedSet, surface, isNight, nav, onClose, openSheet, toggleTheme, openUrl, tierOf]);
+  }, [query, state.chainBacked, signedOut, ownedSet, surface, isNight, nav, onClose, openSheet, toggleTheme, openUrl, tierOf]);
 
   // Clamp active highlight whenever the filtered list shrinks.
   const safeIdx = entries.length > 0 ? Math.min(activeIdx, entries.length - 1) : 0;
@@ -474,7 +508,16 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
                             {entry.hint && <span className="qj-row-hint block truncate text-xs">{entry.hint}</span>}
                           </span>
                         </span>
-                        {entry.badge && <span className="shrink-0">{entry.badge}</span>}
+                        {entry.badge ? (
+                          <span className="shrink-0">{entry.badge}</span>
+                        ) : entry.locked ? (
+                          <Lock
+                            size={13}
+                            weight="bold"
+                            aria-hidden
+                            className={`shrink-0 ${active ? "opacity-70" : "text-ink/40"}`}
+                          />
+                        ) : null}
                       </button>
                     );
                   })}

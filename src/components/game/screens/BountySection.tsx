@@ -152,7 +152,7 @@ export function BountySection() {
         </div>
         <div className="mt-2 flex items-end justify-between">
           <div>
-            <div className="fig text-2xl text-teal-ink">{fmtWord(POOL)}</div>
+            <div className="fig text-2xl text-teal-ink">{state.potsKnown ? fmtWord(POOL) : "–"}</div>
             <div className="text-xs text-ink/70">{wordUnit(state)} pool · fresh theme each week</div>
             {/* the pool at the current $WORD price, in its own words (starl3xx, 2026-11-29; decisions.md #80) */}
             {state.potsKnown && <UsdLine word={POOL} className="mt-0.5" />}

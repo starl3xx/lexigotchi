@@ -111,7 +111,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 - `/api/lhaw` + `LhawScreen` → the in-game **Let's Have A Word!** page (rail: "$WORD universe"): LHAW's
   live round, last round, rounds played, and $WORD supply, read server-side from LHAW's public API
   (cached a minute), plus how to play (from LHAW's FAQ.md; keep in step if LHAW changes a rule).
-  It, the Leaderboard, the Dictionary, More, and the Shop are `PUBLIC_VIEWS` in GameApp: no wallet needed.
+  It, Jackpot, Market, the Leaderboard, the Dictionary, Shop, Letterpress, `$WORD`, and More are
+  `PUBLIC_VIEWS` in GameApp: no wallet needed. When `status === "no-wallet"` in the chain game
+  (`signedOut.ts`), only the four wallet-only views (`home`, `bag`, `mint`, `claim`) stay behind
+  `ConnectPanel` (with a quiet lock cue in the rail, Quick Jump, and `QuickGrid`, and a tailored
+  1-line hook above `ConnectPanel` on `bag`/`mint`/`claim`, plus a 3-card peek strip under Today's
+  `ConnectPanel`). The top bar replaces Mailbox + Purse + Avatar with one Connect button (ghost on
+  gated views, candy on public views), and mobile `BottomNav` swaps to `Today · Win · Market ·
+  Words · More` until connected.
 
 - **A word's status is three marks** (decisions.md #39; `components/game/stageMarks.ts` pure + tested,
   `StatusMarks.tsx`): **Fed, Jackpot, Earns**, always in that order, each in the colour of its meaning.

@@ -19,6 +19,7 @@ import { useMemo, type ReactNode } from "react";
 import { Button, Card, SectionTitle } from "./primitives";
 import { GameIcon } from "./GameIcon";
 import { feedAllLabel, wordsToFeed } from "./feedAll";
+import { isSignedOut } from "./signedOut";
 import { hunger, useGame, type OwnedWord } from "./state";
 import { runningWords, wakeAllCovers, type OutWhy } from "./inTheRunning";
 import { useForSale } from "./useForSale";
@@ -76,6 +77,7 @@ export function RunningWords({
   const wake = useWake();
   const reduced = usePrefersReducedMotion();
 
+  const signedOut = isSignedOut(state);
   const known = state.status === "ready" && !state.wordsLoading && !state.wordsError;
   const r = useMemo(() => {
     const order = rarestFirstBy(tierOf);
@@ -96,7 +98,16 @@ export function RunningWords({
     <Card>
       <SectionTitle>{heading(known ? r.in.length : null)}</SectionTitle>
       <p className="mb-2 text-xs text-ink/70">{intro}</p>
-      {!known ? (
+      {signedOut ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 flex-[1_1_12rem] text-sm text-ink/70">
+            Connect a wallet to see your words {putIn}.
+          </p>
+          <Button size="sm" variant="primary" onClick={() => g.nav("home")}>
+            Connect wallet
+          </Button>
+        </div>
+      ) : !known ? (
         state.wordsError ? (
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-ink/70">Your words couldn’t be read just now.</p>

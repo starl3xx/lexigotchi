@@ -31,8 +31,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useConnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
+import { WORDS } from "@/lib/dictionary";
 import { NETWORK } from "@/lib/onchain/network";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/site";
+import { useAppTheme } from "@/lib/theme";
+import { GameIcon } from "./GameIcon";
+import { GATED_VIEW_HOOK } from "./signedOut";
+import { fmtWord, useGame, wordUnit } from "./state";
+import { useSets } from "./useSets";
 import { useViewer } from "./useViewer";
 import { usePublicProfile } from "./useProfile";
 import { OrDivider, SignInWithCoinbaseWallet } from "./SignInWithCoinbaseWallet";
@@ -55,9 +61,14 @@ function isUnrecognizedChain(err: unknown): boolean {
 
 export function ConnectPanel() {
   const { openConnectModal, connectModalOpen } = useConnectModal();
+  const { state, nav, wordBoard } = useGame();
+  const { isNight } = useAppTheme();
+  const { released } = useSets();
   const viewer = useViewer();
   const { xEnabled } = usePublicProfile();
   const openUrl = useOpenUrl();
+  const hook = GATED_VIEW_HOOK[state.view];
+  const iconSurface = isNight ? "dark" : "light";
 
   // ── Inside a Farcaster host: the host's wallet ───────────────────────────────────────────────
   const inHost = viewer.environment === "farcaster";
@@ -113,7 +124,13 @@ export function ConnectPanel() {
   }, [inHost, farcasterWallet, hostChains, chainRefused]);
 
   return (
-    <div className="cel mx-auto mt-8 max-w-sm rounded-2xl bg-card p-5">
+    <div className="mx-auto mt-6 w-full max-w-2xl">
+      {hook && (
+        <p className="mx-auto mb-3 max-w-sm rounded-2xl border-2 border-teal/40 bg-wash-teal px-4 py-2.5 text-center text-xs font-medium text-teal-ink">
+          {hook}
+        </p>
+      )}
+      <div id="connect-wallet-door" className="cel mx-auto max-w-sm rounded-2xl bg-card p-5">
       {/* Farcaster linked but no wallet yet: a tester read the green "@name" as being done and
           asked whether they still needed a wallet (2026-11-24). Say it's the one step left. */}
       <div className="text-center font-display text-lg font-extrabold">{viewer.isAuthed ? "One more step" : "Start playing"}</div>
@@ -134,6 +151,7 @@ export function ConnectPanel() {
             <>
               <button
                 onClick={connectHostWallet}
+                data-connect-primary="true"
                 disabled={!farcasterWallet || hostPending || hostChains === undefined}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-[#855DCD] px-4 py-3 font-display text-base font-extrabold text-white press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none"
               >
@@ -154,6 +172,7 @@ export function ConnectPanel() {
 
       <button
         onClick={openConnectModal}
+        data-connect-primary={inHost && !chainRefused ? undefined : "true"}
         // Undefined until RainbowKit has mounted — never a dead button that looks alive.
         disabled={!openConnectModal}
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-4 py-3 font-display text-base font-extrabold text-paper press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none"
@@ -209,6 +228,65 @@ export function ConnectPanel() {
           </>
         )}
       </div>
+      </div>
+
+      {state.view === "home" && (
+        <div className="mt-6">
+          <p className="mb-2 text-center text-xs font-medium text-ink/70">Just looking? Look around first</p>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => nav("jackpot")}
+              className="cel-sm press flex flex-col gap-1 rounded-2xl bg-card px-3.5 py-3 text-left"
+            >
+              <span className="flex items-center gap-1.5 text-xs font-medium text-ink/70">
+                <GameIcon name="pot" size={16} surface={iconSurface} />
+                Today’s jackpot
+              </span>
+              {state.potsKnown ? (
+                <span className="text-sm text-ink">
+                  <span className="fig text-gold-deep">{fmtWord(state.jackpotPot)}</span>{" "}
+                  <span className="text-xs text-ink/70">{wordUnit(state)}</span>
+                </span>
+              ) : (
+                <span className="text-sm font-medium text-ink">Daily pot &amp; bounty</span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => nav("swap")}
+              className="cel-sm press flex flex-col gap-1 rounded-2xl bg-card px-3.5 py-3 text-left"
+            >
+              <span className="flex items-center gap-1.5 text-xs font-medium text-ink/70">
+                <GameIcon name="market" size={16} surface={iconSurface} />
+                The Market
+              </span>
+              {wordBoard.length > 0 ? (
+                <span className="text-sm text-ink">
+                  <span className="fig">{wordBoard.length}</span>{" "}
+                  <span className="text-xs text-ink/70">{wordBoard.length === 1 ? "word for sale" : "words for sale"}</span>
+                </span>
+              ) : (
+                <span className="text-sm font-medium text-ink">Words &amp; letters for sale</span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => nav("dictionary")}
+              className="cel-sm press flex flex-col gap-1 rounded-2xl bg-card px-3.5 py-3 text-left"
+            >
+              <span className="flex items-center gap-1.5 text-xs font-medium text-ink/70">
+                <GameIcon name="dictionary" size={16} surface={iconSurface} />
+                Dictionary
+              </span>
+              <span className="text-sm text-ink">
+                <span className="fig">{(released ?? WORDS.length).toLocaleString("en-US")}</span>{" "}
+                <span className="text-xs text-ink/70">words open</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

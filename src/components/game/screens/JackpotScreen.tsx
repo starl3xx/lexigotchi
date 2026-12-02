@@ -151,7 +151,7 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
       {!practiceRevealed ? (
         <>
           <div className="fig my-1 text-4xl text-gold-deep">
-            <TweenNumber value={state.jackpotPot} format={fmtWord} />
+            {state.potsKnown ? <TweenNumber value={state.jackpotPot} format={fmtWord} /> : "–"}
           </div>
           <div className="text-xs text-ink/70">{wordUnit(state)}</div>
           {/* the pot at the current $WORD price, in its own words (starl3xx, 2026-11-29; decisions.md #80) */}

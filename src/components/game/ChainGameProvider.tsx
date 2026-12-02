@@ -726,8 +726,10 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       jackpotPot: bucketsQ.data?.jackpot ?? 0,
       bountyPool: bucketsQ.data?.bounty ?? 0,
       rewardsPool: bucketsQ.data?.pool ?? 0,
-      // The 0s above are placeholders until FeeRouter answers: Today shows a dash, never "0".
+      // The 0s above are placeholders until FeeRouter answers: Today and Jackpot show a dash, never "0".
       potsKnown: !!bucketsQ.data,
+      // Contract prices fall back to MOCK_PRICE until chain.params lands: public Market waits for this.
+      pricesKnown: !!chain.params,
       // The chain's day when it's been read, else the clock's (chainDayNow): the daily read runs only for
       // a wallet with a daily key, and without this a visitor or an unverified wallet saw theme 0
       // ("contains a rare letter") whatever the week was.
@@ -738,7 +740,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       jackpotRevealed: false,
     }),
     // careFor: the caretaker read lands after the words; `care` must follow it (Bugbot on #173).
-    [ui, status, chain.error, chain.player, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf],
+    [ui, status, chain.error, chain.params, chain.player, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf],
   );
 
   /** Run a batch, surfacing the two outcomes that matter: rejected, and "sent but unconfirmed". */

@@ -14,6 +14,7 @@ import { LetterTile } from "../LetterTile";
 import { MiniTiles } from "../MiniTiles";
 import { NeedText } from "../NeedText";
 import { PlayerChip } from "../PlayerChip";
+import { isSignedOut } from "../signedOut";
 import { fmtWord, mineLower, mineUpper, useGame, wordUnit } from "../state";
 import { UsdFig } from "../UsdNote";
 import { useOpenWord } from "../useDictionary";
@@ -254,7 +255,10 @@ function Asks({ letterId, book }: { letterId: number; book?: LetterBook }) {
   const [loading, setLoading] = useState(false);
   useEffect(() => setExtra(null), [book]);
   if (!book) return null;
-  const make = letterMakeCost(letterId, { pack: g.price("pack"), roll: g.price("roll") });
+  const make =
+    g.state.chainBacked && !g.state.pricesKnown
+      ? null
+      : letterMakeCost(letterId, { pack: g.price("pack"), roll: g.price("roll") });
   const stat = g.market.letterStats[letterId];
   const seen = new Set(book.asks.map((a) => a.orderHash));
   const asks = [...book.asks, ...(extra?.asks ?? []).filter((a) => !seen.has(a.orderHash))];
@@ -263,9 +267,14 @@ function Asks({ letterId, book }: { letterId: number; book?: LetterBook }) {
     <div className="mt-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b-2 border-ink pb-1">
         <h4 className="font-display text-sm font-extrabold">{isUpperId(letterId) ? `UPPERCASE ${letterLabel(letterId)}` : `lowercase ${letterLabel(letterId)}`}</h4>
-        <span className="text-xs text-ink/70">
-          About {fmtWord(make)} to make{stat ? `. Last sold for ${fmtWord(stat.last)}, ${timeAgo(stat.lastAt)}` : ""}.
-        </span>
+        {(make !== null || stat) && (
+          <span className="text-xs text-ink/70">
+            {make !== null ? `About ${fmtWord(make)} to make` : ""}
+            {make !== null && stat ? ". " : ""}
+            {stat ? `Last sold for ${fmtWord(stat.last)}, ${timeAgo(stat.lastAt)}` : ""}
+            .
+          </span>
+        )}
       </div>
       <ul className="divide-y-2 divide-dashed divide-ink/15">
         {asks.map((a, i) => (
@@ -291,8 +300,9 @@ function Asks({ letterId, book }: { letterId: number; book?: LetterBook }) {
   );
 }
 
-function AskRow({ ask, make, best, amount }: { ask: LetterAsk; make: number; best: boolean; amount: (n: number) => string }) {
+function AskRow({ ask, make, best, amount }: { ask: LetterAsk; make: number | null; best: boolean; amount: (n: number) => string }) {
   const g = useGame();
+  const signedOut = isSignedOut(g.state);
   const [count, setCount] = useState(1);
   const [busy, setBusy] = useState(false);
   const mine = g.market.isMine(ask.maker);
@@ -330,6 +340,10 @@ function AskRow({ ask, make, best, amount }: { ask: LetterAsk; make: number; bes
         ) : (
           <span className="shrink-0 text-right text-xs leading-tight text-ink/70">From another of your wallets.</span>
         )
+      ) : signedOut ? (
+        <Button size="sm" variant="primary" onClick={() => g.nav("home")}>
+          Connect to buy
+        </Button>
       ) : (
         <div className="flex shrink-0 items-center gap-2">
           {ask.available > 1 && <Qty value={take} max={ask.available} onChange={setCount} label="How many" />}
