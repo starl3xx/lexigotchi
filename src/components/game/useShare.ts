@@ -6,7 +6,7 @@
  * tab. Every cast embeds a link, so each share renders a launchable Lexigotchi card: the organic
  * growth loop the spec calls out (every showcase is an ad).
  */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useViewer } from "./useViewer";
 import { useGame } from "./state";
 import { SITE_URL } from "@/lib/site";
@@ -104,10 +104,15 @@ const touchFirst = () => typeof window !== "undefined" && window.matchMedia("(po
  * - A mini-app host with no share sheet opens the picture in the browser (a download in its web
  *   view does nothing), where pressing and holding saves it.
  */
-export function useSaveImage(src: string | null, filename: string) {
+export function useSaveImage(src: string | null, filename: string): { save: () => Promise<void>; saving: boolean } {
   const v = useViewer();
   const g = useGame();
   const ready = useRef<{ src: string; blob: Blob } | null>(null);
+  const prefetch = useRef<{ src: string; promise: Promise<Blob | null> } | null>(null);
+  const saveCtl = useRef<AbortController | null>(null);
+  const runId = useRef(0);
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
   // Inside ANY mini-app host, asked of the SDK itself: `v.environment` says "farcaster" only when the
   // host hands over a FID, and the Base app doesn't, so its players read as "web" (Bugbot on #183).
   const host = useRef<boolean | null>(null);
@@ -127,77 +132,126 @@ export function useSaveImage(src: string | null, filename: string) {
     };
   }, []);
 
+  // Cancel any in-flight save if the image URL changes or the sheet unmounts.
+  useEffect(() => {
+    return () => {
+      runId.current += 1;
+      saveCtl.current?.abort();
+      saveCtl.current = null;
+      savingRef.current = false;
+      setSaving(false);
+    };
+  }, [src]);
+
   useEffect(() => {
     if (!src || !touchFirst()) return;
     const ctl = new AbortController();
     // Waits out a player flicking through scenes, so only the one they stop on is fetched.
     const id = window.setTimeout(() => {
-      fetch(src, { signal: ctl.signal })
+      if (ready.current?.src === src || savingRef.current) return;
+      const p = fetch(src, { signal: ctl.signal })
         .then((r) => (r.ok ? r.blob() : null))
         .then((blob) => {
-          if (blob) ready.current = { src, blob };
+          if (blob && !ctl.signal.aborted) ready.current = { src, blob };
+          return blob;
         })
-        .catch(() => {});
+        .catch(() => null)
+        .finally(() => {
+          if (prefetch.current?.promise === p) prefetch.current = null;
+        });
+      prefetch.current = { src, promise: p };
     }, 800);
     return () => {
       window.clearTimeout(id);
       ctl.abort();
+      if (prefetch.current?.src === src) prefetch.current = null;
     };
   }, [src]);
 
-  return useCallback(async () => {
-    if (!src) return;
-    const inHost = host.current ?? v.environment === "farcaster";
-    // A download in a host's web view does nothing, so a host never falls back to one: it opens the
-    // picture in the browser, or says it couldn't (never "saved" for a download that didn't happen).
-    const openInBrowser = async () => {
-      try {
-        const sdk = (await import("@farcaster/miniapp-sdk")).default;
-        await sdk.actions.openUrl(new URL(src, window.location.href).toString());
-        g.toast("Press and hold the picture to save it", "info");
-      } catch {
-        g.toast("Couldn’t open the picture. Try again", "bad");
-      }
-    };
-    const sheet = touchFirst() && typeof navigator.canShare === "function";
-    // A host with no share sheet can't keep a file: open the picture without fetching it.
-    if (inHost && !sheet) return openInBrowser();
-
-    let blob = ready.current?.src === src ? ready.current.blob : null;
-    if (!blob) {
-      try {
-        const r = await fetch(src);
-        if (!r.ok) throw new Error(String(r.status));
-        blob = await r.blob();
-        ready.current = { src, blob };
-      } catch {
-        g.toast("Couldn’t get the picture. Try again", "bad");
+  const save = useCallback(async () => {
+    if (!src || savingRef.current) return;
+    const myRun = ++runId.current;
+    savingRef.current = true;
+    setSaving(true);
+    const ctl = new AbortController();
+    saveCtl.current = ctl;
+    try {
+      const inHost = host.current ?? v.environment === "farcaster";
+      // A download in a host's web view does nothing, so a host never falls back to one: it opens the
+      // picture in the browser, or says it couldn't (never "saved" for a download that didn't happen).
+      const openInBrowser = async () => {
+        try {
+          const sdk = (await import("@farcaster/miniapp-sdk")).default;
+          await sdk.actions.openUrl(new URL(src, window.location.href).toString());
+          if (runId.current === myRun) g.toast("Press and hold the picture to save it", "info");
+        } catch {
+          if (runId.current === myRun) g.toast("Couldn’t open the picture. Try again", "bad");
+        }
+      };
+      const sheet = touchFirst() && typeof navigator.canShare === "function";
+      // A host with no share sheet can't keep a file: open the picture without fetching it.
+      if (inHost && !sheet) {
+        await openInBrowser();
         return;
       }
-    }
-    const file = new File([blob], filename, { type: blob.type || "image/png" });
-    if (sheet && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-      } catch (e) {
-        const name = (e as { name?: string })?.name;
-        // AbortError: the player closed the sheet, which is an answer, not a failure.
-        if (name === "NotAllowedError") g.toast("The picture is ready. Tap Save image again", "info");
-        else if (name !== "AbortError") g.toast("Couldn’t open the share sheet", "bad");
+
+      let blob = ready.current?.src === src ? ready.current.blob : null;
+      if (!blob && prefetch.current?.src === src) {
+        blob = await prefetch.current.promise;
+        if (ctl.signal.aborted || runId.current !== myRun) return;
       }
-      return;
+      if (!blob) {
+        try {
+          const r = await fetch(src, { signal: ctl.signal });
+          if (!r.ok) throw new Error(String(r.status));
+          blob = await r.blob();
+          if (ctl.signal.aborted || runId.current !== myRun) return;
+          ready.current = { src, blob };
+        } catch {
+          if (!ctl.signal.aborted && runId.current === myRun) {
+            g.toast("Couldn’t get the picture. Try again", "bad");
+          }
+          return;
+        }
+      }
+      if (ctl.signal.aborted || runId.current !== myRun) return;
+      const file = new File([blob], filename, { type: blob.type || "image/png" });
+      if (sheet && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+        } catch (e) {
+          const name = (e as { name?: string })?.name;
+          // AbortError: the player closed the sheet, which is an answer, not a failure.
+          if (runId.current === myRun) {
+            if (name === "NotAllowedError") g.toast("The picture is ready. Tap Save image again", "info");
+            else if (name !== "AbortError") g.toast("Couldn’t open the share sheet", "bad");
+          }
+        }
+        return;
+      }
+      // A sheet that can't take this file: a host opens it in the browser, the web downloads it.
+      if (inHost) {
+        await openInBrowser();
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      // Revoked later, not at once: some browsers read the link after click() returns.
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      g.toast("Saving the picture to your downloads", "good");
+    } finally {
+      if (saveCtl.current === ctl) saveCtl.current = null;
+      if (runId.current === myRun) {
+        savingRef.current = false;
+        setSaving(false);
+      }
     }
-    // A sheet that can't take this file: a host opens it in the browser, the web downloads it.
-    if (inHost) return openInBrowser();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Revoked later, not at once: some browsers read the link after click() returns.
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    g.toast("Saving the picture to your downloads", "good");
   }, [src, filename, v.environment, g]);
+
+  return { save, saving };
 }

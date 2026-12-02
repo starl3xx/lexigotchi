@@ -24,7 +24,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../game/primitives";
-import { DownloadSimple, FilmStrip, ShareNetwork } from "../game/ui/icons";
+import { CircleNotch, DownloadSimple, FilmStrip, ShareNetwork } from "../game/ui/icons";
 import { useGame, type OwnedWord } from "../game/state";
 import { useLowPower, usePrefersReducedMotion } from "../game/TileCharacter";
 import { showcaseBackPath, showcaseFacePath, showcasePostText, showcaseStagePath } from "@/lib/showcase";
@@ -188,10 +188,12 @@ export function ShareVideo({
   };
 
   if (!made) {
+    const busy = progress !== null;
+    const pct = busy ? Math.round(progress * 100) : 0;
     return (
-      <Button full variant="ghost" disabled={progress !== null} onClick={() => void make()}>
-        <FilmStrip weight="bold" />
-        {progress !== null ? ` Making the video… ${Math.round(progress * 100)}%` : " Make a video of the card"}
+      <Button full variant="ghost" disabled={busy} aria-busy={busy || undefined} onClick={() => void make()}>
+        {busy ? <CircleNotch weight="bold" className="animate-spin" /> : <FilmStrip weight="bold" />}
+        {!busy ? "Make a video of the card" : pct === 0 ? "Preparing video…" : `Making the video… ${pct}%`}
       </Button>
     );
   }
