@@ -40,6 +40,7 @@
  * the very thing this replaces. 11 apart at 1.5 holds. Keep that floor when changing a weight.
  */
 import { CARD_H, CARD_W, n1, rosette } from "./engrave";
+import { CARD_CORNER_UNITS } from "./looks";
 
 /** A plate's border: Common's plain rules, or the lace every other back carries (the note at the top). */
 export type PlateEdge = "rules" | "lace";
@@ -112,15 +113,22 @@ export function backPlate(edge: PlateEdge, inks: PlateInks, blend = false): stri
     stroke = "url(#iris)";
   }
   const o = PLATE_BORDER.edge, [lo, li] = PLATE_BORDER.lace, inner = PLATE_BORDER.field;
+  // Concentric plate corner radii derived from CARD_CORNER_UNITS (decisions.md #99):
+  // card paper (26) -> outer rule at o=16 (10) -> hairline at o+6=22 (4);
+  // inner field rule at 63 (8) -> field hairline at 57 (14).
+  const rOuter = Math.max(4, CARD_CORNER_UNITS - o);
+  const rHair = Math.max(2, rOuter - 6);
+  const rField = 8;
+  const rFieldHair = rField + 6;
   // a border printed in its own ink: everything outside the field's outer hairline
-  if (inks.band) out.push(`<path fill-rule="evenodd" fill="${inks.band}" d="M0 0H${W}V${H}H0ZM${inner - 6 + 11} ${inner - 6}h${W - 2 * inner + 12 - 22}a11 11 0 0 1 11 11v${H - 2 * inner + 12 - 22}a11 11 0 0 1 -11 11h${-(W - 2 * inner + 12 - 22)}a11 11 0 0 1 -11 -11v${-(H - 2 * inner + 12 - 22)}a11 11 0 0 1 11 -11Z"/>`);
+  if (inks.band) out.push(`<path fill-rule="evenodd" fill="${inks.band}" d="M0 0H${W}V${H}H0ZM${inner - 6 + rFieldHair} ${inner - 6}h${W - 2 * inner + 12 - 2 * rFieldHair}a${rFieldHair} ${rFieldHair} 0 0 1 ${rFieldHair} ${rFieldHair}v${H - 2 * inner + 12 - 2 * rFieldHair}a${rFieldHair} ${rFieldHair} 0 0 1 -${rFieldHair} ${rFieldHair}h${-(W - 2 * inner + 12 - 2 * rFieldHair)}a${rFieldHair} ${rFieldHair} 0 0 1 -${rFieldHair} -${rFieldHair}v${-(H - 2 * inner + 12 - 2 * rFieldHair)}a${rFieldHair} ${rFieldHair} 0 0 1 ${rFieldHair} -${rFieldHair}Z"/>`);
   const turn = (ref: string, n: number, span: number, cx: number, cy: number) => Array.from({ length: n }, (_, t) => `<use href="#${ref}" xlink:href="#${ref}" transform="rotate(${n1((t * span) / n)} ${cx} ${cy})"/>`).join("");
   // the ruled ground: an engraver's tone, fine and even (and never finer: the note at the top says why)
   defs.push(`<pattern id="rule" width="11" height="11" patternUnits="userSpaceOnUse"><line x1="0" y1="5.5" x2="11" y2="5.5" stroke="${A}" stroke-width="1.5"/></pattern>`);
-  out.push(`<rect x="${inner}" y="${inner}" width="${W - 2 * inner}" height="${H - 2 * inner}" rx="8" fill="url(#rule)" opacity="${n1(0.3 * SOFT * 10) / 10}"/>`);
+  out.push(`<rect x="${inner}" y="${inner}" width="${W - 2 * inner}" height="${H - 2 * inner}" rx="${rField}" fill="url(#rule)" opacity="${n1(0.3 * SOFT * 10) / 10}"/>`);
   // the border: rules, and on every back but Common's a band of lace between them
-  out.push(`<rect x="${o}" y="${o}" width="${W - 2 * o}" height="${H - 2 * o}" rx="18" fill="none" stroke="${stroke}" stroke-width="3.2"/><rect x="${o + 6}" y="${o + 6}" width="${W - 2 * o - 12}" height="${H - 2 * o - 12}" rx="13" fill="none" stroke="${stroke}" stroke-width="0.9"/>`);
-  out.push(`<rect x="${inner - 6}" y="${inner - 6}" width="${W - 2 * inner + 12}" height="${H - 2 * inner + 12}" rx="11" fill="none" stroke="${stroke}" stroke-width="0.9"/><rect x="${inner}" y="${inner}" width="${W - 2 * inner}" height="${H - 2 * inner}" rx="8" fill="none" stroke="${stroke}" stroke-width="2"/>`);
+  out.push(`<rect x="${o}" y="${o}" width="${W - 2 * o}" height="${H - 2 * o}" rx="${rOuter}" fill="none" stroke="${stroke}" stroke-width="3.2"/><rect x="${o + 6}" y="${o + 6}" width="${W - 2 * o - 12}" height="${H - 2 * o - 12}" rx="${rHair}" fill="none" stroke="${stroke}" stroke-width="0.9"/>`);
+  out.push(`<rect x="${inner - 6}" y="${inner - 6}" width="${W - 2 * inner + 12}" height="${H - 2 * inner + 12}" rx="${rFieldHair}" fill="none" stroke="${stroke}" stroke-width="0.9"/><rect x="${inner}" y="${inner}" width="${W - 2 * inner}" height="${H - 2 * inner}" rx="${rField}" fill="none" stroke="${stroke}" stroke-width="2"/>`);
   if (edge === "lace") {
     const mid = (lo + li) / 2, amp = (li - lo) / 2 - 2;
     // the lace stops just short of each corner, where a medallion closes it
@@ -135,7 +143,7 @@ export function backPlate(edge: PlateEdge, inks: PlateInks, blend = false): stri
       out.push(`<circle cx="${x}" cy="${y}" r="23.5" fill="${border}" stroke="${stroke}" stroke-width="1.6"/><g fill="none" stroke="${stroke}" stroke-width="0.9">${turn(`c${n}`, 4, 45, x, y)}</g><circle cx="${x}" cy="${y}" r="4" fill="${A}"/>`);
     });
   } else {
-    out.push(`<rect x="${(lo + li) / 2}" y="${(lo + li) / 2}" width="${W - lo - li}" height="${H - lo - li}" rx="12" fill="none" stroke="${stroke}" stroke-width="0.9"/>`);
+    out.push(`<rect x="${(lo + li) / 2}" y="${(lo + li) / 2}" width="${W - lo - li}" height="${H - lo - li}" rx="${rField}" fill="none" stroke="${stroke}" stroke-width="0.9"/>`);
   }
   return `<defs>${defs.join("")}</defs>${out.join("")}`;
 }

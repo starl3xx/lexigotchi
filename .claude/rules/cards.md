@@ -24,6 +24,8 @@ paths:
   - "src/components/game/screens/BagScreen.tsx"
   - "src/components/game/TodayStage.tsx"
   - "scripts/case-db-check.ts"
+  - "scripts/card-pixel-audit.ts"
+  - "src/lib/cardArt/collectionArt.ts"
   - "tests/card-*"
   - "tests/scene*"
   - "tests/matte-cards*"
@@ -47,6 +49,14 @@ launch. Claude Code loads this file only when a session reads or edits a file th
 the root.** Keep the file under 38,000 characters: Claude Code reads only the start of a longer
 one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
 another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
+
+- **Card Pixel-Perfection Law (NON-NEGOTIABLE — decisions.md #99, #100):** The cards *are* the game. Every rendered card — front and back, at every width (`160px` thumbnail/fan to `1200px` share PNG and WebGL share video), across every surface (Today, Bag, Shop, Market, Profile, WordSheet, Plastic Collector Case, FannedDeck, `/s/[text]`, `/w/[id]`, `/collab/[partner]`, OpenSea collection banners, and 3D video) — MUST obey these five pixel invariants:
+  1. **Concentric corner geometry (`R_outer = R_inner + Padding`):** Front frame inset `CARD_FRAME_PAD = 13` + outer medallion arc `CARD_MEDALLION_OUTER_R = 13` (inner 3 corners `6`) = `CARD_CORNER_UNITS = 26` (`CARD_CORNER = 26 / 1200 = 2.1667%`). Back plate steps concentrically (`o = 16` → `rx = 10`, hairline `o + 6` → `rx = 4`; field `63` `rx = 8` → field hairline `57` `rx = 14`).
+  2. **CSS `border-box` concentricity:** Every bordered card container (`.card-corner`, `.sc-framed .sc-face`, `.tt-card`, `.card-stand::before`, `.sc-open`, `.card-open`, `.cc-card`) computes `border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw))` so the inner paper corner always stays `2.1667%` and the outer ink edge adds `+ borderWidth`.
+  3. **Edge-to-edge card face fill inside bordered `16:9` boxes:** Whenever `.cf` lives inside a `16:9` `border-box` container with a visible border (`.sc-face .cf`, `.cc-card .cf`), it MUST set `position: absolute; inset: 0; height: 100%; aspect-ratio: auto;` so `border-box` never clips `1.75–2.63px` off the bottom cream margin.
+  4. **Zero SVG horizontal letterboxing:** Every card-sized SVG drawn inside a bordered CSS box (`SceneFrame.tsx`, `CardBack.tsx`, `FaceDownCard.tsx`) MUST pass `fill = true` (`svgDoc(..., CARD_W, CARD_H, true)`, i.e. `preserveAspectRatio="none"`). Leaving default `xMidYMid meet` adds `+2.5px` extra margin to left/right vs top/bottom because `border-box` makes the inner box ~1.8% wider than `16:9`.
+  5. **Ink border ALWAYS outside the `1200 × 675` card face:** Never paint an outline on top of the card face (which eats the cream margin). `.cc-card` puts `border: 2px` on `.cc-card` itself (never `::after`), `wordCard.tsx` and `collectionArt.ts` size outer frames to `w + 2 * bw` × `h + 2 * bw` with `innerR + bw`, and `loopRenderer.ts` expands the WebGL plane by `2 * LOOP_EDGE` with concentric `LOOP_OUTER_CORNER` and paints `uEdge` strictly outside `faceUv`.
+  **Mandatory verification before merging any card geometry/CSS/renderer edit:** `tests/card-pixel-audit.test.ts` runs on every `npm test` (rasterizing real front & back SVGs with `sharp` across production sizes), and `npm run cards:audit` (`scripts/card-pixel-audit.ts`) screenshots every card shell in real headless Chromium at 2× DPR to verify `≤ 1px` Top/Bot/Left/Right margin parity and zero 45° corner pinch.
 
 - **The cards are matte** (decisions.md #58; starl3xx, 2026-11-27: "the cards have *reflections* but
   they shouldn't be super *shiny*", in the game, the video, and every picture). A card is paper and

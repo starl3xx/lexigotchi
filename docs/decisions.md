@@ -363,7 +363,7 @@ setter. All small, riding existing suite patterns.
     guaranteed not to be drawn again"). Two layers:
     - **The list covers the whole pool.** A seeded answer list defaults to every word in the frozen
       pool, once (`FULL_SCHEDULE_DAYS` = 4,584 days, about 12.5 years; 4,379 for the v2 pool of
-      every chain since #78). The old 730-day default (the
+      every chain since #107). The old 730-day default (the
       generator's, from #47) would have run out after two years, and the next list could repeat old
       answers. Sepolia's list was re-committed at full length before its first reveal (block
       63,523,610); the same seed kept its first 730 answers.
@@ -6277,6 +6277,19 @@ setter. All small, riding existing suite patterns.
       deploy (checked on the chain after the day); the one Forge it may name later;
       `recoverUnclaimed` after a claim window (bounded by the caps); and every price, split, and
       parameter setter.
+    - **Missed, and found by Bugbot on #482 the same day:** `Words.setRolls`, `Words.setPrestige`,
+      and `Rolls.setStaking` stay open (any nonzero address, at any time, the owner key's own
+      included). A replacement could raise any word's letters or add ascension stages past the
+      last, free, so it is one more way to steer a day's 1% and a week's bounty. /terms says so.
+      **Decided the same night: "Add a lock, use it later."** Each now takes only a deployed
+      contract that isn't the owner (Rolls' Staking may also be unset), until the owner's one-way
+      `Words.lockRaisers()` / `Rolls.lockStaking()`. The deploy calls neither, so Prestige can still
+      be replaced while the game is tested; the owner locks them before mainnet, when Rolls,
+      Prestige, and Staking are final (`docs/next-redeploy.md` section 7), and /terms changes that
+      day. Until then it is a lock, not a limit: the owner could name a contract it deployed.
+      "Contract only" (here and for the payers, upgraders, and Forge above) is `code.length > 0`,
+      which a wallet with an EIP-7702 delegation passes: the checks refuse the owner key itself,
+      not every wallet, and the Terms say only that.
 
 97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
     and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never
@@ -6365,14 +6378,142 @@ setter. All small, riding existing suite patterns.
        and riffle on tap using outer-card translate/rotate only (never scaling letter tiles).
     Locked in `.claude/rules/game.md` and `tests/delight-motion.test.tsx`.
 
-100. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
+99. **Concentric card corner geometry across every surface (`Outer = Inner + Padding`).**
+    (starl3xx, 2026-12-01, amending #48's `2.6%` corner rule: spotted the 45° cream-margin pinch
+    between the front corner medallion and the outer black card outline, and chose Option B
+    `2.17% / r=13` in one sweep across every card surface.)
+    - **Front frame (`lib/cardArt/looks.ts`, `scenes.ts`):** Each `33 × 33` corner medallion at
+      `o = 13` now uses an asymmetric `<path>` with outer corner `CARD_MEDALLION_OUTER_R = 13` and
+      3 inner corners `CARD_MEDALLION_INNER_R = 6` (matching the outer rule `rx = 13`). The card
+      paper corner is `13 + 13 = 26` units (`CARD_CORNER = 26 / 1200 = 2.1667%` horizontally,
+      `3.8519%` vertically) — `0.0u` diagonal margin error and generous clearance around Rare's
+      square mark.
+    - **CSS `border-box` concentricity (`globals.css`):** Because CSS `border-radius` measures the
+      OUTER edge of a border, `.card-corner`, `.sc-framed .sc-face`, `.tt-card`, `.card-stand::before`,
+      `.sc-open`, `.card-open`, and `.cc-card` use `calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw))`
+      (`--card-bw: 3px` full, `2px` thumbnail, `1px` thin, `0px` bare), matching `wordCard.tsx`'s
+      `innerR + bw` at every card size.
+    - **Back plate (`lib/cardArt/plate.ts`):** Outer rule (`o = 16`) steps to `rx = 10` (`26 - 16`),
+      second hairline (`o + 6`) to `rx = 4` (`10 - 6`), and inner field hairline (`57`) to `rx = 14`
+      around the `rx = 8` field (`63`).
+    - **Plastic collector case (`globals.css`):** `.cc-well` uses `calc(3.11cqw + 2px)` (`card + 1.1cqw`)
+      and `.cc-slab` sets `--cc-r: calc(5.71cqw + 5px)` (`well + 2.6cqw + 3px` border), which
+      `CardCase.tsx` reads for its 3D corner chords automatically.
+    Locked in `tests/card-corner.test.ts` and `tests/card-stand.test.ts`.
+
+100. **Card Pixel-Perfection Law & automated pixel-audit guardrails across every surface.**
+     (starl3xx, 2026-12-01: *"the cards \*are\* the game, in many ways... it's critically important
+     that we get them pixel-perfect at all sizes, across all surfaces, and against all future
+     updates"* — after catching both bottom-margin clipping in `.sc-face` and horizontal SVG
+     letterboxing in `SceneFrame.tsx`.)
+     - **Three remaining border/margin bugs eliminated in one full-stack sweep:**
+       1. **Plastic Collector Case (`globals.css` `.cc-card`):** Moved `border: 2px solid #1b1714`
+          directly onto `.cc-card` (removing `.cc-card::after`, which painted 2px inward over the
+          cream margin) and added `.cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }`
+          so cased cards keep identical margins on all four sides.
+       2. **OpenSea Words Collection Banner (`lib/cardArt/collectionArt.ts`):** Sized each banner
+          card outside its ink border (`w + 2 * bw` × `h + 2 * bw`, `innerR + bw`), matching
+          `wordCard.tsx`. Bumped `COLLECTION_ART_LOOK` 5 → 6 and regenerated `public/brand/collection/*-6.png`.
+       3. **3D WebGL Share Video (`components/cards/loop/loopRenderer.ts`):** Added `LOOP_EDGE = 0.006`,
+          expanded the card plane to `(CARD_ASPECT + 2 * LOOP_EDGE) × (1 + 2 * LOOP_EDGE)`, mapped
+          front/back texture sampling strictly onto the inner `1200 × 675` `faceUv`, clipped at
+          concentric `LOOP_OUTER_CORNER`, and painted `uEdge` strictly outside `faceUv` so the
+          video border never encroaches on the cream margin.
+     - **Permanent automated pixel guardrails:**
+       - `tests/card-pixel-audit.test.ts` (runs on every `npm test`): rasterizes real front frames
+         and back plates via `sharp` at `156×86`, `316×176`, `384×213`, `534×298`, and `1200×675`
+         and asserts `≤ 1px` Top/Bot/Left/Right parity, `≤ 1.5px` 45° diagonal concentricity at all
+         four corners, and all five structural invariants across UI, Case, Banner, and Video.
+       - `scripts/card-pixel-audit.ts` (`npm run cards:audit`): mounts real `globals.css` and real
+         front/back SVGs in headless Playwright Chromium at 2× DPR across 8 card shells (`bag-160`,
+         `bag-320`, `today-390`, `today-540`, `cased-420`, `fan-160`, `back-320`, `back-540`),
+         verifying `0.0px` max margin drift across all 8 surfaces.
+     - Permanently codified as the **Card Pixel-Perfection Law** in `.claude/rules/cards.md`.
+
+101. **Mint page & Letter Odds upgrade: Collector’s Counter + Printer’s Specimen Tray (M1–M5).**
+     (starl3xx, 2026-12-01, upgrading #33 to match the evolved engraved tabletop direction of
+     `$WORD`, Market, Letterpress, and Night Table: chose Printer's Specimen Tray + Collector's
+     Counter with "Sealed envelope" eyebrow — dropping redundant "5 pulls" — and all five M1–M5
+     interactive details.)
+     - **Collector’s Counter (`screens/MintScreen.tsx`):** Replaces the two stacked boxed cards
+       with an asymmetric 7/5 desktop split: one focal cel-bordered `Pack of 5` card (`Sealed
+       envelope` eyebrow, `GameIcon name="pack"`) beside an open-tabletop Daily Desk (`.mint-desk`
+       for Daily Letter, Your Free Pack when eligible, and a quiet Market link), under a top rule
+       strip that also surfaces live remaining pack supply onchain.
+     - **Printer’s Specimen Tray (`components/game/LetterOdds.tsx`, `globals.css`):** Replaces
+       the 26 thick yellow outlined pill bars with an open-tabletop 28-cell engraved type-case grid
+       (`7×4` on desktop, `4×7` on phone: 26 letter compartments + 2-slot `Rarest pull` colophon
+       so there is never an orphan row), with crisp hairline baseline gauges and full Daylight &
+       Night Table theming. Still never a boxed card; zero scaled letter tiles.
+     - **M1–M5 collector’s tools:**
+       - **M1:** `Per pull` / `Per pack` segmented toggle powered by shared `packOdds` in `lib/letterOdds.ts`.
+       - **M2:** `A–Z` (locked default) / `Rarest` segmented sort toggle.
+       - **M3:** Subtle Grail diamond pip and warm gold wash on `GRAILS` (`v, z, x, j, q`), tying
+         Mint organically into the Letterpress reserve.
+       - **M4:** Tap-a-letter Specimen Inspector below the tray showing per-pull odds, per-pack odds
+         (`%` + `1 in N`), dictionary slots, bag count (lowercase + uppercase if held), and 1-tap
+         jumps to Market (`letter:ch`), Dictionary (`needs:ch`), and Letterpress (for Grails).
+       - **M5:** Quiet `×N` / `need` bag count in each compartment, rendered only when the player
+         holds at least one letter so empty/unconnected visitors never see 26 noisy badges.
+     - Locked in `.claude/rules/game.md`, `tests/letter-odds.test.ts`, and `tests/letter-odds-list.test.tsx`.
+
+102. **Collection & Spell tabletop polish + sealed wax-stamp `pack` icon.**
+     (starl3xx, 2026-12-01: approved C1–C4 on Collection, S1–S3 & S5 on Spell — skipping S4 so
+     Spell word rows keep the same `.cel-sm` outline as Dictionary entries — and adopted the sealed
+     wax-stamp envelope with center diamond as the shared `GameIcon name="pack"`.)
+     - **Collection (`screens/BagScreen.tsx`, `bagView.ts`):**
+       - **C1:** Unified top bar pairing the `Words / Letters` switch with contextual actions (`Wake
+         all`, `+ Spell`, `Mint packs`) and dropping the redundant `"Claimed words"` heading.
+       - **C2:** Ruled open-tabletop earnings ribbon framing `EarningsLine` alongside a quiet
+         staked/waking count.
+       - **C3:** Engraved `Part` headers on Letters (`Roll several at once` right in the lowercase
+         header) + compact tabletop footer strip replacing the two stacked full-width desktop buttons.
+       - **C4:** `Rarest` letter sort (`LETTER_ODDS` ascending, matching Mint) + inline quick search
+         when holding 12+ words.
+     - **Spell (`screens/ClaimScreen.tsx`):**
+       - **S1:** Asymmetric `1fr / 1.15fr` Spelling Desk on desktop placing the focal cel-bordered
+         Spelling Rack card beside the open-tabletop Unused Letters tray (stacks cleanly on phone).
+       - **S2:** Deduplicated claim-fee copy into one concise top rule strip + one inline fee ladder
+         under the Possible Words `Part` header.
+       - **S3:** Rack rarity, bounty, and wishlist preview pills + tactile `Button` (`Claim WORD · fee`).
+       - **S4 skipped:** Possible word rows keep `.cel-sm` so Spell visually matches Dictionary entries.
+       - **S5:** Compact 2-row filter bar (Search + `Rarest first / A–Z` on row 1; Rarity + Bounty
+         chips on row 2).
+     - **Sealed wax-stamp `pack` icon (`GameIcon.tsx`):** Updated `name="pack"` to the rounded cream
+       envelope with flap, red wax seal (`candy`), and crisp center diamond using `--gi-*` tokens
+       for native Daylight, Night Table, and dark-surface rendering everywhere.
+
+103. **Spot-color icon polish sweep: Parlor Lamp, Sky Docs, Silver Söhne `$WORD` coin, Red Dictionary, and transparent-light accents.**
+     (starl3xx, 2026-12-01: spotted the stubby bottom rays & crushed base on Night Table `lampLit`,
+     the monochrome `BookBookmark` Docs button, wanted a silver `$WORD` coin with the authentic
+     Söhne `W` and a red Dictionary cover, and approved transparent light/sheen on `cardCase`,
+     `pot`, and `letterpress`.)
+     - **Parlor Lamp (`lamp` / `lampLit`):** Replaced the bottom ray stubs and thin dome with a
+       top finial, sleek shade, taller brass pedestal base, warm inner shade glow rim, and soft
+       translucent downward light cone when lit (no pull-chain).
+     - **Player Docs (`docs`):** Added full spot-color Sky Handbook (`sky` cover, `cardPage` pages,
+       `gold` ribbon bookmark), replacing monochrome Phosphor `BookBookmark` in `GameApp.tsx` and
+       `QuickJump.tsx` (and banning `BookBookmark` in `tests/game-icons.test.tsx`).
+     - **Silver `$WORD` Coin (`wordCoin`):** Added `--gi-silver` / `--gi-silver-glint` tokens
+       across Daylight, Night Table, and `3A` light-surface resets (`lib/gameIcons.ts`,
+       `globals.css`); drew the brushed silver coin with specular crescent, fine milled ring at
+       `24px+`, and the exact 13-vertex Söhne Fett `W` vector outline extracted from
+       `public/fonts/soehne-fett.ttf` (zero `<text>`, SSR/OG-safe).
+     - **Red Dictionary (`dictionary`):** Swapped cover from tan `wood` to crimson `candy` cloth so
+       Dictionary and Sky Docs read distinctly at a glance.
+     - **Transparent-light accents (`cardCase`, `pot`, `letterpress`):** Added translucent white
+       acrylic sheen bands on `cardCase` (replacing dark hatch lines), a soft warm treasure glow
+       behind `pot` coins, and a subtle struck-gold gleam on `letterpress` while keeping matte
+       paper/wood/card icons untouched.
+
+104. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
     2026-11-28: "Re-vendor data/guess_words_clean.ts from Let's Have A Word now that the dictionary
     cleanup has merged there".) LHAW #338 removed 509 words from round 41 on (66 crude, offensive,
     or sensitive terms, now in `BANNED_GUESSES`, 16 → 82; 443 fragments, foreign words, names,
     brands, and obscure terms) and added 304 (293 `ROUND_41_ADDITIONS` and 11 slang words). That PR
     lists every word. The file is copied, never edited (byte-identical to LHAW at 54c06a2).
     - **What moved:** 21,895 letter slots (was 22,920); a supply of 65,685 at 3.0× (was 68,760); the
-      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #101's.
+      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #105's.
       129 existing words changed tier, five Mythics left with the cleanup (BURQA, QUINN, RAQQA,
       ZHONG, ZYNGA), and eleven dropped to Legendary:
       - **Mythic → Legendary** (11): BUGGY, FJORD, FLUFF, GIZMO, JERKY, JUDGE, JUMPS, JUNKS, KLUTZ, PUFFY, UNBOX
@@ -6388,7 +6529,7 @@ setter. All small, riding existing suite patterns.
       yield and bounty would be weighed by the new tiers. The new suite deploys with this root.
     - **No set or collab word is among the removed words.**
 
-101. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
+105. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
     tier was a percentile cut (50 / 30 / 15 / 4 / 1). Now Common is still the least rare
     `floor(N × 0.5)` and Uncommon runs to `floor(N × 0.8)`, but Mythic is exactly the 50 rarest words,
     Legendary exactly the next 200, and Rare everything between. The score and the alphabetical
@@ -6400,7 +6541,7 @@ setter. All small, riding existing suite patterns.
       longer drifts with every dictionary change: a percentile cut moved the Mythic count on each
       re-vendor (45, 46, 44).
 
-102. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
+106. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
     "After mainnet it would silently change the rarity, claim price and yield of cards people already
     own.") A word's tier is in its claim proof (the (word, tier) leaf), its claim fee, and its
     earnings, and derived tiers re-sort on every re-vendor (this one moved 129 words). So:
@@ -6420,7 +6561,7 @@ setter. All small, riding existing suite patterns.
       freeze, commit the table, build the dictionary root from it (`npm run derive:contracts`, then
       the reserve root if sets hold words back), then deploy.
 
-103. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
+107. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
     (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
     can own, including banned slurs revealed publicly as the day's word. And none of the 304 new
     words could ever be drawn.") All 509 removed words are in V1, the frozen 4,584-word pool.

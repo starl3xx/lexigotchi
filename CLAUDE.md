@@ -82,7 +82,7 @@ redeploy, its registry PR writes the history into `docs/web3-runtime-plan.md` an
 - `npm run answerchain:generate`: the jackpot's answer schedule. Its output is SECRET and can't be
   replaced (gitignored `*.secret.json`): back it up offline, and never print the seed (`keeper.md`).
   **The pool is versioned** (`v1` 4,584 words, `v2` 4,379 words for new chains; `answerPool` in
-  `config/deployments*.json`, decisions.md #103).
+  `config/deployments*.json`, decisions.md #107).
 - `npm run db:generate` → `npm run db:migrate` (needs `DATABASE_URL*` in `.env.local`; pull main
   first). **A new migration must be dated after the last one**, or `migrate` skips it and still
   says "applied" (`tests/migrations.test.ts`; `backend.md`).
@@ -143,10 +143,10 @@ solvency ledger and the agents), `contracts/` (`contracts/README.md` for the tru
   Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 65,685; Sepolia's
   deployed Letters keeps 2.5× → 57,294 until a redeploy); tiers rank by score with an alphabetical
   tiebreak: Common the least rare `floor(N × 0.5)`, Uncommon to `floor(N × 0.8)`, **the 50 rarest
-  Mythic and the next 200 Legendary** (`MYTHIC_COUNT`, `LEGENDARY_COUNT`, decisions.md #101), Rare
+  Mythic and the next 200 Legendary** (`MYTHIC_COUNT`, `LEGENDARY_COUNT`, decisions.md #105), Rare
   between. **`wordTier` is the one function every consumer asks** (tree and proofs, claim fee,
   keeper weights, cards, docs, admin; `tierWith` adds the collab layer). **Mainnet freezes its
-  tiers at its deploy** (#102: `npm run tiers:freeze -- --network base`, then derive:contracts):
+  tiers at its deploy** (#106: `npm run tiers:freeze -- --network base`, then derive:contracts):
   `src/lib/tierTables/` holds the frozen table, and from then on a frozen word never changes tier
   and a new word takes its tier from the table's thresholds. None is frozen yet. Tested against the spec.
 - **Nothing hardcodes a chain id or explorer:** `src/lib/onchain/network.ts` picks the chain from

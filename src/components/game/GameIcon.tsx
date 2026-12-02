@@ -8,6 +8,9 @@ import {
 
 const DARK_DROP_SHADOW = "drop-shadow(0 1px 1.2px rgba(7, 12, 18, 0.68))";
 
+/** Exact 13-vertex Söhne Fett "W" glyph outline extracted from public/fonts/soehne-fett.ttf, optically centered in 24 × 24. */
+const SOHNE_W_PATH = "M11.1 7.94L12.96 7.94L14.13 12.88L15.29 7.94L17.6 7.94L15.41 16.26L13.23 16.26L12 11.35L10.77 16.26L8.59 16.26L6.4 7.94L8.77 7.94L9.94 12.88Z";
+
 /**
  * Lexigotchi's bespoke spot-color game-object icons (Parts 5 & 6 + Lamplight Tabletop 1A/2A/3A).
  *
@@ -57,6 +60,8 @@ export function GameIcon({
   const wood = muted ? stone : tok("--gi-wood", C.wood, D.wood);
   const gold = muted ? mutedFill : tok("--gi-gold", C.gold, D.gold);
   const goldGlint = tok("--gi-gold-glint", C.goldGlint, D.goldGlint);
+  const silver = muted ? mutedFill : tok("--gi-silver", C.silver, D.silver);
+  const silverGlint = tok("--gi-silver-glint", C.silverGlint, D.silverGlint);
   const teal = muted ? mutedFill : tok("--gi-teal", C.teal, D.teal);
   const candy = muted ? mutedFill : tok("--gi-candy", C.candy, D.candy);
   const sky = muted ? mutedFill : tok("--gi-sky", C.sky, D.sky);
@@ -83,6 +88,7 @@ export function GameIcon({
     >
       {name === "pot" && (
         <>
+          {!muted && <ellipse cx="12" cy="6.2" rx="7.2" ry="4.4" fill={goldGlint} opacity={0.22} stroke="none" />}
           <ellipse cx="9.4" cy="7.4" rx="2.7" ry="1.65" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
           <ellipse cx="14.4" cy="6.5" rx="2.8" ry="1.7" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
           {!muted && (
@@ -157,19 +163,22 @@ export function GameIcon({
 
       {name === "wordCoin" && (
         <>
-          <circle cx="12" cy="12" r="9.2" fill={gold} stroke={outline} strokeWidth={sw} />
+          <circle cx="12" cy="12" r="9.3" fill={silver} stroke={outline} strokeWidth={sw} />
+          {!muted && (
+            <path d="M5.6 9.2A7.2 7.2 0 0 1 14.8 5.2" stroke={silverGlint} strokeWidth={1.6} opacity={0.85} />
+          )}
           {shade && (
             <circle
               cx="12"
               cy="12"
-              r="6.8"
+              r="7.2"
               stroke={inner}
-              strokeWidth={0.9}
-              strokeDasharray="0.2 1.75"
-              opacity={0.7}
+              strokeWidth={0.8}
+              strokeDasharray="0.2 1.6"
+              opacity={0.45}
             />
           )}
-          <path d="M7.6 8.8L9.5 15.6L12 10.6L14.5 15.6L16.4 8.8" stroke={inner} strokeWidth={size <= 16 ? 2.1 : 1.9} />
+          <path d={SOHNE_W_PATH} fill={inner} stroke="none" />
         </>
       )}
 
@@ -220,9 +229,10 @@ export function GameIcon({
 
       {name === "pack" && (
         <>
-          <rect x="8.3" y="3" width="7.4" height="7.8" rx="1.5" fill={wood} stroke={outline} strokeWidth={sw * 0.88} />
-          <path d="M3.1 9.2h17.8v10.2a1.6 1.6 0 0 1-1.6 1.6H4.7a1.6 1.6 0 0 1-1.6-1.6z" fill={paper} stroke={outline} strokeWidth={sw} />
-          <path d="M3.4 9.7L12 15.4l8.6-5.7" stroke={inner} strokeWidth={sw} />
+          <rect x="2.7" y="4.5" width="18.6" height="15" rx="3.1" fill={paper} stroke={outline} strokeWidth={sw} />
+          <path d="M3.6 6.2L12 12.4l8.4-6.2" stroke={inner} strokeWidth={sw * 0.92} />
+          <circle cx="12" cy="12.4" r="3.1" fill={candy} stroke={inner} strokeWidth={sw * 0.85} />
+          <path d="M12 10.6l1.3 1.8-1.3 1.8-1.3-1.8z" fill={paper} stroke="none" />
         </>
       )}
 
@@ -252,7 +262,7 @@ export function GameIcon({
           <path d="M19.1 17.2v4M19.8 21.2H7a2 2 0 0 1-2-2" stroke={outline} strokeWidth={sw} />
           <path
             d="M5 19.2V4.8a2 2 0 0 1 2-2h11.6a1.2 1.2 0 0 1 1.2 1.2v13.2H7a2 2 0 0 0-2 2z"
-            fill={wood}
+            fill={candy}
             stroke={outline}
             strokeWidth={sw}
           />
@@ -308,6 +318,23 @@ export function GameIcon({
         </>
       )}
 
+      {name === "letterpress" && (
+        <>
+          {!muted && <path d="M5.2 14.2h13.6l1.4 7.2H3.8z" fill={goldGlint} opacity={0.18} stroke="none" />}
+          <path
+            d="M9.8 6.4a2.2 2.2 0 1 1 4.4 0c0 1.4-.9 2.3-.9 3.6h-2.6c0-1.3-.9-2.2-.9-3.6z"
+            fill={wood}
+            stroke={outline}
+            strokeWidth={sw}
+          />
+          <rect x="5.4" y="10" width="13.2" height="3.8" rx="1.3" fill={stone} stroke={outline} strokeWidth={sw} />
+          <rect x="6.8" y="15.8" width="10.4" height="5.4" rx="1.4" fill={gold} stroke={outline} strokeWidth={sw} />
+          {!muted && <path d="M8.4 16.6h2.8l-1.8 3.8H6.8z" fill={goldGlint} opacity={0.55} stroke="none" />}
+          {shade && <path d="M9.2 18.5h5.6" stroke={inner} strokeWidth={fine} opacity={0.65} />}
+          <path d="M4.2 6.8h1.8M18 6.8h1.8" stroke={wire} strokeWidth={size <= 16 ? 1.05 : 0.9} />
+        </>
+      )}
+
       {name === "roll" && (
         <>
           <rect x="3.5" y="3.5" width="17" height="17" rx="3.6" fill={paper} stroke={outline} strokeWidth={sw} />
@@ -332,7 +359,8 @@ export function GameIcon({
           <rect x="4.8" y="2.4" width="14.4" height="19.2" rx="2.2" fill={sky} stroke={outline} strokeWidth={sw} />
           <rect x="7.4" y="4.7" width="9.2" height="3.2" rx="0.8" fill={paper} stroke={inner} strokeWidth={sw * 0.72} />
           <rect x="7.4" y="9.8" width="9.2" height="9.2" rx="1.2" fill={tile} stroke={inner} strokeWidth={sw * 0.78} />
-          {shade && <path d="M9.4 12.6l5.2-1.4M9.4 15.8l5.2-1.4" stroke={inner} strokeWidth={fine} opacity={0.45} />}
+          <path d="M5.7 13.8L14.2 3.3h3.2L5.7 17.5z" fill={white} opacity={0.34} stroke="none" />
+          <path d="M10.4 20.7l7.9-9.8v2.5l-5.9 7.3z" fill={white} opacity={0.22} stroke="none" />
         </>
       )}
 
@@ -348,30 +376,33 @@ export function GameIcon({
 
       {(name === "lamp" || name === "lampLit") && (
         <>
-          <path d="M12 13.2v5" stroke={wire} strokeWidth={sw} />
+          {name === "lampLit" && !muted && (
+            <path d="M5.8 13.1h12.4l2.1 6.7H3.7z" fill={goldGlint} opacity={0.22} stroke="none" />
+          )}
+          <path d="M12 13v4.4M12 3.2v1.4" stroke={wire} strokeWidth={sw * 0.92} />
           <path
-            d="M7.5 4.8h9l3 8.4h-15z"
+            d="M7.2 4.6h9.6l2.7 8.4H4.5z"
             fill={name === "lampLit" ? lampLit : lampShade}
             stroke={outline}
             strokeWidth={sw}
           />
+          {name === "lampLit" && !muted && (
+            <path d="M6.4 10.6h11.2l.5 1.5H5.9z" fill={goldGlint} opacity={0.65} stroke="none" />
+          )}
           {shade && (
             <path
-              d="M9.8 5.2L8.7 12.8M12 5.1v7.7M14.2 5.2l1.1 7.6"
+              d="M9.6 5L8.6 12.6M12 4.9v7.7M14.4 5l1 7.6"
               stroke={inner}
               strokeWidth={fine}
-              opacity={0.48}
+              opacity={0.42}
             />
           )}
           <path
-            d="M8.2 19.6c0-1.5 1.6-2.2 3.8-2.2s3.8.7 3.8 2.2z"
+            d="M7.5 20.5h9v-1.1c0-1.5-1.8-2.4-4.5-2.4s-4.5.9-4.5 2.4z"
             fill={gold}
             stroke={outline}
-            strokeWidth={sw * 0.94}
+            strokeWidth={sw * 0.88}
           />
-          {name === "lampLit" && (
-            <path d="M8.5 16l-.9 2M15.5 16l.9 2" stroke={goldGlint} strokeWidth={sw * 0.85} />
-          )}
         </>
       )}
 
@@ -382,6 +413,26 @@ export function GameIcon({
           <path d="M4.5 7.5h15" stroke={outline} strokeWidth={sw * 0.85} />
           <circle cx="8.2" cy="11.5" r="1.25" fill={teal} stroke="none" />
           <path d="M11 11.5h5.2M8 15h8.2M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
+        </>
+      )}
+
+      {name === "docs" && (
+        <>
+          <path d="M5.2 19.2a2 2 0 0 1 2-2h11.6v3.8H7.2a2 2 0 0 1-2-1.8z" fill={cardPage} stroke="none" />
+          <path d="M18.8 17.2v3.8M19.4 21H7.2a2 2 0 0 1-2-1.8" stroke={outline} strokeWidth={sw} />
+          <path
+            d="M5.2 19.2V4.8a2 2 0 0 1 2-2h11.2a1.2 1.2 0 0 1 1.2 1.2v13.2H7.2a2 2 0 0 0-2 2z"
+            fill={sky}
+            stroke={outline}
+            strokeWidth={sw}
+          />
+          <path d="M8.4 3.2v13.8" stroke={inner} strokeWidth={sw * 0.72} opacity={0.45} />
+          <path
+            d="M12.2 2.8h4.2v7.4l-2.1-1.7-2.1 1.7z"
+            fill={gold}
+            stroke={outline}
+            strokeWidth={sw * 0.78}
+          />
         </>
       )}
 

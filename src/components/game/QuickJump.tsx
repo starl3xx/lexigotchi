@@ -14,9 +14,9 @@ import { shopEnabled } from "@/lib/shop/config";
 import { useAppTheme } from "@/lib/theme";
 import { LhawMark } from "../brand/LhawMark";
 import { GameIcon } from "./GameIcon";
-import { TierBadge, popModalDialog, pushModalDialog, showModalDialog } from "./primitives";
+import { Pill, TierBadge, popModalDialog, pushModalDialog, showModalDialog } from "./primitives";
 import { useGame, type View } from "./state";
-import { BookBookmark, MagnifyingGlass, X, XLogo } from "./ui/icons";
+import { MagnifyingGlass, X, XLogo } from "./ui/icons";
 import { useTierOf } from "./useRarity";
 import { useOpenUrl } from "./useShare";
 
@@ -201,6 +201,16 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
         run: () => go("dictionary"),
       },
       {
+        id: "room:letterpress",
+        group: "Rooms",
+        label: "Letterpress",
+        hint: "Press 5 extra letters into a rare Grail",
+        keywords: "forge grail rare burn letters soon",
+        badge: <Pill tone="gold" className="tray-nav-badge">Soon</Pill>,
+        icon: <GameIcon name="letterpress" size={18} surface={surface} />,
+        run: () => go("letterpress"),
+      },
+      {
         id: "room:word",
         group: "Rooms",
         label: "$WORD",
@@ -275,7 +285,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
         label: "Player docs",
         hint: "Opens in a new tab",
         keywords: "documentation faq guide",
-        icon: <BookBookmark size={18} weight="regular" />,
+        icon: <GameIcon name="docs" size={18} surface={surface} />,
         run: () => {
           onClose();
           void openUrl(DOCS_URL);

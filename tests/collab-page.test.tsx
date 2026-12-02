@@ -126,7 +126,7 @@ describe("the illustration stays an illustration", () => {
       const pitch = pitchOf(slug)!;
       const { container, unmount } = render(<CollabPage pitch={pitch} />);
       // the picture the game's own card draws for this pair of colors, on the stock face
-      const art = `url("${svgDataUri(svgDoc(cardArt("stock", COLLAB_TIER, collabCardLook({ a: pitch.a, b: pitch.b }))))}")`;
+      const art = `url("${svgDataUri(svgDoc(cardArt("stock", COLLAB_TIER, collabCardLook({ a: pitch.a, b: pitch.b })), 1200, 675, true))}")`;
       expect(art, slug).toContain(encodeURIComponent('id="csh"')); // the collab stock's own pinstripes, not the plain stock's rays
       const fronts = [...container.querySelectorAll<HTMLElement>(".cf")];
       expect(fronts, slug).toHaveLength(2); // the hero's card, and the live preview of any word

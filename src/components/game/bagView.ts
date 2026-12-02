@@ -2,6 +2,7 @@
  * The Bag's filters and sorts (starl3xx: "Bag should also have sort/filter ability for words and
  * maybe letters"). Pure, so every rule is tested (tests/bag-view.test.ts).
  */
+import { ALPHABET, LETTER_ODDS } from "@/lib/economy";
 import { byBest } from "./stagePick";
 import { wordCase, type Hunger, type OwnedWord } from "./state";
 
@@ -9,11 +10,11 @@ export type WordFilter = "all" | "staked" | "unstaked" | "earning" | "needsFood"
 // No "rarest" any more: Best first leads with rarity, so it sorted the same (a stored "rarest" reads as
 // the default through validChoice).
 export type WordSort = "best" | "hungriest" | "az";
-export type LetterSort = "az" | "most";
+export type LetterSort = "az" | "most" | "rare";
 
 export const WORD_FILTERS: readonly WordFilter[] = ["all", "staked", "unstaked", "earning", "needsFood", "forSale"];
 export const WORD_SORTS: readonly WordSort[] = ["best", "hungriest", "az"];
-export const LETTER_SORTS: readonly LetterSort[] = ["az", "most"];
+export const LETTER_SORTS: readonly LetterSort[] = ["az", "most", "rare"];
 
 export const WORD_FILTER_LABEL: Record<WordFilter, string> = {
   all: "All",
@@ -78,9 +79,20 @@ export function sortWords(words: readonly OwnedWord[], s: WordSort, hungerOf: (w
   }
 }
 
-/** Loose letters by letter (A to Z) or by how many the bag holds (most first, then A to Z). */
+/** Loose letters by letter (A to Z), by how many the bag holds (most first), or rarest first (matching Mint). */
 export function sortLetters<T extends { i: number; c: number }>(xs: readonly T[], s: LetterSort): T[] {
-  return xs.toSorted((a, b) => (s === "most" ? b.c - a.c : 0) || a.i - b.i);
+  return xs.toSorted((a, b) => {
+    if (s === "most") return b.c - a.c || a.i - b.i;
+    if (s === "rare") return (LETTER_ODDS[ALPHABET[a.i]] ?? 1) - (LETTER_ODDS[ALPHABET[b.i]] ?? 1) || a.i - b.i;
+    return a.i - b.i;
+  });
+}
+
+/** Narrow owned words by a typed search substring (case-insensitive, letters only). */
+export function filterWordsByQuery(words: readonly OwnedWord[], query: string): OwnedWord[] {
+  const q = query.trim().toUpperCase();
+  if (!q) return [...words];
+  return words.filter((w) => w.word.includes(q));
 }
 
 /** A stored choice is used only if it's still one of the allowed values. */

@@ -39,10 +39,17 @@ export function fmtOdds(p: number): string {
   return `${pct >= 1 ? pct.toFixed(1) : pct.toFixed(2)}%`;
 }
 
+/** Chance that a pack of `draws` independent pulls holds at least one of a letter drawn at `p`. */
+export function packOdds(p: number, draws = PACK_DRAWS): number {
+  if (!(p > 0)) return 0;
+  return 1 - (1 - Math.min(1, p)) ** draws;
+}
+
 /** About one pack in this many holds at least one of a letter drawn at `p` (each of its draws is independent). */
 export function packsPer(p: number, draws = PACK_DRAWS): number {
-  if (!(p > 0)) return Infinity;
-  return 1 / (1 - (1 - Math.min(1, p)) ** draws);
+  const chance = packOdds(p, draws);
+  if (!(chance > 0)) return Infinity;
+  return 1 / chance;
 }
 
 /**

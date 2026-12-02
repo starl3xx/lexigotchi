@@ -192,7 +192,7 @@ describe("the card's own colors", () => {
     expect(video).not.toMatch(/\bmaterial:/);
     expect(video.match(/materialOf\(word\.tier\)/g)).toHaveLength(1); // the stamp's ink (which asks the look first)
     const shader = readFileSync(join(__dirname, "..", "src/components/cards/loop/loopRenderer.ts"), "utf8");
-    expect(shader).toContain("col = texture2D(tBack, vec2(1.0 - vUv.x, vUv.y)).rgb;");
+    expect(shader).toContain("col = texture2D(tBack, vec2(1.0 - sampleUv.x, sampleUv.y)).rgb;");
     expect(shader).not.toMatch(/material\(|MATERIAL_GLSL|uMat/);
     const route = readFileSync(join(__dirname, "..", "src/app/s/[text]/back/route.tsx"), "utf8");
     // the plate covers the whole picture: a collab set's two colors, or a rarity's inks
@@ -246,11 +246,11 @@ describe("the card's front", () => {
     const want = collabStock(collabCardLook(LOOK));
     expect(want).toContain('stroke="url(#csh)"'); // the pinstripes
     const collab = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={{ ...LOOK, stamp: STAMP }} animated={false} />);
-    expect((collab.container.querySelector(".cf-art") as HTMLElement).style.backgroundImage).toBe(`url("${svgDataUri(svgDoc(want))}")`);
+    expect((collab.container.querySelector(".cf-art") as HTMLElement).style.backgroundImage).toBe(`url("${svgDataUri(svgDoc(want, 1200, 675, true))}")`);
     collab.unmount();
     // a word of no set on the same face: the stock card it always was
     const plain = render(<SceneFrame scene="stock" word="CRANE" upper={upper} tier="Legendary" collab={null} animated={false} />);
-    expect((plain.container.querySelector(".cf-art") as HTMLElement).style.backgroundImage).toBe(`url("${svgDataUri(svgDoc(cardArt("stock", "Legendary")))}")`);
+    expect((plain.container.querySelector(".cf-art") as HTMLElement).style.backgroundImage).toBe(`url("${svgDataUri(svgDoc(cardArt("stock", "Legendary"), 1200, 675, true))}")`);
     // The console's Sets preview is this same card: it draws the game's own front on the stock
     // face, in the look being typed, so an operator sees the wall as a player will.
     const tab = readFileSync(join(__dirname, "..", "src/components/admin/tabs/SetsTab.tsx"), "utf8");
@@ -279,8 +279,8 @@ describe("the card's front", () => {
       expect(card.style.getPropertyValue("--cf-ink"), scene).toBe(look.ink);
       expect(card.style.getPropertyValue("--cf-ground"), scene).toBe(look.ground);
       // the frame's border is the picture drawn in that ink
-      expect((container.querySelector(".cf-frame") as HTMLElement).style.backgroundImage, scene).toBe(`url("${svgDataUri(svgDoc(cardFrame("Legendary", look)))}")`);
-      expect(cardFrameImage("Legendary", swapped), scene).toBe(`url("${svgDataUri(svgDoc(cardFrame("Legendary", look)))}")`);
+      expect((container.querySelector(".cf-frame") as HTMLElement).style.backgroundImage, scene).toBe(`url("${svgDataUri(svgDoc(cardFrame("Legendary", look), 1200, 675, true))}")`);
+      expect(cardFrameImage("Legendary", swapped), scene).toBe(`url("${svgDataUri(svgDoc(cardFrame("Legendary", look), 1200, 675, true))}")`);
       // the seal's rim in the first color, its line in the second
       expect((container.querySelector(".cf-seal") as HTMLElement).style.backgroundImage, scene).toBe(`url("${collabSealUri(look.ink, A)}")`);
       unmount();

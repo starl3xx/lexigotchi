@@ -17,7 +17,18 @@ import { tierMarkPaths } from "../tierMark";
 import { collabStock, isCollabStockLook } from "./collabStock";
 import { stockPlan, wash } from "./stockParts";
 import { CARD_H as H, CARD_W as W, beadRing, chain, guilloche, hatch, n1, rule, sunburst } from "./engrave";
-import { CARD_LOOKS, CARD_PAPER, FEET_Y, GRAPHITE, NEUTRAL, WINDOW as WIN, type CardLook } from "./looks";
+import {
+  CARD_FRAME_PAD,
+  CARD_LOOKS,
+  CARD_MEDALLION_INNER_R,
+  CARD_MEDALLION_OUTER_R,
+  CARD_PAPER,
+  FEET_Y,
+  GRAPHITE,
+  NEUTRAL,
+  WINDOW as WIN,
+  type CardLook,
+} from "./looks";
 import { KNOLL, PLANET, SAG, WIRE, X0, X1, Y0, Y1, clip, dome, groundOf, hollow, lightPool, mix, type Footing, type Ground } from "./faceParts";
 import { bedtime } from "./faces/bedtime";
 import { bookshelf } from "./faces/bookshelf";
@@ -182,13 +193,20 @@ export const GROUND: Partial<Record<SceneId, Ground>> = {
 };
 
 
+/** Rounded rectangle `<path>` with per-corner radii `[tl, tr, br, bl]` for concentric outer corners. */
+function asymmetricRect(x: number, y: number, w: number, h: number, tl: number, tr: number, br: number, bl: number): string {
+  return `M${x + tl} ${y}H${x + w - tr}A${tr} ${tr} 0 0 1 ${x + w} ${y + tr}V${y + h - br}A${br} ${br} 0 0 1 ${x + w - br} ${y + h}H${x + bl}A${bl} ${bl} 0 0 1 ${x} ${y + h - bl}V${y + tl}A${tl} ${tl} 0 0 1 ${x + tl} ${y}Z`;
+}
+
 /**
  * The frame every card wears, over its art: an edge rule, a chain border in the rarity's ink, and
  * the window's rule. The rarity's mark is set into each corner, the way a note carries its number
  * in its corners, so the rarity is part of the frame and needs no box of its own.
  */
 export function frame(L: CardLook, tier: Tier): string {
-  const o = 13; // the edge rule
+  const o = CARD_FRAME_PAD; // the edge rule (13)
+  const ro = CARD_MEDALLION_OUTER_R; // concentric outer corner (26 - 13 = 13)
+  const ri = CARD_MEDALLION_INNER_R; // crisp inner medallion corners (6)
   const c = 33; // a corner piece's side
   const b0 = 17.5; // the border's band
   const bh = 20;
@@ -203,15 +221,16 @@ export function frame(L: CardLook, tier: Tier): string {
   const mark = tierMarkPaths(tier)
     .map((q) => `<path d="${q.d}" fill="${q.fill}" opacity="${q.opacity}" stroke="${q.stroke}" stroke-width="${q.strokeWidth}" stroke-linejoin="round"/>`)
     .join("");
-  const corner = (x: number, y: number) => `<rect x="${x}" y="${y}" width="${c}" height="${c}" rx="8" fill="${CARD_PAPER}" stroke="${L.ink}" stroke-width="2.2"/><g transform="translate(${n1(x + (c - m) / 2)} ${n1(y + (c - m) / 2)}) scale(${m / 20})">${mark}</g>`;
+  const corner = (x: number, y: number, tl: number, tr: number, br: number, bl: number) =>
+    `<path d="${asymmetricRect(x, y, c, c, tl, tr, br, bl)}" fill="${CARD_PAPER}" stroke="${L.ink}" stroke-width="2.2"/><g transform="translate(${n1(x + (c - m) / 2)} ${n1(y + (c - m) / 2)}) scale(${m / 20})">${mark}</g>`;
   return `<defs>
     ${chain("ct", hl, bh, L.ink, `translate(${hx} ${b0})`)}${chain("cb", hl, bh, L.ink, `translate(${hx} ${H - b0 - bh})`)}
     ${chain("cl", vl, bh, L.ink, `translate(${b0 + bh} ${vy}) rotate(90)`)}${chain("cr", vl, bh, L.ink, `translate(${W - b0} ${vy}) rotate(90)`)}</defs>
-    ${rule(o, o, W - 2 * o, H - 2 * o, 18, L.ink, 2.4)}
+    ${rule(o, o, W - 2 * o, H - 2 * o, ro, L.ink, 2.4)}
     <rect x="${hx}" y="${b0}" width="${hw}" height="${bh}" fill="url(#ct)"/><rect x="${hx}" y="${H - b0 - bh}" width="${hw}" height="${bh}" fill="url(#cb)"/>
     <rect x="${b0}" y="${vy}" width="${bh}" height="${vh}" fill="url(#cl)"/><rect x="${W - b0 - bh}" y="${vy}" width="${bh}" height="${vh}" fill="url(#cr)"/>
     ${rule(WIN.x, WIN.y, WIN.w, WIN.h, WIN.r, L.ink, 3)}
-    ${corner(o, o)}${corner(W - o - c, o)}${corner(o, H - o - c)}${corner(W - o - c, H - o - c)}`;
+    ${corner(o, o, ro, ri, ri, ri)}${corner(W - o - c, o, ri, ro, ri, ri)}${corner(o, H - o - c, ri, ri, ri, ro)}${corner(W - o - c, H - o - c, ri, ri, ro, ri)}`;
 }
 
 

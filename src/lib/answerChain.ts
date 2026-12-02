@@ -19,7 +19,7 @@
  *     long as the seed stays secret: HMAC-SHA256 under an unknown 256-bit key is a PRF.
  * A seeded schedule is a shuffle of a word pool, so it shuffles a FROZEN one (src/lib/answerPool.ts),
  * never the live dictionary: re-vendoring the dictionary later must not move a single future answer.
- * The pool is VERSIONED, and a chain names its own (decisions.md #103): `v1` (4,584 words, the
+ * The pool is VERSIONED, and a chain names its own (decisions.md #107): `v1` (4,584 words, the
  * Sepolia chain committed on 2026-11-25) and `v2` (4,379 words, after the 2026-11-28 cleanup, for
  * every new chain). Each deployment registry says which one its AnswerChain uses (`answerPool`). The
  * keeper still checks every derived link against the onchain `currentCommit` before revealing, so a

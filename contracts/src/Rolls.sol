@@ -47,6 +47,9 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     ILetters public immutable letters;
     IWords public immutable words;
     IStaking public staking; // resolves beneficial owner of a staked Word (set post-deploy)
+    /// @notice True once the owner has called `lockStaking`: from then on `staking` can never change
+    ///         (decisions.md #95). It says who holds a staked word and who may roll its letters.
+    bool public stakingLocked;
 
     uint256 public rollPrice; // $WORD
     address public signer; // backend outcome signer (the "superHen")
@@ -66,6 +69,7 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     event RollPriceSet(uint256 price);
     event SignerSet(address signer);
     event StakingSet(address staking);
+    event StakingLocked();
 
     error NoSuchLetter();
     error NotBeneficialOwner();
@@ -76,6 +80,8 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     error ZeroAddress();
     error RollOpen();
     error NoRolls();
+    error RoleLocked();
+    error RoleNotAContract();
 
     constructor(
         IERC20 _word,
@@ -248,9 +254,24 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
 
     // --- admin ------------------------------------------------------------------------------------
 
+    /// @notice Names the Staking contract Rolls trusts to say who holds a staked word. An address
+    ///         with code that isn't the owner, or `address(0)` to unset it (which only stops the
+    ///         staked-word paths); never after `lockStaking` (decisions.md #95).
     function setStaking(IStaking _staking) external onlyOwner {
+        if (stakingLocked) revert RoleLocked();
+        address s = address(_staking);
+        if (s != address(0) && (s == owner() || s.code.length == 0)) revert RoleNotAContract();
         staking = _staking;
-        emit StakingSet(address(_staking));
+        emit StakingSet(s);
+    }
+
+    /// @notice One-way: `staking` can never change again. The deploy does NOT call it; the owner
+    ///         does once Staking is final (the owner, 2026-12-01: "add a lock, use it later"). It
+    ///         must be set first, or no staked word's letters could ever be rolled.
+    function lockStaking() external onlyOwner {
+        if (address(staking) == address(0)) revert ZeroAddress();
+        stakingLocked = true;
+        emit StakingLocked();
     }
 
     function setRollPrice(uint256 price) external onlyOwner {

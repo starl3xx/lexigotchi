@@ -72,7 +72,7 @@ ${DOUBLED_ULTRA_RARES.join(", ")}.
 Word rarity score = −Σ log₁₀(letter frequency) over its 5 letters, ranked with an alphabetical
 tiebreak. Common is the least rare ${share(COMMON_SHARE)} (a floor cut), Uncommon runs to ${share(UNCOMMON_CUMULATIVE_SHARE)}, the
 ${MYTHIC_COUNT} rarest words are Mythic, the next ${LEGENDARY_COUNT} Legendary, and Rare is everything between
-(decisions.md #101).
+(decisions.md #105).
 
 | Tier | Words | Share | Stake weight | Claim fee | All its words, claimed once |
 |---|---:|---:|---:|---:|---:|
