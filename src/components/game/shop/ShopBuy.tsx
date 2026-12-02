@@ -30,7 +30,7 @@ export const KIND_NAME: Record<ItemKind, string> = { scene: "Card face", case: "
 export function itemWords(card: ShopCard, about: Pick<ItemAbout, "scene" | "isCase">): string {
   if (card.kind === "placeholder") return "A placeholder on the test network. It does nothing; it’s here so you can try paying.";
   if (about.scene) return "A card face: the picture behind your word, on the front of its card. Buy it once, then pick it for any of your words with the Face button under a card.";
-  if (about.isCase) return "A clear case for one word’s card, with a label of its own. Put a word in it with the Case button under its card.";
+  if (about.isCase) return "A clear display case for your words’ cards, with a label of its own. Buy the Case accessory once, then pay a small one-time $WORD fee per word to seal any word in it.";
   return card.meta.kind === "scene" ? "A card face" : "A costume";
 }
 

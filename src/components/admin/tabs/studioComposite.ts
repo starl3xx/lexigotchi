@@ -7,6 +7,7 @@
  *   rig (`makeLiveFront`) onto the chosen table ground (`light`, `dark`, `navy`, or bare `front`).
  */
 import type { CardStudioFormat, CardStudioGround, CardStudioMood } from "@/lib/admin/cardStudio";
+import { caseCardFace, caseFit, caseGlossDoc, caseVideoGeometry } from "@/lib/cardArt/caseArt";
 import { CARD_H, CARD_W, svgDataUri } from "@/lib/cardArt/engrave";
 import { CARD_CORNER } from "@/lib/cardArt/looks";
 import { lockupDoc } from "@/lib/cardArt/logo";
@@ -119,6 +120,7 @@ export async function composeCustomMoodPng({
   scene,
   mood,
   armsUp,
+  cased = false,
   format,
   ground,
   watermark,
@@ -131,6 +133,7 @@ export async function composeCustomMoodPng({
   scene: SceneId;
   mood: CardStudioMood;
   armsUp: boolean;
+  cased?: boolean;
   format: Exclude<CardStudioFormat, "back" | "stage">;
   ground: CardStudioGround;
   watermark: boolean;
@@ -144,6 +147,8 @@ export async function composeCustomMoodPng({
     ]);
     if (!fontRes.ok) throw new Error("Could not load tile font");
     const fontDataUrl = await readAsDataUrl(await fontRes.blob());
+    const videoCase = cased ? caseVideoGeometry() : null;
+    const isCasedStage = Boolean(videoCase && stageImg.naturalWidth === videoCase.w && stageImg.naturalHeight === videoCase.h);
     const live = await makeLiveFront({
       word,
       upper,
@@ -154,8 +159,18 @@ export async function composeCustomMoodPng({
       armsUp,
       stage: stageImg,
       fontDataUrl,
+      slab: isCasedStage && videoCase ? { w: videoCase.w, h: videoCase.h, face: caseCardFace(videoCase) } : undefined,
     });
     live.draw(0);
+
+    if (isCasedStage && videoCase) {
+      try {
+        const glossImg = await loadImg(svgDataUri(caseGlossDoc(videoCase)));
+        live.canvas.getContext("2d")?.drawImage(glossImg, 0, 0, videoCase.w, videoCase.h);
+      } catch {
+        // skip gloss if SVG fails to load
+      }
+    }
 
     if (format === "front") {
       return await new Promise<Blob>((resolve, reject) => {
@@ -165,9 +180,10 @@ export async function composeCustomMoodPng({
 
     const square = format === "square";
     const tall = format === "farcaster";
-    const W = square ? 2048 : CARD_W;
-    const H = square ? 2048 : tall ? 800 : 630;
-    const cardW = square ? Math.round(2048 * 0.88) : tall ? 1080 : 960;
+    const W = square ? 2048 : 1920;
+    const H = square ? 2048 : tall ? 1280 : 1080;
+    const scale = W / CARD_W;
+    const cardW = square ? Math.round(2048 * 0.88) : tall ? 1728 : 1536;
     const cardH = Math.round((cardW * CARD_H) / CARD_W);
     const k = cardW / CARD_W;
     const bw = Math.round(4 * k);
@@ -191,44 +207,63 @@ export async function composeCustomMoodPng({
       // flat ground fallback already painted
     }
 
-    const outerW = cardW + 2 * bw;
-    const outerH = cardH + 2 * bw;
-    const x = Math.round((W - outerW) / 2);
-    const y = Math.round((H - outerH) / 2);
-    const sx = Math.round(7 * k);
-    const sy = Math.round(9 * k);
+    const markDoc = lockupDoc({ tone: edgeGround === "light" ? "paper" : "dark" });
+    const mh = Math.round((tall || square ? 40 : 36) * scale);
+    const mw = Math.round((mh * markDoc.width) / markDoc.height);
+    const mr = Math.round((tall || square ? 30 : 24) * scale);
+    const mb = Math.round((tall || square ? 12 : 5) * scale);
 
-    // Block shadow
-    ctx.save();
-    roundedRectPath(ctx, x + sx, y + sy, outerW, outerH, radius + bw);
-    ctx.fillStyle = CARD_SHADOW[edgeGround];
-    ctx.fill();
-    ctx.restore();
+    if (isCasedStage) {
+      const avoid = watermark ? { x: W - mr - mw, y: H - mb - mh, w: mw, h: mh } : null;
+      const fit = caseFit(W, H, avoid, scale);
+      ctx.save();
+      roundedRectPath(ctx, fit.x + fit.g.shadow.x, fit.y + fit.g.shadow.y, fit.g.w, fit.g.h, fit.g.r);
+      ctx.fillStyle = CARD_SHADOW[edgeGround];
+      ctx.fill();
+      ctx.restore();
 
-    // Outer border
-    ctx.save();
-    roundedRectPath(ctx, x, y, outerW, outerH, radius + bw);
-    ctx.fillStyle = CARD_EDGE[edgeGround];
-    ctx.fill();
-    ctx.restore();
+      ctx.save();
+      roundedRectPath(ctx, fit.x, fit.y, fit.g.w, fit.g.h, fit.g.r);
+      ctx.clip();
+      ctx.drawImage(live.canvas, fit.x, fit.y, fit.g.w, fit.g.h);
+      ctx.restore();
+    } else {
+      const outerW = cardW + 2 * bw;
+      const outerH = cardH + 2 * bw;
+      const x = Math.round((W - outerW) / 2);
+      const y = Math.round((H - outerH) / 2);
+      const sx = Math.round(7 * k);
+      const sy = Math.round(9 * k);
 
-    // Inner clipped card face
-    ctx.save();
-    roundedRectPath(ctx, x + bw, y + bw, cardW, cardH, radius);
-    ctx.clip();
-    ctx.drawImage(live.canvas, x + bw, y + bw, cardW, cardH);
-    ctx.restore();
+      // Block shadow
+      ctx.save();
+      roundedRectPath(ctx, x + sx, y + sy, outerW, outerH, radius + bw);
+      ctx.fillStyle = CARD_SHADOW[edgeGround];
+      ctx.fill();
+      ctx.restore();
+
+      // Outer border
+      ctx.save();
+      roundedRectPath(ctx, x, y, outerW, outerH, radius + bw);
+      ctx.fillStyle = CARD_EDGE[edgeGround];
+      ctx.fill();
+      ctx.restore();
+
+      // Inner clipped card face
+      ctx.save();
+      roundedRectPath(ctx, x + bw, y + bw, cardW, cardH, radius);
+      ctx.clip();
+      ctx.drawImage(live.canvas, x + bw, y + bw, cardW, cardH);
+      ctx.restore();
+    }
 
     // Optional corner watermark
     if (watermark) {
       try {
-        const doc = lockupDoc({ tone: edgeGround === "light" ? "paper" : "dark" });
-        const mh = square ? 54 : tall ? 40 : 36;
-        const mw = Math.round((mh * doc.width) / doc.height);
-        const markImg = await loadImg(svgDataUri(doc.svg));
+        const markImg = await loadImg(svgDataUri(markDoc.svg));
         ctx.save();
         ctx.globalAlpha = 0.94;
-        ctx.drawImage(markImg, W - (square ? 40 : tall ? 30 : 24) - mw, H - (square ? 18 : tall ? 12 : 5) - mh, mw, mh);
+        ctx.drawImage(markImg, W - mr - mw, H - mb - mh, mw, mh);
         ctx.restore();
       } catch {
         // skip mark on svg load error

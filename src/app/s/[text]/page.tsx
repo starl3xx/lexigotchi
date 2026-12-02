@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
+import { ShowcaseCase } from "@/components/cards/ShowcaseCase";
 import { Lockup } from "@/components/brand/Lockup";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { WordStripLive } from "@/components/WordStrip";
 import { tierWith } from "@/lib/rarity";
 import { collabSoon } from "@/lib/raritySoon";
 import { isWord } from "@/lib/dictionary";
-import { parseLinkStage, showcaseCardUrl, showcaseText, showcaseTitle, showcaseUrl } from "@/lib/showcase";
+import { parseLinkStage, showcaseBackPath, showcaseCardUrl, showcaseText, showcaseTitle, showcaseUrl } from "@/lib/showcase";
 import { parseShowcase } from "@/lib/showcaseServer";
 import { cardLevelSoon } from "@/lib/onchain/cardLevel";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
@@ -98,7 +99,11 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
   // The word's collab look, handed to the card: this page is outside the game, where a card looks
   // its own up. `null` for any other word (and a house card).
   const look = collab.get(word.toUpperCase()) ?? null;
-  const [number, stage] = await Promise.all([tier ? cardNumberSoon(word) : null, stageOf(word, parseLinkStage((await searchParams).g))]);
+  const [number, stage, cased] = await Promise.all([
+    tier ? cardNumberSoon(word) : null,
+    stageOf(word, parseLinkStage((await searchParams).g)),
+    isWord(word) ? caseSoon(word) : null,
+  ]);
 
   return (
     <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
@@ -109,13 +114,27 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
       <Link href="/" aria-label="Lexigotchi: how it works">
         <Lockup alive height={40} />
       </Link>
-      {/* the card stands on the page (globals.css, .card-stand): its block shadow is on a box of its own, under its ink edge.
-          Its letters look at a mouse that is over them (`watch`), as on every large card outside the game. */}
-      <div className="card-stand w-full max-w-3xl" style={{ "--card-sy": "4px" } as CSSProperties}>
-        <div className="card-corner overflow-hidden border-[3px] border-ink">
-          <SceneFrame scene={scene} word={word} upper={upper} tier={tier} number={number} gild={(stage ?? 0) as Gild} collab={look} watch />
+      {cased?.since ? (
+        <ShowcaseCase
+          word={word}
+          upper={upper}
+          scene={scene}
+          tier={tier}
+          number={number}
+          gild={(stage ?? 0) as Gild}
+          collab={look}
+          sinceMs={cased.since.getTime()}
+          backSrc={showcaseBackPath(text, stage)}
+        />
+      ) : (
+        /* the card stands on the page (globals.css, .card-stand): its block shadow is on a box of its own, under its ink edge.
+            Its letters look at a mouse that is over them (`watch`), as on every large card outside the game. */
+        <div className="card-stand w-full max-w-3xl" style={{ "--card-sy": "4px" } as CSSProperties}>
+          <div className="card-corner overflow-hidden border-[3px] border-ink">
+            <SceneFrame scene={scene} word={word} upper={upper} tier={tier} number={number} gild={(stage ?? 0) as Gild} collab={look} watch />
+          </div>
         </div>
-      </div>
+      )}
       <h1 className="sr-only">{text}</h1>
       <p className="max-w-md text-center text-lg font-medium text-ink/70">
         Lexigotchi is a word-pet game on Base. Collect little letter characters, raise them to UPPERCASE, and spell words nobody else can own.
