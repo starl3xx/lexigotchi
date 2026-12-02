@@ -1,25 +1,32 @@
 "use client";
 /**
  * Launch — the contract deployment console. Deployment is a single `forge script Deploy` run (it
- * deploys + wires all 10 contracts and seeds the v0.2 fee splits), driven by env vars. This tab
+ * deploys + wires the 11 contracts of the suite and seeds the fee splits), driven by env vars. This tab
  * collects every var the script reads, picks the signing mode, generates the exact command + export
  * block, and captures the printed addresses back into the deployment registry. Executes nothing
  * here — you run forge with your deployer key.
  *
  * Prices are emitted explicitly rather than left to `Deploy.s.sol`'s built-in defaults: those are a
- * frozen peg snapshot, and $WORD moves. The fields prefill from the live peg (params.ts) in whole
- * $WORD and are exported as wei.
+ * frozen peg snapshot, and $WORD moves. The fields fill from the LIVE peg (params.ts) when the tab
+ * opens, or once when the live price first arrives for every price nobody typed; whole $WORD in, wei out.
+ * The roles, the token, and the URIs fill from the committed registry and the production routes.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CONTRACTS } from "@/lib/admin/contracts";
+
+/** The suite's contracts with an owner (all but SaleFees). */
+const OWNED_SUITE_COUNT = CONTRACTS.filter((c) => SUITE_KEYS.includes(c.key) && c.fns.some((f) => f.fn === "transferOwnership")).length;
 import {
+  BASE_DEPLOYMENTS,
   loadDeployments,
   saveDeployments,
   fullyDeployed,
   SUITE_KEYS,
   type ContractKey,
 } from "@/lib/admin/deployments";
-import { DEFAULT_PARAMS } from "@/lib/params";
+import { DEFAULT_PARAMS, liveWordPrice } from "@/lib/params";
+import { NETWORK } from "@/lib/onchain/network";
+import { rpcFlag } from "@/lib/admin/castSigner";
 import {
   fmtUsd,
   fmtWordCompact,
@@ -43,17 +50,23 @@ interface EnvField {
   required?: boolean;
   type?: FieldType;
   default?: string;
+  /** A price's dollar target: filled in whole $WORD at the peg as it is when the form fills. */
+  usd?: number;
   help?: string;
 }
 
 const P = DEFAULT_PARAMS.prices;
-/** Whole-$WORD price at the live peg (the field unit). */
+/** Whole-$WORD price at the live peg (the field unit), read when called, never at load. */
 const peg = (usd: number) => String(Math.round(usdToWord(usd)));
 const pegHint = (usd: number) => `${fmtUsd(usd)} · ${fmtWordCompact(usdToWord(usd))} $WORD`;
+const envDefault = (f: EnvField) => (f.usd !== undefined ? peg(f.usd) : (f.default ?? ""));
+const R = BASE_DEPLOYMENTS.roles;
+const SITE = "https://lexigotchi.fun";
 
 const G = {
   keys: "Network & signing",
   roles: "Roles & wiring",
+  dictionary: "Dictionary (Words can't change after the deploy)",
   prices: "Prices — emitted at today's peg",
   care: "Care & prestige",
   repeg: "Repeg keeper",
@@ -66,21 +79,28 @@ const ENV: EnvField[] = [
   { key: "ETHERSCAN_API_KEY", label: "Basescan API key", group: G.keys, type: "text", help: "required by --verify" },
 
   // --- roles -------------------------------------------------------------------------------------
-  { key: "TREASURY", label: "Treasury", group: G.roles, required: true, type: "address", help: "receives treasury splits + royalty signal" },
-  { key: "SIGNER", label: "Signer", group: G.roles, required: true, type: "address", help: "backend key (draws / rolls / prestige)" },
-  { key: "KEEPER", label: "Keeper", group: G.roles, required: true, type: "address", help: "operator key (resolve / epochs)" },
-  { key: "ANSWERCHAIN_HEAD", label: "AnswerChain head", group: G.roles, required: true, type: "bytes32", help: "from npm run answerchain:generate" },
-  { key: "WORD_TOKEN", label: "$WORD token", group: G.roles, type: "address", default: "0x304e649e69979298bd1aee63e175adf07885fb4b" },
+  { key: "TREASURY", label: "Treasury", group: G.roles, required: true, type: "address", default: R.treasury ?? undefined, help: "receives treasury splits + royalty signal (the owner's hardware wallet)" },
+  { key: "SIGNER", label: "Signer", group: G.roles, required: true, type: "address", default: R.signer ?? undefined, help: "backend key: draws, rolls, ascension, and Words' first-day vouchers" },
+  { key: "KEEPER", label: "Keeper", group: G.roles, required: true, type: "address", default: R.keeper ?? undefined, help: "operator key (resolve / epochs)" },
+  { key: "ANSWERCHAIN_HEAD", label: "AnswerChain head", group: G.roles, required: true, type: "bytes32", help: "from npm run answerchain:generate -- --new-seed (answer pool v2)" },
+  // The registry's token for THIS network: mainnet's $WORD, or the test $WORD on Sepolia. The
+  // script's own fallback is mainnet's, which would point a Sepolia suite at the wrong token for good.
+  { key: "WORD_TOKEN", label: "$WORD token", group: G.roles, required: true, type: "address", default: BASE_DEPLOYMENTS.wordToken },
   { key: "SWAP_ROUTER", label: "Swap router", group: G.roles, type: "address", help: "ETH→$WORD adapter; blank = disabled" },
 
   // --- prices (whole $WORD in, wei out) ------------------------------------------------------------
-  { key: "PACK_PRICE", label: "Pack price", group: G.prices, required: true, type: "word", default: peg(P.pack), help: pegHint(P.pack) },
-  { key: "DAILY_PRICE", label: "Daily single", group: G.prices, required: true, type: "word", default: "0", help: "FREE + FID-gated — keep 0" },
-  { key: "ROLL_PRICE", label: "Roll price", group: G.prices, required: true, type: "word", default: peg(P.roll), help: pegHint(P.roll) },
+  { key: "PACK_PRICE", label: "Pack price", group: G.prices, required: true, type: "word", usd: P.pack },
+  { key: "DAILY_PRICE", label: "Daily single", group: G.prices, required: true, type: "word", default: "0", help: "free, and gated on a Farcaster id, an X account, or a Coinbase-verified wallet: keep 0" },
+  { key: "ROLL_PRICE", label: "Roll price", group: G.prices, required: true, type: "word", usd: P.roll },
   // The BASE claim fee, a Common word's: rarer words pay a multiple, read from economy.json (decisions.md #60).
-  { key: "CLAIM_PRICE", label: "Base claim price (Common)", group: G.prices, required: true, type: "word", default: peg(P.claim), help: `${pegHint(P.claim)} · rarer tiers pay a multiple (economy.json claimTierMultiplierBps)` },
-  { key: "SNACK_PRICE", label: "Snack price", group: G.prices, required: true, type: "word", default: peg(P.snack), help: pegHint(P.snack) },
-  { key: "PRESTIGE_FEE", label: "Prestige base fee (Gilded 1)", group: G.prices, required: true, type: "word", default: peg(DEFAULT_PARAMS.prestige.commitFeeUsd), help: pegHint(DEFAULT_PARAMS.prestige.commitFeeUsd) },
+  { key: "CLAIM_PRICE", label: "Base claim price (Common)", group: G.prices, required: true, type: "word", usd: P.claim, help: "rarer tiers pay a multiple (economy.json claimTierMultiplierBps)" },
+  { key: "SNACK_PRICE", label: "Snack price", group: G.prices, required: true, type: "word", usd: P.snack },
+  { key: "PRESTIGE_FEE", label: "Prestige base fee (Gilded 1)", group: G.prices, required: true, type: "word", usd: DEFAULT_PARAMS.prestige.commitFeeUsd },
+
+  // --- dictionary --------------------------------------------------------------------------------
+  // Required by Deploy.s.sol since the salted leaves (decisions.md #108): economy.json's root is
+  // unsalted and would refuse every claim.
+  { key: "DICTIONARY_ROOT", label: "Dictionary root (the reserve root)", group: G.dictionary, required: true, type: "bytes32", help: "what npm run sets -- reserve printed (salted, held words left out); never economy.json's" },
 
   // --- care --------------------------------------------------------------------------------------
   { key: "PECKISH_AFTER", label: "Peckish after", group: G.care, type: "uint", default: "86400", help: "seconds unfed → ½ yield" },
@@ -90,18 +110,20 @@ const ENV: EnvField[] = [
   { key: "PRESTIGE_MAX_LEVEL", label: "Prestige max level", group: G.care, type: "uint", default: String(DEFAULT_PARAMS.prestige.levels), help: "5 = the word ladder, Gilded 1–4 + Holographic (on at launch, decisions.md #19); 0 = ascension off" },
 
   // --- repeg -------------------------------------------------------------------------------------
-  { key: "PRICE_KEEPER", label: "Price keeper", group: G.repeg, type: "address", help: "blank = auto-repeg disabled (freeze default)" },
+  { key: "PRICE_KEEPER", label: "Price keeper", group: G.repeg, type: "address", default: R.priceKeeper ?? undefined, help: "the five-minute repeg key (decisions.md #78); blank = repeg off" },
   { key: "MAX_MOVE_BPS", label: "Repeg band (bps)", group: G.repeg, type: "uint", default: "2000", help: "±20% per repeg call" },
 
   // --- metadata ----------------------------------------------------------------------------------
-  { key: "WORDS_URI", label: "Words base URI", group: G.meta, type: "text", help: "e.g. https://lexigotchi.fun/api/word/" },
-  { key: "LETTERS_URI", label: "Letters metadata URI", group: G.meta, type: "text", help: "ERC-1155 URI" },
+  { key: "WORDS_URI", label: "Words base URI", group: G.meta, type: "text", default: `${SITE}/api/word/`, help: "tokenURI = this + the token id" },
+  { key: "LETTERS_URI", label: "Letters metadata URI", group: G.meta, type: "text", default: `${SITE}/api/letter/{id}`, help: "ERC-1155 URI template" },
+  { key: "WORDS_CONTRACT_URI", label: "Words collection URI", group: G.meta, type: "text", default: `${SITE}/api/collection/words`, help: "ERC-7572 contractURI" },
+  { key: "LETTERS_CONTRACT_URI", label: "Letters collection URI", group: G.meta, type: "text", default: `${SITE}/api/collection/letters`, help: "ERC-7572 contractURI" },
   { key: "ROYALTY_BPS", label: "Royalty signal (bps)", group: G.meta, type: "uint", default: "250", help: "EIP-2981 signal; 0 = skip" },
   // ON at launch (decisions.md #11, amended 2026-11-23): params' carveFraction, in bps.
   { key: "BOUNTY_CARVE_BPS", label: "Bounty carve (bps)", group: G.meta, type: "uint", default: String(Math.round(DEFAULT_PARAMS.bounty.carveFraction * 10_000)), help: "share of the pool's cut that funds the weekly bounty; 0 = off" },
 ];
 
-const GROUP_ORDER = [G.keys, G.roles, G.prices, G.care, G.repeg, G.meta];
+const GROUP_ORDER = [G.keys, G.roles, G.dictionary, G.prices, G.care, G.repeg, G.meta];
 
 type SignMode = "ledger" | "account" | "key";
 
@@ -133,8 +155,17 @@ function parseAddresses(log: string): Partial<Record<ContractKey, string>> {
 
 export function LaunchTab() {
   const [vals, setVals] = useState<Record<string, string>>(() =>
-    Object.fromEntries(ENV.map((f) => [f.key, f.default ?? ""])),
+    Object.fromEntries(ENV.map((f) => [f.key, envDefault(f)])),
   );
+  const [typed, setTyped] = useState<ReadonlySet<string>>(() => new Set());
+  // The live price lands after the tab can open: fill every price nobody typed at it ONCE, when it
+  // first arrives, so the export never carries the fixed fallback price (and never moves later).
+  const hasLive = liveWordPrice() !== null;
+  useEffect(() => {
+    if (!hasLive) return;
+    setVals((p) => ({ ...p, ...Object.fromEntries(ENV.filter((f) => f.usd !== undefined && !typed.has(f.key)).map((f) => [f.key, envDefault(f)])) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLive]);
   const [sign, setSign] = useState<{ mode: SignMode; sender: string; account: string }>({
     mode: "ledger",
     sender: "",
@@ -143,7 +174,11 @@ export function LaunchTab() {
   const [log, setLog] = useState("");
   const [imported, setImported] = useState(0);
 
-  const set = (k: string, v: string) => setVals((p) => ({ ...p, [k]: v }));
+  const deployedHere = fullyDeployed(BASE_DEPLOYMENTS);
+  const set = (k: string, v: string) => {
+    setVals((p) => ({ ...p, [k]: v }));
+    setTyped((t) => (t.has(k) ? t : new Set(t).add(k)));
+  };
   const val = (k: string) => (vals[k] ?? "").trim();
 
   const invalid = (f: EnvField) => {
@@ -194,22 +229,25 @@ export function LaunchTab() {
         : '--private-key "$DEPLOYER_PK"';
 
   const command = [
-    "# 0 · pre-flight (repo root)",
-    "npm run answerchain:generate   # ONE TIME — secret + irreplaceable, back it up offline",
-    "npm run derive:contracts       # per-letter caps + dictionary root → config/economy.json",
-    "npm run contracts:setup        # one-time: vendor forge-std + OpenZeppelin",
-    "npm run contracts:test         # 54 forge tests must be green",
+    "# 0 · pre-flight (repo root), in this order (docs/web3-runtime-plan.md, \"Mainnet must include\")",
+    "npm run answerchain:generate -- --new-seed   # ONE TIME, answer pool v2: secret + irreplaceable, back it up offline",
+    ...(NETWORK.isTestnet ? [] : ["npm run tiers:freeze -- --network base       # freeze the tiers (decisions.md #106), then derive"]),
+    "npm run derive:contracts                     # caps, Letterpress caps, tier multipliers → config/economy.json",
+    "npm run sets -- reserve                      # the salted reserve root → DICTIONARY_ROOT (needs DICTIONARY_SALT_SECRET,",
+    "                                             #   and \"claimTiers\": true in the registry first)",
+    "npm run contracts:setup                      # one-time: vendor forge-std + OpenZeppelin",
+    "npm run contracts:test                       # every forge test must be green",
     "",
     "# 1 · env",
     exportBlock || "# (fill the required fields above)",
     "",
-    "# 2 · deploy + wire all 10 contracts, seed the v0.2 splits (forge runs from contracts/)",
+    "# 2 · deploy + wire the 11 contracts of the suite, seed the splits (forge runs from contracts/)",
     "#     --slow is NOT optional. It sends one tx at a time and waits for each receipt. Without it,",
     "#     forge continues past a REJECTED tx: on the Sepolia rehearsal a 'nonce too low' on the",
     "#     FeeRouter create still deployed the other 9 against an address that never existed, and",
     "#     FeeCollector.feeRouter is immutable — every fee silently misrouted, unfixable, redeploy only.",
     "cd contracts && forge script script/Deploy.s.sol:Deploy \\",
-    '  --rpc-url "$BASE_RPC" \\',
+    `  ${rpcFlag()} \\`,
     "  --broadcast --verify --slow \\",
     `  ${signFlags}`,
   ].join("\n");
@@ -248,9 +286,21 @@ export function LaunchTab() {
         <h2 className="font-display text-lg font-extrabold">Launch</h2>
       </div>
 
-      <Banner tone="warning" icon={<Info weight="bold" size={14} />}>
-        The suite is <strong>code-complete and tested but not yet audited or deployed</strong>. Deployment is one
-        <code> forge script</code> run from your deployer key — this console assembles its inputs and walks the steps.
+      <Banner tone={deployedHere ? "ok" : "warning"} icon={<Info weight="bold" size={14} />}>
+        {deployedHere ? (
+          <>
+            The suite is <strong>deployed on {NETWORK.name}</strong>
+            {BASE_DEPLOYMENTS.deployedAt ? ` (${BASE_DEPLOYMENTS.deployedAt})` : ""}: this tab is the record of how,
+            and the form for the next deploy.{" "}
+          </>
+        ) : (
+          <>
+            The suite is <strong>not deployed on {NETWORK.name}</strong> (internally audited; the external audit is{" "}
+            <code>contracts/AUDIT.md</code>).{" "}
+          </>
+        )}
+        Deployment is one <code>forge script</code> run from your deployer key; this console assembles its inputs and
+        walks the steps. The Shop, Cosmetics, and ItemFees deploy after it with their own scripts.
       </Banner>
 
       <AdminCard title="Deploy configuration">
@@ -281,12 +331,13 @@ export function LaunchTab() {
           </div>
         ))}
         <p className="mt-2 text-[11px] text-ink/45">
-          Price fields are entered in <strong>whole $WORD</strong> and exported as wei — prefilled from the live peg
-          ({fmtWordCompact(usdToWord(1))} $WORD to the dollar). Emit them explicitly: the script&apos;s built-in
-          defaults are a frozen snapshot and will be stale by launch. Per-letter caps ({economy.caps.length} ids,{" "}
-          {economy.totalSupplyCap.toLocaleString()} total) and the dictionary root (
-          <span className="font-mono">{economy.dictionaryRoot.slice(0, 12)}…</span>) are read from{" "}
-          <code>config/economy.json</code> by the script — not env.
+          Price fields are entered in <strong>whole $WORD</strong> and exported as wei, filled from the{" "}
+          {liveWordPrice() ? "live" : <strong>FIXED FALLBACK (the live price hasn&apos;t loaded)</strong>} peg (
+          {fmtWordCompact(usdToWord(1))} $WORD to the dollar). Emit them explicitly: the script&apos;s built-in
+          defaults are a frozen snapshot. Per-letter caps ({economy.caps.length} ids,{" "}
+          {economy.totalSupplyCap.toLocaleString("en-US")} total) and the claim tier multipliers are read from{" "}
+          <code>config/economy.json</code> by the script, not env. The dictionary root is NOT: it is{" "}
+          <code>DICTIONARY_ROOT</code> above, the salted reserve root.
         </p>
       </AdminCard>
 
@@ -321,7 +372,7 @@ export function LaunchTab() {
           )}
         </div>
         <p className="mt-2 text-[11px] text-ink/45">
-          The deployer owns all 10 contracts at first. Hand them to the owner hardware wallet immediately after
+          The deployer owns all {OWNED_SUITE_COUNT} owned contracts of the suite at first. Hand them to the owner hardware wallet immediately after
           (Ownable2Step: transfer → accept, in Access &amp; Safety).
         </p>
       </AdminCard>
@@ -359,7 +410,10 @@ export function LaunchTab() {
       </AdminCard>
 
       <AdminCard title="Deploy order">
-        <SectionLabel>10 contracts, in dependency order — constructor inputs</SectionLabel>
+        <SectionLabel>
+          the suite&apos;s {SUITE_KEYS.length} contracts (Deploy.s.sol), then the Shop and Cosmetics (DeployShop.s.sol) and
+          ItemFees (DeployItemFees.s.sol): constructor inputs
+        </SectionLabel>
         <ol className="space-y-2">
           {[...CONTRACTS].sort((a, b) => a.order - b.order).map((c) => (
             <li key={c.key} className="border-t-2 border-ink/10 pt-2 first:border-0 first:pt-0">
@@ -388,7 +442,7 @@ export function LaunchTab() {
           ) : undefined
         }
       >
-        <SectionLabel>paste the forge output — the 10 printed lines are matched by name</SectionLabel>
+        <SectionLabel>paste the forge output: the {SUITE_KEYS.length} printed lines are matched by name (and Shop, Cosmetics, ItemFees from their scripts)</SectionLabel>
         <textarea
           value={log}
           onChange={(e) => {
@@ -417,7 +471,7 @@ export function LaunchTab() {
         <p className="mt-2 text-[11px] text-ink/45">
           Saving writes the addresses (plus treasury / signer / keeper from above) into the browser registry, the same
           store the Deployments tab exports — commit that JSON to make it permanent. A partial paste saves what it
-          found but leaves the deploy date alone; only all 10 stamp it.
+          found but leaves the deploy date alone; only the whole suite ({SUITE_KEYS.length}) stamps it.
         </p>
       </AdminCard>
 
@@ -425,11 +479,12 @@ export function LaunchTab() {
         <ul className="space-y-1.5 text-sm text-ink/75">
           {[
             "FIRST: cast call each of Letters/Words/Rolls/Staking/Prestige feeRouter() and confirm all five equal the deployed FeeRouter. It is immutable — if any is wrong the suite misroutes every fee and must be redeployed.",
-            "Capture the 10 printed addresses above, then export the JSON from Deployments and commit config/deployments.json.",
-            "Verify the wiring checklist (Access & Safety tab) — collectors, payers, upgraders, AnswerChain keeper = Jackpot.",
+            `Capture the ${SUITE_KEYS.length} printed addresses above, then export the JSON from Deployments and commit config/deployments.json (with the flags: wordsGate, claimTiers, answerPool, rollRounds, wordRollRounds).`,
+            "Deploy the Shop and Cosmetics, then ItemFees, and add them to the registry's shop block.",
+            "Read the wiring in Access & Safety: every check there must say ok (collectors, payers, upgraders, keys, the Shop).",
             "Confirm the Words base URI resolves (tokenURI = base + decimal tokenId) and the metadata server is live.",
-            "Transfer ownership of all 10 contracts to the owner key (a hardware wallet), then accept (Access & Safety).",
-            "Confirm the keeper + signer are the production keys; leave the price keeper unset until repeg is needed.",
+            "Hand ownership of every owned contract to the owner's hardware wallet: transfer, then accept (Access & Safety).",
+            "Confirm the keeper, signer, and price keeper are the production keys (System), and that the server signer is Words' claim signer.",
             "Seed the Rewards Pool if bootstrapping early yield (Treasury & Pools).",
             "Close the free-pack campaign (Letters · setFreePackOpen false) when the window ends — it ships OPEN, so there is nothing to switch on at launch.",
           ].map((s, i) => (

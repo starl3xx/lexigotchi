@@ -1,11 +1,14 @@
 /**
  * Deployment registry — the bridge between the off-chain admin UI and the on-chain suite.
  *
- * The committed baseline lives in `config/deployments.json` (all-null until the suite ships). The
- * operator can also paste live addresses into the admin Deployments tab; those persist in the
- * browser (localStorage) for the session and are merged over the baseline. Once the addresses are
- * known for good, paste them into the JSON and commit. Every operations tab reads `isDeployed()` to
- * decide whether an action can execute live or stays a transaction plan.
+ * The committed baseline lives in `config/deployments*.json`, one file a network. The operator can
+ * also paste addresses into the admin Deployments tab: those are kept in this browser (localStorage)
+ * as the fields that DIFFER from the committed file, stamped with that file's suite (`baseStamp`).
+ * When the committed file names another suite (a redeploy's registry PR), the saved fields are
+ * dropped, so an address pasted for an earlier suite can never mask the one the game runs on.
+ * Every tab reads the merged registry; `overrides()` names the fields that differ (the status
+ * strip says so on every tab). Once the addresses are known for good, export the WHOLE file from
+ * the Deployments tab (`exportRegistry`: every flag and the Shop block kept) and commit it.
  */
 import baseMainnet from "../../../config/deployments.json";
 import baseSepolia from "../../../config/deployments.base-sepolia.json";
@@ -31,7 +34,11 @@ export type ContractKey =
   | "bounty"
   | "saleFees"
   /** The Shop (decisions.md #22): beside the suite, in the registry's `shop` block. */
-  | "shop";
+  | "shop"
+  /** The ERC-1155 each Shop purchase mints (the registry's `shop.cosmetics`). */
+  | "cosmetics"
+  /** A Shop item's one-time $WORD fee, e.g. the Collector's case (decisions.md #90; `shop.itemFees`). */
+  | "itemFees";
 
 /** `priceKeeper` moves the onchain prices (repeg); a registry written before it existed has none. */
 export type RoleKey = "treasury" | "signer" | "keeper" | "owner" | "priceKeeper";
@@ -64,8 +71,11 @@ export const SUITE_KEYS: ContractKey[] = [
   "saleFees",
 ];
 
-/** Every contract the console knows: the suite, then the Shop. */
-export const CONTRACT_KEYS: ContractKey[] = [...SUITE_KEYS, "shop"];
+/** The contracts beside the suite, in the registry's `shop` block (their key there is the same). */
+export const SHOP_KEYS: ContractKey[] = ["shop", "cosmetics", "itemFees"];
+
+/** Every contract the console knows: the suite, then the Shop's. */
+export const CONTRACT_KEYS: ContractKey[] = [...SUITE_KEYS, ...SHOP_KEYS];
 
 export const ROLE_KEYS: RoleKey[] = ["treasury", "signer", "keeper", "owner", "priceKeeper"];
 
@@ -78,10 +88,25 @@ export const BASE_DEPLOYMENTS: Deployments = {
   // Every role present, null where the file has none (mainnet's predates priceKeeper).
   roles: { priceKeeper: null, ...(baseline.roles as Partial<Deployments["roles"]>) } as Deployments["roles"],
   contracts: {
-    ...(baseline.contracts as Omit<Deployments["contracts"], "shop">),
-    shop: (baseline as { shop?: { shop: string | null } }).shop?.shop ?? null,
+    ...(baseline.contracts as Omit<Deployments["contracts"], "shop" | "cosmetics" | "itemFees">),
+    ...shopAddresses(baseline as { shop?: Record<string, unknown> }),
   },
 };
+
+/** The Shop block's contract addresses (null where the network has none). */
+function shopAddresses(file: { shop?: Record<string, unknown> }): Record<"shop" | "cosmetics" | "itemFees", string | null> {
+  const block = file.shop ?? {};
+  const addr = (k: string) => (typeof block[k] === "string" ? (block[k] as string) : null);
+  return { shop: addr("shop"), cosmetics: addr("cosmetics"), itemFees: addr("itemFees") };
+}
+
+/**
+ * The committed file's suite, which saved fields belong to: its first block and its FeeRouter.
+ * A redeploy changes both, so a redeploy's registry PR drops every field saved before it.
+ */
+export const BASE_STAMP = `${NETWORK.id}:${(baseline as { deployBlock?: number | null }).deployBlock ?? "none"}:${(
+  baseline.contracts.feeRouter ?? "none"
+).toLowerCase()}`;
 
 function plainObject(v: unknown): Record<string, unknown> {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -101,34 +126,96 @@ function mergeAddrs<K extends string>(
   return out;
 }
 
-/** Read the effective registry: baseline overlaid with any browser-saved overrides. The saved blob
- *  is shape-validated key-by-key so a corrupted/foreign localStorage value can't poison the registry. */
-export function loadDeployments(): Deployments {
-  if (typeof window === "undefined") return BASE_DEPLOYMENTS;
+/** What a browser keeps: the fields that differ from the committed file, and that file's suite. */
+interface SavedOverrides {
+  baseStamp: string;
+  deployedAt?: string | null;
+  wordToken?: string;
+  roles?: Partial<Record<RoleKey, string | null>>;
+  contracts?: Partial<Record<ContractKey, string | null>>;
+}
+
+/** This browser's saved fields, when they were saved for the committed suite (else dropped). */
+function readSaved(): SavedOverrides | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return BASE_DEPLOYMENTS;
+    if (!raw) return null;
     const saved = plainObject(JSON.parse(raw));
+    // Saved for another suite, or in the old whole-registry shape (no stamp): it would mask the
+    // committed addresses, so it is dropped, never merged.
+    if (saved.baseStamp !== BASE_STAMP) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
     return {
-      network: typeof saved.network === "string" ? saved.network : BASE_DEPLOYMENTS.network,
-      chainId: typeof saved.chainId === "number" ? saved.chainId : BASE_DEPLOYMENTS.chainId,
-      deployedAt:
-        typeof saved.deployedAt === "string" || saved.deployedAt === null
-          ? (saved.deployedAt as string | null)
-          : BASE_DEPLOYMENTS.deployedAt,
-      wordToken: typeof saved.wordToken === "string" ? saved.wordToken : BASE_DEPLOYMENTS.wordToken,
-      roles: mergeAddrs(plainObject(saved.roles), ROLE_KEYS, BASE_DEPLOYMENTS.roles),
-      contracts: mergeAddrs(plainObject(saved.contracts), CONTRACT_KEYS, BASE_DEPLOYMENTS.contracts),
+      baseStamp: BASE_STAMP,
+      deployedAt: typeof saved.deployedAt === "string" ? saved.deployedAt : undefined,
+      wordToken: typeof saved.wordToken === "string" ? saved.wordToken : undefined,
+      roles: plainObject(saved.roles) as SavedOverrides["roles"],
+      contracts: plainObject(saved.contracts) as SavedOverrides["contracts"],
     };
   } catch {
-    return BASE_DEPLOYMENTS;
+    return null;
   }
 }
 
+/** Read the effective registry: the committed file with this browser's saved fields over it. */
+export function loadDeployments(): Deployments {
+  const saved = readSaved();
+  if (!saved) return BASE_DEPLOYMENTS;
+  return {
+    ...BASE_DEPLOYMENTS,
+    deployedAt: saved.deployedAt ?? BASE_DEPLOYMENTS.deployedAt,
+    wordToken: saved.wordToken ?? BASE_DEPLOYMENTS.wordToken,
+    roles: mergeAddrs(saved.roles ?? {}, ROLE_KEYS, BASE_DEPLOYMENTS.roles),
+    contracts: mergeAddrs(saved.contracts ?? {}, CONTRACT_KEYS, BASE_DEPLOYMENTS.contracts),
+  };
+}
+
+const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
+
+/** One field that differs from the committed registry. */
+export interface Override {
+  field: string;
+  label: string;
+  committed: string | null;
+  here: string | null;
+}
+
+/** Every field of `d` that differs from the committed registry, for the strip's warning. */
+export function overrides(d: Deployments): Override[] {
+  const out: Override[] = [];
+  if (!same(d.deployedAt, BASE_DEPLOYMENTS.deployedAt))
+    out.push({ field: "deployedAt", label: "deploy date", committed: BASE_DEPLOYMENTS.deployedAt, here: d.deployedAt });
+  if (!same(d.wordToken, BASE_DEPLOYMENTS.wordToken))
+    out.push({ field: "wordToken", label: "$WORD token", committed: BASE_DEPLOYMENTS.wordToken, here: d.wordToken });
+  for (const k of ROLE_KEYS)
+    if (!same(d.roles[k], BASE_DEPLOYMENTS.roles[k]))
+      out.push({ field: `roles.${k}`, label: `role ${k}`, committed: BASE_DEPLOYMENTS.roles[k], here: d.roles[k] });
+  for (const k of CONTRACT_KEYS)
+    if (!same(d.contracts[k], BASE_DEPLOYMENTS.contracts[k]))
+      out.push({ field: `contracts.${k}`, label: k, committed: BASE_DEPLOYMENTS.contracts[k], here: d.contracts[k] });
+  return out;
+}
+
+/** Keep `d` in this browser: only the fields that differ from the committed file, stamped with its suite. */
 export function saveDeployments(d: Deployments): void {
   if (typeof window === "undefined") return;
+  const diff = overrides(d);
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+    if (diff.length === 0) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return;
+    }
+    const saved: SavedOverrides = { baseStamp: BASE_STAMP, roles: {}, contracts: {} };
+    for (const o of diff) {
+      if (o.field === "deployedAt") saved.deployedAt = o.here;
+      else if (o.field === "wordToken") saved.wordToken = o.here ?? "";
+      else if (o.field.startsWith("roles.")) saved.roles![o.field.slice(6) as RoleKey] = o.here;
+      else saved.contracts![o.field.slice(10) as ContractKey] = o.here;
+    }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   } catch {
     /* storage unavailable — non-fatal */
   }
@@ -141,6 +228,32 @@ export function clearDeployments(): void {
   } catch {
     /* ignore */
   }
+}
+
+/**
+ * The registry file to commit: the committed file itself (its comments, flags, deploy block, and
+ * Shop block kept as they are) with the addresses of `d` in it. The Shop's contracts go in the
+ * `shop` block, never in `contracts`: `isSuiteDeployed` needs every key of `contracts` set.
+ */
+export function exportRegistry(d: Deployments): Record<string, unknown> {
+  const file = JSON.parse(JSON.stringify(baseline)) as Record<string, unknown> & {
+    roles: Record<string, string | null>;
+    contracts: Record<string, string | null>;
+    shop?: Record<string, unknown>;
+  };
+  file.deployedAt = d.deployedAt;
+  file.wordToken = d.wordToken;
+  for (const k of ROLE_KEYS) {
+    // A role the file never had stays out until it has a value (mainnet's has no priceKeeper yet).
+    if (k in file.roles || d.roles[k] !== null) file.roles[k] = d.roles[k];
+  }
+  for (const k of SUITE_KEYS) file.contracts[k] = d.contracts[k];
+  for (const k of SHOP_KEYS) {
+    if (!file.shop && d.contracts[k] === null) continue;
+    file.shop = file.shop ?? {};
+    if (k in file.shop || d.contracts[k] !== null) file.shop[k] = d.contracts[k];
+  }
+  return file;
 }
 
 /** Any valid contract address set at all? */

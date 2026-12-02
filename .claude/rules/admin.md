@@ -22,7 +22,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 - `src/app/admin/` + `src/components/admin/` → the **operator console** (`/admin`), modeled on the
   Griddle admin UI in Lexigotchi's design language. **Every time the console shows is on the
   DEVICE's own clock, with the zone's name (`components/admin/time`: `when`, `dayOf`, `clockOf`,
-  `UtcClock`, `localized`; decisions.md #72).** Never format a time in a tab, never print UTC there,
+  `UtcClock`, `localized`, `dateValueOf` for a date field; decisions.md #72).** Never format a time in a tab, never print UTC there,
   and never write a zone in the code; `tests/admin-time.test.tsx` scans for it. The game's DAY stays
   UTC, and so does whatever leaves the console (a `cast` command, the Safe JSON). Shell: `AdminConsole.tsx` (sectioned tabs) gated by
   `AdminGate.tsx`. **Every tab has its own address** (`/admin/<tab>`, `/admin` is Pulse; `lib/admin/tabs.ts`
@@ -32,10 +32,20 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Execute in wallet's lock. Never rename a slug: the owner saves these links (`tests/admin-tabs.test.ts`). Lib in `src/lib/admin/`: `metrics.ts` (memoized `runSim` → Pulse/Economy API payloads,
   served by `src/app/api/admin/{pulse,economy}`), `contracts.ts` (the typed operator surface — every
   owner/keeper fn + ctor, drives Parameters/Keeper/Access/Launch), `tx.ts` (`TxIntent` → `cast` cmd +
-  Safe batch; no viem), `deployments.ts` (address registry,
-  baseline `config/deployments.json` + localStorage overrides), `auth.ts` (allowlist via
+  Safe batch; no viem; the cast signer is `castSigner.ts`: `--ledger` by default, set per browser in
+  Deployments), `deployments.ts` (address registry: the committed `config/deployments*.json`, its
+  Shop block as the `shop`, `cosmetics`, and `itemFees` keys, and a browser's saved fields), `auth.ts` (allowlist via
   `NEXT_PUBLIC_ADMIN_*`, dev-open when unset), `format.ts` (USD↔$WORD-wei peg). Tabs in
-  `src/components/admin/tabs/`.
+  `src/components/admin/tabs/`. **A browser saves only the registry fields that differ, stamped
+  with the committed suite** (`BASE_STAMP`: chain, deploy block, FeeRouter); a save for another
+  suite is dropped, and the status strip names every saved field with a button back to the
+  committed file. The export IS the committed file with the addresses put in (flags, deploy block,
+  comments, Shop block kept): `tests/admin-registry.test.ts`. **A $WORD amount never defaults to a
+  price worked out at load**: a priced argument has `usd`, filled by `argDefault` at the peg as it
+  is, and once more when the live price first lands, never on a later refresh (an amount must not
+  move while it is checked). No default on `setDictionaryRoot` or `updateItem`, and a new item is
+  added off. **Access & Safety reads the chain**: every owner and pending owner, and the wiring in
+  `wiring.ts` (one multicall, judged against the registry; a failed read is "?").
   **Execute in wallet** (`ExecuteButton`, `useAdminExecute`; `lib/admin/encode.ts` turns a `TxIntent`
   into calldata, `lib/admin/execute.ts` holds the rules): every transaction form, the Treasury seed
   (approve and seed as one batch, typed "seed" first), and the Parameters tab's **price keeper card**

@@ -1,8 +1,9 @@
 "use client";
 /**
- * Keeper — the recurring operator duties (run from the keeper key, NOT the owner key): resolve the
- * daily jackpot, open yield epochs, open bounty periods. The cron runs them by itself every day; the
- * forms here are the by-hand fallback. Plus a reference for the server's signing and relaying
+ * Keeper — the recurring duties, each from the key that sends it (never the owner's): the daily run
+ * from the keeper key (resolve the jackpot, open yield and bounty epochs, flush the sale fees, sweep
+ * the Shop) and the five-minute repeg from the price keeper key. The crons run them by themselves;
+ * the forms here are the by-hand fallback. Plus a reference for the server's signing and relaying
  * duties (draws, roll and prestige outcomes, daily vouchers, finishing rolls). Live status of the
  * keys and the last resolve is on the System tab.
  */
@@ -20,11 +21,18 @@ const SIGNER_DUTIES = [
   ["Roll outcomes", "Decide each roll's success on the pity-adjusted odds and sign it. The server's relayer key then sends Rolls.reveal itself, so the wallet never previews the result."],
   ["Prestige outcomes", "Decide each ascension attempt and sign so Prestige.reveal can bump the level (re-validated on-chain). The relayer key then sends Prestige.reveal itself, so the player confirms once and the result isn't interrupted by a second prompt."],
   ["Daily letter", "Check the player's identity (a Farcaster FID, an X account older than 90 days, or a Coinbase-verified wallet), refuse if any of them took today's letter, then sign the free daily voucher."],
+  ["Free snack", "Sign the once-a-day free snack voucher for a profile's staked word (Staking.feedWithSnack)."],
+  ["First-day claims", "On a new set's first day, sign the voucher Words asks for (Words.claimSigner; /api/sets/voucher). Rotating Words' claim signer halts only these claims."],
 ];
+
+/** Repeg is the price keeper's, every five minutes; the rest is the keeper's daily run. */
+const isRepeg = (fn: string) => /^repeg/.test(fn);
 
 export function KeeperTab() {
   const d = useDeployments();
-  const duties = keeperFns();
+  const all = keeperFns();
+  const daily = all.filter((x) => !isRepeg(x.fn.fn));
+  const repeg = all.filter((x) => isRepeg(x.fn.fn));
 
   return (
     <div className="space-y-5">
@@ -34,18 +42,34 @@ export function KeeperTab() {
       </div>
 
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
-        These run by themselves: <code>/api/cron/keeper</code> at <UtcClock at="00:05" /> (vercel.json has it as 00:05 UTC), the jobs in <code>KEEPER_JOBS</code>, one at
-        a time. The forms below are for running one by hand. The System tab shows the keys, their gas, and whether today&apos;s
-        jackpot resolved.
+        These run by themselves. The forms below are for running one by hand, and Execute in wallet names the key each
+        one needs. The System tab shows the keys, their gas, and whether today&apos;s jackpot resolved.
       </Banner>
 
+      <SectionLabel>the daily run</SectionLabel>
       <Banner tone="warning" icon={<Key weight="bold" size={14} />}>
-        These run from the <strong>keeper</strong> key (the operator hot key:{" "}
-        <span className="font-mono">{shortAddr(d?.roles.keeper)}</span>), not the owner key (a hardware wallet). Rotate the keeper in
-        Parameters to pause a duty in an emergency.
+        <code>/api/cron/keeper</code> at <UtcClock at="00:05" /> (00:05 UTC in vercel.json), the jobs in <code>KEEPER_JOBS</code>,
+        one at a time, from the <strong>keeper</strong> key (<span className="font-mono">{shortAddr(d?.roles.keeper)}</span>), never
+        the owner&apos;s. SaleFees.flush and Shop.sweep are anyone&apos;s to send; the keeper sends them in its fees job. Rotate
+        the keeper in Parameters to pause a duty in an emergency.
       </Banner>
 
-      {duties.map(({ contract, fn }) => (
+      {daily.map(({ contract, fn }) => (
+        <section key={`${contract.key}.${fn.fn}`} className="space-y-2">
+          <SectionLabel>
+            {contract.name} · {fn.group}
+          </SectionLabel>
+          <OperationForm contract={contract} fn={fn} address={d?.contracts[contract.key] ?? null} chainId={d?.chainId ?? NETWORK.id} />
+        </section>
+      ))}
+
+      <SectionLabel>the repeg, every five minutes</SectionLabel>
+      <Banner tone="warning" icon={<Key weight="bold" size={14} />}>
+        <code>/api/cron/repeg</code> every five minutes, from the <strong>price keeper</strong> key (
+        <span className="font-mono">{shortAddr(d?.roles.priceKeeper)}</span>; decisions.md #78), not the keeper. Each contract
+        clamps a move and waits out its cooldown. The Parameters tab&apos;s price keeper card names this key on all five.
+      </Banner>
+      {repeg.map(({ contract, fn }) => (
         <section key={`${contract.key}.${fn.fn}`} className="space-y-2">
           <SectionLabel>
             {contract.name} · {fn.group}

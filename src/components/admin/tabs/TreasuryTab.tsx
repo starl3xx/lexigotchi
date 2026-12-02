@@ -5,7 +5,8 @@
  * then credit the Pool or Bounty bucket. The jackpot is deliberately not seedable — an
  * operator-funded chance pot is the core lottery risk (see params.ts), so it self-funds from fees.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { liveWordPrice } from "@/lib/params";
 import type { PulsePayload } from "@/lib/admin/metrics";
 import type { LivePayload } from "@/app/api/admin/live/route";
 import { SEED_BUCKETS } from "@/lib/admin/contracts";
@@ -96,8 +97,9 @@ export function TreasuryTab() {
         <p className="text-sm text-ink/70">
           There&apos;s no treasury &quot;withdraw&quot; — the treasury share of every fee is forwarded straight to the
           treasury address — the owner wallet (<span className="font-mono text-xs">{shortAddr(d?.roles.treasury)}</span>) the moment
-          it&apos;s routed. So the treasury balance is simply that wallet&apos;s $WORD. Snacks are 100% burned;
-          royalties route 100% to treasury.
+          it&apos;s routed. So the treasury balance is simply that wallet&apos;s $WORD. Snacks are 100% burned. A
+          marketplace&apos;s royalty (the EIP-2981 signal on Letters and Words) is paid to the treasury wallet by the
+          marketplace; the word-sale fee and the Shop&apos;s swapped share route as ROYALTY, 100% to the Rewards Pool.
         </p>
       </AdminCard>
     </div>
@@ -108,6 +110,16 @@ function FundingCard({ deployments }: { deployments: Deployments | null }) {
   const [bucket, setBucket] = useState(String(SEED_BUCKETS[0].id));
   const [usd, setUsd] = useState("100");
   const [wei, setWei] = useState(usdToWordWei(100));
+  // The amount follows the dollar target at the LIVE peg: the form can open before the price feed
+  // answers (the fixed fallback), so fill it again ONCE when the live price first lands, unless wei
+  // was typed. Never on the feed's later refreshes: the seed must not move while it is checked.
+  const [weiTyped, setWeiTyped] = useState(false);
+  const hasLive = liveWordPrice() !== null;
+  useEffect(() => {
+    const n = Number(usd);
+    if (hasLive && !weiTyped && Number.isFinite(n) && n > 0 && n <= 1e9) setWei(usdToWordWei(n));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLive]);
 
   const feeRouter = deployments?.contracts.feeRouter ?? null;
   const wordToken = deployments?.wordToken ?? null;
@@ -144,7 +156,10 @@ function FundingCard({ deployments }: { deployments: Deployments | null }) {
   const onUsd = (v: string) => {
     setUsd(v);
     const n = Number(v);
-    if (Number.isFinite(n) && n > 0 && n <= 1e9) setWei(usdToWordWei(n));
+    if (Number.isFinite(n) && n > 0 && n <= 1e9) {
+      setWei(usdToWordWei(n));
+      setWeiTyped(false);
+    }
   };
 
   // Gate the rendered transactions exactly like TxOutput: a missing/empty FeeRouter or $WORD
@@ -170,7 +185,13 @@ function FundingCard({ deployments }: { deployments: Deployments | null }) {
           <TextField type="number" value={usd} onChange={(e) => onUsd(e.target.value)} invalid={usdInvalid} />
         </Field>
         <Field label="$WORD (wei)" hint={`≈ ${fmtWordCompact(wordAmount)} $WORD`}>
-          <TextField value={wei} onChange={(e) => setWei(e.target.value)} />
+          <TextField
+            value={wei}
+            onChange={(e) => {
+              setWei(e.target.value);
+              setWeiTyped(true);
+            }}
+          />
         </Field>
       </div>
       <p className="mt-1 text-[11px] text-ink/45">

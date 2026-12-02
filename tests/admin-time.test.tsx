@@ -11,7 +11,7 @@ import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { UtcClock, clockOf, dayOf, localized, when, zoneName } from "@/components/admin/time";
+import { UtcClock, clockOf, dateValueOf, dayOf, localized, when, zoneName } from "@/components/admin/time";
 
 const WINTER = "2026-11-29T00:15:00.000Z";
 const SUMMER = "2026-07-04T00:15:00.000Z";
@@ -41,6 +41,10 @@ describe("a moment, on the device's clock", () => {
   it("the day alone is the device's day, not UTC's", () => {
     expect(dayOf(WINTER, WEST)).toBe("Nov 28"); // 00:15 UTC on the 29th is still the 28th there
     expect(dayOf(WINTER, EAST)).toBe("Nov 29");
+    // and so is a date field's value (Card Studio's case date): "today" is the operator's today
+    expect(dateValueOf(WINTER, WEST)).toBe("2026-11-28");
+    expect(dateValueOf(WINTER, EAST)).toBe("2026-11-29");
+    expect(dateValueOf(null)).toBe("");
   });
 
   it("names the zone, for a field's hint", () => {

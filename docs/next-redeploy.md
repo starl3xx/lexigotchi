@@ -102,7 +102,8 @@ owner's notes, never here.
   keeper, and price keeper, and `0xc600…5490` as signer. Vercel Production holds the old signer's
   and the old keeper's keys until section 4, step 6.
 - **After step 4b, every "Owner" call signs with the Ledger:** in `cast`, `--ledger` (the console
-  prints `--account operator`: replace it); in the console, "Execute in wallet" with the Ledger
+  prints it by default since the audit of 2026-12-02; its Deployments tab sets the Ledger account
+  path, or a keystore account, for this browser); in the console, "Execute in wallet" with the Ledger
   connected through a browser wallet. The Ledger's Ethereum app must be open, with "Blind signing"
   on in its settings, for any contract call. `cast` uses the Ledger Live path
   (`m/44'/60'/0'/0/0`) by default: first check `cast wallet address --ledger` prints
@@ -709,6 +710,14 @@ for any file that names the redeploy and isn't here.
   #4) predates it" under Reserved word sets, and the dated "Where things stand" summary.
 
 ## 7. Not Tuesday: found in this audit, before mainnet
+
+- **The operator console on mainnet** (its audit, 2026-12-02). A mainnet build has every tab, empty
+  until the registry PR names the suite. On the day: the Launch tab's `DICTIONARY_ROOT` is the
+  reserve root `npm run sets -- reserve` prints against the mainnet database (the tab refuses to
+  build the command without it), and `WORD_TOKEN` fills from the registry. After the registry PR,
+  `/admin/access` must read every wiring check "ok", and its handover builds the transfer and the
+  accept for every owned contract that is deployed, read from the chain. A browser's saved
+  registry fields are per network and per suite, so none from Sepolia apply.
 
 - **A run sheet before the mainnet deploy** (the owner, 2026-12-02: "I'll want to do a similar
   process before mainnet launch"). Build the owner a step-by-step page like rehearsal #5's from this

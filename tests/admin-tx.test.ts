@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { validateIntent, castCommand, safeBatchJson, type TxIntent, type TxArgValue } from "@/lib/admin/tx";
+import { parseCastSigner } from "@/lib/admin/castSigner";
 
 const ADDR = "0x" + "1".repeat(40);
 
@@ -85,7 +86,21 @@ describe("castCommand", () => {
       intent([arg("uint256", "42")], { address: ADDR, signature: "seed(uint8,uint256)" }),
     );
     expect(cmd).toContain(`cast send ${ADDR} "seed(uint8,uint256)" 42`);
-    expect(cmd).toContain(`--rpc-url "$BASE_RPC" --account operator`);
+    // The test build is mainnet (no NEXT_PUBLIC_CHAIN_ID): the dedicated RPC, and the owner's Ledger.
+    expect(cmd).toContain(`--rpc-url "$BASE_RPC" --ledger`);
+    expect(cmd).not.toContain("--account operator");
+  });
+
+  it("signs as the console's choice: a Ledger account path, or a keystore account", () => {
+    const i = intent([], { address: ADDR });
+    expect(castCommand(i, { mode: "ledger", path: "m/44'/60'/1'/0/0" })).toContain(`--ledger --mnemonic-derivation-path "m/44'/60'/1'/0/0"`);
+    expect(castCommand(i, { mode: "account", name: "owner" })).toContain("--account owner");
+  });
+
+  it("never takes a malformed signer from storage", () => {
+    expect(parseCastSigner({ mode: "account", name: "a b; rm -rf ~" })).toEqual({ mode: "ledger" });
+    expect(parseCastSigner({ mode: "ledger", path: "m/44'/60'/0'/0/0; echo" })).toEqual({ mode: "ledger" });
+    expect(parseCastSigner(null)).toEqual({ mode: "ledger" });
   });
 
   it("falls back to a shell env-var placeholder when the address is missing", () => {

@@ -52,6 +52,14 @@ export function dayOf(at: Instant, zone?: string): string {
   return `${p.month} ${p.day}`;
 }
 
+/** "2026-11-28": the day a moment falls on, on the device's clock, as a date field's value. */
+export function dateValueOf(at: Instant, zone?: string): string {
+  const d = toDate(at);
+  if (!d) return "";
+  const p = parts(d, { year: "numeric", month: "2-digit", day: "2-digit" }, zone);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
 /** The device's zone, short: "CST". For a field's hint ("your time (CST)"). */
 export function zoneName(now: Instant = Date.now(), zone?: string): string {
   return parts(toDate(now) ?? new Date(), { hour: "numeric", timeZoneName: "short" }, zone).timeZoneName ?? "";

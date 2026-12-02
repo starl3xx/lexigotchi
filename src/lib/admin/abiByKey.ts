@@ -7,8 +7,10 @@ import type { Abi } from "viem";
 import {
   answerChainAbi,
   bountyAbi,
+  cosmeticsAbi,
   erc20Abi,
   feeRouterAbi,
+  itemFeesAbi,
   jackpotAbi,
   lettersAbi,
   prestigeAbi,
@@ -34,6 +36,8 @@ export const ABI_BY_KEY: Record<ContractKey, Abi> & Record<string, Abi | undefin
   bounty: bountyAbi,
   saleFees: saleFeesAbi,
   shop: shopAbi,
+  cosmetics: cosmeticsAbi,
+  itemFees: itemFeesAbi,
   /** The $WORD token (the Treasury tab's approve). */
   word: erc20Abi,
 };
