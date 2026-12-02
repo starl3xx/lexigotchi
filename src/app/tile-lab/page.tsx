@@ -102,9 +102,9 @@ export default function TileLab() {
 
       <Section title="A word, raised mid-way" hint="The link row drives the staking stage. Mixed case reads at a glance.">
         <div className="flex flex-col items-center gap-8">
-          <TileWord word="JAZZY" upper={[false, false, false, false, false]} size={92} />
-          <TileWord word="JAZZY" upper={[true, true, false, false, false]} size={92} />
-          <TileWord word="JAZZY" upper={[true, true, true, true, true]} state="celebrate" size={92} />
+          <TileWord word="FUZZY" upper={[false, false, false, false, false]} size={92} />
+          <TileWord word="FUZZY" upper={[true, true, false, false, false]} size={92} />
+          <TileWord word="FUZZY" upper={[true, true, true, true, true]} state="celebrate" size={92} />
         </div>
       </Section>
 

@@ -801,6 +801,7 @@ export function reducer(s: GameState, a: Action): GameState {
     case "marketListWord":
     case "marketListLetters":
     case "marketCancel":
+    case "marketOffer":
       return practiceMarketStep(s, a);
     case "revealJackpot":
       if (s.jackpotRevealed) return s; // already drawn today — never pay the pot twice
@@ -1089,6 +1090,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // practice store claims and draws only from them. Null while not known: nothing is claimed then.
   const { offeredWords, offered } = useSets();
   const rng = useRef(new Rng(1930));
+  // The practice Market's stall names no word until the words on offer are known (decisions.md
+  // #111): then each listing takes a word on offer of its rarity, once (market/practiceMarket).
+  const stallWaiting = state.market?.stallAt !== undefined;
+  useEffect(() => {
+    if (stallWaiting && offeredWords) dispatch({ t: "marketOffer", offered: offeredWords });
+  }, [stallWaiting, offeredWords]);
   // stable across renders (dispatch is stable) so the Toaster's per-toast timers don't reset
   const dismissToast = useCallback((id: number) => dispatch({ t: "untoast", id }), []);
 
@@ -1397,7 +1404,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         letterStats: practiceStats(state.market?.sales ?? []).letters,
         tierStats: practiceStats(state.market?.sales ?? []).tiers,
         faces: PRACTICE_FACES,
-        loading: false,
+        // the stall waits for the words on offer: "reading", never an empty stall
+        loading: state.market?.stallAt !== undefined,
         unavailable: false,
         lettersClosed: false,
         oldSwaps: [],

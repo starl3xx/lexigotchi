@@ -25,6 +25,7 @@ const SERVER_ONLY = [
   "src/lib/admin/dictionaryPlanCheck.ts",
   "src/lib/showcaseServer.ts",
   "src/lib/sceneSavesServer.ts",
+  "src/lib/examplePool.ts",
 ];
 const isServerOnly = (rel: string) => SERVER_ONLY.includes(rel) || /^src\/lib\/tierTables\/[^/]+\.words\.ts$/.test(rel);
 

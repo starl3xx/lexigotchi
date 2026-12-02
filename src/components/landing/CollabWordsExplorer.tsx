@@ -15,7 +15,7 @@ import { WordSearch } from "./WordSearch";
 const RAISED = [true, true, true, true, true];
 const LOWER = [false, false, false, false, false];
 /** Quick-try words: the search (./WordSearch) shows only those the game offers (decisions.md #111). */
-const SAMPLE_WORDS = ["CHAIN", "VAULT", "BUILD", "SPARK", "SCALE", "LAYER"];
+const SAMPLE_WORDS = ["BOOST", "VAULT", "BUILD", "SPARK", "SCALE", "LAYER"];
 
 export function CollabWordsExplorer({
   pitch,

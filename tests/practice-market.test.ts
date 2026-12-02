@@ -4,14 +4,17 @@
  */
 import { describe, it, expect } from "vitest";
 import { reducer, seedState } from "@/components/game/state";
+import { WORDS } from "@/lib/dictionary";
 import { PRACTICE_ME, practiceLetterBook, practiceMyLetters, practiceStats, practiceWords } from "@/components/game/market/practiceMarket";
 
 const AT = 1_795_000_000_000;
+/** The practice store once the words on offer are known (here every word): its stall has its words. */
+const opened = () => reducer(seedState(), { t: "marketOffer", offered: WORDS });
 const E = 4;
 
 describe("the practice Market", () => {
   it("opens with words, letters, and sales, none of them the player's", () => {
-    const s = seedState();
+    const s = opened();
     expect(s.market!.words.length).toBeGreaterThan(5);
     expect(Object.keys(practiceLetterBook(s)).length).toBeGreaterThan(8);
     expect(s.market!.sales.length).toBeGreaterThan(3);
@@ -20,13 +23,13 @@ describe("the practice Market", () => {
   });
 
   it("lists each letter's cheapest listing first", () => {
-    for (const b of Object.values(practiceLetterBook(seedState()))) {
+    for (const b of Object.values(practiceLetterBook(opened()))) {
       expect(b.asks.map((a) => a.unitPrice)).toEqual([...b.asks.map((a) => a.unitPrice)].sort((x, y) => x - y));
     }
   });
 
   it("buying letters spends $WORD, fills the bag, shrinks the listing, and records the sale", () => {
-    const s = seedState();
+    const s = opened();
     const ask = practiceLetterBook(s)[E].asks[0];
     const after = reducer(s, { t: "marketBuyLetters", orderHash: ask.orderHash, count: 2, at: AT });
     expect(after.balance).toBe(s.balance - 2 * ask.unitPrice);
@@ -36,7 +39,7 @@ describe("the practice Market", () => {
   });
 
   it("buying more than is left takes what is left; buying with too little $WORD does nothing", () => {
-    const s = seedState();
+    const s = opened();
     const ask = practiceLetterBook(s)[E].asks[0];
     const all = reducer(s, { t: "marketBuyLetters", orderHash: ask.orderHash, count: 99, at: AT });
     expect(all.lower[E]).toBe(s.lower[E] + ask.available);
@@ -46,7 +49,7 @@ describe("the practice Market", () => {
   });
 
   it("buying a word puts it in the bag, unstaked, as it was listed", () => {
-    const s = seedState();
+    const s = opened();
     const l = s.market!.words.find((x) => x.price <= s.balance)!;
     const after = reducer(s, { t: "marketBuyWord", orderHash: l.orderHash, at: AT });
     expect(after.words.find((w) => w.word === l.word)).toMatchObject({ staked: false, upper: l.upper, mine: true });
@@ -58,7 +61,7 @@ describe("the practice Market", () => {
   });
 
   it("the player's letters list at one price per letter, and only what the bag holds can sell", () => {
-    const s = seedState();
+    const s = opened();
     const listed = reducer(s, { t: "marketListLetters", letterId: E, qty: 2, unitPrice: 200_000, at: AT });
     expect(practiceMyLetters(listed)).toMatchObject([{ letterId: E, qty: 2, unitPrice: 200_000, state: "live", available: 2 }]);
     expect(practiceLetterBook(listed)[E].asks[0]).toMatchObject({ maker: PRACTICE_ME, unitPrice: 200_000 });
@@ -75,7 +78,7 @@ describe("the practice Market", () => {
   });
 
   it("a staked word can't be listed; an unstaked one can, and comes off sale", () => {
-    const s = seedState();
+    const s = opened();
     const staked = s.words.find((w) => w.staked)!;
     const loose = s.words.find((w) => !w.staked)!;
     expect(reducer(s, { t: "marketListWord", word: staked.word, price: 5_000_000, at: AT })).toBe(s);
@@ -88,7 +91,7 @@ describe("the practice Market", () => {
   });
 
   it("a listed word that is dissolved or staked is no longer for sale", () => {
-    const s = seedState();
+    const s = opened();
     const loose = s.words.find((w) => !w.staked)!;
     const listed = reducer(s, { t: "marketListWord", word: loose.word, price: 5_000_000, at: AT });
     expect(practiceWords(listed).some((l) => l.maker === PRACTICE_ME)).toBe(true);

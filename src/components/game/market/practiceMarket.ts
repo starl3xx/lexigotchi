@@ -4,10 +4,15 @@
  * $WORD, letters, and words in the practice store, and the player's own listings sit there unsold,
  * because nobody else is playing.
  *
+ * **The stall names no word** (decisions.md #111; the owner, 2026-12-02: "Pick them from the words on
+ * offer, same rarity, at run time"): each listing is a rarity (`STALL`), and it takes a word the game
+ * offers, of that rarity, when the store first has the words on offer (`marketOffer`). So the stall
+ * never shows a word held back for a set, and a set's release changes nothing here.
+ *
  * Pure: the store's reducer calls `practiceMarketStep`, the provider reads the views. It imports only
  * types from the store, so there is no import cycle at run time.
  */
-import { wordTier } from "@/lib/economy";
+import { rarerFirst, wordTier, type Tier } from "@/lib/economy";
 import type { PublicFace } from "@/lib/profile/rules";
 import type { LetterAsk, LetterBook, LetterSaleStat, MarketSale, MyLetterListing, TierSaleStat } from "@/lib/market/types";
 import type { GameState, OwnedWord, WordListing } from "../state";
@@ -32,6 +37,8 @@ export interface PracticeMarket {
   asks: PracticeAsk[];
   sales: MarketSale[];
   next: number;
+  /** When the stall was set out (ms), while its listings wait for the words on offer; absent once placed. */
+  stallAt?: number;
 }
 
 export type MarketAction =
@@ -39,21 +46,99 @@ export type MarketAction =
   | { t: "marketBuyLetters"; orderHash: string; count: number; at: number }
   | { t: "marketListWord"; word: string; price: number; at: number }
   | { t: "marketListLetters"; letterId: number; qty: number; unitPrice: number; at: number }
-  | { t: "marketCancel"; orderHash: string };
+  | { t: "marketCancel"; orderHash: string }
+  /** The words on offer are known: the stall's listings take theirs (once). */
+  | { t: "marketOffer"; offered: readonly string[] };
 
 const F = false;
 const T = true;
 const id = (ch: string, upper = false) => ch.toUpperCase().charCodeAt(0) - 65 + (upper ? 26 : 0);
 
-/** `now` in ms. Prices sit near what the practice game's packs and rolls come to. */
+/** One listing on the stall: a rarity, a seller, a price, and a case, never a word. */
+interface StallSlot {
+  tier: Tier;
+  maker: string;
+  price: number;
+  upper: boolean[];
+  /** How long ago it was listed. */
+  hours: number;
+  prestigeLevel?: number;
+  /** The word's last sale: its price, and how many hours ago. */
+  lastSale?: { price: number; hours: number };
+}
+
+/** The stall, rarest first. Prices sit near what the practice game's packs and rolls come to. */
+const STALL: readonly StallSlot[] = [
+  { tier: "Mythic", maker: "practice-ada", price: 310_000_000, upper: [T, T, T, T, T], hours: 30, prestigeLevel: 1 },
+  { tier: "Legendary", maker: "practice-bo", price: 64_000_000, upper: [T, T, T, T, T], hours: 3 },
+  { tier: "Legendary", maker: "practice-cy", price: 41_000_000, upper: [T, T, F, F, F], hours: 50, lastSale: { price: 36_000_000, hours: 400 } },
+  { tier: "Rare", maker: "practice-dot", price: 12_500_000, upper: [F, F, F, F, F], hours: 9 },
+  { tier: "Rare", maker: "practice-ada", price: 23_000_000, upper: [T, T, T, T, T], hours: 20 },
+  { tier: "Uncommon", maker: "practice-bo", price: 5_200_000, upper: [F, F, F, F, F], hours: 1 },
+  { tier: "Uncommon", maker: "practice-cy", price: 14_800_000, upper: [T, T, T, T, T], hours: 70 },
+  { tier: "Common", maker: "practice-dot", price: 2_400_000, upper: [F, F, F, F, F], hours: 26 },
+  { tier: "Common", maker: "practice-ada", price: 9_900_000, upper: [T, T, T, T, T], hours: 5 },
+];
+
+/** Offered words by the game's tier, rarest first (`rarerFirst`), leaving out `skip`. */
+function offeredByTier(offered: readonly string[], skip: ReadonlySet<string>): Map<Tier, string[]> {
+  const byTier = new Map<Tier, string[]>();
+  for (const w of offered) {
+    if (skip.has(w)) continue;
+    const t = wordTier(w);
+    const list = byTier.get(t);
+    if (list) list.push(w);
+    else byTier.set(t, [w]);
+  }
+  for (const list of byTier.values()) list.sort(rarerFirst);
+  return byTier;
+}
+
+/**
+ * The stall's words, one for each listing in `STALL` (null where the words on offer have none of its
+ * rarity left): each rarity's listings take its rarest words on offer, in order, and never a word in
+ * `skip` (the player's own).
+ */
+export function stallPicks(offered: readonly string[], skip: ReadonlySet<string> = new Set()): (string | null)[] {
+  const byTier = offeredByTier(offered, skip);
+  const taken = new Map<Tier, number>();
+  return STALL.map((slot) => {
+    const i = taken.get(slot.tier) ?? 0;
+    taken.set(slot.tier, i + 1);
+    return byTier.get(slot.tier)?.[i] ?? null;
+  });
+}
+
+/** The practice jackpot's past day that rolled over three days back: the LEAST rare Legendary word on offer, so never one for sale on the stall. */
+export function pastPick(offered: readonly string[]): string | null {
+  const legendary = offeredByTier(offered, new Set()).get("Legendary");
+  return legendary?.[legendary.length - 1] ?? null;
+}
+
+/** The stall's listings for these picks, as set out at `at` (ms). */
+function stallListings(at: number, picks: readonly (string | null)[]): WordListing[] {
+  const iso = (hours: number) => new Date(at - hours * 3_600_000).toISOString();
+  return STALL.flatMap((slot, i) => {
+    const w = picks[i];
+    if (!w) return [];
+    const listing: WordListing = {
+      maker: slot.maker, word: w, tokenId: "0", price: slot.price, priceWei: "0", upper: [...slot.upper],
+      prestigeLevel: slot.prestigeLevel ?? 0, prestigePity: 0, lastFedAt: 0,
+      orderHash: `practice-w${i + 1}`, listedAt: iso(slot.hours), face: SELLERS[slot.maker],
+      ...(slot.lastSale ? { lastSale: { price: slot.lastSale.price, at: at - slot.lastSale.hours * 3_600_000 } } : {}),
+    };
+    return [listing];
+  });
+}
+
+/**
+ * `now` in ms. The letters and the sales are set out now; the words wait for the words on offer
+ * (`stallAt`, then `marketOffer`), so no word is named before the game knows which it offers.
+ */
 export function seedPracticeMarket(now: number): PracticeMarket {
   const ago = (hours: number) => now - hours * 3_600_000;
   const iso = (hours: number) => new Date(ago(hours)).toISOString();
-  let n = 0;
-  const word = (w: string, maker: string, price: number, upper: boolean[], hours: number, extra: Partial<WordListing> = {}): WordListing => ({
-    maker, word: w, tokenId: "0", price, priceWei: "0", upper, prestigeLevel: 0, prestigePity: 0, lastFedAt: 0,
-    orderHash: `practice-w${++n}`, listedAt: iso(hours), face: SELLERS[maker], ...extra,
-  });
+  let n = STALL.length; // the stall's listings are practice-w1 to practice-w9
   const ask = (letterId: number, maker: string, qty: number, unitPrice: number, hours: number): PracticeAsk => ({
     orderHash: `practice-l${++n}`, maker, letterId, unitPrice, available: qty, qty, listedAt: iso(hours),
   });
@@ -61,17 +146,8 @@ export function seedPracticeMarket(now: number): PracticeMarket {
     ...s, unitPrice: Math.floor(s.price / s.qty), at: ago(hours), tx: `practice-s${++n}`,
   });
   return {
-    words: [
-      word("JAZZY", "practice-ada", 310_000_000, [T, T, T, T, T], 30, { prestigeLevel: 1 }),
-      word("WALTZ", "practice-bo", 64_000_000, [T, T, T, T, T], 3),
-      word("QUILT", "practice-cy", 41_000_000, [T, T, F, F, F], 50, { lastSale: { price: 36_000_000, at: ago(400) } }),
-      word("PIXEL", "practice-dot", 12_500_000, [F, F, F, F, F], 9),
-      word("ZEBRA", "practice-ada", 23_000_000, [T, T, T, T, T], 20),
-      word("GHOST", "practice-bo", 5_200_000, [F, F, F, F, F], 1),
-      word("HONEY", "practice-cy", 14_800_000, [T, T, T, T, T], 70),
-      word("OCEAN", "practice-dot", 2_400_000, [F, F, F, F, F], 26),
-      word("TIGER", "practice-ada", 9_900_000, [T, T, T, T, T], 5),
-    ],
+    words: [],
+    stallAt: now,
     asks: [
       ask(id("e"), "practice-ada", 6, 250_000, 40),
       ask(id("e"), "practice-bo", 3, 320_000, 4),
@@ -158,6 +234,12 @@ export function practiceMarketStep(s: GameState, a: MarketAction): GameState {
     }
     case "marketCancel":
       return { ...s, market: { ...m, words: m.words.filter((x) => x.orderHash !== a.orderHash), asks: m.asks.filter((x) => x.orderHash !== a.orderHash) } };
+    case "marketOffer": {
+      if (m.stallAt === undefined) return s;
+      const { stallAt, ...rest } = m;
+      const stall = stallListings(stallAt, stallPicks(a.offered, new Set(s.words.map((w) => w.word))));
+      return { ...s, market: { ...rest, words: [...stall, ...m.words] } };
+    }
   }
 }
 

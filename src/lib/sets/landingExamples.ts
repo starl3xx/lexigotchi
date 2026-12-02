@@ -6,7 +6,8 @@
  */
 import { unstable_cache } from "next/cache";
 import { MYTHICS } from "@/lib/ranking";
-import { exampleSlots, offeredExamples, type ExampleSlots } from "@/lib/examples";
+import { exampleSlots, type ExampleSlots } from "@/lib/examples";
+import { offeredExamples } from "@/lib/examplePool";
 import { releasedWords } from "./server";
 
 /** The slots for one list of words on offer (pure; the cache below feeds it). */

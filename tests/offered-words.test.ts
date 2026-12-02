@@ -54,7 +54,8 @@ describe("a word's status asks the words on offer", () => {
 
 describe("the example words the pages outside the game show", () => {
   it("are dictionary words from one pool, longer than the pages need, and every slot takes one of the first offered", async () => {
-    const { EXAMPLE_POOL, EXAMPLE_COUNT, offeredExamples, exampleSlots, HOUSE_SLOTS, HOUSE_WORD } = await import("@/lib/examples");
+    const { EXAMPLE_COUNT, exampleSlots, HOUSE_SLOTS, HOUSE_WORD } = await import("@/lib/examples");
+    const { EXAMPLE_POOL, offeredExamples } = await import("@/lib/examplePool");
     const { isWord } = await import("@/lib/dictionary");
     expect(EXAMPLE_POOL.every(isWord)).toBe(true);
     expect(new Set(EXAMPLE_POOL).size).toBe(EXAMPLE_POOL.length);
@@ -68,6 +69,14 @@ describe("the example words the pages outside the game show", () => {
     expect(exampleSlots("ZZZZZ", picks.slice(0, EXAMPLE_COUNT - 1))).toBeNull(); // too few: can't tell, the house card
     expect(isWord(HOUSE_WORD)).toBe(false);
     expect(HOUSE_SLOTS.quick).toEqual([]);
+  });
+
+  it("the browser-side module names no dictionary word: the pool is the server's (the owner, 2026-12-02)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { isWord } = await import("@/lib/dictionary");
+    const src = readFileSync("src/lib/examples.ts", "utf8");
+    // counts only: how many quoted dictionary words the file carries
+    expect([...src.matchAll(/["'`]([A-Z]{5})["'`]/g)].filter((m) => isWord(m[1])).length).toBe(0);
   });
 
   it("the hero leads with the rarest word on offer, and nothing without one", async () => {

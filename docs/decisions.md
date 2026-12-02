@@ -6869,6 +6869,24 @@ setter. All small, riding existing suite patterns.
         (the most today is about 360, the game's own copy). It proves there is no LIST; it does
         not prove no held word is in the browser (copy and the landing's example pool name a few),
         and it can't see pages built at request time (`/s/`, `/w/`, `/collab/`, a revalidated `/`).
+    - **Step 3, the held words still named in public places** (the owner's choices, place by place,
+      on a private review page, 2026-12-02; counted here, never named: 421 mentions of 69 held
+      words in 70 files, 366 of them code names, comments, records, and test scripts, which stay).
+      The player docs name no held word: the Words page's rarest-word line names none ("The rarest
+      words are Mythic."), and its crown picture and the Market's "one more z" use FUZZY, a Mythic
+      word on offer. The Words collection banner's third card is FUZZY (`COLLECTION_ART_LOOK` 7; the
+      owner's `setContractURI` tells marketplaces). `/tile-lab` draws FUZZY, the collab pages'
+      sample chip is BOOST, and the copy guide's examples are GOOFY and FUZZY. **The landing
+      example pool is the server's** (`lib/examplePool`, in the browser test's server-only list):
+      the playground's picks come with the page, or, for a page made while the words on offer
+      couldn't be read, from `GET /api/dictionary/examples` (503 when it can't tell: no pick).
+      **The practice Market's stall is nine rarities, not nine words** (`market/practiceMarket`
+      `STALL`): once the practice store has the words on offer (`marketOffer`), each listing takes
+      the rarest word on offer of its rarity that the player doesn't hold, and the Market reads
+      "reading" until then. The practice jackpot's past day takes the least rare Legendary word on
+      offer (`pastPick`), so never one for sale. Left as they are, by his choice: the collab pitch
+      pages' words (a pitch shows a partner its own set), the sticker word he named himself, and
+      the console's samples.
 
 ## Pricing & launch economics (decided June 2026)
 

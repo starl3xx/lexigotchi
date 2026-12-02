@@ -15,7 +15,7 @@ import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { TierMark } from "@/components/game/TierMark";
 import type { Gild } from "@/components/game/TileCharacter";
 import { ArrowRight } from "@/components/game/ui/icons";
-import { HOUSE_WORD, offeredExamples } from "@/lib/examples";
+import { HOUSE_WORD } from "@/lib/examples";
 import { useWordLookup } from "@/components/game/useWordLookup";
 import { NO_COLLAB, tierCountsWith, tierWith } from "@/lib/rarity";
 import { isShopScene, type SceneId } from "@/lib/scenes";
@@ -39,6 +39,30 @@ const FINISHES: readonly { id: FinishId; label: string; upper: boolean[]; gild: 
   { id: "upper", label: "UPPERCASE", upper: [true, true, true, true, true], gild: 0 },
   { id: "holo", label: "Holographic", upper: [true, true, true, true, true], gild: 5 },
 ];
+
+/**
+ * The server's quick picks, asked once when `ask` (the page had none): undefined while the answer is
+ * on its way, null when there is none (the route couldn't tell, or the request failed).
+ */
+function useServedPicks(ask: boolean): readonly string[] | null | undefined {
+  const [picks, setPicks] = useState<readonly string[] | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ask) return;
+    let live = true;
+    fetch("/api/dictionary/examples")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { ok?: boolean; quick?: unknown } | null) => {
+        if (live) setPicks(j?.ok && Array.isArray(j.quick) ? j.quick.filter((w): w is string => typeof w === "string") : null);
+      })
+      .catch(() => {
+        if (live) setPicks(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [ask]);
+  return picks;
+}
 
 /**
  * `initial` and `quick` are the page's examples, picked on the server from the words the game
@@ -70,12 +94,14 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
   const typed = useWordLookup(offered !== null && query.length === 5 && !offered.has(query) ? query : null);
   const notInDict = query.length === 5 && typed?.status === "none";
   const held = query.length === 5 && offered !== null && !offered.has(query) && typed !== null && typed.status !== "none";
-  // The picks: the page's, checked again against this browser's read; or, when the page had none,
-  // this browser's own pick from the same pool, once it has the words (none before).
+  // The picks: the page's, or, when the page had none, the server's (`GET /api/dictionary/examples`:
+  // the pool stays on the server, decisions.md #111), each checked again against this browser's read.
+  // None while neither is known.
+  const served = useServedPicks(quickFromPage === null);
   const quick = useMemo(() => {
-    const from = quickFromPage ?? (offered ? offeredExamples(offered) : []);
+    const from = quickFromPage ?? served ?? [];
     return offered ? from.filter((w) => offered.has(w)) : from;
-  }, [quickFromPage, offered]);
+  }, [quickFromPage, served, offered]);
   // Once the words on offer are known: a whole word typed before they were is drawn now (Bugbot on
   // #526), and a card that isn't offered (the house card, or a page made before a change) moves to
   // the first pick.
@@ -86,11 +112,12 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
       return;
     }
     if (offered.has(word)) return;
+    if (quickFromPage === null && served === undefined) return; // the server's picks are on their way
     const next = quick[0] ?? pool?.[0];
     if (!next) return;
     setWord(next);
     if (query === word || query === "") setQuery(next);
-  }, [offered, word, query, quick, pool]);
+  }, [offered, word, query, quick, pool, quickFromPage, served]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {

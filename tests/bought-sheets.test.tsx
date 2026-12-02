@@ -27,7 +27,8 @@ vi.mock("@/components/game/useWorld", () => ({ useWorld: () => ({ data: world })
 // The scene pick is its own subject (tests/scenes.test.tsx); here every word stands on the stage.
 vi.mock("@/components/scenes/useWordScene", () => ({ useWordScene: () => ({ scene: "stage" }) }));
 
-const { GameProvider, useGame, mineLower, mineUpper } = await import("@/components/game/state");
+const { GameProvider, useGame, mineLower, mineUpper, seedState } = await import("@/components/game/state");
+const { stallPicks } = await import("@/components/game/market/practiceMarket");
 const { CelebrateSheet, stakeStep } = await import("@/components/game/sheets/CelebrateSheet");
 const { BoughtLettersSheet, newlySpellable, newlySpellableWith } = await import("@/components/game/sheets/BoughtLettersSheet");
 type GameApi = ReturnType<typeof useGame>;
@@ -48,6 +49,15 @@ const play = () =>
     </GameProvider>,
   );
 const listing = (word: string) => g.wordBoard.find((l) => l.word === word)!;
+// The stall names no word (decisions.md #111): each place takes a word on offer of its rarity, here
+// from every word, never the player's own. Found by place, so no word is written here.
+const PICKS = stallPicks(WORDS, new Set(seedState().words.map((w) => w.word)));
+/** Common, all lowercase, 2.40M. */
+const CHEAP = PICKS[7]!;
+/** Common, all UPPERCASE. */
+const UPPER = PICKS[8]!;
+/** The Mythic, 310M: more than the practice bag holds. */
+const RAREST = PICKS[0]!;
 const ask = (letterId: number) => g.market.letterBook[letterId].asks[0];
 const X = "X".charCodeAt(0) - 65;
 const E = "E".charCodeAt(0) - 65;
@@ -60,11 +70,11 @@ afterEach(() => {
 describe("a word bought on the Market", () => {
   it("stands in its scene on the “is yours” sheet, over what the player paid", () => {
     play();
-    const ocean = listing("OCEAN");
-    act(() => g.buyWord(ocean.orderHash));
-    expect(g.state.sheet).toEqual({ kind: "celebrate", word: "OCEAN", bought: { price: ocean.price } });
+    const cheap = listing(CHEAP);
+    act(() => g.buyWord(cheap.orderHash));
+    expect(g.state.sheet).toEqual({ kind: "celebrate", word: CHEAP, bought: { price: cheap.price } });
     expect(screen.getByText("Congrats!")).toBeTruthy();
-    expect(screen.getByText("OCEAN is yours.")).toBeTruthy();
+    expect(screen.getByText(`${CHEAP} is yours.`)).toBeTruthy();
     expect(screen.getByText(/Bought for/).textContent).toContain("2.40M $WORD");
     // the word is drawn in a scene, celebrating
     expect(document.querySelector("dialog svg")).toBeTruthy();
@@ -74,31 +84,31 @@ describe("a word bought on the Market", () => {
 
   it("offers the stake, which a bought word always needs (a staked word can’t be listed)", () => {
     play();
-    act(() => g.buyWord(listing("TIGER").orderHash));
+    act(() => g.buyWord(listing(UPPER).orderHash));
     expect(screen.getByText(/Stake it to enter it in the daily jackpot and start earning \$WORD\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Stake it/ }));
     expect(g.state.sheet).toBeNull();
-    expect(g.state.words.find((w) => w.word === "TIGER")?.staked).toBe(true);
+    expect(g.state.words.find((w) => w.word === UPPER)?.staked).toBe(true);
   });
 
   it("opens the word’s own sheet (its card, Scene, Share) from “See its card”", () => {
     play();
-    act(() => g.buyWord(listing("OCEAN").orderHash));
+    act(() => g.buyWord(listing(CHEAP).orderHash));
     fireEvent.click(screen.getByRole("button", { name: /See its card/ }));
-    expect(g.state.sheet).toEqual({ kind: "word", word: "OCEAN" });
+    expect(g.state.sheet).toEqual({ kind: "word", word: CHEAP });
   });
 
   it("never promises the jackpot to a word the jackpot already drew", () => {
-    world = { drawn: { OCEAN: 12, TIGER: 13 } };
+    world = { drawn: { [CHEAP]: 12, [UPPER]: 13 } };
     play();
     // lowercase and drawn: staking does nothing for it yet, so no Stake button
-    act(() => g.buyWord(listing("OCEAN").orderHash));
+    act(() => g.buyWord(listing(CHEAP).orderHash));
     expect(screen.getByText(/The jackpot already drew it/)).toBeTruthy();
     expect(screen.queryByText(/enter it in the daily jackpot/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Stake it/ })).toBeNull();
     act(() => g.closeSheet());
     // all UPPERCASE and drawn: it still earns, staked
-    act(() => g.buyWord(listing("TIGER").orderHash));
+    act(() => g.buyWord(listing(UPPER).orderHash));
     expect(screen.getByText(/Stake it to start earning \$WORD\. The jackpot already drew it/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Stake it/ })).toBeTruthy();
   });
@@ -106,16 +116,16 @@ describe("a word bought on the Market", () => {
   it("says it with a toast when another sheet is open, and leaves that sheet alone", () => {
     play();
     act(() => g.openSheet({ kind: "cheatsheet" }));
-    act(() => g.buyWord(listing("OCEAN").orderHash));
+    act(() => g.buyWord(listing(CHEAP).orderHash));
     expect(g.state.sheet).toEqual({ kind: "cheatsheet" });
-    expect(g.state.toasts.map((t) => t.text)).toEqual(["OCEAN is yours."]);
+    expect(g.state.toasts.map((t) => t.text)).toEqual([`${CHEAP} is yours.`]);
   });
 
   it("celebrates nothing when the purchase didn’t happen", () => {
     play();
-    act(() => g.buyWord(listing("JAZZY").orderHash)); // 310M: more than the practice bag holds
+    act(() => g.buyWord(listing(RAREST).orderHash)); // 310M: more than the practice bag holds
     expect(g.state.sheet?.kind).toBe("balance");
-    expect(g.state.words.some((w) => w.word === "JAZZY")).toBe(false);
+    expect(g.state.words.some((w) => w.word === RAREST)).toBe(false);
   });
 });
 
