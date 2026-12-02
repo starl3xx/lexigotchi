@@ -71,12 +71,16 @@ const PRICES = "change what every action costs";
 const PRICE_KEEPER = "appoint a price keeper";
 const PRICE_STEP = "set how far it may move them";
 const SERVER_KEYS = "appoint the server keys";
-const RAISERS = "appoint the contracts that raise letters and words";
+const RAISERS = "appoint the contracts that may turn a lowercase letter into its UPPERCASE";
+// Words' two raisers are NOT on that locked list: they can be re-pointed at any time (Bugbot on #482).
+const WORD_RAISERS = "change, at any time and to any address, its own included, the contract that raises the letters inside words and the one that ascends words";
 const PICTURES = "where the letters’ and words’ pictures and details are served from";
 const ROYALTY = "the royalty the tokens ask other marketplaces for";
 const KEEPER = "appoint any key as the keeper that reveals the daily word";
 const SHOP = "add, change, pause, and stop Shop items and their fees";
-const SHOP_ROUTE = "announces a change to how it swaps its share";
+const SHOP_ROUTE = "announces a change to the route it swaps its share through";
+// The slippage and sweep limits take effect at once, inside fixed bounds: never the delayed route.
+const SHOP_SWAPS = "tune the Shop’s swaps within limits the contract fixes";
 
 /** `Contract.function` (or `*.function` for any contract) to the words on /terms that cover it. */
 const OWNER_POWERS: Record<string, string> = {
@@ -108,11 +112,11 @@ const OWNER_POWERS: Record<string, string> = {
   "Letters.setSwapRouter": "change how a payment in ETH is swapped",
   "Letters.setUpgrader": RAISERS,
   "Letters.setForger": "name a forge that turns five lowercase letters into one, once",
-  "Letters.lockUpgraders": "Then the list is locked for good",
+  "Letters.lockUpgraders": "Then that list is locked for good",
   "MerkleEpochs.recoverUnclaimed": "take back an earnings day’s unpaid shares",
-  "MerkleEpochs.setClaimWindow": "shorten that wait for later days",
+  "MerkleEpochs.setClaimWindow": "shorten that wait for later days, even to no wait at all",
   "Prestige.setParams": "how many ascension stages there are and what they cost",
-  "Rolls.setStaking": RAISERS,
+  "Rolls.setStaking": "change which staking contract the rolls trust to say who holds a staked word",
   "Rolls.setRollPrice": PRICES,
   "Shop.addItem": SHOP,
   "Shop.updateItem": SHOP,
@@ -121,8 +125,8 @@ const OWNER_POWERS: Record<string, string> = {
   "Shop.unpause": SHOP,
   "Shop.setRevenueWallet": "share of Shop sales",
   "Shop.setSplit": "share of Shop sales",
-  "Shop.setMaxSlippageBps": SHOP_ROUTE,
-  "Shop.setMaxSweepUsdc": SHOP_ROUTE,
+  "Shop.setMaxSlippageBps": SHOP_SWAPS,
+  "Shop.setMaxSweepUsdc": SHOP_SWAPS,
   "Shop.proposeRoute": SHOP_ROUTE,
   "Shop.acceptRoute": SHOP_ROUTE,
   "Shop.cancelRoute": SHOP_ROUTE,
@@ -133,8 +137,8 @@ const OWNER_POWERS: Record<string, string> = {
   "Words.setClaimSigner": SERVER_KEYS,
   "Words.setClaimPrice": PRICES,
   "Words.setTierMultiplier": "claim fee by its rarity",
-  "Words.setRolls": RAISERS,
-  "Words.setPrestige": RAISERS,
+  "Words.setRolls": WORD_RAISERS,
+  "Words.setPrestige": WORD_RAISERS,
 };
 
 /** Every `onlyOwner` function in the contracts, as `Contract.function`. */
@@ -165,9 +169,25 @@ describe("/terms names every power of the owner key", () => {
     expect(terms).toContain("never a wallet and never the owner key itself, and they can never be changed after");
     expect(terms).toContain("It can no longer name itself, or any wallet, to pay out of the Rewards Pool, the jackpot, or the bounty.");
     expect(terms).toContain("But it appoints the keeper and could appoint itself");
+    expect(terms).toContain("and it can change the contracts that raise and ascend words, so it could steer up to a day’s");
     expect(terms).not.toMatch(/cannot take what the Rewards Pool/);
     expect(terms).toContain("a faulty one could burn your letters");
     expect(terms).toContain(`at most ${EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool`);
+  });
+
+  // The map proves a phrase is on the page, not that the phrase is true of the function. A
+  // sentence that states a limit covers only the functions the limit binds (Bugbot on #482:
+  // Words.setRolls, Words.setPrestige, and Rolls.setStaking were mapped onto Letters' lock).
+  it("puts only Letters' upgraders under the lock, and says Words' raisers stay open", () => {
+    const locked = Object.entries(OWNER_POWERS).filter(([, w]) => w === RAISERS || /locked for good/.test(w));
+    expect(locked.map(([fn]) => fn).sort()).toEqual(["Letters.lockUpgraders", "Letters.setUpgrader"]);
+    const words = src(`${SOL}/Words.sol`);
+    for (const fn of ["setRolls", "setPrestige"]) {
+      const body = words.match(new RegExp(`function ${fn}\\([^)]*\\)[^{]*\\{([^}]*)\\}`))?.[1];
+      expect(body, `Words.${fn} not found`).toBeDefined();
+      expect(body, `Words.${fn} now limits who it names: say so on /terms`).not.toMatch(/Locked|AlreadySet|Named|code\.length|owner\(\)/);
+    }
+    expect(terms).toContain("past the last stage, with no fee and no roll");
   });
 
   it("discloses who holds the jackpot's seed", () => {

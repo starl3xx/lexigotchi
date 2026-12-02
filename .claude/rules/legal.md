@@ -35,7 +35,12 @@ contracts' owner powers). **Add new notes about this area here, not to the root.
   retention period. `tests/legal-pages.test.tsx` catches some of it: **every `onlyOwner` function in
   `contracts/src` must be covered on /terms** (`OWNER_POWERS` maps it to the words that cover it),
   the contracts' numbers, the cleanup's period, the longest rate-limit window, "no cookies", and an
-  analytics or error-tracking package in `package.json`. The rest rests on this rule. A change that
+  analytics or error-tracking package in `package.json`. The rest rests on this rule. **The map
+  proves a phrase is on the page, never that it is true of the function:** a sentence that states
+  a limit ("once", "locked", "ahead") covers only the functions the limit binds, so check each one
+  in the Solidity before mapping it there (Bugbot on #482: `Words.setRolls`, `Words.setPrestige`,
+  and `Rolls.setStaking` had been mapped onto Letters' lock, and the Shop's swap limits onto its
+  delayed route). A change that
   matters to players also needs the mailbox note the pages promise (Terms: `TERMS_NOTICE_DAYS`
   ahead).
 - **The owner's answers** (decisions.md #96 has them in full): the owner key's powers are listed

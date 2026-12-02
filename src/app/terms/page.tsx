@@ -292,7 +292,8 @@ export default function TermsPage() {
       <Section id="owner" title="What the owner key can do">
         <p>
           The game’s contracts have one owner: a single key that {LEGAL_ENTITY} holds. No second person has to agree to a change, and
-          changes take effect at once, except that the Shop announces a change to how it swaps its share {days(SHOP_ROUTE_DELAY_DAYS)}{" "}
+          changes take effect at once, except that the Shop announces a change to the route it swaps its share through{" "}
+          {days(SHOP_ROUTE_DELAY_DAYS)}{" "}
           ahead. The contracts cannot be upgraded in place, but we can deploy new ones and point the game at them. The owner key can:
         </p>
         <List>
@@ -316,9 +317,15 @@ export default function TermsPage() {
             {days(SET_GATE_MAX_DAYS)}) to some players;
           </li>
           <li>
-            appoint the contracts that raise letters and words, when the contracts are deployed. Then the list is locked for good: a
-            contract can be taken off it, never added;
+            appoint the contracts that may turn a lowercase letter into its UPPERCASE, when the contracts are deployed. Then that list is
+            locked for good: a contract can be taken off it, never added;
           </li>
+          <li>
+            change, at any time and to any address, its own included, the contract that raises the letters inside words and the one that
+            ascends words. The first could raise any word’s letters to UPPERCASE, and the second could add ascension stages to any word,
+            past the last stage, with no fee and no roll, and so grow that word’s share of the earnings and the bounty;
+          </li>
+          <li>change which staking contract the rolls trust to say who holds a staked word, and so who may roll the letters inside it;</li>
           <li>
             name a forge that turns five lowercase letters into one, once. It must be a contract, never a wallet or the owner key, and it
             can be switched off but never replaced. A forge acts on any holder’s lowercase letters, the letters inside a word included,
@@ -340,22 +347,25 @@ export default function TermsPage() {
             most once every {days(BOUNTY_WEEK_DAYS)}, so a keeper could misdirect at most that;
           </li>
           <li>
-            take back an earnings day’s unpaid shares after {CLAIM_WINDOW_DAYS} days, and shorten that wait for later days;
+            take back an earnings day’s unpaid shares after {CLAIM_WINDOW_DAYS} days, and shorten that wait for later days, even to no
+            wait at all;
           </li>
           <li>
             change where the letters’ and words’ pictures and details are served from, and the royalty the tokens ask other marketplaces
             for;
           </li>
           <li>
-            add, change, pause, and stop Shop items and their fees, appoint who may make them, give card faces as gifts, and change{" "}
+            add, change, pause, and stop Shop items and their fees, appoint who may make them, give card faces as gifts, tune the Shop’s
+            swaps within limits the contract fixes, and change{" "}
             {LEGAL_ENTITY}’s share of Shop sales (up to {SHOP_REVENUE_MAX_PCT}%) and where it goes.
           </li>
         </List>
         <p>
           The owner key cannot move a word or a letter out of your wallet, and cannot take back a word you staked. It can no longer name
           itself, or any wallet, to pay out of the Rewards Pool, the jackpot, or the bounty. But it appoints the keeper and could
-          appoint itself, so it could misdirect up to a day’s {EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool and a week’s bounty that way,
-          and whoever holds the jackpot’s seed knows which words will win. The contracts have not been audited by an outside firm.
+          appoint itself, and it can change the contracts that raise and ascend words, so it could steer up to a day’s{" "}
+          {EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool and a week’s bounty to wallets or words it chose. Whoever holds the jackpot’s seed
+          knows which words will win. The contracts have not been audited by an outside firm.
         </p>
       </Section>
 
