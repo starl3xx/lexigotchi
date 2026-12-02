@@ -184,7 +184,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 
   **The top bar** (decisions.md #77; `TopBar`, `PurseButton`, `ViewerChip` in GameApp): the page
   (the lockup on a phone), then the player's corner, their picture standing on the end of the
-  balance's plate. The balance is a plate with small corners, never a round chip, its figure to
+  balance's plate. The balance is a rounded plate (12 px corners, `rounded-l-xl`, matching the
+  tabletop controls), never a round chip, its figure to
   the tenth (`fmtWordTenth`: the bar's alone; `fmtWord` keeps two places for prices and pictures);
   the picture is 44 px (48 from md) with a 3 px ring, the largest round thing in the bar; the
   Testnet chip and the practice streak chip show from md only. A new item in the bar is measured

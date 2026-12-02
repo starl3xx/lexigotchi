@@ -59,4 +59,10 @@ export {
   UserList,
   Plugs,
   TelegramLogo,
+  DownloadSimple,
+  FilmStrip,
+  Image,
+  UploadSimple,
+  Trash,
+  Shuffle,
 } from "@phosphor-icons/react";

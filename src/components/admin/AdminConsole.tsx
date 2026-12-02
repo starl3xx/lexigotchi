@@ -20,6 +20,7 @@ import {
   BellRinging,
   RocketLaunch,
   ShieldCheck,
+  Sparkle,
   Stack,
   Storefront,
   TelegramLogo,
@@ -44,6 +45,7 @@ import { SystemTab } from "./tabs/SystemTab";
 import { ShopTab } from "./tabs/ShopTab";
 import { SetsTab } from "./tabs/SetsTab";
 import { DictionaryTab } from "./tabs/DictionaryTab";
+import { CardStudioTab } from "./tabs/CardStudioTab";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
 
 type TabId =
@@ -63,7 +65,8 @@ type TabId =
   | "notifications"
   | "shop"
   | "sets"
-  | "dictionary";
+  | "dictionary"
+  | "cards";
 
 interface TabDef {
   id: TabId;
@@ -89,6 +92,7 @@ const TABS: TabDef[] = [
   // After the first ten on purpose: the digit shortcuts of the tabs above keep their numbers.
   { id: "sets", label: "Sets", section: "Operations", icon: <Cube weight="bold" size={15} />, render: () => <SetsTab /> },
   { id: "dictionary", label: "Dictionary", section: "Operations", icon: <BookOpen weight="bold" size={15} />, render: () => <DictionaryTab /> },
+  { id: "cards", label: "Card Studio", section: "Operations", icon: <Sparkle weight="bold" size={15} />, render: () => <CardStudioTab /> },
   { id: "deployments", label: "Deployments", section: "Settings", icon: <ListChecks weight="bold" size={15} />, render: () => <DeploymentsTab /> },
   { id: "broadcast", label: "Broadcast", section: "Settings", icon: <Megaphone weight="bold" size={15} />, render: () => <BroadcastTab /> },
   { id: "notifications", label: "Notifications", section: "Settings", icon: <BellRinging weight="bold" size={15} />, render: () => <NotificationsTab /> },

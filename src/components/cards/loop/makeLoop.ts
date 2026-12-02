@@ -30,6 +30,7 @@ import { STAMP_FACE, STAMP_TURN, inkRgb, numberedFrom, oneInk, stampBox, stampRi
 import { LoopCancelled, loadImage } from "./loadImage";
 import { VIDEO } from "../live/support";
 import type { TileTier } from "@/lib/rarityFinish";
+import type { TileState } from "../../game/TileCharacter";
 import { CASE_VIDEO, caseCardFace, caseVideoGeometry, type CaseGeometry } from "@/lib/cardArt/caseArt";
 
 // The frame, rate, and H.264 profiles (the plainest first: every browser that encodes H.264 takes
@@ -231,6 +232,10 @@ export interface LoopLive {
   tier?: TileTier;
   gild: number;
   scene: SceneId;
+  /** Optional letter care mood (default `"idle"`). */
+  state?: TileState;
+  /** Optional curtain-call raised arms pose. */
+  armsUp?: boolean;
 }
 
 export { LoopCancelled };
@@ -255,6 +260,8 @@ export async function makeLoop({
   live,
   uncased,
   ground = "light",
+  backNumbered,
+  showMark = true,
   signal,
   onProgress,
 }: {
@@ -268,6 +275,10 @@ export async function makeLoop({
   live?: LoopLive;
   /** The holder's stamp for the back, where they show one. */
   stamp?: LoopStamp;
+  /** Explicit override for whether the back carries a card number (for blob: URLs without response headers). */
+  backNumbered?: boolean;
+  /** Whether to draw the Lexigotchi lockup in the bottom-right corner (default true). */
+  showMark?: boolean;
   signal?: AbortSignal;
   onProgress?: (done: number) => void;
 }): Promise<Blob> {
@@ -276,7 +287,7 @@ export async function makeLoop({
   // The holder's picture is asked for beside the card's two faces, with a limit of its own: it is
   // from another site, and a slow or silent one must not hold the video up. Late or refused: no stamp.
   const stampFace = stamp ? loadImage(stamp.src, { open: true, signal, ms: STAMP_WAIT_MS }).catch(() => null) : Promise.resolve(null);
-  const markReady = loadMark(ground, signal);
+  const markReady = showMark ? loadMark(ground, signal) : Promise.resolve(null);
   markReady.catch(() => {}); // a cancel is reported where it is awaited
   const groundReady = loadGround(ground, signal);
   groundReady.catch(() => {});
@@ -292,7 +303,7 @@ export async function makeLoop({
         const [stage, fontDataUrl, { makeLiveFront }] = await Promise.all([loadImage(live.stage, { signal }), dataUrlOf("/fonts/soehne-fett.woff2", signal), import("./liveFront")]);
         const cased = isCase(stage);
         const slab = cased && caseG ? { w: caseG.w, h: caseG.h, face: caseCardFace(caseG) } : undefined;
-        const living = await makeLiveFront({ word: live.word, upper: live.upper, tier: live.tier, gild: live.gild, scene: live.scene, stage, fontDataUrl, slab });
+        const living = await makeLiveFront({ word: live.word, upper: live.upper, tier: live.tier, gild: live.gild, scene: live.scene, state: live.state, armsUp: live.armsUp, stage, fontDataUrl, slab });
         return { img: living.canvas, living, cased };
       } catch {
         // a piece didn't load, or this browser couldn't read one back: the still front, as before.
@@ -324,7 +335,22 @@ export async function makeLoop({
   const slab = frontLoaded.cased && isCase(backLoaded.img) ? caseG : null;
   // the back's bytes are kept until the last frame is drawn (loadBack says why)
   try {
-    return await film({ codec, frontImg: frontLoaded.img, living: frontLoaded.living, backImg: backLoaded.img, numbered: backLoaded.numbered, slab, stamp, stampFace, markReady, ground, groundReady, signal, onProgress });
+    return await film({
+      codec,
+      frontImg: frontLoaded.img,
+      living: frontLoaded.living,
+      backImg: backLoaded.img,
+      numbered: backNumbered ?? backLoaded.numbered,
+      slab,
+      stamp,
+      stampFace,
+      markReady,
+      showMark,
+      ground,
+      groundReady,
+      signal,
+      onProgress,
+    });
   } finally {
     backLoaded.release();
   }
@@ -341,6 +367,7 @@ async function film({
   stamp,
   stampFace,
   markReady,
+  showMark,
   ground,
   groundReady,
   signal,
@@ -358,6 +385,7 @@ async function film({
   stampFace: Promise<HTMLImageElement | null>;
   /** The corner mark's pictures, loading since the start; null when one failed (the name is then set in type). */
   markReady: Promise<Mark | null>;
+  showMark: boolean;
   ground: Ground;
   /** The background's picture, loading since the start; null when it failed (the background's flat colour is used). */
   groundReady: Promise<HTMLCanvasElement | null>;
@@ -409,7 +437,7 @@ async function film({
       }
       loop.render(i / VIDEO_FPS);
       g.drawImage(glCanvas, 0, 0);
-      drawMark(g, mark, i / VIDEO_FPS, ground);
+      if (showMark) drawMark(g, mark, i / VIDEO_FPS, ground);
       const frame = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / VIDEO_FPS), duration: Math.round(1e6 / VIDEO_FPS) });
       encoder.encode(frame, { keyFrame: i % (VIDEO_FPS * 2) === 0 });
       frame.close();
