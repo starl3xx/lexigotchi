@@ -22,11 +22,9 @@ import { LINK_DEFAULT_SCENE, type SceneId } from "./scenes";
 import { SITE_URL, X_HANDLE } from "./site";
 import type { Ground } from "./cardArt/videoGround";
 
-/**
- * The game's own cards, drawn though they are not dictionary words: the beta group's welcome
- * (`/s/HEYOO/card`, lib/telegram.ts). Add to this list only for a card the game itself sends.
- */
-export const HOUSE_CARDS: readonly string[] = ["HEYOO"];
+import { HOUSE_CARDS } from "./houseCards";
+
+export { HOUSE_CARDS };
 
 export interface ShowcaseTile {
   char: string;

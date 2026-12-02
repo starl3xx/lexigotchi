@@ -18,7 +18,8 @@ import { PITCHES, PITCH_SLUGS, illustrationOf, pitchOf, type Pitch } from "@/com
 import { SEARCH_SHOWN, WordSearch, cleanQuery, searchLine, searchWords } from "@/components/landing/WordSearch";
 import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
 import { LAUNCH_HELD } from "@/lib/launchCounts";
-import { MYTHICS, TIERS, TIER_COUNTS, wordTier, type Tier } from "@/lib/economy";
+import { TIERS, TIER_COUNTS, wordTier, type Tier } from "@/lib/economy";
+import { MYTHICS } from "@/lib/ranking";
 import { usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
 import { COLLAB_TIER, tierWith } from "@/lib/rarity";

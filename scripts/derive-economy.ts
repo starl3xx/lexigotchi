@@ -18,16 +18,13 @@ import {
   LETTERS_BY_FREQUENCY,
   TIERS,
   TIER_COUNTS,
-  MYTHICS,
-  Q_WORDS,
-  DOUBLED_ULTRA_RARES,
-  wordsByTier,
   CLAIM_MULTIPLE,
   COMMON_SHARE,
   UNCOMMON_CUMULATIVE_SHARE,
   MYTHIC_COUNT,
   LEGENDARY_COUNT,
 } from "../src/lib/economy";
+import { MYTHICS, Q_WORDS, DOUBLED_ULTRA_RARES, wordsByTier } from "../src/lib/ranking";
 import { DEFAULT_PARAMS, claimFeeUsd } from "../src/lib/params";
 
 const pct = (n: number) => `${(n * 100).toFixed(2)}%`;

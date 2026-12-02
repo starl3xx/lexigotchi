@@ -4,7 +4,7 @@
  * unasked: production only, once per claim, and never for a claim that is no longer fresh.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MYTHICS, wordsByTier } from "@/lib/economy";
+import { MYTHICS, wordsByTier } from "@/lib/ranking";
 import { NO_COLLAB } from "@/lib/rarity";
 
 vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", "84532"); // the Sepolia registry has a deployed suite

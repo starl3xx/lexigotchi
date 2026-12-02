@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import { yieldLeaves, bountyLeaves, leavesTotal, type KeeperWord } from "@/lib/keeper/shares";
 import { buildEpochFile, verifyEntry } from "@/lib/keeper/tree";
 import { DEFAULT_PARAMS } from "@/lib/params";
-import { TIERS, TIER_WEIGHT, wordTier, wordsByTier } from "@/lib/economy";
+import { TIERS, TIER_WEIGHT, wordTier } from "@/lib/economy";
+import { wordsByTier } from "@/lib/ranking";
 
 const A = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
 const B = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" as const;

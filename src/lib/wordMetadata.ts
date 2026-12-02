@@ -14,7 +14,8 @@
  * the partner from the set's REVEAL. A draft adds nothing. "Rarity" is the tier the game treats
  * the word as (lib/rarity.ts), so a collab word reads Legendary here as it does in the game.
  */
-import { GRAILS, rarityRank, type Tier } from "./economy";
+import { GRAILS, type Tier } from "./economy";
+import { rarityRank } from "./ranking";
 import { WORD_COUNT } from "./dictionary";
 import { ascensionLabel } from "./cardFacts";
 import { showcaseSquarePath, showcaseWordText } from "./showcase";

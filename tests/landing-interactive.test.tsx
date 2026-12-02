@@ -13,7 +13,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EXAMPLE_COUNT, EXAMPLE_POOL, HOUSE_WORD, exampleSlots } from "@/lib/examples";
-import { MYTHICS } from "@/lib/economy";
+import { MYTHICS } from "@/lib/ranking";
 import { WORDS as ALL_WORDS } from "@/lib/dictionary";
 import { slotsFor } from "@/lib/sets/landingExamples";
 import { LandingHeroCard, type HeroPreset } from "@/components/landing/LandingHeroCard";

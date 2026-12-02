@@ -3,7 +3,8 @@
  * sell form offers, how the words list narrows and sorts, and which listings a player sees first.
  */
 import { describe, it, expect } from "vitest";
-import { RANKED_WORDS, wordTier } from "@/lib/economy";
+import { wordTier } from "@/lib/economy";
+import { RANKED_WORDS } from "@/lib/ranking";
 import { WORDS } from "@/lib/dictionary";
 import { finishedBy, type LetterBag } from "@/lib/wordNeed";
 import { costToMake, letterCost, rollsPerRaise, type CostPrices } from "@/lib/wordCost";

@@ -127,7 +127,7 @@ describe("GET /api/word/{id}", () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    const { wordsByTier } = await import("@/lib/economy");
+    const { wordsByTier } = await import("@/lib/ranking");
     const { tokenIdOf } = await import("@/lib/onchain/tokenId");
     COMMON = wordsByTier("Common")[0];
     idOf = (w) => tokenIdOf(w).toString();
@@ -160,7 +160,7 @@ describe("GET /api/word/{id}", () => {
   it("an id that is no dictionary word, and a word nobody holds, have none", async () => {
     expect(await get("12345")).toMatchObject({ status: 404, body: { error: "not_a_word" } });
     expect(await get("0x12")).toMatchObject({ status: 404, body: { error: "not_a_word" } });
-    const { wordsByTier } = await import("@/lib/economy");
+    const { wordsByTier } = await import("@/lib/ranking");
     expect(await get(idOf(wordsByTier("Common")[1]))).toMatchObject({ status: 404, body: { error: "not_minted" } });
   });
 

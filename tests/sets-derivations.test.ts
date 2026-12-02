@@ -46,6 +46,7 @@ vi.mock("@/lib/onchain/reads", async (orig) => ({
 /** Everything derived from the dictionary that a set must not move, read from freshly loaded modules. */
 async function derived() {
   const economy = await import("@/lib/economy");
+  const ranking = await import("@/lib/ranking");
   const { WORDS, WORD_COUNT } = await import("@/lib/dictionary");
   const { letterWeights, letterOdds } = await import("@/lib/letterOdds");
   const { tokenIdOf } = await import("@/lib/onchain/tokenId");
@@ -61,8 +62,8 @@ async function derived() {
     mintOdds: letterOdds(),
     tierCounts: { ...economy.TIER_COUNTS },
     tiers: WORDS.map((w) => economy.wordTier(w)).join(","),
-    ranks: economy.RANKED_WORDS.map((r) => `${r.word}:${r.rank}`).join(","),
-    mythics: [...economy.MYTHICS],
+    ranks: ranking.RANKED_WORDS.map((r) => `${r.word}:${r.rank}`).join(","),
+    mythics: [...ranking.MYTHICS],
     tokenIds: WORDS.map((w) => tokenIdOf(w).toString()).join(","),
     fullRoot: dictionaryRoot(),
   };
@@ -91,7 +92,8 @@ describe("derived from the full dictionary, whatever is held back", () => {
     // Reserve 200 words, the rarest among them (the words whose letters are scarcest).
     vi.resetModules();
     const economy = await import("@/lib/economy");
-    const reserved = [...economy.MYTHICS.slice(0, 20), ...economy.RANKED_WORDS.slice(1000, 1180).map((r) => r.word)];
+    const ranking = await import("@/lib/ranking");
+    const reserved = [...ranking.MYTHICS.slice(0, 20), ...ranking.RANKED_WORDS.slice(1000, 1180).map((r) => r.word)];
     expect(new Set(reserved).size).toBe(200);
     world.sets = [setOf(1, "draft", reserved.slice(0, 120)), setOf(2, "revealed", reserved.slice(120))];
     const server = await import("@/lib/sets/server");
@@ -125,7 +127,8 @@ describe("derived from the full dictionary, whatever is held back", () => {
     const before = await derived();
     vi.resetModules();
     const economy = await import("@/lib/economy");
-    const five = [economy.wordsByTier("Common")[0], economy.wordsByTier("Common")[1], economy.wordsByTier("Uncommon")[0], economy.wordsByTier("Rare")[0], economy.MYTHICS[0]];
+    const ranking = await import("@/lib/ranking");
+    const five = [ranking.wordsByTier("Common")[0], ranking.wordsByTier("Common")[1], ranking.wordsByTier("Uncommon")[0], ranking.wordsByTier("Rare")[0], ranking.MYTHICS[0]];
     const collab = (status: WordSet["status"]): WordSet => ({ ...setOf(7, status, five), type: "collab", partnerName: "Partner", colorA: "#112233", colorB: "#aabbcc", stampAt: new Date(0) });
 
     // A draft: the layer holds nothing yet.
@@ -173,6 +176,8 @@ describe("derived from the full dictionary, whatever is held back", () => {
     const full = [
       "src/lib/dictionary.ts",
       "src/lib/economy.ts",
+      "src/lib/dictionaryStats.ts",
+      "src/lib/ranking.ts",
       "src/lib/letterOdds.ts",
       "src/lib/onchain/tokenId.ts",
       "src/lib/onchain/signer.ts",
@@ -181,6 +186,7 @@ describe("derived from the full dictionary, whatever is held back", () => {
       "src/lib/answerChain.ts",
       "scripts/derive-contracts-config.ts",
       "scripts/derive-economy.ts",
+      "scripts/derive-dictionary-stats.ts",
     ];
     for (const f of full) {
       const src = readFileSync(join(__dirname, "..", f), "utf8");

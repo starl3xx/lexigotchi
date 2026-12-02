@@ -6819,9 +6819,25 @@ setter. All small, riding existing suite patterns.
       (409 `not_offered`, which the game's queue drops; 503 when it can't tell). A wish made before
       is kept in the table and taken off as always; no list shows it, and the wish alerts already
       drew from the offered words.
-    - **Step 2, next:** the full list still ships in the app's code (`lib/dictionary` through
+    - **Step 2, in parts:** the full list still ships in the app's code (`lib/dictionary` through
       `lib/economy`'s ranking, read by the rarity layer), so the browser can still compare. Step 2
-      moves the ranking to the server and sends each offered word's tier and rank with the list.
+      takes it out in parts, each one leaving the game working, and ends with a test over the
+      built browser code that finds no word list in it.
+      - **Part 1, `lib/economy` without the list.** What the economy takes from the dictionary
+        (its size, the 26 letters' slots, and each tier's lowest score) is generated into
+        `lib/dictionaryStats.ts` (`npm run derive:stats`; a re-vendor runs it). A word's tier is
+        the highest tier whose lowest score it reaches, which IS its tier in the ranking of the
+        whole list: no tier's cut falls between two words of one score, and
+        `tests/dictionary-stats.test.ts` checks every word, so the tree's leaves, the fees, and
+        the root do not move. The ranking and its lists (`RANKED_WORDS`, `MYTHICS`, ...) moved
+        to `lib/ranking.ts`, for the server. "Rarest first" sorts by score, and breaks a tie as
+        the ranking does (the later word in A to Z first): 599 pairs of words share a score.
+        No word was taken out of the bundle yet: other paths still load the list.
+      - **Still to come:** the word view's "the Nth rarest of 4,379" (a rank from the server, one
+        word a request, behind the proof route's limit), "not a word" against "held" for a
+        typed word (the same), the practice game's own list, the operator console's lists, a
+        frozen tier table split into its thresholds (browser) and its words (server), and the
+        test over the built code.
 
 ## Pricing & launch economics (decided June 2026)
 

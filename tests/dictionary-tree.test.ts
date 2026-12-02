@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
 import { dictionaryRoot, proofFor, assertMatchesRoot, treeWithout } from "@/lib/onchain/dictionaryTree";
-import { CLAIM_MULTIPLE_BPS, RANKED_WORDS, TIERS, wordTier } from "@/lib/economy";
+import { CLAIM_MULTIPLE_BPS, TIERS, wordTier } from "@/lib/economy";
+import { RANKED_WORDS } from "@/lib/ranking";
 import economy from "../contracts/config/economy.json";
 
 /**

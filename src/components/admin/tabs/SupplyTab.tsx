@@ -15,10 +15,8 @@ import {
   TIER_WEIGHT,
   CLAIM_MULTIPLE,
   timesLabel,
-  MYTHICS,
-  DOUBLED_ULTRA_RARES,
-  Q_WORDS,
 } from "@/lib/economy";
+import { MYTHICS, DOUBLED_ULTRA_RARES, Q_WORDS } from "@/lib/ranking";
 import { WORD_COUNT } from "@/lib/dictionary";
 import { fmtNum } from "@/lib/admin/format";
 import { AdminCard, MetricCard, SectionLabel, useFetch } from "../ui";
