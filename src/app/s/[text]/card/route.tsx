@@ -1,8 +1,9 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { ImageResponse } from "next/og";
-import { CARD_SERIF, CARD_SERIF_FILE, cardTier, cornerMark, wordCard } from "../../../_og/wordCard";
-import { cardPictureCache, parseLinkMark, parseLinkStage, parseShowcase } from "@/lib/showcase";
+import { CARD_SERIF, CARD_SERIF_FILE, cardTier, cornerMark, cornerMarkBox, wordCard } from "../../../_og/wordCard";
+import { SOEHNE_BOOK, SOEHNE_BOOK_FILE, caseCard } from "../../../_og/caseCard";
+import { cardPictureCache, parseLinkCase, parseLinkMark, parseLinkStage, parseShowcase } from "@/lib/showcase";
 import { parseLinkScene } from "@/lib/scenes";
 import { cardNo } from "@/lib/cardFacts";
 import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
@@ -13,6 +14,11 @@ import { collabSoonRead } from "@/lib/raritySoon";
 import { stampDataOf } from "@/lib/sets/stampData";
 import { cardNumberOf, cardNumberSoon } from "@/lib/onchain/cardNumbers";
 import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
+import { isWord } from "@/lib/dictionary";
+import { NOT_CASED, caseSoon } from "@/lib/shop/caseSoon";
+import { caseFit } from "@/lib/cardArt/caseArt";
+import { CARD_LOOKS } from "@/lib/cardArt/looks";
+import { collabCardLook } from "@/lib/collabLook";
 
 /**
  * A word's share picture: its card (decisions.md #34), as the game draws it. The card's own paper,
@@ -46,6 +52,14 @@ import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
  *   nothing in the query is drawn. A picture whose address doesn't name the stage it shows is kept
  *   for minutes, not a week (lib/showcase, cardPictureCache).
  *
+ * - **A word in its Collector's case is drawn in its case** (decisions.md #110; the owner,
+ *   2026-12-02: "When cased, Share should generate images/video of the card *in its case*, not
+ *   uncased"): the link's picture and the saved one, never the NFT's square (the case is the
+ *   player's, not the token's) or the video's front. Whether it is cased is the SERVER's answer
+ *   (lib/shop/caseSoon), never the link's: the address may name the day it went in (`k`), only so
+ *   that the picture gets a new address when that changes. A read that fails draws the card out of
+ *   its case, kept for minutes. The card shrinks to fit the case on the table (_og/caseCard).
+ *
  * No name on a link card (decisions.md #23): X prints the site under the card and the post names
  * @lexigotchi; Farcaster's card carries the game's button. `?saved=1` is the picture that travels
  * alone (Save image), so it carries a quiet wordmark in the table's corner.
@@ -63,6 +77,7 @@ export const maxDuration = 60;
 // TTF and OTF: Satori (next/og) can't read the app's woff2 (same as /embed-image).
 const soehneBold = readFileSync(join(process.cwd(), "public/fonts/soehne-fett.ttf"));
 const serifBold = readFileSync(join(process.cwd(), CARD_SERIF_FILE));
+const soehneBook = readFileSync(join(process.cwd(), SOEHNE_BOOK_FILE));
 
 export async function GET(req: Request, { params }: { params: Promise<{ text: string }> }) {
   const tiles = parseShowcase((await params).text);
@@ -87,6 +102,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // The word's rarity, from the word itself: a link can't claim a tier. A house card (HEYOO) isn't
   // a dictionary word, so it has none and stays plain.
   const word = tiles.map((t) => t.char).join("");
+  // Whether the word is in its case, asked at once, beside the sets: only for a link's picture or a
+  // saved one, and only for a dictionary word (a house card has no case).
+  const casing = !face && !square && isWord(word) ? caseSoon(word) : Promise.resolve(NOT_CASED);
   const { looks: collab, known: setsRead } = await collabSoonRead();
   const tier = cardTier(tiles, collab);
   // A collab word's own look, and its set's stamp as bytes (never fetched from this site's own route).
@@ -105,11 +123,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // square picture waits too (Bugbot on #360): a marketplace keeps the first picture it is given at
   // an address, and its metadata waited for the number and the stage, so the picture must as well.
   const waits = face || square;
-  const [number, level] = await Promise.all([
+  const [number, level, cased] = await Promise.all([
     tier ? (waits ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
     tier && isSuiteDeployed() ? (waits ? cardLevelOf(word, hint) : cardLevelSoon(word, hint)) : 0,
+    casing,
   ]);
   const no = cardNo(number);
+  // In its case: the widest case that fits this picture (clear of a saved picture's corner mark),
+  // and the card drawn to fit its well.
+  const fit = cased.since ? caseFit(W, H, saved ? cornerMarkBox(tall, ground, W, H) : null) : null;
 
   // The front without its letters (`letters=0`, only with `face=1`): the share video draws them itself.
   const card = wordCard({
@@ -123,6 +145,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
     bare: face,
     letters: !(face && url.searchParams.get("letters") === "0"),
     ground: square ? LINK_GROUND : ground,
+    ...(fit ? { cardW: fit.g.card.w, cased: true } : {}),
   });
 
   // A known number is for good, and so is a card with none to wait for: a day in browsers, a week
@@ -147,7 +170,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
       >
         {/* the table, engraved (lib/cardArt/table): a still picture under the card, placed as a scene is */}
         <img src={tableImage(W, H, ink)} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
-        {card}
+        {fit && cased.since
+          ? caseCard({ g: fit.g, at: fit, card, ink: (mine ? collabCardLook(mine) : CARD_LOOKS[tier ?? "Common"]).ink, since: cased.since, code: word, ground })
+          : card}
         {saved && cornerMark(tall, ground)}
       </div>
     ),
@@ -157,10 +182,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
       fonts: [
         { name: "Soehne", data: soehneBold, weight: 800, style: "normal" },
         { name: CARD_SERIF, data: serifBold, weight: 700, style: "normal" },
+        { name: SOEHNE_BOOK, data: soehneBook, weight: 400, style: "normal" },
       ],
       // Kept long only when the address names the look the word has (`c`), the sets were read (a
-      // failed read draws a collab word in its rarity's look), and the stamp it has was drawn.
-      headers: { "cache-control": cardPictureCache({ waiting: waiting || !setsRead || (!!mine?.stamp && !stamp), level, hint, mark: parseLinkMark(url.searchParams.get("c")), look: mine?.mark ?? null }) },
+      // failed read draws a collab word in its rarity's look), and the stamp it has was drawn. And
+      // its case: the case was read, and the address names the day the word went in it (`k`), or
+      // none for a word in no case. The NFT's square and the video's front never ask (no `k`).
+      headers: {
+        "cache-control": cardPictureCache({
+          waiting: waiting || !setsRead || (!!mine?.stamp && !stamp) || !cased.known,
+          level,
+          hint,
+          mark: parseLinkMark(url.searchParams.get("c")),
+          look: mine?.mark ?? null,
+          ...(face || square ? {} : { caseHint: parseLinkCase(url.searchParams.get("k")), caseDay: cased.day }),
+        }),
+      },
     },
   );
 }

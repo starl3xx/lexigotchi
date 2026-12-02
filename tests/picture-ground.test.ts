@@ -131,8 +131,8 @@ describe("the player's choice (the owner's C1), for Save image and the video", (
   });
 
   it("is one choice for both: Save image's picture and the video", () => {
-    expect(sheet).toContain("showcaseCardPath(text, \"x\", scene, true, word.prestigeLevel, look?.mark, ground)");
-    expect(sheet).toContain("<ShareVideo word={word} text={text} scene={scene} ground={ground} onMaking={videoMaking} />");
+    expect(sheet).toContain("showcaseCardPath(text, \"x\", scene, true, word.prestigeLevel, look?.mark, ground, caseDay)");
+    expect(sheet).toContain("<ShareVideo word={word} text={text} scene={scene} ground={ground} link={link} onMaking={videoMaking} />");
     expect(sheet).toContain("<GroundChooser word={word} scene={scene} ground={ground} disabled={making} onPick={setGround} />");
     expect(video).toMatch(/makeLoop\(\{[\s\S]*?\n\s+ground,\n/);
     expect(video).toContain("}, [text, scene, ground]);");

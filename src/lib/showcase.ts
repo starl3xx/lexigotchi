@@ -105,14 +105,34 @@ export function parseLinkMark(raw: string | string[] | null | undefined): string
   return s && /^\d{1,9}-\d{1,12}$/.test(s) ? s : null;
 }
 
+/**
+ * A word's CASE, as an address carries it (`k`: the day it went in its Collector's case, UTC, as
+ * yyyymmdd; decisions.md #110). Like the stage, **it is never what gets drawn**: the picture asks the
+ * server whether the word shows a case (lib/shop/caseSoon). It is in the address so that a word's
+ * link and pictures get a NEW address when it goes in its case, comes out, or goes in again another
+ * day: X and Farcaster keep a picture by its address, and the sticker on the case names that day. A
+ * word in no case carries none.
+ */
+const caseQuery = (day?: string | null): Record<string, string> => (day ? { k: day } : {});
+/** The day an address names a case by: when the word went in (ms or a Date), as UTC yyyymmdd. */
+export function caseDayOf(since: number | Date): string {
+  return new Date(since).toISOString().slice(0, 10).replace(/-/g, "");
+}
+/** The case day an address names (eight digits), or null. Only ever compared with the server's. */
+export function parseLinkCase(raw: string | string[] | null | undefined): string | null {
+  const s = Array.isArray(raw) ? raw[0] : raw;
+  return s && /^\d{8}$/.test(s) ? s : null;
+}
+
 /** The stage an address names, 1 to 5, or null. Only ever compared with the chain's. */
 export function parseLinkStage(raw: string | string[] | null | undefined): number | null {
   const s = Array.isArray(raw) ? raw[0] : raw;
   return s && /^[1-5]$/.test(s) ? Number(s) : null;
 }
 
-export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null): string {
-  return `${SITE_URL}/s/${text}${sceneQuery(scene, stageQuery(stage))}`;
+/** A word's link. `caseDay`: the day it went in its case (`caseDayOf`), when it shows one. */
+export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null, caseDay?: string | null): string {
+  return `${SITE_URL}/s/${text}${sceneQuery(scene, { ...stageQuery(stage), ...caseQuery(caseDay) })}`;
 }
 
 /**
@@ -220,8 +240,8 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
 export const CARD_LOOK = 28;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
-export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null): string {
-  return `${SITE_URL}${showcaseCardPath(text, ratio, scene, saved, stage, mark)}`;
+export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, caseDay?: string | null): string {
+  return `${SITE_URL}${showcaseCardPath(text, ratio, scene, saved, stage, mark, null, caseDay)}`;
 }
 
 /**
@@ -235,9 +255,12 @@ export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: S
  * `ground`: a saved picture's background, the player's choice (decisions.md #84; the share video's
  * two, lib/cardArt/videoGround). Named in the address, since a picture is kept by its address. A
  * link's picture has no choice (it is on the dark one), so the address names none.
+ *
+ * `caseDay`: the day the word went in its Collector's case (`caseDayOf`), when the game shows it in
+ * one. The picture draws the case only where the server says the word shows one (decisions.md #110).
  */
-export function showcaseCardPath(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, ground?: Ground | null): string {
-  return `/s/${text}/card${sceneQuery(scene, { ...(ratio === "fc" ? { ratio: "3x2" } : {}), ...(saved ? { saved: "1" } : {}), ...(saved && ground ? { ground } : {}), v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
+export function showcaseCardPath(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, ground?: Ground | null, caseDay?: string | null): string {
+  return `/s/${text}/card${sceneQuery(scene, { ...(ratio === "fc" ? { ratio: "3x2" } : {}), ...(saved ? { saved: "1" } : {}), ...(saved && ground ? { ground } : {}), v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark), ...caseQuery(caseDay) })}`;
 }
 
 /** How long a card's picture is kept: a day in browsers and a week at the edge, or five minutes. */
@@ -250,10 +273,32 @@ export const CARD_CACHE_SHORT = "public, max-age=300, s-maxage=300";
  * link to a word that has since ascended, and an address that names a stage the word isn't at, are
  * asked again soon and never kept for a week.
  */
-export function cardPictureCache({ waiting, level, hint, mark = null, look = null }: { waiting: boolean; level: number | null; hint: number | null; /** the collab look the address names (`c`) */ mark?: string | null; /** the look the word has now */ look?: string | null }): string {
+export function cardPictureCache({
+  waiting,
+  level,
+  hint,
+  mark = null,
+  look = null,
+  caseHint = null,
+  caseDay = null,
+}: {
+  waiting: boolean;
+  level: number | null;
+  hint: number | null;
+  /** the collab look the address names (`c`) */
+  mark?: string | null;
+  /** the look the word has now */
+  look?: string | null;
+  /** the case day the address names (`k`) */
+  caseHint?: string | null;
+  /** the case day the word shows now (none: no case). A read that failed is `waiting`. */
+  caseDay?: string | null;
+}): string {
   // And its look: an address that names another look than the word's (an old link to a word whose
-  // collab set has since been revealed) is asked again soon, never kept for a week.
-  return !waiting && level !== null && (hint ?? 0) === level && mark === look ? CARD_CACHE_LONG : CARD_CACHE_SHORT;
+  // collab set has since been revealed) is asked again soon, never kept for a week. And its case
+  // the same way (decisions.md #110): a link made before the word went in its case, or after it
+  // came out, is asked again soon.
+  return !waiting && level !== null && (hint ?? 0) === level && mark === look && caseHint === caseDay ? CARD_CACHE_LONG : CARD_CACHE_SHORT;
 }
 
 /**

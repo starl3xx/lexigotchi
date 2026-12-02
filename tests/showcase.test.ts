@@ -6,7 +6,7 @@
  * card draw dictionary words only. These tests are that guard.
  */
 import { describe, it, expect } from "vitest";
-import { HOUSE_CARDS, parseShowcase, CARD_LOOK, showcaseCardUrl, showcasePostText, showcaseText, showcaseUrl, showcaseWordText, xIntentUrl, showcaseXText, showcaseFacePath, showcaseCardPath, showcaseBackPath, parseLinkStage, cardPictureCache, CARD_CACHE_LONG, CARD_CACHE_SHORT } from "@/lib/showcase";
+import { HOUSE_CARDS, parseShowcase, CARD_LOOK, showcaseCardUrl, showcasePostText, showcaseText, showcaseUrl, showcaseWordText, xIntentUrl, showcaseXText, showcaseFacePath, showcaseCardPath, showcaseBackPath, parseLinkStage, parseLinkCase, caseDayOf, cardPictureCache, CARD_CACHE_LONG, CARD_CACHE_SHORT } from "@/lib/showcase";
 import { BANNED, isWord } from "@/lib/dictionary";
 
 describe("parseShowcase", () => {
@@ -148,5 +148,41 @@ describe("a word's stage in its addresses (decisions.md #48)", () => {
     expect(long({ waiting: false, level: null, hint: null })).toBe(false);
     expect(long({ waiting: true, level: 0, hint: null })).toBe(false);
     expect(cardPictureCache({ waiting: true, level: 0, hint: null })).toBe(CARD_CACHE_SHORT);
+  });
+});
+
+describe("a word's case in its addresses (decisions.md #110)", () => {
+  it("names the day the word went in its case, UTC, in the link and in the picture's address", () => {
+    expect(caseDayOf(Date.parse("2026-12-02T23:59:00Z"))).toBe("20261202");
+    expect(caseDayOf(new Date("2026-01-09T00:00:00Z"))).toBe("20260109");
+    expect(showcaseUrl("CRAne", "stock", 2, "20261202")).toMatch(/\/s\/CRAne\?g=2&k=20261202&scene=stock$/);
+    expect(showcaseCardPath("CRAne", "x", "stock", true, 2, null, "light", "20261202")).toBe(`/s/CRAne/card?saved=1&ground=light&v=${CARD_LOOK}&g=2&k=20261202&scene=stock`);
+    expect(showcaseCardUrl("CRAne", "fc", undefined, false, 0, null, "20261202")).toMatch(/\/s\/CRAne\/card\?ratio=3x2&v=\d+&k=20261202$/);
+  });
+
+  it("says nothing for a word in no case: its addresses are what they were", () => {
+    for (const day of [null, undefined, ""]) {
+      expect(showcaseUrl("CRAne", "stock", 2, day)).toBe(showcaseUrl("CRAne", "stock", 2));
+      expect(showcaseCardPath("CRAne", "x", "stock", true, 2, null, "dark", day)).toBe(showcaseCardPath("CRAne", "x", "stock", true, 2, null, "dark"));
+      expect(showcaseCardUrl("CRAne", "x", "stock", false, 2, null, day)).toBe(showcaseCardUrl("CRAne", "x", "stock", false, 2));
+    }
+  });
+
+  it("reads a case day from an address only as eight digits, and nothing else as one", () => {
+    expect(parseLinkCase("20261202")).toBe("20261202");
+    expect(parseLinkCase(["20261202", "20261203"])).toBe("20261202");
+    for (const raw of ["2026-12-02", "2026120", "202612021", "x0261202", " 20261202", "", null, undefined]) expect(parseLinkCase(raw), String(raw)).toBeNull();
+  });
+
+  it("keeps a picture for long only when its address names the case it shows, or none for a word in no case", () => {
+    const long = (caseHint: string | null, caseDay: string | null) => cardPictureCache({ waiting: false, level: 0, hint: null, caseHint, caseDay }) === CARD_CACHE_LONG;
+    expect(long(null, null)).toBe(true);
+    expect(long("20261202", "20261202")).toBe(true);
+    // a link made before the word went in, one made after it came out, and one from another day in it
+    expect(long(null, "20261202")).toBe(false);
+    expect(long("20261202", null)).toBe(false);
+    expect(long("20261201", "20261202")).toBe(false);
+    // a caller that never asks (the NFT's square, the video's front) names neither
+    expect(cardPictureCache({ waiting: false, level: 0, hint: null })).toBe(CARD_CACHE_LONG);
   });
 });

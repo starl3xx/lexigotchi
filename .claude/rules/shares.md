@@ -52,7 +52,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   card existed are posted for good), so every other scene is named in its link, the stock card too
   (`parseLinkScene`). The ribbon's number on the picture is the chain's (`lib/onchain/cardNumbers`),
   never the link's. **The letters on every picture wear the word's gilding, and the stage is the chain's too** (decisions.md #48; `lib/onchain/cardLevel`). A link and every picture's address name the stage (`g`), only so that they change when the stage does (X and Farcaster keep a picture by its address for good): nothing in the query is drawn, and `cardPictureCache` keeps a picture for long only when its address names the stage it shows. Pass the stage to `showcaseUrl` / `showcaseCardPath` / `showcaseFacePath` / `showcaseBackPath` wherever the game knows it. Its lettering is the card's serif, Source Serif 4, as in the game (`public/fonts/sourceserif4-bold.ttf`, SIL Open Font License beside it):
-  the server has no fonts, so each picture route loads that file. **Only the player's
+  the server has no fonts, so each picture route loads that file. **A word in its Collector's case is pictured in it**
+  (decisions.md #110), and the link's and the saved picture's addresses name the day it went in
+  (`k`, UTC yyyymmdd, `caseDayOf`), as `g` names the stage: only compared, never drawn (the server
+  reads the case itself, `lib/shop/caseSoon`), and a picture is kept long only when its address
+  names the case it shows. Pass the game's case day to `showcaseUrl` and `showcaseCardPath`
+  wherever the game shows the word cased (`WordSheetCard`'s `ShareWord`, and the video's share
+  text through its `link`). The Telegram pictures name none: a cased word's picture there is drawn
+  cased and kept for minutes. **Only the player's
   own words** (decisions.md #15): the page and card draw dictionary words only (`parseShowcase`), plus
   `HOUSE_CARDS` (the Telegram HEYOO welcome); anything else is a 404, so a link can't put free text
   on the game's card. **Raise `CARD_LOOK` (lib/showcase.ts) whenever the card picture's look changes**

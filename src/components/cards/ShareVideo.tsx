@@ -22,7 +22,7 @@ import { Button } from "../game/primitives";
 import { DownloadSimple, FilmStrip, ShareNetwork } from "../game/ui/icons";
 import { useGame, type OwnedWord } from "../game/state";
 import { useLowPower, usePrefersReducedMotion } from "../game/TileCharacter";
-import { showcaseBackPath, showcaseFacePath, showcasePostText, showcaseStagePath, showcaseUrl } from "@/lib/showcase";
+import { showcaseBackPath, showcaseFacePath, showcasePostText, showcaseStagePath } from "@/lib/showcase";
 import type { SceneId } from "@/lib/scenes";
 import { canMakeLoop } from "./live/support";
 import { MATERIAL_LINE, materialOf } from "./material";
@@ -64,7 +64,22 @@ function useInHost(): boolean | null {
 
 type Made = { blob: Blob; url: string };
 
-export function ShareVideo({ word, text, scene, ground, onMaking }: { word: OwnedWord; text: string; scene: SceneId; ground: Ground; onMaking?: (making: boolean) => void }) {
+export function ShareVideo({
+  word,
+  text,
+  scene,
+  ground,
+  link,
+  onMaking,
+}: {
+  word: OwnedWord;
+  text: string;
+  scene: SceneId;
+  ground: Ground;
+  /** The word's link, the same one Post on X and Copy link carry (lib/showcase, `showcaseUrl`). */
+  link: string;
+  onMaking?: (making: boolean) => void;
+}) {
   // The word's collab look, if it has one: its pictures' addresses name it, and its living letters wear its colors.
   const look = useCollabLook(word.word);
   const g = useGame();
@@ -152,7 +167,7 @@ export function ShareVideo({ word, text, scene, ground, onMaking }: { word: Owne
     try {
       // The sheet's target is unknown (X, Farcaster, a message), so no @-handle, which names
       // someone else on Farcaster; and the link, since the file carries none.
-      await navigator.share({ files: [file()], text: `${showcasePostText(text)} ${showcaseUrl(text, scene, word.prestigeLevel)}` });
+      await navigator.share({ files: [file()], text: `${showcasePostText(text)} ${link}` });
     } catch (e) {
       // the player closing the sheet isn't a failure
       // only point at Save video where there is one (a host has no download)

@@ -15,8 +15,12 @@
 > #473, and #482 merged, each note posted in that order (15:55 to 16:06 UTC). **The Gondola is
 > switched off** (`setActive(6, false)` from the Ledger, the owner's word), so the Shop lists five
 > faces. The launch counts follow the sets as imported (308 held: 280 themed, 28 reserved; 4,071
-> claimable). Still open: section 5, steps 0 to 3 and 5 onward (Holidays 2026, the gate test, the
-> case fee, and the rest).
+> claimable). The case (section 5, step 13): #436 merged, ItemFees deployed from the Ledger
+> (`0x91C9…C964`, a FeeRouter collector), the Collector’s case added as item 7 switched off with its
+> row, its fee set ($1, PACK_MINT; `quote(7)` equals `packPrice`), and the registry PR names
+> `itemFees` (#517, live 17:14 UTC); the owner switched the case on (`setActive(7, true)` from
+> the Ledger), and its tester note went out with the PR after the first purchase. Still open:
+> section 5, steps 0 to 3 and the rest (Holidays 2026, the gate test).
 
 **This is the one list.** Everything the next whole-suite redeploy ships, needs, or changes lives
 here: the contract changes, the decisions still open, the steps before, on, and after the day, and

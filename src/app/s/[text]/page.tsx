@@ -16,6 +16,7 @@ import type { Gild } from "@/components/game/TileCharacter";
 import { parseLinkScene, sceneMeta } from "@/lib/scenes";
 import { cardNumberSoon } from "@/lib/onchain/cardNumbers";
 import { BASE_APP_ID, embedsWithImage } from "@/lib/site";
+import { caseSoon } from "@/lib/shop/caseSoon";
 
 /**
  * A shared Showcase (lib/showcase): the page an X or Farcaster link opens. Its metadata is the
@@ -37,12 +38,16 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // The pictures' addresses name the word's stage (read from the chain, never from this link), so a
   // word shared again after an ascension gets pictures at new addresses (lib/showcase, stageQuery).
   const plain = tiles.map((t) => t.char).join("");
-  const stage = await stageOf(plain, parseLinkStage((await searchParams).g));
   // And its collab look, read from the sets (lib/showcase, markQuery): a word shared again after
-  // its set's reveal gets pictures at new addresses too.
-  const mark = (await collabSoon()).get(plain.toUpperCase())?.mark;
-  const card = { url: showcaseCardUrl(text, "x", scene, false, stage, mark), width: 1200, height: 630, alt: `${text} in Lexigotchi tiles, ${sceneMeta(scene).name}` };
-  const embeds = embedsWithImage(showcaseCardUrl(text, "fc", scene, false, stage, mark));
+  // its set's reveal gets pictures at new addresses too. And its case, the server's answer
+  // (decisions.md #110; never this link's `k`): a word in its case is pictured in it, at an
+  // address that names the day it went in. A read that fails names none: the picture then reads
+  // the case itself, and is kept for minutes.
+  const [stage, collab, cased] = await Promise.all([stageOf(plain, parseLinkStage((await searchParams).g)), collabSoon(), isWord(plain) ? caseSoon(plain) : null]);
+  const mark = collab.get(plain.toUpperCase())?.mark;
+  const caseDay = cased?.day ?? null;
+  const card = { url: showcaseCardUrl(text, "x", scene, false, stage, mark, caseDay), width: 1200, height: 630, alt: `${text} in Lexigotchi tiles, ${sceneMeta(scene).name}${caseDay ? ", in its Collector’s case" : ""}` };
+  const embeds = embedsWithImage(showcaseCardUrl(text, "fc", scene, false, stage, mark, caseDay));
   // Search engines index a claimed word's page only (decisions.md #97). A word nobody holds may be
   // held back in a set, and every unclaimed word gets the same answer, so this says nothing about
   // which; a number that can't be read in time is "unclaimed" here, never the other way.

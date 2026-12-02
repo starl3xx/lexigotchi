@@ -17,6 +17,7 @@ import { mix } from "@/lib/cardArt/faceParts";
 import { CREST_SCENES, PERCH_SCENES, cardArt, cardFrame } from "@/lib/cardArt/scenes";
 import type { Ground } from "@/lib/cardArt/videoGround";
 import { weaveSheet } from "@/lib/cardArt/stock";
+import { CASE_INK } from "@/lib/cardArt/caseArt";
 import { desaturateSvgColors } from "@/lib/admin/cardStudio";
 
 /**
@@ -31,8 +32,11 @@ import { desaturateSvgColors } from "@/lib/admin/cardStudio";
  * ascension stage, which its letters wear; the caller reads that from the chain too. `letters: false`
  * leaves the letters out: the card as a stage, for the share video, whose letters are drawn by the
  * player's browser so that they can breathe and blink (cards/loop/liveFront). `bare` is the card's
- * face alone, with no outline or shadow (the share loop turns it over). The ribbon's lettering is
- * the card's serif, CARD_SERIF: a picture that draws a card loads it (public/fonts/sourceserif4-bold.ttf).
+ * face alone, with no outline or shadow (the share loop turns it over). `cased` is the card in its
+ * Collector's case (./caseCard, decisions.md #110): the game's ink edge (`.cc-card`) and no block
+ * shadow, since the card lies in the case's well and the case stands on the table. The ribbon's
+ * lettering is the card's serif, CARD_SERIF: a picture that draws a card loads it
+ * (public/fonts/sourceserif4-bold.ttf).
  */
 
 /** Card outline and block shadow on each table ground (matches globals.css Daylight Linen & Night Table). */
@@ -62,11 +66,20 @@ const cornerSrcs = {
   light: `data:image/svg+xml;base64,${Buffer.from(cornerDocs.light.svg).toString("base64")}`,
 };
 export function cornerMark(tall: boolean, ground: "light" | "dark" = "dark") {
+  const { w, h, right, bottom } = cornerMarkSize(tall, ground);
+  // the drawing has air under the name's baseline (a quarter of its height), so it sits lower than the type did
+  return <img src={cornerSrcs[ground]} width={w} height={h} style={{ position: "absolute", right, bottom, opacity: 0.94 }} />;
+}
+/** The corner mark's size and its distance from the picture's right and bottom edges. */
+function cornerMarkSize(tall: boolean, ground: "light" | "dark") {
   const doc = cornerDocs[ground];
   const h = tall ? 40 : 36;
-  const w = Math.round((h * doc.width) / doc.height);
-  // the drawing has air under the name's baseline (a quarter of its height), so it sits lower than the type did
-  return <img src={cornerSrcs[ground]} width={w} height={h} style={{ position: "absolute", right: tall ? 30 : 24, bottom: tall ? 12 : 5, opacity: 0.94 }} />;
+  return { w: Math.round((h * doc.width) / doc.height), h, right: tall ? 30 : 24, bottom: tall ? 12 : 5 };
+}
+/** Where the corner mark lies in a `W` by `H` picture: a cased card keeps clear of it (lib/cardArt/caseArt, `caseFit`). */
+export function cornerMarkBox(tall: boolean, ground: "light" | "dark", W: number, H: number) {
+  const { w, h, right, bottom } = cornerMarkSize(tall, ground);
+  return { x: W - right - w, y: H - bottom - h, w, h };
 }
 /** The file every picture loads for it: a plain TTF, because the renderer can't read the game's woff2. */
 export const CARD_SERIF_FILE = "public/fonts/sourceserif4-bold.ttf";
@@ -153,6 +166,7 @@ export function wordCard({
   bare = false,
   letters = true,
   ground = "dark",
+  cased = false,
   tierOverride,
   collabOverride,
   artOpacity = 1,
@@ -171,6 +185,8 @@ export function wordCard({
   letters?: boolean;
   /** Table ground behind the framed card: picks the border and shadow ink (Daylight Linen vs Night Table). */
   ground?: Ground;
+  /** In its case: the case's ink edge, and no shadow of its own. */
+  cased?: boolean;
   /** Admin Card Studio override: force a specific rarity tier (or `null` for plain/no ribbon) on any word. */
   tierOverride?: Tier | null;
   /** Admin Card Studio override: force custom collab primary/secondary colors on any word. */
@@ -269,7 +285,8 @@ export function wordCard({
 
   // Satori uses border-box sizing: add 2 * bw to the outer box and bw to the outer radius so the
   // card face inside stays exactly cardW × cardH with inner corner radius CARD_CORNER * cardW
-  // (concentric with the engraved frame, with zero right/bottom clipping).
+  // (concentric with the engraved frame, with zero right/bottom clipping). A case is built around
+  // these numbers (lib/cardArt/caseArt, `cardBox`: tests/card-case-picture.test.ts holds them equal).
   const bw = bare ? 0 : Math.round(4 * k);
 
   return (
@@ -285,8 +302,8 @@ export function wordCard({
           ? {}
           : {
               borderRadius: Math.round(CARD_CORNER * cardW) + bw,
-              border: `${bw}px solid ${CARD_EDGE[ground]}`,
-              boxShadow: `${Math.round(7 * k)}px ${Math.round(9 * k)}px 0 ${CARD_SHADOW[ground]}`,
+              border: `${bw}px solid ${cased ? CASE_INK : CARD_EDGE[ground]}`,
+              ...(cased ? {} : { boxShadow: `${Math.round(7 * k)}px ${Math.round(9 * k)}px 0 ${CARD_SHADOW[ground]}` }),
             }),
       }}
     >
