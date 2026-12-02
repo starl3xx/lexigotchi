@@ -22,6 +22,7 @@ import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { fmtNum } from "@/lib/admin/format";
 import { AdminCard, MetricCard, SectionLabel, useFetch } from "../ui";
 import { useAdminWords } from "../useAdminWords";
+import { GatedState } from "../GatedState";
 import type { LivePayload } from "@/app/api/admin/live/route";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { BarsChart } from "../charts";
@@ -38,7 +39,7 @@ export function SupplyTab() {
   const claimedShare = live?.words ? live.words.claimed / live.words.dictionary : null;
   const { api: wordsApi, words } = useAdminWords();
   // Said in place of a list while it isn't in: why (sign in), or that it is on its way.
-  const listWait = wordsApi.refusal ? "Sign in to see the words." : wordsApi.error ? "Couldn’t load the words." : "Loading…";
+  const listWait = wordsApi.refusal ? "Sign in under Mythic words to see the words." : wordsApi.error ? "Couldn’t load the words." : "Loading…";
 
   return (
     <div className="space-y-6">
@@ -156,7 +157,18 @@ export function SupplyTab() {
 
       <AdminCard title={`Mythic words · ${TIER_COUNTS.Mythic}`}>
         <div className="flex flex-wrap gap-1.5">
-          {!words && <span className="text-xs text-ink/55">{listWait}</span>}
+          {wordsApi.refusal ? (
+            <GatedState
+              refusal={wordsApi.refusal}
+              canSignIn={wordsApi.canSignIn}
+              signIn={wordsApi.signIn}
+              signingIn={wordsApi.signingIn}
+              signInError={wordsApi.signInError}
+              address={wordsApi.address}
+            />
+          ) : (
+            !words && <span className="text-xs text-ink/55">{listWait}</span>
+          )}
           {words?.mythics.map((w) => (
             <span key={w} className="rounded-lg border-2 border-ink bg-paper-dark/60 px-2 py-0.5 text-xs font-bold">
               {w}

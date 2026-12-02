@@ -11,7 +11,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { WORDS, isWord } from "@/lib/dictionary";
 import { entryStatus, listDictionary, type WordHolders } from "@/lib/dictionaryList";
-import { spellableNow } from "@/components/game/state";
+import { anagramsOf, spellableNow } from "@/components/game/state";
+import { newlySpellableWith } from "@/components/game/sheets/BoughtLettersSheet";
+import { rarestFirst } from "@/lib/market/deals";
 import { typedWhy } from "@/components/game/spellList";
 import { offeredPath, offeredPollMs } from "@/components/game/sets";
 import { readdirSync, statSync } from "node:fs";
@@ -112,6 +114,28 @@ describe("every list draws from the words on offer", () => {
     expect(spellableNow(lots, none, new Set(), Infinity, [])).toEqual([]);
   });
 
+  it("the rack's anagrams come only from the words it is given", () => {
+    // a word, and its letters in another order: the rack finds it only in a list that has it
+    const word = WORDS.find((w) => new Set(w).size === 5)!;
+    const letters = [...word].reverse();
+    expect(anagramsOf(letters, WORDS)).toContain(word);
+    expect(anagramsOf(letters, WORDS.filter((w) => w !== word))).not.toContain(word);
+    expect(anagramsOf(letters, [])).toEqual([]);
+  });
+
+  it("a pack's \"now you can spell\" names only words it is given (the mail sheet's count)", () => {
+    // the letters of one word, all but its last before the pack and the last one in it
+    const word = WORDS.find((w) => new Set(w).size === 5)!;
+    const lower = Array<number>(26).fill(0);
+    for (const c of word) lower[c.charCodeAt(0) - 65] += 1;
+    const last = word.charCodeAt(4) - 65;
+    const added = [{ letterId: last, count: 1, had: 0 }];
+    const none = Array<number>(26).fill(0);
+    const named = (pool: readonly string[]) => newlySpellableWith(lower, none, added, new Set(), rarestFirst, pool).map((f) => f.word);
+    expect(named(WORDS)).toContain(word);
+    expect(named(WORDS.filter((w) => w !== word))).not.toContain(word);
+  });
+
   it("a typed word says nothing until the words on offer are known", () => {
     const statusOf = () => "unknown" as const;
     expect(typedWhy(H0, [], new Set(), statusOf, () => false, false, isWord)).toBeNull();
@@ -132,8 +156,14 @@ describe("every list draws from the words on offer", () => {
       }
     };
     walk("src/components");
-    const readers = files.filter((f) => /import \{[^}]*\bWORDS\b[^}]*\} from "@\/lib\/dictionary"/.test(readFileSync(join(ROOT, f), "utf8")));
+    // Any value import (a type import is fine) from a module that holds or reads the whole list.
+    const LIST_MODULES = /^import (?!type\b)[^;]*? from "@\/lib\/(dictionary|ranking|admin\/dictionaryPlanCheck|showcaseServer|sceneSavesServer)"/m;
+    const readers = files.filter((f) => LIST_MODULES.test(readFileSync(join(ROOT, f), "utf8")));
     expect(readers.sort()).toEqual(Object.keys(ALLOWED).sort());
+    // the check itself sees such an import
+    expect(LIST_MODULES.test('import { isWord } from "@/lib/dictionary";')).toBe(true);
+    expect(LIST_MODULES.test('import {\n  MYTHICS,\n} from "@/lib/ranking";')).toBe(true);
+    expect(LIST_MODULES.test('import type { Ranked } from "@/lib/ranking";')).toBe(false);
     // the pages outside the game ask for the words on offer, too
     for (const file of ["src/components/landing/WordSearch.tsx", "src/components/landing/LandingCardPlayground.tsx"]) {
       expect(readFileSync(join(ROOT, file), "utf8"), file).toContain("useOfferedWords()");
