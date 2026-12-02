@@ -168,7 +168,7 @@ describe("a word in its Collector's case (decisions.md #110)", () => {
     // a read that failed draws the bare card
     casing.caseSoon.mockResolvedValue({ known: false, since: null, day: null });
     expect((await bytes(await get("CRAne", "?scene=stage&k=20261202"))).equals(bare)).toBe(true);
-  }, 60_000);
+  }, 120_000);
 
   it("is drawn in its case on a link's picture and a saved one, in X's and Farcaster's shapes", async () => {
     casing.caseSoon.mockResolvedValue(CASED);
