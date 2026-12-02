@@ -45,6 +45,8 @@
   --gi-muted: #d4cbb8;
   --gi-gold: #e0a93b;
   --gi-gold-glint: #f9e29c;
+  --gi-silver: #d8dfe6;
+  --gi-silver-glint: #f6f8fa;
   --gi-teal: #2a9d8f;
   --gi-candy: #d8463f;
   --gi-sky: #bbd1fd;
@@ -111,6 +113,8 @@
   --gi-muted: #5b6b78;
   --gi-gold: #e5b74a;
   --gi-gold-glint: #fae6a8;
+  --gi-silver: #c6d1dc;
+  --gi-silver-glint: #eef3f8;
   --gi-teal: #3bb2a3;
   --gi-candy: #e15d56;
   --gi-sky: #98baf0;
@@ -2842,6 +2846,14 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .border-candy-deep\/35 {
   border-color: rgba(255, 154, 140, 0.45);
 }
+/* Active nav and Quick Jump badges sit on the light cream active pill in Night Table and must beat
+   the `.text-gold-ink` and `.border-gold-ink/40` overrides above. */
+:root[data-theme="night"] .tray-nav-btn.is-active .tray-nav-badge,
+:root[data-theme="night"] .qj-row.is-active .tray-nav-badge {
+  color: var(--active-fg);
+  border-color: color-mix(in srgb, var(--active-fg) 34%, transparent);
+  background-color: color-mix(in srgb, var(--active-fg) 12%, transparent);
+}
 :root[data-theme="night"] .sheet-panel {
   box-shadow: 0 -6px 0 #091016;
 }
@@ -2988,6 +3000,8 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   --gi-muted: #d4cbb8;
   --gi-gold: #e0a93b;
   --gi-gold-glint: #f9e29c;
+  --gi-silver: #d8dfe6;
+  --gi-silver-glint: #f6f8fa;
   --gi-teal: #2a9d8f;
   --gi-candy: #d8463f;
   --gi-sky: #bbd1fd;

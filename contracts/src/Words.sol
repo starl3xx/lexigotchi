@@ -56,7 +56,7 @@ import {RepegKeeper} from "./RepegKeeper.sol";
  *         same function the game ranks a word by (a collab set's words are Legendary from its
  *         reveal), so the tier a claim pays for is the tier the game shows.
  *
- *         SALTED LEAVES (decisions.md #106). A leaf is (word, tier, salt): the salt is an HMAC of the
+ *         SALTED LEAVES (decisions.md #108). A leaf is (word, tier, salt): the salt is an HMAC of the
  *         word under a secret the backend holds, and a claim names it. Every claim's proof is public
  *         calldata, and with unsalted leaves its neighbouring hashes could be matched against the
  *         public dictionary to tell which words the root leaves out (the held-back sets). With
@@ -183,7 +183,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     ///         paying `claimFee(tier)`.
     /// @param tier The word's rarity tier, as its dictionary leaf names it (0 Common .. 4 Mythic). The
     ///        proof is of the leaf (word, tier, salt), so any other tier fails it (`NotInDictionary`).
-    /// @param salt The leaf's salt (decisions.md #106), as the backend's proof route hands it out with
+    /// @param salt The leaf's salt (decisions.md #108), as the backend's proof route hands it out with
     ///        the proof. The leaf is (word, tier, salt) so that a proof's neighbouring hashes can't be
     ///        matched against the public dictionary: without salts, anyone could read every claim's
     ///        proof off the chain and work out which words the root leaves out (the words held back
@@ -238,7 +238,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
 
     /// @dev The voucher a gated word's claim needs (the overload above): unexpired, and signed by
     ///      `claimSigner` for this contract, chain, kind, caller, and word. Its own function since the
-    ///      salt (decisions.md #106) left the claim too many locals for the stack; the checks and their
+    ///      salt (decisions.md #108) left the claim too many locals for the stack; the checks and their
     ///      order are as they were.
     function _checkVoucher(uint256 tokenId, uint256 deadline, bytes calldata sig) internal view {
         if (block.timestamp > deadline) revert VoucherExpired();
@@ -263,7 +263,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
         // tokenId is the word's own hash (v0.2 §2): neither the tier nor the salt is part of it. The
         // dictionary leaf is the OZ StandardMerkleTree double-hash of abi.encode(word, tier, salt),
         // leaf types ["string", "uint8", "bytes32"], so off-chain proofs from
-        // @openzeppelin/merkle-tree verify (decisions.md #106 for the salt).
+        // @openzeppelin/merkle-tree verify (decisions.md #108 for the salt).
         tokenId = uint256(keccak256(b));
         bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(word_, tier, salt))));
         if (!MerkleProof.verify(proof, dictionaryRoot, leaf)) revert NotInDictionary();

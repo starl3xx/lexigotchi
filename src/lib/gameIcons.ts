@@ -41,6 +41,7 @@ export const ROOM_GAME_ICONS = [
   "lamp",
   "lampLit",
   "rulesCard",
+  "docs",
   "stall",
 ] as const;
 
@@ -59,6 +60,8 @@ export const GAME_ICON_COLORS = {
   mutedFill: "#d4cbb8",
   gold: "#e0a93b",
   goldGlint: "#f9e29c",
+  silver: "#d8dfe6",
+  silverGlint: "#f6f8fa",
   teal: "#2a9d8f",
   candy: "#d8463f",
   sky: "#bbd1fd",
@@ -87,6 +90,8 @@ export const GAME_ICON_DARK_COLORS = {
   mutedFill: "#5b6b78",
   gold: "#e5b74a",
   goldGlint: "#fae6a8",
+  silver: "#c6d1dc",
+  silverGlint: "#eef3f8",
   teal: "#3bb2a3",
   candy: "#e15d56",
   sky: "#98baf0",

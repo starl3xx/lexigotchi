@@ -5,7 +5,7 @@
  * - Theme state persists in localStorage and syncs `document.documentElement.dataset.theme`.
  * - ParlorLampButton renders our homespun pleated parlor lamp (`lamp` in Daylight, `lampLit` in Night).
  * - Hybrid 1A+1C tray keeps Craft + Care / Win / Collect (with Shop) + 2-up $WORD & LHAW chips,
- *   bespoke custom scroll, Rules Card cheat sheet, BookBookmark docs, and XLogo.
+ *   bespoke custom scroll, Rules Card cheat sheet, Sky Handbook docs, and XLogo.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
@@ -68,6 +68,7 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(app).toContain('label: "Win"');
     expect(app).toContain('label: "Collect"');
     expect(app).toContain('name="rulesCard"');
+    expect(app).toContain('name="docs"');
     expect(app).toContain("<ParlorLampButton");
     expect(app).toContain("tray-scroll-host");
     expect(app).toContain("stage-scroll-fade");
@@ -93,6 +94,11 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toMatch(/\.tray-fade\.is-show \.tray-nudge\s*\{\s*pointer-events:\s*auto;\s*visibility:\s*visible;/);
     expect(mintCss).toContain("--lexi-table: #eae0c7;");
     expect(mintCss).toContain("--lexi-table: #14212b;");
+    // Night Table active "Soon" badge sits on the cream active pill and must override Night gold tokens
+    const nightGoldBorder = css.indexOf(':root[data-theme="night"] .border-gold-ink\\/40');
+    const nightActiveBadge = css.indexOf(':root[data-theme="night"] .tray-nav-btn.is-active .tray-nav-badge');
+    expect(nightGoldBorder).toBeGreaterThan(-1);
+    expect(nightActiveBadge).toBeGreaterThan(nightGoldBorder);
   });
 
   it("keeps hidden tray nudge buttons non-focusable and prevents purse flash timers from sticking", () => {

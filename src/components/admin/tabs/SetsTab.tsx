@@ -813,7 +813,7 @@ export function SetsTab() {
         released set is permanent. A <strong>reserve</strong> holds words back with no release planned and is never shown, not even as a locked
         slot. <strong>The lists are private and the repository is public</strong>: they live only in this database. A revealed themed set shows
         its name and headliners only. Which words are held back is kept slow to find, never secret: the game answers one word at a time, and
-        on a Words without salted leaves (decisions.md #106), every claim’s proof on the chain says which words beside it are held.
+        on a Words without salted leaves (decisions.md #108), every claim’s proof on the chain says which words beside it are held.
       </Banner>
 
       {api.refusal ? (

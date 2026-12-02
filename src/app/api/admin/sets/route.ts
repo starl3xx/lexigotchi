@@ -121,7 +121,7 @@ export interface AdminSetsPayload {
     deployed: boolean;
     /** The chain's root, or null when it couldn't be read. */
     root: string | null;
-    /** The full dictionary's root in this network's format. Null: the salt secret isn't set here (decisions.md #106). */
+    /** The full dictionary's root in this network's format. Null: the salt secret isn't set here (decisions.md #108). */
     fullRoot: string | null;
     /** False: the chain holds a root this server never built (or the sets couldn't be read). */
     known: boolean;
@@ -183,7 +183,7 @@ export async function GET(req: Request) {
           try {
             return fullRootNow();
           } catch {
-            return null; // the salt secret isn't set here (decisions.md #106)
+            return null; // the salt secret isn't set here (decisions.md #108)
           }
         })(),
         known: s.ok,
