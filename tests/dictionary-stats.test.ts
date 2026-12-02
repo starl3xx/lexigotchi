@@ -12,6 +12,7 @@ import { LETTER_SLOTS, TIERS, TIER_COUNTS, rankWords, rarerFirst, rarityScore, t
 import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { RANKED_WORDS } from "@/lib/ranking";
 import { FROZEN_TIER_TABLES } from "@/lib/tierTables";
+import { FROZEN_TIER_WORDS } from "@/lib/tierTables/words";
 import { HOUSE_CARDS } from "@/lib/houseCards";
 import { STATS_FILE, renderDictionaryStats } from "../scripts/derive-dictionary-stats";
 
@@ -76,20 +77,27 @@ describe("economy.ts without the list answers as the list does", () => {
   it("every frozen table holds the dictionary's words, so its own counts are the dictionary's", () => {
     // TIER_COUNTS takes a frozen table's counts from the table. A re-vendor after a freeze that adds
     // or removes a word fails here: the counts would then need the live list (lib/ranking.ts).
-    for (const table of Object.values(FROZEN_TIER_TABLES)) {
+    for (const [id, table] of Object.entries(FROZEN_TIER_TABLES)) {
       if (!table) continue;
-      const frozen = TIERS.flatMap((t) => table.words[t.name]);
+      // The words are the server's record (tierTables/words.ts); the browser has the table without them.
+      const words = FROZEN_TIER_WORDS[Number(id) as keyof typeof FROZEN_TIER_WORDS];
+      expect(words, `chain ${id} has its words`).toBeDefined();
+      const frozen = TIERS.flatMap((t) => words![t.name]);
       expect(new Set(frozen)).toEqual(new Set(WORDS));
+      for (const t of TIERS) expect(table.counts[t.name]).toBe(words![t.name].length);
+      // The thresholds alone, as the browser has them, give every word its frozen tier.
       const tierOf = frozenTierOf(table);
-      for (const w of WORDS) expect(TIERS.some((t) => table.words[t.name].includes(w) && tierOf(w) === t.name)).toBe(true);
+      for (const t of TIERS) for (const w of words![t.name]) expect(tierOf(w)).toBe(t.name);
     }
+    // and every table's words are registered with it
+    expect(Object.keys(FROZEN_TIER_WORDS).sort()).toEqual(Object.keys(FROZEN_TIER_TABLES).sort());
   });
 
   it("economy.ts and what it loads import no word list", () => {
     const root = join(__dirname, "..");
     for (const f of ["src/lib/economy.ts", "src/lib/dictionaryStats.ts", "src/lib/houseCards.ts", "src/lib/tierTables/index.ts"]) {
       const src = readFileSync(join(root, f), "utf8");
-      expect(/from\s+["'][^"']*(\/dictionary|\/ranking|guess_words_clean|answerPool)["']/.test(src), f).toBe(false);
+      expect(/from\s+["'][^"']*(\/dictionary|\/ranking|guess_words_clean|answerPool|\.words|\/words)["']/.test(src), f).toBe(false);
     }
   });
 });

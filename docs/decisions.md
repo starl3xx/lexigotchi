@@ -6632,6 +6632,12 @@ setter. All small, riding existing suite patterns.
     - **Nothing is frozen in this PR.** Base Sepolia derives its tiers. The mainnet steps: run the
       freeze, commit the table, build the dictionary root from it (`npm run derive:contracts`, then
       the reserve root if sets hold words back), then deploy.
+    - **Amended by #111 (2026-12-02): the table is two files.** `base.v1.ts` holds the table
+      WITHOUT its words (thresholds, letter frequencies, counts: the browser loads it) and
+      `base.v1.words.ts` its words (the server's record, registered in `tierTables/words.ts`). The
+      browser's `wordTier` answers from the thresholds alone, so the freeze refuses a table in which
+      any word's tier differs from the one its score earns against them (a cut between two words of
+      one score; `tierTableDisagreements`). Today's dictionary has none. Commit all four files.
 
 107. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
     (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
@@ -6852,8 +6858,16 @@ setter. All small, riding existing suite patterns.
         (`components/admin/useAdminWords`: every word, each word's label, and the Supply tab's
         lists), and show nothing in their place while it loads or is refused. Reading and
         checking a stored plan moved to the server (`lib/admin/dictionaryPlanCheck`).
-      - **Still to come:** a frozen tier table split into its thresholds (browser) and its words
-        (server), and the test over the built code.
+      - **Part 4, the frozen tier table and the checks.** A frozen table is two files: the table
+        without its words, which the browser loads, and its words, the server's (#106, amended).
+        `tests/browser-word-list.test.ts` follows every value import from every "use client" file
+        and fails on a path into a module that holds or reads the list, naming the path; and
+        `npm run check:bundle` runs after every build (`postbuild`, so a deploy that would ship
+        the list fails): it counts the dictionary words in each script chunk, prerendered page,
+        and text file in `public/`, any case, packed or not, and fails over 1,000 in one file
+        (the most today is about 360, the game's own copy). It proves there is no LIST; it does
+        not prove no held word is in the browser (copy and the landing's example pool name a few),
+        and it can't see pages built at request time (`/s/`, `/w/`, `/collab/`, a revalidated `/`).
 
 ## Pricing & launch economics (decided June 2026)
 
