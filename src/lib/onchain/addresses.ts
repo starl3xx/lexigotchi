@@ -65,6 +65,14 @@ type Registry = {
    * and the game doesn't offer a round.
    */
   rollRounds?: boolean;
+  /**
+   * Was this network's Rolls deployed WITH `commitWordRolls(uint256,uint8[])` (several letters
+   * inside one Word rolled in one native transaction)? Absent or false: word multi-roll batches
+   * individual `commitWordRoll` calls through `sendCallsAttributed` (1 confirmation on ERC-5792
+   * smart wallets, sequential fallback on legacy EOAs). True: one native `commitWordRolls` call
+   * on every wallet.
+   */
+  wordRollRounds?: boolean;
   /** The Shop beside the suite (decisions.md #22): never part of isSuiteDeployed. */
   shop?: { shop: string | null; cosmetics?: string | null; itemFees?: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
 };
@@ -195,6 +203,15 @@ export function wordsHaveClaimTiers(): boolean {
  */
 export function rollsHaveRounds(): boolean {
   return REGISTRY.rollRounds === true && isSuiteDeployed();
+}
+
+/**
+ * Can this network's Rolls take several positions of one Word in one native call (`commitWordRolls`)?
+ * False on deployments without `commitWordRolls`, where word multi-roll batches individual
+ * `commitWordRoll` calls instead. True once a Rolls with `commitWordRolls` is deployed and flagged.
+ */
+export function rollsHaveWordRounds(): boolean {
+  return REGISTRY.wordRollRounds === true && isSuiteDeployed();
 }
 
 /** The answer pool this network's AnswerChain commits to (`answerPool` in the registry). Throws when it is missing. */

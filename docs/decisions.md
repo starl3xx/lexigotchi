@@ -6265,6 +6265,16 @@ setter. All small, riding existing suite patterns.
       says the chance that all of them are raised; a miss can roll again from the result. A roll
       whose result isn't known is "Finishing", never a miss, and nothing is offered again until
       it is finished.
+    - **Word cards too (starl3xx, 2026-12-02):** multi-roll now lives inline inside the Word sheet's
+      "Raise to UPPERCASE" card (Option 2: lowercase slots start pre-selected — one copy per distinct
+      letter, tapping a duplicate swaps slots — with live per-slot odds, combined chance, Select
+      all/Clear, and one gold Roll button launching `WordRollRoundSheet` directly). Onchain: batches
+      `commitWordRoll` calls immediately on Base Sepolia (1 confirmation on ERC-5792 smart wallets,
+      sequential fallback with landed-commit recovery on legacy EOAs), AND adds native
+      `Rolls.commitWordRolls(uint256 tokenId, uint8[] positions)` behind `wordRollRounds` for
+      mainnet so every EOA gets a single transaction too. Also fixed `Collection > Letters` spacing
+      by giving `Part` an `action` slot (`items-center`, `pb-3`, `mb-3.5`) so the gold button's cel
+      shadow breathes cleanly above the 3px ink divider rule.
 
 95. **The owner key can't name itself to the pots or the letter roles, and the keeper is capped.**
     (starl3xx, 2026-12-01.) Writing

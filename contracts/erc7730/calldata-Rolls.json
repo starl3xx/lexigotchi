@@ -27,12 +27,27 @@
           "letterIndex"
         ]
       },
+      "commitLooseRolls(uint8[])": {
+        "intent": "Roll several letters \u2014 try to raise them to UPPERCASE",
+        "fields": [],
+        "excluded": [
+          "letterIndexes"
+        ]
+      },
       "commitWordRoll(uint256,uint8)": {
         "intent": "Roll a letter inside your word \u2014 try to raise it",
         "fields": [],
         "excluded": [
           "tokenId",
           "pos"
+        ]
+      },
+      "commitWordRolls(uint256,uint8[])": {
+        "intent": "Roll several letters inside your word \u2014 try to raise them",
+        "fields": [],
+        "excluded": [
+          "tokenId",
+          "positions"
         ]
       },
       "reveal(uint256,bool,bytes)": {

@@ -18,14 +18,127 @@ export interface RoundResult {
   success: boolean | null;
 }
 
+/** One word slot's result inside a word round (carries both escrow `pos` and its letter `idx`). */
+export interface WordRoundResult extends RoundResult {
+  pos: number;
+}
+
 /**
  * How a round ended. "not-started": nothing was spent (cancelled, refused, nothing to roll), so the
  * sheet may offer it again. "rolled": the fees are paid, and each letter says how it went; a `null`
  * result is a roll still finishing, which must never be offered again until it is finished.
  */
 export type RoundOutcome = { status: "not-started" } | { status: "rolled"; results: RoundResult[]; note?: string };
+export type WordRoundOutcome = { status: "not-started" } | { status: "rolled"; results: WordRoundResult[]; note?: string };
 
 export const ROUND_NOT_STARTED: RoundOutcome = { status: "not-started" };
+export const WORD_ROUND_NOT_STARTED: WordRoundOutcome = { status: "not-started" };
+
+/**
+ * In-flight word rounds launched directly from a button click (e.g. WordSheet's inline Raise card).
+ * Starting `rollWordMany` in the click handler and handing the sheet a `launchId` means a React
+ * remount of `WordRollRoundSheet` can never fire a second paid roll or drop the first outcome.
+ */
+export interface WordRoundLaunch {
+  outcome: WordRoundOutcome | Promise<WordRoundOutcome>;
+  startedAt: number;
+  settled?: WordRoundOutcome;
+  rejected?: boolean;
+}
+let nextWordRoundLaunchId = 1;
+const wordRoundLaunches = new Map<number, WordRoundLaunch>();
+
+export function registerWordRoundLaunch(outcome: WordRoundOutcome | Promise<WordRoundOutcome>): number {
+  const now = Date.now();
+  // Prune stale entries (>10 min) in case a sheet was abandoned via navigation without calling close.
+  for (const [k, v] of wordRoundLaunches) {
+    if (now - v.startedAt > 600_000) wordRoundLaunches.delete(k);
+  }
+  const id = nextWordRoundLaunchId++;
+  const entry: WordRoundLaunch = { outcome, startedAt: now };
+  if (outcome instanceof Promise) {
+    void outcome
+      .then((res) => {
+        entry.settled = res;
+      })
+      .catch(() => {
+        entry.rejected = true;
+      });
+  } else {
+    entry.settled = outcome;
+  }
+  wordRoundLaunches.set(id, entry);
+  return id;
+}
+
+export function getWordRoundLaunch(id: number): WordRoundLaunch | undefined {
+  return wordRoundLaunches.get(id);
+}
+
+export function clearWordRoundLaunch(id: number): void {
+  wordRoundLaunches.delete(id);
+}
+
+/** All lowercase slot positions of a word, in word order (0..4). */
+export function wordLowerPositions(word: string, upper: readonly boolean[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < word.length; i++) if (!upper[i]) out.push(i);
+  return out;
+}
+
+/**
+ * The default positions a word round can roll at once: one slot per distinct lowercase letter, in
+ * word order (Rolls enforces one open roll per (owner, letter), so a repeated lowercase letter like
+ * the second `p` in `APPLE` rolls on the next round).
+ */
+export function wordRoundPositions(word: string, upper: readonly boolean[]): number[] {
+  const seen = new Set<string>();
+  const out: number[] = [];
+  for (let i = 0; i < word.length; i++) {
+    if (upper[i]) continue;
+    const ch = word[i].toUpperCase();
+    if (seen.has(ch)) continue;
+    seen.add(ch);
+    out.push(i);
+  }
+  return out;
+}
+
+/** True when 2+ lowercase slots of `word` share the same letter (e.g. `apple`, `A p p L E`). */
+export function wordHasDuplicateLower(word: string, upper: readonly boolean[]): boolean {
+  return wordLowerPositions(word, upper).length > wordRoundPositions(word, upper).length;
+}
+
+/**
+ * Toggle a word slot in the current pick. Already-raised slots cannot be picked. If another slot
+ * holding the SAME letter is already picked (e.g. the other `p` in `APPLE`), tapping this slot
+ * swaps the pick cleanly to this position while keeping the list sorted in word order.
+ */
+export function toggleWordPosition(word: string, upper: readonly boolean[], picked: readonly number[], pos: number): number[] {
+  if (pos < 0 || pos >= word.length || upper[pos]) return [...picked];
+  if (picked.includes(pos)) return picked.filter((p) => p !== pos);
+  const ch = word[pos].toUpperCase();
+  const next = picked.filter((p) => !upper[p] && word[p]?.toUpperCase() !== ch);
+  next.push(pos);
+  return next.sort((a, b) => a - b);
+}
+
+/**
+ * Prune a word pick after case changes (e.g. after a roll raises some slots), keeping only still-
+ * lowercase positions and at most one per letter, sorted in word order.
+ */
+export function sanitizeWordPick(word: string, upper: readonly boolean[], picked: readonly number[]): number[] {
+  const seen = new Set<string>();
+  const out: number[] = [];
+  for (const pos of [...picked].sort((a, b) => a - b)) {
+    if (pos < 0 || pos >= word.length || upper[pos]) continue;
+    const ch = word[pos].toUpperCase();
+    if (seen.has(ch)) continue;
+    seen.add(ch);
+    out.push(pos);
+  }
+  return out;
+}
 
 /**
  * The letters a round may hold: one of each lowercase letter the CONNECTED wallet holds, a to z.

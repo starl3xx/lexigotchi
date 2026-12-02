@@ -150,6 +150,36 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         commitId = _commit(bo, li, KIND_WORD, pos, tokenId);
     }
 
+    /// @notice Roll several escrowed lowercase letters of one Word, in one transaction (decisions.md #94):
+    ///         one ordinary `commitWordRoll` per position, in the order given. Each position pays the full
+    ///         `rollPrice` (taken in one transfer, routed as ROLL), gets its own consecutive commit id from
+    ///         `firstId`, snapshots its OWN pity, and is revealed on its own.
+    ///
+    ///         One open roll per `(owner, letter)`: a repeated position or two positions holding the same
+    ///         letter revert `RollOpen`, and a position already raised reverts `AlreadyRaised`. A caretaker
+    ///         of a staked Word may call it too, paying from `msg.sender` with pity keyed on `bo`.
+    function commitWordRolls(uint256 tokenId, uint8[] calldata positions) external nonReentrant returns (uint256 firstId) {
+        uint256 n = positions.length;
+        if (n == 0) revert NoRolls();
+        address bo = beneficialOwnerOf(tokenId);
+        if (msg.sender != bo) {
+            bool caretaker = address(staking) != address(0) && staking.isStaked(tokenId)
+                && staking.isCaretaker(bo, msg.sender);
+            if (!caretaker) revert NotBeneficialOwner();
+        }
+        uint8[] memory letterIndexes = new uint8[](n);
+        for (uint256 i; i < n; ++i) {
+            (uint8 li, bool isUp) = words.escrowLetter(tokenId, positions[i]);
+            if (isUp) revert AlreadyRaised();
+            letterIndexes[i] = li;
+        }
+        _collect(msg.sender, rollPrice * n, FeeSource.ROLL);
+        firstId = commits.length;
+        for (uint256 i; i < n; ++i) {
+            _commit(bo, letterIndexes[i], KIND_WORD, positions[i], tokenId);
+        }
+    }
+
     function _commit(address owner, uint8 letterIndex, uint8 kind, uint8 pos, uint256 tokenId)
         internal
         returns (uint256 commitId)

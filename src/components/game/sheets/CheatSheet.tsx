@@ -74,8 +74,9 @@ export function CheatSheet() {
           <li>Roll loose letters, or the letters inside a word you own: whichever you like first.</li>
           {g.rollRounds && (
             <li>
-              <strong>Roll several at once</strong> from your Collection: up to {ROUND_MAX} different letters in one go,
-              each on its own odds and at one roll’s price. Get lucky and they all come up UPPERCASE.
+              <strong>Roll several at once</strong> from your Collection or right inside a word card: up to {ROUND_MAX}{" "}
+              different letters in one go, each on its own odds and at one roll’s price. Get lucky and they all come up
+              UPPERCASE.
             </li>
           )}
         </Step>

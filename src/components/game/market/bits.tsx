@@ -166,13 +166,32 @@ export function PriceHint({ text }: { text: string }) {
   );
 }
 
-/** A part of a Market page: a heading on a ruled line, never a box. */
-export function Part({ title, aside, children, className = "" }: { title: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+/** A part of a Market or Collection page: a heading on a ruled line, never a box. */
+export function Part({
+  title,
+  aside,
+  action,
+  children,
+  className = "",
+}: {
+  title: ReactNode;
+  aside?: ReactNode;
+  /** An interactive control (such as a cel button) on the right of the header: aligns cleanly and leaves air above the 3px rule for its drop shadow. */
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={className}>
-      <div className="mb-2 flex items-baseline justify-between gap-3 border-b-[3px] border-ink pb-1">
+      <div
+        className={
+          action
+            ? "mb-3.5 flex flex-wrap items-center justify-between gap-2.5 border-b-[3px] border-ink pb-3 pt-0.5"
+            : "mb-2 flex items-baseline justify-between gap-3 border-b-[3px] border-ink pb-1"
+        }
+      >
         <h2 className="font-display text-base font-extrabold">{title}</h2>
-        {aside && <span className="text-xs text-ink/70">{aside}</span>}
+        {action ?? (aside && <span className="text-xs text-ink/70">{aside}</span>)}
       </div>
       {children}
     </section>
