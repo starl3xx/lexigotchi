@@ -456,14 +456,13 @@ function fileFor(pack: "emoji" | "stickers", item: EmojiItem | StickerItem): { p
  *
  *   TELEGRAM_BOT_TOKEN=… npm run telegram:stickers -- --upload --owner <the owner's Telegram user id>
  *
- * or, with the token from Vercel and never typed (the file is gitignored; delete it after):
+ * The token is a Vercel Secret, which `vercel env pull` never hands out (it writes "[SENSITIVE]").
+ * The owner copies it from @BotFather (/mybots, the bot, API Token: never "Revoke", which would
+ * stop the live bot) and runs it from the clipboard, so it is never typed or shown:
  *
- *   npx vercel env pull --environment=production --yes .vercel/.env.upload
- *   npm run telegram:stickers -- --upload --env-file .vercel/.env.upload --owner <id>
- *   rm .vercel/.env.upload
+ *   TELEGRAM_BOT_TOKEN="$(pbpaste)" npm run telegram:stickers -- --upload --owner <id>; printf '' | pbcopy
  *
- * The file is read by Node's own parser (quotes and escapes as Vercel writes them), and the token
- * is trimmed. If Telegram doesn't know the token, the run says what shape it has: never the token.
+ * The token is trimmed. If Telegram doesn't know it, the run says what shape it has: never the token.
  *
  * The packs belong to the owner's own Telegram account (he can edit them in @Stickers), so he must
  * have started a chat with the bot. His id is given on the command line and never kept in the
@@ -472,8 +471,6 @@ function fileFor(pack: "emoji" | "stickers", item: EmojiItem | StickerItem): { p
  * each pack is done.
  */
 async function upload() {
-  const envFile = flag("--env-file");
-  if (envFile) process.loadEnvFile(envFile);
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
   const owner = Number(flag("--owner"));
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set");
