@@ -369,10 +369,9 @@ A staked word's care state is a function of days since last fed:
   `winterhill`). Six faces are the Shop's (decisions.md #41, #86): Outer Space, the Sea Floor, Night
   Rooftop, the Zen Garden, Synthwave, and the Gondola. One is a player's only once their profile buys
   it, for every word they hold, and never the word's (a sold word reaches its buyer on the stock
-  face). Outer Space is listed on Base Sepolia (a limited edition of 5); the Sea Floor and Synthwave
-  are listed there too since 2026-11-29 (items 3 and 4: 5 test USDC each, no supply limit, with
-  the owner's word); Night Rooftop, the Zen Garden, and the Gondola are in the code and not listed,
-  so nobody can get them and nothing a player reads names them
+  face). Since the reset of 2026-12-02, Base Sepolia's Shop lists five of them (5 test USDC each, no
+  supply limit); the Gondola is switched off (the owner's word, the same day), so nobody can get it
+  and nothing a player reads names it. A bought face is a Cosmetics token in the buyer's wallet
   (`tests/faces-not-out-yet.test.ts`; `docs/next-redeploy.md` says when that changes). Holidays 2026
   is only ever given: sent to players' mailboxes from the
   operator console (decisions.md #77), never sold, and not sent yet. The sixteen faces that are

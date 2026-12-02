@@ -358,6 +358,7 @@ describe("the webhook sends a leaderboard", () => {
     expect(method).toBe("sendMessage");
     expect(body.reply_parameters).toEqual({ message_id: 77, allow_sending_without_reply: true });
     expect(body.entities).toEqual([
+      { type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, // the podium over 🏆 (lib/telegramSigns)
       { type: "bold", offset: 0, length: "🏆 Words, all time".length },
       expect.objectContaining({ type: "text_mention", user: { id: 202 } }),
     ]);
@@ -369,7 +370,7 @@ describe("the webhook sends a leaderboard", () => {
     const { POST } = await import("@/app/api/telegram/webhook/route");
     await POST(post(typed("/leaderboard", { id: 5, type: "private" }), 2));
     await vi.waitFor(() => expect(state.sent.length).toBe(1));
-    expect(state.sent[0][1].entities).toEqual([{ type: "bold", offset: 0, length: "🏆 Words, all time".length }]);
+    expect(state.sent[0][1].entities).toEqual([{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 0, length: "🏆 Words, all time".length }]);
     expect(String(state.sent[0][1].text)).toContain("2. bea: 30 words");
   });
 
@@ -380,9 +381,12 @@ describe("the webhook sends a leaderboard", () => {
     state.members.set(202, { id: 202, first_name: "Bea" });
     const { POST } = await import("@/app/api/telegram/webhook/route");
     await POST(post(typed("/leaderboard"), 3));
-    await vi.waitFor(() => expect(state.sent.length).toBe(2));
-    expect(state.sent[1][1].entities).toEqual([{ type: "bold", offset: 0, length: "🏆 Words, all time".length }]);
-    expect(state.sent[1][1].text).toBe(state.sent[0][1].text);
+    // refused: once more without the icon (lib/telegram, which can't tell why), refused again for
+    // the tag, then the same words untagged, with the icon
+    await vi.waitFor(() => expect(state.sent.length).toBe(3));
+    expect((state.sent[1][1].entities as { type: string }[]).map((e) => e.type)).toEqual(["bold", "text_mention"]);
+    expect(state.sent[2][1].entities).toEqual([{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 0, length: "🏆 Words, all time".length }]);
+    expect(state.sent[2][1].text).toBe(state.sent[0][1].text);
   });
 });
 

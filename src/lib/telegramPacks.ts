@@ -4,7 +4,8 @@
  * it (`npm run telegram:stickers`); `tests/telegram-packs.test.ts` holds it to Telegram's rules.
  *
  * - **The emoji pack** (custom emoji): logo A, the round seal B, then every letter tile, plain (no
- *   rarity, no gilding), in both cases. Still pictures, 100 × 100.
+ *   rarity, no gilding), in both cases, then the game's icons (`ICONS`). Still pictures, 100 × 100.
+ *   The bot lays some of the icons over the emoji its messages open with (`lib/telegramSigns`).
  * - **The sticker pack**: a handful of moving words (the rig's own loops, as WEBM video) and the two
  *   logos (still).
  *
@@ -15,6 +16,7 @@
  * #97).
  */
 import type { TilePose, TileState } from "@/components/game/TileCharacter";
+import type { GameIconName } from "@/lib/gameIcons";
 
 /** Telegram's rules for the files (core.telegram.org/stickers; Bot API createNewStickerSet). */
 export const TELEGRAM = {
@@ -97,7 +99,16 @@ export interface LetterEmoji {
   emoji: string[];
   keywords: string[];
 }
-export type EmojiItem = LetterEmoji | LogoSticker;
+/** One of the game's own icons: a game object (`GameIcon`), a rarity's mark (`TierMark`), or a star, crown, or twinkle (`EngravedMark`). */
+export type IconArt = GameIconName | `tier-${"Common" | "Uncommon" | "Rare" | "Legendary" | "Mythic"}` | `mark-${"star" | "crown" | "twinkle"}`;
+export interface IconEmoji {
+  kind: "icon";
+  icon: IconArt;
+  /** The first is the icon's own, and no other item in the pack opens with it, so the upload can tell the pack's order is still ours. */
+  emoji: string[];
+  keywords: string[];
+}
+export type EmojiItem = LetterEmoji | LogoSticker | IconEmoji;
 export type StickerItem = WordSticker | LogoSticker;
 
 const LOGOS: LogoSticker[] = [
@@ -108,10 +119,58 @@ const LOGOS: LogoSticker[] = [
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz";
 
 /** The emoji pack: the two logos first (the pack's face), then a to z, then A to Z. */
+/**
+ * The game's whole icon set as emoji (starl3xx, 2026-12-02: "Maybe custom emoji/icons from our
+ * in-game set?", then "your recommendations are great!": all of them, drawn for 32 px on the paper
+ * edge). An icon the bot lays over a message's emoji is filed under THAT emoji first, as Telegram
+ * recommends (`lib/telegramSigns`).
+ */
+export const ICONS: IconEmoji[] = [
+  { kind: "icon", icon: "pot", emoji: ["🎉", "🍯"], keywords: ["jackpot", "pot"] },
+  { kind: "icon", icon: "awake", emoji: ["😀"], keywords: ["awake"] },
+  { kind: "icon", icon: "sleepy", emoji: ["😪"], keywords: ["sleepy"] },
+  { kind: "icon", icon: "asleep", emoji: ["😴"], keywords: ["asleep", "sleep"] },
+  { kind: "icon", icon: "wake", emoji: ["⏰"], keywords: ["wake", "alarm"] },
+  { kind: "icon", icon: "wordCoin", emoji: ["💰", "🪙", "🐋"], keywords: ["word", "coin"] },
+  { kind: "icon", icon: "cardFace", emoji: ["🃏"], keywords: ["card", "face"] },
+  { kind: "icon", icon: "today", emoji: ["🏠", "📅"], keywords: ["today", "home"] },
+  { kind: "icon", icon: "collection", emoji: ["🗂️"], keywords: ["collection", "cards"] },
+  { kind: "icon", icon: "pack", emoji: ["✉️", "📬"], keywords: ["letter", "mail", "pack"] },
+  { kind: "icon", icon: "spell", emoji: ["✍️"], keywords: ["spell"] },
+  { kind: "icon", icon: "leaderboard", emoji: ["🏆", "🥇"], keywords: ["leaderboard", "top"] },
+  { kind: "icon", icon: "dictionary", emoji: ["📚", "📕"], keywords: ["dictionary", "book", "set"] },
+  { kind: "icon", icon: "market", emoji: ["🏷️"], keywords: ["market", "sale", "sold"] },
+  { kind: "icon", icon: "shop", emoji: ["🛍️"], keywords: ["shop"] },
+  { kind: "icon", icon: "letterpress", emoji: ["🖨️"], keywords: ["letterpress", "stamp"] },
+  { kind: "icon", icon: "roll", emoji: ["🎲"], keywords: ["roll", "die"] },
+  { kind: "icon", icon: "bounty", emoji: ["🎯", "🎖️"], keywords: ["bounty", "theme"] },
+  { kind: "icon", icon: "cardCase", emoji: ["🖼️"], keywords: ["case"] },
+  { kind: "icon", icon: "gift", emoji: ["🎁"], keywords: ["gift"] },
+  { kind: "icon", icon: "lamp", emoji: ["🪔"], keywords: ["lamp"] },
+  { kind: "icon", icon: "lampLit", emoji: ["💡"], keywords: ["lamp", "light"] },
+  { kind: "icon", icon: "rulesCard", emoji: ["📋"], keywords: ["rules"] },
+  { kind: "icon", icon: "docs", emoji: ["📘"], keywords: ["docs", "help"] },
+  { kind: "icon", icon: "stall", emoji: ["🛒", "🏪"], keywords: ["stall", "market", "deal"] },
+  { kind: "icon", icon: "tier-Common", emoji: ["🟤"], keywords: ["common"] },
+  { kind: "icon", icon: "tier-Uncommon", emoji: ["🟢"], keywords: ["uncommon"] },
+  { kind: "icon", icon: "tier-Rare", emoji: ["🟦"], keywords: ["rare"] },
+  { kind: "icon", icon: "tier-Legendary", emoji: ["🔶"], keywords: ["legendary"] },
+  { kind: "icon", icon: "tier-Mythic", emoji: ["💎", "🟣"], keywords: ["mythic"] },
+  { kind: "icon", icon: "mark-star", emoji: ["⭐"], keywords: ["star"] },
+  { kind: "icon", icon: "mark-crown", emoji: ["👑"], keywords: ["crown"] },
+  { kind: "icon", icon: "mark-twinkle", emoji: ["✨"], keywords: ["twinkle", "sparkle"] },
+];
+
+/**
+ * The emoji pack, in its order. **Telegram keeps a pack's order and the upload only adds at its
+ * end** (`scripts/telegram-stickers.tsx`), so a new item goes LAST, never between: the ids the bot
+ * uses are matched to items by their place.
+ */
 export const EMOJI: EmojiItem[] = [
   ...LOGOS,
   ...[...ALPHABET].map((c): LetterEmoji => ({ kind: "letter", char: c, upper: false, emoji: ["🔡"], keywords: [c, `letter ${c}`] })),
   ...[...ALPHABET].map((c): LetterEmoji => ({ kind: "letter", char: c, upper: true, emoji: ["🔠"], keywords: [c.toUpperCase(), `letter ${c}`] })),
+  ...ICONS,
 ];
 
 /** The sticker pack: moving words, then the two logos. */
@@ -138,5 +197,6 @@ export const packName = (base: string, botUsername: string) => `${base}_by_${bot
 export function fileOf(item: EmojiItem | StickerItem): string {
   if (item.kind === "logo") return `logo-${item.logo}`;
   if (item.kind === "letter") return `${item.upper ? "upper" : "lower"}-${item.char}`;
+  if (item.kind === "icon") return `icon-${item.icon}`;
   return `word-${item.text}`;
 }

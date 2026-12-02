@@ -83,7 +83,7 @@ export async function GET(req: Request) {
       // A picture Telegram clearly refuses is not a reason to say nothing: the words go alone.
       // (Only on a clear refusal: after a timeout the picture may already be in the group.)
       const pictured = card
-        ? await sendPhoto(chatId, card, post.text, { bold: post.bold }).then(
+        ? await sendPhoto(chatId, card, post.text, { bold: post.bold, sign: true }).then(
             () => true,
             (err) => {
               if (!(err instanceof Error && /Bad Request/i.test(err.message))) throw err;
@@ -92,7 +92,7 @@ export async function GET(req: Request) {
             },
           )
         : false;
-      if (!pictured) await sendMessage(chatId, post.text, { bold: post.bold });
+      if (!pictured) await sendMessage(chatId, post.text, { bold: post.bold, sign: true });
       posted.push(claim.word);
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);

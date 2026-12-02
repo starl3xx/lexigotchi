@@ -183,7 +183,7 @@ describe("the alert's route", () => {
     const first = await run();
     expect(first).toMatchObject({ status: 200, body: { ok: true, posted: [MYTHIC] } });
     expect(first.sent).toEqual([
-      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 50 Mythic words.`, entities: [{ type: "bold", offset: 3, length: 11 }], photo: true },
+      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 50 Mythic words.`, entities: [{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }], photo: true }, // the Mythic mark over 💎 (lib/telegramSigns)
     ]);
     expect(marks.log).toEqual(["claim 0xa1:2"]);
     // five minutes on, the claim is still fresh, and already told: not even its card is asked for
@@ -213,10 +213,11 @@ describe("the alert's route", () => {
   it("sends the words alone when the card can't be drawn, or Telegram refuses the picture", async () => {
     const noCard = await run({ card: false });
     expect(noCard.sent.map((s) => [s.method, s.photo])).toEqual([["sendMessage", false]]);
-    expect(noCard.sent[0].entities).toEqual([{ type: "bold", offset: 3, length: 11 }]);
+    expect(noCard.sent[0].entities).toEqual([{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }]);
     marks.taken.clear();
     const refused = await run({ telegram: (m) => (m === "sendPhoto" ? { ok: false, description: "Bad Request: IMAGE_PROCESS_FAILED" } : { ok: true }) });
-    expect(refused.sent.map((s) => s.method)).toEqual(["sendPhoto", "sendMessage"]);
+    // refused: the picture once more without its icon (lib/telegram can't tell why it was refused), then the words alone
+    expect(refused.sent.map((s) => s.method)).toEqual(["sendPhoto", "sendPhoto", "sendMessage"]);
     expect(refused.body).toMatchObject({ ok: true, posted: [MYTHIC] });
   });
 

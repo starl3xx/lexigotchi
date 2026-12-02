@@ -225,7 +225,7 @@ export function ShopScreen() {
 
       <p className="border-t-2 border-ink/15 pt-3 text-xs text-ink/70">
         Paid in {testnet ? "test USDC" : "USDC"} on {NETWORK.name}. {100 - poolPct}% goes to the studio, and {poolPct}% buys $WORD for the
-        Rewards Pool in the same transaction. What you buy stays with your profile: it never goes with a word you sell, dissolve, or move.
+        Rewards Pool in the same transaction. What you buy is yours, across the wallets linked to your profile: it never goes with a word you sell, dissolve, or move.
       </p>
     </div>
   );

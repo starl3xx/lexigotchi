@@ -34,11 +34,10 @@
  *   the picker doesn't show it. **Which of the six the Shop lists is the owner's, a step at a
  *   time** (2026-11-29): "keep Outer space in the shop as it is (5 only), and only add Sea floor
  *   and Synthwave for $5 USDC but don't cap them at 5 each; they should be unlimited. Then on
- *   Tuesday we'll redeploy with all 6 in the shop ($5, unlimited)." So Outer Space is listed on
- *   Base Sepolia (2026-11-27, a limited edition of 5); the Sea Floor and Synthwave are listed
- *   there too (2026-11-29, no supply limit); and Night Rooftop, the Zen Garden, and the Gondola
- *   are in the code and nobody can get them yet, so nothing a player reads names one
- *   (tests/faces-not-out-yet.test.ts). A bought face is the PROFILE's, for every word it holds,
+ *   Tuesday we'll redeploy with all 6 in the shop ($5, unlimited)." Since the reset of 2026-12-02, Base
+ *   Sepolia's Shop lists five (no supply limit), and the Gondola is switched off (the owner, that
+ *   day: "let's not release gondola in the shop yet"), so nobody can get it and nothing a player
+ *   reads names it (tests/faces-not-out-yet.test.ts). A bought face is the PROFILE's, for every word it holds,
  *   and never the word's: a word that is sold reaches its buyer on the stock card.
  * - **Given by mail, never sold** (GIFT_SCENES): Holidays 2026. A profile has it only when the
  *   owner's console GAVE it (decisions.md #77, part 4: lib/inbox/gifts, table `gift_faces`).

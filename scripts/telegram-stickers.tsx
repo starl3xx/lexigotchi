@@ -2,7 +2,7 @@
  * The game's Telegram packs, drawn from the game's own art (src/lib/telegramPacks.ts is the plan).
  *
  *   npm run telegram:stickers                     draw every picture into out/telegram-stickers/
- *   npm run telegram:stickers -- --only HEYOO,a   draw only these (a word as spelled, a letter, logo-a)
+ *   npm run telegram:stickers -- --only HEYOO,a   draw only these (a word as spelled, a letter, logo-a, icon-wake, or "icons")
  *   npm run telegram:stickers -- --edge none      no paper edge round the moving words
  *   npm run telegram:stickers -- --detail tile    emoji letters as plain tiles, without eyes (the default is "bust")
  *   npm run telegram:stickers -- --upload --owner <id>   create the two packs (the owner's word first; see `upload`)
@@ -16,6 +16,10 @@
  *   ground kept (`yuva420p`), checked after encoding: its length, its size, no sound, the clear
  *   ground decoded back, and its last frame against its first.
  * - **The logos** are `logo.ts` itself, drawn as `brand:art` draws them (A with its paper grain).
+ * - **The icons** are the game's own (`GameIcon`, `TierMark`, `EngravedMark`), drawn for 32 px so
+ *   their lines are the weight the game gives a small icon (one drawn for 100 px has hairlines that
+ *   vanish at the 20 px of a chat line), on a thin paper edge so their ink outlines read on a dark
+ *   chat.
  *
  * Drawing talks to nothing outside this computer. Uploading the packs is a separate step, taken
  * only on the owner's word (`--upload`).
@@ -35,6 +39,10 @@ const { leanFor } = await import("@/components/game/tileShapes");
 const { LOGO, logoA, logoB } = await import("@/lib/cardArt/logo");
 const { svgDoc } = await import("@/lib/cardArt/engrave");
 const { RIG_MOTION_CSS } = await import("./rigMotionCss");
+const { renderToStaticMarkup } = await import("react-dom/server");
+const { GameIcon } = await import("@/components/game/GameIcon");
+const { TierMark } = await import("@/components/game/TierMark");
+const { EngravedMark } = await import("@/components/game/EngravedMark");
 
 const ROOT = process.cwd();
 const OUT = join(ROOT, "out", "telegram-stickers");
@@ -46,6 +54,9 @@ const DRAW = 120;
 const EDGE = { paper: 9, ink: 2.5 } as const;
 /** Clear pixels kept round an emoji, in the file's pixels. */
 const EMOJI_MARGIN = 2;
+/** The size an icon is drawn FOR (its line weight; `markStroke`), and its paper edge in the file's pixels (no ink line: the icon has its own). */
+const ICON_DRAWN_FOR = 32;
+const ICON_EDGE = { paper: 4, ink: 0 } as const;
 /** The most a clip's last frame may differ from its first (the mean, 0 to 255 a channel). */
 const SEAM_LIMIT = 1.5;
 /** Every loop's time starts here, past any delay the rig gives a letter (ms). */
@@ -67,7 +78,8 @@ const uri = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toStr
 
 const wanted = (item: EmojiItem | StickerItem) => {
   if (!only) return true;
-  const key = item.kind === "word" ? item.text : item.kind === "letter" ? (item.upper ? item.char.toUpperCase() : item.char) : `logo-${item.logo}`;
+  if (item.kind === "icon" && only.includes("icons")) return true;
+  const key = item.kind === "word" ? item.text : item.kind === "letter" ? (item.upper ? item.char.toUpperCase() : item.char) : fileOf(item);
   return only.includes(key);
 };
 
@@ -82,15 +94,15 @@ const wanted = (item: EmojiItem | StickerItem) => {
  *
  * `solid` marks the pixels the letters reach; the result is W × H RGBA.
  */
-function paperEdge(solid: Uint8Array, W: number, H: number): Buffer {
+function paperEdge(solid: Uint8Array, W: number, H: number, edge: { paper: number; ink: number } = EDGE): Buffer {
   const d = distanceTo(solid, W, H);
   const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const [paper, ink] = [hex(PAPER), hex(INK)];
   const out = Buffer.alloc(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     // antialiased: a pixel half a pixel past the edge is half covered
-    const p = Math.min(1, Math.max(0, EDGE.paper + 0.5 - d[i]));
-    const a = Math.min(1, Math.max(0, EDGE.paper + EDGE.ink + 0.5 - d[i]));
+    const p = Math.min(1, Math.max(0, edge.paper + 0.5 - d[i]));
+    const a = Math.min(1, Math.max(0, edge.paper + edge.ink + 0.5 - d[i]));
     if (a === 0) continue;
     for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round((paper[c] * p + ink[c] * (a - p)) / a);
     out[i * 4 + 3] = Math.round(a * 255);
@@ -407,6 +419,34 @@ async function letterEmoji(browser: import("playwright").Browser, item: Extract<
   return still(png, join(OUT, "emoji", `${fileOf(item)}.png`), 100, 100);
 }
 
+/** The icon's own drawing, as the game draws it on a light surface, drawn for `ICON_DRAWN_FOR` px. */
+function iconSvg(icon: Extract<EmojiItem, { kind: "icon" }>["icon"]): string {
+  const el = icon.startsWith("tier-")
+    ? React.createElement(TierMark, { tier: icon.slice(5) as "Mythic", size: ICON_DRAWN_FOR })
+    : icon.startsWith("mark-")
+      ? React.createElement(EngravedMark, { kind: icon.slice(5) as "star", size: ICON_DRAWN_FOR })
+      : React.createElement(GameIcon, { name: icon as Parameters<typeof GameIcon>[0]["name"], size: ICON_DRAWN_FOR, surface: "light" });
+  return renderToStaticMarkup(el);
+}
+
+/** An icon for the emoji pack: the game's drawing, centred, on a die-cut of the card's paper. */
+async function iconEmoji(browser: import("playwright").Browser, item: Extract<EmojiItem, { kind: "icon" }>): Promise<Made> {
+  const side = TELEGRAM.emojiSide;
+  const inner = Math.round(side - 2 * (EMOJI_MARGIN + ICON_EDGE.paper + ICON_EDGE.ink + 0.5));
+  const svg = iconSvg(item.icon).replace(/ width="[\d.]+"/, ` width="${inner}"`).replace(/ height="[\d.]+"/, ` height="${inner}"`);
+  const context = await browser.newContext({ deviceScaleFactor: 1, viewport: { width: side, height: side } });
+  const page = await context.newPage();
+  await page.setContent(`<body style="margin:0;background:transparent"><div style="position:absolute;left:${(side - inner) / 2}px;top:${(side - inner) / 2}px;width:${inner}px;height:${inner}px">${svg}</div></body>`);
+  const art = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: side, height: side } });
+  await context.close();
+  const alpha = await sharp(art).ensureAlpha().extractChannel(3).raw().toBuffer();
+  const solid = new Uint8Array(side * side);
+  for (let i = 0; i < solid.length; i++) if (alpha[i] > 8) solid[i] = 1;
+  const backing = await sharp(paperEdge(solid, side, side, ICON_EDGE), { raw: { width: side, height: side, channels: 4 } }).png().toBuffer();
+  const png = await sharp(backing).composite([{ input: art }]).png({ compressionLevel: 9 }).toBuffer();
+  return still(png, join(OUT, "emoji", `${fileOf(item)}.png`), side, side);
+}
+
 /** A logo, as `brand:art` draws it, `side` pixels square. */
 async function logoPicture(browser: import("playwright").Browser, logo: "a" | "b", side: number, file: string): Promise<Made> {
   const svg = logo === "a" ? svgDoc(logoA(), LOGO, LOGO) : svgDoc(logoB({ round: true }), LOGO, LOGO);
@@ -468,7 +508,8 @@ function fileFor(pack: "emoji" | "stickers", item: EmojiItem | StickerItem): { p
  * have started a chat with the bot. His id is given on the command line and never kept in the
  * repository. The token is in every request's address, so no address and no whole error is ever
  * printed. What Telegram made (the links, and each emoji's id) is written to `uploaded.json` as
- * each pack is done.
+ * each pack is done, and the emoji's ids to `config/telegram-emoji.json` (committed: the bot reads
+ * them, `lib/telegramSigns`), once the pack is checked to be in the plan's order.
  */
 async function upload() {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -512,7 +553,7 @@ async function upload() {
   for (const p of packs) for (const item of p.items) if (!existsSync(fileFor(p.key, item).path)) throw new Error(`${fileFor(p.key, item).path} is missing: draw the packs first`);
   const record = join(OUT, "uploaded.json");
   const made: Record<string, unknown> = existsSync(record) ? JSON.parse(readFileSync(record, "utf8")) : {};
-  type StickerSet = { sticker_type: string; stickers: { custom_emoji_id?: string }[] };
+  type StickerSet = { sticker_type: string; stickers: { emoji?: string; custom_emoji_id?: string }[] };
   for (const p of packs) {
     const name = packName(PACKS[p.key].name, me.username);
     const read = () =>
@@ -530,14 +571,38 @@ async function upload() {
       console.log(`${name} already has ${have} stickers: left as it is`);
     } else {
       // one file at a time, each sent just before it is added
-      const input = async (item: EmojiItem | StickerItem) => {
+      const input = async (item: EmojiItem | StickerItem, bytes?: Buffer, fileName?: string) => {
         const { path, format } = fileFor(p.key, item);
         const form = new FormData();
         form.set("user_id", String(owner));
         form.set("sticker_format", format);
-        form.set("sticker", new Blob([readFileSync(path)]), basename(path));
+        form.set("sticker", new Blob([bytes ?? readFileSync(path)]), fileName ?? basename(path));
         const file = await call<{ file_id: string }>("uploadStickerFile", form);
         return { sticker: file.file_id, format, emoji_list: item.emoji, keywords: item.keywords };
+      };
+      // Telegram sometimes can't process a still it took ("IMAGE_PROCESS_FAILED", 2026-12-02, on
+      // one of the icons, with no word on which): the same file once more after a pause, then the
+      // same picture as lossless WEBP, which it takes for a still too. Nothing was added by a
+      // refused add, so trying again never puts an item out of its place; if every try is
+      // refused, the run stops there, naming the item.
+      const add = async (item: EmojiItem | StickerItem) => {
+        const { path, format } = fileFor(p.key, item);
+        const tries: (() => Promise<Record<string, unknown>>)[] = [() => input(item), () => input(item)];
+        if (format === "static") tries.push(async () => input(item, await sharp(readFileSync(path)).webp({ lossless: true }).toBuffer(), `${fileOf(item)}.webp`));
+        const refusals: string[] = [];
+        for (const [i, sticker] of tries.entries()) {
+          try {
+            await call("addStickerToSet", { user_id: owner, name, sticker: await sticker() });
+            if (refusals.length) console.log(`${fileOf(item)}: added on try ${i + 1}`);
+            return;
+          } catch (e) {
+            const why = (e as Error).message;
+            if (!/IMAGE_PROCESS_FAILED/.test(why)) throw new Error(`${fileOf(item)}: ${why}`);
+            refusals.push(why);
+            await new Promise((r) => setTimeout(r, 5000));
+          }
+        }
+        throw new Error(`${fileOf(item)}: Telegram couldn't process it, ${refusals.length} times (the PNG twice, then as WEBP)`);
       };
       let missing = p.items.slice(have);
       if (!before) {
@@ -546,15 +611,30 @@ async function upload() {
         await call("createNewStickerSet", { user_id: owner, name, title: PACKS[p.key].title, sticker_type: p.type, stickers: first });
         missing = missing.slice(TELEGRAM.firstCall);
       }
-      for (const item of missing) await call("addStickerToSet", { user_id: owner, name, sticker: await input(item) });
+      for (const item of missing) await add(item);
     }
     const set = (await read())!;
+    // An id is matched to its item by its PLACE in the pack, so the pack must still be in our
+    // order: someone may have moved or removed a sticker in @Stickers. Each sticker's first emoji
+    // must be its item's (every icon opens with one no other item has; Telegram may drop the
+    // variation selector), or no id is recorded.
+    const bare = (e: string | undefined) => (e ?? "").replace(/\uFE0F/g, "");
+    const astray = set.stickers.findIndex((st, i) => !p.items[i] || bare(st.emoji) !== bare(p.items[i].emoji[0]));
+    if (astray >= 0) {
+      const ours = p.items[astray] ? fileOf(p.items[astray]) : "none of ours";
+      throw new Error(`${name}: sticker ${astray + 1} is not where the plan has it (${ours}): it was moved or changed in @Stickers, so no id was recorded`);
+    }
     made[p.key] = {
       name,
       link: `https://t.me/${p.link}/${name}`,
       stickers: set.stickers.map((s, i) => ({ item: p.items[i] ? fileOf(p.items[i]) : null, custom_emoji_id: s.custom_emoji_id ?? null })),
     };
     writeFileSync(record, JSON.stringify(made, null, 2) + "\n");
+    // The ids the bot uses (lib/telegramSigns): committed, so a deploy carries them.
+    if (p.key === "emoji") {
+      const ids = Object.fromEntries(set.stickers.map((st, i) => [fileOf(p.items[i]), st.custom_emoji_id]));
+      writeFileSync(join(ROOT, "config", "telegram-emoji.json"), JSON.stringify({ pack: name, ids }, null, 2) + "\n");
+    }
     console.log(`${name}: ${set.stickers.length} stickers, https://t.me/${p.link}/${name}`);
   }
 }
@@ -567,7 +647,13 @@ async function main() {
   const made: Made[] = [];
   try {
     for (const item of EMOJI.filter(wanted)) {
-      made.push(item.kind === "letter" ? await letterEmoji(browser, item, detail) : await logoPicture(browser, item.logo, TELEGRAM.emojiSide, join(OUT, "emoji", `${fileOf(item)}.png`)));
+      made.push(
+        item.kind === "letter"
+          ? await letterEmoji(browser, item, detail)
+          : item.kind === "icon"
+            ? await iconEmoji(browser, item)
+            : await logoPicture(browser, item.logo, TELEGRAM.emojiSide, join(OUT, "emoji", `${fileOf(item)}.png`)),
+      );
     }
     for (const item of STICKERS.filter(wanted)) {
       made.push(item.kind === "word" ? await movingWord(browser, item) : await logoPicture(browser, item.logo, TELEGRAM.stickerSide, join(OUT, "stickers", `${fileOf(item)}.png`)));

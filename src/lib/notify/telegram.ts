@@ -75,7 +75,10 @@ export function telegramRemindersOn(env: NodeJS.ProcessEnv = process.env): boole
 /**
  * What kind of reminder it is, at a glance: the emoji before its title. A Record, so a new kind
  * can't ship without one. The alarm clock is the game's own sign for waking words; the envelope,
- * because the daily letter comes by mail. None is a group post's (🏆 📅 💎 📈 📉 🐋 👋).
+ * because the daily letter comes by mail. None is a group post's (🏆 📅 💎 📈 📉 🐋 👋). The bot
+ * lays the game's own icon over it where there is one (lib/telegramSigns, decisions.md #109), and
+ * the emoji stays for wherever an icon can't show: a new kind's emoji needs an icon there, or a
+ * reason to stay plain (`tests/telegram-signs.test.ts`).
  */
 export const TELEGRAM_EMOJI: Record<ReminderKind, string> = {
   hunger: "⏰",
@@ -167,7 +170,7 @@ export async function tellByTelegram(kind: ReminderKind, notes: readonly Telegra
       chats: links.telegramChats,
       claim: (account, mark) => marks.claimMark(account, `telegram:${kind}`, mark),
       release: (account, mark) => marks.releaseMark(account, `telegram:${kind}`, mark),
-      send: (chatId, m) => telegram.sendMessage(chatId, m.text, { bold: m.bold }),
+      send: (chatId, m) => telegram.sendMessage(chatId, m.text, { bold: m.bold, sign: true }),
       forget: async (chatId) => void (await links.unlinkTelegramId(chatId)),
       onReached: opts.onReached,
     });

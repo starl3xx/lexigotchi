@@ -57,7 +57,7 @@ export async function GET(req: Request) {
 
   const post = recapPost(recap.facts);
   try {
-    await sendMessage(process.env.TELEGRAM_CHAT_ID!, post.text, { bold: post.bold });
+    await sendMessage(process.env.TELEGRAM_CHAT_ID!, post.text, { bold: post.bold, sign: true });
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     // Telegram's own "no" (a bad request, the bot removed): nothing was posted, so today can be tried again.
