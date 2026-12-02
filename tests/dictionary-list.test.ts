@@ -58,7 +58,7 @@ describe("closest first", () => {
 describe("the quick filters", () => {
   it("“Can spell” is exactly Spell’s list", () => {
     const can = listDictionary(q({ filter: "can", sort: "az" }), practiceStatus, DIST, wordTier, WORDS).words;
-    expect(can).toEqual(spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity));
+    expect(can).toEqual(spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity, WORDS));
   });
 
   it("“One away” and “Two away” hold only unclaimed words at that distance", () => {
@@ -189,10 +189,10 @@ describe("who has a word", () => {
     const holders: WordHolders = { owned: MINE, wallets: new Set(), listed: new Map([["TIGER", false], ["OCEAN", false]]), ownersKnown: true };
     const status = (w: string) => entryStatus(w, holders);
     const can = listDictionary(q({ filter: "can", sort: "az" }), status, DIST, wordTier, WORDS).words;
-    const spell = spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity).filter((w) => !isTaken(status(w)));
+    const spell = spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity, WORDS).filter((w) => !isTaken(status(w)));
     expect(can).toEqual(spell);
     expect(can).not.toContain("TIGER");
-    expect(spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity)).toContain("TIGER"); // the letters do spell it
+    expect(spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity, WORDS)).toContain("TIGER"); // the letters do spell it
   });
 });
 
@@ -282,7 +282,7 @@ describe("a held-back word", () => {
 
     // Spell's list is still exactly the Dictionary's "Can spell"
     const can = listDictionary(q({ filter: "can", sort: "az" }), status, DIST, wordTier, WORDS).words;
-    const spell = spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity).filter((w) => !cantClaim(status(w)));
+    const spell = spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity, WORDS).filter((w) => !cantClaim(status(w)));
     expect([...spell].sort()).toEqual([...can].sort());
     expect(spell).not.toContain("TIGER");
 

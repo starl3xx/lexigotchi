@@ -114,10 +114,6 @@ export function ClaimScreen() {
     ...bag.lower.map((c, i) => ({ i, c, upper: false })),
   ].filter((x) => x.c > 0);
 
-  const spelled = useMemo(
-    () => (rack.length === 5 ? anagramsOf(rack.map((t) => idxToChar(t.i))).filter((w) => !owned.has(w)) : []),
-    [rack, owned],
-  );
   // EVERY word these letters spell (it used to stop at the first 8, all early in A), minus words
   // another player already owns: a claim of one reverts (AlreadyClaimed). Until the owners are
   // known, a word stays listed, as the Dictionary does.
@@ -144,6 +140,11 @@ export function ClaimScreen() {
   // Drawn from the words the game offers (decisions.md #111), never the whole dictionary: a word
   // held back for a set is in no list. None while they aren't known.
   const pool = dict.words;
+  // the rack's words: the words on offer only (decisions.md #111)
+  const spelled = useMemo(
+    () => (rack.length === 5 ? anagramsOf(rack.map((t) => idxToChar(t.i)), pool).filter((w) => !owned.has(w)) : []),
+    [rack, owned, pool],
+  );
   const spellable = useMemo(
     () => spellableNow(bag.lower, bag.upper, owned, Infinity, pool).filter((w) => !taken(w)),
     [bag, owned, taken, pool],

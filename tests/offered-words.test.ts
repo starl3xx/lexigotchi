@@ -122,7 +122,6 @@ describe("every list draws from the words on offer", () => {
     // Each of these keeps WORDS for something other than a list a player sees. Add a file here only
     // with its reason; anything that lists, searches, or suggests words takes the words on offer.
     const ALLOWED: Record<string, string> = {
-      "src/components/game/state.tsx": "isWord-style checks, the practice store's own jackpot word, and spellableNow's default for pure tests",
       "src/components/admin/tabs/DictionaryTab.tsx": "the operator console, behind the admin gate",
     };
     const files: string[] = [];

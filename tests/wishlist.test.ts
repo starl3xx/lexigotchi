@@ -97,7 +97,7 @@ describe("Today's next steps", () => {
     for (const ch of letters) c[ch.charCodeAt(0) - 65]++;
     return c;
   };
-  const base = { words: [], claimables: [], pity: none, rollProb: (p: number) => rollSuccessProbability(p), upper: none };
+  const base = { words: [], claimables: [], pity: none, rollProb: (p: number) => rollSuccessProbability(p), upper: none, pool: WORDS };
   it("offer a wished word to claim first", () => {
     // letters that spell several words, NIGHT among them
     const lower = counts("NIGHTLABOR");

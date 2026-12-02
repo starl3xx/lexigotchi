@@ -39,8 +39,8 @@ export interface NextStepsInput {
    * owned word reverts, and the Spell screen leaves them out too.
    */
   taken?: ReadonlySet<string>;
-  /** The words a "spell" step may name: the words the game offers (decisions.md #111). The whole dictionary when left out. */
-  pool?: readonly string[];
+  /** The words a "spell" step may name: the words the game offers (decisions.md #111; the browser has no other list). */
+  pool: readonly string[];
   /**
    * The player's words for sale in the Market (starl3xx: "Next steps shouldn't include Stake for
    * words that are listed"). Staking would end the listing, and a word on its way out isn't one to

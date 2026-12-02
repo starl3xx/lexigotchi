@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { WORDS } from "@/lib/dictionary";
-import { oneLetterShort } from "@/lib/market/deals";
+import { oneLetterShort, rarestFirst } from "@/lib/market/deals";
 
 // The words the game offers (GET /api/dictionary/words, decisions.md #111): every word, here.
 vi.mock("@/components/game/useSets", async (orig) => {
@@ -228,33 +228,33 @@ describe("newlySpellable", () => {
 
   it("names only the words the bag could not spell before the letters came", () => {
     // "unbo" + the bought x spells UNBOX; nothing else is new.
-    expect(newlySpellable(bag("unbox"), none, X, 1, 0, new Set()).map((s) => s.word)).toEqual(["UNBOX"]);
+    expect(newlySpellable(bag("unbox"), none, X, 1, 0, new Set(), rarestFirst, WORDS).map((s) => s.word)).toEqual(["UNBOX"]);
     // The wallet already held an x: a second x finishes nothing new.
-    expect(newlySpellable(bag("unboxx"), none, X, 1, 1, new Set())).toEqual([]);
+    expect(newlySpellable(bag("unboxx"), none, X, 1, 1, new Set(), rarestFirst, WORDS)).toEqual([]);
   });
 
   it("leaves out a word someone owns", () => {
-    expect(newlySpellable(bag("unbox"), none, X, 1, 0, new Set(["UNBOX"]))).toEqual([]);
+    expect(newlySpellable(bag("unbox"), none, X, 1, 0, new Set(["UNBOX"]), rarestFirst, WORDS)).toEqual([]);
   });
 
   it("claims with the bought letter UPPERCASE when that is what was bought", () => {
     const upper = bag("x");
-    expect(newlySpellable(bag("unbo"), upper, X + 26, 1, 0, new Set())).toEqual([{ word: "UNBOX", cases: [false, false, false, false, true] }]);
+    expect(newlySpellable(bag("unbo"), upper, X + 26, 1, 0, new Set(), rarestFirst, WORDS)).toEqual([{ word: "UNBOX", cases: [false, false, false, false, true] }]);
   });
 
   it("names nothing while the bag doesn’t show the letters yet (a slow or failed read)", () => {
     // Nothing held before, and the bag hasn't caught up.
-    expect(newlySpellable(bag("unbo"), none, X, 1, 0, new Set())).toEqual([]);
+    expect(newlySpellable(bag("unbo"), none, X, 1, 0, new Set(), rarestFirst, WORDS)).toEqual([]);
     // One x held before, one bought, and the bag still shows the old one: UNBOX was spellable
     // already, so it must not be called new (it was, when "before" was the bag minus the count).
-    expect(newlySpellable(bag("unbox"), none, X, 1, 1, new Set())).toEqual([]);
+    expect(newlySpellable(bag("unbox"), none, X, 1, 1, new Set(), rarestFirst, WORDS)).toEqual([]);
   });
 
   it("measures from what the wallet held, however many the bag shows now", () => {
     // Held one e, bought two: "geese" needs three, so it is new; "unbox" was there all along.
     const now = bag("geeseunbox");
-    expect(newlySpellable(now, none, E, 2, 1, new Set()).map((s) => s.word)).toContain("GEESE");
-    expect(newlySpellable(now, none, E, 2, 1, new Set()).map((s) => s.word)).not.toContain("UNBOX");
+    expect(newlySpellable(now, none, E, 2, 1, new Set(), rarestFirst, WORDS).map((s) => s.word)).toContain("GEESE");
+    expect(newlySpellable(now, none, E, 2, 1, new Set(), rarestFirst, WORDS).map((s) => s.word)).not.toContain("UNBOX");
   });
 
   // A pack in the mail brings several letters at once (sheets/MailSheet, decisions.md #49).
@@ -270,12 +270,12 @@ describe("newlySpellable", () => {
         { letterId: O, count: 1, had: 0 },
         { letterId: X, count: 1, had: 0 },
       ];
-      expect(words(newlySpellableWith(bag("unbox"), none, added, new Set()))).toEqual(["UNBOX"]);
+      expect(words(newlySpellableWith(bag("unbox"), none, added, new Set(), rarestFirst, WORDS))).toEqual(["UNBOX"]);
     });
 
     it("agrees with the one-letter rule for one letter", () => {
       const now = bag("geeseunbox");
-      expect(newlySpellableWith(now, none, [{ letterId: E, count: 2, had: 1 }], new Set())).toEqual(newlySpellable(now, none, E, 2, 1, new Set()));
+      expect(newlySpellableWith(now, none, [{ letterId: E, count: 2, had: 1 }], new Set(), rarestFirst, WORDS)).toEqual(newlySpellable(now, none, E, 2, 1, new Set(), rarestFirst, WORDS));
     });
 
     it("leaves out a word the bag could already spell, and a word someone owns", () => {
@@ -283,10 +283,10 @@ describe("newlySpellable", () => {
         { letterId: E, count: 2, had: 1 },
         { letterId: X, count: 1, had: 1 },
       ];
-      const got = words(newlySpellableWith(bag("geeseunboxx"), none, added, new Set()));
+      const got = words(newlySpellableWith(bag("geeseunboxx"), none, added, new Set(), rarestFirst, WORDS));
       expect(got).toContain("GEESE");
       expect(got).not.toContain("UNBOX");
-      expect(words(newlySpellableWith(bag("geeseunboxx"), none, added, new Set(["GEESE"])))).not.toContain("GEESE");
+      expect(words(newlySpellableWith(bag("geeseunboxx"), none, added, new Set(["GEESE"]), rarestFirst, WORDS))).not.toContain("GEESE");
     });
 
     it("names nothing until the bag shows every one of them", () => {
@@ -295,12 +295,12 @@ describe("newlySpellable", () => {
         { letterId: O, count: 1, had: 0 },
         { letterId: X, count: 1, had: 0 },
       ];
-      expect(newlySpellableWith(bag("unbx"), none, added, new Set())).toEqual([]);
-      expect(words(newlySpellableWith(bag("unbox"), none, added, new Set()))).toEqual(["UNBOX"]);
+      expect(newlySpellableWith(bag("unbx"), none, added, new Set(), rarestFirst, WORDS)).toEqual([]);
+      expect(words(newlySpellableWith(bag("unbox"), none, added, new Set(), rarestFirst, WORDS))).toEqual(["UNBOX"]);
     });
 
     it("names nothing for no letters", () => {
-      expect(newlySpellableWith(bag("unbox"), none, [], new Set())).toEqual([]);
+      expect(newlySpellableWith(bag("unbox"), none, [], new Set(), rarestFirst, WORDS)).toEqual([]);
     });
   });
 });

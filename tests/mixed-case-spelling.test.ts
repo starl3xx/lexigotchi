@@ -4,6 +4,7 @@
  * and the chain claim (Words.claim's upperMask) share.
  */
 import { describe, expect, it } from "vitest";
+import { WORDS } from "@/lib/dictionary";
 import { canSpell, canSpellAs, caseMask, charToIdx, claimCase, reducer, seedState, spellableNow } from "@/components/game/state";
 import { filterBag, rackCases } from "@/components/game/screens/ClaimScreen";
 
@@ -25,8 +26,8 @@ describe("spelling from both cases", () => {
   });
 
   it("lets the tester's raised letters into words they couldn't spell before", () => {
-    const before = spellableNow(TESTER.lower, none, new Set(), Infinity);
-    const now = spellableNow(TESTER.lower, TESTER.upper, new Set(), Infinity);
+    const before = spellableNow(TESTER.lower, none, new Set(), Infinity, WORDS);
+    const now = spellableNow(TESTER.lower, TESTER.upper, new Set(), Infinity, WORDS);
     expect(now.length).toBeGreaterThan(before.length);
     // Every word the lowercase letters spelled still spells.
     expect(before.every((w) => now.includes(w))).toBe(true);
@@ -35,7 +36,7 @@ describe("spelling from both cases", () => {
   });
 
   it("leaves out words already owned", () => {
-    expect(spellableNow(counts("RNE"), counts("CA"), new Set(["CRANE"]), Infinity)).not.toContain("CRANE");
+    expect(spellableNow(counts("RNE"), counts("CA"), new Set(["CRANE"]), Infinity, WORDS)).not.toContain("CRANE");
   });
 });
 
@@ -94,7 +95,7 @@ describe("the case each letter is claimed in", () => {
 describe("the Spell screen's case filter", () => {
   const spells = (show: "all" | "lower" | "upper") => {
     const bag = filterBag(show, TESTER.lower, TESTER.upper);
-    return { bag, words: spellableNow(bag.lower, bag.upper, new Set(), Infinity) };
+    return { bag, words: spellableNow(bag.lower, bag.upper, new Set(), Infinity, WORDS) };
   };
 
   it("All spells in any mix and claims UPPERCASE first", () => {

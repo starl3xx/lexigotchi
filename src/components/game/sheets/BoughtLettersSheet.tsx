@@ -49,8 +49,8 @@ export function newlySpellable(
   had: number,
   taken: ReadonlySet<string>,
   order: (a: string, b: string) => number = rarestFirst,
-  /** The words it may name: the words the game offers (decisions.md #111). The whole dictionary when left out. */
-  pool?: readonly string[],
+  /** The words it may name: the words the game offers (decisions.md #111; the browser has no other list). */
+  pool: readonly string[],
 ): { word: string; cases: boolean[] }[] {
   return newlySpellableWith(lower, upper, [{ letterId, count, had }], taken, order, pool);
 }
@@ -69,8 +69,8 @@ export function newlySpellableWith(
   taken: ReadonlySet<string>,
   /** Rarest first. The game passes the order with its own tiers on top (`rarestFirstBy`), so a collab word sorts as Legendary. */
   order: (a: string, b: string) => number = rarestFirst,
-  /** The words it may name: the words the game offers (decisions.md #111). The whole dictionary when left out. */
-  pool?: readonly string[],
+  /** The words it may name: the words the game offers (decisions.md #111; the browser has no other list). */
+  pool: readonly string[],
 ): { word: string; cases: boolean[] }[] {
   const before = { lower: lower.slice(), upper: upper.slice() };
   for (const { letterId, count, had } of added) {
