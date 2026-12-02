@@ -11,11 +11,14 @@
  *   createdb lexi_case_check && for f in drizzle/0*.sql; do sed 's/--> statement-breakpoint//g' "$f" | psql -q -d lexi_case_check; done
  *   DATABASE_URL=postgresql://localhost/lexi_case_check npx tsx scripts/case-db-check.ts
  *
+ * It also proves `caseOfWord`, the server pictures' question (decisions.md #110), with a stand-in
+ * for the chain's count of cases.
+ *
  * Rerun it after touching lib/db/wordCases.ts or the picks table.
  */
 import { sql } from "drizzle-orm";
 import { getDb, closeDb } from "@/lib/db/client";
-import { casesFor, setCase } from "@/lib/db/wordCases";
+import { caseOfWord, casesFor, setCase } from "@/lib/db/wordCases";
 import { clearPicksOffLeftWords, saveScenePicks, scenePicksFor } from "@/lib/db/wordPicks";
 
 async function main() {
@@ -70,6 +73,24 @@ async function main() {
   await setCase(A, "CRANE", true);
   const cleared = await clearPicksOffLeftWords(new Map([["CRANE", C]]), (k) => (k === B ? A : k));
   check("the keeper clears the case (and the scene) off a word that left the profile", cleared === 2 && !(await words([A])).includes("a1:CRANE") && (await scenePicksFor([A])).length === 0, cleared);
+
+  // the server's pictures: does one word show a case, and since when (decisions.md #110)
+  await db.execute(sql`delete from word_picks`);
+  await db.execute(sql`delete from wallet_links`);
+  const asked: string[][] = [];
+  const holding = (who: Set<string>) => async (wallets: string[]) => (asked.push([...wallets].sort()), wallets.some((w) => who.has(w)) ? 1 : 0);
+  check("a word in no case shows none, and no count is asked", (await caseOfWord("TEASE", holding(new Set([A])))) === null && asked.length === 0, asked);
+  await db.execute(sql`insert into wallet_links (address, account) values (${B}, ${A})`);
+  await db.execute(sql`insert into word_picks (profile, word, kind, value, updated_at) values (${B}, 'TEASE', 'case', 'slab', '2026-12-01T10:00:00Z'), (${A}, 'TEASE', 'case', 'slab', '2026-12-02T10:00:00Z')`);
+  const since = await caseOfWord("tease", holding(new Set([B])));
+  check("a profile that holds a case shows it, since its earliest row, whichever key", since?.toISOString() === "2026-12-01T10:00:00.000Z", since);
+  check("its count is asked once, over every wallet of the profile", JSON.stringify(asked) === JSON.stringify([[A, B].sort()]), asked);
+  check("a profile that holds no case shows none", (await caseOfWord("TEASE", holding(new Set()))) === null);
+  // a row left on a word another profile had (until the keeper takes it off) counts only while that profile holds a case
+  await db.execute(sql`insert into word_picks (profile, word, kind, value, updated_at) values (${C}, 'TEASE', 'case', 'slab', '2026-11-20T10:00:00Z')`);
+  check("another profile's row, with no case, is left out", (await caseOfWord("TEASE", holding(new Set([A]))))?.toISOString() === "2026-12-01T10:00:00.000Z");
+  check("another profile's row, with a case, is the earliest", (await caseOfWord("TEASE", holding(new Set([A, C]))))?.toISOString() === "2026-11-20T10:00:00.000Z");
+  check("a scene pick is not a case", (await saveScenePicks(A, [{ word: "MOTEL", scene: "stage", at: new Date() }], new Map()), (await caseOfWord("MOTEL", holding(new Set([A])))) === null));
 
   await closeDb();
   console.log(failed ? `${failed} FAILED` : "all ok");

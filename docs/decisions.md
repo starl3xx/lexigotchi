@@ -6692,6 +6692,44 @@ setter. All small, riding existing suite patterns.
       selector, and in a picture's caption. A message Telegram refuses with its icon goes again
       without it, so an icon never costs a message.
 
+110. **A word in its Collector’s case is shared in its case: its link’s picture and the picture
+    a player saves.** (starl3xx, 2026-12-02: "When cased, Share should generate images/video of
+    the card *in its case*, not uncased.") This entry is the pictures; the share video follows in
+    its own PR.
+    - **What is drawn** (`app/_og/caseCard`, `lib/cardArt/caseArt`): the game's case
+      (`cards/CardCase`, the `.cc-*` rules), still and flat on the table, the card in its well
+      under the sticker, the plastic's streak of light over both, and a block shadow under the
+      slab where the card's was. Its measures are the `.cc-*` formulas at the slab's width, clamps
+      and all. Its corners are one concentric chain from the card outward (#99): the card's outer
+      corner as the pictures draw it (`cardBox`), the well's that plus its padding, the sticker's
+      the well's, the face's the well's plus the face's padding, and the slab's that plus its
+      3 px edge. The sticker says what the game's says (#89): the seal, "Authenticated" and the
+      day, the word's barcode (`barcodeBars`, moved to `caseArt` so the server can draw it), and
+      lexigotchi.fun, in the card's look's ink. The card shrinks to fit the case on the table,
+      clear of a saved picture's corner mark.
+    - **Where the picture differs from the game's case:** the plastic is drawn over the Daylight
+      paper the game's case is seen on (over the dark table its translucent gradient read as a
+      dark frame); the sticker's Söhne is 400 and 800, the only weights a picture route can read,
+      where the game sets 500, 700, and 400; and the slab never grows so wide that the well's
+      corner passes half the sticker's height (the sticker stops at 60 px), so on the 3:2
+      picture the case is narrower than the room allows.
+    - **The server decides, never the link** (`lib/db/wordCases` `caseOfWord`,
+      `lib/shop/caseSoon`): the word has a case row, and that profile still holds a case
+      (`casesShown`'s rule, counted by `casesBoughtBy` over its wallets); since its earliest row.
+      Every read must answer within a moment: a failure or a slow read draws the bare card and
+      keeps it for minutes, never a wrong picture for a week.
+    - **The address names the case's day** (`k`, UTC yyyymmdd; `lib/showcase` `caseDayOf`,
+      `parseLinkCase`), as `g` names the stage: the link, Copy link, the post, the cast, the
+      video's share text, the saved picture, and the share page's preview tags carry it, so a
+      word put in its case (or taken out, or put in again another day) gets new addresses. It is
+      only compared: a picture is kept for a week only when its address names the case it shows,
+      or none for a word in no case.
+    - **Never cased:** the NFT's square picture (the case is the player's, not the token's), the
+      video's front (`face=1`), and a house card. They never ask.
+    - **A known gap, left as it is:** like `/api/cases`, the read does not ask the chain who holds
+      the word. A case row stays on a word its profile sold until the keeper's daily pass takes it
+      off, so until then the word's pictures show that profile's case if it still holds one.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

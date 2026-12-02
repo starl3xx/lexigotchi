@@ -10,8 +10,13 @@ vi.mock("@/lib/onchain/addresses", async (orig) => ({ ...(await orig<typeof impo
 // "soon" answers within a moment or not at all (a crawler waits); the plain reads wait for the chain
 vi.mock("@/lib/onchain/cardNumbers", () => ({ cardNumberSoon: chain.numberOf, cardNumberOf: async (word: string) => (chain.waited.push(`number:${word}`), chain.numberOf(word)) }));
 vi.mock("@/lib/onchain/cardLevel", () => ({ cardLevelSoon: chain.levelOf, cardLevelOf: async (word: string, hint: number | null) => (chain.waited.push(`level:${word}`), chain.levelOf(word, hint)) }));
+// whether the word is in its case: the server's answer (decisions.md #110), none by default
+const casing = vi.hoisted(() => ({ caseSoon: vi.fn(async (_word: string): Promise<{ known: boolean; since: Date | null; day: string | null }> => ({ known: true, since: null, day: null })) }));
+vi.mock("@/lib/shop/caseSoon", () => ({ NOT_CASED: { known: true, since: null, day: null }, caseSoon: casing.caseSoon }));
 
 const { GET } = await import("@/app/s/[text]/card/route");
+const { caseFit } = await import("@/lib/cardArt/caseArt");
+const sharp = (await import("sharp")).default;
 
 const get = (text: string, query = "") => GET(new Request(`https://lexigotchi.test/s/${text}/card${query}`), { params: Promise.resolve({ text }) });
 /** A PNG's width and height, from its header. */
@@ -30,7 +35,11 @@ beforeEach(() => {
   chain.levelOf.mockReset();
   chain.levelOf.mockResolvedValue(0);
   chain.waited = [];
+  casing.caseSoon.mockReset();
+  casing.caseSoon.mockResolvedValue({ known: true, since: null, day: null });
 });
+const CASED = { known: true, since: new Date("2026-12-02T15:00:00Z"), day: "20261202" };
+const bytes = async (res: Response) => Buffer.from(await res.arrayBuffer());
 
 describe("a word's share picture", () => {
   it("draws the NFT's square picture: the card on the table, 2048 by 2048 (decisions.md #73)", async () => {
@@ -134,3 +143,71 @@ describe("a word's share picture", () => {
     expect((await get("CRAne")).headers.get("cache-control")).toMatch(SHORT);
   }, 60_000);
 });
+
+describe("a word in its Collector's case (decisions.md #110)", () => {
+  /** The colour at a point of a picture. */
+  async function at(png: Buffer, x: number, y: number): Promise<[number, number, number]> {
+    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+    const i = (y * info.width + x) * info.channels;
+    return [data[i], data[i + 1], data[i + 2]];
+  }
+
+  it("is drawn in its case only when the server says it is in one, never because a link says so", async () => {
+    const bare = await bytes(await get("CRAne", "?scene=stage"));
+    // an address that names a case, for a word the server says is in none: the bare card
+    expect((await bytes(await get("CRAne", "?scene=stage&k=20261202"))).equals(bare)).toBe(true);
+    expect(casing.caseSoon).toHaveBeenCalledWith("CRANE");
+    // the server says it is in its case
+    casing.caseSoon.mockResolvedValue(CASED);
+    const cased = await bytes(await get("CRAne", "?scene=stage&k=20261202"));
+    expect(cased.equals(bare)).toBe(false);
+    // the middle of the sticker is the sticker's paper, where the bare picture has the card's own art
+    const { x, y, g } = caseFit(1200, 630);
+    const [r, gr, b] = await at(cased, x + g.label.x + Math.round(g.label.w / 2), y + g.label.y + Math.round(g.label.h / 2));
+    expect([r, gr, b].map((c, i) => Math.abs(c - [0xfc, 0xf7, 0xea][i]) <= 3)).toEqual([true, true, true]);
+    // a read that failed draws the bare card
+    casing.caseSoon.mockResolvedValue({ known: false, since: null, day: null });
+    expect((await bytes(await get("CRAne", "?scene=stage&k=20261202"))).equals(bare)).toBe(true);
+  }, 60_000);
+
+  it("is drawn in its case on a link's picture and a saved one, in X's and Farcaster's shapes", async () => {
+    casing.caseSoon.mockResolvedValue(CASED);
+    expect(await size(await get("CRAne", "?k=20261202"))).toEqual([1200, 630]);
+    expect(await size(await get("CRAne", "?ratio=3x2&k=20261202"))).toEqual([1200, 800]);
+    expect(await size(await get("CRAne", "?saved=1&ground=light&k=20261202"))).toEqual([1200, 630]);
+    expect(await size(await get("CRAne", "?saved=1&ratio=3x2&k=20261202"))).toEqual([1200, 800]);
+  }, 60_000);
+
+  it("never on the NFT's square or the video's front: they never ask, and are drawn as they always were", async () => {
+    chain.deployed = true;
+    chain.numberOf.mockResolvedValue(20);
+    const before = await Promise.all(["?square=1", "?face=1", "?face=1&letters=0"].map(async (q) => bytes(await get("JAZZY", q))));
+    casing.caseSoon.mockResolvedValue(CASED);
+    const after = await Promise.all(["?square=1&k=20261202", "?face=1&k=20261202", "?face=1&letters=0&k=20261202"].map(async (q) => get("JAZZY", q)));
+    expect(casing.caseSoon).not.toHaveBeenCalled();
+    for (let i = 0; i < after.length; i++) {
+      // a `k` they never carry is not theirs to compare: kept for a week as before
+      expect(after[i].headers.get("cache-control")).toMatch(LONG);
+      expect((await bytes(after[i])).equals(before[i])).toBe(true);
+    }
+    // a house card has no case either
+    await get("HEYOO", "?saved=1");
+    expect(casing.caseSoon).not.toHaveBeenCalled();
+  }, 120_000);
+
+  it("is kept for a week only at the address that names the day it went in its case", async () => {
+    casing.caseSoon.mockResolvedValue(CASED);
+    expect((await get("CRAne", "?k=20261202")).headers.get("cache-control")).toMatch(LONG);
+    // a link from before it went in, and one naming another day
+    expect((await get("CRAne")).headers.get("cache-control")).toMatch(SHORT);
+    expect((await get("CRAne", "?k=20261130")).headers.get("cache-control")).toMatch(SHORT);
+    // out of its case again: a link from while it was in one is asked for again soon
+    casing.caseSoon.mockResolvedValue({ known: true, since: null, day: null });
+    expect((await get("CRAne", "?k=20261202")).headers.get("cache-control")).toMatch(SHORT);
+    expect((await get("CRAne")).headers.get("cache-control")).toMatch(LONG);
+    // the case couldn't be read in time: drawn bare, and asked for again soon
+    casing.caseSoon.mockResolvedValue({ known: false, since: null, day: null });
+    expect((await get("CRAne")).headers.get("cache-control")).toMatch(SHORT);
+  }, 60_000);
+});
+

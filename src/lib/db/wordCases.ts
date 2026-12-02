@@ -12,7 +12,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { wordPicks } from "./schema";
-import { accountsOf, walletsOfAccount } from "./walletLinks";
+import { accountWalletsStrict, accountsOf, walletsOfAccount } from "./walletLinks";
 import { CASE_STYLE } from "@/lib/shop/cases";
 
 export interface CasedWord {
@@ -82,4 +82,43 @@ export async function setCase(profile: string, word: string, on: boolean): Promi
       .onConflictDoNothing({ target: [wordPicks.profile, wordPicks.word, wordPicks.kind] });
     return "ok";
   });
+}
+
+/**
+ * Whether one word shows a case, for the server's pictures of its card (decisions.md #110), and
+ * since when: the earliest time it went in, of the profiles that have it in a case AND still hold a
+ * case (`casesShown`'s rule: a profile that holds no case shows none). Null: it shows none.
+ *
+ * **Every read must answer, or this throws** (the caller draws the card out of its case and keeps
+ * the picture for minutes only, never a wrong picture for a week): the rows, each profile's wallets
+ * (`accountWalletsStrict`, never the reader that reads a failure as "not linked"), and each
+ * profile's cases (`holds`, `casesBoughtBy` over its wallets). With no database there is nothing:
+ * no word was ever put in a case.
+ *
+ * Like `/api/cases`, it does not ask the chain who holds the word: a case row stays on a word its
+ * profile sold until the keeper takes it off (wordPicks.ts, clearPicksOffLeftWords).
+ */
+export async function caseOfWord(word: string, holds?: (wallets: string[]) => Promise<number>): Promise<Date | null> {
+  if (!process.env.DATABASE_URL) return null;
+  const rows = await getDb()
+    .select({ profile: wordPicks.profile, updatedAt: wordPicks.updatedAt })
+    .from(wordPicks)
+    .where(and(eq(wordPicks.word, word.toUpperCase()), eq(wordPicks.kind, "case")));
+  if (rows.length === 0) return null;
+  // the rows by profile: each key's account, and every wallet of it (the keys themselves too)
+  const profiles = new Map<string, { wallets: Set<string>; since: Date }>();
+  for (const r of rows) {
+    const key = r.profile.toLowerCase();
+    const { account, wallets } = await accountWalletsStrict(key);
+    const p = profiles.get(account) ?? { wallets: new Set([account]), since: r.updatedAt };
+    for (const w of [key, ...wallets]) p.wallets.add(w.toLowerCase());
+    if (r.updatedAt < p.since) p.since = r.updatedAt;
+    profiles.set(account, p);
+  }
+  const count = holds ?? (await import("@/lib/shop/owned")).casesBoughtBy;
+  let since: Date | null = null;
+  for (const p of profiles.values()) {
+    if ((await count([...p.wallets])) > 0 && (!since || p.since < since)) since = p.since;
+  }
+  return since;
 }
