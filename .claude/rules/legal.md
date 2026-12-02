@@ -40,7 +40,10 @@ contracts' owner powers). **Add new notes about this area here, not to the root.
   a limit ("once", "locked", "ahead") covers only the functions the limit binds, so check each one
   in the Solidity before mapping it there (Bugbot on #482: `Words.setRolls`, `Words.setPrestige`,
   and `Rolls.setStaking` had been mapped onto Letters' lock, and the Shop's swap limits onto its
-  delayed route). A change that
+  delayed route). **Never write "never a wallet" for a role:** the contracts' checks are
+  `code.length > 0` and "not the owner", and a wallet with an EIP-7702 delegation has code. Words'
+  raisers and Rolls' Staking lock only when the owner calls `lockRaisers` / `lockStaking`; /terms
+  says "It has not locked them yet", so the day he does, /terms changes too. A change that
   matters to players also needs the mailbox note the pages promise (Terms: `TERMS_NOTICE_DAYS`
   ahead).
 - **The owner's answers** (decisions.md #96 has them in full): the owner key's powers are listed

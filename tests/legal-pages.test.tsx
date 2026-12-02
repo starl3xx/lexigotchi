@@ -73,7 +73,9 @@ const PRICE_STEP = "set how far it may move them";
 const SERVER_KEYS = "appoint the server keys";
 const RAISERS = "appoint the contracts that may turn a lowercase letter into its UPPERCASE";
 // Words' two raisers are NOT on that locked list: they can be re-pointed at any time (Bugbot on #482).
-const WORD_RAISERS = "change, at any time and to any address, its own included, the contract that raises the letters inside words and the one that ascends words";
+const WORD_RAISERS = "change the contract that raises the letters inside words, the one that ascends words";
+// Their one-way locks (the owner, 2026-12-01: "add a lock, use it later"; the deploy calls neither).
+const RAISER_LOCKS = "until it locks them, which it can do once and for good. It has not locked them yet.";
 const PICTURES = "where the letters’ and words’ pictures and details are served from";
 const ROYALTY = "the royalty the tokens ask other marketplaces for";
 const KEEPER = "appoint any key as the keeper that reveals the daily word";
@@ -116,7 +118,8 @@ const OWNER_POWERS: Record<string, string> = {
   "MerkleEpochs.recoverUnclaimed": "take back an earnings day’s unpaid shares",
   "MerkleEpochs.setClaimWindow": "shorten that wait for later days, even to no wait at all",
   "Prestige.setParams": "how many ascension stages there are and what they cost",
-  "Rolls.setStaking": "change which staking contract the rolls trust to say who holds a staked word",
+  "Rolls.setStaking": "the staking contract the rolls trust to say who holds a staked word",
+  "Rolls.lockStaking": RAISER_LOCKS,
   "Rolls.setRollPrice": PRICES,
   "Shop.addItem": SHOP,
   "Shop.updateItem": SHOP,
@@ -139,6 +142,7 @@ const OWNER_POWERS: Record<string, string> = {
   "Words.setTierMultiplier": "claim fee by its rarity",
   "Words.setRolls": WORD_RAISERS,
   "Words.setPrestige": WORD_RAISERS,
+  "Words.lockRaisers": RAISER_LOCKS,
 };
 
 /** Every `onlyOwner` function in the contracts, as `Contract.function`. */
@@ -166,10 +170,13 @@ describe("/terms names every power of the owner key", () => {
   });
 
   it("says plainly what the key can't do since decisions.md #95, and what is left", () => {
-    expect(terms).toContain("never a wallet and never the owner key itself, and they can never be changed after");
-    expect(terms).toContain("It can no longer name itself, or any wallet, to pay out of the Rewards Pool, the jackpot, or the bounty.");
+    expect(terms).toContain("can never be the owner key itself, and they can never be changed after");
+    // The roles' check is code.length > 0, which a wallet with an EIP-7702 delegation passes.
+    expect(terms).not.toMatch(/never a wallet|must be a contract|must be contracts/);
+    expect(terms).toContain("It can no longer name anyone to pay out of the Rewards Pool, the jackpot, or the bounty: those were named once, when the contracts were deployed.");
+    expect(terms).toContain("In the third, it could decide who may roll a staked word’s letters");
     expect(terms).toContain("But it appoints the keeper and could appoint itself");
-    expect(terms).toContain("and it can change the contracts that raise and ascend words, so it could steer up to a day’s");
+    expect(terms).toContain("and until it locks them it can change the contracts that raise and ascend words, so it could steer up to a day’s");
     expect(terms).not.toMatch(/cannot take what the Rewards Pool/);
     expect(terms).toContain("a faulty one could burn your letters");
     expect(terms).toContain(`at most ${EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool`);
@@ -178,15 +185,17 @@ describe("/terms names every power of the owner key", () => {
   // The map proves a phrase is on the page, not that the phrase is true of the function. A
   // sentence that states a limit covers only the functions the limit binds (Bugbot on #482:
   // Words.setRolls, Words.setPrestige, and Rolls.setStaking were mapped onto Letters' lock).
-  it("puts only Letters' upgraders under the lock, and says Words' raisers stay open", () => {
+  it("puts only Letters' upgraders under the deploy's lock, and Words' raisers under the owner's own", () => {
     const locked = Object.entries(OWNER_POWERS).filter(([, w]) => w === RAISERS || /locked for good/.test(w));
     expect(locked.map(([fn]) => fn).sort()).toEqual(["Letters.lockUpgraders", "Letters.setUpgrader"]);
     const words = src(`${SOL}/Words.sol`);
-    for (const fn of ["setRolls", "setPrestige"]) {
-      const body = words.match(new RegExp(`function ${fn}\\([^)]*\\)[^{]*\\{([^}]*)\\}`))?.[1];
-      expect(body, `Words.${fn} not found`).toBeDefined();
-      expect(body, `Words.${fn} now limits who it names: say so on /terms`).not.toMatch(/Locked|AlreadySet|Named|code\.length|owner\(\)/);
-    }
+    expect(words, "Words' raisers lock (decisions.md #95)").toMatch(/function _checkRaiser[\s\S]*?raisersLocked[\s\S]*?code\.length/);
+    for (const fn of ["setRolls", "setPrestige"]) expect(words).toMatch(new RegExp(`function ${fn}\\([^)]*\\)[^{]*\\{\\s*_checkRaiser\\(`));
+    expect(src(`${SOL}/Rolls.sol`)).toMatch(/function setStaking[\s\S]*?stakingLocked[\s\S]*?code\.length/);
+    // "It has not locked them yet" is true while the deploy calls neither lock; the owner's own
+    // call changes /terms the same day (docs/next-redeploy.md section 7).
+    const deploy = src("contracts/script/Deploy.s.sol").replace(/\/\/.*$/gm, "");
+    expect(deploy).not.toMatch(/\.lockRaisers\(\)|\.lockStaking\(\)/);
     expect(terms).toContain("past the last stage, with no fee and no roll");
   });
 

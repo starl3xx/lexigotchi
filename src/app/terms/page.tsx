@@ -309,7 +309,7 @@ export default function TermsPage() {
           <li>change which contracts may pay fees in;</li>
           <li>
             name the contracts that pay out of the Rewards Pool, the jackpot, and the bounty, once, when the contracts are deployed. They
-            must be contracts, never a wallet and never the owner key itself, and they can never be changed after;
+            can never be the owner key itself, and they can never be changed after;
           </li>
           <li>change the treasury’s address, and add $WORD to the Rewards Pool or the bounty (never to the jackpot);</li>
           <li>
@@ -321,14 +321,16 @@ export default function TermsPage() {
             locked for good: a contract can be taken off it, never added;
           </li>
           <li>
-            change, at any time and to any address, its own included, the contract that raises the letters inside words and the one that
-            ascends words. The first could raise any word’s letters to UPPERCASE, and the second could add ascension stages to any word,
-            past the last stage, with no fee and no roll, and so grow that word’s share of the earnings and the bounty;
+            change the contract that raises the letters inside words, the one that ascends words, and the staking contract the rolls trust
+            to say who holds a staked word, until it locks them, which it can do once and for good. It has not locked them yet. None of
+            them can be the owner key itself, but until the lock each can be a contract the owner key deploys. In the first two places,
+            such a contract could raise any word’s letters to UPPERCASE, or add ascension stages to any word past the last stage, with
+            no fee and no roll, and so grow that word’s share of the earnings and the bounty. In the third, it could decide who may roll
+            a staked word’s letters;
           </li>
-          <li>change which staking contract the rolls trust to say who holds a staked word, and so who may roll the letters inside it;</li>
           <li>
-            name a forge that turns five lowercase letters into one, once. It must be a contract, never a wallet or the owner key, and it
-            can be switched off but never replaced. A forge acts on any holder’s lowercase letters, the letters inside a word included,
+            name a forge that turns five lowercase letters into one, once. It can never be the owner key itself, and it can be
+            switched off but never replaced. A forge acts on any holder’s lowercase letters, the letters inside a word included,
             without the holder signing: a faulty one could burn your letters, and a word whose letters were burned could no longer be
             taken apart. No forge has been named yet;
           </li>
@@ -362,8 +364,9 @@ export default function TermsPage() {
         </List>
         <p>
           The owner key cannot move a word or a letter out of your wallet, and cannot take back a word you staked. It can no longer name
-          itself, or any wallet, to pay out of the Rewards Pool, the jackpot, or the bounty. But it appoints the keeper and could
-          appoint itself, and it can change the contracts that raise and ascend words, so it could steer up to a day’s{" "}
+          anyone to pay out of the Rewards Pool, the jackpot, or the bounty: those were named once, when the contracts were deployed. But it appoints the keeper and could
+          appoint itself, and until it locks them it can change the contracts that raise and ascend words, so it could steer up to a
+          day’s{" "}
           {EARNINGS_DAILY_CAP_PCT}% of the Rewards Pool and a week’s bounty to wallets or words it chose. Whoever holds the jackpot’s seed
           knows which words will win. The contracts have not been audited by an outside firm.
         </p>
