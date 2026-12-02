@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { isWord } from "@/lib/dictionary";
-import { CLIP, CLIP_MS, EMOJI, OWNER_WORDS, PACKS, RAY_SYMMETRY, STICKERS, TELEGRAM, fileOf, loopRate, packName, pictureCycleMs } from "@/lib/telegramPacks";
+import { GAME_ICONS } from "@/lib/gameIcons";
+import { CLIP, CLIP_MS, EMOJI, ICONS, OWNER_WORDS, PACKS, RAY_SYMMETRY, STICKERS, TELEGRAM, fileOf, loopRate, packName, pictureCycleMs } from "@/lib/telegramPacks";
 
 describe("the Telegram packs", () => {
   it("fit in a pack and in one first call where they must", () => {
@@ -19,6 +20,20 @@ describe("the Telegram packs", () => {
     const letters = EMOJI.filter((e) => e.kind === "letter").map((e) => (e.kind === "letter" ? (e.upper ? e.char.toUpperCase() : e.char) : ""));
     const alphabet = [..."abcdefghijklmnopqrstuvwxyz"];
     expect(letters).toEqual([...alphabet, ...alphabet.map((c) => c.toUpperCase())]);
+  });
+
+  it("end with the game's whole icon set, each opening with an emoji no other item does", () => {
+    // after the letters: Telegram keeps a pack's order, and the upload only adds at its end
+    expect(EMOJI.slice(-ICONS.length)).toEqual(ICONS);
+    expect(EMOJI.slice(2 + 52).every((e) => e.kind === "icon")).toBe(true);
+    const tiers = ["Common", "Uncommon", "Rare", "Legendary", "Mythic"].map((t) => `tier-${t}`);
+    const marks = ["star", "crown", "twinkle"].map((m) => `mark-${m}`);
+    expect(ICONS.map((i) => i.icon).sort()).toEqual([...GAME_ICONS, ...tiers, ...marks].sort());
+    // the upload tells by these that the pack is still in our order
+    const firsts = ICONS.map((i) => i.emoji[0].replace(/\uFE0F/g, ""));
+    const others = EMOJI.filter((e) => e.kind !== "icon").map((e) => e.emoji[0]);
+    expect(new Set(firsts).size).toBe(firsts.length);
+    expect(firsts.filter((f) => others.includes(f))).toEqual([]);
   });
 
   it("give each sticker 1 to 20 emoji and at most 20 keywords of 64 characters in all", () => {

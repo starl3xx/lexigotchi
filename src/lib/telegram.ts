@@ -14,6 +14,7 @@
  * registered by the "Telegram webhook" GitHub workflow.
  */
 import { timingSafeEqual } from "node:crypto";
+import { signOf } from "./telegramSigns";
 
 export interface TgUser {
   id: number;
@@ -252,6 +253,11 @@ export interface SendOptions {
   /** Stretches of the text to set in bold (UTF-16 offsets): formatting with no parse mode, so nothing in the text can be read as markup. */
   bold?: { offset: number; length: number }[];
   /**
+   * Lay the game's icon over the emoji the text opens with (`lib/telegramSigns`). Only for words the
+   * bot wrote itself, never for what someone typed.
+   */
+  sign?: boolean;
+  /**
    * The message this one answers. If that message has been deleted by the time we answer, ours is
    * sent anyway, as an ordinary message.
    */
@@ -259,6 +265,27 @@ export interface SendOptions {
 }
 
 const replyTo = (id: number | undefined) => (id ? { message_id: id, allow_sending_without_reply: true } : undefined);
+
+/** The entities for a send: the icon over the opening emoji (when asked and `icons`), the bold, and the mentions. */
+function entitiesOf(text: string, opts: SendOptions, icons: boolean): object[] {
+  return [...(icons && opts.sign ? signOf(text) : []), ...(opts.bold ?? []).map((b) => ({ type: "bold", ...b })), ...(opts.mentions ?? [])];
+}
+
+/**
+ * Send with the game's icon, and if Telegram clearly refuses the message, once more without it: an
+ * icon must never cost a message (lib/telegramSigns). Never after a timeout or a server error,
+ * when the first may have arrived.
+ */
+async function withIcon(text: string, opts: SendOptions, send: (icons: boolean) => Promise<void>): Promise<void> {
+  if (!opts.sign || signOf(text).length === 0) return send(false);
+  try {
+    await send(true);
+  } catch (err) {
+    if (!(err instanceof Error && /Bad Request/i.test(err.message))) throw err;
+    console.warn("[telegram] refused with the icon, sending without:", err.message);
+    await send(false);
+  }
+}
 
 /** Telegram's answer to a call, or a throw carrying its own description (never the URL: it holds the token). */
 async function sent(method: string, res: Response): Promise<void> {
@@ -276,25 +303,27 @@ export async function sendMessage(
   opts: SendOptions = {},
   token = process.env.TELEGRAM_BOT_TOKEN ?? "",
 ): Promise<void> {
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text,
-      ...(opts.mentions?.length || opts.bold?.length
-        ? { entities: [...(opts.bold ?? []).map((b) => ({ type: "bold", ...b })), ...(opts.mentions ?? [])] }
-        : {}),
-      link_preview_options: { is_disabled: true },
-      reply_parameters: replyTo(opts.replyTo),
-    }),
-    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+  await withIcon(text, opts, async (icons) => {
+    const entities = entitiesOf(text, opts, icons);
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        ...(entities.length ? { entities } : {}),
+        link_preview_options: { is_disabled: true },
+        reply_parameters: replyTo(opts.replyTo),
+      }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    await sent("sendMessage", res);
   });
-  await sent("sendMessage", res);
 }
 
 /**
- * Send `png` with `caption` to the chat as a photo, with `opts.mentions` as the caption's entities.
+ * Send `png` with `caption` to the chat as a photo, with `opts.mentions` (and the bold, and with
+ * `sign` the game's icon) as the caption's entities.
  * Throws with Telegram's own description on failure.
  */
 export async function sendPhoto(
@@ -304,16 +333,18 @@ export async function sendPhoto(
   opts: SendOptions = {},
   token = process.env.TELEGRAM_BOT_TOKEN ?? "",
 ): Promise<void> {
-  const form = new FormData();
-  form.set("chat_id", String(chatId));
-  form.set("caption", caption);
-  const entities = [...(opts.bold ?? []).map((b) => ({ type: "bold", ...b })), ...(opts.mentions ?? [])];
-  if (entities.length) form.set("caption_entities", JSON.stringify(entities));
-  const reply = replyTo(opts.replyTo);
-  if (reply) form.set("reply_parameters", JSON.stringify(reply));
-  form.set("photo", png, "card.png");
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: "POST", body: form, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
-  await sent("sendPhoto", res);
+  await withIcon(caption, opts, async (icons) => {
+    const form = new FormData();
+    form.set("chat_id", String(chatId));
+    form.set("caption", caption);
+    const entities = entitiesOf(caption, opts, icons);
+    if (entities.length) form.set("caption_entities", JSON.stringify(entities));
+    const reply = replyTo(opts.replyTo);
+    if (reply) form.set("reply_parameters", JSON.stringify(reply));
+    form.set("photo", png, "card.png");
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: "POST", body: form, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
+    await sent("sendPhoto", res);
+  });
 }
 
 /** A poll to send: its question, its answers, and how it is asked. */

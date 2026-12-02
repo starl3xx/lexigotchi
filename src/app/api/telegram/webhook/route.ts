@@ -133,7 +133,8 @@ async function answerCommand(updateId: number | undefined, m: TgMessage, cmd: { 
     if (!(await allow("telegram", m.from?.id ?? m.chat.id))) return;
     const reply = await replyTo(m, cmd);
     if (!reply) return;
-    const to = { replyTo: m.message_id };
+    // The bot's own answer, so its heading's emoji may carry the game's icon (lib/telegramSigns).
+    const to = { replyTo: m.message_id, sign: true };
     // The card, uploaded by us as the welcome's is. Without it (the picture is slow to draw, or
     // Telegram refuses it) the words still go.
     let card: Blob | null = null;

@@ -81,7 +81,7 @@ Telegram account, so he can edit them in @Stickers.
 
 | Pack | What is in it |
 |---|---|
-| [Lexigotchi letters](https://t.me/addemoji/lexigotchi_letters_by_lexigotchi_bot) (custom emoji) | A, the round seal B, then every letter tile with its eyes and no rarity or gilding: a to z, then A to Z. 100 × 100, still. |
+| [Lexigotchi letters](https://t.me/addemoji/lexigotchi_letters_by_lexigotchi_bot) (custom emoji) | A, the round seal B, then every letter tile with its eyes and no rarity or gilding: a to z, then A to Z. Then the game's 33 icons: the 25 game objects, the five rarity marks, and the star, crown, and twinkle, drawn for 32 px on a thin paper edge. 100 × 100, still. The bot lays some of the icons over the emoji its messages open with (decisions.md #109). |
 | [Lexigotchi](https://t.me/addstickers/lexigotchi_by_lexigotchi_bot) (stickers) | Six moving words (HEYOO, gm, gn, GRAIL, GG, oops), each standing on a die-cut of the card's paper with an ink line, then A and B, still. |
 
 A sticker or emoji is filed under the emoji in `telegramPacks.ts`. A rerun of the upload only adds
