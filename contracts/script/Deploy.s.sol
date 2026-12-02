@@ -149,6 +149,9 @@ contract Deploy is Script {
         if (bytes(c.wordsContractUri).length > 0) a.words.setContractURI(c.wordsContractUri);
         if (bytes(c.lettersContractUri).length > 0) a.letters.setContractURI(c.lettersContractUri);
 
+        // Contracts only, never the owner (decisions.md #95). NOT locked here: the owner calls
+        // Words.lockRaisers() and Rolls.lockStaking() once Rolls, Prestige, and Staking are final
+        // (the owner, 2026-12-01: "add a lock, use it later"), so a Prestige can still be replaced.
         a.words.setRolls(address(a.rolls));
         a.words.setPrestige(address(a.prestige));
         a.rolls.setStaking(IStaking(address(a.staking)));
