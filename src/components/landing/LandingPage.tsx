@@ -23,6 +23,7 @@ import {
   LADDER,
   RAREST_LETTER,
   TOP_TIER,
+  CLAIMABLE,
   WORDS,
   days,
   pct,
@@ -375,7 +376,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       {/* The facts, derived: the dictionary, the top tier, the rarest letter's supply, the free start */}
       <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          <Stat figure={WORDS}>words, one owner each</Stat>
+          <Stat figure={CLAIMABLE}>words at launch, one owner each</Stat>
           {/* the top tier wears its mark (TierMark: six corners), as it does everywhere in the game */}
           <Stat
             figure={

@@ -21,6 +21,7 @@
     "loop-exp": "tsx scripts/loop-experiment.ts",
     "derive:contracts": "tsx scripts/derive-contracts-config.ts",
     "answerchain:generate": "tsx scripts/generate-answer-chain.ts",
+    "tiers:freeze": "tsx scripts/freeze-tiers.ts",
     "contracts:setup": "bash contracts/setup.sh",
     "contracts:build": "cd contracts && forge build",
     "contracts:test": "cd contracts && forge test",
@@ -33,6 +34,7 @@
     "derive:abis": "tsx scripts/derive-abis.ts",
     "docs:art": "tsx scripts/docs-art.tsx",
     "brand:art": "tsx scripts/brand-art.tsx",
+    "telegram:stickers": "tsx scripts/telegram-stickers.tsx",
     "cards:audit": "tsx scripts/card-pixel-audit.ts",
     "docs:shots": "node scripts/docs-shots.mjs"
   },

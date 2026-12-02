@@ -24,10 +24,10 @@ describe("the Mint tab’s letter odds", () => {
   it("lists the whole alphabet, A to Z, each with its odds", () => {
     render(<LetterOdds />);
     expect(rows().map((r) => r.dataset.letter).join("")).toBe("abcdefghijklmnopqrstuvwxyz");
-    expect(within(row("e")).getByText("10.4%")).toBeTruthy();
-    expect(within(row("q")).getByText("0.20%")).toBeTruthy();
-    expect(within(row("j")).getByText("0.31%")).toBeTruthy();
-    expect(screen.getByText("About 1 pack in 100 has a q.")).toBeTruthy();
+    expect(within(row("e")).getByText("10.6%")).toBeTruthy();
+    expect(within(row("q")).getByText("0.21%")).toBeTruthy();
+    expect(within(row("j")).getByText("0.34%")).toBeTruthy();
+    expect(screen.getByText("About 1 pack in 96 has a q.")).toBeTruthy();
     // nothing about supply where there is none (the practice game)
     expect(screen.queryByText(/left$/)).toBeNull();
     expect(screen.queryByText("Sold out")).toBeNull();
@@ -56,8 +56,8 @@ describe("the Mint tab’s letter odds", () => {
     expect(within(row("e")).getByText("Sold out")).toBeTruthy();
     expect(within(row("e")).getByText("–")).toBeTruthy();
     expect(within(row("e")).queryByText(/%/)).toBeNull();
-    // a was 8.5% with e in the draw
-    expect(within(row("a")).getByText("9.5%")).toBeTruthy();
+    // a was 8.3% with e in the draw
+    expect(within(row("a")).getByText("9.2%")).toBeTruthy();
     expect(screen.getByText(/^e is sold out and can’t be pulled, so every other letter comes up more often\./)).toBeTruthy();
   });
 
@@ -67,7 +67,7 @@ describe("the Mint tab’s letter odds", () => {
     expect(within(row("x")).getByText("7 left")).toBeTruthy();
     expect(screen.getAllByText(/ left$/)).toHaveLength(1);
     // a plentiful letter: its odds, and nothing else
-    expect(row("a").textContent).toBe("a:a8.5%");
+    expect(row("a").textContent).toBe("a:a8.3%");
   });
 
   it("names the rarest letter STILL in the draw, with the article its name takes", () => {
@@ -93,7 +93,7 @@ describe("the Mint tab’s letter odds", () => {
   it("says what the odds are while the supply read loads, and after it fails", () => {
     const { unmount } = render(<LetterOdds status="checking" />);
     expect(screen.getByText("Checking which letters can still be pulled…")).toBeTruthy();
-    expect(within(row("e")).getByText("10.4%")).toBeTruthy();
+    expect(within(row("e")).getByText("10.6%")).toBeTruthy();
     unmount();
     render(<LetterOdds status="failed" />);
     expect(screen.getByText(/^Couldn’t check which letters have sold out\. These are the odds with none sold out/)).toBeTruthy();
@@ -131,8 +131,8 @@ describe("the Mint tab’s letter odds", () => {
 
     // M1: Per pull -> Per pack (5)
     fireEvent.click(screen.getByRole("button", { name: "Per pack" }));
-    expect(within(row("q")).getByText("1.00%")).toBeTruthy();
-    expect(within(row("q")).getByText("1 in 100")).toBeTruthy();
+    expect(within(row("q")).getByText("1.0%")).toBeTruthy();
+    expect(within(row("q")).getByText("1 in 96")).toBeTruthy();
 
     // M2: A-Z (default) -> Rarest
     fireEvent.click(screen.getByRole("button", { name: "Rarest" }));

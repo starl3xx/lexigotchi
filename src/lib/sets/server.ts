@@ -24,7 +24,8 @@
  */
 import { getAbiItem } from "viem";
 import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
-import { dictionaryRoot, treeWithout, type DictionaryTree, type LeafFormat } from "@/lib/onchain/dictionaryTree";
+import { dictionaryRoot, treeWithout, type DictionaryTree, type LeafFormat, type TreeOptions } from "@/lib/onchain/dictionaryTree";
+import { MissingSaltSecret, saltOptions } from "@/lib/onchain/dictionarySalt";
 import { addressOf, deployBlock, isSuiteDeployed, wordsHaveClaimTiers, wordsHaveGate } from "@/lib/onchain/addresses";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { getLogsAdaptive } from "@/lib/onchain/logs";
@@ -54,11 +55,23 @@ function codeOf(err: unknown): string {
 // --- the tree's shape -------------------------------------------------------------------------
 
 /**
- * How this network's Words hashes a dictionary leaf (decisions.md #60): (word, tier) where its Words
- * charges the claim fee by rarity, the word alone where it doesn't. The registry's answer.
+ * How this network's Words hashes a dictionary leaf: (word, tier, salt) where its Words charges the
+ * claim fee by rarity (decisions.md #60, salted by #108), the word alone where it doesn't (the older
+ * Words). The registry's answer.
  */
 export function leafFormat(): LeafFormat {
-  return wordsHaveClaimTiers() ? "tiered" : "word";
+  return wordsHaveClaimTiers() ? "salted" : "word";
+}
+
+/** The salts for this network's format (none for the word-only one). Throws `MissingSaltSecret` when the secret isn't set. */
+function saltsFor(format: LeafFormat): Pick<TreeOptions, "salt" | "saltKey"> {
+  return format === "salted" ? saltOptions() : {};
+}
+
+/** The FULL dictionary's root in this network's format, by the derived tiers. Throws `MissingSaltSecret` like `saltsFor`. */
+export function fullRootNow(): string {
+  const format = leafFormat();
+  return dictionaryRoot(format, saltsFor(format)).toLowerCase();
 }
 
 /**
@@ -69,7 +82,8 @@ export function leafFormat(): LeafFormat {
  * reserve root), so a root built before a collab reveal rebuilds the same with or without them.
  */
 function treeFor(held: Iterable<string>, collab: CollabWords): DictionaryTree {
-  return treeWithout(held, { format: leafFormat(), collab });
+  const format = leafFormat();
+  return treeWithout(held, { format, collab, ...saltsFor(format) });
 }
 
 /** The collab words of a read of the sets: every revealed or released collab set's words. */
@@ -186,7 +200,7 @@ const heldByRoot = new Map<string, string[]>();
 
 /** The words `root` leaves out; null when this server never built that root. Throws on a failed read. */
 async function heldBehind(root: string): Promise<string[] | null> {
-  if (root === dictionaryRoot(leafFormat()).toLowerCase()) return [];
+  if (root === fullRootNow()) return [];
   const kept = heldByRoot.get(root);
   if (kept) return kept;
   if (!process.env.DATABASE_URL) return null;
@@ -238,6 +252,20 @@ export async function heldOnChain(opts: { fresh?: boolean } = {}): Promise<Reado
 
 /** The tree to serve proofs from, and everything held back. See the file's header for the rules. */
 export async function serving(): Promise<Serving> {
+  try {
+    return await servingOrThrow();
+  } catch (err) {
+    // No salt secret on a network whose leaves are salted (decisions.md #108): no tree can be built,
+    // so nothing is served. "Try again", never the wrong tree, and said in the log by name.
+    if (err instanceof MissingSaltSecret) {
+      console.error(`[sets] ${err.message}: no dictionary proof can be served`);
+      return { ok: false, error: "try_again" };
+    }
+    throw err;
+  }
+}
+
+async function servingOrThrow(): Promise<Serving> {
   let sets = await loadSets();
   const root = await readChainRoot();
   if (!sets.known) {
@@ -248,7 +276,7 @@ export async function serving(): Promise<Serving> {
     // claims on a deployment that reserves nothing. Any other root needs its row: refuse.
     // (The full root by the derived tiers: once a collab set is released the chain's root is
     // another, and needs the sets to rebuild.)
-    if (root === dictionaryRoot(leafFormat()).toLowerCase()) {
+    if (root === fullRootNow()) {
       return { ok: true, tree: treeFor([], NO_COLLAB), chainRoot: root, chainHeld: new Set(), held: new Set(), book: { sets: [], migrated: true, collab: true, known: false } };
     }
     return { ok: false, error: "try_again" };
@@ -580,7 +608,7 @@ export async function planRelease(setId: number, nowSec = Math.floor(Date.now() 
   let gatePlan: ReleasePlan["gate"] = null;
   let gateNote: string | null = null;
   if (set.gateHours <= 0) gateNote = "This set has no first-day gate: it opens to everyone at once.";
-  else if (!hasGate()) gateNote = "This network’s Words has no gate yet (it arrives with the next redeploy): the set opens to everyone at once.";
+  else if (!hasGate()) gateNote = "This network’s Words has no first-day gate: the set opens to everyone at once.";
   else {
     // The registry says this Words has the gate. Ask the contract too before planning a call to
     // it: a registry that is wrong, or a chain that can't be read, gets no plan at all, never a

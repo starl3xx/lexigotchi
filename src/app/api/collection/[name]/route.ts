@@ -21,7 +21,7 @@ const COLLECTIONS = {
     name: "Lexigotchi Words",
     symbol: "LEXIWORD",
     description:
-      "Every five-letter word in Lexigotchi, one of one. Spell a word from your letters to claim it, raise its letters to UPPERCASE, stake it to earn, and ascend it. Its card shows its rarity, its number, and its case as they stand now.",
+      "Every Lexigotchi word, one of one. Spell a word from your letters to claim it, raise its letters to UPPERCASE, stake it to earn, and ascend it. Its card shows its rarity, its number, and its case as they stand now.",
     image: () => `${SITE_URL}${collectionArtPath("words", "picture")}`,
     banner: () => `${SITE_URL}${collectionArtPath("words", "banner")}`,
   },

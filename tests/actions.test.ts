@@ -22,6 +22,8 @@ const TOKEN = sepolia.wordToken.toLowerCase();
 const PLAYER = "0x51E29Ba3Ff9ebdb5e6d32f6AB52F2FD3b21Ae1E3" as const;
 // A merkle proof element is bytes32 — a short hex value is an encoding error, not a valid stub.
 const PROOF = "0x42d44c493d4fd7d63fddcc7a777379f861156a1271a30341a31b628cd8bb692f" as const;
+/** A leaf's salt, as the proof route would send it (decisions.md #108): any bytes32 will do here. */
+const SALT = "0x5a17000000000000000000000000000000000000000000000000000000005a17" as const;
 
 const wei = (n: bigint) => n * 10n ** 18n;
 
@@ -75,7 +77,7 @@ describe("free paths need no approvals", () => {
 
 describe("claim composes operator + allowance + claim, in that order", () => {
   it("emits all three for a fresh player", () => {
-    const calls = A.claimCalls("CRANE", [PROOF], null, 0, params(), barePlayer());
+    const calls = A.claimCalls("CRANE", [PROOF], null, null, 0, params(), barePlayer());
     expect(calls).toHaveLength(3);
     expect(calls[0].to.toLowerCase()).toBe(LETTERS); // setApprovalForAll on the 1155
     expect(calls[1].to.toLowerCase()).toBe(TOKEN); // $WORD allowance
@@ -83,14 +85,14 @@ describe("claim composes operator + allowance + claim, in that order", () => {
   });
 
   it("drops both approvals once they exist", () => {
-    const calls = A.claimCalls("CRANE", [PROOF], null, 0, params(), approvedPlayer());
+    const calls = A.claimCalls("CRANE", [PROOF], null, null, 0, params(), approvedPlayer());
     expect(calls).toHaveLength(1);
     expect(calls[0].to.toLowerCase()).toBe(WORDS);
   });
 
   // A claim names each letter's case (decisions.md #17): CRANE with its C and A raised is bits 0 and 2.
   it("sends the case mask as Words.claim's upperMask", () => {
-    const calls = A.claimCalls("CRANE", [PROOF], null, 0b00101, params(), approvedPlayer());
+    const calls = A.claimCalls("CRANE", [PROOF], null, null, 0b00101, params(), approvedPlayer());
     const decoded = decodeFunctionData({ abi: A.LEGACY_CLAIM_ABI, data: calls[0].data! });
     expect(decoded.functionName).toBe("claim");
     expect(decoded.args?.[1]).toBe(5);
@@ -98,28 +100,28 @@ describe("claim composes operator + allowance + claim, in that order", () => {
 
   // The contract requires 'A'..'Z'; the merkle leaf and tokenId are over the same uppercase string.
   it("uppercases the word regardless of input casing", () => {
-    const calls = A.claimCalls("crane", [PROOF], null, 0, params(), approvedPlayer());
+    const calls = A.claimCalls("crane", [PROOF], null, null, 0, params(), approvedPlayer());
     const decoded = decodeFunctionData({ abi: A.LEGACY_CLAIM_ABI, data: calls[0].data! });
     expect(decoded.args?.[0]).toBe("CRANE");
   });
 
   it("approves $WORD to WORDS, not to the fee router", () => {
-    const calls = A.claimCalls("CRANE", [PROOF], null, 0, params(), barePlayer());
+    const calls = A.claimCalls("CRANE", [PROOF], null, null, 0, params(), barePlayer());
     const decoded = decodeFunctionData({ abi: abis.erc20Abi, data: calls[1].data! });
     expect((decoded.args?.[0] as string).toLowerCase()).toBe(WORDS);
   });
 
-  // A Words from before the claim fee by rarity (decisions.md #60; Base Sepolia until the held
-  // redeploy): the call is the one that contract knows, byte for byte, at the flat price.
+  // A Words from before the claim fee by rarity (decisions.md #60; Base Sepolia until its reset of
+  // 2026-12-02): the call is the one that contract knows, byte for byte, at the flat price.
   it("on a Words without the ladder, sends the three-argument claim that Words knows", () => {
-    const calls = A.claimCalls("CRANE", [PROOF], null, 0, params(), approvedPlayer());
+    const calls = A.claimCalls("CRANE", [PROOF], null, null, 0, params(), approvedPlayer());
     expect(calls[0].data!.slice(0, 10)).toBe("0x527c5082"); // claim(string,uint8,bytes32[])
     expect(decodeFunctionData({ abi: A.LEGACY_CLAIM_ABI, data: calls[0].data! }).args).toHaveLength(3);
   });
 
   it("on a Words without the ladder, a voucher sends the older five-argument claim", () => {
     const sig = ("0x" + "ab".repeat(65)) as `0x${string}`;
-    const calls = A.claimCalls("crane", [PROOF], null, 0b00101, params(), approvedPlayer(), { deadline: 1_800_000_600n, sig });
+    const calls = A.claimCalls("crane", [PROOF], null, null, 0b00101, params(), approvedPlayer(), { deadline: 1_800_000_600n, sig });
     expect(calls).toHaveLength(1);
     expect(calls[0].data!.slice(0, 10)).toBe("0x67a6f93d"); // claim(string,uint8,bytes32[],uint256,bytes)
     const decoded = decodeFunctionData({ abi: A.LEGACY_CLAIM_ABI, data: calls[0].data! });
@@ -128,37 +130,41 @@ describe("claim composes operator + allowance + claim, in that order", () => {
 
   it("a voucher changes nothing about the approvals", () => {
     const sig = ("0x" + "ab".repeat(65)) as `0x${string}`;
-    const calls = A.claimCalls("CRANE", [PROOF], null, 0, params(), barePlayer(), { deadline: 1n, sig });
+    const calls = A.claimCalls("CRANE", [PROOF], null, null, 0, params(), barePlayer(), { deadline: 1n, sig });
     expect(calls.map((c) => c.to.toLowerCase())).toEqual([LETTERS, TOKEN, WORDS]);
   });
 
   // The claim fee by rarity (decisions.md #60): the claim names the leaf's tier, and the allowance
-  // covers that tier's fee.
+  // covers that tier's fee. And its salt (decisions.md #108): the leaf is (word, tier, salt).
   it("on a Words with the ladder, sends the tier with the claim", () => {
-    const calls = A.claimCalls("CRANE", [PROOF], "Rare", 0b00101, tieredParams(), approvedPlayer());
-    expect(calls[0].data!.slice(0, 10)).toBe("0xee9681f9"); // claim(string,uint8,uint8,bytes32[])
+    const calls = A.claimCalls("CRANE", [PROOF], "Rare", SALT, 0b00101, tieredParams(), approvedPlayer());
+    expect(calls[0].data!.slice(0, 10)).toBe("0x1128fa09"); // claim(string,uint8,bytes32,uint8,bytes32[])
     const decoded = decodeFunctionData({ abi: abis.wordsAbi, data: calls[0].data! });
-    expect(decoded.args).toEqual(["CRANE", 2, 5, [PROOF]]);
+    expect(decoded.args).toEqual(["CRANE", 2, SALT, 5, [PROOF]]);
   });
 
   it("on a Words with the ladder, a voucher sends the tier too", () => {
     const sig = ("0x" + "ab".repeat(65)) as `0x${string}`;
-    const calls = A.claimCalls("CRANE", [PROOF], "Mythic", 0, tieredParams(), approvedPlayer(), { deadline: 9n, sig });
-    expect(calls[0].data!.slice(0, 10)).toBe("0x4c73a540"); // claim(string,uint8,uint8,bytes32[],uint256,bytes)
-    expect(decodeFunctionData({ abi: abis.wordsAbi, data: calls[0].data! }).args).toEqual(["CRANE", 4, 0, [PROOF], 9n, sig]);
+    const calls = A.claimCalls("CRANE", [PROOF], "Mythic", SALT, 0, tieredParams(), approvedPlayer(), { deadline: 9n, sig });
+    expect(calls[0].data!.slice(0, 10)).toBe("0x4d4ac725"); // claim(string,uint8,bytes32,uint8,bytes32[],uint256,bytes)
+    expect(decodeFunctionData({ abi: abis.wordsAbi, data: calls[0].data! }).args).toEqual(["CRANE", 4, SALT, 0, [PROOF], 9n, sig]);
   });
 
   it("the allowance covers the tier's fee, not the base", () => {
     // An allowance of exactly the base: enough for a Common word, short of a Mythic one (8x).
     const base = params().wei.claim;
     const holdsBase = { ...approvedPlayer(), allowance: { ...approvedPlayer().allowance, words: base } };
-    expect(A.claimCalls("CRANE", [PROOF], "Common", 0, tieredParams(), holdsBase)).toHaveLength(1);
-    const mythic = A.claimCalls("CRANE", [PROOF], "Mythic", 0, tieredParams(), holdsBase);
+    expect(A.claimCalls("CRANE", [PROOF], "Common", SALT, 0, tieredParams(), holdsBase)).toHaveLength(1);
+    const mythic = A.claimCalls("CRANE", [PROOF], "Mythic", SALT, 0, tieredParams(), holdsBase);
     expect(mythic.map((c) => c.to.toLowerCase())).toEqual([TOKEN, WORDS]);
   });
 
   it("refuses a claim with no tier on a Words with the ladder (the proof would fail)", () => {
-    expect(() => A.claimCalls("CRANE", [PROOF], null, 0, tieredParams(), approvedPlayer())).toThrow(/rarity/);
+    expect(() => A.claimCalls("CRANE", [PROOF], null, null, 0, tieredParams(), approvedPlayer())).toThrow(/rarity/);
+  });
+
+  it("refuses a claim with a tier and no salt (the salted leaf's proof would fail)", () => {
+    expect(() => A.claimCalls("CRANE", [PROOF], "Rare", null, 0, tieredParams(), approvedPlayer())).toThrow(/salt/);
   });
 });
 

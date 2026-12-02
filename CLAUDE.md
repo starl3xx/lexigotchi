@@ -81,6 +81,8 @@ redeploy, its registry PR writes the history into `docs/web3-runtime-plan.md` an
   with a throwaway database, and back up `reward_leaves`, which can't be rebuilt (`keeper.md`).
 - `npm run answerchain:generate`: the jackpot's answer schedule. Its output is SECRET and can't be
   replaced (gitignored `*.secret.json`): back it up offline, and never print the seed (`keeper.md`).
+  **The pool is versioned** (`v1` 4,584 words, `v2` 4,379 words for new chains; `answerPool` in
+  `config/deployments*.json`, decisions.md #107).
 - `npm run db:generate` → `npm run db:migrate` (needs `DATABASE_URL*` in `.env.local`; pull main
   first). **A new migration must be dated after the last one**, or `migrate` skips it and still
   says "applied" (`tests/migrations.test.ts`; `backend.md`).
@@ -133,16 +135,22 @@ The area notes, each loaded when a session reads or edits a file it names:
   stored about a player, who receives it, a price, or an owner power changes them in the same PR.
 
 **Core files:** `data/guess_words_clean.ts` (the vendored dictionary: never edit it; re-vendor and
-rerun the tests), `src/lib/dictionary.ts` (the canonical **4,584** words), `src/lib/params.ts`
+rerun the tests), `src/lib/dictionary.ts` (the canonical **4,379** words), `src/lib/params.ts`
 (the **only** place to tune economics; the live $WORD price feeds a call-time peg cell, and the sim
 stays on the constant), `src/lib/rng.ts` (seeded, for determinism), `src/lib/sim/` (the 4-bucket
 solvency ledger and the agents), `contracts/` (`contracts/README.md` for the trust seams,
 `GAME_DOCUMENTATION.md` for every mechanic), and `docs-site/` (the player docs; `docs/` is internal).
 
 - `src/lib/economy.ts` → letter slots/odds/caps + rarity tiers. **Derived, never hardcoded.**
-  Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 68,760; Sepolia's
-  deployed Letters keeps 2.5× → 57,294 until a redeploy); tiers = `floor` percentile cuts + alphabetical
-  tiebreak. Tested against the spec.
+  Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 65,685, on
+  Sepolia too since its reset of 2026-12-02); tiers rank by score with an alphabetical
+  tiebreak: Common the least rare `floor(N × 0.5)`, Uncommon to `floor(N × 0.8)`, **the 50 rarest
+  Mythic and the next 200 Legendary** (`MYTHIC_COUNT`, `LEGENDARY_COUNT`, decisions.md #105), Rare
+  between. **`wordTier` is the one function every consumer asks** (tree and proofs, claim fee,
+  keeper weights, cards, docs, admin; `tierWith` adds the collab layer). **Mainnet freezes its
+  tiers at its deploy** (#106: `npm run tiers:freeze -- --network base`, then derive:contracts):
+  `src/lib/tierTables/` holds the frozen table, and from then on a frozen word never changes tier
+  and a new word takes its tier from the table's thresholds. None is frozen yet. Tested against the spec.
 - **Nothing hardcodes a chain id or explorer:** `src/lib/onchain/network.ts` picks the chain from
   `NEXT_PUBLIC_CHAIN_ID` (Base mainnet when unset) and throws on an unknown one. The game is the
   chain store wherever the network's registry has the whole suite, else the practice store
@@ -171,10 +179,11 @@ solvency ledger and the agents), `contracts/` (`contracts/README.md` for the tru
 - **The claim fee follows the word's rarity** (decisions.md #60): the base × the tier's multiple
   (1×, 2×, 3×, 5×, 8×), which is NOT the earning weights (#67). Price a word with
   `g.claimFee(word)`, never `price("claim")`; a claim names its tier and may mix cases
-  (`claims.md`). **Base Sepolia's Words predates it**: the registry's `"claimTiers"`
-  (`wordsHaveClaimTiers`) is false there, so the tree is word-only, the call is
+  (`claims.md`). **A Words from before it** (Base Sepolia's until 2026-12-02): where the registry's
+  `"claimTiers"` (`wordsHaveClaimTiers`) is false, the tree is word-only, the call is
   `LEGACY_CLAIM_ABI`'s three-argument claim byte for byte, `GameParams.claimTierBps` is null, and
-  every fee is the base. The redeploy that switches it on is rehearsal #5 (`docs/next-redeploy.md`).
+  every fee is the base. Sepolia has had the ladder, with salted leaves (decisions.md #108), since its
+  reset of 2026-12-02.
 
 ## Copy and messaging
 

@@ -10,7 +10,8 @@
 import { formatEther } from "viem";
 import journal from "../../../drizzle/meta/_journal.json";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
-import { isSuiteDeployed, maybeAddressOf } from "@/lib/onchain/addresses";
+import { isSuiteDeployed, maybeAddressOf, registryAnswerPool } from "@/lib/onchain/addresses";
+import { fullScheduleDays } from "@/lib/answerChain";
 import { NETWORK } from "@/lib/onchain/network";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
 import { answerChainAbi, jackpotAbi, lettersAbi } from "@/lib/onchain/abis";
@@ -53,6 +54,8 @@ export interface SystemPayload {
     jobsError: string | null;
     answerSeed: boolean;
     answerDays: number | null;
+    /** The answer pool the registry names for this network's AnswerChain (decisions.md #107), and its size. Null: missing or unreadable. */
+    answerPool: { version: string; words: number } | null;
     /**
      * Today's chain day (UTC days since the epoch) and the jackpot's last resolved day (the day of
      * the run; 0 = never). `answerReveals` is AnswerChain.revealedDay, which despite its name counts
@@ -182,6 +185,14 @@ export async function loadSystem(): Promise<SystemPayload> {
       jobsError,
       answerSeed: Boolean(process.env.ANSWER_CHAIN_SEED?.trim()),
       answerDays: Number.isFinite(days) && days > 0 ? days : null,
+      answerPool: (() => {
+        try {
+          const version = registryAnswerPool();
+          return { version, words: fullScheduleDays(version) };
+        } catch {
+          return null;
+        }
+      })(),
       ...progress,
     },
     switches: featureSwitches(),
