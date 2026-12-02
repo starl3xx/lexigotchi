@@ -7,7 +7,6 @@
  * The RPC is the network's public endpoint on a test network, and `$BASE_RPC` (a dedicated
  * endpoint the operator exports) on mainnet, where a round-robin public RPC races nonces.
  */
-import { NETWORK } from "@/lib/onchain/network";
 
 export type CastSigner = { mode: "ledger"; path?: string } | { mode: "account"; name: string };
 
@@ -53,7 +52,11 @@ export function signerFlags(s: CastSigner): string {
   return s.path ? `--ledger --mnemonic-derivation-path "${s.path}"` : "--ledger";
 }
 
-/** The RPC flag for the active network. */
+/**
+ * The RPC flag: always `$BASE_RPC`, this network's own dedicated RPC (a Base Sepolia one on the test
+ * network). Never a public RPC: public ones disagree about nonces under load, and a deploy that
+ * raced one misrouted every fee for good (the Launch tab's note; Bugbot on #537).
+ */
 export function rpcFlag(): string {
-  return NETWORK.isTestnet ? `--rpc-url ${NETWORK.publicRpc}` : `--rpc-url "$BASE_RPC"`;
+  return `--rpc-url "$BASE_RPC"`;
 }

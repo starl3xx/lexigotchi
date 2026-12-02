@@ -65,7 +65,9 @@ export function AccessTab() {
 function OwnershipCard({ d }: { d: Deployments }) {
   const deployed = OWNED.filter((c) => isAddress(d.contracts[c.key] ?? ""));
   const notDeployed = OWNED.filter((c) => !isAddress(d.contracts[c.key] ?? ""));
-  const [reads, setReads] = useState<Partial<Record<ContractKey, OwnerRead>>>({});
+  // null until the first read lands: nothing is offered for sending before the chain has answered.
+  const [reads, setReads] = useState<Partial<Record<ContractKey, OwnerRead>> | null>(null);
+  const [readFailed, setReadFailed] = useState(false);
   const [reading, setReading] = useState(false);
   const read = useCallback(async () => {
     setReading(true);
@@ -74,9 +76,9 @@ function OwnershipCard({ d }: { d: Deployments }) {
       { address: d.contracts[c.key] as `0x${string}`, abi: ABI_BY_KEY[c.key], functionName: "owner" },
       { address: d.contracts[c.key] as `0x${string}`, abi: ABI_BY_KEY[c.key], functionName: "pendingOwner" },
     ]);
-    const next: Partial<Record<ContractKey, OwnerRead>> = {};
     try {
       const r = await orThrowAfter(client.multicall({ contracts: calls, allowFailure: true }), 12_000);
+      const next: Partial<Record<ContractKey, OwnerRead>> = {};
       deployed.forEach((c, i) => {
         const o = r[i * 2];
         const p = r[i * 2 + 1];
@@ -85,10 +87,12 @@ function OwnershipCard({ d }: { d: Deployments }) {
           pending: p.status === "success" ? String(p.result) : undefined,
         };
       });
+      setReads(next);
+      setReadFailed(false);
     } catch {
-      /* every read stays unknown */
+      // A failed read again keeps the last answer: it never wipes a good read into "send everything".
+      setReadFailed(true);
     }
-    setReads(next);
     setReading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d]);
@@ -103,14 +107,22 @@ function OwnershipCard({ d }: { d: Deployments }) {
   }, [d.roles.owner, edited]);
   const valid = isAddress(target);
 
-  // Transfer: every deployed contract not already owned by (or pending to) the new owner. A contract
-  // whose read failed is included: transferring to the same pending owner again is harmless.
+  // Only contracts whose owner AND pending owner were read are offered (unknown is not no). A
+  // contract whose read failed is named instead, to be read again before the handover.
+  const known = (c: (typeof OWNED)[number]) => {
+    const r = reads?.[c.key];
+    return r && r.owner !== undefined && r.pending !== undefined ? (r as Required<OwnerRead>) : null;
+  };
+  const unread = reads === null ? [] : deployed.filter((c) => !known(c));
+  // Transfer: owned by someone else and not yet pending to the new owner, or owned by the new owner
+  // with ANOTHER wallet pending (it could still accept: transferring to the owner itself replaces it).
   const toTransfer = deployed.filter((c) => {
-    const r = reads[c.key];
-    return !(same(r?.owner, target) || same(r?.pending, target));
+    const r = known(c);
+    if (!r || same(r.pending, target)) return false;
+    return !same(r.owner, target) || r.pending.toLowerCase() !== ZERO;
   });
   // Accept: the contracts whose pending owner is the new owner.
-  const toAccept = deployed.filter((c) => same(reads[c.key]?.pending, target));
+  const toAccept = deployed.filter((c) => same(known(c)?.pending, target));
 
   const intent = (c: (typeof OWNED)[number], fn: "transferOwnership" | "acceptOwnership"): TxIntent => ({
     contractKey: c.key,
@@ -122,7 +134,7 @@ function OwnershipCard({ d }: { d: Deployments }) {
   });
   const transferIntents = useMemo(() => toTransfer.map((c) => intent(c, "transferOwnership")), [toTransfer, target, d]); // eslint-disable-line react-hooks/exhaustive-deps
   const acceptIntents = useMemo(() => toAccept.map((c) => intent(c, "acceptOwnership")), [toAccept, d]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ownedByOwner = deployed.filter((c) => same(reads[c.key]?.owner, d.roles.owner)).length;
+  const ownedByOwner = deployed.filter((c) => same(reads?.[c.key]?.owner, d.roles.owner)).length;
 
   return (
     <AdminCard
@@ -134,7 +146,7 @@ function OwnershipCard({ d }: { d: Deployments }) {
       }
     >
       <p className="mb-2 text-xs text-ink/60">
-        Read from the chain. {d.roles.owner ? <>The registry&apos;s owner is <span className="font-mono">{shortAddr(d.roles.owner)}</span>: {ownedByOwner} of {deployed.length} deployed contracts are its.</> : "The registry names no owner yet."}
+        Read from the chain. {d.roles.owner ? <>The registry&apos;s owner is <span className="font-mono">{shortAddr(d.roles.owner)}</span>: {reads === null ? "…" : ownedByOwner} of {deployed.length} deployed contracts are its{unread.length ? ` (${unread.length} couldn’t be read)` : ""}.</> : "The registry names no owner yet."}
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
@@ -147,7 +159,7 @@ function OwnershipCard({ d }: { d: Deployments }) {
           </thead>
           <tbody>
             {deployed.map((c) => {
-              const r = reads[c.key];
+              const r = reads?.[c.key];
               const owner = r?.owner;
               const pending = r?.pending;
               return (
@@ -158,7 +170,9 @@ function OwnershipCard({ d }: { d: Deployments }) {
                     </a>
                   </td>
                   <td className="py-1 pr-2 font-mono">
-                    {owner === undefined ? (
+                    {reads === null && reading ? (
+                      "…"
+                    ) : owner === undefined ? (
                       reading ? "…" : <StatusBadge tone="warning">?</StatusBadge>
                     ) : (
                       <>
@@ -196,12 +210,21 @@ function OwnershipCard({ d }: { d: Deployments }) {
             invalid={target !== "" && !valid}
           />
         </Field>
-        {valid && (
+        {readFailed && (
+          <p className="mt-2 text-xs font-bold text-candy-ink">The last read failed: the steps below are from the read before it. Read again before sending.</p>
+        )}
+        {unread.length > 0 && (
+          <p className="mt-2 text-xs text-candy-ink">
+            Not offered until read: {unread.map((c) => c.name).join(", ")} (owner or pending owner couldn&apos;t be read).
+          </p>
+        )}
+        {valid && reads === null && <p className="mt-3 text-xs text-ink/55">{reading ? "Reading each owner…" : "Couldn’t read the owners. Read again."}</p>}
+        {valid && reads !== null && (
           <div className="mt-3 space-y-4">
             <Step
               n={1}
               title={`Transfer ${toTransfer.length} to the new owner (send from each contract's current owner)`}
-              empty="Every deployed contract is owned by, or pending to, this address."
+              empty="Every contract that was read is owned by this address with nothing else pending, or is pending to it."
               intents={transferIntents}
               confirmPhrase="transferOwnership"
               chainId={d.chainId}

@@ -23,6 +23,7 @@ import {
 import { CONTRACT_BY_KEY } from "@/lib/admin/contracts";
 import { basescanAddress, isAddress, shortAddr } from "@/lib/admin/format";
 import { AdminCard, Banner, CopyButton, Field, SectionLabel, Select, TextField } from "../ui";
+import { NETWORK } from "@/lib/onchain/network";
 import { loadCastSigner, rpcFlag, saveCastSigner, signerFlags, type CastSigner } from "@/lib/admin/castSigner";
 import { ArrowRight, Database, Info } from "../icons";
 
@@ -163,6 +164,9 @@ function CastSignerCard() {
       </div>
       <p className="mt-2 font-mono text-[11px] text-ink/60">
         cast send … {rpcFlag()} {signerFlags(s)}
+      </p>
+      <p className="mt-1 text-[11px] text-ink/55">
+        <code>BASE_RPC</code> is your own RPC for {NETWORK.name}, never a public one: public RPCs disagree about nonces under load.
       </p>
     </AdminCard>
   );
