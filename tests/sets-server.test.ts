@@ -447,8 +447,8 @@ describe("releasing", () => {
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(plan.added).toEqual([words.A, words.B].sort());
-    expect(plan.gate).toBeNull(); // this network's Words has no gate yet
-    expect(plan.gateNote).toMatch(/no gate yet/);
+    expect(plan.gate).toBeNull(); // this network's Words has no first-day gate
+    expect(plan.gateNote).toMatch(/Words has no first-day gate/);
     expect(plan.intents.map((i) => i.signature)).toEqual(["setDictionaryRoot(bytes32)"]);
 
     // Release never removes a word: everything the old root proves, the new root proves too.

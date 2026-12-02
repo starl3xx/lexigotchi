@@ -1,5 +1,17 @@
 # The next redeploy: Base Sepolia rehearsal #5, Tuesday 2026-12-01
 
+> **Status, Wednesday 2026-12-02 (the day itself, moved from Tuesday):** stages 1 to 4 are done.
+> #365, #492, and #489 merged (14:26 to 14:38 UTC). The suite deployed from the old deployer in
+> blocks 66,508,217 to 66,508,232 and the Shop in 66,508,678 to 66,508,679, with the V2 head
+> `0xfe23…ffae8` and the salted reserve root `0x9aff…2e4a`: 308 words held back, 14 themed sets and
+> 2 reserves, imported on Sepolia after the two placeholder sets released in November were deleted.
+> The Rewards Pool holds 1B test $WORD, every owned contract belongs to the Ledger, and all 81
+> on-chain checks of section 4, step 5 pass. The registry PR names it all. Still open: section 4,
+> steps 8 and 9, and section 5. **The tester note goes out with the first PR after the first salted
+> claim** (section 5, step 4), not with the registry PR: the beta workflow posts a merged PR's note
+> the moment its deploy is live. #489's launch count assumes 27 reserve words; the reserves hold 28
+> since a collab word was added on 2026-12-02, so its numbers move by one in a follow-up.
+
 **This is the one list.** Everything the next whole-suite redeploy ships, needs, or changes lives
 here: the contract changes, the decisions still open, the steps before, on, and after the day, and
 what the registry PR must change. Nowhere else holds a copy. (`docs/web3-runtime-plan.md` keeps a
@@ -651,6 +663,10 @@ chain_id = 84532;`. Owner, only if he chooses it.
 
 ## 6. Copy and notes that change on the day
 
+**Done 2026-12-02 in the registry PR:** every file below now says what is true of the new suite.
+Only the heading of the standing rule in `CLAUDE.md` ("The next redeploy has one list") still names
+a redeploy, and it means mainnet's. This list moves into the redeploy's history with sections 1 to 5.
+
 Each file below says something that stops being true once the new suite is live. The registry PR
 changes each one, then this list is emptied as the redeploy's history is written. The test fails
 for any file that names the redeploy and isn't here.
@@ -681,6 +697,12 @@ for any file that names the redeploy and isn't here.
   #4) predates it" under Reserved word sets, and the dated "Where things stand" summary.
 
 ## 7. Not Tuesday: found in this audit, before mainnet
+
+- **A run sheet before the mainnet deploy** (the owner, 2026-12-02: "I'll want to do a similar
+  process before mainnet launch"). Build the owner a step-by-step page like rehearsal #5's from this
+  file as it stands then: who signs each step, commands that carry the day's values, the result each
+  should print, and one script for every on-chain check. Rehearse every command on a fork of the
+  network before handing it over. Never put where a key is kept in it.
 
 - **Lock Words' raisers and Rolls' Staking** (section 1, decision 4): once Rolls, Prestige, and
   Staking are final, the owner calls `Words.lockRaisers()` and `Rolls.lockStaking()` (the console's

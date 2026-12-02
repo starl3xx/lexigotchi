@@ -111,8 +111,8 @@ describe("claim composes operator + allowance + claim, in that order", () => {
     expect((decoded.args?.[0] as string).toLowerCase()).toBe(WORDS);
   });
 
-  // A Words from before the claim fee by rarity (decisions.md #60; Base Sepolia until the held
-  // redeploy): the call is the one that contract knows, byte for byte, at the flat price.
+  // A Words from before the claim fee by rarity (decisions.md #60; Base Sepolia until its reset of
+  // 2026-12-02): the call is the one that contract knows, byte for byte, at the flat price.
   it("on a Words without the ladder, sends the three-argument claim that Words knows", () => {
     const calls = A.claimCalls("CRANE", [PROOF], null, null, 0, params(), approvedPlayer());
     expect(calls[0].data!.slice(0, 10)).toBe("0x527c5082"); // claim(string,uint8,bytes32[])

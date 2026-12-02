@@ -140,8 +140,8 @@ solvency ledger and the agents), `contracts/` (`contracts/README.md` for the tru
 `GAME_DOCUMENTATION.md` for every mechanic), and `docs-site/` (the player docs; `docs/` is internal).
 
 - `src/lib/economy.ts` → letter slots/odds/caps + rarity tiers. **Derived, never hardcoded.**
-  Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 65,685; Sepolia's
-  deployed Letters keeps 2.5× → 57,294 until a redeploy); tiers rank by score with an alphabetical
+  Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 65,685, on
+  Sepolia too since its reset of 2026-12-02); tiers rank by score with an alphabetical
   tiebreak: Common the least rare `floor(N × 0.5)`, Uncommon to `floor(N × 0.8)`, **the 50 rarest
   Mythic and the next 200 Legendary** (`MYTHIC_COUNT`, `LEGENDARY_COUNT`, decisions.md #105), Rare
   between. **`wordTier` is the one function every consumer asks** (tree and proofs, claim fee,
@@ -177,10 +177,11 @@ solvency ledger and the agents), `contracts/` (`contracts/README.md` for the tru
 - **The claim fee follows the word's rarity** (decisions.md #60): the base × the tier's multiple
   (1×, 2×, 3×, 5×, 8×), which is NOT the earning weights (#67). Price a word with
   `g.claimFee(word)`, never `price("claim")`; a claim names its tier and may mix cases
-  (`claims.md`). **Base Sepolia's Words predates it**: the registry's `"claimTiers"`
-  (`wordsHaveClaimTiers`) is false there, so the tree is word-only, the call is
+  (`claims.md`). **A Words from before it** (Base Sepolia's until 2026-12-02): where the registry's
+  `"claimTiers"` (`wordsHaveClaimTiers`) is false, the tree is word-only, the call is
   `LEGACY_CLAIM_ABI`'s three-argument claim byte for byte, `GameParams.claimTierBps` is null, and
-  every fee is the base. The redeploy that switches it on is rehearsal #5 (`docs/next-redeploy.md`).
+  every fee is the base. Sepolia has had the ladder, with salted leaves (decisions.md #108), since its
+  reset of 2026-12-02.
 
 ## Copy and messaging
 

@@ -43,7 +43,7 @@ Two renewable late-game loops sit on top: a **weekly theme bounty** (broad, casu
   sold out leaves the draw, and the others rise. The Mint tab lists every letter's odds, A to Z, from
   the weights the draw itself uses (`src/lib/letterOdds.ts`, decisions.md #33).
 - **Per-letter supply caps** = `floor(slots × 3.0)` (the demand multiple, 3.0 since decisions.md #21;
-  Sepolia's deployed Letters keeps 2.5×). They sum to a global cap of **65,685 letters**. The sim
+  on Sepolia too since its reset of 2026-12-02). They sum to a global cap of **65,685 letters**. The sim
   (1,500 players, a year) shows 99% of the dictionary claimed around day 50 and all letters minted
   out around day 59; after that the durable economy runs on rolls + snacks, not minting.
 
@@ -133,7 +133,7 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   about $4,200 to claim once at these prices; the flat $0.50 was about $2,300. Dissolving and claiming
   a word again pays its tier's fee again. On chain: `Words.claimFee(tier)` = `claimPrice ×
   tierMultiplierBps[tier] / 10,000`; the price keeper moves the base (`claimPrice`), so every tier moves
-  with it. Base Sepolia's Words predates it (flat $0.50) until the held redeploy (rehearsal #5).
+  with it. Base Sepolia has it since its reset of 2026-12-02.
 - **Dissolution:** burn the Word, recover its 5 escrowed letters (in their current case), and free the
   name for re-claim. Trophy history persists by word. The only liquidity escape hatch for a claim you
   regret — so people claim boldly.
@@ -468,7 +468,7 @@ roll:     baseSuccess 0.40 · pityStep +0.15 · pityCap 0.85
 staking:  dailyDistributionRate 0.01 · yieldRequiresUppercase true
 care:     peckishAfterDays 1 · hungryAfterDays 3 · peckishYieldFactor 0.5 · freeDailySnack true
 jackpot:  eligibilityRequiresNotHungry true
-supply:   demandMultiple 3.0  (→ 65,685 total cap; Sepolia's deployed caps stay at 2.5× → 57,294)
+supply:   demandMultiple 3.0  (→ 65,685 total cap, Sepolia included since 2026-12-02)
 prestige: levels 5 · commitFee $0.50 × stage · baseByLevel 0.40/0.35/0.30/0.25/0.20 / +0.10 / cap 0.85 · 1.10× per stage  (sim lever OFF; game ON)
 bounty:   periodDays 7 · carveFraction 0.15 · chaseProbability 0.5 · rarityWeight 1.0  (default OFF)
 ```

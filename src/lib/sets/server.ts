@@ -608,7 +608,7 @@ export async function planRelease(setId: number, nowSec = Math.floor(Date.now() 
   let gatePlan: ReleasePlan["gate"] = null;
   let gateNote: string | null = null;
   if (set.gateHours <= 0) gateNote = "This set has no first-day gate: it opens to everyone at once.";
-  else if (!hasGate()) gateNote = "This network’s Words has no gate yet (it arrives with the next redeploy): the set opens to everyone at once.";
+  else if (!hasGate()) gateNote = "This network’s Words has no first-day gate: the set opens to everyone at once.";
   else {
     // The registry says this Words has the gate. Ask the contract too before planning a call to
     // it: a registry that is wrong, or a chain that can't be read, gets no plan at all, never a
