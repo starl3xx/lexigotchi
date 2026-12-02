@@ -6276,6 +6276,11 @@ setter. All small, riding existing suite patterns.
       deploy (checked on the chain after the day); the one Forge it may name later;
       `recoverUnclaimed` after a claim window (bounded by the caps); and every price, split, and
       parameter setter.
+    - **Missed, and found by Bugbot on #482 the same day:** `Words.setRolls`, `Words.setPrestige`,
+      and `Rolls.setStaking` stay open (any nonzero address, at any time, the owner key's own
+      included). A replacement could raise any word's letters or add ascension stages past the
+      last, free, so it is one more way to steer a day's 1% and a week's bounty. /terms says so;
+      whether to lock them is open (`docs/next-redeploy.md` section 1).
 
 97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
     and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never

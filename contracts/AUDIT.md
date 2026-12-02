@@ -405,6 +405,13 @@ The owner asked that the owner key not be able to name itself to the roles that 
   the owner may name later, and `recoverUnclaimed` with `setClaimWindow(0)`: a keeper could open an
   unclaimable epoch and the owner recover it at once, bounded by the epoch caps (a day's 1%, a
   week's bounty).
+- **Missed in this pass (Bugbot on #482, the same day):** `Words.setRolls`, `Words.setPrestige`,
+  and `Rolls.setStaking` still take any nonzero address at any time, the owner's own included.
+  `Words.rolls` can raise any word's escrowed letters (`applyUpgrade`: Words stays a Letters
+  upgrader after the lock), and `Words.prestige` can bump a word past `Prestige.maxLevel`
+  (`bumpPrestige` has no cap, and the keeper weights 1.10 to the level). Either moves earnings and
+  bounty weight for free, bounded in money by the epoch caps above. `Rolls.setStaking` decides who
+  Rolls treats as a staked word's holder. Left open for the owner (`docs/next-redeploy.md` section 1).
 - **Gas and size.** Each check is a few reads; Letters stays well under the limit.
 - **Tests:** `test_FeeRouter_payersAreContractsNamedOnce`,
   `test_Letters_upgradersAreContractsAndLockForGood`, `test_Letters_forgeIsNamedOnceAndNeverReplaced`,
