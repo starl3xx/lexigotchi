@@ -27,6 +27,13 @@ vi.mock("@/lib/sound", () => ({
 vi.mock("@/components/game/useMyName", () => ({ useMyName: () => null }));
 vi.mock("@/components/game/useWorld", () => ({ useWorld: () => ({ data: undefined, isPending: false }), useMyWallets: () => new Set<string>(), shortAddress: (a: string) => a }));
 vi.mock("@/components/game/useLetterSupply", () => ({ useLetterSupply: () => ({ data: undefined }) }));
+// The words the game offers (GET /api/dictionary/words, decisions.md #111): every word, here.
+vi.mock("@/components/game/useSets", async (orig) => {
+  const real = await orig<typeof import("@/components/game/useSets")>();
+  const { WORDS } = await import("@/lib/dictionary");
+  const offered = new Set(WORDS);
+  return { ...real, useSets: () => ({ ...real.useSets(), offeredWords: WORDS, offered }) };
+});
 
 const { GameProvider, useGame } = await import("@/components/game/state");
 const { MailSheet } = await import("@/components/game/sheets/MailSheet");

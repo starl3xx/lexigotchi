@@ -118,12 +118,11 @@ describe("every list draws from the words on offer", () => {
     expect(typedWhy(H0, [], new Set(), () => "held", () => false, true, isWord)).toBe("notYet");
   });
 
-  it("no component reads the whole dictionary, but for the few that never list it", () => {
-    // Each of these keeps WORDS for something other than a list a player sees. Add a file here only
-    // with its reason; anything that lists, searches, or suggests words takes the words on offer.
-    const ALLOWED: Record<string, string> = {
-      "src/components/admin/tabs/DictionaryTab.tsx": "the operator console, behind the admin gate",
-    };
+  it("no component reads the whole dictionary", () => {
+    // The browser carries no word list (decisions.md #111): the game takes the words on offer, a
+    // typed word asks /api/dictionary/word, and the operator console asks the gated
+    // /api/admin/words. Add a file here only with its reason.
+    const ALLOWED: Record<string, string> = {};
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(join(ROOT, dir))) {

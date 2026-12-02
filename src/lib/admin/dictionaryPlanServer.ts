@@ -9,11 +9,11 @@ import {
   DICTIONARY_PLAN_KEY,
   EMPTY_DICTIONARY_PLAN,
   EMPTY_PITCH_AVAILABILITY,
-  dictionaryPlanOf,
   pitchAvailabilityOf,
   type DictionaryPlan,
   type PitchAvailability,
 } from "./dictionaryPlan";
+import { dictionaryPlanOf } from "./dictionaryPlanCheck";
 
 const CACHE_TTL_MS = 15_000;
 

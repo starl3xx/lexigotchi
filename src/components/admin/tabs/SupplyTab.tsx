@@ -2,7 +2,9 @@
 /**
  * Supply & Rarity — the on-chain supply ceilings and rarity structure, derived (never hardcoded)
  * from the canonical dictionary. Per-letter caps are exactly the uint32[26] passed to the Letters
- * constructor (config/economy.json), so this is the operator's view of mint-out pressure.
+ * constructor (config/economy.json), so this is the operator's view of mint-out pressure. The word
+ * lists (Mythics, crowns) come from the gated `/api/admin/words` (decisions.md #111: the browser
+ * carries no word list); the counts are derived here.
  */
 import {
   ALPHABET,
@@ -16,10 +18,10 @@ import {
   CLAIM_MULTIPLE,
   timesLabel,
 } from "@/lib/economy";
-import { MYTHICS, DOUBLED_ULTRA_RARES, Q_WORDS } from "@/lib/ranking";
-import { WORD_COUNT } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { fmtNum } from "@/lib/admin/format";
 import { AdminCard, MetricCard, SectionLabel, useFetch } from "../ui";
+import { useAdminWords } from "../useAdminWords";
 import type { LivePayload } from "@/app/api/admin/live/route";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { BarsChart } from "../charts";
@@ -34,6 +36,9 @@ export function SupplyTab() {
   const { data: live } = useFetch<LivePayload>("/api/admin/live");
   const fl = live?.freeLetters ?? null;
   const claimedShare = live?.words ? live.words.claimed / live.words.dictionary : null;
+  const { api: wordsApi, words } = useAdminWords();
+  // Said in place of a list while it isn't in: why (sign in), or that it is on its way.
+  const listWait = wordsApi.refusal ? "Sign in to see the words." : wordsApi.error ? "Couldn’t load the words." : "Loading…";
 
   return (
     <div className="space-y-6">
@@ -45,12 +50,12 @@ export function SupplyTab() {
           <MetricCard
             icon={<Stack weight="bold" size={14} />}
             label="Claimable words"
-            value={fmtNum(live?.words?.dictionary ?? WORD_COUNT)}
-            sub={live?.words?.held ? `of ${fmtNum(WORD_COUNT)} · ${fmtNum(live.words.held)} held back in sets` : "the full dictionary"}
+            value={fmtNum(live?.words?.dictionary ?? DICTIONARY_SIZE)}
+            sub={live?.words?.held ? `of ${fmtNum(DICTIONARY_SIZE)} · ${fmtNum(live.words.held)} held back in sets` : "the full dictionary"}
           />
           <MetricCard icon={<Package weight="bold" size={14} />} label="Letter supply cap" value={fmtNum(TOTAL_SUPPLY_CAP)} sub={`across 26 ids · ${DEMAND_MULTIPLE}× demand`} />
           <MetricCard icon={<Sparkle weight="bold" size={14} />} label="Tightest letter" tone="warning" value={`${tightest} · ${fmtNum(LETTER_SUPPLY_CAP[tightest])}`} sub="first to mint out" />
-          <MetricCard icon={<Crown weight="bold" size={14} />} label="Mythic words" tone="warning" value={fmtNum(MYTHICS.length)} sub="apex-rarity words" />
+          <MetricCard icon={<Crown weight="bold" size={14} />} label="Mythic words" tone="warning" value={fmtNum(TIER_COUNTS.Mythic)} sub="apex-rarity words" />
         </div>
       </section>
 
@@ -136,10 +141,11 @@ export function SupplyTab() {
         <AdminCard title="Crowns">
           <p className="text-sm text-ink/75">
             <strong>JAZZY</strong> is the apex crown — the only word combining two distinct ultra-rares with a double
-            letter. {Q_WORDS.length} words contain a Q.
+            letter. {words ? `${words.qWords.length} words contain a Q.` : null}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {DOUBLED_ULTRA_RARES.map((w) => (
+            {!words && <span className="text-xs text-ink/55">{listWait}</span>}
+            {words?.doubledUltraRares.map((w) => (
               <span key={w} className="rounded-lg border-2 border-ink bg-gold/25 px-2 py-0.5 text-xs font-bold text-gold-deep">
                 {w}
               </span>
@@ -148,9 +154,10 @@ export function SupplyTab() {
         </AdminCard>
       </div>
 
-      <AdminCard title={`Mythic words · ${MYTHICS.length}`}>
+      <AdminCard title={`Mythic words · ${TIER_COUNTS.Mythic}`}>
         <div className="flex flex-wrap gap-1.5">
-          {MYTHICS.map((w) => (
+          {!words && <span className="text-xs text-ink/55">{listWait}</span>}
+          {words?.mythics.map((w) => (
             <span key={w} className="rounded-lg border-2 border-ink bg-paper-dark/60 px-2 py-0.5 text-xs font-bold">
               {w}
             </span>
