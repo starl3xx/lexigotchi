@@ -59,6 +59,8 @@ export interface CardStudioRenderPayload {
   cased: boolean;
   /** Optional `YYYY-MM-DD` date printed under "Authenticated" on the case sticker (null omits date). */
   caseDate: string | null;
+  /** Whether to bake plastic gloss onto a cased `front` PNG (false when used as a WebGL video texture). */
+  gloss?: boolean;
   format: CardStudioFormat;
   ground: CardStudioGround;
   watermark: boolean;
@@ -228,6 +230,7 @@ export function parseCardStudioRenderPayload(
   const ground = groundRaw as CardStudioGround;
 
   const watermark = r.watermark === undefined ? true : Boolean(r.watermark);
+  const gloss = r.gloss === undefined ? true : Boolean(r.gloss);
 
   const backRaw = r.back && typeof r.back === "object" ? (r.back as Record<string, unknown>) : {};
   const back: StudioBackConfig = {
@@ -249,6 +252,7 @@ export function parseCardStudioRenderPayload(
       collab,
       cased,
       caseDate,
+      gloss,
       format,
       ground,
       watermark,

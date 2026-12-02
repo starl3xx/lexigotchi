@@ -495,7 +495,7 @@ export function CardStudioTab() {
     try {
       const videoGround = ground === "light" ? "light" : "dark";
       const [frontBlob, stageBlob, backBlob] = await Promise.all([
-        requestRender(buildPayload("front"), ctl.signal),
+        requestRender({ ...buildPayload("front"), gloss: false }, ctl.signal),
         videoLiving ? requestRender(buildPayload("stage"), ctl.signal) : Promise.resolve(null),
         requestRender(buildPayload("back"), ctl.signal),
       ]);

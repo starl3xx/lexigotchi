@@ -182,7 +182,9 @@ export async function composeCustomMoodPng({
     const tall = format === "farcaster";
     const W = square ? 2048 : 1920;
     const H = square ? 2048 : tall ? 1280 : 1080;
-    const scale = W / CARD_W;
+    const caseScale = W / CARD_W;
+    // Square 2048² keeps its existing watermark size; 1920-wide 16:9/3:2 formats scale by 1920/1200.
+    const markScale = square ? 1 : W / CARD_W;
     const cardW = square ? Math.round(2048 * 0.88) : tall ? 1728 : 1536;
     const cardH = Math.round((cardW * CARD_H) / CARD_W);
     const k = cardW / CARD_W;
@@ -190,6 +192,33 @@ export async function composeCustomMoodPng({
     const radius = Math.round(CARD_CORNER * cardW);
     const edgeGround = ground === "light" ? "light" : "dark";
     const bgHex = ground === "navy" ? NAVY_TABLE.ground : GROUND_INK[edgeGround].ground;
+
+    const markDoc = lockupDoc({ tone: edgeGround === "light" ? "paper" : "dark" });
+    const mh = Math.round((tall || square ? 40 : 36) * markScale);
+    const mw = Math.round((mh * markDoc.width) / markDoc.height);
+    const mr = Math.round((tall || square ? 30 : 24) * markScale);
+    const mb = Math.round((tall || square ? 12 : 5) * markScale);
+
+    // Compute uniform slab placement upfront so the engraved table aligns with the cased card
+    // and the stage texture is never stretched non-uniformly across differing slab aspect ratios.
+    let slabDraw: { x: number; y: number; w: number; h: number; r: number; sx: number; sy: number; cardW: number } | null = null;
+    if (isCasedStage && videoCase) {
+      const avoid = watermark ? { x: W - mr - mw, y: H - mb - mh, w: mw, h: mh } : null;
+      const fit = caseFit(W, H, avoid, caseScale);
+      const s = Math.min(fit.g.w / videoCase.w, fit.g.h / videoCase.h);
+      const w = Math.round(videoCase.w * s);
+      const h = Math.round(videoCase.h * s);
+      slabDraw = {
+        x: Math.round((W - w) / 2),
+        y: Math.round((H - h) / 2),
+        w,
+        h,
+        r: Math.round(videoCase.r * s),
+        sx: Math.round(videoCase.shadow.x * s),
+        sy: Math.round(videoCase.shadow.y * s),
+        cardW: Math.round(videoCase.card.w * s),
+      };
+    }
 
     const out = document.createElement("canvas");
     out.width = W;
@@ -201,31 +230,23 @@ export async function composeCustomMoodPng({
     ctx.fillRect(0, 0, W, H);
 
     try {
-      const tblImg = await loadImg(svgDataUri(tableSvg(ground, W, H, cardW)));
+      const tblImg = await loadImg(svgDataUri(tableSvg(ground, W, H, slabDraw ? slabDraw.cardW : cardW)));
       ctx.drawImage(tblImg, 0, 0, W, H);
     } catch {
       // flat ground fallback already painted
     }
 
-    const markDoc = lockupDoc({ tone: edgeGround === "light" ? "paper" : "dark" });
-    const mh = Math.round((tall || square ? 40 : 36) * scale);
-    const mw = Math.round((mh * markDoc.width) / markDoc.height);
-    const mr = Math.round((tall || square ? 30 : 24) * scale);
-    const mb = Math.round((tall || square ? 12 : 5) * scale);
-
-    if (isCasedStage) {
-      const avoid = watermark ? { x: W - mr - mw, y: H - mb - mh, w: mw, h: mh } : null;
-      const fit = caseFit(W, H, avoid, scale);
+    if (slabDraw) {
       ctx.save();
-      roundedRectPath(ctx, fit.x + fit.g.shadow.x, fit.y + fit.g.shadow.y, fit.g.w, fit.g.h, fit.g.r);
+      roundedRectPath(ctx, slabDraw.x + slabDraw.sx, slabDraw.y + slabDraw.sy, slabDraw.w, slabDraw.h, slabDraw.r);
       ctx.fillStyle = CARD_SHADOW[edgeGround];
       ctx.fill();
       ctx.restore();
 
       ctx.save();
-      roundedRectPath(ctx, fit.x, fit.y, fit.g.w, fit.g.h, fit.g.r);
+      roundedRectPath(ctx, slabDraw.x, slabDraw.y, slabDraw.w, slabDraw.h, slabDraw.r);
       ctx.clip();
-      ctx.drawImage(live.canvas, fit.x, fit.y, fit.g.w, fit.g.h);
+      ctx.drawImage(live.canvas, slabDraw.x, slabDraw.y, slabDraw.w, slabDraw.h);
       ctx.restore();
     } else {
       const outerW = cardW + 2 * bw;

@@ -149,7 +149,9 @@ export async function POST(req: Request) {
   const tall = p.format === "farcaster";
   const W = square ? SQUARE : 1920;
   const H = square ? SQUARE : bare ? 1080 : tall ? 1280 : 1080;
-  const scale = W / CARD_W;
+  const caseScale = W / CARD_W;
+  // Square 2048² keeps its existing watermark size; 1920-wide 16:9/3:2 formats scale by 1920/1200.
+  const markScale = square ? 1 : W / CARD_W;
   const cardW = square ? Math.round(SQUARE * 0.88) : bare ? W : tall ? 1728 : 1536;
   const edgeGround = p.ground === "light" ? "light" : "dark";
   const ink = p.ground === "navy" ? NAVY_TABLE : GROUND_INK[edgeGround];
@@ -162,7 +164,7 @@ export async function POST(req: Request) {
     ? null
     : bare
       ? { x: 0, y: 0, g: caseVideoGeometry() }
-      : caseFit(W, H, p.watermark ? cornerMarkBox(tall || square, edgeGround, W, H, scale) : null, scale);
+      : caseFit(W, H, p.watermark ? cornerMarkBox(tall || square, edgeGround, W, H, markScale) : null, caseScale);
 
   const card = wordCard({
     tiles,
@@ -186,7 +188,7 @@ export async function POST(req: Request) {
     bare ? (
       fit ? (
         <div style={{ position: "relative", display: "flex", width: fit.g.w, height: fit.g.h, fontFamily: "Soehne" }}>
-          {caseCard({ g: fit.g, at: fit, card, ink: caseInk, since: caseSince, code: p.word, gloss: p.format === "front" })}
+          {caseCard({ g: fit.g, at: fit, card, ink: caseInk, since: caseSince, code: p.word, gloss: p.format === "front" && p.gloss !== false })}
         </div>
       ) : (
         card
@@ -206,7 +208,7 @@ export async function POST(req: Request) {
       >
         <img src={tableImage(W, H, ink)} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
         {fit ? caseCard({ g: fit.g, at: fit, card, ink: caseInk, since: caseSince, code: p.word, ground: edgeGround }) : card}
-        {p.watermark && cornerMark(tall || square, edgeGround, scale)}
+        {p.watermark && cornerMark(tall || square, edgeGround, markScale)}
       </div>
     ),
     {
