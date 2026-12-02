@@ -6,10 +6,12 @@
 > `0xfe23…ffae8` and the salted reserve root `0x9aff…2e4a`: 308 words held back, 14 themed sets and
 > 2 reserves, imported on Sepolia after the two placeholder sets released in November were deleted.
 > The Rewards Pool holds 1B test $WORD, every owned contract belongs to the Ledger, and all 81
-> on-chain checks of section 4, step 5 pass. The registry PR names it all. Still open: section 4,
-> steps 8 and 9, and section 5. **The tester note goes out with the first PR after the first salted
-> claim** (section 5, step 4), not with the registry PR: the beta workflow posts a merged PR's note
-> the moment its deploy is live. #489's launch count assumes 27 reserve words; the reserves hold 28
+> onchain checks of section 4, step 5 pass. The registry PR (#513) went live at 15:35 UTC. Section
+> 4, steps 8 and 9 are done (the free-letter ledger cleared, the paymaster's Letters and Words
+> swapped), and the **first salted claims passed** (section 5, step 4): a Common and a Rare word on
+> the new Words, paying 1× and 3× `claimPrice`, which the price keeper had already moved to
+> 1,925,159 test $WORD. **The tester note went out with the PR after those claims**, not with the
+> registry PR: the beta workflow posts a merged PR's note the moment its deploy is live. #489's launch count assumes 27 reserve words; the reserves hold 28
 > since a collab word was added on 2026-12-02, so its numbers move by one in a follow-up.
 
 **This is the one list.** Everything the next whole-suite redeploy ships, needs, or changes lives
