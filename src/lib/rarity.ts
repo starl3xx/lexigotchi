@@ -83,6 +83,17 @@ export function tierCountsWith(collab: CollabWords): Record<Tier, number> {
 }
 
 /**
+ * How many of `words` are in each tier, by the game's tiers (a raised collab word counts in
+ * Legendary). For a count a player reads of the words the game OFFERS (decisions.md #111: a held
+ * word is never counted where it would be shown): "one of the game's 44 Mythic words".
+ */
+export function tierCountsIn(words: Iterable<string>, collab: CollabWords): Record<Tier, number> {
+  const counts = Object.fromEntries(Object.keys(TIER_COUNTS).map((t) => [t, 0])) as Record<Tier, number>;
+  for (const word of words) counts[tierWith(word, collab)] += 1;
+  return counts;
+}
+
+/**
  * The collab words in a list of sets. Works on the server's sets (`type`, `status`) and on what the
  * game is told (`collab`, `kind`), so both sides apply one rule: a set counts from its REVEAL, and
  * a draft never does.

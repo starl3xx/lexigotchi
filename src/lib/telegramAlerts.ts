@@ -5,10 +5,13 @@
  *
  *   💎 Mythic word
  *   ----------------
- *   ann just made OXBOW, one of the game’s 50 Mythic words.
+ *   ann just made OXBOW, one of the game’s 44 Mythic words.
  *
- * - **Only the rarest tier.** There are 50 Mythic words, so this can't become a feed. To alert on
- *   another tier, add it to `ALERT_TIERS`; the words below name whichever tier the word has.
+ * - **Only the rarest tier.** The dictionary has 50 Mythic words, so this can't become a feed. To
+ *   alert on another tier, add it to `ALERT_TIERS`; the words below name whichever tier the word has.
+ * - **The count is of the words the game offers** (decisions.md #111: a held word is never counted
+ *   where a player reads it), so it grows as sets come out. When they can't be read, no number:
+ *   "ann just made OXBOW, a Mythic word." Never the whole dictionary's count.
  * - **Only a fresh claim** (`ALERT_WINDOW_S`): the post says "just". A claim older than the window
  *   (the check was down, or this is the first run after a deploy) is never announced late.
  * - **Public game facts only,** sent with no parse mode: the heading is bold by an entity, so a
@@ -16,7 +19,7 @@
  * - **House copy rules** (tests/telegram-alerts.test.ts): curly apostrophes, no em dashes.
  */
 import type { Tier } from "./economy";
-import { tierCountsWith, tierWith, type CollabWords } from "./rarity";
+import { tierWith, type CollabWords } from "./rarity";
 import { showcaseCardUrl, showcaseWordText } from "./showcase";
 import { readClaimsBetween, type Claim } from "./onchain/claims";
 import { readChainTime } from "./onchain/reads";
@@ -50,14 +53,17 @@ export function isAlertWord(word: string, collab: CollabWords): boolean {
 /**
  * The alert for one claim: its words (the photo's caption, or the message when the card can't be
  * drawn), where its heading's label sits, and the card's address, in the case the word was made in.
+ * `offered`: how many words of each tier the game offers (`tierCountsIn` over `offeredSoon`), or
+ * null when that can't be read.
  */
-export function alertPost(claim: Pick<Claim, "word" | "upper">, maker: string, collab: CollabWords & { get?(word: string): { mark: string } | undefined }): { text: string; bold: { offset: number; length: number }[]; photoUrl: string } {
+export function alertPost(claim: Pick<Claim, "word" | "upper">, maker: string, collab: CollabWords & { get?(word: string): { mark: string } | undefined }, offered: Readonly<Record<Tier, number>> | null): { text: string; bold: { offset: number; length: number }[]; photoUrl: string } {
   const tier = tierWith(claim.word, collab);
   const { emoji, rule } = HEADING[tier] ?? PLAIN_HEADING;
   const head = `${emoji} `;
   const label = `${tier} word`;
+  const which = offered ? `one of the game’s ${offered[tier].toLocaleString("en-US")} ${tier} words` : `${/^[AEIOU]/.test(tier) ? "an" : "a"} ${tier} word`;
   return {
-    text: `${head}${label}\n${"-".repeat(rule)}\n${maker} just made ${claim.word}, one of the game’s ${tierCountsWith(collab)[tier].toLocaleString("en-US")} ${tier} words.`,
+    text: `${head}${label}\n${"-".repeat(rule)}\n${maker} just made ${claim.word}, ${which}.`,
     bold: [{ offset: head.length, length: label.length }],
     photoUrl: showcaseCardUrl(showcaseWordText(claim.word, claim.upper), "x", undefined, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark),
   };

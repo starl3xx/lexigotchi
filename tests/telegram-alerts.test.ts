@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MYTHICS, wordsByTier } from "@/lib/ranking";
 import { NO_COLLAB } from "@/lib/rarity";
+import { WORDS } from "@/lib/dictionary";
 
 vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", "84532"); // the Sepolia registry has a deployed suite
 
@@ -31,6 +32,14 @@ vi.mock("@/lib/onchain/reads", async (orig) => ({
     },
     getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => chain.claims.filter((l) => l.blockNumber >= fromBlock && l.blockNumber <= toBlock),
   }),
+}));
+
+// The words on offer (decisions.md #111): a made-up held block, six of the Mythics that aren't
+// `MYTHIC`, so the game offers 44 of the 50. `known` false: they can't be read.
+const offer = vi.hoisted(() => ({ known: true }));
+vi.mock("@/lib/raritySoon", async (orig) => ({
+  ...(await orig<typeof import("@/lib/raritySoon")>()),
+  offeredSoon: async () => (offer.known ? new Set(WORDS.filter((w) => !MYTHICS.slice(1, 7).includes(w))) : null),
 }));
 
 // Names come from the profile lookup; here every wallet is "ann".
@@ -64,15 +73,23 @@ const claim = (word: string, minutesAgo: number, tx: string, upperMask = 0) => (
 describe("the alert's words", () => {
   it("name who made the word and how rare it is, under the update posts' own heading", async () => {
     const { alertPost } = await import("@/lib/telegramAlerts");
-    const post = alertPost({ word: MYTHIC, upper: [false, false, false, false, false] }, "ann", NO_COLLAB);
-    expect(post.text).toBe(["💎 Mythic word", "----------------", `ann just made ${MYTHIC}, one of the game’s 50 Mythic words.`].join("\n"));
+    const offered = { Common: 2076, Uncommon: 1206, Rare: 575, Legendary: 170, Mythic: 44 };
+    const post = alertPost({ word: MYTHIC, upper: [false, false, false, false, false] }, "ann", NO_COLLAB, offered);
+    expect(post.text).toBe(["💎 Mythic word", "----------------", `ann just made ${MYTHIC}, one of the game’s 44 Mythic words.`].join("\n"));
     expect(post.text.slice(post.bold[0].offset, post.bold[0].offset + post.bold[0].length)).toBe("Mythic word");
     expect(post.bold).toHaveLength(1);
   });
 
+  it("count only the words on offer, and give no number when they can't be read (decisions.md #111)", async () => {
+    const { alertPost } = await import("@/lib/telegramAlerts");
+    const text = alertPost({ word: MYTHIC, upper: [] }, "ann", NO_COLLAB, null).text;
+    expect(text.split("\n")[2]).toBe(`ann just made ${MYTHIC}, a Mythic word.`);
+    expect(text).not.toMatch(/\d/); // never the whole dictionary's count
+  });
+
   it("send the card in the case the word was made in, as the picture that travels alone", async () => {
     const { alertPost } = await import("@/lib/telegramAlerts");
-    const url = new URL(alertPost({ word: MYTHIC, upper: [true, false, true, false, false] }, "ann", NO_COLLAB).photoUrl);
+    const url = new URL(alertPost({ word: MYTHIC, upper: [true, false, true, false, false] }, "ann", NO_COLLAB, null).photoUrl);
     const [a, b, c, d, e] = [...MYTHIC];
     expect(url.pathname).toBe(`/s/${a}${b.toLowerCase()}${c}${d.toLowerCase()}${e.toLowerCase()}/card`);
     expect(url.searchParams.get("saved")).toBe("1");
@@ -80,7 +97,7 @@ describe("the alert's words", () => {
 
   it("follow the house copy rules, and never write an “@”", async () => {
     const { alertPost } = await import("@/lib/telegramAlerts");
-    const text = alertPost({ word: MYTHIC, upper: [] }, "0x12ab…cdef", NO_COLLAB).text;
+    const text = alertPost({ word: MYTHIC, upper: [] }, "0x12ab…cdef", NO_COLLAB, null).text;
     expect(text).not.toMatch(/—/);
     expect(text).not.toMatch(/[A-Za-z]'[A-Za-z]/);
     expect(text).not.toMatch(/@/);
@@ -177,13 +194,14 @@ describe("the alert's route", () => {
     marks.taken.clear();
     marks.unavailable = false;
     marks.log = [];
+    offer.known = true;
   });
 
   it("posts a fresh Mythic claim with its card, the heading in bold, and never again", async () => {
     const first = await run();
     expect(first).toMatchObject({ status: 200, body: { ok: true, posted: [MYTHIC] } });
     expect(first.sent).toEqual([
-      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 50 Mythic words.`, entities: [{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }], photo: true }, // the Mythic mark over 💎 (lib/telegramSigns)
+      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 44 Mythic words.`, entities: [{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }], photo: true }, // the Mythic mark over 💎 (lib/telegramSigns)
     ]);
     expect(marks.log).toEqual(["claim 0xa1:2"]);
     // five minutes on, the claim is still fresh, and already told: not even its card is asked for
