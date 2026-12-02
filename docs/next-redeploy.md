@@ -118,7 +118,7 @@ exact sequence:
 | Stage | Action | Guardrail |
 | --- | --- | --- |
 | **1. Wait** | Let Tuesday’s **00:05 UTC** keeper run finish on the old Sepolia suite. | Do **not** merge `#365` before this run, or claims on the old Words contract break with `dictionary_mismatch`. |
-| **2. Merge `#365`** | Merge **#365** (4,379-word dictionary, fixed top tiers, Answer Pool V2). **It conflicts with main first:** on 2026-12-01 a test merge stopped on 6 files (`CLAUDE.md`, `config/deployments.base-sepolia.json`, `config/deployments.json`, `docs/decisions.md`, this file, and `src/lib/onchain/addresses.ts`). Merge main into its branch (never a force-push) and resolve: in this file, keep main's text (it already carries #365's lines); in `docs/decisions.md`, renumber #365's four decisions to follow main's last number; then `npm run derive:contracts`, and set the fingerprint the test prints. Section 4, step 0. | Confirm `contracts/config/economy.json` carries **both** the 4,379-word `caps` (65,685) and `forgeCaps` (875), and that `tests/next-redeploy.test.ts` passes. The section "The letters" explains both numbers. |
+| **2. Merge `#365`** | Merge **#365** (4,379-word dictionary, fixed top tiers, Answer Pool V2). **First check that it is still up to date with main:** `gh pr view 365 --json mergeStateStatus` must say `CLEAN`. Its conflicts were resolved on 2026-12-01 and 2026-12-02 (four times: its decisions are now #104–#107, after main's #100–#103). If main has moved since and it conflicts again, merge main into its branch (never a force-push) and resolve: in this file, keep main's text (it already carries #365's lines); in `docs/decisions.md`, renumber #365's four decisions to follow main's last number, and their citations on #365's own lines with them; then `npm run derive:contracts`, and set the fingerprint the test prints. Section 4, step 0. | Confirm `contracts/config/economy.json` carries **both** the 4,379-word `caps` (65,685) and `forgeCaps` (875), and that `tests/next-redeploy.test.ts` passes. The section "The letters" explains both numbers. |
 | **2b. The owner decides `#492`, then merge `#489`** | **#492, salted dictionary leaves (decisions.md #99), is HELD for the owner's word.** It changes Words, which can't change after the deploy: decide before stage 4, or it waits for mainnet. **If yes:** merge it right after #365, resolving the overlap its session found on 2026-12-01 (`src/lib/onchain/dictionaryTree.ts`'s header keeps #492's salted-format paragraph with #365's "4,379 leaves"; `docs/decisions.md` keeps #99 first, then #100–#103; set the fingerprint `tests/next-redeploy.test.ts` prints), and set `DICTIONARY_SALT_SECRET` in Vercel Production and `.env.local` before the reserve root (its own section 3 row). **If no:** deploy without it. **Then #489** (the docs and landing say 4,072 claimable of 4,379, decisions.md #97): its base is #365's branch, so point it at main once #365 merges (`gh pr edit 489 --base main`) if GitHub hasn't. | With #492 in, `Deploy.s.sol` refuses to run without `DICTIONARY_ROOT`, and only the salted reserve root works (section 4, steps 1 and 2). Without it, stage 4 runs as written. |
 | **3. New v2 seed** | Generate a fresh **v2 (4,379-day)** answer chain seed (`npm run answerchain:generate -- --new-seed --out contracts/answer-chain.sepolia-v2-seed.secret.json`) and back it up offline. | Do **not** reuse the old v1 (4,584-day) head `0x54a1bf…` once `#365` is merged. Confirm output prints `answerPool: "v2"` and `4,379 days`. |
 | **4. Core deploy** | Run section 4, steps 1 to 5, in order: reserve root -> `Deploy.s.sol` (sent from the old deployer, with the new roles and the new v2 `ANSWERCHAIN_HEAD`) -> `DeployShopTestnet.s.sol` (the old deployer; list all 6 Shop faces at $5 unlimited) -> seed the 1B Rewards Pool (the old deployer) -> **4b: give ownership of all 14 owned contracts to the Ledger** -> verify the chain. | `Letters.cap` sums to 65,685; `Letters.forgeCaps()` sums to 875; `Letters.forger()` is `address(0)`; `FeeRouter.splits(7)` is 10000/0/0/0 and `splits(8)` is 7500/1000/1000/500; every owned contract's `owner()` is the Ledger, `0x4DDE…352e`, and no `pendingOwner()` is left. |
@@ -210,7 +210,7 @@ were deployed on their own since then, and are redeployed now only because the s
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `1db8920ceee2aed2`
+Contracts fingerprint: `c22f5b15be6b9f7f`
 
 ## 3. Before the day
 
@@ -224,7 +224,7 @@ Contracts fingerprint: `1db8920ceee2aed2`
 | Decision 1: the new answer seed generated, its head recorded above | Claude | Superseded 2026-11-28 (a v1 seed; #365) |
 | Decision 1: a new V2 seed generated (`--new-seed`, 4,379 days), its head recorded above | Owner | Open (after #365 merges) |
 | Decision 1: the V2 seed file backed up offline | Owner | Open |
-| #365's four decisions: the dictionary cleanup, fixed top tiers, the tier freeze built, and answer pool V2 | PR | #365, merged in the day's window (section 4, step 0) |
+| #365's four decisions: the dictionary cleanup (#104), fixed top tiers (#105), the tier freeze built (#106), and answer pool V2 (#107) | PR | #365, merged in the day's window (section 4, step 0) |
 | The new role wallets (section "The wallets"): made, and each funded with Sepolia ETH | Owner | Done 2026-12-01 (read on chain that day: Ledger 0.02, signer 0.05, keeper 0.025, relayer 0.05, revenue 0.015 ETH) |
 | The CDP paymaster (Base Sepolia): the first rehearsal's 8 dead entries deleted (rolls, staking, prestige, jackpot, yieldDistributor, bounty, feeRouter, answerChain) | Owner | Done 2026-12-01 |
 | The Ledger ready for `cast`: the Ethereum app open, "Blind signing" on, and `cast wallet address --ledger` prints `0x4DDE…352e` (section "The wallets") | Owner | Open (before section 4, step 4b) |
@@ -238,7 +238,7 @@ Contracts fingerprint: `1db8920ceee2aed2`
 | Seven more card faces (decisions.md #86): the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the Gondola; a ground that lifts letters; no shadow under a letter that perches | PR | Done (#410). No contract change, no migration, no setting. Right after its deploy, on 2026-11-29, the Sea Floor and Synthwave were listed on the OLD Shop as its items 3 and 4, by hand, on the owner's word of that day (5 test USDC each, no supply limit). What it owes the day: section 4, steps 3 and 7, and section 5, steps 11 and 12 |
 | NFT metadata, part 2b (#73, part 3): the live card, `animation_url` in each token's metadata (`/w/{tokenId}` for a word, `/l/{id}` for a letter), and a word's still picture on Stock (light) | PR | Done before the deploy, so the first read of each token gets it and nothing needs a refresh on the day. It adds no setting and no owner step |
 | Shop cosmetics as ERC-1155 NFTs (owner, 2026-11-29): thin `Cosmetics.sol` (ERC-1155 + ERC-1155Supply + ERC-2981 royalties to `REVENUE_WALLET` at 2.5% + ERC-7572 `contractURI`, minted by `Shop._buy()` on `itemId` 1:1, plus owner `mintGift` for gift-only faces like Holidays 2026); `wardrobeOf` reads live onchain `balanceOfBatch` across linked wallets (equipping stays offchain); metadata routes `/api/cosmetic/{id}` and `/api/collection/cosmetics` | PR | Done (this PR: `Cosmetics.sol`, `Shop.sol`, deploy scripts, Foundry + Vitest suites, metadata routes) |
-| PR #365 dictionary refresh (4,379 words) + re-derived contract config (`caps` 65,685, `forgeCaps` 875, `Contracts fingerprint` updated) | PR | Open: main merged into #365's branch with its 6 conflicts resolved (section 4, step 0), then merged in the day's window |
+| PR #365 dictionary refresh (4,379 words) + re-derived contract config (`caps` 65,685, `forgeCaps` 875, `Contracts fingerprint` updated) | PR | Up to date with main since 2026-12-01 (its 6 conflicts resolved, its decisions renumbered #104–#107, the files it left at 4,584 fixed). Open: merge it in the day's window (section 4, step 0) |
 
 ## 4. On the day
 
@@ -250,7 +250,8 @@ About half an hour. The game shows the old suite until the registry PR deploys.
    merge deploys the app on the old addresses until the
    registry PR; the keeper does not run in between. Steps 1 and 2 run from a checkout that has it.
    PR.
-   - **First, bring #365 up to date with main.** On 2026-12-01 it was 47 commits behind, and a test
+   - **Done 2026-12-01: #365 is up to date with main.** Redo this only if main moves again before
+     #365 merges (`gh pr view 365 --json mergeable`). On 2026-12-01 it was 47 commits behind, and a test
      merge stopped on 6 files: `CLAUDE.md`, `config/deployments.base-sepolia.json`,
      `config/deployments.json`, `docs/decisions.md`, this file, and `src/lib/onchain/addresses.ts`.
      Merge main into its branch (a merge commit, never a force-push), and resolve each file. In this

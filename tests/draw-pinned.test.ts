@@ -7,6 +7,9 @@
  * the supply, and a stored draw is only kept on a healthy database (stickyDraw fails open), so a
  * refactor that changed even the order of an addition could hand an unrevealed commit other letters.
  * These values were recorded BEFORE the weights moved; a change here is a change to live draws.
+ * Re-recorded 2026-11-28 for the re-vendor to 4,379 words (decisions.md #104): the weights are the
+ * dictionary's letter odds, so a re-vendor MEANS to move the draw. It lands with the Sepolia reset,
+ * which leaves no unrevealed commit behind.
  */
 import { describe, it, expect, beforeAll } from "vitest";
 
@@ -36,10 +39,10 @@ const IDS = [0n, 1n, 7n, 42n, 1000n, 123456789n];
 
 /** Six packs of 5, then six dailies, per supply. Re-record with DRAW_RECORD=1 only for a change that MEANS to move the draw. */
 const PINNED: Record<string, string[]> = {
-  "open": ["15,8,17,0,1","19,6,17,12,11","0,7,6,24,5","12,8,1,12,0","19,24,17,20,2","0,5,8,17,19","5","18","19","1","18","18"],
-  "e sold out": ["17,11,17,0,0","19,8,17,13,12","0,8,8,24,8","13,11,0,13,0","19,24,17,20,2","0,8,10,18,19","8","18","19","0","18","18"],
-  "e sold out, one r left": ["17,10,18,0,0","19,8,17,13,11","0,8,8,24,8","13,11,0,13,0","19,24,17,20,2","0,8,10,18,19","8","18","19","0","18","18"],
-  "only j, q, x, z": ["23,23,25,9,9","25,16,25,23,23","9,16,16,25,16","23,23,9,23,9","25,25,25,25,9","9,16,16,25,25","16","25","25","9","25","25"],
+  "open": ["15,8,17,0,1","19,6,17,12,11","0,7,6,24,5","12,9,1,12,0","19,24,17,20,2","0,5,8,17,19","5","18","19","1","18","18"],
+  "e sold out": ["17,11,18,0,0","19,8,17,13,12","0,8,8,24,8","13,11,1,13,0","19,24,17,20,2","0,8,11,18,19","8","18","19","0","18","18"],
+  "e sold out, one r left": ["17,10,18,0,0","19,8,17,13,11","0,8,8,24,8","13,11,1,13,0","19,24,17,20,2","0,8,11,18,19","8","18","19","0","18","18"],
+  "only j, q, x, z": ["23,23,25,9,9","25,16,25,23,23","9,16,16,25,16","23,23,9,23,9","25,25,25,25,9","9,16,23,25,25","16","25","25","9","25","25"],
 };
 
 describe("drawLetters, pinned", () => {

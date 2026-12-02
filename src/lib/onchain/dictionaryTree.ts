@@ -24,7 +24,7 @@
  * are passed in (this module reads no set); with none, the tree is the derived dictionary's, which
  * is what `npm run derive:contracts` commits as the deploy root.
  *
- * Build cost is a few milliseconds for 4,584 leaves, paid once per tree per server start.
+ * Build cost is a few milliseconds for 4,379 leaves, paid once per tree per server start.
  */
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
 import { WORDS } from "@/lib/dictionary";

@@ -45,11 +45,11 @@ describe("the ladder", () => {
     expect(DEFAULT_PARAMS.prices.claim).toBe(0.5);
   });
 
-  it("roughly doubles what the whole dictionary pays to claim (about $2,300 flat, about $4,200 on the ladder)", () => {
+  it("almost doubles what the whole dictionary pays to claim (about $2,200 flat, about $4,050 on the ladder)", () => {
     const flat = { ...DEFAULT_PARAMS, claimMultiple: { ...FLAT_CLAIM_MULTIPLE } };
     const total = (p: typeof DEFAULT_PARAMS) => TIERS.reduce((a, t) => a + TIER_COUNTS[t.name] * claimFeeUsd(t.name, p), 0);
-    expect(total(flat)).toBeCloseTo(2292, 6);
-    expect(total(DEFAULT_PARAMS)).toBeCloseTo(4195.5, 6);
+    expect(total(flat)).toBeCloseTo(2189.5, 6);
+    expect(total(DEFAULT_PARAMS)).toBeCloseTo(4047.5, 6);
   });
 
   it("writes dollars the way the tester note does", () => {
