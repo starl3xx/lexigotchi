@@ -69,6 +69,20 @@ describe("signed-out /play architecture (A1)", () => {
     expect(quickJump).toContain('id: "act:connect"');
     expect(quickGrid).toContain("const locked = signedOut && isWalletOnlyView(t.to);");
   });
+
+  it("guards public Jackpot, Bounty, and Market against pre-load zero pots and MOCK_PRICE math", () => {
+    const jackpot = readFileSync("src/components/game/screens/JackpotScreen.tsx", "utf8");
+    const bounty = readFileSync("src/components/game/screens/BountySection.tsx", "utf8");
+    const wordsBoard = readFileSync("src/components/game/market/WordsBoard.tsx", "utf8");
+    const lettersBoard = readFileSync("src/components/game/market/LettersBoard.tsx", "utf8");
+    const connectPanel = readFileSync("src/components/game/ConnectPanel.tsx", "utf8");
+
+    expect(jackpot).toContain('state.potsKnown ? <TweenNumber value={state.jackpotPot} format={fmtWord} /> : "–"');
+    expect(bounty).toContain('state.potsKnown ? fmtWord(POOL) : "–"');
+    expect(wordsBoard).toContain("if (g.state.chainBacked && !g.state.pricesKnown) return null;");
+    expect(lettersBoard).toContain("g.state.chainBacked && !g.state.pricesKnown");
+    expect(connectPanel).not.toContain("letterBook");
+  });
 });
 
 // Component behavior when signed out: RunningWords must show an inline Connect prompt instead of

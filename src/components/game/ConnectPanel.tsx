@@ -61,17 +61,13 @@ function isUnrecognizedChain(err: unknown): boolean {
 
 export function ConnectPanel() {
   const { openConnectModal, connectModalOpen } = useConnectModal();
-  const { state, nav, wordBoard, market } = useGame();
+  const { state, nav, wordBoard } = useGame();
   const { isNight } = useAppTheme();
   const { released } = useSets();
   const viewer = useViewer();
   const { xEnabled } = usePublicProfile();
   const openUrl = useOpenUrl();
   const hook = GATED_VIEW_HOOK[state.view];
-  const lettersForSale = Object.values(market.letterBook).reduce(
-    (sum, book) => sum + book.asks.reduce((n, a) => n + a.available, 0),
-    0,
-  );
   const iconSurface = isNight ? "dark" : "light";
 
   // ── Inside a Farcaster host: the host's wallet ───────────────────────────────────────────────
@@ -265,17 +261,10 @@ export function ConnectPanel() {
                 <GameIcon name="market" size={16} surface={iconSurface} />
                 The Market
               </span>
-              {wordBoard.length > 0 || lettersForSale > 0 ? (
+              {wordBoard.length > 0 ? (
                 <span className="text-sm text-ink">
                   <span className="fig">{wordBoard.length}</span>{" "}
-                  <span className="text-xs text-ink/70">{wordBoard.length === 1 ? "word" : "words"}</span>
-                  {lettersForSale > 0 && (
-                    <>
-                      {" · "}
-                      <span className="fig">{lettersForSale}</span>{" "}
-                      <span className="text-xs text-ink/70">{lettersForSale === 1 ? "letter" : "letters"}</span>
-                    </>
-                  )}
+                  <span className="text-xs text-ink/70">{wordBoard.length === 1 ? "word for sale" : "words for sale"}</span>
                 </span>
               ) : (
                 <span className="text-sm font-medium text-ink">Words &amp; letters for sale</span>

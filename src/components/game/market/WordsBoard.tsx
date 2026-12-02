@@ -121,6 +121,7 @@ export function WordsBoard({
 
   const listings = g.wordBoard;
   const makeCost = (l: WordForSale) => {
+    if (g.state.chainBacked && !g.state.pricesKnown) return null;
     const c = costToMake({ word: l.word, upper: l.upper, prestigeLevel: l.prestigeLevel }, prices);
     return Number.isFinite(c.total) && c.total > 0 ? c.total : null;
   };
@@ -146,7 +147,7 @@ export function WordsBoard({
     }
     return { byTier, wish, under, bounty, afford };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listings, tierOf, wishes.set, prices, theme, g.state.balance]);
+  }, [listings, tierOf, wishes.set, prices, theme, g.state.balance, g.state.chainBacked, g.state.pricesKnown]);
 
   const activeWithinBal = !signedOut && withinBal;
   const activeHideMine = !signedOut && hideMine;

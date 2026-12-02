@@ -255,7 +255,10 @@ function Asks({ letterId, book }: { letterId: number; book?: LetterBook }) {
   const [loading, setLoading] = useState(false);
   useEffect(() => setExtra(null), [book]);
   if (!book) return null;
-  const make = letterMakeCost(letterId, { pack: g.price("pack"), roll: g.price("roll") });
+  const make =
+    g.state.chainBacked && !g.state.pricesKnown
+      ? null
+      : letterMakeCost(letterId, { pack: g.price("pack"), roll: g.price("roll") });
   const stat = g.market.letterStats[letterId];
   const seen = new Set(book.asks.map((a) => a.orderHash));
   const asks = [...book.asks, ...(extra?.asks ?? []).filter((a) => !seen.has(a.orderHash))];
@@ -264,9 +267,14 @@ function Asks({ letterId, book }: { letterId: number; book?: LetterBook }) {
     <div className="mt-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b-2 border-ink pb-1">
         <h4 className="font-display text-sm font-extrabold">{isUpperId(letterId) ? `UPPERCASE ${letterLabel(letterId)}` : `lowercase ${letterLabel(letterId)}`}</h4>
-        <span className="text-xs text-ink/70">
-          About {fmtWord(make)} to make{stat ? `. Last sold for ${fmtWord(stat.last)}, ${timeAgo(stat.lastAt)}` : ""}.
-        </span>
+        {(make !== null || stat) && (
+          <span className="text-xs text-ink/70">
+            {make !== null ? `About ${fmtWord(make)} to make` : ""}
+            {make !== null && stat ? ". " : ""}
+            {stat ? `Last sold for ${fmtWord(stat.last)}, ${timeAgo(stat.lastAt)}` : ""}
+            .
+          </span>
+        )}
       </div>
       <ul className="divide-y-2 divide-dashed divide-ink/15">
         {asks.map((a, i) => (
@@ -292,7 +300,7 @@ function Asks({ letterId, book }: { letterId: number; book?: LetterBook }) {
   );
 }
 
-function AskRow({ ask, make, best, amount }: { ask: LetterAsk; make: number; best: boolean; amount: (n: number) => string }) {
+function AskRow({ ask, make, best, amount }: { ask: LetterAsk; make: number | null; best: boolean; amount: (n: number) => string }) {
   const g = useGame();
   const signedOut = isSignedOut(g.state);
   const [count, setCount] = useState(1);

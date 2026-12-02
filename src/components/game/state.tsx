@@ -365,6 +365,8 @@ export interface GameState {
    * after a failed read), when the pots are 0 placeholders: Today shows a dash, never "0".
    */
   potsKnown: boolean;
+  /** Whether live contract prices (`chain.params`) have loaded; false onchain until the read lands. */
+  pricesKnown: boolean;
   jackpotRevealed: boolean;
   bountyTheme: number; // index into THEMES
   view: View;
@@ -545,6 +547,7 @@ export function seedState(): GameState {
     bountyPool: 9_400_000,
     rewardsPool: 64_000_000,
     potsKnown: true,
+    pricesKnown: true,
     jackpotRevealed: false,
     bountyTheme: 1, // "has a repeated letter"
     market: seedPracticeMarket(Date.now()),
