@@ -3,8 +3,8 @@
  * "shouldn't even be viewable"). Runs after every build (`postbuild`), so a deploy that would ship
  * the list fails instead. Counts only: it never prints a word.
  *
- * It counts the dictionary words in each file the browser is sent: every script chunk, and every
- * prerendered page and its RSC payload. A word counts in any case, quoted or not, and a list joined
+ * It counts the dictionary words in each file the browser is sent: every script chunk, every
+ * prerendered page and its RSC payload, and every text file in `public/`. A word counts in any case, quoted or not, and a list joined
  * into one string counts too, with separators or without. Copy and code name a few hundred ordinary words at most; the list is 4,379,
  * so a file over `LIMIT` fails. `tests/browser-word-list.test.ts` holds the import graph that keeps
  * the list out in the first place.
@@ -57,13 +57,16 @@ function main(): void {
   const next = join(process.cwd(), ".next");
   const scripts = files(join(next, "static"), (n) => n.endsWith(".js"));
   const pages = files(join(next, "server", "app"), (n) => /\.(html|rsc|body)$/.test(n));
+  const served = files(join(process.cwd(), "public"), (n) => /\.(json|txt|svg|html|js|xml|webmanifest|css|md)$/.test(n));
   if (scripts.length === 0) throw new Error("no built script chunks under .next/static: run it after `next build`");
   const words = new Set(WORDS);
-  const counted = [...scripts, ...pages].map((f) => ({ f: relative(next, f), n: dictionaryWordsIn(readFileSync(f, "utf8"), words) }));
+  const counted = [...scripts, ...pages, ...served].map((f) => ({ f: relative(process.cwd(), f), n: dictionaryWordsIn(readFileSync(f, "utf8"), words) }));
   counted.sort((a, b) => b.n - a.n);
   const over = counted.filter((c) => c.n > LIMIT);
   const top = counted[0];
-  console.log(`bundle words: ${scripts.length} chunks and ${pages.length} prerendered files; the most in one file is ${top?.n ?? 0} (${top?.f ?? "none"}), the limit ${LIMIT}`);
+  console.log(
+    `bundle words: ${scripts.length} chunks, ${pages.length} prerendered files, and ${served.length} public files; the most in one file is ${top?.n ?? 0} (${top?.f ?? "none"}), the limit ${LIMIT}`,
+  );
   if (over.length) {
     for (const o of over) console.error(`✗ ${o.f}: ${o.n} dictionary words`);
     console.error("The browser would be sent the word list (decisions.md #111). Find the import with tests/browser-word-list.test.ts.");

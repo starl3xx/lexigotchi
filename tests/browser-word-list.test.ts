@@ -59,6 +59,9 @@ function source(rel: string): ts.SourceFile {
   return sf;
 }
 
+/** A local import (`@/` or relative) that names no file: the graph would pass over it, so it fails. */
+const unresolved: string[] = [];
+
 /** The modules a file loads at run time: value imports and re-exports, and dynamic imports. */
 export function valueImports(rel: string): string[] {
   const specs: string[] = [];
@@ -78,7 +81,13 @@ export function valueImports(rel: string): string[] {
     ts.forEachChild(n, visit);
   };
   visit(source(rel));
-  return specs.map((s) => resolve(rel, s)).filter((p): p is string => p !== null);
+  const out: string[] = [];
+  for (const spec of specs) {
+    const p = resolve(rel, spec);
+    if (p) out.push(p);
+    else if (spec.startsWith("@/") || spec.startsWith(".")) unresolved.push(`${rel}: ${spec}`);
+  }
+  return out;
 }
 
 const isClient = (rel: string) => {
@@ -121,6 +130,8 @@ describe("the browser's modules", () => {
       return chain.join(" → ");
     });
     expect(chains).toEqual([]);
+    // and every local import on the way was found (an import the reader can't place is never passed over)
+    expect(unresolved).toEqual([]);
   });
 
   it("names every server-only module that exists", () => {

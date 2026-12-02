@@ -6863,9 +6863,11 @@ setter. All small, riding existing suite patterns.
         `tests/browser-word-list.test.ts` follows every value import from every "use client" file
         and fails on a path into a module that holds or reads the list, naming the path; and
         `npm run check:bundle` runs after every build (`postbuild`, so a deploy that would ship
-        the list fails): it counts the dictionary words in each script chunk and prerendered page,
-        any case, packed or not, and fails over 1,000 in one file (the most today is about 360,
-        the game's own copy).
+        the list fails): it counts the dictionary words in each script chunk, prerendered page,
+        and text file in `public/`, any case, packed or not, and fails over 1,000 in one file
+        (the most today is about 360, the game's own copy). It proves there is no LIST; it does
+        not prove no held word is in the browser (copy and the landing's example pool name a few),
+        and it can't see pages built at request time (`/s/`, `/w/`, `/collab/`, a revalidated `/`).
 
 ## Pricing & launch economics (decided June 2026)
 
