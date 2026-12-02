@@ -14,6 +14,8 @@ import {
   applyTierTable,
   buildTierTable,
   frozenTierOf,
+  frozenTiersOf,
+  tierTableDisagreements,
   rankWords,
   rarityScore,
   scoreWith,
@@ -22,7 +24,8 @@ import {
   type TierTable,
 } from "@/lib/economy";
 import { FROZEN_TIER_TABLES, frozenTierTableFor } from "@/lib/tierTables";
-import { renderTierIndex, renderTierTable } from "../scripts/freeze-tiers";
+import { FROZEN_TIER_WORDS } from "@/lib/tierTables/words";
+import { renderTierIndex, renderTierTable, renderTierWords, renderTierWordsIndex } from "../scripts/freeze-tiers";
 
 const freeze = (words: readonly string[]): TierTable =>
   buildTierTable(rankWords(words), {
@@ -96,13 +99,40 @@ describe("a frozen tier table", () => {
     expect(applied.filter((r) => r.tier === "Mythic").length).toBe(MYTHIC_COUNT + RARE_NEW.length);
   });
 
-  it("is written as a file the script never overwrites, and registered by the index it rewrites", () => {
+  it("is written as two files the script never overwrites, registered by the two indexes it rewrites", () => {
+    // The table without its words, which the browser loads (decisions.md #111)…
     const file = renderTierTable(table);
-    expect(file).toContain("export const TIER_TABLE_V1: TierTable = ");
-    expect(file).toContain(JSON.stringify(table, null, 2));
+    expect(file).toContain("export const TIER_TABLE_V1: FrozenTiers = ");
+    expect(file).toContain(JSON.stringify(frozenTiersOf(table), null, 2));
     expect(file).toContain("NEVER EDIT");
+    expect(frozenTiersOf(table)).not.toHaveProperty("words");
+    expect(WORDS.filter((w) => file.includes(`"${w}"`))).toEqual([]);
     expect(renderTierIndex(["base.v1.ts"])).toContain(`import { TIER_TABLE_V1 as baseV1 } from "./base.v1";`);
     expect(renderTierIndex(["base.v1.ts"])).toContain("  8453: baseV1,");
+    expect(renderTierIndex(["base.v1.ts"])).not.toMatch(/from "[^"]*words"/);
+    // …and its words, the server's record.
+    const words = renderTierWords(table);
+    expect(words).toContain(JSON.stringify(table.words, null, 2));
+    expect(words).toContain("SERVER ONLY");
+    expect(renderTierWordsIndex(["base.v1.ts"])).toContain(`import { TIER_WORDS_V1 as baseV1 } from "./base.v1.words";`);
+    expect(renderTierWordsIndex(["base.v1.ts"])).toContain("  8453: baseV1,");
+  });
+
+  it("gives every word the same tier from the thresholds alone, as the browser has them", () => {
+    expect(tierTableDisagreements(table)).toBe(0);
+    const browser = frozenTierOf(frozenTiersOf(table));
+    for (const r of rankWords(WORDS)) expect(browser(r.word)).toBe(r.tier);
+    for (const t of ORDER) expect(table.counts[t]).toBe(table.words[t].length);
+  });
+
+  it("finds a table whose words disagree with its thresholds (the freeze refuses it)", () => {
+    // A cut between two words of one score: move the lowest-scoring Uncommon word down to Common.
+    const lowest = [...table.words.Uncommon].sort((a, b) => scoreWith(a, table.letterFrequency) - scoreWith(b, table.letterFrequency))[0];
+    const doctored: TierTable = {
+      ...table,
+      words: { ...table.words, Common: [...table.words.Common, lowest], Uncommon: table.words.Uncommon.filter((w) => w !== lowest) },
+    };
+    expect(tierTableDisagreements(doctored)).toBe(1);
   });
 });
 
@@ -113,7 +143,9 @@ describe("nothing is frozen in this PR", () => {
     expect(frozenTierTableFor("8453")).toBeUndefined();
     expect(frozenTierTableFor("84532")).toBeUndefined();
     expect(ACTIVE_TIER_TABLE).toBeUndefined();
-    // The committed index is exactly what the script writes for no tables.
+    // The committed indexes are exactly what the script writes for no tables.
     expect(readFileSync("src/lib/tierTables/index.ts", "utf8")).toBe(renderTierIndex([]));
+    expect(readFileSync("src/lib/tierTables/words.ts", "utf8")).toBe(renderTierWordsIndex([]));
+    expect(Object.keys(FROZEN_TIER_WORDS)).toEqual([]);
   });
 });

@@ -66,6 +66,13 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
   in the test game); `showsUsd` answered both and is gone. A new screen that shows a $WORD amount
   uses these, and the real-token screens (the $WORD page, the swap, Buy real $WORD) and everything
   outside the game (share pictures, posts, Telegram, email) keep docs/messaging.md's rule.
+- **The browser carries no word list** (decisions.md #111). `lib/economy.ts` reads the dictionary's
+  numbers from `lib/dictionaryStats.ts` (`npm run derive:stats`), the ranking and its lists are
+  `lib/ranking.ts` (server), and a frozen tier table's words are `lib/tierTables/words.ts` (server).
+  `tests/browser-word-list.test.ts` fails on any path from a "use client" file into a module that
+  holds or reads the list, and `npm run check:bundle` runs after every build (`postbuild`) and fails
+  a build whose chunks or prerendered pages carry it. A new server module that loads the list goes
+  in the test's `SERVER_ONLY`.
 - `src/lib/rng.ts` → seeded mulberry32 (determinism).
 - `src/lib/sim/` → `ledger.ts` (4-bucket solvency core), `simulate.ts` (agents + day loop),
   `types.ts`. `runSim(config)` returns daily metrics + ROI + findings.

@@ -149,8 +149,9 @@ solvency ledger and the agents), `contracts/` (`contracts/README.md` for the tru
   between. **`wordTier` is the one function every consumer asks** (tree and proofs, claim fee,
   keeper weights, cards, docs, admin; `tierWith` adds the collab layer). **Mainnet freezes its
   tiers at its deploy** (#106: `npm run tiers:freeze -- --network base`, then derive:contracts):
-  `src/lib/tierTables/` holds the frozen table, and from then on a frozen word never changes tier
-  and a new word takes its tier from the table's thresholds. None is frozen yet. Tested against the spec.
+  `src/lib/tierTables/` holds the frozen table (its words in a server-only file), and from then on
+  a frozen word never changes tier and a new word takes its tier from the table's thresholds. None
+  is frozen yet. Tested against the spec.
 - **Nothing hardcodes a chain id or explorer:** `src/lib/onchain/network.ts` picks the chain from
   `NEXT_PUBLIC_CHAIN_ID` (Base mainnet when unset) and throws on an unknown one. The game is the
   chain store wherever the network's registry has the whole suite, else the practice store

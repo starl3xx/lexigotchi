@@ -279,8 +279,13 @@ export function rankWords(words: readonly string[], score: (word: string) => num
  *    (`letterFrequency`). A word added later is scored with THOSE frequencies, never the live ones,
  *    so its tier can't move on a later re-vendor either; it never moves a frozen word.
  * The tier counts then drift above 50 Mythic and 200 Legendary as words are added. That is expected.
+ *
+ * The browser loads a table WITHOUT its words (`FrozenTiers`, decisions.md #111: it carries no word
+ * list): the freeze refuses a table in which any word's tier differs from the one its score earns
+ * against the thresholds (`tierTableDisagreements`), so the thresholds alone give every frozen
+ * word its frozen tier. The words are the server's record (src/lib/tierTables/words.ts).
  */
-export interface TierTable {
+export interface FrozenTiers {
   version: 1;
   /** The network it is frozen for: its chain id (the key in src/lib/tierTables) and NetworkDef.key. */
   chainId: 8453 | 84532;
@@ -291,6 +296,12 @@ export interface TierTable {
   dictionarySha256: string;
   letterFrequency: Readonly<Record<string, number>>;
   thresholds: Readonly<Record<Tier, number>>;
+  /** How many words of each tier the table holds. */
+  counts: Readonly<Record<Tier, number>>;
+}
+
+/** A frozen table whole: with its words, by tier (what the freeze builds; the words are server only). */
+export interface TierTable extends FrozenTiers {
   words: Readonly<Record<Tier, readonly string[]>>;
 }
 
@@ -317,13 +328,37 @@ export function buildTierTable(
     words[t.name].sort();
     if (!Number.isFinite(thresholds[t.name])) throw new Error(`tier ${t.name} is empty: nothing to freeze`);
   }
-  return { version: 1, ...meta, dictionarySize: ranked.length, thresholds, words };
+  const counts = Object.fromEntries(TIERS.map((t) => [t.name, words[t.name].length])) as Record<Tier, number>;
+  return { version: 1, ...meta, dictionarySize: ranked.length, thresholds, counts, words };
 }
 
-/** A frozen table as a lookup: a frozen word's own tier, and any other word's tier by the thresholds. */
-export function frozenTierOf(table: TierTable): (word: string) => Tier {
+/** A table without its words: what the browser may load (src/lib/tierTables/index.ts). */
+export function frozenTiersOf(table: TierTable): FrozenTiers {
+  const { words: _words, ...tiers } = table;
+  return tiers;
+}
+
+/**
+ * How many of a table's words the thresholds would give another tier than the table's, scored with
+ * the table's own letter frequencies. The freeze refuses a table with any (a cut between two words of
+ * one score): the browser has the thresholds only, and must give every frozen word its frozen tier.
+ */
+export function tierTableDisagreements(table: TierTable): number {
+  let n = 0;
+  for (const t of TIERS) {
+    for (const w of table.words[t.name]) if (tierFromThresholds(scoreWith(w, table.letterFrequency), table.thresholds) !== t.name) n++;
+  }
+  return n;
+}
+
+/**
+ * A frozen table as a lookup: by the thresholds, scored with the table's own letter frequencies.
+ * Given the table's words (the server's whole table), a frozen word answers from them; for a table
+ * the freeze wrote, that is the same tier (`tierTableDisagreements` is 0).
+ */
+export function frozenTierOf(table: FrozenTiers | TierTable): (word: string) => Tier {
   const byWord = new Map<string, Tier>();
-  for (const t of TIERS) for (const w of table.words[t.name]) byWord.set(w, t.name);
+  if ("words" in table) for (const t of TIERS) for (const w of table.words[t.name]) byWord.set(w, t.name);
   return (word) => {
     const w = word.toUpperCase();
     return byWord.get(w) ?? tierFromThresholds(scoreWith(w, table.letterFrequency), table.thresholds);
@@ -331,7 +366,7 @@ export function frozenTierOf(table: TierTable): (word: string) => Tier {
 }
 
 /** The ranking with a frozen table applied, if there is one: same scores and ranks, the table's tiers. */
-export function applyTierTable(ranked: readonly Ranked[], table: TierTable | undefined): Ranked[] {
+export function applyTierTable(ranked: readonly Ranked[], table: FrozenTiers | TierTable | undefined): Ranked[] {
   if (!table) return [...ranked];
   const tierOf = frozenTierOf(table);
   return ranked.map((r) => ({ ...r, tier: tierOf(r.word) }));
@@ -343,7 +378,7 @@ export function applyTierTable(ranked: readonly Ranked[], table: TierTable | und
  * unset), but read here directly: importing network.ts would fix its NETWORK the moment this
  * zero-dependency module loads.
  */
-export const ACTIVE_TIER_TABLE: TierTable | undefined = frozenTierTableFor(process.env.NEXT_PUBLIC_CHAIN_ID);
+export const ACTIVE_TIER_TABLE: FrozenTiers | TierTable | undefined = frozenTierTableFor(process.env.NEXT_PUBLIC_CHAIN_ID);
 
 const FROZEN_TIER_OF = ACTIVE_TIER_TABLE ? frozenTierOf(ACTIVE_TIER_TABLE) : undefined;
 
@@ -403,10 +438,13 @@ function derivedTierCounts(n: number): Record<Tier, number> {
  * table they are the table's own, and Mythic and Legendary may be above 50 and 200; the dictionary
  * still being the table's words is held by tests/dictionary-stats.test.ts for every frozen table.
  */
+function frozenCounts(table: FrozenTiers | TierTable): Record<Tier, number> {
+  if (!("words" in table)) return { ...table.counts };
+  return Object.fromEntries(TIERS.map((t) => [t.name, table.words[t.name].length])) as Record<Tier, number>;
+}
+
 export const TIER_COUNTS: Readonly<Record<Tier, number>> = Object.freeze(
-  ACTIVE_TIER_TABLE
-    ? (Object.fromEntries(TIERS.map((t) => [t.name, ACTIVE_TIER_TABLE.words[t.name].length])) as Record<Tier, number>)
-    : derivedTierCounts(DICTIONARY_SIZE),
+  ACTIVE_TIER_TABLE ? frozenCounts(ACTIVE_TIER_TABLE) : derivedTierCounts(DICTIONARY_SIZE),
 );
 
 // ---------------------------------------------------------------------------
