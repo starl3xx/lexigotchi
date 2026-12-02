@@ -125,7 +125,7 @@ exact sequence:
 | **5. Registry PR + `#327` + `#473` + `#482`** | **First, section 4, step 6, in Vercel:** the v2 `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`; the new signer's, keeper's, and relayer's keys; and the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. **Then, with no other merge in between,** merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`, and the five new `roles` from "The wallets") and undraft/merge **#327** (claim fee player docs), **#473** (the round's player docs and tester note, decisions.md #94), and **#482** (the legal pages, decisions.md #96: their Terms describe the owner key's limits of #95; set `TERMS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the day it merges). | A Vercel change goes live with the next build. If anything else merges after step 6 and before the registry PR, the live game runs the new signer against the old contracts, and every reveal fails. Right after deploy: run `delete from free_claims where chain_id = 84532;`, swap the old Letters and Words for the new ones in the CDP paymaster's allowlist (section 5, step 1), then send Holidays 2026 via Broadcast (section 5, step 10). |
 | **6. Slab case rollout (`#435` -> `#436`)** | After the registry PR is live, merge **#435** (`ItemFees.sol`, HELD for owner’s word) and **#436** (case fee app). Then run section 5, step 13: `DeployItemFees.s.sol` against the **new** `FeeRouter` and `Letters` -> `Shop.addItem` switched OFF -> `ItemFees.setFee(<id>, 1000000, 0, true)` -> registry PR adding `itemFees` -> `Shop.setActive(<id>, true)` last. | Never run `DeployItemFees.s.sol` before the core deploy (it points at the new `FeeRouter` and `Letters`), and never flip `setActive` on before `itemFees` is live in the registry. |
 
-## 1. Decisions (three decided 2026-11-28, one open)
+## 1. Decisions (three decided 2026-11-28, one 2026-12-01)
 
 The owner's answers, 2026-11-28: "yes, new answer seed", "don't keep old sales", and "yes, seed
 the rewards pool (1B)".
@@ -166,24 +166,19 @@ the rewards pool (1B)".
    deployer seeds it, before ownership moves (section 4, step 4): it held 752.6M test $WORD on
    2026-12-01 (read on chain), so it mints the rest first. Sepolia's test $WORD has a
    permissionless `mint`, and a 1B mint to the owner simulated cleanly. Section 4, step 4.
-4. **OPEN, the owner's call (found 2026-12-01): lock Words' raisers and Rolls' staking too?**
-   `Words.setRolls`, `Words.setPrestige`, and `Rolls.setStaking` still take any nonzero address at
-   any time, the owner key's own included: decisions.md #95 locked only FeeRouter's payers and
-   Letters' roles. Whoever is `Words.rolls` can raise any word's letters to UPPERCASE with no fee
-   and no roll (`applyUpgrade`; Words stays a Letters upgrader after the lock), and whoever is
-   `Words.prestige` can add stages past `Prestige.maxLevel` (`bumpPrestige` has no cap, and the
-   keeper weights 1.10 to the level), so either could steer a day's 1% and a week's bounty.
-   `Rolls.setStaking` decides who Rolls treats as a staked word's holder. Found by Bugbot on #482;
-   /terms (#482) says it plainly as the code stands.
-   - **If locked** ("contracts only, set once", as #95): each takes a deployed contract that isn't
-     the owner, once, and the deploy's calls are the only ones. The cost: Prestige and Rolls can
-     never be replaced on a live Words (`DeployPrestigeLadder.s.sol` re-points Prestige that way
-     today), so a bug in either needs a whole-suite redeploy, which on mainnet means new words. A
-     contract change: a new fingerprint, contract tests, and /terms change with it.
-   - **If left open:** nothing changes, and /terms already says so. "Contracts only, but
-     replaceable" would refuse the owner key's own address but not a contract it deploys, so it is
-     no real limit, and /terms could not call it one.
-   - Decide before mainnet. It goes into this rehearsal only if the owner says so before the deploy.
+4. **Words' raisers and Rolls' Staking: contracts only, and a lock the owner calls later.**
+   (Decided 2026-12-01: "Add a lock, use it later".) `Words.setRolls`, `Words.setPrestige`, and
+   `Rolls.setStaking` had still taken any nonzero address at any time, the owner key's own
+   included: decisions.md #95 locked only FeeRouter's payers and Letters' roles. Whoever is
+   `Words.rolls` can raise any word's letters to UPPERCASE with no fee and no roll (`applyUpgrade`;
+   Words stays a Letters upgrader after the lock), and whoever is `Words.prestige` can add stages
+   past `Prestige.maxLevel` (`bumpPrestige` has no cap, and the keeper weights 1.10 to the level),
+   so either could steer a day's 1% and a week's bounty. Found by Bugbot on #482. Now each takes
+   only a deployed contract that isn't the owner (Rolls' Staking may also be unset), until the
+   owner's one-way `Words.lockRaisers()` / `Rolls.lockStaking()`. **The deploy does not lock**, so
+   Prestige can still be replaced on this rehearsal (`DeployPrestigeLadder.s.sol` does that). The
+   locks are a mainnet step (section 7). A contract the owner deploys could still be named before
+   the lock, so /terms calls it a lock, never a limit until then.
 
 ## 2. What the contracts ship
 
@@ -208,12 +203,13 @@ were deployed on their own since then, and are redeployed now only because the s
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
 | Several letters rolled in one transaction (a "round"): `commitLooseRolls(uint8[])` is one ordinary roll per letter, each paying the full `rollPrice` (one transfer, routed as ROLL), with its own commit id, its own pity snapshot, and its own reveal, so no odds change; a repeated letter or one with an open roll reverts `RollOpen`, an empty list `NoRolls`. Rounds are finished by the relayer through Multicall3, which needs no contract. The game offers a round only when the registry says `"rollRounds": true` (section 4, step 7) | Rolls | #94 (the owner, 2026-11-30: "make it part of tomorrow's redeploy") | `commitLooseRolls` is in the deployed ABI |
 | **The owner key can't name itself to the pots or the letter roles, and the keeper is capped** (the owner, 2026-12-01: "we should make it so the owner key can't set itself as those things... esp. before today's redeploy"; "contracts only, set once"; "cap it"). `FeeRouter.setPayers` works ONCE, and each payer must be a deployed contract that isn't the owner (`PayersAlreadySet`, `PayerNotAContract`). `Letters.setUpgrader` adds only a contract that isn't the owner and only until `lockUpgraders()`, which `Deploy.s.sol` calls after Rolls and Words; removing always works (`RoleLocked`, `RoleNotAContract`, `upgradersLocked`, `UpgradersLocked`). `Letters.setForger` names a Forge once (a contract, not the owner), then takes only `address(0)` (`forgerNamed`). `MerkleEpochs.openEpoch` asks each stream's `_checkOpen`: `YieldDistributor` opens only TODAY's UTC day, for at most 1% of the pool (`DAILY_CAP_BPS` = 100, `NotToday`, `OverDailyCap`); `Bounty` opens only the week that just ended (`PERIOD_DAYS` = 7, `NotLastWeek`). The keeper already numbers and sizes epochs this way (`tests/owner-key-limits.test.ts`) | FeeRouter, Letters, MerkleEpochs, YieldDistributor, Bounty, Deploy | #95 | `Letters.upgradersLocked()` is true; `Letters.isUpgrader(Rolls)` and `(Words)` are true; `FeeRouter.poolPayer()`, `jackpotPayer()`, `bountyPayer()` are the new YieldDistributor, Jackpot, Bounty; `YieldDistributor.DAILY_CAP_BPS()` is 100; `Bounty.PERIOD_DAYS()` is 7; after the next 00:05 UTC run, the keeper's log shows `yield: openEpoch success` |
+| **Words' raisers and Rolls' Staking take contracts only, and lock when the owner says** (the owner, 2026-12-01: "Add a lock, use it later"; found by Bugbot on #482). `Words.setRolls` / `setPrestige` and `Rolls.setStaking` take only a deployed contract that isn't the owner (`RoleNotAContract`; `setStaking` may also unset), and revert `RoleLocked` after the owner's one-way `Words.lockRaisers()` (both must be set; `raisersLocked`, `RaisersLocked`) or `Rolls.lockStaking()` (`stakingLocked`, `StakingLocked`). `Deploy.s.sol` names each once and locks NEITHER (`tests/owner-key-limits.test.ts`); the console has both locks (Wiring) | Words, Rolls, Deploy | #95 (section 1, decision 4) | `Words.rolls()` is the new Rolls, `Words.prestige()` the new Prestige, `Rolls.staking()` the new Staking; `Words.raisersLocked()` and `Rolls.stakingLocked()` are false |
 | Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter, Cosmetics (what a case is now: #90) | #67 (#341), #19 (#191), #21, #18 | nothing to check |
 
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `e49fcb122ee72ad4`
+Contracts fingerprint: `ca351fc0135d86d1`
 
 ## 3. Before the day
 
@@ -681,6 +677,12 @@ for any file that names the redeploy and isn't here.
 
 ## 7. Not Tuesday: found in this audit, before mainnet
 
+- **Lock Words' raisers and Rolls' Staking** (section 1, decision 4): once Rolls, Prestige, and
+  Staking are final, the owner calls `Words.lockRaisers()` and `Rolls.lockStaking()` (the console's
+  Wiring group). After that a bug in Rolls or Prestige needs a whole-suite redeploy, which on
+  mainnet means new words, so lock only when sure. The same day, /terms stops saying the key can
+  change them (its "until it locks them" item and closing paragraph, and
+  `tests/legal-pages.test.tsx`).
 - `contracts/erc7730/calldata-Words.json` (the clear-signing draft) still describes the old claim
   without a tier. It is a mainnet-only draft with placeholder addresses, so it waits for the
   mainnet steps in `contracts/erc7730/README.md`.

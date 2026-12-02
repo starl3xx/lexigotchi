@@ -3255,6 +3255,80 @@ contract LexigotchiTest is Test {
         letters.setForger(second);
     }
 
+    /// decisions.md #95, the owner's "add a lock, use it later" (Bugbot on #482): Words' two raisers
+    /// take only a contract that isn't the owner, stay replaceable until `lockRaisers`, and never
+    /// change after it. The deploy doesn't lock (tests/owner-key-limits.test.ts).
+    function test_Words_raisersAreContractsAndLockWhenTheOwnerSays() public {
+        vm.expectRevert(Words.RoleNotAContract.selector);
+        words.setRolls(makeAddr("wallet"));
+        vm.expectRevert(Words.RoleNotAContract.selector);
+        words.setPrestige(address(this));
+        vm.expectRevert(Words.ZeroAddress.selector);
+        words.setRolls(address(0));
+
+        // Before the lock a contract can still be replaced (a new Prestige, as DeployPrestigeLadder does).
+        words.setPrestige(address(staking));
+        assertEq(words.prestige(), address(staking));
+        words.setPrestige(address(prestige));
+        assertFalse(words.raisersLocked());
+
+        vm.prank(alice);
+        vm.expectRevert();
+        words.lockRaisers();
+
+        vm.expectEmit(false, false, false, true, address(words));
+        emit Words.RaisersLocked();
+        words.lockRaisers();
+        assertTrue(words.raisersLocked());
+
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setRolls(address(staking));
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setPrestige(address(staking));
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setPrestige(address(prestige)); // not even the same one again
+        assertEq(words.rolls(), address(rolls));
+        assertEq(words.prestige(), address(prestige));
+
+        // The locked raisers still work: a word roll raises its letter.
+        uint256 t = _claimLower(alice, 0);
+        _approveAll(alice);
+        vm.prank(alice);
+        uint256 id = rolls.commitWordRoll(t, 0);
+        rolls.reveal(id, true, _signRoll(id, alice, 2, true));
+        (, bool isUp) = words.escrowLetter(t, 0);
+        assertTrue(isUp, "a roll after the lock still raises the letter");
+    }
+
+    /// The same for Rolls' Staking: a contract that isn't the owner (or unset), until `lockStaking`.
+    function test_Rolls_stakingIsAContractAndLocksWhenTheOwnerSays() public {
+        vm.expectRevert(Rolls.RoleNotAContract.selector);
+        rolls.setStaking(IStaking(makeAddr("wallet")));
+        vm.expectRevert(Rolls.RoleNotAContract.selector);
+        rolls.setStaking(IStaking(address(this)));
+
+        // Unsetting only takes power away, so it works before the lock; locking it unset doesn't.
+        rolls.setStaking(IStaking(address(0)));
+        vm.expectRevert(Rolls.ZeroAddress.selector);
+        rolls.lockStaking();
+        rolls.setStaking(IStaking(address(staking)));
+
+        vm.prank(alice);
+        vm.expectRevert();
+        rolls.lockStaking();
+
+        vm.expectEmit(false, false, false, true, address(rolls));
+        emit Rolls.StakingLocked();
+        rolls.lockStaking();
+        assertTrue(rolls.stakingLocked());
+
+        vm.expectRevert(Rolls.RoleLocked.selector);
+        rolls.setStaking(IStaking(address(0)));
+        vm.expectRevert(Rolls.RoleLocked.selector);
+        rolls.setStaking(IStaking(address(prestige)));
+        assertEq(address(rolls.staking()), address(staking));
+    }
+
     function test_FeeRouter_acceptsShopAndForgeSources() public {
         uint256 amt = 1000e18;
         word.mint(address(feeRouter), amt * 2);
