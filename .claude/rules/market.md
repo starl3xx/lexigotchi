@@ -41,7 +41,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   **The Market** (the `swap` view; decisions.md #30; `screens/MarketScreen.tsx`, `components/game/market/`,
   `lib/market/`): words AND letters sell for $WORD, 10% to `SaleFees`. Four parts behind one switch
   (Words, Letters, Sell, Sold), "Just sold" and the player's picks above. Both stores feed it through
-  `g.market` (the practice store from a seeded stall, `market/practiceMarket.ts`).
+  `g.market` (the practice store from a seeded stall, `market/practiceMarket.ts`). **The stall names
+  no word** (decisions.md #111, step 3): its listings are rarities (`STALL`), and each takes the
+  rarest word on offer of its rarity when the store has the words on offer (`marketOffer`); until
+  then the Market reads "reading". Never write a word into the stall or the practice past days.
   **The Letters shelf's line is one element a row** (`.mk-rule`; decisions.md #50, part 3): the row's first slot
   draws it 7 slots wide on a phone and 13 from md, so the grid's column counts are written twice, in
   `LettersBoard` and in globals.css (`tests/market-shelf.test.ts` holds them equal). A piece under each

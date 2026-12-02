@@ -17,6 +17,13 @@ HTMLDialogElement.prototype.close = function () {
   this.removeAttribute("open");
 };
 
+// The words on offer are known, so the practice stall is open, as in the game (decisions.md #111).
+vi.mock("@/components/game/useSets", async (orig) => {
+  const real = await orig<typeof import("@/components/game/useSets")>();
+  const { WORDS } = await import("@/lib/dictionary");
+  const offered = new Set(WORDS);
+  return { ...real, useSets: () => ({ ...real.useSets(), offeredWords: WORDS, offered }) };
+});
 vi.mock("@/components/game/ReminderToggle", () => ({ ReminderToggle: ({ label }: { label?: string }) => <button>{label}</button> }));
 vi.mock("@/components/game/useWorld", () => ({ useWorld: () => ({ data: undefined }), useMyWallets: () => new Set<string>(), shortAddress: (a: string) => a }));
 

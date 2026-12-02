@@ -53,8 +53,10 @@ import { tableDoc } from "./table";
  *     Words banner's three card fronts with 2.1667% corners and r=13 outer medallion arcs.
  * 6 = Outer-box concentric framing on the Words banner's three cards (w + 2*bw, innerR + bw),
  *     matching wordCard.tsx so zero inner cream margin is squeezed by the ink border.
+ * 7 = the Words banner's third card is FUZZY, a Mythic word on offer (decisions.md #111: no word
+ *     held back for a set is shown, and a banner shows its words).
  */
-export const COLLECTION_ART_LOOK = 6;
+export const COLLECTION_ART_LOOK = 7;
 
 export type CollectionName = "letters" | "words";
 
@@ -137,7 +139,7 @@ export function lettersBannerPage(letters: readonly BannerLetter[], fett: string
 // ── The Words banner ───────────────────────────────────────────────────────────────────────────
 
 /** The three cards, left to right: every letter UPPERCASE, on the stock face, with no number and no gilding. */
-export const BANNER_WORDS = ["QUILL", "WORDS", "JAZZY"] as const;
+export const BANNER_WORDS = ["QUILL", "WORDS", "FUZZY"] as const;
 
 /** The Words banner's measures: a card's width, the air between two, and how far the row sits under the table's light. */
 export const WORDS_BANNER = { card: 860, gap: 60, drop: 44, ink: "#1b1714" } as const;

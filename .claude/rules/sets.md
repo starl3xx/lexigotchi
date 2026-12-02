@@ -135,7 +135,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (`lib/sets/pageHidden`). `/api/wishes` refuses a held word (409 `not_offered`). **An example word on a page outside the game
   is a word on offer** (#111): `/` takes every one from `lib/sets/landingExamples` (server, kept a
   minute, the house card when it can't tell), never a word typed into the page; add a new example
-  slot to `ExampleSlots`, and never swap only some example words by hand (the diff names them). Unknown is not
+  slot to `ExampleSlots`, and never swap only some example words by hand (the diff names them).
+  The pool is `lib/examplePool`, SERVER ONLY (step 3): the playground's picks come with the page,
+  or from `GET /api/dictionary/examples` when the page had none. Unknown is not
   "none": no section while the read is loading or failed. A released set's words carry its name on the card's back
   (`useCardFacts().set`, `backFoot`), a RELEASED set's only. **Reminders** (`lib/notify/sets.ts`,
   the hourly `/api/cron/sets`, kind `sets` = "A new set of words", on by default): revealed,

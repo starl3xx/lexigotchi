@@ -26,7 +26,7 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
   needs the script rerun in the same PR)
   (`scripts/docs-art.tsx`, the real character rig and `params.ts` splits): rerun it after changing
   either. Screenshots (`screen-*.jpg`) come from `npm run docs:shots` against a practice-mode dev
-  server: never a wallet, so no real address is pictured. Its share shot puts CRANE on a face the practice player HAS (the Bookshelf: the practice game starts at 4 words spelled, so a face that takes 5 is locked there and its radio can't be clicked). Separate from `docs/`, which is internal.
+  server: never a wallet, so no real address is pictured. **Its words on offer are the live game's** (decisions.md #111, step 3): a local server with no sets offers every word, so the script answers the page's `/api/dictionary/words` with the deployed site's public list (`DOCS_OFFERED_FROM` to point it elsewhere), and stops when it can't read one; the practice stall and past days then pick only words on offer. Its share shot puts CRANE on a face the practice player HAS (the Bookshelf: the practice game starts at 4 words spelled, so a face that takes 5 is locked there and its radio can't be clicked). Separate from `docs/`, which is internal.
 - **The launch counts** (decisions.md #97): the docs and the landing page say "Lexigotchi launches
   with 4,071 claimable words" and, where the whole dictionary matters, "a 4,379-word dictionary, with
   307 words held back for themed sets and partner collabs". Those numbers come from

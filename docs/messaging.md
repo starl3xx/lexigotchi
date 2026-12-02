@@ -72,7 +72,7 @@ Page title and share description: "Lexigotchi: a word-pet game on Base. Collect 
 
 ## Docs and in-game
 - Docs welcome: "Lexigotchi is a word-pet game on Base. Collect living letters, raise them, and spell words nobody else can own." Then the four steps. Keep the testnet note.
-- Reminders: the pet voice, naming the letter or word: "your q is asleep", "FUNKY is sleepy", "your free letter is here".
+- Reminders: the pet voice, naming the letter or word: "your q is asleep", "GOOFY is sleepy", "your free letter is here".
 - A pack comes **by mail** (decisions.md #49; the owner: "We should use 'Mail' instead of Post"): an envelope, a stamp, a postmark with its number, torn open by the player. Say mail, envelope, tear, "is waiting"; never post, parcel, delivery, or shipping. The envelope says "For @handle" (else "For you"), "from the Lexigotchi Mint", and "Contents: 5 letters". Its status line says only what is true at that moment ("Paid. It's in the mail.", "No. 4,512 is yours. Minting your letters…", "They're here. Tear along the top."). Letters from the Market never come by mail.
 - Empty states: an empty bag says "No letters yet. Your free pack is waiting." An empty word list says "No words yet. Five letters make one."
 - Card backs keep "1 of 1" and "One of 50 Mythic words".
@@ -82,7 +82,7 @@ Page title and share description: "Lexigotchi: a word-pet game on Base. Collect 
 ## Social (reference only; nothing to build)
 Letter reveal: "Meet q. Rarest letter in the game. Only 138 will ever exist. Most players will never hold one."
 Daily word: "Today's word: CRANE. Held by @name, staked and awake. The pot is theirs." / "Today's word: GLOAT. Nobody had it staked and awake, so the pot rolls over."
-A Mythic is claimed: "JAZZY has an owner. 1 of 50 Mythic words. 49 still out there."
+A Mythic is claimed: "FUZZY has an owner. 1 of 50 Mythic words. 49 still out there."
 Word nerd: "The cheapest word to spell in Lexigotchi is EASES. We didn't write the dictionary. We just respect it."
 The pet: "somewhere, a lowercase y is nodding off. wake your words."
 Glow-up: "lowercase → UPPERCASE → Gilded → Holographic. First Holographic word in the game: PUFFY, raised by @name."

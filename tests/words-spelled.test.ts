@@ -13,6 +13,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { reducer, seedState, spellOnce } from "@/components/game/state";
+import { WORDS } from "@/lib/dictionary";
 import { canUseScene } from "@/lib/scenes";
 
 const LOWER = [false, false, false, false, false];
@@ -43,7 +44,8 @@ describe("words spelled, in the practice game", () => {
   });
 
   it("does not count a word bought from the stall", () => {
-    const s = seedState();
+    // the stall, open once the words on offer are known (decisions.md #111)
+    const s = reducer(seedState(), { t: "marketOffer", offered: WORDS });
     const l = s.market!.words.find((x) => x.price <= s.balance)!;
     const after = reducer(s, { t: "marketBuyWord", orderHash: l.orderHash, at: AT });
     expect(after.words.some((w) => w.word === l.word)).toBe(true); // it is in the bag
@@ -78,7 +80,8 @@ describe("words spelled, in the practice game", () => {
 
   it("counts a bought word the day the player spells it themselves, never before", () => {
     // bought, dissolved for its letters, then spelled: only the claim counts
-    const s = seedState();
+    // the stall, open once the words on offer are known (decisions.md #111)
+    const s = reducer(seedState(), { t: "marketOffer", offered: WORDS });
     const l = s.market!.words.find((x) => x.price <= s.balance)!;
     const bought = reducer(s, { t: "marketBuyWord", orderHash: l.orderHash, at: AT });
     const melted = dissolve(bought, l.word);

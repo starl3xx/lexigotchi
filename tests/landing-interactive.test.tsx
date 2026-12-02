@@ -10,9 +10,10 @@
  *   hero fits a phone.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EXAMPLE_COUNT, EXAMPLE_POOL, HOUSE_WORD, exampleSlots } from "@/lib/examples";
+import { EXAMPLE_COUNT, HOUSE_WORD, exampleSlots } from "@/lib/examples";
+import { EXAMPLE_POOL } from "@/lib/examplePool";
 import { MYTHICS } from "@/lib/ranking";
 import { WORDS as ALL_WORDS } from "@/lib/dictionary";
 import { slotsFor } from "@/lib/sets/landingExamples";
@@ -96,14 +97,22 @@ describe("interactive landing modules", () => {
     expect(screen.getByRole("button", { name: "Show front" })).toBeTruthy();
   });
 
-  it("LandingCardPlayground never draws or offers a word held back for a set (decisions.md #111)", () => {
+  it("LandingCardPlayground never draws or offers a word held back for a set (decisions.md #111)", async () => {
     offeredMock.held = new Set(FIRST_BLOCK);
+    // the page couldn't read the words (the house card, no picks): the playground asks the server for
+    // its picks (the pool stays there), and this browser can read the words on offer
+    const served = slotsFor(new Set(ALL_WORDS.filter((w) => !offeredMock.held.has(w))))!.quick;
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(String(url));
+      return new Response(JSON.stringify({ ok: true, quick: served }), { status: 200 });
+    });
     try {
-      // the page couldn't read the words (the house card, no picks); this browser can
       render(<LandingCardPlayground initial={HOUSE_WORD} quick={null} />);
       const input = screen.getByRole("searchbox", { name: /Try any 5-letter dictionary word/ }) as HTMLInputElement;
       const next = EXAMPLE_POOL[EXAMPLE_COUNT]; // the first word of the pool on offer
-      expect(input.value).toBe(next);
+      await waitFor(() => expect(input.value).toBe(next));
+      expect(asked).toEqual(["/api/dictionary/examples"]);
       expect(screen.getByText(`Like how ${next} looks?`)).toBeTruthy();
       expect(screen.getByRole("button", { name: next })).toBeTruthy(); // the control for the next line
       for (const w of FIRST_BLOCK) expect(screen.queryByRole("button", { name: w })).toBeNull();
@@ -113,11 +122,31 @@ describe("interactive landing modules", () => {
       expect(screen.getByText(`Like how ${next} looks?`)).toBeTruthy();
     } finally {
       offeredMock.held = new Set();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("LandingCardPlayground asks the server only when the page had no picks, and offers none when it can't answer", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(String(url));
+      return new Response(JSON.stringify({ ok: false }), { status: 503 });
+    });
+    try {
+      render(<LandingCardPlayground initial={ALL_OFFERED.lead} quick={ALL_OFFERED.quick} />);
+      expect(screen.getByRole("button", { name: ALL_OFFERED.quick[1] })).toBeTruthy();
+      cleanup();
+      render(<LandingCardPlayground initial={HOUSE_WORD} quick={null} />);
+      await waitFor(() => expect(asked).toEqual(["/api/dictionary/examples"]));
+      expect(screen.queryByRole("group", { name: "Sample words" })?.querySelectorAll("button").length ?? 0).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 
   it("LandingCardPlayground draws a word typed before the words on offer were known, once they are (Bugbot on #526)", () => {
     offeredMock.known = false;
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 503 }));
     try {
       const { rerender } = render(<LandingCardPlayground initial={HOUSE_WORD} quick={null} />);
       const input = screen.getByRole("searchbox", { name: /Try any 5-letter dictionary word/ }) as HTMLInputElement;
@@ -130,6 +159,26 @@ describe("interactive landing modules", () => {
       expect(screen.getByText("Like how PIXEL looks?")).toBeTruthy();
     } finally {
       offeredMock.known = true;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("the front page hands the playground no picks when it couldn't read the words, so it asks the server (step 3)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(String(url));
+      return new Response(JSON.stringify({ ok: false }), { status: 503 });
+    });
+    try {
+      render(<LandingPage examples={null} />);
+      await waitFor(() => expect(asked).toContain("/api/dictionary/examples"));
+      cleanup();
+      asked.length = 0;
+      render(<LandingPage examples={ALL_OFFERED} />);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(asked).not.toContain("/api/dictionary/examples"); // the page's own picks: no question
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

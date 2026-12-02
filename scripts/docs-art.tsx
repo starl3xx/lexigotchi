@@ -262,8 +262,8 @@ const FIGURES: Record<string, string> = {
     ],
     { title: "The word crane in three cases: lowercase, three of five raised, and all UPPERCASE" },
   ),
-  "crown.svg": figure([[{ chars: word("jazzy", { upper: true, state: "celebrate", tier: "Mythic" }), size: 92, label: "JAZZY", sub: "the rarest word: Mythic" }]], {
-    title: "JAZZY, the rarest word, celebrating in its Mythic amethyst",
+  "crown.svg": figure([[{ chars: word("fuzzy", { upper: true, state: "celebrate", tier: "Mythic" }), size: 92, label: "FUZZY", sub: "a Mythic word" }]], {
+    title: "FUZZY, a Mythic word, celebrating in its Mythic amethyst",
   }),
   "finishes.svg": figure(
     [

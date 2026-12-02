@@ -20,6 +20,11 @@
  *
  * It connects a pretend wallet with a made-up address (DOCS_WALLET), which answers only the
  * account and chain questions, so it can't sign or send anything.
+ *
+ * **The words on offer are the live game's** (decisions.md #111): a local server with no sets
+ * offers every word, so the page's `GET /api/dictionary/words` is answered with the live game's
+ * public list (`DOCS_OFFERED_FROM`, the deployed site by default), and the practice Market's stall
+ * and past days pick only words the game offers. No list, no pictures: it stops.
  */
 import { chromium } from "playwright";
 import { join } from "node:path";
@@ -32,8 +37,16 @@ const DOCS_WALLET = "0x1234567890AbcdEF1234567890aBcdef12345678";
 const out = join(process.cwd(), "docs-site", "images");
 const W = 1200, H = 780;
 
+const OFFERED_FROM = (process.env.DOCS_OFFERED_FROM ?? "https://lexigotchi.vercel.app").replace(/\/$/, "");
+const offeredRes = await fetch(`${OFFERED_FROM}/api/dictionary/words`);
+const offeredBody = offeredRes.ok ? await offeredRes.text() : "";
+const offeredCount = offeredBody ? JSON.parse(offeredBody).words?.length : 0;
+if (!offeredCount) throw new Error(`the words on offer couldn't be read from ${OFFERED_FROM} (${offeredRes.status}): no pictures`);
+console.log(`words on offer: ${offeredCount}, from ${OFFERED_FROM}`);
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1.5, reducedMotion: "reduce" });
+await page.route(/\/api\/dictionary\/words(\?|$)/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: offeredBody }));
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto(url, { waitUntil: "load" });

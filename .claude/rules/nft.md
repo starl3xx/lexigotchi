@@ -84,7 +84,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Letters, B for Words: drawn pictures turned to mush at the 24 to 96 pixels a marketplace shows),
   the Letters banner is seven LOOSE letters spelling "Letters" (letters that hold hands are a
   word) on the game's paper as a stage under the card's crosshatch, and the Words banner is three
-  whole card fronts on the table (QUILL, WORDS, JAZZY: real words at their true rarities). A banner
+  whole card fronts on the table (QUILL, WORDS, FUZZY: real words on offer, at their true rarities; a banner never shows a word held back for a set, decisions.md #111). A banner
   is 2800×1050, and what matters stands in the middle 16:9, which is all a phone shows.
   **A letter stands on paper, never the dark table** (`lib/cardArt/paper`, `app/_og/letterPicture`):
   its limbs are dark ink. **Every one of these pictures has its look's number in its address**
