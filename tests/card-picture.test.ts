@@ -12,7 +12,7 @@ vi.mock("@/lib/onchain/cardNumbers", () => ({ cardNumberSoon: chain.numberOf, ca
 vi.mock("@/lib/onchain/cardLevel", () => ({ cardLevelSoon: chain.levelOf, cardLevelOf: async (word: string, hint: number | null) => (chain.waited.push(`level:${word}`), chain.levelOf(word, hint)) }));
 // whether the word is in its case: the server's answer (decisions.md #110), none by default
 const casing = vi.hoisted(() => ({ caseSoon: vi.fn(async (_word: string): Promise<{ known: boolean; since: Date | null; day: string | null }> => ({ known: true, since: null, day: null })) }));
-vi.mock("@/lib/shop/caseSoon", () => ({ NOT_CASED: { known: true, since: null, day: null }, caseSoon: casing.caseSoon }));
+vi.mock("@/lib/shop/caseSoon", () => ({ NOT_CASED: { known: true, since: null, day: null }, CASE_VIDEO_WAIT_MS: 6000, caseSoon: casing.caseSoon }));
 
 const { GET } = await import("@/app/s/[text]/card/route");
 const { caseFit } = await import("@/lib/cardArt/caseArt");

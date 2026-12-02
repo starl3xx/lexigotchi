@@ -8,10 +8,14 @@
  * From the "Scene Cards" mock (approved 2026-11-25: "front, rotates, shows back, on a like 5-8s
  * loop"): the scene, a turn with a lift and the light crossing it as it passes edge-on, the back
  * catching the light, and the turn home. The light is a VEIL, never a glare (VEIL, below).
+ *
+ * A word in its Collector's case turns in its case (decisions.md #110): `slab` puts ./caseSlab in
+ * the card's place, on the same turn, with its shadow under it. Without one, nothing here changes.
  */
 import { Camera, Mesh, Plane, Program, Renderer, Texture, Transform } from "ogl";
 import { CARD_CORNER } from "@/lib/cardArt/looks";
 import { LOOP_CAMERA } from "./camera";
+import { caseSlab, type LoopSlab } from "./caseSlab";
 
 export const LOOP_SECONDS = 6;
 /** One turn of a sine per loop, in radians a second. */
@@ -206,10 +210,13 @@ export interface LoopRenderer {
   destroy(): void;
 }
 
-/** A turning card on `canvas`, `width`×`height` pixels, its two faces from `front` and `back`, in front of `ground` (the game's paper without one). */
+/**
+ * A turning card on `canvas`, `width`×`height` pixels, its two faces from `front` and `back`, in front of `ground` (the game's paper without one).
+ * With `slab`, the card in its case: `front` and `back` are then the case's two pictures (./caseSlab).
+ */
 export function attachLoop(
   canvas: HTMLCanvasElement,
-  { front, back, width, height, ground }: { front: TexImageSource; back: TexImageSource; width: number; height: number; ground?: LoopGround },
+  { front, back, width, height, ground, slab }: { front: TexImageSource; back: TexImageSource; width: number; height: number; ground?: LoopGround; slab?: LoopSlab },
 ): LoopRenderer {
   // The frame is read the moment it's drawn (./makeLoop): keep it until then.
   const renderer = new Renderer({ canvas, width, height, dpr: 1, alpha: false, antialias: true, preserveDrawingBuffer: true });
@@ -245,7 +252,9 @@ export function attachLoop(
       uEdge: { value: ground?.edge ?? EDGES.light },
     },
   });
-  const card = new Mesh(gl, { geometry: new Plane(gl, { width: PLANE_W, height: PLANE_H }), program });
+  // In its Collector's case the case turns in the card's place (./caseSlab).
+  const cased = slab ? caseSlab(gl, { front: tFront, back: tBack, slab, veil: VEIL }) : null;
+  const card: Transform = cased?.slab ?? new Mesh(gl, { geometry: new Plane(gl, { width: PLANE_W, height: PLANE_H }), program });
   card.setParent(scene);
   const shadowProgram = new Program(gl, {
     vertex: VERT,
@@ -255,8 +264,9 @@ export function attachLoop(
     cullFace: false,
     uniforms: { uSpread: { value: 1 }, uInk: { value: ground?.shadow.rgb ?? SHADOW_RGB }, uInkA: { value: ground?.shadow.ink ?? SHADOW_INK } },
   });
-  const shadow = new Mesh(gl, { geometry: new Plane(gl, { width: CARD_ASPECT * 1.25, height: 0.5 }), program: shadowProgram });
-  shadow.position.set(0, -0.68, -0.2);
+  // under the card, or under the case: as much wider than it, and as far below its bottom edge
+  const shadow = new Mesh(gl, { geometry: new Plane(gl, { width: (cased?.width ?? CARD_ASPECT) * 1.25, height: 0.5 }), program: shadowProgram });
+  shadow.position.set(0, cased ? -(cased.height / 2 + 0.18) : -0.68, -0.2);
   shadow.rotation.x = -Math.PI / 2.4;
   shadow.setParent(scene);
 
@@ -270,6 +280,10 @@ export function attachLoop(
       shadowProgram.uniforms.uSpread.value = 1 + p.lift * 0.5;
       program.uniforms.uGlare.value = p.glare;
       program.uniforms.uGlareX.value = p.glareX;
+      if (cased) {
+        cased.program.uniforms.uGlare.value = p.glare;
+        cased.program.uniforms.uGlareX.value = p.glareX;
+      }
       if (groundScene) renderer.render({ scene: groundScene, camera });
       renderer.render({ scene, camera, clear: groundScene ? false : undefined });
     },

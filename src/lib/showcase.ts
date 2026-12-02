@@ -302,11 +302,20 @@ export function cardPictureCache({
 }
 
 /**
+ * The share video's pictures of a word in its Collector's case (decisions.md #110): `case=1` asks
+ * for the card in its case, and `k` names the day it went in (`caseDayOf`), as a link does. The
+ * server draws the case only where it says the word shows one, and otherwise the bare card's very
+ * picture. A word the game shows in no case asks for none, so its addresses are what they were.
+ */
+const videoCaseQuery = (day?: string | null): Record<string, string> => (day ? { case: "1", ...caseQuery(day) } : {});
+
+/**
  * The card's front alone, 1200×675 with clear corners: no table under it. The share loop turns it
  * over (components/cards/loop), so it wants the card itself, the size of the back's picture.
+ * `caseDay`: the word is in its case (`videoCaseQuery`).
  */
-export function showcaseFacePath(text: string, scene?: SceneId, stage?: number | null, mark?: string | null): string {
-  return `/s/${text}/card${sceneQuery(scene, { face: "1", v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
+export function showcaseFacePath(text: string, scene?: SceneId, stage?: number | null, mark?: string | null, caseDay?: string | null): string {
+  return `/s/${text}/card${sceneQuery(scene, { face: "1", v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark), ...videoCaseQuery(caseDay) })}`;
 }
 
 /**
@@ -325,17 +334,18 @@ export function showcaseSquarePath(text: string, scene?: SceneId, stage?: number
  * scene, the frame, the ribbon). The player's browser draws the letters over it, a frame at a time,
  * so that they breathe and blink (components/cards/loop/liveFront; decisions.md #48, part 7).
  */
-export function showcaseStagePath(text: string, scene?: SceneId, stage?: number | null, mark?: string | null): string {
-  return `/s/${text}/card${sceneQuery(scene, { face: "1", letters: "0", v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark) })}`;
+export function showcaseStagePath(text: string, scene?: SceneId, stage?: number | null, mark?: string | null, caseDay?: string | null): string {
+  return `/s/${text}/card${sceneQuery(scene, { face: "1", letters: "0", v: String(CARD_LOOK), ...stageQuery(stage), ...markQuery(mark), ...videoCaseQuery(caseDay) })}`;
 }
 
 /**
  * The back of the word's card, for the share loop's turning card (`/s/<word>/back`, same origin).
  * Its look is in its address too (CARD_LOOK): the picture is kept for minutes by browsers and the
- * edge, and a redrawn back must not be served from an old copy.
+ * edge, and a redrawn back must not be served from an old copy. `caseDay`: the word is in its case
+ * (`videoCaseQuery`), and the back is the case's, seen from behind.
  */
-export function showcaseBackPath(text: string, stage?: number | null): string {
-  return `/s/${text}/back${sceneQuery(undefined, { v: String(CARD_LOOK), ...stageQuery(stage) })}`;
+export function showcaseBackPath(text: string, stage?: number | null, caseDay?: string | null): string {
+  return `/s/${text}/back${sceneQuery(undefined, { v: String(CARD_LOOK), ...stageQuery(stage), ...videoCaseQuery(caseDay) })}`;
 }
 
 /** The cast's words. The link goes separately as the cast's embed. */

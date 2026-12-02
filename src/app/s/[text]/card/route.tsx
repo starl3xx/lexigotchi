@@ -15,8 +15,8 @@ import { stampDataOf } from "@/lib/sets/stampData";
 import { cardNumberOf, cardNumberSoon } from "@/lib/onchain/cardNumbers";
 import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
 import { isWord } from "@/lib/dictionary";
-import { NOT_CASED, caseSoon } from "@/lib/shop/caseSoon";
-import { caseFit } from "@/lib/cardArt/caseArt";
+import { CASE_VIDEO_WAIT_MS, NOT_CASED, caseSoon } from "@/lib/shop/caseSoon";
+import { caseFit, caseVideoGeometry } from "@/lib/cardArt/caseArt";
 import { CARD_LOOKS } from "@/lib/cardArt/looks";
 import { collabCardLook } from "@/lib/collabLook";
 
@@ -55,10 +55,16 @@ import { collabCardLook } from "@/lib/collabLook";
  * - **A word in its Collector's case is drawn in its case** (decisions.md #110; the owner,
  *   2026-12-02: "When cased, Share should generate images/video of the card *in its case*, not
  *   uncased"): the link's picture and the saved one, never the NFT's square (the case is the
- *   player's, not the token's) or the video's front. Whether it is cased is the SERVER's answer
- *   (lib/shop/caseSoon), never the link's: the address may name the day it went in (`k`), only so
- *   that the picture gets a new address when that changes. A read that fails draws the card out of
- *   its case, kept for minutes. The card shrinks to fit the case on the table (_og/caseCard).
+ *   player's, not the token's). Whether it is cased is the SERVER's answer (lib/shop/caseSoon),
+ *   never the link's: the address may name the day it went in (`k`), only so that the picture gets
+ *   a new address when that changes. A read that fails draws the card out of its case, kept for
+ *   minutes. The card shrinks to fit the case on the table (_og/caseCard).
+ * - **The video's front is drawn in its case only when its address asks (`face=1&case=1`),** and
+ *   then by the same rule: the server says the word is in one. It is the slab alone, edge to edge,
+ *   at the video's size (lib/cardArt/caseArt, `caseVideoGeometry`), with the card's front in the
+ *   well and no streak of light (the video lays that over its own letters). A word the server
+ *   finds in no case gets the bare front, the very picture `face=1` draws, and the video knows it
+ *   by its size (cards/loop/makeLoop). `face=1` without `case=1` never asks, as before.
  *
  * No name on a link card (decisions.md #23): X prints the site under the card and the post names
  * @lexigotchi; Farcaster's card carries the game's button. `?saved=1` is the picture that travels
@@ -102,9 +108,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // The word's rarity, from the word itself: a link can't claim a tier. A house card (HEYOO) isn't
   // a dictionary word, so it has none and stays plain.
   const word = tiles.map((t) => t.char).join("");
-  // Whether the word is in its case, asked at once, beside the sets: only for a link's picture or a
-  // saved one, and only for a dictionary word (a house card has no case).
-  const casing = !face && !square && isWord(word) ? caseSoon(word) : Promise.resolve(NOT_CASED);
+  // Whether the word is in its case, asked at once, beside the sets: for a link's picture or a saved
+  // one, and for the video's front when its address asks (`case=1`; the player's browser asks, so
+  // it waits longer), and only for a dictionary word (a house card has no case).
+  const caseFace = face && url.searchParams.get("case") === "1";
+  const casing = !isWord(word) ? Promise.resolve(NOT_CASED) : caseFace ? caseSoon(word, CASE_VIDEO_WAIT_MS) : !face && !square ? caseSoon(word) : Promise.resolve(NOT_CASED);
   const { looks: collab, known: setsRead } = await collabSoonRead();
   const tier = cardTier(tiles, collab);
   // A collab word's own look, and its set's stamp as bytes (never fetched from this site's own route).
@@ -129,9 +137,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
     casing,
   ]);
   const no = cardNo(number);
-  // In its case: the widest case that fits this picture (clear of a saved picture's corner mark),
-  // and the card drawn to fit its well.
-  const fit = cased.since ? caseFit(W, H, saved ? cornerMarkBox(tall, ground, W, H) : null) : null;
+  // In its case: the widest case that fits this picture (clear of a saved picture's corner mark), or
+  // the video's front, the video's own case edge to edge; and the card drawn to fit its well.
+  const fit = !cased.since ? null : caseFace ? { x: 0, y: 0, g: caseVideoGeometry() } : caseFit(W, H, saved ? cornerMarkBox(tall, ground, W, H) : null);
+  // The sticker's ink: the card's look's, as on the game's case.
+  const caseInk = (mine ? collabCardLook(mine) : CARD_LOOKS[tier ?? "Common"]).ink;
 
   // The front without its letters (`letters=0`, only with `face=1`): the share video draws them itself.
   const card = wordCard({
@@ -142,7 +152,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
     stamp,
     no,
     gild: level ?? 0,
-    bare: face,
+    bare: face && !fit,
     letters: !(face && url.searchParams.get("letters") === "0"),
     ground: square ? LINK_GROUND : ground,
     ...(fit ? { cardW: fit.g.card.w, cased: true } : {}),
@@ -154,7 +164,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   const waiting = !!tier && !no && isSuiteDeployed();
   return new ImageResponse(
     face ? (
-      card
+      fit && cased.since ? (
+        // the video's front in its case: the slab alone, its streak of light left for the video to lay over the letters
+        <div style={{ position: "relative", display: "flex", width: fit.g.w, height: fit.g.h, fontFamily: "Soehne" }}>
+          {caseCard({ g: fit.g, at: fit, card, ink: caseInk, since: cased.since, code: word, gloss: false })}
+        </div>
+      ) : (
+        card
+      )
     ) : (
       <div
         style={{
@@ -171,14 +188,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
         {/* the table, engraved (lib/cardArt/table): a still picture under the card, placed as a scene is */}
         <img src={tableImage(W, H, ink)} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} />
         {fit && cased.since
-          ? caseCard({ g: fit.g, at: fit, card, ink: (mine ? collabCardLook(mine) : CARD_LOOKS[tier ?? "Common"]).ink, since: cased.since, code: word, ground })
+          ? caseCard({ g: fit.g, at: fit, card, ink: caseInk, since: cased.since, code: word, ground })
           : card}
         {saved && cornerMark(tall, ground)}
       </div>
     ),
     {
-      width: W,
-      height: H,
+      width: face && fit ? fit.g.w : W,
+      height: face && fit ? fit.g.h : H,
       fonts: [
         { name: "Soehne", data: soehneBold, weight: 800, style: "normal" },
         { name: CARD_SERIF, data: serifBold, weight: 700, style: "normal" },
@@ -187,7 +204,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
       // Kept long only when the address names the look the word has (`c`), the sets were read (a
       // failed read draws a collab word in its rarity's look), and the stamp it has was drawn. And
       // its case: the case was read, and the address names the day the word went in it (`k`), or
-      // none for a word in no case. The NFT's square and the video's front never ask (no `k`).
+      // none for a word in no case. The NFT's square never asks, nor the video's front unless its
+      // address does (`case=1`).
       headers: {
         "cache-control": cardPictureCache({
           waiting: waiting || !setsRead || (!!mine?.stamp && !stamp) || !cased.known,
@@ -195,7 +213,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
           hint,
           mark: parseLinkMark(url.searchParams.get("c")),
           look: mine?.mark ?? null,
-          ...(face || square ? {} : { caseHint: parseLinkCase(url.searchParams.get("k")), caseDay: cased.day }),
+          ...(square || (face && !caseFace) ? {} : { caseHint: parseLinkCase(url.searchParams.get("k")), caseDay: cased.day }),
         }),
       },
     },

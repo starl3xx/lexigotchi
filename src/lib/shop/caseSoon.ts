@@ -11,6 +11,12 @@ import { caseDayOf } from "@/lib/showcase";
 
 /** How long a picture waits for the case before it is drawn without one: as long as it waits for the number and the stage. */
 export const CASE_WAIT_MS = 1500;
+/**
+ * How long the share video's pictures wait for it (`case=1`, decisions.md #110): the player's own
+ * browser asks, and is waiting for the video anyway, so they wait longer than a crawler's. A read
+ * that still fails draws the bare card, and the video is made of the bare card's pictures.
+ */
+export const CASE_VIDEO_WAIT_MS = 6000;
 
 export interface CaseRead {
   /** The read answered in time. */
@@ -21,7 +27,7 @@ export interface CaseRead {
   day: string | null;
 }
 
-/** The answer for a card that never asks: a house card, and the NFT's and the video's pictures. */
+/** The answer for a card that never asks: a house card, the NFT's picture, and the video's pictures unless their address asks (`case=1`). */
 export const NOT_CASED: CaseRead = { known: true, since: null, day: null };
 
 export async function caseSoon(word: string, ms = CASE_WAIT_MS): Promise<CaseRead> {

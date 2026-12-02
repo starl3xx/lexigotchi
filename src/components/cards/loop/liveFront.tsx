@@ -12,6 +12,9 @@
  * do. A frame then only places pictures: the body rises, the legs stretch under it, the eyes are
  * whichever picture the score names. So a gilded word wears its gilding, a rarity its material.
  *
+ * - In its Collector's case (decisions.md #110) the stage is the whole case, and the card lies in
+ *   its well (`slab`): the letters stand on that card, laid out at the card's own width as the
+ *   server lays them out there (app/_og/wordCard, `wordLayout(n, k)`), and from its corner.
  * - A picture of a drawing can't see the page's fonts, so Söhne is put inside each piece.
  * - Every picture here comes from this site or from the page itself, so the frames can be encoded.
  * - `draw(t)` is the same picture for the same `t`, on every device.
@@ -112,6 +115,22 @@ export interface LiveFrontSpec {
   stage: CanvasImageSource;
   /** Söhne 800 as a data: address. */
   fontDataUrl: string;
+  /**
+   * In its case: `stage` is the case's picture, `w` by `h`, and the card's face lies at `face` in
+   * it (lib/cardArt/caseArt, `caseCardFace`). Left out: the stage is the bare card, 1200 by 675.
+   */
+  slab?: { w: number; h: number; face: { x: number; y: number; w: number; h: number } };
+}
+
+/**
+ * Where the letters stand on the front: the card's face in the stage's picture, and the word laid
+ * out at that face's width, as the server lays out a card of that width (app/_og/wordCard). The
+ * bare card's is the card itself, at its own 1200.
+ */
+export function frontLayout(n: number, scene: SceneId, slab?: LiveFrontSpec["slab"]) {
+  const face = slab?.face ?? { x: 0, y: 0, w: CARD_W, h: CARD_H };
+  const k = face.w / CARD_W;
+  return { face, k, L: wordLayout(n, k), footings: wordFootings(scene, n, k) };
 }
 
 export interface LiveFront {
@@ -127,8 +146,7 @@ export interface LiveFront {
  */
 export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
   const n = spec.word.length;
-  const L = wordLayout(n, 1);
-  const footings = wordFootings(spec.scene, n, 1);
+  const { face, L, footings } = frontLayout(n, spec.scene, spec.slab);
   const fontCss = `@font-face{font-family:"Soehne";src:url("${spec.fontDataUrl}") format("woff2");font-weight:800;font-style:normal}`;
   // twice the size it is drawn at, so a letter stays sharp as the card comes toward the viewer
   const px = L.tileW * 2;
@@ -225,14 +243,22 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
   const sprites = await build();
 
   const canvas = document.createElement("canvas");
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  canvas.width = spec.slab?.w ?? CARD_W;
+  canvas.height = spec.slab?.h ?? CARD_H;
   const g = canvas.getContext("2d")!;
   const unit = L.tileW / VB.w; // pixels a rig unit
   const feetLine = L.rowTop + (FOOT_Y - 6) * unit; // where the legs stretch from
   const draw = (t: number) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(spec.stage, 0, 0, CARD_W, CARD_H);
+    g.drawImage(spec.stage, 0, 0, canvas.width, canvas.height);
+    if (spec.slab) {
+      // in its case: on the card in the well, and nowhere past the card's face (the server's card clips its own)
+      g.save();
+      g.beginPath();
+      g.rect(face.x, face.y, face.w, face.h);
+      g.clip();
+      g.translate(face.x, face.y);
+    }
     for (let i = 0; i < n; i++) {
       const s = sprites[i];
       const x = L.rowLeft + i * (L.tileW - L.overlap);
@@ -265,6 +291,7 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
       if (s.top) g.drawImage(s.top, x, y - up * 0.72, L.tileW, L.tileH);
       g.restore();
     }
+    if (spec.slab) g.restore();
   };
   draw(0);
   // the frames must be readable, or they can't be encoded: this throws if any piece spoiled the canvas

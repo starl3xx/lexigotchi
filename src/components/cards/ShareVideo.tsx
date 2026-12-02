@@ -16,6 +16,11 @@
  * The card turns in front of the background the player picked above it, light or dark
  * (./GroundChooser; decisions.md #83). Picking the other one lets a made video go, as picking
  * another face does.
+ *
+ * A word the game shows in its Collector's case turns in its case (decisions.md #110): its pictures
+ * ask for the case, naming the day it went in (`caseDay`), and the server draws it only where it
+ * says the word is in one. Where it doesn't, the video is the bare card's (./loop/makeLoop).
+ * Putting the word in its case, or taking it out, lets a made video go too.
  */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../game/primitives";
@@ -70,6 +75,7 @@ export function ShareVideo({
   scene,
   ground,
   link,
+  caseDay = null,
   onMaking,
 }: {
   word: OwnedWord;
@@ -78,6 +84,8 @@ export function ShareVideo({
   ground: Ground;
   /** The word's link, the same one Post on X and Copy link carry (lib/showcase, `showcaseUrl`). */
   link: string;
+  /** The day the word went in its case (lib/showcase, `caseDayOf`), when the game shows it in one. */
+  caseDay?: string | null;
   onMaking?: (making: boolean) => void;
 }) {
   // The word's collab look, if it has one: its pictures' addresses name it, and its living letters wear its colors.
@@ -93,7 +101,7 @@ export function ShareVideo({
   // the holder's stamp on the video's back, as on the game's (./CardStamp): their own picture, unless they turned it off
   const stampSrc = useMyStamp();
 
-  // the made video belongs to this word, scene, and background; a new pick starts over, and leaving lets it go
+  // the made video belongs to this word, scene, background, and case; a new pick starts over, and leaving lets it go
   const madeUrl = useRef<string | null>(null);
   const makingRef = useRef(onMaking);
   makingRef.current = onMaking;
@@ -107,7 +115,7 @@ export function ShareVideo({
       setMade(null);
       setProgress(null);
     };
-  }, [text, scene, ground]);
+  }, [text, scene, ground, caseDay]);
 
   // Offered only where the browser can make it (asked without loading the loop's code: ./live/support)
   // and the file can leave (a share sheet that takes files, or a download outside a host).
@@ -138,11 +146,15 @@ export function ShareVideo({
     try {
       const { makeLoop } = await import("./loop/makeLoop");
       const blob = await makeLoop({
-        front: showcaseFacePath(text, scene, word.prestigeLevel, look?.mark),
-        back: showcaseBackPath(text, word.prestigeLevel),
+        front: showcaseFacePath(text, scene, word.prestigeLevel, look?.mark, caseDay),
+        back: showcaseBackPath(text, word.prestigeLevel, caseDay),
         // the front's letters, alive: drawn by the game's own rig over the card without its letters
         // (the letters wear the word's collab colors in place of its rarity's material, as in the game)
-        live: { stage: showcaseStagePath(text, scene, word.prestigeLevel, look?.mark), word: word.word, upper: word.upper, tier: tileTierOf(word.tier, look), gild: word.prestigeLevel, scene },
+        live: { stage: showcaseStagePath(text, scene, word.prestigeLevel, look?.mark, caseDay), word: word.word, upper: word.upper, tier: tileTierOf(word.tier, look), gild: word.prestigeLevel, scene },
+        // in its case: the bare card's pictures, for a word the server finds in no case
+        uncased: caseDay
+          ? { front: showcaseFacePath(text, scene, word.prestigeLevel, look?.mark), back: showcaseBackPath(text, word.prestigeLevel), stage: showcaseStagePath(text, scene, word.prestigeLevel, look?.mark) }
+          : undefined,
         // the holder's stamp on the video's back, in the back's own line: a collab word's colorway's, or its rarity's material's
         stamp: stampSrc ? { src: stampSrc, ink: look ? collabBack(look).line : MATERIAL_LINE[materialOf(word.tier)] } : undefined,
         ground,
@@ -199,7 +211,7 @@ export function ShareVideo({
         className="aspect-video w-full rounded-xl border-2 border-ink"
         // the frame follows the background, so a dark video doesn't flash on paper while it loads
         style={{ backgroundColor: GROUND_INK[ground].ground }}
-        aria-label={`${word.word}’s card turning over`}
+        aria-label={caseDay ? `${word.word}’s card turning over in its case` : `${word.word}’s card turning over`}
       />
       <div className="grid grid-cols-2 gap-2">
         {canShareVideo() ? (

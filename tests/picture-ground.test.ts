@@ -132,9 +132,10 @@ describe("the player's choice (the owner's C1), for Save image and the video", (
 
   it("is one choice for both: Save image's picture and the video", () => {
     expect(sheet).toContain("showcaseCardPath(text, \"x\", scene, true, word.prestigeLevel, look?.mark, ground, caseDay)");
-    expect(sheet).toContain("<ShareVideo word={word} text={text} scene={scene} ground={ground} link={link} onMaking={videoMaking} />");
+    expect(sheet).toContain("<ShareVideo word={word} text={text} scene={scene} ground={ground} link={link} caseDay={caseDay} onMaking={videoMaking} />");
     expect(sheet).toContain("<GroundChooser word={word} scene={scene} ground={ground} disabled={making} onPick={setGround} />");
     expect(video).toMatch(/makeLoop\(\{[\s\S]*?\n\s+ground,\n/);
-    expect(video).toContain("}, [text, scene, ground]);");
+    // and the case it shows (decisions.md #110): putting the word in its case, or taking it out, lets a made video go too
+    expect(video).toContain("}, [text, scene, ground, caseDay]);");
   });
 });

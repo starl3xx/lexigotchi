@@ -141,10 +141,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   never reset in an effect: that showed a back for a frame). **Every angle is written straight to the element, a frame at a time, and
   the side that shows is chosen from the angle, never by `backface-visibility`** (WebKit drew the
   back mirrored); `tests/card-case.test.tsx` holds it, and that the sticker never names the word. Not
-  listed yet (the owner's: `Shop.addItem`, then a `shop_items` row of kind "case"). **A cased word is shared in its case** (decisions.md #110): its link's picture and the
-  saved one draw the slab (`app/_og/caseCard`, `lib/cardArt/caseArt`), never the NFT's square or
-  the video's front. Its measures are the `.cc-*` formulas evaluated at the slab's width, written
-  out in `caseGeometry`: **a change to the case's CSS changes them there too**, and its corners
+  listed yet (the owner's: `Shop.addItem`, then a `shop_items` row of kind "case"). **A cased word is shared in its case** (decisions.md #110): its link's picture, the
+  saved one, and the share video draw the slab (`app/_og/caseCard`, `lib/cardArt/caseArt`; the
+  video's in `cards.md`), never the NFT's square. Its measures are the `.cc-*` formulas evaluated at the slab's width, written
+  out in `caseGeometry` (its `px` draws the video's finer than it is shown): **a change to the case's CSS changes them there too**, and its corners
   stay one concentric chain from `cardBox` outward (`tests/card-case-picture.test.tsx`). The
   barcode is `caseArt`'s, which `CardCase` re-exports. Whether a word is cased is the server's
   answer (`caseOfWord`, `lib/shop/caseSoon`), never the link's. **Curved ground is one rule:** a
