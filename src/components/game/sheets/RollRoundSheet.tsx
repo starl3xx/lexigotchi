@@ -9,8 +9,8 @@
 import { useEffect, useState } from "react";
 import { TileCharacter } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
-import { RollOddsPill } from "./RollOddsPill";
-import { fmtWord, idxToChar, mineLower, useGame } from "../state";
+import { RollOddsPill, RollShortfall } from "./RollOddsPill";
+import { fmtWord, idxToChar, mineLower, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import {
   ROUND_MAX,
@@ -45,10 +45,14 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
   }, [phase]);
 
   const price = g.price("roll");
+  const unit = wordUnit(state);
   const cost = price * picked.length;
+  const pickShort = picked.length > 0 && !g.canAfford(cost);
   const full = picked.length >= ROUND_MAX;
   const { raised, missed, finishing } = tally(results);
   const misses = results.filter((r) => r.success === false).map((r) => r.idx);
+  const missesCost = price * misses.length;
+  const againShort = misses.length > 0 && finishing === 0 && !g.canAfford(missesCost);
 
   const roll = (letters: number[]) => {
     if (letters.length === 0) return;
@@ -189,12 +193,13 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
       <div className="mt-3">
         {phase === "pick" && (
           <>
-            <Button full size="lg" variant="gold" disabled={picked.length === 0 || !g.canAfford(cost)} onClick={() => roll(picked)}>
+            <Button full size="lg" variant="gold" disabled={picked.length === 0 || pickShort} onClick={() => roll(picked)}>
               {picked.length === 0
                 ? "Pick letters to roll"
-                : `Roll ${picked.length === 1 ? "1 letter" : `${picked.length} letters`} · ${fmtWord(cost)} $WORD`}
+                : `Roll ${picked.length === 1 ? "1 letter" : `${picked.length} letters`} · ${fmtWord(cost)} ${unit}`}
             </Button>
             {picked.length > 0 && <UsdLine word={cost} className="mt-1.5 text-center" />}
+            {pickShort && <RollShortfall amount={cost} count={picked.length} />}
           </>
         )}
         {phase === "rolling" && (
@@ -210,13 +215,14 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
             {/* A miss never touches its letter, so the misses can always roll again: no holdings read,
                 which may lag the reveal. Not while any roll is still finishing: it is paid for. */}
             {misses.length > 0 && finishing === 0 && (
-              <Button variant="gold" className="flex-1" disabled={!g.canAfford(price * misses.length)} onClick={() => roll(misses)}>
-                {misses.length === 1 ? "Roll it again" : `Roll ${misses.length} again`} · {fmtWord(price * misses.length)} $WORD
+              <Button variant="gold" className="flex-1" disabled={againShort} onClick={() => roll(misses)}>
+                {misses.length === 1 ? "Roll it again" : `Roll ${misses.length} again`} · {fmtWord(missesCost)} {unit}
               </Button>
             )}
           </div>
         )}
-        {phase === "done" && misses.length > 0 && finishing === 0 && <UsdLine word={price * misses.length} className="mt-1.5 text-center" />}
+        {phase === "done" && misses.length > 0 && finishing === 0 && <UsdLine word={missesCost} className="mt-1.5 text-center" />}
+        {phase === "done" && againShort && <RollShortfall amount={missesCost} count={misses.length} />}
       </div>
     </Sheet>
   );

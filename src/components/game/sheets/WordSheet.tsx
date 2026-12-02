@@ -51,7 +51,7 @@ import { useWake } from "../wake/wakeRun";
 import { earningLine, earningStatus, earningsRowTarget, payoutWhen } from "../earnings";
 import { SellWord } from "../market/SellWord";
 import { ascendDoor } from "../ascendFlow";
-import { RollOddsPill } from "./RollOddsPill";
+import { RollOddsPill, RollShortfall } from "./RollOddsPill";
 
 export function WordSheet({ word: wordKey, openCase = false }: { word: string; openCase?: boolean }) {
   const g = useGame();
@@ -310,12 +310,14 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
   }, [upperKey]);
 
   const distinctLower = wordRoundPositions(word.word, word.upper);
+  const lowerLeft = 5 - raisedCount;
   const pickedChars = new Set(picked.map((p) => word.word[p]?.toUpperCase()));
   const showingDupSwap = [...word.word].some((ch, i) => !word.upper[i] && !picked.includes(i) && pickedChars.has(ch.toUpperCase()));
   const pickedLetterIndexes = picked.map((p) => charToIdx(word.word[p]));
   const price = g.price("roll");
   const cost = price * picked.length;
   const unit = wordUnit(state);
+  const short = picked.length > 0 && !g.canAfford(cost);
 
   return (
     <Card className={`mb-3 ${canAct ? "" : "pointer-events-none opacity-40"}`}>
@@ -384,7 +386,7 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-ink/70">
               {picked.length === 0 ? (
-                "Tap lowercase tiles to pick"
+                lowerLeft === 1 ? "Tap the last lowercase tile" : "Tap lowercase tiles to pick"
               ) : picked.length === 1 ? (
                 <>
                   Odds for <span className="font-medium text-ink">{word.word[picked[0]].toLowerCase()}</span>:{" "}
@@ -427,7 +429,7 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
             full
             variant="gold"
             className="mt-2.5"
-            disabled={!canAct || picked.length === 0 || !g.canAfford(cost)}
+            disabled={!canAct || picked.length === 0 || short}
             onClick={() => {
               const run = g.rollWordMany(word.word, picked);
               // Practice store already toasted/opened balance sheet if nothing started.
@@ -437,7 +439,9 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
             }}
           >
             {picked.length === 0
-              ? "Pick letters to roll"
+              ? lowerLeft === 1
+                ? "Pick a letter to roll"
+                : "Pick letters to roll"
               : picked.length === 1
                 ? `Roll ${word.word[picked[0]].toLowerCase()} · ${fmtWord(cost)} ${unit}`
                 : `Roll ${picked.length} letters · ${fmtWord(cost)} ${unit}`}
@@ -450,6 +454,7 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
               <UsdNote className="mt-0.5 text-center" />
             </>
           )}
+          {canAct && short && <RollShortfall amount={cost} count={picked.length} />}
           {showingDupSwap && (
             <p className="mt-1 text-center text-xs text-ink/70">One copy of a repeated letter rolls per round. Tap the other to swap.</p>
           )}

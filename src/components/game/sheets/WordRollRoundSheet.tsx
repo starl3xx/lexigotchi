@@ -13,7 +13,7 @@ import { readPity } from "@/lib/onchain/reads";
 import { NETWORK } from "@/lib/onchain/network";
 import { TileCharacter } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
-import { RollOddsPill } from "./RollOddsPill";
+import { RollOddsPill, RollShortfall } from "./RollOddsPill";
 import { charToIdx, fmtWord, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import {
@@ -24,7 +24,6 @@ import {
   sanitizeWordPick,
   tally,
   toggleWordPosition,
-  wordHasDuplicateLower,
   wordRoundPositions,
   type WordRoundOutcome,
   type WordRoundResult,
@@ -202,9 +201,10 @@ export function WordRollRoundSheet({
   const unit = wordUnit(state);
   const cost = price * picked.length;
   const distinctLower = wordRoundPositions(wordText, upperNow);
-  const hasDup = wordHasDuplicateLower(wordText, upperNow);
   const pickedChars = new Set(picked.map((p) => wordText[p]?.toUpperCase()));
+  const showingDupSwap = [...wordText].some((ch, i) => !upperNow[i] && !picked.includes(i) && pickedChars.has(ch.toUpperCase()));
   const pickedLetterIndexes = picked.map((p) => charToIdx(wordText[p]));
+  const pickShort = picked.length > 0 && !g.canAfford(cost);
 
   const { raised, missed, finishing } = tally(results);
   const misses = results.filter((r) => r.success === false).map((r) => r.pos);
@@ -215,6 +215,7 @@ export function WordRollRoundSheet({
   const nextPositions = misses.length > 0 ? misses : remainingDistinct;
   const nextCost = price * nextPositions.length;
   const canRollNext = phase === "done" && finishing === 0 && nextPositions.length > 0;
+  const nextShort = canRollNext && !g.canAfford(nextCost);
 
   return (
     <Sheet open onClose={close} title={`Roll letters in ${wordText}`}>
@@ -267,20 +268,22 @@ export function WordRollRoundSheet({
                 );
               })}
             </div>
-            {hasDup && (
+            {showingDupSwap && (
               <p className="text-center text-xs text-ink/70">
-                One copy of a repeated letter can roll per round. Tap the other copy to swap.
+                One copy of a repeated letter rolls per round. Tap the other to swap.
               </p>
             )}
             {distinctLower.length > 1 && (
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
-                <button
-                  type="button"
-                  className="font-medium text-ink underline decoration-ink/40 underline-offset-2"
-                  onClick={() => setPicked(distinctLower)}
-                >
-                  Pick all available
-                </button>
+                {picked.length < distinctLower.length && (
+                  <button
+                    type="button"
+                    className="font-medium text-ink underline decoration-ink/40 underline-offset-2"
+                    onClick={() => setPicked(distinctLower)}
+                  >
+                    Select all
+                  </button>
+                )}
                 {picked.length > 0 && (
                   <button
                     type="button"
@@ -355,7 +358,7 @@ export function WordRollRoundSheet({
       <div className="mt-3">
         {phase === "pick" && (
           <>
-            <Button full size="lg" variant="gold" disabled={picked.length === 0 || !g.canAfford(cost)} onClick={() => roll(picked)}>
+            <Button full size="lg" variant="gold" disabled={picked.length === 0 || pickShort} onClick={() => roll(picked)}>
               {picked.length === 0
                 ? "Pick letters to roll"
                 : picked.length === 1
@@ -363,6 +366,7 @@ export function WordRollRoundSheet({
                   : `Roll ${picked.length} letters · ${fmtWord(cost)} ${unit}`}
             </Button>
             {picked.length > 0 && <UsdLine word={cost} className="mt-1.5 text-center" />}
+            {pickShort && <RollShortfall amount={cost} count={picked.length} />}
           </>
         )}
         {phase === "rolling" && (
@@ -376,7 +380,7 @@ export function WordRollRoundSheet({
               {finishing > 0 ? "Close (we’ll finish it)" : "Done"}
             </Button>
             {canRollNext && (
-              <Button variant="gold" className="flex-1" disabled={!g.canAfford(nextCost)} onClick={() => roll(nextPositions)}>
+              <Button variant="gold" className="flex-1" disabled={nextShort} onClick={() => roll(nextPositions)}>
                 {misses.length > 0
                   ? `${misses.length === 1 ? "Roll it again" : `Roll ${misses.length} again`} · ${fmtWord(nextCost)} ${unit}`
                   : nextPositions.length === 1
@@ -387,6 +391,7 @@ export function WordRollRoundSheet({
           </div>
         )}
         {canRollNext && <UsdLine word={nextCost} className="mt-1.5 text-center" />}
+        {nextShort && <RollShortfall amount={nextCost} count={nextPositions.length} />}
       </div>
     </Sheet>
   );

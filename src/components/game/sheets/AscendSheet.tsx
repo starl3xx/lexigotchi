@@ -21,7 +21,7 @@ import type { Stage } from "@/lib/onchain/stageOverlay";
 import { TileWord, usePrefersReducedMotion, type Gild, type TileState } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
-import { fmtWord, useGame, wordCase, type ActionOutcome } from "../state";
+import { fmtWord, useGame, wordCase, wordUnit, type ActionOutcome } from "../state";
 import { UsdLine } from "../UsdNote";
 import { nextTry, phaseAfter, resultToast, shownStage, stageAfter, waveOf, type AscendPhase } from "../ascendFlow";
 
@@ -183,7 +183,8 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
   const wordState: TileState = phase === "trying" ? "rolling" : result ? mood : "idle";
   const cheering = phase === "hit" && landed && mood === "celebrate";
   const again = result && landed ? nextTry(phase, shown.level, maxLevel) : null;
-  const tryLabel = `${fmtWord(total)} $WORD`;
+  const unit = wordUnit(g.state);
+  const tryLabel = `${fmtWord(total)} ${unit}`;
   // A try is on offer, or out: the line under the buttons says what its price includes.
   const offered = !atTop && (phase === "ready" || waiting || again !== null);
   // An earlier try on this word ended paid and unfinished. Finishing it takes no fee, so its
@@ -330,7 +331,7 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
               ? ""
               : !word.staked
                 ? "Stake it first to ascend."
-                : `The price includes ${fmtWord(g.price("prestigeSnack"))} $WORD that is burned with each try.`}
+                : `The price includes ${fmtWord(g.price("prestigeSnack"))} ${unit} that is burned with each try.`}
         </p>
         {offered && !unfinished && word.staked && <UsdLine word={total} className="mt-0.5 text-center" />}
         {offered && !waiting && !unfinished && word.staked && short && <GetMore amount={total} />}
@@ -344,9 +345,10 @@ const pct = (p: number) => `${Math.round(p * 100)}%`;
 /** Short of $WORD for a try: one tap to the sheet that gets more, with what this try needs. */
 function GetMore({ amount }: { amount: number }) {
   const g = useGame();
+  const unit = wordUnit(g.state);
   return (
     <p className="mt-2 text-center text-xs text-candy-ink">
-      You don’t have enough $WORD for this try.{" "}
+      You don’t have enough {unit} for this try.{" "}
       <button className="font-medium underline" onClick={() => g.openSheet({ kind: "balance", need: { amount, action: "an ascension try" } })}>
         Get more
       </button>
