@@ -29,7 +29,8 @@ describe("the launch counts", () => {
 
 describe("the docs quote them as they are", () => {
   it("words.mdx: the rarity table's 'Claimable at launch' column", () => {
-    const md = page("words.mdx");
+    // The rarity section's table: the page has a claim-fee table by tier above it, too.
+    const md = page("words.mdx").split("## Rarity")[1];
     for (const t of TIERS) {
       const row = md.split("\n").find((l) => l.startsWith(`| ${t.name} |`));
       const cells = row!.split("|").map((c) => c.trim()).filter(Boolean);
