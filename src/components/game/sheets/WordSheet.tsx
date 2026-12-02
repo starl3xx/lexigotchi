@@ -52,6 +52,7 @@ import { useWake } from "../wake/wakeRun";
 import { earningLine, earningStatus, earningsRowTarget, payoutWhen } from "../earnings";
 import { SellWord } from "../market/SellWord";
 import { ascendDoor } from "../ascendFlow";
+import { RollOddsPill } from "./RollOddsPill";
 
 export function WordSheet({ word: wordKey }: { word: string }) {
   const g = useGame();
@@ -335,38 +336,50 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
         </div>
       ) : (
         <>
-          <div className="flex items-start justify-center gap-1.5">
+          <div className="flex items-start justify-center gap-1.5 pt-1">
             {[...word.word].map((ch, i) => {
               const isUp = word.upper[i];
               const on = picked.includes(i);
               const dupBlocked = !isUp && !on && pickedChars.has(ch.toUpperCase());
+              const unpicked = !isUp && !on && !dupBlocked && picked.length > 0;
               const pity = pitySource[charToIdx(ch)] ?? 0;
+              const pct = Math.round(g.rollProb(pity) * 100);
+              const tip = on
+                ? `Leave ${ch.toLowerCase()} out`
+                : dupBlocked
+                  ? `Swap to this ${ch.toLowerCase()}`
+                  : `Pick ${ch.toLowerCase()}`;
+              const onToggle = canAct ? () => setPicked((p) => toggleWordPosition(word.word, word.upper, p, i)) : undefined;
               return (
-                <div key={i} className="flex w-[48px] flex-col items-center gap-1">
+                <div key={i} className="flex w-[50px] flex-col items-center gap-1.5">
                   {isUp ? (
                     <LetterTile char={ch} upper size={44} />
                   ) : (
-                    <LetterTile
-                      char={ch}
-                      size={44}
-                      selected={on}
-                      dim={dupBlocked}
-                      onClick={canAct ? () => setPicked((p) => toggleWordPosition(word.word, word.upper, p, i)) : undefined}
-                      title={
-                        on
-                          ? `Leave ${ch.toLowerCase()} out`
-                          : dupBlocked
-                            ? `Swap to this ${ch.toLowerCase()}`
-                            : `Pick ${ch.toLowerCase()}`
-                      }
-                    />
+                    <div className={unpicked ? "opacity-60 transition-opacity" : "transition-opacity"}>
+                      <LetterTile
+                        char={ch}
+                        size={44}
+                        selected={on}
+                        dim={dupBlocked}
+                        onClick={onToggle}
+                        title={tip}
+                      />
+                    </div>
                   )}
                   {isUp ? (
-                    <span className="text-xs text-ink/70">Raised</span>
+                    <span className="py-0.5 text-xs leading-tight text-ink/70">Raised</span>
                   ) : dupBlocked ? (
-                    <span className="text-xs text-ink/70">Next</span>
+                    <button
+                      type="button"
+                      disabled={!canAct}
+                      onClick={onToggle}
+                      title={tip}
+                      className="py-0.5 text-xs leading-tight text-ink/70 disabled:pointer-events-none"
+                    >
+                      Next
+                    </button>
                   ) : (
-                    <span className="fact text-xs text-ink/70">{Math.round(g.rollProb(pity) * 100)}%</span>
+                    <RollOddsPill percent={pct} selected={on} disabled={!canAct} onClick={onToggle} title={tip} />
                   )}
                 </div>
               );

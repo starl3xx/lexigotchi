@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import { TileCharacter } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
+import { RollOddsPill } from "./RollOddsPill";
 import { fmtWord, idxToChar, mineLower, useGame } from "../state";
 import { UsdLine } from "../UsdNote";
 import {
@@ -91,21 +92,27 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
             {candidates.length === 0 ? (
               <p className="text-sm text-ink/70">You have no lowercase letters in this wallet to roll.</p>
             ) : (
-              <div className="grid grid-cols-5 gap-x-2 gap-y-3 sm:grid-cols-6">
+              <div className="grid grid-cols-5 gap-x-2 gap-y-3 pt-1 sm:grid-cols-6">
                 {candidates.map((i) => {
                   const on = picked.includes(i);
+                  const unpicked = !on && !full && picked.length > 0;
                   const ch = idxToChar(i).toLowerCase();
+                  const pct = Math.round(g.rollProb(state.pity[i] ?? 0) * 100);
+                  const tip = on ? `Leave ${ch} out` : full ? `A round holds up to ${ROUND_MAX} letters` : `Pick ${ch}`;
+                  const onToggle = () => setPicked((p) => togglePick(p, i));
                   return (
-                    <div key={i} className="flex flex-col items-center gap-1">
-                      <TileCharacter
-                        char={idxToChar(i)}
-                        size={52}
-                        selected={on}
-                        dim={!on && full}
-                        title={on ? `Leave ${ch} out` : full ? `A round holds up to ${ROUND_MAX} letters` : `Pick ${ch}`}
-                        onClick={() => setPicked((p) => togglePick(p, i))}
-                      />
-                      <span className="fact text-xs text-ink/70">{Math.round(g.rollProb(state.pity[i] ?? 0) * 100)}%</span>
+                    <div key={i} className="flex flex-col items-center gap-1.5">
+                      <div className={unpicked ? "opacity-60 transition-opacity" : "transition-opacity"}>
+                        <TileCharacter
+                          char={idxToChar(i)}
+                          size={52}
+                          selected={on}
+                          dim={!on && full}
+                          title={tip}
+                          onClick={onToggle}
+                        />
+                      </div>
+                      <RollOddsPill percent={pct} selected={on} disabled={!on && full} onClick={onToggle} title={tip} />
                     </div>
                   );
                 })}

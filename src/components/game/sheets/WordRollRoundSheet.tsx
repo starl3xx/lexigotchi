@@ -13,6 +13,7 @@ import { readPity } from "@/lib/onchain/reads";
 import { NETWORK } from "@/lib/onchain/network";
 import { TileCharacter } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
+import { RollOddsPill } from "./RollOddsPill";
 import { charToIdx, fmtWord, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import {
@@ -229,32 +230,38 @@ export function WordRollRoundSheet({
                 const isUp = upperNow[i];
                 const on = picked.includes(i);
                 const dupBlocked = !isUp && !on && pickedChars.has(ch.toUpperCase());
+                const unpicked = !isUp && !on && !dupBlocked && picked.length > 0;
                 const pity = pitySource[charToIdx(ch)] ?? 0;
+                const pct = Math.round(g.rollProb(pity) * 100);
+                const tip = isUp
+                  ? `${ch} is already UPPERCASE`
+                  : on
+                    ? `Leave ${ch.toLowerCase()} out`
+                    : dupBlocked
+                      ? `Swap to this ${ch.toLowerCase()}`
+                      : `Pick ${ch.toLowerCase()}`;
+                const onToggle = !isUp ? () => setPicked((p) => toggleWordPosition(wordText, upperNow, p, i)) : undefined;
                 return (
-                  <div key={i} className="flex w-[54px] flex-col items-center gap-1">
-                    <TileCharacter
-                      char={ch}
-                      upper={isUp}
-                      size={50}
-                      selected={!isUp && on}
-                      dim={dupBlocked}
-                      title={
-                        isUp
-                          ? `${ch} is already UPPERCASE`
-                          : on
-                            ? `Leave ${ch.toLowerCase()} out`
-                            : dupBlocked
-                              ? `Swap to this ${ch.toLowerCase()}`
-                              : `Pick ${ch.toLowerCase()}`
-                      }
-                      onClick={!isUp ? () => setPicked((p) => toggleWordPosition(wordText, upperNow, p, i)) : undefined}
-                    />
+                  <div key={i} className="flex w-[54px] flex-col items-center gap-1.5">
+                    <div className={unpicked ? "opacity-60 transition-opacity" : "transition-opacity"}>
+                      <TileCharacter
+                        char={ch}
+                        upper={isUp}
+                        size={50}
+                        selected={!isUp && on}
+                        dim={dupBlocked}
+                        title={tip}
+                        onClick={onToggle}
+                      />
+                    </div>
                     {isUp ? (
-                      <span className="text-xs text-ink/70">Raised</span>
+                      <span className="py-0.5 text-xs leading-tight text-ink/70">Raised</span>
                     ) : dupBlocked ? (
-                      <span className="text-xs text-ink/70">Next</span>
+                      <button type="button" onClick={onToggle} title={tip} className="py-0.5 text-xs leading-tight text-ink/70">
+                        Next
+                      </button>
                     ) : (
-                      <span className="fact text-xs text-ink/70">{Math.round(g.rollProb(pity) * 100)}%</span>
+                      <RollOddsPill percent={pct} selected={on} onClick={onToggle} title={tip} />
                     )}
                   </div>
                 );
