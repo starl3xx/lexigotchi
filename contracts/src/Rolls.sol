@@ -254,8 +254,8 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
 
     // --- admin ------------------------------------------------------------------------------------
 
-    /// @notice Names the Staking contract Rolls trusts to say who holds a staked word. A deployed
-    ///         contract that isn't the owner, or `address(0)` to unset it (which only stops the
+    /// @notice Names the Staking contract Rolls trusts to say who holds a staked word. An address
+    ///         with code that isn't the owner, or `address(0)` to unset it (which only stops the
     ///         staked-word paths); never after `lockStaking` (decisions.md #95).
     function setStaking(IStaking _staking) external onlyOwner {
         if (stakingLocked) revert RoleLocked();

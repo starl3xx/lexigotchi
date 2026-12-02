@@ -6286,6 +6286,9 @@ setter. All small, riding existing suite patterns.
       be replaced while the game is tested; the owner locks them before mainnet, when Rolls,
       Prestige, and Staking are final (`docs/next-redeploy.md` section 7), and /terms changes that
       day. Until then it is a lock, not a limit: the owner could name a contract it deployed.
+      "Contract only" (here and for the payers, upgraders, and Forge above) is `code.length > 0`,
+      which a wallet with an EIP-7702 delegation passes: the checks refuse the owner key itself,
+      not every wallet, and the Terms say only that.
 
 97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
     and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never

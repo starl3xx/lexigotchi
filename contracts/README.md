@@ -81,12 +81,13 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
   **It can't name itself to the buckets or to Letters' roles** (decisions.md #95; the owner,
   2026-12-01):
   `FeeRouter.setPayers` works once, in the deploy, and only names contracts that aren't the owner;
-  `Letters` adds upgraders (contracts, not the owner) only until `lockUpgraders`, which the deploy
+  `Letters` adds upgraders (addresses with code, not the owner) only until `lockUpgraders`, which the deploy
   calls, and names a Forge once, after which it can only switch it off. What is left is said plainly
   in the Terms (`/terms`): it appoints the keeper and could appoint itself, so it could misdirect up
   to the epoch caps (a day's 1% of the pool, a week's bounty), the first wiring itself (checked on the chain after every deploy), the one
   Forge it may name later, Words' `rolls` and `prestige` and Rolls' `staking` until the owner
-  locks them (each takes only a contract that isn't the owner, but one the owner deploys would do:
+  locks them (each takes only an address with code that isn't the owner key, which a contract the
+  owner deploys, or a wallet with an EIP-7702 delegation, passes:
   a replacement could raise any word's letters or add ascension stages past the last, free, one more
   way to steer within the same epoch caps; `Words.lockRaisers()` and `Rolls.lockStaking()` are
   one-way, and the deploy calls neither, the owner, 2026-12-01: "add a lock, use it later"),

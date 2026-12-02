@@ -437,6 +437,10 @@ Reviewed by hand (the `solidity-auditor` skill was NOT run on this diff).
   (contract-only refuses its own key, not its code), so the Terms call this a lock, not a limit,
   until it is used. `Deploy.s.sol` names each role once and calls neither lock
   (`tests/owner-key-limits.test.ts`); locking is a mainnet step (`docs/next-redeploy.md` section 7).
+- **"Contract only" is `code.length > 0`**, here and in the tenth pass (payers, upgraders, the
+  Forge). A wallet with an EIP-7702 delegation has code (23 bytes: checked in a throwaway forge test
+  with `vm.signAndAttachDelegation`), so it passes. What every one of these checks guarantees is
+  "not the owner key itself", so the Terms and these records never say "never a wallet".
 - **Size.** A flag, two errors, and one check each.
 - **Tests:** `test_Words_raisersAreContractsAndLockWhenTheOwnerSays` (a word roll still raises a
   letter after the lock), `test_Rolls_stakingIsAContractAndLocksWhenTheOwnerSays`. `forge test`:

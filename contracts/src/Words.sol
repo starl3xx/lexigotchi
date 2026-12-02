@@ -100,7 +100,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     address public rolls; // may call applyUpgrade
     address public prestige; // may call bumpPrestige
     /// @notice True once the owner has called `lockRaisers`: from then on `rolls` and `prestige` can
-    ///         never change (decisions.md #95). Until then each is a deployed contract that isn't the
+    ///         never change (decisions.md #95). Until then each is an address with code that isn't the
     ///         owner, so Prestige or Rolls can still be replaced while the game is tested.
     bool public raisersLocked;
 
@@ -432,8 +432,10 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     }
 
     /// @notice Names the contract that may raise the letters inside any word (`applyUpgrade`): a free
-    ///         raise to UPPERCASE, with no fee and no roll, so it must be a deployed contract that
-    ///         isn't the owner, and it can't change after `lockRaisers` (decisions.md #95).
+    ///         raise to UPPERCASE, with no fee and no roll, so it must be an address with code that
+    ///         isn't the owner, and it can't change after `lockRaisers` (decisions.md #95). "With
+    ///         code" is a contract, or a wallet with an EIP-7702 delegation: this refuses the owner
+    ///         key itself, not every wallet.
     function setRolls(address _rolls) external onlyOwner {
         _checkRaiser(_rolls);
         rolls = _rolls;

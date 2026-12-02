@@ -3196,7 +3196,8 @@ contract LexigotchiTest is Test {
     }
 
     function test_Letters_upgradersAreContractsAndLockForGood() public {
-        // Not a wallet, not the owner.
+        // Not an address without code, and not the owner. (A wallet with an EIP-7702 delegation has
+        // code, so it would pass: the check refuses the owner key, not every wallet.)
         vm.expectRevert(Letters.RoleNotAContract.selector);
         letters.setUpgrader(makeAddr("wallet"), true);
         vm.expectRevert(Letters.RoleNotAContract.selector);
