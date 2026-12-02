@@ -6692,10 +6692,10 @@ setter. All small, riding existing suite patterns.
       selector, and in a picture's caption. A message Telegram refuses with its icon goes again
       without it, so an icon never costs a message.
 
-110. **A word in its Collector’s case is shared in its case: its link’s picture and the picture
-    a player saves.** (starl3xx, 2026-12-02: "When cased, Share should generate images/video of
-    the card *in its case*, not uncased.") This entry is the pictures; the share video follows in
-    its own PR.
+110. **A word in its Collector’s case is shared in its case: its link’s picture, the picture a
+    player saves, and the share video.** (starl3xx, 2026-12-02: "When cased, Share should generate
+    images/video of the card *in its case*, not uncased.") The pictures came first (#521); the
+    share video followed in its own PR (its three parts are the last below).
     - **What is drawn** (`app/_og/caseCard`, `lib/cardArt/caseArt`): the game's case
       (`cards/CardCase`, the `.cc-*` rules), still and flat on the table, the card in its well
       under the sticker, the plastic's streak of light over both, and a block shadow under the
@@ -6724,11 +6724,41 @@ setter. All small, riding existing suite patterns.
       word put in its case (or taken out, or put in again another day) gets new addresses. It is
       only compared: a picture is kept for a week only when its address names the case it shows,
       or none for a word in no case.
-    - **Never cased:** the NFT's square picture (the case is the player's, not the token's), the
-      video's front (`face=1`), and a house card. They never ask.
+    - **Never cased:** the NFT's square picture (the case is the player's, not the token's) and a
+      house card. They never ask. The video's pictures ask only when the game shows the word in
+      its case (`case=1`, below); without it they are what they always were.
     - **A known gap, left as it is:** like `/api/cases`, the read does not ask the chain who holds
       the word. A case row stays on a word its profile sold until the keeper's daily pass takes it
       off, so until then the word's pictures show that profile's case if it still holds one.
+    - **The share video turns the card in its case** (`cards/loop/caseSlab`, in the card's place in
+      `loopRenderer`, on the bare card's own turn, `loopPose`). The slab is solid: two faces a
+      thickness apart (`--cc-t`, 18 px at the size it is shown), and a side that runs all the way
+      round, the `.cc-edge` blue-white with an ink line along each face. Its faces are two server
+      pictures at one size (`caseVideoGeometry`: the game's case shown 760 px wide in the 1280 by
+      720 frame, so that it and the ruled shadow under it stay in the frame as the bare card's
+      do, drawn 4/3 finer, the bare card's own density; the `px` of `caseGeometry`): the front with the card in its well and no letters
+      (`/s/<word>/card?face=1&letters=0&case=1&k=…`), and the back seen from behind
+      (`/s/<word>/back?case=1&k=…`): the card's back upright in the well, and the front's sticker
+      through the clear plastic, mirrored and a little dimmed (`.cc-label-back`). The back has no
+      label of its own. The living letters stand on the card in the well (`caseCardFace`), laid
+      out at the card's width as the server lays out a card that wide (`wordLayout(n, k)`), and the
+      holder's stamp is pressed on the card's back there. The plastic's streak of light is the
+      shader's own pass, over the letters and the stamp; the light crossing it as it turns is the
+      card's veil (`VEIL`), never a glare.
+    - **The server decides for the video too:** `case=1` asks, the server draws the case only where
+      `caseOfWord` says so (waiting up to 6 s, `CASE_VIDEO_WAIT_MS`: the player's browser asks, not
+      a crawler), and otherwise draws the bare card's very picture, so the video knows each face by
+      its size. The video is the case's only when both faces came back as the case; one bare face
+      (a read that failed, or a word just taken out) makes the bare card's video, the other face
+      asked for again bare. The front is kept for a week only at the address that names the case's
+      day; the back is kept for minutes, as every back is. A word the game shows in no case asks
+      for none, and its video is unchanged frame for frame (compared with main's in headless
+      Chromium).
+    - **Where the video differs from the game's case:** it rests facing the viewer, as the bare
+      card does (the loop's few degrees of tilt), so its side shows only while it turns, where the
+      game's case rests turned 14 degrees; the slab is cut off at the top of the frame for a moment
+      in each turn, as the bare card is; and the plastic is drawn over the Daylight paper, as on
+      the pictures.
 
 ## Pricing & launch economics (decided June 2026)
 

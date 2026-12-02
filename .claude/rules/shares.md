@@ -58,7 +58,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   reads the case itself, `lib/shop/caseSoon`), and a picture is kept long only when its address
   names the case it shows. Pass the game's case day to `showcaseUrl` and `showcaseCardPath`
   wherever the game shows the word cased (`WordSheetCard`'s `ShareWord`, and the video's share
-  text through its `link`). The Telegram pictures name none: a cased word's picture there is drawn
+  text through its `link`), and to `showcaseFacePath`, `showcaseStagePath`, and `showcaseBackPath`
+  for the video's own pictures, which then ask for the case (`case=1`; `cards.md`). The Telegram pictures name none: a cased word's picture there is drawn
   cased and kept for minutes. **Only the player's
   own words** (decisions.md #15): the page and card draw dictionary words only (`parseShowcase`), plus
   `HOUSE_CARDS` (the Telegram HEYOO welcome); anything else is a 404, so a link can't put free text

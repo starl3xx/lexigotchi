@@ -163,7 +163,8 @@ describe("the stamp in the share video", () => {
     expect(numberedFrom(new Headers({ [NUMBERED_HEADER]: "yes" }))).toBeNull();
     const maker = source("src/components/cards/loop/makeLoop.ts");
     expect(maker).toContain("const numbered = numberedFrom(res.headers);");
-    expect(maker).toContain("stamp && numbered !== null ? await stampedBack(backImg, stamp, await stampFace, numbered) : backImg");
+    // (in its Collector's case, on the card's back in the well: decisions.md #110)
+    expect(maker).toContain("stamp && numbered !== null ? await stampedBack(backImg, stamp, await stampFace, numbered, slab ? caseCardFace(slab) : null) : backImg");
     expect(maker).toContain("const box = stampBox(numbered);");
     // the game hands the video no opinion about the number
     expect(maker).not.toMatch(/numbered:\s*boolean;\s*\n\}/);

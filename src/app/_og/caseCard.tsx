@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { BAR_MODULES, barcodeDoc, caseArtDoc, caseGlossDoc, caseImage, type CaseGeometry } from "@/lib/cardArt/caseArt";
+import { BAR_MODULES, barcodeDoc, caseArtDoc, caseBackTintDoc, caseGlossDoc, caseImage, type CaseGeometry } from "@/lib/cardArt/caseArt";
 import { svgDoc } from "@/lib/cardArt/engrave";
 import { LOGO, logoB } from "@/lib/cardArt/logo";
 import { cardDate } from "@/lib/cardFacts";
@@ -20,6 +20,13 @@ import type { Ground } from "@/lib/cardArt/videoGround";
  *   500, 700, and 400; only 400 and 800 are files a picture route can read.
  * - **A block shadow under the slab,** as a card on the table has one (app/_og/wordCard): the case
  *   stands where the card lay.
+ * - **The share video's two pictures of the case** (decisions.md #110; app/s/[text]/card with
+ *   `face=1&case=1`, app/s/[text]/back with `case=1`) are the slab alone: no table, so no shadow,
+ *   and no streak of light, which the video lays over the letters and the stamp itself
+ *   (cards/loop/caseSlab). Its back is the case seen from behind (`side: "back"`): the card's back
+ *   in the well, and the front's sticker seen through the clear plastic, mirrored and a little
+ *   dimmed, as the game's case shows it (`.cc-label-back`). The sticker has no label of its own
+ *   there (the owner, 2026-11-30).
  */
 
 /** The family name the sticker's book weight is loaded under: a name of its own, so the bold the route sets everywhere else is never re-weighted. */
@@ -38,6 +45,8 @@ export function caseCard({
   since,
   code,
   ground,
+  side = "front",
+  gloss = true,
 }: {
   /** The case's measures (lib/cardArt/caseArt, `caseFit`). */
   g: CaseGeometry;
@@ -51,8 +60,12 @@ export function caseCard({
   since: Date;
   /** What the barcode is drawn from: the word, as the game's sticker's is. */
   code: string;
-  /** The table under it: the slab's shadow ink. */
-  ground: Ground;
+  /** The table under it: the slab's shadow ink. None (the video's pictures): no shadow. */
+  ground?: Ground;
+  /** Which side faces the viewer: the back shows the front's sticker through the plastic, mirrored. */
+  side?: "front" | "back";
+  /** The plastic's streak of light over everything (the video draws its own: none here). */
+  gloss?: boolean;
 }): ReactElement {
   const L = g.label;
   // the sticker's inside: inside its outer rule, and its seal's distance in from the sides
@@ -68,18 +81,19 @@ export function caseCard({
         width: g.w,
         height: g.h,
         borderRadius: g.r,
-        boxShadow: `${g.shadow.x}px ${g.shadow.y}px 0 ${CARD_SHADOW[ground]}`,
+        ...(ground ? { boxShadow: `${g.shadow.x}px ${g.shadow.y}px 0 ${CARD_SHADOW[ground]}` } : {}),
       }}
     >
       {/* the slab: its edge, the plastic, the sticker's paper and rules, the well (lib/cardArt/caseArt) */}
       <img src={caseImage(caseArtDoc(g, ink))} width={g.w} height={g.h} style={{ position: "absolute", left: 0, top: 0 }} />
-      {/* the sticker's seal, words, and barcode, laid out as the game's (.cc-label: seal, words, barcode) */}
-      <div style={{ position: "absolute", ...content, display: "flex", alignItems: "center", gap: L.gapX }}>
+      {/* the sticker's seal, words, and barcode, laid out as the game's (.cc-label: seal, words, barcode);
+          from the back, the same sticker seen through the plastic, mirrored about its middle */}
+      <div style={{ position: "absolute", ...content, display: "flex", alignItems: "center", gap: L.gapX, ...(side === "back" ? { transform: "scaleX(-1)" } : {}) }}>
         <div style={{ display: "flex", flexShrink: 0, width: L.seal, height: L.seal, borderRadius: L.seal / 2, border: `${L.sealRing}px solid ${ink}`, overflow: "hidden" }}>
           <img src={SEAL} width={L.seal - 2 * L.sealRing} height={L.seal - 2 * L.sealRing} />
         </div>
         {/* .cc-auth's gap is 0.3em of the page's 16 px type */}
-        <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, gap: 0.3 * 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, gap: 0.3 * 16 * g.px }}>
           <div style={{ ...type, fontFamily: SOEHNE_BOOK, fontWeight: 400, fontSize: L.authSize }}>Authenticated</div>
           <div style={{ ...type, fontWeight: 800, fontSize: L.dateSize }}>{cardDate(Math.floor(since.getTime() / 1000))}</div>
         </div>
@@ -88,10 +102,12 @@ export function caseCard({
           <div style={{ ...type, fontFamily: SOEHNE_BOOK, fontWeight: 400, fontSize: L.codeSize }}>lexigotchi.fun</div>
         </div>
       </div>
+      {/* the plastic between the viewer and the sticker, from the back */}
+      {side === "back" && <img src={caseImage(caseBackTintDoc(g))} width={g.w} height={g.h} style={{ position: "absolute", left: 0, top: 0 }} />}
       {/* the card in its well */}
       <div style={{ position: "absolute", left: g.card.x, top: g.card.y, display: "flex" }}>{card}</div>
       {/* the plastic's streak of light, over the card too */}
-      <img src={caseImage(caseGlossDoc(g))} width={g.w} height={g.h} style={{ position: "absolute", left: 0, top: 0 }} />
+      {gloss && <img src={caseImage(caseGlossDoc(g))} width={g.w} height={g.h} style={{ position: "absolute", left: 0, top: 0 }} />}
     </div>
   );
 }

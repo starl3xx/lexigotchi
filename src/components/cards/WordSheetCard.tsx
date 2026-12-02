@@ -116,8 +116,8 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
  * What the player keeps (the saved picture and the video) lies on the background they pick
  * (./GroundChooser; decisions.md #84); a link's picture lies on the dark one. A word the game shows
  * in its case is pictured in its case (decisions.md #110): every address names the day it went in
- * (`k`), so the link and the saved picture change when that does. The server draws the case only
- * where it says the word shows one.
+ * (`k`), so the link, the saved picture, and the video change when that does. The server draws the
+ * case only where it says the word shows one.
  */
 function ShareWord({ word, caseSince, onMaking }: { word: OwnedWord; /** when the word went in the case the game shows it in (ms), or null */ caseSince: number | null; onMaking: (making: boolean) => void }) {
   const share = useShare();
@@ -163,7 +163,7 @@ function ShareWord({ word, caseSince, onMaking }: { word: OwnedWord; /** when th
         </Button>
       </div>
       {/* the card turning over, as a video to post or keep (made only when asked: ./ShareVideo) */}
-      <ShareVideo word={word} text={text} scene={scene} ground={ground} link={link} onMaking={videoMaking} />
+      <ShareVideo word={word} text={text} scene={scene} ground={ground} link={link} caseDay={caseDay} onMaking={videoMaking} />
     </div>
   );
 }

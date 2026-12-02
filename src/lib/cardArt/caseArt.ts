@@ -109,13 +109,19 @@ export interface CaseBox {
 /**
  * The case at one slab width `S` (px), in the slab's own pixels from its outer top left corner, or
  * null when no whole-pixel card fits its well exactly at that width.
+ *
+ * `px` is how many of the picture's pixels stand for one of the game's (CSS) pixels: 1 for the
+ * link's and the saved pictures, more for the share video's, whose pictures are drawn finer than
+ * the case is shown (`CASE_VIDEO`). Only the CSS's fixed pixels (its clamps, minimums, and edges)
+ * take it; its shares of the width (`cqw`) are the slab's own. Every measure that places a thing is
+ * still a whole pixel of the picture.
  */
-export function caseGeometry(S: number) {
+export function caseGeometry(S: number, px = 1) {
   const cq = S / 100; // the game's `cqw`: the slab is the case's container
-  const edge = CASE_EDGE;
+  const edge = Math.round(CASE_EDGE * px);
   const pad = Math.round(2.6 * cq); // .cc-face's padding
   const gap = Math.round(2 * cq); // .cc-face's gap, under the sticker
-  const labelH = Math.round(clamp(40, 9.4 * cq, 60)); // --cc-lh
+  const labelH = Math.round(clamp(40 * px, 9.4 * cq, 60 * px)); // --cc-lh
   const wellPad = Math.round(1.1 * cq); // .cc-well's padding
   const inner = S - 2 * edge - 2 * pad; // the face's content width: the sticker's and the well's
   const card = cardOfOuterWidth(inner - 2 * wellPad);
@@ -127,8 +133,8 @@ export function caseGeometry(S: number) {
   const r = faceR + edge; // the slab's outside
 
   const x0 = edge + pad;
-  const b = Math.max(1.5, 0.3 * cq); // --cc-b: the sticker's outer rule
-  const inset = Math.max(3, 0.55 * cq) + Math.max(2, 0.45 * cq); // --cc-in
+  const b = Math.max(1.5 * px, 0.3 * cq); // --cc-b: the sticker's outer rule
+  const inset = Math.max(3 * px, 0.55 * cq) + Math.max(2 * px, 0.45 * cq); // --cc-in
   const label = {
     x: x0,
     y: x0,
@@ -138,19 +144,19 @@ export function caseGeometry(S: number) {
     /** its outer rule, in the card's ink */
     b,
     /** the inner rule, from this far inside the outer rule to this far (the box-shadows' spreads) */
-    ruleFrom: Math.max(2, 0.4 * cq),
-    ruleTo: Math.max(3, 0.55 * cq),
+    ruleFrom: Math.max(2 * px, 0.4 * cq),
+    ruleTo: Math.max(3 * px, 0.55 * cq),
     /** from inside the outer rule to the seal, on three sides */
     inset,
     seal: labelH - 2 * (b + inset),
-    sealRing: Math.max(1.5, 0.3 * cq),
+    sealRing: Math.max(1.5 * px, 0.3 * cq),
     /** between the seal, the words, and the barcode */
     gapX: 2.2 * cq,
     /** the type sizes (.cc-auth > span, .cc-auth b, .cc-code) and the bars' height (.cc-bars) */
-    authSize: clamp(12, 2.3 * cq, 15),
-    dateSize: clamp(12, 2.6 * cq, 16),
-    codeSize: clamp(12, 2.2 * cq, 14),
-    barsH: clamp(12, 2.7 * cq, 18),
+    authSize: clamp(12 * px, 2.3 * cq, 15 * px),
+    dateSize: clamp(12 * px, 2.6 * cq, 16 * px),
+    codeSize: clamp(12 * px, 2.2 * cq, 14 * px),
+    barsH: clamp(12 * px, 2.7 * cq, 18 * px),
   };
   const well = {
     x: x0,
@@ -160,8 +166,8 @@ export function caseGeometry(S: number) {
     r: wellR,
     pad: wellPad,
     /** the darker edge along its top inside (an inset shadow) and the light lip under it */
-    top: Math.max(2, 0.4 * cq),
-    lip: Math.max(1, 0.25 * cq),
+    top: Math.max(2 * px, 0.4 * cq),
+    lip: Math.max(px, 0.25 * cq),
   };
   const h = well.y + well.h + pad + edge;
   return {
@@ -176,12 +182,52 @@ export function caseGeometry(S: number) {
     well,
     card: { ...card, x: well.x + wellPad, y: well.y + wellPad },
     /** the plastic's two rims inside the edge: light, and a thin dark line inside it (.cc-plastic's inset shadows) */
-    rim: { light: Math.max(3, 0.7 * cq), dark: Math.max(4, 0.95 * cq) },
+    rim: { light: Math.max(3 * px, 0.7 * cq), dark: Math.max(4 * px, 0.95 * cq) },
     /** the block shadow the slab casts on the table, sized as a card's is (app/_og/wordCard) */
     shadow: { x: Math.round((7 * S) / CARD_W), y: Math.round((9 * S) / CARD_W) },
+    /** the picture's pixels to one of the game's (see above) */
+    px,
+    /** the case's thickness, its side (`--cc-t`): the share video turns a slab this thick */
+    thick: clamp(10 * px, 3 * cq, 18 * px),
+    /** the ink line along each face's edge of the side (`.cc-edge`'s 2 px border) */
+    sideLine: 2 * px,
   };
 }
 export type CaseGeometry = NonNullable<ReturnType<typeof caseGeometry>>;
+
+/**
+ * Where the card's face lies in a case's picture: inside the card's ink edge, in its well. The
+ * share video's letters stand on it (cards/loop/liveFront), and the holder's stamp is pressed on
+ * it (cards/loop/makeLoop), in the card's own units scaled to its width, as the server lays a card
+ * out at that width (app/_og/wordCard).
+ */
+export function caseCardFace(g: CaseGeometry): { x: number; y: number; w: number; h: number } {
+  return { x: g.card.x + g.card.bw, y: g.card.y + g.card.bw, w: g.card.w, h: g.card.h };
+}
+
+/**
+ * The share video's case (decisions.md #110): the game's case as it stands in the video's frame
+ * (1280 by 720) at rest, `width` of its pixels across (the link picture's is 789), so that the
+ * slab and the ruled shadow under it stay in the frame as the bare card's do, and drawn `px` times
+ * finer, the density the bare card's pictures have in the video (1200 across for a card 901 across
+ * at rest), so the case is as sharp as the card it replaces.
+ */
+export const CASE_VIDEO = { width: 760, px: 4 / 3 } as const;
+
+let videoCase: CaseGeometry | null = null;
+/**
+ * The share video's case, in its pictures' pixels: the widest whole-pixel case at or under
+ * `CASE_VIDEO`'s size whose sticker can take the well's corner (as `caseFit` asks). The server draws
+ * the video's pictures of a cased card at exactly this size, and the video knows them by it.
+ */
+export function caseVideoGeometry(): CaseGeometry {
+  if (videoCase) return videoCase;
+  for (let S = Math.round(CASE_VIDEO.width * CASE_VIDEO.px); S >= 200; S--) {
+    const g = caseGeometry(S, CASE_VIDEO.px);
+    if (g && 2 * g.well.r <= g.label.h) return (videoCase = g);
+  }
+  throw new Error("no case fits the share video");
+}
 
 /** How far the case keeps from a picture's edges (px), at the least. */
 export const CASE_MARGIN = { x: 60, y: 40 } as const;
@@ -318,6 +364,14 @@ export function caseGlossDoc(g: CaseGeometry): string {
     g.w,
     g.h,
   );
+}
+
+/**
+ * The plastic over the sticker seen from the back (`.cc-label-back::after`): the front's sticker
+ * shows through the clear back mirrored, a little dimmed by the plastic it is seen through.
+ */
+export function caseBackTintDoc(g: CaseGeometry): string {
+  return svgDoc(`<path d="${path(g.label)}" fill="#d6e8f4" fill-opacity="0.3"/>`, g.w, g.h);
 }
 
 /** A document as an address the server's renderer (Satori's `<img>`) takes. */

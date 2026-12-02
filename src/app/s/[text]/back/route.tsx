@@ -3,6 +3,7 @@ import { join } from "path";
 import { ImageResponse } from "next/og";
 import { OgTile } from "../../../_og/tile";
 import { CARD_SERIF, CARD_SERIF_FILE } from "../../../_og/wordCard";
+import { SOEHNE_BOOK, caseCard } from "../../../_og/caseCard";
 import { parseLinkStage, parseShowcase } from "@/lib/showcase";
 import { cardLevelOf } from "@/lib/onchain/cardLevel";
 import type { Tier } from "@/lib/economy";
@@ -27,6 +28,11 @@ import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { readWordStory } from "@/lib/onchain/wordStory";
 import { cardNumberOf } from "@/lib/onchain/cardNumbers";
 import { playerFaces } from "@/lib/profile/faces";
+import { isWord } from "@/lib/dictionary";
+import { CASE_VIDEO_WAIT_MS, NOT_CASED, caseSoon } from "@/lib/shop/caseSoon";
+import { CASE_INK, caseVideoGeometry } from "@/lib/cardArt/caseArt";
+import { CARD_LOOKS } from "@/lib/cardArt/looks";
+import { collabCardLook } from "@/lib/collabLook";
 
 /**
  * The back of a word's card for the share loop (components/cards/loop): its engraved plate with its
@@ -48,10 +54,19 @@ import { playerFaces } from "@/lib/profile/faces";
  *
  * Every read has a short wait, and a fact that doesn't arrive in time is left out: the picture is
  * drawn with what is known, never held up and never guessed.
+ *
+ * **In its Collector's case, when the address asks (`case=1`) and the server says the word is in
+ * one** (decisions.md #110; lib/shop/caseSoon, never the link's say): the case seen from behind, at
+ * the video's size (lib/cardArt/caseArt, `caseVideoGeometry`), as the game's case shows its back
+ * (components/cards/CardCase): this back, the whole of it, in the well, and the front's sticker
+ * seen through the clear plastic, mirrored (app/_og/caseCard, `side: "back"`). The video turns it
+ * over and reads it from behind, so it is drawn the way round the back reads. A word the server
+ * finds in no case gets this back as it always was, and the video knows it by its size.
  */
 
 // Söhne TTFs: Satori (next/og) can't read the app's woff2. Labels are bold here: Satori has no
-// semibold Söhne (the game's labels are semibold).
+// semibold Söhne (the game's labels are semibold). The book weight is also the case's sticker's
+// (app/_og/caseCard, under its own name).
 const soehneBold = readFileSync(join(process.cwd(), "public/fonts/soehne-fett.ttf"));
 const soehneBook = readFileSync(join(process.cwd(), "public/fonts/soehne-buch.ttf"));
 const serifBold = readFileSync(join(process.cwd(), CARD_SERIF_FILE));
@@ -139,7 +154,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   const tileTier = mine ? tintOf(mine) : tier;
   // The stage has its own read (lib/onchain/cardLevel), which the stage this address names can ask
   // to be read again: a video made the moment after an ascension must not draw the stage before it.
-  const [{ number, finder, story }, level] = await Promise.all([chainFactsOf(word), cardLevelOf(word, parseLinkStage(new URL(req.url).searchParams.get("g")))]);
+  // And whether the word is in its case, only when the address asks (the video of a cased word).
+  const url = new URL(req.url);
+  const casing = url.searchParams.get("case") === "1" && isWord(word) ? caseSoon(word, CASE_VIDEO_WAIT_MS) : Promise.resolve(NOT_CASED);
+  const [{ number, finder, story }, level, cased] = await Promise.all([chainFactsOf(word), cardLevelOf(word, parseLinkStage(url.searchParams.get("g"))), casing]);
   const live = isSuiteDeployed();
   const more = live ? await readBackFacts(word, level, story, tierFn(collab)) : { since: null, perDay: null, cost: null, drawn: null };
   // A word released in a reserved set carries its set's name, as the game's back does. Only a
@@ -159,103 +177,129 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   const tint = mix(look.line, TEXT, 0.74);
   const plate = `data:image/svg+xml;base64,${Buffer.from(svgDoc(colorway ? collabPlate(colorway) : materialPlate(materialOf(tier)))).toString("base64")}`;
   const weave = `data:image/svg+xml;base64,${Buffer.from(svgDoc(weaveSheet("back"))).toString("base64")}`;
-  return new ImageResponse(
-    (
-      <div style={{ position: "relative", display: "flex", width: W, height: H, fontFamily: "Soehne", color: TEXT, textShadow: SHADOW }}>
-        {/* the plate: the back's ground and its engraving, the game's own drawing (a rarity's inks, or a
-            collab set's two). It is the whole ground, so the picture alone is the whole back. */}
-        <img src={plate} width={W} height={H} style={{ position: "absolute", left: 0, top: 0, borderRadius: CARD_CORNER * W }} />
-        {/* the card's stock, over the plate and under the seal and the lettering, as in the game (lib/cardArt/stock) */}
-        <img src={weave} width={W} height={H} style={{ position: "absolute", left: 0, top: 0, borderRadius: CARD_CORNER * W }} />
-        {/* the game's seal, pressed into the plate's field, behind the facts: the same on every rarity */}
-        <img src={seal(look.line)} width={PLATE_SEAL.d} height={PLATE_SEAL.d} style={{ position: "absolute", left: PLATE_SEAL.cx - PLATE_SEAL.d / 2, top: PLATE_SEAL.cy - PLATE_SEAL.d / 2, opacity: 0.2 }} />
-        <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, display: "flex", alignItems: "center", padding: `${7.5 * U}px ${7.3 * U}px ${8.3 * U}px`, gap: 4 * U }}>
-          {/* the left column: the rarity, the number (the headline), "One of one", how many share the rarity, the tiles */}
-          <div style={{ display: "flex", flexDirection: "column", width: 0.475 * (W - 18.6 * U), gap: 1.1 * U }}>
-            {/* the tier's mark, the game's own (lib/tierMark): plain paths, every attribute given (Satori's rules) */}
-            <div style={{ display: "flex", alignItems: "center", gap: 12, fontFamily: SERIF, fontWeight: 700, fontSize: 2.3 * U, lineHeight: 1.15, color: tint }}>
-              <svg width={2.65 * U} height={2.65 * U} viewBox="0 0 20 20">
-                {tierMarkPaths(tier).map((p, i) => (
-                  <path key={i} d={p.d} fill={p.fill} opacity={p.opacity} stroke={p.stroke} strokeWidth={p.strokeWidth} strokeLinejoin="round" />
-                ))}
-              </svg>
-              {tier}
-            </div>
-            {/* only when known (the practice game has no chain to number it). "No." is lifted onto the
-                digits' baseline by hand: this renderer lines up boxes, not baselines. */}
-            {digits ? (
-              <div style={{ display: "flex", alignItems: "flex-end", gap: 0.16 * 10.5 * U, fontFamily: SERIF, fontWeight: 700, fontSize: 10.5 * U, lineHeight: 0.9 }}>
-                <div style={{ display: "flex", fontSize: 0.34 * 10.5 * U, lineHeight: 1, color: tint, marginBottom: 0.115 * 10.5 * U }}>No.</div>
-                {digits}
-              </div>
-            ) : null}
-            <div style={{ display: "flex", width: "100%", height: 0.3 * U, backgroundImage: `linear-gradient(90deg, ${look.line}, rgba(0, 0, 0, 0))` }} />
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <div style={{ display: "flex", fontFamily: SERIF, fontWeight: 700, fontSize: 2.7 * U, lineHeight: 1.05 }}>One of one</div>
-              <div style={{ display: "flex", fontSize: 1.9 * U, lineHeight: 1.2, color: SUB }}>
-                One of {fmt(tierCount(tier, tierCountsWith(collab)))} {tier} words
-              </div>
-              {/* a collab word: its partner, and its place among the set's five. In the back's full cream, as
-                  the game's back letters it (globals.css, .cb-collab), not the muted tone of the line above. */}
-              {mine && <div style={{ display: "flex", fontSize: 1.9 * U, lineHeight: 1.2, color: TEXT }}>{collabLine(mine.partner, true)}</div>}
-            </div>
-            {/* the tiles on their rack: the word itself, in Söhne, and nowhere else on the back */}
-            <div style={{ position: "relative", display: "flex", width: 430, height: 118, marginTop: 0.6 * U, alignItems: "flex-end", justifyContent: "center" }}>
-              {/* the rack, engraved: the game's own shapes (lib/cardArt/rack), in this picture's pixels.
-                  Its top, behind the tiles; its front is drawn after them, below. */}
-              <svg width={RACK_W} height={RACK_H} viewBox={`0 0 ${RACK_W} ${RACK_H}`} style={{ position: "absolute", left: 0, bottom: 0 }}>
-                <path d={RACK.top} fill={look.line} fillOpacity={0.1} stroke={look.line} strokeOpacity={0.8} strokeWidth={1.8} strokeLinejoin="round" />
-                <path d={RACK.topRules} fill="none" stroke={look.line} strokeOpacity={0.5} strokeWidth={1.3} strokeLinecap="round" />
-              </svg>
-              <div style={{ display: "flex", gap: 6, marginBottom: 18 }}>
-                {tiles.map((t, i) => (
-                  <div key={i} style={{ display: "flex" }}>
-                    <OgTile char={t.char} upper={t.upper} w={74} limbs={false} tier={tileTier} gild={level ?? 0} index={i} uid={`b${i}`} />
-                  </div>
-                ))}
-              </div>
-              {/* the rack's front, before the tiles: dark, under closer ruling, with the bright edge they stand behind */}
-              <svg width={RACK_W} height={RACK_H} viewBox={`0 0 ${RACK_W} ${RACK_H}`} style={{ position: "absolute", left: 0, bottom: 0 }}>
-                <path d={RACK.front} fill={look.rackFront} stroke={look.line} strokeOpacity={0.8} strokeWidth={1.8} strokeLinejoin="round" />
-                <path d={RACK.frontRules} fill="none" stroke={look.line} strokeOpacity={0.34} strokeWidth={1.3} strokeLinecap="round" />
-                <path d={RACK.edge} fill="none" stroke={look.line} strokeWidth={2.6} strokeLinecap="round" />
-              </svg>
-            </div>
+  const back = (
+    <div style={{ position: "relative", display: "flex", width: W, height: H, fontFamily: "Soehne", color: TEXT, textShadow: SHADOW }}>
+      {/* the plate: the back's ground and its engraving, the game's own drawing (a rarity's inks, or a
+          collab set's two). It is the whole ground, so the picture alone is the whole back. */}
+      <img src={plate} width={W} height={H} style={{ position: "absolute", left: 0, top: 0, borderRadius: CARD_CORNER * W }} />
+      {/* the card's stock, over the plate and under the seal and the lettering, as in the game (lib/cardArt/stock) */}
+      <img src={weave} width={W} height={H} style={{ position: "absolute", left: 0, top: 0, borderRadius: CARD_CORNER * W }} />
+      {/* the game's seal, pressed into the plate's field, behind the facts: the same on every rarity */}
+      <img src={seal(look.line)} width={PLATE_SEAL.d} height={PLATE_SEAL.d} style={{ position: "absolute", left: PLATE_SEAL.cx - PLATE_SEAL.d / 2, top: PLATE_SEAL.cy - PLATE_SEAL.d / 2, opacity: 0.2 }} />
+      <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, display: "flex", alignItems: "center", padding: `${7.5 * U}px ${7.3 * U}px ${8.3 * U}px`, gap: 4 * U }}>
+        {/* the left column: the rarity, the number (the headline), "One of one", how many share the rarity, the tiles */}
+        <div style={{ display: "flex", flexDirection: "column", width: 0.475 * (W - 18.6 * U), gap: 1.1 * U }}>
+          {/* the tier's mark, the game's own (lib/tierMark): plain paths, every attribute given (Satori's rules) */}
+          <div style={{ display: "flex", alignItems: "center", gap: 12, fontFamily: SERIF, fontWeight: 700, fontSize: 2.3 * U, lineHeight: 1.15, color: tint }}>
+            <svg width={2.65 * U} height={2.65 * U} viewBox="0 0 20 20">
+              {tierMarkPaths(tier).map((p, i) => (
+                <path key={i} d={p.d} fill={p.fill} opacity={p.opacity} stroke={p.stroke} strokeWidth={p.strokeWidth} strokeLinejoin="round" />
+              ))}
+            </svg>
+            {tier}
           </div>
-          {/* the ledger: a name, a row of dots, a value */}
-          <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: 1.5 * U }}>
-            {stats.map(([label, value]) => (
-              <div key={label} style={{ display: "flex", alignItems: "flex-end", gap: 12, fontSize: 2.05 * U, lineHeight: 1.15 }}>
-                <div style={{ display: "flex", fontWeight: 800, color: SUB }}>{label}</div>
-                <div style={{ display: "flex", flex: 1, height: 0, marginBottom: 8, borderBottom: "3px dashed rgba(247, 239, 220, 0.4)" }} />
-                <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: SERIF, fontWeight: 700 }}>
-                  {value}
-                  {/* the stage's pips, as on the tile (tileShapes, pipPath), in the back's own ink: solid where earned, an outline where not */}
-                  {label === "Ascension" && level ? (
-                    <svg width={5.9 * U} height={1.45 * U} viewBox={`69 ${PIP_Y - 9} 102 18`}>
-                      {[0, 1, 2, 3, 4].map((i) => (
-                        <path key={i} d={pipPath(i)} fill={i < level ? look.line : "none"} stroke={look.line} strokeOpacity={i < level ? 1 : 0.55} strokeWidth={1.6} strokeLinejoin="round" />
-                      ))}
-                    </svg>
-                  ) : null}
+          {/* only when known (the practice game has no chain to number it). "No." is lifted onto the
+              digits' baseline by hand: this renderer lines up boxes, not baselines. */}
+          {digits ? (
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 0.16 * 10.5 * U, fontFamily: SERIF, fontWeight: 700, fontSize: 10.5 * U, lineHeight: 0.9 }}>
+              <div style={{ display: "flex", fontSize: 0.34 * 10.5 * U, lineHeight: 1, color: tint, marginBottom: 0.115 * 10.5 * U }}>No.</div>
+              {digits}
+            </div>
+          ) : null}
+          <div style={{ display: "flex", width: "100%", height: 0.3 * U, backgroundImage: `linear-gradient(90deg, ${look.line}, rgba(0, 0, 0, 0))` }} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <div style={{ display: "flex", fontFamily: SERIF, fontWeight: 700, fontSize: 2.7 * U, lineHeight: 1.05 }}>One of one</div>
+            <div style={{ display: "flex", fontSize: 1.9 * U, lineHeight: 1.2, color: SUB }}>
+              One of {fmt(tierCount(tier, tierCountsWith(collab)))} {tier} words
+            </div>
+            {/* a collab word: its partner, and its place among the set's five. In the back's full cream, as
+                the game's back letters it (globals.css, .cb-collab), not the muted tone of the line above. */}
+            {mine && <div style={{ display: "flex", fontSize: 1.9 * U, lineHeight: 1.2, color: TEXT }}>{collabLine(mine.partner, true)}</div>}
+          </div>
+          {/* the tiles on their rack: the word itself, in Söhne, and nowhere else on the back */}
+          <div style={{ position: "relative", display: "flex", width: 430, height: 118, marginTop: 0.6 * U, alignItems: "flex-end", justifyContent: "center" }}>
+            {/* the rack, engraved: the game's own shapes (lib/cardArt/rack), in this picture's pixels.
+                Its top, behind the tiles; its front is drawn after them, below. */}
+            <svg width={RACK_W} height={RACK_H} viewBox={`0 0 ${RACK_W} ${RACK_H}`} style={{ position: "absolute", left: 0, bottom: 0 }}>
+              <path d={RACK.top} fill={look.line} fillOpacity={0.1} stroke={look.line} strokeOpacity={0.8} strokeWidth={1.8} strokeLinejoin="round" />
+              <path d={RACK.topRules} fill="none" stroke={look.line} strokeOpacity={0.5} strokeWidth={1.3} strokeLinecap="round" />
+            </svg>
+            <div style={{ display: "flex", gap: 6, marginBottom: 18 }}>
+              {tiles.map((t, i) => (
+                <div key={i} style={{ display: "flex" }}>
+                  <OgTile char={t.char} upper={t.upper} w={74} limbs={false} tier={tileTier} gild={level ?? 0} index={i} uid={`b${i}`} />
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            {/* the rack's front, before the tiles: dark, under closer ruling, with the bright edge they stand behind */}
+            <svg width={RACK_W} height={RACK_H} viewBox={`0 0 ${RACK_W} ${RACK_H}`} style={{ position: "absolute", left: 0, bottom: 0 }}>
+              <path d={RACK.front} fill={look.rackFront} stroke={look.line} strokeOpacity={0.8} strokeWidth={1.8} strokeLinejoin="round" />
+              <path d={RACK.frontRules} fill="none" stroke={look.line} strokeOpacity={0.34} strokeWidth={1.3} strokeLinecap="round" />
+              <path d={RACK.edge} fill="none" stroke={look.line} strokeWidth={2.6} strokeLinecap="round" />
+            </svg>
           </div>
         </div>
-        {/* the line along the bottom, inside the frame: the jackpot, then the token */}
-        {foot.length > 0 && (
-          <div style={{ position: "absolute", left: 11 * U, right: 11 * U, bottom: 6.1 * U, display: "flex", justifyContent: "center", fontSize: 1.75 * U, lineHeight: 1.15, color: SUB }}>{foot.join("  ·  ")}</div>
-        )}
+        {/* the ledger: a name, a row of dots, a value */}
+        <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: 1.5 * U }}>
+          {stats.map(([label, value]) => (
+            <div key={label} style={{ display: "flex", alignItems: "flex-end", gap: 12, fontSize: 2.05 * U, lineHeight: 1.15 }}>
+              <div style={{ display: "flex", fontWeight: 800, color: SUB }}>{label}</div>
+              <div style={{ display: "flex", flex: 1, height: 0, marginBottom: 8, borderBottom: "3px dashed rgba(247, 239, 220, 0.4)" }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: SERIF, fontWeight: 700 }}>
+                {value}
+                {/* the stage's pips, as on the tile (tileShapes, pipPath), in the back's own ink: solid where earned, an outline where not */}
+                {label === "Ascension" && level ? (
+                  <svg width={5.9 * U} height={1.45 * U} viewBox={`69 ${PIP_Y - 9} 102 18`}>
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <path key={i} d={pipPath(i)} fill={i < level ? look.line : "none"} stroke={look.line} strokeOpacity={i < level ? 1 : 0.55} strokeWidth={1.6} strokeLinejoin="round" />
+                    ))}
+                  </svg>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
+      {/* the line along the bottom, inside the frame: the jackpot, then the token */}
+      {foot.length > 0 && (
+        <div style={{ position: "absolute", left: 11 * U, right: 11 * U, bottom: 6.1 * U, display: "flex", justifyContent: "center", fontSize: 1.75 * U, lineHeight: 1.15, color: SUB }}>{foot.join("  ·  ")}</div>
+      )}
+    </div>
+  );
+  // In its case: the slab seen from behind, this back in its well (the case's ink edge round it, as
+  // `.cc-card`), the whole back drawn at its own 1200 by 675 and scaled to the well's card.
+  const g = cased.since ? caseVideoGeometry() : null;
+  const c = g?.card;
+  return new ImageResponse(
+    g && c && cased.since ? (
+      <div style={{ position: "relative", display: "flex", width: g.w, height: g.h, fontFamily: "Soehne" }}>
+        {caseCard({
+          g,
+          at: { x: 0, y: 0 },
+          card: (
+            <div style={{ display: "flex", width: c.outerW, height: c.outerH, border: `${c.bw}px solid ${CASE_INK}`, borderRadius: c.r, overflow: "hidden" }}>
+              <div style={{ display: "flex", flexShrink: 0, width: W, height: H, transform: `scale(${c.w / W}, ${c.h / H})`, transformOrigin: "top left" }}>{back}</div>
+            </div>
+          ),
+          // the sticker in the card's look's ink, as on the game's case
+          ink: (mine ? collabCardLook(mine) : CARD_LOOKS[tier]).ink,
+          since: cased.since,
+          code: word,
+          side: "back",
+          gloss: false,
+        })}
+      </div>
+    ) : (
+      back
     ),
     {
-      width: W,
-      height: H,
+      width: g ? g.w : W,
+      height: g ? g.h : H,
       fonts: [
         { name: "Soehne", data: soehneBold, weight: 800, style: "normal" },
         { name: "Soehne", data: soehneBook, weight: 400, style: "normal" },
         { name: SERIF, data: serifBold, weight: 700, style: "normal" },
+        { name: SOEHNE_BOOK, data: soehneBook, weight: 400, style: "normal" },
       ],
       // Ascension and the first finder's name can change: minutes, not the share card's week.
       // and whether this picture has the card's number on it: the share video places the holder's stamp by it (cards/stamp)

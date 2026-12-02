@@ -11,13 +11,17 @@
  * Loaded only when the player asks for a video (OGL and the muxer stay out of the first download).
  * One WebGL context: the live back, if one is up, lets go first, and this context is lost when the
  * video is made, fails, or is called off (`signal`).
+ *
+ * A word in its Collector's case is made in its case (decisions.md #110): its three pictures ask for
+ * the case (`case=1`), the server draws it only where it says the word is in one, and the video is
+ * the case's only when BOTH faces came back as the case (`uncased` says more).
  */
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import type { Tier } from "@/lib/economy";
 import type { SceneId } from "@/lib/scenes";
 import type { LiveFront } from "./liveFront";
 import { EDGES, LOOP_SECONDS, SHADOWS, attachLoop } from "./loopRenderer";
-import { restingCardWidth } from "./camera";
+import { restingCardWidth, unitPixels } from "./camera";
 import { GROUND_INK, rgbOf, videoGroundDoc, type Ground } from "@/lib/cardArt/videoGround";
 import { svgDataUri } from "@/lib/cardArt/engrave";
 import { lockupDoc } from "@/lib/cardArt/logo";
@@ -26,6 +30,7 @@ import { STAMP_FACE, STAMP_TURN, inkRgb, numberedFrom, oneInk, stampBox, stampRi
 import { LoopCancelled, loadImage } from "./loadImage";
 import { VIDEO } from "../live/support";
 import type { TileTier } from "@/lib/rarityFinish";
+import { CASE_VIDEO, caseCardFace, caseVideoGeometry, type CaseGeometry } from "@/lib/cardArt/caseArt";
 
 // The frame, rate, and H.264 profiles (the plainest first: every browser that encodes H.264 takes
 // Baseline) are ../live/support's, which asks whether the browser can make the video at all.
@@ -129,15 +134,19 @@ export interface LoopStamp {
  * that site doesn't allow its pixels to be read, it doesn't load, or reading it here throws, and
  * the back is used as it is. `numbered` is what the back's picture said of itself. Nothing here
  * can stop a video from being made, or hold it up: the only wait is the ring, which is the page's own.
+ * `card`: where the card's back lies in the picture, in the case's well when the word is in its case
+ * (lib/cardArt/caseArt, `caseCardFace`); the whole picture when it is the bare back.
  */
-async function stampedBack(back: HTMLImageElement, stamp: LoopStamp, face: HTMLImageElement | null, numbered: boolean): Promise<TexImageSource> {
+async function stampedBack(back: HTMLImageElement, stamp: LoopStamp, face: HTMLImageElement | null, numbered: boolean, card: { x: number; y: number; w: number } | null = null): Promise<TexImageSource> {
   if (!face) return back;
   try {
     const ring = await loadImage(svgDataUri(stampRingSvg(stamp.ink)), { ms: STAMP_WAIT_MS });
     const W = back.naturalWidth || 1200;
     const H = back.naturalHeight || 675;
     const box = stampBox(numbered);
-    const size = box.size * W;
+    // placed on the card's back, by the card's width: the whole picture, or the card in the case's well
+    const at = card ?? { x: 0, y: 0, w: W };
+    const size = box.size * at.w;
     const d = Math.round(size * STAMP_FACE);
     // the picture, cut square from its middle, in one ink
     const one = document.createElement("canvas");
@@ -155,7 +164,7 @@ async function stampedBack(back: HTMLImageElement, stamp: LoopStamp, face: HTMLI
     out.height = H;
     const g = out.getContext("2d")!;
     g.drawImage(back, 0, 0, W, H);
-    g.translate(box.cx * W, box.cy * W);
+    g.translate(at.x + box.cx * at.w, at.y + box.cy * at.w);
     g.rotate((STAMP_TURN * Math.PI) / 180);
     // a soft shadow under the stamp, as on the game's back
     g.save();
@@ -231,18 +240,28 @@ export { LoopCancelled };
  * back picture. `live` makes the front's letters live; if they can't be drawn (a piece doesn't
  * load, a browser can't read one back), the still `front` is used, as before: a video is always
  * made. `onProgress` gets 0–1 as the frames go.
+ *
+ * `uncased`: the bare card's three addresses, given when `front`, `back`, and `live.stage` ask for
+ * the card in its case. Where the server says the word is in no case it draws the bare card's very
+ * picture at the case's address, so each face is known by its size (`caseVideoGeometry`): both the
+ * case's, and the video is the case's; neither, and it is the bare card's, as it always was; one
+ * of each (a read that failed for one), and the other is asked for again, bare. Never a bare
+ * card's picture on the case's shape, or the case's on the card's.
  */
 export async function makeLoop({
   front,
   back,
   stamp,
   live,
+  uncased,
   ground = "light",
   signal,
   onProgress,
 }: {
   front: string;
   back: string;
+  /** The bare card's addresses, when the others ask for the card in its case. */
+  uncased?: { front: string; back: string; stage: string };
   /** The background the card turns in front of: the player's choice (cards/ShareVideo). */
   ground?: Ground;
   /** The front's living letters. Without it the front is the still picture. */
@@ -261,29 +280,51 @@ export async function makeLoop({
   markReady.catch(() => {}); // a cancel is reported where it is awaited
   const groundReady = loadGround(ground, signal);
   groundReady.catch(() => {});
+  // Whether a picture is the case's (the server drew the word in its case), by its size: asked only
+  // when the video asked for the case.
+  const caseG = uncased ? caseVideoGeometry() : null;
+  const isCase = (img: HTMLImageElement) => !!caseG && img.naturalWidth === caseG.w && img.naturalHeight === caseG.h;
   // The front: living letters on the card's stage, or (where that can't be drawn) the still picture.
-  const frontFace = async (): Promise<{ img: TexImageSource; living: LiveFront | null }> => {
+  // In its case, the stage is the whole case, and the letters stand on the card in its well.
+  const frontFace = async (live: LoopLive | undefined, front: string): Promise<{ img: TexImageSource; living: LiveFront | null; cased: boolean }> => {
     if (live) {
       try {
         const [stage, fontDataUrl, { makeLiveFront }] = await Promise.all([loadImage(live.stage, { signal }), dataUrlOf("/fonts/soehne-fett.woff2", signal), import("./liveFront")]);
-        const living = await makeLiveFront({ word: live.word, upper: live.upper, tier: live.tier, gild: live.gild, scene: live.scene, stage, fontDataUrl });
-        return { img: living.canvas, living };
+        const cased = isCase(stage);
+        const slab = cased && caseG ? { w: caseG.w, h: caseG.h, face: caseCardFace(caseG) } : undefined;
+        const living = await makeLiveFront({ word: live.word, upper: live.upper, tier: live.tier, gild: live.gild, scene: live.scene, stage, fontDataUrl, slab });
+        return { img: living.canvas, living, cased };
       } catch {
         // a piece didn't load, or this browser couldn't read one back: the still front, as before.
         // (A video that was called off ends just below: the still's own load stops at once.)
       }
     }
-    return { img: await loadImage(front, { signal }), living: null };
+    const img = await loadImage(front, { signal });
+    return { img, living: null, cased: isCase(img) };
   };
   const backLoad = loadBack(back, signal);
-  const [frontLoaded, backLoaded] = await Promise.all([frontFace(), backLoad, document.fonts.load('800 30px "Soehne"').catch(() => [])]).catch((err) => {
+  let [frontLoaded, backLoaded] = await Promise.all([frontFace(live, front), backLoad, document.fonts.load('800 30px "Soehne"').catch(() => [])]).catch((err) => {
     // the front failed, or the video was called off: a back that did load is let go
     backLoad.then((b) => b.release()).catch(() => {});
     throw signal?.aborted ? new LoopCancelled() : err;
   });
+  // In its case, both faces must be the case's. One that came back bare is the bare card's very
+  // picture, so the other is asked for again, bare: the video is then the bare card's.
+  if (uncased && frontLoaded.cased !== isCase(backLoaded.img)) {
+    const casedBack = backLoaded;
+    try {
+      if (frontLoaded.cased) frontLoaded = await frontFace(live && { ...live, stage: uncased.stage }, uncased.front);
+      else backLoaded = await loadBack(uncased.back, signal);
+    } catch (err) {
+      casedBack.release();
+      throw signal?.aborted ? new LoopCancelled() : err;
+    }
+    if (backLoaded !== casedBack) casedBack.release();
+  }
+  const slab = frontLoaded.cased && isCase(backLoaded.img) ? caseG : null;
   // the back's bytes are kept until the last frame is drawn (loadBack says why)
   try {
-    return await film({ codec, frontImg: frontLoaded.img, living: frontLoaded.living, backImg: backLoaded.img, numbered: backLoaded.numbered, stamp, stampFace, markReady, ground, groundReady, signal, onProgress });
+    return await film({ codec, frontImg: frontLoaded.img, living: frontLoaded.living, backImg: backLoaded.img, numbered: backLoaded.numbered, slab, stamp, stampFace, markReady, ground, groundReady, signal, onProgress });
   } finally {
     backLoaded.release();
   }
@@ -296,6 +337,7 @@ async function film({
   living,
   backImg,
   numbered,
+  slab,
   stamp,
   stampFace,
   markReady,
@@ -310,6 +352,8 @@ async function film({
   living: LiveFront | null;
   backImg: HTMLImageElement;
   numbered: boolean | null;
+  /** In its case: the case's measures (both faces are its pictures). */
+  slab: CaseGeometry | null;
   stamp?: LoopStamp;
   stampFace: Promise<HTMLImageElement | null>;
   /** The corner mark's pictures, loading since the start; null when one failed (the name is then set in type). */
@@ -323,8 +367,9 @@ async function film({
   if (signal?.aborted) throw new LoopCancelled();
 
   const glCanvas = document.createElement("canvas");
-  // the stamp sits where the back's picture says its number is; a picture that doesn't say gets none
-  const backFace = stamp && numbered !== null ? await stampedBack(backImg, stamp, await stampFace, numbered) : backImg;
+  // the stamp sits where the back's picture says its number is; a picture that doesn't say gets none.
+  // In its case, on the card's back in the well.
+  const backFace = stamp && numbered !== null ? await stampedBack(backImg, stamp, await stampFace, numbered, slab ? caseCardFace(slab) : null) : backImg;
   if (signal?.aborted) throw new LoopCancelled();
   const mark = await markReady;
   const groundPicture = await groundReady;
@@ -335,6 +380,8 @@ async function film({
     width: VIDEO_WIDTH,
     height: VIDEO_HEIGHT,
     ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground], edge: EDGES[ground] },
+    // in its case: the case turns in the card's place, as large in the frame as its pictures are drawn finer than it is shown
+    slab: slab ? { g: slab, perUnit: CASE_VIDEO.px * unitPixels(VIDEO_HEIGHT) } : undefined,
   });
   // each frame: the turning card, then the name over it, on a plain canvas the encoder reads
   const out = document.createElement("canvas");
