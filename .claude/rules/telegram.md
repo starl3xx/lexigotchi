@@ -239,5 +239,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the packs are his account's, his id is never written in the repository, and the token is in every
   request's address, so no address or whole error is printed. It never changes, moves, or removes
   a sticker in a pack: a rerun only adds what is missing from a pack's end (a run that stopped part
-  way is finished by running it again), and `uploaded.json` is written as each pack is done. The bot may use the emoji in its own messages to private chats and groups because
-  its owner has Premium (Bot API 9.4, 2026-02-09): not built.
+  way is finished by running it again), and `uploaded.json` is written as each pack is done. A
+  changed drawing is swapped by hand in @Stickers. The token is a Vercel Secret: `vercel env pull`
+  writes "[SENSITIVE]" in its place, and a Claude session is not allowed to read it anyway. So the
+  owner runs the upload himself, with the token copied from @BotFather and read from the clipboard
+  (`"$(pbpaste)"`), never typed (the script's comment has the line). **Both packs were made on 2026-12-02** on his word ("you're
+  good to upload"; the tile with its eyes, and the paper edge): their links are in
+  `docs/brand/README.md`. The bot may use the emoji in its own messages to private chats and groups
+  because its owner has Premium (Bot API 9.4, 2026-02-09): not built.
