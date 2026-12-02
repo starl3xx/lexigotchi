@@ -7,7 +7,7 @@
  * Every read is the chain's own answer: a contract that isn't deployed is named and skipped, and a
  * read that fails shows "?", never "no" (CLAUDE.md: unknown is not no).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { orThrowAfter } from "@/lib/onchain/traceSend";
 import { CONTRACTS } from "@/lib/admin/contracts";
@@ -71,9 +71,14 @@ function OwnershipCard({ d }: { d: Deployments }) {
   const addrKey = deployed.map((c) => `${c.key}=${d.contracts[c.key]}`).join(",");
   const [readState, setReads] = useState<{ for: string; data: Partial<Record<ContractKey, OwnerRead>> } | null>(null);
   const reads = readState?.for === addrKey ? readState.data : null;
-  const [readFailed, setReadFailed] = useState(false);
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const readFailed = failedFor === addrKey;
   const [reading, setReading] = useState(false);
+  // Only the newest read may answer: the console stays mounted, so a registry change can start a
+  // read while the one before it is still out, and the slower one must not overwrite (Bugbot on #537).
+  const latest = useRef(0);
   const read = useCallback(async () => {
+    const me = ++latest.current;
     setReading(true);
     const client = getPublicClient();
     const calls = deployed.flatMap((c) => [
@@ -82,6 +87,7 @@ function OwnershipCard({ d }: { d: Deployments }) {
     ]);
     try {
       const r = await orThrowAfter(client.multicall({ contracts: calls, allowFailure: true }), 12_000);
+      if (me !== latest.current) return;
       const next: Partial<Record<ContractKey, OwnerRead>> = {};
       deployed.forEach((c, i) => {
         const o = r[i * 2];
@@ -92,10 +98,11 @@ function OwnershipCard({ d }: { d: Deployments }) {
         };
       });
       setReads({ for: addrKey, data: next });
-      setReadFailed(false);
+      setFailedFor(null);
     } catch {
+      if (me !== latest.current) return;
       // A failed read again keeps the last answer: it never wipes a good read into "send everything".
-      setReadFailed(true);
+      setFailedFor(addrKey);
     }
     setReading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -338,7 +345,9 @@ function WiringCard({ d }: { d: Deployments }) {
   const readable = checks.filter((c) => checkReadable(c, d));
   const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
   const [reading, setReading] = useState(false);
+  const latest = useRef(0); // only the newest read may answer (see OwnershipCard)
   const read = useCallback(async () => {
+    const me = ++latest.current;
     setReading(true);
     const next: Record<string, Verdict> = {};
     try {
@@ -360,6 +369,7 @@ function WiringCard({ d }: { d: Deployments }) {
     } catch {
       readable.forEach((c) => (next[c.id] = judge(c, undefined)));
     }
+    if (me !== latest.current) return;
     setVerdicts(next);
     setReading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
