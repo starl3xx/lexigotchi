@@ -42,7 +42,6 @@ import {
   registerWordRoundLaunch,
   sanitizeWordPick,
   toggleWordPosition,
-  wordHasDuplicateLower,
   wordRoundPositions,
 } from "../rollRound";
 import { careNote } from "../careNote";
@@ -276,9 +275,9 @@ export function WordSheet({ word: wordKey }: { word: string }) {
 
 /**
  * Inline "Raise to UPPERCASE" card on the word sheet (decisions.md #94, starl3xx 2026-12-02):
- * lowercase slots start pre-selected (one copy per distinct letter, matching Rolls' one-open-roll-
- * per-letter rule), show each slot's live odds underneath, and toggle cleanly on tap so rolling
- * one letter or the whole word happens right from the word card with one Roll button.
+ * starts cleanly deselected (matching RollRoundSheet — calmer visual hierarchy, no accidental
+ * multi-roll spend, 2 taps for either 1 letter or Select all), shows each lowercase slot's live
+ * odds underneath, and lets players toggle any distinct letters (swapping cleanly on duplicates).
  */
 function RaiseWordCard({ word }: { word: OwnedWord }) {
   const g = useGame();
@@ -300,23 +299,19 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
       ? g.pityOf(word.holder, stakerPity.data ?? Array.from({ length: 26 }, () => 0))
       : state.pity;
 
-  const [picked, setPicked] = useState<number[]>(() => wordRoundPositions(word.word, word.upper));
-  // Reset when switching words; prune raised slots (and re-seed if all picked slots just landed).
+  const [picked, setPicked] = useState<number[]>([]);
+  // Reset to deselected when switching words; prune any slots that just became UPPERCASE.
   useEffect(() => {
-    setPicked(wordRoundPositions(word.word, word.upper));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setPicked([]);
   }, [word.word]);
   useEffect(() => {
-    setPicked((prev) => {
-      const next = sanitizeWordPick(word.word, word.upper, prev);
-      return next.length > 0 ? next : wordRoundPositions(word.word, word.upper);
-    });
+    setPicked((prev) => sanitizeWordPick(word.word, word.upper, prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [upperKey]);
 
   const distinctLower = wordRoundPositions(word.word, word.upper);
-  const hasDup = wordHasDuplicateLower(word.word, word.upper);
   const pickedChars = new Set(picked.map((p) => word.word[p]?.toUpperCase()));
+  const showingDupSwap = [...word.word].some((ch, i) => !word.upper[i] && !picked.includes(i) && pickedChars.has(ch.toUpperCase()));
   const pickedLetterIndexes = picked.map((p) => charToIdx(word.word[p]));
   const price = g.price("roll");
   const cost = price * picked.length;
@@ -455,7 +450,7 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
               <UsdNote className="mt-0.5 text-center" />
             </>
           )}
-          {hasDup && (
+          {showingDupSwap && (
             <p className="mt-1 text-center text-xs text-ink/70">One copy of a repeated letter rolls per round. Tap the other to swap.</p>
           )}
         </>
