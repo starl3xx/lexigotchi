@@ -6266,9 +6266,10 @@ setter. All small, riding existing suite patterns.
       whose result isn't known is "Finishing", never a miss, and nothing is offered again until
       it is finished.
     - **Word cards too (starl3xx, 2026-12-02):** multi-roll now lives inline inside the Word sheet's
-      "Raise to UPPERCASE" card (Option 2: lowercase slots start pre-selected — one copy per distinct
-      letter, tapping a duplicate swaps slots — with live per-slot odds, combined chance, Select
-      all/Clear, and one gold Roll button launching `WordRollRoundSheet` directly). Onchain: batches
+      "Raise to UPPERCASE" card (Option 2: starts cleanly deselected with live per-slot odds,
+      tactile ink `✓ XX%` selection pills underneath, **Select all** / **Clear**, duplicate-letter
+      slot swapping once a repeated letter is picked, and one gold Roll button launching
+      `WordRollRoundSheet` directly). Onchain: batches
       `commitWordRoll` calls immediately on Base Sepolia (1 confirmation on ERC-5792 smart wallets,
       sequential fallback with landed-commit recovery on legacy EOAs), AND adds native
       `Rolls.commitWordRolls(uint256 tokenId, uint8[] positions)` behind `wordRollRounds` for
