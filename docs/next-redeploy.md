@@ -11,8 +11,12 @@
 > swapped), and the **first salted claims passed** (section 5, step 4): a Common and a Rare word on
 > the new Words, paying 1× and 3× `claimPrice`, which the price keeper had already moved to
 > 1,925,159 test $WORD. **The tester note went out with the PR after those claims**, not with the
-> registry PR: the beta workflow posts a merged PR's note the moment its deploy is live. #489's launch count assumes 27 reserve words; the reserves hold 28
-> since a collab word was added on 2026-12-02, so its numbers move by one in a follow-up.
+> registry PR: the beta workflow posts a merged PR's note the moment its deploy is live. Then #327,
+> #473, and #482 merged, each note posted in that order (15:55 to 16:06 UTC). **The Gondola is
+> switched off** (`setActive(6, false)` from the Ledger, the owner's word), so the Shop lists five
+> faces. The launch counts follow the sets as imported (308 held: 280 themed, 28 reserved; 4,071
+> claimable). Still open: section 5, steps 0 to 3 and 5 onward (Holidays 2026, the gate test, the
+> case fee, and the rest).
 
 **This is the one list.** Everything the next whole-suite redeploy ships, needs, or changes lives
 here: the contract changes, the decisions still open, the steps before, on, and after the day, and

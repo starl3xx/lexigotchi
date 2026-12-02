@@ -138,7 +138,7 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
         {/* Only on a positive "you have it" (the offer's own answer), and only for the word shown. */}
         {face && on && about.offer.kind === "have" && <PutOn scene={face} w={on} />}
         <ul className="space-y-1.5 border-t-2 border-ink/15 pt-3 text-xs text-ink/70">
-          <li>It stays with your profile. It never goes with a word you sell, dissolve, or move.</li>
+          <li>It’s yours, across the wallets linked to your profile. It never goes with a word you sell, dissolve, or move.</li>
           <li>
             Paid in {testnet ? "test USDC" : "USDC"} on {NETWORK.name}. {100 - poolPct}% goes to the studio, and {poolPct}% buys $WORD for the Rewards Pool in the same
             transaction.
