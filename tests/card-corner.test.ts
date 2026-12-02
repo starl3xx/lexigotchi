@@ -103,6 +103,16 @@ describe("concentric card corners (decisions.md #99)", () => {
     expect(rule(".cc-slab")).toContain("--cc-r: calc(5.71cqw + 5px)");
   });
 
+  // The owner, 2026-12-02, on the first case in the live game: "I'm not convinced the case respects
+  // the corner radius rules". The label plate sits in the slab's top corners exactly as the well sits
+  // in its bottom ones (both at the face's padding edge: --cc-r - 3px border - 2.6cqw padding), so it
+  // takes the well's radius. It was a flat 2.4cqw: 14.4px where 20.66px is concentric, at 600px.
+  it("gives the case's label plate the well's radius, so the slab's top corners are concentric too", () => {
+    expect(rule(".cc-label")).toContain("border-radius: calc(3.11cqw + 2px)");
+    expect(rule(".cc-face")).toContain("padding: 2.6cqw");
+    expect(rule(".cc-face")).toContain("border: 3px solid");
+  });
+
   it("fills .sc-face edge-to-edge on card fronts (CSS + SVG preserveAspectRatio=none) so all four cream margins are equal", () => {
     const faceFront = rule(".sc-face .cf");
     expect(faceFront).toContain("position: absolute");

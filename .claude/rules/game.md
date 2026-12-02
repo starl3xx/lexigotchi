@@ -282,4 +282,5 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (`13` frame pad + `13` outer medallion arc). Every CSS card wrapper uses `.card-corner` (never Tailwind
   `rounded-*`), which automatically adds `+ var(--card-bw)` (`3px` full, `2px` thumbnail, `1px` thin) so
   both edges of the ink outline stay concentric at every size, matching `wordCard.tsx` (`innerR + bw`),
-  `plate.ts` (`rx=10`/`4`, `14`/`8`), and `CardCase` (`.cc-well` / `--cc-r`).
+  `plate.ts` (`rx=10`/`4`, `14`/`8`), and `CardCase` (`.cc-well` / `--cc-r`; the label plate in the top corners takes the well's radius,
+  `calc(3.11cqw + 2px)`, since 2026-12-02).
