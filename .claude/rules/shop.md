@@ -83,7 +83,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   face. Three things the words never promise: the owner can raise a limit later, the limit counts
   purchases and not players (the game sells a face once to a profile; the contract would sell it
   twice), and a sold-out item stays with everyone who has it. The player docs have a Shop page
-  (`docs-site/shop.mdx`): when an accessory is listed, its "None are in the Shop yet" goes. It names the faces the Shop lists (Outer Space, the Sea Floor, Night Rooftop, the Zen Garden, Synthwave): a newly listed face joins that sentence, and one nobody can get yet is never named there (`tests/faces-not-out-yet.test.ts`).
+  (`docs-site/shop.mdx`): the Collector’s case is its first accessory (2026-12-02, decisions.md #90: item 7 on Base Sepolia, its $1 a word through ItemFees, the registry's `shop.itemFees`). It names the faces the Shop lists (Outer Space, the Sea Floor, Night Rooftop, the Zen Garden, Synthwave): a newly listed face joins that sentence, and one nobody can get yet is never named there (`tests/faces-not-out-yet.test.ts`).
   **An item opens** (the same decision; starl3xx: "I should be able to click items and see more
   info about them, see them at higher size, etc"): one tap on its card opens
   `sheets/ShopItemSheet` (sheet kind `shopItem`, a `wide` dialog on a computer): the thing large,
