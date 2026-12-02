@@ -72,11 +72,28 @@ card carries no name. New places draw the lockup; none sets the name in type.
 | `public/brand/collection/words-banner-2.png` | The Words collection's banner, 2,800 × 1,050: three card fronts on the engraved table (a Legendary, an Uncommon, and a Mythic word), each the server's own picture of that card. |
 | `docs-site/images/docs-card-1.png` | The player docs' link picture: what an app shows under a link to any docs page. Paper, the lockup, and "Docs" on an ink pill, 1,200 × 630 (`lib/cardArt/docsCard`; `docs-site/docs.json` names it). **Its look's number is in its name:** a new look is a new file, never new bytes in this one. |
 
+## The Telegram packs
+
+Drawn by `npm run telegram:stickers` (`scripts/telegram-stickers.tsx`; the plan is
+`src/lib/telegramPacks.ts`) from the game's own letter rig and the two logos above, and made through
+@lexigotchi_bot on the owner's word (starl3xx, 2026-12-02). Both packs belong to the owner's
+Telegram account, so he can edit them in @Stickers.
+
+| Pack | What is in it |
+|---|---|
+| [Lexigotchi letters](https://t.me/addemoji/lexigotchi_letters_by_lexigotchi_bot) (custom emoji) | A, the round seal B, then every letter tile with its eyes and no rarity or gilding: a to z, then A to Z. 100 × 100, still. |
+| [Lexigotchi](https://t.me/addstickers/lexigotchi_by_lexigotchi_bot) (stickers) | Six moving words (HEYOO, gm, gn, GRAIL, GG, oops), each standing on a die-cut of the card's paper with an ink line, then A and B, still. |
+
+A sticker or emoji is filed under the emoji in `telegramPacks.ts`. A rerun of the upload only adds
+what is missing from a pack's end. It never replaces a sticker, so a changed drawing is swapped in
+@Stickers by hand.
+
 ## Where B is used in the game
 
 - The back of every card: pressed into the material in one ink (`src/lib/cardArt/seal.ts`).
 - The plastic case's sticker, in colour, inside its inner rule (decisions.md #89).
 
-Other places it could go (not built): round profile pictures on X, Farcaster, and Telegram; the
+Outside the game, A and B are the first two emoji and the last two stickers of the Telegram packs
+(above). Other places it could go (not built): round profile pictures on X, Farcaster, and Telegram; the
 corner of a saved card picture and the share video; a stamp on the share picture's table; the mark
 of an official Shop item; the head of the reminder emails.
