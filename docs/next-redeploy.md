@@ -111,9 +111,9 @@ stage 2.
 ## 0. Exact merge and deploy order (every open PR it waits on)
 
 Nothing in the open PRs (`#365`, `#492`, the salted leaves, `#489`, the launch count's docs,
-`#327`, `#435`, `#436`, `#473`, the round's player docs, and `#482`, the Terms of Service and the
-Privacy Policy) is dropped as long as Tuesday runs in this
-exact sequence:
+`#327`, `#435`, `#436`, `#473`, the round's player docs, `#482`, the Terms of Service and the
+Privacy Policy, and `#512` and `#515`, the Telegram packs and the bot's icons) is dropped as long
+as Tuesday runs in this exact sequence:
 
 | Stage | Action | Guardrail |
 | --- | --- | --- |
@@ -124,6 +124,7 @@ exact sequence:
 | **4. Core deploy** | Run section 4, steps 1 to 5, in order: reserve root -> `Deploy.s.sol` (sent from the old deployer, with the new roles and the new v2 `ANSWERCHAIN_HEAD`) -> `DeployShopTestnet.s.sol` (the old deployer; list all 6 Shop faces at $5 unlimited) -> seed the 1B Rewards Pool (the old deployer) -> **4b: give ownership of all 14 owned contracts to the Ledger** -> verify the chain. | `Letters.cap` sums to 65,685; `Letters.forgeCaps()` sums to 875; `Letters.forger()` is `address(0)`; `FeeRouter.splits(7)` is 10000/0/0/0 and `splits(8)` is 7500/1000/1000/500; every owned contract's `owner()` is the Ledger, `0x4DDE…352e`, and no `pendingOwner()` is left. |
 | **5. Registry PR + `#327` + `#473` + `#482`** | **First, section 4, step 6, in Vercel:** the v2 `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`; the new signer's, keeper's, and relayer's keys; and the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. **Then, with no other merge in between,** merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`, and the five new `roles` from "The wallets") and undraft/merge **#327** (claim fee player docs), **#473** (the round's player docs and tester note, decisions.md #94), and **#482** (the legal pages, decisions.md #96: their Terms describe the owner key's limits of #95; set `TERMS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the day it merges). | A Vercel change goes live with the next build. If anything else merges after step 6 and before the registry PR, the live game runs the new signer against the old contracts, and every reveal fails. Right after deploy: run `delete from free_claims where chain_id = 84532;`, swap the old Letters and Words for the new ones in the CDP paymaster's allowlist (section 5, step 1), then send Holidays 2026 via Broadcast (section 5, step 10). |
 | **6. Slab case rollout (`#435` -> `#436`)** | After the registry PR is live, merge **#435** (`ItemFees.sol`, HELD for owner’s word) and **#436** (case fee app). Then run section 5, step 13: `DeployItemFees.s.sol` against the **new** `FeeRouter` and `Letters` -> `Shop.addItem` switched OFF -> `ItemFees.setFee(<id>, 1000000, 0, true)` -> registry PR adding `itemFees` -> `Shop.setActive(<id>, true)` last. | Never run `DeployItemFees.s.sol` before the core deploy (it points at the new `FeeRouter` and `Letters`), and never flip `setActive` on before `itemFees` is live in the registry. |
+| **7. Telegram: `#512`, then `#515`** | Held only by the freeze on main: neither changes a contract, a registry flag, a setting, or the database. Once the registry PR is live, squash-merge **#512** (the packs' record), then rebase **#515** onto main (`git rebase --onto origin/main telegram-packs-live`), point it at main (`gh pr edit 515 --base main`), and merge it once Bugbot is clean (the bot's messages wear the game's icons, decisions.md #109). Its tester note (qol) posts when it deploys. | At the rebase, check that decisions.md #109 is still free. If another decision took it, #515 takes the next number, in its decision and every citation (`lib/telegramSigns`, `.claude/rules/telegram.md`, `docs/brand/README.md`, the `TELEGRAM_EMOJI` comment, this row). The icons are already in the live pack and their ids in `config/telegram-emoji.json`, so nothing is uploaded on the day. |
 
 ## 1. Decisions (three decided 2026-11-28, one 2026-12-01)
 
