@@ -113,13 +113,13 @@ describe("where the ladder is live", () => {
     vi.unstubAllEnvs();
   });
 
-  it("on Base Sepolia until the registry records a Words with it, no", async () => {
+  it("on Base Sepolia since its reset of 2026-12-02 (the registry records a Words with it), yes", async () => {
     vi.resetModules();
     vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", "84532");
     const { claimLadderLive } = await import("@/lib/claimFee");
     const { wordsHaveClaimTiers } = await import("@/lib/onchain/addresses");
-    expect(wordsHaveClaimTiers()).toBe(false);
-    expect(claimLadderLive()).toBe(false);
+    expect(wordsHaveClaimTiers()).toBe(true);
+    expect(claimLadderLive()).toBe(true);
     vi.unstubAllEnvs();
   });
 });

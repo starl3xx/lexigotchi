@@ -6291,6 +6291,51 @@ setter. All small, riding existing suite patterns.
       which a wallet with an EIP-7702 delegation passes: the checks refuse the owner key itself,
       not every wallet, and the Terms say only that.
 
+96. **A Terms of Service and a Privacy Policy, Starl3xx Labs LLC's, written against the code.**
+    (starl3xx, 2026-12-01: "research and put together a Privacy Policy and Terms of Service for
+    Lexigotchi for me? They can go under my company Starl3xx Labs. I believe I also have them for
+    walletlink, if that helps.") Modelled on walletlink's pages: plain words, and every period and
+    figure read from the code that enforces it (`lib/legal.ts`; `.claude/rules/legal.md`). His
+    answers, each asked:
+    - **Where:** site pages, `/terms` and `/privacy`, linked from the landing footer, More, the
+      connect panel, and the docs' footer. **Contact:** help@lexigotchi.fun. **Disputes:** as
+      walletlink's (Wyoming law and courts, no arbitration, a class waiver, 30 days to resolve
+      first). **Age:** 18, or the age of majority where the player lives.
+    - **The jackpot's seed: "disclose only".** Starl3xx Labs holds the seed, so it can know future
+      answers, and the Terms say so; its people are not barred from playing (I recommended a bar).
+      The Terms carry a jackpot rules section, a sanctions clause, and a your-own-law clause (he
+      chose all three, and no named list of excluded places). None is a check the game makes.
+    - **The owner key's powers: "list them plainly".** Checking them found two a player would not
+      guess (`FeeRouter.setPayers` let the key name itself payer of all three pots;
+      `Letters.setUpgrader` / `setForger` roles burn any holder's letters), and a third behind
+      them (the keeper could open an epoch for a whole bucket). He closed all three for rehearsal
+      #5 (#95), and the Terms list what is left. A test holds every `onlyOwner` function to words
+      on /terms.
+    - **One set of Terms for the test game and the real one:** the beta section shows while
+      `isRealEconomy()` is false.
+    - **Retention: "cleanup first".** Nothing deleted anything on a schedule, so a daily job
+      (`/api/cron/cleanup`, its own PR before this one) deletes the single-use codes a day after
+      they expire, and the policy can say "within two days". Everything else is "until you ask us".
+    - **Neynar's analytics inside Farcaster and Base App** (Amplitude, `analyticsEnabled`): kept,
+      and named in the policy.
+    - **$WORD:** Starl3xx Labs launched it, runs Let's Have A Word, and holds the team's $WORD. The
+      Terms say so.
+    - **My readings, each "okay" (2026-12-01):** a player may show their word's card for their own
+      use and sell it, and the art, characters, and name stay ours (no rights in the dictionary
+      word itself); 30 days' notice before the game shuts down, and a mailbox note 14 days before a
+      change to the Terms that matters; the liability cap is 12 months' fees or $100; no refunds;
+      misuse is met by refusing service, never by touching what is onchain; the connect panel's
+      notice line. **The source:** "MIT is good", then "code MIT, art reserved" (the LICENSE file,
+      its own PR). **Players whose wallet connects by itself** never see the connect line: a
+      mailbox note to everyone when the pages go live (his choice; its words go to him first).
+    - **help@lexigotchi.fun** forwards through ImprovMX (his choice: his inbox stays private): its
+      two MX records and its SPF record are in Vercel's DNS, and he made the alias.
+    - **Not done here, and said so:** no counsel has read either page; the jackpot still has no
+      free way in; the game checks no age, place, or sanctions list; there is no self-serve
+      account deletion (a request goes to help@lexigotchi.fun). The docs lines that said less than
+      the Terms were fixed in their own PR, except the Shop's "can't be traded", which changes on
+      the redeploy day (`docs/next-redeploy.md`).
+
 97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
     and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never
     put a held word anywhere public"; "we're holding words back from launch: 14 themed sets ...

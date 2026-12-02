@@ -7,21 +7,43 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { TIERS, TIER_COUNTS, TIER_WEIGHT } from "@/lib/economy";
-import { DEFAULT_PARAMS } from "@/lib/params";
+import { CLAIM_MULTIPLE, TIERS, TIER_COUNTS, TIER_WEIGHT } from "@/lib/economy";
+import { DEFAULT_PARAMS, claimFeeUsd } from "@/lib/params";
 
 const page = (name: string) => readFileSync(resolve(__dirname, "../docs-site", name), "utf8");
 const NUMBER_WORDS: Record<number, string> = { 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 8: "eight" };
 
+/** A page's section: its heading's line to the next heading of the same or a higher level. */
+function section(md: string, heading: string): string[] {
+  const lines = md.split("\n");
+  const start = lines.findIndex((l) => l.trim() === heading);
+  expect(start, heading).toBeGreaterThanOrEqual(0);
+  const level = heading.indexOf(" ");
+  const end = lines.findIndex((l, i) => i > start && /^#+ /.test(l) && l.indexOf(" ") <= level);
+  return lines.slice(start, end < 0 ? undefined : end);
+}
+const cells = (row: string) => row.split("|").map((c) => c.trim()).filter(Boolean);
+
 describe("the docs' earning weights follow TIER_WEIGHT", () => {
   it("words.mdx: the rarity table's Weight column", () => {
-    const md = page("words.mdx");
+    const rarity = section(page("words.mdx"), "## Rarity");
     for (const t of TIERS) {
-      const row = md.split("\n").find((l) => l.startsWith(`| ${t.name} |`));
+      const row = rarity.find((l) => l.startsWith(`| ${t.name} |`));
       expect(row, `${t.name} row`).toBeDefined();
-      const [, words, weight] = row!.split("|").map((c) => c.trim()).filter(Boolean);
+      const [, words, weight] = cells(row!);
       expect(words).toBe(TIER_COUNTS[t.name].toLocaleString("en-US"));
       expect(Number(weight)).toBe(TIER_WEIGHT[t.name]);
+    }
+  });
+
+  it("words.mdx: the claim table keeps the fee ladder and the earning weights apart (decisions.md #60, #67)", () => {
+    const claim = section(page("words.mdx"), "### What a claim costs");
+    for (const t of TIERS) {
+      const row = claim.find((l) => l.startsWith(`| ${t.name} |`));
+      expect(row, `${t.name} row`).toBeDefined();
+      const [, fee, share] = cells(row!);
+      expect(fee).toBe(`\\$${claimFeeUsd(t.name).toFixed(2)} (${CLAIM_MULTIPLE[t.name]}×)`);
+      expect(share).toBe(`${TIER_WEIGHT[t.name]}×`);
     }
   });
 

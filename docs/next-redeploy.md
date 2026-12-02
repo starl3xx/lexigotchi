@@ -1,5 +1,19 @@
 # The next redeploy: Base Sepolia rehearsal #5, Tuesday 2026-12-01
 
+> **Status, Wednesday 2026-12-02 (the day itself, moved from Tuesday):** stages 1 to 4 are done.
+> #365, #492, and #489 merged (14:26 to 14:38 UTC). The suite deployed from the old deployer in
+> blocks 66,508,217 to 66,508,232 and the Shop in 66,508,678 to 66,508,679, with the V2 head
+> `0xfe23…ffae8` and the salted reserve root `0x9aff…2e4a`: 308 words held back, 14 themed sets and
+> 2 reserves, imported on Sepolia after the two placeholder sets released in November were deleted.
+> The Rewards Pool holds 1B test $WORD, every owned contract belongs to the Ledger, and all 81
+> onchain checks of section 4, step 5 pass. The registry PR (#513) went live at 15:35 UTC. Section
+> 4, steps 8 and 9 are done (the free-letter ledger cleared, the paymaster's Letters and Words
+> swapped), and the **first salted claims passed** (section 5, step 4): a Common and a Rare word on
+> the new Words, paying 1× and 3× `claimPrice`, which the price keeper had already moved to
+> 1,925,159 test $WORD. **The tester note went out with the PR after those claims**, not with the
+> registry PR: the beta workflow posts a merged PR's note the moment its deploy is live. #489's launch count assumes 27 reserve words; the reserves hold 28
+> since a collab word was added on 2026-12-02, so its numbers move by one in a follow-up.
+
 **This is the one list.** Everything the next whole-suite redeploy ships, needs, or changes lives
 here: the contract changes, the decisions still open, the steps before, on, and after the day, and
 what the registry PR must change. Nowhere else holds a copy. (`docs/web3-runtime-plan.md` keeps a
@@ -124,7 +138,7 @@ as Tuesday runs in this exact sequence:
 | **4. Core deploy** | Run section 4, steps 1 to 5, in order: reserve root -> `Deploy.s.sol` (sent from the old deployer, with the new roles and the new v2 `ANSWERCHAIN_HEAD`) -> `DeployShopTestnet.s.sol` (the old deployer; list all 6 Shop faces at $5 unlimited) -> seed the 1B Rewards Pool (the old deployer) -> **4b: give ownership of all 14 owned contracts to the Ledger** -> verify the chain. | `Letters.cap` sums to 65,685; `Letters.forgeCaps()` sums to 875; `Letters.forger()` is `address(0)`; `FeeRouter.splits(7)` is 10000/0/0/0 and `splits(8)` is 7500/1000/1000/500; every owned contract's `owner()` is the Ledger, `0x4DDE…352e`, and no `pendingOwner()` is left. |
 | **5. Registry PR + `#327` + `#473` + `#482`** | **First, section 4, step 6, in Vercel:** the v2 `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`; the new signer's, keeper's, and relayer's keys; and the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. **Then, with no other merge in between,** merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`, and the five new `roles` from "The wallets") and undraft/merge **#327** (claim fee player docs), **#473** (the round's player docs and tester note, decisions.md #94), and **#482** (the legal pages, decisions.md #96: their Terms describe the owner key's limits of #95; set `TERMS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the day it merges). | A Vercel change goes live with the next build. If anything else merges after step 6 and before the registry PR, the live game runs the new signer against the old contracts, and every reveal fails. Right after deploy: run `delete from free_claims where chain_id = 84532;`, swap the old Letters and Words for the new ones in the CDP paymaster's allowlist (section 5, step 1), then send Holidays 2026 via Broadcast (section 5, step 10). |
 | **6. Slab case rollout (`#435` -> `#436`)** | After the registry PR is live, merge **#435** (`ItemFees.sol`, HELD for owner’s word) and **#436** (case fee app). Then run section 5, step 13: `DeployItemFees.s.sol` against the **new** `FeeRouter` and `Letters` -> `Shop.addItem` switched OFF -> `ItemFees.setFee(<id>, 1000000, 0, true)` -> registry PR adding `itemFees` -> `Shop.setActive(<id>, true)` last. | Never run `DeployItemFees.s.sol` before the core deploy (it points at the new `FeeRouter` and `Letters`), and never flip `setActive` on before `itemFees` is live in the registry. |
-| **7. Telegram: `#512`, then `#515`** | Held only by the freeze on main: neither changes a contract, a registry flag, a setting, or the database. Once the registry PR is live, squash-merge **#512** (the packs' record), then rebase **#515** onto main (`git rebase --onto origin/main telegram-packs-live`), point it at main (`gh pr edit 515 --base main`), and merge it once Bugbot is clean (the bot's messages wear the game's icons, decisions.md #109). Its tester note (qol) posts when it deploys. | At the rebase, check that decisions.md #109 is still free. If another decision took it, #515 takes the next number, in its decision and every citation (`lib/telegramSigns`, `.claude/rules/telegram.md`, `docs/brand/README.md`, the `TELEGRAM_EMOJI` comment, this row). The icons are already in the live pack and their ids in `config/telegram-emoji.json`, so nothing is uploaded on the day. |
+| **7. Telegram: `#512`, then `#515`** | Done 2026-12-02, once the redeploy session lifted the hold on main: **#512** (the packs' record) squash-merged at 16:10 UTC, then **#515** (the bot's messages wear the game's icons, decisions.md #109) was brought up to main by a merge, never a force-push, and squash-merged. Neither changes a contract, a registry flag, a setting, or the database. #515's tester note (qol) posts when its deploy is live. | Nothing was uploaded on the day: the icons were already in the live pack, and their ids in `config/telegram-emoji.json`. |
 
 ## 1. Decisions (three decided 2026-11-28, one 2026-12-01)
 
@@ -652,6 +666,10 @@ chain_id = 84532;`. Owner, only if he chooses it.
 
 ## 6. Copy and notes that change on the day
 
+**Done 2026-12-02 in the registry PR:** every file below now says what is true of the new suite.
+Only the heading of the standing rule in `CLAUDE.md` ("The next redeploy has one list") still names
+a redeploy, and it means mainnet's. This list moves into the redeploy's history with sections 1 to 5.
+
 Each file below says something that stops being true once the new suite is live. The registry PR
 changes each one, then this list is emptied as the redeploy's history is written. The test fails
 for any file that names the redeploy and isn't here.
@@ -682,6 +700,12 @@ for any file that names the redeploy and isn't here.
   #4) predates it" under Reserved word sets, and the dated "Where things stand" summary.
 
 ## 7. Not Tuesday: found in this audit, before mainnet
+
+- **A run sheet before the mainnet deploy** (the owner, 2026-12-02: "I'll want to do a similar
+  process before mainnet launch"). Build the owner a step-by-step page like rehearsal #5's from this
+  file as it stands then: who signs each step, commands that carry the day's values, the result each
+  should print, and one script for every on-chain check. Rehearse every command on a fork of the
+  network before handing it over. Never put where a key is kept in it.
 
 - **Lock Words' raisers and Rolls' Staking** (section 1, decision 4): once Rolls, Prestige, and
   Staking are final, the owner calls `Words.lockRaisers()` and `Rolls.lockStaking()` (the console's

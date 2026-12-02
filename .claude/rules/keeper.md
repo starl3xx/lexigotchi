@@ -95,13 +95,13 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (starl3xx, 2026-11-25). A shorter list would run out and need a new chain, which could repeat an old
   answer. The same seed lengthened keeps its first days' answers (a partial shuffle), which is how
   Sepolia went from 730 to the full pool before its first reveal. **The contract enforces it too**
-  (mainnet's AnswerChain; Sepolia's predates it): `wasRevealed` remembers every revealed word, and
+  (every AnswerChain since Sepolia's reset of 2026-12-02): `wasRevealed` remembers every revealed word, and
   `reveal` reverts `AlreadyRevealed` on a repeat, so a list rotated in after exhaustion must leave
   out every revealed word or the jackpot stalls at the repeat (decisions.md #20). The keeper checks each derived link against the onchain `currentCommit`
   before revealing (`src/lib/keeper/answerSchedule.ts`), so a wrong seed or a re-vendored dictionary
   stops the run. The seed is printed nowhere; it is in the file's `seed` field.
 
-- **The contracts cap the keeper's epochs** (decisions.md #95, rehearsal #5 on): the
+- **The contracts cap the keeper's epochs** (decisions.md #95, on every suite since 2026-12-02): the
   YieldDistributor opens only TODAY's UTC day (`epochId` = unix day) for at most 1% of the pool
   (`DAILY_CAP_BPS` = 100, the same as `params.staking.dailyDistributionRate`), and the Bounty only
   the week that just ended (`epochId` = day / 7 - 1, `bountyPeriodToSettle`). A missed day can't be

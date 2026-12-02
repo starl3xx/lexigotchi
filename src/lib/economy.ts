@@ -8,7 +8,7 @@
  *   - Eligible set: the DEDUPED dictionary (4,379 words / 21,895 letter slots).
  *   - Mint odds:    a letter's share of the 21,895 slots.
  *   - Supply cap:   floor(slots × DEMAND_MULTIPLE), DEMAND_MULTIPLE = 3.0  → 65,685 total
- *                   (2.5× and 57,294 until decisions.md #21; Sepolia's deployed Letters keeps those).
+ *                   (2.5× and 57,294 until decisions.md #21; Sepolia's Letters kept those until 2026-12-02).
  *   - Rarity score: −Σ log₁₀(letterFrequency) over a word's 5 letters (higher = rarer).
  *   - Tiers:        rank words by score asc, ties broken alphabetically (stable, deterministic).
  *                   Common is the least rare floor(N×0.5), Uncommon runs to floor(N×0.8), the 50
@@ -32,7 +32,7 @@ export type Letter = (typeof ALPHABET)[number];
  * decisions.md #21 (starl3xx, 2026-11-25: "okay yeah let's do 3.0x"), was 2.5. The ONE place to change
  * it: params.supply.demandMultiple, the sim, docs/economy.md, and contracts/config/economy.json (the
  * Letters constructor's caps) all follow it. Caps are constructor args, so a change takes effect at the
- * next Letters deploy: Sepolia keeps 2.5×, mainnet launches at 3.0×.
+ * next Letters deploy: Sepolia has 3.0× since its reset of 2026-12-02, and mainnet launches at it.
  */
 export const DEMAND_MULTIPLE = 3.0;
 

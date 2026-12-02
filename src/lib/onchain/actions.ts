@@ -95,7 +95,7 @@ export function revealCalls(commitId: bigint, letterIndexes: readonly number[], 
 /**
  * Words.claim as the contracts deployed before the claim fee by rarity have it (decisions.md #60):
  * no tier argument. Kept by hand because `npm run derive:abis` only knows the current contract, and
- * Base Sepolia runs the older Words until the held redeploy. Its selectors are pinned by
+ * Base Sepolia ran the older Words until its reset of 2026-12-02. Its selectors are pinned by
  * tests/claim-calls.test.ts (0x527c5082 and 0x67a6f93d), so a typo here can't pass for the real thing.
  */
 export const LEGACY_CLAIM_ABI = [

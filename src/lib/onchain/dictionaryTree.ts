@@ -14,7 +14,7 @@
  * TWO LEAF FORMATS (decisions.md #60, the claim fee by rarity). A Words deployed with the tiered
  * fee verifies leaves of (word, tier), leaf types ["string", "uint8"], the tier being the word's
  * place in TIERS (`TIER_INDEX`): the claim names its tier and the proof checks it. An older Words
- * (Base Sepolia's until the held redeploy) verifies leaves of the word alone, ["string"]. Which one a
+ * (Base Sepolia's until its reset of 2026-12-02) verifies leaves of the word alone, ["string"]. Which one a
  * network has is the registry's answer (`wordsHaveClaimTiers` in addresses.ts), passed in here as
  * `format`; this module never guesses it.
  *
