@@ -8,6 +8,7 @@
   "claimTiers": true,
   "answerPool": "v2",
   "rollRounds": true,
+  "wordRollRounds": false,
   "wordToken": "0x4abE1BC87fc508aF1A9D2Ac31E5AC1Af2a1122Ea",
   "roles": {
     "treasury": "0x4DDEAFa84a536b8518e2af462Af09c4dB428352e",

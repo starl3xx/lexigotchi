@@ -725,6 +725,24 @@ for any file that names the redeploy and isn't here.
 - `contracts/erc7730/calldata-Words.json` (the clear-signing draft) still describes the old claim
   without a tier. It is a mainnet-only draft with placeholder addresses, so it waits for the
   mainnet steps in `contracts/erc7730/README.md`.
+- **Word multi-roll (`Rolls.commitWordRolls` + `"wordRollRounds": true`, #524):** Inline multi-roll
+  inside a word card is already live on Base Sepolia by batching individual `commitWordRoll` calls
+  (`"wordRollRounds": false` in `config/deployments.base-sepolia.json`). Mainnet deploys the updated
+  `Rolls.sol` with native `commitWordRolls(uint256 tokenId, uint8[] positions)` (one transaction and
+  one ERC-20 transfer on every wallet, including legacy EOAs). The mainnet deploy and registry PR
+  must:
+  1. **Verify deployed bytecode:** confirm `cast code <MAINNET_ROLLS>` contains both
+     `cast sig "commitLooseRolls(uint8[])"` and `cast sig "commitWordRolls(uint256,uint8[])"`.
+  2. **Flip the registry flag:** set `"wordRollRounds": true` (alongside `"rollRounds": true`) in
+     `config/deployments.json` so `commitWordRollsCalls` switches from batched `commitWordRoll`
+     calls to single-tx `commitWordRolls`.
+  3. **Verify live onchain:** from both a smart wallet and a plain EOA, roll 2+ distinct lowercase
+     letters on a word (confirming 1 approval + 1 `commitWordRolls` tx, one relayed Multicall3
+     reveal, updated per-letter pity, and duplicate-letter slot swapping on a word with a repeated
+     letter).
+  4. **ERC-7730 clear-signing:** `contracts/erc7730/calldata-Rolls.json` already carries both
+     `commitLooseRolls(uint8[])` and `commitWordRolls(uint256,uint8[])`; fill in the mainnet `Rolls`
+     address alongside `calldata-Words.json` before submitting clear-signing descriptors.
 - **Letterpress launch (`setForger`):** With #365, the player docs say "65,685 letters in all"
   (`docs-site/letters.mdx`, `docs-site/faq.mdx`), and `/play` shows a **Coming soon** preview tab
   (`src/components/game/screens/LetterpressScreen.tsx`, #500) whose reserved Grail pool follows
