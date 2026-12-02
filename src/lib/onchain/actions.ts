@@ -95,7 +95,7 @@ export function revealCalls(commitId: bigint, letterIndexes: readonly number[], 
 /**
  * Words.claim as the contracts deployed before the claim fee by rarity have it (decisions.md #60):
  * no tier argument. Kept by hand because `npm run derive:abis` only knows the current contract, and
- * Base Sepolia runs the older Words until the held redeploy. Its selectors are pinned by
+ * Base Sepolia ran the older Words until its reset of 2026-12-02. Its selectors are pinned by
  * tests/claim-calls.test.ts (0x527c5082 and 0x67a6f93d), so a typo here can't pass for the real thing.
  */
 export const LEGACY_CLAIM_ABI = [
@@ -136,11 +136,16 @@ export const LEGACY_CLAIM_ABI = [
  * with the ladder it is required (the claim names it, and the allowance covers that tier's fee);
  * null means a Words without the ladder, and the call is the older three-argument claim, byte for
  * byte, at the flat price.
+ *
+ * `salt` is the leaf's salt, also from the proof route (decisions.md #108): a Words with the ladder
+ * checks (word, tier, salt) leaves, so the claim names it beside the tier. Required with a tier;
+ * ignored by the older call.
  */
 export function claimCalls(
   word: string,
   proof: readonly `0x${string}`[],
   tier: Tier | null,
+  salt: `0x${string}` | null,
   upperMask: number,
   params: GameParams,
   player: PlayerState,
@@ -161,10 +166,11 @@ export function claimCalls(
       ? encodeFunctionData({ abi: LEGACY_CLAIM_ABI, functionName: "claim", args: [W, upperMask, p, voucher.deadline, voucher.sig] })
       : encodeFunctionData({ abi: LEGACY_CLAIM_ABI, functionName: "claim", args: [W, upperMask, p] });
   } else {
+    if (!salt) throw new Error("This Words checks salted leaves: the claim needs the proof's salt.");
     const t = TIER_INDEX[tier];
     data = voucher
-      ? encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, upperMask, p, voucher.deadline, voucher.sig] })
-      : encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, upperMask, p] });
+      ? encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, salt, upperMask, p, voucher.deadline, voucher.sig] })
+      : encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, salt, upperMask, p] });
   }
   return [
     ...operatorApprovalCalls({
@@ -316,6 +322,27 @@ export function commitLooseRollCalls(letterIndex: number, params: GameParams, pl
       needed: params.wei.roll,
     }),
     { to: rolls, data: encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRoll", args: [letterIndex] }) },
+  ];
+}
+
+/**
+ * A round (decisions.md #94): one roll per letter in ONE transaction (Rolls.commitLooseRolls). The
+ * approval covers every letter's full fee: under-approving reverts the whole round. Only on a Rolls
+ * the registry says has it (`rollsHaveRounds`).
+ */
+export function commitLooseRollsCalls(letterIndexes: readonly number[], params: GameParams, player: PlayerState): Call[] {
+  const rolls = addressOf("rolls");
+  return [
+    ...erc20ApprovalCalls({
+      token: wordTokenAddress(),
+      spender: rolls,
+      current: player.allowance.rolls,
+      needed: params.wei.roll * BigInt(letterIndexes.length),
+    }),
+    {
+      to: rolls,
+      data: encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRolls", args: [letterIndexes as number[]] }),
+    },
   ];
 }
 

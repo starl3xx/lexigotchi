@@ -36,12 +36,12 @@ import {IFeeRouter, FeeSource} from "../src/interfaces/IFeeRouter.sol";
  *         Usage:
  *           forge script script/Deploy.s.sol:Deploy --rpc-url $BASE_RPC --broadcast --verify
  *         Required env: WORD_TOKEN, TREASURY, SIGNER, KEEPER, ANSWERCHAIN_HEAD (bytes32 — generate
- *         the chain + head with `npm run answerchain:generate`).
+ *         the chain + head with `npm run answerchain:generate`), DICTIONARY_ROOT (the salted root
+ *         `npm run sets -- reserve` prints, with DICTIONARY_SALT_SECRET set: decisions.md #108).
  *         Optional env: SWAP_ROUTER, *_PRICE / *_FEE, PECKISH_AFTER, HUNGRY_AFTER,
  *                       PRESTIGE_MAX_LEVEL, BOUNTY_CARVE_BPS, LETTERS_URI, WORDS_URI, ROYALTY_BPS,
  *                       WORDS_CONTRACT_URI, LETTERS_CONTRACT_URI (ERC-7572 collection metadata;
- *                       decisions.md #73), DICTIONARY_ROOT (the reserve root, when words are held
- *                       back at launch). Each URI left empty stays unset, and the owner sets it
+ *                       decisions.md #73). Each URI left empty stays unset, and the owner sets it
  *                       later (`setBaseURI`, `setURI`, `setContractURI`).
  *         SIGNER is also Words' claim signer (the first-day gate's vouchers).
  */
@@ -136,6 +136,7 @@ contract Deploy is Script {
 
         a.letters.setUpgrader(address(a.rolls), true); // loose-letter rolls
         a.letters.setUpgrader(address(a.words), true); // escrowed-letter rolls mutate Words' escrow
+        a.letters.lockUpgraders(); // no upgrader can be added after this (decisions.md #95)
         if (c.swapRouter != address(0)) a.letters.setSwapRouter(ISwapRouter(c.swapRouter));
 
         // EIP-2981 royalty SIGNAL (unenforced — open composability): 2.5% default → treasury,
@@ -148,6 +149,9 @@ contract Deploy is Script {
         if (bytes(c.wordsContractUri).length > 0) a.words.setContractURI(c.wordsContractUri);
         if (bytes(c.lettersContractUri).length > 0) a.letters.setContractURI(c.lettersContractUri);
 
+        // Contracts only, never the owner (decisions.md #95). NOT locked here: the owner calls
+        // Words.lockRaisers() and Rolls.lockStaking() once Rolls, Prestige, and Staking are final
+        // (the owner, 2026-12-01: "add a lock, use it later"), so a Prestige can still be replaced.
         a.words.setRolls(address(a.rolls));
         a.words.setPrestige(address(a.prestige));
         a.rolls.setStaking(IStaking(address(a.staking)));
@@ -228,9 +232,13 @@ contract Deploy is Script {
         (c.cap, c.forgeCap, c.dictRoot, c.claimTierBps) = _readEconomy();
         // Reserved word sets (decisions.md, "Reserved word sets"): a launch that holds words back
         // deploys Words with the RESERVE root (`npm run sets -- reserve` prints it), so no held-back
-        // word is claimable for even one block. Unset, the full dictionary's root, as before. The
-        // letter caps always come from the full dictionary: a held-back word needs its letters.
-        c.dictRoot = vm.envOr("DICTIONARY_ROOT", c.dictRoot);
+        // word is claimable for even one block. The letter caps always come from the full
+        // dictionary: a held-back word needs its letters.
+        // Salted leaves (decisions.md #108): the leaves carry salts made from the backend's secret,
+        // which no committed file holds, so the root ALWAYS comes from `npm run sets -- reserve`
+        // (with no sets it holds back nothing). economy.json's root is the unsalted reference and
+        // would refuse every claim, so it is never the fallback: no DICTIONARY_ROOT, no deploy.
+        c.dictRoot = vm.envBytes32("DICTIONARY_ROOT");
     }
 
     function _readEconomy()

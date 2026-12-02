@@ -185,6 +185,12 @@ describe("the Dictionary's Sets section", () => {
     expect(container.querySelectorAll("button")).toHaveLength(0); // nothing to open
   });
 
+  it("a revealed themed set's teaser says the rest of its words stay a surprise (decisions.md #97)", async () => {
+    sets.list = [{ ...revealed(iso(NOW + 26 * H)), more: true } as PublicSet];
+    render(<SetsSection {...P} dict={dict({ statusOf: () => "held" })} counting={false} />);
+    expect(screen.getByText("Its headliners. The rest of its words stay a surprise until it unlocks.")).toBeTruthy();
+  });
+
   it("a revealed set shows its name, its words, and its countdown, and a word opens its view (to get ready for it)", async () => {
     sets.list = [revealed(iso(NOW + 26 * H))];
     // a revealed set's words are held back: that is their status everywhere in the game

@@ -21,7 +21,12 @@
  *   outage must cost one wait, not one per linked player. The players not reached keep their marks
  *   unclaimed, so the next pass tells them.
  *
- * Sent as typed, with no parse mode, like everything the bot says.
+ * - **Its look** (starl3xx, 2026-11-30: "these need emoji for what kind of notification they are
+ *   (like 🏷 for sales) and formatting like bold for headlines"): the kind's emoji, then the title
+ *   in bold, then the body and the link (`telegramMessage`).
+ *
+ * Sent as typed, with no parse mode, like everything the bot says: the bold is an entity over the
+ * title's place in the text, so nothing in a title or a body can be read as formatting.
  */
 import type { ReminderKind } from "./kinds";
 import type { Notification } from "./templates";
@@ -54,7 +59,7 @@ export interface TelegramDeps {
   claim: (account: string, mark: string) => Promise<"claimed" | "taken" | "unavailable">;
   release: (account: string, mark: string) => Promise<void>;
   /** Send one message. Throws with Telegram's own description on failure. */
-  send: (chatId: number, text: string) => Promise<void>;
+  send: (chatId: number, message: TelegramMessage) => Promise<void>;
   /** Unlink a Telegram account that can't be written to any more. */
   forget: (chatId: number) => Promise<void>;
   /** Called with each account a message went out to. */
@@ -67,9 +72,37 @@ export function telegramRemindersOn(env: NodeJS.ProcessEnv = process.env): boole
   return production && Boolean(env.TELEGRAM_BOT_TOKEN) && env.TELEGRAM_REMINDERS !== "off";
 }
 
-/** A reminder as a Telegram message: its title, its body, and where to go. */
-export function telegramText(note: Pick<Notification, "title" | "body" | "targetUrl">): string {
-  return `${note.title}\n${note.body}\n\n${note.targetUrl ?? `${SITE_URL}/play`}`;
+/**
+ * What kind of reminder it is, at a glance: the emoji before its title. A Record, so a new kind
+ * can't ship without one. The alarm clock is the game's own sign for waking words; the envelope,
+ * because the daily letter comes by mail. None is a group post's (🏆 📅 💎 📈 📉 🐋 👋).
+ */
+export const TELEGRAM_EMOJI: Record<ReminderKind, string> = {
+  hunger: "⏰",
+  daily: "✉️",
+  jackpot: "🎉",
+  sold: "🏷️",
+  bounty: "🎯",
+  payday: "💰",
+  deal: "🛒",
+  wish: "💛",
+  sets: "📚",
+};
+
+/** A reminder as Telegram will show it: the words, and where its title sits, to be set in bold (UTF-16 offsets). */
+export interface TelegramMessage {
+  text: string;
+  bold: { offset: number; length: number }[];
+}
+
+/** A reminder as a Telegram message: the kind's emoji and its title in bold, then its body, and where to go. */
+export function telegramMessage(kind: ReminderKind, note: Pick<Notification, "title" | "body" | "targetUrl">): TelegramMessage {
+  const head = `${TELEGRAM_EMOJI[kind]} `;
+  return {
+    text: `${head}${note.title}\n${note.body}\n\n${note.targetUrl ?? `${SITE_URL}/play`}`,
+    // A string's length IS its UTF-16 length, the unit Telegram counts in, emoji included.
+    bold: note.title ? [{ offset: head.length, length: note.title.length }] : [],
+  };
 }
 
 /** Telegram's words for "this person can't be written to any more": they blocked the bot, or their account is gone. */
@@ -83,7 +116,7 @@ const REFUSED = /Bad Request|Forbidden|Unauthorized/i;
 const RATE_LIMITED = /Too Many Requests|retry after/i;
 
 /** The messages, over deps already chosen. Each player's failure is its own; never throws past `chats`. */
-export async function telegramNotes(notes: readonly TelegramNote[], deps: TelegramDeps): Promise<TelegramResult> {
+export async function telegramNotes(kind: ReminderKind, notes: readonly TelegramNote[], deps: TelegramDeps): Promise<TelegramResult> {
   const out: TelegramResult = { sent: 0, skipped: 0, failed: 0, dropped: 0, gone: 0 };
   if (notes.length === 0) return out;
   const chatOf = await deps.chats(notes.map((n) => n.account));
@@ -97,7 +130,7 @@ export async function telegramNotes(notes: readonly TelegramNote[], deps: Telegr
       continue;
     }
     try {
-      await deps.send(chat, telegramText(n.note));
+      await deps.send(chat, telegramMessage(kind, n.note));
       out.sent++;
       deps.onReached?.(n.account);
     } catch (err) {
@@ -130,11 +163,11 @@ export async function tellByTelegram(kind: ReminderKind, notes: readonly Telegra
   try {
     // Loaded at the moment of use, as the other channels' senders are (lib/notify/players.ts).
     const [links, marks, telegram] = await Promise.all([import("@/lib/db/telegramLinks"), import("@/lib/db/reminderMarks"), import("@/lib/telegram")]);
-    return await telegramNotes(notes, {
+    return await telegramNotes(kind, notes, {
       chats: links.telegramChats,
       claim: (account, mark) => marks.claimMark(account, `telegram:${kind}`, mark),
       release: (account, mark) => marks.releaseMark(account, `telegram:${kind}`, mark),
-      send: (chatId, text) => telegram.sendMessage(chatId, text),
+      send: (chatId, m) => telegram.sendMessage(chatId, m.text, { bold: m.bold }),
       forget: async (chatId) => void (await links.unlinkTelegramId(chatId)),
       onReached: opts.onReached,
     });

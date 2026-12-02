@@ -1,13 +1,13 @@
 "use client";
 /** More — the full "Do something" directory (the bottom-nav tab that used to dump into Claim). */
-import { Button, SectionTitle } from "../primitives";
+import { Button, Pill, SectionTitle } from "../primitives";
 import { EnvelopeSimple, TelegramLogo } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { shopEnabled } from "@/lib/shop/config";
 import { useGame } from "../state";
 import { usePublicProfile } from "../useProfile";
 import { useOpenUrl } from "../useShare";
-import { DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
+import { DOCS_URL, PRIVACY_URL, TERMS_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { QuickGrid } from "../QuickGrid";
 import { ReminderToggle } from "../ReminderToggle";
 import { SoundToggle } from "../SoundToggle";
@@ -30,6 +30,16 @@ export function MoreScreen() {
           </span>
         </button>
       )}
+      <button onClick={() => nav("letterpress")} className="cel-sm flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left press">
+        <GameIcon name="letterpress" size={26} className="press-icon" />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-display text-sm font-extrabold">Letterpress</span>
+            <Pill tone="gold">Coming soon</Pill>
+          </span>
+          <span className="block text-xs text-ink/70">Press 5 extra lowercase letters into a rare Grail</span>
+        </span>
+      </button>
       <ReminderToggle />
       <SoundToggle />
       {/* Email reminders live in the profile; this makes them findable where the other reminders are. */}
@@ -70,6 +80,12 @@ export function MoreScreen() {
         </button>
         <button onClick={() => void openUrl(X_URL)} className="text-xs font-medium text-ink/70 underline">
           Follow @{X_HANDLE} on X ↗
+        </button>
+        <button onClick={() => void openUrl(TERMS_URL)} className="text-xs font-medium text-ink/70 underline">
+          Terms of Service ↗
+        </button>
+        <button onClick={() => void openUrl(PRIVACY_URL)} className="text-xs font-medium text-ink/70 underline">
+          Privacy Policy ↗
         </button>
       </div>
     </div>

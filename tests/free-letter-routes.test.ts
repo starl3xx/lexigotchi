@@ -283,12 +283,12 @@ describe("the free-letter budget", () => {
 
 describe("the dictionary stop", () => {
   it("stops free grants at about 95% claimed, and daily-status flags the dictionary as nearly full", async () => {
-    claimedWords = 4355; // 95.0% of 4,584
+    claimedWords = 4161; // 95.02% of 4,379
     expect((await post("free-daily", S)).body.error).toBe("free_letters_closed");
     expect((await post("free-pack", S)).body.error).toBe("free_letters_closed");
     const st = await status(S);
     expect(st).toMatchObject({ stop: "dictionary", packStop: "dictionary", dictionaryFull: true });
-    claimedWords = 4354; // 94.98%
+    claimedWords = 4160; // 94.9988%
     expect((await post("free-daily", S)).status).toBe(200);
     expect((await status(S)).dictionaryFull).toBe(false);
   });

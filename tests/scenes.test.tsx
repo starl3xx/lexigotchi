@@ -568,8 +568,8 @@ describe("the card's art (lib/cardArt)", () => {
     }
     // the picture kept for a Common dark stock card is Common's own drawing, not the Mythic one made before it
     const common = sceneArtImage("darkstock", "Common");
-    expect(common).toBe(`url("${svgDataUri(svgDoc(cardArt("darkstock", "Common")))}")`);
-    expect(common).not.toBe(`url("${svgDataUri(svgDoc(cardArt("darkstock", "Mythic")))}")`);
+    expect(common).toBe(`url("${svgDataUri(svgDoc(cardArt("darkstock", "Common"), 1200, 675, true))}")`);
+    expect(common).not.toBe(`url("${svgDataUri(svgDoc(cardArt("darkstock", "Mythic"), 1200, 675, true))}")`);
   });
 
   it("washes the stock card with the rarity more lightly for a color that reads stronger (the green was too much)", () => {

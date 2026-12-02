@@ -14,6 +14,9 @@ export const X_URL = `https://x.com/${X_HANDLE}`;
 /** The player docs (docs-site/, Mintlify), proxied at /docs by the rewrites in vercel.json. Absolute,
  *  because a mini-app host opens links with sdk.actions.openUrl, and `next dev` has no rewrites. */
 export const DOCS_URL = "https://lexigotchi.fun/docs";
+/** The Terms of Service and the Privacy Policy (decisions.md #96). Absolute, as DOCS_URL is, so a host opens them with openUrl. */
+export const TERMS_URL = "https://lexigotchi.fun/terms";
+export const PRIVACY_URL = "https://lexigotchi.fun/privacy";
 /** Base's list of Base Sepolia ETH faucets (testnet gas). The same page docs-site/contracts.mdx links. */
 export const BASE_SEPOLIA_FAUCETS_URL = "https://docs.base.org/base-chain/network-information/network-faucets";
 
@@ -51,7 +54,7 @@ export const BASE_APP_ID = process.env.BASE_APP_ID ?? "6a42a441852494bd76e6a47d"
  *
  * 2 = the lockup alone (#56, part 2). 1, with no number in the address, was the four letters.
  */
-export const SITE_CARD_LOOK = 2;
+export const SITE_CARD_LOOK = 3;
 /** The picture's address on this site: for a page's metadata, which resolves it against the site. */
 export const SITE_CARD_PATH = `/embed-image?v=${SITE_CARD_LOOK}`;
 /** The same, whole: for an embed or a manifest, which must carry a full address. */

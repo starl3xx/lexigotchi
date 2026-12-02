@@ -1,0 +1,51 @@
+/*
+ * Lexigotchi Collector’s Tabletop Theme for Mintlify Docs (Part 4 + Part 8D)
+ * Carries the exact Daylight Linen (#eae0c7) and Night Table (#14212b) Engraved Cross-Twill
+ * tabletop surfaces, ivory/slate card chrome, and framed diagrams into docs.lexigotchi.fun.
+ */
+
+:root {
+  --lexi-table: #eae0c7;
+  --lexi-chrome: #fffcf4;
+  --lexi-ink: #1b1714;
+  --lexi-border: #1b1714;
+  --lexi-shadow: #1b1714;
+  --lexi-twill: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none'%3E%3Cpath d='M-5 5L5 -5M-5 15L15 -5M-5 25L25 -5M5 25L25 5M15 25L25 15' stroke='%235a462c' stroke-width='0.7' stroke-opacity='0.068'/%3E%3Cpath d='M-5 15L5 25M-5 5L15 25M-5 -5L25 25M5 -5L25 15M15 -5L25 5' stroke='%235a462c' stroke-width='0.6' stroke-opacity='0.052'/%3E%3Cpath d='M-5 10L10 -5M-5 20L20 -5M0 25L25 0M10 25L25 10' stroke='%23fffcf4' stroke-width='0.65' stroke-opacity='0.26'/%3E%3C/g%3E%3C/svg%3E");
+  --lexi-vignette: radial-gradient(ellipse 85% 65% at 50% 8%, rgba(255, 252, 244, 0.46) 0%, rgba(196, 178, 142, 0.2) 100%);
+}
+
+html.dark,
+[data-theme="dark"] {
+  --lexi-table: #14212b;
+  --lexi-chrome: #1a2a37;
+  --lexi-ink: #f6efe0;
+  --lexi-border: #3d5669;
+  --lexi-shadow: #091016;
+  --lexi-twill: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none'%3E%3Cpath d='M-5 5L5 -5M-5 15L15 -5M-5 25L25 -5M5 25L25 5M15 25L25 15' stroke='%23f6efe0' stroke-width='0.7' stroke-opacity='0.054'/%3E%3Cpath d='M-5 15L5 25M-5 5L15 25M-5 -5L25 25M5 -5L25 15M15 -5L25 5' stroke='%23f6efe0' stroke-width='0.6' stroke-opacity='0.038'/%3E%3Cpath d='M-5 10L10 -5M-5 20L20 -5M0 25L25 0M10 25L25 10' stroke='%23091016' stroke-width='0.65' stroke-opacity='0.24'/%3E%3C/g%3E%3C/svg%3E");
+  --lexi-vignette: radial-gradient(ellipse 80% 60% at 50% 6%, rgba(56, 94, 122, 0.34) 0%, rgba(8, 14, 19, 0.48) 100%);
+}
+
+body {
+  background-color: var(--lexi-table) !important;
+  background-image: var(--lexi-twill), var(--lexi-vignette) !important;
+  background-attachment: fixed;
+}
+
+/* Cards & Callouts — tactile Collector's Tabletop surfaces */
+.card,
+[data-component-part="card"] {
+  background-color: var(--lexi-chrome) !important;
+  border: 2px solid var(--lexi-border) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 3px 0 var(--lexi-shadow) !important;
+}
+
+/* Keep bespoke SVG/PNG docs illustrations on warm ivory paper in Night Table (Part 8D) */
+html.dark article img[src*="/images/"],
+[data-theme="dark"] article img[src*="/images/"] {
+  background-color: #fffcf4;
+  border: 2px solid #3d5669;
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 4px 0 #091016;
+}

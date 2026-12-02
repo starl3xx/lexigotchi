@@ -27,6 +27,8 @@ paths:
   - "src/components/game/screens/PreLaunchScreen.tsx"
   - "src/lib/onchain/signer.ts"
   - "vercel.json"
+  - "src/app/api/cron/cleanup/**/*"
+  - "tests/cleanup*"
 ---
 
 # The database, the campaign routes, rate limits, sticky draws, sightings, and the shared world
@@ -44,10 +46,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (write-once add/onboard, cast proof, status). Migrations in `drizzle/`; liveness `/api/health/db`.
   **`app_values`** (migration 0026, `lib/db/appValues.ts`): small values kept by name, as JSON
   that the name's owner checks on read: the console's settings and what a sender remembers
-  between runs (the $WORD move post's, `.claude/rules/telegram.md`). `swapValue` writes only if
-  the row's `rev` is the one read, so it can serve as a send-once claim. A missing table and a
-  failed read are told apart, and neither is "no value". Add a new setting here rather than a
-  new table.
+  between runs (the $WORD move post's, `.claude/rules/telegram.md`, and `admin.dictionary.plan` for
+  private launch holds and live collab pitch slots, `.claude/rules/admin.md`). `swapValue` writes
+  only if the row's `rev` is the one read, so it can serve as a send-once claim or optimistic lock.
+  A missing table and a failed read are told apart, and neither is "no value". Add a new setting
+  here rather than a new table.
 - `src/app/api/campaign/` (`record-add` / `verify-cast` / `status` / `onboarded`) → the campaign API.
   Every route derives the FID from a **verified Quick Auth JWT** (`src/lib/auth/quickAuth.ts`,
   domain-pinned — never trusts a client-supplied fid). `verify-cast` confirms the share via Neynar
@@ -85,3 +88,21 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   in GameApp) so Players can count wallets that connect and do nothing onchain. Unsigned by design, so
   the count is labelled unverified; rate-limited by IP; a FID only from a verified Quick Auth token.
   Dark (503, no client retry storm: the day is marked only on success) until 0012 is applied.
+
+- `npm run db:generate` (schema → `drizzle/` migration) → `npm run db:migrate` (apply to Neon). Needs `DATABASE_URL*` in `.env.local`.
+  Pull main first: a stale checkout stops at its own last migration. Jake runs production migrations.
+  **A new migration must be dated after the last one** (its `when` in `drizzle/meta/_journal.json`):
+  `migrate` skips an older-dated one and still says "applied successfully". Main's dates run ahead of
+  the clock, so when `generate` stamps an earlier time, set `when` by hand just past the last entry.
+  `tests/migrations.test.ts` fails on it. After a merge that renumbers one, check the table exists.
+
+- **The daily cleanup** (`lib/db/cleanup.ts`, `/api/cron/cleanup` at 03:40 UTC; the owner,
+  2026-12-01, "cleanup first", so the privacy policy names only periods the code enforces): deletes
+  a row of the single-use code tables (`email_codes`, `x_link_states`, `wallet_link_codes`,
+  `telegram_link_codes`) a day after it expires, so a code and the email it went to last at most two
+  days (`CODE_ROW_MAX_HOURS`, which /privacy imports). **A new table with an `expires_at` goes in
+  `CODE_TABLES` or in `KEPT_WITH_EXPIRY` with its reason** (`free_claims` is kept: it IS the
+  free-letter ledger); `tests/cleanup.test.ts` fails otherwise. Never delete a wallet's email codes
+  sooner (on removing the email, say): `codesSentSince` caps sends per wallet per hour, and an
+  emptied table would reset the cap. **A change to what is stored, for how long, or who receives
+  it changes `/privacy` in the same PR.**

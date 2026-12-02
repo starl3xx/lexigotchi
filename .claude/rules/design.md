@@ -53,14 +53,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `<EngravedMark kind size>`, with `earned={false}` for a stage not yet reached. The bought
   sparkle and confetti are gone everywhere (`tests/engraved-marks.test.tsx`); Onboarding Step 4
   uses the 5F sleeping/gilded tiles, Mint uses `<GameIcon name="pack" />`, and the jackpot
-  cheers with the letters' own engraved confetti. **Nineteen bespoke game-object icons**
+  cheers with the letters' own engraved confetti. **Twenty-four bespoke game-object icons**
   (Parts 5 & 6; `lib/gameIcons.ts`, `components/game/GameIcon.tsx`, `tests/game-icons.test.tsx`):
   every game object (`pot`, `wordCoin`, `awake`, `sleepy`, `asleep`, `wake`, `cardFace`, `today`,
-  `collection`, `pack`, `spell`, `leaderboard`, `dictionary`, `market`, `shop`, `roll`, `bounty`,
-  `cardCase`, `gift`) draws in the same 24×24 box with a strict 1-accent cap (Gold = money/rank,
+  `collection`, `pack`, `spell`, `leaderboard`, `dictionary`, `market`, `shop`, `letterpress`,
+  `roll`, `bounty`, `cardCase`, `gift`, `lamp`, `lampLit`, `rulesCard`, `stall`) draws in the same
+  24×24 box with a strict 1-accent cap (Gold = money/rank,
   Teal = home/care/bounty, Candy = spend/urgency/gifts, Sky = letters/cards/collectibles),
   `surface="dark"` on active `bg-ink` surfaces, and zero `<clipPath>`/`id`/gradients/`<text>`.
-  Phosphor (`ui/icons.tsx`) stays strictly monochrome utility signs + `XLogo`/`TelegramLogo`.
+  Phosphor (`ui/icons.tsx`) stays strictly monochrome utility signs + `XLogo`/`TelegramLogo`, and
+  the game's own `FarcasterArch` (Phosphor has none: `public/fc-arch-icon.png` as a mask, in the
+  text's colour) beside Cast. Share is `<ShareNetwork />` in the default weight, its circles open,
+  never `weight="fill"` (starl3xx, 2026-11-30; `tests/share-buttons.test.tsx`).
   Player-facing navigation and copy call the player's inventory **Collection** (never Bag), while
   keeping the internal `"bag"` view key. **Tags vs. controls & shadow laws** (Part 6): read-only
   pills/tags (`Pill`, `TierBadge`, `HungerBadge`, landing/collab badges) use Option A (`1.25px`

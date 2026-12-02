@@ -18,8 +18,52 @@
 :root {
   color-scheme: light;
   accent-color: theme(colors.candy.deep);
-  /* Motion. Strong ease-out for things responding to the player; a gentle overshoot only for the
-     playful bits (a tile hopping, an icon wiggling). Nothing here runs longer than ~300 ms. */
+  /* Semantic Colour Tokens (Part 4E · Daylight Engraved Cross-Twill default) */
+  --bg-table: #eae0c7;
+  --bg-chrome: #fffcf4;
+  --bg-chrome-fade: rgba(255, 252, 244, 0.97);
+  --bg-chrome-fade-0: rgba(255, 252, 244, 0);
+  --bg-card: #fffcf4;
+  --bg-sunk: #efe6d0;
+  --fg-ink: #1b1714;
+  --fg-ink-soft: rgba(27, 23, 20, 0.7);
+  --border-ink: #1b1714;
+  --border-soft: rgba(27, 23, 20, 0.14);
+  --shadow-ink: #1b1714;
+  --hover-ink: rgba(27, 23, 20, 0.06);
+  --thumb-ink: rgba(27, 23, 20, 0.34);
+  --active-bg: #1b1714;
+  --active-fg: #fffcf4;
+  --gi-outline: #1b1714;
+  --gi-wire: #1b1714;
+  --gi-inner: #1b1714;
+  --gi-paper: #fbf4e3;
+  --gi-tile: #f8efdd;
+  --gi-card-page: #fbf4e3;
+  --gi-wood: #e8c98a;
+  --gi-stone: #e4ded2;
+  --gi-muted: #d4cbb8;
+  --gi-gold: #e0a93b;
+  --gi-gold-glint: #f9e29c;
+  --gi-silver: #d8dfe6;
+  --gi-silver-glint: #f6f8fa;
+  --gi-teal: #2a9d8f;
+  --gi-candy: #d8463f;
+  --gi-sky: #bbd1fd;
+  --gi-white: #ffffff;
+  --gi-hole: #f4ead2;
+  --gi-lamp-shade: #e9ddc2;
+  --gi-lamp-lit: #f0a617;
+  --gi-stall-stripe: #f4ead2;
+  --gi-shadow: none;
+  --table-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none'%3E%3Cpath d='M-5 5L5 -5M-5 15L15 -5M-5 25L25 -5M5 25L25 5M15 25L25 15' stroke='%235a462c' stroke-width='0.7' stroke-opacity='0.068'/%3E%3Cpath d='M-5 15L5 25M-5 5L15 25M-5 -5L25 25M5 -5L25 15M15 -5L25 5' stroke='%235a462c' stroke-width='0.6' stroke-opacity='0.052'/%3E%3Cpath d='M-5 10L10 -5M-5 20L20 -5M0 25L25 0M10 25L25 10' stroke='%23fffcf4' stroke-width='0.65' stroke-opacity='0.26'/%3E%3C/g%3E%3C/svg%3E");
+  --table-vignette: radial-gradient(ellipse 85% 65% at 50% 8%, rgba(255, 252, 244, 0.46) 0%, rgba(196, 178, 142, 0.2) 100%);
+  /* Motion (Part 7B · 4 speeds & 2 primary curves: --ease-arrive / --ease-drawer) */
+  --t-press: 120ms;
+  --t-answer: 200ms;
+  --t-turn: 320ms;
+  --t-flip: 850ms;
+  --ease-arrive: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* a face sliding in over another (.scene-slide-*): it sets off at once and takes its time to settle */
   --ease-swap: cubic-bezier(0.45, 0, 0.15, 1);
@@ -38,6 +82,50 @@
      Style where a device had it and the device's own serif elsewhere, so most players saw
      another face than a Mac shows. Those stay behind it, for the moment before the file loads. */
   --font-card: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, serif;
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --bg-table: #14212b;
+  --bg-chrome: #1a2a37;
+  --bg-chrome-fade: rgba(26, 42, 55, 0.97);
+  --bg-chrome-fade-0: rgba(26, 42, 55, 0);
+  --bg-card: #1d2f3d;
+  --bg-sunk: #101c25;
+  --fg-ink: #f6efe0;
+  --fg-ink-soft: rgba(246, 239, 224, 0.74);
+  --border-ink: #3d5669;
+  --border-soft: rgba(246, 239, 224, 0.16);
+  --shadow-ink: #091016;
+  --hover-ink: rgba(246, 239, 224, 0.09);
+  --thumb-ink: rgba(246, 239, 224, 0.34);
+  --active-bg: #f6efe0;
+  --active-fg: #14212b;
+  /* Lamplight Tabletop (1A + 2A): deep espresso outline on solid forms + brushed brass-linen wire for bare strokes */
+  --gi-outline: #0d161e;
+  --gi-wire: #b6ab94;
+  --gi-inner: #182129;
+  --gi-paper: #e7ddc6;
+  --gi-tile: #e0d4ba;
+  --gi-card-page: #ebe1cc;
+  --gi-wood: #cfa563;
+  --gi-stone: #97a6b3;
+  --gi-muted: #5b6b78;
+  --gi-gold: #e5b74a;
+  --gi-gold-glint: #fae6a8;
+  --gi-silver: #c6d1dc;
+  --gi-silver-glint: #eef3f8;
+  --gi-teal: #3bb2a3;
+  --gi-candy: #e15d56;
+  --gi-sky: #98baf0;
+  --gi-white: #f6efe0;
+  --gi-hole: #1a2a37;
+  --gi-lamp-shade: #ded2b8;
+  --gi-lamp-lit: #f2ae29;
+  --gi-stall-stripe: #ebe1cc;
+  --gi-shadow: drop-shadow(0 1px 1.2px rgba(7, 12, 18, 0.68));
+  --table-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none'%3E%3Cpath d='M-5 5L5 -5M-5 15L15 -5M-5 25L25 -5M5 25L25 5M15 25L25 15' stroke='%23f6efe0' stroke-width='0.7' stroke-opacity='0.054'/%3E%3Cpath d='M-5 15L5 25M-5 5L15 25M-5 -5L25 25M5 -5L25 15M15 -5L25 5' stroke='%23f6efe0' stroke-width='0.6' stroke-opacity='0.038'/%3E%3Cpath d='M-5 10L10 -5M-5 20L20 -5M0 25L25 0M10 25L25 10' stroke='%23091016' stroke-width='0.65' stroke-opacity='0.24'/%3E%3C/g%3E%3C/svg%3E");
+  --table-vignette: radial-gradient(ellipse 80% 60% at 50% 6%, rgba(56, 94, 122, 0.34) 0%, rgba(8, 14, 19, 0.48) 100%);
 }
 
 /* ---- figures and facts (decisions.md #66, part 3; starl3xx, 2026-11-27: "3C and 3G are g2g") ----
@@ -100,11 +188,16 @@ strong {
 }
 
 body {
-  background-color: theme(colors.paper.DEFAULT);
-  color: theme(colors.ink);
-  /* faint aged-paper grain */
-  background-image: radial-gradient(theme(colors.paper.dark) 0.5px, transparent 0.5px);
-  background-size: 14px 14px;
+  background-color: var(--bg-table);
+  color: var(--fg-ink);
+  background-image: var(--table-pattern), var(--table-vignette);
+  background-attachment: fixed;
+}
+
+.tabletop-surface {
+  background-color: var(--bg-table);
+  color: var(--fg-ink);
+  background-image: var(--table-pattern), var(--table-vignette);
 }
 
 /* Halftone/cel feel for cards */
@@ -227,13 +320,13 @@ body {
 }
 .press {
   transition:
-    transform 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out),
-    background-color 150ms ease;
+    transform var(--t-answer) var(--ease-arrive),
+    box-shadow var(--t-answer) var(--ease-arrive),
+    background-color var(--t-answer) var(--ease-arrive);
 }
 .press:active:not(:disabled) {
   box-shadow: 0 0 0 theme(colors.ink);
-  transition-duration: 70ms;
+  transition-duration: var(--t-press);
 }
 /* A press that HOLDS another press (a Shop item's card, with its own Buy inside it) doesn't press
    in when the inner one is what is pressed: the whole card going down under a press on Buy read
@@ -254,8 +347,8 @@ body {
 }
 .round-btn {
   transition:
-    transform 140ms var(--ease-out),
-    background-color 150ms ease;
+    transform var(--t-press) var(--ease-arrive),
+    background-color var(--t-answer) var(--ease-arrive);
 }
 .seg-thumb {
   transition: transform 220ms var(--ease-in-out);
@@ -637,7 +730,7 @@ dialog.inbox-popover:popover-open {
   }
 }
 .view-in > * > * {
-  animation: view-in 280ms var(--ease-out) backwards;
+  animation: view-in var(--t-turn) var(--ease-arrive) backwards;
 }
 .view-in > * > *:nth-child(2) { animation-delay: 40ms; }
 .view-in > * > *:nth-child(3) { animation-delay: 80ms; }
@@ -648,6 +741,25 @@ dialog.inbox-popover:popover-open {
 /* Rows revealed by "Show more" join the same way. */
 .row-in {
   animation: view-in 260ms var(--ease-out) backwards;
+}
+
+/* Part 7 Law 6 · Living Wait Mark (bespoke engraved diamond step) */
+@keyframes livingWaitStep {
+  0%, 100% { transform: translateY(0) rotate(45deg); }
+  50% { transform: translateY(-4px) rotate(45deg); }
+}
+.living-wait-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background-color: currentColor;
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .living-wait-dot {
+    animation: livingWaitStep 900ms var(--ease-arrive) infinite;
+  }
 }
 
 /* A balance or pot that just changed tints for a moment: teal up, candy down (useTween). */
@@ -1098,13 +1210,22 @@ dialog.inbox-popover:popover-open {
    .card-corner, or this value: never a pixel radius, and never a Tailwind rounded-* class
    (tests/card-corner.test.ts). The ink outline stays the game's own line weight (3 px, 2 px on a
    thumbnail): it is the same line as the placard's and the buttons'. */
-:root { --card-r: 2.6% / 4.6222%; }
-.card-corner { border-radius: var(--card-r); }
+/* Concentric card corner geometry (decisions.md #99; Option B — Balanced Playing Card):
+   The card paper's own inner corner is 26 / 1200 = 2.1667% of width (= 3.8519% of 16:9 height),
+   matching the front medallion's outer corner (13) + its frame inset (13) = 26 with zero pinch.
+   Because CSS `border-box` measures `border-radius` on the OUTER edge of the ink outline, every
+   bordered card adds `+ var(--card-bw)` so the inner paper edge stays exact at every card width.
+   Anything that clips a card takes .card-corner (never a Tailwind rounded-* class). */
+:root { --card-rx: 2.1667%; --card-ry: 3.8519%; --card-r: 2.1667% / 3.8519%; --card-bw: 0px; }
+.card-corner { border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
+.card-corner.border { --card-bw: 1px; }
+.card-corner.border-2, .card-corner.fan-card { --card-bw: 2px; }
+.card-corner[class*="border-[3px]"] { --card-bw: 3px; }
 .tt { display: grid; width: 100%; min-width: 0; container: tt / inline-size; }
-.tt-card { position: relative; z-index: 1; border-radius: var(--card-r); }
+.tt-card { position: relative; z-index: 1; --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
 /* the blank card of a player with no word yet: the same edge, without a card to turn (inside a
    .card-stand, never on it: this clips, and the shadow is outside) */
-.tt-blank { overflow: hidden; border: 3px solid #1b1714; }
+.tt-blank { --card-bw: 3px; overflow: hidden; border: 3px solid #1b1714; }
 /* A CARD STANDING ON THE PAGE (decisions.md #50): its block shadow, with no line of the page
    between it and the card's ink edge. The edge and the shadow are the same ink. A shadow that is
    the card's own box-shadow is HOLLOW under the card (a browser never draws a shadow under the
@@ -1123,13 +1244,14 @@ dialog.inbox-popover:popover-open {
      that has the border itself: the shadow is outside it, and it must be under the border.
    - --card-sx / --card-sy: how far the shadow stands out (4 px right, 5 px down).
    - Everything on a .card-stand must be opaque to its edge: the shadow is under all of it now. */
-.card-stand { position: relative; isolation: isolate; --card-sx: 4px; --card-sy: 5px; }
+.card-stand { position: relative; isolation: isolate; --card-bw: 3px; --card-sx: 4px; --card-sy: 5px; }
+.card-stand.sc-small { --card-bw: 2px; }
 .card-stand::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: var(--card-sy) calc(-1 * var(--card-sx)) calc(-1 * var(--card-sy)) var(--card-sx);
-  border-radius: var(--card-r);
+  border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw));
   background: #1b1714;
   pointer-events: none;
 }
@@ -1141,7 +1263,7 @@ dialog.inbox-popover:popover-open {
    ends, when the card is flat and covers the rest. A card that is turning does not lean. */
 .card-stand.is-flipping::before {
   inset: 2px;
-  border-radius: calc(2.6% - 2px) / calc(4.6222% - 2px);
+  border-radius: calc(var(--card-rx) + var(--card-bw) - 2px) / calc(var(--card-ry) + var(--card-bw) - 2px);
   background: none;
   box-shadow: var(--card-sx) var(--card-sy) 0 2px #1b1714;
 }
@@ -1514,6 +1636,11 @@ dialog.inbox-popover:popover-open {
    ribbon, a stamp, the band of light) is covered the same way. KEEP IT, and if a letter is ever
    seen to tick by a pixel as a card starts to move, look here first. */
 .sc-face { position: absolute; inset: 0; overflow: hidden; contain: paint; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #1b1714; transform: translateZ(0); }
+/* Inside a framed turning card (.sc-face), the border takes 2px or 3px from all four edges of the
+   16:9 .sc box, leaving an inner box slightly shorter than 16:9 of its inner width. Filling the
+   face (matching .cb on the back and the <img> server back) keeps all four cream margins equal
+   instead of clipping the bottom 1.75–2.63 px off under overflow: hidden. */
+.sc-face .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 .sc-back { transform: rotateY(180deg) translateZ(0); }
 /* the face turned away takes no taps: under reduced motion the faces stack, the hidden one only
    see-through, and an inert face still caught the front's taps and swipes in Chromium (Bugbot #211) */
@@ -1522,8 +1649,8 @@ dialog.inbox-popover:popover-open {
    home, WebKit (seen headless) kept drawing the back, mirrored, over the front. While the card is
    turning (.is-flipping) both faces are there, and backface-visibility picks one. */
 .sc:not(.is-flipping):not(.is-back) .sc-back, .sc.is-back:not(.is-flipping) .sc-front { visibility: hidden; }
-.sc-framed .sc-face { border: 3px solid #1b1714; border-radius: var(--card-r); }
-.sc-framed.sc-small .sc-face { border-width: 2px; }
+.sc-framed .sc-face { --card-bw: 3px; border: 3px solid #1b1714; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
+.sc-framed.sc-small .sc-face { --card-bw: 2px; border-width: 2px; }
 .sc.is-flipping { animation: sc-lift 0.85s cubic-bezier(0.2, 0.75, 0.25, 1); }
 @keyframes sc-lift { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-2%) scale(1.035); } }
 /* the scene nobody can see holds still */
@@ -1539,12 +1666,13 @@ dialog.inbox-popover:popover-open {
 .sc-flip { position: absolute; top: clamp(6px, 2.4cqw, 14px); right: clamp(6px, 2.4cqw, 14px); z-index: 6; width: clamp(36px, 7cqw, 44px); height: clamp(36px, 7cqw, 44px); display: grid; place-items: center; border-radius: 999px; border: 2px solid #1b1714; background: rgba(251, 244, 227, 0.94); color: #1b1714; box-shadow: 2px 2px 0 #1b1714; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
 .sc-small .sc-flip { width: 30px; height: 30px; top: 6px; right: 6px; }
 /* a card that opens its word: the whole card, under the flip button */
-.sc-open { position: absolute; inset: 0; z-index: 5; border-radius: var(--card-r); cursor: pointer; }
+.sc-open { position: absolute; inset: 0; z-index: 5; --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); cursor: pointer; }
+.sc-small .sc-open { --card-bw: 2px; }
 .sc-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
 /* a face-up card on the Jackpot page that opens its word: the button is AROUND the card, so the
    winner's letters still get the pointer to watch (screens/JackpotScreen, FaceUp). Like the Bag's
    card it answers with the pointer and the focus ring alone: a still card doesn't lift. */
-.card-open { border-radius: var(--card-r); cursor: pointer; }
+.card-open { --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); cursor: pointer; }
 .card-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
 .sc-flip svg { width: 58%; height: 58%; }
 .sc-flip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #1b1714; }
@@ -1660,7 +1788,7 @@ dialog.inbox-popover:popover-open {
    container the back measures itself in, as .sc is); the face inside it has the ink edge and the
    clip, so the box itself can stand on .card-stand. */
 .fd { width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; }
-.fd-face { position: absolute; inset: 0; overflow: hidden; border: 3px solid #1b1714; background: #1b1714; }
+.fd-face { position: absolute; inset: 0; --card-bw: 3px; overflow: hidden; border: 3px solid #1b1714; background: #1b1714; }
 .fd-seal { left: 50%; top: 50%; height: 74%; aspect-ratio: 1; transform: translate(-50%, -50%); background-size: 100% 100%; opacity: 0.5; pointer-events: none; }
 /* The next secret word, waiting (cards/WaitingFaceDown; starl3xx, 2026-11-29): a PEEK, one moment
    on a fixed beat (never a loop, never the rarity's beat). The face's right edge lifts off the
@@ -1786,7 +1914,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 /* a drag turns the case: it must not select the label's words on the way, and a finger's up-and-down still scrolls the page */
 .cc-drag { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .cc-drag.is-dragging { cursor: grabbing; }
-.cc-slab { --cc-t: clamp(10px, 3cqw, 18px); --cc-r: 3.4cqw; position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
+.cc-slab { --cc-t: clamp(10px, 3cqw, 18px); --cc-r: calc(5.71cqw + 5px); position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
 .cc-face { display: grid; grid-template-rows: auto auto; gap: 2cqw; padding: 2.6cqw; border: 3px solid #1b1714; border-radius: var(--cc-r); overflow: hidden; }
 .cc-frontface { position: relative; transform: translateZ(calc(var(--cc-t) / 2)); }
 .cc-backface { position: absolute; inset: 0; visibility: hidden; transform: rotateY(180deg) translateZ(calc(var(--cc-t) / 2)); }
@@ -1799,7 +1927,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
    --cc-lh: its height. --cc-b: its outer rule. --cc-in: from inside the outer rule to just inside
    the inner rule, with a gap: the seal stands that far in on three sides, so it is always inside
    the inner rule (the old seal, sized by its text, crossed it on a phone). */
-.cc-label { --cc-lh: clamp(40px, 9.4cqw, 60px); --cc-b: max(1.5px, 0.3cqw); --cc-in: calc(max(3px, 0.55cqw) + max(2px, 0.45cqw)); position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2.2cqw; height: var(--cc-lh); padding: 0 var(--cc-in); border-radius: 1.2cqw; background: #fcf7ea; border: var(--cc-b) solid var(--cc-ink); box-shadow: inset 0 0 0 max(2px, 0.4cqw) #fcf7ea, inset 0 0 0 max(3px, 0.55cqw) color-mix(in srgb, var(--cc-ink) 40%, transparent); font-family: var(--font-display); color: var(--cc-ink); line-height: 1; min-width: 0; }
+.cc-label { --cc-lh: clamp(40px, 9.4cqw, 60px); --cc-b: max(1.5px, 0.3cqw); --cc-in: calc(max(3px, 0.55cqw) + max(2px, 0.45cqw)); position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2.2cqw; height: var(--cc-lh); padding: 0 var(--cc-in); border-radius: 2.4cqw; background: #fcf7ea; border: var(--cc-b) solid var(--cc-ink); box-shadow: inset 0 0 0 max(2px, 0.4cqw) #fcf7ea, inset 0 0 0 max(3px, 0.55cqw) color-mix(in srgb, var(--cc-ink) 40%, transparent); font-family: var(--font-display); color: var(--cc-ink); line-height: 1; min-width: 0; }
 /* the game's seal, its rim in the label's ink so it reads as part of the label */
 .cc-seal { flex: none; width: calc(var(--cc-lh) - 2 * (var(--cc-b) + var(--cc-in))); aspect-ratio: 1; border-radius: 50%; border: max(1.5px, 0.3cqw) solid var(--cc-ink); background-size: cover; background-position: center; }
 .cc-auth { display: grid; gap: 0.3em; min-width: 0; white-space: nowrap; }
@@ -1811,10 +1939,12 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
    mirrored, as it would from behind, a little dimmed by the plastic (starl3xx, 2026-11-30). */
 .cc-label-back { transform: scaleX(-1); }
 .cc-label-back::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgb(214 232 244 / 0.3); pointer-events: none; }
-.cc-well { position: relative; padding: 1.1cqw; border-radius: 2.4cqw; background: rgb(27 23 20 / 0.1); box-shadow: inset 0 max(2px, 0.4cqw) 0 rgb(27 23 20 / 0.22), 0 max(1px, 0.25cqw) 0 rgb(255 255 255 / 0.7); }
-/* the card in the well: its own container, so the card's faces size themselves by the card */
-.cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; border-radius: var(--card-r); background: #1b1714; }
-.cc-card::after { content: ""; position: absolute; inset: 0; z-index: 7; border: 2px solid #1b1714; border-radius: inherit; pointer-events: none; }
+.cc-well { position: relative; padding: 1.1cqw; border-radius: calc(3.11cqw + 2px); background: rgb(27 23 20 / 0.1); box-shadow: inset 0 max(2px, 0.4cqw) 0 rgb(27 23 20 / 0.22), 0 max(1px, 0.25cqw) 0 rgb(255 255 255 / 0.7); }
+/* the card in the well: its own container, so the card's faces size themselves by the card.
+   Border sits directly on .cc-card (never ::after on top of .cf) so all four cream margins keep
+   their full 13u width and stay concentric with the outer 2px ink edge. */
+.cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; --card-bw: 2px; border: 2px solid #1b1714; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); background: #1b1714; }
+.cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 /* The case's side, between the two faces, all the way round: four straight runs turned on end, and
    each rounded corner in short chords (CardCase's caseCorners places them). The runs alone left
    the corners open, and a turned case showed a side that stopped short. Each piece is ruled only
@@ -2025,4 +2155,1563 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   .lk .lk-pupil { transition: transform 170ms var(--ease-out); }
   .lk.is-left .lk-pupil { transform: translate(-11px, 1px); }
   .lk.is-right .lk-pupil { transform: translate(10px, -1px); }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Collector's Tabletop Shell & Semantic Night Table (Part 4B–4F + Part 7B)
+   - Floating rounded collector's tray with bespoke custom scroll (fade edges + clickable nudge
+     pills + 3px whisper thumb, zero default OS scrollbars).
+   - Room Atmosphere floating header pills (Craft + Care teal, Win gold, Collect candy, $WORD neutral)
+     while the active navigation row remains Ink ("you are here", 4F).
+   - Night Table ([data-theme="night"]): dims the Engraved Cross-Twill table to #14212b and UI
+     chrome/cards to deep slate (#1a2a37 / #1d2f3d) while preserving physical word cards, card
+     backs, cases, and letter tiles as warm physical paper objects.
+   --------------------------------------------------------------------------------------------- */
+.tray-chrome {
+  background-color: var(--bg-chrome);
+  color: var(--fg-ink);
+  border: 2px solid var(--border-ink);
+  box-shadow: 0 4px 0 var(--shadow-ink);
+}
+
+.tray-divider {
+  height: 1px;
+  margin: 6px 8px;
+  border: none;
+  border-top: 1.5px dashed var(--border-soft);
+}
+
+.tray-scroll-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.tray-scroll {
+  flex: 1 1 0%;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.tray-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tray-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-answer) var(--ease-arrive);
+  display: flex;
+  justify-content: center;
+  z-index: 4;
+}
+.tray-fade.is-top {
+  top: 0;
+  background: linear-gradient(180deg, var(--bg-chrome-fade) 25%, var(--bg-chrome-fade-0) 100%);
+  align-items: flex-start;
+  padding-top: 2px;
+}
+.tray-fade.is-bot {
+  bottom: 0;
+  background: linear-gradient(0deg, var(--bg-chrome-fade) 25%, var(--bg-chrome-fade-0) 100%);
+  align-items: flex-end;
+  padding-bottom: 3px;
+}
+.tray-fade.is-show {
+  opacity: 1;
+}
+
+.tray-nudge {
+  pointer-events: none;
+  visibility: hidden;
+  width: 26px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--border-ink);
+  background-color: var(--bg-chrome);
+  color: var(--fg-ink);
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1.5px 0 var(--shadow-ink);
+  transition: transform var(--t-press) var(--ease-arrive);
+}
+.tray-fade.is-show .tray-nudge {
+  pointer-events: auto;
+  visibility: visible;
+}
+.tray-nudge:active {
+  transform: translateY(1px);
+}
+
+.tray-rail-track {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  right: 3px;
+  width: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-answer) var(--ease-arrive);
+  z-index: 5;
+}
+.tray-scroll-host.can-scroll:hover .tray-rail-track,
+.tray-scroll-host.is-scrolling .tray-rail-track {
+  opacity: 1;
+}
+.tray-rail-thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 9999px;
+  background-color: var(--thumb-ink);
+  min-height: 24px;
+}
+
+.tray-nav-btn {
+  color: var(--fg-ink-soft);
+  transition: background-color var(--t-answer) var(--ease-arrive), color var(--t-answer) var(--ease-arrive), transform var(--t-press) var(--ease-arrive);
+}
+.tray-nav-btn:hover {
+  background-color: var(--hover-ink);
+  color: var(--fg-ink);
+}
+.tray-nav-btn.is-active {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+}
+.tray-nav-btn.is-active:hover {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+}
+.tray-nav-btn.is-active .tray-nav-badge,
+.qj-row.is-active .tray-nav-badge {
+  color: var(--active-fg);
+  border-color: color-mix(in srgb, var(--active-fg) 34%, transparent);
+  background-color: color-mix(in srgb, var(--active-fg) 12%, transparent);
+}
+
+.tray-chip-btn {
+  color: var(--fg-ink-soft);
+  border: 1.5px solid var(--border-soft);
+  transition: background-color var(--t-answer) var(--ease-arrive), color var(--t-answer) var(--ease-arrive), transform var(--t-press) var(--ease-arrive);
+}
+.tray-chip-btn:hover {
+  background-color: var(--hover-ink);
+  color: var(--fg-ink);
+}
+.tray-chip-btn.is-active {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+  border-color: var(--active-bg);
+}
+
+.hud-circle-btn {
+  border: 2px solid var(--border-ink);
+  background-color: var(--bg-card);
+  color: var(--fg-ink);
+  box-shadow: 0 2px 0 var(--shadow-ink);
+  transition: transform var(--t-press) var(--ease-arrive), box-shadow var(--t-press) var(--ease-arrive), background-color var(--t-answer) var(--ease-arrive);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tray-nav-ic {
+    transition: transform var(--t-answer) var(--ease-arrive);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tray-nav-btn:hover .tray-nav-ic {
+      transform: translateY(-2px);
+    }
+    .hud-circle-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 0 var(--shadow-ink);
+    }
+  }
+  .hud-circle-btn:active {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 var(--shadow-ink);
+  }
+}
+
+/* Responsive TopBar: floating chrome pill on mobile (<768px), Room Atmosphere header on desktop (768px+) */
+.app-topbar {
+  background-color: var(--bg-chrome);
+  color: var(--fg-ink);
+  border: 2px solid var(--border-ink);
+  box-shadow: 0 4px 0 var(--shadow-ink);
+  transition: background-color var(--t-turn) var(--ease-arrive), border-color var(--t-turn) var(--ease-arrive);
+}
+@media (min-width: 768px) {
+  .app-topbar {
+    box-shadow: none;
+  }
+  .app-topbar.stage-head-care    { background-color: rgba(220, 231, 214, 0.84); border: 1.5px solid rgba(26, 94, 86, 0.26); }
+  .app-topbar.stage-head-win     { background-color: rgba(247, 233, 202, 0.86); border: 1.5px solid rgba(111, 78, 16, 0.26); }
+  .app-topbar.stage-head-collect { background-color: rgba(247, 223, 207, 0.84); border: 1.5px solid rgba(154, 47, 41, 0.26); }
+  .app-topbar.stage-head-word    { background-color: rgba(235, 227, 206, 0.84); border: 1.5px solid rgba(27, 23, 20, 0.2); }
+  :root[data-theme="night"] .app-topbar.stage-head-care    { background-color: rgba(42, 157, 143, 0.16); border-color: rgba(127, 214, 200, 0.32); }
+  :root[data-theme="night"] .app-topbar.stage-head-win     { background-color: rgba(224, 169, 59, 0.16); border-color: rgba(240, 196, 99, 0.32); }
+  :root[data-theme="night"] .app-topbar.stage-head-collect { background-color: rgba(216, 70, 63, 0.16); border-color: rgba(255, 154, 140, 0.32); }
+  :root[data-theme="night"] .app-topbar.stage-head-word    { background-color: rgba(246, 239, 224, 0.09); border-color: rgba(246, 239, 224, 0.24); }
+}
+
+/* Soft top-edge dissolve on the main scroll stage so scrolled cards fade cleanly into the
+   engraved tabletop cloth before reaching the floating TopBar's rounded corners. */
+.stage-scroll-fade {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 100%);
+}
+@media (min-width: 768px) {
+  .stage-scroll-fade {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 100%);
+  }
+}
+
+/* Room Atmosphere floating stage header (Part 4C + 4F) */
+.stage-head {
+  border-radius: 16px;
+  transition: background-color var(--t-turn) var(--ease-arrive), border-color var(--t-turn) var(--ease-arrive);
+}
+.stage-head-care    { background-color: rgba(220, 231, 214, 0.84); border: 1.5px solid rgba(26, 94, 86, 0.26); }
+.stage-head-win     { background-color: rgba(247, 233, 202, 0.86); border: 1.5px solid rgba(111, 78, 16, 0.26); }
+.stage-head-collect { background-color: rgba(247, 223, 207, 0.84); border: 1.5px solid rgba(154, 47, 41, 0.26); }
+.stage-head-word    { background-color: rgba(235, 227, 206, 0.84); border: 1.5px solid rgba(27, 23, 20, 0.2); }
+
+:root[data-theme="night"] .stage-head-care    { background-color: rgba(42, 157, 143, 0.16); border-color: rgba(127, 214, 200, 0.32); }
+:root[data-theme="night"] .stage-head-win     { background-color: rgba(224, 169, 59, 0.16); border-color: rgba(240, 196, 99, 0.32); }
+:root[data-theme="night"] .stage-head-collect { background-color: rgba(216, 70, 63, 0.16); border-color: rgba(255, 154, 140, 0.32); }
+:root[data-theme="night"] .stage-head-word    { background-color: rgba(246, 239, 224, 0.09); border-color: rgba(246, 239, 224, 0.24); }
+
+.room-pill-care    { background-color: #dce7d6; color: #1a5e56; border: 1.5px solid #1a5e56; }
+.room-pill-win     { background-color: #f7e9ca; color: #6f4e10; border: 1.5px solid #6f4e10; }
+.room-pill-collect { background-color: #f7dfcf; color: #9a2f29; border: 1.5px solid #9a2f29; }
+.room-pill-word    { background-color: #efe6d0; color: #1b1714; border: 1.5px solid #1b1714; }
+
+:root[data-theme="night"] .room-pill-care    { background-color: rgba(42, 157, 143, 0.22); color: #99e5d9; border-color: #5bc2b3; }
+:root[data-theme="night"] .room-pill-win     { background-color: rgba(224, 169, 59, 0.22); color: #f6d580; border-color: #e0a93b; }
+:root[data-theme="night"] .room-pill-collect { background-color: rgba(216, 70, 63, 0.22); color: #ffb1a6; border-color: #e66b64; }
+:root[data-theme="night"] .room-pill-word    { background-color: rgba(246, 239, 224, 0.14); color: #f6efe0; border-color: rgba(246, 239, 224, 0.45); }
+
+/* Purse payout warm gold flash (200ms settle) */
+.purse-gold-flash {
+  background-color: #f7e9ca !important;
+  color: #1b1714 !important;
+  border-color: #c88d1c !important;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Night Table Semantic Overrides ([data-theme="night"])
+   Interface chrome, cards, inputs, and text adapt to deep midnight tabletop (#14212b / #1d2f3d /
+   #f6efe0) while physical word cards (.cc, .cb, .cf, .scene-frame) and letter tiles stay physical
+   warm paper objects resting on the dark cloth!
+   --------------------------------------------------------------------------------------------- */
+:root[data-theme="night"] .bg-paper,
+:root[data-theme="night"] .bg-paper\/95 {
+  background-color: #14212b;
+}
+:root[data-theme="night"] .bg-paper-dark,
+:root[data-theme="night"] .bg-paper-dark\/30,
+:root[data-theme="night"] .bg-paper-dark\/40,
+:root[data-theme="night"] .bg-paper-dark\/50,
+:root[data-theme="night"] .bg-paper-dark\/60,
+:root[data-theme="night"] .bg-paper-dark\/70,
+:root[data-theme="night"] .bg-paper-dark\/95 {
+  background-color: #101c25;
+}
+:root[data-theme="night"] .bg-tileFace {
+  background-color: #1a2a37;
+}
+:root[data-theme="night"] .bg-card,
+:root[data-theme="night"] .bg-card\/95 {
+  background-color: #1d2f3d;
+}
+:root[data-theme="night"] .bg-card\/60 {
+  background-color: rgba(29, 47, 61, 0.72);
+}
+:root[data-theme="night"] .bg-card\/70 {
+  background-color: rgba(29, 47, 61, 0.78);
+}
+:root[data-theme="night"] .bg-\[\#fcf7ea\] {
+  background-color: #1a2a37;
+}
+:root[data-theme="night"] .bg-ink {
+  background-color: #f6efe0;
+  --gi-outline: #1b1714;
+}
+:root[data-theme="night"] .bg-ink\/70 {
+  background-color: rgba(9, 16, 22, 0.74);
+}
+:root[data-theme="night"] .text-ink {
+  color: #f6efe0;
+}
+:root[data-theme="night"] .text-ink\/85 {
+  color: rgba(246, 239, 224, 0.88);
+}
+:root[data-theme="night"] .text-ink\/80 {
+  color: rgba(246, 239, 224, 0.84);
+}
+:root[data-theme="night"] .text-ink\/75 {
+  color: rgba(246, 239, 224, 0.8);
+}
+:root[data-theme="night"] .text-ink\/70 {
+  color: rgba(246, 239, 224, 0.74);
+}
+:root[data-theme="night"] .text-ink\/65 {
+  color: rgba(246, 239, 224, 0.72);
+}
+:root[data-theme="night"] .text-ink\/60 {
+  color: rgba(246, 239, 224, 0.68);
+}
+:root[data-theme="night"] .text-ink\/55 {
+  color: rgba(246, 239, 224, 0.64);
+}
+:root[data-theme="night"] .text-ink\/50 {
+  color: rgba(246, 239, 224, 0.6);
+}
+:root[data-theme="night"] .text-ink\/45 {
+  color: rgba(246, 239, 224, 0.54);
+}
+:root[data-theme="night"] .text-ink\/40 {
+  color: rgba(246, 239, 224, 0.48);
+}
+:root[data-theme="night"] .text-ink\/30 {
+  color: rgba(246, 239, 224, 0.4);
+}
+:root[data-theme="night"] input::placeholder,
+:root[data-theme="night"] textarea::placeholder,
+:root[data-theme="night"] .placeholder\:text-ink\/40::placeholder {
+  color: rgba(246, 239, 224, 0.56);
+}
+:root[data-theme="night"] .marker\:text-ink\/40::marker {
+  color: rgba(246, 239, 224, 0.48);
+}
+:root[data-theme="night"] .text-paper {
+  color: #14212b;
+}
+:root[data-theme="night"] .text-paper\/70 {
+  color: rgba(20, 33, 43, 0.74);
+}
+/* Keep bright semantic & dark editorial fill containers legible in Night Table */
+:root[data-theme="night"] .bg-candy-deep .text-paper,
+:root[data-theme="night"] .bg-candy-deep.text-paper,
+:root[data-theme="night"] .bg-candy .text-paper,
+:root[data-theme="night"] .bg-candy.text-paper,
+:root[data-theme="night"] .bg-\[\#0052FF\] .text-paper {
+  color: #fffcf4;
+}
+:root[data-theme="night"] .bg-night .text-paper,
+:root[data-theme="night"] .bg-night.text-paper {
+  color: #f4ead2;
+}
+:root[data-theme="night"] .bg-night .text-paper\/70,
+:root[data-theme="night"] .bg-candy .text-paper\/70 {
+  color: rgba(244, 234, 210, 0.78);
+}
+:root[data-theme="night"] .bg-teal.text-ink,
+:root[data-theme="night"] .bg-gold.text-ink {
+  color: #1b1714;
+}
+/* Disabled controls override semantic fills cleanly so disabled primary/gold/teal/ink controls stay neutral dark */
+:root[data-theme="night"] .disabled\:bg-paper-dark:disabled {
+  background-color: #111d26;
+}
+:root[data-theme="night"] .disabled\:border-ink\/25:disabled {
+  border-color: rgba(246, 239, 224, 0.18);
+}
+:root[data-theme="night"] .disabled\:border-ink\/40:disabled {
+  border-color: rgba(246, 239, 224, 0.28);
+}
+:root[data-theme="night"] .disabled\:text-ink\/40:disabled,
+:root[data-theme="night"] .group\/chip:disabled .group-disabled\/chip\:text-ink\/40 {
+  color: rgba(246, 239, 224, 0.42);
+}
+:root[data-theme="night"] .text-teal-ink {
+  color: #7fd6c8;
+}
+:root[data-theme="night"] .text-teal {
+  color: #5bc2b3;
+}
+:root[data-theme="night"] .text-gold-ink,
+:root[data-theme="night"] .text-gold-deep {
+  color: #f0c463;
+}
+:root[data-theme="night"] .text-candy-ink {
+  color: #ff9a8c;
+}
+:root[data-theme="night"] .text-candy {
+  color: #f26a63;
+}
+:root[data-theme="night"] .text-\[\#0052ff\] {
+  color: #5b94ff;
+}
+:root[data-theme="night"] .border-ink {
+  border-color: #3d5669;
+}
+@media (min-width: 768px) {
+  :root[data-theme="night"] .md\:border-ink {
+    border-color: #3d5669;
+  }
+}
+:root[data-theme="night"] .border-ink\/10 {
+  border-color: rgba(246, 239, 224, 0.12);
+}
+:root[data-theme="night"] .border-ink\/15,
+:root[data-theme="night"] .border-ink\/20,
+:root[data-theme="night"] .border-ink\/30 {
+  border-color: rgba(246, 239, 224, 0.18);
+}
+:root[data-theme="night"] .border-ink\/25 {
+  border-color: rgba(246, 239, 224, 0.24);
+}
+:root[data-theme="night"] .border-ink\/40 {
+  border-color: rgba(246, 239, 224, 0.36);
+}
+:root[data-theme="night"] .border-ink\/70 {
+  border-color: rgba(246, 239, 224, 0.58);
+}
+:root[data-theme="night"] .divide-ink\/10 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(246, 239, 224, 0.12);
+}
+:root[data-theme="night"] .divide-ink\/15 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(246, 239, 224, 0.16);
+}
+:root[data-theme="night"] .ring-card {
+  --tw-ring-color: #1d2f3d;
+}
+:root[data-theme="night"] .ring-ink\/25 {
+  --tw-ring-color: rgba(246, 239, 224, 0.28);
+}
+:root[data-theme="night"] .ring-offset-paper {
+  --tw-ring-offset-color: #14212b;
+}
+:root[data-theme="night"] .bg-wash-teal {
+  background-color: #1a373a;
+}
+:root[data-theme="night"] .bg-wash-gold {
+  background-color: #352e1e;
+}
+:root[data-theme="night"] .bg-wash-candy {
+  background-color: #382127;
+}
+:root[data-theme="night"] .cel {
+  border-color: #3d5669;
+  box-shadow: var(--sh) var(--sh) 0 #091016;
+}
+:root[data-theme="night"] .cel-sm {
+  border-color: #3d5669;
+  box-shadow: var(--sh) var(--sh) 0 #091016;
+}
+:root[data-theme="night"] .press:active:not(:disabled) {
+  box-shadow: 0 0 0 #091016;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="night"] .press:has(.press:active):hover:active:not(:disabled) {
+    box-shadow: var(--sh, 3px) calc(var(--sh, 3px) + 2px) 0 #091016;
+  }
+}
+:root[data-theme="night"] ::selection {
+  background-color: #e0a93b;
+  color: #1b1714;
+}
+:root[data-theme="night"] .tween[data-delta="up"] {
+  color: #7fd6c8;
+}
+:root[data-theme="night"] .tween[data-delta="down"] {
+  color: #ff9a8c;
+}
+:root[data-theme="night"] .ink-scroll {
+  scrollbar-color: rgba(246, 239, 224, 0.45) transparent;
+}
+:root[data-theme="night"] .ink-scroll::-webkit-scrollbar-thumb {
+  background: rgba(246, 239, 224, 0.45);
+}
+@media (min-width: 768px) {
+  :root[data-theme="night"] .shop-words {
+    scrollbar-color: rgba(246, 239, 224, 0.45) transparent;
+  }
+  :root[data-theme="night"] .shop-words::-webkit-scrollbar-thumb {
+    background: rgba(246, 239, 224, 0.45);
+  }
+}
+:root[data-theme="night"] .active\:bg-ink\/10:active {
+  background-color: rgba(246, 239, 224, 0.14);
+}
+@media (hover: hover) {
+  :root[data-theme="night"] .round-btn:hover {
+    background-color: #243848;
+  }
+  :root[data-theme="night"] .ink-latch:hover:not(:disabled) {
+    background-color: #ebe2cd;
+  }
+  :root[data-theme="night"] :where(a, button).underline:not([class*="hover:text-"]):hover {
+    color: #f6efe0;
+  }
+  :root[data-theme="night"] .char-stage :where(a, button).underline:not([class*="hover:text-"]):hover {
+    color: #1b1714;
+  }
+  :root[data-theme="night"] .hover\:bg-card\/70:hover {
+    background-color: rgba(29, 47, 61, 0.78);
+  }
+  :root[data-theme="night"] .hover\:bg-ink\/5:hover {
+    background-color: rgba(246, 239, 224, 0.08);
+  }
+  :root[data-theme="night"] .hover\:bg-ink\/\[0\.06\]:hover {
+    background-color: rgba(246, 239, 224, 0.09);
+  }
+  :root[data-theme="night"] .hover\:bg-paper:hover {
+    background-color: #243848;
+  }
+  :root[data-theme="night"] .hover\:text-ink:hover {
+    color: #f6efe0;
+  }
+  :root[data-theme="night"] .hover\:text-candy:hover {
+    color: #f26a63;
+  }
+  :root[data-theme="night"] .hover\:text-candy-ink:hover {
+    color: #ff9a8c;
+  }
+  :root[data-theme="night"] .group:hover .group-hover\:text-ink {
+    color: #f6efe0;
+  }
+  :root[data-theme="night"] .group:hover .group-hover\:text-ink\/70 {
+    color: rgba(246, 239, 224, 0.82);
+  }
+  :root[data-theme="night"] .hover\:border-ink:hover {
+    border-color: #62839c;
+  }
+  :root[data-theme="night"] .hover\:border-ink\/30:hover {
+    border-color: rgba(246, 239, 224, 0.36);
+  }
+  :root[data-theme="night"] .hover\:border-ink\/40:hover {
+    border-color: rgba(246, 239, 224, 0.48);
+  }
+  :root[data-theme="night"] .hover\:border-ink\/50:hover {
+    border-color: rgba(246, 239, 224, 0.58);
+  }
+  :root[data-theme="night"] .char-stage.hover\:border-ink\/50:hover {
+    border-color: #5b788e;
+  }
+}
+:root[data-theme="night"] .bg-ink\/\[0\.04\],
+:root[data-theme="night"] .bg-ink\/\[0\.05\] {
+  background-color: rgba(246, 239, 224, 0.06);
+}
+:root[data-theme="night"] .focus\:bg-paper-dark\/30:focus,
+:root[data-theme="night"] .focus\:bg-paper-dark\/40:focus {
+  background-color: #243949;
+}
+:root[data-theme="night"] .border-candy\/40,
+:root[data-theme="night"] .border-candy\/50 {
+  border-color: rgba(242, 106, 99, 0.5);
+}
+:root[data-theme="night"] .border-teal\/40 {
+  border-color: rgba(91, 194, 179, 0.48);
+}
+:root[data-theme="night"] .admin-toggle-knob {
+  background-color: #f6efe0;
+  border-color: #14212b;
+}
+:root[data-theme="night"] .bg-ink\/10,
+:root[data-theme="night"] .bg-ink\/\[0\.06\],
+:root[data-theme="night"] .bg-ink\/\[0\.07\],
+:root[data-theme="night"] .bg-ink\/\[0\.08\] {
+  background-color: rgba(246, 239, 224, 0.1);
+}
+:root[data-theme="night"] .bg-ink\/15 {
+  background-color: rgba(246, 239, 224, 0.15);
+}
+:root[data-theme="night"] .bg-ink\/20 {
+  background-color: rgba(246, 239, 224, 0.2);
+}
+/* Market letters shelf rules and hanging price tags in Night Table */
+:root[data-theme="night"] .mk-rule {
+  --mk-lines:
+    linear-gradient(rgba(246, 239, 224, 0.34), rgba(246, 239, 224, 0.34)) 0 0 / 100% 1.5px no-repeat,
+    linear-gradient(rgba(246, 239, 224, 0.14), rgba(246, 239, 224, 0.14)) 0 100% / 100% 1px no-repeat;
+}
+:root[data-theme="night"] .mk-tag {
+  background-color: #1d2f3d;
+  border-color: #3d5669;
+  color: #f6efe0;
+  box-shadow: 2px 2px 0 #091016;
+}
+:root[data-theme="night"] .mk-tag::before {
+  background-color: #6b879c;
+}
+:root[data-theme="night"] .mk-tag::after {
+  border-color: #3d5669;
+  background-color: #14212b;
+}
+:root[data-theme="night"] .mk-slot[aria-pressed="true"] .mk-tag {
+  background-color: #f6efe0;
+  border-color: #f6efe0;
+  color: #14212b;
+}
+:root[data-theme="night"] .mk-slot[aria-pressed="true"] .mk-tag::after {
+  border-color: #14212b;
+  background-color: #14212b;
+}
+/* Today stage placard, status marks, pager & card detail disclosures in Night Table */
+:root[data-theme="night"] .tt-plate {
+  background-color: #1d2f3d;
+  border-color: #3d5669;
+  box-shadow: 4px 5px 0 #091016;
+  color: #f6efe0;
+}
+:root[data-theme="night"] .tt-case + .tt-plate {
+  border-top-color: #3d5669;
+}
+:root[data-theme="night"] .tt-plate .bg-card {
+  background-color: #243949;
+}
+:root[data-theme="night"] .tt-nav {
+  background-color: #1a2a37;
+  border-color: #3d5669;
+  color: #f6efe0;
+  box-shadow: 2px 2px 0 #091016;
+}
+:root[data-theme="night"] .tt-count {
+  color: rgba(246, 239, 224, 0.74);
+}
+:root[data-theme="night"] .tt-dots i {
+  background-color: rgba(246, 239, 224, 0.26);
+}
+:root[data-theme="night"] .tt-dots i.on {
+  background-color: #f6efe0;
+}
+:root[data-theme="night"] .tm-val {
+  color: #f6efe0;
+}
+:root[data-theme="night"] .tt-blank {
+  border-color: #3d5669;
+}
+:root[data-theme="night"] .card-stand:not(.is-flipping)::before {
+  background-color: #091016;
+}
+:root[data-theme="night"] .card-stand.is-flipping::before {
+  background-color: transparent;
+  box-shadow: var(--card-sx) var(--card-sy) 0 2px #091016;
+}
+:root[data-theme="night"] .sc-more {
+  background-color: #1d2f3d;
+  border-color: #3d5669;
+  color: #f6efe0;
+}
+:root[data-theme="night"] .sc-more > div + div {
+  border-top-color: rgba(246, 239, 224, 0.14);
+}
+:root[data-theme="night"] .bg-\[\#3b6ea5\]\/20 {
+  background-color: rgba(96, 165, 250, 0.22);
+}
+:root[data-theme="night"] .text-\[\#2c5680\] {
+  color: #93c5fd;
+}
+:root[data-theme="night"] .border-\[\#2c5680\]\/40 {
+  border-color: rgba(147, 197, 253, 0.45);
+}
+:root[data-theme="night"] .bg-\[\#7b4ea3\]\/20 {
+  background-color: rgba(192, 132, 252, 0.22);
+}
+:root[data-theme="night"] .text-\[\#5d3a7e\] {
+  color: #d8b4fe;
+}
+:root[data-theme="night"] .border-\[\#5d3a7e\]\/40 {
+  border-color: rgba(216, 180, 254, 0.45);
+}
+:root[data-theme="night"] .border-teal-ink {
+  border-color: #7fd6c8;
+}
+:root[data-theme="night"] .border-teal-ink\/35,
+:root[data-theme="night"] .border-teal-ink\/40 {
+  border-color: rgba(127, 214, 200, 0.45);
+}
+:root[data-theme="night"] .border-gold-deep {
+  border-color: #f0c463;
+}
+:root[data-theme="night"] .border-gold-ink\/40,
+:root[data-theme="night"] .border-gold-deep\/40,
+:root[data-theme="night"] .border-gold-deep\/50,
+:root[data-theme="night"] .border-gold-deep\/60 {
+  border-color: rgba(240, 196, 99, 0.5);
+}
+:root[data-theme="night"] .border-candy-ink\/35,
+:root[data-theme="night"] .border-candy-deep\/35 {
+  border-color: rgba(255, 154, 140, 0.45);
+}
+/* Active nav and Quick Jump badges sit on the light cream active pill in Night Table and must beat
+   the `.text-gold-ink` and `.border-gold-ink/40` overrides above. */
+:root[data-theme="night"] .tray-nav-btn.is-active .tray-nav-badge,
+:root[data-theme="night"] .qj-row.is-active .tray-nav-badge {
+  color: var(--active-fg);
+  border-color: color-mix(in srgb, var(--active-fg) 34%, transparent);
+  background-color: color-mix(in srgb, var(--active-fg) 12%, transparent);
+}
+:root[data-theme="night"] .sheet-panel {
+  box-shadow: 0 -6px 0 #091016;
+}
+@media (min-width: 768px) {
+  :root[data-theme="night"] .sheet-panel {
+    box-shadow: 0 8px 0 #091016;
+  }
+}
+:root[data-theme="night"] .inbox-popover {
+  box-shadow: 5px 5px 0 #091016;
+}
+:root[data-theme="night"] .ctl-mark {
+  border-color: #3d5669;
+  background-color: #1d2f3d;
+}
+:root[data-theme="night"] .ctl-tick .ctl-input:checked + .ctl-mark,
+:root[data-theme="night"] .ctl-switch .ctl-input:checked + .ctl-mark {
+  background-color: #f6efe0;
+  border-color: #f6efe0;
+  color: #14212b;
+}
+:root[data-theme="night"] .ctl-radio .ctl-input:checked + .ctl-mark {
+  border-color: #f6efe0;
+}
+:root[data-theme="night"] .ctl-radio .ctl-mark::after,
+:root[data-theme="night"] .ctl-switch .ctl-mark::after {
+  background-color: #f6efe0;
+}
+:root[data-theme="night"] .ctl-switch .ctl-input:checked + .ctl-mark::after {
+  background-color: #14212b;
+}
+:root[data-theme="night"] .ctl-input:disabled + .ctl-mark {
+  border-color: rgba(246, 239, 224, 0.35);
+  box-shadow: none;
+}
+:root[data-theme="night"] .ctl-tick .ctl-input:disabled:checked + .ctl-mark,
+:root[data-theme="night"] .ctl-switch .ctl-input:disabled:checked + .ctl-mark {
+  background-color: rgba(246, 239, 224, 0.4);
+  border-color: rgba(246, 239, 224, 0.4);
+}
+:root[data-theme="night"] .ctl-radio .ctl-input:disabled + .ctl-mark::after,
+:root[data-theme="night"] .ctl-switch .ctl-input:disabled:not(:checked) + .ctl-mark::after {
+  background-color: rgba(246, 239, 224, 0.4);
+}
+/* Physical Mail envelope keeps dark ink on cream paper; status caption below it adapts to Night Table */
+:root[data-theme="night"] .mail-piece .text-ink {
+  color: #1b1714;
+}
+:root[data-theme="night"] .mail-piece .text-ink\/70 {
+  color: rgba(27, 23, 20, 0.7);
+}
+:root[data-theme="night"] .mail-status {
+  color: rgba(246, 239, 224, 0.78);
+}
+:root[data-theme="night"] .mail-status.is-note {
+  color: #f6efe0;
+}
+/* Standalone full-body characters without a card face stand on a warm paper stage mat in Night Table
+   so their black rubber-hose arms, legs, shoes, and shadows always read with full contrast. */
+.char-stage {
+  transition: background-color var(--t-answer) var(--ease-arrive), border-color var(--t-answer) var(--ease-arrive);
+}
+:root[data-theme="night"] .char-stage,
+:root[data-theme="night"] .char-stage.bg-card,
+:root[data-theme="night"] .char-stage.bg-paper {
+  background-color: #f4ead2;
+  border: 2px solid #3d5669;
+  border-radius: 18px;
+  box-shadow: 0 4px 0 #091016;
+  color: #1b1714;
+  --gi-outline: #1b1714;
+}
+:root[data-theme="night"] .char-stage .text-ink {
+  color: #1b1714;
+}
+:root[data-theme="night"] .char-stage .text-ink\/70 {
+  color: rgba(27, 23, 20, 0.7);
+}
+:root[data-theme="night"] .char-stage .text-teal-ink {
+  color: #1a5e56;
+}
+:root[data-theme="night"] .char-stage .text-teal {
+  color: #2a9d8f;
+}
+:root[data-theme="night"] .char-stage .text-gold-ink {
+  color: #6f4e10;
+}
+:root[data-theme="night"] .char-stage .text-candy-ink {
+  color: #9a2f29;
+}
+:root[data-theme="night"] .char-stage .text-candy {
+  color: #d8463f;
+}
+:root[data-theme="night"] .char-stage .bg-card {
+  background-color: #fbf4e3;
+}
+:root[data-theme="night"] .char-stage .bg-wash-teal {
+  background-color: #dce7d6;
+}
+:root[data-theme="night"] .char-stage .bg-wash-gold {
+  background-color: #f7e9ca;
+}
+:root[data-theme="night"] .char-stage .bg-wash-candy {
+  background-color: #f7dfcf;
+}
+:root[data-theme="night"] .char-stage .border-ink\/25 {
+  border-color: rgba(27, 23, 20, 0.25);
+}
+:root[data-theme="night"] .char-stage .border-teal-ink\/35,
+:root[data-theme="night"] .char-stage .border-teal-ink\/40 {
+  border-color: rgba(26, 94, 86, 0.4);
+}
+:root[data-theme="night"] .char-stage .border-gold-ink\/40,
+:root[data-theme="night"] .char-stage .border-gold-deep\/40 {
+  border-color: rgba(111, 78, 16, 0.4);
+}
+:root[data-theme="night"] .char-stage .border-candy-ink\/35 {
+  border-color: rgba(154, 47, 41, 0.35);
+}
+:root[data-theme="night"] .char-stage .lk-slot {
+  border-color: rgba(27, 23, 20, 0.45);
+  color: rgba(27, 23, 20, 0.55);
+}
+:root[data-theme="night"] .mini-tile.is-missing,
+:root[data-theme="night"] .lk-slot {
+  border-color: rgba(246, 239, 224, 0.45);
+  color: rgba(246, 239, 224, 0.65);
+}
+/* Protect cream active pills, character stages, physical word cards, cases & bright fills so icons restore full Daylight palette (3A) */
+:root[data-theme="night"] .bg-ink,
+:root[data-theme="night"] .char-stage,
+:root[data-theme="night"] .cc,
+:root[data-theme="night"] .cf,
+:root[data-theme="night"] .bg-teal,
+:root[data-theme="night"] .bg-gold {
+  --gi-outline: #1b1714;
+  --gi-wire: #1b1714;
+  --gi-inner: #1b1714;
+  --gi-paper: #fbf4e3;
+  --gi-tile: #f8efdd;
+  --gi-card-page: #fbf4e3;
+  --gi-wood: #e8c98a;
+  --gi-stone: #e4ded2;
+  --gi-muted: #d4cbb8;
+  --gi-gold: #e0a93b;
+  --gi-gold-glint: #f9e29c;
+  --gi-silver: #d8dfe6;
+  --gi-silver-glint: #f6f8fa;
+  --gi-teal: #2a9d8f;
+  --gi-candy: #d8463f;
+  --gi-sky: #bbd1fd;
+  --gi-white: #ffffff;
+  --gi-hole: #f4ead2;
+  --gi-lamp-shade: #e9ddc2;
+  --gi-lamp-lit: #f0a617;
+  --gi-stall-stripe: #f4ead2;
+  --gi-shadow: none;
+}
+:root[data-theme="night"] .cc .text-ink,
+:root[data-theme="night"] .cf .text-ink {
+  color: #1b1714;
+}
+:root[data-theme="night"] .cc .bg-card,
+:root[data-theme="night"] .cf .bg-card {
+  background-color: #fbf4e3;
+}
+:root[data-theme="night"] .ib-count-ring {
+  box-shadow: 0 0 0 2px #1a2a37;
+}
+
+/* ── Market Redesign: Collector's Vitrine, Your Stall CTA & Appraisal Thermometer ── */
+.mk-stall-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 2px solid var(--border-ink);
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  background-color: #f7e9ca;
+  color: #6f4e10;
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  transition: transform var(--t-press) var(--ease-arrive), background-color var(--t-answer) var(--ease-arrive);
+}
+.mk-stall-btn:hover {
+  transform: translateY(-1px);
+}
+.mk-stall-btn[aria-pressed="true"] {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+}
+:root[data-theme="night"] .mk-stall-btn {
+  background-color: rgba(224, 169, 59, 0.18);
+  color: #f0c463;
+  border-color: #e0a93b;
+}
+:root[data-theme="night"] .mk-stall-btn[aria-pressed="true"] {
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+  border-color: var(--border-ink);
+}
+
+.mk-word-card {
+  border: 2px solid var(--border-ink);
+  border-radius: 1rem;
+  background-color: var(--bg-card);
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  transition: transform var(--t-press) var(--ease-arrive), border-color var(--t-answer) var(--ease-arrive);
+}
+.mk-word-card:hover {
+  transform: translateY(-2px);
+}
+.mk-word-card.is-wished {
+  border-color: #d8463f;
+}
+:root[data-theme="night"] .mk-word-card.is-wished {
+  border-color: #ff9a8c;
+}
+.mk-word-card.is-mine {
+  background-color: color-mix(in srgb, var(--bg-card) 88%, #f7e9ca 12%);
+}
+:root[data-theme="night"] .mk-word-card.is-mine {
+  background-color: color-mix(in srgb, var(--bg-card) 86%, rgba(224, 169, 59, 0.25) 14%);
+}
+
+.mk-heart-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1.5px solid #1b1714;
+  background-color: rgba(255, 252, 244, 0.92);
+  color: #5c5349;
+  display: grid;
+  place-items: center;
+  transition: transform var(--t-press) var(--ease-arrive), background-color var(--t-answer) var(--ease-arrive);
+}
+.mk-heart-btn:hover {
+  transform: scale(1.08);
+}
+.mk-heart-btn[aria-pressed="true"] {
+  background-color: #d8463f;
+  color: #fffcf4;
+  border-color: #9a2f29;
+}
+
+.mk-stamp-pill {
+  font-family: var(--font-card);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background-color: rgba(27, 23, 20, 0.86);
+  color: #f6efe0;
+  border: 1px solid rgba(255, 252, 244, 0.28);
+}
+.mk-stamp-pill.is-gold {
+  background-color: #6f4e10;
+  color: #f7e9ca;
+  border-color: #e9b949;
+}
+
+.mk-thermo-track {
+  position: relative;
+  height: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #1a5e56 0%, #7fd6c8 35%, #e0a93b 65%, #d8463f 100%);
+  border: 1.5px solid var(--border-ink);
+}
+.mk-thermo-pin {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: var(--bg-card);
+  border: 3px solid var(--border-ink);
+  transform: translate(-50%, -50%);
+  transition: left var(--t-answer) var(--ease-arrive);
+}
+:root[data-theme="night"] .mk-thermo-pin {
+  background-color: #f6efe0;
+  border-color: #091016;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 1 (#1 Traveling nav pill, #3 Copy morph, #4 Sheet drag,
+   #7a Instant Tabletop Tooltips). All pure CSS springs using existing semantic theme tokens.
+   --------------------------------------------------------------------------------------------- */
+
+.tray-nav-btn.is-active.is-thumb-backed,
+.tray-nav-btn.is-active.is-thumb-backed:hover {
+  background-color: transparent;
+}
+
+.nav-dock-thumb {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  border-radius: 12px;
+  background-color: var(--active-bg);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 280ms cubic-bezier(0.34, 1.38, 0.64, 1);
+  will-change: transform;
+}
+
+.rail-thumb {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  border-radius: 12px;
+  background-color: var(--active-bg);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    height 200ms var(--ease-arrive),
+    opacity 150ms ease;
+  will-change: transform;
+}
+.rail-thumb.is-visible {
+  opacity: 1;
+}
+
+.nav-dock-ic {
+  transition: transform 260ms cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+.tray-nav-btn.is-active .nav-dock-ic {
+  transform: translateY(-2px);
+}
+
+/* #3: Morphing copy-to-check icon cross-scale */
+.copy-morph-idle,
+.copy-morph-done {
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    opacity 160ms ease;
+}
+.copy-morph-ic[data-copied="false"] .copy-morph-idle {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+.copy-morph-ic[data-copied="false"] .copy-morph-done {
+  opacity: 0;
+  transform: scale(0.45) rotate(-24deg);
+}
+.copy-morph-ic[data-copied="true"] .copy-morph-idle {
+  opacity: 0;
+  transform: scale(0.45) rotate(24deg);
+}
+.copy-morph-ic[data-copied="true"] .copy-morph-done {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* #4: Mobile bottom-sheet swipe-down physics */
+.sheet-panel-dragging {
+  transition: none !important;
+}
+.sheet-panel-spring {
+  transition: transform 240ms cubic-bezier(0.34, 1.25, 0.64, 1);
+}
+
+/* #7a: Instant Collector's Tabletop tooltips */
+.tt-bubble {
+  position: absolute;
+  z-index: 60;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 130ms ease,
+    visibility 130ms ease,
+    transform 170ms cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+.tt-bubble[data-side="top"] {
+  bottom: calc(100% + 8px);
+}
+.tt-bubble[data-side="top"][data-align="center"] {
+  left: 50%;
+  transform: translateX(-50%) translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="top"][data-align="start"] {
+  left: 0;
+  transform: translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="top"][data-align="end"] {
+  right: 0;
+  transform: translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="bottom"] {
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px) scale(0.96);
+}
+.tt-bubble[data-side="right"] {
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px) scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="center"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="start"],
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="end"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="bottom"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="right"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(-50%) translateX(0) scale(1);
+  }
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="center"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="start"],
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="end"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="bottom"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="right"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-dock-thumb,
+  .rail-thumb,
+  .nav-dock-ic,
+  .copy-morph-idle,
+  .copy-morph-done,
+  .sheet-panel-spring,
+  .tt-bubble,
+  .odo-in-up,
+  .odo-in-down,
+  .toast-stack .toast,
+  .hold-fill-overlay,
+  .qj-dialog,
+  .qj-dialog::backdrop,
+  .fan-card {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 2 (#2 Rolling odometer digits, #5 Stacked index-card toasts,
+   #6 Hold-to-confirm button fill).
+   --------------------------------------------------------------------------------------------- */
+
+.odo-slot {
+  display: inline-flex;
+  overflow: hidden;
+  vertical-align: baseline;
+  line-height: 1.15;
+}
+@keyframes odo-in-up {
+  from {
+    transform: translateY(65%);
+    opacity: 0.25;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes odo-in-down {
+  from {
+    transform: translateY(-65%);
+    opacity: 0.25;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.odo-in-up {
+  display: inline-block;
+  animation: odo-in-up 340ms cubic-bezier(0.34, 1.32, 0.64, 1) both;
+}
+.odo-in-down {
+  display: inline-block;
+  animation: odo-in-down 340ms cubic-bezier(0.34, 1.32, 0.64, 1) both;
+}
+
+.toast-stack {
+  gap: 0.45rem;
+}
+.toast-stack .toast {
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    margin-top 240ms var(--ease-arrive),
+    opacity 200ms var(--ease-out),
+    filter 180ms ease;
+}
+.toast-stack .toast[data-toast="exit"] {
+  transition-duration: 180ms;
+}
+
+.hold-btn {
+  touch-action: none;
+}
+.hold-fill-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: inherit;
+  background-color: #c9382e;
+  color: #fffdf6;
+  pointer-events: none;
+  clip-path: inset(0 100% 0 0);
+  transition-property: clip-path;
+  transition-timing-function: linear;
+}
+.hold-btn[data-holding="true"] .hold-fill-overlay,
+.hold-btn[data-armed="true"] .hold-fill-overlay {
+  clip-path: inset(0 0% 0 0);
+}
+:root[data-theme="night"] .hold-fill-overlay {
+  background-color: #d6493e;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 3 (#7b Desktop ⌘K Quick Jump palette, #8 Fanned 3-card deck).
+   --------------------------------------------------------------------------------------------- */
+
+.tray-search-btn {
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-sunk);
+  color: var(--fg-ink-soft);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.tray-search-btn:hover,
+.tray-search-btn:focus-visible {
+  border-color: var(--border-ink);
+  background: var(--bg-card);
+  color: var(--fg-ink);
+}
+
+.qj-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card);
+  padding: 0 0.35rem;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--fg-ink-soft);
+}
+
+.qj-dialog {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transition:
+    opacity 160ms var(--ease-arrive),
+    transform 200ms cubic-bezier(0.34, 1.24, 0.64, 1);
+}
+.qj-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+@starting-style {
+  .qj-dialog[open] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+.qj-dialog::backdrop {
+  background: rgba(27, 23, 20, 0.45);
+  backdrop-filter: blur(2px);
+  transition: opacity 160ms ease;
+}
+:root[data-theme="night"] .qj-dialog::backdrop {
+  background: rgba(6, 12, 18, 0.68);
+}
+
+.qj-row {
+  color: var(--fg-ink);
+  background: transparent;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+.qj-row-hint {
+  color: var(--fg-ink-soft);
+}
+.qj-row.is-active {
+  background: var(--active-bg);
+  color: var(--active-fg);
+}
+.qj-row.is-active .qj-row-hint {
+  color: var(--active-fg);
+  opacity: 0.78;
+}
+:root[data-theme="night"] .qj-panel {
+  border-color: rgba(247, 240, 224, 0.28);
+  box-shadow: 6px 6px 0 rgba(5, 10, 15, 0.72);
+}
+
+/* #8 Fanned 3-card collectible deck (outer card translate/rotate only — tiles never scale).
+   Uses authentic 2px thumbnail card outline + var(--card-r) corner clip and bottom-pivot fan
+   so cards glide smoothly without rotated hard-shadow collisions or edge-hover jitter. */
+.fan-card {
+  --fan-sh: 0 4px 10px rgba(27, 23, 20, 0.16);
+  --fan-sh-hover: 0 8px 18px rgba(27, 23, 20, 0.24);
+  --fan-sh-center: 0 10px 22px rgba(27, 23, 20, 0.24), 0 2px 5px rgba(27, 23, 20, 0.14);
+  border: 2px solid #1b1714;
+  background: #1b1714;
+  transform-origin: 50% 92%;
+  box-shadow: var(--fan-sh);
+  transition:
+    transform 300ms var(--ease-arrive),
+    box-shadow 220ms ease;
+  will-change: transform;
+}
+.fan-card[data-slot="left"] {
+  z-index: 1;
+  transform: translateX(-20px) translateY(5px) rotate(-6deg);
+}
+.fan-card[data-slot="center"] {
+  z-index: 3;
+  box-shadow: var(--fan-sh-center);
+  transform: translateX(0) translateY(-2px) rotate(0deg);
+}
+.fan-card[data-slot="right"] {
+  z-index: 2;
+  transform: translateX(20px) translateY(5px) rotate(6deg);
+}
+
+.fan-deck[data-open="true"] .fan-card[data-slot="left"] {
+  transform: translateX(-48px) translateY(6px) rotate(-10deg);
+}
+.fan-deck[data-open="true"] .fan-card[data-slot="center"] {
+  transform: translateX(0) translateY(-7px) rotate(0deg);
+}
+.fan-deck[data-open="true"] .fan-card[data-slot="right"] {
+  transform: translateX(48px) translateY(6px) rotate(10deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fan-deck:hover .fan-card[data-slot="left"] {
+    transform: translateX(-48px) translateY(6px) rotate(-10deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="center"] {
+    transform: translateX(0) translateY(-7px) rotate(0deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="right"] {
+    transform: translateX(48px) translateY(6px) rotate(10deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="left"]:hover,
+  .fan-deck:hover .fan-card[data-slot="right"]:hover {
+    box-shadow: var(--fan-sh-hover);
+  }
+}
+
+:root[data-theme="night"] .fan-card {
+  --fan-sh: 0 6px 14px rgba(5, 10, 15, 0.52);
+  --fan-sh-hover: 0 10px 22px rgba(5, 10, 15, 0.72);
+  --fan-sh-center: 0 12px 24px rgba(5, 10, 15, 0.72), 0 2px 6px rgba(5, 10, 15, 0.45);
+}
+
+/* ============================================================================
+   Mint: Collector's Counter & Printer's Specimen Tray (decisions.md #101)
+   Open on the tabletop (never a boxed card): 26 compartments + 2-slot colophon
+   = 28 cells (7x4 on desktop, 4x7 on phone) with zero orphan row.
+   ============================================================================ */
+.mint-desk {
+  border-top: 3px solid var(--border-ink);
+  border-bottom: 1.5px dashed var(--border-soft);
+  padding: 12px 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mint-tray {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 2px solid var(--border-ink);
+  border-left: 1.5px solid var(--border-soft);
+}
+@media (min-width: 768px) {
+  .mint-tray {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+.mint-slot {
+  border-right: 1.5px solid var(--border-soft);
+  border-bottom: 1.5px solid var(--border-soft);
+  min-width: 0;
+  display: flex;
+}
+
+.mint-cell {
+  position: relative;
+  width: 100%;
+  padding: 9px 7px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--fg-ink);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.mint-cell:hover {
+  background: var(--bg-card);
+}
+.mint-cell:focus-visible {
+  outline: 2px solid var(--border-ink);
+  outline-offset: -2px;
+  z-index: 3;
+}
+.mint-cell[aria-pressed="true"] {
+  background: var(--bg-card);
+  box-shadow: inset 0 0 0 2px var(--border-ink);
+  z-index: 2;
+}
+.mint-cell.is-grail {
+  background: rgba(224, 169, 59, 0.14);
+}
+.mint-cell.is-grail:hover,
+.mint-cell.is-grail[aria-pressed="true"] {
+  background: var(--bg-card);
+}
+.mint-cell.is-gone {
+  opacity: 0.56;
+}
+
+.mint-grail-pip {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: #9c6c11;
+  flex: none;
+}
+
+.mint-gauge {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-soft);
+  overflow: hidden;
+  margin-top: auto;
+}
+.mint-gauge-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #e0a93b;
+  transition: width 260ms var(--ease-arrive);
+}
+.mint-cell.is-grail .mint-gauge-fill {
+  background: #9c6c11;
+}
+
+.mint-colophon {
+  grid-column: span 2;
+  border-right: 1.5px solid var(--border-soft);
+  border-bottom: 1.5px solid var(--border-soft);
+  background: var(--bg-sunk);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  text-align: left;
+}
+
+.mint-inspector {
+  margin-top: 12px;
+  border: 2px solid var(--border-ink);
+  border-radius: 14px;
+  background: var(--bg-card);
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  padding: 12px 14px;
+  animation: mintInspectorIn 180ms var(--ease-arrive);
+}
+@keyframes mintInspectorIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+:root[data-theme="night"] .mint-cell.is-grail {
+  background: rgba(229, 183, 74, 0.12);
+}
+:root[data-theme="night"] .mint-cell.is-grail:hover,
+:root[data-theme="night"] .mint-cell.is-grail[aria-pressed="true"] {
+  background: var(--bg-card);
+}
+:root[data-theme="night"] .mint-grail-pip {
+  background: #f0ca6d;
+}
+:root[data-theme="night"] .mint-gauge-fill {
+  background: #e5b74a;
+}
+:root[data-theme="night"] .mint-cell.is-grail .mint-gauge-fill {
+  background: #f0ca6d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mint-cell,
+  .mint-gauge-fill {
+    transition: none;
+  }
+  .mint-inspector {
+    animation: none;
+  }
 }

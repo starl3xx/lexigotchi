@@ -149,3 +149,16 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (`accountWalletsStrict` throws; `accountWallets` would read the staker as its own profile). The
   feed flows ask first and feed paid on null; approvals are always sized as if nothing were free.
   `accountClaimedToday` also holds Unlink and the Farcaster prune on a snack day.
+
+- Mints are **100% lowercase**; uppercase exists **only** via rolls. Daily single is gated on
+  a Farcaster FID, a linked X account older than 90 days (while X is switched on), **or** a
+  Coinbase-Verified wallet (EAS attestation on Base mainnet), checked server-side in that order
+  (`src/lib/onchain/verifications.ts`, `/api/mint/free-daily`). Key ranges in the one on-chain
+  `dailyUsed` mapping (the contract never interprets the key; the offsets keep them apart): FIDs
+  < 2^32, verified wallets `2^160 | uint160(address)`, Base Verify reserved at 2^161, X
+  `2^162 | xUserId` — **always bigint, never a JS number**. **One letter a day per player**:
+  `dailyKeysFor` lists every key a request can see, and the server refuses (and the client shows
+  "claimed") if any was used today. 10 free dailies per profile in all (decisions.md #21), so a
+  skipped day isn't lost. The free pack signs under the same three key namespaces (X and Coinbase keys
+  reach `freePackClaimed`, which never reads the key). Packs of 5 for everyone. ETH accepted via
+  auto-swap → all accounting in $WORD.

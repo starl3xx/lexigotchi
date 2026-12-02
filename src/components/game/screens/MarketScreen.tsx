@@ -1,47 +1,36 @@
 "use client";
 /**
- * The Market (the `swap` view; decisions.md #18 and #30): buy and sell words and letters for $WORD,
- * and see what sold.
+ * The Market (the `swap` view; decisions.md #18, #30, and the Collector's Vitrine redesign):
  *
- * One page in four parts, behind one switch: **Words** (a list to search, narrow, and sort),
- * **Letters** (the shelf: the whole alphabet with a price tag on every letter that's for sale),
- * **Sell** (the player's own listings, and their words and letters to list), and **Sold** (recent
- * sales). Above the switch, always: what just sold, and, for this player, the listings worth seeing
- * first (lib/market/deals.ts `pickDeals`): a letter that finishes a word their bag is one letter
- * short of, or anything listed under what it costs to make.
+ * Clear Buy vs. Sell architecture (Locked 1A):
+ * - Left: pure browse tabs (`Words`, `Letters`, `Activity`)
+ * - Right: high-contrast `Your Stall` action button with our custom homespun `stall` GameIcon and
+ *   live listing count badge, toggling cleanly into the Seller's Desk (`SellDesk`).
  *
- * It is drawn as a market, not as a stack of cards: ruled headings, dashed dividers, and the shelf.
- *
- * It shares the Dictionary's thinking (decisions.md #32): which words are nobody's and what the
- * player's letters are one short of come from `useDictionary` and lib/wordNeed, so the two screens
- * never disagree; a word opens the same word view from both (`useOpenWord`); and each links into
- * the other (`nav` with a section: the word view's "Find a q in the Market" lands on the shelf at
- * q, and a pick's "and 45 more words" lands on those words in the Dictionary).
- *
- * Both stores feed it (`g.market`): the chain game from the Market's routes, the practice game from
- * a seeded stall (market/practiceMarket.ts).
+ * Scoped discovery & Wishlist integration:
+ * - On Words: live Wishlist alert strip whenever a wishlisted word is currently for sale, plus
+ *   compact "Best deals in your balance" picks.
+ * - On Letters: compact "Finishes your words" picks leading with wishlisted words, above the
+ *   signature 26-letter engraved Alphabet Shelf.
  */
 import { useEffect, useMemo, useState } from "react";
 import { shopEnabled } from "@/lib/shop/config";
 import { WORDS } from "@/lib/dictionary";
-import { cardNumber } from "@/lib/cardFacts";
 import { isUpperId, letterLabel, letterMakeCost, oneLetterShort, pickDeals, type Deal } from "@/lib/market/deals";
-import { finishTokens, needParts, wordNeed, type LetterBag } from "@/lib/wordNeed";
-import { Button, Segmented, TierBadge } from "../primitives";
-import { LetterTile, WordTiles } from "../LetterTile";
-import { MiniTiles } from "../MiniTiles";
-import { NeedText } from "../NeedText";
-import { TierMark } from "../TierMark";
+import { Segmented } from "../primitives";
+import { GameIcon } from "../GameIcon";
+import { CaretLeft, Heart } from "../ui/icons";
 import { fmtWord, sectionLetter, useGame } from "../state";
 import { UsdNote } from "../UsdNote";
 import { useDictionary, useOpenWord } from "../useDictionary";
+import { useWishlist } from "../useWishlist";
 import { useStoredChoice } from "../useStoredChoice";
 import { useWorld } from "../useWorld";
+import { useAppTheme } from "@/lib/theme";
 import { LettersBoard } from "../market/LettersBoard";
 import { SellDesk, type SellKind } from "../market/SellDesk";
-import { SoldList, SoldThing } from "../market/SoldList";
+import { SoldList } from "../market/SoldList";
 import { WordsBoard, useCostPrices } from "../market/WordsBoard";
-import { timeAgo } from "../market/bits";
 import { useTierOf } from "../useRarity";
 
 type Tab = "words" | "letters" | "sell" | "sold";
@@ -49,18 +38,18 @@ const TABS: readonly Tab[] = ["words", "letters", "sell", "sold"];
 
 export function MarketScreen() {
   const tierOf = useTierOf();
+  const { isNight } = useAppTheme();
   const g = useGame();
   const { state } = g;
   const world = useWorld().data;
   const prices = useCostPrices();
+  const openWord = useOpenWord();
   const [tab, setTab] = useStoredChoice<Tab>("lexi:market:tab", TABS, "words");
   const [openLetter, setOpenLetter] = useState<number | null>(null);
-  const [sellLetter, setSellLetter] = useState<number | null>(null);
   const [sellKind, setSellKind] = useState<SellKind>("words");
-  // A link lands on the part it names (state.tsx ViewSection): the Bag's "Sell letters" on Sell, on
-  // the player's letters; the word view's "Find a q in the Market" on the shelf, with q's sellers
-  // showing. After useStoredChoice's own effect, so the link wins over the remembered part. Keyed
-  // on the navigation as well as the section: the same link followed again must land again.
+  const [wishOnly, setWishOnly] = useState(false);
+
+  // Incoming deep links (`sellLetters`, `words`, `letters`, `letter:q`) win over the stored tab.
   const { section, navSeq } = state;
   useEffect(() => {
     if (section === "sellLetters") {
@@ -76,15 +65,12 @@ export function MarketScreen() {
     }
   }, [section, navSeq, setTab]);
 
-  // Words the player is one letter short of, counted as the Dictionary counts them (lib/wordNeed):
-  // nobody's words only (a word on the board has an owner), the connected wallet's letters, and a
-  // letter in another of the player's wallets is a move, never a letter to buy. Until the game
-  // knows who owns what, it can't say a word is free, so it says nothing.
-  const { ownersKnown, hasLetters, here, all, statusOf, numbers } = useDictionary();
+  const { ownersKnown, hasLetters, here, all, statusOf } = useDictionary();
+  const wishes = useWishlist();
   const short = useMemo(() => {
     if (!ownersKnown || !hasLetters) return new Map<number, string[]>();
-    return oneLetterShort(here, all, WORDS.filter((w) => statusOf(w) === "open"), tierOf);
-  }, [ownersKnown, hasLetters, here, all, statusOf, tierOf]);
+    return oneLetterShort(here, all, WORDS.filter((w) => statusOf(w) === "open"), tierOf, wishes.set);
+  }, [ownersKnown, hasLetters, here, all, statusOf, tierOf, wishes.set]);
 
   const deals = pickDeals({
     book: g.market.letterBook,
@@ -95,18 +81,32 @@ export function MarketScreen() {
     balance: state.balance,
     yieldToday: world?.yieldToday,
     tierOf,
+    wished: wishes.set,
   });
+
+  const wordDeals = deals.filter((d): d is Extract<Deal, { kind: "word" }> => d.kind === "word");
+  const letterDeals = deals.filter((d): d is Exclude<Deal, { kind: "word" }> => d.kind !== "word");
+  const wishedForSale = useMemo(
+    () => g.wordBoard.filter((l) => !g.market.isMine(l.maker) && wishes.set.has(l.word)),
+    [g.wordBoard, g.market, wishes.set],
+  );
+  const myLiveCount = useMemo(
+    () => g.wordBoard.filter((l) => g.market.isMine(l.maker)).length + g.market.myLetters.filter((l) => l.state === "live").length,
+    [g.wordBoard, g.market],
+  );
+
   const showLetter = (letterId: number) => {
     setTab("letters");
     setOpenLetter(letterId % 26);
   };
 
+  const inStall = tab === "sell";
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div>
         <h1 className="font-display text-2xl font-extrabold md:hidden">Market</h1>
         <p className="text-sm text-ink/70">Buy and sell words and letters for $WORD. A sale happens the moment someone buys.</p>
-        {/* the words every "≈$" on this page is read with (prices, listings, sales) */}
         <UsdNote className="mt-0.5" />
       </div>
 
@@ -116,59 +116,151 @@ export function MarketScreen() {
         </p>
       )}
 
-      {g.market.sales.length > 0 && (
-        <div className="-mx-1 flex items-center gap-3 overflow-x-auto overflow-y-hidden px-1 pb-1" aria-label="Just sold">
-          <button type="button" onClick={() => setTab("sold")} className="shrink-0 font-display text-sm font-medium underline decoration-2 underline-offset-2">
-            Just sold
-          </button>
-          {g.market.sales.slice(0, 8).map((s) => (
-            <button
-              key={`${s.tx}:${s.kind}:${s.word ?? s.letterId}`}
-              type="button"
-              onClick={() => setTab("sold")}
-              title={timeAgo(s.at)}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-ink/70"
-            >
-              {/* a word wears its rarity's mark, as it does everywhere it is named */}
-              {s.kind === "word" && s.word && <TierMark tier={tierOf(s.word)} size={12} />}
-              <SoldThing sale={s} size={24} />
-              {s.kind === "letter" && s.qty > 1 && <span>×{s.qty}</span>}
-              <span className="fig text-ink">{fmtWord(s.kind === "letter" ? s.unitPrice : s.price)}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Primary Navigation (Locked 1A): Browse tabs on left + Your Stall action on right */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <Segmented
+          className="min-w-0 flex-1 sm:max-w-md"
+          value={inStall ? ("__stall__" as Tab) : tab}
+          onChange={(next) => {
+            setTab(next);
+          }}
+          options={[
+            { value: "words", label: g.wordBoard.length > 0 ? `Words · ${g.wordBoard.length}` : "Words" },
+            { value: "letters", label: "Letters" },
+            { value: "sold", label: "Activity" },
+          ]}
+        />
+        <button
+          type="button"
+          aria-pressed={inStall}
+          onClick={() => setTab(inStall ? "words" : "sell")}
+          className="mk-stall-btn shrink-0"
+        >
+          {inStall ? (
+            <>
+              <CaretLeft size={15} weight="bold" />
+              <span>Back to Market</span>
+            </>
+          ) : (
+            <>
+              <GameIcon name="stall" size={18} surface={isNight ? "dark" : "light"} />
+              <span>Your Stall</span>
+              {myLiveCount > 0 && (
+                <span className="fig rounded-full bg-gold-ink px-1.5 py-0.5 text-xs leading-none text-paper">
+                  {myLiveCount} live
+                </span>
+              )}
+            </>
+          )}
+        </button>
+      </div>
 
-      <Segmented
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "words", label: g.wordBoard.length > 0 ? `Words ${g.wordBoard.length}` : "Words" },
-          { value: "letters", label: "Letters" },
-          { value: "sell", label: "Sell" },
-          { value: "sold", label: "Sold" },
-        ]}
-      />
-
-      {deals.length > 0 && (tab === "words" || tab === "letters") && (
-        <section className="rounded-2xl border-[3px] border-dashed border-ink/40 bg-gold/10 px-3 py-1.5">
-          <h2 className="sr-only">For you</h2>
-          <ul className="divide-y-2 divide-dashed divide-ink/15">
-            {deals.map((d) => (
-              <DealRow
-                key={d.kind === "word" ? d.listing.orderHash : d.ask.orderHash}
-                deal={d}
-                here={here}
-                all={all}
-                number={d.kind === "word" ? numbers?.[d.listing.word] : undefined}
-                onLetter={showLetter}
-              />
+      {/* Live Wishlist Alert Strip on Words tab */}
+      {tab === "words" && wishedForSale.length > 0 && (
+        <section
+          aria-label="Wishlist alerts"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-candy bg-candy/10 px-3.5 py-2.5"
+        >
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-display text-sm font-extrabold text-candy-ink">
+              <Heart size={15} weight="fill" />
+              On your wishlist &amp; for sale now:
+            </span>
+            {wishedForSale.slice(0, 4).map((l) => (
+              <button
+                key={l.orderHash}
+                type="button"
+                onClick={() => openWord(l.word)}
+                className="press inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-2.5 py-1 text-xs font-medium text-ink"
+              >
+                <span>{l.word}</span>
+                <span className="fig text-teal-ink">{fmtWord(l.price)}</span>
+              </button>
             ))}
-          </ul>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWishOnly((v) => !v)}
+            className="text-xs font-medium text-candy-ink underline"
+          >
+            {wishOnly ? "Show all words" : `Filter wishlisted (${wishedForSale.length})`}
+          </button>
         </section>
       )}
 
-      {tab === "words" && <WordsBoard />}
+      {/* Scoped compact Picks ribbon */}
+      {tab === "words" && wordDeals.length > 0 && (
+        <section
+          aria-label="Best word deals for you"
+          className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-gold-deep/60 bg-gold/10 px-3 py-2 text-xs"
+        >
+          <span className="font-display text-xs font-extrabold text-gold-ink">Best deals in your balance</span>
+          {wordDeals.map((d) => {
+            const pct = Math.round(d.under * 100);
+            return (
+              <button
+                key={d.listing.orderHash}
+                type="button"
+                onClick={() => openWord(d.listing.word)}
+                className="press inline-flex items-center gap-1.5 rounded-lg border border-ink/25 bg-card px-2.5 py-1 text-xs font-medium text-ink"
+              >
+                <span>{d.listing.word}</span>
+                <span className="fig">{fmtWord(d.listing.price)}</span>
+                <span className="font-extrabold text-teal-ink">−{pct}%</span>
+              </button>
+            );
+          })}
+        </section>
+      )}
+
+      {tab === "letters" && letterDeals.length > 0 && (
+        <section
+          aria-label="Letter picks for you"
+          className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-gold-deep/60 bg-gold/10 px-3 py-2 text-xs"
+        >
+          <span className="font-display text-xs font-extrabold text-gold-ink">Picks for your bag</span>
+          {letterDeals.map((d) => {
+            const name = letterLabel(d.ask.letterId);
+            const isWished = d.kind === "finish" && wishes.set.has(d.word);
+            const make = letterMakeCost(d.ask.letterId, { pack: g.price("pack"), roll: g.price("roll") });
+            return (
+              <button
+                key={d.ask.orderHash}
+                type="button"
+                onClick={() => showLetter(d.ask.letterId)}
+                className="press inline-flex items-center gap-1.5 rounded-lg border border-ink/25 bg-card px-2.5 py-1 text-xs text-ink"
+              >
+                {isWished && <Heart size={13} weight="fill" className="text-candy-ink" />}
+                <strong className="font-display">
+                  {isUpperId(d.ask.letterId) ? `UPPER ${name}` : name}
+                </strong>
+                {d.kind === "finish" ? (
+                  <span className="text-ink/70">
+                    finishes <strong className="text-ink">{d.word}</strong>
+                    {d.alsoFinishes > 0 ? ` +${d.alsoFinishes}` : ""}
+                  </span>
+                ) : (
+                  <span className="font-medium text-teal-ink">
+                    −{Math.round(d.under * 100)}% vs {fmtWord(make)}
+                  </span>
+                )}
+                <span className="fig">{fmtWord(d.ask.unitPrice)}</span>
+              </button>
+            );
+          })}
+        </section>
+      )}
+
+      {tab === "words" && (
+        <WordsBoard
+          wishOnly={wishOnly}
+          setWishOnly={setWishOnly}
+          onOpenStall={() => {
+            setSellKind("words");
+            setTab("sell");
+          }}
+        />
+      )}
       {tab === "letters" && (
         <LettersBoard
           open={openLetter}
@@ -176,132 +268,21 @@ export function MarketScreen() {
           short={short}
           here={here}
           all={all}
+          wished={wishes.set}
           flagged={new Set(deals.flatMap((d) => (d.kind === "finish" ? [d.ask.letterId % 26] : [])))}
           onSell={(letterId) => {
-            setSellLetter(letterId);
-            setSellKind("letters");
-            setTab("sell");
+            g.openSheet({ kind: "sellLetter", letterId });
           }}
         />
       )}
-      {tab === "sell" && <SellDesk kind={sellKind} setKind={setSellKind} letter={sellLetter} setLetter={setSellLetter} />}
+      {tab === "sell" && <SellDesk kind={sellKind} setKind={setSellKind} />}
       {tab === "sold" && <SoldList />}
 
       <p className="border-t-2 border-ink/15 pt-3 text-xs text-ink/70">
         The buyer pays the price in $WORD: 90% goes to the seller, and 10% to the Rewards Pool, which pays staked words. A word arrives with
         its letters, case, and ascension. “To make” is about what a thing costs to build at today’s prices, with the average number of tries.
-        {/* The Customization Spec: taste stays with the player (decisions.md #22). Only once there's a Shop. */}
         {shopEnabled() && " Card faces, cases, and costumes stay with the seller."}
       </p>
     </div>
-  );
-}
-
-/** One listing picked for this player, said as a sentence, with its price and a Buy. */
-function DealRow({
-  deal: d,
-  here,
-  all,
-  number,
-  onLetter,
-}: {
-  deal: Deal;
-  /** The player's letters, to draw the word a letter finishes with its gap. */
-  here: LetterBag;
-  all: LetterBag;
-  /** A picked word's card number, when it is known. */
-  number?: number;
-  onLetter: (letterId: number) => void;
-}) {
-  const tierOf = useTierOf();
-  const g = useGame();
-  const openWord = useOpenWord();
-  const [busy, setBusy] = useState(false);
-  const pct = (under: number) => `${Math.round(under * 100)}% under what it costs to make`;
-  if (d.kind === "word") {
-    const l = d.listing;
-    return (
-      <li className="flex items-center justify-between gap-3 py-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="word-press" aria-label={`Open ${l.word}`} onClick={() => openWord(l.word)}>
-              <WordTiles word={l.word} upper={[...l.upper]} size={22} tier={tierOf(l.word)} still />
-            </button>
-            <TierBadge tier={tierOf(l.word)} />
-            {number ? <span className="fact text-xs text-ink/70">{cardNumber(number)}</span> : null}
-          </div>
-          <p className="mt-0.5 text-xs text-ink/70">
-            <strong className="text-teal-ink">{pct(d.under)[0].toUpperCase() + pct(d.under).slice(1)}</strong>
-            {d.earns ? `. Earns about ${fmtWord(d.earns)} $WORD a day, staked and awake` : ""}
-          </p>
-        </div>
-        <Button size="sm" variant="teal" className="shrink-0" onClick={() => g.buyWord(l.orderHash)}>
-          Buy for {fmtWord(l.price)}
-        </Button>
-      </li>
-    );
-  }
-  const a = d.ask;
-  const name = letterLabel(a.letterId);
-  const make = letterMakeCost(a.letterId, { pack: g.price("pack"), roll: g.price("roll") });
-  const buy = (
-    <Button
-      size="sm"
-      variant="teal"
-      className="shrink-0"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await g.market.buyLetters(a, 1);
-        setBusy(false);
-      }}
-    >
-      Buy for {fmtWord(a.unitPrice)}
-    </Button>
-  );
-  if (d.kind === "finish") {
-    // The word as the Dictionary draws it: the player's letters, and a dashed slot where this one goes.
-    const need = wordNeed(d.word, here, all);
-    const more = needParts(need, d.word)[0]?.more ?? false;
-    return (
-      <li className="flex items-center justify-between gap-3 py-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {/* the letter's tile opens its sellers too; the sentence beside it is the one a keyboard reaches */}
-          <button type="button" tabIndex={-1} aria-hidden className="shrink-0" onClick={() => onLetter(a.letterId)}>
-            <LetterTile char={name} upper={isUpperId(a.letterId)} size={34} />
-          </button>
-          <div className="min-w-0 text-xs text-ink/70">
-            <button type="button" className="block text-left font-display text-sm font-extrabold leading-tight text-ink" onClick={() => onLetter(a.letterId)}>
-              <NeedText tokens={finishTokens(name, more, d.word)} />
-            </button>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <button type="button" className="word-press" aria-label={`Open ${d.word}`} onClick={() => openWord(d.word)}>
-                <MiniTiles word={d.word} upper={need.upper} letters={need.letters} tier={tierOf(d.word)} />
-              </button>
-              {d.alsoFinishes > 0 && (
-                <button type="button" className="font-medium text-teal-ink underline" onClick={() => g.nav("dictionary", `needs:${name.toLowerCase()}`)}>
-                  and {d.alsoFinishes.toLocaleString("en-US")} more word{d.alsoFinishes === 1 ? "" : "s"}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-        {buy}
-      </li>
-    );
-  }
-  return (
-    <li className="flex items-center justify-between gap-3 py-2">
-      <button type="button" className="flex min-w-0 items-center gap-2.5 text-left" onClick={() => onLetter(a.letterId)}>
-        <LetterTile char={name} upper={isUpperId(a.letterId)} size={34} />
-        <span className="min-w-0 text-xs text-ink/70">
-          <strong className="block font-display text-sm leading-tight text-ink">
-            {isUpperId(a.letterId) ? `An UPPERCASE ${name}` : `A lowercase ${name}`} for less
-          </strong>
-          <span className="font-medium text-teal-ink">{pct(d.under)}</span>, about {fmtWord(make)}
-        </span>
-      </button>
-      {buy}
-    </li>
   );
 }

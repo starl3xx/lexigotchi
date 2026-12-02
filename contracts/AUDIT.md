@@ -27,13 +27,16 @@ suite depends on its `burn()` + `transferFrom` semantics.
 ## Trust model (intentional Phase-0 seams — NOT bugs)
 
 - **`owner`** — a single hardware-wallet EOA (no multisig). Tunes splits/prices/care/caps and wires the
-  keeper roles. Fully trusted; can re-point payers, treasury, signer, etc.
+  keeper roles. Trusted for the first wiring and every parameter, but since the tenth pass it can't
+  re-point the payers or add a letter role after the deploy (decisions.md #95); it can still re-point
+  the treasury, the signers, and the keepers.
 - **`signer`** (hot key) — decides roll/prestige outcomes (EGGS `superHen`), authorizes the FID daily,
   and signs the free-daily / free-pack vouchers. Trusted for *fairness*, never for solvency (every
   payout is bucket-capped) or for harming an asset (failures are no-ops). Replay-bound by single-use
   commit ids, KIND-tagged digests, per-FID gates (`dailyUsed`, `freePackClaimed`), and now the UTC day.
 - **`keeper`** (hot key) — reveals the daily word, posts the yield/bounty Merkle roots. Trusted for
-  fairness of the split; never for solvency (payouts capped at funded).
+  fairness of the split; never for solvency (payouts capped at funded), and since the tenth pass never
+  for an epoch's size or timing (a day's 1% of the pool, the week that just ended).
 - **`priceKeeper`** (distinct hot key) — auto-repegs prices within an `onlyPriceKeeper` clamp + a
   hardcoded per-contract cooldown. Solvency-irrelevant; can't cross zero; default-disabled.
 - **`claimSigner`** (Words; the same hot key as `signer`) — vouches for a claim of a GATED word (the
@@ -343,6 +346,133 @@ both files (four vector scanners, all 170 vectors classified; the local skill is
   `test_LettersSetURI_emitsTheUriEventForEveryLetter` (52 events in id order, `uri` agrees), and
   `test_LettersRefreshMetadata_emitsForEachIdAndChangesNothing`. `forge test`: 166 pass. Words is
   16,344 bytes and Letters 16,155 (the limit is 24,576).
+### Ninth internal pass (2026-11-30): a round of rolls in Rolls (decisions.md #94)
+
+`Rolls.commitLooseRolls(uint8[] letterIndexes)` commits one ordinary loose roll per letter in one
+transaction. It checks every index (`> 25` or not held reverts `NoSuchLetter`; an empty list
+reverts `NoRolls`), takes `rollPrice * n` in ONE `_collect` routed as `FeeSource.ROLL`, then calls
+the existing `_commit` once per letter, in order. No other function changed and no constructor
+changed. Reviewed by hand, line by line against the single-roll path (the `solidity-auditor` skill
+was NOT run on this diff).
+
+- **The odds can't move.** Each `_commit` snapshots its own `(owner, letter)` pity, exactly as
+  `commitLooseRoll` does, and the reveal is unchanged. A repeated letter reverts `RollOpen` at its
+  second `_commit` (the first opened that letter's roll), so a round can never hold two open rolls
+  on one letter: the banking hole the one-open-roll rule closed stays closed. A letter with an
+  unfinished roll reverts the same way. The repeat rule also bounds a round at 26 commits.
+- **Money.** The fee is collected before the commits; any revert after it (a repeat, an open roll)
+  reverts the whole transaction, transfer included, so nothing is charged for a refused round
+  (`test_Rolls_roundRefusesARepeatedLetter` checks the balance). `rollPrice * n` is checked
+  arithmetic. One routed amount splits within a few wei of n separate ones (bps rounding).
+- **Reentrancy and gas.** `nonReentrant`, like every commit; the only external calls are the
+  Letters balance view and the trusted token and FeeRouter, as in a single roll. An over-long list
+  only costs its own caller: past 26 distinct indexes the next one must repeat and reverts.
+- **No caretaker path.** Loose letters are `msg.sender`'s own, as in `commitLooseRoll`; word rolls
+  are unchanged.
+- **Reveals.** Unchanged. The server finishes a round through Multicall3 (`aggregate3` with
+  `allowFailure`); `reveal` is permissionless and binds the commit's stored owner, so the caller
+  being Multicall3 changes nothing.
+- **Tests:** `test_Rolls_roundIsOneRollPerLetter` (three fees, consecutive ids, each letter's own
+  snapshot including a letter with a miss behind it, the 75% pool share of the routed fee, and
+  three independent reveals), `test_Rolls_roundRefusesARepeatedLetter`,
+  `test_Rolls_roundRefusesALetterWithAnOpenRoll`, `test_Rolls_roundRefusesEmptyAndLettersNotHeld`.
+  `forge test`: 196 pass, 1 skipped. Rolls is 8,606 bytes (the limit is 24,576).
+
+### Tenth internal pass (2026-12-01): the owner key's limits (decisions.md #95)
+
+The owner asked that the owner key not be able to name itself to the roles that move players' value
+("contracts only, set once"), and that the keeper's epochs be capped ("cap it"). Reviewed by hand
+(the `solidity-auditor` skill was NOT run on this diff).
+
+- **`FeeRouter.setPayers`** reverts `PayersAlreadySet` once any payer is set, and `PayerNotAContract`
+  for an address with no code or the owner itself (`ZeroAddress` for zero). The deploy's one call is
+  the only one. A payer bug now needs a whole-suite redeploy; the old router's payers keep paying
+  out what it holds, so nothing is stranded unless the payer itself is broken.
+- **`Letters.setUpgrader`** adds only a contract that isn't the owner, and only until
+  `lockUpgraders()` (one-way, `upgradersLocked`); removing an upgrader always works, since it only
+  takes power away (it can stop rolls: a DoS the owner already had through the signer).
+  `Deploy.s.sol` locks right after Rolls and Words (`tests/owner-key-limits.test.ts`).
+- **`Letters.setForger`** names a Forge once (`forgerNamed`), a contract that isn't the owner, then
+  takes only `address(0)`: the Forge can be switched off, never replaced or switched back on.
+- **`MerkleEpochs.openEpoch`** calls the stream's `_checkOpen` before pulling.
+  `YieldDistributor`: `epochId == block.timestamp / 1 days` and `amount <= poolBalance * 100 / 10_000`
+  (`NotToday`, `OverDailyCap`). Nothing else pays out of the pool between the keeper's read and its
+  send, so the keeper's floor(bucket × 1%) always fits. `Bounty`: `epochId == day / 7 - 1`
+  (`NotLastWeek`), weeks counted from Unix day 0, a Thursday, as the keeper's `bountyPeriodToSettle`
+  does; the bucket pays out whole each week by design, so its size needs no cap.
+- **What is left, on purpose:** the first wiring (the owner could wire a malicious contract at
+  deploy: the registry's checks after the day confirm the suite's own addresses), the one Forge
+  the owner may name later, and `recoverUnclaimed` with `setClaimWindow(0)`: a keeper could open an
+  unclaimable epoch and the owner recover it at once, bounded by the epoch caps (a day's 1%, a
+  week's bounty).
+- **Missed in this pass (Bugbot on #482, the same day):** `Words.setRolls`, `Words.setPrestige`,
+  and `Rolls.setStaking` still take any nonzero address at any time, the owner's own included.
+  `Words.rolls` can raise any word's escrowed letters (`applyUpgrade`: Words stays a Letters
+  upgrader after the lock), and `Words.prestige` can bump a word past `Prestige.maxLevel`
+  (`bumpPrestige` has no cap, and the keeper weights 1.10 to the level). Either moves earnings and
+  bounty weight for free, bounded in money by the epoch caps above. `Rolls.setStaking` decides who
+  Rolls treats as a staked word's holder. Left open for the owner (`docs/next-redeploy.md` section 1);
+  he chose a lock used later: see the eleventh pass.
+- **Gas and size.** Each check is a few reads; Letters stays well under the limit.
+- **Tests:** `test_FeeRouter_payersAreContractsNamedOnce`,
+  `test_Letters_upgradersAreContractsAndLockForGood`, `test_Letters_forgeIsNamedOnceAndNeverReplaced`,
+  `test_Yield_aDayOpensOnlyTodayAndAtMostOnePercent`, `test_Bounty_onlyTheWeekThatJustEnded`; the
+  three existing epoch tests now open today's day at 1%, and the forge test's Forge is a contract.
+  `forge test`: 201 pass, 1 skipped.
+
+### Eleventh internal pass (2026-12-01): Words' raisers and Rolls' Staking lock when the owner says
+
+The tenth pass missed three setters (Bugbot on #482). Asked, the owner chose "add a lock, use it
+later": the roles stay replaceable while the game is tested, and lock for good when he says.
+Reviewed by hand (the `solidity-auditor` skill was NOT run on this diff).
+
+- **`Words.setRolls` / `setPrestige`** go through `_checkRaiser`: `RoleLocked` once
+  `raisersLocked`, `ZeroAddress`, and `RoleNotAContract` for the owner or an address with no code.
+  `lockRaisers()` is one-way and refuses while either role is unset (a lock on zero would end word
+  rolls or ascension for good). Locking does not stop the named Rolls or Prestige from working.
+- **`Rolls.setStaking`** takes a contract that isn't the owner, or `address(0)` (unsetting only
+  stops the staked-word paths: `beneficialOwnerOf` and the caretaker check skip a zero Staking),
+  until the one-way `lockStaking()`, which refuses while it is unset.
+- **What is left, on purpose:** until the locks, the owner can still name a contract it deployed
+  (contract-only refuses its own key, not its code), so the Terms call this a lock, not a limit,
+  until it is used. `Deploy.s.sol` names each role once and calls neither lock
+  (`tests/owner-key-limits.test.ts`); locking is a mainnet step (`docs/next-redeploy.md` section 7).
+- **"Contract only" is `code.length > 0`**, here and in the tenth pass (payers, upgraders, the
+  Forge). A wallet with an EIP-7702 delegation has code (23 bytes: checked in a throwaway forge test
+  with `vm.signAndAttachDelegation`), so it passes. What every one of these checks guarantees is
+  "not the owner key itself", so the Terms and these records never say "never a wallet".
+- **Size.** A flag, two errors, and one check each.
+- **Tests:** `test_Words_raisersAreContractsAndLockWhenTheOwnerSays` (a word roll still raises a
+  letter after the lock), `test_Rolls_stakingIsAContractAndLocksWhenTheOwnerSays`. `forge test`:
+  204 pass, 1 skipped.
+
+### Twelfth internal pass (2026-12-01): salted dictionary leaves in Words (decisions.md #108)
+
+Reviewed by hand; the auditor skill was not run.
+
+- **The change.** A dictionary leaf is `(word, tier, salt)` (OZ StandardMerkleTree double hash of
+  `abi.encode(string, uint8, bytes32)`), and both `claim` overloads take `bytes32 salt` after
+  `tier`. Nothing else reads the salt: the token id is still `keccak256(word)`, the fee is still
+  the tier's, the gate and the voucher are unchanged. The voucher's checks move into
+  `_checkVoucher` (the extra argument ran the overload out of stack), same checks, same order.
+- **Why.** Every claim's proof is public calldata. With unsalted leaves anyone can compute every
+  candidate leaf from the public dictionary and its public tiers, match a proof's siblings, and
+  work out which words the root leaves out (the held-back sets): a simulation rebuilt 162 of a
+  307-word held set from 60 proofs, with no false hits. With salts, a sibling matches no leaf an
+  outsider can compute (`tests/dictionary-salt.test.ts`).
+- **Trust.** The salts are an HMAC under the backend's secret. The owner already decides which
+  leaves `dictionaryRoot` admits, so the salts add no power: a wrong or lost secret only means
+  proofs that fail, mended by a new root (`setDictionaryRoot`). A claimer can't pick a cheaper
+  leaf: one leaf per word, as before, and the proof fixes tier and salt together.
+- **What it doesn't hide.** A claimed word's own salt is public once claimed (it is in the call),
+  which says nothing about another word. The backend's proof route still answers, one word at a
+  time and limited per address, whether a word is offered.
+- **Deploy.** `Deploy.s.sol` requires `DICTIONARY_ROOT` (the salted root from `npm run sets --
+  reserve`); `economy.json`'s root is the unsalted reference and is never the fallback.
+- **Tests:** `test_Claim_needsTheLeafsOwnSalt` (no salt, another word's salt, its own); the tier
+  tests' tree regenerated with salts by the app's own library; every claim in the suite names its
+  salt. `forge test`: 205 pass, 1 skipped (with the eleventh pass's tests).
+
 ## Suggested external focus
 
 Commit-reveal + voucher signature surface (digest layouts, replay, the KIND tags); FeeRouter

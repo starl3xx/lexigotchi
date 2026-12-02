@@ -82,7 +82,7 @@ export const isTaken = (status: EntryStatus): boolean => status === "taken" || s
 export const cantClaim = (status: EntryStatus): boolean => isTaken(status) || status === "held";
 
 export type DictSort = "closest" | "az";
-export type DictFilter = "all" | "can" | "one" | "two" | "letter" | "unclaimed" | "claimed";
+export type DictFilter = "all" | "can" | "one" | "two" | "letter" | "unclaimed" | "claimed" | "wished";
 
 export const DICT_SORTS: readonly DictSort[] = ["closest", "az"];
 
@@ -98,6 +98,11 @@ export interface DictQuery {
   set?: SetPick | null;
   /** This week's bounty theme's test (lib/themes), or null (or absent) for every word. */
   bounty?: ((word: string) => boolean) | null;
+  /**
+   * The player's wishlist (decisions.md #92): the `wished` filter shows exactly these words, and
+   * "Closest first" puts a wished word ahead of every other word as close.
+   */
+  wished?: ReadonlySet<string> | null;
 }
 
 /** The set a list is narrowed to: its words, and whether it is a revealed set (its words held back). */
@@ -114,9 +119,10 @@ export interface DictList {
   /**
    * The other quick filters' counts, under the same search, rarity, set, and bounty: every word
    * the list could show (`all`), nobody's (`unclaimed`), and someone's (`claimed`). Whether the
-   * owners are known is the screen's to ask: before they are, nothing is `unclaimed`.
+   * owners are known is the screen's to ask: before they are, nothing is `unclaimed`. `wished`:
+   * the player's wished words among them (the Wishlist chip).
    */
-  totals: { all: number; unclaimed: number; claimed: number };
+  totals: { all: number; unclaimed: number; claimed: number; wished: number };
 }
 
 /**
@@ -167,7 +173,7 @@ export function listDictionary(
   const needle = q.query.trim().toUpperCase();
   const pattern = isPattern(needle);
   const counts = { can: 0, one: 0, two: 0, letter: 0 };
-  const totals = { all: 0, unclaimed: 0, claimed: 0 };
+  const totals = { all: 0, unclaimed: 0, claimed: 0, wished: 0 };
   const letter = q.letter ?? -1;
   const rows: { word: string; key: number }[] = [];
   for (let i = 0; i < WORDS.length; i++) {
@@ -196,6 +202,8 @@ export function listDictionary(
     totals.all++;
     if (open) totals.unclaimed++;
     if (CLAIMED.has(status)) totals.claimed++;
+    const wished = !!q.wished?.has(w);
+    if (wished) totals.wished++;
 
     if (q.filter === "can" && !spellable) continue;
     if (q.filter === "one" && !(open && d && d.missing === 1)) continue;
@@ -203,6 +211,7 @@ export function listDictionary(
     if (q.filter === "letter" && !finished) continue;
     if (q.filter === "unclaimed" && !open) continue;
     if (q.filter === "claimed" && !CLAIMED.has(status)) continue;
+    if (q.filter === "wished" && !wished) continue;
     rows.push({ word: w, key: closeness(status, d) });
   }
   // The dictionary is alphabetical already. Closest first needs distances to mean anything.
@@ -210,7 +219,9 @@ export function listDictionary(
     // Rarer first among equally close words: by the game's tier (a collab word counts as
     // Legendary), then word by word. With the derived tiers this is the ranking itself.
     const rarity = (w: string) => TIER_INDEX[tierOf(w)] * WORDS.length + (RANK.get(w) ?? 0);
-    rows.sort((a, b) => a.key - b.key || rarity(b.word) - rarity(a.word) || a.word.localeCompare(b.word));
+    // a wished word first among words as close (decisions.md #92)
+    const wished = (w: string) => Number(!!q.wished?.has(w));
+    rows.sort((a, b) => a.key - b.key || wished(b.word) - wished(a.word) || rarity(b.word) - rarity(a.word) || a.word.localeCompare(b.word));
   }
   return { words: rows.map((r) => r.word), counts, totals };
 }

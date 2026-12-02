@@ -55,6 +55,9 @@ contract FeeRouter is IFeeRouter, Ownable2Step, ReentrancyGuard {
 
     address public treasury;
     mapping(address => bool) public isCollector; // game contracts allowed to call route()
+    /// @notice The three contracts that may pay out of a bucket. Named ONCE, by the deploy, and never
+    ///         again (`setPayers`): the owner key can't name itself, a wallet, or a new contract, so it
+    ///         can't take what the buckets hold (decisions.md #95).
     address public poolPayer; // YieldDistributor
     address public jackpotPayer; // Jackpot
     address public bountyPayer; // Bounty
@@ -80,6 +83,8 @@ contract FeeRouter is IFeeRouter, Ownable2Step, ReentrancyGuard {
     error ZeroAddress();
     error JackpotNotSeedable();
     error BadBucket();
+    error PayersAlreadySet();
+    error PayerNotAContract();
 
     constructor(IERC20 _word, address _treasury, address initialOwner) Ownable(initialOwner) {
         if (address(_word) == address(0) || _treasury == address(0)) revert ZeroAddress();
@@ -192,10 +197,29 @@ contract FeeRouter is IFeeRouter, Ownable2Step, ReentrancyGuard {
         emit TreasurySet(_treasury);
     }
 
+    /**
+     * @notice Name the three payers: the YieldDistributor, the Jackpot, and the Bounty. Once, ever.
+     * @dev    The owner, 2026-12-01 (decisions.md #95): "we should make it so the owner key can't set
+     *         itself as those things", chosen as "contracts only, set once". A payer can move a whole
+     *         bucket out, so a payer the owner could re-point was a way for one key to take the Rewards
+     *         Pool, the jackpot, and the bounty. Now each payer must be a deployed contract that is not
+     *         the owner, and the first call is the only one: a bug in a payer is fixed by a whole-suite
+     *         redeploy (the suite is redeployed together anyway: Words can't change after deploy).
+     */
     function setPayers(address _poolPayer, address _jackpotPayer, address _bountyPayer) external onlyOwner {
+        if (poolPayer != address(0) || jackpotPayer != address(0) || bountyPayer != address(0)) revert PayersAlreadySet();
+        _checkPayer(_poolPayer);
+        _checkPayer(_jackpotPayer);
+        _checkPayer(_bountyPayer);
         poolPayer = _poolPayer;
         jackpotPayer = _jackpotPayer;
         bountyPayer = _bountyPayer;
         emit PayersSet(_poolPayer, _jackpotPayer, _bountyPayer);
+    }
+
+    /// @dev A payer is a deployed contract and never the owner key itself.
+    function _checkPayer(address payer) internal view {
+        if (payer == address(0)) revert ZeroAddress();
+        if (payer == owner() || payer.code.length == 0) revert PayerNotAContract();
     }
 }

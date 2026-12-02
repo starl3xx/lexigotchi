@@ -12,6 +12,7 @@
  */
 import baseMainnet from "../../../config/deployments.json";
 import baseSepolia from "../../../config/deployments.base-sepolia.json";
+import { parseAnswerPool, type AnswerPoolVersion } from "../answerPoolVersion";
 import { NETWORK } from "./network";
 
 export type ContractKey =
@@ -50,6 +51,20 @@ type Registry = {
    * leaves, a flat `claimPrice`, the three-argument `claim`).
    */
   claimTiers?: boolean;
+  /**
+   * Which frozen answer pool this network's AnswerChain was committed from (decisions.md #107): "v1"
+   * for the Sepolia chain of 2026-11-25, "v2" for every chain since. A fact about the deployment,
+   * written with the addresses by the PR that records a redeploy. Required, never defaulted: the
+   * keeper derives the schedule from it, and a wrong pool can only fail the onchain check.
+   */
+  answerPool?: string;
+  /**
+   * Was this network's Rolls deployed WITH `commitLooseRolls` (decisions.md #94: several loose
+   * letters rolled in one transaction, one ordinary roll each)? Written here by the PR that records
+   * the redeploy, like `claimTiers`. Absent or false: the older Rolls, one letter per transaction,
+   * and the game doesn't offer a round.
+   */
+  rollRounds?: boolean;
   /** The Shop beside the suite (decisions.md #22): never part of isSuiteDeployed. */
   shop?: { shop: string | null; cosmetics?: string | null; itemFees?: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
 };
@@ -164,12 +179,27 @@ export function wordsHaveGate(): boolean {
 }
 
 /**
- * Does this network's Words charge the claim fee by rarity, with (word, tier) leaves? The REGISTRY's
+ * Does this network's Words charge the claim fee by rarity, with (word, tier, salt) leaves (decisions.md
+ * #60, salted by #108)? The REGISTRY's
  * answer, for the reason `wordsHaveGate` gives: a failed read must never pick the claim's calldata
  * or the tree a proof comes from. False on a network with no suite (the practice game).
  */
 export function wordsHaveClaimTiers(): boolean {
   return REGISTRY.claimTiers === true && isSuiteDeployed();
+}
+
+/**
+ * Can this network's Rolls take several letters in one call (`commitLooseRolls`)? The REGISTRY's
+ * answer, for the reason `wordsHaveGate` gives: a failed read must never pick calldata the contract
+ * doesn't have. False on a network with no suite (the practice game offers rounds on its own).
+ */
+export function rollsHaveRounds(): boolean {
+  return REGISTRY.rollRounds === true && isSuiteDeployed();
+}
+
+/** The answer pool this network's AnswerChain commits to (`answerPool` in the registry). Throws when it is missing. */
+export function registryAnswerPool(): AnswerPoolVersion {
+  return parseAnswerPool(REGISTRY.answerPool);
 }
 
 /** True when the whole suite resolves — the gate for showing real on-chain UI at all. */

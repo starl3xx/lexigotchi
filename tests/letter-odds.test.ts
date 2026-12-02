@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { ALPHABET, LETTER_ODDS, LETTER_SUPPLY_CAP } from "@/lib/economy";
-import { LOW_SHARE, PACK_DRAWS, fmtOdds, isLow, letterOdds, letterWeights, packsPer } from "@/lib/letterOdds";
+import { LOW_SHARE, PACK_DRAWS, fmtOdds, isLow, letterOdds, letterWeights, packOdds, packsPer } from "@/lib/letterOdds";
 
 const idx = (ch: string) => ch.toUpperCase().charCodeAt(0) - 65;
 const FULL = new Array<number>(26).fill(1000);
@@ -80,16 +80,20 @@ describe("what the screen shows is what a draw does", () => {
 
 describe("how the odds read", () => {
   it("one decimal from 1% up, two below it, so the rarest letters stay apart", () => {
-    expect(fmtOdds(LETTER_ODDS.E)).toBe("10.4%");
-    expect(fmtOdds(LETTER_ODDS.Q)).toBe("0.20%");
-    expect(fmtOdds(LETTER_ODDS.J)).toBe("0.31%");
+    expect(fmtOdds(LETTER_ODDS.E)).toBe("10.6%");
+    expect(fmtOdds(LETTER_ODDS.Q)).toBe("0.21%");
+    expect(fmtOdds(LETTER_ODDS.J)).toBe("0.34%");
     expect(fmtOdds(0.01)).toBe("1.0%");
     expect(new Set(["Q", "J", "X", "Z"].map((l) => fmtOdds(LETTER_ODDS[l]))).size).toBe(4);
   });
 
-  it("about 1 pack in 100 has a q: five independent draws", () => {
+  it("about 1 pack in 96 has a q: five independent draws", () => {
     expect(PACK_DRAWS).toBe(5);
-    expect(Math.round(packsPer(LETTER_ODDS.Q))).toBe(100);
+    expect(Math.round(packsPer(LETTER_ODDS.Q))).toBe(96);
+    expect(fmtOdds(packOdds(LETTER_ODDS.Q))).toBe("1.0%");
+    expect(fmtOdds(packOdds(LETTER_ODDS.E))).toBe("42.8%");
+    expect(packOdds(0)).toBe(0);
+    expect(packOdds(1)).toBe(1);
     expect(packsPer(1)).toBe(1);
     expect(packsPer(0)).toBe(Infinity);
   });

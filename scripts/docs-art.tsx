@@ -16,18 +16,17 @@
  * - Labels use a system font, because an SVG shown as an <img> can't load web fonts.
  */
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stageName } from "@/lib/ascension";
 
 (globalThis as unknown as { React: typeof React }).React = React;
-const { TileCharacter } = await import("@/components/game/TileCharacter");
+const { flatLetter } = await import("@/components/brand/flatLetter");
 const { leanFor } = await import("@/components/game/tileShapes");
 const { LINK_OVERLAP } = await import("@/components/scenes/layout");
 const { DEFAULT_PARAMS } = await import("@/lib/params");
 const { TIER_MARK_CORNERS, tierMarkPaths } = await import("@/lib/tierMark");
-const { default: tailwind } = await import("../tailwind.config");
+const { RIG_MOTION_CSS } = await import("./rigMotionCss");
 type TileState = import("@/components/game/TileCharacter").TileState;
 type Gild = import("@/components/game/TileCharacter").Gild;
 type Tier = import("@/lib/economy").Tier;
@@ -38,22 +37,8 @@ const CARD = "#fbf4e3";
 const FONT = `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
 const COLORS = { burn: "#bd3d35", pool: "#2a9d8f", jackpot: "#e0a93b", treasury: "#6f4e10" };
 
-// ── the rig's keyframes, from tailwind.config.ts ────────────────────────────────────────────────
-type Frames = Record<string, Record<string, string>>;
-const theme = (tailwind as { theme: { extend: { keyframes: Record<string, Frames>; animation: Record<string, string> } } }).theme.extend;
-const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-const ANIMATION_CSS = Object.entries(theme.animation)
-  .filter(([name]) => name.startsWith("tc-"))
-  .map(([name, value]) => {
-    const frames = theme.keyframes[value.split(" ")[0]];
-    const body = Object.entries(frames)
-      .map(([at, decl]) => `${at}{${Object.entries(decl).map(([k, v]) => `${kebab(k)}:${v}`).join(";")}}`)
-      .join("");
-    return `@keyframes ${value.split(" ")[0]}{${body}}.animate-${name}{animation:${value}}`;
-  })
-  .join("\n");
 const STYLE = `<style>
-${ANIMATION_CSS}
+${RIG_MOTION_CSS}
 @media (prefers-reduced-motion: reduce){[class*="animate-tc-"]{animation:none!important}}
 text{font-family:${FONT};fill:${INK}}
 </style>`;
@@ -98,16 +83,10 @@ let drawn = 0;
  */
 function character(c: Ch, size: number): Placed {
   // `flat`: the rig as ONE <svg> (its layers as groups), which a picture in a single file needs
-  const html = renderToStaticMarkup(
-    <TileCharacter char={c.ch} upper={c.upper ?? false} state={c.state ?? "idle"} gild={c.gild ?? 0} size={size} detail="full" tier={c.tier} linkLeft={c.linkLeft} linkRight={c.linkRight} lean={c.lean} index={c.index} flat />,
+  const { svg, w, h } = flatLetter(
+    { char: c.ch, upper: c.upper ?? false, state: c.state ?? "idle", gild: c.gild ?? 0, size, detail: "full", tier: c.tier, linkLeft: c.linkLeft, linkRight: c.linkRight, lean: c.lean, index: c.index },
+    `c${drawn++}-`,
   );
-  let svg = html.match(/<svg[\s\S]*<\/svg>/)![0].replace(/ class="overflow-visible"/, ' overflow="visible"');
-  const prefix = `c${drawn++}-`;
-  for (const id of new Set([...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))) {
-    svg = svg.split(`id="${id}"`).join(`id="${prefix}${id}"`).split(`#${id})`).join(`#${prefix}${id})`).split(`"#${id}"`).join(`"#${prefix}${id}"`);
-  }
-  const w = Number(svg.match(/width="([\d.]+)"/)![1]);
-  const h = Number(svg.match(/height="([\d.]+)"/)![1]);
   return { w, h, draw: (x, y) => svg.replace("<svg", `<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}"`) };
 }
 

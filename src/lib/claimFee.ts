@@ -7,8 +7,8 @@
  * them: Common $0.50, Uncommon $1.00, Rare $1.50, Legendary $2.50, Mythic $4.00 at today's base. On chain the same multiples are `Words.tierMultiplierBps` (basis points of
  * `claimPrice`), which the owner can change: the game reads them from the chain (`GameParams`).
  *
- * A Words deployed before the ladder (Base Sepolia's until the held redeploy; the registry's
- * `claimTiers` says) charges every word `claimPrice`. Its `tierBps` is null here, and every tier
+ * A Words deployed before the ladder (Base Sepolia's until its reset of 2026-12-02; the
+ * registry's `claimTiers` says) charges every word `claimPrice`. Its `tierBps` is null here, and every tier
  * costs the base: what that contract really takes.
  *
  * The TIER a fee is for is always the game's tier (lib/rarity.ts `tierWith`: a collab word is

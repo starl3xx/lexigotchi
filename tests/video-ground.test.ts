@@ -6,10 +6,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { GROUND_INK, GROUNDS, rgbOf, videoGroundDoc } from "@/lib/cardArt/videoGround";
-import { LINK_PICTURE, TABLE, TABLE_MIDDLE, tableArt, tableDoc } from "@/lib/cardArt/table";
+import { EDGES } from "@/components/cards/loop/loopRenderer";
+import { LINK_PICTURE, NAVY_TABLE, TABLE, TABLE_LIGHT, tableArt, tableDoc } from "@/lib/cardArt/table";
 import { PAPER } from "@/lib/cardArt/paper";
-import { PEWTER } from "@/lib/cardArt/scenes";
-import { GRAPHITE } from "@/lib/cardArt/looks";
 import { LOOP_CAMERA, restingCardWidth } from "@/components/cards/loop/camera";
 import { VIDEO } from "@/components/cards/live/support";
 
@@ -17,64 +16,39 @@ const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const W = VIDEO.width;
 const H = VIDEO.height;
 const CARD = restingCardWidth(H);
-const circles = (doc: string) => [...doc.matchAll(/<path id="tb-g\d" d="M([\d.]+) ([\d.]+)/g)].map((m) => Number(m[1]));
 
 describe("the share video's background", () => {
-  it("is the owner's pick: pewter for dark, the game's paper for light, both at the quieter strength", () => {
-    // "i like quieter on both" (2026-11-29); the dark one is the Stock (dark) face's plate ("I prefer pewter")
+  it("uses Pure Engraved Cross-Twill in Daylight Linen (#eae0c7) and Night Table (#14212b)", () => {
     expect(GROUNDS).toEqual(["light", "dark"]);
-    expect(GROUND_INK.dark).toEqual({ ground: PEWTER.field, line: PEWTER.line, strength: 0.32 });
-    expect(GROUND_INK.light).toEqual({ ground: PAPER, line: GRAPHITE, strength: 0.19 });
+    expect(GROUND_INK.dark).toEqual({ ground: TABLE.ground, line: TABLE.line, ridge: "#091016", strength: 0.54, ridgeOpacity: 0.24 });
+    expect(GROUND_INK.light).toEqual({ ground: TABLE_LIGHT.ground, line: TABLE_LIGHT.line, ridge: "#fffcf4", strength: 0.68, ridgeOpacity: 0.26 });
   });
 
-  it("is quieter than the link picture: every line weaker than the link picture's", () => {
-    // "it can be even more subtle"
+  it("renders a subtle 20x20 double-diagonal Engraved Cross-Twill pattern in both light and dark", () => {
     for (const g of GROUNDS) {
       expect(GROUND_INK[g].strength).toBeGreaterThan(0);
       expect(GROUND_INK[g].strength).toBeLessThan(1);
       const doc = videoGroundDoc(g, W, H, CARD);
       const s = GROUND_INK[g].strength;
-      expect(doc).toContain(`stroke-opacity="${+(0.2 * s).toFixed(3)}"`);
-      expect(doc).toContain(`opacity="${+(0.4 * s).toFixed(3)}"`);
+      expect(doc).toContain('<pattern id="tb-twill" width="20" height="20" patternUnits="userSpaceOnUse">');
+      expect(doc).toContain(`stroke-opacity="${+(0.1 * s).toFixed(3)}"`);
+      expect(doc).toContain(`stroke-opacity="${+(0.074 * s).toFixed(3)}"`);
     }
   });
 
-  it("is the link picture's own drawing: the same lines, with only the place and the strength changed", () => {
+  it("shares identical cross-twill geometry between light, dark, and the link picture", () => {
     const art = (g: "light" | "dark") => videoGroundDoc(g, W, H, CARD).replace(/(stroke-)?opacity="[\d.]+"/g, "").replace(/fill="#[0-9a-f]+"|stroke="#[0-9a-f]+"/gi, "");
-    // the light and the dark are one drawing in two inks
+    // the light and the dark are one Pure Engraved Cross-Twill drawing in two inks
     expect(art("light")).toBe(art("dark"));
-    // and the link picture is drawn by the same function, byte for byte as it was
     const reach = Math.hypot(1200, 630);
-    expect(tableArt(1200, 630, { cx: 600, cy: 264.6, size: 1200, r0: 120, reach, near: Math.round(reach * 0.46 * 10) / 10 }, { ...TABLE, strength: 1 })).toBe(tableDoc(1200, 630));
+    expect(tableArt(1200, 630, { cx: 600, cy: 264.6, size: 1200, r0: 120, reach, near: Math.round(reach * 0.46 * 10) / 10 }, NAVY_TABLE)).toBe(tableDoc(1200, 630));
   });
 
-  // The owner, of a first try whose bands were ovals kept inside the frame: "the line work
-  // (especially the circle and the way the rays work) goes beyond the edges of the frame. It looks
-  // like it's framing the card that's in front of it, as opposed to being squashed to fit".
-  it("runs past the frame's edges, framing the card: full circles, never squashed to fit", () => {
+  it("is Pure Engraved Cross-Twill: no framing circles, ellipses, or squashed scales", () => {
     for (const g of GROUNDS) {
       const doc = videoGroundDoc(g, W, H, CARD);
-      expect(doc).not.toMatch(/scale\(|<ellipse|preserveAspectRatio/);
-      // each woven band is a circle round the table's middle, and reaches past the top and the bottom
-      const cy = H / 2 - ((LINK_PICTURE.h / 2 - LINK_PICTURE.h * TABLE_MIDDLE) / ((LINK_PICTURE.card * 675) / 1200)) * ((CARD * 675) / 1200);
-      for (const startX of circles(doc)) {
-        const r = startX - W / 2; // a rosette starts at angle 0, its radius to the right of the middle
-        expect(cy - r).toBeLessThan(0);
-        expect(cy + r).toBeGreaterThan(H);
-      }
-      expect(circles(doc)).toHaveLength(2);
+      expect(doc).not.toMatch(/scale\(|<ellipse|preserveAspectRatio|tb-g\d/);
     }
-  });
-
-  it("frames the video's card as the link picture frames its card: scaled by the two cards' widths", () => {
-    const k = CARD / LINK_PICTURE.card;
-    const doc = videoGroundDoc("dark", W, H, CARD);
-    const [inner] = circles(doc);
-    // the inner band's radius, against the card's half width, is the link picture's
-    const link = circles(tableDoc(1200, 630))[0] - 600;
-    expect((inner - W / 2) / (CARD / 2)).toBeCloseTo(link / (LINK_PICTURE.card / 2), 1);
-    expect(k).toBeGreaterThan(0.9);
-    expect(k).toBeLessThan(1);
   });
 
   it("knows where the video's card stands: the camera's own numbers", () => {
@@ -116,7 +90,15 @@ describe("the video drawn on it", () => {
 
   it("is always made: a background that doesn't load leaves its flat colour", () => {
     expect(maker).toMatch(/async function loadGround[\s\S]*?catch \(err\) \{\s*if \(err instanceof LoopCancelled\) throw err;\s*return null;/);
-    expect(maker).toContain("ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground] }");
+    expect(maker).toContain("ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground], edge: EDGES[ground] }");
+  });
+
+  it("matches the card's outline edge to the ground (#1b1714 on light, #3d5669 on dark)", () => {
+    expect(renderer).toContain("uniform vec3 uEdge;");
+    expect(renderer).toContain("col = mix(col, uEdge, smoothstep(-0.002, 0.001, sd));");
+    expect(renderer).toContain("uEdge: { value: ground?.edge ?? EDGES.light }");
+    expect(EDGES.light.map((v) => Math.round(v * 255))).toEqual([27, 23, 20]);
+    expect(EDGES.dark.map((v) => Math.round(v * 255))).toEqual([61, 86, 105]);
   });
 });
 

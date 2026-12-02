@@ -33,6 +33,7 @@ import { Lock } from "./ui/icons";
 import { byNews, firstDayAhead, firstDayNote, setLines, setPhase, setStanding, type ShownSet } from "./sets";
 import { useOpenWord } from "./useDictionary";
 import { useMinuteClock, useSets } from "./useSets";
+import { TEASER_NOTE } from "@/lib/sets/copy";
 
 /** Words shown before "Show all": a set may hold dozens. */
 const PREVIEW = 8;
@@ -43,9 +44,11 @@ interface Entries {
   counting: boolean;
   tierOf: (word: string) => Tier;
   claimFee: (word: string) => number;
+  /** The player's wishlist (decisions.md #92), handed in like the rest: a wished word wears its heart here as in the list below. */
+  wished?: ReadonlySet<string>;
 }
 
-function SetCard({ set, now, gate, dict, counting, tierOf, claimFee }: { set: ShownSet; now: number; gate: boolean } & Entries) {
+function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished }: { set: ShownSet; now: number; gate: boolean } & Entries) {
   const [all, setAll] = useState(false);
   const openWord = useOpenWord();
   const lines = setLines(set, now, gate);
@@ -83,6 +86,8 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee }: { set: Sh
         </p>
       )}
       {!lines.rule && lines.openTo && <p className="mt-1 text-[13px] leading-snug text-ink/70">{firstDayAhead(lines.openTo)}</p>}
+      {/* A revealed themed set is a teaser (decisions.md #97): its headliners, and the rest stay a surprise. */}
+      {set.kind === "revealed" && set.more && <p className="mt-1 text-[13px] leading-snug text-ink/70">{TEASER_NOTE}</p>}
       {standing && (standing.claimed || standing.limit) && (
         <p className="mt-1 text-[13px] leading-snug text-ink/70">
           {standing.claimed && <span>{standing.claimed}.</span>}
@@ -98,12 +103,12 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee }: { set: Sh
           tiles, its padding, and its edge): two on a phone, more in a wide box. */}
       <div data-set-words className={words.length > 0 ? "mt-2 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2" : "hidden"}>
         {words.map((w) => (
-          <DictionaryEntry key={w.word} word={w.word} d={dict} counting={counting} tierOf={tierOf} claimFee={claimFee} onOpen={(word) => openWord(word)} ahead={!released} compact />
+          <DictionaryEntry key={w.word} word={w.word} d={dict} counting={counting} tierOf={tierOf} claimFee={claimFee} onOpen={(word) => openWord(word)} ahead={!released} wished={!!wished?.has(w.word)} compact />
         ))}
       </div>
       {(folded || set.words.length > PREVIEW) && (
         <button onClick={() => setAll((v) => !v)} className="round-btn mt-2 rounded-full text-xs font-medium text-ink/70 underline underline-offset-2">
-          {all ? (folded ? "Hide its words" : "Show fewer") : folded ? `Show its ${set.words.length} ${set.words.length === 1 ? "word" : "words"}` : `Show all ${set.words.length} words`}
+          {all ? (folded ? "Hide its words" : "Show fewer") : folded ? `Show its ${set.words.length} ${set.words.length === 1 ? "word" : "words"}` : `Show all ${set.words.length} ${set.kind === "revealed" && set.more ? "headliners" : "words"}`}
         </button>
       )}
     </div>
@@ -115,7 +120,7 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee }: { set: Sh
  * player's letters are counted against a word, and `tierOf` / `claimFee` a word's rarity and fee:
  * the screen's own, so a set's words and the list under them are worked out once and say the same.
  */
-export function SetsSection({ dict, counting, tierOf, claimFee }: Entries) {
+export function SetsSection({ dict, counting, tierOf, claimFee, wished }: Entries) {
   const { known, sets, gate } = useSets();
   const now = useMinuteClock();
   if (!known || sets.length === 0) return null;
@@ -131,7 +136,7 @@ export function SetsSection({ dict, counting, tierOf, claimFee }: Entries) {
       </div>
       <div className="grid gap-2 lg:grid-cols-2">
         {shown.map((s) => (
-          <SetCard key={s.id} set={s} now={now} gate={gate} dict={dict} counting={counting} tierOf={tierOf} claimFee={claimFee} />
+          <SetCard key={s.id} set={s} now={now} gate={gate} dict={dict} counting={counting} tierOf={tierOf} claimFee={claimFee} wished={wished} />
         ))}
         {Array.from({ length: locked }, (_, i) => (
           <div key={`locked-${i}`} className="flex items-center gap-3 rounded-xl border-2 border-dashed border-ink/30 p-3">

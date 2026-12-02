@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { Lockup } from "@/components/brand/Lockup";
+import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { WordStripLive } from "@/components/WordStrip";
 import { tierWith } from "@/lib/rarity";
 import { collabSoon } from "@/lib/raritySoon";
@@ -42,7 +43,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const mark = (await collabSoon()).get(plain.toUpperCase())?.mark;
   const card = { url: showcaseCardUrl(text, "x", scene, false, stage, mark), width: 1200, height: 630, alt: `${text} in Lexigotchi tiles, ${sceneMeta(scene).name}` };
   const embeds = embedsWithImage(showcaseCardUrl(text, "fc", scene, false, stage, mark));
+  // Search engines index a claimed word's page only (decisions.md #97). A word nobody holds may be
+  // held back in a set, and every unclaimed word gets the same answer, so this says nothing about
+  // which; a number that can't be read in time is "unclaimed" here, never the other way.
+  const unclaimed = isWord(plain) && (await cardNumberSoon(plain)) === null;
   return {
+    ...(unclaimed ? { robots: { index: false, follow: true } } : {}),
     title,
     description,
     alternates: { canonical: showcaseUrl(text, scene) },
@@ -83,7 +89,10 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
   const [number, stage] = await Promise.all([tier ? cardNumberSoon(word) : null, stageOf(word, parseLinkStage((await searchParams).g))]);
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-8 bg-paper px-4 py-12 text-ink">
+    <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
+      <div className="absolute right-4 top-4">
+        <ParlorLampButton size="sm" />
+      </div>
       {/* the game's lockup, alive, where a gold label said "A Lexigotchi showcase" (decisions.md #56, part 3) */}
       <Link href="/" aria-label="Lexigotchi: how it works">
         <Lockup alive height={40} />

@@ -23,4 +23,22 @@ contract YieldDistributor is MerkleEpochs {
     function _pull(uint256 amount) internal override returns (uint256 got) {
         return feeRouter.payFromPool(address(this), amount);
     }
+
+    /// @notice The most one day's earnings may pull from the Rewards Pool: 1%, the game's own rate
+    ///         (`params.ts` `staking.dailyDistributionRate`; tests/owner-key-limits.test.ts holds the two
+    ///         together). A constant, so no key can raise it: a rogue or leaked keeper key could
+    ///         misdirect at most 1% of the pool a day, never the pool at once (decisions.md #95).
+    uint16 public constant DAILY_CAP_BPS = 100;
+
+    error NotToday();
+    error OverDailyCap();
+
+    /// @dev One epoch per UTC day, and only TODAY's: `epochId` is the UTC day (the keeper's own
+    ///      numbering, `jobs.ts` `openStream`), so a day can't be opened early, late, or twice. The pool
+    ///      only grows between the keeper's read and its send (nothing else pays out of it), so the
+    ///      keeper's 1% of what it read always fits under 1% of what is there.
+    function _checkOpen(uint256 epochId, uint256 amount) internal view override {
+        if (epochId != block.timestamp / 1 days) revert NotToday();
+        if (amount > (feeRouter.poolBalance() * DAILY_CAP_BPS) / 10_000) revert OverDailyCap();
+    }
 }

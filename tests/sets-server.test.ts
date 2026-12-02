@@ -417,18 +417,19 @@ describe("releasing", () => {
     // Before the transaction lands: revealed, and still held.
     const before = await (await GET()).json();
     expect(before.sets.find((x: { id?: number }) => x.id === 1).kind).toBe("revealed");
-    expect(before.held).toContain(words.A);
+    const { WORD_COUNT } = await import("@/lib/dictionary");
+    expect(before.released).toBeLessThan(WORD_COUNT - 1); // the set's words, and the other set's, are held back
 
     // It lands. The answer is built by ONE request that first read the sets as they were kept
-    // (revealed) and then noticed the release: it must not say "revealed" beside a `held` list that
-    // has already dropped the set's words (the game would count down on a set it lets you claim).
+    // (revealed) and then noticed the release: it must not say "revealed" beside a count that has
+    // already let the set's words go (the game would count down on a set it lets you claim).
     world.chainRoot = plan.root;
     // Eleven seconds on: the chain's root is asked again (kept 10 s), the sets are not (kept 15 s).
     const at = Date.now() + 11_000;
     const clock = vi.spyOn(Date, "now").mockReturnValue(at);
     const after = await (await GET()).json();
     clock.mockRestore();
-    expect(after.held).toEqual([words.C]); // the released set's words are let go; the other set stays held back
+    expect(after.released).toBe(WORD_COUNT - 1); // the released set's words are let go; the other set's one word stays held back
     expect(after.sets.find((x: { id?: number }) => x.id === 1).kind).toBe("released");
   });
 
@@ -446,8 +447,8 @@ describe("releasing", () => {
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(plan.added).toEqual([words.A, words.B].sort());
-    expect(plan.gate).toBeNull(); // this network's Words has no gate yet
-    expect(plan.gateNote).toMatch(/no gate yet/);
+    expect(plan.gate).toBeNull(); // this network's Words has no first-day gate
+    expect(plan.gateNote).toMatch(/Words has no first-day gate/);
     expect(plan.intents.map((i) => i.signature)).toEqual(["setDictionaryRoot(bytes32)"]);
 
     // Release never removes a word: everything the old root proves, the new root proves too.
@@ -828,12 +829,13 @@ describe("GET /api/dictionary/sets: what any visitor is told", () => {
     const { GET } = await import("@/app/api/dictionary/sets/route");
     const res = await GET();
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toContain("s-maxage=10"); // short: a stale held list keeps a released set closed in Spell
+    expect(res.headers.get("cache-control")).toContain("s-maxage=10"); // short: a release shows soon after it lands
     const text = await res.text();
     const body = JSON.parse(text);
     expect(body.sets).toEqual([
       { kind: "locked" },
-      { kind: "revealed", id: 2, name: "Shown", words: [{ word: words.C, headliner: false }], collab: null, firstDay: "verified", firstDayLabel: null, releaseAt: "2026-12-24T00:00:00.000Z" },
+      // A revealed themed set is a teaser: its name and its headliners (it has none), never its other words.
+      { kind: "revealed", id: 2, name: "Shown", words: [], more: true, collab: null, firstDay: "verified", firstDayLabel: null, releaseAt: "2026-12-24T00:00:00.000Z" },
     ]);
     // Nothing of an unrevealed SET reaches a client response: not a draft's name, a date of it,
     // or how many words it has. (An empty draft isn't even a slot.)
@@ -842,15 +844,10 @@ describe("GET /api/dictionary/sets: what any visitor is told", () => {
     expect(body.released).toBe(WORD_COUNT - 3);
     expect(body.total).toBe(WORD_COUNT);
     expect(body.gate).toBe(false);
-    expect(Object.keys(body).sort()).toEqual(["gate", "held", "ok", "released", "sets", "total"]);
-    // The words held back now are ONE flat list, A to Z, of every unreleased set together (the
-    // owner's choice, 2026-11-26: the app must leave them out of Spell and the Dictionary, and
-    // which words are held back can't be kept secret). It says nothing of which set a word is in:
-    // a draft's words appear here and NOWHERE else in the answer.
-    expect(body.held).toEqual([words.A, words.B, words.C].sort());
-    const rest = JSON.stringify({ ...body, held: undefined });
-    expect(rest).not.toContain(words.A);
-    expect(rest).not.toContain(words.B);
+    // NO list of held words (decisions.md #97, reversing 2026-11-26's "one unlabeled list"): the
+    // dictionary is public, so a list names every held word at once. Counts only.
+    expect(Object.keys(body).sort()).toEqual(["gate", "ok", "released", "sets", "total"]);
+    for (const w of [words.A, words.B, words.C]) expect(text).not.toContain(w);
   });
 
   it("a released set shows its words and its gate", async () => {
@@ -872,8 +869,8 @@ describe("GET /api/dictionary/sets: what any visitor is told", () => {
     const { GET } = await import("@/app/api/dictionary/sets/route");
     const body = await (await GET()).json();
     expect(body.sets).toHaveLength(1);
-    expect(body.released).toBeNull();
-    expect(body.held).toBeNull(); // unknown, never "nothing is held"
+    expect(body.released).toBeNull(); // unknown, never "nothing is held"
+    expect(body).not.toHaveProperty("held");
   });
 
   it("can't read the sets is 503, never 'no sets'", async () => {
@@ -1213,9 +1210,12 @@ describe("collab sets: what leaves the server, and what the operator may store",
   });
 });
 
-describe("the claim fee by rarity (decisions.md #60): every root's leaves carry the game's tier", () => {
+describe("the claim fee by rarity (decisions.md #60): every root's leaves carry the game's tier, and a salt (#108)", () => {
   const look = { type: "collab", partnerName: "P", colorA: "#112233", colorB: "#aabbcc", stampAt: new Date(0) } as const;
-  const tiered = (root: string, word: string, tier: number, proof: string[]) => StandardMerkleTree.verify(root, ["string", "uint8"], [word, tier], proof);
+  // A made-up secret, for these tests only (decisions.md #108): the salted format needs one.
+  process.env.DICTIONARY_SALT_SECRET = "test-only-dictionary-salt-secret-0123456789abcdef";
+  const tiered = (root: string, word: string, tier: number, salt: string, proof: string[]) =>
+    StandardMerkleTree.verify(root, ["string", "uint8", "bytes32"], [word, tier, salt], proof);
 
   it("a collab set's release puts its words in as Legendary, and the proof route says so", async () => {
     world.tiers = true;
@@ -1226,7 +1226,7 @@ describe("the claim fee by rarity (decisions.md #60): every root's leaves carry 
     const [ca, cb, plain] = [commons[10], commons[11], commons[12]];
     world.sets = [draft(1, "Collab", [ca, cb], look), draft(2, "Plain", [plain])];
     const server = await import("@/lib/sets/server");
-    expect(server.leafFormat()).toBe("tiered");
+    expect(server.leafFormat()).toBe("salted");
     const reserve = await server.planReserve();
     if (!reserve.ok) throw new Error("no reserve plan");
     world.chainRoot = reserve.root;
@@ -1243,25 +1243,28 @@ describe("the claim fee by rarity (decisions.md #60): every root's leaves carry 
     expect(wordTier(ca)).toBe("Common"); // its own tier
     expect(a.tierName).toBe("Legendary"); // the game's, in its leaf
     expect(a.tier).toBe(TIER_INDEX.Legendary);
-    expect(tiered(plan.root, ca, TIER_INDEX.Legendary, a.proof)).toBe(true);
-    expect(tiered(plan.root, ca, TIER_INDEX.Common, a.proof)).toBe(false); // claiming it as Common fails
+    expect(tiered(plan.root, ca, TIER_INDEX.Legendary, a.salt, a.proof)).toBe(true);
+    expect(tiered(plan.root, ca, TIER_INDEX.Common, a.salt, a.proof)).toBe(false); // claiming it as Common fails
+    expect(tiered(plan.root, ca, TIER_INDEX.Legendary, "0x" + "00".repeat(32), a.proof)).toBe(false); // and so does another salt
     // A word outside every set keeps its own tier.
     const other = commons[40];
     const o = await (await GET(proofReq(other))).json();
     expect(o.tierName).toBe("Common");
-    expect(tiered(plan.root, other, 0, o.proof)).toBe(true);
+    expect(tiered(plan.root, other, 0, o.salt, o.proof)).toBe(true);
     // The plain set is still held back.
     expect((await (await GET(proofReq(plain))).json()).error).toBe("not_released");
   });
 
-  it("the reserve root is built in the network's format: (word, tier) leaves where its Words has the ladder", async () => {
+  it("the reserve root is built in the network's format: (word, tier, salt) leaves where its Words has the ladder", async () => {
     world.tiers = true;
     world.sets = [draft(1, "First", [words.A])];
     const server = await import("@/lib/sets/server");
     const plan = await server.planReserve();
     if (!plan.ok) throw new Error("no plan");
     const { treeWithout } = await import("@/lib/onchain/dictionaryTree");
-    expect(plan.root).toBe(treeWithout([words.A], { format: "tiered" }).root.toLowerCase());
+    const { saltOptions } = await import("@/lib/onchain/dictionarySalt");
+    expect(plan.root).toBe(treeWithout([words.A], { format: "salted", ...saltOptions() }).root.toLowerCase());
+    expect(plan.root).not.toBe(treeWithout([words.A], { format: "tiered" }).root.toLowerCase());
     expect(plan.root).not.toBe(treeWithout([words.A]).root.toLowerCase());
   });
 });

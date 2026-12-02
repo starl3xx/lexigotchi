@@ -82,7 +82,7 @@ Still to do on Sepolia:
 | Keeper key | Vercel `KEEPER_PRIVATE_KEY` | Fund it with a little ETH for gas |
 | Price-keeper key | Vercel `PRICE_KEEPER_PRIVATE_KEY` | A third key, its own (never the keeper's: its cron runs every five minutes and would race the keeper's nonce). Production only. Fund it with a little ETH, and make its address each contract's `priceKeeper` (`PRICE_KEEPER` at deploy). decisions.md #78. |
 | Relayer key | Vercel `RELAYER_PRIVATE_KEY` | A fourth key. It sends each roll's and each ascension attempt's result, and opens each pack, so players confirm once per roll, attempt, or pack and the wallet never previews or interrupts the outcome (decisions.md #14, #44, #49). Fund it with a little ETH; a roll's or an attempt's reveal costs it under a cent, and a pack's reveal mints five letters, so it costs a few times that. Never the keeper's key. Without it, or when it is out of gas, all three fall back to the player's wallet sending the reveal. |
-| Answer seed | Vercel `ANSWER_CHAIN_SEED`, `ANSWER_CHAIN_DAYS` | From `npm run answerchain:generate -- --new-seed`: every pool word once by default (4,584 days; leave `ANSWER_CHAIN_DAYS` empty or set it to 4584). Back up the file offline and the seed on paper. |
+| Answer seed | Vercel `ANSWER_CHAIN_SEED`, `ANSWER_CHAIN_DAYS` | From `npm run answerchain:generate -- --new-seed`: every word of answer pool v2 once by default (4,379 days; leave `ANSWER_CHAIN_DAYS` empty or set it to 4379), and the registry's `answerPool` must say `v2` (decisions.md #107). Back up the file offline and the seed on paper. |
 | Free-letter budget | Vercel `FREE_LETTER_BUDGET` (optional) | Every free pack (5) and daily (1) letter comes out of it; unset = 30,000 (decisions.md #21). Needs migration 0015 (`free_claims` ledger columns). |
 
 The seed is never printed. It is the `seed` field of the generated file. Whoever holds it wins
@@ -140,6 +140,12 @@ ladder in `src/lib/params.ts`. To change a price for good, change `params.ts` in
 Commit `config/deployments.json` with the addresses and the deploy block. The merge deploys, and
 production becomes the real game: the landing page's practice note disappears, and the keeper cron
 starts working. Then smoke-test with a small wallet.
+
+**The Terms and the Privacy Policy** (`/terms`, `/privacy`; decisions.md #96): the Terms' beta
+section goes away by itself in the same deploy. Before it, read both pages against the mainnet
+suite (the owner key's address and powers, the prices, the Shop), raise `TERMS_UPDATED` if
+anything changed, and settle what decisions.md #96 left open for mainnet: counsel on the jackpot
+(no free way in), and whether to check age, place, or sanctions.
 
 ## Updating the word list later
 

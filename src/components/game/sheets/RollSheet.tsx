@@ -9,6 +9,7 @@ import { Button, PityMeter, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
 import { charToIdx, fmtWord, idxToChar, mineLower, useGame, type RollTarget } from "../state";
 import { UsdLine } from "../UsdNote";
+import { roundLetters } from "../rollRound";
 
 type Phase = "ready" | "rolling" | "win" | "miss" | "stranded";
 
@@ -101,7 +102,7 @@ export function RollSheet({ target }: { target: RollTarget }) {
             tight, one peeking, hands on its corners, for as long as the chain takes. Nothing is drawn
             over it: the bar that used to sweep across ended after a second and then sat on the
             letter's left third until the roll came back. */}
-        <div className="relative flex h-44 items-end justify-center">
+        <div className="char-stage relative flex min-h-[240px] w-full items-end justify-center px-4 py-3">
           {phase === "win" ? (
             <TileSolo char={char} upper state="upgrade" size={150} />
           ) : (
@@ -180,6 +181,29 @@ export function RollSheet({ target }: { target: RollTarget }) {
         {/* the roll's price in dollars, under the button (a priced label must still fit on a phone) */}
         {(phase === "ready" || ((phase === "win" || phase === "miss") && canRollAgain)) && (
           <UsdLine word={g.price("roll")} className="mt-1.5 text-center" />
+        )}
+        {/* A round (decisions.md #94): this letter and others, one transaction, each on its own odds. */}
+        {phase === "ready" && loose && g.rollRounds && roundLetters(mineLower(state)).length > 1 && (
+          <div className="mt-2 text-center">
+            <button
+              type="button"
+              onClick={() => g.openSheet({ kind: "rollRound", picked: [target.idx] })}
+              className="text-xs font-medium text-ink underline decoration-ink/40 underline-offset-2"
+            >
+              Roll several letters at once
+            </button>
+          </div>
+        )}
+        {phase === "ready" && target.kind === "loose" && !g.market.lettersClosed && (
+          <div className="mt-2 text-center">
+            <button
+              type="button"
+              onClick={() => g.openSheet({ kind: "sellLetter", letterId: target.idx })}
+              className="text-xs font-medium text-teal-ink underline"
+            >
+              Sell {char.toLowerCase()} on the Market
+            </button>
+          </div>
         )}
       </div>
     </Sheet>

@@ -47,6 +47,9 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     ILetters public immutable letters;
     IWords public immutable words;
     IStaking public staking; // resolves beneficial owner of a staked Word (set post-deploy)
+    /// @notice True once the owner has called `lockStaking`: from then on `staking` can never change
+    ///         (decisions.md #95). It says who holds a staked word and who may roll its letters.
+    bool public stakingLocked;
 
     uint256 public rollPrice; // $WORD
     address public signer; // backend outcome signer (the "superHen")
@@ -66,6 +69,7 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     event RollPriceSet(uint256 price);
     event SignerSet(address signer);
     event StakingSet(address staking);
+    event StakingLocked();
 
     error NoSuchLetter();
     error NotBeneficialOwner();
@@ -75,6 +79,9 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     error BadSignature();
     error ZeroAddress();
     error RollOpen();
+    error NoRolls();
+    error RoleLocked();
+    error RoleNotAContract();
 
     constructor(
         IERC20 _word,
@@ -97,6 +104,32 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         if (letterIndex > 25 || letters.balanceOf(msg.sender, letterIndex) == 0) revert NoSuchLetter();
         _collect(msg.sender, rollPrice, FeeSource.ROLL);
         commitId = _commit(msg.sender, letterIndex, KIND_LOOSE, 0, 0);
+    }
+
+    /// @notice Roll several loose lowercase letters you hold, in one transaction (decisions.md #94:
+    ///         a "round"). It is exactly one `commitLooseRoll` per letter, in the order given: each
+    ///         letter pays the full `rollPrice` (taken in one transfer, routed as ROLL like a single
+    ///         roll), gets its own commit id (consecutive, from `firstId`), snapshots its OWN pity,
+    ///         and is revealed on its own. So a round never changes a letter's odds; several letters
+    ///         raised at once is only the product of their separate chances.
+    ///
+    ///         One letter at most once per round: `_commit` reverts `RollOpen` on a repeat, because
+    ///         the first commit opened that letter's roll. That is the same rule as a single roll
+    ///         (two open rolls on one letter would share a pity snapshot and let a player bank
+    ///         signed successes), and it caps a round at 26 letters without a separate limit. A
+    ///         letter with an unfinished roll reverts the same way: finish (reveal) it first.
+    function commitLooseRolls(uint8[] calldata letterIndexes) external nonReentrant returns (uint256 firstId) {
+        uint256 n = letterIndexes.length;
+        if (n == 0) revert NoRolls();
+        for (uint256 i; i < n; ++i) {
+            uint8 li = letterIndexes[i];
+            if (li > 25 || letters.balanceOf(msg.sender, li) == 0) revert NoSuchLetter();
+        }
+        _collect(msg.sender, rollPrice * n, FeeSource.ROLL);
+        firstId = commits.length;
+        for (uint256 i; i < n; ++i) {
+            _commit(msg.sender, letterIndexes[i], KIND_LOOSE, 0, 0);
+        }
     }
 
     /// @notice Roll the `pos`-th escrowed letter of a Word you beneficially own, or of a staked Word
@@ -221,9 +254,24 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
 
     // --- admin ------------------------------------------------------------------------------------
 
+    /// @notice Names the Staking contract Rolls trusts to say who holds a staked word. An address
+    ///         with code that isn't the owner, or `address(0)` to unset it (which only stops the
+    ///         staked-word paths); never after `lockStaking` (decisions.md #95).
     function setStaking(IStaking _staking) external onlyOwner {
+        if (stakingLocked) revert RoleLocked();
+        address s = address(_staking);
+        if (s != address(0) && (s == owner() || s.code.length == 0)) revert RoleNotAContract();
         staking = _staking;
-        emit StakingSet(address(_staking));
+        emit StakingSet(s);
+    }
+
+    /// @notice One-way: `staking` can never change again. The deploy does NOT call it; the owner
+    ///         does once Staking is final (the owner, 2026-12-01: "add a lock, use it later"). It
+    ///         must be set first, or no staked word's letters could ever be rolled.
+    function lockStaking() external onlyOwner {
+        if (address(staking) == address(0)) revert ZeroAddress();
+        stakingLocked = true;
+        emit StakingLocked();
     }
 
     function setRollPrice(uint256 price) external onlyOwner {

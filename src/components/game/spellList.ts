@@ -18,6 +18,7 @@
 import type { Tier } from "@/lib/economy";
 import { isWord } from "@/lib/dictionary";
 import { rarestByScore } from "@/lib/rarity";
+import { wishedFirst } from "@/lib/wishlist";
 import type { EntryStatus } from "@/lib/dictionaryList";
 
 export type SpellOrder = "rarest" | "az";
@@ -31,6 +32,8 @@ export interface SpellQuery {
   /** This week's bounty theme's test, or null (or absent) for every word. */
   bounty?: ((word: string) => boolean) | null;
   order: SpellOrder;
+  /** The player's wishlist: under "Rarest first", a wished word comes first (decisions.md #92). */
+  wished?: ReadonlySet<string> | null;
 }
 
 /** The search as the list reads it: upper case, no spaces. */
@@ -48,7 +51,8 @@ export function spellList(spellable: readonly string[], q: SpellQuery, tierOf: (
   );
   // The dictionary is alphabetical already; rarest first ranks by the same score that sets tiers,
   // under the game's tier (lib/rarity.ts): a collab word sorts with the Legendary words.
-  return q.order === "rarest" ? list.sort(rarestByScore(tierOf)) : list;
+  // A wished word leads "Rarest first" (lib/wishlist); "A–Z" stays the plain order the player asked for.
+  return q.order === "rarest" ? list.sort(wishedFirst(q.wished, rarestByScore(tierOf))) : list;
 }
 
 /**

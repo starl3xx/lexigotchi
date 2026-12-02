@@ -47,8 +47,14 @@ import { tableDoc } from "./table";
  *     address this site has served keeps what it served.
  * 3 = vaudeville 3-finger character gloves and cupped diagonal holding-hands clasps (lib/showcase,
  *     CARD_LOOK 25): updates both the Letters banner and the Words banner's three card fronts.
+ * 4 = Collector’s Tabletop Night Table Engraved Cross-Twill (#14212b) ground behind the Words
+ *     banner's three cards (lib/showcase, CARD_LOOK 26).
+ * 5 = Concentric card corner geometry (decisions.md #99; lib/showcase, CARD_LOOK 28): updates the
+ *     Words banner's three card fronts with 2.1667% corners and r=13 outer medallion arcs.
+ * 6 = Outer-box concentric framing on the Words banner's three cards (w + 2*bw, innerR + bw),
+ *     matching wordCard.tsx so zero inner cream margin is squeezed by the ink border.
  */
-export const COLLECTION_ART_LOOK = 3;
+export const COLLECTION_ART_LOOK = 6;
 
 export type CollectionName = "letters" | "words";
 
@@ -148,10 +154,16 @@ export function wordsBannerPage(cards: readonly string[]): string {
   // the table's light is 42% down (lib/cardArt/table): the row sits a little under it
   const y = Math.round(H * 0.42 - h / 2) + drop;
   const x0 = (W - w) / 2 - (gap + w) * ((cards.length - 1) / 2);
+  const bw = Math.max(2, Math.round(4 * k));
   const frame =
-    `box-sizing:border-box;border-radius:${Math.round(CARD_CORNER * w)}px;border:${Math.max(2, Math.round(4 * k))}px solid ${ink};` +
+    `box-sizing:border-box;border-radius:${Math.round(CARD_CORNER * w) + bw}px;border:${bw}px solid ${ink};` +
     `box-shadow:${Math.round(7 * k)}px ${Math.round(9 * k)}px 0 rgba(0,0,0,0.42)`;
-  const row = cards.map((src, i) => `<img src="${src}" style="position:absolute;left:${x0 + i * (w + gap)}px;top:${y}px;width:${w}px;height:${h}px;${frame}">`).join("");
+  const row = cards
+    .map(
+      (src, i) =>
+        `<img src="${src}" style="position:absolute;left:${x0 + i * (w + gap) - bw}px;top:${y - bw}px;width:${w + 2 * bw}px;height:${h + 2 * bw}px;${frame}">`,
+    )
+    .join("");
   return (
     `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}body{position:relative;width:${W}px;height:${H}px;overflow:hidden}</style></head><body>` +
     `<img src="${uri(tableDoc(W, H))}" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px">` +

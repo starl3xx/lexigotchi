@@ -7,15 +7,19 @@ description: "How Lexigotchi keeps the jackpot and the odds honest."
 
 The order of the daily secret words was locked onchain before the game launched, as a chain of hashes. Each day, the game reveals the next word, and anyone can check it against the chain. Nobody, not even the team, can change a future answer.
 
+The list was made from a secret that the team keeps, so the team can work out the words ahead of time. The team may play too.
+
 ## A roll never costs you a letter
 
 A missed roll never burns or downgrades your letter. It only raises your odds on the next roll. See [raising letters](/rolls).
 
 A roll is paid for before it’s decided. Paying locks in that roll and its odds onchain. The game then draws the roll’s result and signs it, and the contract checks the signature before it raises the letter. Each roll has exactly one result, so asking again never draws again. [Ascension](/ascension) attempts work the same way.
 
+Rolling several letters at once is several rolls: each letter is paid for, locked in, and decided on its own, at the same odds it would have alone.
+
 ## The rules are public
 
 - The full dictionary, every word’s tier, and every letter’s odds come straight from the published word list.
 - One word has exactly one owner, enforced by its NFT.
 - The pools can only pay out what they hold.
-- The code is open source on [GitHub](https://github.com/starl3xx/lexigotchi).
+- The code is open source under the MIT license, on [GitHub](https://github.com/starl3xx/lexigotchi). The art, the letters’ and cards’ designs, and the name stay ours: the [LICENSE](https://github.com/starl3xx/lexigotchi/blob/main/LICENSE) file says which files.

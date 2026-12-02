@@ -362,7 +362,8 @@ setter. All small, riding existing suite patterns.
 20. **A jackpot word is drawn at most once, ever** (starl3xx, 2026-11-25: "drawn words should be
     guaranteed not to be drawn again"). Two layers:
     - **The list covers the whole pool.** A seeded answer list defaults to every word in the frozen
-      pool, once (`FULL_SCHEDULE_DAYS` = 4,584 days, about 12.5 years). The old 730-day default (the
+      pool, once (`FULL_SCHEDULE_DAYS` = 4,584 days, about 12.5 years; 4,379 for the v2 pool of
+      every chain since #107). The old 730-day default (the
       generator's, from #47) would have run out after two years, and the next list could repeat old
       answers. Sepolia's list was re-committed at full length before its first reveal (block
       63,523,610); the same seed kept its first 730 answers.
@@ -798,7 +799,12 @@ setter. All small, riding existing suite patterns.
       rank among all words, points, owner, card number, whether it has been the daily word, cost
       to make, what it would earn, whether it fits the week's bounty, whether it's for sale). It
       names other unclaimed words the same letter would finish.
-    - **It claims nothing.** A word the player can spell is handed to Spell (`spellHandoff`),
+    - **It claims nothing.** (AMENDED 2026-11-30, starl3xx: "If I click Spell [WORD] shouldn't it
+      just initiate that tx for me? And show me what it costs?" and "it's more important for us to
+      reduce player friction and steps to accomplish things they might want to do, across all tabs
+      and actions, without bloating". The word view now claims in place, "Claim X · fee", through
+      the store's one `g.claim`, so the claim's logic still lives once and the step is gone. The
+      original text follows.) A word the player can spell is handed to Spell (`spellHandoff`),
       which opens with the word on the rack. One place claims, so the owner check, the fee line,
       and the case rules live once.
     - **"Mint a pack" is offered only while the letter can still be minted:** the chain game
@@ -2653,7 +2659,8 @@ setter. All small, riding existing suite patterns.
         timed, my call). `SET_REMINDERS=off` mutes them all. Its own hourly route and not a keeper
         job: the keeper is daily, and a job name outside `KEEPER_JOBS` never runs. The same route
         reveals what is due and marks releases, as a backstop for a quiet hour.
-      - **The app is told which words are held back, as one unlabeled list** (the owner's choice,
+      - **SUPERSEDED by #97 (2026-12-01): no list of held words leaves the server; the game learns
+        them one word at a time.** **The app is told which words are held back, as one unlabeled list** (the owner's choice,
         2026-11-26, between that, small batches per screen, and one word at a time: "One unlabeled
         list"). Spell, the Dictionary's list, and the Market's picks must leave held-back words
         out, so the app has to know them, and they can't be kept secret anyway. So
@@ -6143,6 +6150,524 @@ setter. All small, riding existing suite patterns.
       approved, the quote as the cap, never sponsored), then saves the case, asking again for a few
       seconds while the server's read of the payment catches up. Nothing is offered until the
       registry names ItemFees and a case item has a fee set.
+
+91. **The bot answers `/leaderboard`, and tags a linked player in the group unless they turned it
+    off.** (starl3xx, 2026-11-30.) Changes what the player docs promised when Telegram linking
+    shipped (migration 0020): "Your Telegram account is never shown to anyone".
+    - **The ask:** "can you build a /leaderboard command into the bot that tags the people in TG
+      (if it's connected) and uses their player usernames if not", with `/leaderboard words`,
+      `/leaderboard letters`, `/leaderboard all time letters`, `/leaderboard month words` "etc".
+    - **His choice on consent** (asked, because the player docs promised "Your Telegram account
+      is never shown to anyone", and a tag shows which Telegram account plays which profile):
+      "Tag unless turned off". A linked player is tagged by default; the profile's Telegram row
+      has a "Tag me on leaderboards" switch; the docs' promise now says where the account is
+      shown and how to stop it; the tester note tells the players who linked under the old one.
+      The two other answers offered: tag everyone with no switch, or tag only those who turn it on.
+    - **The boards are the game's** (the shared world's, top 10 of its 25, the screen's words from
+      `lib/boardInfo`), so the bot and the screen never disagree.
+    - **My readings:** a tag only in the beta group, never in a private chat (anyone on Telegram
+      can message the bot, and a tag there pings nobody but shows the link); only a player
+      Telegram says is in the group now (players link for reminders without joining); a person
+      pinged at most once in 10 minutes, shown in between by their Telegram name with no "@"
+      (each answer can notify ten people, and anyone may ask ten times a minute); the switch
+      kept with the reminder choices under a key of its own, so no migration; and an unknown
+      board word answered with the list of boards.
+    - **Not tested:** a real tag in the group. The first one is the proof.
+
+92. **A wishlist: the words a player wants come first wherever the game names one.** (starl3xx,
+    2026-11-30.) "I wish I could 'wishlist' words in the Dictionary... for example, I wanted the
+    word NIGHT but didn't have a G... adding NIGHT to my wishlist would help the game promote that
+    word first if it became available to spell (instead of other random words)."
+    - **His four answers:** kept on the profile in a new table ("Yeah new database table is
+      fine"), the first two alerts (a letter that finishes a wished word is for sale; a wished word
+      is for sale), private ("Private"), and at most 12 words ("Limit of 12 is fine by me").
+    - **Built in two parts.** This part: the heart on a word's view, the order, the Dictionary's
+      Wishlist chip and a heart on each wished word's entry, the table (`word_wishes`, migration
+      0027), and the private route (`/api/wishes`). The alerts are the second part.
+    - **One order:** `rarestFirstBy(tierOf, wished)` (lib/market/deals) puts a wished word first,
+      and the game takes it from ONE hook (`useWordOrder`), so the pack's "Now you can spell", the
+      bought letters' claim, the word view's "would also finish", the Jackpot page's "You could
+      spell", and the Market's letter lists name the same word. Today's next steps, Spell's
+      "Rarest first", the Market's picks, and the Dictionary's "Closest first" (within words as
+      close) take the wishlist too. "A to Z" stays alphabetical.
+    - **It changes what the game points to, never luck:** packs draw by fixed odds.
+    - **My readings:** the list is kept in the browser first and sent to the profile under a
+      session the player already has, so a heart never asks for a signature (the card faces'
+      way); a change is sent one word at a time, never the whole list, so a browser that is
+      behind can't take off what another device added; a wish ends when the player holds the
+      word; the heart is ink (it means "your choice", not spend or care) and is not on the
+      player's own words; the Wishlist chip shows once the list has a word; a held word stays
+      hidden in the Dictionary, wished or not.
+    - **The alerts** (the second part; his choice, asked after this part: "Own reminder, on"): kind
+      `wish`, "A word on my wishlist", ON by default, for both: a wished word for sale on the
+      Market, and the one letter that finishes a wished word nobody owns. One a day at most; each
+      word or letter once a week, a letter under the deal alert's own mark so the two never repeat
+      each other; the deal alert names the wished word for a letter too. Never a mailbox note: a
+      note is public, and a wish is private. My readings: a word for sale before a letter, the
+      cheapest listing, the newest wish first, and the 💛 in Telegram.
+
+93. **Operator Dictionary tab with private launch holds, live collab pitch availability, and
+    Clanker as public Founding Partner #1.** (starl3xx, 2026-11-30; PRs #457 and #460.) Clanker
+    confirmed as Founding Partner #1 (taking 1 of 2 free launch collab slots), with ToadyHawk
+    approving public Founding Partner placement ahead of mainnet while keeping Clanker's five-word
+    set private until mainnet launch so testnet isn't muddied or spoiled.
+    - **Private holds outside `word_sets` (`app_values`, `admin.dictionary.plan`):** `word_sets` is
+      scoped per `chain_id` and directly drives the active network's Merkle root and locked slots.
+      Keeping pre-mainnet sponsor reservations (`kind: "sponsor"`) and internal themed-set drafts
+      (`kind: "themed"`) in `app_values` (migration 0026; no new migration) avoids muddying Base
+      Sepolia, carries cleanly across networks, and keeps every private word list out of this public
+      repository.
+    - **Strict leak boundary (`lib/admin/dictionaryPlan.ts` `pitchAvailabilityOf`):** `/collab/[partner]`
+      is `force-dynamic` and reads only `PitchAvailability` (`foundingTaken`, opt-in
+      `foundingPartners` when `showFoundingPartners` is enabled, and a flat list of `sponsor`-held
+      words with `blockOnPitch: true`). `themed` buckets have `blockOnPitch` structurally forced
+      `false` on read, write, and projection; bucket names, notes, and partner-to-word links never
+      leave the server-gated `/api/admin/dictionary` route.
+    - **Operator Dictionary tab (`tabs/DictionaryTab.tsx`):** full 4,584-word browser (search,
+      status, natural rarity via `tierWith(..., NO_COLLAB)`, category, quick-assign `+ Hold`),
+      candidate word-list checker across sponsor holds / themed plans / active sets / onchain
+      claims, optimistic concurrency on `rev` via `swapValue` (keeping the fresh POST payload in UI
+      state so rapid saves don't race `reload()`), `foundingTaken` bounded to `FOUNDING_SETS` (2),
+      and one-click export to `SetsFile` JSON for mainnet `/admin → Sets → Import`.
+    - **Collab pitch cleanup & public Founding Partner strip:** removed `/collab/clanker` and its
+      `public/collab/clanker-*` illustration files; updated Base's illustration words to `BASED`,
+      `DENIM`, `BUILD`, `COINS`, `CHAIN` and refreshed `CollabWordsExplorer` quick-try chips. Added
+      a **Founding Partner** strip right below the 4-stat bar on `/` (`LandingPage.tsx`) featuring
+      Clanker's official `#8A63D2` Brand Logo Mark (`public/partners/clanker-mark.png`, scaled only)
+      linking to `https://clanker.world`, revealing zero set words before mainnet.
+
+94. **A round: several loose letters rolled at once, each an ordinary roll.** (starl3xx, 2026-11-30.)
+    A tester asked: "Like you have all your lowercase letters and you want to take a shot at raising
+    more than one to a capital letter in one go… maybe get real lucky and 3 get raised on rare
+    occasions." His condition: "I would only consider it possible if it retained the same relative
+    odds." Then, after the feasibility answer: "yeah you can build it and make it part of tomorrow's
+    redeploy (along with the corresponding UI updates, doc updates, etc)."
+    - **Same odds, by construction.** A round is one ordinary roll per letter: its own full fee, its
+      own commit, its own pity snapshot, and its own reveal, decided by the same draw as a single
+      roll (`drawSuccess` on the commit id). "Three raised at once" is only the product of the
+      chances: three fresh letters at 40% raise all three 6.4% of the time (about 1 in 16), two
+      28.8%, one 43.2%, none 21.6%. No discount, no shared draw, no bonus for a bigger round, so the
+      sim and the solvency results don't move.
+    - **One copy of each letter a round.** Rolls allows one open roll per (owner, letter) (the audit
+      fix: two open rolls on one letter would share a pity snapshot, and a player could bank signed
+      successes at the cap), and the new call keeps that rule: a repeat reverts `RollOpen`. A player
+      with three e's puts one in a round, and the next round's e rolls at the pity the first left.
+    - **The contract** (Rolls, shipped with Base Sepolia rehearsal #5): `commitLooseRolls(uint8[])`,
+      one transaction for every wallet, one transfer of the fees, routed as ROLL. The reveal needs
+      nothing new: `/api/roll/reveal` takes `commitIds` and the relayer finishes a round in ONE
+      transaction through Multicall3 (`aggregate3`, `allowFailure`), reading each letter's outcome
+      from its own event. One request is one rate-limit step. The registry's `rollRounds` says a
+      network's Rolls has the call; the game offers a round only then (the practice game always).
+    - **My readings:** a round holds at most 5 letters (`params.roll.roundMax`; a UI limit, so "pick
+      for me" can't cost more than a player expects; I proposed it and he said build it); loose
+      letters only, since a word's letters can be rolled one at a time and a word with a repeated
+      letter could put only some of them in; "Pick for me" picks the best odds first; the sheet
+      says the chance that all of them are raised; a miss can roll again from the result. A roll
+      whose result isn't known is "Finishing", never a miss, and nothing is offered again until
+      it is finished.
+
+95. **The owner key can't name itself to the pots or the letter roles, and the keeper is capped.**
+    (starl3xx, 2026-12-01.) Writing
+    the Terms of Service listed the owner key's powers plainly, and two stood out: `FeeRouter.setPayers`
+    let the owner key name itself (or any wallet) payer of the Rewards Pool, the jackpot, and the
+    bounty, and so take everything in them; `Letters.setUpgrader` / `setForger` appointed roles that
+    burn any holder's letters without the holder signing. His answer: "we should make it so the owner
+    key can't set itself as those things... esp. before today's redeploy". Asked how strict, he chose
+    **"contracts only, set once"**, and asked whether to cap the keeper too, **"cap it"**. In
+    rehearsal #5 (`docs/next-redeploy.md`, section 2):
+    - **Payers:** set once, in the deploy, each a deployed contract that isn't the owner. A payer bug
+      needs a whole-suite redeploy (the suite is redeployed together anyway).
+    - **Letter roles:** an upgrader is added only before `lockUpgraders()`, which the deploy calls
+      after Rolls and Words, and only as a contract that isn't the owner; removing one always works.
+      A Forge is named once (a contract, not the owner) and can be switched off, never replaced.
+    - **The keeper's epochs:** checking the keeper found the same hole one step away. It opens each
+      earnings day with a root of who gets paid, and it could open one for a whole bucket paid to any
+      wallet. Now the YieldDistributor opens only TODAY's UTC day, for at most 1% of the pool (the
+      game's own rate, a constant), and the Bounty only the week that just ended. A rogue or leaked
+      keeper key can misdirect a day's 1% or a week's bounty, never a bucket at once. The keeper
+      already numbers and sizes its epochs this way (`tests/owner-key-limits.test.ts`).
+    - **What is left, and the Terms say so:** the owner key still appoints the keeper and could
+      appoint itself, so it could misdirect up to a day's 1% of the pool and a week's bounty (never
+      "can't take the pots"); the seed's holder knows the jackpot's words; the first wiring at
+      deploy (checked on the chain after the day); the one Forge it may name later;
+      `recoverUnclaimed` after a claim window (bounded by the caps); and every price, split, and
+      parameter setter.
+    - **Missed, and found by Bugbot on #482 the same day:** `Words.setRolls`, `Words.setPrestige`,
+      and `Rolls.setStaking` stay open (any nonzero address, at any time, the owner key's own
+      included). A replacement could raise any word's letters or add ascension stages past the
+      last, free, so it is one more way to steer a day's 1% and a week's bounty. /terms says so.
+      **Decided the same night: "Add a lock, use it later."** Each now takes only a deployed
+      contract that isn't the owner (Rolls' Staking may also be unset), until the owner's one-way
+      `Words.lockRaisers()` / `Rolls.lockStaking()`. The deploy calls neither, so Prestige can still
+      be replaced while the game is tested; the owner locks them before mainnet, when Rolls,
+      Prestige, and Staking are final (`docs/next-redeploy.md` section 7), and /terms changes that
+      day. Until then it is a lock, not a limit: the owner could name a contract it deployed.
+      "Contract only" (here and for the payers, upgraders, and Forge above) is `code.length > 0`,
+      which a wallet with an EIP-7702 delegation passes: the checks refuse the owner key itself,
+      not every wallet, and the Terms say only that.
+
+96. **A Terms of Service and a Privacy Policy, Starl3xx Labs LLC's, written against the code.**
+    (starl3xx, 2026-12-01: "research and put together a Privacy Policy and Terms of Service for
+    Lexigotchi for me? They can go under my company Starl3xx Labs. I believe I also have them for
+    walletlink, if that helps.") Modelled on walletlink's pages: plain words, and every period and
+    figure read from the code that enforces it (`lib/legal.ts`; `.claude/rules/legal.md`). His
+    answers, each asked:
+    - **Where:** site pages, `/terms` and `/privacy`, linked from the landing footer, More, the
+      connect panel, and the docs' footer. **Contact:** help@lexigotchi.fun. **Disputes:** as
+      walletlink's (Wyoming law and courts, no arbitration, a class waiver, 30 days to resolve
+      first). **Age:** 18, or the age of majority where the player lives.
+    - **The jackpot's seed: "disclose only".** Starl3xx Labs holds the seed, so it can know future
+      answers, and the Terms say so; its people are not barred from playing (I recommended a bar).
+      The Terms carry a jackpot rules section, a sanctions clause, and a your-own-law clause (he
+      chose all three, and no named list of excluded places). None is a check the game makes.
+    - **The owner key's powers: "list them plainly".** Checking them found two a player would not
+      guess (`FeeRouter.setPayers` let the key name itself payer of all three pots;
+      `Letters.setUpgrader` / `setForger` roles burn any holder's letters), and a third behind
+      them (the keeper could open an epoch for a whole bucket). He closed all three for rehearsal
+      #5 (#95), and the Terms list what is left. A test holds every `onlyOwner` function to words
+      on /terms.
+    - **One set of Terms for the test game and the real one:** the beta section shows while
+      `isRealEconomy()` is false.
+    - **Retention: "cleanup first".** Nothing deleted anything on a schedule, so a daily job
+      (`/api/cron/cleanup`, its own PR before this one) deletes the single-use codes a day after
+      they expire, and the policy can say "within two days". Everything else is "until you ask us".
+    - **Neynar's analytics inside Farcaster and Base App** (Amplitude, `analyticsEnabled`): kept,
+      and named in the policy.
+    - **$WORD:** Starl3xx Labs launched it, runs Let's Have A Word, and holds the team's $WORD. The
+      Terms say so.
+    - **My readings, each "okay" (2026-12-01):** a player may show their word's card for their own
+      use and sell it, and the art, characters, and name stay ours (no rights in the dictionary
+      word itself); 30 days' notice before the game shuts down, and a mailbox note 14 days before a
+      change to the Terms that matters; the liability cap is 12 months' fees or $100; no refunds;
+      misuse is met by refusing service, never by touching what is onchain; the connect panel's
+      notice line. **The source:** "MIT is good", then "code MIT, art reserved" (the LICENSE file,
+      its own PR). **Players whose wallet connects by itself** never see the connect line: a
+      mailbox note to everyone when the pages go live (his choice; its words go to him first).
+    - **help@lexigotchi.fun** forwards through ImprovMX (his choice: his inbox stays private): its
+      two MX records and its SPF record are in Vercel's DNS, and he made the alias.
+    - **Not done here, and said so:** no counsel has read either page; the jackpot still has no
+      free way in; the game checks no age, place, or sanctions list; there is no self-serve
+      account deletion (a request goes to help@lexigotchi.fun). The docs lines that said less than
+      the Terms were fixed in their own PR, except the Shop's "can't be traded", which changes on
+      the redeploy day (`docs/next-redeploy.md`).
+
+97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
+    and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never
+    put a held word anywhere public"; "we're holding words back from launch: 14 themed sets ...
+    plus sponsor reserves".) This reverses the 2026-11-26 choice of "one unlabeled list" (#51).
+    - **The kind (`kind` in the import file; the table's `type` column, no migration):** `themed`
+      (the default, stored as `standard`), `collab`, or `reserve`. A reserve holds its words back
+      like any set and is never teased or shown: no locked slot, no reveal (`revealProblems`), no
+      dates, no reminder. To release its words, change its kind first.
+    - **The import updates by name** (`replaceDrafts(..., { byName: true })`): the drafts the file
+      names are replaced, the rest are added, and every other draft stays, so two files go in one
+      after the other (the old import replaced every draft, and a second file deleted the first's
+      sets). A set players have seen is left as it is, with a warning. Checks: five letters and in
+      the dictionary; no word in two sets or reserves (the file, a revealed or released set, or a
+      draft the file leaves be); headliners from the set's own words; two sets of one name are
+      refused; a themed set of other than 20 words is a WARNING. The summary is counts only: by
+      kind, and by each word's tier in the FULL dictionary. Errors name a word to the operator
+      only, on the gated admin route.
+    - **The teaser:** a revealed THEMED set shows its name and its headliners, never its other
+      words (`publicSets`, `more: true`). A revealed collab set still shows its five: its card and
+      its Legendary rarity start at the reveal, and the server's tree reads the collab words
+      through `publicSets` (so trimming a collab's words there would change roots and payouts).
+    - **No list of held words leaves the server.** `GET /api/dictionary/sets` gives the sets and two
+      counts, and no `held` list: the dictionary is public, so a list of what is held, or of what is
+      offered, names them all. The game learns a held word one word at a time, when a claim's proof
+      answers `not_released` (`components/game/heldWords.ts`), and treats it as held from then on.
+      Until then a held word reads as unclaimed in the Dictionary and Spell, and the claim says
+      "X joins the game in an upcoming themed set." (`lib/sets/copy.ts`, the one sentence, also the
+      bot's). The collab pitch pages no longer get the admin plan's sponsor holds
+      (`pitchAvailabilityOf` carries none): their props reached every visitor's browser.
+    - **`isHeld(word, at?)`** (`lib/sets/server.ts`, replacing `isHeldBack`) is the one server
+      question: now, the sets and the chain's root; at a past time, the sets (`isHeldAt`, pure).
+      Null is "can't tell", never "no". `heldNow()` gives the whole set to a server path that picks
+      words, never to a reply.
+    - **What can only be slowed, never kept secret** (said in the admin's Sets tab): the proof
+      route answers one word at a time (60 per 10 minutes per address, and `allow()` lets every
+      request through when Upstash is down); and every claim on the chain carries a Merkle proof
+      whose neighbouring hashes say which dictionary words the tree leaves out. Keeping the list
+      secret against the chain needs salted leaves in Words: a contract change, the owner's call
+      (made the same day: #108).
+    - **The jackpot** still reveals its word onchain at settlement (`Jackpot.resolve` →
+      `AnswerChain.reveal`, plain text in calldata and in `WordRevealed`), so a held word drawn
+      before its release is public on its day; the contracts are not changed. In the GAME the word
+      stays hidden until its set is released (`lib/sets/sealed` `sealDraws`, in the world read):
+      "That day's word is part of an upcoming themed set. The jackpot rolls over." (`HELD_DAY`), the
+      same in the bot's `/jackpot` and daily recap, and a held word is in no list of drawn words.
+      Once released, the word shows with "revealed at the X drop" (the set's name). Sets that
+      can't be read hide every rolled-over word. Nobody can own a held word, so its day always
+      rolls over in full, and rollovers stack in `FeeRouter.jackpotBalance`. The admin's Sets tab
+      counts the days that rolled over on a word held on its day (`lib/sets/rollovers`).
+    - **Search engines index a claimed word's share page only** (`/s/[text]`, `robots`): every
+      unclaimed word gets the same answer, so this says nothing about which words are held.
+    - **A test network's release is tried on a throwaway set**: `npm run sets -- test-drop` (test
+      networks only, once) makes a themed draft of 5 words picked at random from the words claimable
+      now, and never prints them. The real sets are imported held and never released there.
+    - **The launch counts in the docs and on the landing page** (`lib/launchCounts.ts`, counts only:
+      307 held, 280 in 14 themed sets and 27 in 2 reserves, by tier) give "Lexigotchi launches with
+      4,072 claimable words"; `tests/launch-counts.test.ts` holds every quoted count to them. The
+      game counts live from the database instead.
+
+98. **Tabletop Delight & Motion System: eight tactile primitives, zero extra runtime libraries.**
+    (starl3xx, 2026-12-01: reviewed `ui.shadcn.com`, `beui.dev`, and `rareui.com` for smooth UX and
+    delight; approved all eight upgrades and asked that they be locked in permanently for all future
+    design work.) Shipped across three PRs as 100% original pure-CSS springs and lightweight React
+    hooks (zero `framer-motion` / `motion` deps, zero copied third-party code), themed for both
+    Daylight and Night Table and gated under `prefers-reduced-motion: reduce`:
+    1. **Traveling spring nav highlights** (`GameApp.tsx`, `globals.css`): mobile `BottomNav`
+       glides `.nav-dock-thumb` across its 5 columns with a `-2px` active icon settle; desktop
+       `SideRail` glides `.rail-thumb` inside `.tray-scroll` via `useLayoutEffect` + `ResizeObserver`.
+    2. **Rolling odometer digits** (`TweenNumber` in `primitives.tsx`): renders pure text at rest
+       and rolls only changed digits vertically (`.odo-in-up` / `.odo-in-down`) on value changes.
+    3. **Morphing copy-to-check** (`CopyMorph.tsx`): copy buttons (`CopyLink`, `WordScreen`) morph
+       smoothly into a teal checkmark and back.
+    4. **Swipe-down-to-dismiss mobile sheets** (`Sheet` in `primitives.tsx`): grab handle +
+       pointer-drag dismiss on phone widths without fighting inner scroll or desktop modals.
+    5. **Stacked index-card toasts** (`Toaster` in `primitives.tsx`): fan-out on hover/focus plus
+       horizontal swipe-to-dismiss.
+    6. **Tactile hold-to-confirm** (`HoldButton` in `controls.tsx`, wired to `WordSheet` Dissolve):
+       800ms clipped left-to-right candy fill on hold, plus accessible 2-step arm → confirm for
+       quick taps, keyboard, and assistive tech with repeat-key and release-tracked click guards.
+    7. **Instant tabletop tooltips & desktop `⌘K` Quick Jump** (`Tooltip.tsx`, `QuickJump.tsx`):
+       crisp cel tooltips on desktop icon buttons, and a native top-layer `<dialog>` palette
+       (`⌘K` / `Ctrl+K` or `SideRail` trigger) for rooms, quick actions, and live 5-letter
+       dictionary/owned-word lookup.
+    8. **Gentle screen settle & fanned collectible deck** (`.view-in` cascade + `FannedDeck.tsx`
+       on `LandingPage.tsx`): three real one-of-one `<SceneFrame small />` cards that fan on hover
+       and riffle on tap using outer-card translate/rotate only (never scaling letter tiles).
+    Locked in `.claude/rules/game.md` and `tests/delight-motion.test.tsx`.
+
+99. **Concentric card corner geometry across every surface (`Outer = Inner + Padding`).**
+    (starl3xx, 2026-12-01, amending #48's `2.6%` corner rule: spotted the 45° cream-margin pinch
+    between the front corner medallion and the outer black card outline, and chose Option B
+    `2.17% / r=13` in one sweep across every card surface.)
+    - **Front frame (`lib/cardArt/looks.ts`, `scenes.ts`):** Each `33 × 33` corner medallion at
+      `o = 13` now uses an asymmetric `<path>` with outer corner `CARD_MEDALLION_OUTER_R = 13` and
+      3 inner corners `CARD_MEDALLION_INNER_R = 6` (matching the outer rule `rx = 13`). The card
+      paper corner is `13 + 13 = 26` units (`CARD_CORNER = 26 / 1200 = 2.1667%` horizontally,
+      `3.8519%` vertically) — `0.0u` diagonal margin error and generous clearance around Rare's
+      square mark.
+    - **CSS `border-box` concentricity (`globals.css`):** Because CSS `border-radius` measures the
+      OUTER edge of a border, `.card-corner`, `.sc-framed .sc-face`, `.tt-card`, `.card-stand::before`,
+      `.sc-open`, `.card-open`, and `.cc-card` use `calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw))`
+      (`--card-bw: 3px` full, `2px` thumbnail, `1px` thin, `0px` bare), matching `wordCard.tsx`'s
+      `innerR + bw` at every card size.
+    - **Back plate (`lib/cardArt/plate.ts`):** Outer rule (`o = 16`) steps to `rx = 10` (`26 - 16`),
+      second hairline (`o + 6`) to `rx = 4` (`10 - 6`), and inner field hairline (`57`) to `rx = 14`
+      around the `rx = 8` field (`63`).
+    - **Plastic collector case (`globals.css`):** `.cc-well` uses `calc(3.11cqw + 2px)` (`card + 1.1cqw`)
+      and `.cc-slab` sets `--cc-r: calc(5.71cqw + 5px)` (`well + 2.6cqw + 3px` border), which
+      `CardCase.tsx` reads for its 3D corner chords automatically.
+    Locked in `tests/card-corner.test.ts` and `tests/card-stand.test.ts`.
+
+100. **Card Pixel-Perfection Law & automated pixel-audit guardrails across every surface.**
+     (starl3xx, 2026-12-01: *"the cards \*are\* the game, in many ways... it's critically important
+     that we get them pixel-perfect at all sizes, across all surfaces, and against all future
+     updates"* — after catching both bottom-margin clipping in `.sc-face` and horizontal SVG
+     letterboxing in `SceneFrame.tsx`.)
+     - **Three remaining border/margin bugs eliminated in one full-stack sweep:**
+       1. **Plastic Collector Case (`globals.css` `.cc-card`):** Moved `border: 2px solid #1b1714`
+          directly onto `.cc-card` (removing `.cc-card::after`, which painted 2px inward over the
+          cream margin) and added `.cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }`
+          so cased cards keep identical margins on all four sides.
+       2. **OpenSea Words Collection Banner (`lib/cardArt/collectionArt.ts`):** Sized each banner
+          card outside its ink border (`w + 2 * bw` × `h + 2 * bw`, `innerR + bw`), matching
+          `wordCard.tsx`. Bumped `COLLECTION_ART_LOOK` 5 → 6 and regenerated `public/brand/collection/*-6.png`.
+       3. **3D WebGL Share Video (`components/cards/loop/loopRenderer.ts`):** Added `LOOP_EDGE = 0.006`,
+          expanded the card plane to `(CARD_ASPECT + 2 * LOOP_EDGE) × (1 + 2 * LOOP_EDGE)`, mapped
+          front/back texture sampling strictly onto the inner `1200 × 675` `faceUv`, clipped at
+          concentric `LOOP_OUTER_CORNER`, and painted `uEdge` strictly outside `faceUv` so the
+          video border never encroaches on the cream margin.
+     - **Permanent automated pixel guardrails:**
+       - `tests/card-pixel-audit.test.ts` (runs on every `npm test`): rasterizes real front frames
+         and back plates via `sharp` at `156×86`, `316×176`, `384×213`, `534×298`, and `1200×675`
+         and asserts `≤ 1px` Top/Bot/Left/Right parity, `≤ 1.5px` 45° diagonal concentricity at all
+         four corners, and all five structural invariants across UI, Case, Banner, and Video.
+       - `scripts/card-pixel-audit.ts` (`npm run cards:audit`): mounts real `globals.css` and real
+         front/back SVGs in headless Playwright Chromium at 2× DPR across 8 card shells (`bag-160`,
+         `bag-320`, `today-390`, `today-540`, `cased-420`, `fan-160`, `back-320`, `back-540`),
+         verifying `0.0px` max margin drift across all 8 surfaces.
+     - Permanently codified as the **Card Pixel-Perfection Law** in `.claude/rules/cards.md`.
+
+101. **Mint page & Letter Odds upgrade: Collector’s Counter + Printer’s Specimen Tray (M1–M5).**
+     (starl3xx, 2026-12-01, upgrading #33 to match the evolved engraved tabletop direction of
+     `$WORD`, Market, Letterpress, and Night Table: chose Printer's Specimen Tray + Collector's
+     Counter with "Sealed envelope" eyebrow — dropping redundant "5 pulls" — and all five M1–M5
+     interactive details.)
+     - **Collector’s Counter (`screens/MintScreen.tsx`):** Replaces the two stacked boxed cards
+       with an asymmetric 7/5 desktop split: one focal cel-bordered `Pack of 5` card (`Sealed
+       envelope` eyebrow, `GameIcon name="pack"`) beside an open-tabletop Daily Desk (`.mint-desk`
+       for Daily Letter, Your Free Pack when eligible, and a quiet Market link), under a top rule
+       strip that also surfaces live remaining pack supply onchain.
+     - **Printer’s Specimen Tray (`components/game/LetterOdds.tsx`, `globals.css`):** Replaces
+       the 26 thick yellow outlined pill bars with an open-tabletop 28-cell engraved type-case grid
+       (`7×4` on desktop, `4×7` on phone: 26 letter compartments + 2-slot `Rarest pull` colophon
+       so there is never an orphan row), with crisp hairline baseline gauges and full Daylight &
+       Night Table theming. Still never a boxed card; zero scaled letter tiles.
+     - **M1–M5 collector’s tools:**
+       - **M1:** `Per pull` / `Per pack` segmented toggle powered by shared `packOdds` in `lib/letterOdds.ts`.
+       - **M2:** `A–Z` (locked default) / `Rarest` segmented sort toggle.
+       - **M3:** Subtle Grail diamond pip and warm gold wash on `GRAILS` (`v, z, x, j, q`), tying
+         Mint organically into the Letterpress reserve.
+       - **M4:** Tap-a-letter Specimen Inspector below the tray showing per-pull odds, per-pack odds
+         (`%` + `1 in N`), dictionary slots, bag count (lowercase + uppercase if held), and 1-tap
+         jumps to Market (`letter:ch`), Dictionary (`needs:ch`), and Letterpress (for Grails).
+       - **M5:** Quiet `×N` / `need` bag count in each compartment, rendered only when the player
+         holds at least one letter so empty/unconnected visitors never see 26 noisy badges.
+     - Locked in `.claude/rules/game.md`, `tests/letter-odds.test.ts`, and `tests/letter-odds-list.test.tsx`.
+
+102. **Collection & Spell tabletop polish + sealed wax-stamp `pack` icon.**
+     (starl3xx, 2026-12-01: approved C1–C4 on Collection, S1–S3 & S5 on Spell — skipping S4 so
+     Spell word rows keep the same `.cel-sm` outline as Dictionary entries — and adopted the sealed
+     wax-stamp envelope with center diamond as the shared `GameIcon name="pack"`.)
+     - **Collection (`screens/BagScreen.tsx`, `bagView.ts`):**
+       - **C1:** Unified top bar pairing the `Words / Letters` switch with contextual actions (`Wake
+         all`, `+ Spell`, `Mint packs`) and dropping the redundant `"Claimed words"` heading.
+       - **C2:** Ruled open-tabletop earnings ribbon framing `EarningsLine` alongside a quiet
+         staked/waking count.
+       - **C3:** Engraved `Part` headers on Letters (`Roll several at once` right in the lowercase
+         header) + compact tabletop footer strip replacing the two stacked full-width desktop buttons.
+       - **C4:** `Rarest` letter sort (`LETTER_ODDS` ascending, matching Mint) + inline quick search
+         when holding 12+ words.
+     - **Spell (`screens/ClaimScreen.tsx`):**
+       - **S1:** Asymmetric `1fr / 1.15fr` Spelling Desk on desktop placing the focal cel-bordered
+         Spelling Rack card beside the open-tabletop Unused Letters tray (stacks cleanly on phone).
+       - **S2:** Deduplicated claim-fee copy into one concise top rule strip + one inline fee ladder
+         under the Possible Words `Part` header.
+       - **S3:** Rack rarity, bounty, and wishlist preview pills + tactile `Button` (`Claim WORD · fee`).
+       - **S4 skipped:** Possible word rows keep `.cel-sm` so Spell visually matches Dictionary entries.
+       - **S5:** Compact 2-row filter bar (Search + `Rarest first / A–Z` on row 1; Rarity + Bounty
+         chips on row 2).
+     - **Sealed wax-stamp `pack` icon (`GameIcon.tsx`):** Updated `name="pack"` to the rounded cream
+       envelope with flap, red wax seal (`candy`), and crisp center diamond using `--gi-*` tokens
+       for native Daylight, Night Table, and dark-surface rendering everywhere.
+
+103. **Spot-color icon polish sweep: Parlor Lamp, Sky Docs, Silver Söhne `$WORD` coin, Red Dictionary, and transparent-light accents.**
+     (starl3xx, 2026-12-01: spotted the stubby bottom rays & crushed base on Night Table `lampLit`,
+     the monochrome `BookBookmark` Docs button, wanted a silver `$WORD` coin with the authentic
+     Söhne `W` and a red Dictionary cover, and approved transparent light/sheen on `cardCase`,
+     `pot`, and `letterpress`.)
+     - **Parlor Lamp (`lamp` / `lampLit`):** Replaced the bottom ray stubs and thin dome with a
+       top finial, sleek shade, taller brass pedestal base, warm inner shade glow rim, and soft
+       translucent downward light cone when lit (no pull-chain).
+     - **Player Docs (`docs`):** Added full spot-color Sky Handbook (`sky` cover, `cardPage` pages,
+       `gold` ribbon bookmark), replacing monochrome Phosphor `BookBookmark` in `GameApp.tsx` and
+       `QuickJump.tsx` (and banning `BookBookmark` in `tests/game-icons.test.tsx`).
+     - **Silver `$WORD` Coin (`wordCoin`):** Added `--gi-silver` / `--gi-silver-glint` tokens
+       across Daylight, Night Table, and `3A` light-surface resets (`lib/gameIcons.ts`,
+       `globals.css`); drew the brushed silver coin with specular crescent, fine milled ring at
+       `24px+`, and the exact 13-vertex Söhne Fett `W` vector outline extracted from
+       `public/fonts/soehne-fett.ttf` (zero `<text>`, SSR/OG-safe).
+     - **Red Dictionary (`dictionary`):** Swapped cover from tan `wood` to crimson `candy` cloth so
+       Dictionary and Sky Docs read distinctly at a glance.
+     - **Transparent-light accents (`cardCase`, `pot`, `letterpress`):** Added translucent white
+       acrylic sheen bands on `cardCase` (replacing dark hatch lines), a soft warm treasure glow
+       behind `pot` coins, and a subtle struck-gold gleam on `letterpress` while keeping matte
+       paper/wood/card icons untouched.
+
+104. **The dictionary follows Let's Have A Word's cleanup: 4,584 → 4,379 words.** (starl3xx,
+    2026-11-28: "Re-vendor data/guess_words_clean.ts from Let's Have A Word now that the dictionary
+    cleanup has merged there".) LHAW #338 removed 509 words from round 41 on (66 crude, offensive,
+    or sensitive terms, now in `BANNED_GUESSES`, 16 → 82; 443 fragments, foreign words, names,
+    brands, and obscure terms) and added 304 (293 `ROUND_41_ADDITIONS` and 11 slang words). That PR
+    lists every word. The file is copied, never edited (byte-identical to LHAW at 54c06a2).
+    - **What moved:** 21,895 letter slots (was 22,920); a supply of 65,685 at 3.0× (was 68,760); the
+      q supply stays 138 (46 q-words, one q each: RAQQA, the one double, left). The tiers are #105's.
+      129 existing words changed tier, five Mythics left with the cleanup (BURQA, QUINN, RAQQA,
+      ZHONG, ZYNGA), and eleven dropped to Legendary:
+      - **Mythic → Legendary** (11): BUGGY, FJORD, FLUFF, GIZMO, JERKY, JUDGE, JUMPS, JUNKS, KLUTZ, PUFFY, UNBOX
+      - **Rare → Legendary** (8): BUNCH, CHICK, DUCHY, FIGHT, FUNNY, KNICK, PRIVY, THUMB
+      - **Legendary → Rare** (10): AXIOM, BUDDY, FROZE, GAZED, HELIX, JITSU, LUCKY, SIXTY, WIDOW, YEEZY
+      - **Uncommon → Rare** (9): ADVIL, DITCH, HATCH, HOVEL, MATCH, THANK, VALID, VICAR, VOCAL
+      - **Rare → Uncommon** (39): ABBEY, APPLY, BADLY, BALDY, BAYOU, BEBOP, BEEFY, BELCH, BENDY, BLUNT, CUBED, CURLY, DAWGS, DULLY, FEMUR, FOOTY, FORGO, FORTY, FUNDS, GOLLY, HILLY, LOVEY, LURCH, MOWED, MYTHS, PENGU, PERKY, POKEY, PROWL, RELAX, SAGGY, SMURF, SWAMP, THYME, TWERK, UNFED, WAGED, WIPED, WORRY
+      - **Common → Uncommon** (12): CAVES, CHAAT, CIRCA, HARAM, HEATH, HONOR, INNIT, MACRO, OINKS, PRION, RINKS, ROVER
+      - **Uncommon → Common** (40): ALOOF, BUSED, CLIPS, DEITY, DELHI, DIRGE, DITSY, DOPED, DRAWS, ELEGY, FARCE, FATED, FRESH, GOLDS, KILLS, LOBED, LODGE, LOUSY, MEALY, MERRY, NUKES, OGLED, OUTDO, OWLET, PRUNE, PULLS, RIDGE, SCARF, SKILL, SPURN, STOMP, SURLY, SWAYS, TEMPO, TOWEL, WADER, WARDS, WEEKS, WELDS, YIELD
+    - **When it can merge:** in the window on the redeploy day of 2026-12-01, after the 00:05 UTC
+      keeper run and before the deploy. Earlier, the Sepolia Words of 2026-11-25 would refuse every
+      claim (its root is the old dictionary's: `dictionary_mismatch`), and the old suite's last
+      yield and bounty would be weighed by the new tiers. The new suite deploys with this root.
+    - **No set or collab word is among the removed words.**
+
+105. **The top two tiers are fixed counts: 50 Mythic, 200 Legendary.** (starl3xx, 2026-11-28.) Every
+    tier was a percentile cut (50 / 30 / 15 / 4 / 1). Now Common is still the least rare
+    `floor(N × 0.5)` and Uncommon runs to `floor(N × 0.8)`, but Mythic is exactly the 50 rarest words,
+    Legendary exactly the next 200, and Rare everything between. The score and the alphabetical
+    tiebreak are unchanged, and so are the claim ladder (1/2/3/5/8×) and the earning weights
+    (1/1.25/1.75/2.5/4). `MYTHIC_COUNT` and `LEGENDARY_COUNT` sit next to `TIERS` in
+    `src/lib/economy.ts`. For 4,379 words: 2,189 / 1,314 / 626 / 200 / 50 (percentile cuts would
+    have given 2,189 / 1,314 / 657 / 175 / 44).
+    - **Why:** round numbers for the messaging ("50 Mythic words"), and the top of the ladder no
+      longer drifts with every dictionary change: a percentile cut moved the Mythic count on each
+      re-vendor (45, 46, 44).
+
+106. **Mainnet freezes its tiers at its deploy. Built now, switched on then.** (starl3xx, 2026-11-28:
+    "After mainnet it would silently change the rarity, claim price and yield of cards people already
+    own.") A word's tier is in its claim proof (the (word, tier) leaf), its claim fee, and its
+    earnings, and derived tiers re-sort on every re-vendor (this one moved 129 words). So:
+    - **`npm run tiers:freeze -- --network base`** writes `src/lib/tierTables/base.v1.ts`
+      (`TIER_TABLE_V1`, never edited, versioned like the answer pool) and registers it: every word
+      with its tier, each tier's lowest score (the thresholds), the letter frequencies those scores
+      were taken with, and the dictionary's sha256.
+    - **With a frozen table, `wordTier` answers from it** for every word in it. A word added later
+      is scored with the TABLE's letter frequencies (never the live ones, which a later re-vendor
+      moves) and takes the tier its score reaches; it never moves a frozen word. The Mythic and
+      Legendary counts may then drift above 50 and 200. That is expected.
+    - **Every consumer goes through `wordTier`:** the dictionary tree and proofs, the claim fee,
+      the keeper's yield and bounty weights, cards, the docs counts, and the admin
+      (`tests/tier-freeze-consumers.test.ts` switches a table on and checks each). A collab word
+      stays Legendary through `tierWith`, frozen or not.
+    - **Nothing is frozen in this PR.** Base Sepolia derives its tiers. The mainnet steps: run the
+      freeze, commit the table, build the dictionary root from it (`npm run derive:contracts`, then
+      the reserve root if sets hold words back), then deploy.
+
+107. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
+    (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
+    can own, including banned slurs revealed publicly as the day's word. And none of the 304 new
+    words could ever be drawn.") All 509 removed words are in V1, the frozen 4,584-word pool.
+    - **`ANSWER_POOL_V2`** (`src/lib/answerPool.ts`) is a frozen snapshot of the 4,379-word
+      dictionary, set-held words included, as V1 was (sha256 `3a95fa01…3e`). V1 is never edited.
+    - **A chain names its pool.** The scheme is versioned (`seeded-v1`, `seeded-v2`, each with its
+      own HMAC labels, so V1 derives exactly as before and a seed under V2 is an unrelated
+      schedule). The generator takes `--pool` (default v2) and records it; each registry says
+      which pool its AnswerChain uses (`answerPool`: Sepolia `v1` until the reset's registry PR
+      writes `v2`; mainnet `v2`), and the keeper derives from that. A seeded chain's words are
+      checked against its own pool, so V1 still builds after the re-vendor. A full V2 schedule is
+      4,379 days (`fullScheduleDays`).
+    - **The reset of 2026-12-01 deploys a new AnswerChain**, so it takes a head from a new V2
+      schedule. The V1 seed generated earlier on 2026-11-28 is superseded and must not be used.
+      The steps are in `docs/next-redeploy.md`.
+
+108. **Salted dictionary leaves: a claim's public proof no longer tells which words are held back.**
+    (starl3xx, 2026-12-01: "salted sounds good... can we do for redeploy on Sepolia?") Ships with
+    rehearsal #5.
+    - **The leak:** every claim's Merkle proof is public calldata. With (word, tier) leaves, anyone
+      can compute every candidate leaf from the public dictionary and tiers, match a proof's
+      siblings, and work out which words the root leaves out. A simulation with a random 307-word
+      held set rebuilt 162 of them from 60 proofs and 270 from 250, with no false hits; rate limits
+      can't stop it, because the proofs are on the chain.
+    - **The fix:** a leaf is (word, tier, salt) (`Words.claim(word, tier, salt, upperMask, proof)`,
+      the voucher overload too), the salt an HMAC-SHA256 of the network and the word under
+      `DICTIONARY_SALT_SECRET` (`lib/onchain/dictionarySalt`; Vercel Production and the owner's
+      `.env.local`; never in the repository, never logged). The tree's format is `"salted"` wherever
+      the registry's `"claimTiers"` is true (no deployed Words verified the unsalted (word, tier)
+      leaf, so the flag needs no partner); the unsalted `"tiered"` format stays only for
+      `derive:contracts`' reference root. The proof route hands out the claimed word's salt with
+      its proof; that word is claimable, so its salt says nothing of a held one.
+    - **The deploy:** `Deploy.s.sol` requires `DICTIONARY_ROOT`, the salted root `npm run sets --
+      reserve` prints (with no sets it holds back nothing); `economy.json`'s root is unsalted and
+      would refuse every claim, so it is never the fallback.
+    - **No secret, no claims, never a wrong proof:** on a salted network without the secret the
+      proof route answers "try again" for every word (and logs the variable's name). A lost or
+      changed secret is mended by a new root (`npm run sets -- reserve`, then `setDictionaryRoot`).
+    - **What is left:** the proof route still answers one word at a time whether a word is offered,
+      limited per address (Upstash checked in production, 2026-12-01: 60 answered, then 429s).
+    - **The owner's condition** (2026-12-01, in the redeploy session: "I'm good with salted leaves as
+      long as it doesn't affect anything negatively in terms of player experience"): met. The salt
+      comes in the proof route's same answer, a claim is still one transaction, and its token id,
+      fee, and who may claim are unchanged (about 500 more gas). The first claim after the deploy is
+      its real test.
 
 ## Pricing & launch economics (decided June 2026)
 

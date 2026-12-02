@@ -6,10 +6,13 @@ import economy from "../contracts/config/economy.json";
 
 /**
  * The word-only root (leaves of the word alone): what a Words from before the claim fee by rarity
- * verifies (decisions.md #60; Base Sepolia's until the held redeploy). Pinned, because the committed
- * config now holds the tiered root: this one must never move while that contract is live.
+ * verifies (decisions.md #60; Base Sepolia's until its reset of 2026-12-02). Pinned, because the
+ * committed config now holds the tiered root: it must never move while such a contract is live.
+ * The 2026-11-28 re-vendor (LHAW #338, decisions.md #104) moved it from 0xdd0d…862f, the root the
+ * Sepolia Words of 2026-11-25 holds. That is why that PR merges only in the window between the
+ * redeploy day's 00:05 UTC keeper run and the deploy itself, which replaces that Words with a tiered one.
  */
-const WORD_ONLY_ROOT = "0xdd0d993a450a363898fd08b9e590248c3a40d2bcf8b1c3743eb34f54973b862f";
+const WORD_ONLY_ROOT = "0x020a3da53a59c522e3209cab2f5057176f7919876892d0c8d1ae8d19ac05defe";
 
 /**
  * The tree is rebuilt in memory rather than read from contracts/config/dictionary-tree.json, because
@@ -45,7 +48,7 @@ describe("rebuilt dictionary tree", () => {
   it("returns a stable proof for a known word", () => {
     const p = proofFor("CRANE")!;
     expect(p.proof).toHaveLength(12);
-    expect(p.proof[0]).toBe("0x42efaf16460bf30b8efb6d8146c64fe1d96cba7ba67a27dea0b300a6ca818114"); // 4,584-word tree
+    expect(p.proof[0]).toBe("0x42efaf16460bf30b8efb6d8146c64fe1d96cba7ba67a27dea0b300a6ca818114"); // the current dictionary's tree
   });
 
   it("returns null for a non-dictionary word rather than an unverifiable proof", () => {
@@ -54,7 +57,7 @@ describe("rebuilt dictionary tree", () => {
   });
 
   it("covers the full vendored dictionary", () => {
-    // Spot-check across the alphabet rather than all 4,584 — the root assertion already covers
+    // Spot-check across the alphabet rather than every word — the root assertion already covers
     // completeness, this catches an indexing bug that a single lookup would miss.
     for (const w of ["ABACK", "CRANE", "MOTOR", "SLATE", "ZONAL"]) {
       const p = proofFor(w);

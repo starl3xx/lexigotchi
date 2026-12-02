@@ -80,6 +80,16 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   2: { pictures: "0a66c58bf540f7ce8ea2", letters: "c48a21c473b736b0772a", words: "ede37ef4513a56e39111" },
   // 3: vaudeville 3-finger gloves + cupped diagonal holding-hands clasp (CARD_LOOK 25, LETTER_LOOK 3).
   3: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "60062c7c61d7040b0dd4" },
+  // 4: Collector’s Tabletop Night Table Engraved Cross-Twill ground behind the Words banner (CARD_LOOK 26).
+  //    Corrected once, from 79aed8a3d38aea216e21, when CARD_LOOK went to 27 for framed share cards'
+  //    ground-aware border and unclipped outer box: the banner draws `bare: true` fronts, unchanged.
+  4: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "2e6957988832710bcb32" },
+  // 5: Concentric card corner geometry (decisions.md #99, CARD_LOOK 28): 2.1667% card corners and
+  //    r=13 outer medallion arcs on the Words banner's three cards.
+  5: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "beab2335117f94e53e93" },
+  // 6: Outer-box concentric framing on the Words banner's three cards (w + 2*bw, innerR + bw),
+  //    matching wordCard.tsx so the ink border never squeezes the inner cream margins.
+  6: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "bcb8114cad1ef1fb3ae4" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),
@@ -185,20 +195,21 @@ describe("the Words banner", () => {
   it("lays three whole cards on the table, with the card's own corner, the middle one whole on a phone", () => {
     const { card: w, gap } = WORDS_BANNER;
     const h = Math.round((w * CARD_H) / CARD_W);
+    const bw = Math.max(2, Math.round(4 * (w / CARD_W)));
     const lefts = [...page.matchAll(/left:([\d.]+)px;top:([\d.]+)px;width:(\d+)px;height:(\d+)px;box-sizing/g)].map((m) => m.slice(1).map(Number));
     expect(lefts).toHaveLength(3);
     for (const [x, y, cw, ch] of lefts) {
-      expect([cw, ch]).toEqual([w, h]);
+      expect([cw, ch]).toEqual([w + 2 * bw, h + 2 * bw]);
       expect(x).toBeGreaterThan(0);
-      expect(x + w).toBeLessThan(COLLECTION_BANNER.width);
+      expect(x + cw).toBeLessThan(COLLECTION_BANNER.width);
       expect(y).toBeGreaterThan(0);
-      expect(y + h).toBeLessThan(COLLECTION_BANNER.height);
+      expect(y + ch).toBeLessThan(COLLECTION_BANNER.height);
     }
     expect(lefts[1][0] - lefts[0][0]).toBe(w + gap);
     // the row is centred, and the middle card is inside the middle a phone shows
-    expect(lefts[0][0]).toBe(COLLECTION_BANNER.width - (lefts[2][0] + w));
-    expect(w).toBeLessThan(PHONE);
-    expect(page).toContain(`border-radius:${Math.round(CARD_CORNER * w)}px`);
+    expect(lefts[0][0]).toBe(COLLECTION_BANNER.width - (lefts[2][0] + w + 2 * bw));
+    expect(w + 2 * bw).toBeLessThan(PHONE);
+    expect(page).toContain(`border-radius:${Math.round(CARD_CORNER * w) + bw}px`);
     expect(page.replace(/http:\/\/www\.w3\.org\/[\w/]+/g, "")).not.toMatch(/https?:\/\//);
   });
 });

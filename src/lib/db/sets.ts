@@ -92,7 +92,7 @@ function shape(row: BaseRow & Partial<Row>, words: SetWord[], more: { stampAt: D
     row.type === undefined
       ? STANDARD_FIELDS
       : {
-          type: (row.type === "collab" ? "collab" : "standard") as SetType,
+          type: (row.type === "collab" || row.type === "reserve" ? row.type : "standard") as SetType,
           partnerName: row.partnerName ?? null,
           partnerUrl: row.partnerUrl ?? null,
           colorA: row.colorA ?? null,
@@ -456,22 +456,28 @@ export async function reorderSets(chainId: number, ids: readonly number[]): Prom
 }
 
 /**
- * An import: every DRAFT set is replaced by the file's sets, in one transaction. Revealed and
- * released sets are untouched, and a file word one of them holds stops the whole import
- * (`word_taken`): half an import would leave words in the wrong sets.
+ * An import, in one transaction. Revealed and released sets are untouched, and a file word one of
+ * them holds stops the whole import (`word_taken`): half an import would leave words in the wrong
+ * sets.
+ *
+ * `byName` (the admin's import since decisions.md #97): only the drafts the file NAMES are
+ * replaced, and every other draft stays as it is, so a second file adds to the first. Without it,
+ * every draft is replaced by the file's sets (the older import, kept for the checks).
  */
-export async function replaceDrafts(chainId: number, sets: readonly ImportSet[]): Promise<number[]> {
-  return collabWrite(() => replaceDraftsTx(chainId, sets));
+export async function replaceDrafts(chainId: number, sets: readonly ImportSet[], opts: { byName?: boolean } = {}): Promise<number[]> {
+  return collabWrite(() => replaceDraftsTx(chainId, sets, opts.byName === true));
 }
 
-async function replaceDraftsTx(chainId: number, sets: readonly ImportSet[]): Promise<number[]> {
+async function replaceDraftsTx(chainId: number, sets: readonly ImportSet[], byName: boolean): Promise<number[]> {
+  const named = new Set(sets.map((s) => s.name));
   return getDb().transaction(async (tx) => {
     // Lock the drafts being replaced, so an edit in flight finishes first or fails on a gone row.
-    const old = await tx
+    const drafts = await tx
       .select({ id: wordSets.id, name: wordSets.name })
       .from(wordSets)
       .where(and(eq(wordSets.chainId, chainId), eq(wordSets.status, "draft")))
       .for("update");
+    const old = byName ? drafts.filter((d) => named.has(d.name)) : drafts;
     // A file carries no stamp and no allowlist (they are their own imports), so a draft that comes
     // back under the same name keeps the ones it had. Only when the name is one draft's alone, on
     // both sides: with two of a name, which one is meant can't be known.
@@ -559,7 +565,7 @@ export async function revealSet(
           .from(wordSets)
           .where(eq(wordSets.id, id));
         const [stamp] = await sp.select({ at: setStamps.updatedAt }).from(setStamps).where(eq(setStamps.setId, id));
-        return { type: row?.type === "collab" ? "collab" : "standard", partnerName: row?.partnerName ?? null, colorA: row?.colorA ?? null, colorB: row?.colorB ?? null, stampAt: stamp?.at ?? null };
+        return { type: (row?.type === "collab" || row?.type === "reserve" ? row.type : "standard") as SetType, partnerName: row?.partnerName ?? null, colorA: row?.colorA ?? null, colorB: row?.colorB ?? null, stampAt: stamp?.at ?? null };
       });
     } catch (err) {
       if (!lacksCollab(err)) throw err;
@@ -592,9 +598,10 @@ export async function revealDue(chainId: number, now: Date, held: HeldOnChain, o
     sql`exists (select 1 from ${setWords} where ${setWords.setId} = ${wordSets.id})`,
   ];
   // While collab reveals are switched off no collab set is revealed at all (rules.ts COLLAB_LIVE).
+  // A reserve never is (decisions.md #97; revealSet refuses one too, under its lock).
   const whole = !(opts.collabLive ?? COLLAB_LIVE)
-    ? sql`${wordSets.type} <> 'collab'`
-    : sql`(${wordSets.type} <> 'collab' or (
+    ? sql`${wordSets.type} not in ('collab', 'reserve')`
+    : sql`${wordSets.type} <> 'reserve' and (${wordSets.type} <> 'collab' or (
     (select count(*) from ${setWords} where ${setWords.setId} = ${wordSets.id}) = ${COLLAB_WORDS}
     and coalesce(btrim(${wordSets.partnerName}), '') <> ''
     and ${wordSets.colorA} is not null and ${wordSets.colorB} is not null

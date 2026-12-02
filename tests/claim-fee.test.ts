@@ -45,11 +45,11 @@ describe("the ladder", () => {
     expect(DEFAULT_PARAMS.prices.claim).toBe(0.5);
   });
 
-  it("roughly doubles what the whole dictionary pays to claim (about $2,300 flat, about $4,200 on the ladder)", () => {
+  it("almost doubles what the whole dictionary pays to claim (about $2,200 flat, about $4,050 on the ladder)", () => {
     const flat = { ...DEFAULT_PARAMS, claimMultiple: { ...FLAT_CLAIM_MULTIPLE } };
     const total = (p: typeof DEFAULT_PARAMS) => TIERS.reduce((a, t) => a + TIER_COUNTS[t.name] * claimFeeUsd(t.name, p), 0);
-    expect(total(flat)).toBeCloseTo(2292, 6);
-    expect(total(DEFAULT_PARAMS)).toBeCloseTo(4195.5, 6);
+    expect(total(flat)).toBeCloseTo(2189.5, 6);
+    expect(total(DEFAULT_PARAMS)).toBeCloseTo(4047.5, 6);
   });
 
   it("writes dollars the way the tester note does", () => {
@@ -113,13 +113,13 @@ describe("where the ladder is live", () => {
     vi.unstubAllEnvs();
   });
 
-  it("on Base Sepolia until the registry records a Words with it, no", async () => {
+  it("on Base Sepolia since its reset of 2026-12-02 (the registry records a Words with it), yes", async () => {
     vi.resetModules();
     vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", "84532");
     const { claimLadderLive } = await import("@/lib/claimFee");
     const { wordsHaveClaimTiers } = await import("@/lib/onchain/addresses");
-    expect(wordsHaveClaimTiers()).toBe(false);
-    expect(claimLadderLive()).toBe(false);
+    expect(wordsHaveClaimTiers()).toBe(true);
+    expect(claimLadderLive()).toBe(true);
     vi.unstubAllEnvs();
   });
 });

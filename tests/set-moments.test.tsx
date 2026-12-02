@@ -17,7 +17,7 @@ import { GO, goTarget, goUrl, ownLink } from "@/lib/gameLinks";
 import { setOpen, setRevealed, setUnlocked, withinLimits } from "@/lib/notify/templates";
 import { reminderEmail } from "@/lib/notify/email";
 import { buildPayload } from "@/lib/notify/send";
-import { telegramText } from "@/lib/notify/telegram";
+import { telegramMessage } from "@/lib/notify/telegram";
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -170,7 +170,7 @@ describe("a set's notice opens the Sets section", () => {
 
   it("on Farcaster and in Telegram the link is the note's own", () => {
     expect(buildPayload(notes[0]).notification.target_url).toBe(goUrl("sets"));
-    expect(telegramText(notes[0]).endsWith(goUrl("sets"))).toBe(true);
+    expect(telegramMessage("sets", notes[0]).text.endsWith(goUrl("sets"))).toBe(true);
   });
 
   it("in an email the button opens the Sets section when the link is on the game's site, and the front door otherwise", () => {
@@ -239,7 +239,9 @@ function inGame(node: React.ReactNode) {
     nav,
     openSheet,
     closeSheet: vi.fn(),
+    claim: vi.fn(),
     claimFee: () => 2_120_000,
+    canAfford: () => true,
     lettersLeft: null,
     market: { letterBook: {}, isMine: () => false },
   } as unknown as GameApi;
@@ -372,7 +374,7 @@ describe("the word view, for a word of a revealed set", () => {
     hook.status = { CRANE: "held" };
     hook.hasLetters = false;
     inGame(<LookupSheet word="CRANE" />);
-    expect(screen.getByText("CRANE isn’t available yet.")).toBeTruthy();
+    expect(screen.getByText("CRANE joins the game in an upcoming themed set.")).toBeTruthy();
     expect(screen.getByText("CRANE is in the set Kitchen. Unlocks in 2 h 00 min.")).toBeTruthy();
     expect(screen.getByText("Get letters")).toBeTruthy();
   });
@@ -383,8 +385,8 @@ describe("the word view, for a word of a revealed set", () => {
     hook.status = { ABOUT: "held" };
     give("abou");
     const { container } = inGame(<LookupSheet word="ABOUT" />);
-    expect(screen.getByText("ABOUT isn’t available yet.")).toBeTruthy();
-    expect(screen.getByText("Some words unlock later, in sets. The Dictionary shows which sets are coming.")).toBeTruthy();
+    expect(screen.getByText("ABOUT joins the game in an upcoming themed set.")).toBeTruthy();
+    expect(screen.getByText("Themed sets add new words over time. Its letters are already out there, so you can get ready for it.")).toBeTruthy();
     expect(container.textContent).not.toContain("Kitchen");
     expect(container.textContent).not.toContain("is in the set");
     expect(screen.queryByText(/You only need/)).toBeNull();
@@ -414,8 +416,8 @@ describe("the word view, for a word of an unlocked set in its first day", () => 
     expect(screen.getByText(NOTE)).toBeTruthy();
     expect(screen.getByText("Nobody owns BLAZE.")).toBeTruthy();
     expect(container.textContent).not.toContain("Spell it and it’s yours alone");
-    // the server counts claims and is the judge: the way to try stays
-    expect(screen.getByText("Spell BLAZE")).toBeTruthy();
+    // the server counts claims and is the judge: the way to try stays (the claim, right here)
+    expect(screen.getByRole("button", { name: /^Claim BLAZE · / })).toBeTruthy();
   });
 
   it("no line beside the note promises the word, whatever the player holds: all its letters, some, or none", () => {

@@ -3,11 +3,16 @@ paths:
   - "src/lib/telegram.ts"
   - "src/lib/telegramAlerts.ts"
   - "src/lib/telegramCommands.ts"
+  - "src/lib/telegramLeaderboard.ts"
+  - "src/lib/boardInfo.ts"
   - "src/lib/telegramLink.ts"
   - "src/lib/telegramRecap.ts"
   - "src/lib/telegramReports.ts"
   - "src/lib/telegramWord.ts"
   - "src/lib/telegramWordSettings.ts"
+  - "src/lib/telegramPacks.ts"
+  - "scripts/telegram-stickers.tsx"
+  - "tests/telegram-packs.test.ts"
   - "src/lib/onchain/blockAt.ts"
   - "src/lib/db/appValues.ts"
   - "src/lib/notify/telegram.ts"
@@ -50,7 +55,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   "Telegram webhook" workflow registers the URL and secret with Telegram. Rerun it after the token or
   secret changes. A basic group upgraded to a supergroup gets a new id; the route logs it.
   **The bot answers commands** (`src/lib/telegramCommands.ts`; `commandOf` in `lib/telegram.ts`):
-  `/help`, `/status`, `/jackpot`, `/bounty`, and `/word CRANE`, in the beta group or a private chat
+  `/help`, `/status`, `/jackpot`, `/bounty`, `/word CRANE`, and `/leaderboard` (below), in the beta group or a private chat
   with the bot, as a reply to the message that asked (after the webhook's 200: Telegram resends a
   slow update). The list is `config/telegram-commands.json`, which `/help` reads and the "Telegram
   webhook" workflow sends as the "/" menu: rerun it after adding a command. **The bot is a group
@@ -80,10 +85,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `t.me/<bot>?start=<code>`, and the bot's `/start <code>` links whoever presses Start. The code is
   the proof, so GET never returns one. One Telegram account names one profile and a profile has
   one: a new link replaces the old on both sides, in one transaction. `/unlink` (or Unlink in the
-  profile) stops it. Never public. **Telegram is a fourth reminder channel**
+  profile) stops it. Never public, with ONE exception: a `/leaderboard` tag in the beta group
+  (decisions.md #91, below), which the player can turn off. **Telegram is a fourth reminder channel**
   (`lib/notify/telegram.ts`): like email it goes to a linked player whatever else reached them,
   under a send-once mark of its own (`telegram:<kind>` in `reminder_marks`, claimed BEFORE the send,
-  given back only on Telegram's clear refusal). Wired into `notifyPlayers` (sold, payday, bounty,
+  given back only on Telegram's clear refusal). **Each message opens with its kind's emoji and its title in
+  bold** (starl3xx, 2026-11-30: "emoji for what kind of notification they are (like 🏷 for sales) and
+  formatting like bold for headlines"; `TELEGRAM_EMOJI`, a Record over the kinds, so a new kind needs
+  one; `telegramMessage`; the bold is an entity, never a parse mode). Wired into `notifyPlayers` (sold, payday, bounty,
   deal), the keeper's hunger warning and jackpot win, and the daily-letter cron; every caller has
   already dropped players who turned the kind off. A player who blocked the bot is unlinked.
   Armed on the production deployment with the bot's token; `TELEGRAM_REMINDERS=off` mutes it. The
@@ -149,7 +158,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `bigBuyUsd` at Chainlink's ETH/USD now, at most `buysPerDay` a day: "Someone just bought
   115.01M $WORD for 0.018 ETH." It names NOBODY (a buyer is an address, and a purchase is theirs),
   and gives no dollar figure. The swaps are the v4 PoolManager's `Swap` logs filtered by the
-  pool's id (`readPoolSwaps`; `getLogsAdaptive` takes no filter, so it isn't used), whose amounts
+  pool's id (`readPoolSwaps`, through `getLogsAdaptive` with `args`, which halves a stretch the
+  RPC refuses), whose amounts
   are the SWAPPER's side: a buy is amount0 > 0 with amount1 < 0 (checked against real
   transactions' $WORD transfers). A transaction's swaps are ADDED UP first (`buysOf`): a purchase
   carries a hook's small fee swap too. The cursor (`telegram.word.buys` in `app_values`: the last
@@ -157,3 +167,83 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   nothing is posted late; each buy's send-once mark is its transaction (`reminder_marks`, kind
   "word-buy"), and a send Telegram clearly refuses, or a mark that can't be kept, leaves the
   cursor before that buy, so the next run tries it again.
+  **`/leaderboard` gives the game's own boards, top 10, and tags linked players in the group**
+  (starl3xx, 2026-11-30: "a /leaderboard command into the bot that tags the people in TG (if it's
+  connected) and uses their player usernames if not"; decisions.md #91; `lib/telegramLeaderboard.ts`).
+  `/leaderboard`, `/leaderboard letters`, `/leaderboard all time wins`, `/leaderboard month words`:
+  words in any order, words and all time when it says nothing (the screen's own start), and an
+  unknown word gets the list of boards, never what was typed. The boards and their words are the
+  game's: the shared world's (`worldSoon`, so a kept world up to a quarter of an hour old answers
+  at once) and `lib/boardInfo.ts`, which the Leaderboard screen reads too. A player is named by
+  their game name, never with an "@". **A tag shows which Telegram account plays which profile,
+  so it is given only where ALL of these hold:** the answer goes to THE beta group (never a
+  private chat, where anyone on Telegram can ask); the player's account linked Telegram; it left
+  "Tag me on leaderboards" on (the profile's Telegram row; kept in `reminder_prefs.kinds` under
+  `TELEGRAM_TAG_KEY`, which is no reminder kind: `parseChoices` skips it, `mergeStored` keeps it,
+  and `saveTelegramTag` takes `savePrefs`'s lock); Telegram says they are in the group now
+  (`groupMember`, which also gives their name there today); and they weren't pinged by a
+  leaderboard in the last 10 minutes (`tg:board-tag:<id>` in Redis, set before the send; no Redis
+  is no ping). Inside those 10 minutes they show by their Telegram name with no "@" (`plainName`),
+  which notifies nobody. A tag is "@username" (Telegram's own mention) or, with no username, the
+  first name as a `text_mention`. Every read that fails is never a tag: no links, unread links or
+  choices (`telegramTagsOff` null), or no answer from Telegram leave the game name. If Telegram
+  refuses a tag ("Bad Request"), the webhook sends the same words untagged. The player docs
+  (`docs-site/profile.mdx`, "Telegram reminders") say all of this; they promised "never shown to
+  anyone" before, so a change to who is tagged changes that page in the same PR.
+
+- **Beta testers' updates** (a private Telegram group; never put its invite link anywhere public): a PR
+  that changes something testers would notice adds a `## Tester note (KIND)` section right after
+  Summary, one or two plain sentences in player language (house copy rules). Everything up to the next
+  heading, rule, or code fence is posted, so nothing else goes in that section (#208 posted its
+  diagram and file list). **KIND says what sort of
+  update it is** (starl3xx, 2026-11-24), and the post opens with it: `new` (🆕 New feature), `fix`
+  (🐛 Bug fix), `qol` (✨ Quality of life), `change` (🔄 Change, such as a price or a rule), or
+  `heads-up` (⚠️ Heads up, such as a testnet reset). A note without a kind, or with one the formatter
+  doesn't know, still posts, as 📣 Update, so always name one. The label says "New feature", so the
+  note shouldn't open with "New:". It may use **bold**, `code`, and
+  [links](https://…), which show as formatting in Telegram (`.github/scripts/tester-note.mjs` turns
+  them into Telegram's HTML; anything else shows as typed, and a note Telegram can't read goes out as
+  typed; notes too long for one message go out one by one). `.github/workflows/beta-updates.yml`
+  posts it as @lexigotchi_bot when Vercel's Production deploy of that commit succeeds, then labels the
+  PR `beta-posted` (no repost on a redeploy). No section, no post. Secrets `TELEGRAM_BOT_TOKEN` and
+  `TELEGRAM_CHAT_ID`; "Run workflow" on it checks the bot can reach the group and the formatter
+  loads, and never posts.
+  **A PR can ask the testers a question** (starl3xx, 2026-11-26): a `## Tester poll` section, a
+  question and then its answers as a list (2 to 12, each at most 100 characters; the question at
+  most 300). It goes out as a Telegram poll, as a reply to the post that carries the PR's note, so
+  no note, no poll. Anonymous unless the heading says `(named)`; `(multiple)` lets a tester pick
+  several. `testerPoll` in `tester-note.mjs` reads it; a poll Telegram would refuse is a warning on
+  the run with the reason, and a poll that fails NEVER stops its note being labelled (the note
+  would post again on every deploy). The results are in the group; nothing is stored. **Once a
+  week** (`.github/workflows/beta-pulse.yml`, Fridays 16:00 UTC) the bot asks "How was Lexigotchi
+  this week?" (`PULSE_POLL`, the same every week so the weeks compare; anonymous). Pause it by
+  disabling the workflow in GitHub; a manual run only shows the poll unless "send" is ticked.
+  `tests/beta-workflows.test.ts` runs both workflows' scripts as GitHub would, with Telegram replaced.
+
+- **The game's Telegram packs** (starl3xx, 2026-12-02: "We should have emoji of all of the letter
+  tiles plain plus the logo in both versions and stickers of a handful of moving words like HEYOO
+  GRAIL"; `lib/telegramPacks.ts` is the plan, `scripts/telegram-stickers.tsx` draws and uploads,
+  `npm run telegram:stickers`, `tests/telegram-packs.test.ts`). An EMOJI pack (logo A, the round
+  seal B, then every letter tile with no rarity or gilding, a to z and A to Z: still, 100 × 100)
+  and a STICKER pack (moving words as VP9 WebM, then the two logos still). Files go to
+  `out/telegram-stickers/` (gitignored). A letter is the rig (`components/brand/flatLetter`) with
+  Söhne Fett in the page, recorded a frame at a time: every loop is paused and set, and run at the
+  speed that ends the clip where it began (`loopRate`; the raised letter's rays repeat every
+  twelfth of a turn, `RAY_SYMMETRY`). A moving word stands on ONE still die-cut of the card's paper
+  with an ink line, cut round everywhere its letters reach (the confetti and rays fly past it),
+  because the rig's arms, legs, and shoes are ink and vanish on a dark chat. Every video is read
+  back after it is made (under 3 s, at most 256,000 bytes, no sound, the clear ground decoded with libvpx,
+  its last frame against its first) and the run stops on a fault. **A sticker word is never a
+  dictionary word the owner didn't name** (`OWNER_WORDS`): held words are private (decisions.md
+  #97). **Uploading is the owner's word**, every time (`--upload --owner <his Telegram user id>`):
+  the packs are his account's, his id is never written in the repository, and the token is in every
+  request's address, so no address or whole error is printed. It never changes, moves, or removes
+  a sticker in a pack: a rerun only adds what is missing from a pack's end (a run that stopped part
+  way is finished by running it again), and `uploaded.json` is written as each pack is done. A
+  changed drawing is swapped by hand in @Stickers. The token is a Vercel Secret: `vercel env pull`
+  writes "[SENSITIVE]" in its place, and a Claude session is not allowed to read it anyway. So the
+  owner runs the upload himself, with the token copied from @BotFather and read from the clipboard
+  (`"$(pbpaste)"`), never typed (the script's comment has the line). **Both packs were made on 2026-12-02** on his word ("you're
+  good to upload"; the tile with its eyes, and the paper edge): their links are in
+  `docs/brand/README.md`. The bot may use the emoji in its own messages to private chats and groups
+  because its owner has Premium (Bot API 9.4, 2026-02-09): not built.

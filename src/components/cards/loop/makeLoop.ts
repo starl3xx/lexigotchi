@@ -16,7 +16,7 @@ import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import type { Tier } from "@/lib/economy";
 import type { SceneId } from "@/lib/scenes";
 import type { LiveFront } from "./liveFront";
-import { LOOP_SECONDS, SHADOWS, attachLoop } from "./loopRenderer";
+import { EDGES, LOOP_SECONDS, SHADOWS, attachLoop } from "./loopRenderer";
 import { restingCardWidth } from "./camera";
 import { GROUND_INK, rgbOf, videoGroundDoc, type Ground } from "@/lib/cardArt/videoGround";
 import { svgDataUri } from "@/lib/cardArt/engrave";
@@ -334,7 +334,7 @@ async function film({
     back: backFace,
     width: VIDEO_WIDTH,
     height: VIDEO_HEIGHT,
-    ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground] },
+    ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground], edge: EDGES[ground] },
   });
   // each frame: the turning card, then the name over it, on a plain canvas the encoder reads
   const out = document.createElement("canvas");

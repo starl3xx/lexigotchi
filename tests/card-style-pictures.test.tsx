@@ -70,7 +70,7 @@ describe("the table a card lies on", () => {
     expect(doc).toContain(`fill="${TABLE.ground}"`);
     expect(doc).not.toMatch(/Gradient|<filter|<text|<image/);
     const inks = new Set([...doc.matchAll(/(?:fill|stroke)="(#[0-9a-f]{6})"/g)].map((m) => m[1]));
-    expect([...inks].sort()).toEqual([TABLE.ground, TABLE.line].sort());
+    expect([...inks].sort()).toEqual([TABLE.ground, TABLE.line, "#091016"].sort());
     expect(doc).not.toMatch(/NaN|Infinity/);
     // made once for a size, and an address a server picture's <img> takes
     expect(tableImage(1200, 630)).toBe(tableImage(1200, 630));
@@ -132,6 +132,9 @@ describe("the look number", () => {
     // 23: seven more card faces, and a letter that perches has no ground shadow (tests/face-pins.test.ts holds the drawings, tests/crest-shadow.test.tsx the shadow)
     // 24: a collab word's stock card has a pinstriped wall, and a collab card's ink is its set's first color (decisions.md #87; tests/collab-stock.test.ts, tests/collab-look.test.ts)
     // 25: vaudeville 3-finger gloves, cupped diagonal holding-hands clasp, and curved-ground link alignment (tests/tile-character.test.tsx)
-    expect(CARD_LOOK).toBe(25);
+    // 26: Collector's Tabletop Pure Engraved Cross-Twill (#14212b / #eae0c7) behind share cards, videos & banners
+    // 27: Ground-aware card border/shadow (#3d5669 + #091016 on dark, #1b1714 on light) and exact unclipped outer box (cardW + 2*bw, concentric radius)
+    // 28: concentric card corner geometry (decisions.md #99): CARD_CORNER 26/1200, the front's corner medallions, and the back plate's concentric rules (tests/card-corner.test.ts)
+    expect(CARD_LOOK).toBe(28);
   });
 });

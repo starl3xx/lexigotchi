@@ -10,7 +10,8 @@
 import { useMemo, useState } from "react";
 import { Button, Card, Pill, Sheet, TweenNumber } from "../primitives";
 import { WordTiles, careState } from "../LetterTile";
-import { DownloadSimple, ShareNetwork, XLogo } from "../ui/icons";
+import { DownloadSimple, FarcasterArch, ShareNetwork, XLogo } from "../ui/icons";
+import { CopyLink } from "../CopyLink";
 import { GameIcon } from "../GameIcon";
 import { fmtWord, hunger, usdApprox, useGame, wordUnit, type OwnedWord } from "../state";
 import { USD_NOTE } from "@/lib/usdFigure";
@@ -100,7 +101,7 @@ export function EarningsSheet() {
       {g.earningsShare && hero && (
         <>
           <Button full variant={sharing ? "ink" : "ghost"} className="mt-3" aria-expanded={sharing} onClick={() => setSharing((on) => !on)}>
-            <ShareNetwork weight="fill" /> Share
+            <ShareNetwork /> Share
           </Button>
           {/* Mounted only when asked for: it draws the card, and saving fetches it ahead on phones. */}
           {sharing && <ShareEarnings token={g.earningsShare} hero={hero} />}
@@ -176,14 +177,17 @@ function ShareEarnings({ token, hero }: { token: string; hero: OwnedWord }) {
         alt={`${hero.word}’s card, beside a tag that says what your words have earned`}
         className="block h-auto w-full rounded-xl border-2 border-ink bg-paper-dark/40"
       />
-      <Button full variant="primary" onClick={() => postToX({ text: words("x"), url })}>
-        <XLogo weight="bold" /> Post my earnings on X
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" className="min-w-0 flex-1" onClick={() => postToX({ text: words("x"), url })}>
+          <XLogo weight="bold" /> Post my earnings on X
+        </Button>
+        <CopyLink url={url} compact />
+      </div>
       {/* The same wait as a word's card: X reads a new link before it shows the picture. */}
       <p className="text-center text-xs text-ink/70">X adds the picture once it reads the link.</p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" onClick={() => share({ text: words("fc"), embed: url })}>
-          <ShareNetwork weight="fill" /> Cast
+          <FarcasterArch /> Cast
         </Button>
         <Button variant="ghost" onClick={() => void saveImage()}>
           <DownloadSimple weight="bold" /> Save image

@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { HOW_IT_WORKS, pct } from "@/lib/howItWorks";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { WORD_COUNT } from "@/lib/dictionary";
+import { LAUNCH_HELD } from "@/lib/launchCounts";
 import { metadata } from "@/app/page";
 
 /**
@@ -17,10 +18,10 @@ import { metadata } from "@/app/page";
 const ROOT = resolve(__dirname, "..");
 
 describe("how-it-works copy", () => {
-  it("states the roll odds and dictionary size the economy actually uses", () => {
+  it("states the roll odds the economy uses, and the words claimable at launch (decisions.md #97)", () => {
     const text = HOW_IT_WORKS.map((s) => s.body).join(" ");
     expect(text).toContain(`odds start at ${pct(DEFAULT_PARAMS.roll.baseSuccess)}`);
-    expect(text).toContain(`${WORD_COUNT.toLocaleString("en-US")}-word dictionary`);
+    expect(text).toContain(`launches with ${(WORD_COUNT - LAUNCH_HELD).toLocaleString("en-US")} claimable words`);
   });
 
   it("is four numbered steps, in order", () => {
@@ -65,6 +66,14 @@ describe("landing page", () => {
     expect(src).toContain("https://x.com/Council_of_LP/status/2127084782257426499");
     expect(src).toContain("<LandingCardPlayground");
     expect(src).toContain("<OnchainSpecs");
+  });
+
+  it("shows Clanker as Founding Partner linking to clanker.world without revealing any reserved set words", () => {
+    const src = readFileSync(resolve(ROOT, "src/components/landing/LandingPage.tsx"), "utf8");
+    expect(src).toContain("Founding Partner");
+    expect(src).toContain("https://clanker.world");
+    expect(src).toContain("/partners/clanker-mark.png");
+    expect(readFileSync(resolve(ROOT, "public/partners/clanker-mark.png")).length).toBeGreaterThan(100);
   });
 
   it("keeps the mini-app launch card on shared root links, launching the game at /play", () => {

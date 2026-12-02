@@ -13,7 +13,7 @@ import { cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GameIcon } from "@/components/game/GameIcon";
-import { GAME_ICONS, GAME_ICON_COLORS } from "@/lib/gameIcons";
+import { GAME_ICONS, GAME_ICON_COLORS, GAME_ICON_DARK_COLORS, WIRE_GAME_ICONS } from "@/lib/gameIcons";
 
 afterEach(cleanup);
 
@@ -31,10 +31,29 @@ describe("GameIcon drawings", () => {
     }
   });
 
-  it("surface='dark' flips outer strokes to warm paper so icons read on active bg-ink nav pills", () => {
+  it("surface='dark' applies Lamplight Tabletop tokens (1A dark outline, 2A wire bare strokes, distinct paper vs wood)", () => {
     for (const name of GAME_ICONS) {
       const { container } = render(<GameIcon name={name} size={20} surface="dark" />);
-      expect(container.innerHTML).toContain(`stroke="${GAME_ICON_COLORS.paper}"`);
+      expect(container.innerHTML).toContain(`stroke="${GAME_ICON_DARK_COLORS.outline}"`);
+      expect(container.innerHTML).not.toContain(`stroke="${GAME_ICON_COLORS.paper}"`);
+      cleanup();
+    }
+    for (const name of WIRE_GAME_ICONS) {
+      const { container } = render(<GameIcon name={name} size={20} surface="dark" />);
+      expect(container.innerHTML).toContain(`stroke="${GAME_ICON_DARK_COLORS.wire}"`);
+      cleanup();
+    }
+    // Material hierarchy stays distinct on dark surfaces (e.g. today cottage wall vs wood door).
+    const { container } = render(<GameIcon name="today" size={20} surface="dark" />);
+    expect(container.innerHTML).toContain(`fill="${GAME_ICON_DARK_COLORS.paper}"`);
+    expect(container.innerHTML).toContain(`fill="${GAME_ICON_DARK_COLORS.wood}"`);
+    cleanup();
+  });
+
+  it("surface='light' pins full Daylight tokens (3A) for cream pills, bright buttons, and physical cards", () => {
+    for (const name of GAME_ICONS) {
+      const { container } = render(<GameIcon name={name} size={20} surface="light" />);
+      expect(container.innerHTML).toContain(`stroke="${GAME_ICON_COLORS.ink}"`);
       cleanup();
     }
   });
@@ -64,6 +83,7 @@ describe("GameIcon drawings", () => {
       "Medal",
       "Package",
       "Gift",
+      "BookBookmark",
     ];
     for (const name of banned) {
       expect(iconsSrc, `${name} should be removed from ui/icons.tsx`).not.toMatch(new RegExp(`^\\s+${name},$`, "m"));

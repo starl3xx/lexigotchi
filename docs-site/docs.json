@@ -10,7 +10,7 @@
   },
   "background": {
     "color": {
-      "light": "#f4ead2",
+      "light": "#eae0c7",
       "dark": "#14212b"
     }
   },
@@ -43,13 +43,22 @@
     "socials": {
       "x": "https://x.com/lexigotchi",
       "github": "https://github.com/starl3xx/lexigotchi"
-    }
+    },
+    "links": [
+      {
+        "header": "Legal",
+        "items": [
+          { "label": "Terms of Service", "href": "https://lexigotchi.fun/terms" },
+          { "label": "Privacy Policy", "href": "https://lexigotchi.fun/privacy" }
+        ]
+      }
+    ]
   },
   "seo": {
     "metatags": {
       "og:site_name": "Lexigotchi",
-      "og:image": "https://lexigotchi.fun/docs/images/docs-card-1.png",
-      "twitter:image": "https://lexigotchi.fun/docs/images/docs-card-1.png"
+      "og:image": "https://lexigotchi.fun/docs/images/docs-card-2.png",
+      "twitter:image": "https://lexigotchi.fun/docs/images/docs-card-2.png"
     }
   }
 }

@@ -7,6 +7,8 @@
  *   npm run sets -- reserve         the root that holds back what the sets hold back
  *   npm run sets -- release <id>    the root that releases one revealed set (its gate FIRST)
  *   npm run sets -- confirm         mark released whatever the chain now holds
+ *   npm run sets -- test-drop       a TEST network only, once: a throwaway themed set of 5 random
+ *                                   claimable words, to try a release with (never printed; --dry)
  *
  * It SENDS nothing: it prints the calls, as `cast send` commands and as one Safe batch. A root's
  * row (the words it leaves out) is stored before its call is printed, so the game can serve proofs
@@ -22,7 +24,11 @@ import { closeDb } from "@/lib/db/client";
 import { castCommand, safeBatchJson } from "@/lib/admin/tx";
 import { NETWORK } from "@/lib/onchain/network";
 import { canonicalSets, commitmentOf, heldOf, reserveChange } from "@/lib/sets/rules";
-import { hasGate, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
+import { claimedAmong, hasGate, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
+import { addWords, createSet, setHeadliner } from "@/lib/db/sets";
+import { SETTINGS_DEFAULTS, setOfWord } from "@/lib/sets/rules";
+import { TEST_DROP, pickRandomWords } from "@/lib/sets/testCollab";
+import { WORDS } from "@/lib/dictionary";
 import type { TxIntent } from "@/lib/admin/tx";
 
 const args = process.argv.slice(2);
@@ -60,7 +66,7 @@ async function main() {
     // A draft's name is private: ids only, unless asked.
     for (const x of book.sets) console.log(`  #${x.id} ${x.status.padEnd(9)} ${String(x.words.length).padStart(4)} words${show || x.status !== "draft" ? `  ${x.name}` : ""}`);
     console.log(`commitment ${commitmentOf(book.sets)}`);
-    console.log(`first-day gate on this network's Words: ${hasGate() ? "yes" : "no (next redeploy)"}`);
+    console.log(`first-day gate on this network's Words: ${hasGate() ? "yes" : "no"}`);
     if (!s.ok) return void console.log(`the chain's root: ${s.error}`);
     const change = reserveChange(s.chainHeld, heldOf(book.sets));
     console.log(`the chain holds back ${s.chainHeld.size} words (root ${s.chainRoot ?? "unread"})`);
@@ -110,12 +116,37 @@ async function main() {
     return void printCalls(plan.intents, `Words: release ${set?.name ?? id}`);
   }
 
+  if (cmd === "test-drop") {
+    // A throwaway themed set to try a release with, on a TEST network only (decisions.md #97). It
+    // runs once: a second run finds the set and stops. Five words at random from the words
+    // claimable right now (in no set at all, released ones included; not held on the chain; owned
+    // by nobody). Never printed.
+    if (!NETWORK.isTestnet) throw new Error("test-drop runs on a test network only");
+    if (book.sets.some((x) => x.name === TEST_DROP.name)) throw new Error(`“${TEST_DROP.name}” exists already: it runs once (delete it in the Sets tab to make another)`);
+    const s = await serving();
+    if (!s.ok) throw new Error(`the chain's side can't be read (${s.error})`);
+    // Every word in ANY set is out, a released set's too: addWords would skip it (a word is in one
+    // set at most), and a headliner that wasn't added fails (Bugbot on #488).
+    const inSet = setOfWord(book.sets);
+    const sample = pickRandomWords(WORDS.filter((w) => !s.held.has(w) && !inSet.has(w)), 60);
+    const owned = sample ? await claimedAmong(sample) : null;
+    if (!sample || owned === null) throw new Error("couldn't read which words are owned: try again");
+    const words = pickRandomWords(sample.filter((w) => !owned.includes(w)), TEST_DROP.words);
+    if (!words) throw new Error("not enough claimable words");
+    if (args.includes("--dry")) return void console.log(`would make “${TEST_DROP.name}” with ${words.length} words (dry run: nothing written)`);
+    const id = await createSet(NETWORK.id, { ...SETTINGS_DEFAULTS, name: TEST_DROP.name, sort: book.sets.reduce((n, x) => Math.max(n, x.sort + 1), 0) });
+    await addWords(NETWORK.id, id, words);
+    for (const w of words.slice(0, TEST_DROP.headliners)) await setHeadliner(NETWORK.id, id, w, true);
+    console.log(`made #${id} “${TEST_DROP.name}”: ${words.length} words, ${TEST_DROP.headliners} headliners (the words are in the Sets tab, never printed)`);
+    return void console.log("next: npm run sets -- reserve, send it; reveal it in the Sets tab; npm run sets -- release " + id);
+  }
+
   if (cmd === "confirm") {
     const done = await reconcile();
     return void console.log(done.length ? `marked released: ${done.map((d) => `#${d}`).join(", ")}` : "nothing new: no revealed set's release root is on the chain");
   }
 
-  throw new Error(`unknown command "${cmd}" (status, commitment, reserve, release <id>, confirm)`);
+  throw new Error(`unknown command "${cmd}" (status, commitment, reserve, release <id>, confirm, test-drop)`);
 }
 
 main()

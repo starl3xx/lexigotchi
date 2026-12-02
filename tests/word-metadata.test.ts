@@ -62,7 +62,7 @@ const set = (id: number, name: string, status: WordSet["status"], words: string[
 });
 const collabLook = { type: "collab", partnerName: "Test partner", colorA: "#112233", colorB: "#aabbcc", stampAt: new Date(0) } as const;
 
-const CRANE_RANK = 3738; // CRANE's place in the derived ranking (lib/economy rarityRank): pinned, so a ranking change shows here
+const CRANE_RANK = 3512; // CRANE's place in the derived ranking (lib/economy rarityRank): pinned, so a ranking change shows here (3738 of 4,584 before the 2026-11-28 re-vendor)
 
 describe("the metadata itself", () => {
   const base = { word: "CRANE", upper: [true, true, true, false, false], level: 0, number: 12, tier: "Common" as const, setName: null, collabPartner: null };
@@ -91,14 +91,14 @@ describe("the metadata itself", () => {
       { trait_type: "UPPERCASE letters", value: 3, display_type: "number", max_value: 5 },
       { trait_type: "Ascension", value: "Not ascended" },
       { trait_type: "Grail letters", value: 0, display_type: "number", max_value: 5 },
-      { trait_type: "Rarity rank", value: CRANE_RANK, display_type: "number", max_value: 4584 },
+      { trait_type: "Rarity rank", value: CRANE_RANK, display_type: "number", max_value: 4379 },
       { trait_type: "Number", value: 12, display_type: "number" },
       { trait_type: "Claimed", value: 1_795_000_000, display_type: "date" },
     ]);
     // JAZZY: three grails (J, Z, Z), and the rarest word ranks 1.
     const jazzy = wordMetadata({ ...base, word: "JAZZY", tier: "Mythic" }, SITE);
     expect(jazzy.attributes.find((a) => a.trait_type === "Grail letters")?.value).toBe(3);
-    expect(jazzy.attributes.find((a) => a.trait_type === "Rarity rank")?.value).toBeLessThanOrEqual(46);
+    expect(jazzy.attributes.find((a) => a.trait_type === "Rarity rank")?.value).toBeLessThanOrEqual(50);
     const gilded = wordMetadata({ ...base, upper: [true, true, true, true, true], level: 2, number: null }, SITE);
     expect(gilded.attributes.map((a) => `${a.trait_type}=${a.value}`)).toEqual(["Rarity=Common", "Case=UPPERCASE", "UPPERCASE letters=5", "Ascension=Gilded 2", "Grail letters=0", `Rarity rank=${CRANE_RANK}`]);
     expect(gilded.image).not.toBe(wordMetadata({ ...base, upper: [true, true, true, true, true], level: 0, number: null }, SITE).image); // a new stage is a new picture address
