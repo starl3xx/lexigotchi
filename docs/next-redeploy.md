@@ -125,7 +125,7 @@ exact sequence:
 | **5. Registry PR + `#327` + `#473` + `#482`** | **First, section 4, step 6, in Vercel:** the v2 `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`; the new signer's, keeper's, and relayer's keys; and the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. **Then, with no other merge in between,** merge the **registry PR** (`"answerPool": "v2"`, `"wordsGate": true`, `"claimTiers": true`, `"rollRounds": true`, all new addresses + `cosmetics`, and the five new `roles` from "The wallets") and undraft/merge **#327** (claim fee player docs), **#473** (the round's player docs and tester note, decisions.md #94), and **#482** (the legal pages, decisions.md #96: their Terms describe the owner key's limits of #95; set `TERMS_UPDATED` and `PRIVACY_UPDATED` in `src/lib/legal.ts` to the day it merges). | A Vercel change goes live with the next build. If anything else merges after step 6 and before the registry PR, the live game runs the new signer against the old contracts, and every reveal fails. Right after deploy: run `delete from free_claims where chain_id = 84532;`, swap the old Letters and Words for the new ones in the CDP paymaster's allowlist (section 5, step 1), then send Holidays 2026 via Broadcast (section 5, step 10). |
 | **6. Slab case rollout (`#435` -> `#436`)** | After the registry PR is live, merge **#435** (`ItemFees.sol`, HELD for owner’s word) and **#436** (case fee app). Then run section 5, step 13: `DeployItemFees.s.sol` against the **new** `FeeRouter` and `Letters` -> `Shop.addItem` switched OFF -> `ItemFees.setFee(<id>, 1000000, 0, true)` -> registry PR adding `itemFees` -> `Shop.setActive(<id>, true)` last. | Never run `DeployItemFees.s.sol` before the core deploy (it points at the new `FeeRouter` and `Letters`), and never flip `setActive` on before `itemFees` is live in the registry. |
 
-## 1. Decisions (all three decided 2026-11-28)
+## 1. Decisions (three decided 2026-11-28, one open)
 
 The owner's answers, 2026-11-28: "yes, new answer seed", "don't keep old sales", and "yes, seed
 the rewards pool (1B)".
@@ -166,6 +166,24 @@ the rewards pool (1B)".
    deployer seeds it, before ownership moves (section 4, step 4): it held 752.6M test $WORD on
    2026-12-01 (read on chain), so it mints the rest first. Sepolia's test $WORD has a
    permissionless `mint`, and a 1B mint to the owner simulated cleanly. Section 4, step 4.
+4. **OPEN, the owner's call (found 2026-12-01): lock Words' raisers and Rolls' staking too?**
+   `Words.setRolls`, `Words.setPrestige`, and `Rolls.setStaking` still take any nonzero address at
+   any time, the owner key's own included: decisions.md #95 locked only FeeRouter's payers and
+   Letters' roles. Whoever is `Words.rolls` can raise any word's letters to UPPERCASE with no fee
+   and no roll (`applyUpgrade`; Words stays a Letters upgrader after the lock), and whoever is
+   `Words.prestige` can add stages past `Prestige.maxLevel` (`bumpPrestige` has no cap, and the
+   keeper weights 1.10 to the level), so either could steer a day's 1% and a week's bounty.
+   `Rolls.setStaking` decides who Rolls treats as a staked word's holder. Found by Bugbot on #482;
+   /terms (#482) says it plainly as the code stands.
+   - **If locked** ("contracts only, set once", as #95): each takes a deployed contract that isn't
+     the owner, once, and the deploy's calls are the only ones. The cost: Prestige and Rolls can
+     never be replaced on a live Words (`DeployPrestigeLadder.s.sol` re-points Prestige that way
+     today), so a bug in either needs a whole-suite redeploy, which on mainnet means new words. A
+     contract change: a new fingerprint, contract tests, and /terms change with it.
+   - **If left open:** nothing changes, and /terms already says so. "Contracts only, but
+     replaceable" would refuse the owner key's own address but not a contract it deploys, so it is
+     no real limit, and /terms could not call it one.
+   - Decide before mainnet. It goes into this rehearsal only if the owner says so before the deploy.
 
 ## 2. What the contracts ship
 
