@@ -14,10 +14,10 @@ import { WORD_COUNT } from "@/lib/dictionary";
 import { TIERS, TIER_COUNTS, type Tier } from "@/lib/economy";
 
 /** The themed sets that release over time, and the sponsor reserves kept for partner collabs. */
-export const LAUNCH_SETS = { themedSets: 14, themedWords: 280, reserveGroups: 2, reserveWords: 27 } as const;
+export const LAUNCH_SETS = { themedSets: 14, themedWords: 280, reserveGroups: 2, reserveWords: 28 } as const;
 
 /** The held words by tier, in the full dictionary's ranking. */
-export const LAUNCH_HELD_BY_TIER: Readonly<Record<Tier, number>> = Object.freeze({ Common: 111, Uncommon: 107, Rare: 52, Legendary: 31, Mythic: 6 });
+export const LAUNCH_HELD_BY_TIER: Readonly<Record<Tier, number>> = Object.freeze({ Common: 113, Uncommon: 108, Rare: 51, Legendary: 30, Mythic: 6 });
 
 /** How many words are held back at launch: the themed sets' and the reserves'. */
 export const LAUNCH_HELD = LAUNCH_SETS.themedWords + LAUNCH_SETS.reserveWords;

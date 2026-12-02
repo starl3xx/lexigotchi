@@ -1,11 +1,12 @@
 /**
- * Four card faces are in the game's code and can't be had by anyone yet (decisions.md #81, #86):
+ * Two card faces are in the game's code and can't be had by anyone yet (decisions.md #81, #86):
  *
  * - **Holidays 2026** is a surprise. The owner sends it to every mailbox himself, after the
  *   redeploy, and until then nothing a player reads may name it or hint at it.
- * - **Night Rooftop**, **Zen Garden**, and **Gondola** are Shop faces the Shop does not list. Until
- *   the owner lists one, nobody can get it, so nothing a player reads may say it exists, is on
- *   sale, or has a price. The player docs can't read a switch: they describe what a player can get
+ * - **Gondola** is a Shop face the Shop holds back: the redeploy of 2026-12-02 listed it, and the
+ *   owner switched it off the same day ("let's not release gondola in the shop yet"). Until he
+ *   switches it on, nobody can get it, so nothing a player reads may say it exists, is on sale,
+ *   or has a price. The player docs can't read a switch: they describe what a player can get
  *   today.
  *
  * The Shop sells six faces in all, and the owner lists them a step at a time (2026-11-29): "keep
@@ -13,7 +14,8 @@
  * don't cap them at 5 each; they should be unlimited. Then on Tuesday we'll redeploy with all 6 in
  * the shop ($5, unlimited)." So **the Sea Floor left this list on 2026-11-29, in the pull request
  * that added Synthwave to the game, and Synthwave was never on it**: he listed those two that day,
- * once that pull request was deployed. The other three stay here until his redeploy lists them.
+ * once that pull request was deployed. Night Rooftop and the Zen Garden left it on 2026-12-02, when
+ * the redeploy listed them.
  *
  * The game itself is safe by its rules (the face picker shows such a face only to a profile that
  * HAS it: lib/scenes `needsRecord`, tests/scenes.test.tsx). This test holds the places that are
@@ -32,7 +34,7 @@ import { GIFT_SCENES, SCENES, SCENE_WORDS, SHOP_SCENES, type SceneId } from "@/l
 const ROOT = resolve(__dirname, "..");
 
 /** The faces nobody can get yet. A face leaves this list the day a player can have it. */
-const NOT_OUT_YET: readonly SceneId[] = ["holidays2026", "rooftop", "zengarden", "gondola"];
+const NOT_OUT_YET: readonly SceneId[] = ["holidays2026", "gondola"];
 
 function walk(dir: string, keep: (path: string) => boolean): string[] {
   const out: string[] = [];
@@ -71,11 +73,11 @@ describe("the faces nobody can get yet", () => {
     expect(NOT_OUT_YET).not.toContain("space");
   });
 
-  it("are exactly four: Holidays 2026, and the three Shop faces the owner lists with his redeploy", () => {
-    expect([...NOT_OUT_YET].sort()).toEqual(["gondola", "holidays2026", "rooftop", "zengarden"]);
+  it("are exactly two: Holidays 2026, and the Gondola, which the new Shop holds back", () => {
+    expect([...NOT_OUT_YET].sort()).toEqual(["gondola", "holidays2026"]);
     // every gift-only face is on it, and the Shop's faces that are off it are the three he lists first
     for (const id of GIFT_SCENES) expect(NOT_OUT_YET, id).toContain(id);
-    expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "synthwave"]);
+    expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave"]);
     // a face that opens by words is never on it: every player can earn one from the day it ships
     for (const id of NOT_OUT_YET) expect(id in SCENE_WORDS, id).toBe(false);
   });

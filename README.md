@@ -11,7 +11,7 @@
 
 A word-pet game on **Base**, a Farcaster Mini App and web app in the _Let's Have A Word!_ $WORD
 universe. Collect animated rubber-hose **letter characters**, roll them from lowercase to
-**UPPERCASE**, spell words that are yours alone (4,072 claimable at launch, from a 4,379-word dictionary; themed sets add the rest over time), then **stake them and
+**UPPERCASE**, spell words that are yours alone (4,071 claimable at launch, from a 4,379-word dictionary; themed sets add the rest over time), then **stake them and
 wake** them every day to earn $WORD and stay in the running for the daily jackpot. How the game talks about
 itself is in [`docs/messaging.md`](docs/messaging.md).
 
