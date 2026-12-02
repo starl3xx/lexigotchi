@@ -22,7 +22,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 - `src/app/admin/` + `src/components/admin/` → the **operator console** (`/admin`), modeled on the
   Griddle admin UI in Lexigotchi's design language. **Every time the console shows is on the
   DEVICE's own clock, with the zone's name (`components/admin/time`: `when`, `dayOf`, `clockOf`,
-  `UtcClock`, `localized`; decisions.md #72).** Never format a time in a tab, never print UTC there,
+  `UtcClock`, `localized`, `dateValueOf` for a date field; decisions.md #72).** Never format a time in a tab, never print UTC there,
   and never write a zone in the code; `tests/admin-time.test.tsx` scans for it. The game's DAY stays
   UTC, and so does whatever leaves the console (a `cast` command, the Safe JSON). Shell: `AdminConsole.tsx` (sectioned tabs) gated by
   `AdminGate.tsx`. **Every tab has its own address** (`/admin/<tab>`, `/admin` is Pulse; `lib/admin/tabs.ts`

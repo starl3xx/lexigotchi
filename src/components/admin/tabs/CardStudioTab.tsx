@@ -69,6 +69,7 @@ import {
 } from "../icons";
 import { StudioCardBack } from "./StudioCardBack";
 import { useAdminWords } from "../useAdminWords";
+import { dateValueOf } from "../time";
 import { composeCustomMoodPng, readStampUpload } from "./studioComposite";
 
 const SESSION_HEADER = "x-lexigotchi-session";
@@ -161,7 +162,7 @@ export function CardStudioTab() {
 
   // Collector's case state
   const [cased, setCased] = useState(false);
-  const [caseDate, setCaseDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [caseDate, setCaseDate] = useState(() => dateValueOf(Date.now()));
 
   // Collab look state
   const [useCollab, setUseCollab] = useState(false);
@@ -351,7 +352,7 @@ export function CardStudioTab() {
     setArmsUp(false);
     setNumberInput("");
     setCased(false);
-    setCaseDate(new Date().toISOString().slice(0, 10));
+    setCaseDate(dateValueOf(Date.now()));
     setUseCollab(false);
     setCollabA("#0052ff");
     setCollabB("#9dc2ff");
@@ -1247,7 +1248,7 @@ export function CardStudioTab() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setCaseDate(new Date().toISOString().slice(0, 10))}
+                    onClick={() => setCaseDate(dateValueOf(Date.now()))}
                     className="rounded-lg border border-ink/40 bg-paper px-2.5 py-1.5 text-xs font-bold hover:border-ink"
                   >
                     Use today
