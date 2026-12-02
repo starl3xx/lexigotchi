@@ -15,7 +15,7 @@ import ts from "typescript";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOTS = ["src/components/game", "src/components/cards", "src/lib/cardFacts.ts", "src/components/landing", "src/components/scenes", "src/lib/scenes.ts", "src/lib/howItWorks.ts", "src/lib/notify/templates.ts", "src/lib/market/deals.ts", "src/lib/earningsShare.ts", "src/lib/notify/kinds.ts", "src/lib/telegramCommands.ts", "src/lib/telegramRecap.ts", "src/lib/telegramAlerts.ts", "src/lib/telegramReports.ts", "src/lib/telegramLink.ts", "src/lib/telegramWord.ts", "src/lib/telegramLeaderboard.ts", "src/lib/boardInfo.ts"];
+const ROOTS = ["src/components/game", "src/components/cards", "src/lib/cardFacts.ts", "src/components/landing", "src/components/scenes", "src/lib/scenes.ts", "src/lib/howItWorks.ts", "src/lib/notify/templates.ts", "src/lib/market/deals.ts", "src/lib/earningsShare.ts", "src/lib/notify/kinds.ts", "src/lib/telegramCommands.ts", "src/lib/telegramRecap.ts", "src/lib/telegramAlerts.ts", "src/lib/telegramReports.ts", "src/lib/telegramLink.ts", "src/lib/telegramWord.ts", "src/lib/telegramLeaderboard.ts", "src/lib/boardInfo.ts", "src/components/legal", "src/app/terms", "src/app/privacy"];
 const CODE_ATTR = /^(className|href|src|key|id|type|d|viewBox|fill|stroke|style|rel|target|role|method|name|htmlFor|transform|points|xmlns|preserveAspectRatio|mode|as|lang|dir|inputMode|autoComplete)$/;
 
 function files(p: string): string[] {
@@ -217,6 +217,11 @@ const VOCAB_ALLOW: readonly { where: string; term: string; reason: string }[] = 
     where: "src/components/landing/CollabPage.tsx",
     term: "NFT",
     reason: "the pitch page is read by a possible PARTNER, never by a player, and the owner asked for the word there (decisions.md, \"The collab pitch page\": \"collab page should mention that the cards are one-of-one NFTs on Base\"). The page's title and description stay without it (app/collab/page.tsx)",
+  },
+  {
+    where: "src/app/terms/page.tsx",
+    term: "invest",
+    reason: "the Terms of Service must say in plain words that earnings are not a return on an investment and that buying letters or words is not an investment (decisions.md #96). Like the collab clause, it forbids the very thing this list forbids",
   },
   {
     where: "src/components/landing/OnchainSpecs.tsx",
