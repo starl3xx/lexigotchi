@@ -163,6 +163,25 @@ describe("interactive landing modules", () => {
     }
   });
 
+  it("the front page hands the playground no picks when it couldn't read the words, so it asks the server (step 3)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(String(url));
+      return new Response(JSON.stringify({ ok: false }), { status: 503 });
+    });
+    try {
+      render(<LandingPage examples={null} />);
+      await waitFor(() => expect(asked).toContain("/api/dictionary/examples"));
+      cleanup();
+      asked.length = 0;
+      render(<LandingPage examples={ALL_OFFERED} />);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(asked).not.toContain("/api/dictionary/examples"); // the page's own picks: no question
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("the front page's HTML names only words the game offers, and none at all when it can't tell (decisions.md #111)", () => {
     // A made-up held block: the pool's first words and the ten rarest Mythics.
     const held = new Set([...FIRST_BLOCK, ...MYTHICS.slice(0, 10)]);

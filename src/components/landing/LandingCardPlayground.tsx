@@ -67,7 +67,8 @@ function useServedPicks(ask: boolean): readonly string[] | null | undefined {
 /**
  * `initial` and `quick` are the page's examples, picked on the server from the words the game
  * offers (decisions.md #111; `lib/examples`). `quick` null: they couldn't be read there, so the
- * picks wait for this browser's own read, and `initial` is the house card.
+ * playground asks the server for its picks (`GET /api/dictionary/examples`; the pool never comes
+ * to the browser), and `initial` is the house card.
  */
 export function LandingCardPlayground({ initial, quick: quickFromPage }: { initial: string; quick: readonly string[] | null }) {
   // The box starts empty on the house card, which is no dictionary word to search for.
