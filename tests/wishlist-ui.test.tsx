@@ -16,6 +16,9 @@ vi.mock("@/components/game/useSets", () => ({
 vi.mock("@/components/game/useDictionary", () => ({
   useDictionary: () => ({
     statusOf: (w: string) => hook.status[w] ?? "open",
+    words: WORDS,
+    wordsKnown: true,
+    wordsFailed: false,
     listings: new Map(),
     holderOf: () => null,
     here: { lower: Array(26).fill(0), upper: Array(26).fill(0) },

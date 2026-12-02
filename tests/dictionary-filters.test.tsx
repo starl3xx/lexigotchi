@@ -106,7 +106,7 @@ const GARDEN: ShownSet = {
 };
 const fake = { list: [GARDEN] as PublicSet[] };
 vi.mock("@/components/game/useSets", () => ({
-  useSets: () => ({ held: new Set<string>(), collab: new Map(), known: true, sets: fake.list, setNameOf: () => undefined, released: undefined, gate: false }),
+  useSets: () => ({ held: new Set<string>(), collab: new Map(), known: true, sets: fake.list, setNameOf: () => undefined, released: undefined, gate: false, offeredWords: WORDS, offered: new Set(WORDS) }),
   useMinuteClock: () => NOW,
 }));
 vi.mock("@/components/game/useWorld", () => ({ useWorld: () => ({ data: undefined }), useMyWallets: () => new Set<string>(), shortAddress: (a: string) => a }));

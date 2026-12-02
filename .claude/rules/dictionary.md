@@ -53,6 +53,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the sheet (`tests/word-view-claim.test.tsx`). `spellHandoff.ts` still serves the Jackpot page. "Mint a pack" hides when the chain says the
   letter is minted out (`readLetterSupply`, read by the sheet). "Closest first" and the quick
   filters are `lib/dictionaryList.ts` (pure, tested; "Can spell" is exactly Spell's list).
+  **The list is the words on offer, never the whole dictionary** (decisions.md #111;
+  `useDictionary().words`, passed to `listDictionary` and `spellableNow` as their last argument):
+  a word held back for a set is in no list, search, or count, and while the words on offer aren't
+  known the screen says "Opening the dictionary…" (`wordsKnown`, `wordsFailed`). A held word's
+  view is one line (see `sets.md`).
   **The Market and the Dictionary think alike** (decisions.md #32). (1) *One rule* for "this
   letter finishes this word": `lib/wordNeed` `finishingLetter` (exactly one letter held nowhere,
   nothing to move). The Market's picks (`oneLetterShort`), the Dictionary's "Only needs a q" filter
@@ -115,6 +120,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   letter; Today's next steps, Spell's "Rarest first", the Market's `oneLetterShort` and
   `pickDeals`, and `listDictionary` (the `wished` filter, and "Closest first" within words as
   close) take the set. The heart is on the word view's title (`aria-pressed`, ink, not on the
-  player's own words); the Wishlist chip shows once the list has a word; `DictionaryEntry` takes
+  player's own words, never on a held word: decisions.md #111, and `PUT /api/wishes` refuses one
+  with 409 `not_offered`, which the queue drops); the Wishlist chip shows once the list has a word; `DictionaryEntry` takes
   `wished` as a prop (it calls no hook). The alerts (kind `wish`, on by default) are
   `lib/notify/wishes.ts`: see `notify.md`.

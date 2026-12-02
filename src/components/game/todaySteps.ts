@@ -39,6 +39,8 @@ export interface NextStepsInput {
    * owned word reverts, and the Spell screen leaves them out too.
    */
   taken?: ReadonlySet<string>;
+  /** The words a "spell" step may name: the words the game offers (decisions.md #111). The whole dictionary when left out. */
+  pool?: readonly string[];
   /**
    * The player's words for sale in the Market (starl3xx: "Next steps shouldn't include Stake for
    * words that are listed"). Staking would end the listing, and a word on its way out isn't one to
@@ -77,7 +79,7 @@ export function nextSteps(i: NextStepsInput): NextStep[] {
   const raised = (cases: boolean[]) => cases.filter(Boolean).length;
   // A wished word comes first of all (decisions.md #92): the player said it is the one they want.
   const wished = (w: string) => Number(!!i.wished?.has(w));
-  const spells = spellableNow(i.lower, i.upper, offered, Infinity)
+  const spells = spellableNow(i.lower, i.upper, offered, Infinity, i.pool)
     .map((word) => ({ word, cases: claimCase(word, i.upper) }))
     .sort((a, b) => wished(b.word) - wished(a.word) || raised(b.cases) - raised(a.cases)); // stable: dictionary order within a count
   for (const s of spells.slice(0, MAX.spell)) steps.push({ kind: "spell", ...s });

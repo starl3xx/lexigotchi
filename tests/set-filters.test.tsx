@@ -172,8 +172,13 @@ describe("the chip row", () => {
 // ---- the screens, in the practice game ----
 
 const fake = { known: true, list: [] as PublicSet[], held: null as Set<string> | null };
+/** The words the game offers (decisions.md #111): every word but the held ones. */
+function offeredLess(held: ReadonlySet<string> | null) {
+  const offeredWords = held ? WORDS.filter((w) => !held.has(w)) : WORDS;
+  return { offeredWords, offered: new Set(offeredWords) };
+}
 vi.mock("@/components/game/useSets", () => ({
-  useSets: () => ({ held: fake.held, collab: new Map(), known: fake.known, sets: fake.list, setNameOf: () => undefined, released: undefined, gate: false }),
+  useSets: () => ({ held: fake.held, collab: new Map(), known: fake.known, sets: fake.list, setNameOf: () => undefined, released: undefined, gate: false, ...offeredLess(fake.held) }),
   useMinuteClock: () => NOW,
 }));
 vi.mock("@/components/game/useWorld", () => ({ useWorld: () => ({ data: undefined }), useMyWallets: () => new Set<string>(), shortAddress: (a: string) => a }));

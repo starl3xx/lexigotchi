@@ -9,8 +9,13 @@
  * - The whole page: a row that scrolls in its own box sits in grid boxes that may shrink, so the
  *   hero fits a phone.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { EXAMPLE_COUNT, EXAMPLE_POOL, HOUSE_WORD, exampleSlots } from "@/lib/examples";
+import { MYTHICS } from "@/lib/economy";
+import { WORDS as ALL_WORDS } from "@/lib/dictionary";
+import { slotsFor } from "@/lib/sets/landingExamples";
 import { LandingHeroCard, type HeroPreset } from "@/components/landing/LandingHeroCard";
 import { LandingCardPlayground } from "@/components/landing/LandingCardPlayground";
 import { WakeDemo } from "@/components/landing/WakeDemo";
@@ -21,6 +26,25 @@ import { WORDS } from "@/lib/howItWorks";
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 
 afterEach(cleanup);
+
+// The words the game offers (GET /api/dictionary/words, decisions.md #111): every word unless a
+// test holds some back, and not known at all while `known` is false. Made-up held words only: a
+// whole block of the example pool, never a guess at a real set.
+const offeredMock = vi.hoisted(() => ({ held: new Set<string>(), known: true }));
+vi.mock("@/components/landing/useOfferedWords", async () => {
+  const { WORDS: ALL } = await import("@/lib/dictionary");
+  return {
+    useOfferedWords: () => {
+      if (!offeredMock.known) return { words: null, offered: null, failed: false };
+      const words = ALL.filter((w) => !offeredMock.held.has(w));
+      return { words, offered: new Set(words), failed: false };
+    },
+  };
+});
+/** The page's slots when every word is on offer. */
+const ALL_OFFERED = exampleSlots(MYTHICS[0], EXAMPLE_POOL.slice(0, EXAMPLE_COUNT))!;
+/** A made-up held block: the pool's first EXAMPLE_COUNT words. */
+const FIRST_BLOCK = EXAMPLE_POOL.slice(0, EXAMPLE_COUNT);
 
 const PRESETS: readonly HeroPreset[] = [
   { word: "JAZZY", scene: "stage", faceName: "Stage", upper: [true, true, false, false, false], gild: 0 },
@@ -44,7 +68,7 @@ describe("interactive landing modules", () => {
   });
 
   it("LandingCardPlayground accepts dictionary words, flags invalid 5-letter input, and switches faces/finishes", () => {
-    render(<LandingCardPlayground />);
+    render(<LandingCardPlayground initial={ALL_OFFERED.lead} quick={ALL_OFFERED.quick} />);
     const input = screen.getByRole("searchbox", { name: /Try any 5-letter dictionary word/ });
     expect((input as HTMLInputElement).value).toBe("CRANE");
 
@@ -70,6 +94,62 @@ describe("interactive landing modules", () => {
     expect(screen.getByRole("button", { name: "Show front" })).toBeTruthy();
   });
 
+  it("LandingCardPlayground never draws or offers a word held back for a set (decisions.md #111)", () => {
+    offeredMock.held = new Set(FIRST_BLOCK);
+    try {
+      // the page couldn't read the words (the house card, no picks); this browser can
+      render(<LandingCardPlayground initial={HOUSE_WORD} quick={null} />);
+      const input = screen.getByRole("searchbox", { name: /Try any 5-letter dictionary word/ }) as HTMLInputElement;
+      const next = EXAMPLE_POOL[EXAMPLE_COUNT]; // the first word of the pool on offer
+      expect(input.value).toBe(next);
+      expect(screen.getByText(`Like how ${next} looks?`)).toBeTruthy();
+      expect(screen.getByRole("button", { name: next })).toBeTruthy(); // the control for the next line
+      for (const w of FIRST_BLOCK) expect(screen.queryByRole("button", { name: w })).toBeNull();
+      // typed in, a held word is the game's one line, and the card stays
+      fireEvent.change(input, { target: { value: FIRST_BLOCK[1].toLowerCase() } });
+      expect(screen.getByText(`${FIRST_BLOCK[1]} joins the game in an upcoming themed set.`)).toBeTruthy();
+      expect(screen.getByText(`Like how ${next} looks?`)).toBeTruthy();
+    } finally {
+      offeredMock.held = new Set();
+    }
+  });
+
+  it("LandingCardPlayground draws a word typed before the words on offer were known, once they are (Bugbot on #526)", () => {
+    offeredMock.known = false;
+    try {
+      const { rerender } = render(<LandingCardPlayground initial={HOUSE_WORD} quick={null} />);
+      const input = screen.getByRole("searchbox", { name: /Try any 5-letter dictionary word/ }) as HTMLInputElement;
+      expect(input.value).toBe(""); // the house card is no word to search for
+      expect(screen.queryByRole("group", { name: "Sample words" })?.querySelectorAll("button").length ?? 0).toBe(0); // no pick yet
+      fireEvent.change(input, { target: { value: "pixel" } });
+      expect(screen.getByText(`Like how ${HOUSE_WORD} looks?`)).toBeTruthy(); // not drawn: can't tell yet
+      offeredMock.known = true;
+      rerender(<LandingCardPlayground initial={HOUSE_WORD} quick={null} />);
+      expect(screen.getByText("Like how PIXEL looks?")).toBeTruthy();
+    } finally {
+      offeredMock.known = true;
+    }
+  });
+
+  it("the front page's HTML names only words the game offers, and none at all when it can't tell (decisions.md #111)", () => {
+    // A made-up held block: the pool's first words and the ten rarest Mythics.
+    const held = new Set([...FIRST_BLOCK, ...MYTHICS.slice(0, 10)]);
+    const slots = slotsFor(new Set(ALL_WORDS.filter((w) => !held.has(w))))!;
+    // On the server the browser's own read hasn't happened: the hook has nothing yet.
+    offeredMock.known = false;
+    // Class names are not words a reader sees (a colour is named `candy`).
+    const html = renderToStaticMarkup(<LandingPage examples={slots} />).replace(/class="[^"]*"/g, "");
+    // the control: the words it picked are in the HTML as words
+    for (const w of [slots.rarest, slots.lead, ...slots.hero, ...slots.deck, ...slots.quick]) expect(html, w).toMatch(new RegExp(`\\b${w}\\b`));
+    expect(slots.rarest).toBe(MYTHICS[10]);
+    for (const w of held) expect(html, w).not.toMatch(new RegExp(`\\b${w}\\b`, "i"));
+
+    const unknown = renderToStaticMarkup(<LandingPage examples={null} />).replace(/class="[^"]*"/g, "");
+    expect(unknown).toContain(HOUSE_WORD);
+    for (const w of [...EXAMPLE_POOL, ...MYTHICS]) expect(unknown, w).not.toMatch(new RegExp(`\\b${w}\\b`, "i"));
+    offeredMock.known = true;
+  });
+
   it("WakeDemo toggles sleeping y awake on tap", () => {
     render(<WakeDemo />);
     const btn = screen.getByRole("button", { name: /Tap to wake y/ });
@@ -80,7 +160,11 @@ describe("interactive landing modules", () => {
   });
 
   it("OnchainSpecs displays ERC-1155, ERC-721, and derived dictionary count", () => {
-    render(<OnchainSpecs />);
+    render(<OnchainSpecs example="QUILL" />);
+    expect(screen.getByText(/Only one wallet can hold QUILL at a time/)).toBeTruthy();
+    cleanup();
+    render(<OnchainSpecs example={null} />);
+    expect(screen.getByText(/Only one wallet can hold a word at a time/)).toBeTruthy();
     expect(screen.getByText("ERC-1155")).toBeTruthy();
     expect(screen.getByText(/ERC-721/)).toBeTruthy();
     expect(screen.getByText(new RegExp(WORDS))).toBeTruthy();

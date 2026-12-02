@@ -46,9 +46,10 @@ describe("landing page", () => {
   it("shows the rarest word as a live turning card: engraved Stage with watch, one render at every width, and a face switcher", () => {
     const src = readFileSync(resolve(ROOT, "src/components/landing/LandingPage.tsx"), "utf8");
     const heroCard = readFileSync(resolve(ROOT, "src/components/landing/LandingHeroCard.tsx"), "utf8");
-    const hero = src.slice(src.indexOf("function Stage()"), src.indexOf("const STEP_VISUALS"));
-    // `watch`: its letters look at a mouse over them, as on every large card outside the game
-    expect(hero).toContain('<SceneFrame scene="stage" word={RAREST_WORD} upper={HERO_UPPER} tier="Mythic" watch />');
+    const hero = src.slice(src.indexOf("function Stage("), src.indexOf("const stepVisuals"));
+    // `watch`: its letters look at a mouse over them, as on every large card outside the game. The
+    // word is the rarest the game offers (decisions.md #111), picked on the server.
+    expect(hero).toContain('<SceneFrame scene="stage" word={examples.rarest} upper={HERO_UPPER} tier={tierWith(examples.rarest, NO_COLLAB)} watch />');
     expect(hero).toContain("<LandingHeroCard");
     expect(heroCard).toContain("<CardTurn");
     // a card sizes its letters to itself: the word is not drawn once for each screen width

@@ -10,6 +10,15 @@ import { render, screen, fireEvent, cleanup, act } from "@testing-library/react"
 import { WORDS } from "@/lib/dictionary";
 import { oneLetterShort } from "@/lib/market/deals";
 
+// The words the game offers (GET /api/dictionary/words, decisions.md #111): every word, here.
+vi.mock("@/components/game/useSets", async (orig) => {
+  const real = await orig<typeof import("@/components/game/useSets")>();
+  const { WORDS } = await import("@/lib/dictionary");
+  const offered = new Set(WORDS);
+  return { ...real, useSets: () => ({ ...real.useSets(), offeredWords: WORDS, offered }) };
+});
+
+
 // jsdom has no matchMedia; this viewer doesn't ask for reduced motion
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 

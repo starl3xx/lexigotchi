@@ -14,7 +14,7 @@ import { Button, Sheet, TierBadge } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { claimCase, fmtWord, mineLower, mineUpper, spellableNow, useGame } from "../state";
 import { UsdNote } from "../UsdNote";
-import { useTakenWords } from "../useTodayPlan";
+import { useTakenWords, useWordPool } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useAmount } from "../market/bits";
 import { useTierOf } from "../useRarity";
@@ -49,8 +49,10 @@ export function newlySpellable(
   had: number,
   taken: ReadonlySet<string>,
   order: (a: string, b: string) => number = rarestFirst,
+  /** The words it may name: the words the game offers (decisions.md #111). The whole dictionary when left out. */
+  pool?: readonly string[],
 ): { word: string; cases: boolean[] }[] {
-  return newlySpellableWith(lower, upper, [{ letterId, count, had }], taken, order);
+  return newlySpellableWith(lower, upper, [{ letterId, count, had }], taken, order, pool);
 }
 
 /**
@@ -67,6 +69,8 @@ export function newlySpellableWith(
   taken: ReadonlySet<string>,
   /** Rarest first. The game passes the order with its own tiers on top (`rarestFirstBy`), so a collab word sorts as Legendary. */
   order: (a: string, b: string) => number = rarestFirst,
+  /** The words it may name: the words the game offers (decisions.md #111). The whole dictionary when left out. */
+  pool?: readonly string[],
 ): { word: string; cases: boolean[] }[] {
   const before = { lower: lower.slice(), upper: upper.slice() };
   for (const { letterId, count, had } of added) {
@@ -75,8 +79,8 @@ export function newlySpellableWith(
     if ((side[i] ?? 0) < had + count) return [];
     side[i] = had;
   }
-  const was = new Set(spellableNow(before.lower, before.upper, taken, Infinity));
-  return spellableNow(lower, upper, taken, Infinity)
+  const was = new Set(spellableNow(before.lower, before.upper, taken, Infinity, pool));
+  return spellableNow(lower, upper, taken, Infinity, pool)
     .filter((w) => !was.has(w))
     .sort(order)
     .map((word) => ({ word, cases: claimCase(word, upper) }));
@@ -91,6 +95,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   const { state } = g;
   const amount = useAmount();
   const taken = useTakenWords();
+  const pool = useWordPool();
   const world = useWorld();
   const lower = mineLower(state);
   const upper = mineUpper(state);
@@ -100,8 +105,8 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   // hidden for good (Bugbot on #223).
   const checking = state.chainBacked && !world.data?.owners && world.isPending === true;
   const fresh = useMemo(
-    () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, wordOrder)),
-    [checking, lower, upper, letterId, count, had, taken, wordOrder],
+    () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, wordOrder, pool)),
+    [checking, lower, upper, letterId, count, had, taken, wordOrder, pool],
   );
   const first = fresh[0];
   const name = letterLabel(letterId);

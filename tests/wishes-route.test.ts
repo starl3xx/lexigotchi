@@ -17,6 +17,9 @@ vi.mock("@/lib/profile/session", async (orig) => ({
 }));
 vi.mock("@/lib/profile/account", () => ({ sessionAccountOf: async () => account }));
 vi.mock("@/lib/ratelimit", () => ({ allow: async () => true }));
+/** Is the word held back for a set? (decisions.md #111) Null: can't tell. */
+let heldAnswer: boolean | null = false;
+vi.mock("@/lib/sets/server", () => ({ isHeld: async () => heldAnswer }));
 // The database is stood in for by a map; the limit it applies is the real one.
 vi.mock("@/lib/db/wordWishes", async () => {
   const { WISH_LIMIT: LIMIT } = await import("@/lib/wishlist");
@@ -49,7 +52,24 @@ describe("/api/wishes", () => {
   afterEach(() => {
     store.clear();
     missingTable = false;
+    heldAnswer = false;
     account = "0x00000000000000000000000000000000000000a1";
+  });
+
+  it("refuses a wish for a word held back for a set, for good; can't tell waits; taking one off always works (decisions.md #111)", async () => {
+    const { PUT } = await import("@/app/api/wishes/route");
+    heldAnswer = true;
+    const refused = await PUT(req("PUT", { word: "NIGHT", on: true }));
+    expect(refused.status).toBe(409); // a firm answer: the game drops it from its queue
+    expect(await refused.json()).toEqual({ ok: false, error: "not_offered" });
+    heldAnswer = null;
+    expect((await PUT(req("PUT", { word: "NIGHT", on: true }))).status).toBe(503);
+    expect(store.size).toBe(0);
+    // a wish made before the word was held back can still come off
+    store.set("0x00000000000000000000000000000000000000a1", ["NIGHT"]);
+    heldAnswer = true;
+    expect((await PUT(req("PUT", { word: "NIGHT", on: false }))).status).toBe(200);
+    expect(store.get("0x00000000000000000000000000000000000000a1")).toEqual([]);
   });
 
   it("is private: no session, no list, and nothing saved", async () => {

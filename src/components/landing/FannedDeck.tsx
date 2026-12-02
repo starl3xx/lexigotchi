@@ -19,14 +19,16 @@ interface DeckCard {
   gild: Gild;
 }
 
-const DECK_CARDS: readonly DeckCard[] = [
-  { word: "QUILL", scene: "bookshelf", upper: [true, true, true, false, false], gild: 0 },
-  { word: "CRANE", scene: "marquee", upper: [true, true, true, true, true], gild: 2 },
-  { word: "JAZZY", scene: "stage", upper: [true, true, true, true, true], gild: 5 },
+/** Each card's look; its word is the page's (`ExampleSlots.deck`, words the game offers: decisions.md #111). */
+const DECK_LOOKS: readonly Omit<DeckCard, "word">[] = [
+  { scene: "bookshelf", upper: [true, true, true, false, false], gild: 0 },
+  { scene: "marquee", upper: [true, true, true, true, true], gild: 2 },
+  { scene: "stage", upper: [true, true, true, true, true], gild: 5 },
 ];
 
-export function FannedDeck() {
-  // Index of the card currently on top of the hand (defaults to the center card, CRANE).
+export function FannedDeck({ words }: { words: readonly string[] }) {
+  const DECK_CARDS: readonly DeckCard[] = DECK_LOOKS.map((look, i) => ({ ...look, word: words[i] }));
+  // Index of the card currently on top of the hand (defaults to the center card).
   const [frontIdx, setFrontIdx] = useState(1);
   const [tappedOpen, setTappedOpen] = useState(false);
 
@@ -50,7 +52,7 @@ export function FannedDeck() {
         const tier = tierWith(card.word, NO_COLLAB);
         return (
           <button
-            key={card.word}
+            key={idx}
             type="button"
             data-slot={slot}
             aria-pressed={isFront}

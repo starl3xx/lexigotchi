@@ -9,6 +9,15 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 
+// The words the game offers (GET /api/dictionary/words, decisions.md #111): every word, here.
+vi.mock("@/components/game/useSets", async (orig) => {
+  const real = await orig<typeof import("@/components/game/useSets")>();
+  const { WORDS } = await import("@/lib/dictionary");
+  const offered = new Set(WORDS);
+  return { ...real, useSets: () => ({ ...real.useSets(), offeredWords: WORDS, offered }) };
+});
+
+
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 
 let world: { data?: { owners: Record<string, string> }; isPending: boolean };

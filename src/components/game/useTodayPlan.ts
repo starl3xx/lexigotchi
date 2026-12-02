@@ -32,13 +32,25 @@ export function useTakenWords(): Set<string> {
   );
 }
 
+const NONE: readonly string[] = [];
+
+/**
+ * The words a "you can spell" may name (decisions.md #111): the words the game offers, never the
+ * whole dictionary, which holds the words held back for sets. None while they aren't known, so
+ * nothing is offered then.
+ */
+export function useWordPool(): readonly string[] {
+  return useSets().offeredWords ?? NONE;
+}
+
 /** Do the connected wallet's loose letters spell a word nobody owns yet (in any mix of cases)? */
 export function useCanSpell(): boolean {
   const { state } = useGame();
   const taken = useTakenWords();
+  const pool = useWordPool();
   const upper = mineUpper(state);
   const lower = mineLower(state);
-  return useMemo(() => spellableNow(lower, upper, taken, 1).length > 0, [upper, lower, taken]);
+  return useMemo(() => spellableNow(lower, upper, taken, 1, pool).length > 0, [upper, lower, taken, pool]);
 }
 
 /** What the empty Today stage says to this player (stagePick.ts, emptyStageCase). */

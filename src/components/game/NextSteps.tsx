@@ -10,7 +10,7 @@ import { EngravedMark } from "./EngravedMark";
 import { fmtWord, hunger, mineLower, mineUpper, useGame } from "./state";
 import { pickStage } from "./stagePick";
 import { nextSteps, type NextStep } from "./todaySteps";
-import { useTakenWords } from "./useTodayPlan";
+import { useTakenWords, useWordPool } from "./useTodayPlan";
 import { useForSale } from "./useForSale";
 import { useTierOf } from "./useRarity";
 import { useWishlist } from "./useWishlist";
@@ -27,6 +27,8 @@ export function NextSteps() {
   const { state } = g;
   const [all, setAll] = useState(false);
   const taken = useTakenWords();
+  // the words a "spell" step may name: the words the game offers (decisions.md #111)
+  const pool = useWordPool();
   const forSale = useForSale();
   const wishes = useWishlist();
   if (state.status !== "ready") return null;
@@ -46,6 +48,7 @@ export function NextSteps() {
     pity: state.pity,
     rollProb: g.rollProb,
     taken,
+    pool,
     forSale: forSaleSet,
     wished: wishes.set,
   }).filter((s) => !(s.kind === "stake" && s.word === stagedStake) && s.kind !== "start");

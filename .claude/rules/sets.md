@@ -48,12 +48,13 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   driver's error from a sets query whole (its text carries the statement's parameters: log
   `codeOf(err)`). `publicSets` (`rules.ts`, pure) is the ONE place a set's contents become public:
   a draft is a locked slot with nothing in it, a RESERVE is nothing at all, and a revealed THEMED
-  set is its name and headliners only (`more: true`; a collab shows its five). **No list of held
-  words ever leaves the server** (decisions.md #97, which ended #51's "one unlabeled list"): not
-  in a route, a page's props, or a picture. Which words are held back is kept slow to find, never
-  secret: one word a request (`allow("proof", ip)`, and `allow` lets all through without Upstash),
-  and, before #108's salted leaves, every claim's Merkle proof on the chain told which words beside
-  it the root leaves out (a Words with the claim ladder has salted leaves: see claims.md). **A set's
+  set is its name and headliners only (`more: true`; a collab shows its five). **No held word is
+  ever SHOWN, and the browser is sent only the words on offer** (decisions.md #111, which reversed
+  #97's "a held word reads as unclaimed"): `GET /api/dictionary/words` (`releasedWords()`; 503
+  when it can't tell, never the whole dictionary) is the one list a browser gets, and no route, a
+  page's props, or a picture carries a held word. The dictionary is public, so comparing names the
+  held words: the owner chose that (#111). A set's name, grouping, headliners, and dates stay
+  private. #108's salted leaves keep a claim's proof from telling more (see claims.md). **A set's
   kind** (the import's `kind`, the table's `type`): `themed` = `standard`, `collab`, `reserve`
   (never revealed, no dates, no slot, no reminder). **`isHeld(word, at?)`** (`server.ts`) is the
   one question for any path that claims, spells, features, draws, or counts a word; null is
@@ -115,16 +116,24 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   holds out of its gate (`setGate` reverts on one).
   **In the game** (`GET /api/dictionary/sets`, `components/game/useSets.ts`, `sets.ts` pure,
   `SetsSection.tsx` at the top of the Dictionary): the route gives `publicSets` and two counts, so
-  the app itself knows nothing of a draft's name, grouping, or dates, and NO held list (#97).
-  `useSets().held` is what this browser knows (`heldWords.ts`): a revealed set's public words, and
-  the words a claim's proof answered `not_released` for (`learnHeld`, one word at a time), less a
-  released set's. Every other held word reads as unclaimed until a claim asks; the claim then says
-  `heldLine` (`lib/sets/copy.ts`: "X joins the game in an upcoming themed set.", the one sentence,
-  never "not a word", never a set or a date). **One rule hides what is known:**
-  `lib/dictionaryList` `entryStatus` answers `held` (after the owners, never `open`), so Spell, the
-  Dictionary, the word view, the Market's picks, and Today's next steps (`useTakenWords`) all leave
-  a known held word out through the status they share; use `cantClaim(status)` where a claim is offered,
-  never a list of your own. Unknown is not "none": no section while the read is loading or failed. A released set's words carry its name on the card's back
+  the app itself knows nothing of a draft's name, grouping, or dates. **The words on offer**
+  (`useSets().offeredWords` / `offered`, read again when the count of offered words changes) are
+  what EVERY list draws from (#111): `useDictionary().words` (the offered words, a revealed set's
+  public words for its chip, the player's own), `useWordPool()` for Today, the bounty, Quick Jump,
+  and the bought-letters sheet, and `components/landing/useOfferedWords` outside the game. Never
+  list or search `WORDS` in a browser (`tests/offered-words.test.ts`). **One rule hides a held
+  word:** `lib/dictionaryList` `entryStatus` with `offered` answers `held` for a word nobody holds
+  that isn't offered (after the owners, never `open`), and `unknown` for every such word while the
+  list isn't known, so nothing is offered then and screens say they are opening; use
+  `cantClaim(status)` where a claim is offered, never a list of your own. A held word typed in or
+  linked to is ONE line (`heldLine`, `lib/sets/copy.ts`: "X joins the game in an upcoming themed
+  set.", never "not a word", never a set or a date): the word view is that line alone (no letters,
+  rarity, heart, or claim), `/s/<word>` the same with no card, and its pictures a 404
+  (`lib/sets/pageHidden`). `/api/wishes` refuses a held word (409 `not_offered`). **An example word on a page outside the game
+  is a word on offer** (#111): `/` takes every one from `lib/sets/landingExamples` (server, kept a
+  minute, the house card when it can't tell), never a word typed into the page; add a new example
+  slot to `ExampleSlots`, and never swap only some example words by hand (the diff names them). Unknown is not
+  "none": no section while the read is loading or failed. A released set's words carry its name on the card's back
   (`useCardFacts().set`, `backFoot`), a RELEASED set's only. **Reminders** (`lib/notify/sets.ts`,
   the hourly `/api/cron/sets`, kind `sets` = "A new set of words", on by default): revealed,
   unlocked, first day over; one mark per set and moment in `reminder_marks` (account "all"),

@@ -20,7 +20,7 @@ import { TierMark } from "../TierMark";
 import { THEMES, fmtWord, jackpotEligible, mineLower, mineUpper, spellableNow, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import { RunningWords } from "../RunningWords";
-import { useTakenWords } from "../useTodayPlan";
+import { useTakenWords, useWordPool } from "../useTodayPlan";
 import { useSets } from "../useSets";
 import { useWorld } from "../useWorld";
 import { useTierOf } from "../useRarity";
@@ -49,16 +49,18 @@ function ToSpell({ test }: { test: (word: string) => boolean }) {
   const openWord = useOpenWord();
   const taken = useTakenWords();
   const world = useWorld();
-  const { held } = useSets();
+  // the words the game offers (decisions.md #111): none named until they are known
+  const { offeredWords } = useSets();
+  const pool = useWordPool();
   const tierOf = useTierOf();
   // wished first, then rarest (../useWishlist)
   const wordOrder = useWordOrder();
   const lower = mineLower(state);
   const upper = mineUpper(state);
-  const known = held !== null && (!state.chainBacked || !!world.data?.owners);
+  const known = offeredWords != null && (!state.chainBacked || !!world.data?.owners);
   const words = useMemo(
-    () => (known ? spellableNow(lower, upper, taken, Infinity).filter(test).sort(wordOrder) : []),
-    [known, lower, upper, taken, test, wordOrder],
+    () => (known ? spellableNow(lower, upper, taken, Infinity, pool).filter(test).sort(wordOrder) : []),
+    [known, lower, upper, taken, test, wordOrder, pool],
   );
   if (!known) return null;
   if (words.length === 0)

@@ -12,7 +12,8 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MYTHICS } from "@/lib/economy";
+import { HOUSE_SLOTS, type ExampleSlots } from "@/lib/examples";
+import { NO_COLLAB, tierWith } from "@/lib/rarity";
 import { GLORY_CSS } from "@/lib/cardArt/glory";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import {
@@ -62,7 +63,6 @@ const LINKS = {
   starl3xx: "https://starl3xx.fun",
 };
 
-const RAREST_WORD = MYTHICS[0];
 /** How much a peckish word earns, against a fed one. */
 const fraction = (x: number) => (x === 0.5 ? "half as much" : `${pct(x)} as much`);
 /** A small count in words, as a sentence reads it ("miss three"); bigger ones stay numerals. */
@@ -134,12 +134,13 @@ export function SectionHead({ kicker, title, children }: { kicker: string; title
  */
 const HERO_UPPER = [true, true, false, false, false];
 
-const HERO_PRESETS: readonly HeroPreset[] = [
-  { word: RAREST_WORD, scene: "stage", faceName: "Stage", upper: HERO_UPPER, gild: 0 },
-  { word: "QUILL", scene: "bookshelf", faceName: "Bookshelf", upper: [true, true, true, false, false], gild: 0 },
-  { word: "CLOWN", scene: "marquee", faceName: "Marquee", upper: [true, true, false, false, false], gild: 0 },
-  { word: "GHOST", scene: "space", faceName: "Outer Space", upper: [true, true, true, true, true], gild: 2 },
-  { word: "CRANE", scene: "trophy", faceName: "Trophy Case", upper: [true, true, true, true, true], gild: 5 },
+/** The hero's faces; the words are the page's (`ExampleSlots`: the rarest word on offer, then four more). */
+const HERO_LOOKS: readonly Omit<HeroPreset, "word">[] = [
+  { scene: "stage", faceName: "Stage", upper: HERO_UPPER, gild: 0 },
+  { scene: "bookshelf", faceName: "Bookshelf", upper: [true, true, true, false, false], gild: 0 },
+  { scene: "marquee", faceName: "Marquee", upper: [true, true, false, false, false], gild: 0 },
+  { scene: "space", faceName: "Outer Space", upper: [true, true, true, true, true], gild: 2 },
+  { scene: "trophy", faceName: "Trophy Case", upper: [true, true, true, true, true], gild: 5 },
 ];
 
 const QUOTES: readonly { quote: string; handle: string; role: string; href: string }[] = [
@@ -158,7 +159,8 @@ const QUOTES: readonly { quote: string; handle: string; role: string; href: stri
 ];
 
 /**
- * The hero card: starts on the rarest word's own card (`MYTHICS[0]` on The Stage), rendered once
+ * The hero card: starts on the rarest word the game offers (`ExampleSlots.rarest`, on The Stage;
+ * decisions.md #111: never a word held back for a set), rendered once
  * with `watch` so its letters follow the pointer, and upgrades to a live turning card (`CardTurn`)
  * with its engraved server back and a switcher across five live faces and all five rarity tiers.
  *
@@ -169,18 +171,21 @@ const QUOTES: readonly { quote: string; handle: string; role: string; href: stri
  * itself ran off the right edge, and the row had nothing to scroll.
  * `tests/landing-interactive.test.tsx` holds it.
  */
-function Stage() {
+function Stage({ examples }: { examples: ExampleSlots }) {
+  const words = [examples.rarest, ...examples.hero];
+  const presets = HERO_LOOKS.map((look, i) => ({ ...look, word: words[i] }));
   return (
     <div className="order-first min-w-0 lg:order-none">
       <LandingHeroCard
-        presets={HERO_PRESETS}
-        initialFront={<SceneFrame scene="stage" word={RAREST_WORD} upper={HERO_UPPER} tier="Mythic" watch />}
+        presets={presets}
+        initialFront={<SceneFrame scene="stage" word={examples.rarest} upper={HERO_UPPER} tier={tierWith(examples.rarest, NO_COLLAB)} watch />}
       />
     </div>
   );
 }
 
-const STEP_VISUALS: Record<HowItWorksStep["id"], ReactNode> = {
+/** Each step's picture; the spelled word is the page's `lead` example (a word the game offers). */
+const stepVisuals = (lead: string): Record<HowItWorksStep["id"], ReactNode> => ({
   collect: (
     <div className="flex items-end justify-center gap-1">
       {[..."word"].map((c, i) => (
@@ -197,14 +202,14 @@ const STEP_VISUALS: Record<HowItWorksStep["id"], ReactNode> = {
       <TileCharacter char="r" upper detail="full" state="upgrade" size={64} />
     </div>
   ),
-  spell: <TileWord word="CRANE" upper={[false, false, false, false, false]} detail="full" size={42} />,
+  spell: <TileWord word={lead} upper={[false, false, false, false, false]} detail="full" size={42} />,
   feed: (
     <div className="flex items-end justify-center gap-2">
       <TileCharacter char="w" detail="full" state="hungry" size={50} />
       <TileCharacter char="w" upper gild={4} detail="full" state="celebrate" size={64} />
     </div>
   ),
-};
+});
 
 /** One fact in the strip under the hero: a big figure and a few words. */
 export function Stat({ figure, children }: { figure: ReactNode; children: ReactNode }) {
@@ -295,7 +300,14 @@ export const A = ({ href, children }: { href: string; children: ReactNode }) => 
  * free letters, so the page never offers an account the game can't link yet. `emailOn`: email
  * reminders are switched on (`emailEnabled()`), so "no email" becomes "email optional".
  */
-export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; emailOn?: boolean }) {
+/**
+ * `examples`: the words the page shows (`lib/sets/landingExamples`, read by the page on the server:
+ * words the game offers, decisions.md #111). Null or left out: they can't be read, and the page
+ * shows the house card and no dictionary word.
+ */
+export function LandingPage({ xOn = false, emailOn = false, examples = null }: { xOn?: boolean; emailOn?: boolean; examples?: ExampleSlots | null }) {
+  const slots = examples ?? HOUSE_SLOTS;
+  const steps = stepVisuals(slots.lead);
   const practice = !isRealEconomy();
   // The chain game on a test network (Base Sepolia), as opposed to the in-browser practice game.
   const testnet = isChainBacked() && NETWORK.isTestnet;
@@ -370,7 +382,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
             </p>
           )}
         </div>
-        <Stage />
+        <Stage examples={slots} />
       </section>
 
       {/* The facts, derived: the dictionary, the top tier, the rarest letter's supply, the free start */}
@@ -484,7 +496,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           Type any five-letter word to see its rarity frame, try different hand-drawn card faces, raise its letters,
           and flip it over.
         </SectionHead>
-        <LandingCardPlayground />
+        <LandingCardPlayground initial={slots.lead} quick={examples ? slots.quick : null} />
       </section>
 
       {/* How it works */}
@@ -494,7 +506,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {HOW_IT_WORKS.map((s) => (
               <li key={s.n} className="cel flex flex-col rounded-2xl bg-card p-6">
-                <div className="char-stage flex h-[132px] items-center justify-center px-2">{STEP_VISUALS[s.id]}</div>
+                <div className="char-stage flex h-[132px] items-center justify-center px-2">{steps[s.id]}</div>
                 <div className="mt-5 flex items-center gap-2">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
                     {s.n}
@@ -511,7 +523,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       {/* Three short pieces: one owner, the pet, the ladder + Built on Base specs */}
       <section id="onchain" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
         <div className="grid gap-6 md:grid-cols-3">
-          <Feature id="ownership" title="Every word has one owner." visual={<FannedDeck />}>
+          <Feature id="ownership" title="Every word has one owner." visual={<FannedDeck words={slots.deck} />}>
             Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one
             letter you’re missing, or keep the whole set.
           </Feature>
@@ -535,7 +547,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
           </Feature>
         </div>
 
-        <OnchainSpecs />
+        <OnchainSpecs example={examples ? slots.lead : null} />
       </section>
 
       {/* Jackpot */}

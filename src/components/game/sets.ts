@@ -162,6 +162,24 @@ export function setsPollMs(sets: readonly PublicSet[], nowMs: number): number {
   return soon ? 8_000 : 60_000;
 }
 
+/**
+ * Where the words on offer are asked for (decisions.md #111): by the count of offered words the
+ * sets read gave, so a release is a new address and the edge's copy from before it (kept ten
+ * seconds, and served stale ten more) can't come back under the new count. The route ignores `n`.
+ */
+export function offeredPath(released: number | null): string {
+  return released === null ? "/api/dictionary/words" : `/api/dictionary/words?n=${released}`;
+}
+
+/**
+ * How soon to ask for the words on offer again: every 8 seconds while the list disagrees with the
+ * sets read's count (`released` is the dictionary less the held words, the same `held` the list is
+ * cut from, so the two agree once both are fresh), else every five minutes.
+ */
+export function offeredPollMs(words: readonly string[] | null | undefined, released: number | null): number {
+  return words && released !== null && words.length !== released ? 8_000 : 5 * 60_000;
+}
+
 /** How many of a set's words: "one word", "3 words". */
 const wordsOf = (n: number) => (n === 1 ? "one word" : `${n} words`);
 

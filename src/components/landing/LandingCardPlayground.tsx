@@ -15,10 +15,13 @@ import { TierMark } from "@/components/game/TierMark";
 import type { Gild } from "@/components/game/TileCharacter";
 import { ArrowRight } from "@/components/game/ui/icons";
 import { isWord } from "@/lib/dictionary";
+import { offeredExamples } from "@/lib/examples";
 import { NO_COLLAB, tierCountsWith, tierWith } from "@/lib/rarity";
 import { isShopScene, type SceneId } from "@/lib/scenes";
 import { showcaseBackPath, showcaseWordText } from "@/lib/showcase";
 import { cleanQuery, searchWords } from "./WordSearch";
+import { useOfferedWords } from "./useOfferedWords";
+import { heldLine } from "@/lib/sets/copy";
 
 const PLAYGROUND_FACES: readonly { id: SceneId; name: string }[] = [
   { id: "marquee", name: "Marquee" },
@@ -36,11 +39,15 @@ const FINISHES: readonly { id: FinishId; label: string; upper: boolean[]; gild: 
   { id: "holo", label: "Holographic", upper: [true, true, true, true, true], gild: 5 },
 ];
 
-const QUICK_WORDS: readonly string[] = ["CRANE", "JAZZY", "QUILL", "CLOWN", "GHOST", "MAGIC"];
-
-export function LandingCardPlayground() {
-  const [query, setQuery] = useState("CRANE");
-  const [word, setWord] = useState("CRANE");
+/**
+ * `initial` and `quick` are the page's examples, picked on the server from the words the game
+ * offers (decisions.md #111; `lib/examples`). `quick` null: they couldn't be read there, so the
+ * picks wait for this browser's own read, and `initial` is the house card.
+ */
+export function LandingCardPlayground({ initial, quick: quickFromPage }: { initial: string; quick: readonly string[] | null }) {
+  // The box starts empty on the house card, which is no dictionary word to search for.
+  const [query, setQuery] = useState(isWord(initial) ? initial : "");
+  const [word, setWord] = useState(initial);
   const [face, setFace] = useState<SceneId>("marquee");
   const [finishId, setFinishId] = useState<FinishId>("upper");
   const [flipped, setFlipped] = useState(false);
@@ -52,8 +59,34 @@ export function LandingCardPlayground() {
   const text = showcaseWordText(word, finish.upper);
   const backSrc = showcaseBackPath(text, finish.gild || undefined);
 
-  const matches = useMemo(() => (query.length > 0 && query.length < 5 ? searchWords(query).slice(0, 12) : []), [query]);
+  // Only the words the game offers (decisions.md #111): a word held back for a set is never drawn,
+  // suggested, or found here. Nothing is suggested until they are known.
+  const { words: pool, offered } = useOfferedWords();
+  const matches = useMemo(() => (pool && query.length > 0 && query.length < 5 ? searchWords(query, pool).slice(0, 12) : []), [query, pool]);
   const notInDict = query.length === 5 && !isWord(query);
+  // A dictionary word the game doesn't offer: held back for a set. One line, and no card.
+  const held = query.length === 5 && isWord(query) && offered !== null && !offered.has(query);
+  // The picks: the page's, checked again against this browser's read; or, when the page had none,
+  // this browser's own pick from the same pool, once it has the words (none before).
+  const quick = useMemo(() => {
+    const from = quickFromPage ?? (offered ? offeredExamples(offered) : []);
+    return offered ? from.filter((w) => offered.has(w)) : from;
+  }, [quickFromPage, offered]);
+  // Once the words on offer are known: a whole word typed before they were is drawn now (Bugbot on
+  // #526), and a card that isn't offered (the house card, or a page made before a change) moves to
+  // the first pick.
+  useEffect(() => {
+    if (!offered) return;
+    if (query.length === 5 && offered.has(query) && query !== word) {
+      setWord(query);
+      return;
+    }
+    if (offered.has(word)) return;
+    const next = quick[0] ?? pool?.[0];
+    if (!next) return;
+    setWord(next);
+    if (query === word || query === "") setQuery(next);
+  }, [offered, word, query, quick, pool]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -136,7 +169,7 @@ export function LandingCardPlayground() {
             onChange={(e) => {
               const cleaned = cleanQuery(e.target.value);
               setQuery(cleaned);
-              if (cleaned.length === 5 && isWord(cleaned)) {
+              if (cleaned.length === 5 && offered?.has(cleaned)) {
                 setWord(cleaned);
                 setFlipped(false);
               }
@@ -159,6 +192,11 @@ export function LandingCardPlayground() {
               {query} isn’t in the dictionary. Try another 5-letter word or pick one below.
             </p>
           )}
+          {held && (
+            <p className="mt-2 text-xs text-ink/70" aria-live="polite">
+              {heldLine(query)}
+            </p>
+          )}
           {matches.length > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Matching words">
               {matches.map((m) => (
@@ -178,7 +216,7 @@ export function LandingCardPlayground() {
           )}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Sample words">
             <span className="mr-0.5 text-xs text-ink/70">Try:</span>
-            {QUICK_WORDS.map((w) => {
+            {quick.map((w) => {
               const active = word === w;
               return (
                 <button

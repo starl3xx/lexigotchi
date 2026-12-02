@@ -1498,10 +1498,14 @@ export function claimCase(word: string, upper: readonly number[]): boolean[] {
 /** Words.claim's upperMask: bit k set ⇒ the letter at position k is UPPERCASE. */
 export const caseMask = (cases: readonly boolean[]): number => cases.reduce((m, up, k) => (up ? m | (1 << k) : m), 0);
 
-/** Up to `limit` unclaimed dictionary words these loose letters spell, in any mix of cases. */
-export function spellableNow(lower: readonly number[], upper: readonly number[], owned: ReadonlySet<string>, limit = 12): string[] {
+/**
+ * Up to `limit` unclaimed words these loose letters spell, in any mix of cases. `words` is the list
+ * to draw from: in the game, the words it offers (useDictionary `words`, decisions.md #111), never
+ * the whole dictionary, which holds the words held back for sets. The whole dictionary when left out.
+ */
+export function spellableNow(lower: readonly number[], upper: readonly number[], owned: ReadonlySet<string>, limit = 12, words: readonly string[] = WORDS): string[] {
   const out: string[] = [];
-  for (const w of WORDS) {
+  for (const w of words) {
     if (owned.has(w)) continue;
     if (canSpell(w, lower, upper)) {
       out.push(w);

@@ -8,7 +8,7 @@
  * kept out of search and off every other page, and its title and description never name the
  * company. The rest is the usual: the game's numbers are derived, and the owner's terms are his.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -28,6 +28,15 @@ import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
 import { cardArt } from "@/lib/cardArt/scenes";
 import { collabFinish } from "@/lib/rarityFinish";
 import { COLLAB_WORDS, GATE_HOURS_DEFAULT, STAMP_MAX_BYTES, sniffStamp } from "@/lib/sets/rules";
+
+// The words the game offers (GET /api/dictionary/words, decisions.md #111): every word unless a test says otherwise.
+const offeredMock = vi.hoisted(() => ({ words: null as readonly string[] | null }));
+vi.mock("@/components/landing/useOfferedWords", async () => {
+  const { WORDS } = await import("@/lib/dictionary");
+  offeredMock.words ??= WORDS;
+  return { useOfferedWords: () => ({ words: offeredMock.words, offered: new Set(offeredMock.words), failed: false }) };
+});
+
 
 const ROOT = resolve(__dirname, "..");
 /** The first company's page: the cases below were written of it, and "every company has a page of its own" runs them all. */
@@ -293,9 +302,24 @@ describe("the search of the dictionary", () => {
     expect(screen.queryByRole("list", { name: "Words found" })).toBeNull();
   });
 
-  it("is the page's own file, with no request in it: the dictionary ships with the page", () => {
+  it("searches only the words the game offers, never the whole dictionary (decisions.md #111)", () => {
     const src = readFileSync(join(ROOT, "src/components/landing/WordSearch.tsx"), "utf8");
-    expect(src).not.toMatch(/fetch\(|\/api\//);
+    expect(src).toContain("useOfferedWords()");
+    expect(src).not.toMatch(/searchWords\(q\)/); // the default list is the whole dictionary
+  });
+
+  it("finds no held word, and says the game's one sentence of one typed whole", () => {
+    offeredMock.words = WORDS.filter((w) => w !== "CRANE");
+    try {
+      render(<WordSearch />);
+      const input = screen.getByLabelText("Search the dictionary") as HTMLInputElement;
+      fireEvent.change(input, { target: { value: "cran" } });
+      expect(screen.queryByText("CRANE")).toBeNull();
+      fireEvent.change(input, { target: { value: "crane" } });
+      expect(screen.getByText("CRANE joins the game in an upcoming themed set.")).toBeTruthy();
+    } finally {
+      offeredMock.words = WORDS;
+    }
   });
 
   it("lets a partner tap any illustration word or searched word to preview it live on the card", () => {

@@ -124,27 +124,34 @@ export function ClaimScreen() {
   // Owners are KNOWN only once the world read succeeds (always, in the practice game). Until then
   // a word may belong to someone, so its Claim waits: a claim of an owned word reverts and can
   // still cost gas (Bugbot on #146; the Dictionary does the same).
-  const ownersKnown = !state.chainBacked || world.data?.live === true;
+  const ownersSeen = !state.chainBacked || world.data?.live === true;
   // A failed read is not a check in progress: say so, as the Dictionary does. The read retries on
   // its own (useWorld refetches), so the Claims come back when it lands (Bugbot on #146).
-  const ownerWait = world.isError || (world.data && !world.data.live) ? "Can’t check owner yet" : "Checking owner…";
+  const ownerWaitOwners = world.isError || (world.data && !world.data.live) ? "Can’t check owner yet" : "Checking owner…";
   // Who has a word is the Dictionary's question (useDictionary `statusOf`): a word on the Market's
   // board has an owner, its seller, even before the minute-old world read knows it (decisions.md
   // #32). So this list is exactly the Dictionary's "Can spell", and neither offers a claim that reverts.
   const dict = useDictionary();
   const { statusOf } = dict;
+  // A claim also waits for the words the game offers (decisions.md #111): until they are known, a
+  // word the rack spells may be one held back for a set.
+  const ownersKnown = ownersSeen && dict.wordsKnown;
+  const ownerWait = !ownersSeen ? ownerWaitOwners : dict.wordsFailed ? "Can’t check this word yet" : "Checking this word…";
   // "Taken" here is "a claim can't go through": someone has it, or it is held back in a set that
   // hasn't unlocked (lib/dictionaryList `cantClaim`). Neither is offered.
   const taken = useCallback((w: string) => cantClaim(statusOf(w)), [statusOf]);
+  // Drawn from the words the game offers (decisions.md #111), never the whole dictionary: a word
+  // held back for a set is in no list. None while they aren't known.
+  const pool = dict.words;
   const spellable = useMemo(
-    () => spellableNow(bag.lower, bag.upper, owned, Infinity).filter((w) => !taken(w)),
-    [bag, owned, taken],
+    () => spellableNow(bag.lower, bag.upper, owned, Infinity, pool).filter((w) => !taken(w)),
+    [bag, owned, taken, pool],
   );
   // What the letters spell in ANY case, nobody's: what a search is checked against when the case
   // switch hides a word. The same list as `spellable` under All, so worked out again only otherwise.
   const everything = useMemo(
-    () => (show === "all" ? spellable : spellableNow(lower, upper, owned, Infinity).filter((w) => !taken(w))),
-    [show, spellable, lower, upper, owned, taken],
+    () => (show === "all" ? spellable : spellableNow(lower, upper, owned, Infinity, pool).filter((w) => !taken(w))),
+    [show, spellable, lower, upper, owned, taken, pool],
   );
   const [order, setOrder] = useState<SpellOrder>("rarest");
   const [tier, setTier] = useState<Tier | "All">("All");
@@ -198,7 +205,7 @@ export function ClaimScreen() {
   // held words it may show, as the Dictionary shows them.
   const revealedWords = useMemo(() => new Set(sets.flatMap((s) => (s.kind === "revealed" ? s.words.map((x) => x.word) : []))), [sets]);
   const everythingSet = useMemo(() => new Set(everything), [everything]);
-  const why = typedWhy(query, quick, everythingSet, statusOf, (w) => revealedWords.has(w));
+  const why = typedWhy(query, quick, everythingSet, statusOf, (w) => revealedWords.has(w), dict.wordsKnown);
   const hidden = quick.length === 0 ? hiddenBySearch(everything, quick, query) : 0;
   const openWord = useOpenWord();
   // "Show all": every case, rarity, set, and word (the bounty's filter off); the search stays.
