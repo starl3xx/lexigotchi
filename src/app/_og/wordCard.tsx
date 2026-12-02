@@ -65,20 +65,20 @@ const cornerSrcs = {
   dark: `data:image/svg+xml;base64,${Buffer.from(cornerDocs.dark.svg).toString("base64")}`,
   light: `data:image/svg+xml;base64,${Buffer.from(cornerDocs.light.svg).toString("base64")}`,
 };
-export function cornerMark(tall: boolean, ground: "light" | "dark" = "dark", scale = 1) {
-  const { w, h, right, bottom } = cornerMarkSize(tall, ground, scale);
+export function cornerMark(tall: boolean, ground: "light" | "dark" = "dark") {
+  const { w, h, right, bottom } = cornerMarkSize(tall, ground);
   // the drawing has air under the name's baseline (a quarter of its height), so it sits lower than the type did
   return <img src={cornerSrcs[ground]} width={w} height={h} style={{ position: "absolute", right, bottom, opacity: 0.94 }} />;
 }
 /** The corner mark's size and its distance from the picture's right and bottom edges. */
-function cornerMarkSize(tall: boolean, ground: "light" | "dark", scale = 1) {
+function cornerMarkSize(tall: boolean, ground: "light" | "dark") {
   const doc = cornerDocs[ground];
-  const h = Math.round((tall ? 40 : 36) * scale);
-  return { w: Math.round((h * doc.width) / doc.height), h, right: Math.round((tall ? 30 : 24) * scale), bottom: Math.round((tall ? 12 : 5) * scale) };
+  const h = tall ? 40 : 36;
+  return { w: Math.round((h * doc.width) / doc.height), h, right: tall ? 30 : 24, bottom: tall ? 12 : 5 };
 }
 /** Where the corner mark lies in a `W` by `H` picture: a cased card keeps clear of it (lib/cardArt/caseArt, `caseFit`). */
-export function cornerMarkBox(tall: boolean, ground: "light" | "dark", W: number, H: number, scale = 1) {
-  const { w, h, right, bottom } = cornerMarkSize(tall, ground, scale);
+export function cornerMarkBox(tall: boolean, ground: "light" | "dark", W: number, H: number) {
+  const { w, h, right, bottom } = cornerMarkSize(tall, ground);
   return { x: W - right - w, y: H - bottom - h, w, h };
 }
 /** The file every picture loads for it: a plain TTF, because the renderer can't read the game's woff2. */

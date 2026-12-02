@@ -148,8 +148,6 @@ export function caseGeometry(S: number, px = 1) {
     ruleTo: Math.max(3 * px, 0.55 * cq),
     /** from inside the outer rule to the seal, on three sides */
     inset,
-    /** extra right padding so the rectangular barcode & site address clear the rounded pill curve */
-    rightPad: inset + 2 * cq,
     seal: labelH - 2 * (b + inset),
     sealRing: Math.max(1.5 * px, 0.3 * cq),
     /** between the seal, the words, and the barcode */
@@ -208,12 +206,13 @@ export function caseCardFace(g: CaseGeometry): { x: number; y: number; w: number
 }
 
 /**
- * The share video's case (decisions.md #110): the game's case as it stands in the 1080p video frame
- * (1920 by 1080) at rest, `width` of its pixels across (1140, matching 760 in 720p), drawn `px`
- * times finer (4/3, matching the bare card's supersampling) so the slab stays razor-sharp at 1080p
- * and 2× supersampled on 720p fallback. `cssScale` (1.5) scales CSS-clamped measures from 720p to 1080p.
+ * The share video's case (decisions.md #110): the game's case as it stands in the video's frame
+ * (1280 by 720) at rest, `width` of its pixels across (the link picture's is 789), so that the
+ * slab and the ruled shadow under it stay in the frame as the bare card's do, and drawn `px` times
+ * finer, the density the bare card's pictures have in the video (1200 across for a card 901 across
+ * at rest), so the case is as sharp as the card it replaces.
  */
-export const CASE_VIDEO = { width: 1140, px: 4 / 3, cssScale: 1.5 } as const;
+export const CASE_VIDEO = { width: 760, px: 4 / 3 } as const;
 
 let videoCase: CaseGeometry | null = null;
 /**
@@ -223,17 +222,16 @@ let videoCase: CaseGeometry | null = null;
  */
 export function caseVideoGeometry(): CaseGeometry {
   if (videoCase) return videoCase;
-  const density = CASE_VIDEO.px * CASE_VIDEO.cssScale;
   for (let S = Math.round(CASE_VIDEO.width * CASE_VIDEO.px); S >= 200; S--) {
-    const g = caseGeometry(S, density);
+    const g = caseGeometry(S, CASE_VIDEO.px);
     if (g && 2 * g.well.r <= g.label.h) return (videoCase = g);
   }
   throw new Error("no case fits the share video");
 }
 
-/** How far the case keeps from a picture's edges (px at 1200w), at the least. */
+/** How far the case keeps from a picture's edges (px), at the least. */
 export const CASE_MARGIN = { x: 60, y: 40 } as const;
-/** How far it keeps from the corner mark of a saved picture (px at 1200w). */
+/** How far it keeps from the corner mark of a saved picture (px). */
 export const MARK_CLEAR = 8;
 
 /** A box to keep clear of (a saved picture's corner mark), in the picture's pixels. */
@@ -247,19 +245,15 @@ export interface AvoidBox {
 /**
  * The widest case that fits a `W` by `H` picture, centred: inside the margins, with the sticker's
  * corner equal to the well's (`caseGeometry` says why that caps the width), and clear of `avoid` (a
- * saved picture's corner mark) with its shadow. `px` scales fixed CSS clamps & margins for >1200w
- * outputs (e.g. `1920 / 1200 = 1.6` for 1080p). `x`, `y` is the slab's top left in the picture.
+ * saved picture's corner mark) with its shadow. `x`, `y` is the slab's top left in the picture.
  */
-export function caseFit(W: number, H: number, avoid: AvoidBox | null = null, px = 1): { x: number; y: number; g: CaseGeometry } {
-  const mx = Math.round(CASE_MARGIN.x * px);
-  const my = Math.round(CASE_MARGIN.y * px);
-  const clear = Math.round(MARK_CLEAR * px);
-  for (let S = Math.floor(W - 2 * mx); S >= 200; S--) {
-    const g = caseGeometry(S, px);
-    if (!g || g.h + 2 * my > H || 2 * g.well.r > g.label.h) continue;
+export function caseFit(W: number, H: number, avoid: AvoidBox | null = null): { x: number; y: number; g: CaseGeometry } {
+  for (let S = Math.floor(W - 2 * CASE_MARGIN.x); S >= 200; S--) {
+    const g = caseGeometry(S);
+    if (!g || g.h + 2 * CASE_MARGIN.y > H || 2 * g.well.r > g.label.h) continue;
     const x = Math.round((W - S) / 2);
     const y = Math.round((H - g.h) / 2);
-    if (avoid && overlaps({ x, y, w: S + g.shadow.x, h: g.h + g.shadow.y }, avoid, clear)) continue;
+    if (avoid && overlaps({ x, y, w: S + g.shadow.x, h: g.h + g.shadow.y }, avoid, MARK_CLEAR)) continue;
     return { x, y, g };
   }
   throw new Error(`no case fits a ${W} by ${H} picture`);

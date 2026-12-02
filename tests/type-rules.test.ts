@@ -60,7 +60,8 @@ describe("1. three weights", () => {
 
   it("that rule stops at the interface: the operator console and every card's own lettering keep their weights", () => {
     // the console is wrapped and named, and keeps the browser's own bold
-    expect(readFileSync("src/app/admin/layout.tsx", "utf8")).toContain('<div className="operator contents">{children}</div>');
+    // (the console's gate lives in the layout since every tab has its own address: both are inside)
+    expect(readFileSync("src/app/admin/layout.tsx", "utf8")).toMatch(/<div className="operator contents">\s*<AdminGate \/>\s*\{children\}\s*<\/div>/);
     expect(css).toMatch(/\.operator b,\s*\.operator strong \{\s*font-weight: bolder;\s*\}/);
     // Every bold element a card or its case letters has a weight of its OWN in the styles. Left to
     // the base rule, the case's label went from 700 to 500 with nobody choosing it.

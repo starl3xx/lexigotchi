@@ -74,10 +74,8 @@ export function logoA(): string {
   ${eyes(A.eyes.cx, A.eyes.y, A.eyes.dx, A.eyes.rx, A.eyes.ry, A.eyes.line, A.ink)}`;
 }
 
-/** B, the seal, in colour. `round`: only the circle (a clear ground outside it), for a round sticker or picture.
- *  `ring`: optional concentric border drawn inside the circle in the same SVG coordinate system so
- *  rasterizers (Satori/resvg) never misalign a CSS border against the seal image. */
-export function logoB({ round = false, ring: outerRing }: { round?: boolean; ring?: { ink: string; width: number } } = {}): string {
+/** B, the seal, in colour. `round`: only the circle (a clear ground outside it), for a round sticker or picture. */
+export function logoB({ round = false }: { round?: boolean } = {}): string {
   const C = LOGO / 2;
   const [x, y, s] = [86, 96, 340];
   const pale = "#dbe8ff";
@@ -93,20 +91,13 @@ export function logoB({ round = false, ring: outerRing }: { round?: boolean; rin
     ${ring(0, "url(#au)", 72)}${ring(17, "#fdf0c4", 56)}${ring(24, "url(#au)", 50)}${ring(31, "url(#blue)", 44)}${ring(52, "#f7f8fa", 26)}
     ${letterL(C, 214.2, 120.6, "#111827")}
     ${eyes(C, 110, 48, 42, 48, 8, "#1b1714")}`;
-  const rw = outerRing ? Math.max(0, Math.min(C * 0.4, outerRing.width)) : 0;
-  const scale = rw > 0 ? (C - rw) / C : 1;
-  const inner = round ? `<g clip-path="url(#disc)">${art}</g>` : art;
-  const body =
-    rw > 0 && outerRing
-      ? `<g transform="translate(${C} ${C}) scale(${scale.toFixed(6)}) translate(${-C} ${-C})">${inner}</g><circle cx="${C}" cy="${C}" r="${(C - rw / 2).toFixed(2)}" fill="none" stroke="${outerRing.ink}" stroke-width="${rw.toFixed(2)}"/>`
-      : inner;
   return `<defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a8cf7"/><stop offset="1" stop-color="#2a63d2"/></linearGradient>
     <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f90f8"/><stop offset="1" stop-color="#2f6fe0"/></linearGradient>
     <linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8c"/><stop offset="0.38" stop-color="#d9a93a"/><stop offset="0.62" stop-color="#b98720"/><stop offset="1" stop-color="#e8c463"/></linearGradient>
     <pattern id="ln" width="6" height="6" patternUnits="userSpaceOnUse"><line x1="0" y1="3" x2="6" y2="3" stroke="#ffffff" stroke-width="1" stroke-opacity="0.1"/></pattern>
     ${round ? `<clipPath id="disc"><circle cx="${C}" cy="${C}" r="${C}"/></clipPath>` : ""}</defs>
-  ${body}`;
+  ${round ? `<g clip-path="url(#disc)">${art}</g>` : art}`;
 }
 
 // ── the lockup ───────────────────────────────────────────────────────────────────────────────────

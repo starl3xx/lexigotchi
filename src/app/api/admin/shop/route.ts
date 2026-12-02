@@ -94,7 +94,8 @@ export async function GET() {
         pending.readyAt === 0n
           ? null
           : { adapter: pending.adapter, pegSource: pending.pegSource, pegPackUsdc: s(pending.pegPackUsdc), readyAt: Number(pending.readyAt) },
-      pendingUsdc: s(state?.pendingUsdc ?? 0n),
+      // Unknown is not no: a failed state read leaves these unset, never 0 or an empty registry.
+      pendingUsdc: state ? s(state.pendingUsdc) : undefined,
       totals: {
         sales: totals.sales,
         grossUsdc: s(totals.grossUsdc),
@@ -103,7 +104,7 @@ export async function GET() {
         deferredEverUsdc: s(totals.deferredEverUsdc),
         sweptUsdc: s(totals.sweptUsdc),
       },
-      items: (state?.items ?? []).map((it) => {
+      items: state?.items.map((it) => {
         const t = totals.perItem.get(it.id);
         return {
           id: it.id,

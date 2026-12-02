@@ -8,14 +8,16 @@
  * wallet holds the role and dry-runs the call first. The cast command stays beside it for a hardware
  * wallet driven from a terminal, and the Safe batch for a Safe.
  */
-import { useMemo, useState } from "react";
-import type { ContractDef, ContractFn } from "@/lib/admin/contracts";
+import { useEffect, useMemo, useState } from "react";
+import { argDefault, type ContractDef, type ContractFn } from "@/lib/admin/contracts";
 import { buildIntent, castCommand, safeBatchJson, validateIntent, type TxIntent } from "@/lib/admin/tx";
-import { isAddress, usdToWordWei } from "@/lib/admin/format";
+import { fmtUsd, isAddress, usdToWordWei } from "@/lib/admin/format";
+import { liveWordPrice } from "@/lib/params";
 import { Banner, ConfirmButton, CopyButton, Field, StatusBadge, TextField, Toggle } from "./ui";
 import { CaretDown, Warning } from "./icons";
 import { ExecuteButton } from "./ExecuteButton";
 import { NETWORK } from "@/lib/onchain/network";
+import { loadCastSigner, signerFlags } from "@/lib/admin/castSigner";
 
 /** The form's values as a TxIntent (lib/admin/tx.ts; re-exported for the tabs that import it here). */
 export { buildIntent };
@@ -26,7 +28,7 @@ function initialValues(fn: ContractFn): Record<string, string> {
     if (a.type.startsWith("(") && a.components) {
       for (const c of a.components) v[`${a.name}.${c.name}`] = "";
     } else {
-      v[a.name] = a.default ?? "";
+      v[a.name] = argDefault(a);
     }
   }
   return v;
@@ -57,7 +59,9 @@ export function TxOutput({ intent, chainId = NETWORK.id }: { intent: TxIntent; c
         <>
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-ink/45">cast send</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-ink/45">
+                cast send <span className="normal-case tracking-normal text-ink/40">· signs with {signerFlags(loadCastSigner())} (set in Deployments)</span>
+              </span>
               <CopyButton text={cast} small />
             </div>
             <pre className="overflow-x-auto rounded-xl border-2 border-ink bg-ink/[0.04] p-2.5 font-mono text-[11px] leading-relaxed text-ink/85">
@@ -112,10 +116,26 @@ export function OperationForm({
   }));
   // Sensitive actions require a deliberate type-to-confirm before the transaction is revealed.
   const [revealed, setRevealed] = useState(!fn.danger);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set(Object.keys(prefill ?? {})));
   const set = (k: string, v: string) => {
     setValues((p) => ({ ...p, [k]: v }));
+    setTouched((t) => (t.has(k) ? t : new Set(t).add(k)));
     if (fn.danger) setRevealed(false); // editing a sensitive action re-requires confirmation
   };
+  // A $WORD amount with a dollar target is filled at the live peg. The console mounts the price
+  // feed at the top (useWordPrice), so a form opened before it answered holds the fallback price:
+  // fill every field nobody has typed in again ONCE, when the live price first arrives. Never on
+  // the feed's later refreshes (every minute): an amount must not move while it is being checked.
+  const live = liveWordPrice();
+  const hasLive = live !== null;
+  useEffect(() => {
+    if (!hasLive) return;
+    const refill = fn.args.filter((a) => a.usd !== undefined && !touched.has(a.name) && values[a.name] !== argDefault(a));
+    if (refill.length === 0) return;
+    setValues((p) => ({ ...p, ...Object.fromEntries(refill.map((a) => [a.name, argDefault(a)])) }));
+    if (fn.danger) setRevealed(false); // an amount changed: a sensitive action is confirmed again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLive]);
   const intent = useMemo(() => buildIntent(contract, fn, address, values), [contract, fn, address, values]);
   const errsByArg = useMemo(() => {
     const e = new Set(validateIntent(intent).map((m) => m.split(" ")[0]));
@@ -195,6 +215,13 @@ export function OperationForm({
                       className="w-20 rounded-lg border-2 border-ink/40 bg-paper px-2 py-0.5 text-[11px]"
                     />
                     <span className="text-[10px] text-ink/40">→ fills wei at the current peg</span>
+                  </div>
+                )}
+                {a.usd !== undefined && !touched.has(a.name) && (
+                  <div className={`mt-0.5 text-[10px] ${live ? "text-ink/45" : "font-bold text-candy-ink"}`}>
+                    {live
+                      ? `${fmtUsd(a.usd)} at the live $WORD price`
+                      : `${fmtUsd(a.usd)} at a FIXED fallback price: the live price hasn't loaded, so check this amount`}
                   </div>
                 )}
               </Field>

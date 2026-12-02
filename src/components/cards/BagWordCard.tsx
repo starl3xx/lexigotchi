@@ -96,11 +96,7 @@ export function BagWordCard({
           <span className="sr-only">{word.tier}</span>
         </span>
         <span className="font-display text-sm font-extrabold">{word.word}</span>
-        {cased && (
-          <Pill tone="teal">
-            <GameIcon name="cardCase" size={12} /> Cased
-          </Pill>
-        )}
+        {cased && <span className="sr-only">In a case</span>}
         <PrestigeStars level={word.prestigeLevel} />
         {/* a listed word's price is the one thing the marks can't say */}
         {price !== undefined && (

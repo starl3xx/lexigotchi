@@ -11,6 +11,7 @@
 import type { ContractKey } from "./deployments";
 import type { ContractDef, ContractFn } from "./contracts";
 import { isAddress, isBytes32 } from "./format";
+import { loadCastSigner, rpcFlag, signerFlags, type CastSigner } from "./castSigner";
 import { NETWORK } from "@/lib/onchain/network";
 
 export interface TxArgValue {
@@ -54,12 +55,14 @@ export function validateIntent(intent: TxIntent): string[] {
       if (v !== "true" && v !== "false") errs.push(`${a.name} must be true or false`);
     } else if (a.type.endsWith("[]")) {
       // A list, written "[1,2,3]" (what `cast` and the Safe builder both take). Whole numbers only:
-      // the one list the console builds is a set's token ids (Words.setGate).
+      // token ids (Words.setGate, refreshMetadata), or addresses for an `address[]` (Cosmetics.mintGift).
       const inner = v.replace(/^\[|\]$/g, "").trim();
       const parts = inner === "" ? [] : inner.split(",").map((s) => s.trim());
       if (!/^\[.*\]$/.test(v)) errs.push(`${a.name} must be a list like [1,2,3]`);
       else if (parts.length === 0) errs.push(`${a.name} needs at least one value`);
-      else if (parts.some((p) => !/^\d+$/.test(p))) errs.push(`${a.name} values must be whole numbers`);
+      else if (a.type === "address[]") {
+        if (parts.some((p) => !isAddress(p))) errs.push(`${a.name} values must be 0x addresses`);
+      } else if (parts.some((p) => !/^\d+$/.test(p))) errs.push(`${a.name} values must be whole numbers`);
     } else if (a.type.startsWith("uint")) {
       if (!/^\d+$/.test(v)) {
         errs.push(`${a.name} must be a whole number`);
@@ -95,8 +98,11 @@ function castArg(a: TxArgValue): string {
   return v; // address / uint / bytes32 / bool are shell-safe
 }
 
-/** Render a copy-pasteable `cast send` command. */
-export function castCommand(intent: TxIntent): string {
+/**
+ * Render a copy-pasteable `cast send` command, signed as the console's choice (`castSigner.ts`:
+ * the owner's Ledger by default) on the active network's RPC.
+ */
+export function castCommand(intent: TxIntent, signer: CastSigner = loadCastSigner()): string {
   // Shell-safe placeholder (an env-var ref) when the address is missing/empty/invalid — never a
   // literal `<…>` and never an empty `""` that would render as a real (broken) target.
   const target =
@@ -106,7 +112,7 @@ export function castCommand(intent: TxIntent): string {
   const args = intent.args.map(castArg).join(" ");
   const valueFlag = intent.value && intent.value !== "0" ? ` --value ${intent.value}` : "";
   const body = `cast send ${target} "${intent.signature}"${args ? " " + args : ""}${valueFlag}`;
-  return `${body} \\\n  --rpc-url "$BASE_RPC" --account operator`;
+  return `${body} \\\n  ${rpcFlag()} ${signerFlags(signer)}`;
 }
 
 function safeTransaction(intent: TxIntent) {

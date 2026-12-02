@@ -36,12 +36,12 @@ import { flipKey, useFlipOf } from "./useFlipOf";
 import { useCollabLook } from "@/components/game/collabLooksContext";
 import type { WakeAct } from "@/components/game/wake/useWakeAct";
 
-export function WordSheetCard({ word, act, initialCase = false }: { word: OwnedWord; /** its part in a wake (game/wake) */ act: WakeAct; initialCase?: boolean }) {
+export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in a wake (game/wake) */ act: WakeAct }) {
   const g = useGame();
   const { scene } = useWordScene(word.word);
   const number = useCardNumber(word.word);
   const [sharing, setSharing] = useState(false);
-  const [casing, setCasing] = useState(initialCase);
+  const [casing, setCasing] = useState(false);
   const cases = useWordCases();
   const cased = cases.cased.has(word.word);
   // The Case button: for a word in a case, a player with a case, or one who can buy a case now.
@@ -92,19 +92,14 @@ export function WordSheetCard({ word, act, initialCase = false }: { word: OwnedW
         <Button variant="ghost" onClick={() => g.openSheet({ kind: "scene", word: word.word, fromWord: true })}>
           <GameIcon name="cardFace" size={18} /> Face
         </Button>
-        {caseDoor && (
-          <Button
-            variant={casing ? "ink" : "ghost"}
-            className={!casing && cased ? "case-on" : ""}
-            aria-expanded={casing}
-            onClick={() => setCasing((c) => !c)}
-          >
-            <GameIcon name="cardCase" size={18} surface={casing ? "dark" : "light"} /> Case
-          </Button>
-        )}
         <Button variant={sharing ? "ink" : "ghost"} aria-expanded={sharing} onClick={() => setSharing((s) => !s)}>
           <ShareNetwork /> Share
         </Button>
+        {caseDoor && (
+          <Button variant={casing ? "ink" : "ghost"} aria-expanded={casing} onClick={() => setCasing((c) => !c)}>
+            <GameIcon name="cardCase" size={18} surface={casing ? "dark" : "light"} /> Case
+          </Button>
+        )}
       </div>
       {casing && caseDoor && <CasePanel word={word} cases={cases} offer={offer} />}
       {/* Mounted only when asked for: saving the picture fetches it ahead on phones. */}
@@ -158,7 +153,7 @@ function ShareWord({ word, caseSince, onMaking }: { word: OwnedWord; /** when th
       {/* X's composer shows no card for a link it hasn't read yet, and each new word or scene is a
           new link: the card comes once X has read it (tested 2026-11-24, even with a fast image). */}
       <p className="text-center text-xs text-ink/70">X adds the picture once it reads the link.</p>
-      <GroundChooser word={word} scene={scene} ground={ground} caseSince={caseSince} disabled={making} onPick={setGround} />
+      <GroundChooser word={word} scene={scene} ground={ground} disabled={making} onPick={setGround} />
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" onClick={() => share({ text: showcasePostText(text), embed: link })}>
           <FarcasterArch /> Cast

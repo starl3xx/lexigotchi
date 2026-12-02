@@ -218,12 +218,12 @@ describe("the video's pictures of a word in its case", () => {
 describe("the video's case", () => {
   const g = caseVideoGeometry();
 
-  it("is the game's case at the size it is shown in the 1080p video, drawn finer, its corners one chain", () => {
-    expect(g.px).toBe(CASE_VIDEO.px * CASE_VIDEO.cssScale);
-    // shown about as wide as the 1080p frame's case (1140px at rest, drawn 4/3× finer = ~1520px texture)
-    expect(g.w / CASE_VIDEO.px).toBeLessThanOrEqual(CASE_VIDEO.width);
-    expect(g.w / CASE_VIDEO.px).toBeGreaterThan(CASE_VIDEO.width - 5);
-    // the CSS's fixed pixels at the 1080p texture density (px = 2): sticker 120px, edge 6px, side 36px
+  it("is the game's case at the size it is shown in the video, drawn finer, its corners one chain", () => {
+    expect(g.px).toBe(CASE_VIDEO.px);
+    // shown about as wide as the link picture's case
+    expect(g.w / g.px).toBeLessThanOrEqual(CASE_VIDEO.width);
+    expect(g.w / g.px).toBeGreaterThan(CASE_VIDEO.width - 5);
+    // the CSS's fixed pixels at the shown size: the sticker's clamp (60 px), the 3 px edge, the 18 px side
     expect(g.label.h).toBe(Math.round(60 * g.px));
     expect(g.edge).toBe(Math.round(3 * g.px));
     expect(g.thick).toBe(18 * g.px);
@@ -233,7 +233,7 @@ describe("the video's case", () => {
     expect(g.r).toBe(g.faceR + g.edge);
     expect(2 * g.well.r).toBeLessThanOrEqual(g.label.h);
     for (const n of [g.w, g.h, g.r, g.faceR, g.pad, g.edge, g.label.h, g.card.x, g.card.y, g.card.outerW, g.card.outerH]) expect(Number.isInteger(n)).toBe(true);
-    // the link's and the saved pictures' case is measured as it was (one game pixel to a picture's pixel at 1200w)
+    // the link's and the saved pictures' case is measured as it was (one game pixel to a picture's pixel)
     expect(caseGeometry(800)).toEqual(caseGeometry(800, 1));
     expect(caseGeometry(800)?.label.h).toBe(60);
   });
@@ -242,7 +242,7 @@ describe("the video's case", () => {
     expect(caseCardFace(g)).toEqual({ x: g.card.x + g.card.bw, y: g.card.y + g.card.bw, w: g.card.w, h: g.card.h });
   });
 
-  it("stands at rest inside the 1080p frame, clear of the game's mark in its corner", () => {
+  it("stands at rest inside the frame, clear of the game's mark in its corner", () => {
     const perUnit = CASE_VIDEO.px * unitPixels(VIDEO.height);
     const m = slabMeasures({ g, perUnit });
     const px = unitPixels(VIDEO.height);
@@ -250,15 +250,13 @@ describe("the video's case", () => {
     const h = m.height * px;
     expect(Math.abs(w - CASE_VIDEO.width)).toBeLessThan(5);
     const box = { x0: (VIDEO.width - w) / 2, y0: (VIDEO.height - h) / 2, x1: (VIDEO.width + w) / 2, y1: (VIDEO.height + h) / 2 };
-    expect(box.y0).toBeGreaterThan(90);
-    // the mark (cards/loop/makeLoop, drawMark): 52 * 1.5 = 78 px tall at 1080p
-    const scale = VIDEO.height / 720;
-    const mh = Math.round(52 * scale);
+    expect(box.y0).toBeGreaterThan(60);
+    // the mark (cards/loop/makeLoop, drawMark): 52 px tall, 31 px from the right edge and 16 from the bottom
     const doc = lockupDoc({ pose: "open", tone: "paper" });
-    const mark = { x0: VIDEO.width - Math.round(31 * scale) - (mh * doc.width) / doc.height, y0: VIDEO.height - Math.round(16 * scale) - mh };
+    const mark = { x0: VIDEO.width - 31 - (52 * doc.width) / doc.height, y0: VIDEO.height - 16 - 52 };
     expect(box.x1 < mark.x0 || box.y1 < mark.y0).toBe(true);
-    // its side is 18 * 1.5 = 27 px at 1080p (exact 1.5× of 720p's 18 px)
-    expect(m.thick * px).toBeCloseTo(18 * CASE_VIDEO.cssScale, 5);
+    // its side is the game's 18 px, as thick in the frame as it is in the game's case at that width
+    expect(m.thick * px).toBeCloseTo(18, 5);
   });
 
   it("has a side all the way round: one closed outline, every corner on its curve", () => {
@@ -315,7 +313,7 @@ describe("the video in its case", () => {
     expect(maker).toContain("const isCase = (img: HTMLImageElement) => !!caseG && img.naturalWidth === caseG.w && img.naturalHeight === caseG.h;");
     expect(maker).toContain("if (uncased && frontLoaded.cased !== isCase(backLoaded.img)) {");
     expect(maker).toContain("if (frontLoaded.cased) frontLoaded = await frontFace(live && { ...live, stage: uncased.stage }, uncased.front);");
-    expect(maker).toContain("else backLoaded = await loadBack(withHd(uncased.back, hd), signal);");
+    expect(maker).toContain("else backLoaded = await loadBack(uncased.back, signal);");
     expect(maker).toContain("const slab = frontLoaded.cased && isCase(backLoaded.img) ? caseG : null;");
     // a video that asked for no case never looks at the pictures' size
     expect(maker).toContain("const caseG = uncased ? caseVideoGeometry() : null;");

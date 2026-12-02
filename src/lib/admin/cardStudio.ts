@@ -24,11 +24,11 @@ export const STUDIO_FORMAT_META: Record<
   Exclude<CardStudioFormat, "stage">,
   { label: string; size: string; framed: boolean; width: number; height: number }
 > = {
-  x: { label: "X / Twitter (16:9)", size: "1920×1080", framed: true, width: 1920, height: 1080 },
-  farcaster: { label: "Farcaster 3:2", size: "1920×1280", framed: true, width: 1920, height: 1280 },
+  x: { label: "X / Twitter", size: "1200×630", framed: true, width: 1200, height: 630 },
+  farcaster: { label: "Farcaster 3:2", size: "1200×800", framed: true, width: 1200, height: 800 },
   square: { label: "Square / NFT", size: "2048×2048", framed: true, width: 2048, height: 2048 },
-  front: { label: "Bare front", size: "1920×1080", framed: false, width: 1920, height: 1080 },
-  back: { label: "Card back", size: "1920×1080", framed: false, width: 1920, height: 1080 },
+  front: { label: "Bare front", size: "1200×675", framed: false, width: 1200, height: 675 },
+  back: { label: "Card back", size: "1200×675", framed: false, width: 1200, height: 675 },
 };
 
 export interface StudioCollabConfig {
@@ -55,12 +55,6 @@ export interface CardStudioRenderPayload {
   mood: CardStudioMood;
   number: number | null;
   collab: StudioCollabConfig | null;
-  /** Wrap the card in its Collector's case slab. */
-  cased: boolean;
-  /** Optional `YYYY-MM-DD` date printed under "Authenticated" on the case sticker (null omits date). */
-  caseDate: string | null;
-  /** Whether to bake plastic gloss onto a cased `front` PNG (false when used as a WebGL video texture). */
-  gloss?: boolean;
   format: CardStudioFormat;
   ground: CardStudioGround;
   watermark: boolean;
@@ -204,19 +198,6 @@ export function parseCardStudioRenderPayload(
     };
   }
 
-  const cased = Boolean(r.cased);
-  let caseDate: string | null = null;
-  if (r.caseDate !== null && r.caseDate !== undefined && r.caseDate !== "") {
-    if (typeof r.caseDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.caseDate)) {
-      return { ok: false, error: "Case date must be YYYY-MM-DD" };
-    }
-    const parsedDate = new Date(`${r.caseDate}T12:00:00Z`);
-    if (Number.isNaN(parsedDate.getTime())) {
-      return { ok: false, error: "Invalid case date" };
-    }
-    caseDate = r.caseDate;
-  }
-
   const formatRaw = r.format === undefined ? "x" : r.format;
   if (typeof formatRaw !== "string" || !FORMAT_SET.has(formatRaw)) {
     return { ok: false, error: "Unknown export format" };
@@ -230,7 +211,6 @@ export function parseCardStudioRenderPayload(
   const ground = groundRaw as CardStudioGround;
 
   const watermark = r.watermark === undefined ? true : Boolean(r.watermark);
-  const gloss = r.gloss === undefined ? true : Boolean(r.gloss);
 
   const backRaw = r.back && typeof r.back === "object" ? (r.back as Record<string, unknown>) : {};
   const back: StudioBackConfig = {
@@ -250,9 +230,6 @@ export function parseCardStudioRenderPayload(
       mood,
       number,
       collab,
-      cased,
-      caseDate,
-      gloss,
       format,
       ground,
       watermark,
@@ -267,17 +244,15 @@ export function studioFileName(
   scene: SceneId,
   format: Exclude<CardStudioFormat, "stage"> | "video",
   ground: CardStudioGround,
-  cased = false,
 ): string {
   const safeWord = sanitizeStudioWord(word).toLowerCase() || "card";
   const ext = format === "video" ? "mp4" : "png";
-  const caseTag = cased ? "-cased" : "";
   const suffix =
     format === "front" || format === "back"
-      ? `${scene}${caseTag}-${format}`
+      ? `${scene}-${format}`
       : format === "video"
-        ? `${scene}${caseTag}-${ground === "light" ? "light" : "dark"}`
-        : `${scene}${caseTag}-${format}-${ground}`;
+        ? `${scene}-${ground === "light" ? "light" : "dark"}`
+        : `${scene}-${format}-${ground}`;
   return `lexigotchi-${safeWord}-${suffix}.${ext}`;
 }
 

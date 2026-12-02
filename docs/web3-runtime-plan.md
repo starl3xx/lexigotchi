@@ -110,7 +110,8 @@ migrations production has applied.
    `--verify` uses the Etherscan key in LHAW's `contracts/.env` (`BASESCAN_API_KEY`). Etherscan's
    free plan refuses raw RPC calls on Base, but its contract endpoints (verification) answer it.
 3. Move ownership of all ten owned contracts to the hardware wallet: `transferOwnership` from the
-   deployer, then `acceptOwnership` from the hardware wallet. Rolls and Prestige included: like
+   deployer, then `acceptOwnership` from the hardware wallet (the console's `/admin/access` reads
+   each contract's owner and builds both steps, for the Shop's contracts too). Rolls and Prestige included: like
    every contract, they start owned by the deployer. The eleventh, `SaleFees` (the word-sale fee),
    has no owner. Check that the FeeRouter lists it (`isCollector(saleFees)` is true) and that
    `splits(6)` (ROYALTY) is 100% pool before the first word sells (decisions.md #18).

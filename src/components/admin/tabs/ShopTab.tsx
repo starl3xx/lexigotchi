@@ -8,7 +8,7 @@
  * art; a card face is still kind "scene" in the table). The game shows nothing without that row, except a plain "Test item" card on a test network.
  * Never add an item on mainnet before its row exists.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CONTRACT_BY_KEY } from "@/lib/admin/contracts";
 import { shortAddr } from "@/lib/admin/format";
 import { fmtUsdc } from "@/lib/shop/rules";
@@ -72,6 +72,12 @@ export function ShopTab() {
     return [...m.entries()];
   }, [contract]);
   const address = d?.contracts.shop ?? null;
+  // "Edit" on an item fills Update an item with ALL its current values: updateItem writes every
+  // field, so a form left at 0 would open a window or lift a supply limit for good.
+  const [editing, setEditing] = useState<NonNullable<ShopPayload["items"]>[number] | null>(null);
+  const editPrefill = editing
+    ? { itemId: String(editing.id), priceUsdc: editing.priceUsdc, start: String(editing.start), end: String(editing.end), maxSupply: String(editing.maxSupply) }
+    : undefined;
 
   return (
     <div className="space-y-5">
@@ -105,9 +111,9 @@ export function ShopTab() {
               label="USDC waiting"
               value={usdc(data.pendingUsdc, testnet)}
               sub={`${usdc(data.totals?.deferredEverUsdc, testnet)} waited ever · ${usdc(data.totals?.sweptUsdc, testnet)} swept`}
-              tone={data.pendingUsdc && BigInt(data.pendingUsdc) > 0n ? "warning" : "ok"}
+              tone={data.pendingUsdc === undefined || BigInt(data.pendingUsdc) > 0n ? "warning" : "ok"}
             />
-            <MetricCard icon={<Storefront weight="bold" />} label="Items" value={String(data.items?.length ?? 0)} sub={data.enabled ? "SHOP_ENABLED is on" : "SHOP_ENABLED is off: hidden in the game"} />
+            <MetricCard icon={<Storefront weight="bold" />} label="Items" value={data.items === undefined ? "?" : String(data.items.length)} sub={data.enabled ? "SHOP_ENABLED is on" : "SHOP_ENABLED is off: hidden in the game"} />
           </div>
 
           {data.pendingRoute && (
@@ -125,16 +131,18 @@ export function ShopTab() {
               <KeyVal k="Revenue wallet" v={data.revenueWallet ? shortAddr(data.revenueWallet) : "–"} mono />
               <KeyVal k="Split" v={data.revenueBps == null ? "–" : `${data.revenueBps / 100}% studio · ${100 - data.revenueBps / 100}% pool`} />
               <KeyVal k="Floor allowance" v={`${(data.maxSlippageBps ?? 0) / 100}% under the peg`} />
-              <KeyVal k="Floor for 1 USDC" v={data.floorPerUsdc ? `${wordWhole(data.floorPerUsdc)} $WORD` : "no peg: swaps wait"} />
+              <KeyVal k="Floor for 1 USDC" v={data.floorPerUsdc ? `${wordWhole(data.floorPerUsdc)} $WORD` : "– (no peg, or the read failed: swaps wait)"} />
               <KeyVal k="A sweep's size" v={usdc(data.maxSweepUsdc, testnet)} />
               <KeyVal k="Adapter" v={data.adapter ? shortAddr(data.adapter) : "–"} mono />
               <KeyVal k="Peg" v={data.pegSource ? `${shortAddr(data.pegSource)} at ${fmtUsdc(BigInt(data.pegPackUsdc ?? "0"))} USDC a pack` : "–"} />
-              <KeyVal k="Paused" v={data.paused ? "yes" : "no"} />
+              <KeyVal k="Paused" v={data.paused == null ? "? (couldn’t read)" : data.paused ? "yes" : "no"} />
             </div>
           </AdminCard>
 
           <AdminCard title="Sales per item">
-            {(data.items ?? []).length === 0 ? (
+            {data.items === undefined ? (
+              <p className="text-sm text-ink/60">The item registry couldn&apos;t be read. Reload to try again.</p>
+            ) : data.items.length === 0 ? (
               <p className="text-sm text-ink/60">The registry is empty.</p>
             ) : (
               <div className="overflow-x-auto">
@@ -147,7 +155,8 @@ export function ShopTab() {
                       <th className="py-1 pr-3">Sold</th>
                       <th className="py-1 pr-3">Revenue</th>
                       <th className="py-1 pr-3">Window ({zoneName()})</th>
-                      <th className="py-1">On sale</th>
+                      <th className="py-1 pr-3">On sale</th>
+                      <th className="py-1" />
                     </tr>
                   </thead>
                   <tbody>
@@ -164,7 +173,18 @@ export function ShopTab() {
                         <td className="py-1 pr-3">
                           {whenSec(it.start)} → {it.end ? whenSec(it.end) : "open"}
                         </td>
-                        <td className="py-1">{it.active ? "yes" : "no"}</td>
+                        <td className="py-1 pr-3">{it.active ? "yes" : "no"}</td>
+                        <td className="py-1">
+                          <button
+                            className="text-[11px] font-bold underline"
+                            onClick={() => {
+                              setEditing(it);
+                              document.getElementById("shop-update-item")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }}
+                          >
+                            Edit
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -179,7 +199,13 @@ export function ShopTab() {
         <section key={`shop:${group}`} className="space-y-3">
           <SectionLabel>{group}</SectionLabel>
           {fns.map((fn) => (
-            <OperationForm key={`shop:${fn.fn}`} contract={contract} fn={fn} address={address} chainId={d?.chainId ?? NETWORK.id} />
+            fn.fn === "updateItem" ? (
+              <div id="shop-update-item" key={`shop:${fn.fn}:${editing?.id ?? "none"}`}>
+                <OperationForm contract={contract} fn={fn} address={address} chainId={d?.chainId ?? NETWORK.id} prefill={editPrefill} />
+              </div>
+            ) : (
+              <OperationForm key={`shop:${fn.fn}`} contract={contract} fn={fn} address={address} chainId={d?.chainId ?? NETWORK.id} />
+            )
           ))}
         </section>
       ))}

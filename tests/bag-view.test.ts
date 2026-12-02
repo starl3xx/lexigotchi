@@ -9,7 +9,7 @@ const word = (w: string, o: Partial<OwnedWord> = {}): OwnedWord => ({
 });
 const UP = [true, true, true, true, true];
 const hungerOf = (w: OwnedWord): Hunger => (w.daysUnfed >= 3 ? "hungry" : w.daysUnfed >= 1 ? "peckish" : "fed");
-const ctx = { hungerOf, forSale: new Set(["STORE"]), cased: new Set(["DOUGH"]) };
+const ctx = { hungerOf, forSale: new Set(["STORE"]) };
 const bag = [
   word("DOUGH", { upper: UP, tier: "Rare" }), // staked, UPPERCASE, fed: earning
   word("NOVEL", { daysUnfed: 1, tier: "Uncommon" }), // staked, peckish
@@ -28,11 +28,10 @@ describe("filters", () => {
     expect(pick("forSale")).toEqual(["STORE"]);
     expect(pick("earning")).toEqual(["DOUGH"]); // GRAVY is hungry: it earns nothing
     expect(pick("needsFood")).toEqual(["NOVEL", "GRAVY"]);
-    expect(pick("cased")).toEqual(["DOUGH"]);
   });
 
   it("counts each filter for its chip", () => {
-    expect(wordFilterCounts(bag, ctx)).toEqual({ all: 5, staked: 3, unstaked: 1, earning: 1, needsFood: 2, forSale: 1, cased: 1 });
+    expect(wordFilterCounts(bag, ctx)).toEqual({ all: 5, staked: 3, unstaked: 1, earning: 1, needsFood: 2, forSale: 1 });
   });
 });
 

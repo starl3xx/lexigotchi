@@ -247,7 +247,7 @@ export function sectionLetter(section: ViewSection | undefined, kind: "letter" |
 export type RollTarget = { kind: "loose"; idx: number } | { kind: "word"; word: string; pos: number };
 
 export type Sheet =
-  | { kind: "word"; word: string; openCase?: boolean }
+  | { kind: "word"; word: string }
   /** A pack, as mail (sheets/MailSheet, decisions.md #49): the envelope from the tap to the count.
    *  It shows the store's `mail`, so the sheet carries nothing of its own. */
   | { kind: "mail" }

@@ -6,13 +6,13 @@ import { ALPHABET, LETTER_ODDS } from "@/lib/economy";
 import { byBest } from "./stagePick";
 import { wordCase, type Hunger, type OwnedWord } from "./state";
 
-export type WordFilter = "all" | "staked" | "unstaked" | "earning" | "needsFood" | "forSale" | "cased";
+export type WordFilter = "all" | "staked" | "unstaked" | "earning" | "needsFood" | "forSale";
 // No "rarest" any more: Best first leads with rarity, so it sorted the same (a stored "rarest" reads as
 // the default through validChoice).
 export type WordSort = "best" | "hungriest" | "az";
 export type LetterSort = "az" | "most" | "rare";
 
-export const WORD_FILTERS: readonly WordFilter[] = ["all", "staked", "unstaked", "earning", "needsFood", "forSale", "cased"];
+export const WORD_FILTERS: readonly WordFilter[] = ["all", "staked", "unstaked", "earning", "needsFood", "forSale"];
 export const WORD_SORTS: readonly WordSort[] = ["best", "hungriest", "az"];
 export const LETTER_SORTS: readonly LetterSort[] = ["az", "most", "rare"];
 
@@ -23,7 +23,6 @@ export const WORD_FILTER_LABEL: Record<WordFilter, string> = {
   earning: "Earning",
   needsFood: "Needs waking",
   forSale: "For sale",
-  cased: "Cased",
 };
 export const WORD_SORT_LABEL: Record<WordSort, string> = {
   best: "Best first",
@@ -34,11 +33,10 @@ export const WORD_SORT_LABEL: Record<WordSort, string> = {
 interface Ctx {
   hungerOf: (w: OwnedWord) => Hunger;
   forSale: ReadonlySet<string>;
-  cased?: ReadonlySet<string>;
 }
 
 /** Does `w` belong under filter `f`? "Not staked" leaves out listed words: they have their own chip. */
-export function matchesWord(w: OwnedWord, f: WordFilter, { hungerOf, forSale, cased }: Ctx): boolean {
+export function matchesWord(w: OwnedWord, f: WordFilter, { hungerOf, forSale }: Ctx): boolean {
   switch (f) {
     case "all":
       return true;
@@ -52,8 +50,6 @@ export function matchesWord(w: OwnedWord, f: WordFilter, { hungerOf, forSale, ca
       return w.staked && hungerOf(w) !== "fed";
     case "forSale":
       return forSale.has(w.word);
-    case "cased":
-      return Boolean(cased?.has(w.word));
   }
 }
 

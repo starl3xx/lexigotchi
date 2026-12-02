@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { BAR_MODULES, CASE_INK, barcodeDoc, caseArtDoc, caseBackTintDoc, caseGlossDoc, caseImage, type CaseGeometry } from "@/lib/cardArt/caseArt";
+import { BAR_MODULES, barcodeDoc, caseArtDoc, caseBackTintDoc, caseGlossDoc, caseImage, type CaseGeometry } from "@/lib/cardArt/caseArt";
 import { svgDoc } from "@/lib/cardArt/engrave";
 import { LOGO, logoB } from "@/lib/cardArt/logo";
 import { cardDate } from "@/lib/cardFacts";
@@ -34,12 +34,8 @@ export const SOEHNE_BOOK = "Soehne Book";
 /** That weight's file: a plain TTF, as every picture route's fonts are. */
 export const SOEHNE_BOOK_FILE = "public/fonts/soehne-buch.ttf";
 
-/** The game's seal in colour (lib/cardArt/logo, B), round with its concentric ink ring drawn in the
- *  same SVG so Satori/resvg never shifts the ring relative to the seal. */
-function sealWithRing(ink: string, sealPx: number, ringPx: number): string {
-  const ringUnits = (ringPx / sealPx) * LOGO;
-  return caseImage(svgDoc(logoB({ round: true, ring: { ink, width: ringUnits } }), LOGO, LOGO));
-}
+/** The game's seal in colour (lib/cardArt/logo, B), round: the sticker's, as the game's case shows it. */
+const SEAL = caseImage(svgDoc(logoB({ round: true }), LOGO, LOGO));
 
 export function caseCard({
   g,
@@ -58,10 +54,10 @@ export function caseCard({
   at: { x: number; y: number };
   /** The card, drawn `g.card.w` wide and `cased` (app/_og/wordCard). */
   card: ReactElement;
-  /** The card's look's ink: the sticker's rules, seal ring, and authenticated date. */
+  /** The card's look's ink: the sticker's rules and lettering. */
   ink: string;
-  /** When the word went in its case (null omits the date line). */
-  since: Date | null;
+  /** When the word went in its case. */
+  since: Date;
   /** What the barcode is drawn from: the word, as the game's sticker's is. */
   code: string;
   /** The table under it: the slab's shadow ink. None (the video's pictures): no shadow. */
@@ -72,18 +68,9 @@ export function caseCard({
   gloss?: boolean;
 }): ReactElement {
   const L = g.label;
-  // Span the full inside of the sticker's outer rule so scaleX(-1) on the back mirrors symmetrically
-  // around the label's exact center, with left padding = inset and extra right padding = rightPad.
-  const content = {
-    left: L.x + L.b,
-    top: L.y + L.b,
-    width: L.w - 2 * L.b,
-    height: L.h - 2 * L.b,
-    paddingLeft: L.inset,
-    paddingRight: L.rightPad,
-  };
-  const type = { display: "flex", lineHeight: 1, whiteSpace: "nowrap" } as const;
-  const sealSize = Math.round(L.seal);
+  // the sticker's inside: inside its outer rule, and its seal's distance in from the sides
+  const content = { left: L.x + L.b + L.inset, top: L.y + L.b, width: L.w - 2 * (L.b + L.inset), height: L.h - 2 * L.b };
+  const type = { display: "flex", color: ink, lineHeight: 1, whiteSpace: "nowrap" } as const;
   return (
     <div
       style={{
@@ -102,15 +89,17 @@ export function caseCard({
       {/* the sticker's seal, words, and barcode, laid out as the game's (.cc-label: seal, words, barcode);
           from the back, the same sticker seen through the plastic, mirrored about its middle */}
       <div style={{ position: "absolute", ...content, display: "flex", alignItems: "center", gap: L.gapX, ...(side === "back" ? { transform: "scaleX(-1)" } : {}) }}>
-        <img src={sealWithRing(ink, L.seal, L.sealRing)} width={sealSize} height={sealSize} style={{ flexShrink: 0 }} />
+        <div style={{ display: "flex", flexShrink: 0, width: L.seal, height: L.seal, borderRadius: L.seal / 2, border: `${L.sealRing}px solid ${ink}`, overflow: "hidden" }}>
+          <img src={SEAL} width={L.seal - 2 * L.sealRing} height={L.seal - 2 * L.sealRing} />
+        </div>
         {/* .cc-auth's gap is 0.3em of the page's 16 px type */}
         <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, gap: 0.3 * 16 * g.px }}>
-          <div style={{ ...type, color: CASE_INK, fontFamily: SOEHNE_BOOK, fontWeight: 400, fontSize: L.authSize }}>Authenticated</div>
-          {since ? <div style={{ ...type, color: ink, fontWeight: 800, fontSize: L.dateSize }}>{cardDate(Math.floor(since.getTime() / 1000))}</div> : null}
+          <div style={{ ...type, fontFamily: SOEHNE_BOOK, fontWeight: 400, fontSize: L.authSize }}>Authenticated</div>
+          <div style={{ ...type, fontWeight: 800, fontSize: L.dateSize }}>{cardDate(Math.floor(since.getTime() / 1000))}</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 0.25 * L.codeSize }}>
-          <img src={caseImage(barcodeDoc(code, CASE_INK))} width={BAR_MODULES} height={L.barsH} style={{ width: "100%", height: L.barsH }} />
-          <div style={{ ...type, color: CASE_INK, fontFamily: SOEHNE_BOOK, fontWeight: 400, fontSize: L.codeSize }}>lexigotchi.fun</div>
+          <img src={caseImage(barcodeDoc(code, ink))} width={BAR_MODULES} height={L.barsH} style={{ width: "100%", height: L.barsH }} />
+          <div style={{ ...type, fontFamily: SOEHNE_BOOK, fontWeight: 400, fontSize: L.codeSize }}>lexigotchi.fun</div>
         </div>
       </div>
       {/* the plastic between the viewer and the sticker, from the back */}

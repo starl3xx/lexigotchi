@@ -1,35 +1,27 @@
 "use client";
 /**
- * Access & Safety — ownership handoff to the owner key, a hardware wallet (Ownable2Step, batched across all 10
- * contracts), the deploy-time wiring checklist, role addresses, and an honest account of the
- * emergency levers the suite actually has (there is no global pause — see the card).
+ * Access & Safety — who owns each contract and how the suite is wired, both read from the chain,
+ * the ownership handover (Ownable2Step: transfer, then accept from the new owner) for every owned
+ * contract that is deployed, the role wallets, and an honest account of the emergency levers.
+ *
+ * Every read is the chain's own answer: a contract that isn't deployed is named and skipped, and a
+ * read that fails shows "?", never "no" (CLAUDE.md: unknown is not no).
  */
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { getPublicClient } from "@/lib/onchain/reads";
+import { orThrowAfter } from "@/lib/onchain/traceSend";
 import { CONTRACTS } from "@/lib/admin/contracts";
+import { ABI_BY_KEY } from "@/lib/admin/abiByKey";
+import type { ContractKey, Deployments, RoleKey } from "@/lib/admin/deployments";
+import { checkReadable, judge, wiringChecks, type Verdict, type WiringCheck } from "@/lib/admin/wiring";
 import type { TxIntent } from "@/lib/admin/tx";
 import { castCommand, safeBatchJson } from "@/lib/admin/tx";
-import { isAddress, shortAddr } from "@/lib/admin/format";
+import { basescanAddress, isAddress, shortAddr } from "@/lib/admin/format";
 import { useDeployments } from "../useDeployments";
-import { AdminCard, Banner, ConfirmButton, CopyButton, Field, KeyVal, SectionLabel, TextField } from "../ui";
-import { Info, ShieldCheck, Warning } from "../icons";
+import { ExecuteButton } from "../ExecuteButton";
+import { AdminCard, Banner, CopyButton, Field, KeyVal, SectionLabel, StatusBadge, TextField } from "../ui";
+import { ArrowsClockwise, Info, ShieldCheck, Warning } from "../icons";
 import { NETWORK } from "@/lib/onchain/network";
-
-const WIRING = [
-  "FeeRouter.setCollector(Letters / Words / Rolls / Staking / Prestige, true)",
-  "FeeRouter.setPayers(YieldDistributor, Jackpot, Bounty)",
-  "FeeRouter.setSplit(× all 9 fee sources)",
-  "Letters.setUpgrader(Rolls, true) · Letters.setUpgrader(Words, true) · Letters.lockUpgraders()",
-  "Words.setRolls(Rolls) · Words.setPrestige(Prestige)",
-  "Rolls.setStaking(Staking)",
-  "AnswerChain.setKeeper(Jackpot)",
-];
-
-const LEVERS = [
-  ["Halt rolls / prestige / draws", "Rotate the signer to a dead key (Letters/Rolls/Prestige.setSigner). Reveals can no longer be produced, so no value-bearing outcome resolves."],
-  ["Pause the daily jackpot", "Rotate the Jackpot keeper (Jackpot.setKeeper) — resolve() can't be called."],
-  ["Pause yield / bounty payouts", "Rotate the YieldDistributor / Bounty keeper, or simply stop opening epochs. Buckets keep accruing safely."],
-  ["Freeze the answer sequence", "AnswerChain.setHead is only allowed before the chain starts or once exhausted — it can never be rewritten mid-stream."],
-];
 
 /**
  * The contracts that have an owner to hand over (Ownable2Step). SaleFees has none, so a batch that
@@ -37,145 +29,412 @@ const LEVERS = [
  */
 const OWNED = CONTRACTS.filter((c) => c.fns.some((f) => f.fn === "transferOwnership"));
 
+const ZERO = "0x0000000000000000000000000000000000000000";
+const same = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** One contract's owner and pending owner: an address, or undefined when the read failed. */
+type OwnerRead = { owner?: string; pending?: string };
+
+const LEVERS: [string, string][] = [
+  ["Halt rolls, ascension, and draws", "Rotate the signer to a dead key (Letters, Rolls, Staking, Prestige: setSigner). No reveal can be produced, so no outcome resolves."],
+  ["Halt first-day claims of a new set", "Rotate Words' claim signer (Words.setClaimSigner). Claims outside a first day are untouched."],
+  ["Pause the daily jackpot", "Rotate the Jackpot keeper (Jackpot.setKeeper): resolve() can't be called."],
+  ["Pause earnings and bounty payouts", "Rotate the YieldDistributor or Bounty keeper, or stop opening epochs. The pots keep filling safely."],
+  ["Pause the Shop or the case fee", "Shop.pause() stops buying; ItemFees.pause() stops every item fee (no case takes a word). Both unpause."],
+  ["Freeze the answer sequence", "AnswerChain.setHead works only before the chain starts or once it is used up: it can never be rewritten mid-stream."],
+];
+
 export function AccessTab() {
   const d = useDeployments();
-  const [multisig, setMultisig] = useState("");
-  const [revealed, setRevealed] = useState(false);
-
-  const valid = isAddress(multisig);
-  // Only the contracts being handed over gate it: an undeployed SaleFees (no owner) mustn't (Bugbot on #185).
-  const missing = OWNED.filter((c) => !isAddress(d?.contracts[c.key] ?? "")).map((c) => c.name);
-  const deployedAll = missing.length === 0;
-  const transferIntents: TxIntent[] = useMemo(
-    () =>
-      OWNED.map((c) => ({
-        contractKey: c.key,
-        contractName: c.name,
-        address: d?.contracts[c.key] ?? null,
-        signature: "transferOwnership(address)",
-        fn: "transferOwnership",
-        args: [{ name: "newOwner", type: "address", value: multisig.trim() }],
-      })),
-    [d, multisig],
-  );
-  const acceptIntents: TxIntent[] = useMemo(
-    () =>
-      OWNED.map((c) => ({
-        contractKey: c.key,
-        contractName: c.name,
-        address: d?.contracts[c.key] ?? null,
-        signature: "acceptOwnership()",
-        fn: "acceptOwnership",
-        args: [],
-      })),
-    [d],
-  );
-
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-2">
         <ShieldCheck weight="bold" size={18} />
         <h2 className="font-display text-lg font-extrabold">Access &amp; Safety</h2>
       </div>
+      {d && <OwnershipCard d={d} />}
+      {d && <RolesCard d={d} />}
+      {d && <WiringCard d={d} />}
+      <LeversCard />
+    </div>
+  );
+}
 
-      <AdminCard title="Hand ownership to the owner wallet">
-        <p className="mb-3 text-sm text-ink/65">
-          Ownable2Step, two phases. First the deployer transfers all 10 contracts to the owner wallet (a hardware
-          wallet); then the owner wallet accepts. Paste the owner address to build both steps — sign the cast send
-          commands from the wallet (an optional Safe batch is included too).
-        </p>
-        <Field label="Owner address (hardware wallet)" hint="the single owner EOA — e.g. a Ledger — that will own the suite">
+// --- ownership ------------------------------------------------------------------------------------
+
+function OwnershipCard({ d }: { d: Deployments }) {
+  const deployed = OWNED.filter((c) => isAddress(d.contracts[c.key] ?? ""));
+  const notDeployed = OWNED.filter((c) => !isAddress(d.contracts[c.key] ?? ""));
+  const [reads, setReads] = useState<Partial<Record<ContractKey, OwnerRead>>>({});
+  const [reading, setReading] = useState(false);
+  const read = useCallback(async () => {
+    setReading(true);
+    const client = getPublicClient();
+    const calls = deployed.flatMap((c) => [
+      { address: d.contracts[c.key] as `0x${string}`, abi: ABI_BY_KEY[c.key], functionName: "owner" },
+      { address: d.contracts[c.key] as `0x${string}`, abi: ABI_BY_KEY[c.key], functionName: "pendingOwner" },
+    ]);
+    const next: Partial<Record<ContractKey, OwnerRead>> = {};
+    try {
+      const r = await orThrowAfter(client.multicall({ contracts: calls, allowFailure: true }), 12_000);
+      deployed.forEach((c, i) => {
+        const o = r[i * 2];
+        const p = r[i * 2 + 1];
+        next[c.key] = {
+          owner: o.status === "success" ? String(o.result) : undefined,
+          pending: p.status === "success" ? String(p.result) : undefined,
+        };
+      });
+    } catch {
+      /* every read stays unknown */
+    }
+    setReads(next);
+    setReading(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d]);
+  useEffect(() => {
+    void read();
+  }, [read]);
+
+  const [target, setTarget] = useState("");
+  const [edited, setEdited] = useState(false);
+  useEffect(() => {
+    if (!edited && d.roles.owner) setTarget(d.roles.owner);
+  }, [d.roles.owner, edited]);
+  const valid = isAddress(target);
+
+  // Transfer: every deployed contract not already owned by (or pending to) the new owner. A contract
+  // whose read failed is included: transferring to the same pending owner again is harmless.
+  const toTransfer = deployed.filter((c) => {
+    const r = reads[c.key];
+    return !(same(r?.owner, target) || same(r?.pending, target));
+  });
+  // Accept: the contracts whose pending owner is the new owner.
+  const toAccept = deployed.filter((c) => same(reads[c.key]?.pending, target));
+
+  const intent = (c: (typeof OWNED)[number], fn: "transferOwnership" | "acceptOwnership"): TxIntent => ({
+    contractKey: c.key,
+    contractName: c.name,
+    address: d.contracts[c.key] ?? null,
+    signature: fn === "transferOwnership" ? "transferOwnership(address)" : "acceptOwnership()",
+    fn,
+    args: fn === "transferOwnership" ? [{ name: "newOwner", type: "address", value: target.trim() }] : [],
+  });
+  const transferIntents = useMemo(() => toTransfer.map((c) => intent(c, "transferOwnership")), [toTransfer, target, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const acceptIntents = useMemo(() => toAccept.map((c) => intent(c, "acceptOwnership")), [toAccept, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ownedByOwner = deployed.filter((c) => same(reads[c.key]?.owner, d.roles.owner)).length;
+
+  return (
+    <AdminCard
+      title="Who owns each contract"
+      action={
+        <button onClick={() => void read()} className="inline-flex items-center gap-1 text-xs font-bold text-ink/55" disabled={reading}>
+          <ArrowsClockwise weight="bold" size={12} className={reading ? "animate-spin" : ""} /> Read again
+        </button>
+      }
+    >
+      <p className="mb-2 text-xs text-ink/60">
+        Read from the chain. {d.roles.owner ? <>The registry&apos;s owner is <span className="font-mono">{shortAddr(d.roles.owner)}</span>: {ownedByOwner} of {deployed.length} deployed contracts are its.</> : "The registry names no owner yet."}
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-wider text-ink/45">
+              <th className="py-1 pr-2">Contract</th>
+              <th className="py-1 pr-2">Owner</th>
+              <th className="py-1">Pending owner</th>
+            </tr>
+          </thead>
+          <tbody>
+            {deployed.map((c) => {
+              const r = reads[c.key];
+              const owner = r?.owner;
+              const pending = r?.pending;
+              return (
+                <tr key={c.key} className="border-t-2 border-ink/10">
+                  <td className="py-1 pr-2 font-bold">
+                    <a href={basescanAddress(d.contracts[c.key]!)} target="_blank" rel="noreferrer" className="underline decoration-ink/20">
+                      {c.name}
+                    </a>
+                  </td>
+                  <td className="py-1 pr-2 font-mono">
+                    {owner === undefined ? (
+                      reading ? "…" : <StatusBadge tone="warning">?</StatusBadge>
+                    ) : (
+                      <>
+                        {shortAddr(owner)}{" "}
+                        {same(owner, d.roles.owner) ? <StatusBadge tone="ok">owner</StatusBadge> : <StatusBadge tone="warning">not the registry&apos;s owner</StatusBadge>}
+                      </>
+                    )}
+                  </td>
+                  <td className="py-1 font-mono text-ink/60">
+                    {pending === undefined ? (reading ? "…" : "?") : pending.toLowerCase() === ZERO ? "none" : shortAddr(pending)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {notDeployed.length > 0 && (
+        <p className="mt-2 text-[11px] text-ink/50">Not deployed on {NETWORK.name}: {notDeployed.map((c) => c.name).join(", ")}.</p>
+      )}
+      {NETWORK.isTestnet && (
+        <p className="mt-1 text-[11px] text-ink/45">MockUSDC and its adapter (test network only) are plain Ownable: one step, from their owner, with cast.</p>
+      )}
+
+      <div className="mt-4 border-t-2 border-ink/10 pt-3">
+        <SectionLabel>hand ownership over (two steps)</SectionLabel>
+        <Field label="New owner" hint="the hardware wallet that will own the suite; filled from the registry's owner">
           <TextField
-            value={multisig}
+            value={target}
             onChange={(e) => {
-              setMultisig(e.target.value);
-              setRevealed(false); // re-require confirmation whenever the target owner changes
+              setTarget(e.target.value);
+              setEdited(true);
             }}
             placeholder="0x…"
-            invalid={multisig !== "" && !valid}
+            invalid={target !== "" && !valid}
           />
         </Field>
-
-        {valid && !deployedAll && (
-          <div className="mt-3">
-            <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
-              No deployed address yet for: {missing.join(", ")}. Set them in the Deployments tab before generating the
-              ownership handoff — otherwise the transactions would target placeholders.
-            </Banner>
+        {valid && (
+          <div className="mt-3 space-y-4">
+            <Step
+              n={1}
+              title={`Transfer ${toTransfer.length} to the new owner (send from each contract's current owner)`}
+              empty="Every deployed contract is owned by, or pending to, this address."
+              intents={transferIntents}
+              confirmPhrase="transferOwnership"
+              chainId={d.chainId}
+              onSettled={read}
+            />
+            <Step
+              n={2}
+              title={`Accept ${toAccept.length} (send from the new owner)`}
+              empty="Nothing is pending to this address."
+              intents={acceptIntents}
+              chainId={d.chainId}
+              onSettled={read}
+            />
           </div>
         )}
+      </div>
+    </AdminCard>
+  );
+}
 
-        {valid && deployedAll && !revealed && (
-          <div className="mt-4 space-y-2">
-            <Banner tone="error" icon={<Warning weight="bold" size={14} />}>
-              Sensitive — this hands ownership of all {OWNED.length} owned contracts to the owner wallet. Double-check the
-              address, then type <code>transferOwnership</code> to reveal the transactions.
-            </Banner>
-            <ConfirmButton phrase="transferOwnership" onConfirm={() => setRevealed(true)}>
-              Reveal ownership handoff
-            </ConfirmButton>
-          </div>
-        )}
-
-        {valid && deployedAll && revealed && (
-          <div className="mt-4 space-y-4">
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-ink/45">1 · Transfer all → owner wallet (run from deployer)</span>
-                <CopyButton small label="Copy Safe batch (optional)" text={safeBatchJson(transferIntents, { name: "Lexigotchi — transfer ownership to owner wallet" }, d?.chainId ?? NETWORK.id)} />
-              </div>
-              <pre className="max-h-40 overflow-auto rounded-xl border-2 border-ink bg-ink/[0.04] p-2.5 font-mono text-[10px] leading-relaxed text-ink/75">
-                {transferIntents.map((i) => castCommand(i)).join("\n\n")}
-              </pre>
-            </div>
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-ink/45">2 · Accept all (run from the owner wallet)</span>
-                <CopyButton small label="Copy Safe batch (optional)" text={safeBatchJson(acceptIntents, { name: "Lexigotchi — accept ownership" }, d?.chainId ?? NETWORK.id)} />
-              </div>
-              <pre className="max-h-40 overflow-auto rounded-xl border-2 border-ink bg-ink/[0.04] p-2.5 font-mono text-[10px] leading-relaxed text-ink/75">
-                {acceptIntents.map((i) => castCommand(i)).join("\n\n")}
-              </pre>
-            </div>
-          </div>
-        )}
-      </AdminCard>
-
-      <AdminCard title="Roles">
-        <KeyVal k="Owner" v={<span className="font-mono text-xs">{shortAddr(d?.roles.owner)}</span>} />
-        <KeyVal k="Treasury" v={<span className="font-mono text-xs">{shortAddr(d?.roles.treasury)}</span>} />
-        <KeyVal k="Keeper" v={<span className="font-mono text-xs">{shortAddr(d?.roles.keeper)}</span>} />
-        <KeyVal k="Signer" v={<span className="font-mono text-xs">{shortAddr(d?.roles.signer)}</span>} />
-        <KeyVal k="Price keeper" v={<span className="font-mono text-xs">{shortAddr(d?.roles.priceKeeper)}</span>} />
-      </AdminCard>
-
-      <AdminCard title="Deploy-time wiring">
-        <SectionLabel>set automatically by the deploy script — verify after launch</SectionLabel>
-        <ul className="space-y-1.5">
-          {WIRING.map((w) => (
-            <li key={w} className="flex items-start gap-2 text-sm text-ink/75">
-              <span className="mt-0.5 text-teal">✓</span> <span className="font-mono text-xs">{w}</span>
-            </li>
-          ))}
-        </ul>
-      </AdminCard>
-
-      <AdminCard title="Emergency levers">
-        <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
-          <span className="text-xs">
-            The suite has <strong>no global pause</strong> by design — solvency is structural, so funds can&apos;t be
-            drained. The levers below halt specific flows by rotating the keys that drive them.
-          </span>
-        </Banner>
-        <div className="mt-3 space-y-2">
-          {LEVERS.map(([k, v]) => (
-            <KeyVal key={k} k={<span className="font-bold">{k}</span>} v={<span className="max-w-[62%] text-right text-xs font-normal text-ink/60">{v}</span>} />
-          ))}
-        </div>
-        <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
-          <span className="text-xs">A failed roll never harms the asset, and the buckets can never pay more than they hold — so a paused flow is always safe to resume.</span>
-        </Banner>
-      </AdminCard>
+function Step({
+  n,
+  title,
+  empty,
+  intents,
+  confirmPhrase,
+  chainId,
+  onSettled,
+}: {
+  n: number;
+  title: string;
+  empty: string;
+  intents: TxIntent[];
+  confirmPhrase?: string;
+  chainId: number;
+  onSettled: () => void;
+}) {
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-wide text-ink/45">
+          {n} · {title}
+        </span>
+        {intents.length > 0 && <CopyButton small label="Copy Safe batch (optional)" text={safeBatchJson(intents, { name: `Lexigotchi: ${title}` }, chainId)} />}
+      </div>
+      {intents.length === 0 ? (
+        <p className="text-xs text-ink/55">{empty}</p>
+      ) : (
+        <>
+          <ExecuteButton intents={intents} ready confirmPhrase={confirmPhrase} onSettled={onSettled} />
+          <pre className="mt-2 max-h-40 overflow-auto rounded-xl border-2 border-ink bg-ink/[0.04] p-2.5 font-mono text-[10px] leading-relaxed text-ink/75">
+            {intents.map((i) => castCommand(i)).join("\n\n")}
+          </pre>
+        </>
+      )}
     </div>
+  );
+}
+
+// --- roles ----------------------------------------------------------------------------------------
+
+const ROLE_ROWS: [RoleKey, string, string][] = [
+  ["owner", "Owner", "signs every owner call"],
+  ["treasury", "Treasury", "receives the treasury share of each fee, and the marketplace royalty"],
+  ["signer", "Signer", "signs draws, rolls, ascension, vouchers; sends nothing"],
+  ["keeper", "Keeper", "the daily run: resolve, epochs, payouts"],
+  ["priceKeeper", "Price keeper", "repeg every five minutes"],
+];
+
+function RolesCard({ d }: { d: Deployments }) {
+  return (
+    <AdminCard title="Role wallets (the registry)">
+      {ROLE_ROWS.map(([k, label, what]) => {
+        const a = d.roles[k];
+        return (
+          <KeyVal
+            key={k}
+            k={
+              <span>
+                <span className="font-bold">{label}</span> <span className="text-[11px] text-ink/45">{what}</span>
+              </span>
+            }
+            v={
+              a ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <a href={basescanAddress(a)} target="_blank" rel="noreferrer" className="font-mono text-[11px] underline decoration-ink/20">
+                    {a}
+                  </a>
+                  <CopyButton small text={a} label="Copy" />
+                </span>
+              ) : (
+                <span className="text-xs text-ink/45">not set</span>
+              )
+            }
+          />
+        );
+      })}
+      <p className="mt-2 text-[11px] text-ink/45">The relayer (reveals) and the revenue wallet are named by no contract&apos;s role: the System tab shows the server keys, and the wiring below reads the Shop&apos;s revenue wallet.</p>
+    </AdminCard>
+  );
+}
+
+// --- wiring ---------------------------------------------------------------------------------------
+
+function WiringCard({ d }: { d: Deployments }) {
+  const checks = useMemo(() => wiringChecks(d), [d]);
+  const readable = checks.filter((c) => checkReadable(c, d));
+  const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
+  const [reading, setReading] = useState(false);
+  const read = useCallback(async () => {
+    setReading(true);
+    const next: Record<string, Verdict> = {};
+    try {
+      const r = await orThrowAfter(
+        getPublicClient().multicall({
+          contracts: readable.map((c) => ({
+            address: d.contracts[c.contract] as `0x${string}`,
+            abi: ABI_BY_KEY[c.contract],
+            functionName: c.fn,
+            args: c.args as unknown[] | undefined,
+          })),
+          allowFailure: true,
+        }),
+        15_000,
+      );
+      readable.forEach((c, i) => {
+        next[c.id] = judge(c, r[i].status === "success" ? r[i].result : undefined);
+      });
+    } catch {
+      readable.forEach((c) => (next[c.id] = judge(c, undefined)));
+    }
+    setVerdicts(next);
+    setReading(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d]);
+  useEffect(() => {
+    void read();
+  }, [read]);
+
+  const wrong = readable.filter((c) => verdicts[c.id]?.state === "wrong").length;
+  const unknown = readable.filter((c) => verdicts[c.id]?.state === "unknown").length;
+  const groups = [...new Set(checks.map((c) => c.group))];
+
+  return (
+    <AdminCard
+      title="Wiring, read from the chain"
+      action={
+        <button onClick={() => void read()} className="inline-flex items-center gap-1 text-xs font-bold text-ink/55" disabled={reading}>
+          <ArrowsClockwise weight="bold" size={12} className={reading ? "animate-spin" : ""} /> Read again
+        </button>
+      }
+    >
+      {readable.length === 0 ? (
+        <p className="text-xs text-ink/55">No contracts on {NETWORK.name} yet: the checks run once the registry names them.</p>
+      ) : (
+        <p className="mb-2 text-xs text-ink/60">
+          {reading && Object.keys(verdicts).length === 0
+            ? "Reading…"
+            : wrong === 0 && unknown === 0
+              ? `All ${readable.length} checks match the registry.`
+              : `${wrong} ${wrong === 1 ? "check differs" : "checks differ"} from the registry${unknown ? `, ${unknown} couldn’t be read` : ""}.`}
+        </p>
+      )}
+      {readable.length > 0 &&
+        groups.map((g) => (
+          <div key={g} className="mt-2">
+            <SectionLabel>{g}</SectionLabel>
+            <ul className="mt-1 space-y-1">
+              {checks
+                .filter((c) => c.group === g)
+                .map((c) => (
+                  <WiringRow key={c.id} check={c} verdict={checkReadable(c, d) ? verdicts[c.id] : null} reading={reading} />
+                ))}
+            </ul>
+          </div>
+        ))}
+    </AdminCard>
+  );
+}
+
+function WiringRow({ check, verdict, reading }: { check: WiringCheck; verdict: Verdict | null | undefined; reading: boolean }) {
+  const mark =
+    verdict === null ? (
+      <StatusBadge tone="accent">not deployed</StatusBadge>
+    ) : !verdict ? (
+      <span className="text-ink/40">{reading ? "…" : "?"}</span>
+    ) : verdict.state === "ok" ? (
+      <StatusBadge tone="ok">ok</StatusBadge>
+    ) : verdict.state === "wrong" ? (
+      <StatusBadge tone="error">differs</StatusBadge>
+    ) : verdict.state === "unknown" ? (
+      <StatusBadge tone="warning">?</StatusBadge>
+    ) : verdict.state === "unset" ? (
+      <StatusBadge tone="accent">no registry value</StatusBadge>
+    ) : (
+      <StatusBadge tone="accent">reads</StatusBadge>
+    );
+  const shown = verdict && verdict.state !== "unknown" ? (isAddress(verdict.shown) ? shortAddr(verdict.shown) : verdict.shown) : null;
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+      <span className="text-ink/75">
+        {check.label}
+        {check.note && <span className="ml-1 text-[10px] text-ink/40">({check.note})</span>}
+      </span>
+      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink/60">
+        {shown}
+        {verdict?.state === "wrong" && <span className="text-candy-ink">want {verdict.want}</span>}
+        {mark}
+      </span>
+    </li>
+  );
+}
+
+// --- levers ---------------------------------------------------------------------------------------
+
+function LeversCard() {
+  return (
+    <AdminCard title="Emergency levers">
+      <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
+        <span className="text-xs">
+          The game&apos;s suite has <strong>no global pause</strong> by design: solvency is structural, so the pots
+          can&apos;t be drained. The levers below halt one flow each by rotating the key that drives it. The Shop and
+          ItemFees, beside the suite, can pause.
+        </span>
+      </Banner>
+      <div className="mt-3 space-y-2">
+        {LEVERS.map(([k, v]) => (
+          <KeyVal key={k} k={<span className="font-bold">{k}</span>} v={<span className="max-w-[62%] text-right text-xs font-normal text-ink/60">{v}</span>} />
+        ))}
+      </div>
+      <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
+        <span className="text-xs">A failed roll never harms the letter, and the pots can never pay more than they hold, so a halted flow is always safe to resume. Each lever is a form in the Parameters tab.</span>
+      </Banner>
+    </AdminCard>
   );
 }

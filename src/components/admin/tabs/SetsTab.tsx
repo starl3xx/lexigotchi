@@ -32,6 +32,7 @@ import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { WordTiles } from "@/components/game/LetterTile";
 import { useAdminApi, type AdminSendError } from "../useAdminApi";
 import { GatedState } from "../GatedState";
+import { ExecuteButton } from "../ExecuteButton";
 import { AdminCard, Banner, ConfirmButton, CopyButton, ErrorState, Field, KeyVal, RefreshButton, Spinner, StatusBadge, TextField, type Tone } from "../ui";
 import { CaretDown, Info, Lock, Plus, Stack, Warning } from "../icons";
 import { localized, when, zoneName } from "../time";
@@ -120,8 +121,12 @@ function LookPreview({ a, b, stamp, partner, words }: { a: string; b: string; st
   );
 }
 
-/** A root change, ready to send: the calls in order, as cast commands and as one Safe batch. */
-function PlanOutput({ intents, name }: { intents: TxIntent[]; name: string }) {
+/**
+ * A root change, ready to send: Execute in wallet from the connected owner (it reads `owner()`,
+ * dry-runs, and keeps the order: a release's gate goes before its root), or the calls as cast
+ * commands and as one Safe batch.
+ */
+function PlanOutput({ intents, name, phrase }: { intents: TxIntent[]; name: string; phrase: string }) {
   const [showSafe, setShowSafe] = useState(false);
   if (intents.length === 0) return null;
   // `&&`: a call runs only if the one before it succeeded, so the root never lands without its gate.
@@ -136,9 +141,10 @@ function PlanOutput({ intents, name }: { intents: TxIntent[]; name: string }) {
           </li>
         ))}
       </ol>
+      <ExecuteButton intents={intents} ready confirmPhrase={phrase} />
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-ink/45">cast send{intents.length > 1 ? " (in this order)" : ""}</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-ink/45">or cast send{intents.length > 1 ? " (in this order)" : ""}</span>
           <CopyButton text={cast} small />
         </div>
         <pre className="max-h-52 overflow-auto rounded-xl border-2 border-ink bg-ink/[0.04] p-2.5 font-mono text-[11px] leading-relaxed text-ink/85">{cast}</pre>
@@ -260,7 +266,7 @@ function ReserveCard({ data, send, reload }: { data: AdminSetsPayload; send: Sen
               ) : (
                 <WordList label="Already owned by a player: they stay owned; the root only stops a re-claim" words={plan.alreadyClaimed} tone="warning" />
               )}
-              <PlanOutput intents={plan.intents} name="Words: reserve" />
+              <PlanOutput intents={plan.intents} name="Words: reserve" phrase="reserve" />
             </>
           )}
         </div>
@@ -720,7 +726,7 @@ function SetCard({
               No first-day limit can be enforced on this network until Words is redeployed with the gate.
             </Banner>
           )}
-          <PlanOutput intents={plan.intents} name={`Words: release ${set.name}`} />
+          <PlanOutput intents={plan.intents} name={`Words: release ${set.name}`} phrase="release" />
         </div>
       )}
 

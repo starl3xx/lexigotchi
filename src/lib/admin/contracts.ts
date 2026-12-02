@@ -17,6 +17,7 @@ export type SolType =
   | "address"
   | "uint256"
   | "uint256[]" // written "[1,2,3]" (lib/admin/tx.ts): Words.setGate's token ids
+  | "address[]" // written "[0x…,0x…]": Cosmetics.mintGift's recipients
   | "uint96"
   | "uint128"
   | "uint64"
@@ -35,6 +36,13 @@ export interface FnArg {
   type: SolType;
   help?: string;
   default?: string;
+  /**
+   * A $WORD amount's dollar target: the form fills it in $WORD wei at the LIVE peg when it opens
+   * (`argDefault`), and again when the live price arrives if the field is untouched. Never a $WORD
+   * amount worked out when this file loads: that is the fixed fallback price, and it was off by
+   * ~8% on the day of the console's audit (2026-12-02).
+   */
+  usd?: number;
   /** For tuple types: the named components, for Safe Transaction Builder JSON. */
   components?: { name: string; type: string }[];
 }
@@ -66,16 +74,22 @@ export interface ContractDef {
 
 const P = DEFAULT_PARAMS.prices;
 
-/** $WORD-wei defaults at the current peg (the operator re-pegs as $WORD moves). */
-const WEI = {
-  pack: usdToWordWei(P.pack),
-  daily: usdToWordWei(P.dailyMint),
-  roll: usdToWordWei(P.roll),
-  claim: usdToWordWei(P.claim),
-  snack: usdToWordWei(P.snack),
+/** Dollar targets of the $WORD-priced arguments (filled at the live peg: `argDefault`). */
+const USD = {
+  pack: P.pack,
+  daily: P.dailyMint,
+  roll: P.roll,
+  claim: P.claim,
+  snack: P.snack,
   /** The BASE ascension fee (Gilded 1); Prestige.sol charges a stage-N attempt N × this. */
-  prestige: usdToWordWei(DEFAULT_PARAMS.prestige.commitFeeUsd),
+  prestige: DEFAULT_PARAMS.prestige.commitFeeUsd,
 };
+
+/** An argument's starting value: a dollar target at the peg as it is NOW, else its fixed default. */
+export function argDefault(a: FnArg): string {
+  if (a.usd !== undefined) return a.usd === 0 ? "0" : usdToWordWei(a.usd);
+  return a.default ?? "";
+}
 
 const DAY = 86_400;
 
@@ -110,6 +124,9 @@ export const FEE_SOURCES: FeeSourceDef[] = [
   { id: 7, key: "SHOP", label: "Shop buyback", bps: bpsOf(SPLITS.royalty), note: "20% of USDC Shop sales swapped to $WORD → Rewards Pool (0% jackpot enforced by Shop.sol)" },
   { id: 8, key: "FORGE", label: "Rare-letter Forge", bps: bpsOf(SPLITS.roll), note: "post-launch Forge fee → standard 75 / 10 / 10 / 5 split" },
 ];
+
+/** A fee source argument's help: every FeeRouter source by its id. */
+export const FEE_SOURCE_HELP = FEE_SOURCES.map((f) => `${f.id} ${f.key}`).join(", ");
 
 /** The three FeeRouter buckets the operator can seed (jackpot deliberately excluded — see Treasury tab). */
 export const SEED_BUCKETS = [
@@ -207,7 +224,7 @@ export const CONTRACTS: ContractDef[] = [
         kind: "owner",
         group: "Economics",
         args: [
-          { name: "source", type: "uint8", help: "fee source id (0–6)" },
+          { name: "source", type: "uint8", help: FEE_SOURCE_HELP },
           {
             name: "split",
             type: "(uint16,uint16,uint16,uint16)",
@@ -225,10 +242,11 @@ export const CONTRACTS: ContractDef[] = [
         fn: "setBountyCarveBps",
         signature: "setBountyCarveBps(uint16)",
         title: "Set bounty carve",
-        desc: "Fraction of the pool share diverted to the bounty bucket (0 = bounty off). Enables the renewable late-game loop.",
+        desc: "Fraction of the pool share diverted to the bounty bucket (0 = bounty off). The bounty is ON at launch (decisions.md #11): the deploy sets the params' carve.",
         kind: "owner",
         group: "Economics",
-        args: [{ name: "bps", type: "uint16", help: "0–10000 (e.g. 1500 = 15%)", default: "0" }],
+        danger: true,
+        args: [{ name: "bps", type: "uint16", help: "0–10000 (1500 = 15%; 0 turns the bounty off)", default: String(Math.round(DEFAULT_PARAMS.bounty.carveFraction * 10_000)) }],
       },
       {
         fn: "setTreasury",
@@ -280,8 +298,8 @@ export const CONTRACTS: ContractDef[] = [
       { name: "feeRouter", type: "address" },
       { name: "cap", type: "uint32[26]", help: "per-letter caps (from economy.json)" },
       { name: "forgeCap", type: "uint32[26]", help: "separate rare-letter Forge caps (from economy.json)" },
-      { name: "packPrice", type: "uint256", default: WEI.pack },
-      { name: "dailyPrice", type: "uint256", default: WEI.daily },
+      { name: "packPrice", type: "uint256", usd: USD.pack },
+      { name: "dailyPrice", type: "uint256", usd: USD.daily },
       { name: "signer", type: "address", help: "backend draw signer" },
       { name: "uri", type: "string", default: "" },
       { name: "initialOwner", type: "address" },
@@ -295,8 +313,8 @@ export const CONTRACTS: ContractDef[] = [
         kind: "owner",
         group: "Pricing",
         args: [
-          { name: "packPrice", type: "uint256", help: "$WORD wei — pack of 5", default: WEI.pack },
-          { name: "dailyPrice", type: "uint256", help: "$WORD wei — daily single", default: WEI.daily },
+          { name: "packPrice", type: "uint256", help: "$WORD wei — pack of 5", usd: USD.pack },
+          { name: "dailyPrice", type: "uint256", help: "$WORD wei — daily single", usd: USD.daily },
         ],
       },
       {
@@ -398,8 +416,8 @@ export const CONTRACTS: ContractDef[] = [
         kind: "keeper",
         group: "Repeg",
         args: [
-          { name: "packPrice", type: "uint256", help: "$WORD wei — pack of 5", default: WEI.pack },
-          { name: "dailyPrice", type: "uint256", help: "$WORD wei — daily (0 = stays free)", default: WEI.daily },
+          { name: "packPrice", type: "uint256", help: "$WORD wei — pack of 5", usd: USD.pack },
+          { name: "dailyPrice", type: "uint256", help: "$WORD wei — daily (0 = stays free)", usd: USD.daily },
         ],
       },
       {
@@ -425,7 +443,7 @@ export const CONTRACTS: ContractDef[] = [
       { name: "feeRouter", type: "address" },
       { name: "letters", type: "address" },
       { name: "dictionaryRoot", type: "bytes32", help: "Merkle root from economy.json, or the RESERVE root when words are held back in sets (Sets tab; Deploy env DICTIONARY_ROOT)" },
-      { name: "claimPrice", type: "uint256", default: WEI.claim, help: "the BASE claim fee: a Common word's (decisions.md #60)" },
+      { name: "claimPrice", type: "uint256", usd: USD.claim, help: "the BASE claim fee: a Common word's (decisions.md #60)" },
       {
         name: "tierMultiplierBps",
         type: "uint32[5]",
@@ -443,7 +461,7 @@ export const CONTRACTS: ContractDef[] = [
         desc: `Re-peg the BASE claim fee, a Common word's (USD target: $${P.claim.toFixed(2)}). Every tier's fee is a multiple of it (decisions.md #60), so this moves the whole ladder.`,
         kind: "owner",
         group: "Pricing",
-        args: [{ name: "price", type: "uint256", help: "$WORD wei", default: WEI.claim }],
+        args: [{ name: "price", type: "uint256", help: "$WORD wei", usd: USD.claim }],
       },
       {
         fn: "setTierMultiplier",
@@ -466,7 +484,9 @@ export const CONTRACTS: ContractDef[] = [
         group: "Dictionary",
         danger: true,
         args: [
-          { name: "root", type: "bytes32", default: "0x0d48916cd7b9f350667ee831da1e50506571843845327ab7977ba563761866c8" },
+          // No default on purpose: a root typed or kept here can refuse every claim (economy.json's
+          // root is unsalted, decisions.md #108). The Sets tab builds the right one.
+          { name: "root", type: "bytes32", help: "the root the Sets tab (or npm run sets -- reserve) printed; never economy.json's" },
         ],
       },
       {
@@ -577,7 +597,7 @@ export const CONTRACTS: ContractDef[] = [
         desc: "Price-keeper auto-repeg of the claim price, clamped to ±maxMoveBps.",
         kind: "keeper",
         group: "Repeg",
-        args: [{ name: "price", type: "uint256", help: "$WORD wei", default: WEI.claim }],
+        args: [{ name: "price", type: "uint256", help: "$WORD wei", usd: USD.claim }],
       },
       ...priceKeeperRoles(),
       ...ownable(),
@@ -593,7 +613,7 @@ export const CONTRACTS: ContractDef[] = [
       { name: "feeRouter", type: "address" },
       { name: "letters", type: "address" },
       { name: "words", type: "address" },
-      { name: "rollPrice", type: "uint256", default: WEI.roll },
+      { name: "rollPrice", type: "uint256", usd: USD.roll },
       { name: "signer", type: "address" },
     ],
     fns: [
@@ -604,7 +624,7 @@ export const CONTRACTS: ContractDef[] = [
         desc: "Re-peg the $WORD roll fee (USD target: $0.25 — the core durable sink).",
         kind: "owner",
         group: "Pricing",
-        args: [{ name: "price", type: "uint256", help: "$WORD wei", default: WEI.roll }],
+        args: [{ name: "price", type: "uint256", help: "$WORD wei", usd: USD.roll }],
       },
       {
         fn: "setSigner",
@@ -643,7 +663,7 @@ export const CONTRACTS: ContractDef[] = [
         desc: "Price-keeper auto-repeg of the roll price (the core durable sink), clamped to ±maxMoveBps.",
         kind: "keeper",
         group: "Repeg",
-        args: [{ name: "price", type: "uint256", help: "$WORD wei", default: WEI.roll }],
+        args: [{ name: "price", type: "uint256", help: "$WORD wei", usd: USD.roll }],
       },
       ...priceKeeperRoles(),
       ...ownable(),
@@ -658,9 +678,10 @@ export const CONTRACTS: ContractDef[] = [
       { name: "word", type: "address" },
       { name: "feeRouter", type: "address" },
       { name: "words", type: "address" },
-      { name: "snackPrice", type: "uint256", default: WEI.snack },
+      { name: "snackPrice", type: "uint256", usd: USD.snack },
       { name: "peckishAfter", type: "uint64", default: String(DAY) },
       { name: "hungryAfter", type: "uint64", default: String(3 * DAY) },
+      { name: "signer", type: "address", help: "signs the free-snack vouchers and caretakers (the suite's signer)" },
       { name: "initialOwner", type: "address" },
     ],
     fns: [
@@ -674,7 +695,7 @@ export const CONTRACTS: ContractDef[] = [
         args: [
           { name: "peckishAfter", type: "uint64", help: "seconds unfed → peckish (½ yield)", default: String(DAY) },
           { name: "hungryAfter", type: "uint64", help: "seconds unfed → hungry (0 yield, no jackpot)", default: String(3 * DAY) },
-          { name: "snackPrice", type: "uint256", help: "$WORD wei per paid feed", default: WEI.snack },
+          { name: "snackPrice", type: "uint256", help: "$WORD wei per paid feed", usd: USD.snack },
         ],
       },
       {
@@ -703,7 +724,7 @@ export const CONTRACTS: ContractDef[] = [
         desc: "Price-keeper auto-repeg of the snack price only (hunger thresholds untouched), clamped to ±maxMoveBps.",
         kind: "keeper",
         group: "Repeg",
-        args: [{ name: "snackPrice", type: "uint256", help: "$WORD wei", default: WEI.snack }],
+        args: [{ name: "snackPrice", type: "uint256", help: "$WORD wei", usd: USD.snack }],
       },
       ...priceKeeperRoles(),
       ...ownable(),
@@ -720,8 +741,8 @@ export const CONTRACTS: ContractDef[] = [
       { name: "words", type: "address" },
       { name: "staking", type: "address" },
       { name: "maxLevel", type: "uint8", default: String(DEFAULT_PARAMS.prestige.levels) },
-      { name: "prestigeFee", type: "uint256", default: WEI.prestige },
-      { name: "snackCost", type: "uint256", default: WEI.snack },
+      { name: "prestigeFee", type: "uint256", usd: USD.prestige },
+      { name: "snackCost", type: "uint256", usd: USD.snack },
       { name: "signer", type: "address" },
     ],
     fns: [
@@ -734,8 +755,8 @@ export const CONTRACTS: ContractDef[] = [
         group: "Economics",
         args: [
           { name: "maxLevel", type: "uint8", default: String(DEFAULT_PARAMS.prestige.levels) },
-          { name: "prestigeFee", type: "uint256", help: "$WORD wei, the Gilded 1 price", default: WEI.prestige },
-          { name: "snackCost", type: "uint256", help: "$WORD wei (100% burn)", default: WEI.snack },
+          { name: "prestigeFee", type: "uint256", help: "$WORD wei, the Gilded 1 price", usd: USD.prestige },
+          { name: "snackCost", type: "uint256", help: "$WORD wei (100% burn)", usd: USD.snack },
         ],
       },
       {
@@ -756,8 +777,8 @@ export const CONTRACTS: ContractDef[] = [
         kind: "keeper",
         group: "Repeg",
         args: [
-          { name: "prestigeFee", type: "uint256", help: "$WORD wei, the Gilded 1 price", default: WEI.prestige },
-          { name: "snackCost", type: "uint256", help: "$WORD wei (100% burn)", default: WEI.snack },
+          { name: "prestigeFee", type: "uint256", help: "$WORD wei, the Gilded 1 price", usd: USD.prestige },
+          { name: "snackCost", type: "uint256", help: "$WORD wei (100% burn)", usd: USD.snack },
         ],
       },
       ...priceKeeperRoles(),
@@ -992,6 +1013,7 @@ export const CONTRACTS: ContractDef[] = [
       { name: "word", type: "address" },
       { name: "feeRouter", type: "address" },
       { name: "usdc", type: "address", help: "Circle's USDC on Base (0x8335…2913), or MockUSDC on Sepolia" },
+      { name: "cosmetics", type: "address", help: "the Cosmetics ERC-1155 it mints on (DeployShop.s.sol deploys both)" },
       { name: "adapter", type: "address", help: "the USDC→$WORD route (UniV4UsdcWordAdapter)" },
       { name: "revenueWallet", type: "address" },
       { name: "pegSource", type: "address", help: "Letters: the floor reads its packPrice (the price keeper's peg)" },
@@ -1012,22 +1034,25 @@ export const CONTRACTS: ContractDef[] = [
           { name: "start", type: "uint64", help: "first second on sale (unix); 0 = now", default: "0" },
           { name: "end", type: "uint64", help: "first second NOT on sale (unix); 0 = no end", default: "0" },
           { name: "maxSupply", type: "uint32", help: "0 = unlimited", default: "0" },
-          { name: "active", type: "bool", help: "on sale at once?", default: "true" },
+          // Off: write its shop_items row first, then put it on sale (setActive), as the tab says.
+          { name: "active", type: "bool", help: "on sale at once? Add it off, write its row, then setActive", default: "false" },
         ],
       },
       {
         fn: "updateItem",
         signature: "updateItem(uint256,uint128,uint64,uint64,uint32)",
         title: "Update an item",
-        desc: "Change an item's price, window, or supply. Supply can't go below what's sold (0 = unlimited).",
+        desc: "Change an item's price, window, and supply: ALL of them are written, so copy the ones you keep from the item's row (the Edit button above fills them). Supply can't go below what's sold (0 = unlimited).",
         kind: "owner",
         group: "Items",
+        danger: true,
+        // No defaults: a 0 here makes a limited or windowed item unlimited and open for good.
         args: [
           { name: "itemId", type: "uint256" },
           { name: "priceUsdc", type: "uint128", help: "USDC units: 1000000 = 1 USDC" },
-          { name: "start", type: "uint64", help: "unix seconds; 0 = now", default: "0" },
-          { name: "end", type: "uint64", help: "unix seconds; 0 = no end", default: "0" },
-          { name: "maxSupply", type: "uint32", help: "0 = unlimited", default: "0" },
+          { name: "start", type: "uint64", help: "unix seconds; 0 = now" },
+          { name: "end", type: "uint64", help: "unix seconds; 0 = no end" },
+          { name: "maxSupply", type: "uint32", help: "0 = unlimited" },
         ],
       },
       {
@@ -1139,6 +1164,161 @@ export const CONTRACTS: ContractDef[] = [
         kind: "keeper",
         group: "Fees",
         args: [{ name: "minWordOut", type: "uint256", help: "0 = the Shop's floor", default: "0" }],
+      },
+      ...ownable(),
+    ],
+  },
+  {
+    key: "cosmetics",
+    name: "Cosmetics",
+    order: 13,
+    purpose:
+      "The ERC-1155 token each Shop purchase mints, one a face (item id = Shop item id), with an ERC-2981 royalty to the revenue wallet. A minter (the Shop) mints on each sale; the owner names minters and can gift a face. Deployed with the Shop by DeployShop.s.sol / DeployShopTestnet.s.sol.",
+    ctor: [
+      { name: "uri", type: "string", help: "ERC-1155 URI template ({id} = 64 hex digits)" },
+      { name: "contractUri", type: "string", help: "ERC-7572 collection metadata" },
+      { name: "royaltyReceiver", type: "address", help: "the revenue wallet" },
+      { name: "royaltyBps", type: "uint96", default: "250", help: "≤ 1000" },
+      { name: "initialOwner", type: "address" },
+    ],
+    fns: [
+      {
+        fn: "setMinter",
+        signature: "setMinter(address,bool)",
+        title: "Name or remove a minter",
+        desc: "A minter mints faces (the Shop does on each sale). A new Shop must be named here, or every purchase reverts. Never name a wallet.",
+        kind: "owner",
+        group: "Minters",
+        danger: true,
+        args: [
+          { name: "account", type: "address", help: "the Shop contract" },
+          { name: "allowed", type: "bool", default: "true" },
+        ],
+      },
+      {
+        fn: "mintGift",
+        signature: "mintGift(address[],uint256)",
+        title: "Gift a face",
+        desc: "Mint one of item `id` to each wallet listed, free. For gift-only drops; a mailbox gift (Broadcast tab) is the game's own path and needs no mint.",
+        kind: "owner",
+        group: "Gifts",
+        danger: true,
+        args: [
+          { name: "recipients", type: "address[]", help: "[0x…,0x…]" },
+          { name: "id", type: "uint256", help: "the Shop item id" },
+        ],
+      },
+      {
+        fn: "setURI",
+        signature: "setURI(string)",
+        title: "Set the token URI",
+        desc: "The ERC-1155 URI template. Then refresh the live item ids so marketplaces read them again.",
+        kind: "owner",
+        group: "Metadata",
+        args: [{ name: "newuri", type: "string" }],
+      },
+      {
+        fn: "refreshMetadata",
+        signature: "refreshMetadata(uint256[])",
+        title: "Refresh items' metadata",
+        desc: "Emit the URI event for each item id listed, so marketplaces read it again.",
+        kind: "owner",
+        group: "Metadata",
+        args: [{ name: "ids", type: "uint256[]", help: "[1,2,3]" }],
+      },
+      {
+        fn: "setContractURI",
+        signature: "setContractURI(string)",
+        title: "Set the collection URI",
+        desc: "ERC-7572 collection metadata (name, picture, banner).",
+        kind: "owner",
+        group: "Metadata",
+        args: [{ name: "newuri", type: "string" }],
+      },
+      {
+        fn: "setDefaultRoyalty",
+        signature: "setDefaultRoyalty(address,uint96)",
+        title: "Set the royalty",
+        desc: "ERC-2981 royalty on a resale (at most 1000 = 10%).",
+        kind: "owner",
+        group: "Metadata",
+        args: [
+          { name: "receiver", type: "address", help: "the revenue wallet" },
+          { name: "bps", type: "uint96", default: "250" },
+        ],
+      },
+      ...ownable(),
+    ],
+  },
+  {
+    key: "itemFees",
+    name: "ItemFees",
+    order: 14,
+    purpose:
+      "A Shop item's one-time $WORD fee (decisions.md #90), e.g. the Collector's case's $1 a word: set in dollars, paid at Letters' pack peg, routed through the FeeRouter by the item's source, recorded per (item, target, payer) for good. Must be a FeeRouter collector. Deployed by DeployItemFees.s.sol.",
+    ctor: [
+      { name: "word", type: "address", help: "$WORD" },
+      { name: "feeRouter", type: "address" },
+      { name: "pegSource", type: "address", help: "Letters: its packPrice() is the peg" },
+      { name: "pegPackUsdc", type: "uint256", help: "the pack's price in USDC units", default: "1000000" },
+      { name: "initialOwner", type: "address" },
+    ],
+    fns: [
+      {
+        fn: "setFee",
+        signature: "setFee(uint256,uint128,uint8,bool)",
+        title: "Set an item's fee",
+        desc: "The item's one-time fee in USDC units (1000000 = $1), the FeeRouter source whose split it takes, and whether it can be paid. The case: its item id, 1000000, source 0 (PACK_MINT), true.",
+        kind: "owner",
+        group: "Fees",
+        args: [
+          { name: "itemId", type: "uint256", help: "the Shop item id" },
+          { name: "priceUsdc", type: "uint128", help: "USDC units: 1000000 = $1", default: "1000000" },
+          { name: "source", type: "uint8", help: FEE_SOURCE_HELP, default: "0" },
+          { name: "active", type: "bool", default: "false" },
+        ],
+      },
+      {
+        fn: "setFeeRouter",
+        signature: "setFeeRouter(address)",
+        title: "Point at another FeeRouter",
+        desc: "For a new suite. ItemFees must be that router's collector, or every payment reverts.",
+        kind: "owner",
+        group: "Wiring",
+        danger: true,
+        args: [{ name: "next", type: "address" }],
+      },
+      {
+        fn: "setPeg",
+        signature: "setPeg(address,uint256)",
+        title: "Point at another peg",
+        desc: "A new Letters (its packPrice), or a new pack price in dollars.",
+        kind: "owner",
+        group: "Wiring",
+        danger: true,
+        args: [
+          { name: "next", type: "address", help: "Letters" },
+          { name: "packUsdc", type: "uint256", help: "the pack's price in USDC units", default: "1000000" },
+        ],
+      },
+      {
+        fn: "pause",
+        signature: "pause()",
+        title: "Pause item fees",
+        desc: "Stops every fee payment (no case can take a word until unpaused). Nothing is held here.",
+        kind: "owner",
+        group: "Safety",
+        danger: true,
+        args: [],
+      },
+      {
+        fn: "unpause",
+        signature: "unpause()",
+        title: "Unpause item fees",
+        desc: "Fees can be paid again.",
+        kind: "owner",
+        group: "Safety",
+        args: [],
       },
       ...ownable(),
     ],

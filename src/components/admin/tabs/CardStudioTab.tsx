@@ -12,7 +12,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CardTurn } from "@/components/cards/CardTurn";
-import { CardCase } from "@/components/cards/CardCase";
 import { SceneFrame, toneOf } from "@/components/scenes/SceneFrame";
 import { TierMark } from "@/components/game/TierMark";
 import type { Gild } from "@/components/game/TileCharacter";
@@ -31,8 +30,7 @@ import {
   SHOP_SCENES,
   type SceneId,
 } from "@/lib/scenes";
-import { CARD_LOOKS } from "@/lib/cardArt/looks";
-import { collabBack, collabCardLook, tintOf, type CollabLook } from "@/lib/collabLook";
+import { collabBack, tintOf, type CollabLook } from "@/lib/collabLook";
 import { GROUND_INK } from "@/lib/cardArt/videoGround";
 import { NAVY_TABLE } from "@/lib/cardArt/table";
 import {
@@ -159,10 +157,6 @@ export function CardStudioTab() {
   const [numberInput, setNumberInput] = useState("");
   const [flipped, setFlipped] = useState(false);
 
-  // Collector's case state
-  const [cased, setCased] = useState(false);
-  const [caseDate, setCaseDate] = useState(() => new Date().toISOString().slice(0, 10));
-
   // Collab look state
   const [useCollab, setUseCollab] = useState(false);
   const [collabA, setCollabA] = useState("#0052ff");
@@ -271,8 +265,6 @@ export function CardStudioTab() {
     mood,
     armsUp,
     parsedNumber,
-    cased,
-    caseDate,
     activeCollab,
     backConfig,
     holderStampUrl,
@@ -350,8 +342,6 @@ export function CardStudioTab() {
     setMood("idle");
     setArmsUp(false);
     setNumberInput("");
-    setCased(false);
-    setCaseDate(new Date().toISOString().slice(0, 10));
     setUseCollab(false);
     setCollabA("#0052ff");
     setCollabB("#9dc2ff");
@@ -378,14 +368,12 @@ export function CardStudioTab() {
       mood,
       number: parsedNumber,
       collab: activeCollab,
-      cased,
-      caseDate: cased && /^\d{4}-\d{2}-\d{2}$/.test(caseDate) ? caseDate : null,
       format: fmt,
       ground,
       watermark,
       back: backConfig,
     }),
-    [word, upper, scene, tier, gild, mood, parsedNumber, activeCollab, cased, caseDate, ground, watermark, backConfig],
+    [word, upper, scene, tier, gild, mood, parsedNumber, activeCollab, ground, watermark, backConfig],
   );
 
   const requestRender = useCallback(
@@ -438,13 +426,12 @@ export function CardStudioTab() {
         scene,
         mood,
         armsUp,
-        cased,
         format: targetFormat,
         ground,
         watermark,
       });
     },
-    [mood, armsUp, cased, requestRender, buildPayload, activeCollab, tier, word, upper, gild, scene, ground, watermark],
+    [mood, armsUp, requestRender, buildPayload, activeCollab, tier, word, upper, gild, scene, ground, watermark],
   );
 
   const handleDownloadPng = async () => {
@@ -452,7 +439,7 @@ export function CardStudioTab() {
     setDownloading(true);
     try {
       const blob = await generatePngBlob(format);
-      triggerDownload(blob, studioFileName(word, scene, format, ground, cased));
+      triggerDownload(blob, studioFileName(word, scene, format, ground));
     } catch (e) {
       setExportError(e instanceof Error ? e.message : "Could not generate image.");
     } finally {
@@ -495,7 +482,7 @@ export function CardStudioTab() {
     try {
       const videoGround = ground === "light" ? "light" : "dark";
       const [frontBlob, stageBlob, backBlob] = await Promise.all([
-        requestRender({ ...buildPayload("front"), gloss: false }, ctl.signal),
+        requestRender(buildPayload("front"), ctl.signal),
         videoLiving ? requestRender(buildPayload("stage"), ctl.signal) : Promise.resolve(null),
         requestRender(buildPayload("back"), ctl.signal),
       ]);
@@ -515,7 +502,6 @@ export function CardStudioTab() {
       const mp4Blob = await makeLoop({
         front: frontUrl,
         back: backUrl,
-        uncased: cased ? { front: frontUrl, back: backUrl, stage: stageUrl ?? frontUrl } : undefined,
         backNumbered: parsedNumber !== null,
         showMark: videoWatermark,
         ground: videoGround,
@@ -545,7 +531,7 @@ export function CardStudioTab() {
       setVideoResult({
         blob: mp4Blob,
         url,
-        filename: studioFileName(word, scene, "video", videoGround, cased),
+        filename: studioFileName(word, scene, "video", videoGround),
       });
     } catch (e) {
       if (!ctl.signal.aborted) {
@@ -587,8 +573,6 @@ export function CardStudioTab() {
   const anyLower = upper.slice(0, word.length).some((u) => !u);
   const sceneMeta = SCENES.find((s) => s.id === scene);
   const videoGroundLabel = ground === "light" ? "Light" : "Dark";
-  const previewCaseInk = (activeCollab ? collabCardLook({ a: activeCollab.a, b: activeCollab.b }) : CARD_LOOKS[tier ?? "Common"]).ink;
-  const previewCaseSince = /^\d{4}-\d{2}-\d{2}$/.test(caseDate) ? Date.parse(`${caseDate}T12:00:00Z`) : null;
 
   return (
     <div className="space-y-4">
@@ -643,21 +627,17 @@ export function CardStudioTab() {
                   </span>
                 )}
                 {!tier && <span className="text-xs font-medium text-ink/70">Plain (no ribbon)</span>}
-                <span className="text-xs font-medium text-ink/50">· {sceneMeta?.name ?? scene}{cased ? " · Cased" : ""}</span>
+                <span className="text-xs font-medium text-ink/50">· {sceneMeta?.name ?? scene}</span>
               </span>
             }
             action={
-              cased ? (
-                <span className="text-xs font-medium text-ink/70">Drag to spin or tap flip</span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setFlipped((f) => !f)}
-                  className="rounded-lg border-2 border-ink bg-paper px-2.5 py-1 text-xs font-extrabold"
-                >
-                  {flipped ? "Show front" : "Flip to back"}
-                </button>
-              )
+              <button
+                type="button"
+                onClick={() => setFlipped((f) => !f)}
+                className="rounded-lg border-2 border-ink bg-paper px-2.5 py-1 text-xs font-extrabold"
+              >
+                {flipped ? "Show front" : "Flip to back"}
+              </button>
             }
           >
             <div
@@ -665,85 +645,45 @@ export function CardStudioTab() {
               style={{ backgroundColor: previewGroundHex }}
             >
               <div className="mx-auto w-full max-w-[540px]" style={{ "--card-sx": "6px", "--card-sy": "6px" } as CSSProperties}>
-                {cased ? (
-                  <CardCase
-                    key={`${word}-${cased}`}
-                    drag
-                    code={word}
-                    ink={previewCaseInk}
-                    since={previewCaseSince}
-                    onFlip={setFlipped}
-                    front={
-                      <SceneFrame
-                        scene={scene}
-                        word={word}
-                        upper={syncUpper(upper, word.length, true)}
-                        state={mood}
-                        tone={toneOf(mood)}
-                        armsUp={armsUp}
-                        gild={gild}
-                        tier={tier ?? undefined}
-                        number={parsedNumber}
-                        collab={previewCollabLook}
-                        watch
-                        animated={!flipped && videoProgress === null}
-                      />
-                    }
-                    backContent={
-                      <StudioCardBack
-                        word={word}
-                        inDict={inDict}
-                        upper={syncUpper(upper, word.length, true)}
-                        tier={tier ?? "Common"}
-                        gild={gild}
-                        number={parsedNumber}
-                        collab={activeCollab}
-                        back={backConfig}
-                        holderStampSrc={holderStampUrl}
-                      />
-                    }
-                  />
-                ) : (
-                  <CardTurn
-                    name={word}
-                    tier={tier ?? "Common"}
-                    hungry={mood === "hungry"}
-                    framed
-                    className="card-stand w-full"
-                    flipped={flipped}
-                    onFlip={setFlipped}
-                    live={videoProgress === null}
-                    front={
-                      <SceneFrame
-                        scene={scene}
-                        word={word}
-                        upper={syncUpper(upper, word.length, true)}
-                        state={mood}
-                        tone={toneOf(mood)}
-                        armsUp={armsUp}
-                        gild={gild}
-                        tier={tier ?? undefined}
-                        number={parsedNumber}
-                        collab={previewCollabLook}
-                        watch
-                        animated={!flipped && videoProgress === null}
-                      />
-                    }
-                    back={
-                      <StudioCardBack
-                        word={word}
-                        inDict={inDict}
-                        upper={syncUpper(upper, word.length, true)}
-                        tier={tier ?? "Common"}
-                        gild={gild}
-                        number={parsedNumber}
-                        collab={activeCollab}
-                        back={backConfig}
-                        holderStampSrc={holderStampUrl}
-                      />
-                    }
-                  />
-                )}
+                <CardTurn
+                  name={word}
+                  tier={tier ?? "Common"}
+                  hungry={mood === "hungry"}
+                  framed
+                  className="card-stand w-full"
+                  flipped={flipped}
+                  onFlip={setFlipped}
+                  live={videoProgress === null}
+                  front={
+                    <SceneFrame
+                      scene={scene}
+                      word={word}
+                      upper={syncUpper(upper, word.length, true)}
+                      state={mood}
+                      tone={toneOf(mood)}
+                      armsUp={armsUp}
+                      gild={gild}
+                      tier={tier ?? undefined}
+                      number={parsedNumber}
+                      collab={previewCollabLook}
+                      watch
+                      animated={!flipped && videoProgress === null}
+                    />
+                  }
+                  back={
+                    <StudioCardBack
+                      word={word}
+                      inDict={inDict}
+                      upper={syncUpper(upper, word.length, true)}
+                      tier={tier ?? "Common"}
+                      gild={gild}
+                      number={parsedNumber}
+                      collab={activeCollab}
+                      back={backConfig}
+                      holderStampSrc={holderStampUrl}
+                    />
+                  }
+                />
               </div>
               <div
                 className={`mt-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
@@ -867,7 +807,7 @@ export function CardStudioTab() {
           </AdminCard>
 
           {/* EXPORT 3D LOOPING VIDEO */}
-          <AdminCard title="3D looping video (MP4 · 1920×1080 · 6s)">
+          <AdminCard title="3D looping video (MP4 · 1280×720 · 6s)">
             <div className="space-y-3">
               <p className="text-xs text-ink/70">
                 Uses the exact in-game 3D card turn (WebGL + WebCodecs H.264) on the{" "}
@@ -1202,64 +1142,9 @@ export function CardStudioTab() {
             </div>
           </AdminCard>
 
-          {/* 4. COLLECTOR'S CASE */}
+          {/* 4. COLLAB STYLE OVERRIDE */}
           <AdminCard
-            title="4. Collector’s case (optional)"
-            action={
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-extrabold">
-                <input
-                  type="checkbox"
-                  checked={cased}
-                  onChange={(e) => {
-                    setCased(e.target.checked);
-                    setFlipped(false);
-                  }}
-                  className="h-4 w-4 accent-ink"
-                />
-                Put in case
-              </label>
-            }
-          >
-            {!cased ? (
-              <p className="text-xs text-ink/70">
-                Off: exports the bare card. Enable to seal the card inside its clear Collector’s case slab across the
-                live 3D preview, all PNG formats, and the 1080p turning MP4 video.
-              </p>
-            ) : (
-              <div className="flex flex-wrap items-end gap-3">
-                <label className="min-w-[180px] flex-1 space-y-1 text-xs font-bold">
-                  <span>Authenticated date (optional)</span>
-                  <input
-                    type="date"
-                    value={caseDate}
-                    onChange={(e) => setCaseDate(e.target.value)}
-                    className="w-full rounded-lg border-2 border-ink bg-paper px-2.5 py-1.5 text-xs font-medium"
-                  />
-                </label>
-                {caseDate ? (
-                  <button
-                    type="button"
-                    onClick={() => setCaseDate("")}
-                    className="rounded-lg border border-ink/40 bg-paper px-2.5 py-1.5 text-xs font-bold hover:border-ink"
-                  >
-                    Omit date
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setCaseDate(new Date().toISOString().slice(0, 10))}
-                    className="rounded-lg border border-ink/40 bg-paper px-2.5 py-1.5 text-xs font-bold hover:border-ink"
-                  >
-                    Use today
-                  </button>
-                )}
-              </div>
-            )}
-          </AdminCard>
-
-          {/* 5. COLLAB STYLE OVERRIDE */}
-          <AdminCard
-            title="5. Collab style (optional)"
+            title="4. Collab style (optional)"
             action={
               <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-extrabold">
                 <input
@@ -1404,8 +1289,8 @@ export function CardStudioTab() {
             )}
           </AdminCard>
 
-          {/* 6. RIBBON & CARD BACK DETAILS */}
-          <AdminCard title="6. Ribbon number & card back">
+          {/* 5. RIBBON & CARD BACK DETAILS */}
+          <AdminCard title="5. Ribbon number & card back">
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <label className="space-y-1 text-xs font-bold">

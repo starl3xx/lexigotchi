@@ -31,10 +31,7 @@ import { useShopView, type ItemAbout } from "../useShop";
 import { KIND_NAME, ShopBuy, itemWords } from "../shop/ShopBuy";
 import { SceneFrame, SceneThumb } from "../../scenes/SceneFrame";
 import { useWordScene } from "../../scenes/useWordScene";
-import { CardCase } from "../../cards/CardCase";
-import { materialOf, materialPlate } from "../../cards/material";
-import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
-import { CARD_LOOKS } from "@/lib/cardArt/looks";
+import { CaseThumb } from "../../cards/CardCase";
 import { useCardNumber } from "../../cards/useCardNumber";
 import { NETWORK } from "@/lib/onchain/network";
 import { sceneMeta, type SceneId } from "@/lib/scenes";
@@ -79,7 +76,7 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
   // picker's word), else their first. A choice of "No word" is a choice: `{ word: null }`.
   const [choice, setChoice] = useState<{ word: string | null } | null>(null);
   const named = choice ? words.find((w) => w.word === choice.word) : (words.find((w) => w.word === word) ?? words[0]);
-  const on = about.scene || about.isCase ? (named ?? null) : null;
+  const on = about.scene ? (named ?? null) : null;
   const sale = saleWindow(card.item, now);
   const face = about.scene;
 
@@ -89,25 +86,14 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
         {face ? (
           <Closer>{on ? <OnWord scene={face} w={on} /> : <SceneThumb scene={face} />}</Closer>
         ) : about.isCase ? (
-          // Interactive spinning Collector's case: drag to spin or flip over to see the clear back
-          <div className="space-y-1.5">
-            <div className="mx-auto w-11/12">
-              {on ? (
-                <CaseOnWord w={on} />
-              ) : (
-                <CardCase
-                  drag
-                  code="lexigotchi"
-                  ink={CARD_LOOKS.Rare.ink}
-                  front={<SceneThumb scene="stock" tier="Rare" />}
-                  backContent={<EmptyCaseBack />}
-                />
-              )}
-            </div>
-            <p className="text-center text-xs text-ink/70">Drag to spin or tap flip to see the back.</p>
+          // a case shows what it is: empty, around a card with no word on it
+          <div className="mx-auto w-4/5">
+            <CaseThumb>
+              <SceneThumb scene="stock" tier="Rare" />
+            </CaseThumb>
           </div>
         ) : null}
-        {(face || about.isCase) && words.length > 0 && (
+        {face && words.length > 0 && (
           <div>
             <div className="text-xs font-medium text-ink/70">See it on</div>
             {/* A player may hold dozens of words: one line that scrolls sideways on a phone, and
@@ -152,9 +138,6 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
         {/* Only on a positive "you have it" (the offer's own answer), and only for the word shown. */}
         {face && on && about.offer.kind === "have" && <PutOn scene={face} w={on} />}
         <ul className="space-y-1.5 border-t-2 border-ink/15 pt-3 text-xs text-ink/70">
-          {about.isCase && (
-            <li>Buy the Case accessory once, then pay a small one-time $WORD fee per word you want to seal in it. After that, each word goes in and out for free.</li>
-          )}
           <li>It’s yours, across the wallets linked to your profile. It never goes with a word you sell, dissolve, or move.</li>
           <li>
             Paid in {testnet ? "test USDC" : "USDC"} on {NETWORK.name}. {100 - poolPct}% goes to the studio, and {poolPct}% buys $WORD for the Rewards Pool in the same
@@ -169,19 +152,6 @@ function ItemView({ card, about, pictured, now, poolPct, word }: { card: ItemCar
       </div>
     </div>
   );
-}
-
-/** A player's word standing in its own face inside the interactive spinning Shop case preview. */
-function CaseOnWord({ w }: { w: OwnedWord }) {
-  const { scene } = useWordScene(w.word);
-  return <CardCase key={w.word} word={w} drag front={<OnWord scene={scene} w={w} />} />;
-}
-
-let rareBackPlateUri: string | null = null;
-/** Sample engraved Rare card back shown when spinning the empty Shop case with no word selected. */
-function EmptyCaseBack() {
-  const plate = (rareBackPlateUri ??= svgDataUri(svgDoc(materialPlate(materialOf("Rare")))));
-  return <img src={plate} alt="" className="block h-full w-full object-cover" />;
 }
 
 /** A card face with the player's word standing on it, as the face picker shows it: clear, never
