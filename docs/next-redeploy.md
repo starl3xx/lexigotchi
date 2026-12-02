@@ -18,8 +18,9 @@
 > claimable). The case (section 5, step 13): #436 merged, ItemFees deployed from the Ledger
 > (`0x91C9…C964`, a FeeRouter collector), the Collector’s case added as item 7 switched off with its
 > row, its fee set ($1, PACK_MINT; `quote(7)` equals `packPrice`), and the registry PR names
-> `itemFees`; `setActive(7, true)` comes last. Still open: section 5, steps 0 to 3 and the rest
-> (Holidays 2026, the gate test, the case's purchase proof).
+> `itemFees` (#517, live 17:14 UTC); the owner switched the case on (`setActive(7, true)` from
+> the Ledger), and its tester note went out with the PR after the first purchase. Still open:
+> section 5, steps 0 to 3 and the rest (Holidays 2026, the gate test).
 
 **This is the one list.** Everything the next whole-suite redeploy ships, needs, or changes lives
 here: the contract changes, the decisions still open, the steps before, on, and after the day, and
