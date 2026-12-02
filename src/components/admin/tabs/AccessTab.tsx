@@ -65,8 +65,12 @@ export function AccessTab() {
 function OwnershipCard({ d }: { d: Deployments }) {
   const deployed = OWNED.filter((c) => isAddress(d.contracts[c.key] ?? ""));
   const notDeployed = OWNED.filter((c) => !isAddress(d.contracts[c.key] ?? ""));
-  // null until the first read lands: nothing is offered for sending before the chain has answered.
-  const [reads, setReads] = useState<Partial<Record<ContractKey, OwnerRead>> | null>(null);
+  // null until a read lands FOR THESE ADDRESSES: nothing is offered before the chain has answered,
+  // and a read made for another suite (the registry changed while the tab stayed open) never
+  // stands in for this one, even when the read again fails (Bugbot on #537).
+  const addrKey = deployed.map((c) => `${c.key}=${d.contracts[c.key]}`).join(",");
+  const [readState, setReads] = useState<{ for: string; data: Partial<Record<ContractKey, OwnerRead>> } | null>(null);
+  const reads = readState?.for === addrKey ? readState.data : null;
   const [readFailed, setReadFailed] = useState(false);
   const [reading, setReading] = useState(false);
   const read = useCallback(async () => {
@@ -87,7 +91,7 @@ function OwnershipCard({ d }: { d: Deployments }) {
           pending: p.status === "success" ? String(p.result) : undefined,
         };
       });
-      setReads(next);
+      setReads({ for: addrKey, data: next });
       setReadFailed(false);
     } catch {
       // A failed read again keeps the last answer: it never wipes a good read into "send everything".
