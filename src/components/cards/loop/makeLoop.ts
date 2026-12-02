@@ -28,29 +28,19 @@ import { lockupDoc } from "@/lib/cardArt/logo";
 import { markEyes, type Eyes } from "./score";
 import { STAMP_FACE, STAMP_TURN, inkRgb, numberedFrom, oneInk, stampBox, stampRingSvg } from "../stamp";
 import { LoopCancelled, loadImage } from "./loadImage";
-import { VIDEO } from "../live/support";
+import { VIDEO, pickVideoSpec, type VideoSpec } from "../live/support";
 import type { TileTier } from "@/lib/rarityFinish";
 import type { TileState } from "../../game/TileCharacter";
 import { CASE_VIDEO, caseCardFace, caseVideoGeometry, type CaseGeometry } from "@/lib/cardArt/caseArt";
 
-// The frame, rate, and H.264 profiles (the plainest first: every browser that encodes H.264 takes
-// Baseline) are ../live/support's, which asks whether the browser can make the video at all.
-const VIDEO_WIDTH = VIDEO.width;
+// The 1080p frame height is the scene's reference height for slab sizing (CASE_VIDEO.px * unitPixels(VIDEO_HEIGHT));
+// actual output dimensions come from `pickVideoSpec()` (1920×1080 first, 1280×720 automatic fallback).
 const VIDEO_HEIGHT = VIDEO.height;
-const VIDEO_FPS = VIDEO.fps;
-const BITRATE = VIDEO.bitrate;
-const FRAMES = LOOP_SECONDS * VIDEO_FPS;
 
-async function pickCodec(): Promise<string | null> {
-  for (const codec of VIDEO.codecs) {
-    try {
-      const r = await VideoEncoder.isConfigSupported({ codec, width: VIDEO_WIDTH, height: VIDEO_HEIGHT, bitrate: BITRATE, framerate: VIDEO_FPS });
-      if (r.supported) return codec;
-    } catch {
-      // try the next
-    }
-  }
-  return null;
+/** Ask the server's bare `/s/` picture routes for 1080p (`hd=1`) when encoding a 1080p video. */
+function withHd(src: string, hd: boolean): string {
+  if (!hd || !src.startsWith("/s/") || src.includes("hd=1")) return src;
+  return `${src}${src.includes("?") ? "&" : "?"}hd=1`;
 }
 
 /** How long the holder's picture may take before the video is made without the stamp. */
@@ -80,8 +70,8 @@ export async function loadBack(src: string, signal?: AbortSignal): Promise<{ img
   }
 }
 
-/** The corner mark's height on the video, in pixels: its capitals are about as tall as the type they replace. */
-const MARK_HEIGHT = 52;
+/** The corner mark's height on a 720p video, in pixels (scaled by frameHeight / 720 for 1080p). */
+const MARK_HEIGHT_720 = 52;
 const MARK_POSES: readonly Eyes[] = ["open", "shut", "left", "right"];
 type Mark = { eyes: Record<Eyes, HTMLImageElement>; w: number; h: number };
 
@@ -90,12 +80,13 @@ type Mark = { eyes: Record<Eyes, HTMLImageElement>; w: number; h: number };
  * way its eyes can stand, drawn by the logo's own source, so a frame only picks one. Null if a
  * picture didn't load: the name is then set in type, as it was, because a video is always made.
  */
-async function loadMark(ground: Ground, signal?: AbortSignal): Promise<Mark | null> {
+async function loadMark(ground: Ground, frameHeight: number, signal?: AbortSignal): Promise<Mark | null> {
   try {
+    const h = Math.round((MARK_HEIGHT_720 * frameHeight) / 720);
     // on the dark background, the lockup's drawing for a dark ground: its eyes never invert
     const docs = MARK_POSES.map((pose) => lockupDoc({ pose, tone: ground === "dark" ? "dark" : "paper" }));
     const imgs = await Promise.all(docs.map((d) => loadImage(svgDataUri(d.svg), { signal, ms: STAMP_WAIT_MS })));
-    return { eyes: Object.fromEntries(MARK_POSES.map((p, i) => [p, imgs[i]])) as Record<Eyes, HTMLImageElement>, w: Math.round((MARK_HEIGHT * docs[0].width) / docs[0].height), h: MARK_HEIGHT };
+    return { eyes: Object.fromEntries(MARK_POSES.map((p, i) => [p, imgs[i]])) as Record<Eyes, HTMLImageElement>, w: Math.round((h * docs[0].width) / docs[0].height), h };
   } catch (err) {
     if (err instanceof LoopCancelled) throw err;
     return null;
@@ -107,18 +98,19 @@ async function loadMark(ground: Ground, signal?: AbortSignal): Promise<Mark | nu
  * time `t`. The video's corners are its background, not a scene: the name is ink on the light
  * background and paper on the dark (loadMark picks the drawing; the type below, the ink).
  */
-function drawMark(g: CanvasRenderingContext2D, mark: Mark | null, t: number, ground: Ground) {
+function drawMark(g: CanvasRenderingContext2D, mark: Mark | null, t: number, ground: Ground, width: number, height: number) {
+  const scale = height / 720;
   if (mark) {
-    // the name's baseline sits where the type's did: 26 px up, the drawing's air under it included
-    g.drawImage(mark.eyes[markEyes(t)], VIDEO_WIDTH - 31 - mark.w, VIDEO_HEIGHT - 16 - mark.h, mark.w, mark.h);
+    // the name's baseline sits where the type's did: 26 px up at 720p, scaled cleanly for 1080p
+    g.drawImage(mark.eyes[markEyes(t)], width - Math.round(31 * scale) - mark.w, height - Math.round(16 * scale) - mark.h, mark.w, mark.h);
     return;
   }
   g.save();
-  g.font = '800 24px "Soehne", system-ui, sans-serif';
+  g.font = `800 ${Math.round(24 * scale)}px "Soehne", system-ui, sans-serif`;
   g.textAlign = "right";
   g.textBaseline = "alphabetic";
   g.fillStyle = ground === "dark" ? "rgba(244, 234, 210, 0.75)" : "rgba(27, 23, 20, 0.6)";
-  g.fillText("LEXIGOTCHI", VIDEO_WIDTH - 32, VIDEO_HEIGHT - 26);
+  g.fillText("LEXIGOTCHI", width - Math.round(32 * scale), height - Math.round(26 * scale));
   g.restore();
 }
 
@@ -195,13 +187,13 @@ async function stampedBack(back: HTMLImageElement, stamp: LoopStamp, face: HTMLI
  * the stamp's ring is. Null if it didn't load: the video is then made on the background's flat
  * colour, because a video is always made.
  */
-async function loadGround(ground: Ground, signal?: AbortSignal): Promise<HTMLCanvasElement | null> {
+async function loadGround(ground: Ground, width: number, height: number, signal?: AbortSignal): Promise<HTMLCanvasElement | null> {
   try {
-    const img = await loadImage(svgDataUri(videoGroundDoc(ground, VIDEO_WIDTH, VIDEO_HEIGHT, restingCardWidth(VIDEO_HEIGHT))), { signal, ms: STAMP_WAIT_MS });
+    const img = await loadImage(svgDataUri(videoGroundDoc(ground, width, height, restingCardWidth(height))), { signal, ms: STAMP_WAIT_MS });
     const sheet = document.createElement("canvas");
-    sheet.width = VIDEO_WIDTH;
-    sheet.height = VIDEO_HEIGHT;
-    sheet.getContext("2d")!.drawImage(img, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+    sheet.width = width;
+    sheet.height = height;
+    sheet.getContext("2d")!.drawImage(img, 0, 0, width, height);
     return sheet;
   } catch (err) {
     if (err instanceof LoopCancelled) throw err;
@@ -282,14 +274,15 @@ export async function makeLoop({
   signal?: AbortSignal;
   onProgress?: (done: number) => void;
 }): Promise<Blob> {
-  const codec = await pickCodec();
-  if (!codec) throw new Error("no H.264 encoder");
+  const spec = await pickVideoSpec();
+  if (!spec) throw new Error("no H.264 encoder");
+  const hd = spec.height > 720;
   // The holder's picture is asked for beside the card's two faces, with a limit of its own: it is
   // from another site, and a slow or silent one must not hold the video up. Late or refused: no stamp.
   const stampFace = stamp ? loadImage(stamp.src, { open: true, signal, ms: STAMP_WAIT_MS }).catch(() => null) : Promise.resolve(null);
-  const markReady = showMark ? loadMark(ground, signal) : Promise.resolve(null);
+  const markReady = showMark ? loadMark(ground, spec.height, signal) : Promise.resolve(null);
   markReady.catch(() => {}); // a cancel is reported where it is awaited
-  const groundReady = loadGround(ground, signal);
+  const groundReady = loadGround(ground, spec.width, spec.height, signal);
   groundReady.catch(() => {});
   // Whether a picture is the case's (the server drew the word in its case), by its size: asked only
   // when the video asked for the case.
@@ -300,7 +293,7 @@ export async function makeLoop({
   const frontFace = async (live: LoopLive | undefined, front: string): Promise<{ img: TexImageSource; living: LiveFront | null; cased: boolean }> => {
     if (live) {
       try {
-        const [stage, fontDataUrl, { makeLiveFront }] = await Promise.all([loadImage(live.stage, { signal }), dataUrlOf("/fonts/soehne-fett.woff2", signal), import("./liveFront")]);
+        const [stage, fontDataUrl, { makeLiveFront }] = await Promise.all([loadImage(withHd(live.stage, hd), { signal }), dataUrlOf("/fonts/soehne-fett.woff2", signal), import("./liveFront")]);
         const cased = isCase(stage);
         const slab = cased && caseG ? { w: caseG.w, h: caseG.h, face: caseCardFace(caseG) } : undefined;
         const living = await makeLiveFront({ word: live.word, upper: live.upper, tier: live.tier, gild: live.gild, scene: live.scene, state: live.state, armsUp: live.armsUp, stage, fontDataUrl, slab });
@@ -310,10 +303,10 @@ export async function makeLoop({
         // (A video that was called off ends just below: the still's own load stops at once.)
       }
     }
-    const img = await loadImage(front, { signal });
+    const img = await loadImage(withHd(front, hd), { signal });
     return { img, living: null, cased: isCase(img) };
   };
-  const backLoad = loadBack(back, signal);
+  const backLoad = loadBack(withHd(back, hd), signal);
   let [frontLoaded, backLoaded] = await Promise.all([frontFace(live, front), backLoad, document.fonts.load('800 30px "Soehne"').catch(() => [])]).catch((err) => {
     // the front failed, or the video was called off: a back that did load is let go
     backLoad.then((b) => b.release()).catch(() => {});
@@ -325,7 +318,7 @@ export async function makeLoop({
     const casedBack = backLoaded;
     try {
       if (frontLoaded.cased) frontLoaded = await frontFace(live && { ...live, stage: uncased.stage }, uncased.front);
-      else backLoaded = await loadBack(uncased.back, signal);
+      else backLoaded = await loadBack(withHd(uncased.back, hd), signal);
     } catch (err) {
       casedBack.release();
       throw signal?.aborted ? new LoopCancelled() : err;
@@ -336,7 +329,7 @@ export async function makeLoop({
   // the back's bytes are kept until the last frame is drawn (loadBack says why)
   try {
     return await film({
-      codec,
+      spec,
       frontImg: frontLoaded.img,
       living: frontLoaded.living,
       backImg: backLoaded.img,
@@ -358,7 +351,7 @@ export async function makeLoop({
 
 /** The frames, drawn and encoded: makeLoop, once both faces are in hand. */
 async function film({
-  codec,
+  spec,
   frontImg,
   living,
   backImg,
@@ -373,7 +366,7 @@ async function film({
   signal,
   onProgress,
 }: {
-  codec: string;
+  spec: VideoSpec;
   /** The front: the still picture, or the living front's own canvas, drawn again for each frame. */
   frontImg: TexImageSource;
   living: LiveFront | null;
@@ -393,6 +386,8 @@ async function film({
   onProgress?: (done: number) => void;
 }): Promise<Blob> {
   if (signal?.aborted) throw new LoopCancelled();
+  const { codec, width, height, fps, bitrate } = spec;
+  const frames = LOOP_SECONDS * fps;
 
   const glCanvas = document.createElement("canvas");
   // the stamp sits where the back's picture says its number is; a picture that doesn't say gets none.
@@ -405,19 +400,19 @@ async function film({
   const loop = attachLoop(glCanvas, {
     front: frontImg,
     back: backFace,
-    width: VIDEO_WIDTH,
-    height: VIDEO_HEIGHT,
+    width,
+    height,
     ground: { picture: groundPicture, paper: rgbOf(GROUND_INK[ground].ground), shadow: SHADOWS[ground], edge: EDGES[ground] },
     // in its case: the case turns in the card's place, as large in the frame as its pictures are drawn finer than it is shown
     slab: slab ? { g: slab, perUnit: CASE_VIDEO.px * unitPixels(VIDEO_HEIGHT) } : undefined,
   });
   // each frame: the turning card, then the name over it, on a plain canvas the encoder reads
   const out = document.createElement("canvas");
-  out.width = VIDEO_WIDTH;
-  out.height = VIDEO_HEIGHT;
+  out.width = width;
+  out.height = height;
   const g = out.getContext("2d")!;
 
-  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: "avc", width: VIDEO_WIDTH, height: VIDEO_HEIGHT, frameRate: VIDEO_FPS }, fastStart: "in-memory" });
+  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: "avc", width, height, frameRate: fps }, fastStart: "in-memory" });
   let failure: unknown = null;
   const encoder = new VideoEncoder({
     output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
@@ -426,25 +421,25 @@ async function film({
     },
   });
   try {
-    encoder.configure({ codec, width: VIDEO_WIDTH, height: VIDEO_HEIGHT, bitrate: BITRATE, framerate: VIDEO_FPS });
-    for (let i = 0; i < FRAMES; i++) {
+    encoder.configure({ codec, width, height, bitrate, framerate: fps });
+    for (let i = 0; i < frames; i++) {
       if (signal?.aborted) throw new LoopCancelled();
       if (failure) throw failure;
       if (living) {
         // the letters as they are at this moment, then the card with them on it
-        living.draw(i / VIDEO_FPS);
+        living.draw(i / fps);
         loop.setFront(living.canvas);
       }
-      loop.render(i / VIDEO_FPS);
+      loop.render(i / fps);
       g.drawImage(glCanvas, 0, 0);
-      if (showMark) drawMark(g, mark, i / VIDEO_FPS, ground);
-      const frame = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / VIDEO_FPS), duration: Math.round(1e6 / VIDEO_FPS) });
-      encoder.encode(frame, { keyFrame: i % (VIDEO_FPS * 2) === 0 });
+      if (showMark) drawMark(g, mark, i / fps, ground, width, height);
+      const frame = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
+      encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
       frame.close();
       // the encoder sets the pace: never more than a few frames ahead of it; and the page breathes
       while (encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 0));
       await new Promise((r) => setTimeout(r, 0));
-      onProgress?.((i + 1) / FRAMES);
+      onProgress?.((i + 1) / frames);
     }
     await encoder.flush();
     if (failure) throw failure;

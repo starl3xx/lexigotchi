@@ -199,16 +199,19 @@ export function TodayStage() {
   return (
     <section aria-label={`${W} on stage`} className="space-y-3" onKeyDown={onKeyDown}>
       <div className="tt">
-        {/* The word's card: its front, and its story on the back (components/cards). The card
-            holds still while nobody can see it: its back is up, or a sheet covers it (the opened
-            word's own card moves then, and one moving card at a time is the rule). */}
-        {cased ? (
-          // in its case (cards/CardCase): turned with its corner button here, since a drag on the
-          // stage is the swipe to the next word
-          <CardCase key={W} word={w} className="tt-case" since={cases.cased.get(W)} onFlip={setIsBack} front={stageFront} />
-        ) : (
-          <SceneCard word={w} framed className="tt-card card-stand" flipped={isBack} onFlip={setIsBack} live={!state.sheet} front={stageFront} />
-        )}
+        {/* C3 Framed Inset Well: fixed-aspect recessed bay holds either the cased slab or the bare
+            card centered with 0px jump when paging between cased and uncased words. */}
+        <div className="tt-bay-wrap">
+          <div className="tt-bay">
+            {cased ? (
+              // in its case (cards/CardCase): turned with its corner button here, since a drag on the
+              // stage is the swipe to the next word
+              <CardCase key={W} word={w} className="tt-case" since={cases.cased.get(W)} onFlip={setIsBack} front={stageFront} />
+            ) : (
+              <SceneCard word={w} framed className="tt-card card-stand" flipped={isBack} onFlip={setIsBack} live={!state.sheet} front={stageFront} />
+            )}
+          </div>
+        </div>
         {/* The placard: how the word stands, the one thing to do, and which of your words this is. */}
         <div className="tt-plate">
           {/* the same status as one sentence, for a screen reader, said again when it changes */}
@@ -268,6 +271,17 @@ export function TodayStage() {
             >
               <GameIcon name="cardFace" size={20} />
             </Button>
+            {(cased || (cases.bought ?? 0) > 0 || cases.onSale !== null) && (
+              <Button
+                variant="ghost"
+                className={`shrink-0 !px-3 ${cased ? "case-on" : ""}`}
+                aria-label={cased ? `${W} is in its Collector’s case` : `Put ${W} in a Collector’s case`}
+                title={cased ? "In its Collector’s case" : "Collector’s case"}
+                onClick={() => g.openSheet({ kind: "word", word: W, openCase: true })}
+              >
+                <GameIcon name="cardCase" size={20} />
+              </Button>
+            )}
           </div>
           {/* What the words earned at the latest payout (decisions.md #16); opens Your earnings. */}
           <div className="empty:hidden">
@@ -335,10 +349,14 @@ function EmptyStage() {
   };
   return (
     <section aria-label="Your stage" aria-busy={shape === "loading"} className="tt">
-      {/* a blank stock card where the player's first word will stand */}
-      <div className="tt-card card-stand">
-        <div className="tt-blank card-corner">
-          <SceneFrame scene="stock" word="" upper={[]} />
+      {/* a blank stock card where the player's first word will stand, in the same C3 inset well */}
+      <div className="tt-bay-wrap">
+        <div className="tt-bay">
+          <div className="tt-card card-stand">
+            <div className="tt-blank card-corner">
+              <SceneFrame scene="stock" word="" upper={[]} />
+            </div>
+          </div>
         </div>
       </div>
       {/* the placard: the one line for this player, and its one button */}

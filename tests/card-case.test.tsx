@@ -94,14 +94,20 @@ describe("a card in its case", () => {
   });
 
   it("fits the seal inside the sticker's inner rule: sized by the sticker's height, never by its text", () => {
-    // the seal stands --cc-in inside the outer rule on every side (its height, and the padding beside it)
+    // the seal stands --cc-in inside the outer rule on left/top/bottom; right padding adds 2cqw so the barcode clears the pill curve
     const label = css.match(/\.cc-label \{([^}]*)\}/)![1];
     expect(label).toMatch(/height: var\(--cc-lh\)/);
-    expect(label).toMatch(/padding: 0 var\(--cc-in\)/);
+    expect(label).toMatch(/padding: 0 calc\(var\(--cc-in\) \+ 2cqw\) 0 var\(--cc-in\)/);
     // --cc-in runs past the inner rule (the second inset ring) with a gap to spare
     const ring = label.match(/inset 0 0 0 (max\([^)]*\)) color-mix/)![1];
     expect(label).toContain(`--cc-in: calc(${ring} + `);
     expect(css).toMatch(/\.cc-seal \{[^}]*width: calc\(var\(--cc-lh\) - 2 \* \(var\(--cc-b\) \+ var\(--cc-in\)\)\); aspect-ratio: 1;/);
+    // .cc-plastic and .cc-gloss keep concentric inner corner radius so inset rims curve with the slab
+    expect(css).toMatch(/\.cc-plastic \{[^}]*border-radius: calc\(var\(--cc-r\) - 3px\);/);
+    expect(css).toMatch(/\.cc-gloss \{[^}]*border-radius: calc\(var\(--cc-r\) - 3px\);/);
+    // "Authenticated", barcode, and lexigotchi.fun use palette ink black (#1b1714)
+    expect(css).toMatch(/\.cc-auth > span \{[^}]*color: #1b1714;/);
+    expect(css).toMatch(/\.cc-code \{[^}]*color: #1b1714;/);
   });
 
   it("leaves the day off while it isn't known, and never guesses one", () => {

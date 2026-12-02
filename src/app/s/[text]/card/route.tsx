@@ -96,14 +96,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
 
   const url = new URL(req.url);
   const face = url.searchParams.get("face") === "1";
+  const hd = url.searchParams.get("hd") === "1";
   const square = !face && url.searchParams.get("square") === "1";
   const tall = !face && !square && url.searchParams.get("ratio") === "3x2";
   const saved = !face && !square && url.searchParams.get("saved") === "1";
   const scene = parseLinkScene(url.searchParams.get("scene"));
   // The picture, and the card on it.
-  const W = square ? SQUARE : CARD_W;
-  const H = square ? SQUARE : face ? CARD_H : tall ? 800 : 630;
-  const cardW = square ? Math.round(SQUARE * 0.88) : face ? CARD_W : tall ? 1080 : 960;
+  // Saved images export at 1080p (1920×1080, or 1920×1280 for 3:2); OG crawler links stay 1200×630 / 1200×800.
+  // Bare video faces support `?hd=1` (1920×1080) while preserving default 1200×675.
+  const W = square ? SQUARE : saved || (face && hd) ? 1920 : CARD_W;
+  const H = square ? SQUARE : face ? (hd ? 1080 : CARD_H) : saved ? (tall ? 1280 : 1080) : tall ? 800 : 630;
+  const cardW = square ? Math.round(SQUARE * 0.88) : face ? W : saved ? (tall ? 1728 : 1536) : tall ? 1080 : 960;
+  const scale = W / CARD_W;
   // The table under the card (decisions.md #84): the NFT's square keeps the navy table; a saved
   // picture lies on the background the player chose (the dark one if the address names none, as
   // the Telegram welcome's does); a link's picture on the dark one, as the share video's dark one.
@@ -144,7 +148,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   const no = cardNo(number);
   // In its case: the widest case that fits this picture (clear of a saved picture's corner mark), or
   // the video's front, the video's own case edge to edge; and the card drawn to fit its well.
-  const fit = !cased.since ? null : caseFace ? { x: 0, y: 0, g: caseVideoGeometry() } : caseFit(W, H, saved ? cornerMarkBox(tall, ground, W, H) : null);
+  const fit = !cased.since ? null : caseFace ? { x: 0, y: 0, g: caseVideoGeometry() } : caseFit(W, H, saved ? cornerMarkBox(tall, ground, W, H, scale) : null, scale);
   // The sticker's ink: the card's look's, as on the game's case.
   const caseInk = (mine ? collabCardLook(mine) : CARD_LOOKS[tier ?? "Common"]).ink;
 
@@ -195,7 +199,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
         {fit && cased.since
           ? caseCard({ g: fit.g, at: fit, card, ink: caseInk, since: cased.since, code: word, ground })
           : card}
-        {saved && cornerMark(tall, ground)}
+        {saved && cornerMark(tall, ground, scale)}
       </div>
     ),
     {

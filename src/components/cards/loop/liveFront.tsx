@@ -146,7 +146,10 @@ export interface LiveFront {
  */
 export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
   const n = spec.word.length;
-  const { face, L, footings } = frontLayout(n, spec.scene, spec.slab);
+  const stageW = !spec.slab && "naturalWidth" in spec.stage && spec.stage.naturalWidth > 0 ? spec.stage.naturalWidth : CARD_W;
+  const stageH = !spec.slab && "naturalHeight" in spec.stage && spec.stage.naturalHeight > 0 ? spec.stage.naturalHeight : CARD_H;
+  const bareBox = !spec.slab && stageW !== CARD_W ? { w: stageW, h: stageH, face: { x: 0, y: 0, w: stageW, h: stageH } } : undefined;
+  const { face, L, footings } = frontLayout(n, spec.scene, spec.slab ?? bareBox);
   const fontCss = `@font-face{font-family:"Soehne";src:url("${spec.fontDataUrl}") format("woff2");font-weight:800;font-style:normal}`;
   // twice the size it is drawn at, so a letter stays sharp as the card comes toward the viewer
   const px = L.tileW * 2;
@@ -243,8 +246,8 @@ export async function makeLiveFront(spec: LiveFrontSpec): Promise<LiveFront> {
   const sprites = await build();
 
   const canvas = document.createElement("canvas");
-  canvas.width = spec.slab?.w ?? CARD_W;
-  canvas.height = spec.slab?.h ?? CARD_H;
+  canvas.width = spec.slab?.w ?? stageW;
+  canvas.height = spec.slab?.h ?? stageH;
   const g = canvas.getContext("2d")!;
   const unit = L.tileW / VB.w; // pixels a rig unit
   const feetLine = L.rowTop + (FOOT_Y - 6) * unit; // where the legs stretch from

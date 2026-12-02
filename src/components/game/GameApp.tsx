@@ -451,7 +451,7 @@ function WishlistSync() {
 
 function SheetFor({ sheet }: { sheet: Sheet }) {
   const state = { sheet };
-  if (state.sheet?.kind === "word") return <WordSheet word={state.sheet.word} />;
+  if (state.sheet?.kind === "word") return <WordSheet word={state.sheet.word} openCase={state.sheet.openCase} />;
   if (state.sheet?.kind === "mail") return <MailSheet />;
   if (state.sheet?.kind === "roll") return <RollSheet target={state.sheet.target} />;
   if (state.sheet?.kind === "rollRound") return <RollRoundSheet picked={state.sheet.picked} />;

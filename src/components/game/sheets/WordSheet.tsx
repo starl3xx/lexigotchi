@@ -53,7 +53,7 @@ import { SellWord } from "../market/SellWord";
 import { ascendDoor } from "../ascendFlow";
 import { RollOddsPill } from "./RollOddsPill";
 
-export function WordSheet({ word: wordKey }: { word: string }) {
+export function WordSheet({ word: wordKey, openCase = false }: { word: string; openCase?: boolean }) {
   const g = useGame();
   const { state } = g;
   // Staking ties a word to this wallet: only the staker can feed it. Say so before a player stakes
@@ -116,7 +116,7 @@ export function WordSheet({ word: wordKey }: { word: string }) {
     >
       {/* the word's card: its scene (in its care state), its story on the back, and the scene and
           share buttons the Showcase used to hold (components/cards) */}
-      <WordSheetCard word={word} act={act} />
+      <WordSheetCard word={word} act={act} initialCase={openCase} />
 
       {/* status */}
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
