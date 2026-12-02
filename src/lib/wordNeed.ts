@@ -196,7 +196,7 @@ export function needTokens(need: WordNeed, word: string, form: "line" | "lead"):
 /** A line's tokens as plain text (screen readers, tests). */
 export const tokensText = (tokens: readonly Token[]): string => tokens.map((t) => (typeof t === "string" ? t : t.letter)).join("");
 
-/** "BURQA", "BURQA and NIQAB", "BURQA, NIQAB, and 3 more": up to two names, then a count. */
+/** "QUOTH", "QUOTH and NIQAB", "QUOTH, NIQAB, and 3 more": up to two names, then a count. */
 export function nameList(words: readonly string[]): string {
   if (words.length === 0) return "";
   if (words.length === 1) return words[0];

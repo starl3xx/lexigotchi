@@ -5,18 +5,21 @@
  *   head = keccak256(abi.encode(word_1, salt_1, H_2))
  *   H_i  = keccak256(abi.encode(word_i, salt_i, H_{i+1}))
  *   H_N  = keccak256(abi.encode(word_N, salt_N, TERMINAL))
- * The TERMINAL is bytes32(0) ON PURPOSE: `setHead` only allows re-commit (rotation) once
- * `currentCommit == 0`, i.e. after the chain is exhausted — any other terminal would brick rotation.
+ * The TERMINAL is bytes32(0) ON PURPOSE: `setHead` works before the first reveal and, after that,
+ * only once `currentCommit == 0`, i.e. after the chain is exhausted — any other terminal would brick
+ * rotation.
  *
- * Words are drawn from the canonical dictionary (UPPERCASE, matching `Words.claim` / the on-chain
- * `tokenId = keccak256(bytes(word))`) with cryptographic randomness, no repeats. A non-dictionary
- * answer would be an unclaimable word — a guaranteed-rollover day — so membership is enforced.
+ * Words are drawn from a FROZEN answer pool (src/lib/answerPool.ts; `--pool`, default v2, the pool of
+ * every new chain since decisions.md #107), UPPERCASE, matching `Words.claim` / the on-chain
+ * `tokenId = keccak256(bytes(word))`, no repeats. The file records the pool, and the network's
+ * registry must name the same one (`answerPool`): the keeper derives from the registry's.
  *
- *   npm run answerchain:generate                     # every word once (4,584 days) → contracts/answer-chain.secret.json
+ *   npm run answerchain:generate                     # every word of v2 once (4,379 days) → contracts/answer-chain.secret.json
  *   npm run answerchain:generate -- --days 365
  *   npm run answerchain:generate -- --words my-schedule.txt --out other.secret.json --force
  *   npm run answerchain:generate -- --new-seed       # seeded: a 64-hex secret re-derives it all
- *   npm run answerchain:generate -- --seed <hex>     # rebuild a seeded chain's backup file
+ *   npm run answerchain:generate -- --seed <hex>     # rebuild a seeded chain's backup file (v2;
+ *                                                    #   a v1 chain's backup needs --pool v1)
  *
  * The output file is the ENTIRE FUTURE ANSWER SCHEDULE — every (word, salt, next) preimage the
  * keeper reveals daily via `Jackpot.resolve`. It is a SECRET (leaking it makes every future jackpot
@@ -27,7 +30,6 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { WORDS } from "../src/lib/dictionary";
 
 // The chain format, builder, verifier, and the seeded schedule live in src/lib/answerChain.ts so the
 // keeper and the scheduled job share them. Re-exported here for existing callers and tests.
@@ -42,14 +44,28 @@ export {
   type ChainLink,
   type Hex32,
 } from "../src/lib/answerChain";
-import { FULL_SCHEDULE_DAYS, buildAnswerChain, seededSchedule, verifyAnswerChain, type ChainEntry, type Hex32 } from "../src/lib/answerChain";
+import {
+  ANSWER_POOLS,
+  CURRENT_ANSWER_POOL,
+  buildAnswerChain,
+  fullScheduleDays,
+  inAnswerPool,
+  parseAnswerPool,
+  schemeOf,
+  seededSchedule,
+  verifyAnswerChain,
+  type AnswerPoolVersion,
+  type ChainEntry,
+  type Hex32,
+} from "../src/lib/answerChain";
 
-/** Crypto-random schedule: `days` distinct dictionary words (partial Fisher–Yates). */
-export function sampleSchedule(days: number): ChainEntry[] {
-  if (days < 1 || days > WORDS.length) {
-    throw new Error(`--days must be 1..${WORDS.length} (distinct dictionary words, no repeats)`);
+/** Crypto-random schedule: `days` distinct words of a frozen pool (partial Fisher–Yates). */
+export function sampleSchedule(days: number, version: AnswerPoolVersion = CURRENT_ANSWER_POOL): ChainEntry[] {
+  const words = ANSWER_POOLS[version];
+  if (days < 1 || days > words.length) {
+    throw new Error(`--days must be 1..${words.length} (distinct pool words, no repeats)`);
   }
-  const pool = [...WORDS];
+  const pool = [...words];
   const entries: ChainEntry[] = [];
   for (let i = 0; i < days; i++) {
     const j = i + randomInt(pool.length - i);
@@ -67,7 +83,8 @@ function arg(name: string): string | undefined {
 }
 
 function main(): void {
-  const daysRaw = arg("days") ?? String(FULL_SCHEDULE_DAYS);
+  const version = parseAnswerPool(arg("pool") ?? CURRENT_ANSWER_POOL);
+  const daysRaw = arg("days") ?? String(fullScheduleDays(version));
   const days = Number(daysRaw);
   if (!Number.isInteger(days)) throw new Error(`--days must be a whole number of days, got "${daysRaw}"`);
   const out = arg("out") ?? "contracts/answer-chain.secret.json";
@@ -89,16 +106,17 @@ function main(): void {
   }
 
   const entries = seed
-    ? seededSchedule(seed, days)
+    ? seededSchedule(seed, days, version)
     : wordsFile
     ? readFileSync(wordsFile, "utf8")
         .split("\n")
         .map((w) => w.trim().toUpperCase())
         .filter(Boolean)
         .map((word) => ({ word, salt: `0x${randomBytes(32).toString("hex")}` as Hex32 }))
-    : sampleSchedule(days);
+    : sampleSchedule(days, version);
 
-  const built = buildAnswerChain(entries);
+  // A hand-written list (--words) is checked against the live dictionary; a drawn one against its pool.
+  const built = wordsFile ? buildAnswerChain(entries) : buildAnswerChain(entries, inAnswerPool(version));
   verifyAnswerChain(built);
 
   const payload = {
@@ -107,8 +125,10 @@ function main(): void {
     days: built.links.length,
     head: built.head,
     terminal: built.terminal,
+    // The frozen pool it was drawn from; the network's registry `answerPool` must name the same one.
+    ...(wordsFile ? {} : { pool: version }),
     // Present only for a seeded chain: the seed re-derives this whole file, so it IS the secret.
-    ...(seed ? { scheme: "seeded-v1", seed: seed.replace(/^0x/i, "").toLowerCase() } : {}),
+    ...(seed ? { scheme: schemeOf(version), seed: seed.replace(/^0x/i, "").toLowerCase() } : {}),
     schedule: built.links,
   };
   writeFileSync(out, JSON.stringify(payload, null, 2) + "\n", { mode: 0o600 });
@@ -116,6 +136,7 @@ function main(): void {
 
   console.log(`✓ ${out}  (${built.links.length} days, self-verified)`);
   console.log(`  ANSWERCHAIN_HEAD=${built.head}`);
+  if (!wordsFile) console.log(`  answerPool: "${version}" (the registry of the network that commits this head must say the same)`);
   if (seed) {
     console.log(`  ANSWER_CHAIN_DAYS=${built.links.length}`);
     console.log(`  ANSWER_CHAIN_SEED is in the file ("seed"). It is the keeper's only copy of the schedule:`);

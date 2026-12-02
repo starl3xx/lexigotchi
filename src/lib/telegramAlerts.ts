@@ -5,9 +5,9 @@
  *
  *   💎 Mythic word
  *   ----------------
- *   ann just made OXBOW, one of the game’s 46 Mythic words.
+ *   ann just made OXBOW, one of the game’s 50 Mythic words.
  *
- * - **Only the rarest tier.** There are 46 Mythic words, so this can't become a feed. To alert on
+ * - **Only the rarest tier.** There are 50 Mythic words, so this can't become a feed. To alert on
  *   another tier, add it to `ALERT_TIERS`; the words below name whichever tier the word has.
  * - **Only a fresh claim** (`ALERT_WINDOW_S`): the post says "just". A claim older than the window
  *   (the check was down, or this is the first run after a deploy) is never announced late.

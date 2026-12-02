@@ -31,10 +31,15 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
 
 - `data/guess_words_clean.ts` — vendored dictionary (source of truth). Do not edit; if it
   updates upstream, re-vendor and re-run tests.
-- `src/lib/dictionary.ts` → canonical **4,584** deduped words (Let's Have A Word's list, re-vendored
-  2026-11-21). A re-vendor moves the derived economy (`npm test` pins every number), the Merkle root
-  (`npm run derive:contracts`), and, after a deploy, needs the owner's `Words.setDictionaryRoot`.
-  The jackpot schedule does NOT move: it shuffles the frozen `src/lib/answerPool.ts`.
+- `src/lib/dictionary.ts` → canonical **4,379** deduped words (Let's Have A Word's list, re-vendored
+  2026-11-28 after its round-41 cleanup: 509 out, 304 in, decisions.md #104). A re-vendor moves the
+  derived economy (`npm test` pins every number, and the tiers: list every word whose tier moves in
+  the PR), the Merkle root (`npm run derive:contracts`), and, after a deploy, needs the owner's
+  `Words.setDictionaryRoot`. It does not move an existing jackpot chain, which shuffles its own
+  frozen pool (`src/lib/answerPool.ts`), but a pool that has lost words is replaced for NEW chains
+  by a new version (V2 after the cleanup, #107). **A re-vendor PR merges only in a redeploy's window**
+  (after that day's 00:05 UTC keeper run, before the deploy) while a deployed Words holds the old
+  root: before then it refuses claims (`dictionary_mismatch`) and moves the old suite's weights.
 - `src/lib/params.ts` → the **only** place to tune economics (prices/splits/odds/pity/hunger).
   Prices are placeholders; mechanics are v0.2-decided. `WORD_USD_PRICE` is now the **fallback**
   peg only — the live price comes from `src/lib/oracle/wordPrice.ts` (GeckoTerminal token

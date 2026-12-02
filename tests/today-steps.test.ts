@@ -71,7 +71,9 @@ describe("nextSteps", () => {
   });
 
   it("a word the loose letters spell, without offering a word already owned", () => {
-    const steps = nextSteps({ ...base, words: [word("CRANE", { staked: true, upper: [true, true, true, true, true] })], lower: counts("CRANE") });
+    // CRANES, not CRANE: the 2026-11-28 cleanup removed CARNE and RANCE, the only other words CRANE's
+    // own five letters spelled, and the point is a word still to spell beside the one owned.
+    const steps = nextSteps({ ...base, words: [word("CRANE", { staked: true, upper: [true, true, true, true, true] })], lower: counts("CRANES") });
     const spells = steps.filter((s) => s.kind === "spell");
     expect(spells.length).toBeGreaterThan(0);
     expect(spells.every((s) => s.kind === "spell" && s.word !== "CRANE" && s.cases.every((up) => !up))).toBe(true);

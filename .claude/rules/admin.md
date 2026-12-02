@@ -81,7 +81,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (`switches.ts`, shared with Notifications), and applied migrations (drizzle's own table against the
   journal). Notifications shows all three reminder channels. **Dictionary** (`tabs/DictionaryTab.tsx`,
   `/api/admin/dictionary`, pure `lib/admin/dictionaryPlan.ts`, server helper
-  `lib/admin/dictionaryPlanServer.ts`; decisions.md #93): full 4,584-word catalog browser with
+  `lib/admin/dictionaryPlanServer.ts`; decisions.md #93): full-dictionary catalog browser with
   rarity/category/status filters, candidate word-list checker (against sponsor holds, themed plans,
   active `word_sets`, and onchain claims), private launch hold buckets (`sponsor` and `themed`),
   Sets-JSON export for mainnet, and live collab pitch founding-slot controls. Stored in `app_values`

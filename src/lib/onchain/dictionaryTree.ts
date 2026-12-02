@@ -32,7 +32,7 @@
  * unsalted (word, tier) format stays for `npm run derive:contracts`' reference root and its tests:
  * no deployed Words verifies it.
  *
- * Build cost is a few milliseconds for 4,584 leaves, paid once per tree per server start.
+ * Build cost is a few milliseconds for 4,379 leaves, paid once per tree per server start.
  */
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
 import { WORDS } from "@/lib/dictionary";
