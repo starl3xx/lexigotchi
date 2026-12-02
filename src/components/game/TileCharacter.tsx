@@ -1456,9 +1456,6 @@ export function TileCharacter({
           {count}
         </span>
       )}
-      {selected && (
-        <span className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-candy ring-offset-1 ring-offset-paper" />
-      )}
     </Tag>
   );
 }

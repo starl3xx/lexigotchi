@@ -413,4 +413,11 @@ describe("word rounds (inline multi-roll on word cards)", () => {
     expect(bagSrc).toContain("Roll several at once");
     expect(bitsSrc).toContain("items-center justify-between gap-2.5 border-b-[3px] border-ink pb-3");
   });
+
+  it("selected multi-roll tiles use the ink odds pill underneath instead of a candy-red ring on the tile", () => {
+    const tileSrc = readFileSync(resolve(__dirname, "../src/components/game/TileCharacter.tsx"), "utf8");
+    expect(tileSrc).not.toContain("ring-candy");
+    const pillSrc = readFileSync(resolve(__dirname, "../src/components/game/sheets/RollOddsPill.tsx"), "utf8");
+    expect(pillSrc).toContain("bg-ink text-paper");
+  });
 });
