@@ -1,5 +1,6 @@
 "use client";
 import { Check } from "../ui/icons";
+import { useGame, wordUnit } from "../state";
 
 /**
  * Tactile selection pill directly beneath a pickable lowercase tile in multi-roll
@@ -33,5 +34,24 @@ export function RollOddsPill({
       {selected && <Check weight="bold" size={10} className="shrink-0" aria-hidden />}
       <span className="fact">{percent}%</span>
     </button>
+  );
+}
+
+/** Short of $WORD for the picked roll(s): explains why Roll is disabled and links straight to Get more. */
+export function RollShortfall({ amount, count }: { amount: number; count: number }) {
+  const g = useGame();
+  const unit = wordUnit(g.state);
+  const action = count === 1 ? "a roll" : `${count} rolls`;
+  return (
+    <p className="mt-2 text-center text-xs text-candy-ink">
+      You don’t have enough {unit} for {count === 1 ? "this roll" : "these rolls"}.{" "}
+      <button
+        type="button"
+        className="font-medium underline"
+        onClick={() => g.openSheet({ kind: "balance", need: { amount, action } })}
+      >
+        Get more
+      </button>
+    </p>
   );
 }

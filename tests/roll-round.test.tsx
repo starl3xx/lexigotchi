@@ -247,12 +247,17 @@ describe("the sheet", () => {
     expect(screen.queryByRole("button", { name: /^Roll / })).toBeNull();
   });
 
-  it("can't be rolled without a pick or the $WORD for every letter", () => {
-    show(fakeGame({ canAfford: () => false }).api, [0, 4]);
+  it("can't be rolled without a pick or the $WORD for every letter, and links straight to Get more when short", () => {
+    const g = fakeGame({ canAfford: () => false });
+    show(g.api, [0, 4]);
     expect((screen.getByRole("button", { name: /^Roll 2 letters/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/You don’t have enough \$WORD for these rolls\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Get more" }));
+    expect(g.api.openSheet).toHaveBeenCalledWith({ kind: "balance", need: { amount: 4, action: "2 rolls" } });
     cleanup();
     show(fakeGame().api);
     expect((screen.getByRole("button", { name: "Pick letters to roll" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Get more" })).toBeNull();
   });
 });
 
@@ -414,12 +419,22 @@ describe("word rounds (inline multi-roll on word cards)", () => {
     expect(bitsSrc).toContain("items-center justify-between gap-2.5 border-b-[3px] border-ink pb-3");
   });
 
-  it("selected multi-roll tiles use the ink odds pill underneath instead of a candy-red ring on the tile, and WordSheet starts deselected", () => {
+  it("selected multi-roll tiles use the ink odds pill underneath instead of a candy-red ring on the tile, and WordSheet starts deselected with singular 4/5 copy", () => {
     const tileSrc = readFileSync(resolve(__dirname, "../src/components/game/TileCharacter.tsx"), "utf8");
     expect(tileSrc).not.toContain("ring-candy");
     const pillSrc = readFileSync(resolve(__dirname, "../src/components/game/sheets/RollOddsPill.tsx"), "utf8");
     expect(pillSrc).toContain("bg-ink text-paper");
+    expect(pillSrc).toContain("export function RollShortfall");
     const wordSheetSrc = readFileSync(resolve(__dirname, "../src/components/game/sheets/WordSheet.tsx"), "utf8");
     expect(wordSheetSrc).toContain("useState<number[]>([])");
+    expect(wordSheetSrc).toContain("Tap the last lowercase tile");
+    expect(wordSheetSrc).toContain("Pick a letter to roll");
+    const wordRoundSrc = readFileSync(resolve(__dirname, "../src/components/game/sheets/WordRollRoundSheet.tsx"), "utf8");
+    expect(wordRoundSrc).toContain("showingDupSwap");
+    expect(wordRoundSrc).toContain("Select all");
+    for (const file of ["RollRoundSheet.tsx", "RollSheet.tsx", "AscendSheet.tsx"]) {
+      const src = readFileSync(resolve(__dirname, `../src/components/game/sheets/${file}`), "utf8");
+      expect(src).toContain("wordUnit(");
+    }
   });
 });

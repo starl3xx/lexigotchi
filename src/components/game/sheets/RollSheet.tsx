@@ -7,8 +7,9 @@ import { NETWORK } from "@/lib/onchain/network";
 import { TileSolo } from "../TileCharacter";
 import { Button, PityMeter, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
-import { charToIdx, fmtWord, idxToChar, mineLower, useGame, type RollTarget } from "../state";
+import { charToIdx, fmtWord, idxToChar, mineLower, useGame, wordUnit, type RollTarget } from "../state";
 import { UsdLine } from "../UsdNote";
+import { RollShortfall } from "./RollOddsPill";
 import { roundLetters, wordRoundPositions } from "../rollRound";
 
 type Phase = "ready" | "rolling" | "win" | "miss" | "stranded";
@@ -94,6 +95,10 @@ export function RollSheet({ target }: { target: RollTarget }) {
   // again: no holdings read, which may lag the reveal. A win can only on a loose letter with another
   // lowercase copy left; a raised word slot is done.
   const canRollAgain = phase === "miss" || (phase === "win" && loose && looseLeft > 0);
+  const rollPrice = g.price("roll");
+  const unit = wordUnit(state);
+  const short = !g.canAfford(rollPrice);
+  const showingRollCta = phase === "ready" || ((phase === "win" || phase === "miss") && canRollAgain);
 
   return (
     <Sheet open onClose={close} title="Raise a letter">
@@ -150,8 +155,8 @@ export function RollSheet({ target }: { target: RollTarget }) {
 
       <div className="mt-3">
         {phase === "ready" && (
-          <Button full size="lg" variant="gold" disabled={!g.canAfford(g.price("roll"))} onClick={reveal}>
-            Roll · {fmtWord(g.price("roll"))} $WORD
+          <Button full size="lg" variant="gold" disabled={short} onClick={reveal}>
+            Roll · {fmtWord(rollPrice)} {unit}
           </Button>
         )}
         {phase === "rolling" && (
@@ -172,16 +177,15 @@ export function RollSheet({ target }: { target: RollTarget }) {
               Done
             </Button>
             {canRollAgain && (
-              <Button variant="gold" className="flex-1" disabled={!g.canAfford(g.price("roll"))} onClick={reveal}>
-                Roll again · {fmtWord(g.price("roll"))} $WORD
+              <Button variant="gold" className="flex-1" disabled={short} onClick={reveal}>
+                Roll again · {fmtWord(rollPrice)} {unit}
               </Button>
             )}
           </div>
         )}
         {/* the roll's price in dollars, under the button (a priced label must still fit on a phone) */}
-        {(phase === "ready" || ((phase === "win" || phase === "miss") && canRollAgain)) && (
-          <UsdLine word={g.price("roll")} className="mt-1.5 text-center" />
-        )}
+        {showingRollCta && <UsdLine word={rollPrice} className="mt-1.5 text-center" />}
+        {showingRollCta && short && <RollShortfall amount={rollPrice} count={1} />}
         {/* A round (decisions.md #94): this letter and others, one transaction, each on its own odds. */}
         {phase === "ready" && loose && g.rollRounds && roundLetters(mineLower(state)).length > 1 && (
           <div className="mt-2 text-center">
