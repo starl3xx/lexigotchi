@@ -22,13 +22,11 @@ export function CollabWordsExplorer({
   look,
   spelledCount,
   approvalRule,
-  reservedWords,
 }: {
   pitch: Pitch;
   look: CollabLook;
   spelledCount: string;
   approvalRule: string;
-  reservedWords?: readonly string[];
 }) {
   const [selected, setSelected] = useState<string>(pitch.words[0]);
   const ownTier = tierWith(selected, NO_COLLAB);
@@ -37,8 +35,7 @@ export function CollabWordsExplorer({
     setTier === ownTier
       ? `${ownTier} on its own · keeps ${setTier}`
       : `${ownTier} on its own · ${setTier} in a set`;
-  const reservedSet = new Set((reservedWords ?? []).map((w) => w.toUpperCase()));
-  const suggestions = SAMPLE_WORDS.filter((w) => !pitch.words.includes(w) && !reservedSet.has(w));
+  const suggestions = SAMPLE_WORDS.filter((w) => !pitch.words.includes(w));
 
   return (
     <div className="mt-12 grid items-stretch gap-6 lg:grid-cols-[0.88fr_1.12fr]">
@@ -109,7 +106,7 @@ export function CollabWordsExplorer({
           </p>
         </div>
 
-        <WordSearch onPick={setSelected} selected={selected} suggestions={suggestions} reservedWords={reservedWords} />
+        <WordSearch onPick={setSelected} selected={selected} suggestions={suggestions} />
       </div>
     </div>
   );

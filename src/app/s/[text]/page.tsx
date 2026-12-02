@@ -43,7 +43,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const mark = (await collabSoon()).get(plain.toUpperCase())?.mark;
   const card = { url: showcaseCardUrl(text, "x", scene, false, stage, mark), width: 1200, height: 630, alt: `${text} in Lexigotchi tiles, ${sceneMeta(scene).name}` };
   const embeds = embedsWithImage(showcaseCardUrl(text, "fc", scene, false, stage, mark));
+  // Search engines index a claimed word's page only (decisions.md #97). A word nobody holds may be
+  // held back in a set, and every unclaimed word gets the same answer, so this says nothing about
+  // which; a number that can't be read in time is "unclaimed" here, never the other way.
+  const unclaimed = isWord(plain) && (await cardNumberSoon(plain)) === null;
   return {
+    ...(unclaimed ? { robots: { index: false, follow: true } } : {}),
     title,
     description,
     alternates: { canonical: showcaseUrl(text, scene) },

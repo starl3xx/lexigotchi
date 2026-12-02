@@ -443,7 +443,6 @@ export function CollabPage({
           look={look}
           spelledCount={spelled(COLLAB_WORDS)}
           approvalRule={TERMS.agreement[0]}
-          reservedWords={availability.reservedWords}
         />
       </section>
 

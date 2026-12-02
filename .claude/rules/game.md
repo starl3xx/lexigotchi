@@ -138,11 +138,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   how to get in, and `state.wordsLoading` (chain store) so a returning player never sees the
   newcomer's invitation while their words load (Today, Bag).
 
-- **The Mint tab lists every letter's actual odds** (decisions.md #33; `components/game/LetterOdds.tsx`,
-  `lib/letterOdds.ts`): the whole alphabet, A to Z, not a card. `letterWeights` is the ONE weight: the
-  signer's `drawLetters` draws by it and the list shows it normalized, so never give the draw or the
-  screen its own copy, and never change the draw's arithmetic (`tests/draw-pinned.test.ts` holds its
-  letters for fixed seeds; a paid commit's letters depend on them). The chain game reads supply
+- **The Mint tab uses the Collector’s Counter & Printer’s Specimen Tray** (decisions.md #33, #101;
+  `screens/MintScreen.tsx`, `components/game/LetterOdds.tsx`, `lib/letterOdds.ts`): asymmetric 7/5
+  top counter (focal cel-bordered Pack of 5 card with concise "Sealed envelope" eyebrow, beside an
+  open-tabletop Daily Desk) above the 28-cell engraved Specimen Tray (`7×4` desktop / `4×7` phone:
+  26 letter compartments + 2-slot Rarest Pull colophon, open on the tabletop, never a card).
+  `letterWeights` is the ONE weight: the signer's `drawLetters` draws by it and the tray shows it
+  normalized (`letterOdds`, `packOdds`, `packsPer`), so never give the draw or the screen its own
+  copy, and never change the draw's arithmetic (`tests/draw-pinned.test.ts` holds its letters for
+  fixed seeds; a paid commit's letters depend on them). Includes M1–M5: Per pull / Per pack switch,
+  A–Z (default) / Rarest sort, Grail diamond + wash on `GRAILS` (`v, z, x, j, q`), tap-a-letter
+  Specimen Inspector (with Market, Dictionary, and Letterpress jumps), and quiet `×N` / `need` bag
+  counts shown only when the player holds at least one letter. The chain game reads supply
   (`useLetterSupply`, shared with the lookup sheet): a sold-out letter shows "Sold out" and the rest
   rise; "N left" shows only at a tenth of the chain's cap or less (`LOW_SHARE`). The docs' odds table
   (`docs-site/letters.mdx`) is pinned to the code by `tests/letter-odds.test.ts`.
@@ -238,3 +245,41 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   hover's own way; the raised hands are a second drawing of the arms (`armsUp`); a small card's
   hop is the `translate` property on the tile, never a `transform` (the stance is the box's
   transform). The rig's state for a woken letter is `glad`. No sound, and no hook for one.
+- **The Tabletop Delight & Motion System** (decisions.md #98; `tests/delight-motion.test.tsx` holds all
+  eight). Zero extra motion libraries: every interaction uses pure CSS springs + lightweight React
+  hooks, supports both Daylight & Night Table themes, respects `prefers-reduced-motion: reduce`, and
+  never scales a letter tile. Reuse these primitives on every future screen, button, counter, sheet,
+  toast, or showcase instead of building ad-hoc replacements:
+  1. **Traveling nav highlights** (`GameApp.tsx`, `globals.css`): mobile `BottomNav` glides `.nav-dock-thumb`
+     across its 5 columns with a `-2px` active icon settle (`.nav-dock-ic`); desktop `SideRail` glides
+     `.rail-thumb` inside `.tray-scroll` measured via `useLayoutEffect` + `ResizeObserver`. New rail
+     items inside `.tray-scroll` keep `data-rail-active={active ? "true" : undefined}` so the pill follows.
+  2. **Rolling odometer digits** (`TweenNumber` in `primitives.tsx`, `.odo-slot` / `.odo-in-up` /
+     `.odo-in-down`): use `TweenNumber` for every live balance, pot, or payout counter. It renders pure
+     text at rest (copy-paste & screen-reader clean) and rolls only digits that changed when `value` moves.
+  3. **Morphing copy-to-check** (`CopyMorph.tsx`: `CopyMorphIcon`, `useCopied`): use on every copy button
+     (`CopyLink`, contract/address copy buttons) so the copy icon springs smoothly into a teal checkmark
+     instead of swapping abruptly.
+  4. **Swipe-down-to-dismiss mobile sheets** (`Sheet` in `primitives.tsx`, `.sheet-grab-bar`,
+     `.sheet-panel-spring`): every `Sheet` gets the grab handle and pointer-drag dismiss on phone widths
+     automatically; never build custom modal shells that bypass `Sheet`.
+  5. **Stacked index-card toasts** (`Toaster` in `primitives.tsx`, `.toast-stack`): multiple toasts fan
+     into a tight index-card stack (`w-fit`), expand on hover or focus, and dismiss on horizontal swipe.
+  6. **Tactile hold-to-confirm** (`HoldButton` in `controls.tsx`, `.hold-btn` / `.hold-fill-overlay`):
+     use for every irreversible/destructive confirmation (e.g. `WordSheet` Dissolve). Pointer users hold
+     800ms while a clipped candy-on-cream fill sweeps left-to-right; quick taps, keyboard Enter/Space, and
+     assistive tech use a clean 2-step arm → confirm flow with repeat-key and late-click guards.
+  7. **Tabletop tooltips & `⌘K` Quick Jump** (`Tooltip.tsx` + `QuickJump.tsx`): wrap every icon-only
+     desktop toolbar button in `<Tooltip label="…" side="…">` (with `aria-hidden="true"`, no native `title`
+     double-tooltip). Register any new top-level room or desktop shortcut in `QuickJump.tsx` (opened via
+     `⌘K` / `Ctrl+K` or the `SideRail` trigger; opens owned words in `WordSheet`, unowned in `LookupSheet`).
+  8. **Screen settle & fanned collectible cards** (`.view-in` in `GameApp.tsx`/`globals.css`, `FannedDeck`
+     in `components/landing/FannedDeck.tsx`): keep every game screen wrapped in one root container so
+     `.view-in > * > *` cascades on room switches (`animation-fill-mode: backwards`, never `both`); on
+     showcases, fan outer card wrappers with translate/rotate only (`.fan-card`), never scaling letter tiles.
+- **Concentric card corners (`R_outer = R_inner + Padding`)** (decisions.md #99; `tests/card-corner.test.ts`
+  and `tests/card-stand.test.ts` hold it): `CARD_CORNER = 26 / 1200` (`2.1667%`) is the INNER paper corner
+  (`13` frame pad + `13` outer medallion arc). Every CSS card wrapper uses `.card-corner` (never Tailwind
+  `rounded-*`), which automatically adds `+ var(--card-bw)` (`3px` full, `2px` thumbnail, `1px` thin) so
+  both edges of the ink outline stay concentric at every size, matching `wordCard.tsx` (`innerR + bw`),
+  `plate.ts` (`rx=10`/`4`, `14`/`8`), and `CardCase` (`.cc-well` / `--cc-r`).

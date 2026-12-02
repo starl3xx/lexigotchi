@@ -95,7 +95,7 @@ describe("the video drawn on it", () => {
 
   it("matches the card's outline edge to the ground (#1b1714 on light, #3d5669 on dark)", () => {
     expect(renderer).toContain("uniform vec3 uEdge;");
-    expect(renderer).toContain("col = mix(col, uEdge, smoothstep(-0.014, -0.006, sd));");
+    expect(renderer).toContain("col = mix(col, uEdge, smoothstep(-0.002, 0.001, sd));");
     expect(renderer).toContain("uEdge: { value: ground?.edge ?? EDGES.light }");
     expect(EDGES.light.map((v) => Math.round(v * 255))).toEqual([27, 23, 20]);
     expect(EDGES.dark.map((v) => Math.round(v * 255))).toEqual([61, 86, 105]);

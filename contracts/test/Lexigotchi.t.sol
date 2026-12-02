@@ -1358,6 +1358,41 @@ contract LexigotchiTest is Test {
         assertEq(words.ownerOf(tokenId), alice);
     }
 
+    /// Two days in a row on held-back words (decisions.md #97): each day rolls over whole, and the
+    /// pots stack, with the next day's fees on top. No contract change: nobody can hold a word the
+    /// root leaves out, and only a win takes from `jackpotBalance`.
+    function test_Jackpot_rollsOverTwiceInARowOnHeldBackWords() public {
+        vm.warp(1755000000);
+        // A two-day schedule, CRANE then MOTEL (the fixture's head is one day long; setHead works
+        // before the first reveal).
+        bytes32 h2 = keccak256(abi.encode("MOTEL", keccak256("salt2"), bytes32(0)));
+        answerChain.setHead(keccak256(abi.encode("CRANE", keccak256("salt1"), h2)));
+        // Hold both back: a root over the other two words only.
+        words.setDictionaryRoot(_hashPair(leaves[2], leaves[3]));
+
+        _approveAll(bob);
+        vm.prank(bob);
+        letters.commitPack(); // routes a jackpot share
+        uint256 first = feeRouter.jackpotBalance();
+        assertGt(first, 0, "a pot to roll");
+
+        vm.prank(keeper);
+        assertFalse(jackpot.resolve("CRANE", keccak256("salt1"), h2), "day one: nobody can hold it");
+        assertEq(feeRouter.jackpotBalance(), first, "day one rolls over whole");
+
+        vm.warp(block.timestamp + 1 days);
+        _approveAll(alice);
+        vm.prank(alice);
+        letters.commitPack(); // the next day's fees
+        uint256 second = feeRouter.jackpotBalance();
+        assertGt(second, first, "the next day's share adds to the rolled pot");
+
+        vm.prank(keeper);
+        assertFalse(jackpot.resolve("MOTEL", keccak256("salt2"), bytes32(0)), "day two: nobody can hold it either");
+        assertEq(feeRouter.jackpotBalance(), second, "day two rolls over whole: the two days stack");
+        assertEq(answerChain.revealedDay(), 2, "the schedule moved on two entries");
+    }
+
     function test_Jackpot_rollsOverWhenHungry() public {
         _approveAll(bob);
         vm.prank(bob);
@@ -3161,7 +3196,8 @@ contract LexigotchiTest is Test {
     }
 
     function test_Letters_upgradersAreContractsAndLockForGood() public {
-        // Not a wallet, not the owner.
+        // Not an address without code, and not the owner. (A wallet with an EIP-7702 delegation has
+        // code, so it would pass: the check refuses the owner key, not every wallet.)
         vm.expectRevert(Letters.RoleNotAContract.selector);
         letters.setUpgrader(makeAddr("wallet"), true);
         vm.expectRevert(Letters.RoleNotAContract.selector);
@@ -3218,6 +3254,80 @@ contract LexigotchiTest is Test {
         letters.setForger(first);
         vm.expectRevert(Letters.RoleLocked.selector);
         letters.setForger(second);
+    }
+
+    /// decisions.md #95, the owner's "add a lock, use it later" (Bugbot on #482): Words' two raisers
+    /// take only a contract that isn't the owner, stay replaceable until `lockRaisers`, and never
+    /// change after it. The deploy doesn't lock (tests/owner-key-limits.test.ts).
+    function test_Words_raisersAreContractsAndLockWhenTheOwnerSays() public {
+        vm.expectRevert(Words.RoleNotAContract.selector);
+        words.setRolls(makeAddr("wallet"));
+        vm.expectRevert(Words.RoleNotAContract.selector);
+        words.setPrestige(address(this));
+        vm.expectRevert(Words.ZeroAddress.selector);
+        words.setRolls(address(0));
+
+        // Before the lock a contract can still be replaced (a new Prestige, as DeployPrestigeLadder does).
+        words.setPrestige(address(staking));
+        assertEq(words.prestige(), address(staking));
+        words.setPrestige(address(prestige));
+        assertFalse(words.raisersLocked());
+
+        vm.prank(alice);
+        vm.expectRevert();
+        words.lockRaisers();
+
+        vm.expectEmit(false, false, false, true, address(words));
+        emit Words.RaisersLocked();
+        words.lockRaisers();
+        assertTrue(words.raisersLocked());
+
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setRolls(address(staking));
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setPrestige(address(staking));
+        vm.expectRevert(Words.RoleLocked.selector);
+        words.setPrestige(address(prestige)); // not even the same one again
+        assertEq(words.rolls(), address(rolls));
+        assertEq(words.prestige(), address(prestige));
+
+        // The locked raisers still work: a word roll raises its letter.
+        uint256 t = _claimLower(alice, 0);
+        _approveAll(alice);
+        vm.prank(alice);
+        uint256 id = rolls.commitWordRoll(t, 0);
+        rolls.reveal(id, true, _signRoll(id, alice, 2, true));
+        (, bool isUp) = words.escrowLetter(t, 0);
+        assertTrue(isUp, "a roll after the lock still raises the letter");
+    }
+
+    /// The same for Rolls' Staking: a contract that isn't the owner (or unset), until `lockStaking`.
+    function test_Rolls_stakingIsAContractAndLocksWhenTheOwnerSays() public {
+        vm.expectRevert(Rolls.RoleNotAContract.selector);
+        rolls.setStaking(IStaking(makeAddr("wallet")));
+        vm.expectRevert(Rolls.RoleNotAContract.selector);
+        rolls.setStaking(IStaking(address(this)));
+
+        // Unsetting only takes power away, so it works before the lock; locking it unset doesn't.
+        rolls.setStaking(IStaking(address(0)));
+        vm.expectRevert(Rolls.ZeroAddress.selector);
+        rolls.lockStaking();
+        rolls.setStaking(IStaking(address(staking)));
+
+        vm.prank(alice);
+        vm.expectRevert();
+        rolls.lockStaking();
+
+        vm.expectEmit(false, false, false, true, address(rolls));
+        emit Rolls.StakingLocked();
+        rolls.lockStaking();
+        assertTrue(rolls.stakingLocked());
+
+        vm.expectRevert(Rolls.RoleLocked.selector);
+        rolls.setStaking(IStaking(address(0)));
+        vm.expectRevert(Rolls.RoleLocked.selector);
+        rolls.setStaking(IStaking(address(prestige)));
+        assertEq(address(rolls.staking()), address(staking));
     }
 
     function test_FeeRouter_acceptsShopAndForgeSources() public {

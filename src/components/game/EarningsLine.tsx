@@ -9,7 +9,7 @@ import { GameIcon } from "./GameIcon";
 import { fmtWord, hunger, useGame } from "./state";
 import { earningsLineText, payoutTimeLocal } from "./earnings";
 
-export function EarningsLine({ onDark = false }: { onDark?: boolean }) {
+export function EarningsLine({ onDark = false, className = "w-full" }: { onDark?: boolean; className?: string }) {
   const g = useGame();
   const { state } = g;
   const e = g.earnings;
@@ -21,7 +21,7 @@ export function EarningsLine({ onDark = false }: { onDark?: boolean }) {
   return (
     <button
       onClick={() => g.openSheet({ kind: "earnings" })}
-      className={`press-icon flex w-full items-center gap-2 rounded-xl px-1 text-left text-sm ${onDark ? "text-paper" : "text-ink"}`}
+      className={`press-icon flex items-center gap-2 rounded-xl px-1 text-left text-sm ${className} ${onDark ? "text-paper" : "text-ink"}`}
     >
       <GameIcon name="wordCoin" size={16} surface={onDark ? "dark" : "light"} className="shrink-0" />
       <span className="min-w-0 flex-1">

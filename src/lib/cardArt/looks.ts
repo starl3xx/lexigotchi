@@ -6,7 +6,7 @@
  * (lib/rarityFinish) keep doing what they do on the letters.
  */
 import type { Tier } from "../economy";
-import { CARD_H } from "./engrave";
+import { CARD_H, CARD_W } from "./engrave";
 
 export interface CardLook {
   /** the frame's border and lettering */
@@ -49,18 +49,27 @@ export const NEUTRAL = { field: "#f1efea", floor: "#e9e6df" };
 /** The card's own paper, a shade lighter than the game's page. */
 export const CARD_PAPER = "#fcf7ea";
 /**
- * THE CARD'S CORNER: 2.6% of its width, everywhere a card is pictured (decisions.md #48; starl3xx:
- * "2.6% is the way to go"). The frame's own shapes give the number. Its outer line is drawn 13
- * units in from the edge with a corner of 18, on a card 1,200 wide, so it runs parallel to an outer
- * corner of 13 + 18 = 31 units, which is 2.6%. Its corner pieces (a corner of 8, at the same 13)
- * sit evenly inside an outer corner of 21 units, 1.75%. Between the two everything in the frame
- * keeps its room; above about 3% the card's corner crowds the corner pieces, and at 6.9% (the
- * Bag's cards on a phone, when corners were fixed pixels) it cut into them.
+ * CONCENTRIC CARD CORNER GEOMETRY (decisions.md #99; Option B — Balanced Playing Card):
  *
- * One number for the game's CSS (globals.css, --card-r), the server's pictures (wordCard), and the
- * share video (loopRenderer). tests/card-corner.test.ts holds them to it.
+ * Every nested layer obeys the concentric corner law (`R_outer = R_inner + Padding`):
+ * - Front frame inset from card paper edge: `CARD_FRAME_PAD = 13` units (on a 1,200 × 675 card).
+ * - Corner medallions (`33 × 33` at `(13, 13)`): outer corner `CARD_MEDALLION_OUTER_R = 13` units
+ *   (with its 3 inner corners kept crisp at `CARD_MEDALLION_INNER_R = 6`), matching the outer rule.
+ * - Card paper corner (`CARD_CORNER_UNITS`): `13 + 13 = 26` units → `CARD_CORNER = 26 / 1200`
+ *   (`2.1667%` of width, `3.8519%` of height). Zero 45° margin pinch against the corner medallions.
+ * - Ink border outline: CSS (`globals.css`, `--card-bw`) and server PNGs (`wordCard.tsx`) add
+ *   `+ borderWidth` to the outer border radius so the INNER edge of the ink outline stays exactly
+ *   `CARD_CORNER` at every card width.
+ *
+ * One source of truth for CSS (`globals.css`), front frame (`scenes.ts`), back plate (`plate.ts`),
+ * server PNGs (`wordCard.tsx`, `back/route.tsx`), and share video (`loopRenderer.ts`).
+ * `tests/card-corner.test.ts` holds all of them together.
  */
-export const CARD_CORNER = 0.026;
+export const CARD_FRAME_PAD = 13;
+export const CARD_MEDALLION_OUTER_R = 13;
+export const CARD_MEDALLION_INNER_R = 6;
+export const CARD_CORNER_UNITS = CARD_FRAME_PAD + CARD_MEDALLION_OUTER_R;
+export const CARD_CORNER = CARD_CORNER_UNITS / CARD_W;
 
 /** The window inside the frame, in card units: where the art and the letters live. */
 export const WINDOW = { x: 42, y: 42, w: 1116, h: 591, r: 12 };

@@ -2658,7 +2658,8 @@ setter. All small, riding existing suite patterns.
         timed, my call). `SET_REMINDERS=off` mutes them all. Its own hourly route and not a keeper
         job: the keeper is daily, and a job name outside `KEEPER_JOBS` never runs. The same route
         reveals what is due and marks releases, as a backstop for a quiet hour.
-      - **The app is told which words are held back, as one unlabeled list** (the owner's choice,
+      - **SUPERSEDED by #97 (2026-12-01): no list of held words leaves the server; the game learns
+        them one word at a time.** **The app is told which words are held back, as one unlabeled list** (the owner's choice,
         2026-11-26, between that, small batches per screen, and one word at a time: "One unlabeled
         list"). Spell, the Dictionary's list, and the Market's picks must leave held-back words
         out, so the app has to know them, and they can't be kept secret anyway. So
@@ -6275,6 +6276,230 @@ setter. All small, riding existing suite patterns.
       deploy (checked on the chain after the day); the one Forge it may name later;
       `recoverUnclaimed` after a claim window (bounded by the caps); and every price, split, and
       parameter setter.
+    - **Missed, and found by Bugbot on #482 the same day:** `Words.setRolls`, `Words.setPrestige`,
+      and `Rolls.setStaking` stay open (any nonzero address, at any time, the owner key's own
+      included). A replacement could raise any word's letters or add ascension stages past the
+      last, free, so it is one more way to steer a day's 1% and a week's bounty. /terms says so.
+      **Decided the same night: "Add a lock, use it later."** Each now takes only a deployed
+      contract that isn't the owner (Rolls' Staking may also be unset), until the owner's one-way
+      `Words.lockRaisers()` / `Rolls.lockStaking()`. The deploy calls neither, so Prestige can still
+      be replaced while the game is tested; the owner locks them before mainnet, when Rolls,
+      Prestige, and Staking are final (`docs/next-redeploy.md` section 7), and /terms changes that
+      day. Until then it is a lock, not a limit: the owner could name a contract it deployed.
+      "Contract only" (here and for the payers, upgraders, and Forge above) is `code.length > 0`,
+      which a wallet with an EIP-7702 delegation passes: the checks refuse the owner key itself,
+      not every wallet, and the Terms say only that.
+
+97. **Held words stay private: a set's kind, an import that updates by name, a teaser at reveal,
+    and no list of held words anywhere public.** (starl3xx, 2026-12-01, before rehearsal #5: "Never
+    put a held word anywhere public"; "we're holding words back from launch: 14 themed sets ...
+    plus sponsor reserves".) This reverses the 2026-11-26 choice of "one unlabeled list" (#51).
+    - **The kind (`kind` in the import file; the table's `type` column, no migration):** `themed`
+      (the default, stored as `standard`), `collab`, or `reserve`. A reserve holds its words back
+      like any set and is never teased or shown: no locked slot, no reveal (`revealProblems`), no
+      dates, no reminder. To release its words, change its kind first.
+    - **The import updates by name** (`replaceDrafts(..., { byName: true })`): the drafts the file
+      names are replaced, the rest are added, and every other draft stays, so two files go in one
+      after the other (the old import replaced every draft, and a second file deleted the first's
+      sets). A set players have seen is left as it is, with a warning. Checks: five letters and in
+      the dictionary; no word in two sets or reserves (the file, a revealed or released set, or a
+      draft the file leaves be); headliners from the set's own words; two sets of one name are
+      refused; a themed set of other than 20 words is a WARNING. The summary is counts only: by
+      kind, and by each word's tier in the FULL dictionary. Errors name a word to the operator
+      only, on the gated admin route.
+    - **The teaser:** a revealed THEMED set shows its name and its headliners, never its other
+      words (`publicSets`, `more: true`). A revealed collab set still shows its five: its card and
+      its Legendary rarity start at the reveal, and the server's tree reads the collab words
+      through `publicSets` (so trimming a collab's words there would change roots and payouts).
+    - **No list of held words leaves the server.** `GET /api/dictionary/sets` gives the sets and two
+      counts, and no `held` list: the dictionary is public, so a list of what is held, or of what is
+      offered, names them all. The game learns a held word one word at a time, when a claim's proof
+      answers `not_released` (`components/game/heldWords.ts`), and treats it as held from then on.
+      Until then a held word reads as unclaimed in the Dictionary and Spell, and the claim says
+      "X joins the game in an upcoming themed set." (`lib/sets/copy.ts`, the one sentence, also the
+      bot's). The collab pitch pages no longer get the admin plan's sponsor holds
+      (`pitchAvailabilityOf` carries none): their props reached every visitor's browser.
+    - **`isHeld(word, at?)`** (`lib/sets/server.ts`, replacing `isHeldBack`) is the one server
+      question: now, the sets and the chain's root; at a past time, the sets (`isHeldAt`, pure).
+      Null is "can't tell", never "no". `heldNow()` gives the whole set to a server path that picks
+      words, never to a reply.
+    - **What can only be slowed, never kept secret** (said in the admin's Sets tab): the proof
+      route answers one word at a time (60 per 10 minutes per address, and `allow()` lets every
+      request through when Upstash is down); and every claim on the chain carries a Merkle proof
+      whose neighbouring hashes say which dictionary words the tree leaves out. Keeping the list
+      secret against the chain needs salted leaves in Words: a contract change, the owner's call.
+    - **The jackpot** still reveals its word onchain at settlement (`Jackpot.resolve` →
+      `AnswerChain.reveal`, plain text in calldata and in `WordRevealed`), so a held word drawn
+      before its release is public on its day; the contracts are not changed. In the GAME the word
+      stays hidden until its set is released (`lib/sets/sealed` `sealDraws`, in the world read):
+      "That day's word is part of an upcoming themed set. The jackpot rolls over." (`HELD_DAY`), the
+      same in the bot's `/jackpot` and daily recap, and a held word is in no list of drawn words.
+      Once released, the word shows with "revealed at the X drop" (the set's name). Sets that
+      can't be read hide every rolled-over word. Nobody can own a held word, so its day always
+      rolls over in full, and rollovers stack in `FeeRouter.jackpotBalance`. The admin's Sets tab
+      counts the days that rolled over on a word held on its day (`lib/sets/rollovers`).
+    - **Search engines index a claimed word's share page only** (`/s/[text]`, `robots`): every
+      unclaimed word gets the same answer, so this says nothing about which words are held.
+    - **A test network's release is tried on a throwaway set**: `npm run sets -- test-drop` (test
+      networks only, once) makes a themed draft of 5 words picked at random from the words claimable
+      now, and never prints them. The real sets are imported held and never released there.
+
+98. **Tabletop Delight & Motion System: eight tactile primitives, zero extra runtime libraries.**
+    (starl3xx, 2026-12-01: reviewed `ui.shadcn.com`, `beui.dev`, and `rareui.com` for smooth UX and
+    delight; approved all eight upgrades and asked that they be locked in permanently for all future
+    design work.) Shipped across three PRs as 100% original pure-CSS springs and lightweight React
+    hooks (zero `framer-motion` / `motion` deps, zero copied third-party code), themed for both
+    Daylight and Night Table and gated under `prefers-reduced-motion: reduce`:
+    1. **Traveling spring nav highlights** (`GameApp.tsx`, `globals.css`): mobile `BottomNav`
+       glides `.nav-dock-thumb` across its 5 columns with a `-2px` active icon settle; desktop
+       `SideRail` glides `.rail-thumb` inside `.tray-scroll` via `useLayoutEffect` + `ResizeObserver`.
+    2. **Rolling odometer digits** (`TweenNumber` in `primitives.tsx`): renders pure text at rest
+       and rolls only changed digits vertically (`.odo-in-up` / `.odo-in-down`) on value changes.
+    3. **Morphing copy-to-check** (`CopyMorph.tsx`): copy buttons (`CopyLink`, `WordScreen`) morph
+       smoothly into a teal checkmark and back.
+    4. **Swipe-down-to-dismiss mobile sheets** (`Sheet` in `primitives.tsx`): grab handle +
+       pointer-drag dismiss on phone widths without fighting inner scroll or desktop modals.
+    5. **Stacked index-card toasts** (`Toaster` in `primitives.tsx`): fan-out on hover/focus plus
+       horizontal swipe-to-dismiss.
+    6. **Tactile hold-to-confirm** (`HoldButton` in `controls.tsx`, wired to `WordSheet` Dissolve):
+       800ms clipped left-to-right candy fill on hold, plus accessible 2-step arm → confirm for
+       quick taps, keyboard, and assistive tech with repeat-key and release-tracked click guards.
+    7. **Instant tabletop tooltips & desktop `⌘K` Quick Jump** (`Tooltip.tsx`, `QuickJump.tsx`):
+       crisp cel tooltips on desktop icon buttons, and a native top-layer `<dialog>` palette
+       (`⌘K` / `Ctrl+K` or `SideRail` trigger) for rooms, quick actions, and live 5-letter
+       dictionary/owned-word lookup.
+    8. **Gentle screen settle & fanned collectible deck** (`.view-in` cascade + `FannedDeck.tsx`
+       on `LandingPage.tsx`): three real one-of-one `<SceneFrame small />` cards that fan on hover
+       and riffle on tap using outer-card translate/rotate only (never scaling letter tiles).
+    Locked in `.claude/rules/game.md` and `tests/delight-motion.test.tsx`.
+
+99. **Concentric card corner geometry across every surface (`Outer = Inner + Padding`).**
+    (starl3xx, 2026-12-01, amending #48's `2.6%` corner rule: spotted the 45° cream-margin pinch
+    between the front corner medallion and the outer black card outline, and chose Option B
+    `2.17% / r=13` in one sweep across every card surface.)
+    - **Front frame (`lib/cardArt/looks.ts`, `scenes.ts`):** Each `33 × 33` corner medallion at
+      `o = 13` now uses an asymmetric `<path>` with outer corner `CARD_MEDALLION_OUTER_R = 13` and
+      3 inner corners `CARD_MEDALLION_INNER_R = 6` (matching the outer rule `rx = 13`). The card
+      paper corner is `13 + 13 = 26` units (`CARD_CORNER = 26 / 1200 = 2.1667%` horizontally,
+      `3.8519%` vertically) — `0.0u` diagonal margin error and generous clearance around Rare's
+      square mark.
+    - **CSS `border-box` concentricity (`globals.css`):** Because CSS `border-radius` measures the
+      OUTER edge of a border, `.card-corner`, `.sc-framed .sc-face`, `.tt-card`, `.card-stand::before`,
+      `.sc-open`, `.card-open`, and `.cc-card` use `calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw))`
+      (`--card-bw: 3px` full, `2px` thumbnail, `1px` thin, `0px` bare), matching `wordCard.tsx`'s
+      `innerR + bw` at every card size.
+    - **Back plate (`lib/cardArt/plate.ts`):** Outer rule (`o = 16`) steps to `rx = 10` (`26 - 16`),
+      second hairline (`o + 6`) to `rx = 4` (`10 - 6`), and inner field hairline (`57`) to `rx = 14`
+      around the `rx = 8` field (`63`).
+    - **Plastic collector case (`globals.css`):** `.cc-well` uses `calc(3.11cqw + 2px)` (`card + 1.1cqw`)
+      and `.cc-slab` sets `--cc-r: calc(5.71cqw + 5px)` (`well + 2.6cqw + 3px` border), which
+      `CardCase.tsx` reads for its 3D corner chords automatically.
+    Locked in `tests/card-corner.test.ts` and `tests/card-stand.test.ts`.
+
+100. **Card Pixel-Perfection Law & automated pixel-audit guardrails across every surface.**
+     (starl3xx, 2026-12-01: *"the cards \*are\* the game, in many ways... it's critically important
+     that we get them pixel-perfect at all sizes, across all surfaces, and against all future
+     updates"* — after catching both bottom-margin clipping in `.sc-face` and horizontal SVG
+     letterboxing in `SceneFrame.tsx`.)
+     - **Three remaining border/margin bugs eliminated in one full-stack sweep:**
+       1. **Plastic Collector Case (`globals.css` `.cc-card`):** Moved `border: 2px solid #1b1714`
+          directly onto `.cc-card` (removing `.cc-card::after`, which painted 2px inward over the
+          cream margin) and added `.cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }`
+          so cased cards keep identical margins on all four sides.
+       2. **OpenSea Words Collection Banner (`lib/cardArt/collectionArt.ts`):** Sized each banner
+          card outside its ink border (`w + 2 * bw` × `h + 2 * bw`, `innerR + bw`), matching
+          `wordCard.tsx`. Bumped `COLLECTION_ART_LOOK` 5 → 6 and regenerated `public/brand/collection/*-6.png`.
+       3. **3D WebGL Share Video (`components/cards/loop/loopRenderer.ts`):** Added `LOOP_EDGE = 0.006`,
+          expanded the card plane to `(CARD_ASPECT + 2 * LOOP_EDGE) × (1 + 2 * LOOP_EDGE)`, mapped
+          front/back texture sampling strictly onto the inner `1200 × 675` `faceUv`, clipped at
+          concentric `LOOP_OUTER_CORNER`, and painted `uEdge` strictly outside `faceUv` so the
+          video border never encroaches on the cream margin.
+     - **Permanent automated pixel guardrails:**
+       - `tests/card-pixel-audit.test.ts` (runs on every `npm test`): rasterizes real front frames
+         and back plates via `sharp` at `156×86`, `316×176`, `384×213`, `534×298`, and `1200×675`
+         and asserts `≤ 1px` Top/Bot/Left/Right parity, `≤ 1.5px` 45° diagonal concentricity at all
+         four corners, and all five structural invariants across UI, Case, Banner, and Video.
+       - `scripts/card-pixel-audit.ts` (`npm run cards:audit`): mounts real `globals.css` and real
+         front/back SVGs in headless Playwright Chromium at 2× DPR across 8 card shells (`bag-160`,
+         `bag-320`, `today-390`, `today-540`, `cased-420`, `fan-160`, `back-320`, `back-540`),
+         verifying `0.0px` max margin drift across all 8 surfaces.
+     - Permanently codified as the **Card Pixel-Perfection Law** in `.claude/rules/cards.md`.
+
+101. **Mint page & Letter Odds upgrade: Collector’s Counter + Printer’s Specimen Tray (M1–M5).**
+     (starl3xx, 2026-12-01, upgrading #33 to match the evolved engraved tabletop direction of
+     `$WORD`, Market, Letterpress, and Night Table: chose Printer's Specimen Tray + Collector's
+     Counter with "Sealed envelope" eyebrow — dropping redundant "5 pulls" — and all five M1–M5
+     interactive details.)
+     - **Collector’s Counter (`screens/MintScreen.tsx`):** Replaces the two stacked boxed cards
+       with an asymmetric 7/5 desktop split: one focal cel-bordered `Pack of 5` card (`Sealed
+       envelope` eyebrow, `GameIcon name="pack"`) beside an open-tabletop Daily Desk (`.mint-desk`
+       for Daily Letter, Your Free Pack when eligible, and a quiet Market link), under a top rule
+       strip that also surfaces live remaining pack supply onchain.
+     - **Printer’s Specimen Tray (`components/game/LetterOdds.tsx`, `globals.css`):** Replaces
+       the 26 thick yellow outlined pill bars with an open-tabletop 28-cell engraved type-case grid
+       (`7×4` on desktop, `4×7` on phone: 26 letter compartments + 2-slot `Rarest pull` colophon
+       so there is never an orphan row), with crisp hairline baseline gauges and full Daylight &
+       Night Table theming. Still never a boxed card; zero scaled letter tiles.
+     - **M1–M5 collector’s tools:**
+       - **M1:** `Per pull` / `Per pack` segmented toggle powered by shared `packOdds` in `lib/letterOdds.ts`.
+       - **M2:** `A–Z` (locked default) / `Rarest` segmented sort toggle.
+       - **M3:** Subtle Grail diamond pip and warm gold wash on `GRAILS` (`v, z, x, j, q`), tying
+         Mint organically into the Letterpress reserve.
+       - **M4:** Tap-a-letter Specimen Inspector below the tray showing per-pull odds, per-pack odds
+         (`%` + `1 in N`), dictionary slots, bag count (lowercase + uppercase if held), and 1-tap
+         jumps to Market (`letter:ch`), Dictionary (`needs:ch`), and Letterpress (for Grails).
+       - **M5:** Quiet `×N` / `need` bag count in each compartment, rendered only when the player
+         holds at least one letter so empty/unconnected visitors never see 26 noisy badges.
+     - Locked in `.claude/rules/game.md`, `tests/letter-odds.test.ts`, and `tests/letter-odds-list.test.tsx`.
+
+102. **Collection & Spell tabletop polish + sealed wax-stamp `pack` icon.**
+     (starl3xx, 2026-12-01: approved C1–C4 on Collection, S1–S3 & S5 on Spell — skipping S4 so
+     Spell word rows keep the same `.cel-sm` outline as Dictionary entries — and adopted the sealed
+     wax-stamp envelope with center diamond as the shared `GameIcon name="pack"`.)
+     - **Collection (`screens/BagScreen.tsx`, `bagView.ts`):**
+       - **C1:** Unified top bar pairing the `Words / Letters` switch with contextual actions (`Wake
+         all`, `+ Spell`, `Mint packs`) and dropping the redundant `"Claimed words"` heading.
+       - **C2:** Ruled open-tabletop earnings ribbon framing `EarningsLine` alongside a quiet
+         staked/waking count.
+       - **C3:** Engraved `Part` headers on Letters (`Roll several at once` right in the lowercase
+         header) + compact tabletop footer strip replacing the two stacked full-width desktop buttons.
+       - **C4:** `Rarest` letter sort (`LETTER_ODDS` ascending, matching Mint) + inline quick search
+         when holding 12+ words.
+     - **Spell (`screens/ClaimScreen.tsx`):**
+       - **S1:** Asymmetric `1fr / 1.15fr` Spelling Desk on desktop placing the focal cel-bordered
+         Spelling Rack card beside the open-tabletop Unused Letters tray (stacks cleanly on phone).
+       - **S2:** Deduplicated claim-fee copy into one concise top rule strip + one inline fee ladder
+         under the Possible Words `Part` header.
+       - **S3:** Rack rarity, bounty, and wishlist preview pills + tactile `Button` (`Claim WORD · fee`).
+       - **S4 skipped:** Possible word rows keep `.cel-sm` so Spell visually matches Dictionary entries.
+       - **S5:** Compact 2-row filter bar (Search + `Rarest first / A–Z` on row 1; Rarity + Bounty
+         chips on row 2).
+     - **Sealed wax-stamp `pack` icon (`GameIcon.tsx`):** Updated `name="pack"` to the rounded cream
+       envelope with flap, red wax seal (`candy`), and crisp center diamond using `--gi-*` tokens
+       for native Daylight, Night Table, and dark-surface rendering everywhere.
+
+103. **Spot-color icon polish sweep: Parlor Lamp, Sky Docs, Silver Söhne `$WORD` coin, Red Dictionary, and transparent-light accents.**
+     (starl3xx, 2026-12-01: spotted the stubby bottom rays & crushed base on Night Table `lampLit`,
+     the monochrome `BookBookmark` Docs button, wanted a silver `$WORD` coin with the authentic
+     Söhne `W` and a red Dictionary cover, and approved transparent light/sheen on `cardCase`,
+     `pot`, and `letterpress`.)
+     - **Parlor Lamp (`lamp` / `lampLit`):** Replaced the bottom ray stubs and thin dome with a
+       top finial, sleek shade, taller brass pedestal base, warm inner shade glow rim, and soft
+       translucent downward light cone when lit (no pull-chain).
+     - **Player Docs (`docs`):** Added full spot-color Sky Handbook (`sky` cover, `cardPage` pages,
+       `gold` ribbon bookmark), replacing monochrome Phosphor `BookBookmark` in `GameApp.tsx` and
+       `QuickJump.tsx` (and banning `BookBookmark` in `tests/game-icons.test.tsx`).
+     - **Silver `$WORD` Coin (`wordCoin`):** Added `--gi-silver` / `--gi-silver-glint` tokens
+       across Daylight, Night Table, and `3A` light-surface resets (`lib/gameIcons.ts`,
+       `globals.css`); drew the brushed silver coin with specular crescent, fine milled ring at
+       `24px+`, and the exact 13-vertex Söhne Fett `W` vector outline extracted from
+       `public/fonts/soehne-fett.ttf` (zero `<text>`, SSR/OG-safe).
+     - **Red Dictionary (`dictionary`):** Swapped cover from tan `wood` to crimson `candy` cloth so
+       Dictionary and Sky Docs read distinctly at a glance.
+     - **Transparent-light accents (`cardCase`, `pot`, `letterpress`):** Added translucent white
+       acrylic sheen bands on `cardCase` (replacing dark hatch lines), a soft warm treasure glow
+       behind `pot` coins, and a subtle struck-gold gleam on `letterpress` while keeping matte
+       paper/wood/card icons untouched.
 
 96. **A Terms of Service and a Privacy Policy, Starl3xx Labs LLC's, written against the code.**
     (starl3xx, 2026-12-01: "research and put together a Privacy Policy and Terms of Service for

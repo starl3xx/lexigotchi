@@ -16,7 +16,7 @@
  * screen reader, and a wrapping <label> all work as they do for the browser's own. The drawing is
  * `.ctl-*` in globals.css. `tests/own-controls.test.tsx` holds that nothing else draws one.
  */
-import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { CaretDown } from "./ui/icons";
 
 type ControlProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "role" | "children">;
@@ -178,4 +178,172 @@ export const INPUT_CLS =
 /** A text, search, email, or amount input sharing the game's ink border and global focus ring. */
 export function TextInput({ className = "", ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`${INPUT_CLS} ${className}`} {...rest} />;
+}
+
+/**
+ * Tactile hold-to-confirm button for irreversible actions (Delight & Motion System #6).
+ *
+ * - Press and hold for `holdMs` (default 800ms) to fill the cel bar left-to-right and confirm in
+ *   one gesture.
+ * - Any quick tap, click, keyboard Enter/Space, or assistive-tech activation (VoiceOver, TalkBack,
+ *   NVDA) uses a deliberate 2-step arm → confirm flow (auto-resets after 3s), so a single accidental
+ *   tap or held key repeat can never fire the destructive action.
+ */
+export function HoldButton({
+  onConfirm,
+  holdMs = 800,
+  armedLabel = "Tap again to confirm",
+  full = false,
+  disabled = false,
+  className = "",
+  children,
+}: {
+  onConfirm: () => void;
+  holdMs?: number;
+  armedLabel?: string;
+  full?: boolean;
+  disabled?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [holding, setHolding] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const armTimer = useRef<number | undefined>(undefined);
+  const holdCompleted = useRef(false);
+  const suppressClickUntil = useRef(0);
+  const releaseCleanup = useRef<(() => void) | null>(null);
+
+  const clearReleaseWatch = () => {
+    releaseCleanup.current?.();
+    releaseCleanup.current = null;
+  };
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(holdTimer.current);
+      window.clearTimeout(armTimer.current);
+      releaseCleanup.current?.();
+      releaseCleanup.current = null;
+    },
+    [],
+  );
+
+  const fire = (fromHold: boolean) => {
+    window.clearTimeout(holdTimer.current);
+    window.clearTimeout(armTimer.current);
+    setHolding(false);
+    setArmed(false);
+    if (fromHold) {
+      // The pointer is still down; suppress the trailing click whenever the user eventually
+      // releases on this button (even >400ms later), while clearing if they release outside
+      // or a wallet modal steals focus.
+      holdCompleted.current = true;
+      clearReleaseWatch();
+      const onOutsideRelease = () => {
+        holdCompleted.current = false;
+        clearReleaseWatch();
+      };
+      window.addEventListener("pointerup", onOutsideRelease);
+      window.addEventListener("pointercancel", onOutsideRelease);
+      window.addEventListener("blur", onOutsideRelease);
+      releaseCleanup.current = () => {
+        window.removeEventListener("pointerup", onOutsideRelease);
+        window.removeEventListener("pointercancel", onOutsideRelease);
+        window.removeEventListener("blur", onOutsideRelease);
+      };
+    }
+    onConfirm();
+  };
+
+  const cancelHold = () => {
+    window.clearTimeout(holdTimer.current);
+    setHolding(false);
+  };
+
+  const startHold = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (disabled || (e.button !== 0 && e.pointerType === "mouse")) return;
+    holdCompleted.current = false;
+    suppressClickUntil.current = 0;
+    clearReleaseWatch();
+    setHolding(true);
+    holdTimer.current = window.setTimeout(() => fire(true), holdMs);
+  };
+
+  const onPointerUp = () => {
+    cancelHold();
+    if (holdCompleted.current) {
+      holdCompleted.current = false;
+      clearReleaseWatch();
+      suppressClickUntil.current = Date.now() + 400;
+    }
+  };
+
+  const onPointerCancel = () => {
+    cancelHold();
+    holdCompleted.current = false;
+    clearReleaseWatch();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    // Prevent a held Enter/Space key from auto-repeating into a second synthetic click.
+    if (e.repeat) {
+      e.preventDefault();
+      return;
+    }
+    holdCompleted.current = false;
+    suppressClickUntil.current = 0;
+    clearReleaseWatch();
+  };
+
+  const onClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    // Suppress the trailing click emitted after a completed pointer hold so we never re-arm or fire twice.
+    if (holdCompleted.current || Date.now() < suppressClickUntil.current) {
+      holdCompleted.current = false;
+      suppressClickUntil.current = 0;
+      clearReleaseWatch();
+      e.preventDefault();
+      return;
+    }
+    if (armed) {
+      fire(false);
+    } else {
+      setArmed(true);
+      window.clearTimeout(armTimer.current);
+      armTimer.current = window.setTimeout(() => setArmed(false), 3000);
+    }
+  };
+
+  const label = armed ? armedLabel : children;
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      data-holding={holding ? "true" : "false"}
+      data-armed={armed ? "true" : "false"}
+      onPointerDown={startHold}
+      onPointerUp={onPointerUp}
+      onPointerLeave={cancelHold}
+      onPointerCancel={onPointerCancel}
+      onKeyDown={onKeyDown}
+      onClick={onClick}
+      className={`hold-btn press relative inline-flex select-none items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-card px-4 py-2.5 font-display text-sm font-extrabold text-candy-ink [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none ${
+        full ? "w-full" : ""
+      } ${className}`}
+    >
+      <span className="relative z-[1]">{label}</span>
+      {/* Clipped fill overlay: sweeps cream-on-candy across the button at the exact leading edge
+          of the progress wave so contrast stays 100% crisp on both Daylight and Night Table. */}
+      <span
+        aria-hidden="true"
+        className="hold-fill-overlay"
+        style={{ transitionDuration: holding ? `${holdMs}ms` : "180ms" }}
+      >
+        {label}
+      </span>
+    </button>
+  );
 }

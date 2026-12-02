@@ -10,20 +10,24 @@ import { GameIcon } from "./GameIcon";
 export function ParlorLampButton({
   size = "md",
   className = "",
+  suppressTitle = false,
 }: {
   size?: "sm" | "md";
   className?: string;
+  /** Suppress native browser `title` when wrapped in our instant tabletop `<Tooltip />`. */
+  suppressTitle?: boolean;
 }) {
   const { isNight, toggle } = useAppTheme();
   const dim = size === "sm" ? "h-8 w-8" : "h-9 w-9";
   const iconSize = size === "sm" ? 18 : 20;
+  const label = isNight ? "Lights on" : "Lights off";
   return (
     <button
       type="button"
       onClick={toggle}
       aria-pressed={isNight}
-      aria-label={isNight ? "Lights on" : "Lights off"}
-      title={isNight ? "Lights on" : "Lights off"}
+      aria-label={label}
+      title={suppressTitle ? undefined : label}
       className={`hit-44 hud-circle-btn flex shrink-0 items-center justify-center rounded-full ${dim} ${className}`}
     >
       <GameIcon name={isNight ? "lampLit" : "lamp"} size={iconSize} surface={isNight ? "dark" : "light"} />

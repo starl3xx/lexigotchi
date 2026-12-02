@@ -293,6 +293,13 @@ export interface WorldDraw {
   amount?: number;
   /** The pot it rolled over into the next day, whole $WORD; absent when someone won. */
   rolled?: number;
+  /**
+   * The word isn't shown: it is held back in a set that isn't released yet, or the sets couldn't be
+   * read (decisions.md #97, lib/sets/sealed). `word` is then null.
+   */
+  held?: true;
+  /** The word was held on its day and its set has been released since: the set's name ("revealed at the X drop"). */
+  drop?: string;
 }
 
 /** How many past days /api/world carries: the Jackpot page lists the latest of them. */

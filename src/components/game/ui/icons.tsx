@@ -43,7 +43,6 @@ export {
   TelegramLogo,
   CheckCircle,
   Copy,
-  BookBookmark,
   WarningCircle,
   Info,
   SlidersHorizontal,

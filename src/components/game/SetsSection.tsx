@@ -33,6 +33,7 @@ import { Lock } from "./ui/icons";
 import { byNews, firstDayAhead, firstDayNote, setLines, setPhase, setStanding, type ShownSet } from "./sets";
 import { useOpenWord } from "./useDictionary";
 import { useMinuteClock, useSets } from "./useSets";
+import { TEASER_NOTE } from "@/lib/sets/copy";
 
 /** Words shown before "Show all": a set may hold dozens. */
 const PREVIEW = 8;
@@ -85,6 +86,8 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished }: {
         </p>
       )}
       {!lines.rule && lines.openTo && <p className="mt-1 text-[13px] leading-snug text-ink/70">{firstDayAhead(lines.openTo)}</p>}
+      {/* A revealed themed set is a teaser (decisions.md #97): its headliners, and the rest stay a surprise. */}
+      {set.kind === "revealed" && set.more && <p className="mt-1 text-[13px] leading-snug text-ink/70">{TEASER_NOTE}</p>}
       {standing && (standing.claimed || standing.limit) && (
         <p className="mt-1 text-[13px] leading-snug text-ink/70">
           {standing.claimed && <span>{standing.claimed}.</span>}
@@ -105,7 +108,7 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished }: {
       </div>
       {(folded || set.words.length > PREVIEW) && (
         <button onClick={() => setAll((v) => !v)} className="round-btn mt-2 rounded-full text-xs font-medium text-ink/70 underline underline-offset-2">
-          {all ? (folded ? "Hide its words" : "Show fewer") : folded ? `Show its ${set.words.length} ${set.words.length === 1 ? "word" : "words"}` : `Show all ${set.words.length} words`}
+          {all ? (folded ? "Hide its words" : "Show fewer") : folded ? `Show its ${set.words.length} ${set.words.length === 1 ? "word" : "words"}` : `Show all ${set.words.length} ${set.kind === "revealed" && set.more ? "headliners" : "words"}`}
         </button>
       )}
     </div>

@@ -169,33 +169,71 @@ export const PITCHES = {
     words: ["MORPH", "VAULT", "LOANS", "RATES", "STACK"],
   },
   /**
-   * Degen. The owner (2026-12-01): "you can build /aero and /morpho and /degen".
+   * Moonwell. The owner (2026-12-01): "Moonwell is good for next one" (replacing the removed
+   * prospect page after they passed).
    *
-   * Degen does not publish a formal PDF brand book; assets and colors come directly from its
-   * official site at degen.tips (`icon.svg` and the site's CSS palette).
-   * - **The mark** is the official supplied Top Hat mark (`degen.tips/icon.svg`), rasterized and
-   *   scaled only, centered on the seal's light paper disc (matching how degen.tips renders the
-   *   Top Hat mark in dark ink on light surfaces).
-   * - **The colors** are Degen's own Vivid Purple `#a36efd` (`purple-vivid` primary) and Deep
-   *   Purple `#412b63` (secondary purple from degen.tips). Through `collabCardLook`, Vivid Purple
-   *   darkens to `#7a54b7` so frame lettering reads cleanly on paper, while `#412b63` stays exact
-   *   for the seal accent line and back plate border band.
-   * - **One thing to weigh:** because Degen has no published formal brand rules, final confirmation
-   *   with the team should verify whether they prefer this black Top Hat mark or a purple variant
-   *   on the light seal disc, and confirm their final five dictionary words.
+   * Its brand guide is docs.moonwell.fi/moonwell/discover/branding (Revision 1.0, April 2026).
+   * - **The mark** is the official supplied Standalone Mark (`512x512` PNG, twin Spacesuit
+   *   `#f2f2f2` crescents on the Moonwell Blue `#2474da` rounded tile), used verbatim without
+   *   redrawing or recoloring, centered on the seal's light paper disc. The guide explicitly lists
+   *   "tight corners of co-branded cards" as an approved slot for the standalone mark.
+   * - **The colors** are the guide's own Moonwell Blue `#2474da` (primary: "Blue leads") and
+   *   Re-entry Orange `#fd6e31` (secondary accent: "campaign hero frames, headline announcement
+   *   cards, and rewards artwork"). Through `collabCardLook`, Moonwell Blue darkens slightly to
+   *   `#236bc6` for paper contrast, while Re-entry Orange tones to `#d16d4f` on the seal line and
+   *   soft `#ffeee6` on the ribbon tails.
+   * - **Two details to weigh against the guide:** the guide says to use Re-entry Orange sparingly
+   *   and keeps flat palette roles, while a set's tiles (`collabFinish`) blend the two colors and
+   *   the back plate (`collabBack`) frames Moonwell Blue with deepened Re-entry Orange. Also note
+   *   the guide's attribution rule: always write exact "Moonwell" (never "MoonWell" or "Moonwell
+   *   Finance"). The standalone mark itself stays untouched.
    * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
-   *   the wall carries a faint wash from Vivid Purple behind the word toward Deep Purple at the
-   *   corners (under a fifth of full strength), and pinstripes toned from those two purples so
+   *   the wall carries a faint wash from Moonwell Blue behind the word toward Re-entry Orange at
+   *   the corners (under a fifth of full strength), and pinstripes toned from those two colors
+   *   rather than the guide's raw hex values so every letter keeps full contrast.
+   */
+  moonwell: {
+    partner: "Moonwell",
+    set: "The Moonwell Set",
+    a: "#2474da",
+    b: "#fd6e31",
+    stamp: "/collab/moonwell-symbol.png",
+    back: "/collab/moonwell-back.webp",
+    words: ["LUNAR", "WELLS", "ORBIT", "VAULT", "LENDS"],
+  },
+  /**
+   * Doodles. The owner (2026-12-01): "I have a connection at Doodles... can you prep a page for
+   * them? with DOODS, MELLO (we can add that later if they join), etc?"
+   *
+   * Doodles does not publish a public PDF brand book; assets and colors come directly from its
+   * official Rainbow Puke avatar / `$DOOD` mark (used across `@doodles` and CoinGecko).
+   * - **The mark** is the official supplied 250x250 Rainbow Puke Doodle icon, masked cleanly into
+   *   a circle on transparent ground so it sits concentric inside the seal's light paper disc
+   *   without redrawing or recoloring.
+   * - **The colors** are sampled straight from that official mark: Doodles Pastel Pink `#ffaddb`
+   *   (primary) and Hoodie Sky Blue `#7eb1f7` (secondary). Because both pastels are light,
+   *   `collabCardLook` deepens `#ffaddb` to `#8d5e74` for frame lettering contrast on paper and
+   *   `collabBack` deepens both on the back plate while keeping `#ffaddb` for the engraved lines
+   *   and both pastels on the tile faces.
+   * - **Words note:** `DOODS` is already in the dictionary (`MELLO` is not yet in `dictionary.ts`
+   *   and can be added if they come on board), paired with four existing Doodles-world dictionary
+   *   words: `TOAST` (Burnt Toast), `DREAM` (DreamNet), `SPACE` (Space Doodles), and `CLOUD`.
+   * - **One thing to weigh:** because Doodles has no published brand book, confirm with the team
+   *   whether they prefer this circular Rainbow Puke avatar or a standalone wordmark/character
+   *   mark, and confirm their final two colors and five words (including whether to add `MELLO`).
+   * - **The wall of its stock card, his to weigh:** on the collab stock (`lib/cardArt/collabStock`),
+   *   the wall carries a faint wash from Doodles Pink behind the word toward Sky Blue at the
+   *   corners (under a fifth of full strength), and pinstripes toned from those two pastels so
    *   every letter keeps full contrast.
    */
-  degen: {
-    partner: "Degen",
-    set: "The Degen Set",
-    a: "#a36efd",
-    b: "#412b63",
-    stamp: "/collab/degen-symbol.png",
-    back: "/collab/degen-back.webp",
-    words: ["DEGEN", "CASTS", "BASED", "PERKS", "PARTY"],
+  doodles: {
+    partner: "Doodles",
+    set: "The Doodles Set",
+    a: "#ffaddb",
+    b: "#7eb1f7",
+    stamp: "/collab/doodles-symbol.png",
+    back: "/collab/doodles-back.webp",
+    words: ["DOODS", "TOAST", "DREAM", "SPACE", "CLOUD"],
   },
 } as const satisfies Record<string, Pitch>;
 
