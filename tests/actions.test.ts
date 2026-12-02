@@ -245,3 +245,30 @@ describe("faucet is testnet-only", () => {
     expect(decoded.args?.[1]).toBe(1_000_000n * 10n ** 18n);
   });
 });
+
+describe("a Shop item's one-time fee (ItemFees, decisions.md #90)", () => {
+  const FEES = "0x00000000000000000000000000000000000f3e05" as const;
+  const QUOTE = wei(4_220_000n);
+  const TARGET = 1234n; // a word's token id
+
+  it("approves exactly the fee to ItemFees when the allowance is short, then pays it capped at the quote", () => {
+    const calls = A.payItemFeeCalls({ itemFees: FEES, itemId: 4, target: TARGET, quote: QUOTE, allowance: 0n });
+    expect(calls).toHaveLength(2);
+    expect(calls[0].to.toLowerCase()).toBe(TOKEN);
+    const approve = decodeFunctionData({ abi: abis.erc20Abi, data: calls[0].data! });
+    expect(approve.functionName).toBe("approve");
+    // exactly the fee: never a standing allowance
+    const [spender, amount] = approve.args as readonly [string, bigint];
+    expect([spender.toLowerCase(), amount]).toEqual([FEES, QUOTE]);
+    expect(calls[1].to).toBe(FEES);
+    const pay = decodeFunctionData({ abi: abis.itemFeesAbi, data: calls[1].data! });
+    expect(pay.functionName).toBe("pay");
+    expect(pay.args).toEqual([4n, TARGET, QUOTE]);
+  });
+
+  it("sends the payment alone when the allowance covers it", () => {
+    const calls = A.payItemFeeCalls({ itemFees: FEES, itemId: 4, target: TARGET, quote: QUOTE, allowance: QUOTE });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].to).toBe(FEES);
+  });
+});

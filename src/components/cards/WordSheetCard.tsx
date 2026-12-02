@@ -3,15 +3,18 @@
  * The opened word's card, at the top of its sheet: the word in its scene, in focus (so it moves:
  * the scene, the bounce, the finish's moments), turned over with the button in its corner. Under it,
  * the Showcase's two jobs, folded in (starl3xx, 2026-11-25: "fold showcase into the bag"): pick the
- * word's scene, and share it. A word in a case (./CardCase, decisions.md #42) shows in it, and the
- * Case button puts a word in a case or takes it out.
+ * word's scene, and share it. A word in a case (./CardCase, decisions.md #42, #90) shows in it, and
+ * the Case button puts a word in a case (paying its one-time fee first, if it has none yet) or takes
+ * it out.
  */
 import { useCallback, useState } from "react";
 import { NETWORK } from "@/lib/onchain/network";
-import { caseOffer, type CaseOffer } from "@/lib/shop/cases";
-import { usdcLabel } from "@/lib/shop/rules";
+import { CASE_FEE_LABEL, caseOffer, type CaseOffer } from "@/lib/shop/cases";
+import { fmtUsdc, usdcLabel } from "@/lib/shop/rules";
+import { toWholeWord } from "@/lib/onchain/reads";
+import { fmtWord } from "@/lib/wordAmount";
 import { useProfile } from "../game/useProfile";
-import { useWordCases, type WordCases } from "../game/useShop";
+import { useCaseFee, useWordCases, type WordCases } from "../game/useShop";
 import { CardCase } from "./CardCase";
 import { SceneFrame, toneOf } from "../scenes/SceneFrame";
 import { useWordScene } from "../scenes/useWordScene";
@@ -21,7 +24,7 @@ import { Button } from "../game/primitives";
 import { CircleNotch, DownloadSimple, FarcasterArch, ShareNetwork, XLogo } from "../game/ui/icons";
 import { CopyLink } from "../game/CopyLink";
 import { GameIcon } from "../game/GameIcon";
-import { useGame, type OwnedWord } from "../game/state";
+import { useGame, wordUnit, type OwnedWord } from "../game/state";
 import { usePostToX, useSaveImage, useShare } from "../game/useShare";
 import { showcaseCardPath, showcasePostText, showcaseUrl, showcaseWordText, showcaseXText } from "@/lib/showcase";
 import { SceneCard } from "./SceneCard";
@@ -43,7 +46,12 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
   const cased = cases.cased.has(word.word);
   // The Case button: for a word in a case, a player with a case, or one who can buy a case now.
   // Never on a guess (lib/shop/cases, caseOffer): while what they have isn't known, no button.
-  const offer = caseOffer(word.word, cases);
+  // The word's fee is read for a player who holds a case, whether or not this word is in one: so
+  // when it is taken out the fee is already known, and the panel offers to put it back at once
+  // (read only for a word not in a case, the offer was "none" until the read landed, and the
+  // panel closed under the player: Bugbot on #436).
+  const fee = useCaseFee(word.word, cases.caseItemIds, (cases.bought ?? 0) > 0);
+  const offer = caseOffer(word.word, cases, fee ?? null);
   const caseDoor = offer.kind !== "none";
   // Turned over, remembered with how the card is shown: the case and the bare card are two
   // components, and one that takes the other's place starts on its front, from its first render.
@@ -155,88 +163,116 @@ function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boo
   );
 }
 
-/** "JAZZY", "JAZZY and PLUMB", "JAZZY, PLUMB, and QUARTZ". */
-function listWords(words: readonly string[]): string {
-  if (words.length <= 2) return words.join(" and ");
-  return `${words.slice(0, -1).join(", ")}, and ${words[words.length - 1]}`;
-}
-
 /**
- * Put this word in a case, or take it out (decisions.md #42). One case holds one word, and the
- * server counts (`/api/cases`): this only says what `caseOffer` allows. Every case in use is
- * listed with a way to take its word out, so a case is never stuck on a word the player can't
- * open. Saving needs the wallet's profile session; without one the wallet asks to sign in first.
+ * Put this word in a case, or take it out (decisions.md #42, #90). A case is bought once in the Shop,
+ * and each word it goes on costs a one-time fee in $WORD (ItemFees); after that the word goes in and
+ * out for free. The server checks the case and the fee (`/api/cases`): this only says what
+ * `caseOffer` allows. Saving needs the wallet's profile session; without one the wallet asks to sign
+ * in first.
  */
 function CasePanel({ word, cases, offer }: { word: OwnedWord; cases: WordCases; offer: CaseOffer }) {
   const g = useGame();
   const profile = useProfile();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const W = word.word;
+  const unit = wordUnit(g.state);
+  const paying = g.busy?.label === CASE_FEE_LABEL;
 
-  const act = async (target: string, on: boolean) => {
+  /** Save the word's case. Just after a payment the server's own read of it can lag: it asks again. */
+  const save = async (token: string, on: boolean, justPaid = false) => {
+    let r = await cases.set(W, on, token);
+    for (let i = 0; justPaid && r === "not_paid" && i < 3; i++) {
+      await new Promise((ok) => setTimeout(ok, 2_000));
+      r = await cases.set(W, on, token);
+    }
+    if (r === "ok") g.toast(on ? `${W} is in its case.` : `${W} is out of its case.`, "good");
+    else if (r === "no_case") g.toast("You don’t have a case right now.", "bad");
+    else if (r === "not_paid") g.toast(justPaid ? "Your payment landed. Try again in a moment to put it in." : `${W}’s case isn’t paid for yet.`, "bad");
+    else if (r === "no_session") {
+      profile.signOut();
+      g.toast("That sign-in ran out. Try again.", "bad");
+    } else g.toast("Couldn’t save that. Try again.", "bad");
+  };
+  const act = async (on: boolean) => {
     if (busy) return;
-    setBusy(target);
+    setBusy(true);
     try {
       const token = await profile.ensureToken();
       if (!token) return; // they closed the sign-in
-      const r = await cases.set(target, on, token);
-      if (r === "ok") g.toast(on ? `${target} is in its case.` : `${target} is out of its case.`, "good");
-      else if (r === "none_left") g.toast("Every case you have holds a word. Take one out first.", "bad");
-      else if (r === "no_session") {
-        profile.signOut();
-        g.toast("That sign-in ran out. Try again.", "bad");
-      } else g.toast("Couldn’t save that. Try again.", "bad");
+      await save(token, on);
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
-  const spinner = (target: string) => busy === target && <CircleNotch className="animate-spin" />;
+  // The sign-in comes FIRST: nobody pays and is then asked to sign in, or turned away by it.
+  // While the payment is in flight the action gate says so (`paying`, from g.busy), never this
+  // panel's own flag: a wallet that never answers leaves the payment pending for good, and Hide on
+  // the status pill releases the gate, so the button must come back then (as the Shop's Buy does:
+  // Bugbot on #436).
+  const payThenPut = async (itemId: number) => {
+    if (busy || paying) return;
+    setBusy(true);
+    let token: string | null = null;
+    try {
+      token = await profile.ensureToken();
+    } finally {
+      setBusy(false);
+    }
+    if (!token) return; // they closed the sign-in, and nothing was paid
+    // The payment says for itself how it ended. What it can't say is that it never got going: its
+    // first read threw (offline, or the RPC didn't answer). That would be a tap with nothing after it.
+    const ok = await g.payCaseFee(W, itemId).catch(() => {
+      g.toast("Couldn’t reach the chain. Check your connection and try again.", "bad");
+      return false;
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await save(token, true, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const spinner = (busy || paying) && <CircleNotch className="animate-spin" />;
   const signInFirst = !profile.signedIn && <p className="text-center text-xs text-ink/70">Your wallet asks you to sign in first.</p>;
-  const shopButton = (label: string, variant: "primary" | "ghost") =>
-    cases.onSale && (
-      <Button full variant={variant} onClick={() => g.nav("shop", "accessories")}>
-        {label} in the Shop: {usdcLabel(cases.onSale.priceUsdc, NETWORK.isTestnet)}
-      </Button>
-    );
 
   return (
     <div className="space-y-2 rounded-2xl border-2 border-ink bg-card p-2.5 text-sm">
       {offer.kind === "cased" && (
         <>
-          <p className="text-center text-ink/70">{W} is in a case. Drag the case to turn it.</p>
-          <Button full variant="ghost" disabled={busy !== null} onClick={() => void act(W, false)}>
-            {spinner(W)} Take {W} out
+          <p className="text-center text-ink/70">{W} is in its case. Drag the case to turn it.</p>
+          <Button full variant="ghost" disabled={busy} onClick={() => void act(false)}>
+            {spinner} Take {W} out
           </Button>
           {signInFirst}
         </>
       )}
       {offer.kind === "put" && (
         <>
-          <p className="text-center text-ink/70">{offer.free === 1 ? "You have a case free." : `You have ${offer.free} cases free.`} One case holds one word.</p>
-          <Button full variant="teal" disabled={busy !== null} onClick={() => void act(W, true)}>
-            {spinner(W)} Put {W} in a case
+          <p className="text-center text-ink/70">{W}’s case is paid for. It goes in and out for free.</p>
+          <Button full variant="teal" disabled={busy} onClick={() => void act(true)}>
+            {spinner} Put {W} in its case
           </Button>
           {signInFirst}
         </>
       )}
-      {offer.kind === "full" && (
+      {offer.kind === "pay" && (
         <>
           <p className="text-center text-ink/70">
-            {offer.holding.length === 1 ? `Your case holds ${offer.holding[0]}.` : `Your cases hold ${listWords(offer.holding)}.`} Take a word out to use its case here.
+            Your case goes on any of your words. Putting {W} in it costs ${fmtUsdc(offer.priceUsdc)} in {unit}, once. After that it goes in and out for free.
           </p>
-          {offer.holding.map((w) => (
-            <Button key={w} full variant="ghost" disabled={busy !== null} onClick={() => void act(w, false)}>
-              {spinner(w)} Take {w} out
-            </Button>
-          ))}
+          <Button full variant="teal" disabled={busy || paying} onClick={() => void payThenPut(offer.itemId)}>
+            {spinner} Put {W} in its case: {fmtWord(toWholeWord(offer.quote))} {unit}
+          </Button>
           {signInFirst}
-          {offer.more && shopButton("Get another case", "ghost")}
         </>
       )}
-      {offer.kind === "buy" && (
+      {offer.kind === "buy" && cases.onSale && (
         <>
-          <p className="text-center text-ink/70">A clear case for a word’s card, with a label of its own. One case holds one word.</p>
-          {shopButton("Get a case", "primary")}
+          <p className="text-center text-ink/70">A clear case for your words’ cards, with a sticker of its own. Buy it once, then put any of your words in it.</p>
+          <Button full variant="primary" onClick={() => g.nav("shop", "accessories")}>
+            Get a case in the Shop: {usdcLabel(cases.onSale.priceUsdc, NETWORK.isTestnet)}
+          </Button>
         </>
       )}
     </div>

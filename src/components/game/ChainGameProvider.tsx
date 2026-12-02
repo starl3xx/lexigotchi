@@ -85,13 +85,14 @@ import { dailyKeysFor } from "@/lib/onchain/verifications";
 import { useProfileSession, usePublicProfile } from "./useProfile";
 import { unionSpelled, unionWords, sumLetterCounts, type BagWord } from "@/lib/onchain/unionBag";
 import { SEAPORT, seaportAbi, walletTypedDataJson, cancelOrderCalls, type SeaportOrder } from "@/lib/onchain/seaport";
-import { erc1155ApprovalAbi, erc20Abi, lettersAbi, mockUsdcAbi, shopAbi, wordsAbi } from "@/lib/onchain/abis";
+import { erc1155ApprovalAbi, erc20Abi, itemFeesAbi, lettersAbi, mockUsdcAbi, shopAbi, wordsAbi } from "@/lib/onchain/abis";
 import { buildWordSaleOrder, buyWordCalls, prepareListingCalls, MIN_WORD_PRICE, orderPriceWei } from "@/lib/onchain/wordSale";
 import { buildLetterSaleOrder, buyLettersCalls, lettersPriceWei, prepareLetterListingCalls, MIN_LETTER_PRICE } from "@/lib/onchain/letterSale";
 import { letterLabel } from "@/lib/market/deals";
 import { fetchLetterOrder, fetchWordOrder, useChainMarket } from "./market/useChainMarket";
 import { getPublicClient, toWordWei } from "@/lib/onchain/reads";
-import { addressOf, rollsHaveRounds, shopAddress, usdcAddress, wordTokenAddress } from "@/lib/onchain/addresses";
+import { addressOf, itemFeesAddress, rollsHaveRounds, shopAddress, usdcAddress, wordTokenAddress } from "@/lib/onchain/addresses";
+import { CASE_FEE_LABEL } from "@/lib/shop/cases";
 import { SHOP_BUY_LABEL, approveCall, buyCall, buyRoute, buyWithPermitCall, isUnsupported, permitTypedDataJson, type BuyRoute } from "@/lib/shop/buy";
 import { recordBoughtItemInCache } from "./useShop";
 import { TEST_USDC_FAUCET, fmtUsdc } from "@/lib/shop/rules";
@@ -119,6 +120,7 @@ import {
   faucetCalls,
   commitPackCalls,
   claimRewardCalls,
+  payItemFeeCalls,
   type RewardClaim,
 } from "@/lib/onchain/actions";
 import { tokenIdOf } from "@/lib/onchain/tokenId";
@@ -2886,6 +2888,67 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           }, () => undefined);
           void pendingQ.refetch();
         }, undefined);
+      },
+
+      // A case's one-time fee for one word (decisions.md #90; ItemFees). The Case panel puts the word
+      // in its case once this lands; the server reads the payment from the chain before it does.
+      // Never sponsored: the CDP policy doesn't cover ItemFees.
+      payCaseFee: async (word: string, itemId: number) => {
+        const fees = itemFeesAddress();
+        if (!fees) {
+          toast("Cases aren’t open on this network", "bad");
+          return false;
+        }
+        if (!address) {
+          toast("Connect a wallet first", "bad");
+          return false;
+        }
+        const me = address;
+        return track(
+          CASE_FEE_LABEL,
+          async (run) => {
+            const client = getPublicClient();
+            const token = wordTokenAddress();
+            const target = tokenIdOf(word);
+            const paidBy = () =>
+              client.readContract({ address: fees, abi: itemFeesAbi, functionName: "paid", args: [BigInt(itemId), target, me] }) as Promise<boolean>;
+            // Read fresh, in one block: the peg moves every few minutes.
+            const [quote, balance, allowance, paid] = await client.multicall({
+              allowFailure: false,
+              contracts: [
+                { address: fees, abi: itemFeesAbi, functionName: "quote", args: [BigInt(itemId)] },
+                { address: token, abi: erc20Abi, functionName: "balanceOf", args: [me] },
+                { address: token, abi: erc20Abi, functionName: "allowance", args: [me, fees] },
+                { address: fees, abi: itemFeesAbi, functionName: "paid", args: [BigInt(itemId), target, me] },
+              ],
+            });
+            // this wallet paid it already (another tab, or a send whose answer was lost): nothing to send
+            if (paid) return true;
+            if ((balance as bigint) < (quote as bigint)) {
+              toast(NETWORK.isTestnet ? "Not enough test $WORD. Tap Get test $WORD first." : "Not enough $WORD in this wallet.", "info");
+              return false;
+            }
+            let sent: SendResult | undefined;
+            const calls = () => payItemFeeCalls({ itemFees: fees, itemId, target, quote: quote as bigint, allowance: allowance as bigint });
+            if (!(await run("Pay", calls, { settles: true, onSent: (r) => (sent = r) }))) return false;
+            // For a send nobody can trace, the fallback is the contract's own record of the payment.
+            const trace = await traceSent(sent, paidBy);
+            if (trace.kind !== "landed" && trace.kind !== "seen") {
+              toast(
+                trace.kind === "reverted" || trace.kind === "wallet_failed"
+                  ? "The payment didn’t go through, and nothing was charged. Try again."
+                  : "Your payment hasn’t landed yet. Try again in a moment.",
+                trace.kind === "reverted" || trace.kind === "wallet_failed" ? "bad" : "info",
+                15_000,
+              );
+              return false;
+            }
+            void qc.invalidateQueries({ queryKey: ["shop", "caseFee"] });
+            void chain.refresh();
+            return true;
+          },
+          false,
+        );
       },
 
       // The Shop (decisions.md #22). Never sponsored: a refused paymaster call fails the whole send in

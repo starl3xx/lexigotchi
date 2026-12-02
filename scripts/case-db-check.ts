@@ -1,8 +1,9 @@
 /**
  * Proof: the case's storage against a real Postgres (lib/db/wordCases.ts; decisions.md #42). The
  * unit tests stand a map in for the database, so they can't show that the SQL runs, that a row
- * saved under a linked wallet's own key counts for its profile, or that two requests at once
- * can't both take the last free case (the advisory lock). This does.
+ * saved under a linked wallet's own key counts for its profile, or that two requests at once for
+ * one word make one row (the advisory lock). This does. (Since decisions.md #90 there is no count
+ * here: one case goes on any number of words, and the route checks the case and the fee first.)
  *
  * It empties `word_picks` and `wallet_links`, so it refuses any database that isn't on this
  * machine. A throwaway one:
@@ -35,41 +36,38 @@ async function main() {
   await db.execute(sql`delete from word_picks`);
   await db.execute(sql`delete from wallet_links`);
 
-  check("no case bought: refused", (await setCase(A, "CRANE", true, 0)) === "none_left");
-  check("nothing stored after a refusal", (await words([A])).length === 0);
-  check("one bought: a word goes in", (await setCase(A, "CRANE", true, 1)) === "ok");
+  // no count here: the route checks the case and the fee first (decisions.md #90)
+  check("a word goes in", (await setCase(A, "CRANE", true)) === "ok");
   const first = (await casesFor([A]))[0];
   check("it is listed, with when it went in", first?.word === "CRANE" && first.since instanceof Date, first);
-  check("a second word is refused", (await setCase(A, "VIVID", true, 1)) === "none_left");
   await new Promise((r) => setTimeout(r, 30));
-  check("the same word again is fine", (await setCase(A, "CRANE", true, 1)) === "ok");
+  check("the same word again is fine", (await setCase(A, "CRANE", true)) === "ok");
   const again = (await casesFor([A]))[0];
   check("and keeps its date and its one row", again.since.getTime() === first.since.getTime() && (await casesFor([A])).length === 1, again);
 
-  // two requests at once for the last free case: exactly one gets it
-  const race = await Promise.all([setCase(A, "VIVID", true, 2), setCase(A, "MOTEL", true, 2)]);
-  check("two at once for the last case: one ok, one refused", race.slice().sort().join() === "none_left,ok", race);
-  check("two words in two cases", (await words([A])).length === 2, await words([A]));
+  // one case, any number of words; two requests at once for the same word make one row
+  const race = await Promise.all([setCase(A, "VIVID", true), setCase(A, "VIVID", true), setCase(A, "MOTEL", true)]);
+  check("three at once: all ok", race.every((r) => r === "ok"), race);
+  check("three words in cases, one row each", JSON.stringify(await words([A])) === '["a1:CRANE","a1:MOTEL","a1:VIVID"]', await words([A]));
 
   // a scene pick of the same word is another row, and is left alone
   await saveScenePicks(A, [{ word: "CRANE", scene: "stage", at: new Date() }], new Map());
   check("a scene read lists no case", JSON.stringify((await scenePicksFor([A])).map((p) => `${p.word}:${p.scene}`)) === '["CRANE:stage"]', await scenePicksFor([A]));
-  check("taking the word out", (await setCase(A, "CRANE", false, 0)) === "ok");
-  check("frees the case and keeps the scene", !(await words([A])).includes("a1:CRANE") && (await scenePicksFor([A])).length === 1);
-  check("taking out a word that isn't in one is fine", (await setCase(A, "PLUMB", false, 0)) === "ok");
+  check("taking the word out", (await setCase(A, "CRANE", false)) === "ok");
+  check("takes it out and keeps the scene", !(await words([A])).includes("a1:CRANE") && (await scenePicksFor([A])).length === 1);
+  check("taking out a word that isn't in one is fine", (await setCase(A, "PLUMB", false)) === "ok");
 
   // a linked wallet: B joins A's profile; a row saved under B's own key before it joined counts
   await db.execute(sql`delete from word_picks where kind = 'case'`);
   await db.execute(sql`insert into word_picks (profile, word, kind, value) values (${B}, 'TEASE', 'case', 'slab')`);
   await db.execute(sql`insert into wallet_links (address, account) values (${B}, ${A})`);
   check("the profile sees a case saved under a member's own key, for each wallet named", JSON.stringify(await words([A, B])) === '["a1:TEASE","b2:TEASE"]', await words([A, B]));
-  check("it counts as a case in use", (await setCase(A, "CRANE", true, 1)) === "none_left");
-  check("and it is already in a case: no second row", (await setCase(A, "TEASE", true, 1)) === "ok" && (await casesFor([A])).length === 1);
-  check("it comes out, whichever key it sits under", (await setCase(A, "TEASE", false, 0)) === "ok" && (await words([A])).length === 0);
-  check("another profile's cases are its own", (await setCase(C, "TEASE", true, 1)) === "ok" && (await words([A, C])).join() === "c3:TEASE", await words([A, C]));
+  check("it is already in a case: no second row", (await setCase(A, "TEASE", true)) === "ok" && (await casesFor([A])).length === 1);
+  check("it comes out, whichever key it sits under", (await setCase(A, "TEASE", false)) === "ok" && (await words([A])).length === 0);
+  check("another profile's cases are its own", (await setCase(C, "TEASE", true)) === "ok" && (await words([A, C])).join() === "c3:TEASE", await words([A, C]));
 
   // the keeper takes a case off a word another profile holds now, with its scene
-  await setCase(A, "CRANE", true, 5);
+  await setCase(A, "CRANE", true);
   const cleared = await clearPicksOffLeftWords(new Map([["CRANE", C]]), (k) => (k === B ? A : k));
   check("the keeper clears the case (and the scene) off a word that left the profile", cleared === 2 && !(await words([A])).includes("a1:CRANE") && (await scenePicksFor([A])).length === 0, cleared);
 

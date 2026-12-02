@@ -126,13 +126,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (sentence case: Söhne capitals are a word). Never the word, its number, or its rarity. The seal is sized by the sticker's height (`--cc-lh`, `--cc-in`), so it
   always stands inside the inner rule. **The back has no label:** the front's sticker shows
   through the plastic, mirrored. **The side is closed all the way round:** four straight runs,
-  and each rounded corner in chords (`caseCorners`), every piece a `.cc-edge`. **One case holds one word** (my reading; the strict one, loosened later at no
-  buyer's cost), and the server is the one place that counts: a cased word is a `word_picks` row of
-  kind "case", written only by `PUT /api/cases` under a profile session after counting the wardrobe.
-  The game shows a case only for a word the server lists (`useWordCases`), and **a read that is
-  missing is never read as zero** (`casesState` / `caseOffer`, pure, tested: an unknown list offers
-  nothing, an unknown count keeps every listed case and offers none); once the count is known a case
-  shows for at most that many words, the oldest first (`casesShown`). `scripts/case-db-check.ts`
+  and each rounded corner in chords (`caseCorners`), every piece a `.cc-edge`. **A case is bought once, and each word it goes on costs a one-time fee in $WORD**
+  (decisions.md #90, which replaced "one case holds one word"; ItemFees, `lib/shop/caseFee`): after
+  that the word goes in and out for free. A cased word is a `word_picks` row of kind "case", written
+  only by `PUT /api/cases` under a profile session once the profile HOLDS a case (409 `no_case`) and
+  one of its wallets has paid that word's fee on the chain (409 `not_paid`; read every time, never
+  stored). The game shows a case only for a word the server lists (`useWordCases`), and **a read that
+  is missing is never read as zero** (`casesState` / `caseOffer`, pure, tested: an unknown list
+  offers nothing, an unknown count or fee keeps every listed case and offers no new one); a profile
+  that holds no case shows none (`casesShown`). `scripts/case-db-check.ts`
   proves the SQL on a throwaway local Postgres (rerun it after touching `wordCases.ts`). The case stands in for
   `SceneCard` on an opened word (turned by a drag too) and on Today (the button only), and it is
   the card's one turn (a host keeps "turned over" with `cards/useFlipOf`, derived while rendering,

@@ -6126,15 +6126,30 @@ setter. All small, riding existing suite patterns.
       contract, and a player's wallets are linked off chain, so the game decides what a paid fee
       allows. Tested in `contracts/test/ItemFees.t.sol`, with the FeeRouter's books checked
       after every payment.
-    - **My readings:** a fee set in dollars and paid at the peg, not a fixed $WORD amount (every
-      game price is set in dollars and paid in $WORD); paid per wallet (the game reads every
-      wallet linked to the profile and offers no second payment when any has paid); the case's
-      source is PACK_MINT (its split is the pack's 75/10/10/5; the console's live numbers don't
-      sum fees by source, and `FeePaid` keeps case revenue apart); and the name ItemFees.
+    - **Confirmed by the owner the same day** (asked as my readings): the fee is set in dollars and
+      paid in $WORD at the live rate, not a fixed $WORD amount ("yes, fee is priced in dollars at
+      the live rate"); the case's source is PACK_MINT, the pack's 75/10/10/5 ("yes it uses the
+      pack's fee split"; the console's live numbers don't sum fees by source, and `FeePaid`
+      keeps case revenue apart); a profile that no longer holds the case NFT shows no case ("yes
+      the case disappears if the player no longer holds the case NFT"); and players read "case",
+      never "slab" ("case, not slab"; `slab` stays only as the stored style, `CASE_STYLE`, and
+      in his quoted words).
+    - **Still my readings:** paid per wallet (the game reads every wallet linked to the profile
+      and offers no second payment when any has paid), and the name ItemFees.
     - **When:** deployed after rehearsal #5 (`docs/next-redeploy.md`, section 5, step 13), since
-      it points at the new FeeRouter and Letters. The game's side (the Case panel's pay step, and
-      a case shown only while the player holds the case NFT and a linked wallet paid for that
-      word) is the next PR. The player docs change in the PR that lists the case.
+      it points at the new FeeRouter and Letters. The player docs change in the PR that lists the
+      case.
+    - **The game's side** (the PR after the contract's). `lib/shop/cases` drops the count: a word
+      goes in once the profile HOLDS a case (the Cosmetics token, in any linked wallet) and one of
+      its wallets has paid that word's fee, and a profile that holds no case shows none. The fee is
+      read from the chain every time (`lib/shop/caseFee`, one multicall: each case item's fee and
+      quote, and every (item, wallet) payment), never stored, so a payment that landed counts even
+      when saving the case after it failed. `PUT /api/cases` checks both (409 `no_case`, 409
+      `not_paid`, 503 when a read fails); taking a word out checks nothing. The Case panel offers
+      "Put CRANE in its case: <the fee> $WORD" (`payCaseFee`: the action gate, exactly the fee
+      approved, the quote as the cap, never sponsored), then saves the case, asking again for a few
+      seconds while the server's read of the payment catches up. Nothing is offered until the
+      registry names ItemFees and a case item has a fee set.
 
 91. **The bot answers `/leaderboard`, and tags a linked player in the group unless they turned it
     off.** (starl3xx, 2026-11-30.) Changes what the player docs promised when Telegram linking

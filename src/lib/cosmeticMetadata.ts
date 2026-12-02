@@ -91,7 +91,7 @@ export function cosmeticMetadata(
     meta.kind === "scene"
       ? `${meta.name} card face for Lexigotchi. Hold it in your wallet to dress any word in your collection with this face.`
       : meta.kind === "case"
-        ? `${meta.name} for Lexigotchi. Each case you hold in your wallet protects one word card in your collection.`
+        ? `${meta.name} for Lexigotchi. Hold it in your wallet and put any of your words in it: each word costs a one-time fee in $WORD, then goes in and out for free.`
         : `${meta.name} accessory for Lexigotchi. Hold it in your wallet to use it in the game.`;
 
   const attributes: CosmeticMetadata["attributes"] = [

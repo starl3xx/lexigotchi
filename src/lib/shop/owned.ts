@@ -12,7 +12,7 @@ import { shopAddress } from "@/lib/onchain/addresses";
 import { itemMetadata } from "@/lib/db/shop";
 import { giftedCosmeticScenes } from "@/lib/cosmeticMetadata";
 import type { SceneId } from "@/lib/scenes";
-import { casesBought } from "./cases";
+import { casesBought, isCaseItem } from "./cases";
 import { readGiftCosmeticScenes, readWardrobe } from "./onchainWardrobe";
 import { boughtScenes } from "./scenes";
 
@@ -51,7 +51,15 @@ export async function facesOf(account: string, wallets: readonly string[]): Prom
   return new Set([...giftTokens, ...gifted]);
 }
 
-/** How many cases these wallets' profile has bought (lib/shop/cases). Throws on a database error. */
+/** The Shop's case items, by id (a `shop_items` row of kind "case"). Throws on a database error. */
+export async function caseItemIds(): Promise<number[]> {
+  const shop = shopAddress();
+  if (!shop) return [];
+  const meta = await itemMetadata(NETWORK.id, shop);
+  return [...meta].filter(([, m]) => isCaseItem(m)).map(([id]) => id);
+}
+
+/** How many cases these wallets hold (lib/shop/cases). Throws on a database error. */
 export async function casesBoughtBy(wallets: readonly string[]): Promise<number> {
   const shop = shopAddress();
   if (!shop || wallets.length === 0) return 0;

@@ -14,7 +14,9 @@ import { erc20Abi } from "@/lib/onchain/abis";
 import { shopAddress, usdcAddress } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { getPublicClient } from "@/lib/onchain/reads";
-import { casesState, isCaseItem, type CasesState } from "@/lib/shop/cases";
+import { caseSale, casesBought, casesState, isCaseItem, type CaseFee, type CasesState } from "@/lib/shop/cases";
+import { readCaseFee } from "@/lib/shop/caseFee";
+import { itemFeesAddress } from "@/lib/onchain/addresses";
 import { shopEnabled } from "@/lib/shop/config";
 import { SHOP_BUY_LABEL } from "@/lib/shop/buy";
 import { buyOffer, type BuyOffer } from "@/lib/shop/offer";
@@ -206,17 +208,23 @@ const SESSION_HEADER = "x-lexigotchi-session";
 export interface WordCases extends CasesState<ShopItem> {
   /** The words that show a case (`shown`, under the name a card asks by) and when each went in (ms). */
   cased: ReadonlyMap<string, number>;
-  /** Put a word in a case, or take it out, under the profile session's token. */
-  set: (word: string, on: boolean, token: string) => Promise<"ok" | "none_left" | "no_session" | "failed">;
+  /** The Shop's case items, by id (empty while the Shop's items aren't known). */
+  caseItemIds: readonly number[];
+  /**
+   * Put a word in a case, or take it out, under the profile session's token. "no_case": the profile
+   * holds no case; "not_paid": none of its wallets has paid this word's fee (decisions.md #90).
+   */
+  set: (word: string, on: boolean, token: string) => Promise<"ok" | "no_case" | "not_paid" | "no_session" | "failed">;
 }
 
 /**
- * The player's cases (decisions.md #42; lib/shop/cases says what a case is, that one case holds
- * one word, and how the three reads here are put together: `casesState`).
+ * The player's cases (decisions.md #42, #90; lib/shop/cases says what a case is, that it is bought
+ * once and each word it goes on costs a one-time fee, and how the three reads here are put
+ * together: `casesState`).
  *
  * - **Which words are in a case is the server's answer** (`/api/cases`), and nothing here adds to
- *   it: the server is the one place that counts cases. It is read wherever this network has a
- *   Shop, even while the Shop is switched off: a buyer's words keep their cases.
+ *   it: the server checks the case and the fee before a word goes in. It is read wherever this
+ *   network has a Shop, even while the Shop is switched off: a buyer's words keep their cases.
  * - **A read that is missing is never read as zero.** While the list is loading or failed, no word
  *   shows a case and nothing is offered; while the count isn't known (the wardrobe, or a Shop that
  *   couldn't say what its items are), every listed word keeps its case and no word is offered one.
@@ -251,7 +259,10 @@ export function useWordCases(): WordCases {
         body: JSON.stringify({ word, on }),
       }).catch(() => null);
       if (r?.status === 401) return "no_session";
-      if (r?.status === 409) return "none_left";
+      if (r?.status === 409) {
+        const d = (await r.json().catch(() => null)) as { error?: string } | null;
+        return d?.error === "not_paid" ? "not_paid" : "no_case";
+      }
       if (!r?.ok) return "failed";
       // show it at once, then read the server's own list again
       qc.setQueryData<Map<string, number> | null>(["shop", "cases", key], (had) => {
@@ -272,8 +283,28 @@ export function useWordCases(): WordCases {
     const known = state.chainBacked
       ? casesState({ list: listed, shop: registry, wardrobe, nowSec: Math.floor(Date.now() / 1000) })
       : { held: NO_CASES, shown: NO_CASES, bought: 0, left: 0, onSale: null };
-    return { ...known, cased: known.shown, set };
+    const caseItemIds = (registry?.metaKnown ? registry.items : []).filter((it) => isCaseItem(it.meta)).map((it) => it.id);
+    return { ...known, cased: known.shown, caseItemIds, set };
   }, [state.chainBacked, registry, wardrobe, listed, set]);
+}
+
+/**
+ * One word's case fee (decisions.md #90; lib/shop/caseFee): paid by one of the player's wallets, or
+ * the fee to pay. `undefined` while loading, `null` when it is unknown or there is no fee to pay:
+ * the Case button offers nothing then. Read only while `enabled` (the Case panel is open), and
+ * read again after a payment (its query key starts `["shop", "caseFee"]`).
+ */
+export function useCaseFee(word: string, caseItemIds: readonly number[], enabled: boolean): CaseFee | null | undefined {
+  const { state } = useGame();
+  const wallets = usePlayerWallets();
+  const ids = caseItemIds.join(",");
+  return useQuery({
+    queryKey: ["shop", "caseFee", word, ids, wallets.join(",")],
+    enabled: enabled && state.chainBacked && !!itemFeesAddress() && caseItemIds.length > 0 && wallets.length > 0,
+    staleTime: 15_000,
+    // a failed read is unknown: null, never "not paid"
+    queryFn: () => readCaseFee({ caseItemIds, word, wallets }).catch(() => null),
+  }).data;
 }
 
 /** The connected wallet's USDC (6-decimal units): one read for the Shop's screen and an item's view. */
@@ -389,6 +420,12 @@ export function useShopView() {
   }, [shop, testnet]);
   const checking = wardrobeQ.isLoading || shopQ.isLoading || giftsQ.isLoading;
   const wardrobe = wardrobeQ.data;
+  // How many cases the profile holds, across every item that sells one, or null while unknown.
+  const casesHeld = useMemo(() => {
+    if (!shop?.metaKnown || !wardrobe) return null;
+    const meta = new Map(shop.items.map((it) => [it.id, it.meta]));
+    return casesBought(wardrobe, (id) => meta.get(id) ?? null);
+  }, [shop, wardrobe]);
 
   const about = (card: ShopCard): ItemAbout => {
     const status = availability(card.item, now);
@@ -396,15 +433,21 @@ export function useShopView() {
     const scene = card.kind === "item" ? sceneOfItem(card.meta) : null;
     // A face is bought once: a second one gets the player nothing. So it is sold only on a
     // positive "you don't have it" (lib/shop/scenes, sceneSale), from the wardrobe AND from every
-    // item that sells this face, not this item alone.
-    const sale = scene ? sceneSale({ known: scenes.known, bought: scenes.bought.has(scene), checking }) : "sell";
+    // item that sells this face, not this item alone. A case is bought once too (decisions.md #90:
+    // one case goes on any number of words), counted across every item that sells one.
+    const isCase = card.kind === "item" && isCaseItem(card.meta);
+    const sale = scene
+      ? sceneSale({ known: scenes.known, bought: scenes.bought.has(scene), checking })
+      : isCase
+        ? caseSale({ held: casesHeld, checking })
+        : "sell";
     return {
       name: card.kind === "item" ? card.meta.name : card.name,
       status,
       owned,
       have: owned > 0 || sale === "have",
       scene,
-      isCase: card.kind === "item" && isCaseItem(card.meta),
+      isCase,
       limited: edition(card.item),
       offer: buyOffer({ sale, status, wallet: !!address, paused, short: balance !== undefined && balance < card.item.priceUsdc }),
     };
