@@ -232,11 +232,12 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   twelfth of a turn, `RAY_SYMMETRY`). A moving word stands on ONE still die-cut of the card's paper
   with an ink line, cut round everywhere its letters reach (the confetti and rays fly past it),
   because the rig's arms, legs, and shoes are ink and vanish on a dark chat. Every video is read
-  back after it is made (under 3 s, at most 256 KB, no sound, the clear ground decoded with libvpx,
+  back after it is made (under 3 s, at most 256,000 bytes, no sound, the clear ground decoded with libvpx,
   its last frame against its first) and the run stops on a fault. **A sticker word is never a
   dictionary word the owner didn't name** (`OWNER_WORDS`): held words are private (decisions.md
   #97). **Uploading is the owner's word**, every time (`--upload --owner <his Telegram user id>`):
   the packs are his account's, his id is never written in the repository, and the token is in every
-  request's address, so no address or whole error is printed. It never changes a pack that is
-  already there. The bot may use the emoji in its own messages to private chats and groups because
+  request's address, so no address or whole error is printed. It never changes, moves, or removes
+  a sticker in a pack: a rerun only adds what is missing from a pack's end (a run that stopped part
+  way is finished by running it again), and `uploaded.json` is written as each pack is done. The bot may use the emoji in its own messages to private chats and groups because
   its owner has Premium (Bot API 9.4, 2026-02-09): not built.

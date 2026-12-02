@@ -449,15 +449,18 @@ function fileFor(pack: "emoji" | "stickers", item: EmojiItem | StickerItem): { p
 
 /**
  * Creates the two packs through the bot, from the files the drawing step wrote. **Only on the
- * owner's word:** a pack can be found by anyone the moment it exists. It never changes a pack that
- * is already there (the bot's messages will name the emoji by their ids): it says so and stops.
+ * owner's word:** a pack can be found by anyone the moment it exists. It never changes, moves, or
+ * removes a sticker already in a pack (the bot's messages will name the emoji by their ids): a run
+ * only adds what is missing from a pack's end, so a run that stopped part way is finished by
+ * running it again, and a whole pack is left as it is.
  *
  *   TELEGRAM_BOT_TOKEN=… npm run telegram:stickers -- --upload --owner <the owner's Telegram user id>
  *
  * The packs belong to the owner's own Telegram account (he can edit them in @Stickers), so he must
  * have started a chat with the bot. His id is given on the command line and never kept in the
  * repository. The token is in every request's address, so no address and no whole error is ever
- * printed. What Telegram made (the links, and each emoji's id) is written to `uploaded.json`.
+ * printed. What Telegram made (the links, and each emoji's id) is written to `uploaded.json` as
+ * each pack is done.
  */
 async function upload() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -490,41 +493,53 @@ async function upload() {
   ] as const;
   // every file is there before anything is sent
   for (const p of packs) for (const item of p.items) if (!existsSync(fileFor(p.key, item).path)) throw new Error(`${fileFor(p.key, item).path} is missing: draw the packs first`);
-  const made: Record<string, unknown> = {};
+  const record = join(OUT, "uploaded.json");
+  const made: Record<string, unknown> = existsSync(record) ? JSON.parse(readFileSync(record, "utf8")) : {};
+  type StickerSet = { sticker_type: string; stickers: { custom_emoji_id?: string }[] };
   for (const p of packs) {
     const name = packName(PACKS[p.key].name, me.username);
-    const there = await call("getStickerSet", { name }).then(
-      () => true,
-      (e: Error) => {
-        if (/STICKERSET_INVALID/.test(e.message)) return false;
-        throw e;
-      },
-    );
-    if (there) {
-      console.log(`${name} is already there: left as it is`);
-      continue;
+    const read = () =>
+      call<StickerSet>("getStickerSet", { name }).then(
+        (set) => set,
+        (e: Error) => {
+          if (/STICKERSET_INVALID/.test(e.message)) return null;
+          throw e;
+        },
+      );
+    const before = await read();
+    if (before && before.sticker_type !== p.type) throw new Error(`${name} is already there as a ${before.sticker_type} pack`);
+    const have = before?.stickers.length ?? 0;
+    if (have >= p.items.length) {
+      console.log(`${name} already has ${have} stickers: left as it is`);
+    } else {
+      // one file at a time, each sent just before it is added
+      const input = async (item: EmojiItem | StickerItem) => {
+        const { path, format } = fileFor(p.key, item);
+        const form = new FormData();
+        form.set("user_id", String(owner));
+        form.set("sticker_format", format);
+        form.set("sticker", new Blob([readFileSync(path)]), basename(path));
+        const file = await call<{ file_id: string }>("uploadStickerFile", form);
+        return { sticker: file.file_id, format, emoji_list: item.emoji, keywords: item.keywords };
+      };
+      let missing = p.items.slice(have);
+      if (!before) {
+        const first = [];
+        for (const item of missing.slice(0, TELEGRAM.firstCall)) first.push(await input(item));
+        await call("createNewStickerSet", { user_id: owner, name, title: PACKS[p.key].title, sticker_type: p.type, stickers: first });
+        missing = missing.slice(TELEGRAM.firstCall);
+      }
+      for (const item of missing) await call("addStickerToSet", { user_id: owner, name, sticker: await input(item) });
     }
-    const stickers: Record<string, unknown>[] = [];
-    for (const item of p.items) {
-      const { path, format } = fileFor(p.key, item);
-      const form = new FormData();
-      form.set("user_id", String(owner));
-      form.set("sticker_format", format);
-      form.set("sticker", new Blob([readFileSync(path)]), basename(path));
-      const file = await call<{ file_id: string }>("uploadStickerFile", form);
-      stickers.push({ sticker: file.file_id, format, emoji_list: item.emoji, keywords: item.keywords });
-    }
-    await call("createNewStickerSet", { user_id: owner, name, title: PACKS[p.key].title, sticker_type: p.type, stickers: stickers.slice(0, TELEGRAM.firstCall) });
-    for (const sticker of stickers.slice(TELEGRAM.firstCall)) await call("addStickerToSet", { user_id: owner, name, sticker });
-    const set = await call<{ stickers: { file_unique_id: string; custom_emoji_id?: string }[] }>("getStickerSet", { name });
+    const set = (await read())!;
     made[p.key] = {
       name,
       link: `https://t.me/${p.link}/${name}`,
-      stickers: set.stickers.map((s, i) => ({ item: fileOf(p.items[i]), custom_emoji_id: s.custom_emoji_id ?? null })),
+      stickers: set.stickers.map((s, i) => ({ item: p.items[i] ? fileOf(p.items[i]) : null, custom_emoji_id: s.custom_emoji_id ?? null })),
     };
-    console.log(`made ${name}: https://t.me/${p.link}/${name}`);
+    writeFileSync(record, JSON.stringify(made, null, 2) + "\n");
+    console.log(`${name}: ${set.stickers.length} stickers, https://t.me/${p.link}/${name}`);
   }
-  writeFileSync(join(OUT, "uploaded.json"), JSON.stringify(made, null, 2) + "\n");
 }
 
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────

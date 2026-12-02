@@ -25,7 +25,8 @@ export const TELEGRAM = {
   /** A video sticker or emoji: no longer than 3 seconds, no more than 30 frames a second, no sound. */
   maxVideoMs: 3000,
   maxFps: 30,
-  maxVideoBytes: 256 * 1024,
+  /** "256 KB": read as 256,000 bytes, the stricter of the two ways to read it. */
+  maxVideoBytes: 256_000,
   /** A still sticker or emoji (PNG). */
   maxStillBytes: 512 * 1024,
   /** createNewStickerSet takes 1 to 50 to begin with; addStickerToSet adds the rest. */
