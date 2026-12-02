@@ -18,6 +18,7 @@ import { setOpen, setRevealed, setUnlocked, withinLimits } from "@/lib/notify/te
 import { reminderEmail } from "@/lib/notify/email";
 import { buildPayload } from "@/lib/notify/send";
 import { telegramMessage } from "@/lib/notify/telegram";
+import { WORDS } from "@/lib/dictionary";
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -203,12 +204,15 @@ const hook = vi.hoisted(() => ({
   here: { lower: Array(26).fill(0) as number[], upper: Array(26).fill(0) as number[] },
 }));
 vi.mock("@/components/game/useSets", () => ({
-  useSets: () => ({ known: hook.known, sets: hook.sets, gate: hook.gate, collab: new Map(), held: null, setNameOf: () => undefined, released: undefined }),
+  useSets: () => ({ known: hook.known, sets: hook.sets, gate: hook.gate, collab: new Map(), held: null, setNameOf: () => undefined, released: undefined, offeredWords: WORDS, offered: new Set(WORDS) }),
   useMinuteClock: () => Date.parse("2026-12-01T12:00:00Z"),
 }));
 vi.mock("@/components/game/useDictionary", () => ({
   useDictionary: () => ({
     statusOf: (w: string) => hook.status[w] ?? "open",
+    words: WORDS,
+    wordsKnown: true,
+    wordsFailed: false,
     listings: new Map(),
     holderOf: () => null,
     here: hook.here,
@@ -379,14 +383,17 @@ describe("the word view, for a word of a revealed set", () => {
     expect(screen.getByText("Get letters")).toBeTruthy();
   });
 
-  it("a held word of a set nobody has seen names no set, counts nothing, and offers nothing", () => {
+  it("a held word of a set nobody has seen is one line: no set, no card, no rarity, no heart, nothing offered (decisions.md #111)", () => {
     // The word is held back, and the only revealed set is another one: nothing may say where it is.
     hook.sets = [locked, revealed(1, iso(NOW + 2 * H), { name: "Kitchen" } as Partial<ShownSet>)];
     hook.status = { ABOUT: "held" };
     give("abou");
     const { container } = inGame(<LookupSheet word="ABOUT" />);
     expect(screen.getByText("ABOUT joins the game in an upcoming themed set.")).toBeTruthy();
-    expect(screen.getByText("Themed sets add new words over time. Its letters are already out there, so you can get ready for it.")).toBeTruthy();
+    // the owner, 2026-12-02: "they shouldn't even be viewable, let alone wishlist-able or claimable"
+    expect(screen.queryByRole("img", { name: "ABOUT" })).toBeNull(); // no letters drawn
+    expect(screen.queryByRole("button", { name: /wishlist/i })).toBeNull();
+    expect(container.textContent).not.toMatch(/Common|Uncommon|Rare|Legendary|Mythic/);
     expect(container.textContent).not.toContain("Kitchen");
     expect(container.textContent).not.toContain("is in the set");
     expect(screen.queryByText(/You only need/)).toBeNull();

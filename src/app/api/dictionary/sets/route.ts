@@ -27,10 +27,8 @@ export interface SetsPayload {
  * "Reserved word sets", and #97). Public, and cached at the edge for ten seconds.
  *
  * Everything about a SET goes through `publicSets` (lib/sets/rules.ts). Beside the sets there are
- * two counts, and NO list of the words held back (decisions.md #97, which reverses the "one
- * unlabeled list" of 2026-11-26): the dictionary is public, so a list of what is held, or of what is
- * offered, names every held word to everyone at once. The game learns that a word is held one word
- * at a time, when it asks for that word's proof (`/api/dictionary/proof`, limited per address).
+ * two counts. The words on offer are their own read (`/api/dictionary/words`, decisions.md #111),
+ * asked again when `released` changes; no held word is in either answer.
  */
 export async function GET() {
   // The chain's side first: asking it is what notices a release that has just landed (it marks the

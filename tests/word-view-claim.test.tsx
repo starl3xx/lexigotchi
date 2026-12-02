@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
+import { WORDS } from "@/lib/dictionary";
 
 const hook = vi.hoisted(() => ({
   status: {} as Record<string, string>,
@@ -15,12 +16,15 @@ const hook = vi.hoisted(() => ({
   here: { lower: Array(26).fill(0) as number[], upper: Array(26).fill(0) as number[] },
 }));
 vi.mock("@/components/game/useSets", () => ({
-  useSets: () => ({ known: true, sets: [], gate: false, collab: new Map(), held: null, setNameOf: () => undefined, released: undefined }),
+  useSets: () => ({ known: true, sets: [], gate: false, collab: new Map(), held: null, setNameOf: () => undefined, released: undefined, offeredWords: WORDS, offered: new Set(WORDS) }),
   useMinuteClock: () => Date.parse("2026-12-01T12:00:00Z"),
 }));
 vi.mock("@/components/game/useDictionary", () => ({
   useDictionary: () => ({
     statusOf: (w: string) => hook.status[w] ?? "open",
+    words: WORDS,
+    wordsKnown: true,
+    wordsFailed: false,
     listings: new Map(),
     holderOf: () => null,
     here: hook.here,

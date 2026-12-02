@@ -6372,7 +6372,8 @@ setter. All small, riding existing suite patterns.
       words (`publicSets`, `more: true`). A revealed collab set still shows its five: its card and
       its Legendary rarity start at the reveal, and the server's tree reads the collab words
       through `publicSets` (so trimming a collab's words there would change roots and payouts).
-    - **No list of held words leaves the server.** `GET /api/dictionary/sets` gives the sets and two
+    - **SUPERSEDED by #111 (2026-12-02): the browser is sent the words on offer, and no held word
+      is shown anywhere.** **No list of held words leaves the server.** `GET /api/dictionary/sets` gives the sets and two
       counts, and no `held` list: the dictionary is public, so a list of what is held, or of what is
       offered, names them all. The game learns a held word one word at a time, when a claim's proof
       answers `not_released` (`components/game/heldWords.ts`), and treats it as held from then on.
@@ -6759,6 +6760,46 @@ setter. All small, riding existing suite patterns.
       game's case rests turned 14 degrees; the slab is cut off at the top of the frame for a moment
       in each turn, as the bare card is; and the plastic is drawn over the Daylight paper, as on
       the pictures.
+
+111. **A held word is never shown: the browser is sent only the words on offer.** (starl3xx,
+    2026-12-02: "I don't want the Dictionary to show words that are reserved for future sets...
+    they shouldn't even be viewable, let alone wishlist-able or claimable".) This reverses the part
+    of #97 that let a held word read as unclaimed until a claim asked about it. Built in two steps;
+    this entry is step 1.
+    - **The trade, his choice.** The whole dictionary is public (this repository and its history),
+      so any list that leaves out exactly the held words lets anyone work out which they are by
+      comparing. Asked between sending the game the held words and sending only the words on offer,
+      he chose the second: no held word is in anything the server sends a browser. What stays
+      private is what #97 kept private: a set's name, which words go together, its headliners, and
+      its dates (`publicSets`). #108's salted leaves stay, and no contract changes.
+    - **The one list** (`GET /api/dictionary/words`, `releasedWords()`): every word the game offers
+      now, A to Z. Can't be worked out: 503, never the whole dictionary. Kept at the edge ten
+      seconds, as the sets are. The game asks for it again when the sets' count of offered words
+      changes (a release) and every five minutes (`useSets().offeredWords` / `offered`); a page
+      outside the game reads it once (`components/landing/useOfferedWords`).
+    - **Every list draws from it**, never from `WORDS`: the Dictionary (`useDictionary().words`:
+      the offered words, a revealed set's public words for its chip, and the player's own), Spell
+      and its rack, Today's next steps and "you can spell", the bought-letters sheet, the bounty's
+      list, the Market's picks, the word view's "would also finish", Quick Jump, the landing page's
+      card playground, and the collab pitch's search and its sample words. `entryStatus` takes
+      `offered`: a word nobody holds that isn't offered is `held`, and while the list isn't known
+      no such word is `open` (`unknown`). So nothing is offered while it loads, and the screens say
+      so ("Opening the dictionary…", "Checking this word…"), never "no words".
+    - **A held word typed in, or opened by a link: one line, no card** (his choice). The word view
+      (`LookupSheet`) is the title and `heldLine` and nothing else: no letters, no rarity, no heart,
+      no claim. The share page `/s/<word>` says the same line with no card and is not indexed, and
+      its pictures (`/s/<word>/card`, `/back`) are a 404 kept a minute (`lib/sets/pageHidden`: a word
+      held back and held by nobody; "can't tell" hides a word only when no card number is known
+      either, so an outage never hides a word people hold and share).
+    - **A revealed set's words keep their teaser** (his choice): its headliners, or a collab's five,
+      under its chip, counted against the player's letters, with no heart and no claim.
+    - **The wishlist:** the heart is gone from every held word, and `PUT /api/wishes` refuses one
+      (409 `not_offered`, which the game's queue drops; 503 when it can't tell). A wish made before
+      is kept in the table and taken off as always; no list shows it, and the wish alerts already
+      drew from the offered words.
+    - **Step 2, next:** the full list still ships in the app's code (`lib/dictionary` through
+      `lib/economy`'s ranking, read by the rarity layer), so the browser can still compare. Step 2
+      moves the ranking to the server and sends each offered word's tier and rank with the list.
 
 ## Pricing & launch economics (decided June 2026)
 

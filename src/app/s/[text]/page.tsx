@@ -17,6 +17,8 @@ import { parseLinkScene, sceneMeta } from "@/lib/scenes";
 import { cardNumberSoon } from "@/lib/onchain/cardNumbers";
 import { BASE_APP_ID, embedsWithImage } from "@/lib/site";
 import { caseSoon } from "@/lib/shop/caseSoon";
+import { hiddenFromPages } from "@/lib/sets/pageHidden";
+import { heldLine } from "@/lib/sets/copy";
 
 /**
  * A shared Showcase (lib/showcase): the page an X or Farcaster link opens. Its metadata is the
@@ -31,6 +33,8 @@ type Props = {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const tiles = parseShowcase((await params).text);
   if (!tiles) return {};
+  // A word held back for a set (decisions.md #111): no card, no title of its own, and not indexed.
+  if (await hiddenFromPages(tiles.map((t) => t.char).join(""))) return { robots: { index: false, follow: true } };
   const scene = parseLinkScene((await searchParams).scene);
   const text = showcaseText(tiles);
   const title = showcaseTitle(text, isWord(tiles.map((t) => t.char).join("")));
@@ -82,6 +86,8 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
   const scene = parseLinkScene((await searchParams).scene);
   const text = showcaseText(tiles);
   const word = tiles.map((t) => t.char).join("");
+  // A word held back for a set (decisions.md #111, the owner's choice, 2026-12-02): one line, no card.
+  if (await hiddenFromPages(word)) return <HeldWordPage word={word} />;
   const upper = tiles.map((t) => t.upper);
   // A house card (HEYOO) is no dictionary word: it has no rarity and no number, and its card says so
   // by carrying no ribbon. A word's number is the chain's, never the link's, and the page waits
@@ -125,6 +131,24 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
         </Link>
       </div>
       <WordStripLive className="mt-6" />
+    </main>
+  );
+}
+
+/** The page of a word held back for a set: the game's one sentence about it, and a way in. No card. */
+function HeldWordPage({ word }: { word: string }) {
+  return (
+    <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
+      <Link href="/" aria-label="Lexigotchi: how it works">
+        <Lockup alive height={40} />
+      </Link>
+      <h1 className="max-w-md text-center font-display text-2xl font-extrabold">{heldLine(word)}</h1>
+      <Link
+        href="/play"
+        className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-6 py-3.5 font-display text-lg font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep"
+      >
+        Play Lexigotchi
+      </Link>
     </main>
   );
 }

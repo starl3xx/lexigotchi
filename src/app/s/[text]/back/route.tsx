@@ -33,6 +33,7 @@ import { CASE_VIDEO_WAIT_MS, NOT_CASED, caseSoon } from "@/lib/shop/caseSoon";
 import { CASE_INK, caseVideoGeometry } from "@/lib/cardArt/caseArt";
 import { CARD_LOOKS } from "@/lib/cardArt/looks";
 import { collabCardLook } from "@/lib/collabLook";
+import { hiddenFromPages } from "@/lib/sets/pageHidden";
 
 /**
  * The back of a word's card for the share loop (components/cards/loop): its engraved plate with its
@@ -141,6 +142,9 @@ async function chainFacts(word: string): Promise<ChainFacts> {
 export async function GET(req: Request, { params }: { params: Promise<{ text: string }> }) {
   const tiles = parseShowcase((await params).text);
   if (!tiles) return new Response("No such card", { status: 404 });
+  // A word held back for a set has no card to show (decisions.md #111). Kept only a minute: it
+  // draws once its set unlocks.
+  if (await hiddenFromPages(tiles.map((t) => t.char).join(""))) return new Response("No such card", { status: 404, headers: { "Cache-Control": "public, max-age=60, s-maxage=60" } });
   const word = tiles.map((t) => t.char).join("");
   // The tier the game treats it as: a collab word is Legendary on its back as on its front.
   const collab = await collabSoon();

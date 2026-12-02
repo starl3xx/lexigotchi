@@ -26,6 +26,15 @@ import { QuickJump } from "@/components/game/QuickJump";
 import { GameProvider, useGame } from "@/components/game/state";
 import { FannedDeck } from "@/components/landing/FannedDeck";
 
+// The words the game offers (GET /api/dictionary/words, decisions.md #111): every word, here.
+vi.mock("@/components/game/useSets", async (orig) => {
+  const real = await orig<typeof import("@/components/game/useSets")>();
+  const { WORDS } = await import("@/lib/dictionary");
+  const offered = new Set(WORDS);
+  return { ...real, useSets: () => ({ ...real.useSets(), offeredWords: WORDS, offered }) };
+});
+
+
 const ROOT = resolve(__dirname, "..");
 const read = (f: string) => readFileSync(resolve(ROOT, f), "utf8");
 const CSS = read("src/app/globals.css");

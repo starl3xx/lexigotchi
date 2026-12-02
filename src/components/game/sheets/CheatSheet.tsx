@@ -100,7 +100,7 @@ export function CheatSheet() {
               rarer word also earns more once it’s all UPPERCASE.
             </li>
           )}
-          <li>Some words are held back in sets that unlock later. The Dictionary shows which sets are coming.</li>
+          <li>Some words are held back in sets that unlock later, and aren’t listed until then. The Dictionary shows which sets are coming.</li>
           <li>A collab set is five words made with a partner, on their own style of card. They count as Legendary.</li>
         </Step>
 

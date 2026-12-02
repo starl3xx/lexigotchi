@@ -1,8 +1,8 @@
 "use client";
 /**
  * Reserved word sets, as any visitor may see them (GET /api/dictionary/sets; decisions.md,
- * "Reserved word sets", and #97): locked slots, revealed sets, released sets, and the held words
- * this browser knows (never a list from the server).
+ * "Reserved word sets", and #97): locked slots, revealed sets, released sets, and the words the game
+ * offers now (GET /api/dictionary/words, #111), which every list draws from.
  * Asked again every minute, and every few seconds around a set's unlock.
  *
  * **Unknown is not "none".** While the read is loading or has failed, `known` is false and nothing
@@ -10,8 +10,9 @@
  * no set line.
  */
 import { useContext, useEffect, useMemo, useState } from "react";
-import { QueryClient, QueryClientContext, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientContext, keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { SetsPayload } from "@/app/api/dictionary/sets/route";
+import type { OfferedPayload } from "@/app/api/dictionary/words/route";
 import { releasedSetNames, setsPollMs } from "./sets";
 import { collabLooksOf } from "@/lib/collabLook";
 import { knownHeld, useLearnedHeld } from "./heldWords";
@@ -42,12 +43,37 @@ export function useSets() {
     client ?? IDLE,
   );
   const sets = q.data?.sets;
+  /**
+   * The words the game offers now (GET /api/dictionary/words; decisions.md #111): the ONLY list of
+   * dictionary words the game draws from. A held word is in no list, search, or word view, and
+   * while this isn't known nothing is offered (unknown is not "every word"). Asked again whenever
+   * the count of offered words changes (a release), and every five minutes; the last good list is
+   * kept while a new one loads or a read fails.
+   */
+  const releasedCount = q.data?.released ?? null;
+  const w = useQuery(
+    {
+      enabled: client !== undefined,
+      queryKey: ["offered", releasedCount],
+      queryFn: async (): Promise<OfferedPayload> => {
+        const res = await fetch("/api/dictionary/words");
+        if (!res.ok) throw new Error(`offered ${res.status}`);
+        return res.json();
+      },
+      staleTime: 60_000,
+      refetchInterval: 5 * 60_000,
+      placeholderData: keepPreviousData,
+    },
+    client ?? IDLE,
+  );
+  const offeredWords = w.data?.ok === true ? w.data.words : null;
+  const offered = useMemo(() => (offeredWords ? new Set(offeredWords) : null), [offeredWords]);
   const names = useMemo(() => releasedSetNames(sets ?? []), [sets]);
   const learned = useLearnedHeld();
   /**
-   * The held words this browser knows (decisions.md #97): a revealed set's public words, and the
-   * words a claim learned one at a time (heldWords.ts). The server sends no list, so any other held
-   * word reads as unclaimed until a claim asks for it.
+   * Held words this browser has been TOLD about (decisions.md #97): a revealed set's public words,
+   * and any word a claim's proof answered `not_released` for (heldWords.ts). Every other held word
+   * is simply not among the words on offer (`offered`, #111), which is what hides it.
    */
   const held = useMemo(() => {
     const revealed: string[] = [];
@@ -72,6 +98,12 @@ export function useSets() {
     setNameOf: (word: string) => names.get(word.toUpperCase()),
     /** How many words the game offers now, once known. */
     released: q.data?.released ?? undefined,
+    /** The words the game offers now, A to Z (decisions.md #111). Null while not known: nothing is offered then. */
+    offeredWords,
+    /** The same, to ask about one word. Null while not known. */
+    offered,
+    /** The last read of the offered words failed and none is kept: say so (the read tries again). */
+    offeredFailed: w.isError && offeredWords === null,
     gate: q.data?.gate === true,
   };
 }

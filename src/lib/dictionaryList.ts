@@ -17,8 +17,8 @@
  *   2026-11-28: "Dictionary needs Sets filter"). A held-back word is never in the list, with ONE
  *   exception: the words of the chosen set when that set is REVEALED (`ahead`). Those are public
  *   (the Sets section above names them) and are drawn as its box draws them, counted but never
- *   claimable. They come only from the chosen set's own words, never from the list of held words,
- *   so a word of a set nobody has seen can't show this way. They are never counted as open: not
+ *   claimable. The game's list (`words`) is the words on offer plus those public words, never the
+ *   whole dictionary (decisions.md #111), so a word of a set nobody has seen can't show this way. They are never counted as open: not
  *   as spellable, one or two away, finished by a letter, or unclaimed.
  * - **This week's bounty** (`bounty`, the theme's own test) narrows the list the same way, under
  *   every other filter, and the quick filters count under it (starl3xx, 2026-11-30).
@@ -51,6 +51,12 @@ export interface WordHolders {
   ownersKnown: boolean;
   /** the words held back in sets that haven't unlocked (absent while that isn't known) */
   held?: ReadonlySet<string> | null;
+  /**
+   * The words the game offers now (GET /api/dictionary/words; decisions.md #111). A word nobody
+   * holds that isn't in it is held back. Null: not known yet, so no word nobody holds is `open`.
+   * Left out (undefined) only by a caller with no such list to ask: then it isn't asked.
+   */
+  offered?: ReadonlySet<string> | null;
 }
 
 /**
@@ -72,6 +78,9 @@ export function entryStatus(word: string, k: WordHolders): EntryStatus {
   if (owner) return k.wallets.has(owner) ? "mineAway" : "taken";
   // Asked after the owners: a word somebody held before it was put in a set is still theirs.
   if (k.held?.has(word)) return "held";
+  // Not offered: held back (decisions.md #111). Not known yet: nothing is promised.
+  if (k.offered === null) return "unknown";
+  if (k.offered && !k.offered.has(word)) return "held";
   return k.ownersKnown ? "open" : "unknown";
 }
 
@@ -160,8 +169,10 @@ export function closeness(status: EntryStatus, d: Distance | undefined): number 
 }
 
 /**
- * `distances` lines up with the dictionary (lib/dictionary WORDS), one per word, or is null when
- * there is nothing to count.
+ * `distances` lines up with `words`, one per word, or is null when there is nothing to count.
+ * `words` is the list to draw from, A to Z: in the game, the words it offers (useDictionary
+ * `words`, decisions.md #111), never the whole dictionary. The whole dictionary when left out
+ * (the pure tests).
  */
 export function listDictionary(
   q: DictQuery,
@@ -169,6 +180,7 @@ export function listDictionary(
   distances: readonly Distance[] | null,
   /** The game's tiers (lib/rarity.ts): a collab word filters as Legendary. The derived ones when left out. */
   tierOf: (word: string) => Tier = wordTier,
+  words: readonly string[] = WORDS,
 ): DictList {
   const needle = q.query.trim().toUpperCase();
   const pattern = isPattern(needle);
@@ -176,8 +188,8 @@ export function listDictionary(
   const totals = { all: 0, unclaimed: 0, claimed: 0, wished: 0 };
   const letter = q.letter ?? -1;
   const rows: { word: string; key: number }[] = [];
-  for (let i = 0; i < WORDS.length; i++) {
-    const w = WORDS[i];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
     if (needle && !(pattern ? fitsPattern(w, needle) : w.includes(needle))) continue;
     if (q.tier !== "All" && tierOf(w) !== q.tier) continue;
     if (q.set && !q.set.words.has(w)) continue;
@@ -218,7 +230,7 @@ export function listDictionary(
   if (q.sort === "closest" && distances) {
     // Rarer first among equally close words: by the game's tier (a collab word counts as
     // Legendary), then word by word. With the derived tiers this is the ranking itself.
-    const rarity = (w: string) => TIER_INDEX[tierOf(w)] * WORDS.length + (RANK.get(w) ?? 0);
+    const rarity = (w: string) => TIER_INDEX[tierOf(w)] * RANKED_WORDS.length + (RANK.get(w) ?? 0);
     // a wished word first among words as close (decisions.md #92)
     const wished = (w: string) => Number(!!q.wished?.has(w));
     rows.sort((a, b) => a.key - b.key || wished(b.word) - wished(a.word) || rarity(b.word) - rarity(a.word) || a.word.localeCompare(b.word));

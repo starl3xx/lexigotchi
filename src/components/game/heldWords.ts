@@ -2,10 +2,9 @@
 /**
  * The words this browser has LEARNED are held back (decisions.md #97), one at a time.
  *
- * The server sends no list of held words: the dictionary is public, so any such list (or a list of
- * the words on offer) names them all at once. A word is learned here when the proof route answers
- * `not_released` for it, as a claim asks. From then on the game treats it as held everywhere
- * (`useSets().held`, `entryStatus`), until its set is released.
+ * Since #111 the game is sent the words on offer, and a word not among them is held, so this is a
+ * backstop only: a claim whose proof answers `not_released` (a list a moment old) marks the word
+ * held at once (`useSets().held`, `entryStatus`), until its set is released.
  *
  * Kept for the page's life only. A word of a released set is dropped by `useSets`, which reads the
  * released sets' words.

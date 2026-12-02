@@ -31,7 +31,7 @@
  * The player's own words never open here: they open their card (sheets/WordSheet).
  */
 import { useMemo, type ReactNode } from "react";
-import { WORDS, WORD_COUNT } from "@/lib/dictionary";
+import { WORD_COUNT } from "@/lib/dictionary";
 import { LETTER_ODDS, LETTER_SUPPLY_CAP, RANKED_WORDS } from "@/lib/economy";
 import { cardNumber, wordPoints } from "@/lib/cardFacts";
 import { stageName } from "@/lib/ascension";
@@ -121,20 +121,20 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
   const skip = (w: string) => w === word || d.statusOf(w) !== "open";
   const also = useMemo(() => {
     if (!counting || parts.length !== 1 || parts[0].count !== 1) return [];
-    return finishedBy(parts[0].letter, WORDS, d.here, skip, d.all).sort(wordOrder);
+    return finishedBy(parts[0].letter, d.words, d.here, skip, d.all).sort(wordOrder);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [counting, parts, d.here, d.all, d.statusOf, word, wordOrder]);
+  }, [counting, parts, d.here, d.all, d.statusOf, d.words, word, wordOrder]);
   // for a word someone has: unclaimed words one of ITS letters would finish, the rarest letter first
   const consolation = useMemo(() => {
     if ((status !== "taken" && status !== "sale") || !d.hasLetters) return null;
     const lacking = [...new Set(need.missing)].sort((a, b) => LETTER_ODDS[a.toUpperCase()] - LETTER_ODDS[b.toUpperCase()]);
     for (const letter of lacking) {
-      const words = finishedBy(letter, WORDS, d.here, skip, d.all).sort(wordOrder);
+      const words = finishedBy(letter, d.words, d.here, skip, d.all).sort(wordOrder);
       if (words.length) return { letter, words };
     }
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, d.hasLetters, need, d.here, d.all, d.statusOf, word, wordOrder]);
+  }, [status, d.hasLetters, need, d.here, d.all, d.statusOf, d.words, word, wordOrder]);
 
   const cost = useCostToMake({ word, upper: LOWER, prestigeLevel: 0 });
   // A word for sale is priced against what IT costs to make: its own case and ascension stage.
@@ -178,10 +178,6 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
     // then the set and its countdown.
     lead = d.hasLetters ? <NeedText tokens={needTokens(need, word, "lead")} /> : heldLine(word);
     sub = aheadLine(word, ahead, now);
-  } else if (status === "held") {
-    // Held back (decisions.md #97): never "not a word", never which set or when.
-    lead = heldLine(word);
-    sub = "Themed sets add new words over time. Its letters are already out there, so you can get ready for it.";
   } else if (status === "taken" || status === "mineAway") {
     lead = status === "mineAway" ? `${word} is yours, in a linked wallet.` : `${word} has an owner.`;
     sub = status === "mineAway" ? "Connect that wallet to open its card." : "There’s only one of each word.";
@@ -233,6 +229,20 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
   const least = asks.reduce((m, a) => Math.min(m, a.unitPrice), Infinity);
   const go = g.nav; // a nav closes the sheet
 
+  // A word held back for a set nobody has seen (decisions.md #111, the owner's choice, 2026-12-02):
+  // one line and nothing else. No card, no letters, no rarity, no heart, no claim. And while the
+  // words the game offers aren't known, nothing is shown of a word nobody holds: it may be one.
+  const unsure = status === "unknown" && !d.wordsKnown;
+  if ((status === "held" && !ahead) || unsure) {
+    return (
+      <Sheet open onClose={onClose ?? g.closeSheet} title={word}>
+        <p className="font-display text-xl font-extrabold leading-tight">
+          {unsure ? (d.wordsFailed ? `Can’t check ${word} right now.` : `Checking ${word}…`) : heldLine(word)}
+        </p>
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet
       open
@@ -242,7 +252,8 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
           {word} <TierBadge tier={tier} />
           {/* The wishlist's heart (decisions.md #92): a word the player wants comes first wherever
               the game names one. Not on the player's own words: they hold them already. */}
-          {wishes.on && status !== "mine" && status !== "mineAway" && (
+          {/* Never on a held word, a revealed set's either (decisions.md #111): it can't be wished for until it unlocks. */}
+          {wishes.on && status !== "mine" && status !== "mineAway" && status !== "held" && (
             <button
               type="button"
               aria-pressed={wishedHere}

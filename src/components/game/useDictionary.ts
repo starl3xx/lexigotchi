@@ -65,11 +65,27 @@ export function useDictionary() {
   // The words held back in sets that haven't unlocked (useSets; null while not known). One rule
   // for every screen: a held word's status is "held", never "open", so Spell, this list, the
   // word view, and the Market's picks all leave it out without each asking.
-  const { held, released } = useSets();
+  // The words the game offers (decisions.md #111) are the other half: a word nobody holds that
+  // isn't offered is held, and while they aren't known no such word is open.
+  const { held, released, offered, offeredWords, offeredFailed, sets } = useSets();
   const statusOf = useCallback(
-    (word: string): EntryStatus => entryStatus(word, { owned: ownedSet, owners, wallets: mine, listed, ownersKnown, held }),
-    [ownedSet, owners, mine, listed, ownersKnown, held],
+    (word: string): EntryStatus => entryStatus(word, { owned: ownedSet, owners, wallets: mine, listed, ownersKnown, held, offered }),
+    [ownedSet, owners, mine, listed, ownersKnown, held, offered],
   );
+  /**
+   * The words every list draws from, A to Z (decisions.md #111): the words the game offers, a
+   * revealed set's public words (shown only under that set's own chip), and the player's own (a
+   * word held before it was put in a set is still theirs). Never the whole dictionary: a held word
+   * is in no list. Empty while the offered words aren't known (`wordsKnown`).
+   */
+  const words = useMemo(() => {
+    if (!offeredWords) return [] as readonly string[];
+    const extra = new Set<string>();
+    for (const s of sets) if (s.kind === "revealed") for (const x of s.words) extra.add(x.word);
+    for (const w of ownedSet) extra.add(w);
+    for (const w of offeredWords) extra.delete(w);
+    return extra.size === 0 ? offeredWords : [...offeredWords, ...extra].sort();
+  }, [offeredWords, sets, ownedSet]);
 
   /**
    * Who has a word, and their face: the seller of a word on the board (the live read, with the
@@ -103,6 +119,12 @@ export function useDictionary() {
     statusOf,
     /** How many words the game offers now (the dictionary less the held-back ones), once known. */
     offered: released,
+    /** The words every list draws from (see above): empty until the offered words are known. */
+    words,
+    /** Are the offered words known? Until then a list says it is opening, never "no words". */
+    wordsKnown: offeredWords != null,
+    /** The offered words couldn't be read (and none is kept): the read tries again by itself. */
+    wordsFailed: offeredFailed === true,
   };
 }
 

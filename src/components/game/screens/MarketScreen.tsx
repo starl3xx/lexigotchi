@@ -15,7 +15,6 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { shopEnabled } from "@/lib/shop/config";
-import { WORDS } from "@/lib/dictionary";
 import { isUpperId, letterLabel, letterMakeCost, oneLetterShort, pickDeals, type Deal } from "@/lib/market/deals";
 import { Segmented } from "../primitives";
 import { GameIcon } from "../GameIcon";
@@ -67,12 +66,13 @@ export function MarketScreen() {
     }
   }, [section, navSeq, setTab]);
 
-  const { ownersKnown, hasLetters, here, all, statusOf } = useDictionary();
+  // The picks are drawn from the words the game offers (useDictionary `words`, decisions.md #111).
+  const { ownersKnown, hasLetters, here, all, statusOf, words } = useDictionary();
   const wishes = useWishlist();
   const short = useMemo(() => {
     if (!ownersKnown || !hasLetters) return new Map<number, string[]>();
-    return oneLetterShort(here, all, WORDS.filter((w) => statusOf(w) === "open"), tierOf, wishes.set);
-  }, [ownersKnown, hasLetters, here, all, statusOf, tierOf, wishes.set]);
+    return oneLetterShort(here, all, words.filter((w) => statusOf(w) === "open"), tierOf, wishes.set);
+  }, [ownersKnown, hasLetters, here, all, statusOf, words, tierOf, wishes.set]);
 
   const deals = pickDeals({
     book: g.market.letterBook,

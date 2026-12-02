@@ -8,7 +8,6 @@
  * LookupSheet otherwise). Zero extra runtime dependencies; respects Daylight & Night Table themes.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { WORDS } from "@/lib/dictionary";
 import { DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { shopEnabled } from "@/lib/shop/config";
 import { useAppTheme } from "@/lib/theme";
@@ -19,6 +18,7 @@ import { isSignedOut, isWalletOnlyView } from "./signedOut";
 import { useGame, type View } from "./state";
 import { Lock, MagnifyingGlass, Wallet, X, XLogo } from "./ui/icons";
 import { useTierOf } from "./useRarity";
+import { useWordPool } from "./useTodayPlan";
 import { useOpenUrl } from "./useShare";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -50,6 +50,9 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
   const surface: "dark" | "light" = isNight ? "dark" : "light";
   const signedOut = isSignedOut(state);
   const ownedSet = useMemo(() => new Set(state.words.map((w) => w.word)), [state.words]);
+  // The words the search may name: the words the game offers (decisions.md #111), never a word
+  // held back for a set. None while they aren't known. The player's own words are among them.
+  const pool = useWordPool();
 
   // Reset search state every time the palette opens.
   useEffect(() => {
@@ -208,7 +211,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
           view: "dictionary" as View,
           group: "Rooms" as const,
           label: "Dictionary",
-          hint: `Browse all ${WORDS.length.toLocaleString("en-US")} words`,
+          hint: pool.length > 0 ? `Browse all ${pool.length.toLocaleString("en-US")} words` : "Browse every word",
           keywords: "words search lookup rarity",
           icon: <GameIcon name="dictionary" size={18} surface={surface} />,
           run: () => go("dictionary"),
@@ -353,7 +356,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
     if (qAlpha.length >= 2 && qAlpha.length <= 5 && /^[a-zA-Z]+$/.test(query.trim())) {
       const prefix: string[] = [];
       const contains: string[] = [];
-      for (const w of WORDS) {
+      for (const w of pool) {
         if (w.startsWith(qAlpha)) prefix.push(w);
         else if (w.includes(qAlpha)) contains.push(w);
       }
@@ -391,7 +394,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
     }
 
     return [...ownedMatches, ...matchedRooms, ...matchedActions, ...dictMatches];
-  }, [query, state.chainBacked, signedOut, ownedSet, surface, isNight, nav, onClose, openSheet, toggleTheme, openUrl, tierOf]);
+  }, [query, state.chainBacked, signedOut, ownedSet, surface, isNight, nav, onClose, openSheet, toggleTheme, openUrl, tierOf, pool]);
 
   // Clamp active highlight whenever the filtered list shrinks.
   const safeIdx = entries.length > 0 ? Math.min(activeIdx, entries.length - 1) : 0;

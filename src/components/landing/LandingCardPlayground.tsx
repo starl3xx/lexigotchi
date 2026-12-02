@@ -19,6 +19,8 @@ import { NO_COLLAB, tierCountsWith, tierWith } from "@/lib/rarity";
 import { isShopScene, type SceneId } from "@/lib/scenes";
 import { showcaseBackPath, showcaseWordText } from "@/lib/showcase";
 import { cleanQuery, searchWords } from "./WordSearch";
+import { useOfferedWords } from "./useOfferedWords";
+import { heldLine } from "@/lib/sets/copy";
 
 const PLAYGROUND_FACES: readonly { id: SceneId; name: string }[] = [
   { id: "marquee", name: "Marquee" },
@@ -52,8 +54,13 @@ export function LandingCardPlayground() {
   const text = showcaseWordText(word, finish.upper);
   const backSrc = showcaseBackPath(text, finish.gild || undefined);
 
-  const matches = useMemo(() => (query.length > 0 && query.length < 5 ? searchWords(query).slice(0, 12) : []), [query]);
+  // Only the words the game offers (decisions.md #111): a word held back for a set is never drawn,
+  // suggested, or found here. Nothing is suggested until they are known.
+  const { words: pool, offered } = useOfferedWords();
+  const matches = useMemo(() => (pool && query.length > 0 && query.length < 5 ? searchWords(query, pool).slice(0, 12) : []), [query, pool]);
   const notInDict = query.length === 5 && !isWord(query);
+  // A dictionary word the game doesn't offer: held back for a set. One line, and no card.
+  const held = query.length === 5 && isWord(query) && offered !== null && !offered.has(query);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -136,7 +143,7 @@ export function LandingCardPlayground() {
             onChange={(e) => {
               const cleaned = cleanQuery(e.target.value);
               setQuery(cleaned);
-              if (cleaned.length === 5 && isWord(cleaned)) {
+              if (cleaned.length === 5 && offered?.has(cleaned)) {
                 setWord(cleaned);
                 setFlipped(false);
               }
@@ -157,6 +164,11 @@ export function LandingCardPlayground() {
           {notInDict && (
             <p className="mt-2 text-xs text-candy-ink" aria-live="polite">
               {query} isn’t in the dictionary. Try another 5-letter word or pick one below.
+            </p>
+          )}
+          {held && (
+            <p className="mt-2 text-xs text-ink/70" aria-live="polite">
+              {heldLine(query)}
             </p>
           )}
           {matches.length > 0 && (

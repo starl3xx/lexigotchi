@@ -83,9 +83,11 @@ export function typedWhy(
   everything: ReadonlySet<string>,
   statusOf: (word: string) => EntryStatus,
   inRevealedSet: (word: string) => boolean,
+  /** Are the words the game offers known (decisions.md #111)? Until they are, nothing is said of a typed word. */
+  known = true,
 ): TypedWhy | null {
   const w = needleOf(query);
-  if (listed.length > 0 || w.length !== 5 || !/^[A-Z]{5}$/.test(w)) return null;
+  if (!known || listed.length > 0 || w.length !== 5 || !/^[A-Z]{5}$/.test(w)) return null;
   if (!isWord(w)) return "notWord";
   if (everything.has(w)) return "hidden";
   if (statusOf(w) === "held" && !inRevealedSet(w)) return "notYet";

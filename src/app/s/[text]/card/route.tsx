@@ -19,6 +19,7 @@ import { CASE_VIDEO_WAIT_MS, NOT_CASED, caseSoon } from "@/lib/shop/caseSoon";
 import { caseFit, caseVideoGeometry } from "@/lib/cardArt/caseArt";
 import { CARD_LOOKS } from "@/lib/cardArt/looks";
 import { collabCardLook } from "@/lib/collabLook";
+import { hiddenFromPages } from "@/lib/sets/pageHidden";
 
 /**
  * A word's share picture: its card (decisions.md #34), as the game draws it. The card's own paper,
@@ -88,6 +89,9 @@ const soehneBook = readFileSync(join(process.cwd(), SOEHNE_BOOK_FILE));
 export async function GET(req: Request, { params }: { params: Promise<{ text: string }> }) {
   const tiles = parseShowcase((await params).text);
   if (!tiles) return new Response("No such card", { status: 404 });
+  // A word held back for a set has no card to show (decisions.md #111). Kept only a minute: it
+  // draws once its set unlocks.
+  if (await hiddenFromPages(tiles.map((t) => t.char).join(""))) return new Response("No such card", { status: 404, headers: { "Cache-Control": "public, max-age=60, s-maxage=60" } });
 
   const url = new URL(req.url);
   const face = url.searchParams.get("face") === "1";
