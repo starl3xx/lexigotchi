@@ -26,7 +26,7 @@ import { CopyLink } from "../game/CopyLink";
 import { GameIcon } from "../game/GameIcon";
 import { useGame, wordUnit, type OwnedWord } from "../game/state";
 import { usePostToX, useSaveImage, useShare } from "../game/useShare";
-import { showcaseCardPath, showcasePostText, showcaseUrl, showcaseWordText, showcaseXText } from "@/lib/showcase";
+import { caseDayOf, showcaseCardPath, showcasePostText, showcaseUrl, showcaseWordText, showcaseXText } from "@/lib/showcase";
 import { SceneCard } from "./SceneCard";
 import { CardMore } from "./CardBack";
 import { ShareVideo } from "./ShareVideo";
@@ -103,7 +103,7 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
       </div>
       {casing && caseDoor && <CasePanel word={word} cases={cases} offer={offer} />}
       {/* Mounted only when asked for: saving the picture fetches it ahead on phones. */}
-      {sharing && <ShareWord word={word} onMaking={setMaking} />}
+      {sharing && <ShareWord word={word} caseSince={cases.cased.get(word.word) ?? null} onMaking={setMaking} />}
     </div>
   );
 }
@@ -114,15 +114,20 @@ export function WordSheetCard({ word, act }: { word: OwnedWord; /** its part in 
  * Farcaster arch (starl3xx, 2026-11-30). The
  * link's card draws the word in this scene; a saved picture carries the game's name in a corner.
  * What the player keeps (the saved picture and the video) lies on the background they pick
- * (./GroundChooser; decisions.md #84); a link's picture lies on the dark one.
+ * (./GroundChooser; decisions.md #84); a link's picture lies on the dark one. A word the game shows
+ * in its case is pictured in its case (decisions.md #110): every address names the day it went in
+ * (`k`), so the link and the saved picture change when that does. The server draws the case only
+ * where it says the word shows one.
  */
-function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boolean) => void }) {
+function ShareWord({ word, caseSince, onMaking }: { word: OwnedWord; /** when the word went in the case the game shows it in (ms), or null */ caseSince: number | null; onMaking: (making: boolean) => void }) {
   const share = useShare();
   const postToX = usePostToX();
   const { scene } = useWordScene(word.word);
   const text = showcaseWordText(word.word, word.upper);
   const look = useCollabLook(word.word);
   const [ground, setGround] = useGround();
+  const caseDay = caseSince ? caseDayOf(caseSince) : null;
+  const link = showcaseUrl(text, scene, word.prestigeLevel, caseDay);
   // the choice holds still while a video is made (the video would be let go)
   const [making, setMakingHere] = useState(false);
   const videoMaking = useCallback(
@@ -133,24 +138,24 @@ function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boo
     [onMaking],
   );
   const saveImage = useSaveImage(
-    showcaseCardPath(text, "x", scene, true, word.prestigeLevel, look?.mark, ground),
+    showcaseCardPath(text, "x", scene, true, word.prestigeLevel, look?.mark, ground, caseDay),
     `lexigotchi-${word.word.toLowerCase()}-${scene}${ground === "dark" ? "-dark" : ""}.png`,
   );
   return (
     <div className="space-y-2 rounded-2xl border-2 border-ink bg-card p-2.5">
       {/* the link alone beside it, for a player who just wants the address (../game/CopyLink) */}
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" className="min-w-0 flex-1" onClick={() => postToX({ text: showcaseXText(text), url: showcaseUrl(text, scene, word.prestigeLevel) })}>
+        <Button variant="primary" className="min-w-0 flex-1" onClick={() => postToX({ text: showcaseXText(text), url: link })}>
           <XLogo weight="bold" /> Post {word.word} on X
         </Button>
-        <CopyLink url={showcaseUrl(text, scene, word.prestigeLevel)} />
+        <CopyLink url={link} />
       </div>
       {/* X's composer shows no card for a link it hasn't read yet, and each new word or scene is a
           new link: the card comes once X has read it (tested 2026-11-24, even with a fast image). */}
       <p className="text-center text-xs text-ink/70">X adds the picture once it reads the link.</p>
       <GroundChooser word={word} scene={scene} ground={ground} disabled={making} onPick={setGround} />
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="ghost" onClick={() => share({ text: showcasePostText(text), embed: showcaseUrl(text, scene, word.prestigeLevel) })}>
+        <Button variant="ghost" onClick={() => share({ text: showcasePostText(text), embed: link })}>
           <FarcasterArch /> Cast
         </Button>
         <Button variant="ghost" onClick={() => void saveImage()}>
@@ -158,7 +163,7 @@ function ShareWord({ word, onMaking }: { word: OwnedWord; onMaking: (making: boo
         </Button>
       </div>
       {/* the card turning over, as a video to post or keep (made only when asked: ./ShareVideo) */}
-      <ShareVideo word={word} text={text} scene={scene} ground={ground} onMaking={videoMaking} />
+      <ShareVideo word={word} text={text} scene={scene} ground={ground} link={link} onMaking={videoMaking} />
     </div>
   );
 }

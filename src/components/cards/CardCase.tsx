@@ -41,10 +41,10 @@
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { svgDataUri, svgDoc } from "@/lib/cardArt/engrave";
+import { BAR_MODULES, barcodeBars } from "@/lib/cardArt/caseArt";
 import { CARD_LOOKS } from "@/lib/cardArt/looks";
 import { LOGO, logoB } from "@/lib/cardArt/logo";
 import { cardDate } from "@/lib/cardFacts";
-import { Rng } from "@/lib/rng";
 import { usePrefersReducedMotion } from "../game/TileCharacter";
 import type { OwnedWord } from "../game/state";
 import { CardBack } from "./CardBack";
@@ -94,34 +94,8 @@ export function isBackSide(turns: number): boolean {
 let sealUri: string | null = null;
 const seal = () => (sealUri ??= svgDataUri(svgDoc(logoB({ round: true }), LOGO, LOGO)));
 
-/** How many modules (the thinnest bar's width) the sticker's barcode is across. */
-export const BAR_MODULES = 64;
-
-/**
- * The bars of a sticker's made-up barcode, in modules: a guard of two thin bars at each end, and
- * between them bars 1 to 3 modules wide with gaps of 1 or 2, drawn from `seed` (the word), so each
- * case's sticker is its own and the same every time it is drawn. It encodes nothing.
- */
-export function barcodeBars(seed: string): { x: number; w: number }[] {
-  // FNV-1a: the seed's characters to a number for the seeded RNG
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  const rng = new Rng(h);
-  const last = BAR_MODULES - 1;
-  const bars = [
-    { x: 0, w: 1 },
-    { x: 2, w: 1 },
-  ];
-  // the bars end a gap before the closing guard's first bar
-  for (let x = 4; ; ) {
-    const w = 1 + rng.int(3);
-    if (x + w > last - 3) break;
-    bars.push({ x, w });
-    x += w + 1 + rng.int(2);
-  }
-  bars.push({ x: last - 2, w: 1 }, { x: last, w: 1 });
-  return bars;
-}
+/** The sticker's made-up barcode is shared with the server's pictures of a cased card (lib/cardArt/caseArt). */
+export { BAR_MODULES, barcodeBars };
 
 /** How many chords draw each rounded corner of the case's side. */
 export const CORNER_STEPS = 3;

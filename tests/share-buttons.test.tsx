@@ -44,8 +44,11 @@ describe("the share buttons", () => {
 
   it("Copy link stands beside Post on X, and copies the link the post carries", () => {
     const card = read("src/components/cards/WordSheetCard.tsx");
-    expect(card).toContain("url: showcaseUrl(text, scene, word.prestigeLevel) })}>");
-    expect(card).toContain("<CopyLink url={showcaseUrl(text, scene, word.prestigeLevel)} />");
+    // one link for the post, Copy link, and the cast: the word's stage and, in its case, the case's day (decisions.md #110)
+    expect(card).toContain("const link = showcaseUrl(text, scene, word.prestigeLevel, caseDay);");
+    expect(card).toContain("url: link })}>");
+    expect(card).toContain("<CopyLink url={link} />");
+    expect(card).toContain("embed: link })}>");
     expect(read("src/components/game/sheets/EarningsSheet.tsx")).toMatch(/postToX\(\{ text: words\("x"\), url \}\)[\s\S]{0,200}<CopyLink url=\{url\} compact \/>/);
   });
 });
