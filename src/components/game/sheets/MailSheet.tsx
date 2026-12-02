@@ -32,7 +32,7 @@ import { Button, Sheet, TierBadge } from "../primitives";
 import { WordTiles } from "../LetterTile";
 import { fmtWord, mineLower, mineUpper, useGame } from "../state";
 import { UsdLine } from "../UsdNote";
-import { useTakenWords } from "../useTodayPlan";
+import { useTakenWords, useWordPool } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useLetterSupply } from "../useLetterSupply";
 import { useMyName } from "../useMyName";
@@ -162,6 +162,8 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
 
   // ── what the letters are to the player (the count's rules: BoughtLettersSheet, generalised) ────
   const taken = useTakenWords();
+  // the words it may name: the words the game offers (decisions.md #111), never the whole dictionary
+  const pool = useWordPool();
   const world = useWorld();
   const lower = mineLower(state);
   const upper = mineUpper(state);
@@ -181,8 +183,8 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
   }, [letters, mail.had]);
   const fresh = useMemo(() => {
     if (!letters || plain || checking) return [];
-    return newlySpellableWith(lower, upper, added, taken, wordOrder);
-  }, [letters, plain, added, checking, lower, upper, taken, wordOrder]);
+    return newlySpellableWith(lower, upper, added, taken, wordOrder, pool);
+  }, [letters, plain, added, checking, lower, upper, taken, wordOrder, pool]);
   // The letters' standing is fixed at the tear, so a word list that lands a moment later can't
   // reorder letters that are already climbing out.
   const [pulls, setPulls] = useState<Pull[] | null>(null);
@@ -193,7 +195,7 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
     // often a few seconds behind the reveal, and the tear comes inside them. So which letter
     // finishes a word is worked out from the bag as the chain has it (`bagWithMail`), not from a
     // read that may not show the letters yet. Only the count's claim waits for the bag itself.
-    const words = plain || checking ? [] : newlySpellableWith(bagWithMail(lower, mail.had, letters), upper, added, taken, wordOrder).map((f) => f.word);
+    const words = plain || checking ? [] : newlySpellableWith(bagWithMail(lower, mail.had, letters), upper, added, taken, wordOrder, pool).map((f) => f.word);
     // A plain piece measures "new" from a bag that holds every letter (`hadFor`): none is called new.
     return revealOrder(letters, hadFor(mail), finishers(words, before));
   };

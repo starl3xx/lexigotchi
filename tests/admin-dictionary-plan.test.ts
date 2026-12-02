@@ -4,12 +4,11 @@ import { parseSetsFile } from "@/lib/sets/rules";
 import {
   EMPTY_DICTIONARY_PLAN,
   checkCandidateWords,
-  checkDictionaryPlan,
-  dictionaryPlanOf,
   exportPlanAsSetsFile,
   pitchAvailabilityOf,
   type DictionaryPlan,
 } from "@/lib/admin/dictionaryPlan";
+import { checkDictionaryPlan, dictionaryPlanOf, wordCategoryMap } from "@/lib/admin/dictionaryPlanCheck";
 
 describe("dictionaryPlanOf and checkDictionaryPlan", () => {
   it("returns an empty plan for missing or malformed input", () => {
@@ -133,6 +132,8 @@ describe("checkCandidateWords", () => {
       plan,
       activeSets: [{ id: 1, name: "Active Set", status: "draft", type: "standard", partnerName: null, words: ["PLUMB"] }],
       claimed: new Set(["SLATE"]),
+      isWord,
+      categories: wordCategoryMap(),
     });
 
     expect(results.map((r) => [r.state, "word" in r ? r.word : r.raw])).toEqual([

@@ -80,8 +80,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the keeper's last resolve, every feature switch with the setting NAMES it still needs
   (`switches.ts`, shared with Notifications), and applied migrations (drizzle's own table against the
   journal). Notifications shows all three reminder channels. **Dictionary** (`tabs/DictionaryTab.tsx`,
-  `/api/admin/dictionary`, pure `lib/admin/dictionaryPlan.ts`, server helper
-  `lib/admin/dictionaryPlanServer.ts`; decisions.md #93): full-dictionary catalog browser with
+  `/api/admin/dictionary`, pure `lib/admin/dictionaryPlan.ts`, server helpers
+  `lib/admin/dictionaryPlanServer.ts` and `dictionaryPlanCheck.ts`; decisions.md #93): full-dictionary catalog browser with
   rarity/category/status filters, candidate word-list checker (against sponsor holds, themed plans,
   active `word_sets`, and onchain claims), private launch hold buckets (`sponsor` and `themed`),
   Sets-JSON export for mainnet, and live collab pitch founding-slot controls. Stored in `app_values`
@@ -98,4 +98,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `NEXT_PUBLIC_ADMIN_OPEN` does NOT open them in production, and they're `no-store`. The client
   sends the session through `useAdminApi` and offers a sign-in on 401. Never import a server module
   (db, `systemStatus`, `dictionaryPlanServer`) VALUE into a tab: types only, or the Postgres driver
-  lands in the browser bundle.
+  lands in the browser bundle. **No tab imports the word list** (`lib/dictionary`, `lib/ranking`,
+  `dictionaryPlanCheck`; decisions.md #111): the console's chunks are public files, so a tab that
+  checks, browses, or counts dictionary words asks the gated `/api/admin/words` through
+  `useAdminWords` (null while it loads or is refused: say so, never "not a word").

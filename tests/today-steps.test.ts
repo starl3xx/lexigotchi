@@ -5,6 +5,7 @@ import { rollSuccessProbability } from "@/lib/params";
  */
 import { describe, it, expect } from "vitest";
 import { nextSteps } from "@/components/game/todaySteps";
+import { WORDS } from "@/lib/dictionary";
 import type { OwnedWord } from "@/components/game/state";
 
 const word = (w: string, o: Partial<OwnedWord> = {}): OwnedWord => ({
@@ -25,7 +26,7 @@ const counts = (letters: string) => {
   return c;
 };
 const odds = (p: number) => rollSuccessProbability(p);
-const base = { claimables: [], lower: none, upper: none, pity: Array(26).fill(0), rollProb: odds };
+const base = { claimables: [], lower: none, upper: none, pity: Array(26).fill(0), rollProb: odds, pool: WORDS };
 
 describe("nextSteps", () => {
   it("an unstaked word: stake it", () => {
@@ -127,7 +128,7 @@ describe("nextSteps", () => {
 
   it("doesn't call a bag empty when the letters sit in another linked wallet", () => {
     const empty26 = Array.from({ length: 26 }, () => 0);
-    const base = { words: [], claimables: [], lower: empty26, upper: empty26, pity: empty26, rollProb: () => 0.1 };
+    const base = { words: [], claimables: [], lower: empty26, upper: empty26, pity: empty26, rollProb: () => 0.1, pool: WORDS };
     expect(nextSteps(base).map((s) => s.kind)).toEqual(["start"]);
     expect(nextSteps({ ...base, bagLetters: 7 }).map((s) => s.kind)).toEqual([]);
   });

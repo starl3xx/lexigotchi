@@ -21,7 +21,6 @@ import {
   type ReactNode,
 } from "react";
 import { ALPHABET, LETTER_ODDS, wordTier, type Tier } from "@/lib/economy";
-import { WORDS } from "@/lib/dictionary";
 import type { SceneId } from "@/lib/scenes";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { PRACTICE_TIER_BPS, claimFeeWord } from "@/lib/claimFee";
@@ -41,23 +40,36 @@ import { NETWORK } from "@/lib/onchain/network";
 // Dictionary helpers (built once)
 // ---------------------------------------------------------------------------
 
-const WORD_SET = new Set(WORDS);
 const LETTER_WEIGHTS = ALPHABET.map((L) => LETTER_ODDS[L]);
 
-// anagram index: sorted-letters key → dictionary words (built once)
+// anagram index: sorted-letters key → words, built once for each list of words it is asked of
 const sortKey = (s: string) => [...s].sort().join("");
-const ANAGRAM = new Map<string, string[]>();
-for (const w of WORDS) {
-  const k = sortKey(w);
-  const bucket = ANAGRAM.get(k);
-  if (bucket) bucket.push(w);
-  else ANAGRAM.set(k, [w]);
+const ANAGRAMS = new WeakMap<readonly string[], Map<string, string[]>>();
+function anagramIndex(words: readonly string[]): Map<string, string[]> {
+  let index = ANAGRAMS.get(words);
+  if (!index) {
+    index = new Map();
+    for (const w of words) {
+      const k = sortKey(w);
+      const bucket = index.get(k);
+      if (bucket) bucket.push(w);
+      else index.set(k, [w]);
+    }
+    ANAGRAMS.set(words, index);
+  }
+  return index;
 }
-/** Dictionary words that are exact anagrams of the given letters (any order). */
-export function anagramsOf(letters: string[]): string[] {
+/**
+ * The words of `words` that are exact anagrams of the given letters (any order). `words` is the list
+ * Spell draws from: the words the game offers (decisions.md #111; the browser has no other list).
+ */
+export function anagramsOf(letters: string[], words: readonly string[]): string[] {
   if (letters.length !== 5) return [];
-  return ANAGRAM.get(letters.toSorted().join("")) ?? [];
+  return anagramIndex(words).get(letters.toSorted().join("")) ?? [];
 }
+
+/** Five letters A to Z: the shape of a word (the practice store's own check; which words are on offer is the screens'). */
+const WORD_SHAPE = /^[A-Z]{5}$/;
 const A = 65;
 export const idxToChar = (i: number) => ALPHABET[i];
 export const charToIdx = (c: string) => c.toUpperCase().charCodeAt(0) - A;
@@ -676,9 +688,10 @@ export function reducer(s: GameState, a: Action): GameState {
     }
     case "claim": {
       const info = a.word;
-      // validate fully in the store too (not just the api): real word, not already owned, spellable, affordable
+      // validate in the store too (not just the api): a word's shape (the action checked it is on
+      // offer, decisions.md #111), not already owned, spellable, affordable
       if (
-        !WORD_SET.has(info) ||
+        !WORD_SHAPE.test(info) ||
         s.words.some((w) => w.word === info) ||
         !canSpellAs(info, a.cases, s.lower, s.upper) ||
         s.balance < a.fee
@@ -842,6 +855,7 @@ import {
 import { addPracticeDay, practiceEarnings, practicePayout, type PlayerEarnings, type PracticeEarned } from "./earnings";
 import { PRACTICE_MAIL_MS, type Mail } from "./mail/mailFlow";
 import { ROUND_MAX, ROUND_NOT_STARTED, WORD_ROUND_NOT_STARTED, type RoundOutcome, type WordRoundOutcome } from "./rollRound";
+import { useSets } from "./useSets";
 export type { ActionOutcome };
 
 /** What a move did: sent, or why it didn't send. */
@@ -1071,6 +1085,9 @@ export const GameCtx = Ctx;
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, seedState);
+  // The words the game offers (decisions.md #111), the same read every list draws from: the
+  // practice store claims and draws only from them. Null while not known: nothing is claimed then.
+  const { offeredWords, offered } = useSets();
   const rng = useRef(new Rng(1930));
   // stable across renders (dispatch is stable) so the Toaster's per-toast timers don't reset
   const dismissToast = useCallback((id: number) => dispatch({ t: "untoast", id }), []);
@@ -1247,7 +1264,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return { status: "rolled", results };
       },
       claim: (word, cases) => {
-        if (!WORD_SET.has(word) || state.words.some((w) => w.word === word) || !canSpellAs(word, cases, state.lower, state.upper)) {
+        // only a word the game offers (decisions.md #111): the practice store has no other list
+        if (!offered?.has(word) || state.words.some((w) => w.word === word) || !canSpellAs(word, cases, state.lower, state.upper)) {
           toast("Can’t claim that word", "bad");
           return;
         }
@@ -1326,7 +1344,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return won ? "win" : "lose";
       },
       skipDay: () => {
-        const jackpotWord = r.pick(WORDS);
+        // the next daily word: one the game offers (today's again while they aren't known)
+        const jackpotWord = r.pick(offeredWords ?? [state.jackpotWord]);
         const bountyTheme = r.int(THEMES.length);
         dispatch({ t: "skipDay", jackpotWord, bountyTheme, at: Date.now() });
         toast("A new day dawns", "info");
@@ -1436,7 +1455,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       rollProb: (pity) => rollSuccessProbability(pity),
       prestigeProb: (level, pity) => prestigeSuccessProbability(pity, level),
     };
-  }, [state, dismissToast, mail, shelf]);
+  }, [state, dismissToast, mail, shelf, offered, offeredWords]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
@@ -1501,9 +1520,9 @@ export const caseMask = (cases: readonly boolean[]): number => cases.reduce((m, 
 /**
  * Up to `limit` unclaimed words these loose letters spell, in any mix of cases. `words` is the list
  * to draw from: in the game, the words it offers (useDictionary `words`, decisions.md #111), never
- * the whole dictionary, which holds the words held back for sets. The whole dictionary when left out.
+ * the whole dictionary, which holds the words held back for sets (and which the browser never has).
  */
-export function spellableNow(lower: readonly number[], upper: readonly number[], owned: ReadonlySet<string>, limit = 12, words: readonly string[] = WORDS): string[] {
+export function spellableNow(lower: readonly number[], upper: readonly number[], owned: ReadonlySet<string>, limit: number, words: readonly string[]): string[] {
   const out: string[] = [];
   for (const w of words) {
     if (owned.has(w)) continue;
@@ -1515,4 +1534,3 @@ export function spellableNow(lower: readonly number[], upper: readonly number[],
   return out;
 }
 
-export { WORD_SET };

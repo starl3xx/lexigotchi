@@ -18,7 +18,6 @@ import { rackPaths } from "@/lib/cardArt/rack";
 import { cardDigits, collabLine, tierCount } from "@/lib/cardFacts";
 import { backFoot, backLedger } from "@/lib/backPicture";
 import { NO_COLLAB, tierCountsWith } from "@/lib/rarity";
-import { isWord } from "@/lib/dictionary";
 import type { StudioBackConfig, StudioCollabConfig } from "@/lib/admin/cardStudio";
 
 const RACK = rackPaths();
@@ -45,6 +44,8 @@ function plateImage(key: string, make: () => string): string {
 
 export interface StudioCardBackProps {
   word: string;
+  /** Is the word in the dictionary? Null while the console's word list isn't known. */
+  inDict: boolean | null;
   upper: readonly boolean[];
   tier: Tier;
   gild: Gild;
@@ -56,6 +57,7 @@ export interface StudioCardBackProps {
 
 export function StudioCardBack({
   word,
+  inDict,
   upper,
   tier,
   gild,
@@ -87,12 +89,13 @@ export function StudioCardBack({
   const tileTier = collab ? tintOf(collab) : tier;
   const digits = cardDigits(number);
   const numbered = digits !== null;
-  const inDict = isWord(word);
   const subtitle =
     back.subtitle ??
-    (inDict
-      ? `One of ${tierCount(tier, tierCountsWith(NO_COLLAB)).toLocaleString("en-US")} ${tier} words`
-      : "Custom promo card");
+    (inDict === null
+      ? "Checking the dictionary…"
+      : inDict
+        ? `One of ${tierCount(tier, tierCountsWith(NO_COLLAB)).toLocaleString("en-US")} ${tier} words`
+        : "Custom promo card");
 
   const facts = {
     word,

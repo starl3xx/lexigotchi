@@ -6843,9 +6843,17 @@ setter. All small, riding existing suite patterns.
         judge of what is offered; nothing is said while an answer is on its way. The word count
         comes from `lib/dictionaryStats`, and the two parsers that check a word against the
         whole list moved to the server (`lib/showcaseServer`, `lib/sceneSavesServer`).
-      - **Still to come:** the practice game's own list, the operator console's lists, a frozen
-        tier table split into its thresholds (browser) and its words (server), and the test over
-        the built code.
+      - **Part 3, the practice game and the operator console.** The practice store claims only a
+        word on offer, draws its next daily word from them, and the rack's anagrams come from
+        them (`anagramsOf(letters, words)`); `spellableNow`, `newlySpellable(With)`, and
+        `nextSteps` take their list from the caller, with no whole-dictionary default, and the
+        mail sheet's "now spells" draws from the words on offer (it drew from the whole list).
+        The console's chunks are public files, so its tabs ask the gated `GET /api/admin/words`
+        (`components/admin/useAdminWords`: every word, each word's label, and the Supply tab's
+        lists), and show nothing in their place while it loads or is refused. Reading and
+        checking a stored plan moved to the server (`lib/admin/dictionaryPlanCheck`).
+      - **Still to come:** a frozen tier table split into its thresholds (browser) and its words
+        (server), and the test over the built code.
 
 ## Pricing & launch economics (decided June 2026)
 

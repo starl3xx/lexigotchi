@@ -19,7 +19,6 @@ import { useProfile } from "@/components/game/useProfile";
 import { maybeAuthedFetch } from "@/components/game/campaignClient";
 import { canMakeLoop } from "@/components/cards/live/support";
 import { MATERIAL_LINE, materialOf } from "@/components/cards/material";
-import { isWord } from "@/lib/dictionary";
 import { NO_COLLAB, tierWith } from "@/lib/rarity";
 import type { Tier } from "@/lib/economy";
 import {
@@ -67,6 +66,7 @@ import {
   Warning,
 } from "../icons";
 import { StudioCardBack } from "./StudioCardBack";
+import { useAdminWords } from "../useAdminWords";
 import { composeCustomMoodPng, readStampUpload } from "./studioComposite";
 
 const SESSION_HEADER = "x-lexigotchi-session";
@@ -193,7 +193,10 @@ export function CardStudioTab() {
   const videoUrlRef = useRef<string | null>(null);
 
   const word = sanitizeStudioWord(wordInput) || "A";
-  const inDict = isWord(word);
+  // The dictionary comes from the gated route (decisions.md #111: the browser carries no word
+  // list). Null while it isn't known: neither "in" nor "custom".
+  const dict = useAdminWords();
+  const inDict = dict.words ? dict.words.isWord(word) : null;
   const dictTier = inDict ? tierWith(word, NO_COLLAB) : null;
   const parsedNumber = useMemo(() => {
     const trimmed = numberInput.trim();
@@ -293,7 +296,7 @@ export function CardStudioTab() {
     setWordInput(cleaned);
     if (cleaned.length > 0) {
       setUpper((prev) => syncUpper(prev, cleaned.length, prev[prev.length - 1] ?? true));
-      if (autoTier && isWord(cleaned)) {
+      if (autoTier && dict.words?.isWord(cleaned)) {
         setTier(tierWith(cleaned, NO_COLLAB));
       }
     }
@@ -302,7 +305,7 @@ export function CardStudioTab() {
   const applyPresetWord = (w: string) => {
     setWordInput(w);
     setUpper(syncUpper(upper, w.length, true));
-    if (isWord(w)) setTier(tierWith(w, NO_COLLAB));
+    if (dict.words?.isWord(w)) setTier(tierWith(w, NO_COLLAB));
     setFlipped(false);
   };
 
@@ -670,6 +673,7 @@ export function CardStudioTab() {
                   back={
                     <StudioCardBack
                       word={word}
+                      inDict={inDict}
                       upper={syncUpper(upper, word.length, true)}
                       tier={tier ?? "Common"}
                       gild={gild}
@@ -688,7 +692,13 @@ export function CardStudioTab() {
               >
                 <span>
                   {word.length} {word.length === 1 ? "letter" : "letters"} ·{" "}
-                  {inDict ? `In dictionary (${dictTier})` : "Custom word (not in dictionary)"}
+                  {inDict === null
+                    ? dict.api.refusal
+                      ? "Sign in to check the dictionary"
+                      : "Checking the dictionary…"
+                    : inDict
+                      ? `In dictionary (${dictTier})`
+                      : "Custom word (not in dictionary)"}
                 </span>
                 <span>{previewDark ? "Dark / Navy table preview" : "Light table preview"}</span>
               </div>

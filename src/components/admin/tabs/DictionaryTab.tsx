@@ -7,11 +7,13 @@
  * planned themed sets is ever committed to the public repository, and nothing touches the active
  * testnet's `word_sets` or Merkle root before mainnet launch.
  *
- * Gated on the server (`/api/admin/dictionary`, `no-store`). Never imports any server module value.
+ * Gated on the server (`/api/admin/dictionary`, `no-store`). Never imports any server module value,
+ * and never the word list: the words come from the gated `/api/admin/words` (`useAdminWords`;
+ * decisions.md #111), because the console's chunks are public files.
  */
 import { useMemo, useState } from "react";
 import type { AdminDictionaryPayload } from "@/app/api/admin/dictionary/route";
-import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { TIERS, type Tier } from "@/lib/economy";
 import { NO_COLLAB, tierWith } from "@/lib/rarity";
 import { COLLAB_WORDS, cleanWord } from "@/lib/sets/rules";
@@ -19,7 +21,6 @@ import {
   FOUNDING_SETS,
   checkCandidateWords,
   exportPlanAsSetsFile,
-  wordCategoryMap,
   type ActiveSetRef,
   type DictionaryPlan,
   type HoldKind,
@@ -27,6 +28,7 @@ import {
   type WordHoldBucket,
 } from "@/lib/admin/dictionaryPlan";
 import { useAdminApi } from "../useAdminApi";
+import { useAdminWords } from "../useAdminWords";
 import { GatedState } from "../GatedState";
 import {
   AdminCard,
@@ -113,6 +115,7 @@ function BucketCard({
   onChange,
   onDelete,
   onMoveWords,
+  isWord,
 }: {
   bucket: WordHoldBucket;
   otherBuckets: readonly WordHoldBucket[];
@@ -123,6 +126,8 @@ function BucketCard({
   onChange: (next: WordHoldBucket) => Promise<boolean>;
   onDelete: () => Promise<boolean>;
   onMoveWords: (words: string[], targetId: string) => Promise<boolean>;
+  /** Is it a dictionary word? From the console's word list (`useAdminWords`). */
+  isWord: (word: string) => boolean;
 }) {
   const [metaDraft, setMetaDraft] = useState<{ name: string; notes: string; blockOnPitch: boolean } | null>(null);
   const [addInput, setAddInput] = useState("");
@@ -374,6 +379,9 @@ function BucketCard({
 
 export function DictionaryTab() {
   const api = useAdminApi<AdminDictionaryPayload>(ROUTE);
+  // The dictionary itself, from the gated route: the tab shows nothing until it is in.
+  const dict = useAdminWords();
+  const dictWords = dict.words;
   // Keep the latest payload returned by POST so consecutive saves (e.g. rapid "+ Hold" clicks)
   // always see the updated `rev` and `plan` immediately instead of racing an unawaited GET reload.
   // Dropped automatically if `api.data` clears (e.g. sign-out) or catches up to a newer `rev`.
@@ -452,7 +460,7 @@ export function DictionaryTab() {
     return new Set(data.claimedWords);
   }, [data?.claimedWords]);
 
-  const categories = useMemo(() => wordCategoryMap(), []);
+  const categories = useMemo(() => dictWords?.categories ?? new Map<string, WordCategory>(), [dictWords]);
 
   const summary = useMemo(() => {
     let sponsorWords = 0;
@@ -474,7 +482,7 @@ export function DictionaryTab() {
     }
     const activeSetWords = activeSetByWord.size;
     let available = 0;
-    for (const w of WORDS) {
+    for (const w of dictWords?.words ?? []) {
       if (!holdByWord.has(w) && !activeSetByWord.has(w)) available++;
     }
     return {
@@ -487,7 +495,7 @@ export function DictionaryTab() {
       available,
       claimed: claimedSet ? claimedSet.size : null,
     };
-  }, [plan, holdByWord, activeSetByWord, claimedSet]);
+  }, [plan, holdByWord, activeSetByWord, claimedSet, dictWords]);
 
   const savePlan = async (next: DictionaryPlan): Promise<boolean> => {
     if (!data || saving) return false;
@@ -529,7 +537,7 @@ export function DictionaryTab() {
   };
 
   const createBucket = async () => {
-    if (!plan) return;
+    if (!plan || !dictWords) return;
     setNewErr(null);
     const name = newName.trim();
     if (!name) return void setNewErr("Give the bucket a name.");
@@ -543,7 +551,7 @@ export function DictionaryTab() {
         problems.push(`${raw} is not 5 letters`);
         continue;
       }
-      if (!isWord(w)) {
+      if (!dictWords.isWord(w)) {
         problems.push(`${w} is not in the dictionary`);
         continue;
       }
@@ -612,13 +620,15 @@ export function DictionaryTab() {
   };
 
   const checkerResults = useMemo(() => {
-    if (!plan || !checkerInput.trim()) return [];
+    if (!plan || !dictWords || !checkerInput.trim()) return [];
     return checkCandidateWords(checkerInput, {
       plan,
       activeSets: data?.activeSets ?? [],
       claimed: claimedSet,
+      isWord: dictWords.isWord,
+      categories: dictWords.categories,
     });
-  }, [plan, checkerInput, data?.activeSets, claimedSet]);
+  }, [plan, checkerInput, data?.activeSets, claimedSet, dictWords]);
 
   const addCheckedAvailable = async () => {
     if (!plan || !checkerTargetBucket) return;
@@ -641,7 +651,7 @@ export function DictionaryTab() {
 
   const filteredWords = useMemo(() => {
     const matches: string[] = [];
-    for (const w of WORDS) {
+    for (const w of dictWords?.words ?? []) {
       if (cleanQ && !w.includes(cleanQ)) continue;
       const hold = holdByWord.get(w);
       const active = activeSetByWord.get(w);
@@ -665,7 +675,7 @@ export function DictionaryTab() {
       });
     }
     return matches;
-  }, [cleanQ, statusFilter, tierFilter, catFilter, holdByWord, activeSetByWord, claimedSet, categories]);
+  }, [cleanQ, statusFilter, tierFilter, catFilter, holdByWord, activeSetByWord, claimedSet, categories, dictWords]);
 
   const exportSetsJson = useMemo(() => {
     if (!plan) return "";
@@ -685,7 +695,7 @@ export function DictionaryTab() {
           <h2 className="font-display text-lg font-extrabold">Dictionary</h2>
           {data && (
             <span className="text-xs text-ink/50">
-              {WORD_COUNT.toLocaleString("en-US")} words · {data.network}
+              {DICTIONARY_SIZE.toLocaleString("en-US")} words · {data.network}
               {data.saved ? ` · saved ${when(data.saved.at)}` : ""}
             </span>
           )}
@@ -700,19 +710,25 @@ export function DictionaryTab() {
         <strong> Themed plans</strong> never leave <code>/admin</code>.
       </Banner>
 
-      {api.refusal ? (
+      {api.refusal || dict.api.refusal ? (
         <GatedState
-          refusal={api.refusal}
+          refusal={(api.refusal ?? dict.api.refusal)!}
           canSignIn={api.canSignIn}
           signIn={api.signIn}
           signingIn={api.signingIn}
           signInError={api.signInError}
           address={api.address}
         />
-      ) : api.loading && !data ? (
+      ) : (api.loading && !data) || (dict.api.loading && !dictWords) ? (
         <Spinner />
-      ) : api.error || !data || !plan ? (
-        <ErrorState msg={api.error ?? "Failed to load"} onRetry={reload} />
+      ) : api.error || dict.api.error || !data || !plan || !dictWords ? (
+        <ErrorState
+          msg={api.error ?? dict.api.error ?? "Failed to load"}
+          onRetry={() => {
+            reload();
+            if (!dictWords) dict.api.reload();
+          }}
+        />
       ) : (
         <>
           {data.ready !== true && (
@@ -735,7 +751,7 @@ export function DictionaryTab() {
               icon={<BookOpen weight="bold" size={14} />}
               label="Available"
               value={summary.available.toLocaleString("en-US")}
-              sub={`of ${WORD_COUNT.toLocaleString("en-US")} dictionary words`}
+              sub={`of ${DICTIONARY_SIZE.toLocaleString("en-US")} dictionary words`}
               tone="ok"
             />
             <MetricCard
@@ -977,6 +993,7 @@ export function DictionaryTab() {
               onChange={updateBucket}
               onDelete={() => deleteBucket(bucket.id)}
               onMoveWords={(words, toId) => moveWordsBetweenBuckets(words, bucket.id, toId)}
+              isWord={dictWords.isWord}
             />
           ))}
 

@@ -11,14 +11,8 @@ import { NETWORK } from "@/lib/onchain/network";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { loadSets } from "@/lib/sets/server";
 import { scanWorld } from "@/lib/world";
-import {
-  DICTIONARY_PLAN_KEY,
-  EMPTY_DICTIONARY_PLAN,
-  checkDictionaryPlan,
-  dictionaryPlanOf,
-  type ActiveSetRef,
-  type DictionaryPlan,
-} from "@/lib/admin/dictionaryPlan";
+import { DICTIONARY_PLAN_KEY, EMPTY_DICTIONARY_PLAN, type ActiveSetRef, type DictionaryPlan } from "@/lib/admin/dictionaryPlan";
+import { checkDictionaryPlan, dictionaryPlanOf } from "@/lib/admin/dictionaryPlanCheck";
 import { forgetDictionaryPlan } from "@/lib/admin/dictionaryPlanServer";
 
 export const runtime = "nodejs";
