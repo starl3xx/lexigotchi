@@ -52,8 +52,8 @@ describe("the purse", () => {
     expect(purse).toMatch(/ready \? <TweenNumber value=\{state\.balance\} format=\{fmtWordTenth\} \/> : "–"/);
   });
 
-  it("is a plate with small corners, never a round chip, and its right end runs under the picture", () => {
-    expect(purse).toContain("rounded-l-md border-y-2 border-l-2");
+  it("is a rounded plate (12 px corners, matching the tabletop controls), never a round chip, and its right end runs under the picture", () => {
+    expect(purse).toContain("rounded-l-xl border-y-2 border-l-2");
     expect(purse).not.toContain("rounded-full");
   });
 

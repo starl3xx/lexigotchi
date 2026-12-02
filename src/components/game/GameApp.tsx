@@ -684,7 +684,7 @@ function PurseButton() {
       onClick={() => openSheet({ kind: "balance" })}
       title="Your $WORD: view your balance and buy more"
       aria-label="Your $WORD balance: open your wallet"
-      className={`round-btn flex flex-col items-end rounded-l-md border-y-2 border-l-2 border-ink bg-card py-1 pl-2.5 pr-6 leading-none md:flex-row md:items-baseline md:gap-1.5 md:py-2 md:pl-3 md:pr-7 ${goldFlash ? "purse-gold-flash" : ""}`}
+      className={`round-btn flex flex-col items-end rounded-l-xl border-y-2 border-l-2 border-ink bg-card py-1 pl-3 pr-6 leading-none md:flex-row md:items-baseline md:gap-1.5 md:py-2 md:pl-3.5 md:pr-7 ${goldFlash ? "purse-gold-flash" : ""}`}
     >
       {/* An unknown balance renders as "–", never as 0: a player who sees 0 concludes they are broke
           (or robbed), and every affordability affordance downstream agrees with it. */}
