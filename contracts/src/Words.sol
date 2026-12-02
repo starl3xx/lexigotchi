@@ -99,6 +99,10 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
 
     address public rolls; // may call applyUpgrade
     address public prestige; // may call bumpPrestige
+    /// @notice True once the owner has called `lockRaisers`: from then on `rolls` and `prestige` can
+    ///         never change (decisions.md #95). Until then each is an address with code that isn't the
+    ///         owner, so Prestige or Rolls can still be replaced while the game is tested.
+    bool public raisersLocked;
 
     /// @notice The backend key that vouches for a claim of a gated word (see `claim` with a voucher).
     address public claimSigner;
@@ -122,6 +126,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     event RoyaltySet(address receiver, uint96 bps);
     event RollsSet(address rolls);
     event PrestigeSet(address prestige);
+    event RaisersLocked();
     /// @dev One event per `setGate` call: every listed word is gated until `until` (a past time
     ///      or 0 lifts the gate).
     event Gated(uint256[] tokenIds, uint64 until);
@@ -145,6 +150,8 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     error BadSignature();
     error BadTier();
     error BadMultiplier();
+    error RoleLocked();
+    error RoleNotAContract();
 
     constructor(
         IERC20 _word,
@@ -424,16 +431,39 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
         emit TierMultiplierSet(tier, bps);
     }
 
+    /// @notice Names the contract that may raise the letters inside any word (`applyUpgrade`): a free
+    ///         raise to UPPERCASE, with no fee and no roll, so it must be an address with code that
+    ///         isn't the owner, and it can't change after `lockRaisers` (decisions.md #95). "With
+    ///         code" is a contract, or a wallet with an EIP-7702 delegation: this refuses the owner
+    ///         key itself, not every wallet.
     function setRolls(address _rolls) external onlyOwner {
-        if (_rolls == address(0)) revert ZeroAddress();
+        _checkRaiser(_rolls);
         rolls = _rolls;
         emit RollsSet(_rolls);
     }
 
+    /// @notice Names the contract that may ascend any word (`bumpPrestige`, which has no cap of its
+    ///         own: Prestige stops at its `maxLevel`). The same rules as `setRolls`.
     function setPrestige(address _prestige) external onlyOwner {
-        if (_prestige == address(0)) revert ZeroAddress();
+        _checkRaiser(_prestige);
         prestige = _prestige;
         emit PrestigeSet(_prestige);
+    }
+
+    /// @notice One-way: `rolls` and `prestige` can never change again. The deploy does NOT call it;
+    ///         the owner does once Rolls and Prestige are final (the owner, 2026-12-01: "add a lock,
+    ///         use it later"). Both must be named first, or ascension or word rolls would be dead
+    ///         for good.
+    function lockRaisers() external onlyOwner {
+        if (rolls == address(0) || prestige == address(0)) revert ZeroAddress();
+        raisersLocked = true;
+        emit RaisersLocked();
+    }
+
+    function _checkRaiser(address raiser) internal view {
+        if (raisersLocked) revert RoleLocked();
+        if (raiser == address(0)) revert ZeroAddress();
+        if (raiser == owner() || raiser.code.length == 0) revert RoleNotAContract();
     }
 
     function setBaseURI(string calldata uri) external onlyOwner {

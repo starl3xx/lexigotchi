@@ -81,15 +81,18 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
   **It can't name itself to the buckets or to Letters' roles** (decisions.md #95; the owner,
   2026-12-01):
   `FeeRouter.setPayers` works once, in the deploy, and only names contracts that aren't the owner;
-  `Letters` adds upgraders (contracts, not the owner) only until `lockUpgraders`, which the deploy
+  `Letters` adds upgraders (addresses with code, not the owner) only until `lockUpgraders`, which the deploy
   calls, and names a Forge once, after which it can only switch it off. What is left is said plainly
   in the Terms (`/terms`): it appoints the keeper and could appoint itself, so it could misdirect up
   to the epoch caps (a day's 1% of the pool, a week's bounty), the first wiring itself (checked on the chain after every deploy), the one
-  Forge it may name later, Words' `rolls` and `prestige` and Rolls' `staking`, which it can re-point
-  at any time to any address, its own included (a replacement could raise any word's letters or add
-  ascension stages past the last, free: one more way to steer, bounded by the same epoch caps;
-  whether to lock them is open, `docs/next-redeploy.md` section 1), `recoverUnclaimed` of an unpaid epoch after its claim window (bounded by
-  the epoch caps above), and every price, split, and parameter setter.
+  Forge it may name later, Words' `rolls` and `prestige` and Rolls' `staking` until the owner
+  locks them (each takes only an address with code that isn't the owner key, which a contract the
+  owner deploys, or a wallet with an EIP-7702 delegation, passes:
+  a replacement could raise any word's letters or add ascension stages past the last, free, one more
+  way to steer within the same epoch caps; `Words.lockRaisers()` and `Rolls.lockStaking()` are
+  one-way, and the deploy calls neither, the owner, 2026-12-01: "add a lock, use it later"),
+  `recoverUnclaimed` of an unpaid epoch after its claim window (bounded by the epoch caps above),
+  and every price, split, and parameter setter.
   On ItemFees the owner sets each item's price and source and can re-point the FeeRouter and the peg
   (so the record of who paid outlives a new suite); a payer's `maxWordIn` bounds what any of that
   can take from them.

@@ -109,4 +109,5 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   epoch, or the daily rate or the bounty week in `params.ts`, must keep inside these, or every
   opening reverts (`NotToday`, `OverDailyCap`, `NotLastWeek`): `tests/owner-key-limits.test.ts`
   holds the two sides together. The payers and the letter roles are set once too (`FeeRouter`,
-  `Letters`): see `contracts/README.md`.
+  `Letters`), and Words' raisers and Rolls' Staking take contracts only and lock when the owner
+  calls `lockRaisers` / `lockStaking` (the deploy doesn't): see `contracts/README.md`.
