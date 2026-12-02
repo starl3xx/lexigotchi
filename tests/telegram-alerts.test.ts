@@ -65,7 +65,7 @@ describe("the alert's words", () => {
   it("name who made the word and how rare it is, under the update posts' own heading", async () => {
     const { alertPost } = await import("@/lib/telegramAlerts");
     const post = alertPost({ word: MYTHIC, upper: [false, false, false, false, false] }, "ann", NO_COLLAB);
-    expect(post.text).toBe(["💎 Mythic word", "----------------", `ann just made ${MYTHIC}, one of the game’s 46 Mythic words.`].join("\n"));
+    expect(post.text).toBe(["💎 Mythic word", "----------------", `ann just made ${MYTHIC}, one of the game’s 50 Mythic words.`].join("\n"));
     expect(post.text.slice(post.bold[0].offset, post.bold[0].offset + post.bold[0].length)).toBe("Mythic word");
     expect(post.bold).toHaveLength(1);
   });
@@ -183,7 +183,7 @@ describe("the alert's route", () => {
     const first = await run();
     expect(first).toMatchObject({ status: 200, body: { ok: true, posted: [MYTHIC] } });
     expect(first.sent).toEqual([
-      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 46 Mythic words.`, entities: [{ type: "bold", offset: 3, length: 11 }], photo: true },
+      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 50 Mythic words.`, entities: [{ type: "bold", offset: 3, length: 11 }], photo: true },
     ]);
     expect(marks.log).toEqual(["claim 0xa1:2"]);
     // five minutes on, the claim is still fresh, and already told: not even its card is asked for

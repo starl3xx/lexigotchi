@@ -6,6 +6,8 @@
   "deployBlock": null,
   "wordsGate": false,
   "claimTiers": false,
+  "answerPool": "v2",
+  "rollRounds": false,
   "wordToken": "0x304e649e69979298bd1aee63e175adf07885fb4b",
   "roles": {
     "treasury": null,

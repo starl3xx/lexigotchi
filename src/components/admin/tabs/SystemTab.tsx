@@ -165,6 +165,20 @@ function KeeperCard({ data }: { data: SystemPayload }) {
       </p>
       <KeyVal k="Jobs (KEEPER_JOBS)" v={k.jobsError ? <span className="text-candy">{k.jobsError}</span> : k.jobs?.join(", ") ?? "–"} />
       <KeyVal k="Answer schedule" v={k.answerSeed ? `seed set · ${k.answerDays ?? "?"} days` : <span className="text-candy">ANSWER_CHAIN_SEED not set</span>} />
+      <KeyVal
+        k="Answer pool (registry)"
+        v={
+          k.answerPool ? (
+            k.answerDays != null && k.answerDays > k.answerPool.words ? (
+              <span className="text-candy">{`${k.answerPool.version} · ${k.answerPool.words.toLocaleString("en-US")} words, fewer than ANSWER_CHAIN_DAYS`}</span>
+            ) : (
+              `${k.answerPool.version} · ${k.answerPool.words.toLocaleString("en-US")} words`
+            )
+          ) : (
+            <span className="text-candy">answerPool missing from the registry</span>
+          )
+        }
+      />
       <KeyVal k="Chain day today" v={k.chainDay ?? "–"} mono />
       <KeyVal
         k="Jackpot last resolved"

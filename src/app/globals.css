@@ -45,6 +45,8 @@
   --gi-muted: #d4cbb8;
   --gi-gold: #e0a93b;
   --gi-gold-glint: #f9e29c;
+  --gi-silver: #d8dfe6;
+  --gi-silver-glint: #f6f8fa;
   --gi-teal: #2a9d8f;
   --gi-candy: #d8463f;
   --gi-sky: #bbd1fd;
@@ -111,6 +113,8 @@
   --gi-muted: #5b6b78;
   --gi-gold: #e5b74a;
   --gi-gold-glint: #fae6a8;
+  --gi-silver: #c6d1dc;
+  --gi-silver-glint: #eef3f8;
   --gi-teal: #3bb2a3;
   --gi-candy: #e15d56;
   --gi-sky: #98baf0;
@@ -1206,13 +1210,22 @@ dialog.inbox-popover:popover-open {
    .card-corner, or this value: never a pixel radius, and never a Tailwind rounded-* class
    (tests/card-corner.test.ts). The ink outline stays the game's own line weight (3 px, 2 px on a
    thumbnail): it is the same line as the placard's and the buttons'. */
-:root { --card-r: 2.6% / 4.6222%; }
-.card-corner { border-radius: var(--card-r); }
+/* Concentric card corner geometry (decisions.md #99; Option B — Balanced Playing Card):
+   The card paper's own inner corner is 26 / 1200 = 2.1667% of width (= 3.8519% of 16:9 height),
+   matching the front medallion's outer corner (13) + its frame inset (13) = 26 with zero pinch.
+   Because CSS `border-box` measures `border-radius` on the OUTER edge of the ink outline, every
+   bordered card adds `+ var(--card-bw)` so the inner paper edge stays exact at every card width.
+   Anything that clips a card takes .card-corner (never a Tailwind rounded-* class). */
+:root { --card-rx: 2.1667%; --card-ry: 3.8519%; --card-r: 2.1667% / 3.8519%; --card-bw: 0px; }
+.card-corner { border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
+.card-corner.border { --card-bw: 1px; }
+.card-corner.border-2, .card-corner.fan-card { --card-bw: 2px; }
+.card-corner[class*="border-[3px]"] { --card-bw: 3px; }
 .tt { display: grid; width: 100%; min-width: 0; container: tt / inline-size; }
-.tt-card { position: relative; z-index: 1; border-radius: var(--card-r); }
+.tt-card { position: relative; z-index: 1; --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
 /* the blank card of a player with no word yet: the same edge, without a card to turn (inside a
    .card-stand, never on it: this clips, and the shadow is outside) */
-.tt-blank { overflow: hidden; border: 3px solid #1b1714; }
+.tt-blank { --card-bw: 3px; overflow: hidden; border: 3px solid #1b1714; }
 /* A CARD STANDING ON THE PAGE (decisions.md #50): its block shadow, with no line of the page
    between it and the card's ink edge. The edge and the shadow are the same ink. A shadow that is
    the card's own box-shadow is HOLLOW under the card (a browser never draws a shadow under the
@@ -1231,13 +1244,14 @@ dialog.inbox-popover:popover-open {
      that has the border itself: the shadow is outside it, and it must be under the border.
    - --card-sx / --card-sy: how far the shadow stands out (4 px right, 5 px down).
    - Everything on a .card-stand must be opaque to its edge: the shadow is under all of it now. */
-.card-stand { position: relative; isolation: isolate; --card-sx: 4px; --card-sy: 5px; }
+.card-stand { position: relative; isolation: isolate; --card-bw: 3px; --card-sx: 4px; --card-sy: 5px; }
+.card-stand.sc-small { --card-bw: 2px; }
 .card-stand::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: var(--card-sy) calc(-1 * var(--card-sx)) calc(-1 * var(--card-sy)) var(--card-sx);
-  border-radius: var(--card-r);
+  border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw));
   background: #1b1714;
   pointer-events: none;
 }
@@ -1249,7 +1263,7 @@ dialog.inbox-popover:popover-open {
    ends, when the card is flat and covers the rest. A card that is turning does not lean. */
 .card-stand.is-flipping::before {
   inset: 2px;
-  border-radius: calc(2.6% - 2px) / calc(4.6222% - 2px);
+  border-radius: calc(var(--card-rx) + var(--card-bw) - 2px) / calc(var(--card-ry) + var(--card-bw) - 2px);
   background: none;
   box-shadow: var(--card-sx) var(--card-sy) 0 2px #1b1714;
 }
@@ -1622,6 +1636,11 @@ dialog.inbox-popover:popover-open {
    ribbon, a stamp, the band of light) is covered the same way. KEEP IT, and if a letter is ever
    seen to tick by a pixel as a card starts to move, look here first. */
 .sc-face { position: absolute; inset: 0; overflow: hidden; contain: paint; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #1b1714; transform: translateZ(0); }
+/* Inside a framed turning card (.sc-face), the border takes 2px or 3px from all four edges of the
+   16:9 .sc box, leaving an inner box slightly shorter than 16:9 of its inner width. Filling the
+   face (matching .cb on the back and the <img> server back) keeps all four cream margins equal
+   instead of clipping the bottom 1.75–2.63 px off under overflow: hidden. */
+.sc-face .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 .sc-back { transform: rotateY(180deg) translateZ(0); }
 /* the face turned away takes no taps: under reduced motion the faces stack, the hidden one only
    see-through, and an inert face still caught the front's taps and swipes in Chromium (Bugbot #211) */
@@ -1630,8 +1649,8 @@ dialog.inbox-popover:popover-open {
    home, WebKit (seen headless) kept drawing the back, mirrored, over the front. While the card is
    turning (.is-flipping) both faces are there, and backface-visibility picks one. */
 .sc:not(.is-flipping):not(.is-back) .sc-back, .sc.is-back:not(.is-flipping) .sc-front { visibility: hidden; }
-.sc-framed .sc-face { border: 3px solid #1b1714; border-radius: var(--card-r); }
-.sc-framed.sc-small .sc-face { border-width: 2px; }
+.sc-framed .sc-face { --card-bw: 3px; border: 3px solid #1b1714; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
+.sc-framed.sc-small .sc-face { --card-bw: 2px; border-width: 2px; }
 .sc.is-flipping { animation: sc-lift 0.85s cubic-bezier(0.2, 0.75, 0.25, 1); }
 @keyframes sc-lift { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-2%) scale(1.035); } }
 /* the scene nobody can see holds still */
@@ -1647,12 +1666,13 @@ dialog.inbox-popover:popover-open {
 .sc-flip { position: absolute; top: clamp(6px, 2.4cqw, 14px); right: clamp(6px, 2.4cqw, 14px); z-index: 6; width: clamp(36px, 7cqw, 44px); height: clamp(36px, 7cqw, 44px); display: grid; place-items: center; border-radius: 999px; border: 2px solid #1b1714; background: rgba(251, 244, 227, 0.94); color: #1b1714; box-shadow: 2px 2px 0 #1b1714; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
 .sc-small .sc-flip { width: 30px; height: 30px; top: 6px; right: 6px; }
 /* a card that opens its word: the whole card, under the flip button */
-.sc-open { position: absolute; inset: 0; z-index: 5; border-radius: var(--card-r); cursor: pointer; }
+.sc-open { position: absolute; inset: 0; z-index: 5; --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); cursor: pointer; }
+.sc-small .sc-open { --card-bw: 2px; }
 .sc-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
 /* a face-up card on the Jackpot page that opens its word: the button is AROUND the card, so the
    winner's letters still get the pointer to watch (screens/JackpotScreen, FaceUp). Like the Bag's
    card it answers with the pointer and the focus ring alone: a still card doesn't lift. */
-.card-open { border-radius: var(--card-r); cursor: pointer; }
+.card-open { --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); cursor: pointer; }
 .card-open:focus-visible { outline: 3px solid #d8463f; outline-offset: 2px; }
 .sc-flip svg { width: 58%; height: 58%; }
 .sc-flip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #1b1714; }
@@ -1768,7 +1788,7 @@ dialog.inbox-popover:popover-open {
    container the back measures itself in, as .sc is); the face inside it has the ink edge and the
    clip, so the box itself can stand on .card-stand. */
 .fd { width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; }
-.fd-face { position: absolute; inset: 0; overflow: hidden; border: 3px solid #1b1714; background: #1b1714; }
+.fd-face { position: absolute; inset: 0; --card-bw: 3px; overflow: hidden; border: 3px solid #1b1714; background: #1b1714; }
 .fd-seal { left: 50%; top: 50%; height: 74%; aspect-ratio: 1; transform: translate(-50%, -50%); background-size: 100% 100%; opacity: 0.5; pointer-events: none; }
 /* The next secret word, waiting (cards/WaitingFaceDown; starl3xx, 2026-11-29): a PEEK, one moment
    on a fixed beat (never a loop, never the rarity's beat). The face's right edge lifts off the
@@ -1894,7 +1914,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 /* a drag turns the case: it must not select the label's words on the way, and a finger's up-and-down still scrolls the page */
 .cc-drag { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .cc-drag.is-dragging { cursor: grabbing; }
-.cc-slab { --cc-t: clamp(10px, 3cqw, 18px); --cc-r: 3.4cqw; position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
+.cc-slab { --cc-t: clamp(10px, 3cqw, 18px); --cc-r: calc(5.71cqw + 5px); position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
 .cc-face { display: grid; grid-template-rows: auto auto; gap: 2cqw; padding: 2.6cqw; border: 3px solid #1b1714; border-radius: var(--cc-r); overflow: hidden; }
 .cc-frontface { position: relative; transform: translateZ(calc(var(--cc-t) / 2)); }
 .cc-backface { position: absolute; inset: 0; visibility: hidden; transform: rotateY(180deg) translateZ(calc(var(--cc-t) / 2)); }
@@ -1907,7 +1927,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
    --cc-lh: its height. --cc-b: its outer rule. --cc-in: from inside the outer rule to just inside
    the inner rule, with a gap: the seal stands that far in on three sides, so it is always inside
    the inner rule (the old seal, sized by its text, crossed it on a phone). */
-.cc-label { --cc-lh: clamp(40px, 9.4cqw, 60px); --cc-b: max(1.5px, 0.3cqw); --cc-in: calc(max(3px, 0.55cqw) + max(2px, 0.45cqw)); position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2.2cqw; height: var(--cc-lh); padding: 0 var(--cc-in); border-radius: 1.2cqw; background: #fcf7ea; border: var(--cc-b) solid var(--cc-ink); box-shadow: inset 0 0 0 max(2px, 0.4cqw) #fcf7ea, inset 0 0 0 max(3px, 0.55cqw) color-mix(in srgb, var(--cc-ink) 40%, transparent); font-family: var(--font-display); color: var(--cc-ink); line-height: 1; min-width: 0; }
+.cc-label { --cc-lh: clamp(40px, 9.4cqw, 60px); --cc-b: max(1.5px, 0.3cqw); --cc-in: calc(max(3px, 0.55cqw) + max(2px, 0.45cqw)); position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2.2cqw; height: var(--cc-lh); padding: 0 var(--cc-in); border-radius: 2.4cqw; background: #fcf7ea; border: var(--cc-b) solid var(--cc-ink); box-shadow: inset 0 0 0 max(2px, 0.4cqw) #fcf7ea, inset 0 0 0 max(3px, 0.55cqw) color-mix(in srgb, var(--cc-ink) 40%, transparent); font-family: var(--font-display); color: var(--cc-ink); line-height: 1; min-width: 0; }
 /* the game's seal, its rim in the label's ink so it reads as part of the label */
 .cc-seal { flex: none; width: calc(var(--cc-lh) - 2 * (var(--cc-b) + var(--cc-in))); aspect-ratio: 1; border-radius: 50%; border: max(1.5px, 0.3cqw) solid var(--cc-ink); background-size: cover; background-position: center; }
 .cc-auth { display: grid; gap: 0.3em; min-width: 0; white-space: nowrap; }
@@ -1919,10 +1939,12 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
    mirrored, as it would from behind, a little dimmed by the plastic (starl3xx, 2026-11-30). */
 .cc-label-back { transform: scaleX(-1); }
 .cc-label-back::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgb(214 232 244 / 0.3); pointer-events: none; }
-.cc-well { position: relative; padding: 1.1cqw; border-radius: 2.4cqw; background: rgb(27 23 20 / 0.1); box-shadow: inset 0 max(2px, 0.4cqw) 0 rgb(27 23 20 / 0.22), 0 max(1px, 0.25cqw) 0 rgb(255 255 255 / 0.7); }
-/* the card in the well: its own container, so the card's faces size themselves by the card */
-.cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; border-radius: var(--card-r); background: #1b1714; }
-.cc-card::after { content: ""; position: absolute; inset: 0; z-index: 7; border: 2px solid #1b1714; border-radius: inherit; pointer-events: none; }
+.cc-well { position: relative; padding: 1.1cqw; border-radius: calc(3.11cqw + 2px); background: rgb(27 23 20 / 0.1); box-shadow: inset 0 max(2px, 0.4cqw) 0 rgb(27 23 20 / 0.22), 0 max(1px, 0.25cqw) 0 rgb(255 255 255 / 0.7); }
+/* the card in the well: its own container, so the card's faces size themselves by the card.
+   Border sits directly on .cc-card (never ::after on top of .cf) so all four cream margins keep
+   their full 13u width and stay concentric with the outer 2px ink edge. */
+.cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; --card-bw: 2px; border: 2px solid #1b1714; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); background: #1b1714; }
+.cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 /* The case's side, between the two faces, all the way round: four straight runs turned on end, and
    each rounded corner in short chords (CardCase's caseCorners places them). The runs alone left
    the corners open, and a turned case showed a side that stopped short. Each piece is ruled only
@@ -2270,6 +2292,12 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   background-color: var(--active-bg);
   color: var(--active-fg);
 }
+.tray-nav-btn.is-active .tray-nav-badge,
+.qj-row.is-active .tray-nav-badge {
+  color: var(--active-fg);
+  border-color: color-mix(in srgb, var(--active-fg) 34%, transparent);
+  background-color: color-mix(in srgb, var(--active-fg) 12%, transparent);
+}
 
 .tray-chip-btn {
   color: var(--fg-ink-soft);
@@ -2392,6 +2420,7 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .bg-paper-dark,
 :root[data-theme="night"] .bg-paper-dark\/30,
 :root[data-theme="night"] .bg-paper-dark\/40,
+:root[data-theme="night"] .bg-paper-dark\/50,
 :root[data-theme="night"] .bg-paper-dark\/60,
 :root[data-theme="night"] .bg-paper-dark\/70,
 :root[data-theme="night"] .bg-paper-dark\/95 {
@@ -2403,6 +2432,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .bg-card,
 :root[data-theme="night"] .bg-card\/95 {
   background-color: #1d2f3d;
+}
+:root[data-theme="night"] .bg-card\/60 {
+  background-color: rgba(29, 47, 61, 0.72);
 }
 :root[data-theme="night"] .bg-card\/70 {
   background-color: rgba(29, 47, 61, 0.78);
@@ -2646,8 +2678,14 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   :root[data-theme="night"] .hover\:text-candy-ink:hover {
     color: #ff9a8c;
   }
+  :root[data-theme="night"] .group:hover .group-hover\:text-ink {
+    color: #f6efe0;
+  }
   :root[data-theme="night"] .group:hover .group-hover\:text-ink\/70 {
     color: rgba(246, 239, 224, 0.82);
+  }
+  :root[data-theme="night"] .hover\:border-ink:hover {
+    border-color: #62839c;
   }
   :root[data-theme="night"] .hover\:border-ink\/30:hover {
     border-color: rgba(246, 239, 224, 0.36);
@@ -2788,17 +2826,33 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .border-\[\#5d3a7e\]\/40 {
   border-color: rgba(216, 180, 254, 0.45);
 }
+:root[data-theme="night"] .border-teal-ink {
+  border-color: #7fd6c8;
+}
 :root[data-theme="night"] .border-teal-ink\/35,
 :root[data-theme="night"] .border-teal-ink\/40 {
   border-color: rgba(127, 214, 200, 0.45);
 }
+:root[data-theme="night"] .border-gold-deep {
+  border-color: #f0c463;
+}
 :root[data-theme="night"] .border-gold-ink\/40,
-:root[data-theme="night"] .border-gold-deep\/40 {
-  border-color: rgba(240, 196, 99, 0.45);
+:root[data-theme="night"] .border-gold-deep\/40,
+:root[data-theme="night"] .border-gold-deep\/50,
+:root[data-theme="night"] .border-gold-deep\/60 {
+  border-color: rgba(240, 196, 99, 0.5);
 }
 :root[data-theme="night"] .border-candy-ink\/35,
 :root[data-theme="night"] .border-candy-deep\/35 {
   border-color: rgba(255, 154, 140, 0.45);
+}
+/* Active nav and Quick Jump badges sit on the light cream active pill in Night Table and must beat
+   the `.text-gold-ink` and `.border-gold-ink/40` overrides above. */
+:root[data-theme="night"] .tray-nav-btn.is-active .tray-nav-badge,
+:root[data-theme="night"] .qj-row.is-active .tray-nav-badge {
+  color: var(--active-fg);
+  border-color: color-mix(in srgb, var(--active-fg) 34%, transparent);
+  background-color: color-mix(in srgb, var(--active-fg) 12%, transparent);
 }
 :root[data-theme="night"] .sheet-panel {
   box-shadow: 0 -6px 0 #091016;
@@ -2946,6 +3000,8 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   --gi-muted: #d4cbb8;
   --gi-gold: #e0a93b;
   --gi-gold-glint: #f9e29c;
+  --gi-silver: #d8dfe6;
+  --gi-silver-glint: #f6f8fa;
   --gi-teal: #2a9d8f;
   --gi-candy: #d8463f;
   --gi-sky: #bbd1fd;
@@ -3082,4 +3138,580 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .mk-thermo-pin {
   background-color: #f6efe0;
   border-color: #091016;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 1 (#1 Traveling nav pill, #3 Copy morph, #4 Sheet drag,
+   #7a Instant Tabletop Tooltips). All pure CSS springs using existing semantic theme tokens.
+   --------------------------------------------------------------------------------------------- */
+
+.tray-nav-btn.is-active.is-thumb-backed,
+.tray-nav-btn.is-active.is-thumb-backed:hover {
+  background-color: transparent;
+}
+
+.nav-dock-thumb {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  border-radius: 12px;
+  background-color: var(--active-bg);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 280ms cubic-bezier(0.34, 1.38, 0.64, 1);
+  will-change: transform;
+}
+
+.rail-thumb {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  border-radius: 12px;
+  background-color: var(--active-bg);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    height 200ms var(--ease-arrive),
+    opacity 150ms ease;
+  will-change: transform;
+}
+.rail-thumb.is-visible {
+  opacity: 1;
+}
+
+.nav-dock-ic {
+  transition: transform 260ms cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+.tray-nav-btn.is-active .nav-dock-ic {
+  transform: translateY(-2px);
+}
+
+/* #3: Morphing copy-to-check icon cross-scale */
+.copy-morph-idle,
+.copy-morph-done {
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    opacity 160ms ease;
+}
+.copy-morph-ic[data-copied="false"] .copy-morph-idle {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+.copy-morph-ic[data-copied="false"] .copy-morph-done {
+  opacity: 0;
+  transform: scale(0.45) rotate(-24deg);
+}
+.copy-morph-ic[data-copied="true"] .copy-morph-idle {
+  opacity: 0;
+  transform: scale(0.45) rotate(24deg);
+}
+.copy-morph-ic[data-copied="true"] .copy-morph-done {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* #4: Mobile bottom-sheet swipe-down physics */
+.sheet-panel-dragging {
+  transition: none !important;
+}
+.sheet-panel-spring {
+  transition: transform 240ms cubic-bezier(0.34, 1.25, 0.64, 1);
+}
+
+/* #7a: Instant Collector's Tabletop tooltips */
+.tt-bubble {
+  position: absolute;
+  z-index: 60;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  background-color: var(--active-bg);
+  color: var(--active-fg);
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 130ms ease,
+    visibility 130ms ease,
+    transform 170ms cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+.tt-bubble[data-side="top"] {
+  bottom: calc(100% + 8px);
+}
+.tt-bubble[data-side="top"][data-align="center"] {
+  left: 50%;
+  transform: translateX(-50%) translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="top"][data-align="start"] {
+  left: 0;
+  transform: translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="top"][data-align="end"] {
+  right: 0;
+  transform: translateY(4px) scale(0.96);
+}
+.tt-bubble[data-side="bottom"] {
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px) scale(0.96);
+}
+.tt-bubble[data-side="right"] {
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px) scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="center"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="start"],
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align="end"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="bottom"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="right"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(-50%) translateX(0) scale(1);
+  }
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="center"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="start"],
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="end"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="bottom"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.tt-host:has(:focus-visible) > .tt-bubble[data-side="right"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-dock-thumb,
+  .rail-thumb,
+  .nav-dock-ic,
+  .copy-morph-idle,
+  .copy-morph-done,
+  .sheet-panel-spring,
+  .tt-bubble,
+  .odo-in-up,
+  .odo-in-down,
+  .toast-stack .toast,
+  .hold-fill-overlay,
+  .qj-dialog,
+  .qj-dialog::backdrop,
+  .fan-card {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 2 (#2 Rolling odometer digits, #5 Stacked index-card toasts,
+   #6 Hold-to-confirm button fill).
+   --------------------------------------------------------------------------------------------- */
+
+.odo-slot {
+  display: inline-flex;
+  overflow: hidden;
+  vertical-align: baseline;
+  line-height: 1.15;
+}
+@keyframes odo-in-up {
+  from {
+    transform: translateY(65%);
+    opacity: 0.25;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes odo-in-down {
+  from {
+    transform: translateY(-65%);
+    opacity: 0.25;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.odo-in-up {
+  display: inline-block;
+  animation: odo-in-up 340ms cubic-bezier(0.34, 1.32, 0.64, 1) both;
+}
+.odo-in-down {
+  display: inline-block;
+  animation: odo-in-down 340ms cubic-bezier(0.34, 1.32, 0.64, 1) both;
+}
+
+.toast-stack {
+  gap: 0.45rem;
+}
+.toast-stack .toast {
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    margin-top 240ms var(--ease-arrive),
+    opacity 200ms var(--ease-out),
+    filter 180ms ease;
+}
+.toast-stack .toast[data-toast="exit"] {
+  transition-duration: 180ms;
+}
+
+.hold-btn {
+  touch-action: none;
+}
+.hold-fill-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: inherit;
+  background-color: #c9382e;
+  color: #fffdf6;
+  pointer-events: none;
+  clip-path: inset(0 100% 0 0);
+  transition-property: clip-path;
+  transition-timing-function: linear;
+}
+.hold-btn[data-holding="true"] .hold-fill-overlay,
+.hold-btn[data-armed="true"] .hold-fill-overlay {
+  clip-path: inset(0 0% 0 0);
+}
+:root[data-theme="night"] .hold-fill-overlay {
+  background-color: #d6493e;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Delight & Motion System — Phase 3 (#7b Desktop ⌘K Quick Jump palette, #8 Fanned 3-card deck).
+   --------------------------------------------------------------------------------------------- */
+
+.tray-search-btn {
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-sunk);
+  color: var(--fg-ink-soft);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.tray-search-btn:hover,
+.tray-search-btn:focus-visible {
+  border-color: var(--border-ink);
+  background: var(--bg-card);
+  color: var(--fg-ink);
+}
+
+.qj-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card);
+  padding: 0 0.35rem;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--fg-ink-soft);
+}
+
+.qj-dialog {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transition:
+    opacity 160ms var(--ease-arrive),
+    transform 200ms cubic-bezier(0.34, 1.24, 0.64, 1);
+}
+.qj-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+@starting-style {
+  .qj-dialog[open] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+.qj-dialog::backdrop {
+  background: rgba(27, 23, 20, 0.45);
+  backdrop-filter: blur(2px);
+  transition: opacity 160ms ease;
+}
+:root[data-theme="night"] .qj-dialog::backdrop {
+  background: rgba(6, 12, 18, 0.68);
+}
+
+.qj-row {
+  color: var(--fg-ink);
+  background: transparent;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+.qj-row-hint {
+  color: var(--fg-ink-soft);
+}
+.qj-row.is-active {
+  background: var(--active-bg);
+  color: var(--active-fg);
+}
+.qj-row.is-active .qj-row-hint {
+  color: var(--active-fg);
+  opacity: 0.78;
+}
+:root[data-theme="night"] .qj-panel {
+  border-color: rgba(247, 240, 224, 0.28);
+  box-shadow: 6px 6px 0 rgba(5, 10, 15, 0.72);
+}
+
+/* #8 Fanned 3-card collectible deck (outer card translate/rotate only — tiles never scale).
+   Uses authentic 2px thumbnail card outline + var(--card-r) corner clip and bottom-pivot fan
+   so cards glide smoothly without rotated hard-shadow collisions or edge-hover jitter. */
+.fan-card {
+  --fan-sh: 0 4px 10px rgba(27, 23, 20, 0.16);
+  --fan-sh-hover: 0 8px 18px rgba(27, 23, 20, 0.24);
+  --fan-sh-center: 0 10px 22px rgba(27, 23, 20, 0.24), 0 2px 5px rgba(27, 23, 20, 0.14);
+  border: 2px solid #1b1714;
+  background: #1b1714;
+  transform-origin: 50% 92%;
+  box-shadow: var(--fan-sh);
+  transition:
+    transform 300ms var(--ease-arrive),
+    box-shadow 220ms ease;
+  will-change: transform;
+}
+.fan-card[data-slot="left"] {
+  z-index: 1;
+  transform: translateX(-20px) translateY(5px) rotate(-6deg);
+}
+.fan-card[data-slot="center"] {
+  z-index: 3;
+  box-shadow: var(--fan-sh-center);
+  transform: translateX(0) translateY(-2px) rotate(0deg);
+}
+.fan-card[data-slot="right"] {
+  z-index: 2;
+  transform: translateX(20px) translateY(5px) rotate(6deg);
+}
+
+.fan-deck[data-open="true"] .fan-card[data-slot="left"] {
+  transform: translateX(-48px) translateY(6px) rotate(-10deg);
+}
+.fan-deck[data-open="true"] .fan-card[data-slot="center"] {
+  transform: translateX(0) translateY(-7px) rotate(0deg);
+}
+.fan-deck[data-open="true"] .fan-card[data-slot="right"] {
+  transform: translateX(48px) translateY(6px) rotate(10deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fan-deck:hover .fan-card[data-slot="left"] {
+    transform: translateX(-48px) translateY(6px) rotate(-10deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="center"] {
+    transform: translateX(0) translateY(-7px) rotate(0deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="right"] {
+    transform: translateX(48px) translateY(6px) rotate(10deg);
+  }
+  .fan-deck:hover .fan-card[data-slot="left"]:hover,
+  .fan-deck:hover .fan-card[data-slot="right"]:hover {
+    box-shadow: var(--fan-sh-hover);
+  }
+}
+
+:root[data-theme="night"] .fan-card {
+  --fan-sh: 0 6px 14px rgba(5, 10, 15, 0.52);
+  --fan-sh-hover: 0 10px 22px rgba(5, 10, 15, 0.72);
+  --fan-sh-center: 0 12px 24px rgba(5, 10, 15, 0.72), 0 2px 6px rgba(5, 10, 15, 0.45);
+}
+
+/* ============================================================================
+   Mint: Collector's Counter & Printer's Specimen Tray (decisions.md #101)
+   Open on the tabletop (never a boxed card): 26 compartments + 2-slot colophon
+   = 28 cells (7x4 on desktop, 4x7 on phone) with zero orphan row.
+   ============================================================================ */
+.mint-desk {
+  border-top: 3px solid var(--border-ink);
+  border-bottom: 1.5px dashed var(--border-soft);
+  padding: 12px 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mint-tray {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 2px solid var(--border-ink);
+  border-left: 1.5px solid var(--border-soft);
+}
+@media (min-width: 768px) {
+  .mint-tray {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+.mint-slot {
+  border-right: 1.5px solid var(--border-soft);
+  border-bottom: 1.5px solid var(--border-soft);
+  min-width: 0;
+  display: flex;
+}
+
+.mint-cell {
+  position: relative;
+  width: 100%;
+  padding: 9px 7px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--fg-ink);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.mint-cell:hover {
+  background: var(--bg-card);
+}
+.mint-cell:focus-visible {
+  outline: 2px solid var(--border-ink);
+  outline-offset: -2px;
+  z-index: 3;
+}
+.mint-cell[aria-pressed="true"] {
+  background: var(--bg-card);
+  box-shadow: inset 0 0 0 2px var(--border-ink);
+  z-index: 2;
+}
+.mint-cell.is-grail {
+  background: rgba(224, 169, 59, 0.14);
+}
+.mint-cell.is-grail:hover,
+.mint-cell.is-grail[aria-pressed="true"] {
+  background: var(--bg-card);
+}
+.mint-cell.is-gone {
+  opacity: 0.56;
+}
+
+.mint-grail-pip {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: #9c6c11;
+  flex: none;
+}
+
+.mint-gauge {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-soft);
+  overflow: hidden;
+  margin-top: auto;
+}
+.mint-gauge-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #e0a93b;
+  transition: width 260ms var(--ease-arrive);
+}
+.mint-cell.is-grail .mint-gauge-fill {
+  background: #9c6c11;
+}
+
+.mint-colophon {
+  grid-column: span 2;
+  border-right: 1.5px solid var(--border-soft);
+  border-bottom: 1.5px solid var(--border-soft);
+  background: var(--bg-sunk);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  text-align: left;
+}
+
+.mint-inspector {
+  margin-top: 12px;
+  border: 2px solid var(--border-ink);
+  border-radius: 14px;
+  background: var(--bg-card);
+  box-shadow: 0 3px 0 var(--shadow-ink);
+  padding: 12px 14px;
+  animation: mintInspectorIn 180ms var(--ease-arrive);
+}
+@keyframes mintInspectorIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+:root[data-theme="night"] .mint-cell.is-grail {
+  background: rgba(229, 183, 74, 0.12);
+}
+:root[data-theme="night"] .mint-cell.is-grail:hover,
+:root[data-theme="night"] .mint-cell.is-grail[aria-pressed="true"] {
+  background: var(--bg-card);
+}
+:root[data-theme="night"] .mint-grail-pip {
+  background: #f0ca6d;
+}
+:root[data-theme="night"] .mint-gauge-fill {
+  background: #e5b74a;
+}
+:root[data-theme="night"] .mint-cell.is-grail .mint-gauge-fill {
+  background: #f0ca6d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mint-cell,
+  .mint-gauge-fill {
+    transition: none;
+  }
+  .mint-inspector {
+    animation: none;
+  }
 }

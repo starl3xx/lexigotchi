@@ -1,6 +1,6 @@
 "use client";
 /**
- * Dictionary — full 4,584-word catalog + private launch holds (sponsors & themed-set plans) +
+ * Dictionary — full-dictionary catalog + private launch holds (sponsors & themed-set plans) +
  * sponsor candidate checker + live collab pitch slot controls.
  *
  * Stored privately in Postgres (`app_values`, migration 0026) so nothing about sponsor deals or
@@ -237,9 +237,6 @@ function BucketCard({
           <StatusBadge tone={bucket.kind === "sponsor" ? "warning" : "accent"}>
             {bucket.kind === "sponsor" ? "Sponsor hold" : "Themed · private"}
           </StatusBadge>
-          {bucket.kind === "sponsor" && bucket.blockOnPitch && (
-            <StatusBadge tone="ok">Blocked on pitch pages</StatusBadge>
-          )}
           <span className="text-xs font-normal text-ink/50">
             {bucket.words.length} {bucket.words.length === 1 ? "word" : "words"}
           </span>
@@ -272,17 +269,11 @@ function BucketCard({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        {bucket.kind === "sponsor" ? (
-          <Toggle
-            checked={blockOnPitch}
-            onChange={(v) => setMeta({ blockOnPitch: v })}
-            label="Mark these words unavailable on collab pitch pages (without naming the partner)"
-          />
-        ) : (
-          <span className="text-xs text-ink/55">
-            Themed plans stay private to /admin and never appear on pitch pages or in the game.
-          </span>
-        )}
+        <span className="text-xs text-ink/55">
+          {bucket.kind === "sponsor"
+            ? "Sponsor holds stay private to /admin: pitch pages never list a held word (decisions.md #97). Hold them in the game through Sets, as a reserve."
+            : "Themed plans stay private to /admin and never appear on pitch pages or in the game."}
+        </span>
         {dirty && (
           <button type="button" className={BTN} onClick={saveMeta} disabled={saving}>
             Save details
@@ -989,7 +980,7 @@ export function DictionaryTab() {
             />
           ))}
 
-          {/* Full 4,584-word catalog browser */}
+          {/* The whole dictionary's catalog browser */}
           <AdminCard
             title={
               <span className="flex items-center gap-2">

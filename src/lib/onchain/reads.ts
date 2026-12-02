@@ -564,6 +564,41 @@ export async function waitForNewRollCommit(owner: `0x${string}`, knownIds: reado
 }
 
 /**
+ * A round's new commits (decisions.md #94): for each letter of `letters`, the newest commit of
+ * `owner` on it that is not in `knownIds` and not revealed, from the chain's RollCommitted logs.
+ * Waits until every letter has one or the time runs out, and returns what it found. A letter
+ * missing from the answer is a PAID roll not seen yet: unknown, never "not rolled".
+ */
+export async function waitForRoundCommits(
+  owner: `0x${string}`,
+  knownIds: readonly bigint[],
+  letters: readonly number[],
+  { timeoutMs = 60_000, intervalMs = 2_000 }: { timeoutMs?: number; intervalMs?: number } = {},
+): Promise<{ id: bigint; letterIndex: number }[]> {
+  const rolls = addressOf("rolls");
+  const client = getPublicClient();
+  const known = new Set(knownIds.map(String));
+  const want = new Set(letters);
+  const found = new Map<number, bigint>();
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const logs = await client.getLogs({ address: rolls, event: ROLL_COMMITTED, args: { owner }, fromBlock: deployBlock(), toBlock: "latest" });
+    // Newest first, so a letter's new commit is met before its old ones.
+    for (const l of [...logs].reverse()) {
+      const id = l.args.commitId as bigint;
+      const li = Number(l.args.letterIndex);
+      if (known.has(String(id)) || !want.has(li) || found.has(li)) continue;
+      const c = (await client.readContract({ address: rolls, abi: rollsAbi, functionName: "commits", args: [id] })) as unknown as readonly [string, number, number, number, boolean, number, bigint];
+      if (c[4]) known.add(String(id)); // revealed stays revealed: never read it again
+      else found.set(li, id);
+    }
+    if (found.size === want.size || Date.now() >= deadline) break;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  return [...found].map(([letterIndex, id]) => ({ id, letterIndex }));
+}
+
+/**
  * The unrevealed roll on (owner, letter), if any. Rolls allows only one at a time per pity key
  * (Rolls.rollOpen), so a new roll on that letter would revert until this one is revealed. Found
  * from the commit events, not `hasOpenRoll`, so it also works against a deployment that predates

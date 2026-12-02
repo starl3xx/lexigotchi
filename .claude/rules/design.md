@@ -53,11 +53,12 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `<EngravedMark kind size>`, with `earned={false}` for a stage not yet reached. The bought
   sparkle and confetti are gone everywhere (`tests/engraved-marks.test.tsx`); Onboarding Step 4
   uses the 5F sleeping/gilded tiles, Mint uses `<GameIcon name="pack" />`, and the jackpot
-  cheers with the letters' own engraved confetti. **Nineteen bespoke game-object icons**
+  cheers with the letters' own engraved confetti. **Twenty-four bespoke game-object icons**
   (Parts 5 & 6; `lib/gameIcons.ts`, `components/game/GameIcon.tsx`, `tests/game-icons.test.tsx`):
   every game object (`pot`, `wordCoin`, `awake`, `sleepy`, `asleep`, `wake`, `cardFace`, `today`,
-  `collection`, `pack`, `spell`, `leaderboard`, `dictionary`, `market`, `shop`, `roll`, `bounty`,
-  `cardCase`, `gift`) draws in the same 24×24 box with a strict 1-accent cap (Gold = money/rank,
+  `collection`, `pack`, `spell`, `leaderboard`, `dictionary`, `market`, `shop`, `letterpress`,
+  `roll`, `bounty`, `cardCase`, `gift`, `lamp`, `lampLit`, `rulesCard`, `stall`) draws in the same
+  24×24 box with a strict 1-accent cap (Gold = money/rank,
   Teal = home/care/bounty, Candy = spend/urgency/gifts, Sky = letters/cards/collectibles),
   `surface="dark"` on active `bg-ink` surfaces, and zero `<clipPath>`/`id`/gradients/`<text>`.
   Phosphor (`ui/icons.tsx`) stays strictly monochrome utility signs + `XLogo`/`TelegramLogo`, and

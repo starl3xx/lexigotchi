@@ -9,6 +9,7 @@ import { Button, PityMeter, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
 import { charToIdx, fmtWord, idxToChar, mineLower, useGame, type RollTarget } from "../state";
 import { UsdLine } from "../UsdNote";
+import { roundLetters } from "../rollRound";
 
 type Phase = "ready" | "rolling" | "win" | "miss" | "stranded";
 
@@ -180,6 +181,18 @@ export function RollSheet({ target }: { target: RollTarget }) {
         {/* the roll's price in dollars, under the button (a priced label must still fit on a phone) */}
         {(phase === "ready" || ((phase === "win" || phase === "miss") && canRollAgain)) && (
           <UsdLine word={g.price("roll")} className="mt-1.5 text-center" />
+        )}
+        {/* A round (decisions.md #94): this letter and others, one transaction, each on its own odds. */}
+        {phase === "ready" && loose && g.rollRounds && roundLetters(mineLower(state)).length > 1 && (
+          <div className="mt-2 text-center">
+            <button
+              type="button"
+              onClick={() => g.openSheet({ kind: "rollRound", picked: [target.idx] })}
+              className="text-xs font-medium text-ink underline decoration-ink/40 underline-offset-2"
+            >
+              Roll several letters at once
+            </button>
+          </div>
         )}
         {phase === "ready" && target.kind === "loose" && !g.market.lettersClosed && (
           <div className="mt-2 text-center">

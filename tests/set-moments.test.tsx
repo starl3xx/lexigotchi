@@ -374,7 +374,7 @@ describe("the word view, for a word of a revealed set", () => {
     hook.status = { CRANE: "held" };
     hook.hasLetters = false;
     inGame(<LookupSheet word="CRANE" />);
-    expect(screen.getByText("CRANE isn’t available yet.")).toBeTruthy();
+    expect(screen.getByText("CRANE joins the game in an upcoming themed set.")).toBeTruthy();
     expect(screen.getByText("CRANE is in the set Kitchen. Unlocks in 2 h 00 min.")).toBeTruthy();
     expect(screen.getByText("Get letters")).toBeTruthy();
   });
@@ -385,8 +385,8 @@ describe("the word view, for a word of a revealed set", () => {
     hook.status = { ABOUT: "held" };
     give("abou");
     const { container } = inGame(<LookupSheet word="ABOUT" />);
-    expect(screen.getByText("ABOUT isn’t available yet.")).toBeTruthy();
-    expect(screen.getByText("Some words unlock later, in sets. The Dictionary shows which sets are coming.")).toBeTruthy();
+    expect(screen.getByText("ABOUT joins the game in an upcoming themed set.")).toBeTruthy();
+    expect(screen.getByText("Themed sets add new words over time. Its letters are already out there, so you can get ready for it.")).toBeTruthy();
     expect(container.textContent).not.toContain("Kitchen");
     expect(container.textContent).not.toContain("is in the set");
     expect(screen.queryByText(/You only need/)).toBeNull();

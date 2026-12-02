@@ -5,11 +5,11 @@
  * - Theme state persists in localStorage and syncs `document.documentElement.dataset.theme`.
  * - ParlorLampButton renders our homespun pleated parlor lamp (`lamp` in Daylight, `lampLit` in Night).
  * - Hybrid 1A+1C tray keeps Craft + Care / Win / Collect (with Shop) + 2-up $WORD & LHAW chips,
- *   bespoke custom scroll, Rules Card cheat sheet, BookBookmark docs, and XLogo.
+ *   bespoke custom scroll, Rules Card cheat sheet, Sky Handbook docs, and XLogo.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { THEME_STORAGE_KEY, readAppTheme, setAppTheme, toggleAppTheme } from "@/lib/theme";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
@@ -68,6 +68,7 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(app).toContain('label: "Win"');
     expect(app).toContain('label: "Collect"');
     expect(app).toContain('name="rulesCard"');
+    expect(app).toContain('name="docs"');
     expect(app).toContain("<ParlorLampButton");
     expect(app).toContain("tray-scroll-host");
     expect(app).toContain("stage-scroll-fade");
@@ -93,6 +94,11 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toMatch(/\.tray-fade\.is-show \.tray-nudge\s*\{\s*pointer-events:\s*auto;\s*visibility:\s*visible;/);
     expect(mintCss).toContain("--lexi-table: #eae0c7;");
     expect(mintCss).toContain("--lexi-table: #14212b;");
+    // Night Table active "Soon" badge sits on the cream active pill and must override Night gold tokens
+    const nightGoldBorder = css.indexOf(':root[data-theme="night"] .border-gold-ink\\/40');
+    const nightActiveBadge = css.indexOf(':root[data-theme="night"] .tray-nav-btn.is-active .tray-nav-badge');
+    expect(nightGoldBorder).toBeGreaterThan(-1);
+    expect(nightActiveBadge).toBeGreaterThan(nightGoldBorder);
   });
 
   it("keeps hidden tray nudge buttons non-focusable and prevents purse flash timers from sticking", () => {
@@ -134,5 +140,47 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"] .text-ink\\/60');
     expect(css).toContain(':root[data-theme="night"] .focus\\:bg-paper-dark\\/40:focus');
     expect(css).toContain(':root[data-theme="night"] .admin-toggle-knob');
+  });
+
+  it("covers every paper/card background, ink hover border, group-hover ink text, and accent-ink border utility used in TSX", () => {
+    const nightCss = css.slice(css.indexOf(':root[data-theme="night"]'));
+    const walk = (dir: string, out: string[] = []): string[] => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p, out);
+        else if (/\.tsx?$/.test(e.name) && !p.includes("/_og/") && !p.includes("/scenes/art") && !p.includes("cardArt")) {
+          out.push(p);
+        }
+      }
+      return out;
+    };
+    const files = [...walk(join(process.cwd(), "src/components")), ...walk(join(process.cwd(), "src/app"))];
+    const escCss = (c: string) => c.replace(/([:/[\].#])/g, "\\$1");
+    const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const hasExactNightRule = (tok: string) => {
+      const pseudo = tok.startsWith("hover:")
+        ? ":hover"
+        : tok.startsWith("focus:")
+          ? ":focus"
+          : tok.startsWith("disabled:")
+            ? ":disabled"
+            : "";
+      const prefix = tok.startsWith("group-hover:") ? "\\.group:hover\\s+" : "";
+      const pat = new RegExp(
+        `:root\\[data-theme="night"\\]\\s+${prefix}\\.${escRe(escCss(tok))}${pseudo}(?=\\s*[,{])`,
+      );
+      return pat.test(nightCss);
+    };
+    const watched =
+      /(?<![\w:/.\[\]-])((?:(?:hover|focus|disabled|group-hover):)?(?:bg-paper(?:-dark)?|bg-card|border-gold-(?:deep|ink)|border-teal-ink|border-candy-(?:deep|ink))(?:\/[\d[\].]+)?|(?:hover:border-ink|group-hover:text-ink)(?:\/[\d[\].]+)?)(?![\w/.\[\]-])/g;
+    const missing = new Set<string>();
+    for (const f of files) {
+      const src = readFileSync(f, "utf8");
+      for (const m of src.matchAll(watched)) {
+        const tok = m[1];
+        if (!hasExactNightRule(tok)) missing.add(tok);
+      }
+    }
+    expect([...missing].sort()).toEqual([]);
   });
 });

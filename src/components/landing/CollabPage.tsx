@@ -35,7 +35,7 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CLAIM_FROM, HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
+import { CLAIMABLE, CLAIM_FROM, HELD, HOW_IT_WORKS, WORDS, usd } from "@/lib/howItWorks";
 import { claimFeeUsd } from "@/lib/params";
 import { aTierWord } from "@/lib/claimFee";
 import { COLLAB_TIER, NO_COLLAB, tierWith } from "@/lib/rarity";
@@ -295,7 +295,7 @@ export function CollabPage({
       {/* The facts, derived: the dictionary, a set's size, one owner, the first day */}
       <section aria-label="A collab set in numbers" className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          <Stat figure={WORDS}>five-letter words to choose from</Stat>
+          <Stat figure={CLAIMABLE}>words to choose from at launch</Stat>
           <Stat figure={COLLAB_WORDS}>one-of-one cards in a set</Stat>
           <Stat
             figure={
@@ -435,7 +435,7 @@ export function CollabPage({
       {/* The words: interactive 5-word picker, live branded preview, and dictionary search */}
       <section id="words" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8">
         <SectionHead kicker="The words" title={`Any ${spelled(COLLAB_WORDS)} words in the dictionary.`}>
-          The dictionary has {WORDS} five-letter words. You choose the {spelled(COLLAB_WORDS)} that say who you are. Try any word on the
+          The dictionary has {WORDS} words, with {HELD} held back for themed sets and partner collabs. You choose the {spelled(COLLAB_WORDS)} that say who you are. Try any word on the
           card below.
         </SectionHead>
         <CollabWordsExplorer
@@ -443,7 +443,6 @@ export function CollabPage({
           look={look}
           spelledCount={spelled(COLLAB_WORDS)}
           approvalRule={TERMS.agreement[0]}
-          reservedWords={availability.reservedWords}
         />
       </section>
 
@@ -477,7 +476,7 @@ export function CollabPage({
           <div className="cel mt-8 flex flex-col items-start justify-between gap-5 rounded-2xl bg-paper p-6 lg:flex-row lg:items-center">
             <div className="flex items-start gap-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
-                <LhawMark size={48} rounded={false} className="h-full w-full" />
+                <LhawMark variant="logo" size={48} rounded={false} className="h-full w-full" />
               </span>
               <div>
                 <h3 className="font-display text-lg font-extrabold leading-tight">

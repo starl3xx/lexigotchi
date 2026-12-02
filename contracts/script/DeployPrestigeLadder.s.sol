@@ -73,6 +73,7 @@ contract DeployPrestigeLadder is Script {
         );
         prestige.setMaxMoveBps(old.maxMoveBps());
         if (old.priceKeeper() != address(0)) prestige.setPriceKeeper(old.priceKeeper());
+        // Only before the owner's Words.lockRaisers() (decisions.md #95): after it this reverts RoleLocked.
         words.setPrestige(address(prestige)); // before it collects: a paid attempt can always reveal
         fr.setCollector(address(prestige), true);
         vm.stopBroadcast();

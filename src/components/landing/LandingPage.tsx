@@ -23,6 +23,7 @@ import {
   LADDER,
   RAREST_LETTER,
   TOP_TIER,
+  CLAIMABLE,
   WORDS,
   days,
   pct,
@@ -46,6 +47,7 @@ import {
 import { LhawMark } from "@/components/brand/LhawMark";
 import { LandingHeroCard, type HeroPreset } from "./LandingHeroCard";
 import { LandingCardPlayground } from "./LandingCardPlayground";
+import { FannedDeck } from "./FannedDeck";
 import { WakeDemo } from "./WakeDemo";
 import { OnchainSpecs } from "./OnchainSpecs";
 
@@ -374,7 +376,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       {/* The facts, derived: the dictionary, the top tier, the rarest letter's supply, the free start */}
       <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          <Stat figure={WORDS}>words, one owner each</Stat>
+          <Stat figure={CLAIMABLE}>words at launch, one owner each</Stat>
           {/* the top tier wears its mark (TierMark: six corners), as it does everywhere in the game */}
           <Stat
             figure={
@@ -509,16 +511,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       {/* Three short pieces: one owner, the pet, the ladder + Built on Base specs */}
       <section id="onchain" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
         <div className="grid gap-6 md:grid-cols-3">
-          <Feature
-            id="ownership"
-            title="Every word has one owner."
-            visual={
-              <div className="char-stage flex h-full w-full flex-col items-center justify-center gap-3 px-2">
-                <TileWord word="CRANE" upper={[true, false, true, false, false]} detail="full" size={42} />
-                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-3 py-0.5 text-xs font-medium text-gold-ink">1 of 1</span>
-              </div>
-            }
-          >
+          <Feature id="ownership" title="Every word has one owner." visual={<FannedDeck />}>
             Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one
             letter you’re missing, or keep the whole set.
           </Feature>
@@ -593,7 +586,7 @@ export function LandingPage({ xOn = false, emailOn = false }: { xOn?: boolean; e
       <section className="border-b-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-5 py-12 sm:flex-row sm:items-center sm:px-8">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[3px] border-ink bg-tileFace">
-            <LhawMark size={48} rounded={false} className="h-full w-full" />
+            <LhawMark variant="logo" size={48} rounded={false} className="h-full w-full" />
           </span>
           <p className="text-lg leading-relaxed">
             <strong className="font-display font-medium">Same dictionary as <A href={LINKS.lhaw}>Let’s Have A Word!</A></strong>{" "}

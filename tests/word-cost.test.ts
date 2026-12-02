@@ -51,7 +51,7 @@ describe("letter cost", () => {
 describe("costToMake", () => {
   it("counts letters, raises, the claim, and each ascension stage reached", () => {
     const c = costToMake({ word: "CRANE", upper: allUpper, prestigeLevel: 5 }, USD);
-    expect(c.letters).toBeCloseTo(0.66, 2);
+    expect(c.letters).toBeCloseTo(0.67, 2);
     expect(c.raises).toBeCloseTo(5 * 1.9653 * 0.25, 3);
     expect(c.claim).toBe(0.5);
     expect(c.ascension).toBeCloseTo(19.94, 2);

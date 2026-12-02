@@ -3,7 +3,9 @@
  * Claude Code loads in every session, and `.claude/rules/<area>.md`, which it loads only when a
  * session reads or edits a file that the rule's `paths` names. This holds the split together.
  *
- * - The root stays lean, so the notes for one area go to that area's rule file.
+ * - The root stays lean, so the notes for one area go to that area's rule file. Its limit was
+ *   48,000 characters until 2026-12-01, when the root was trimmed to about 17,500 (the owner:
+ *   "keep it tight and lean"); 20,000 leaves room for a few lines, not for a second area.
  * - A rule file stays under 38,000 characters: Claude Code reads only the first 40,000 of a file it
  *   loads on demand, so the end of a longer one would be lost without a word.
  * - Its front matter parses. If it doesn't, Claude Code loads the rule in every session instead.
@@ -17,7 +19,7 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(__dirname, "..");
 const RULES_DIR = ".claude/rules";
-const ROOT_LIMIT = 48_000;
+const ROOT_LIMIT = 20_000;
 const RULE_LIMIT = 38_000;
 
 const root = readFileSync(join(ROOT, "CLAUDE.md"), "utf8");

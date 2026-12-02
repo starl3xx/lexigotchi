@@ -237,7 +237,7 @@ describe("Spell", () => {
     search("zzzzz");
     expect(screen.getByText("ZZZZZ isn’t a dictionary word.")).toBeTruthy();
     search("abuse");
-    expect(screen.getByText("ABUSE isn’t available yet.")).toBeTruthy();
+    expect(screen.getByText("ABUSE joins the game in an upcoming themed set.")).toBeTruthy();
     search("quake");
     expect(screen.getByText("You can’t claim QUAKE now.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /QUAKE/ })).toBeTruthy(); // the Dictionary's entry: a tap opens the word

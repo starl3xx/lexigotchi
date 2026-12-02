@@ -13,9 +13,9 @@ import { SITE_CARD_IMAGE } from "@/lib/site";
  * own) never name the company, and it gives no canonical address (the address names it).
  *
  * Only the entries of components/landing/collabPitches are pages: any other address is not found.
- * Dynamic so live founding-slot counts and sponsor-reserved words come straight from Postgres
- * (`app_values`) on every request without ever committing reserved words or partner deals into
- * this public repo.
+ * Dynamic so live founding-slot counts come straight from Postgres
+ * (`app_values`) on every request without committing partner deals into this public repo. No held
+ * word is ever passed to the page (decisions.md #97): its props reach the browser.
  */
 export const dynamic = "force-dynamic";
 

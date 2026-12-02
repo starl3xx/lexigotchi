@@ -202,7 +202,9 @@ export type View =
   | "lhaw"
   | "swap"
   /** The Shop (decisions.md #22, #55), behind SHOP_ENABLED (screens/ShopScreen). */
-  | "shop";
+  | "shop"
+  /** Letterpress: burn 5 lowercase letters + $WORD fee for 1 guaranteed Grail (screens/LetterpressScreen). */
+  | "letterpress";
 
 /**
  * A part of a screen a link can land on: GameApp scrolls `main` to the element with this
@@ -238,6 +240,9 @@ export type Sheet =
    *  It shows the store's `mail`, so the sheet carries nothing of its own. */
   | { kind: "mail" }
   | { kind: "roll"; target: RollTarget }
+  /** Roll several loose letters at once (sheets/RollRoundSheet, decisions.md #94). `picked`: the
+   *  letters to start with (the roll sheet passes the one it was showing). */
+  | { kind: "rollRound"; picked?: number[] }
   /** Try to ascend a staked, all-UPPERCASE word a stage (sheets/AscendSheet), from its word sheet. */
   | { kind: "ascend"; word: string }
   // `need` = the action the player just got price-blocked on; BalanceSheet renders the shortfall
@@ -830,6 +835,7 @@ import {
 } from "./market/practiceMarket";
 import { addPracticeDay, practiceEarnings, practicePayout, type PlayerEarnings, type PracticeEarned } from "./earnings";
 import { PRACTICE_MAIL_MS, type Mail } from "./mail/mailFlow";
+import { ROUND_MAX, ROUND_NOT_STARTED, type RoundOutcome } from "./rollRound";
 export type { ActionOutcome };
 
 /** What a move did: sent, or why it didn't send. */
@@ -914,6 +920,17 @@ export interface GameApi {
    */
   rollLoose: (idx: number) => boolean | null | Promise<ActionOutcome>;
   rollWord: (word: string, pos: number) => boolean | null | Promise<ActionOutcome>;
+  /**
+   * Whether the game offers a round (decisions.md #94): the practice game always; the chain game
+   * once the registry says its Rolls has `commitLooseRolls` (`rollsHaveRounds`).
+   */
+  rollRounds: boolean;
+  /**
+   * Roll several loose lowercase letters at once, one ordinary roll each (its own fee and its own
+   * odds), in one transaction (decisions.md #94). One of each letter, at most `ROUND_MAX`. The chain
+   * store answers with a promise, for the reason `rollLoose` gives.
+   */
+  rollMany: (idxs: number[]) => RoundOutcome | Promise<RoundOutcome>;
   /**
    * Claim `word` with each letter in the case `cases` names (true = UPPERCASE; any mix,
    * decisions.md #17). A quick claim passes `claimCase(word, mineUpper(state))`; the Spell rack
@@ -1164,6 +1181,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const success = r.chance(rollSuccessProbability(state.pity[idx]));
         dispatch({ t: "rollLoose", idx, success });
         return success;
+      },
+      rollRounds: true,
+      rollMany: (idxs) => {
+        const letters = [...new Set(idxs)];
+        // One of each letter the player holds, at most a round's limit: the contract's rules.
+        if (letters.length === 0 || letters.length !== idxs.length || letters.length > ROUND_MAX) return ROUND_NOT_STARTED;
+        if (letters.some((i) => i < 0 || i > 25 || state.lower[i] <= 0)) return ROUND_NOT_STARTED;
+        const cost = COST.roll * letters.length;
+        if (state.balance < cost) {
+          needWord(cost, letters.length === 1 ? "a roll" : `${letters.length} rolls`);
+          return ROUND_NOT_STARTED;
+        }
+        // Each letter on its own odds, exactly as a single roll of it would be.
+        const results = letters.map((idx) => ({ idx, success: r.chance(rollSuccessProbability(state.pity[idx])) }));
+        for (const x of results) dispatch({ t: "rollLoose", idx: x.idx, success: x.success });
+        return { status: "rolled", results };
       },
       rollWord: (word, pos) => {
         const w = state.words.find((x) => x.word === word);

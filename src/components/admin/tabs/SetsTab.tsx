@@ -24,7 +24,8 @@ import type { ReleasePlan, ReservePlan } from "@/lib/sets/server";
 import { castCommand, safeBatchJson, type TxIntent } from "@/lib/admin/tx";
 import { NETWORK } from "@/lib/onchain/network";
 import { tokenIdOf } from "@/lib/onchain/tokenId";
-import { COLLAB_WORDS, STAMP_MAX_BYTES, STAMP_TYPES } from "@/lib/sets/rules";
+import { COLLAB_WORDS, SET_KINDS, STAMP_MAX_BYTES, STAMP_TYPES, type ImportSummary } from "@/lib/sets/rules";
+import { TIERS } from "@/lib/economy";
 import { BACK_TEXT, collabBack, type CollabLook } from "@/lib/collabLook";
 import { collabLine } from "@/lib/cardFacts";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
@@ -201,7 +202,8 @@ function ReserveCard({ data, send, reload }: { data: AdminSetsPayload; send: Sen
         <KeyVal k="Words.dictionaryRoot" v={data.chain.deployed ? short(data.chain.root) : "no deployment here"} mono />
         <KeyVal k="The full dictionary’s root" v={short(data.chain.fullRoot)} mono />
         <KeyVal k="Held back on the chain" v={data.chain.known ? `${data.chain.held} words` : "unknown root"} />
-        <KeyVal k="First-day gate" v={data.chain.gate ? "this Words has it" : "not on this Words (next redeploy)"} />
+        <KeyVal k="Jackpot days rolled over on a held word" v={data.heldRollovers === null ? "couldn’t read the chain" : String(data.heldRollovers)} />
+        <KeyVal k="First-day gate" v={data.chain.gate ? "this Words has it" : "not on this Words"} />
       </div>
       {!data.chain.known && (
         <div className="mt-3">
@@ -270,24 +272,35 @@ function ReserveCard({ data, send, reload }: { data: AdminSetsPayload; send: Sen
 function ImportExport({ data, send, reload }: { data: AdminSetsPayload; send: Send; reload: () => void }) {
   const [text, setText] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
-  const [done, setDone] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [done, setDone] = useState<string[] | null>(null);
   const file = useMemo(() => JSON.stringify(data.file, null, 2), [data.file]);
   const drafts = data.sets.filter((s) => s.status === "draft").length;
   const run = async () => {
     setErrors([]);
+    setWarnings([]);
     setDone(null);
-    const res = await send<{ ok: true; sets: number; words: number }>(ROUTE, { action: "import", text });
+    const res = await send<{ ok: true; sets: number; words: number; summary: ImportSummary; warnings: string[]; heldAfter: number | null }>(ROUTE, { action: "import", text });
     if (!res.ok) return void setErrors(res.errors ?? [res.error]);
-    setDone(`Imported ${res.sets} sets, ${res.words} words.`);
+    // Counts only (decisions.md #97): by kind, and by each word's tier in the full dictionary.
+    const kinds = SET_KINDS.filter((k) => res.summary.byKind[k].sets > 0).map((k) => `${k}: ${res.summary.byKind[k].sets} sets, ${res.summary.byKind[k].words} words`);
+    const tiers = TIERS.map((t) => t.name).filter((t) => res.summary.byTier[t]).map((t) => `${t} ${res.summary.byTier[t]}`);
+    setDone([
+      `Imported ${res.sets} sets, ${res.words} words.`,
+      kinds.join(" · "),
+      `By tier: ${tiers.join(", ") || "none"}.`,
+      res.heldAfter === null ? "Held back in all: couldn’t read the sets again." : `Held back in all now: ${res.heldAfter} words.`,
+    ]);
+    setWarnings(res.warnings);
     setText("");
     reload();
   };
   return (
     <AdminCard title="Import and export" action={<CopyButton text={file} small label="Copy the export" />}>
       <p className="mb-2 text-xs text-ink/60">
-        The export is every unreleased set. An import <strong>replaces every draft</strong> ({drafts} now) with the file’s sets, all or nothing;
-        revealed and released sets are never touched. Shape:{" "}
-        <code>{'{ "sets": [ { "name", "words": ["CRANE", …], "headliners": [], "revealAt", "releaseAt", "gateHours", "perPlayerLimit" } ] }'}</code>
+        The export is every unreleased set. An import <strong>replaces the drafts it names</strong> and adds the rest, all or nothing; the other
+        drafts ({drafts} now) stay as they are, so two files can go in one after the other. Revealed and released sets are never touched. Shape:{" "}
+        <code>{'{ "sets": [ { "name", "kind": "themed" | "collab" | "reserve", "words": ["CRANE", …], "headliners": [], "revealAt", "releaseAt", "gateHours", "perPlayerLimit" } ] }'}</code>
       </p>
       <textarea
         value={text}
@@ -298,11 +311,24 @@ function ImportExport({ data, send, reload }: { data: AdminSetsPayload; send: Se
         className="w-full rounded-xl border-[3px] border-ink bg-paper px-3 py-2 font-mono text-xs outline-none"
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <ConfirmButton phrase="replace" onConfirm={run} disabled={!text.trim() || !data.migrated}>
-          Import (replaces the drafts)
+        <ConfirmButton phrase="import" onConfirm={run} disabled={!text.trim() || !data.migrated}>
+          Import (replaces the drafts it names)
         </ConfirmButton>
-        {done && <span className="text-xs font-bold text-teal-ink">{done}</span>}
       </div>
+      {done && (
+        <ul className="mt-2 space-y-0.5 text-xs text-teal-ink">
+          {done.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {warnings.length > 0 && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-ink/70">
+          {warnings.map((w, i) => (
+            <li key={i}>Warning: {w}</li>
+          ))}
+        </ul>
+      )}
       {errors.length > 0 && (
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-candy">
           {errors.map((e, i) => (
@@ -421,6 +447,7 @@ function SetCard({
         <span className="flex flex-wrap items-center gap-2">
           {set.name || "Untitled"} <StatusBadge tone={STATUS_TONE[set.status]}>{set.status}</StatusBadge>
           {set.type === "collab" && <StatusBadge tone="accent">collab</StatusBadge>}
+          {set.type === "reserve" && <StatusBadge tone="warning">reserve · never shown</StatusBadge>}
           <span className="text-xs font-normal text-ink/50">{set.words.length} words</span>
         </span>
       }
@@ -473,8 +500,9 @@ function SetCard({
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Type" hint={draft ? `collab: exactly ${COLLAB_WORDS} words` : "locked"}>
           <select value={type} onChange={(e) => setType(e.target.value as AdminSet["type"])} disabled={!draft || !collabReady} className={SELECT}>
-            <option value="standard">Standard</option>
+            <option value="standard">Themed</option>
             <option value="collab">Collab (with a partner)</option>
+            <option value="reserve">Reserve (held back, never shown)</option>
           </select>
         </Field>
         {type === "collab" && (
@@ -782,8 +810,10 @@ export function SetsTab() {
 
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         Themed groups of dictionary words, held back and released later. A draft is fully editable; a revealed set’s name and words are locked; a
-        released set is permanent. <strong>The lists are private and the repository is public</strong>: they live only in this database. What can’t
-        be hidden is <em>which</em> words are held back, because the game answers “not available yet” for any word asked.
+        released set is permanent. A <strong>reserve</strong> holds words back with no release planned and is never shown, not even as a locked
+        slot. <strong>The lists are private and the repository is public</strong>: they live only in this database. A revealed themed set shows
+        its name and headliners only. Which words are held back is kept slow to find, never secret: the game answers one word at a time, and
+        on a Words without salted leaves (decisions.md #108), every claim’s proof on the chain says which words beside it are held.
       </Banner>
 
       {api.refusal ? (
