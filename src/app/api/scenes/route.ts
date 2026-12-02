@@ -8,7 +8,8 @@ import { sessionAccountOf } from "@/lib/profile/account";
 import { profilesEnabled, sessionAddress } from "@/lib/profile/session";
 import { needsRecord } from "@/lib/scenes";
 import { facesOf } from "@/lib/shop/owned";
-import { parsePicks, parseWallets } from "@/lib/sceneSaves";
+import { parseWallets } from "@/lib/sceneSaves";
+import { parsePicks } from "@/lib/sceneSavesServer";
 
 /**
  * Saved scenes (decisions.md #15 and #22, lib/db/wordPicks.ts): each word's scene, keyed by the

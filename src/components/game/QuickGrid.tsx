@@ -7,7 +7,7 @@ import { LhawMark } from "../brand/LhawMark";
 import { Lock } from "./ui/icons";
 import { isSignedOut, isWalletOnlyView } from "./signedOut";
 import { useGame, type View } from "./state";
-import { WORD_COUNT } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { useSets } from "./useSets";
 
 type GridIcon = ComponentType<{ size?: number; weight?: "bold"; className?: string }>;
@@ -16,7 +16,7 @@ type GridTile = { Icon?: GridIcon; gameIcon?: GameIconName; label: string; sub: 
 const TILES: GridTile[] = [
   { gameIcon: "pack", label: "Mint letters", sub: "packs & daily", to: "mint" },
   { gameIcon: "spell", label: "Spell a word", sub: "claim it forever", to: "claim" },
-  { gameIcon: "dictionary", label: "Dictionary", sub: `${WORD_COUNT.toLocaleString("en-US")} words`, to: "dictionary" },
+  { gameIcon: "dictionary", label: "Dictionary", sub: `${DICTIONARY_SIZE.toLocaleString("en-US")} words`, to: "dictionary" },
   { gameIcon: "market", label: "Market", sub: "words & letters", to: "swap" },
   { gameIcon: "collection", label: "Collection", sub: "words & letters", to: "bag" },
   { gameIcon: "leaderboard", label: "Leaderboard", sub: "top players", to: "leaderboard" },

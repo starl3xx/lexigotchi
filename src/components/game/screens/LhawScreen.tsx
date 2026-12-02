@@ -23,7 +23,7 @@ import { ArrowRight, CheckCircle } from "../ui/icons";
 import { fmtWord, useGame } from "../state";
 import { useOpenUrl } from "../useShare";
 import { usePlayerWallets } from "../usePlayerWallets";
-import { WORD_COUNT } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { fmtUsdShort } from "@/lib/wordAmount";
 import type { LhawSummary } from "@/app/api/lhaw/route";
 import type { WordSummary } from "@/app/api/word/route";
@@ -315,7 +315,7 @@ export function LhawScreen() {
       <section aria-label="One universe" className="grid gap-4 text-sm text-ink/70 md:grid-cols-3">
         <UniverseLine icon={<GameIcon name="dictionary" size={20} />}>
           <strong className="font-medium text-ink">Same dictionary.</strong> Lexigotchi’s{" "}
-          <span className="fact">{WORD_COUNT.toLocaleString("en-US")}</span> words are Let’s Have A Word!’s, so every word
+          <span className="fact">{DICTIONARY_SIZE.toLocaleString("en-US")}</span> words are Let’s Have A Word!’s, so every word
           you can claim here is a word you can guess there.
         </UniverseLine>
 

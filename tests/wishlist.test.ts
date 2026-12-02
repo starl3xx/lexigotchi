@@ -126,27 +126,27 @@ describe("the Dictionary", () => {
   const wished = new Set(["NIGHT", "QUAKE"]);
 
   it("the Wishlist filter shows exactly the wished words, and counts them under the other filters", () => {
-    expect(listDictionary(q({ filter: "wished", sort: "az", wished }), open, DIST).words).toEqual(["NIGHT", "QUAKE"]);
-    expect(listDictionary(q({ wished }), open, DIST).totals.wished).toBe(2);
-    expect(listDictionary(q({ query: "nig", wished }), open, DIST).totals.wished).toBe(1);
-    expect(listDictionary(q({ wished: null }), open, DIST).totals.wished).toBe(0);
+    expect(listDictionary(q({ filter: "wished", sort: "az", wished }), open, DIST, wordTier, WORDS).words).toEqual(["NIGHT", "QUAKE"]);
+    expect(listDictionary(q({ wished }), open, DIST, wordTier, WORDS).totals.wished).toBe(2);
+    expect(listDictionary(q({ query: "nig", wished }), open, DIST, wordTier, WORDS).totals.wished).toBe(1);
+    expect(listDictionary(q({ wished: null }), open, DIST, wordTier, WORDS).totals.wished).toBe(0);
   });
 
   it("a held word stays hidden, wished or not", () => {
     const held = (w: string): EntryStatus => (w === "QUAKE" ? "held" : "open");
-    expect(listDictionary(q({ filter: "wished", wished }), held, DIST).words).toEqual(["NIGHT"]);
+    expect(listDictionary(q({ filter: "wished", wished }), held, DIST, wordTier, WORDS).words).toEqual(["NIGHT"]);
   });
 
   it("Closest first puts a wished word ahead of every word as close", () => {
-    const plain = listDictionary(q(), open, DIST).words;
+    const plain = listDictionary(q(), open, DIST, wordTier, WORDS).words;
     const one = (w: string) => DIST[WORDS.indexOf(w)].missing;
     // NIGHT is one letter away; with it wished it leads the one-away words
     expect(one("NIGHT")).toBe(1);
     const first1 = (list: string[]) => list.find((w) => one(w) === 1);
     expect(first1(plain)).not.toBe("NIGHT");
-    expect(first1(listDictionary(q({ wished }), open, DIST).words)).toBe("NIGHT");
+    expect(first1(listDictionary(q({ wished }), open, DIST, wordTier, WORDS).words)).toBe("NIGHT");
     // a wish never puts a farther word ahead of a closer one
-    const withWish = listDictionary(q({ wished }), open, DIST).words;
+    const withWish = listDictionary(q({ wished }), open, DIST, wordTier, WORDS).words;
     const missing = withWish.map(one);
     expect([...missing].sort((a, b) => a - b)).toEqual(missing);
   });

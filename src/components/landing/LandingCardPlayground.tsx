@@ -5,7 +5,8 @@
  * the word from lowercase to UPPERCASE to Holographic, and flip between front and back.
  *
  * Uses only live, released faces (never anything in tests/faces-not-out-yet.test.ts) and derives
- * every rarity tier and tier count from src/lib/economy.ts. Zero wallet imports.
+ * every rarity tier and tier count from src/lib/economy.ts. Zero wallet imports, and no word list:
+ * only the words on offer (decisions.md #111).
  */
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -14,8 +15,8 @@ import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { TierMark } from "@/components/game/TierMark";
 import type { Gild } from "@/components/game/TileCharacter";
 import { ArrowRight } from "@/components/game/ui/icons";
-import { isWord } from "@/lib/dictionary";
-import { offeredExamples } from "@/lib/examples";
+import { HOUSE_WORD, offeredExamples } from "@/lib/examples";
+import { useWordLookup } from "@/components/game/useWordLookup";
 import { NO_COLLAB, tierCountsWith, tierWith } from "@/lib/rarity";
 import { isShopScene, type SceneId } from "@/lib/scenes";
 import { showcaseBackPath, showcaseWordText } from "@/lib/showcase";
@@ -46,7 +47,7 @@ const FINISHES: readonly { id: FinishId; label: string; upper: boolean[]; gild: 
  */
 export function LandingCardPlayground({ initial, quick: quickFromPage }: { initial: string; quick: readonly string[] | null }) {
   // The box starts empty on the house card, which is no dictionary word to search for.
-  const [query, setQuery] = useState(isWord(initial) ? initial : "");
+  const [query, setQuery] = useState(initial === HOUSE_WORD ? "" : initial);
   const [word, setWord] = useState(initial);
   const [face, setFace] = useState<SceneId>("marquee");
   const [finishId, setFinishId] = useState<FinishId>("upper");
@@ -63,9 +64,12 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
   // suggested, or found here. Nothing is suggested until they are known.
   const { words: pool, offered } = useOfferedWords();
   const matches = useMemo(() => (pool && query.length > 0 && query.length < 5 ? searchWords(query, pool).slice(0, 12) : []), [query, pool]);
-  const notInDict = query.length === 5 && !isWord(query);
-  // A dictionary word the game doesn't offer: held back for a set. One line, and no card.
-  const held = query.length === 5 && isWord(query) && offered !== null && !offered.has(query);
+  // A whole word the game doesn't offer: no word, or a word held back for a set (one line, and no
+  // card)? The server says (decisions.md #111: the browser has only the words on offer), and
+  // nothing is said until it has.
+  const typed = useWordLookup(offered !== null && query.length === 5 && !offered.has(query) ? query : null);
+  const notInDict = query.length === 5 && typed?.status === "none";
+  const held = query.length === 5 && offered !== null && !offered.has(query) && typed !== null && typed.status !== "none";
   // The picks: the page's, checked again against this browser's read; or, when the page had none,
   // this browser's own pick from the same pool, once it has the words (none before).
   const quick = useMemo(() => {

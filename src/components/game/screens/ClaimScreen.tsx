@@ -37,6 +37,7 @@ import { SetChips } from "../SetChips";
 import { DictionaryEntry } from "../DictionaryEntry";
 import { chosenSet, filterSets } from "../sets";
 import { hiddenBySearch, needleOf, spellList, typedWhy, type SpellOrder } from "../spellList";
+import { isWordBy, useWordLookup } from "../useWordLookup";
 
 /** A tile in the rack or the tray: a letter (0..25) and its case. */
 type Tile = { i: number; upper: boolean };
@@ -205,7 +206,14 @@ export function ClaimScreen() {
   // held words it may show, as the Dictionary shows them.
   const revealedWords = useMemo(() => new Set(sets.flatMap((s) => (s.kind === "revealed" ? s.words.map((x) => x.word) : []))), [sets]);
   const everythingSet = useMemo(() => new Set(everything), [everything]);
-  const why = typedWhy(query, quick, everythingSet, statusOf, (w) => revealedWords.has(w), dict.wordsKnown);
+  // A whole word Spell can't spell: is it a word at all? Asked of the server (decisions.md #111: the
+  // browser has only the words on offer), and only of a word that isn't one of them.
+  const typed = needleOf(query);
+  const offeredSet = useMemo(() => new Set(dict.words), [dict.words]);
+  const typedLookup = useWordLookup(quick.length === 0 && typed.length === 5 && !everythingSet.has(typed) && !offeredSet.has(typed) ? typed : null);
+  const why = typedWhy(query, quick, everythingSet, statusOf, (w) => revealedWords.has(w), dict.wordsKnown, (w) =>
+    offeredSet.has(w) ? true : w === typed ? isWordBy(typedLookup) : null,
+  );
   const hidden = quick.length === 0 ? hiddenBySearch(everything, quick, query) : 0;
   const openWord = useOpenWord();
   // "Show all": every case, rarity, set, and word (the bounty's filter off); the search stays.

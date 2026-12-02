@@ -6,7 +6,8 @@
  * card draw dictionary words only. These tests are that guard.
  */
 import { describe, it, expect } from "vitest";
-import { HOUSE_CARDS, parseShowcase, CARD_LOOK, showcaseCardUrl, showcasePostText, showcaseText, showcaseUrl, showcaseWordText, xIntentUrl, showcaseXText, showcaseFacePath, showcaseCardPath, showcaseBackPath, parseLinkStage, parseLinkCase, caseDayOf, cardPictureCache, CARD_CACHE_LONG, CARD_CACHE_SHORT } from "@/lib/showcase";
+import { parseShowcase } from "@/lib/showcaseServer";
+import { HOUSE_CARDS, CARD_LOOK, showcaseCardUrl, showcasePostText, showcaseText, showcaseUrl, showcaseWordText, xIntentUrl, showcaseXText, showcaseFacePath, showcaseCardPath, showcaseBackPath, parseLinkStage, parseLinkCase, caseDayOf, cardPictureCache, CARD_CACHE_LONG, CARD_CACHE_SHORT } from "@/lib/showcase";
 import { BANNED, isWord } from "@/lib/dictionary";
 
 describe("parseShowcase", () => {

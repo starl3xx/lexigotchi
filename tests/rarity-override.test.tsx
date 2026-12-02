@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from "fs";
 import { join } from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { WORD_COUNT } from "@/lib/dictionary";
+import { WORDS, WORD_COUNT } from "@/lib/dictionary";
 import { TIER_COUNTS, TIER_WEIGHT, TIERS, wordScore, wordTier, type Tier } from "@/lib/economy";
 import { MYTHICS, RANKED_WORDS, wordsByTier } from "@/lib/ranking";
 import { COLLAB_TIER, NO_COLLAB, collabWordsOf, raisedByCollab, rarestByScore, tierCountsWith, tierFn, tierWith } from "@/lib/rarity";
@@ -206,7 +206,7 @@ describe("filters, sort order, and what the market records", () => {
     // existed (ranking alone), for every word at one distance.
     const open = () => "open" as const;
     const same = all.map(() => ({ missing: 1, away: 0, need: [] })) as never;
-    const listed = listDictionary({ query: "", tier: "All", filter: "all", sort: "closest" }, open, same, derived).words;
+    const listed = listDictionary({ query: "", tier: "All", filter: "all", sort: "closest" }, open, same, derived, WORDS).words;
     const rank = new Map(RANKED_WORDS.map((r) => [r.word, r.rank]));
     const expected = [...listed].sort((a, b) => (rank.get(b) ?? 0) - (rank.get(a) ?? 0) || a.localeCompare(b));
     expect(listed).toEqual(expected);
@@ -232,11 +232,11 @@ describe("filters, sort order, and what the market records", () => {
   });
   it("the Dictionary's tier filter follows it", () => {
     const open = () => "open" as const;
-    const legendary = listDictionary({ query: "", tier: "Legendary", filter: "all", sort: "az" }, open, null, tier).words;
+    const legendary = listDictionary({ query: "", tier: "Legendary", filter: "all", sort: "az" }, open, null, tier, WORDS).words;
     expect(legendary).toContain(COMMON);
     expect(legendary).toHaveLength(TIER_COUNTS.Legendary + 3);
-    expect(listDictionary({ query: "", tier: "Common", filter: "all", sort: "az" }, open, null, tier).words).not.toContain(COMMON);
-    expect(listDictionary({ query: "", tier: "Legendary", filter: "all", sort: "az" }, open, null).words).not.toContain(COMMON);
+    expect(listDictionary({ query: "", tier: "Common", filter: "all", sort: "az" }, open, null, tier, WORDS).words).not.toContain(COMMON);
+    expect(listDictionary({ query: "", tier: "Legendary", filter: "all", sort: "az" }, open, null, wordTier, WORDS).words).not.toContain(COMMON);
   });
   it("a sale is recorded at the tier the game treats the word as", () => {
     const c = { words: "0x00000000000000000000000000000000000000aa", letters: "0x00000000000000000000000000000000000000bb", word: "0x00000000000000000000000000000000000000cc", saleFees: "0x00000000000000000000000000000000000000dd" };

@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { WORDS } from "@/lib/dictionary";
+import { WORDS, isWord } from "@/lib/dictionary";
 import { entryStatus, listDictionary, type WordHolders } from "@/lib/dictionaryList";
 import { spellableNow } from "@/components/game/state";
 import { typedWhy } from "@/components/game/spellList";
@@ -114,8 +114,8 @@ describe("every list draws from the words on offer", () => {
 
   it("a typed word says nothing until the words on offer are known", () => {
     const statusOf = () => "unknown" as const;
-    expect(typedWhy(H0, [], new Set(), statusOf, () => false, false)).toBeNull();
-    expect(typedWhy(H0, [], new Set(), () => "held", () => false, true)).toBe("notYet");
+    expect(typedWhy(H0, [], new Set(), statusOf, () => false, false, isWord)).toBeNull();
+    expect(typedWhy(H0, [], new Set(), () => "held", () => false, true, isWord)).toBe("notYet");
   });
 
   it("no component reads the whole dictionary, but for the few that never list it", () => {
@@ -123,8 +123,6 @@ describe("every list draws from the words on offer", () => {
     // with its reason; anything that lists, searches, or suggests words takes the words on offer.
     const ALLOWED: Record<string, string> = {
       "src/components/game/state.tsx": "isWord-style checks, the practice store's own jackpot word, and spellableNow's default for pure tests",
-      "src/components/game/ConnectPanel.tsx": "a count, shown only where the sets read gave none",
-      "src/components/landing/WordSearch.tsx": "searchWords' default for pure tests; the page passes the words on offer",
       "src/components/admin/tabs/DictionaryTab.tsx": "the operator console, behind the admin gate",
     };
     const files: string[] = [];

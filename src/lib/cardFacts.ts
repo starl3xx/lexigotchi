@@ -13,7 +13,7 @@
  * order words were first made.
  */
 import { TIER_COUNTS, scrabbleValue, type Tier } from "./economy";
-import { WORD_COUNT } from "./dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { tokenIdHexOf } from "./onchain/tokenId";
 import { stageName } from "./ascension";
 import { dailyEarnEstimate } from "./wordCost";
@@ -22,11 +22,11 @@ import { yieldWeight } from "./keeper/shares";
 /**
  * The card's number, "#0001": the word's place in the order words were first made, so #0001 is the
  * first word anyone ever spelled (starl3xx, 2026-11-25: "numbered based on their creation… not
- * alphabet or rarity or anything"). Four digits hold every word (WORD_COUNT is under 10,000).
+ * alphabet or rarity or anything"). Four digits hold every word (DICTIONARY_SIZE is under 10,000).
  * Unknown (the world still loading) is a dash, never a guess.
  */
 export function cardNumber(n: number | null | undefined): string {
-  return n ? `#${String(n).padStart(Math.max(4, String(WORD_COUNT).length), "0")}` : "#–";
+  return n ? `#${String(n).padStart(Math.max(4, String(DICTIONARY_SIZE).length), "0")}` : "#–";
 }
 
 /**

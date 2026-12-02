@@ -1,6 +1,6 @@
 "use client";
 /**
- * Dictionary: every claimable word (WORD_COUNT), who has it, and how close the player is to
+ * Dictionary: every claimable word (DICTIONARY_SIZE), who has it, and how close the player is to
  * spelling it (decisions.md #31).
  *
  * - **An entry shows what the player holds.** Its tiles are the word as it would be claimed: a
@@ -33,7 +33,7 @@
  *   offers "Clear filters", which keeps the search.
  */
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
-import { WORD_COUNT } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { ALPHABET, type Tier } from "@/lib/economy";
 import { DICT_SORTS, isPattern, listDictionary, patternLetters, type DictFilter, type DictSort, type EntryStatus } from "@/lib/dictionaryList";
 import { article, bagTotals, distanceOf, elsewhereTotals, wordNeed } from "@/lib/wordNeed";
@@ -192,7 +192,7 @@ export function DictionaryScreen() {
         <h1 className="font-display text-2xl font-extrabold md:hidden">Dictionary</h1>
         <span className="text-xs text-ink/70">
           You own {d.ownedSet.size}
-          {d.claimedCount > 0 && <> · {d.claimedCount.toLocaleString("en-US")} claimed</>} · {(d.offered ?? WORD_COUNT).toLocaleString("en-US")} words
+          {d.claimedCount > 0 && <> · {d.claimedCount.toLocaleString("en-US")} claimed</>} · {(d.offered ?? DICTIONARY_SIZE).toLocaleString("en-US")} words
         </span>
       </div>
 

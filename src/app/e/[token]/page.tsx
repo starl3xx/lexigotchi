@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { WordStripLive } from "@/components/WordStrip";
 import { Lockup } from "@/components/brand/Lockup";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
-import { parseShowcase } from "@/lib/showcase";
+import { parseShowcase } from "@/lib/showcaseServer";
 import { parseLinkScene } from "@/lib/scenes";
 import { earningsCardPath, earningsCardUrl, earningsShareUrl, parseTz, type EarningsShareLook } from "@/lib/earningsShare";
 import { readEarningsShare } from "@/lib/earningsShareToken";

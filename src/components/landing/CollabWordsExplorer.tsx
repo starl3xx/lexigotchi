@@ -7,7 +7,6 @@
 import { useState, type CSSProperties } from "react";
 import { TileWord } from "@/components/game/TileCharacter";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
-import { isWord } from "@/lib/dictionary";
 import type { CollabLook } from "@/lib/collabLook";
 import { COLLAB_TIER, NO_COLLAB, tierWith } from "@/lib/rarity";
 import type { Pitch } from "./collabPitches";
@@ -15,7 +14,8 @@ import { WordSearch } from "./WordSearch";
 
 const RAISED = [true, true, true, true, true];
 const LOWER = [false, false, false, false, false];
-const SAMPLE_WORDS = ["CHAIN", "VAULT", "BUILD", "SPARK", "SCALE", "LAYER"].filter(isWord);
+/** Quick-try words: the search (./WordSearch) shows only those the game offers (decisions.md #111). */
+const SAMPLE_WORDS = ["CHAIN", "VAULT", "BUILD", "SPARK", "SCALE", "LAYER"];
 
 export function CollabWordsExplorer({
   pitch,

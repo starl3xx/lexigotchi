@@ -26,7 +26,7 @@ const DIST = WORDS.map((w) => distanceOf(w, bagTotals(PRACTICE), null));
 const q = (over: Partial<DictQuery> = {}): DictQuery => ({ query: "", tier: "All", filter: "all", sort: "closest", ...over });
 
 describe("closest first", () => {
-  const { words, counts } = listDictionary(q(), practiceStatus, DIST);
+  const { words, counts } = listDictionary(q(), practiceStatus, DIST, wordTier, WORDS);
 
   it("lists every word once", () => {
     expect(words).toHaveLength(WORDS.length);
@@ -57,13 +57,13 @@ describe("closest first", () => {
 
 describe("the quick filters", () => {
   it("“Can spell” is exactly Spell’s list", () => {
-    const can = listDictionary(q({ filter: "can", sort: "az" }), practiceStatus, DIST).words;
+    const can = listDictionary(q({ filter: "can", sort: "az" }), practiceStatus, DIST, wordTier, WORDS).words;
     expect(can).toEqual(spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity));
   });
 
   it("“One away” and “Two away” hold only unclaimed words at that distance", () => {
     for (const [filter, n] of [["one", 1], ["two", 2]] as const) {
-      const list = listDictionary(q({ filter }), practiceStatus, DIST).words;
+      const list = listDictionary(q({ filter }), practiceStatus, DIST, wordTier, WORDS).words;
       expect(list.length).toBeGreaterThan(0);
       for (const w of list) expect(DIST[WORDS.indexOf(w)].missing, w).toBe(n);
     }
@@ -71,22 +71,22 @@ describe("the quick filters", () => {
 
   it("splits claimed from unclaimed, and a word someone has is never “can spell”", () => {
     const status = (w: string): EntryStatus => (w === "ABOUT" ? "taken" : w === "ABODE" ? "sale" : practiceStatus(w));
-    expect(listDictionary(q({ filter: "claimed", sort: "az" }), status, DIST).words).toEqual(["ABODE", "ABOUT", "CRANE", "MOTEL", "TEASE", "VIVID"]);
-    const can = listDictionary(q({ filter: "can" }), status, DIST).words;
+    expect(listDictionary(q({ filter: "claimed", sort: "az" }), status, DIST, wordTier, WORDS).words).toEqual(["ABODE", "ABOUT", "CRANE", "MOTEL", "TEASE", "VIVID"]);
+    const can = listDictionary(q({ filter: "can" }), status, DIST, wordTier, WORDS).words;
     expect(can).not.toContain("ABOUT");
     expect(can).not.toContain("ABODE");
-    expect(listDictionary(q({ filter: "unclaimed" }), status, DIST).words).toHaveLength(WORDS.length - 6);
+    expect(listDictionary(q({ filter: "unclaimed" }), status, DIST, wordTier, WORDS).words).toHaveLength(WORDS.length - 6);
   });
 
   it("keeps to the search and the rarity", () => {
-    const list = listDictionary(q({ query: "qu", tier: "Mythic" }), practiceStatus, DIST);
+    const list = listDictionary(q({ query: "qu", tier: "Mythic" }), practiceStatus, DIST, wordTier, WORDS);
     expect(list.words.length).toBeGreaterThan(0);
     for (const w of list.words) {
       expect(w).toContain("QU");
       expect(wordTier(w)).toBe("Mythic");
     }
     // the counts follow the search too, so a chip's number is what tapping it shows
-    expect(list.counts.one).toBe(listDictionary(q({ query: "qu", tier: "Mythic", filter: "one" }), practiceStatus, DIST).words.length);
+    expect(list.counts.one).toBe(listDictionary(q({ query: "qu", tier: "Mythic", filter: "one" }), practiceStatus, DIST, wordTier, WORDS).words.length);
   });
 });
 
@@ -98,34 +98,34 @@ describe("“Only needs a q”: the Market's link", () => {
     // the Market's number ("A q finishes QUINT, and N more words") and the cards its link lands on
     const market = oneLetterShort(PRACTICE, PRACTICE, unclaimed);
     for (const letter of [Q, 25, 23, 14]) {
-      const list = listDictionary(q({ filter: "letter", letter, sort: "az" }), practiceStatus, DIST);
+      const list = listDictionary(q({ filter: "letter", letter, sort: "az" }), practiceStatus, DIST, wordTier, WORDS);
       expect(list.words, String(letter)).toEqual([...(market.get(letter) ?? [])].sort());
       expect(list.counts.letter).toBe(list.words.length);
     }
-    expect(listDictionary(q({ filter: "letter", letter: Q }), practiceStatus, DIST).words).toContain("QUINT");
+    expect(listDictionary(q({ filter: "letter", letter: Q }), practiceStatus, DIST, wordTier, WORDS).words).toContain("QUINT");
   });
 
   it("opens on the rarest, the word the Market named", () => {
     const market = oneLetterShort(PRACTICE, PRACTICE, unclaimed);
-    const list = listDictionary(q({ filter: "letter", letter: Q }), practiceStatus, DIST).words;
+    const list = listDictionary(q({ filter: "letter", letter: Q }), practiceStatus, DIST, wordTier, WORDS).words;
     expect(list).toEqual(market.get(Q));
   });
 
   it("counts the letter under any filter, so the chip's number is what tapping it shows", () => {
-    const all = listDictionary(q({ letter: Q }), practiceStatus, DIST);
+    const all = listDictionary(q({ letter: Q }), practiceStatus, DIST, wordTier, WORDS);
     expect(all.words).toHaveLength(WORDS.length);
     expect(all.counts.letter).toBe(finishedBy("q", WORDS, PRACTICE, (w) => MINE.has(w)).length);
-    expect(listDictionary(q(), practiceStatus, DIST).counts.letter).toBe(0); // no letter asked about
+    expect(listDictionary(q(), practiceStatus, DIST, wordTier, WORDS).counts.letter).toBe(0); // no letter asked about
   });
 
   it("leaves out a word someone has, and a word that needs a move too", () => {
     const status = (w: string): EntryStatus => (w === "QUINT" ? "sale" : practiceStatus(w));
-    expect(listDictionary(q({ filter: "letter", letter: Q }), status, DIST).words).not.toContain("QUINT");
+    expect(listDictionary(q({ filter: "letter", letter: Q }), status, DIST, wordTier, WORDS).words).not.toContain("QUINT");
     // the same bag with its t's in another wallet: QUINT needs a q AND a move, so a q doesn't finish it
     const here = bag("AABCDEEGINOLRSU", "RE");
     const dist = WORDS.map((w) => distanceOf(w, bagTotals(here), elsewhereTotals(here, PRACTICE)));
-    expect(listDictionary(q({ filter: "letter", letter: Q }), practiceStatus, dist).words).not.toContain("QUINT");
-    expect(listDictionary(q({ filter: "one" }), practiceStatus, dist).words).toContain("QUINT"); // still one away
+    expect(listDictionary(q({ filter: "letter", letter: Q }), practiceStatus, dist, wordTier, WORDS).words).not.toContain("QUINT");
+    expect(listDictionary(q({ filter: "one" }), practiceStatus, dist, wordTier, WORDS).words).toContain("QUINT"); // still one away
   });
 });
 
@@ -188,7 +188,7 @@ describe("who has a word", () => {
     // the Dictionary's "Can spell", with a word on the board, is Spell's list with the same word left out
     const holders: WordHolders = { owned: MINE, wallets: new Set(), listed: new Map([["TIGER", false], ["OCEAN", false]]), ownersKnown: true };
     const status = (w: string) => entryStatus(w, holders);
-    const can = listDictionary(q({ filter: "can", sort: "az" }), status, DIST).words;
+    const can = listDictionary(q({ filter: "can", sort: "az" }), status, DIST, wordTier, WORDS).words;
     const spell = spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity).filter((w) => !isTaken(status(w)));
     expect(can).toEqual(spell);
     expect(can).not.toContain("TIGER");
@@ -198,17 +198,17 @@ describe("who has a word", () => {
 
 describe("nothing to count", () => {
   it("lists A to Z, and counts nothing, without distances", () => {
-    const list = listDictionary(q({ sort: "closest" }), practiceStatus, null);
+    const list = listDictionary(q({ sort: "closest" }), practiceStatus, null, wordTier, WORDS);
     expect(list.words).toEqual([...WORDS]);
     expect(list.counts).toEqual({ can: 0, one: 0, two: 0, letter: 0 });
-    expect(listDictionary(q({ filter: "can" }), practiceStatus, null).words).toEqual([]);
-    expect(listDictionary(q({ filter: "letter", letter: 16 }), practiceStatus, null).words).toEqual([]);
+    expect(listDictionary(q({ filter: "can" }), practiceStatus, null, wordTier, WORDS).words).toEqual([]);
+    expect(listDictionary(q({ filter: "letter", letter: 16 }), practiceStatus, null, wordTier, WORDS).words).toEqual([]);
   });
 
   it("never calls a word of unknown owner spellable", () => {
     const unknown = (): EntryStatus => "unknown";
-    expect(listDictionary(q({ filter: "can" }), unknown, DIST).words).toEqual([]);
-    expect(listDictionary(q({ letter: 16 }), unknown, DIST).counts).toEqual({ can: 0, one: 0, two: 0, letter: 0 });
+    expect(listDictionary(q({ filter: "can" }), unknown, DIST, wordTier, WORDS).words).toEqual([]);
+    expect(listDictionary(q({ letter: 16 }), unknown, DIST, wordTier, WORDS).counts).toEqual({ can: 0, one: 0, two: 0, letter: 0 });
   });
 });
 
@@ -268,20 +268,20 @@ describe("a held-back word", () => {
     const without = (w: string) => entryStatus(w, { ...k, held: null });
 
     // the list: every word but the held ones, whatever the filter
-    const all = listDictionary(q({ sort: "az" }), status, DIST);
+    const all = listDictionary(q({ sort: "az" }), status, DIST, wordTier, WORDS);
     expect(all.words).toHaveLength(WORDS.length - 2);
     expect(all.words).not.toContain("TIGER");
-    expect(listDictionary(q({ filter: "unclaimed", sort: "az" }), status, DIST).words).not.toContain("OCEAN");
-    expect(listDictionary(q({ query: "TIGER" }), status, DIST).words).toEqual([]); // not even by search
+    expect(listDictionary(q({ filter: "unclaimed", sort: "az" }), status, DIST, wordTier, WORDS).words).not.toContain("OCEAN");
+    expect(listDictionary(q({ query: "TIGER" }), status, DIST, wordTier, WORDS).words).toEqual([]); // not even by search
 
     // the counts drop by exactly the held words that would have counted
-    const before = listDictionary(q({ sort: "az" }), without, DIST).counts;
-    const spellableHeld = ["TIGER", "OCEAN"].filter((w) => listDictionary(q({ filter: "can", sort: "az" }), without, DIST).words.includes(w)).length;
+    const before = listDictionary(q({ sort: "az" }), without, DIST, wordTier, WORDS).counts;
+    const spellableHeld = ["TIGER", "OCEAN"].filter((w) => listDictionary(q({ filter: "can", sort: "az" }), without, DIST, wordTier, WORDS).words.includes(w)).length;
     expect(all.counts.can).toBe(before.can - spellableHeld);
     expect(spellableHeld).toBeGreaterThan(0); // the practice bag does spell one of them: the test means something
 
     // Spell's list is still exactly the Dictionary's "Can spell"
-    const can = listDictionary(q({ filter: "can", sort: "az" }), status, DIST).words;
+    const can = listDictionary(q({ filter: "can", sort: "az" }), status, DIST, wordTier, WORDS).words;
     const spell = spellableNow(PRACTICE.lower, PRACTICE.upper, MINE, Infinity).filter((w) => !cantClaim(status(w)));
     expect([...spell].sort()).toEqual([...can].sort());
     expect(spell).not.toContain("TIGER");

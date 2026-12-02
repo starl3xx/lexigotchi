@@ -31,7 +31,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useConnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
-import { WORDS } from "@/lib/dictionary";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { NETWORK } from "@/lib/onchain/network";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/site";
 import { useAppTheme } from "@/lib/theme";
@@ -280,7 +280,7 @@ export function ConnectPanel() {
                 Dictionary
               </span>
               <span className="text-sm text-ink">
-                <span className="fig">{(released ?? WORDS.length).toLocaleString("en-US")}</span>{" "}
+                <span className="fig">{(released ?? DICTIONARY_SIZE).toLocaleString("en-US")}</span>{" "}
                 <span className="text-xs text-ink/70">words open</span>
               </span>
             </button>
