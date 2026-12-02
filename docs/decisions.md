@@ -6328,7 +6328,8 @@ setter. All small, riding existing suite patterns.
       route answers one word at a time (60 per 10 minutes per address, and `allow()` lets every
       request through when Upstash is down); and every claim on the chain carries a Merkle proof
       whose neighbouring hashes say which dictionary words the tree leaves out. Keeping the list
-      secret against the chain needs salted leaves in Words: a contract change, the owner's call.
+      secret against the chain needs salted leaves in Words: a contract change, the owner's call
+      (made the same day: #108).
     - **The jackpot** still reveals its word onchain at settlement (`Jackpot.resolve` →
       `AnswerChain.reveal`, plain text in calldata and in `WordRevealed`), so a held word drawn
       before its release is public on its day; the contracts are not changed. In the GAME the word
@@ -6573,6 +6574,36 @@ setter. All small, riding existing suite patterns.
     - **The reset of 2026-12-01 deploys a new AnswerChain**, so it takes a head from a new V2
       schedule. The V1 seed generated earlier on 2026-11-28 is superseded and must not be used.
       The steps are in `docs/next-redeploy.md`.
+
+108. **Salted dictionary leaves: a claim's public proof no longer tells which words are held back.**
+    (starl3xx, 2026-12-01: "salted sounds good... can we do for redeploy on Sepolia?") Ships with
+    rehearsal #5.
+    - **The leak:** every claim's Merkle proof is public calldata. With (word, tier) leaves, anyone
+      can compute every candidate leaf from the public dictionary and tiers, match a proof's
+      siblings, and work out which words the root leaves out. A simulation with a random 307-word
+      held set rebuilt 162 of them from 60 proofs and 270 from 250, with no false hits; rate limits
+      can't stop it, because the proofs are on the chain.
+    - **The fix:** a leaf is (word, tier, salt) (`Words.claim(word, tier, salt, upperMask, proof)`,
+      the voucher overload too), the salt an HMAC-SHA256 of the network and the word under
+      `DICTIONARY_SALT_SECRET` (`lib/onchain/dictionarySalt`; Vercel Production and the owner's
+      `.env.local`; never in the repository, never logged). The tree's format is `"salted"` wherever
+      the registry's `"claimTiers"` is true (no deployed Words verified the unsalted (word, tier)
+      leaf, so the flag needs no partner); the unsalted `"tiered"` format stays only for
+      `derive:contracts`' reference root. The proof route hands out the claimed word's salt with
+      its proof; that word is claimable, so its salt says nothing of a held one.
+    - **The deploy:** `Deploy.s.sol` requires `DICTIONARY_ROOT`, the salted root `npm run sets --
+      reserve` prints (with no sets it holds back nothing); `economy.json`'s root is unsalted and
+      would refuse every claim, so it is never the fallback.
+    - **No secret, no claims, never a wrong proof:** on a salted network without the secret the
+      proof route answers "try again" for every word (and logs the variable's name). A lost or
+      changed secret is mended by a new root (`npm run sets -- reserve`, then `setDictionaryRoot`).
+    - **What is left:** the proof route still answers one word at a time whether a word is offered,
+      limited per address (Upstash checked in production, 2026-12-01: 60 answered, then 429s).
+    - **The owner's condition** (2026-12-01, in the redeploy session: "I'm good with salted leaves as
+      long as it doesn't affect anything negatively in terms of player experience"): met. The salt
+      comes in the proof route's same answer, a claim is still one transaction, and its token id,
+      fee, and who may claim are unchanged (about 500 more gas). The first claim after the deploy is
+      its real test.
 
 ## Pricing & launch economics (decided June 2026)
 

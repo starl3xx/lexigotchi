@@ -55,6 +55,15 @@ import {RepegKeeper} from "./RepegKeeper.sol";
  *         0 Common, 1 Uncommon, 2 Rare, 3 Legendary, 4 Mythic. The root is built off chain by the
  *         same function the game ranks a word by (a collab set's words are Legendary from its
  *         reveal), so the tier a claim pays for is the tier the game shows.
+ *
+ *         SALTED LEAVES (decisions.md #108). A leaf is (word, tier, salt): the salt is an HMAC of the
+ *         word under a secret the backend holds, and a claim names it. Every claim's proof is public
+ *         calldata, and with unsalted leaves its neighbouring hashes could be matched against the
+ *         public dictionary to tell which words the root leaves out (the held-back sets). With
+ *         salts they match nothing anyone can compute. The salt changes nothing else: not the token
+ *         id, not the fee, not who may claim. Its trust is the root's: the owner, who already
+ *         decides which leaves `dictionaryRoot` admits, also decides their salts, and a lost secret
+ *         is mended by a new root.
  */
 contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     uint8 internal constant FULL_MASK = 0x1F; // all five positions raised
@@ -180,7 +189,12 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     /// @notice Claim `word` by escrowing its five letters, each in the case `upperMask` names, and
     ///         paying `claimFee(tier)`.
     /// @param tier The word's rarity tier, as its dictionary leaf names it (0 Common .. 4 Mythic). The
-    ///        proof is of the leaf (word, tier), so any other tier fails it (`NotInDictionary`).
+    ///        proof is of the leaf (word, tier, salt), so any other tier fails it (`NotInDictionary`).
+    /// @param salt The leaf's salt (decisions.md #108), as the backend's proof route hands it out with
+    ///        the proof. The leaf is (word, tier, salt) so that a proof's neighbouring hashes can't be
+    ///        matched against the public dictionary: without salts, anyone could read every claim's
+    ///        proof off the chain and work out which words the root leaves out (the words held back
+    ///        in reserved sets). Any other salt fails the proof (`NotInDictionary`).
     /// @param upperMask Bit k set ⇒ the letter at position k is escrowed uppercase (ERC-1155 id
     ///        `letter + 26`), else lowercase (id `letter`). 0 is all lowercase, 0x1F all UPPERCASE,
     ///        and anything between starts the word Mixed. Any mix is allowed (starl3xx, 2026-11-24,
@@ -188,12 +202,12 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     ///        Mixed word is jackpot-eligible when staked and earns yield only once fully raised.
     /// @dev   Reverts `VoucherRequired` while the word is gated: use the overload below with the
     ///        backend's voucher. For every word that isn't gated this is the claim it always was.
-    function claim(string calldata word_, uint8 tier, uint8 upperMask, bytes32[] calldata proof)
+    function claim(string calldata word_, uint8 tier, bytes32 salt, uint8 upperMask, bytes32[] calldata proof)
         external
         nonReentrant
         returns (uint256 tokenId)
     {
-        tokenId = _checkClaim(word_, tier, upperMask, proof);
+        tokenId = _checkClaim(word_, tier, salt, upperMask, proof);
         if (block.timestamp < gatedUntil[tokenId]) revert VoucherRequired();
         _finishClaim(tokenId, word_, tier, upperMask);
     }
@@ -213,31 +227,38 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     ///        which takes nothing from anyone (how many DIFFERENT words a player gets is the
     ///        backend's count, per profile, and it signs one word's voucher at a time).
     ///
-    ///        The voucher doesn't name the tier: the proof already fixes it, and the fee is the
-    ///        tier's like any other claim's.
+    ///        The voucher doesn't name the tier or the salt: the proof already fixes both, and the
+    ///        fee is the tier's like any other claim's.
     function claim(
         string calldata word_,
         uint8 tier,
+        bytes32 salt,
         uint8 upperMask,
         bytes32[] calldata proof,
         uint256 deadline,
         bytes calldata sig
     ) external nonReentrant returns (uint256 tokenId) {
-        tokenId = _checkClaim(word_, tier, upperMask, proof);
-        if (block.timestamp < gatedUntil[tokenId]) {
-            if (block.timestamp > deadline) revert VoucherExpired();
-            bytes32 digest = MessageHashUtils.toEthSignedMessageHash(
-                keccak256(abi.encode(address(this), block.chainid, GATED_CLAIM_KIND, msg.sender, tokenId, deadline))
-            );
-            if (ECDSA.recover(digest, sig) != claimSigner) revert BadSignature();
-        }
+        tokenId = _checkClaim(word_, tier, salt, upperMask, proof);
+        if (block.timestamp < gatedUntil[tokenId]) _checkVoucher(tokenId, deadline, sig);
         _finishClaim(tokenId, word_, tier, upperMask);
+    }
+
+    /// @dev The voucher a gated word's claim needs (the overload above): unexpired, and signed by
+    ///      `claimSigner` for this contract, chain, kind, caller, and word. Its own function since the
+    ///      salt (decisions.md #108) left the claim too many locals for the stack; the checks and their
+    ///      order are as they were.
+    function _checkVoucher(uint256 tokenId, uint256 deadline, bytes calldata sig) internal view {
+        if (block.timestamp > deadline) revert VoucherExpired();
+        bytes32 digest = MessageHashUtils.toEthSignedMessageHash(
+            keccak256(abi.encode(address(this), block.chainid, GATED_CLAIM_KIND, msg.sender, tokenId, deadline))
+        );
+        if (ECDSA.recover(digest, sig) != claimSigner) revert BadSignature();
     }
 
     /// @dev The checks every claim makes first, in the order they were always made: the word's
     ///      length, the case mask (and now the tier's range), the dictionary proof, and that nobody
     ///      holds the word.
-    function _checkClaim(string calldata word_, uint8 tier, uint8 upperMask, bytes32[] calldata proof)
+    function _checkClaim(string calldata word_, uint8 tier, bytes32 salt, uint8 upperMask, bytes32[] calldata proof)
         internal
         view
         returns (uint256 tokenId)
@@ -246,11 +267,12 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
         if (b.length != 5) revert WrongLength();
         if (upperMask > FULL_MASK) revert BadCaseMask(); // only five positions
         if (tier >= TIER_COUNT) revert BadTier();
-        // tokenId is the word's own hash (v0.2 §2): the tier is never part of it. The dictionary
-        // leaf is the OZ StandardMerkleTree double-hash of abi.encode(word, tier), leaf types
-        // ["string", "uint8"], so off-chain proofs from @openzeppelin/merkle-tree verify.
+        // tokenId is the word's own hash (v0.2 §2): neither the tier nor the salt is part of it. The
+        // dictionary leaf is the OZ StandardMerkleTree double-hash of abi.encode(word, tier, salt),
+        // leaf types ["string", "uint8", "bytes32"], so off-chain proofs from
+        // @openzeppelin/merkle-tree verify (decisions.md #108 for the salt).
         tokenId = uint256(keccak256(b));
-        bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(word_, tier))));
+        bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(word_, tier, salt))));
         if (!MerkleProof.verify(proof, dictionaryRoot, leaf)) revert NotInDictionary();
         if (escrows[tokenId].exists) revert AlreadyClaimed();
     }

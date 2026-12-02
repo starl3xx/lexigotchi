@@ -446,6 +446,33 @@ Reviewed by hand (the `solidity-auditor` skill was NOT run on this diff).
   letter after the lock), `test_Rolls_stakingIsAContractAndLocksWhenTheOwnerSays`. `forge test`:
   204 pass, 1 skipped.
 
+### Twelfth internal pass (2026-12-01): salted dictionary leaves in Words (decisions.md #108)
+
+Reviewed by hand; the auditor skill was not run.
+
+- **The change.** A dictionary leaf is `(word, tier, salt)` (OZ StandardMerkleTree double hash of
+  `abi.encode(string, uint8, bytes32)`), and both `claim` overloads take `bytes32 salt` after
+  `tier`. Nothing else reads the salt: the token id is still `keccak256(word)`, the fee is still
+  the tier's, the gate and the voucher are unchanged. The voucher's checks move into
+  `_checkVoucher` (the extra argument ran the overload out of stack), same checks, same order.
+- **Why.** Every claim's proof is public calldata. With unsalted leaves anyone can compute every
+  candidate leaf from the public dictionary and its public tiers, match a proof's siblings, and
+  work out which words the root leaves out (the held-back sets): a simulation rebuilt 162 of a
+  307-word held set from 60 proofs, with no false hits. With salts, a sibling matches no leaf an
+  outsider can compute (`tests/dictionary-salt.test.ts`).
+- **Trust.** The salts are an HMAC under the backend's secret. The owner already decides which
+  leaves `dictionaryRoot` admits, so the salts add no power: a wrong or lost secret only means
+  proofs that fail, mended by a new root (`setDictionaryRoot`). A claimer can't pick a cheaper
+  leaf: one leaf per word, as before, and the proof fixes tier and salt together.
+- **What it doesn't hide.** A claimed word's own salt is public once claimed (it is in the call),
+  which says nothing about another word. The backend's proof route still answers, one word at a
+  time and limited per address, whether a word is offered.
+- **Deploy.** `Deploy.s.sol` requires `DICTIONARY_ROOT` (the salted root from `npm run sets --
+  reserve`); `economy.json`'s root is the unsalted reference and is never the fallback.
+- **Tests:** `test_Claim_needsTheLeafsOwnSalt` (no salt, another word's salt, its own); the tier
+  tests' tree regenerated with salts by the app's own library; every claim in the suite names its
+  salt. `forge test`: 205 pass, 1 skipped (with the eleventh pass's tests).
+
 ## Suggested external focus
 
 Commit-reveal + voucher signature surface (digest layouts, replay, the KIND tags); FeeRouter
