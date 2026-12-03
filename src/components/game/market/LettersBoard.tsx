@@ -21,11 +21,13 @@ import { useOpenWord } from "../useDictionary";
 import { Qty, Versus, timeAgo, useAmount } from "./bits";
 import { useTierOf } from "../useRarity";
 
-type ShelfCase = "all" | "lower" | "upper";
+export type ShelfCase = "all" | "lower" | "upper";
 
 export function LettersBoard({
   open,
   setOpen,
+  shelfCase: controlledCase,
+  setShelfCase: setControlledCase,
   short,
   here,
   all,
@@ -36,6 +38,9 @@ export function LettersBoard({
   /** The letter whose counter is open (0-25), or null. */
   open: number | null;
   setOpen: (index: number | null) => void;
+  /** Optional controlled case filter (so deal deep-links can reveal a hidden case). */
+  shelfCase?: ShelfCase;
+  setShelfCase?: (next: ShelfCase) => void;
   /** Words the bag is one letter short of, by the letter that finishes them. */
   short: ReadonlyMap<number, string[]>;
   /** The player's letters (the connected wallet's, and every wallet's), to draw a word with its gap. */
@@ -49,7 +54,9 @@ export function LettersBoard({
   onSell: (letterId: number) => void;
 }) {
   const g = useGame();
-  const [shelfCase, setShelfCase] = useState<ShelfCase>("all");
+  const [localCase, setLocalCase] = useState<ShelfCase>("all");
+  const shelfCase = controlledCase ?? localCase;
+  const setShelfCase = setControlledCase ?? setLocalCase;
   const rawStalls = letterStalls(g.market.letterBook);
   const stalls = rawStalls.map((s) => {
     const lower = shelfCase === "upper" ? undefined : s.lower;
@@ -64,6 +71,7 @@ export function LettersBoard({
     };
   });
   const forSale = stalls.filter((s) => s.lowest !== undefined).length;
+  const anyBothCases = shelfCase === "all" && stalls.some((s) => !!s.lower && !!s.upper);
   const counter = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open !== null) counter.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -73,13 +81,28 @@ export function LettersBoard({
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-ink/70">
-          {g.market.loading
-            ? "Reading the shelf…"
-            : forSale === 0
-              ? shelfCase === "all"
-                ? "No letters are for sale right now. Yours could be the first on the shelf."
-                : `No ${shelfCase === "upper" ? "UPPERCASE" : "lowercase"} letters are for sale right now.`
-              : "Each tag is the lowest price for that letter, and how many are for sale. Tap a letter to see who’s selling it."}
+          {g.market.loading ? (
+            "Reading the shelf…"
+          ) : forSale === 0 ? (
+            shelfCase === "all" ? (
+              "No letters are for sale right now. Yours could be the first on the shelf."
+            ) : (
+              `No ${shelfCase === "upper" ? "UPPERCASE" : "lowercase"} letters are for sale right now.`
+            )
+          ) : (
+            <>
+              Each tag is the lowest price for that letter, and how many are for sale. Tap a letter to see who’s selling it.
+              {anyBothCases && (
+                <>
+                  {" "}
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full border-[1.5px] border-ink bg-lhaw" aria-hidden />
+                    <span>UPPERCASE also for sale.</span>
+                  </span>
+                </>
+              )}
+            </>
+          )}
         </p>
         <Segmented
           className="w-full shrink-0 sm:w-auto"
@@ -101,6 +124,12 @@ export function LettersBoard({
           const finishesWish = Boolean(firstWord && wished?.has(firstWord));
           const showBadge = s.lowest !== undefined && (finishesWish || (flagged.has(s.index) && !!firstWord));
           const upperOnly = shelfCase === "upper" || (!s.lower && !!s.upper);
+          const hasBothCases = shelfCase === "all" && !!s.lower && !!s.upper;
+          const slotName = upperOnly
+            ? `UPPERCASE ${ch}`
+            : hasBothCases
+              ? `${ch.toLowerCase()} (lowercase and UPPERCASE ${ch})`
+              : ch.toLowerCase();
           return (
             <button
               key={ch}
@@ -109,13 +138,20 @@ export function LettersBoard({
               aria-pressed={open === s.index}
               aria-label={
                 s.lowest !== undefined
-                  ? `${ch.toLowerCase()}: ${s.available} for sale, from ${fmtWord(s.lowest)} $WORD${firstWord ? `. Finishes ${firstWord}` : ""}`
-                  : `${ch.toLowerCase()}: none for sale`
+                  ? `${slotName}: ${s.available} for sale, from ${fmtWord(s.lowest)} ${wordUnit(g.state)}${firstWord ? `. Finishes ${firstWord}` : ""}`
+                  : `${slotName}: none for sale`
               }
               onClick={() => setOpen(open === s.index ? null : s.index)}
             >
               <span className="relative">
                 <LetterTile char={upperOnly ? ch : ch.toLowerCase()} upper={upperOnly} size={38} dim={s.lowest === undefined} />
+                {hasBothCases && (
+                  <span
+                    aria-hidden
+                    title={`UPPERCASE ${ch} also for sale`}
+                    className="absolute -left-1 -top-1 block h-3 w-3 rounded-full border-2 border-ink bg-lhaw"
+                  />
+                )}
                 {showBadge && (
                   <span
                     aria-hidden
@@ -152,12 +188,14 @@ export function LettersBoard({
         {open !== null && (
           <Counter
             index={open}
+            shelfCase={shelfCase}
             lower={rawStalls[open].lower}
             upper={rawStalls[open].upper}
             finishes={short.get(open)}
             wished={wished}
             here={here}
             all={all}
+            onShowAll={() => setShelfCase("all")}
             onSell={onSell}
             onClose={() => setOpen(null)}
           />
@@ -167,25 +205,29 @@ export function LettersBoard({
   );
 }
 
-/** One letter's listings: lowercase, then UPPERCASE, cheapest first. */
+/** One letter's listings: respects the active shelf filter, cheapest first. */
 function Counter({
   index,
+  shelfCase,
   lower,
   upper,
   finishes,
   wished,
   here,
   all,
+  onShowAll,
   onSell,
   onClose,
 }: {
   index: number;
+  shelfCase: ShelfCase;
   lower?: LetterBook;
   upper?: LetterBook;
   finishes?: string[];
   wished?: ReadonlySet<string>;
   here: LetterBag;
   all: LetterBag;
+  onShowAll: () => void;
   onSell: (letterId: number) => void;
   onClose: () => void;
 }) {
@@ -194,7 +236,19 @@ function Counter({
   const ch = ALPHABET[index];
   const heldLower = mineLower(g.state)[index] ?? 0;
   const heldUpper = mineUpper(g.state)[index] ?? 0;
-  const none = !lower && !upper;
+  const shownLower = shelfCase === "upper" ? undefined : lower;
+  const shownUpper = shelfCase === "lower" ? undefined : upper;
+  const none = !shownLower && !shownUpper;
+  const hiddenOther = none && (shelfCase === "upper" ? !!lower : shelfCase === "lower" ? !!upper : false);
+  const headerUpper = shelfCase === "upper" || (shelfCase === "all" && !lower && !!upper);
+  const headerLabel =
+    shelfCase === "upper"
+      ? `UPPERCASE ${ch}`
+      : shelfCase === "lower"
+        ? `lowercase ${ch.toLowerCase()}`
+        : headerUpper
+          ? `UPPERCASE ${ch}`
+          : ch.toLowerCase();
   const openWord = useOpenWord();
   const first = finishes?.[0];
   const isWished = Boolean(first && wished?.has(first));
@@ -203,10 +257,10 @@ function Counter({
     <div className="mt-4 rounded-2xl border-[3px] border-ink bg-card px-3 py-3 [box-shadow:4px_4px_0_var(--shadow-ink)]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <LetterTile char={ch.toLowerCase()} size={52} />
+          <LetterTile char={headerUpper ? ch : ch.toLowerCase()} upper={headerUpper} size={52} />
           <div className="min-w-0">
             <h3 className="font-display text-lg font-extrabold leading-tight">
-              {none ? `No ${ch.toLowerCase()} for sale` : `Who’s selling ${ch.toLowerCase()}`}
+              {none ? `No ${headerLabel} for sale` : `Who’s selling ${headerLabel}`}
             </h3>
             {first && need && finishes && (
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -231,17 +285,35 @@ function Counter({
         </button>
       </div>
 
-      <Asks letterId={index} book={lower} />
-      <Asks letterId={index + 26} book={upper} />
+      {hiddenOther && (
+        <p className="mt-3 text-xs text-ink/70">
+          {shelfCase === "upper" ? `Lowercase ${ch.toLowerCase()} is` : `UPPERCASE ${ch} is`} on the shelf.{" "}
+          <button type="button" className="font-medium text-teal-ink underline" onClick={onShowAll}>
+            Show all cases
+          </button>
+        </p>
+      )}
+
+      <Asks letterId={index} book={shownLower} />
+      <Asks letterId={index + 26} book={shownUpper} />
 
       {(heldLower > 0 || heldUpper > 0) && (
-        <p className="mt-3 border-t-2 border-dashed border-ink/20 pt-2 text-xs text-ink/70">
-          You hold {heldLower > 0 && `${heldLower} × ${ch.toLowerCase()}`}
-          {heldLower > 0 && heldUpper > 0 && " and "}
-          {heldUpper > 0 && `${heldUpper} × ${ch}`}.{" "}
-          <button type="button" className="font-medium text-teal-ink underline" onClick={() => onSell(heldLower > 0 ? index : index + 26)}>
-            Sell some
-          </button>
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t-2 border-dashed border-ink/20 pt-2 text-xs text-ink/70">
+          <span>
+            You hold {heldLower > 0 && `${heldLower} × ${ch.toLowerCase()}`}
+            {heldLower > 0 && heldUpper > 0 && " and "}
+            {heldUpper > 0 && `${heldUpper} × ${ch}`}.
+          </span>
+          {heldLower > 0 && (
+            <button type="button" className="font-medium text-teal-ink underline" onClick={() => onSell(index)}>
+              Sell {heldUpper > 0 ? ch.toLowerCase() : "some"}
+            </button>
+          )}
+          {heldUpper > 0 && (
+            <button type="button" className="font-medium text-teal-ink underline" onClick={() => onSell(index + 26)}>
+              Sell {heldLower > 0 ? `UPPERCASE ${ch}` : "some"}
+            </button>
+          )}
         </p>
       )}
     </div>
