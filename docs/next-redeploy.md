@@ -811,7 +811,7 @@ for any file that names the redeploy and isn't here.
   4. **After a $WORD move of more than 25% in a day**, the keeper follows in two windows. To follow
      at once, the owner sets the price with the contract's own setter, which clears the window
      (`Letters.setPrices`, `Words.setClaimPrice`, `Rolls.setRollPrice`, `Staking.setCareParams`,
-     `Prestige.setParams`; the console's Pricing and Economics groups).
+     `Prestige.setParams`; the console's Pricing, Care, and Economics groups).
 - **Letterpress launch (`setForger`):** With #365, the player docs say "65,685 letters in all"
   (`docs-site/letters.mdx`, `docs-site/faq.mdx`), and `/play` shows a **Coming soon** preview tab
   (`src/components/game/screens/LetterpressScreen.tsx`, #500) whose reserved Grail pool follows
