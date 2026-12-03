@@ -92,7 +92,10 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   6: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "bcb8114cad1ef1fb3ae4" },
   // 7: the Words banner's third card is FUZZY, a Mythic word on offer (decisions.md #111). The marks and
   //    the Letters banner are drawn as they were (the same bytes as look 6's files).
-  7: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "1f797c7a00f6cfa42994" },
+  //    Corrected once, from 1f797c7a00f6cfa42994, when CARD_LOOK went to 29 for Collector's Case sticker
+  //    polish and 1080p saved exports (decisions.md #112): the banner draws uncased `bare: true` fronts,
+  //    and `npm run brand:art` left all collection art files byte for byte as they were.
+  7: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "5a59c798661c7fe2ac3a" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),

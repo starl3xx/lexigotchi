@@ -69,8 +69,7 @@ export function MintScreen() {
         <Card tint="candy" className="flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-xs font-medium text-candy-ink">Sealed envelope</div>
-              <h2 className="mt-0.5 font-display text-2xl font-extrabold leading-tight">Pack of 5</h2>
+              <h2 className="font-display text-2xl font-extrabold leading-tight">Pack of 5</h2>
               <div className="fig mt-1 text-base">{wordAndUsd(state, packPrice)}</div>
               <UsdNote className="mt-0.5" />
             </div>

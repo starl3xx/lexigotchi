@@ -158,13 +158,6 @@ export function CollabPage({
   const foundingRemaining = Math.max(0, TERMS.foundingSets - foundingTaken);
   const foundingNamed = availability.foundingPartners.length > 0 ? availability.foundingPartners.join(", ") : null;
 
-  const heroPill =
-    foundingTaken === 0
-      ? `Launch collab · ${TERMS.foundingSets} free founding sets`
-      : foundingRemaining > 0
-        ? `Launch collab · ${foundingRemaining} of ${TERMS.foundingSets} founding slots left${foundingNamed ? ` (alongside ${foundingNamed})` : ""}`
-        : `Launch collab · Founding slots filled${foundingNamed ? ` (${foundingNamed})` : ""}`;
-
   const termsHeading =
     foundingTaken === 0
       ? `The first ${spelled(TERMS.foundingSets)} sets are free.`
@@ -218,11 +211,8 @@ export function CollabPage({
       {/* Hero: the pitch, and the interactive flip card it is about */}
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-sm font-medium">
-            <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />
-            {heroPill}
-          </p>
-          <h1 className="mt-6 font-display text-[40px] font-extrabold leading-[0.98] tracking-tight sm:text-6xl lg:text-5xl xl:text-[60px]">
+          {/* No eyebrow above the heading (the owner, 2026-12-02): the free launch sets are the line under the buttons */}
+          <h1 className="font-display text-[40px] font-extrabold leading-[0.98] tracking-tight sm:text-6xl lg:text-5xl xl:text-[60px]">
             Five words.
             <br />
             Your colors.
@@ -313,7 +303,7 @@ export function CollabPage({
 
       {/* What the partner gets: daily presence, seal, token-gated perk, and rarity */}
       <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
-        <SectionHead kicker="What you get" title="Your look, built to stay in front of players." />
+        <SectionHead title="Your look, built to stay in front of players." />
         <div className="mt-12 grid gap-6 md:grid-cols-2">
           <Feature
             title="Daily presence, not a one-day drop."
@@ -375,7 +365,7 @@ export function CollabPage({
       {/* How a set comes out + visual Dictionary placement preview */}
       <section id="moments" className="scroll-mt-6 border-y-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-          <SectionHead kicker="How a set comes out" title="A locked slot, a reveal, and a first day." />
+          <SectionHead title="A locked slot, a reveal, and a first day." />
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {MOMENTS.map((m, i) => (
               <li key={m.title} className="cel flex flex-col rounded-2xl bg-paper p-6">
@@ -434,7 +424,7 @@ export function CollabPage({
 
       {/* The words: interactive 5-word picker, live branded preview, and dictionary search */}
       <section id="words" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8">
-        <SectionHead kicker="The words" title={`Any ${spelled(COLLAB_WORDS)} words in the dictionary.`}>
+        <SectionHead title={`Any ${spelled(COLLAB_WORDS)} words in the dictionary.`}>
           The dictionary has {WORDS} words, with {HELD} held back for themed sets and partner collabs. You choose the {spelled(COLLAB_WORDS)} that say who you are. Try any word on the
           card below.
         </SectionHead>
@@ -449,7 +439,7 @@ export function CollabPage({
       {/* The game, for someone who has never opened it + $WORD universe credibility */}
       <section id="game" className="scroll-mt-6 border-y-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-          <SectionHead kicker="The game" title="A word-pet game on Base.">
+          <SectionHead title="A word-pet game on Base.">
             Collect living letters, raise them, and spell words nobody else can own.
           </SectionHead>
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -505,7 +495,7 @@ export function CollabPage({
 
       {/* The terms: what the owner decides, as he gave it */}
       <section id="terms" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20 sm:px-8">
-        <SectionHead kicker="Terms" title={termsHeading} />
+        <SectionHead title={termsHeading} />
         <div className="mt-12 grid gap-6 md:grid-cols-2">
           <div className="cel rounded-2xl bg-tileFace p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">

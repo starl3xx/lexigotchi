@@ -94,7 +94,7 @@ describe("a word's pictures lie on the share video's backgrounds", () => {
   it("the corner mark on a saved picture is the lockup's drawing for its ground (the eyes never invert)", () => {
     const card = read("src/app/_og/wordCard.tsx");
     expect(card).toContain('const cornerDocs = { dark: lockupDoc({ tone: "dark" }), light: lockupDoc({ tone: "paper" }) };');
-    expect(read("src/app/s/[text]/card/route.tsx")).toContain("{saved && cornerMark(tall, ground)}");
+    expect(read("src/app/s/[text]/card/route.tsx")).toContain("{saved && cornerMark(tall, ground, scale)}");
   });
 
   it("the earnings picture, a link's picture too, lies on the dark one", () => {
@@ -133,7 +133,7 @@ describe("the player's choice (the owner's C1), for Save image and the video", (
   it("is one choice for both: Save image's picture and the video", () => {
     expect(sheet).toContain("showcaseCardPath(text, \"x\", scene, true, word.prestigeLevel, look?.mark, ground, caseDay)");
     expect(sheet).toContain("<ShareVideo word={word} text={text} scene={scene} ground={ground} link={link} caseDay={caseDay} onMaking={videoMaking} />");
-    expect(sheet).toContain("<GroundChooser word={word} scene={scene} ground={ground} disabled={making} onPick={setGround} />");
+    expect(sheet).toContain("<GroundChooser word={word} scene={scene} ground={ground} caseSince={caseSince} disabled={making || savingImage} onPick={setGround} />");
     expect(video).toMatch(/makeLoop\(\{[\s\S]*?\n\s+ground,\n/);
     // and the case it shows (decisions.md #110): putting the word in its case, or taking it out, lets a made video go too
     expect(video).toContain("}, [text, scene, ground, caseDay]);");

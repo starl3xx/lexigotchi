@@ -147,7 +147,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 
 - **The Mint tab uses the Collector’s Counter & Printer’s Specimen Tray** (decisions.md #33, #101;
   `screens/MintScreen.tsx`, `components/game/LetterOdds.tsx`, `lib/letterOdds.ts`): asymmetric 7/5
-  top counter (focal cel-bordered Pack of 5 card with concise "Sealed envelope" eyebrow, beside an
+  top counter (focal cel-bordered Pack of 5 card, no eyebrow above its heading since decisions.md #113, beside an
   open-tabletop Daily Desk) above the 28-cell engraved Specimen Tray (`7×4` desktop / `4×7` phone:
   26 letter compartments + 2-slot Rarest Pull colophon, open on the tabletop, never a card).
   `letterWeights` is the ONE weight: the signer's `drawLetters` draws by it and the tray shows it

@@ -105,11 +105,15 @@ export function Wordmark({ small = false }: { small?: boolean }) {
   return <Lockup alive={!small} height={small ? 30 : 38} className={small ? "" : "h-auto w-full"} />;
 }
 
-export function SectionHead({ kicker, title, children }: { kicker: string; title: string; children?: ReactNode }) {
+/**
+ * A section's heading, and a line under it. No eyebrow above it (the owner, 2026-12-02: "we should be
+ * able to say what needs to be said in the heading and whatever text/design follows"): the hero's
+ * "A word-pet game on Base" is the one label above a heading anywhere (tests/no-eyebrows.test.ts).
+ */
+export function SectionHead({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="max-w-2xl">
-      <p className="text-sm font-medium text-candy">{kicker}</p>
-      <h2 className="mt-2 font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">{title}</h2>
+      <h2 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">{title}</h2>
       {children && <p className="mt-4 text-lg leading-relaxed text-ink/70">{children}</p>}
     </div>
   );
@@ -393,12 +397,12 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
           <Stat
             figure={
               <>
-                {TOP_TIER.count}
+                {TOP_TIER.atLaunch}
                 <TierMark tier={TOP_TIER.name} size={30} />
               </>
             }
           >
-            {TOP_TIER.name} words
+            {TOP_TIER.name} words at launch
           </Stat>
           <Stat
             figure={
@@ -456,7 +460,7 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
       {/* Social proof: what beta players are saying on X */}
       <section aria-label="What players are saying" className="border-y-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-16">
-          <SectionHead kicker="What players are saying" title="Early word from the beta." />
+          <SectionHead title="Early word from the beta." />
           <div className="mt-8 grid gap-6 md:grid-cols-2">
             {QUOTES.map((q) => (
               <a
@@ -492,7 +496,7 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
 
       {/* Interactive card & dictionary playground */}
       <section id="preview-cards" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
-        <SectionHead kicker="The cards and characters" title="Every word gets its own card. Try one.">
+        <SectionHead title="Every word gets its own card. Try one.">
           Type any five-letter word to see its rarity frame, try different hand-drawn card faces, raise its letters,
           and flip it over.
         </SectionHead>
@@ -502,7 +506,7 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
       {/* How it works */}
       <section id="how-it-works" className="scroll-mt-20 border-y-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
-          <SectionHead kicker="How it works" title="From one letter to a word that’s yours." />
+          <SectionHead title="From one letter to a word that’s yours." />
           <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {HOW_IT_WORKS.map((s) => (
               <li key={s.n} className="cel flex flex-col rounded-2xl bg-card p-6">
@@ -554,9 +558,8 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
       <section id="jackpot" className="scroll-mt-20 border-y-[3px] border-ink bg-night text-paper">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[1.2fr_1fr] lg:py-20">
           <div>
-            <p className="text-sm font-medium text-gold">The daily jackpot</p>
-            <h2 className="mt-2 font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
-              One word wins every day.
+            <h2 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
+              One word wins the jackpot every day.
               <br />
               <span className="text-gold">Is yours staked and awake?</span>
             </h2>
@@ -610,7 +613,7 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
       {/* Wallets */}
       <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHead kicker="Start playing" title="Bring any wallet.">
+          <SectionHead title="Bring any wallet.">
             {emailOn
               ? "No sign-up. Your wallet is your Lexigotchi account, and your letters and words live in it. An email is optional, for reminders."
               : "No sign-up and no email. Your wallet is your Lexigotchi account, and your letters and words live in it."}
@@ -649,7 +652,7 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
       <section id="faq" className="scroll-mt-20 border-t-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.6fr]">
           <div>
-            <SectionHead kicker="FAQ" title="Good questions." />
+            <SectionHead title="Good questions." />
             <p className="mt-4 text-ink/70">
               <A href={`${LINKS.docs}/faq`}>Read every answer in the docs</A>
             </p>

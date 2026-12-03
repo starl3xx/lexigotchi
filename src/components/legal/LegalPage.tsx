@@ -87,8 +87,7 @@ export function LegalPage({ title, updated, intro, children }: { title: string; 
       </header>
 
       <main className="mx-auto max-w-[68ch] px-5 pb-20 pt-10 sm:px-8 sm:pt-14">
-        <p className="text-sm font-medium text-ink/70">Legal</p>
-        <h1 className="mt-2 font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">{title}</h1>
+        <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">{title}</h1>
         <p className="mt-3 text-sm text-ink/70">
           Last updated {updated}. Lexigotchi is operated by {LEGAL_ENTITY}. Write to <Mail /> about anything on this page: a person
           reads it.

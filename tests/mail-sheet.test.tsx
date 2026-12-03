@@ -228,7 +228,7 @@ describe("tearing it open", () => {
     expect(strip().disabled).toBe(false);
   });
 
-  it("“Rip another” is a new envelope from the start", () => {
+  it("“Rip another” is a full cel button and starts a new envelope from the start", () => {
     reduce = true;
     play();
     buy();
@@ -236,7 +236,10 @@ describe("tearing it open", () => {
     const first = g.mail!.seq;
     fireEvent.click(strip());
     tick(600);
-    const again = screen.queryByRole("button", { name: /^Rip another/ }) ?? screen.getByRole("button", { name: /or rip another pack/ });
+    const again = screen.getByRole("button", { name: /^Rip another/ });
+    expect(again.className).toContain("bg-candy-deep");
+    expect(again.className).toContain("border-[3px]");
+    expect(again.className).not.toContain("underline");
     fireEvent.click(again);
     expect(g.mail).toMatchObject({ phase: "paid", torn: false, letters: null });
     expect(g.mail!.seq).toBeGreaterThan(first);

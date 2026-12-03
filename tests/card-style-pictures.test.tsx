@@ -135,6 +135,7 @@ describe("the look number", () => {
     // 26: Collector's Tabletop Pure Engraved Cross-Twill (#14212b / #eae0c7) behind share cards, videos & banners
     // 27: Ground-aware card border/shadow (#3d5669 + #091016 on dark, #1b1714 on light) and exact unclipped outer box (cardW + 2*bw, concentric radius)
     // 28: concentric card corner geometry (decisions.md #99): CARD_CORNER 26/1200, the front's corner medallions, and the back plate's concentric rules (tests/card-corner.test.ts)
-    expect(CARD_LOOK).toBe(28);
+    // 29: Collector's case sticker polish (ink-black barcode/Authenticated/URL, centered single-SVG seal ring, +2cqw right padding) and 1080p saved images/videos (decisions.md #112)
+    expect(CARD_LOOK).toBe(29);
   });
 });

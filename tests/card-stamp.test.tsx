@@ -176,7 +176,7 @@ describe("the stamp in the share video", () => {
   it("the holder's picture has a limit of its own and is asked for beside the card's faces, not after them", () => {
     const maker = source("src/components/cards/loop/makeLoop.ts");
     expect(maker).toContain("loadImage(stamp.src, { open: true, signal, ms: STAMP_WAIT_MS }).catch(() => null)");
-    expect(maker.indexOf("const stampFace =")).toBeLessThan(maker.indexOf("loadBack(back, signal)"));
+    expect(maker.indexOf("const stampFace =")).toBeLessThan(maker.indexOf("loadBack(withHd(back, hd), signal)"));
     expect(maker).toMatch(/const STAMP_WAIT_MS = \d{4};/);
   });
 });

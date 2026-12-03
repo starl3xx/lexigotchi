@@ -6900,6 +6900,9 @@ setter. All small, riding existing suite patterns.
       holds, read from the chain once a run ("37 are left to claim.", and "That was the last one
       left to claim."), with no sentence when the chain can't say. The cards' backs still say "One
       of 50 Mythic words" (the dictionary's count, drawn into the NFT pictures): the owner's call.
+    - **The landing page's top-tier figure is "44 Mythic words at launch"** (the owner, 2026-12-02:
+      "44 at launch is good"), beside "4,071 words at launch": `howItWorks` `TOP_TIER.atLaunch`, from
+      `launchCounts`. It was the dictionary's 50, which counts the six held for sets.
 
 112. **Collector's Case polish pass & 1080p exports.** (starl3xx, 2026-12-02.)
     - **1080p exports (`CARD_LOOK = 29`):** Saved images (`?saved=1`) export at `1920×1080` (16:9; `1920×1280` for 3:2) while crawler OG cards stay fast `1200×630` / `1200×800`. Share videos (`support.ts`, `makeLoop.ts`) encode `1920×1080` @ 30fps (8 Mbps, H.264 Level 4.0/4.1) with automatic `1280×720` fallback for devices capped at Level 3.1; bare video textures load via `?hd=1` (`1920×1080`) and cased video slabs render at `CASE_VIDEO = { width: 1140, px: 4/3, cssScale: 1.5 }` (~1520px). Admin Card Studio upgrades X (`1920×1080`), Farcaster (`1920×1280`), front (`1920×1080`), back (`1920×1080`), and 3D MP4 to 1080p.
@@ -6907,7 +6910,24 @@ setter. All small, riding existing suite patterns.
     - **Sticker & web corner fixes:** `.cc-plastic` and `.cc-gloss` get concentric inner `border-radius: calc(var(--cc-r) - 3px)` so inset rims curve cleanly around every corner instead of crashing square into the outer border; `CORNER_STEPS` rises from `3` to `9` (<0.4% chord sag). Sticker `"Authenticated"`, barcode, and `lexigotchi.fun` print in palette ink black (`#1b1714`) while keeping rules, seal ring, and date in rarity/collab ink; right padding adds `+2cqw` so the barcode clears the pill curve; and `logoB({ round: true, ring })` draws the seal + border ring in one SVG so Satori/resvg exports never misalign the ring.
     - **Consistent controls & surfaces:** Word Focus action row orders `Face · Case · Share` (Share always rightmost). Share's Light/Dark `GroundChooser` renders a miniature cased slab when cased. Share pages (`/s/[text]`) render cased words inside interactive spinning `<ShowcaseCase>`. Collection (`BagWordCard`) shows a visible teal `Cased` pill with the `cardCase` icon (C1) and a `Cased` filter chip. Shop's Collector's Case detail sheet renders an interactive draggable/flippable 3D case with word preview and clear one-time buy + small one-time `$WORD` per-word fee copy. `/admin` Card Studio adds Collector's Case toggle + optional date across live 3D preview, PNGs, and 1080p MP4 export.
 
-113. **Dictionary Sets: no per-draft locked wall; `Words | Sets` segmented view once sets are public.** (starl3xx, 2026-12-02: "The Dictionary *definitely* doesn't need to show a spot for every forthcoming set... it's a waste of space and not helpful to the user at all"; chose M1.)
+113. **No eyebrows.** (The owner, 2026-12-02: "No eyebrows (design text) on the homepage or
+    anywhere else (“A word-pet game on Base” is fine)... we should be able to say what needs to be
+    said in the heading and whatever text/design follows".) No small line of text stands above a
+    heading anywhere a player or a partner looks; the landing hero's "A word-pet game on Base" pill
+    is the one exception. Removed: the landing's section kickers ("What players are saying", "The
+    cards and characters", "How it works", "Start playing", "FAQ") and "The daily jackpot" (its
+    heading now says "One word wins the jackpot every day."); the collab pages' kickers ("What you
+    get", "How a set comes out", "The words", "The game", "Terms") and the hero's "Launch collab ·"
+    pill (the free-launch-sets line under the buttons already says it, and the console's Dictionary
+    tab previews that line); "Legal" above the Terms and the Privacy Policy; Mint's "Sealed
+    envelope" (supersedes #101's eyebrow); the bounty card's "This week’s bounty" (its heading is
+    now "This week’s bounty: {theme}"); the LHAW page's "01/02/03" over its steps; and Mintlify's
+    group name above each docs page's title (hidden in `docs-site/style.css`). Kept, as not
+    eyebrows: a label for a value (a stat's name over its figure, a field's name over its control),
+    a step's number or a tag in the heading's own row, and the earnings picture's "My words have
+    earned" (the first half of its sentence). `tests/no-eyebrows.test.ts` holds it.
+
+114. **Dictionary Sets: no per-draft locked wall; `Words | Sets` segmented view once sets are public.** (starl3xx, 2026-12-02: "The Dictionary *definitely* doesn't need to show a spot for every forthcoming set... it's a waste of space and not helpful to the user at all"; chose M1.)
     - **Zero repeated locked boxes:** `SetsSection` no longer renders one dashed `"A new set is coming"` slot per draft. At launch (0 public sets, N locked drafts), `SetsSection` renders nothing and `DictionaryScreen` starts directly with Search and the word list, noting held-back words (`total - released`, e.g. `"308 held for upcoming sets"`) quietly in its top stats line with a tap-to-open explainer and a one-tap **Set reminders** link (`openSheet({ kind: "profile", focus: "reminders" })`).
     - **`Words | Sets` switch (mirrors Collection's `Words | Letters`):** Once at least one set is revealed or released, `DictionaryScreen` shows a `Words | Sets` segmented control at the top. **Words** stays pure Dictionary (with a single slim live-drop callout above Search whenever a set is `revealed`, `firstDay`, or `fresh`, plus the existing `Sets` filter chips). **Sets** renders `SetsSection` grouped cleanly into **Live & upcoming** above **Unlocked sets** (with one-tap **View in Words** / **Filter in Words**), plus a single compact **More coming** dashed footer bar when drafts remain. Deep links to `sets` (`TodaySets`, `/play?go=sets`) land directly on the **Sets** tab; links to `bounty` or `needs:<letter>` always land on **Words**.
 

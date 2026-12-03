@@ -56,11 +56,11 @@ The claim fee follows the word's rarity (owner, 2026-11-27, decisions.md #60): C
 
 ## Landing page
 | Section | Proposed |
-| Eyebrow | A word-pet game on Base |
+| Eyebrow | A word-pet game on Base (the only eyebrow anywhere: decisions.md #113) |
 | Headline | Raise your letters. Spell your words. Own the dictionary. (keep) |
 | Subhead | Collect little letter characters, raise them to UPPERCASE, and spell five-letter words nobody else can own. Wake them every day, and every word you hold is in the running when the day's word is drawn. |
 | Main button | Get your free letters |
-| Fact strip | 4,071 words at launch, one owner each · 50 Mythic words · 138 q's, ever · 15 free letters to start |
+| Fact strip | 4,071 words at launch, one owner each · 44 Mythic words at launch · 138 q's, ever · 15 free letters to start |
 | How it works | From one letter to a word that's yours. (keep the four steps) |
 | Ownership | Every word has one owner. Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one letter you're missing, or keep the whole set. |
 | Care | They nod off. An awake word bounces. Miss a day and it's sleepy; miss three and it's asleep, and it sits out the jackpot until you wake it. The first word you wake each day is free. |

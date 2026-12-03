@@ -125,7 +125,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   to send (`predeploy`), and only when the registry says `"claimTiers": true`
   (`predeploy_untiered` otherwise: the root's format follows the flag).
   **In the game** (`GET /api/dictionary/sets`, `components/game/useSets.ts`, `sets.ts` pure,
-  `SetsSection.tsx` inside the Dictionary's **Sets** tab; decisions.md #113): the route gives
+  `SetsSection.tsx` inside the Dictionary's **Sets** tab; decisions.md #114): the route gives
   `publicSets` and two counts (`released`, `total`), so the app itself knows nothing of a draft's
   name, grouping, or dates. Never render one dashed box per forthcoming draft: when no set is
   public yet, `DictionaryScreen` shows no Sets tab and quietly notes held-back words in its top

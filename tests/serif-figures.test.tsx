@@ -98,7 +98,8 @@ describe("the serif's two voices", () => {
     expect(look).toContain('{ahead && <Fact label="Set">{ahead.name}</Fact>}');
     expect(look).toContain('<Fact label="Fits this week’s bounty">{theme.name}</Fact>');
     // and the bounty's theme is Söhne wherever it stands
-    expect(readFileSync("src/components/game/screens/BountySection.tsx", "utf8")).toContain('<div className="font-display text-xl font-extrabold">{theme.name}</div>');
+    // (its heading names it too since decisions.md #113 took the eyebrow off: "This week’s bounty: {theme}")
+    expect(readFileSync("src/components/game/screens/BountySection.tsx", "utf8")).toContain('<h3 className="font-display text-xl font-extrabold">This week’s bounty: {theme.name}</h3>');
   });
 
   it("a button, a tab, and a chip keep Söhne: no figure class inside the game's Button", () => {

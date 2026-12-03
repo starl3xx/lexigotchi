@@ -64,7 +64,7 @@ describe("the share video's corner", () => {
     expect(src).toMatch(/drawImage\(mark\.eyes\[markEyes\(t\)\]/);
     expect(src).toMatch(/catch \(err\) \{\s*if \(err instanceof LoopCancelled\) throw err;\s*return null;/);
     expect(src).toMatch(/if \(mark\) \{[\s\S]*?return;\s*\}\s*g\.save\(\);[\s\S]*?fillText\("LEXIGOTCHI"/);
-    expect(src).toContain("drawMark(g, mark, i / VIDEO_FPS, ground)");
+    expect(src).toContain("drawMark(g, mark, i / fps, ground, width, height)");
   });
 });
 
@@ -73,7 +73,7 @@ describe("the pictures the server draws", () => {
     // paper on the dark table, ink on the light one (decisions.md #84): the eyes never invert
     expect(read("src/app/_og/wordCard.tsx")).toContain('const cornerDocs = { dark: lockupDoc({ tone: "dark" }), light: lockupDoc({ tone: "paper" }) };');
     for (const [route, call] of [
-      ["src/app/s/[text]/card/route.tsx", "{saved && cornerMark(tall, ground)}"],
+      ["src/app/s/[text]/card/route.tsx", "{saved && cornerMark(tall, ground, scale)}"],
       ["src/app/e/[token]/card/route.tsx", "{saved && cornerMark(tall)}"],
     ]) {
       const src = read(route);
