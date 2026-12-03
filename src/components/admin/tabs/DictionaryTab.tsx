@@ -739,6 +739,15 @@ export function DictionaryTab() {
             </Banner>
           )}
 
+          {data.claimedWords === null && (
+            // Null only where a suite is deployed and the claims weren't read in time (the route waits 8 s
+            // for the shared world scan, which carries on, so a refresh soon after usually has it).
+            <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
+              Couldn&apos;t read which words are claimed on {data.network} yet, so a word that isn&apos;t held shows &ldquo;Open?&rdquo;, and the
+              checker can&apos;t flag a claimed word. Refresh in a minute.
+            </Banner>
+          )}
+
           {saveErr && (
             <Banner tone="error" icon={<Warning weight="bold" size={14} />}>
               {saveErr}

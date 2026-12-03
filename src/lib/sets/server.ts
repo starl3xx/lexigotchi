@@ -594,6 +594,8 @@ export interface ReleasePlan {
    */
   gate: { until: number; tokenIds: string[]; owned: string[] } | null;
   gateNote: string | null;
+  /** Words' claim signer as read for a gated release: who must sign the first-day vouchers. */
+  claimSigner?: string;
   /** In the order they must land: the gate FIRST, then the root. */
   intents: TxIntent[];
 }
@@ -605,7 +607,18 @@ export interface ReleasePlan {
  * moment when a set word is claimable without the gate, whether the two calls go in one batch or
  * one after the other.
  */
-export async function planRelease(setId: number, nowSec = Math.floor(Date.now() / 1000)): Promise<ReleasePlan | { ok: false; error: PlanError; detail?: string }> {
+/**
+ * `signsVouchersHere`: false where the caller is not the server that signs the first-day vouchers
+ * (`npm run sets` on the owner's machine): its own SIGNER_PRIVATE_KEY says nothing about
+ * production's, so the key isn't compared, and the plan names `claimSigner` for the owner to check
+ * against the System tab instead.
+ */
+export async function planRelease(
+  setId: number,
+  nowSec = Math.floor(Date.now() / 1000),
+  opts: { signsVouchersHere?: boolean } = {},
+): Promise<ReleasePlan | { ok: false; error: PlanError; detail?: string }> {
+  const signsVouchersHere = opts.signsVouchersHere ?? true;
   await reconcile().catch(() => []);
   // Strict, as in planReserve: the new root's leaves carry this read's collab tiers.
   const sets = await loadSets({ fresh: true, strict: true });
@@ -642,6 +655,7 @@ export async function planRelease(setId: number, nowSec = Math.floor(Date.now() 
   const intents: TxIntent[] = [];
   let gatePlan: ReleasePlan["gate"] = null;
   let gateNote: string | null = null;
+  let claimSignerRead: string | undefined;
   if (set.gateHours <= 0) gateNote = "This set has no first-day gate: it opens to everyone at once.";
   else if (!hasGate()) gateNote = "This network’s Words has no first-day gate: the set opens to everyone at once.";
   else {
@@ -654,6 +668,7 @@ export async function planRelease(setId: number, nowSec = Math.floor(Date.now() 
     } catch {
       return { ok: false, error: "chain_unreadable", detail: "couldn’t read the gate on this network’s Words (Words.claimSigner)" };
     }
+    claimSignerRead = claimSigner;
     // Every first-day claim carries a voucher this server signs (/api/sets/voucher): if Words
     // checks another key, every one of them is refused for the whole first day.
     let mine: string | null = null;
@@ -662,7 +677,7 @@ export async function planRelease(setId: number, nowSec = Math.floor(Date.now() 
     } catch {
       mine = null;
     }
-    if (!mine || mine.toLowerCase() !== claimSigner.toLowerCase()) {
+    if (signsVouchersHere && (!mine || mine.toLowerCase() !== claimSigner.toLowerCase())) {
       return {
         ok: false,
         error: "gate_signer",
@@ -713,7 +728,17 @@ export async function planRelease(setId: number, nowSec = Math.floor(Date.now() 
   heldByRoot.set(root, change.held);
   if (!(await setReleaseRoot(NETWORK.id, set.id, root))) return { ok: false, error: "not_revealed" };
   book = null;
-  return { ok: true, setId: set.id, currentRoot: chain.root, root, added: change.added, gate: gatePlan, gateNote, intents };
+  return {
+    ok: true,
+    setId: set.id,
+    currentRoot: chain.root,
+    root,
+    added: change.added,
+    gate: gatePlan,
+    gateNote,
+    ...(gatePlan ? { claimSigner: claimSignerRead } : {}),
+    intents,
+  };
 }
 
 /**
