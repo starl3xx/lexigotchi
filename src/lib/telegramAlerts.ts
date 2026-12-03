@@ -50,7 +50,8 @@ export const ALERTS_PER_RUN = 3;
 export const ALERT_CARD_WAIT_MS = 45_000;
 
 /**
- * No new alert is started this long after a run began: the route's `maxDuration` must hold the
+ * No new alert is started this long after a run began (counted from the route's first line, so the
+ * chain's reads before the first alert count too): the route's `maxDuration` must hold the
  * last one started at its worst (its reads, `ALERT_CARD_WAIT_MS`, and every send's wait), or a run
  * could be stopped after claiming a mark and before its post. The rest are still fresh at the next
  * run. `tests/telegram-alerts.test.ts` holds the sum.

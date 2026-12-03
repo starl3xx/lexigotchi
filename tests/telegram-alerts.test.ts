@@ -18,7 +18,9 @@ const COMMON = wordsByTier("Common")[0];
 const AT = 70_000_000n; // after the suite's deploy block
 const T0 = 1_000_000;
 const timeOf = (n: bigint) => T0 + Number(n - AT) * 2;
-const chain = { latest: AT + 1_000n, claims: [] as { blockNumber: bigint; logIndex: number; transactionHash: string; args: { word: string; owner: string; upperMask: number } }[], down: false, owned: new Set<string>(), existsDown: false };
+const chain = { latest: AT + 1_000n, claims: [] as { blockNumber: bigint; logIndex: number; transactionHash: string; args: { word: string; owner: string; upperMask: number } }[], down: false, owned: new Set<string>(), existsDown: false, slowLogsMs: 0 };
+/** How far the run's clock has been moved on (`chain.slowLogsMs` moves it on each read of the logs). */
+const clock = { offset: 0 };
 vi.mock("@/lib/onchain/reads", async (orig) => ({
   ...(await orig<typeof import("@/lib/onchain/reads")>()),
   readChainTime: async () => {
@@ -31,7 +33,10 @@ vi.mock("@/lib/onchain/reads", async (orig) => ({
       const number = q?.blockNumber ?? chain.latest;
       return { number, timestamp: BigInt(timeOf(number)) };
     },
-    getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => chain.claims.filter((l) => l.blockNumber >= fromBlock && l.blockNumber <= toBlock),
+    getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => {
+      clock.offset += chain.slowLogsMs;
+      return chain.claims.filter((l) => l.blockNumber >= fromBlock && l.blockNumber <= toBlock);
+    },
     // Words.exists for each word asked (lib/sets/server claimedAmong): the words in `owned`
     multicall: async ({ contracts }: { contracts: { args: readonly [bigint] }[] }) => {
       if (chain.existsDown) throw new Error("rpc down");
@@ -174,7 +179,7 @@ describe("the alert's route", () => {
     console.warn = (...args: unknown[]) => void warns.push(args.map(String).join(" "));
     // `late`: the run's clock jumps past its budget once a post has gone
     let posts = 0;
-    if (opts.late) Date.now = () => real.now() + (posts > 0 ? 10 * 60_000 : 0);
+    Date.now = () => real.now() + clock.offset + (opts.late && posts > 0 ? 10 * 60_000 : 0);
     globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
       const u = String(url);
       if (!u.includes("api.telegram.org")) {
@@ -224,6 +229,8 @@ describe("the alert's route", () => {
     // claimed on the chain: the made word and two other Mythics on offer, so 41 of the 44 are left
     chain.owned = new Set([MYTHIC, MYTHICS[7], MYTHICS[8]].map((w) => String(tokenIdOf(w))));
     chain.existsDown = false;
+    chain.slowLogsMs = 0;
+    clock.offset = 0;
   });
 
   it("posts a fresh Mythic claim with its card, the heading in bold, and never again", async () => {
@@ -318,6 +325,12 @@ describe("the alert's route", () => {
     expect(r.body.posted).toEqual([MYTHICS[0]]);
     expect(r.warns).toContain("[cron/telegram-alerts] out of time this run; 2 claim(s) left for the next");
     expect((await run()).body.posted).toEqual(MYTHICS.slice(1, 3));
+    // the clock starts with the run: chain reads slow enough to use the budget leave every claim for the next run
+    marks.taken.clear();
+    chain.slowLogsMs = 200_000;
+    const slow = await run();
+    expect(slow.body.posted).toEqual([]);
+    expect(slow.warns).toContain("[cron/telegram-alerts] out of time this run; 3 claim(s) left for the next");
   });
 
   it("gives the mark back when Telegram clearly refuses, and keeps it when the post may have gone", async () => {

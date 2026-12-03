@@ -41,6 +41,9 @@ const MARK = { account: "telegram:group", kind: "mythic" };
  * closed in production without it.
  */
 export async function GET(req: Request) {
+  // The run's clock starts here, before any read: the chain's reads have no wait of their own, and
+  // maxDuration is counted from the run's start (Bugbot on #555).
+  const lastStart = Date.now() + ALERT_RUN_BUDGET_MS;
   const secret = process.env.CRON_SECRET;
   if (secret) {
     if (req.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -76,7 +79,6 @@ export async function GET(req: Request) {
   let facts: Awaited<ReturnType<typeof readOfferFacts>> | undefined;
   const posted: string[] = [];
   let failed = 0;
-  const lastStart = Date.now() + ALERT_RUN_BUDGET_MS;
   for (const [i, claim] of claims.entries()) {
     if (posted.length >= ALERTS_PER_RUN) break;
     if (Date.now() > lastStart) {
