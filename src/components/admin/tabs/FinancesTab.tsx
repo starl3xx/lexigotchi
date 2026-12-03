@@ -32,6 +32,7 @@ import {
   fmtWeth,
   itemAccruedCostUsd,
   itemMonthlyBurnUsd,
+  nextRestartDateYmd,
   summarizeFinances,
   type ClankerPnlMode,
   type CostCadence,
@@ -278,6 +279,12 @@ export function FinancesTab() {
     void saveLedger({ ...data.ledger, costs: nextCosts }, `Ended “${item.name}” on ${today}.`);
   };
 
+  const undoEndToday = (item: CostItem) => {
+    if (costDraft?.editingId === item.id) setCostDraft(null);
+    const nextCosts = data.ledger.costs.map((c) => (c.id === item.id ? { ...c, endDate: null } : c));
+    void saveLedger({ ...data.ledger, costs: nextCosts }, `Restored “${item.name}” to ongoing.`);
+  };
+
   const restartCostDraft = (item: CostItem) => {
     setSaveErr(null);
     setCostDraft({
@@ -286,7 +293,7 @@ export function FinancesTab() {
       category: item.category,
       cadence: item.cadence,
       amountUsd: String(item.amountUsd),
-      startDate: today,
+      startDate: nextRestartDateYmd(item, today),
       endDate: "",
       notes: item.notes,
     });
@@ -927,7 +934,17 @@ export function FinancesTab() {
                               End
                             </button>
                           )}
-                          {status === "ended" && (
+                          {status === "ended" && c.endDate === today && (
+                            <button
+                              type="button"
+                              disabled={saving || data.ready !== true}
+                              onClick={() => undoEndToday(c)}
+                              className="rounded-lg border-2 border-ink/25 bg-paper px-2 py-0.5 text-[11px] font-bold text-teal hover:border-ink disabled:opacity-40"
+                            >
+                              Undo end
+                            </button>
+                          )}
+                          {status === "ended" && c.endDate !== today && (
                             <button
                               type="button"
                               disabled={saving || data.ready !== true}

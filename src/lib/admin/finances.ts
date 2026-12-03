@@ -486,6 +486,31 @@ export function costItemStatus(item: CostItem, todayYmd: string): CostStatus {
   return "active";
 }
 
+/**
+ * Earliest safe `startDate` for restarting an ended recurring cost on `todayYmd` without
+ * double-counting its final already-paid billing cycle: `max(todayYmd, startDate + cyclesPaid)`.
+ */
+export function nextRestartDateYmd(item: CostItem, todayYmd: string): string {
+  if (item.cadence === "one-time" || !item.endDate || !isValidYmd(item.startDate) || !isValidYmd(item.endDate)) {
+    return todayYmd;
+  }
+  const cycles = billingCyclesElapsed(item.startDate, item.endDate, item.cadence);
+  const [sy, sm, sd] = ymdParts(item.startDate);
+  let ny = sy;
+  let nm = sm;
+  if (item.cadence === "monthly") {
+    const abs = sy * 12 + (sm - 1) + cycles;
+    ny = Math.floor(abs / 12);
+    nm = (abs % 12) + 1;
+  } else {
+    ny = sy + cycles;
+  }
+  const lastDay = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  const nd = Math.min(sd, lastDay);
+  const nextCycle = `${String(ny).padStart(4, "0")}-${String(nm).padStart(2, "0")}-${String(nd).padStart(2, "0")}`;
+  return nextCycle > todayYmd ? nextCycle : todayYmd;
+}
+
 /** Monthly normalized burn for a single item (only currently active recurring costs count). */
 export function itemMonthlyBurnUsd(item: CostItem, todayYmd: string): number {
   if (costItemStatus(item, todayYmd) !== "active") return 0;

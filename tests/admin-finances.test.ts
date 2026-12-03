@@ -10,6 +10,7 @@ import {
   financesLedgerOf,
   itemAccruedCostUsd,
   itemMonthlyBurnUsd,
+  nextRestartDateYmd,
   summarizeFinances,
   type ClankerWordFees,
   type CostItem,
@@ -186,7 +187,19 @@ describe("billing cycles and cost accrual", () => {
     expect(itemAccruedCostUsd(ended, "2026-12-02")).toBe(40); // Sep, Oct
     expect(itemAccruedCostUsd(yearly, "2026-12-02")).toBe(60);
     expect(itemAccruedCostUsd(once, "2026-12-02")).toBe(100);
-    expect(itemAccruedCostUsd(once, "2026-11-09")).toBe(0);
+    expect(itemAccruedCostUsd(once, "2026-10-09")).toBe(0);
+  });
+
+  it("computes nextRestartDateYmd past the final paid cycle so restarting never double-bills", () => {
+    // Started Dec 2, ended Dec 3 (1 monthly cycle paid covering Dec 2 .. Jan 1).
+    const endedDec3: CostItem = { id: "x", name: "X Premium", category: "social", cadence: "monthly", amountUsd: 30, startDate: "2026-12-02", endDate: "2026-12-03", notes: "" };
+    // Restarting Dec 10 schedules the new span for Jan 2 (after the already-paid cycle).
+    expect(nextRestartDateYmd(endedDec3, "2026-12-10")).toBe("2027-01-02");
+    // Restarting Mar 10 starts Mar 10 (after the already-paid cycle, with no gap backfill).
+    expect(nextRestartDateYmd(endedDec3, "2027-03-10")).toBe("2027-03-10");
+    // Month-end clamping: started Jan 31, ended Jan 31 (1 cycle) -> next cycle Feb 28.
+    const jan31: CostItem = { id: "j", name: "Sub", category: "infra", cadence: "monthly", amountUsd: 10, startDate: "2026-01-31", endDate: "2026-01-31", notes: "" };
+    expect(nextRestartDateYmd(jan31, "2026-02-05")).toBe("2026-02-28");
   });
 });
 
