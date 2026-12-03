@@ -572,10 +572,18 @@ The report and the run files are in `.solidity-auditor/` (gitignored); its ledge
     refuses the uppercase id makes that reveal revert and the commit stay open; the round relay
     (`sendRollReveals`, Multicall3 with `allowFailure`) is mined and paid each time it is asked, and
     a one-id request takes the same path. A hook that burns gas and then accepts passes every
-    estimate, on either path, and the relayer sets no gas limit. **Not in this PR:** the fix is
-    off-chain (simulate the batch, leave out each reveal that reverts, hand its signature to the
-    player's wallet, and cap each relayed reveal's gas), a follow-up PR, because a merge changes
-    live Sepolia.
+    estimate, on either path, and the relayer sets no gas limit. **Fixed off-chain in the follow-up
+    PR** (no contract change): the relayer estimates each reveal alone before it sends, and one that
+    reverts or needs more than its ceiling (250,000 a roll, 500,000 a pack) goes to the player's
+    wallet; every roll and pack reveal carries a gas limit (half again on the estimate, never past
+    the ceiling); a reveal that was broadcast and failed with its commit still open (a hook that
+    acts one way in the estimate and another on chain) is struck for 30 days and handed to the
+    wallet; and a round's commits must share one owner. `scripts/round-relay-fork-check.ts` runs a
+    holder that refuses UPPERCASE (`contracts/test/mocks/RefusingHolder.sol`): asked four more
+    times, the relayer sent nothing more. Before the fix the same check fails: the first ask paid
+    for all five successes inside the batch (each reverted), and the next round ask sent the five
+    again; only the relayer's one-minute memory of an exact repeat on one server held back the rest
+    (the single-roll ask was refused by the wallet library's own estimate).
 - **Leads** (no exploit proved, a trusted role only, or accepted):
   - `Rolls.reveal`: after a plain transfer, the old owner's word-roll success raises the new
     holder's letter and resets the roller's pity (#118 accepts it). The reveal route gives any caller

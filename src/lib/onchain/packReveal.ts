@@ -24,7 +24,9 @@ export interface PackRevealAnswer {
  * - `show`: the reveal is on chain, and these are the letters it minted. Show them.
  * - `read`: a reveal is broadcast, or was done before the game asked and the server couldn't say
  *   what it held. The chain has the letters or soon will: wait for it, then ask once more.
- * - `wallet`: nothing was broadcast, and here is the signed draw for the player's wallet to send.
+ * - `wallet`: nothing was broadcast (or a broadcast reveal failed and left the commit open, so the
+ *   server never relays it again: lib/onchain/relaySkip), and here is the signed draw for the
+ *   player's wallet to send.
  * - `none`: an answer the game can't act on. The pack is paid for, so it waits; it is never retried
  *   as if nothing had happened.
  */

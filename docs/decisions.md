@@ -1452,7 +1452,9 @@ setter. All small, riding existing suite patterns.
       been answered with a roll's result.
     - **Only "nothing broadcast" reaches the wallet** (`revealPlan`). Once the server has
       broadcast a reveal, a second one from the wallet would revert when the first lands, for a
-      prompt and a fee that bought nothing.
+      prompt and a fee that bought nothing. (Since #118's follow-up, a roll's or a pack's reveal
+      that was broadcast and failed with its commit still open reaches the wallet too: nothing of
+      the server's can land then.)
     - **A lost answer.** The route holds the request while the reveal mines, so "the server
       finished it and the game never heard" becomes the usual way a try ends unfinished. Three
       things answer it. On a failed fetch or a 5xx the game asks the chain before it calls
@@ -7044,8 +7046,9 @@ setter. All small, riding existing suite patterns.
       section 7): the stricter band (a window keeps its lowest and highest price, at most 1.25 times
       apart) is the owner's choice, and the comments state the 2.08× bound until then; the keeper
       prices from the pool's spot price, which about $1.9K of buying moves 25%, so it needs a
-      time-averaged price first; and the relayer's round reveals that always revert get their own
-      PR.
+      time-averaged price first. The relayer's reveals that always revert were fixed off-chain in
+      the follow-up PR (each reveal estimated alone, a gas ceiling on every send, and a reveal that
+      failed on chain handed to the player's wallet; `.claude/rules/onchain.md`).
 
 ## Pricing & launch economics (decided June 2026)
 

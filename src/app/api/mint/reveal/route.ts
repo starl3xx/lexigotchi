@@ -11,6 +11,7 @@ import { stickyDraw } from "@/lib/onchain/stickyDraw";
 import { NETWORK } from "@/lib/onchain/network";
 import { getAbiItem } from "viem";
 import { relayLettersReveal, relayerConfigured } from "@/lib/onchain/relayer";
+import { relaySkipped, skipRelay } from "@/lib/onchain/relaySkip";
 
 /**
  * The letters a commit's reveal MINTED, from its own `Revealed` event (commitId is indexed, so this
@@ -104,7 +105,9 @@ export const maxDuration = 30;
  *   the letters don't exist yet as far as this answer knows, and a second reveal from the player's
  *   wallet would only revert when the first lands.
  * Without a relayer key, or when the send is refused before broadcast, the answer is the signature
- * as before and the player's wallet sends it. Without `relay: true` the route answers exactly as it
+ * as before and the player's wallet sends it. So it is when the relayer's estimate says the reveal
+ * would revert or cost more than its ceiling, and when a relayed reveal failed on chain with the
+ * commit still open (that commit is never relayed again). Without `relay: true` the route answers exactly as it
  * always has (a client from before the relay keeps working through a deploy).
  *
  * Body: `{ commitId: "123", relay?: true }`
@@ -193,7 +196,12 @@ export async function POST(req: Request) {
   const inner = lettersRevealDigest({ letters, commitId, buyer: commit.buyer, letterIndexes });
   const signature = await signDigest(inner);
 
-  if (wantRelay && relayerConfigured()) {
+  // A pack whose relayed reveal failed on chain with the commit still open (a buyer contract that
+  // refuses a letter, or burns the gas) is never relayed again: its wallet sends it (lib/onchain/
+  // relaySkip, the fourteenth audit pass). The relayer also estimates every reveal before it sends.
+  if (wantRelay && relayerConfigured() && (await relaySkipped(letters, commitId))) {
+    console.warn(`[mint/reveal] commit ${commitId} failed on chain before; the player's wallet sends it`);
+  } else if (wantRelay && relayerConfigured()) {
     const r = await relayLettersReveal(commitId, letterIndexes, signature);
     const facts = { commitId: String(commitId), buyer: commit.buyer };
     if (r.kind === "mined") {
@@ -204,8 +212,17 @@ export async function POST(req: Request) {
       // Broadcast: the player's wallet must NOT send a second reveal, and no letter is named yet.
       return NextResponse.json({ ok: true, reveal: { ...facts, relayed: r.kind, txHash: r.txHash } });
     }
-    console.warn(`[mint/reveal] relay unavailable (${r.reason}); the player's wallet sends commit ${commitId}`);
-    // Nothing was broadcast: fall through to the signature, and the wallet sends it.
+    if (r.kind === "failed") {
+      await skipRelay(letters, commitId);
+      console.warn(`[mint/reveal] commit ${commitId}'s relayed reveal failed on chain; the player's wallet sends it`);
+    } else if (r.reason === "already_revealed") {
+      // Another request opened it first: the same answer as a pack already open.
+      const minted = await readRevealedLetters(commitId, letters);
+      return NextResponse.json({ ok: true, reveal: { ...facts, ...(minted ? { letterIndexes: minted } : {}), relayed: "already" } });
+    } else {
+      console.warn(`[mint/reveal] relay unavailable (${r.reason}); the player's wallet sends commit ${commitId}`);
+    }
+    // Nothing more will be broadcast: fall through to the signature, and the wallet sends it.
   }
 
   return NextResponse.json({

@@ -62,7 +62,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   finished by the server** (decisions.md #14): `revealRoll` posts `{ relay: true }` and
   `/api/roll/reveal` sends `Rolls.reveal` from `RELAYER_PRIVATE_KEY` (`src/lib/onchain/relayer.ts`),
   so the wallet never previews the result; the answer's `relayed` field says what happened, and only
-  "nothing broadcast" returns a signature for the wallet to send. **The server opens packs too**
+  "nothing broadcast" returns a signature for the wallet to send (or a reveal that WAS broadcast,
+  failed, and left its commit open: **a reveal that can't land**, below). **The server opens packs too**
   (decisions.md #49; `revealCommit`, `/api/mint/reveal` with `{ relay: true }`, `relayLettersReveal`):
   a pack, a free pack, and a daily letter whose reveal didn't ride its commit are ONE wallet
   confirmation. What the game does with each answer is `lib/onchain/packReveal.ts` (pure, tested):
@@ -87,16 +88,32 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   draw, or a bonus for a bigger round. One copy of each letter (a repeat reverts `RollOpen`), at most
   `params.roll.roundMax` (5) in the game. The relayer finishes a round in ONE transaction through
   Multicall3 (`relayRollReveals`, `aggregate3` with `allowFailure`), and each letter's outcome is
-  its own event's (`relayOutcome` `rollRevealOutcomes`); a commit with no event in a mined batch is
-  `reverted` (broadcast: never handed to the wallet). The game offers a round only where the
+  its own event's (`relayOutcome` `rollRevealOutcomes`). A round's commits have ONE owner (else 400
+  `mixed_owners`): a batch never holds another player's reveal. The game offers a round only where the
   registry's `rollRounds` is true (`rollsHaveRounds()`; the practice game always), and a letter
   whose result isn't known is `null`, "Finishing", never a miss: nothing is offered again until it
   is finished. A letter with an open roll is finished first (no new fee), as a single roll does.
-  The batch is sent with half again on top of the node's estimate: with `allowFailure`, a reveal
-  that runs out of gas fails alone and the batch still succeeds. `scripts/round-relay-fork-check.ts`
-  proves a round end to end on an Anvil fork (the new Rolls code set at the deployed address, five
-  letters, the real route, five outcome events in one Multicall3 transaction): rerun it after
-  touching `commitLooseRolls`, the route's round path, or `relayRollReveals`. Both round checks swap
+  **A reveal that can't land is paid for once at most** (the fourteenth audit pass,
+  `relayer-gas-drain`): a reveal mints to the commit's owner, whose holder contract can refuse the
+  letter (every reveal of it reverts) or burn gas in its hook. So the relayer estimates each reveal
+  ALONE before it sends (`screenRollReveals`; `screenOne` for a single roll or a pack): one that
+  reverts, or needs more than `ROLL_REVEAL_GAS_CEILING` (250,000; `LETTERS_REVEAL_GAS_CEILING`
+  500,000 for a pack), is never broadcast, and its signature goes to the wallet; `AlreadyRevealed`
+  answers "already". Every roll and pack reveal carries a gas limit: half again on the estimate,
+  never past the ceiling (a batch: one ceiling a reveal), so with `allowFailure` a reveal that runs
+  out fails alone. An ascension's reveal mints nothing to the player, so it is neither screened nor
+  capped.
+  A commit with no event in a mined batch, a single reveal that reverted, or every commit of a round
+  whose WHOLE send reverted (Multicall3 caps no single call, so a hook can burn the batch's gas) is
+  read at that block:
+  still open is `failed`, struck in `lib/onchain/relaySkip.ts` (Upstash, 30 days) and handed to the
+  wallet, and never relayed again; revealed (a lost race) or unreadable stays `reverted`, never
+  handed over. `scripts/round-relay-fork-check.ts` proves a round end to end on an Anvil fork (the
+  new Rolls code set at the deployed address, five letters, the real route, five outcome events in
+  one Multicall3 transaction), then a holder contract that refuses UPPERCASE
+  (`contracts/test/mocks/RefusingHolder.sol`): its successes come back as signatures and the
+  relayer's nonce does not move however often it is asked. Rerun it after touching
+  `commitLooseRolls`, the route's round path, `screenRollReveals`, or `relayRollReveals`. Both round checks swap
   the new code in through `scripts/fork-rolls-swap.ts`, which moves the four storage values they
   need one slot up (the price keeper's band took slot 3, decisions.md #118); a Rolls laid out
   otherwise fails their before-and-after checks by name.
