@@ -10,9 +10,10 @@
  * - **The word links to its card** (the owner, 2026-12-02: "could also include a link to the card's
  *   share URL, like ZIPPY links to https://lexigotchi.fun/s/zippy?scene=space or whatever I have it
  *   set as"): the word is a `text_link` to the link the game's Share gives (`showcaseUrl`), on the
- *   face its maker picked for it when the post goes out (`readFace`: no pick is the stock card, as
- *   in the game; picks that can't be read name no face). The picture shows a PICKED face; without
- *   a pick it stays as it always was (it names no face, which the card route draws as the Stage).
+ *   face its maker picked for it when the post goes out, and the picture shows the same face
+ *   (`readFace`: no pick is Stock (light), as in the game: the owner, the same day, "yeah show stock
+ *   light", where the picture had named no face, which draws as the Stage; picks that can't be read
+ *   name no face).
  * - **The maker is TAGGED where the rule allows** (decisions.md #116; the owner, 2026-12-02: "Tag me
  *   on leaderboards and bot posts"): lib/telegramTags, the `/leaderboard`'s own rule, with no ten
  *   minutes of quiet (a post comes once per claim). Otherwise their game name, never with an "@".
@@ -95,9 +96,9 @@ export function isAlertWord(word: string, collab: CollabWords): boolean {
  * `offered`: how many words of each tier the game offers (`tierCountsIn` over `offeredSoon`), or
  * null when that can't be read. `left`: how many words of the word's tier on offer nobody holds,
  * the made word not among them (`readOfferFacts`), or null when the chain couldn't say. `pick`: the
- * face the maker picked for the word (`readFace`), null for none (the link names the stock card, as
- * the game's Share does, and the picture names no face, as before), or undefined when the picks
- * couldn't be read (neither names a face).
+ * face the maker picked for the word (`readFace`), null for none (the link and the picture name
+ * Stock (light), as the game's Share does), or undefined when the picks couldn't be read (neither
+ * names a face).
  */
 export function alertPost(
   claim: Pick<Claim, "word" | "upper">,
@@ -116,14 +117,15 @@ export function alertPost(
   const top = `${head}${label}\n${"-".repeat(rule)}\n`;
   const made = `${top}${who.text} just made `;
   const shown = showcaseWordText(claim.word, claim.upper);
-  const link = showcaseUrl(shown, pick === null ? DEFAULT_SCENE : pick);
+  const face = pick === null ? DEFAULT_SCENE : pick;
+  const link = showcaseUrl(shown, face);
   return {
     text: `${made}${claim.word}, ${which}.${offered && left !== null ? ` ${leftLine(left)}` : ""}`,
     bold: [{ offset: head.length, length: label.length }],
     mentions: who.mention !== undefined ? [{ type: "text_mention", offset: top.length, length: who.text.length, user: { id: who.mention } }] : [],
     links: [{ offset: made.length, length: claim.word.length, url: link }],
     link,
-    photoUrl: showcaseCardUrl(shown, "x", pick ?? undefined, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark),
+    photoUrl: showcaseCardUrl(shown, "x", face, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark),
   };
 }
 

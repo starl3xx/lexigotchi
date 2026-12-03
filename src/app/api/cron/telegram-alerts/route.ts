@@ -115,7 +115,7 @@ export async function GET(req: Request) {
         return null;
       });
     if ((await claimMark(MARK.account, MARK.kind, mark)) !== "claimed") continue;
-    console.log(`[cron/telegram-alerts] ${claim.word}: the maker ${maker.tag ? "tagged" : `by game name (${maker.why})`}; ${face ? `the link and the picture on ${face}` : face === null ? "no face picked: the link on stock" : "no face (the picks couldn’t be read)"}`);
+    console.log(`[cron/telegram-alerts] ${claim.word}: the maker ${maker.tag ? "tagged" : `by game name (${maker.why})`}; ${face ? `the link and the picture on ${face}` : face === null ? "no face picked: the link and the picture on stock" : "no face (the picks couldn’t be read)"}`);
     const refused = (err: unknown) => err instanceof Error && /Bad Request/i.test(err.message);
     const deliver = async (p: typeof post) => {
       const opts = { bold: p.bold, mentions: p.mentions, links: p.links, sign: true };

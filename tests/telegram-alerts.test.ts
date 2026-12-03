@@ -167,10 +167,10 @@ describe("the alert's words", () => {
     // the picks unread: the link and the picture name no face
     expect(named.link).not.toMatch(/scene=/);
     expect(named.photoUrl).not.toMatch(/scene=/);
-    // no face picked: the link is the game's Share's (the stock card); the picture stays as it was (no face)
+    // no face picked: the link and the picture are on Stock (light), as the game's Share is ("yeah show stock light")
     const fresh = alertPost({ word: MYTHIC, upper }, "ann", NO_COLLAB, null, null, null);
     expect(fresh.link).toMatch(/\?scene=stock$/);
-    expect(fresh.photoUrl).not.toMatch(/scene=/);
+    expect(new URL(fresh.photoUrl).searchParams.get("scene")).toBe("stock");
   });
 
   it("read the maker's pick for the word: the face, null when none, undefined when unread", async () => {
