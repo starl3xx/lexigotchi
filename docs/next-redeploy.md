@@ -742,9 +742,9 @@ for any file that names the redeploy and isn't here.
   inside a word card is already live on Base Sepolia by batching individual `commitWordRoll` calls
   (`"wordRollRounds": false` in `config/deployments.base-sepolia.json`). Mainnet deploys the updated
   `Rolls.sol` with native `commitWordRolls(uint256 tokenId, uint8[] positions)` (one transaction and
-  one ERC-20 transfer on every wallet, including legacy EOAs). Base Sepolia can't get it without a
-  whole-suite redeploy (its Letters has locked its upgraders), so the fork test below is where it
-  runs before mainnet. Reviewed in `contracts/AUDIT.md`, thirteenth pass (2026-12-02): nothing at
+  one ERC-20 transfer on every wallet, including legacy EOAs). Base Sepolia's Rolls can't be
+  replaced in place (its Letters has locked its upgraders, so a new Rolls could never raise a loose
+  letter there), so the fork test below is where it runs before mainnet. Reviewed in `contracts/AUDIT.md`, thirteenth pass (2026-12-02): nothing at
   its threshold, and three findings below it, each older than this call, wait on the owner's
   decision before Rolls is deployed (a limit on price moves across cooldown windows, a fee cap on
   commits, and a re-claim check at a word roll's reveal; that pass says what each would take). The mainnet
@@ -754,8 +754,9 @@ for any file that names the redeploy and isn't here.
      commands). It swaps the new Rolls code in at the deployed address, rolls two letters of a word
      the way Sepolia does today and two the way mainnet will (one `commitWordRolls`, one $WORD
      transfer, a repeated letter's second slot), finishes each round through the real route, and
-     checks the guards. It must print "all passed". First run 2026-12-02: 34 of 34; the native call
-     used 269,788 gas for two letters, the separate calls 381,044.
+     checks the guards. It must end "all N passed" (32 checks, or 31 on a run where no letter is
+     raised, which skips the `AlreadyRaised` check). First run 2026-12-02: all passed; the native
+     call used 269,788 gas for two letters, the separate calls 381,044.
   2. **Flip the registry flag:** set `"wordRollRounds": true` (alongside `"rollRounds": true`) in
      `config/deployments.json` so `commitWordRollsCalls` switches from batched `commitWordRoll`
      calls to single-tx `commitWordRolls`.

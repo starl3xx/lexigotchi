@@ -99,8 +99,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   touching `commitLooseRolls`, the route's round path, or `relayRollReveals`.
   **Several letters inside one word** (`commitWordRollsCalls`): the registry's `wordRollRounds`
   picks ONE `Rolls.commitWordRolls` (one transaction and one $WORD transfer on every wallet) or
-  separate `commitWordRoll` calls (Base Sepolia, whose Rolls predates it and can't get it without a
-  whole-suite redeploy). `scripts/word-round-relay-fork-check.ts` runs both on an Anvil fork with
+  separate `commitWordRoll` calls (Base Sepolia, whose Rolls predates it and can't be replaced in
+  place: its Letters has locked its upgraders). `scripts/word-round-relay-fork-check.ts` runs both on an Anvil fork with
   the app's own builder and the real route, under a test word that is NOT a dictionary word (it
   refuses one, so the public file never names a held word): rerun it after touching
   `commitWordRolls`, `commitWordRollsCalls`, the route's round path, or `relayRollReveals`.

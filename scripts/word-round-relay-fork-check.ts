@@ -3,8 +3,9 @@
  * (decisions.md #94, "Word cards too"; docs/next-redeploy.md section 7).
  *
  * Base Sepolia's Rolls predates `commitWordRolls`, so mainnet would be the first chain to run it,
- * and Sepolia can't be given it without a whole-suite redeploy (its Letters has locked its list of
- * upgraders). This runs it first: on a fork, it puts the NEW Rolls code at the deployed Rolls
+ * and Sepolia's Rolls can't be replaced in place: its Letters has locked its list of upgraders, so
+ * a new Rolls could never raise a loose letter there (only a whole-suite redeploy gives Sepolia one
+ * Rolls with both). This runs it first: on a fork, it puts the NEW Rolls code at the deployed Rolls
  * address (its storage and wiring kept), as `round-relay-fork-check.ts` does, then
  *
  *   1. claims a test word whose five letters include one letter twice (under a one-word dictionary
@@ -90,9 +91,11 @@ const TIER = 0;
 const SALT = keccak256(stringToBytes("word-round-fork-check"));
 
 let failed = 0;
+let passed = 0;
 const json = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? String(x) : x));
 const check = (name: string, ok: boolean, detail?: unknown) => {
-  if (!ok) failed++;
+  if (ok) passed++;
+  else failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || detail === undefined ? "" : `  ${json(detail)}`}`);
 };
 
@@ -342,7 +345,8 @@ async function main() {
   const again = await post({ commitIds: [...plainRound.ids, ...nativeRound.ids], relay: true });
   check("a second ask answers “already” for each, and nothing is sent", again.ok && (again.reveals ?? []).every((r) => r.relayed === "already") && (await pub.getTransactionCount({ address: relayer.address })) === nonce, again);
 
-  console.log(failed ? `\n${failed} FAILED` : "\nall passed");
+  // A run where no letter is raised skips the AlreadyRaised check, so the tally can be one short.
+  console.log(failed ? `\n${failed} of ${passed + failed} FAILED` : `\nall ${passed} passed`);
   process.exit(failed ? 1 : 0);
 }
 

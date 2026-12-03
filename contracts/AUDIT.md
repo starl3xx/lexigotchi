@@ -520,7 +520,8 @@ were checked by hand.
 - **Tests:** `test_Rolls_wordRoundIsOneRollPerPosition`, `test_Rolls_wordRoundAllowsCaretakerOnStakedWord`,
   `test_Rolls_wordRoundGuards`. `forge test`: 208 pass, 1 skipped. Rolls is 9,906 bytes. End to
   end on a fork of Base Sepolia (`scripts/word-round-relay-fork-check.ts`, the new code at the
-  deployed address, the real route): 34 of 34, the native call 269,788 gas for two letters.
+  deployed address, the real route): all 32 checks passed, the native call 269,788 gas for two
+  letters.
 - **Before mainnet:** run the skill in DEEP mode on the final `Rolls.sol` with the current skill
   version, as for `Words.sol`, and again after any fix above.
 
