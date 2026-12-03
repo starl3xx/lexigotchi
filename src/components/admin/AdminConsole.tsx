@@ -16,6 +16,7 @@ import {
   BookOpen,
   ChartLineUp,
   Cube,
+  CurrencyDollar,
   Faders,
   Gauge,
   GearSix,
@@ -50,6 +51,7 @@ import { ShopTab } from "./tabs/ShopTab";
 import { SetsTab } from "./tabs/SetsTab";
 import { DictionaryTab } from "./tabs/DictionaryTab";
 import { CardStudioTab } from "./tabs/CardStudioTab";
+import { FinancesTab } from "./tabs/FinancesTab";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
 import {
   ADMIN_SECTIONS,
@@ -83,6 +85,7 @@ const TAB_VIEW: Record<AdminTabSlug, { icon: ReactNode; render: () => ReactNode 
   deployments: { icon: <ListChecks weight="bold" size={15} />, render: () => <DeploymentsTab /> },
   broadcast: { icon: <Megaphone weight="bold" size={15} />, render: () => <BroadcastTab /> },
   notifications: { icon: <BellRinging weight="bold" size={15} />, render: () => <NotificationsTab /> },
+  finances: { icon: <CurrencyDollar weight="bold" size={15} />, render: () => <FinancesTab /> },
 };
 
 /**

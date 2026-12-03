@@ -108,12 +108,19 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   custom card back details, PNG downloads (X, Farcaster, Square, Bare Front, Card Back), and
   6-second 3D MP4 videos via `makeLoop`. Its collab presets read `/api/admin/sets?view=looks` (each
   collab set's colors and stamp, nothing else), and Randomize never picks a face nobody can get yet
-  (`STUDIO_RANDOM_SKIP`, held equal to `tests/faces-not-out-yet.test.ts`'s list). **Players, System, Sets, Dictionary, and Card Studio render
+  (`STUDIO_RANDOM_SKIP`, held equal to `tests/faces-not-out-yet.test.ts`'s list). **Finances** (`tabs/FinancesTab.tsx`,
+  `/api/admin/finances`, pure `lib/admin/finances.ts`, server loader `lib/admin/financesServer.ts`): operator P&L
+  panel tracking administrative upkeep/costs (recurring monthly/yearly subscriptions and one-time expenses,
+  pre-seeded with X Premium `@lexigotchi` at $30/mo and stored in `app_values` under `admin.finances.ledger` with
+  optimistic `rev` locking via `swapValue`) against real Base mainnet revenue (`$WORD`'s live Clanker v4 swap fees
+  from Clanker's token fees API, eventual Base mainnet USDC Shop studio share from `config/deployments.json` —
+  never testnet MockUSDC — and optional manual revenue/realized-claim entries), plus break-even and 6-month
+  cashflow views. **Players, System, Sets, Dictionary, Finances, and Card Studio render
   are GATED on the server** (`lib/admin/serverAuth.ts`): a wallet session (the profile's SIWE token) for a wallet
   in `NEXT_PUBLIC_ADMIN_WALLETS`, or a Quick Auth FID in `NEXT_PUBLIC_ADMIN_FIDS`;
   `NEXT_PUBLIC_ADMIN_OPEN` does NOT open them in production, and they're `no-store`. The client
   sends the session through `useAdminApi` and offers a sign-in on 401. Never import a server module
-  (db, `systemStatus`, `dictionaryPlanServer`) VALUE into a tab: types only, or the Postgres driver
+  (db, `systemStatus`, `dictionaryPlanServer`, `financesServer`) VALUE into a tab: types only, or the Postgres driver
   lands in the browser bundle. **No tab imports the word list** (`lib/dictionary`, `lib/ranking`,
   `dictionaryPlanCheck`; decisions.md #111): the console's chunks are public files, so a tab that
   checks, browses, or counts dictionary words asks the gated `/api/admin/words` through
