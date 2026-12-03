@@ -111,7 +111,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (`STUDIO_RANDOM_SKIP`, held equal to `tests/faces-not-out-yet.test.ts`'s list). **Finances** (`tabs/FinancesTab.tsx`,
   `/api/admin/finances`, pure `lib/admin/finances.ts`, server loader `lib/admin/financesServer.ts`): operator P&L
   panel tracking administrative upkeep/costs (recurring monthly/yearly subscriptions and one-time expenses,
-  pre-seeded with X Premium `@lexigotchi` at $30/mo and stored in `app_values` under `admin.finances.ledger` with
+  pre-seeded with X Premium `@lexigotchi` at $32.10/mo ($30 + $2.10 tax) and stored in `app_values` under `admin.finances.ledger` with
   optimistic `rev` locking via `swapValue`) against real Base mainnet revenue (`$WORD`'s live Clanker v4 swap fees
   from Clanker's token fees API, eventual Base mainnet USDC Shop studio share from `config/deployments.json` —
   never testnet MockUSDC — and optional manual revenue/realized-claim entries), plus break-even and 6-month
