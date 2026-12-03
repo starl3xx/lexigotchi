@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { isUpperId, letterLabel, letterOf, rarestFirst } from "@/lib/market/deals";
 import { Button, Sheet, TierBadge } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
-import { claimCase, fmtWord, mineLower, mineUpper, spellableNow, useGame } from "../state";
+import { claimCase, fmtWord, mineLower, mineUpper, spellableNow, useGame, wordUnit } from "../state";
 import { UsdNote } from "../UsdNote";
 import { useTakenWords, useWordPool } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
@@ -140,27 +140,29 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
         {first ? (
           <div className="w-full border-t-2 border-dashed border-ink/25 pt-3">
             <p className="text-sm text-ink/70">Now you can spell</p>
-            <button
-              type="button"
-              onClick={() => setPeek({ word: first.word, cases: first.cases })}
-              title={`See rarity, cost to make, and earnings for ${first.word}`}
-              className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2 py-1 hover:bg-ink/5"
-            >
-              <WordTiles word={first.word} upper={first.cases} size={38} still />
-              <TierBadge tier={tierOf(first.word)} />
-            </button>
-            {fresh.length > 1 && (
+            <div className="mt-2 flex flex-col items-center gap-1.5">
               <button
                 type="button"
-                className="mt-2 text-xs font-medium text-teal-ink underline"
-                onClick={() => {
-                  g.closeSheet();
-                  g.nav("claim");
-                }}
+                onClick={() => setPeek({ word: first.word, cases: first.cases })}
+                title={`See rarity, cost to make, and earnings for ${first.word}`}
+                className="inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-ink/5"
               >
-                and {fresh.length - 1} more new {fresh.length === 2 ? "word" : "words"} on Spell
+                <WordTiles word={first.word} upper={first.cases} size={38} still />
+                <TierBadge tier={tierOf(first.word)} />
               </button>
-            )}
+              {fresh.length > 1 && (
+                <button
+                  type="button"
+                  className="text-xs font-medium text-teal-ink underline underline-offset-2"
+                  onClick={() => {
+                    g.closeSheet();
+                    g.nav("claim");
+                  }}
+                >
+                  and {fresh.length - 1} more new {fresh.length === 2 ? "word" : "words"} on Spell
+                </button>
+              )}
+            </div>
             <div className="mt-3 flex w-full gap-2">
               {/* Narrow, so "Claim UNBOX · 2.12M" keeps one line on a phone. */}
               <Button variant="ghost" className="shrink-0 px-5" onClick={g.closeSheet}>
@@ -179,7 +181,7 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
                 </Button>
               ) : (
                 <Button variant="primary" className="flex-1" onClick={() => g.openSheet({ kind: "balance", need: { amount: claim, action: claimAction(tierOf(first.word)) } })}>
-                  Get $WORD to claim it
+                  Get {wordUnit(state)} to claim it
                 </Button>
               )}
             </div>

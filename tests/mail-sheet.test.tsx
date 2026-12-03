@@ -185,9 +185,13 @@ describe("tearing it open", () => {
     play();
     buy();
     arrive();
+    // Before tearing, no character stage mat is needed around the sealed envelope.
+    expect(sheet().querySelector(".char-stage")).toBeNull();
     fireEvent.click(strip());
     tick(520); // the strip comes off
     expect(g.mail?.torn).toBe(true);
+    // As soon as tearing starts and letters emerge, the warm char-stage mat is on for Night Table contrast.
+    expect(sheet().querySelector(".char-stage")).toBeTruthy();
     tick(700);
     const out = () => [...sheet().querySelectorAll(".mail-letter")].filter((t) => t.getAttribute("data-pos") === "out").length;
     expect(out()).toBeGreaterThan(0);
@@ -197,6 +201,26 @@ describe("tearing it open", () => {
     expect(out()).toBe(5);
     tick(400);
     expect(said()).toMatch(/Five lowercase letters\.|came out\./);
+    expect(sheet().querySelector(".char-stage")).toBeTruthy();
+  });
+
+  it("stacks the word preview and “and N more new words on Spell” cleanly centered in a column", () => {
+    reduce = true;
+    play();
+    buy();
+    arrive();
+    fireEvent.click(strip());
+    tick(600);
+    const more = screen.queryByRole("button", { name: /^and \d+ more new words? on Spell$/ });
+    if (more) {
+      expect(more.parentElement?.className).toContain("flex-col");
+      expect(more.parentElement?.className).toContain("items-center");
+    }
+    const mailSrc = readFileSync(resolve(__dirname, "../src/components/game/sheets/MailSheet.tsx"), "utf8");
+    const boughtSrc = readFileSync(resolve(__dirname, "../src/components/game/sheets/BoughtLettersSheet.tsx"), "utf8");
+    expect(mailSrc).toContain("flex flex-col items-center gap-1.5");
+    expect(boughtSrc).toContain("flex flex-col items-center gap-1.5");
+    expect(boughtSrc).toContain("wordUnit(state)");
   });
 
   it("one long drag to the end opens it without waiting for the finger to lift", () => {
