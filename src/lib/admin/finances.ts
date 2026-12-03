@@ -475,17 +475,42 @@ export function billingCyclesElapsed(startYmd: string, throughYmd: string, caden
   return Math.max(0, years + 1);
 }
 
-/** Monthly normalized burn for a single item (0 for one-time, inactive, or ended items). */
+/**
+ * Toggle a recurring cost item's active state on `todayYmd`:
+ * - Pausing before `startDate` keeps `endDate: null` (avoids invalid `endDate < startDate` and accrues $0).
+ * - Pausing a started item clamps any future planned `endDate` down to `todayYmd` while preserving an already-past `endDate`.
+ * - Resuming preserves a planned future `endDate` and clears an auto-stamped past/today pause date.
+ */
+export function toggleCostItemActive(item: CostItem, active: boolean, todayYmd: string): CostItem {
+  if (item.cadence === "one-time") return item;
+  const endDate = active
+    ? item.endDate && item.endDate > todayYmd
+      ? item.endDate
+      : null
+    : item.startDate > todayYmd
+      ? null
+      : item.endDate && item.endDate < todayYmd
+        ? item.endDate
+        : todayYmd;
+  return { ...item, active, endDate };
+}
+
+/** Monthly normalized burn for a single item (0 for one-time, inactive, future-start, or ended items). */
 export function itemMonthlyBurnUsd(item: CostItem, todayYmd: string): number {
   if (item.cadence === "one-time" || !item.active) return 0;
+  if (item.startDate > todayYmd) return 0;
   if (item.endDate && item.endDate < todayYmd) return 0;
   return item.cadence === "monthly" ? item.amountUsd : item.amountUsd / 12;
 }
 
-/** Cumulative USD cost accrued for one item from `startDate` through `todayYmd` (capped at `endDate`). */
+/**
+ * Cumulative USD cost accrued for one item from `startDate` through `todayYmd` (capped at `endDate`).
+ * A paused recurring item without an `endDate` (for instance, paused before its start date) accrues $0.
+ */
 export function itemAccruedCostUsd(item: CostItem, todayYmd: string): number {
   if (todayYmd < item.startDate) return 0;
   if (item.cadence === "one-time") return item.amountUsd;
+  if (!item.active && !item.endDate) return 0;
   const through = item.endDate && item.endDate < todayYmd ? item.endDate : todayYmd;
   const cycles = billingCyclesElapsed(item.startDate, through, item.cadence);
   return roundCents(cycles * item.amountUsd);
@@ -728,6 +753,7 @@ export function buildMonthlyBreakdown(ledger: FinancesLedger, todayYmd: string, 
         if (c.startDate.startsWith(ym) && c.startDate <= todayYmd) costsUsd += c.amountUsd;
         continue;
       }
+      if (!c.active && !c.endDate) continue;
       if (c.startDate > effectiveEnd) continue;
       if (c.endDate && c.endDate < `${ym}-01`) continue;
       const [sy, sm, sd] = ymdParts(c.startDate);

@@ -10,6 +10,7 @@ import {
   itemAccruedCostUsd,
   itemMonthlyBurnUsd,
   summarizeFinances,
+  toggleCostItemActive,
   type ClankerWordFees,
   type CostItem,
   type FinancesLedger,
@@ -156,20 +157,46 @@ describe("billing cycles and cost accrual", () => {
 
   it("handles monthly, yearly, one-time, and paused costs cleanly", () => {
     const monthly: CostItem = { id: "x", name: "X Premium", category: "social", cadence: "monthly", amountUsd: 30, startDate: "2026-10-02", endDate: null, active: true, notes: "" };
+    const future: CostItem = { id: "f", name: "Future plan", category: "infra", cadence: "monthly", amountUsd: 50, startDate: "2027-01-01", endDate: null, active: true, notes: "" };
+    const pausedNoEnd: CostItem = { id: "p", name: "Paused pre-start", category: "infra", cadence: "monthly", amountUsd: 40, startDate: "2026-11-01", endDate: null, active: false, notes: "" };
     const ended: CostItem = { id: "e", name: "Old tool", category: "infra", cadence: "monthly", amountUsd: 20, startDate: "2026-09-01", endDate: "2026-10-15", active: false, notes: "" };
     const yearly: CostItem = { id: "d", name: "Domain", category: "domain", cadence: "yearly", amountUsd: 60, startDate: "2026-01-01", endDate: null, active: true, notes: "" };
     const once: CostItem = { id: "g", name: "Gas", category: "gas", cadence: "one-time", amountUsd: 100, startDate: "2026-11-10", endDate: null, active: true, notes: "" };
 
     expect(itemMonthlyBurnUsd(monthly, "2026-12-02")).toBe(30);
+    expect(itemMonthlyBurnUsd(future, "2026-12-02")).toBe(0);
+    expect(itemMonthlyBurnUsd(pausedNoEnd, "2026-12-02")).toBe(0);
     expect(itemMonthlyBurnUsd(ended, "2026-12-02")).toBe(0);
     expect(itemMonthlyBurnUsd(yearly, "2026-12-02")).toBe(5);
     expect(itemMonthlyBurnUsd(once, "2026-12-02")).toBe(0);
 
     expect(itemAccruedCostUsd(monthly, "2026-12-02")).toBe(90); // Oct, Nov, Dec
+    expect(itemAccruedCostUsd(future, "2026-12-02")).toBe(0);
+    expect(itemAccruedCostUsd(pausedNoEnd, "2026-12-02")).toBe(0);
     expect(itemAccruedCostUsd(ended, "2026-12-02")).toBe(40); // Sep, Oct
     expect(itemAccruedCostUsd(yearly, "2026-12-02")).toBe(60);
     expect(itemAccruedCostUsd(once, "2026-12-02")).toBe(100);
     expect(itemAccruedCostUsd(once, "2026-11-09")).toBe(0);
+  });
+
+  it("pausing clamps future endDate to today (or null before startDate) and resuming keeps future planned stop", () => {
+    const planned: CostItem = { id: "pl", name: "Promo", category: "marketing", cadence: "monthly", amountUsd: 50, startDate: "2026-10-01", endDate: "2027-06-01", active: true, notes: "" };
+    const pausedPlanned = toggleCostItemActive(planned, false, "2026-12-02");
+    expect(pausedPlanned.active).toBe(false);
+    expect(pausedPlanned.endDate).toBe("2026-12-02");
+    // Stops accruing after pause even when later dates arrive.
+    expect(itemAccruedCostUsd(pausedPlanned, "2027-04-01")).toBe(150); // Oct, Nov, Dec only
+
+    const futureStart: CostItem = { id: "fs", name: "Upcoming", category: "infra", cadence: "monthly", amountUsd: 25, startDate: "2027-01-01", endDate: "2027-06-01", active: true, notes: "" };
+    const pausedFuture = toggleCostItemActive(futureStart, false, "2026-12-02");
+    expect(pausedFuture.active).toBe(false);
+    expect(pausedFuture.endDate).toBeNull();
+    expect(checkFinancesLedger({ version: 1, clankerMode: "active-live", costs: [pausedFuture], manualRevenue: [] }).ok).toBe(true);
+    expect(itemAccruedCostUsd(pausedFuture, "2027-03-01")).toBe(0);
+
+    const pausedWithFuture: CostItem = { ...planned, active: false, endDate: "2027-06-01" };
+    expect(toggleCostItemActive(pausedWithFuture, true, "2026-12-02").endDate).toBe("2027-06-01");
+    expect(toggleCostItemActive(pausedPlanned, true, "2026-12-02").endDate).toBeNull();
   });
 });
 

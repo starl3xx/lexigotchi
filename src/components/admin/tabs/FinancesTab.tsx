@@ -32,6 +32,7 @@ import {
   itemAccruedCostUsd,
   itemMonthlyBurnUsd,
   summarizeFinances,
+  toggleCostItemActive,
   type ClankerPnlMode,
   type CostCadence,
   type CostCategory,
@@ -249,6 +250,11 @@ export function FinancesTab() {
 
     const taken = new Set(data.ledger.costs.map((c) => c.id));
     const existing = costDraft.editingId ? data.ledger.costs.find((c) => c.id === costDraft.editingId) : null;
+    const nextEndDate = costDraft.cadence === "one-time" || !costDraft.endDate ? null : costDraft.endDate;
+    const nextActive = costDraft.cadence === "one-time" ? true : existing ? existing.active : true;
+    if (costDraft.cadence !== "one-time" && !nextActive && nextEndDate && nextEndDate > today) {
+      return void setSaveErr("A paused recurring cost can’t have a future end date: resume it first or set the end date to today or earlier.");
+    }
     const nextItem: CostItem = {
       id: existing ? existing.id : makeEntryId("cost", name, taken),
       name,
@@ -256,8 +262,8 @@ export function FinancesTab() {
       cadence: costDraft.cadence,
       amountUsd: Math.round(amount * 100) / 100,
       startDate: costDraft.startDate,
-      endDate: costDraft.cadence === "one-time" || !costDraft.endDate ? null : costDraft.endDate,
-      active: costDraft.cadence === "one-time" ? true : existing ? existing.active : true,
+      endDate: nextEndDate,
+      active: nextActive,
       notes: costDraft.notes.trim(),
     };
 
@@ -273,12 +279,7 @@ export function FinancesTab() {
   };
 
   const toggleCostActive = (item: CostItem, active: boolean) => {
-    const updated: CostItem = {
-      ...item,
-      active,
-      // Pausing stops future accrual at today; resuming clears an auto-stamped end date.
-      endDate: active ? null : item.endDate ?? today,
-    };
+    const updated = toggleCostItemActive(item, active, today);
     const nextCosts = data.ledger.costs.map((c) => (c.id === item.id ? updated : c));
     void saveLedger({ ...data.ledger, costs: nextCosts }, active ? `Resumed “${item.name}”.` : `Paused “${item.name}”.`);
   };
@@ -406,7 +407,7 @@ export function FinancesTab() {
             label="Monthly upkeep"
             tone={summary.monthlyBurnUsd > 0 ? "warning" : "ok"}
             value={`${fmtMoney(summary.monthlyBurnUsd)}/mo`}
-            sub={`${fmtMoney(summary.annualizedBurnUsd)}/yr · ${data.ledger.costs.filter((c) => c.cadence !== "one-time" && c.active).length} active recurring`}
+            sub={`${fmtMoney(summary.annualizedBurnUsd)}/yr · ${data.ledger.costs.filter((c) => itemMonthlyBurnUsd(c, today) > 0).length} active recurring`}
           />
           <MetricCard
             icon={<Coins weight="bold" size={14} />}
