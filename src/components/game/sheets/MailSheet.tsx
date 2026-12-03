@@ -417,8 +417,8 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
 
   return (
     <div className="flex flex-col items-center pb-1">
-      {/* Reserve identical horizontal inset (border + px-2) before and after `counted` so `fit` never shrinks when the Night Table stage mat appears. */}
-      <div className={cx("w-full border-2 border-transparent px-2", counted && "char-stage mb-3 py-2.5")}>
+      {/* Reserve identical horizontal inset (border + px-2) before and after `torn` so `fit` never shrinks when the Night Table stage mat fades in as letters emerge. */}
+      <div className={cx("w-full border-2 border-transparent px-2 py-2.5", torn && "char-stage", counted ? "mb-3" : torn && "mb-1")}>
         <div ref={fit} className="w-full">
         <div className="mail-stage mx-auto" style={{ width: W * k, height: (counted ? ROW_H : BOX_H) * k }}>
           {/* The box is drawn k times its size to fit the sheet (a fixed size, never a moving one).
@@ -520,27 +520,29 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
           {first ? (
             <div className="mt-3 w-full border-t-2 border-dashed border-ink/25 pt-3">
               <p className="text-sm text-ink/70">Now you can spell</p>
-              <button
-                type="button"
-                onClick={() => onPeek(first.word, first.cases)}
-                title={`See rarity, cost to make, and earnings for ${first.word}`}
-                className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2 py-1 hover:bg-ink/5"
-              >
-                <WordTiles word={first.word} upper={first.cases} size={38} still />
-                <TierBadge tier={tierOf(first.word)} />
-              </button>
-              {fresh.length > 1 && (
+              <div className="mt-2 flex flex-col items-center gap-1.5">
                 <button
                   type="button"
-                  className="mt-2 text-xs font-medium text-teal-ink underline"
-                  onClick={() => {
-                    g.closeSheet();
-                    g.nav("claim");
-                  }}
+                  onClick={() => onPeek(first.word, first.cases)}
+                  title={`See rarity, cost to make, and earnings for ${first.word}`}
+                  className="inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-ink/5"
                 >
-                  and {fresh.length - 1} more new {fresh.length === 2 ? "word" : "words"} on Spell
+                  <WordTiles word={first.word} upper={first.cases} size={38} still />
+                  <TierBadge tier={tierOf(first.word)} />
                 </button>
-              )}
+                {fresh.length > 1 && (
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-teal-ink underline underline-offset-2"
+                    onClick={() => {
+                      g.closeSheet();
+                      g.nav("claim");
+                    }}
+                  >
+                    and {fresh.length - 1} more new {fresh.length === 2 ? "word" : "words"} on Spell
+                  </button>
+                )}
+              </div>
               <div className="mt-3 flex w-full gap-2">
                 <Button variant="ghost" className="shrink-0 px-5" onClick={g.closeSheet}>
                   Later
