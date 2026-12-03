@@ -100,6 +100,8 @@ export function useSets() {
     setNameOf: (word: string) => names.get(word.toUpperCase()),
     /** How many words the game offers now, once known. */
     released: q.data?.released ?? undefined,
+    /** The whole dictionary's size, once known (used with `released` for held-back word counts). */
+    total: q.data?.total ?? undefined,
     /** The words the game offers now, A to Z (decisions.md #111). Null while not known: nothing is offered then. */
     offeredWords,
     /** The same, to ask about one word. Null while not known. */

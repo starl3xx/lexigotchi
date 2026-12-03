@@ -1,17 +1,19 @@
 "use client";
 /**
- * The Dictionary's Sets section (decisions.md, "Reserved word sets"): themed groups of words that
- * unlock later.
+ * The Dictionary's Sets view (decisions.md, "Reserved word sets"): themed groups of words that
+ * unlock later, shown in the Dictionary's Sets tab once at least one set is public.
  *
- * - A set nobody has seen yet is a LOCKED slot: "A new set is coming", and nothing else. The game
- *   itself knows nothing more (the server tells it only that a slot exists).
+ * - Forthcoming LOCKED sets never render one card per draft: when public sets exist, all remaining
+ *   locked sets collapse into a single compact "More coming" footer bar with the held-back word
+ *   count and a link to Profile reminders. When only locked sets exist, this section renders
+ *   nothing and DictionaryScreen notes them quietly in its top stats line.
  * - A REVEALED set shows its name and its words, and counts down to its unlock. A word can't be
  *   claimed yet, but its entry already counts the player's letters against it, and a tap opens
  *   its view, so they can get ready (decisions.md, "A set's moments in the game").
  * - A RELEASED set's words are words like any others: a tap opens the word. For its first day it
  *   says "First day: one word per player" and counts down to when it opens to everyone. For a day
  *   after its unlock it still shows its words (sets.ts setPhase); once it is old news it folds to
- *   its name (its words are in the list below like any others).
+ *   its name in the Unlocked sets group below live drops.
  * - **A word here is the Dictionary's own entry** (./DictionaryEntry; the owner, 2026-11-28: "this
  *   needs to show the letters in terms of what I have and what I'm missing", "also needs to show
  *   words that have been claimed, let me know that I've already claimed my limit"): the letters
@@ -23,14 +25,15 @@
  *   with the partner's name and link. A set whose first day has a rule of its own (an allowlist, or
  *   a token's holders) says who that day is open to, before the unlock and during the day.
  *
- * Nothing shows until the sets are known, and nothing shows when there are none.
+ * Nothing shows until the sets are known, and nothing shows when no set is public yet.
  */
 import { useState } from "react";
+import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import type { Tier } from "@/lib/economy";
 import { DictionaryEntry, type Dict } from "./DictionaryEntry";
 import { Pill } from "./primitives";
 import { Lock } from "./ui/icons";
-import { byNews, firstDayAhead, firstDayNote, setLines, setPhase, setStanding, type ShownSet } from "./sets";
+import { byNews, firstDayAhead, firstDayNote, setLines, setPhase, setStanding, upcomingSetsNote, type ShownSet } from "./sets";
 import { useOpenWord } from "./useDictionary";
 import { useMinuteClock, useSets } from "./useSets";
 import { TEASER_NOTE } from "@/lib/sets/copy";
@@ -46,9 +49,13 @@ interface Entries {
   claimFee: (word: string) => number;
   /** The player's wishlist (decisions.md #92), handed in like the rest: a wished word wears its heart here as in the list below. */
   wished?: ReadonlySet<string>;
+  /** Jump to the Dictionary's Words tab filtered to this set. */
+  onFilterSet?: (id: number) => void;
+  /** Open Profile reminders from the upcoming-sets footer. */
+  onOpenReminders?: () => void;
 }
 
-function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished }: { set: ShownSet; now: number; gate: boolean } & Entries) {
+function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished, onFilterSet }: { set: ShownSet; now: number; gate: boolean } & Entries) {
   const [all, setAll] = useState(false);
   const openWord = useOpenWord();
   const lines = setLines(set, now, gate);
@@ -57,9 +64,10 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished }: {
   // from every word of the set, shown or not.
   const standing = set.kind === "released" ? setStanding(set, set.words.map((w) => dict.statusOf(w.word)), now, gate) : null;
   // A set unlocked more than a day ago, with no first day running, is old news: it stays folded to
-  // its name, so the Dictionary's top doesn't fill with every set there has ever been.
+  // its name so the Sets catalog stays scannable as sets accumulate.
   const folded = setPhase(set, now) === "old";
   const words = all ? set.words : folded ? [] : set.words.slice(0, PREVIEW);
+  const hasExpand = folded || set.words.length > PREVIEW;
   return (
     <div className="cel-sm rounded-xl bg-card p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -95,8 +103,6 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished }: {
           {standing.limit && <span className="font-medium text-teal-ink">{standing.limit}</span>}
         </p>
       )}
-      {/* Each word is the Dictionary's own entry (./DictionaryEntry). A revealed set's (`ahead`) can't
-          be claimed yet: its dashed edge says so, and its letters are counted all the same. */}
       {/* Each word is the Dictionary's own entry (./DictionaryEntry), in its compact form. A revealed
           set's (`ahead`) can't be claimed yet: its dashed edge says so, and its letters are counted
           all the same. As many columns as fit a card that holds five small tiles (112 px of
@@ -106,10 +112,19 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished }: {
           <DictionaryEntry key={w.word} word={w.word} d={dict} counting={counting} tierOf={tierOf} claimFee={claimFee} onOpen={(word) => openWord(word)} ahead={!released} wished={!!wished?.has(w.word)} compact />
         ))}
       </div>
-      {(folded || set.words.length > PREVIEW) && (
-        <button onClick={() => setAll((v) => !v)} className="round-btn mt-2 rounded-full text-xs font-medium text-ink/70 underline underline-offset-2">
-          {all ? (folded ? "Hide its words" : "Show fewer") : folded ? `Show its ${set.words.length} ${set.words.length === 1 ? "word" : "words"}` : `Show all ${set.words.length} ${set.kind === "revealed" && set.more ? "headliners" : "words"}`}
-        </button>
+      {(hasExpand || onFilterSet) && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {hasExpand && (
+            <button type="button" onClick={() => setAll((v) => !v)} className="round-btn rounded-full text-xs font-medium text-ink/70 underline underline-offset-2">
+              {all ? (folded ? "Hide its words" : "Show fewer") : folded ? `Show its ${set.words.length} ${set.words.length === 1 ? "word" : "words"}` : `Show all ${set.words.length} ${set.kind === "revealed" && set.more ? "headliners" : "words"}`}
+            </button>
+          )}
+          {onFilterSet && (
+            <button type="button" onClick={() => onFilterSet(set.id)} className="round-btn rounded-full text-xs font-medium text-ink underline underline-offset-2">
+              {folded ? "Filter in Words" : "View in Words"}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -120,33 +135,71 @@ function SetCard({ set, now, gate, dict, counting, tierOf, claimFee, wished }: {
  * player's letters are counted against a word, and `tierOf` / `claimFee` a word's rarity and fee:
  * the screen's own, so a set's words and the list under them are worked out once and say the same.
  */
-export function SetsSection({ dict, counting, tierOf, claimFee, wished }: Entries) {
-  const { known, sets, gate } = useSets();
+export function SetsSection({ dict, counting, tierOf, claimFee, wished, onFilterSet, onOpenReminders }: Entries) {
+  const { known, sets, gate, released, total } = useSets();
   const now = useMinuteClock();
-  if (!known || sets.length === 0) return null;
-  const locked = sets.filter((s) => s.kind === "locked").length;
+  if (!known) return null;
   // What is open to claim comes first, then what is revealed, then old news (sets.ts byNews).
   const shown = byNews(sets, now);
+  if (shown.length === 0) return null;
+  const locked = sets.filter((s) => s.kind === "locked").length;
+  const heldWords = released !== undefined ? Math.max(0, (total ?? DICTIONARY_SIZE) - released) : null;
+  const live = shown.filter((s) => setPhase(s, now) !== "old");
+  const past = shown.filter((s) => setPhase(s, now) === "old");
+  const cardProps = { now, gate, dict, counting, tierOf, claimFee, wished, onFilterSet };
+
   return (
     // `data-section`: where a link to the sets lands (Today's card, a notice; lib/gameLinks.ts).
-    <section className="space-y-2" aria-label="Sets" data-section="sets">
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-display text-lg font-extrabold">Sets</h2>
-        <span className="text-xs text-ink/70">groups of words that unlock later</span>
-      </div>
-      <div className="grid gap-2 lg:grid-cols-2">
-        {shown.map((s) => (
-          <SetCard key={s.id} set={s} now={now} gate={gate} dict={dict} counting={counting} tierOf={tierOf} claimFee={claimFee} wished={wished} />
-        ))}
-        {Array.from({ length: locked }, (_, i) => (
-          <div key={`locked-${i}`} className="flex items-center gap-3 rounded-xl border-2 border-dashed border-ink/30 p-3">
-            <Pill className="bg-paper-dark">
-              <Lock weight="bold" size={12} /> Locked
-            </Pill>
-            <span className="font-display text-[15px] font-extrabold text-ink/70">A new set is coming</span>
+    <section className="space-y-4" aria-label="Sets" data-section="sets">
+      {live.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="font-display text-lg font-extrabold">{past.length > 0 ? "Live & upcoming" : "Sets"}</h2>
+            <span className="text-xs text-ink/70">{past.length > 0 ? "active drops and countdowns" : "groups of words that unlock later"}</span>
           </div>
-        ))}
-      </div>
+          <div className={live.length > 1 ? "grid gap-2 lg:grid-cols-2" : "grid gap-2"}>
+            {live.map((s) => (
+              <SetCard key={s.id} set={s} {...cardProps} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {past.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="font-display text-lg font-extrabold">Unlocked sets</h2>
+            <span className="text-xs text-ink/70">
+              {past.length} released · words open to claim or trade
+            </span>
+          </div>
+          <div className={past.length > 1 ? "grid gap-2 lg:grid-cols-2" : "grid gap-2"}>
+            {past.map((s) => (
+              <SetCard key={s.id} set={s} {...cardProps} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {locked > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-dashed border-ink/30 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill className="bg-paper-dark">
+              <Lock weight="bold" size={12} /> More coming
+            </Pill>
+            <span className="text-xs text-ink/70">{upcomingSetsNote(heldWords)}</span>
+          </div>
+          {onOpenReminders && (
+            <button
+              type="button"
+              onClick={onOpenReminders}
+              className="text-xs font-medium text-ink underline underline-offset-2"
+            >
+              Set reminders
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

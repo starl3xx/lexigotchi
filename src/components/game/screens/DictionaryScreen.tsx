@@ -37,8 +37,9 @@ import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { ALPHABET, type Tier } from "@/lib/economy";
 import { DICT_SORTS, isPattern, listDictionary, patternLetters, type DictFilter, type DictSort, type EntryStatus } from "@/lib/dictionaryList";
 import { article, bagTotals, distanceOf, elsewhereTotals, wordNeed } from "@/lib/wordNeed";
-import { Button, Segmented } from "../primitives";
+import { Button, Pill, Segmented } from "../primitives";
 import { ChipCount, ChipRow, FilterChip, INPUT_CLS } from "../controls";
+import { Lock } from "../ui/icons";
 import { TierMark } from "../TierMark";
 import { GameIcon } from "../GameIcon";
 import { THEMES, sectionLetter, usdApprox, useGame, wordUnit } from "../state";
@@ -52,7 +53,7 @@ import { useWishlist } from "../useWishlist";
 import { useTierOf } from "../useRarity";
 import { useMinuteClock, useSets } from "../useSets";
 import { SetChips } from "../SetChips";
-import { chosenSet, filterSets, setPick } from "../sets";
+import { byNews, chosenSet, filterSets, setLines, setPhase, setPick, todaySets, upcomingSetsNote, upcomingSetsShort } from "../sets";
 
 /** Rarest first, as Spell and the Market list them. */
 const TIERS: (Tier | "All")[] = ["All", "Mythic", "Legendary", "Rare", "Uncommon", "Common"];
@@ -78,11 +79,18 @@ export function DictionaryScreen() {
   const [filter, setFilter] = useState<DictFilter>(linked === null ? "all" : "letter");
   // The set chosen in the Sets row (../SetChips), by its id.
   const [setId, setSetId] = useState<number | null>(null);
+  // Dictionary view: Words vs Sets (mirrors Collection's Words | Letters). Tabs appear once at
+  // least one set is public; deep links to "sets" (Today, reminders) land straight on Sets, while
+  // links to "bounty" or "needs:<letter>" always land on Words.
+  const [dictTab, setDictTab] = useState<"words" | "sets">(() => (g.state.section === "sets" ? "sets" : "words"));
+  const [upcomingOpen, setUpcomingOpen] = useState(false);
   // This week's bounty: on or off, under every other filter. The Jackpot page's link turns it on.
   const theme = THEMES[g.state.bountyTheme];
   const [bountyOn, setBountyOn] = useState(g.state.section === "bounty");
   useEffect(() => {
     if (g.state.section === "bounty") setBountyOn(true);
+    if (g.state.section === "sets") setDictTab("sets");
+    else if (g.state.section === "bounty") setDictTab("words");
   }, [g.state.section, navSeq]);
   useEffect(() => {
     if (linked === null) return;
@@ -91,6 +99,7 @@ export function DictionaryScreen() {
     // the link promises a number of cards ("and 45 more words"): a set or the bounty left on would show fewer
     setSetId(null);
     setBountyOn(false);
+    setDictTab("words");
   }, [linked, navSeq]);
   const [sort, setSort] = useStoredChoice<DictSort>("lexigotchi:dictionary:sort", DICT_SORTS, "closest");
 
@@ -119,11 +128,19 @@ export function DictionaryScreen() {
   // The list draws each word in its tiles: typing updates the box at once and the list a moment
   // later, so a slow phone never lags behind the keys.
   const query = useDeferredValue(q);
-  // The sets the Sets row offers: released and revealed, soonest news first, and none while the
-  // sets aren't known. A chosen set that is no longer offered filters nothing.
-  const { sets, known } = useSets();
+  // The sets the Sets row and Sets tab offer: released and revealed, soonest news first, and none
+  // while the sets aren't known. A chosen set that is no longer offered filters nothing.
+  const { sets, known, gate, released, total } = useSets();
   const now = useMinuteClock();
   const offered = useMemo(() => (known ? filterSets(sets, now, true) : []), [known, sets, now]);
+  const shownSets = useMemo(() => (known ? byNews(sets, now) : []), [known, sets, now]);
+  const liveSets = useMemo(() => (known ? todaySets(sets, now) : []), [known, sets, now]);
+  const lockedCount = useMemo(() => (known ? sets.filter((s) => s.kind === "locked").length : 0), [known, sets]);
+  const heldWords = known && released !== undefined ? Math.max(0, (total ?? DICTIONARY_SIZE) - released) : null;
+  const hasPublicSets = shownSets.length > 0;
+  const activeTab = hasPublicSets ? dictTab : "words";
+  const leadLive = liveSets[0] ?? null;
+  const openReminders = () => g.openSheet({ kind: "profile", focus: "reminders" });
   const picked = chosenSet(offered, setId);
   const pick = useMemo(() => (picked ? setPick(picked) : null), [picked]);
   const bounty = bountyOn ? theme.test : null;
@@ -188,132 +205,233 @@ export function DictionaryScreen() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-baseline justify-between md:justify-end">
-        <h1 className="font-display text-2xl font-extrabold md:hidden">Dictionary</h1>
-        <span className="text-xs text-ink/70">
-          You own {d.ownedSet.size}
-          {d.claimedCount > 0 && <> · {d.claimedCount.toLocaleString("en-US")} claimed</>} · {(d.offered ?? DICTIONARY_SIZE).toLocaleString("en-US")} words
-        </span>
-      </div>
-
-      <SetsSection dict={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} wished={wished} />
-
-      <input
-        type="search"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search the dictionary… (? for any letter)"
-        aria-label="Search the dictionary"
-        autoComplete="off"
-        spellCheck={false}
-        className={`${INPUT_CLS} w-full font-display placeholder:font-body placeholder:font-normal`}
-      />
-      {inPlace && (
-        <p className="-mt-1 text-xs text-ink/70">
-          {typed.length > 5 ? (
-            "A word has five letters."
-          ) : inPlace.length === 0 ? (
-            "Each ? is any letter. Type the letters you know in their places, as ?a??e."
-          ) : (
-            <>
-              Words with{" "}
-              {inPlace.map((x, i) => (
-                <span key={x.place}>
-                  {i > 0 && (i === inPlace.length - 1 ? (inPlace.length > 2 ? ", and " : " and ") : ", ")}
-                  <b className="need-letter">{x.letter}</b> as their {PLACE[x.place - 1]}
-                  {i === 0 ? " letter" : ""}
-                </span>
-              ))}
-              .
-            </>
+      {hasPublicSets ? (
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between md:hidden">
+            <h1 className="font-display text-2xl font-extrabold">Dictionary</h1>
+            <span className="text-xs text-ink/70">
+              You own {d.ownedSet.size}
+              {d.claimedCount > 0 && <> · {d.claimedCount.toLocaleString("en-US")} claimed</>}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <Segmented
+              className="w-full sm:w-auto sm:min-w-[16rem]"
+              value={activeTab}
+              onChange={setDictTab}
+              options={[
+                { value: "words", label: <>Words · {(d.offered ?? DICTIONARY_SIZE).toLocaleString("en-US")}</> },
+                {
+                  value: "sets",
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      Sets · {shownSets.length}
+                      {liveSets.length > 0 && <span aria-hidden className="inline-block size-1.5 rounded-full bg-gold" />}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+            <span className="hidden text-xs text-ink/70 md:inline">
+              You own {d.ownedSet.size}
+              {d.claimedCount > 0 && <> · {d.claimedCount.toLocaleString("en-US")} claimed</>}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 md:justify-end">
+            <h1 className="font-display text-2xl font-extrabold md:hidden">Dictionary</h1>
+            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink/70">
+              <span>
+                You own {d.ownedSet.size}
+                {d.claimedCount > 0 && <> · {d.claimedCount.toLocaleString("en-US")} claimed</>} · {(d.offered ?? DICTIONARY_SIZE).toLocaleString("en-US")} words
+              </span>
+              {lockedCount > 0 && (
+                <>
+                  <span aria-hidden>·</span>
+                  <button
+                    type="button"
+                    aria-expanded={upcomingOpen}
+                    onClick={() => setUpcomingOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 font-medium text-ink underline underline-offset-2"
+                  >
+                    <Lock weight="bold" size={12} aria-hidden />
+                    {upcomingSetsShort(heldWords)}
+                  </button>
+                </>
+              )}
+            </span>
+          </div>
+          {lockedCount > 0 && upcomingOpen && (
+            <div className="cel-sm flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card px-3 py-2.5 text-xs text-ink/70">
+              <span>
+                <strong className="text-ink">Upcoming themed sets.</strong> {upcomingSetsNote(heldWords)} Names and words stay secret until a set is revealed.
+              </span>
+              <button type="button" onClick={openReminders} className="font-medium text-ink underline underline-offset-2">
+                Set reminders
+              </button>
+            </div>
           )}
-        </p>
+        </>
       )}
 
-      {counting && (
-        <Segmented
-          className="w-full sm:w-80"
-          value={sort}
-          onChange={setSort}
-          options={[
-            { value: "closest", label: "Closest first" },
-            { value: "az", label: "A to Z" },
-          ]}
+      {activeTab === "sets" ? (
+        <SetsSection
+          dict={d}
+          counting={counting}
+          tierOf={tierOf}
+          claimFee={g.claimFee}
+          wished={wished}
+          onFilterSet={(id) => {
+            // Drop any hidden Words-tab filters/search so jumping to a set never lands on an empty list.
+            setQ("");
+            setTier("All");
+            setFilter("all");
+            setBountyOn(false);
+            setSetId(id);
+            setDictTab("words");
+          }}
+          onOpenReminders={openReminders}
         />
-      )}
-
-      <ChipRow label="Show" name="Filter words" scroll labelClassName={LABEL}>
-        {chip("all", "All", list.totals.all)}
-        {/* the player's wishlist, once it has a word (a heart in a word's view adds one) */}
-        {wished.size > 0 && chip("wished", "Wishlist", list.totals.wished)}
-        {counting && chip("can", "Can spell", list.counts.can)}
-        {counting && chip("one", "One away", list.counts.one)}
-        {counting &&
-          linkedLetter &&
-          chip(
-            "letter",
-            <>
-              Only needs {article(linkedLetter)} <b className="need-letter">{linkedLetter}</b>
-            </>,
-            list.counts.letter,
+      ) : (
+        <>
+          {leadLive && (
+            <button
+              type="button"
+              onClick={() => setDictTab("sets")}
+              className="cel-sm press flex w-full flex-wrap items-center justify-between gap-2 rounded-xl bg-card px-3 py-2 text-left"
+            >
+              <span className="flex flex-wrap items-center gap-2">
+                <Pill className="bg-paper-dark text-gold-ink">{setPhase(leadLive, now) === "revealed" ? "Revealed" : "Live drop"}</Pill>
+                <span className="text-sm font-extrabold text-ink">{leadLive.name}</span>
+                <span className="text-xs text-ink/70">
+                  {setLines(leadLive, now, gate).status}
+                  {liveSets.length > 1 && ` · +${liveSets.length - 1} more`}
+                </span>
+              </span>
+              <span className="text-xs font-medium text-ink underline underline-offset-2">Open Sets</span>
+            </button>
           )}
-        {counting && chip("two", "Two away", list.counts.two)}
-        {/* who has a word is unknown until the owners are known: no count then, never a 0 */}
-        {chip("unclaimed", "Unclaimed", d.ownersKnown ? list.totals.unclaimed : undefined, !d.ownersKnown)}
-        {chip("claimed", "Claimed", d.ownersKnown ? list.totals.claimed : undefined, !d.ownersKnown)}
-      </ChipRow>
 
-      <ChipRow label="Rarity" scroll labelClassName={LABEL}>
-        {TIERS.map((t) => (
-          <FilterChip key={t} active={tier === t} onClick={() => setTier(t)}>
-            {t !== "All" && <TierMark tier={t} size={12} />}
-            {t}
-            <ChipCount n={t === "All" ? rarityCounts.all : (rarityCounts.by.get(t) ?? 0)} active={tier === t} />
-          </FilterChip>
-        ))}
-      </ChipRow>
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search the dictionary… (? for any letter)"
+            aria-label="Search the dictionary"
+            autoComplete="off"
+            spellCheck={false}
+            className={`${INPUT_CLS} w-full font-display placeholder:font-body placeholder:font-normal`}
+          />
+          {inPlace && (
+            <p className="-mt-1 text-xs text-ink/70">
+              {typed.length > 5 ? (
+                "A word has five letters."
+              ) : inPlace.length === 0 ? (
+                "Each ? is any letter. Type the letters you know in their places, as ?a??e."
+              ) : (
+                <>
+                  Words with{" "}
+                  {inPlace.map((x, i) => (
+                    <span key={x.place}>
+                      {i > 0 && (i === inPlace.length - 1 ? (inPlace.length > 2 ? ", and " : " and ") : ", ")}
+                      <b className="need-letter">{x.letter}</b> as their {PLACE[x.place - 1]}
+                      {i === 0 ? " letter" : ""}
+                    </span>
+                  ))}
+                  .
+                </>
+              )}
+            </p>
+          )}
 
-      {/* the bounty's link lands here (GameApp scrolls to a link's `data-section`) */}
-      <ChipRow label="Bounty" name="This week’s bounty" labelClassName={LABEL} data-section="bounty">
-        {/* a chosen chip is never disabled, so the bounty can always be let go of (as a set can) */}
-        <FilterChip active={bountyOn} onClick={() => setBountyOn((on) => !on)} disabled={!bountyOn && bountyCount === 0} title={`This week’s bounty: ${theme.name}`}>
-          <GameIcon name="bounty" size={14} surface={bountyOn ? "dark" : "light"} />
-          {themePill(theme.short)}
-          <ChipCount n={bountyCount} active={bountyOn} />
-        </FilterChip>
-      </ChipRow>
+          {counting && (
+            <Segmented
+              className="w-full sm:w-80"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: "closest", label: "Closest first" },
+                { value: "az", label: "A to Z" },
+              ]}
+            />
+          )}
 
-      <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} scroll labelClassName={LABEL} />
-      {/* the words the entries' "≈$" figures are read with */}
-      <UsdNote />
+          <ChipRow label="Show" name="Filter words" scroll labelClassName={LABEL}>
+            {chip("all", "All", list.totals.all)}
+            {/* the player's wishlist, once it has a word (a heart in a word's view adds one) */}
+            {wished.size > 0 && chip("wished", "Wishlist", list.totals.wished)}
+            {counting && chip("can", "Can spell", list.counts.can)}
+            {counting && chip("one", "One away", list.counts.one)}
+            {counting &&
+              linkedLetter &&
+              chip(
+                "letter",
+                <>
+                  Only needs {article(linkedLetter)} <b className="need-letter">{linkedLetter}</b>
+                </>,
+                list.counts.letter,
+              )}
+            {counting && chip("two", "Two away", list.counts.two)}
+            {/* who has a word is unknown until the owners are known: no count then, never a 0 */}
+            {chip("unclaimed", "Unclaimed", d.ownersKnown ? list.totals.unclaimed : undefined, !d.ownersKnown)}
+            {chip("claimed", "Claimed", d.ownersKnown ? list.totals.claimed : undefined, !d.ownersKnown)}
+          </ChipRow>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-        {list.words.slice(0, shown).map((w, idx) => (
-          // one entry, shared with the Sets section above (../DictionaryEntry)
-          // (a word of a REVEALED set is counted here as in its set's box: `ahead`)
-          <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} wished={wished.has(w)} usd={usdApprox} unit={wordUnit(g.state)} deferred={idx >= 12} />
-        ))}
-      </div>
-      {list.words.length > shown && (
-        <Button full variant="ghost" onClick={() => setShown((n) => n + PAGE)}>
-          Show {Math.min(PAGE, list.words.length - shown)} more · {(list.words.length - shown).toLocaleString("en-US")} left
-        </Button>
-      )}
-      {!d.wordsKnown && (
-        // The words on offer aren't known yet (decisions.md #111): never "no words", and never the
-        // whole dictionary, which would show the words held back for sets.
-        <p className="py-8 text-center text-sm text-ink/70">{d.wordsFailed ? "Can’t open the dictionary right now. Trying again…" : "Opening the dictionary…"}</p>
-      )}
-      {d.wordsKnown && list.words.length === 0 && (
-        <div className="py-8 text-center">
-          <p className="text-sm text-ink/70">No words match.</p>
-          {/* the search stays: a word typed is the player's, the chips are what hid it */}
-          {filtered && (
-            <Button size="sm" variant="ghost" className="mt-3" onClick={clearFilters}>
-              Clear filters
+          <ChipRow label="Rarity" scroll labelClassName={LABEL}>
+            {TIERS.map((t) => (
+              <FilterChip key={t} active={tier === t} onClick={() => setTier(t)}>
+                {t !== "All" && <TierMark tier={t} size={12} />}
+                {t}
+                <ChipCount n={t === "All" ? rarityCounts.all : (rarityCounts.by.get(t) ?? 0)} active={tier === t} />
+              </FilterChip>
+            ))}
+          </ChipRow>
+
+          {/* the bounty's link lands here (GameApp scrolls to a link's `data-section`) */}
+          <ChipRow label="Bounty" name="This week’s bounty" labelClassName={LABEL} data-section="bounty">
+            {/* a chosen chip is never disabled, so the bounty can always be let go of (as a set can) */}
+            <FilterChip active={bountyOn} onClick={() => setBountyOn((on) => !on)} disabled={!bountyOn && bountyCount === 0} title={`This week’s bounty: ${theme.name}`}>
+              <GameIcon name="bounty" size={14} surface={bountyOn ? "dark" : "light"} />
+              {themePill(theme.short)}
+              <ChipCount n={bountyCount} active={bountyOn} />
+            </FilterChip>
+          </ChipRow>
+
+          <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} scroll labelClassName={LABEL} />
+          {/* the words the entries' "≈$" figures are read with */}
+          <UsdNote />
+
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+            {list.words.slice(0, shown).map((w, idx) => (
+              // one entry, shared with the Sets view (../DictionaryEntry)
+              // (a word of a REVEALED set is counted here as in its set's box: `ahead`)
+              <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} wished={wished.has(w)} usd={usdApprox} unit={wordUnit(g.state)} deferred={idx >= 12} />
+            ))}
+          </div>
+          {list.words.length > shown && (
+            <Button full variant="ghost" onClick={() => setShown((n) => n + PAGE)}>
+              Show {Math.min(PAGE, list.words.length - shown)} more · {(list.words.length - shown).toLocaleString("en-US")} left
             </Button>
           )}
-        </div>
+          {!d.wordsKnown && (
+            // The words on offer aren't known yet (decisions.md #111): never "no words", and never the
+            // whole dictionary, which would show the words held back for sets.
+            <p className="py-8 text-center text-sm text-ink/70">{d.wordsFailed ? "Can’t open the dictionary right now. Trying again…" : "Opening the dictionary…"}</p>
+          )}
+          {d.wordsKnown && list.words.length === 0 && (
+            <div className="py-8 text-center">
+              <p className="text-sm text-ink/70">No words match.</p>
+              {/* the search stays: a word typed is the player's, the chips are what hid it */}
+              {filtered && (
+                <Button size="sm" variant="ghost" className="mt-3" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

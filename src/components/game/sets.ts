@@ -262,3 +262,17 @@ export function setPick(set: ShownSet): { words: ReadonlySet<string>; ahead: boo
 export function chosenSet(offered: readonly ShownSet[], id: number | null): ShownSet | null {
   return id === null ? null : (offered.find((s) => s.id === id) ?? null);
 }
+
+/** Short inline label for forthcoming locked sets (never one card per draft). */
+export function upcomingSetsShort(heldWords: number | null): string {
+  return heldWords !== null && heldWords > 0
+    ? `${heldWords.toLocaleString("en-US")} held for upcoming sets`
+    : "More sets unlock over time";
+}
+
+/** One-sentence note for forthcoming locked sets, shown in the launch popover and Sets footer. */
+export function upcomingSetsNote(heldWords: number | null): string {
+  return heldWords !== null && heldWords > 0
+    ? `${heldWords.toLocaleString("en-US")} more words are held back for upcoming themed sets.`
+    : "More themed sets unlock over time.";
+}

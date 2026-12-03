@@ -125,8 +125,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   to send (`predeploy`), and only when the registry says `"claimTiers": true`
   (`predeploy_untiered` otherwise: the root's format follows the flag).
   **In the game** (`GET /api/dictionary/sets`, `components/game/useSets.ts`, `sets.ts` pure,
-  `SetsSection.tsx` at the top of the Dictionary): the route gives `publicSets` and two counts, so
-  the app itself knows nothing of a draft's name, grouping, or dates. **The words on offer**
+  `SetsSection.tsx` inside the Dictionary's **Sets** tab; decisions.md #114): the route gives
+  `publicSets` and two counts (`released`, `total`), so the app itself knows nothing of a draft's
+  name, grouping, or dates. Never render one dashed box per forthcoming draft: when no set is
+  public yet, `DictionaryScreen` shows no Sets tab and quietly notes held-back words in its top
+  stats line (with a shortcut to Profile reminders); once at least one set is public, the
+  Dictionary offers a `Words | Sets` segmented view (`Words` stays pure with a slim 1-line callout
+  when a drop is live, and `Sets` groups `Live & upcoming` above `Unlocked sets` plus one single
+  `More coming` footer when drafts remain). **The words on offer**
   (`useSets().offeredWords` / `offered`, read again when the count of offered words changes) are
   what EVERY list draws from (#111): `useDictionary().words` (the offered words, a revealed set's
   public words for its chip, the player's own), `useWordPool()` for Today, the bounty, Quick Jump,

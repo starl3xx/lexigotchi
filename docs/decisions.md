@@ -6927,6 +6927,10 @@ setter. All small, riding existing suite patterns.
     a step's number or a tag in the heading's own row, and the earnings picture's "My words have
     earned" (the first half of its sentence). `tests/no-eyebrows.test.ts` holds it.
 
+114. **Dictionary Sets: no per-draft locked wall; `Words | Sets` segmented view once sets are public.** (starl3xx, 2026-12-02: "The Dictionary *definitely* doesn't need to show a spot for every forthcoming set... it's a waste of space and not helpful to the user at all"; chose M1.)
+    - **Zero repeated locked boxes:** `SetsSection` no longer renders one dashed `"A new set is coming"` slot per draft. At launch (0 public sets, N locked drafts), `SetsSection` renders nothing and `DictionaryScreen` starts directly with Search and the word list, noting held-back words (`total - released`, e.g. `"308 held for upcoming sets"`) quietly in its top stats line with a tap-to-open explainer and a one-tap **Set reminders** link (`openSheet({ kind: "profile", focus: "reminders" })`).
+    - **`Words | Sets` switch (mirrors Collection's `Words | Letters`):** Once at least one set is revealed or released, `DictionaryScreen` shows a `Words | Sets` segmented control at the top. **Words** stays pure Dictionary (with a single slim live-drop callout above Search whenever a set is `revealed`, `firstDay`, or `fresh`, plus the existing `Sets` filter chips). **Sets** renders `SetsSection` grouped cleanly into **Live & upcoming** above **Unlocked sets** (with one-tap **View in Words** / **Filter in Words**), plus a single compact **More coming** dashed footer bar when drafts remain. Deep links to `sets` (`TodaySets`, `/play?go=sets`) land directly on the **Sets** tab; links to `bounty` or `needs:<letter>` always land on **Words**.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
