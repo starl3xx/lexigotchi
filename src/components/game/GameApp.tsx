@@ -70,6 +70,7 @@ import { useInbox } from "./inbox/useInbox";
 import { LookupSheet } from "./sheets/LookupSheet";
 import { ShopItemSheet } from "./sheets/ShopItemSheet";
 import { ShopBoughtSheet } from "./sheets/ShopBoughtSheet";
+import { FaceMilestoneSheet } from "./sheets/FaceMilestoneSheet";
 import { SellLetterSheet, SellWordSheet } from "./sheets/SellAppraisalSheet";
 import { useEarningsNote } from "./useEarningsNote";
 import { useSceneSync } from "../scenes/useWordScene";
@@ -472,6 +473,9 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "inbox") return <InboxSheet />;
   if (state.sheet?.kind === "lookup") return <LookupSheet word={state.sheet.word} cases={state.sheet.cases} />;
   if (state.sheet?.kind === "shopItem") return <ShopItemSheet id={state.sheet.id} word={state.sheet.word} />;
+  if (state.sheet?.kind === "faceMilestone") {
+    return <FaceMilestoneSheet words={state.sheet.words} word={state.sheet.word} face={state.sheet.face} />;
+  }
   if (state.sheet?.kind === "shopBought") {
     return (
       <ShopBoughtSheet
