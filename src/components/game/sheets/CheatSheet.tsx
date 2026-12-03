@@ -102,7 +102,7 @@ export function CheatSheet() {
             </li>
           )}
           <li>Some words are held back in sets that unlock later, and aren’t listed until then. The Dictionary shows which sets are coming.</li>
-          <li>A collab set is five words made with a partner, on their own style of card. They count as Legendary.</li>
+          <li>A collab set is five words made with a partner, on their own style of card. They count as Legendary{ladder ? ", so claiming one costs the Legendary fee" : ""}.</li>
         </Step>
 
         <Step n={4} icon={<GameIcon name="wake" size={18} />} title="Wake them every day">
