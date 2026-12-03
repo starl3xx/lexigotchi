@@ -56,6 +56,23 @@ vi.mock("@/lib/raritySoon", async (orig) => ({
 // Names come from the profile lookup; here every wallet is "ann".
 vi.mock("@/lib/telegramCommands", async (orig) => ({ ...(await orig<typeof import("@/lib/telegramCommands")>()), nameOf: async () => "ann" }));
 
+// The tag rule (lib/telegramTags, the leaderboard's own, tested there): what it says of the maker.
+// `null`: the links couldn't be read.
+const tags = vi.hoisted(() => ({ state: "unlinked" as "unlinked" | "off" | "away" | { id: number; user: { id: number; username?: string; first_name?: string } } | null }));
+vi.mock("@/lib/telegramTags", async (orig) => ({
+  ...(await orig<typeof import("@/lib/telegramTags")>()),
+  tagStates: async () => (tags.state === null ? { ok: false, why: "links", linked: 0 } : { ok: true, linked: tags.state === "unlinked" ? 0 : 1, each: [tags.state] }),
+}));
+
+// The maker's saved faces (lib/db/wordPicks), by the word in capitals. `null`: they can't be read.
+const picks = vi.hoisted(() => ({ rows: [] as { word: string; scene: string }[] | null }));
+vi.mock("@/lib/db/wordPicks", () => ({
+  scenePicksFor: async (wallets: string[]) => {
+    if (picks.rows === null) throw new Error("db down");
+    return picks.rows.map((r) => ({ wallet: wallets[0], word: r.word, scene: r.scene, updatedAt: new Date(0) }));
+  },
+}));
+
 const marks = vi.hoisted(() => ({ taken: new Set<string>(), unavailable: false, log: [] as string[] }));
 vi.mock("@/lib/db/reminderMarks", () => ({
   hasMark: async (account: string, kind: string, mark: string) => (marks.unavailable ? null : marks.taken.has(`${account} ${kind} ${mark}`)),
@@ -118,12 +135,69 @@ describe("the alert's words", () => {
     expect(url.searchParams.get("saved")).toBe("1");
   });
 
-  it("follow the house copy rules, and never write an “@”", async () => {
+  it("follow the house copy rules, and never write an “@” for a game name", async () => {
     const { alertPost } = await import("@/lib/telegramAlerts");
     const text = alertPost({ word: MYTHIC, upper: [] }, "0x12ab…cdef", NO_COLLAB, null).text;
     expect(text).not.toMatch(/—/);
     expect(text).not.toMatch(/[A-Za-z]'[A-Za-z]/);
     expect(text).not.toMatch(/@/);
+  });
+
+  it("link the word to its card on its face, and tag the maker at their name's place (decisions.md #116)", async () => {
+    const { alertPost } = await import("@/lib/telegramAlerts");
+    const { showcaseUrl, showcaseWordText } = await import("@/lib/showcase");
+    const upper = [true, false, false, false, false];
+    const shown = showcaseWordText(MYTHIC, upper);
+    // a maker with no @username: their first name, as a text_mention; a name that holds the word itself
+    const name = `${MYTHIC} fan`;
+    const post = alertPost({ word: MYTHIC, upper }, { text: name, mention: 42 }, NO_COLLAB, null, null, "space");
+    const at = (e: { offset: number; length: number }) => post.text.slice(e.offset, e.offset + e.length);
+    expect(post.mentions).toEqual([{ type: "text_mention", offset: expect.any(Number), length: name.length, user: { id: 42 } }]);
+    expect(at(post.mentions[0])).toBe(name);
+    expect(post.links).toEqual([{ offset: expect.any(Number), length: MYTHIC.length, url: showcaseUrl(shown, "space") }]);
+    expect(at(post.links[0])).toBe(MYTHIC);
+    expect(post.links[0].offset).toBeGreaterThan(post.mentions[0].offset + name.length); // the word made, never the one in the name
+    expect(post.link).toMatch(new RegExp(`/s/${shown}\\?scene=space$`));
+    // the picture shows the same face
+    expect(new URL(post.photoUrl).searchParams.get("scene")).toBe("space");
+    // an @username is Telegram's own mention: written as it is, with no entity
+    const named = alertPost({ word: MYTHIC, upper }, { text: "@ann_tg" }, NO_COLLAB, null);
+    expect(named.text.split("\n")[2]).toBe(`@ann_tg just made ${MYTHIC}, a Mythic word.`);
+    expect(named.mentions).toEqual([]);
+    // the picks unread: the link and the picture name no face
+    expect(named.link).not.toMatch(/scene=/);
+    expect(named.photoUrl).not.toMatch(/scene=/);
+    // no face picked: the link and the picture are on Stock (light), as the game's Share is ("yeah show stock light")
+    const fresh = alertPost({ word: MYTHIC, upper }, "ann", NO_COLLAB, null, null, null);
+    expect(fresh.link).toMatch(/\?scene=stock$/);
+    expect(new URL(fresh.photoUrl).searchParams.get("scene")).toBe("stock");
+  });
+
+  it("read the maker's pick for the word: the face, null when none, undefined when unread", async () => {
+    const { readFace } = await import("@/lib/telegramAlerts");
+    picks.rows = [{ word: MYTHIC.toUpperCase(), scene: "space" }];
+    expect(await readFace("0xa1", MYTHIC.toLowerCase())).toBe("space");
+    picks.rows = [{ word: "OTHER", scene: "space" }];
+    expect(await readFace("0xa1", MYTHIC)).toBeNull();
+    // a retired face reads as the stock card, as in the game
+    picks.rows = [{ word: MYTHIC, scene: "summer" }];
+    expect(await readFace("0xa1", MYTHIC)).toBe("stock");
+    picks.rows = null;
+    expect(await readFace("0xa1", MYTHIC)).toBeUndefined();
+    picks.rows = [];
+  });
+
+  it("tag the maker only where the rule allows, and say why not (for the log)", async () => {
+    const { readMakerTag } = await import("@/lib/telegramAlerts");
+    tags.state = { id: 7, user: { id: 7, username: "ann_tg" } };
+    expect(await readMakerTag("0xa1")).toEqual({ tag: { text: "@ann_tg" }, why: "tagged" });
+    tags.state = { id: 7, user: { id: 7, first_name: "Ann" } };
+    expect(await readMakerTag("0xa1")).toEqual({ tag: { text: "Ann", mention: 7 }, why: "tagged" });
+    for (const [state, why] of [["unlinked", "not linked"], ["off", "turned tags off"], ["away", "not in the group, or Telegram didn’t say"], [null, "the links couldn’t be read"]] as const) {
+      tags.state = state;
+      expect(await readMakerTag("0xa1")).toEqual({ tag: null, why });
+    }
+    tags.state = "unlinked";
   });
 });
 
@@ -168,7 +242,7 @@ describe("the alert's route", () => {
    * Run the route with the card server and Telegram replaced. `telegram` answers a Telegram call
    * (by method), `card` is whether the card can be drawn.
    */
-  async function run(opts: { telegram?: (method: string) => { ok: boolean; description?: string } | Error; card?: boolean | "slow"; auth?: string | null; late?: boolean } = {}) {
+  async function run(opts: { telegram?: (method: string, entities: { type: string }[] | undefined) => { ok: boolean; description?: string } | Error; card?: boolean | "slow"; auth?: string | null; late?: boolean } = {}) {
     const sent: { method: string; text: string; entities: unknown; photo: boolean }[] = [];
     /** What had been claimed each time a card was asked for. */
     const cards: string[][] = [];
@@ -191,13 +265,14 @@ describe("the alert's route", () => {
       const method = u.split("/").pop()!;
       const form = init?.body instanceof FormData ? init.body : null;
       const json = form ? null : JSON.parse(String(init?.body));
+      const entities = form ? JSON.parse(String(form.get("caption_entities"))) : json.entities;
       sent.push({
         method,
         text: form ? String(form.get("caption")) : json.text,
-        entities: form ? JSON.parse(String(form.get("caption_entities"))) : json.entities,
+        entities,
         photo: Boolean(form?.get("photo")),
       });
-      const answer = opts.telegram?.(method) ?? { ok: true };
+      const answer = opts.telegram?.(method, entities) ?? { ok: true };
       if (answer instanceof Error) throw answer;
       posts++;
       return new Response(JSON.stringify(answer));
@@ -237,7 +312,17 @@ describe("the alert's route", () => {
     const first = await run();
     expect(first).toMatchObject({ status: 200, body: { ok: true, posted: [MYTHIC] } });
     expect(first.sent).toEqual([
-      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 44 Mythic words. 41 are left to claim.`, entities: [{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }], photo: true }, // the Mythic mark over 💎 (lib/telegramSigns)
+      {
+        method: "sendPhoto",
+        text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 44 Mythic words. 41 are left to claim.`,
+        entities: [
+          { type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, // the Mythic mark over 💎 (lib/telegramSigns)
+          { type: "bold", offset: 3, length: 11 },
+          // the word links to its card on the face the game shows: the stock card, as no face was picked
+          { type: "text_link", offset: 46, length: MYTHIC.length, url: expect.stringMatching(new RegExp(`/s/${MYTHIC.toLowerCase()}\\?scene=stock$`)) },
+        ],
+        photo: true,
+      },
     ]);
     expect(marks.log).toEqual(["claim 0xa1:2"]);
     // five minutes on, the claim is still fresh, and already told: not even its card is asked for
@@ -303,7 +388,7 @@ describe("the alert's route", () => {
     const slow = await run({ card: "slow" });
     expect(slow.sent.map((s) => s.method)).toEqual(["sendMessage"]);
     expect(slow.warns).toContain(`[cron/telegram-alerts] ${MYTHIC}: no card (not drawn within 45 s)`);
-    expect(noCard.sent[0].entities).toEqual([{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }]);
+    expect(noCard.sent[0].entities).toEqual([{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }, expect.objectContaining({ type: "text_link" })]);
     marks.taken.clear();
     const refused = await run({ telegram: (m) => (m === "sendPhoto" ? { ok: false, description: "Bad Request: IMAGE_PROCESS_FAILED" } : { ok: true }) });
     // refused: the picture once more without its icon (lib/telegram can't tell why it was refused), then the words alone
@@ -311,14 +396,69 @@ describe("the alert's route", () => {
     expect(refused.body).toMatchObject({ ok: true, posted: [MYTHIC] });
   });
 
+  it("tags the maker where the rule allows, on the face they picked, and logs which (never a name or an id)", async () => {
+    tags.state = { id: 7, user: { id: 7, first_name: "Ann" } };
+    picks.rows = [{ word: MYTHIC.toUpperCase(), scene: "space" }];
+    const logs: string[] = [];
+    const log = console.log;
+    console.log = (...args: unknown[]) => void logs.push(args.map(String).join(" "));
+    try {
+      const r = await run();
+      expect(r.sent).toHaveLength(1);
+      expect(r.sent[0].text.split("\n")[2]).toBe(`Ann just made ${MYTHIC}, one of the game’s 44 Mythic words. 41 are left to claim.`);
+      expect(r.sent[0].entities).toEqual([
+        expect.objectContaining({ type: "custom_emoji" }),
+        { type: "bold", offset: 3, length: 11 },
+        { type: "text_mention", offset: 32, length: 3, user: { id: 7 } },
+        { type: "text_link", offset: 46, length: MYTHIC.length, url: expect.stringMatching(/\?scene=space$/) },
+      ]);
+      expect(r.cards).toHaveLength(1);
+      expect(logs).toContain(`[cron/telegram-alerts] ${MYTHIC}: the maker tagged; the link and the picture on space`);
+      marks.taken.clear();
+      tags.state = "off";
+      picks.rows = null;
+      const plain = await run();
+      expect(plain.sent[0].entities).not.toContainEqual(expect.objectContaining({ type: "text_mention" }));
+      expect(plain.sent[0].text.split("\n")[2]).toMatch(/^ann just made/);
+      expect(logs).toContain(`[cron/telegram-alerts] ${MYTHIC}: the maker by game name (turned tags off); no face (the picks couldn’t be read)`);
+    } finally {
+      console.log = log;
+      tags.state = "unlinked";
+      picks.rows = [];
+    }
+  });
+
+  it("posts with the game name when Telegram refuses the tag, so a tag never costs the post", async () => {
+    tags.state = { id: 7, user: { id: 7, first_name: "Ann" } };
+    try {
+      const mentioned = (entities: { type: string }[] | undefined) => (entities ?? []).some((e) => e.type === "text_mention");
+      const r = await run({ telegram: (_m, entities) => (mentioned(entities) ? { ok: false, description: "Bad Request: USER_ID_INVALID" } : { ok: true }) });
+      // the picture with the tag (with its icon, then without), the words with the tag (the same), then the picture with the game name
+      expect(r.sent.map((m) => [m.method, mentioned(m.entities as { type: string }[])])).toEqual([
+        ["sendPhoto", true],
+        ["sendPhoto", true],
+        ["sendMessage", true],
+        ["sendMessage", true],
+        ["sendPhoto", false],
+      ]);
+      expect(r.sent[4].text.split("\n")[2]).toMatch(/^ann just made/);
+      expect(r.body).toMatchObject({ ok: true, posted: [MYTHIC] });
+      expect(marks.log).toEqual(["claim 0xa1:2"]);
+      expect(r.warns.some((w) => w.includes("refused with the tag, posting with the game name"))).toBe(true);
+    } finally {
+      tags.state = "unlinked";
+    }
+  });
+
   it("waits for a card as long as one takes to draw, and starts no alert its time limit can't finish", async () => {
     const { ALERT_CARD_WAIT_MS, ALERT_RUN_BUDGET_MS } = await import("@/lib/telegramAlerts");
     const { maxDuration } = await import("@/app/api/cron/telegram-alerts/route");
     // a claimed word's saved card took about 12.5 s on a warm server (2026-12-02): the old 15 s left 2.5 s
     expect(ALERT_CARD_WAIT_MS).toBeGreaterThanOrEqual(3 * 12_500);
-    // the last alert started, at its worst: its reads (30 s, generously), the card, and four sends of
-    // 10 s each (the photo with and without its icon, then the words with and without it)
-    expect(maxDuration * 1000).toBeGreaterThanOrEqual(ALERT_RUN_BUDGET_MS + 30_000 + ALERT_CARD_WAIT_MS + 4 * 10_000);
+    // the last alert started, at its worst: its reads (30 s, generously: the tag's are 20 at most), the
+    // card, and eight sends of 10 s each (the photo with and without its icon, then the words with and
+    // without it, and all four again with the game name when the tag is refused)
+    expect(maxDuration * 1000).toBeGreaterThanOrEqual(ALERT_RUN_BUDGET_MS + 30_000 + ALERT_CARD_WAIT_MS + 8 * 10_000);
     // past the budget, the rest wait for the next run, still fresh
     chain.claims = [3, 2, 1].map((minutes, i) => claim(MYTHICS[i], minutes, `0x${i}`));
     const r = await run({ late: true });
