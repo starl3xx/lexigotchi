@@ -328,9 +328,27 @@ export async function sendMessage(
   });
 }
 
+/** Line breaks as a form sends them: each one "\r\n" (the HTML form encoding, which Node's `FormData` follows). */
+const asFormSends = (text: string) => text.replace(/\r\n|\r|\n/g, "\r\n");
+
 /**
- * Send `png` with `caption` to the chat as a photo, with `opts.mentions` (and the bold, and with
- * `sign` the game's icon) as the caption's entities.
+ * The caption's entities moved onto the caption as the form sends it. Telegram counts entities on
+ * the words as they arrive, and a form sends every line break as two characters, so an entity
+ * after a line break would land one character early per break: the Mythic post's link sat on
+ * "e KUD" of "made KUDZU" (2026-12-03). `entities` are counted on `caption` (UTF-16, like the rest).
+ */
+function entitiesAsSent(caption: string, entities: object[]): object[] {
+  const at = (i: number) => asFormSends(caption.slice(0, i)).length;
+  return (entities as { offset: number; length: number }[]).map((e) => {
+    const offset = at(e.offset);
+    return { ...e, offset, length: at(e.offset + e.length) - offset };
+  });
+}
+
+/**
+ * Send `png` with `caption` to the chat as a photo, with `opts.mentions` (and the bold, the links,
+ * and with `sign` the game's icon) as the caption's entities, counted on `caption` as for
+ * `sendMessage`: the form's line breaks are accounted for here (`entitiesAsSent`).
  * Throws with Telegram's own description on failure.
  */
 export async function sendPhoto(
@@ -343,8 +361,9 @@ export async function sendPhoto(
   await withIcon(caption, opts, async (icons) => {
     const form = new FormData();
     form.set("chat_id", String(chatId));
-    form.set("caption", caption);
-    const entities = entitiesOf(caption, opts, icons);
+    // Set with its line breaks as the form sends them, so the entities below are counted on what arrives.
+    form.set("caption", asFormSends(caption));
+    const entities = entitiesAsSent(caption, entitiesOf(caption, opts, icons));
     if (entities.length) form.set("caption_entities", JSON.stringify(entities));
     const reply = replyTo(opts.replyTo);
     if (reply) form.set("reply_parameters", JSON.stringify(reply));
