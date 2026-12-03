@@ -6,7 +6,6 @@
  */
 import { costToMake, dailyEarnEstimate, roundPrice, type CostToMake, type WordShape } from "@/lib/wordCost";
 import { fmtWord, useGame, wordAndUsd } from "./state";
-import { UsdNote } from "./UsdNote";
 import { useWorld } from "./useWorld";
 import { useTierOf } from "./useRarity";
 
@@ -100,7 +99,6 @@ export function WordValue({
             )}
           </div>
           <p>{parts} It isn’t what you paid, and nobody else can make {word.word} while you hold it.</p>
-          <UsdNote />
         </>
       )}
       {earnLine}

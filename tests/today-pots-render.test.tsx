@@ -68,15 +68,15 @@ describe("Today's pots", () => {
     expect(t[2].textContent).toContain("1% shared every day");
   });
 
-  it("shows test $WORD with its ≈ figure, read at the current $WORD price, in the chain game on a test network", () => {
+  it("shows test $WORD with its quiet ≈ figure in the chain game on a test network", () => {
     fakeGame({ chainBacked: true });
     for (const t of tiles()) {
       expect(t.textContent).toContain("test $WORD");
       expect(t.textContent).toMatch(/≈\$/);
       expect(t.textContent).not.toMatch(/about \$/); // the real game's words, never test $WORD's
     }
-    // the words the figures are read with, drawn under the row (a title never shows on a phone)
-    expect(screen.getByText("Dollar figures (≈) are at current $WORD price.")).toBeTruthy();
+    // U1 (decisions.md #120): the canonical USD disclaimer lives in CheatSheet + BalanceSheet, not under Today's pots.
+    expect(screen.queryByText("Dollar figures (≈) are at current $WORD price.")).toBeNull();
   });
 
   it("shows a dash, never 0, for pots not read yet", () => {

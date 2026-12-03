@@ -14,7 +14,7 @@ import { CircleNotch, DownloadSimple, FarcasterArch, ShareNetwork, XLogo } from 
 import { CopyLink } from "../CopyLink";
 import { GameIcon } from "../GameIcon";
 import { fmtWord, hunger, usdApprox, useGame, wordUnit, type OwnedWord } from "../state";
-import { USD_NOTE } from "@/lib/usdFigure";
+import { CheatLink } from "../CheatLink";
 import { earningStatus, payoutPhrase, payoutTimeLocal, payoutWhen, type EarningStatus } from "../earnings";
 import { usePostToX, useSaveImage, useShare } from "../useShare";
 import { useWordScene } from "../../scenes/useWordScene";
@@ -68,10 +68,9 @@ export function EarningsSheet() {
             <div className="fig mt-1 text-4xl text-gold-deep">
               <TweenNumber value={e.total} format={fmtWord} />
             </div>
-            {/* "test $WORD · ≈$12.34 at current $WORD price": the unit, then the figure in its own words */}
             <div className="text-sm text-ink/70">
               {wordUnit(state)}
-              {usdApprox(e.total) ? ` · ${usdApprox(e.total)} ${USD_NOTE}` : ""}
+              {usdApprox(e.total) ? ` · ${usdApprox(e.total)}` : ""}
             </div>
             <div className="mt-1 text-sm">
               {when && e.latest > 0 ? (
@@ -138,7 +137,10 @@ export function EarningsSheet() {
       )}
 
       <div className="mt-4 rounded-xl bg-paper-dark/40 p-3 text-xs text-ink/70">
-        <div className="mb-1 font-display text-sm font-extrabold text-ink">How earning works</div>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="font-display text-sm font-extrabold text-ink">How earning works</span>
+          <CheatLink focus="rates" label="Tier rates" />
+        </div>
         <ul className="list-disc space-y-1 pl-4">
           <li>A word earns once all 5 letters are UPPERCASE and it’s staked.</li>
           <li>Awake, it earns a full share. Sleepy, {half}%. Asleep, nothing until you wake it.</li>

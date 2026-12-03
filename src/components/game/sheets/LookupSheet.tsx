@@ -53,7 +53,6 @@ import { heldLine } from "@/lib/sets/copy";
 import { useMinuteClock, useSets } from "../useSets";
 import { THEMES, canSpellAs, claimCase, fmtWord, forSaleLower, forSaleUpper, useGame, wordAndUsd, wordUnit } from "../state";
 import { onSaleLine } from "@/lib/market/forSale";
-import { UsdNote } from "../UsdNote";
 import { aTierWord, claimAction, claimLadderLive } from "@/lib/claimFee";
 import { useTierOf } from "../useRarity";
 import { useWishlist, useWordOrder } from "../useWishlist";
@@ -424,11 +423,11 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
         {/* The claim fee for THIS word, by its tier (decisions.md #60). */}
         {(open || ahead !== null) && (
           <Fact label="To claim" fact>
-            {wordAndUsd(g.state, g.claimFee(word))}{claimLadderLive() ? `, ${aTierWord(tier)}` : ""}
+            {fmtWord(g.claimFee(word))} {wordUnit(g.state)}{claimLadderLive() ? `, ${aTierWord(tier)}` : ""}
           </Fact>
         )}
         {open && drawn !== null && <Fact label="The daily word" fact>{drawn === "never" ? "Not drawn yet" : `Drawn already (draw ${drawn})`}</Fact>}
-        {open && cost && <Fact label="Cost to make" fact>~{wordAndUsd(g.state, cost.total)}</Fact>}
+        {open && cost && <Fact label="Cost to make" fact>~{fmtWord(cost.total)} {wordUnit(g.state)}</Fact>}
         {open && earns ? <Fact label="Earns staked" fact>~{fmtWord(earns)} $WORD a day, once all UPPERCASE</Fact> : null}
         {open && theme.test(word) && <Fact label="Fits this week’s bounty">{theme.name}</Fact>}
         {status === "taken" && <Fact label="In the Market" fact>Not for sale</Fact>}
@@ -448,12 +447,10 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
         )}
         {status === "sale" && listing?.lastSale && (
           <Fact label="Last sold for" fact>
-            {wordAndUsd(g.state, listing.lastSale.price)}, {timeAgo(listing.lastSale.at)}
+            {fmtWord(listing.lastSale.price)} {wordUnit(g.state)}, {timeAgo(listing.lastSale.at)}
           </Fact>
         )}
       </dl>
-      {/* the words the facts' "≈$" figures are read with */}
-      <UsdNote className="mt-2" />
     </Sheet>
   );
 }

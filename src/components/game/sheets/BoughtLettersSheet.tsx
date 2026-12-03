@@ -15,7 +15,6 @@ import { LetterTile, WordTiles } from "../LetterTile";
 import { claimCase, fmtWord, listedBag, mineLower, mineUpper, spellableNow, useGame, wordUnit } from "../state";
 import { lessForSale } from "@/lib/market/forSale";
 import type { LetterBag } from "@/lib/wordNeed";
-import { UsdNote } from "../UsdNote";
 import { useTakenWords, useWordPool } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
 import { useAmount } from "../market/bits";
@@ -153,7 +152,6 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
           Bought for <strong className="font-display text-ink">{amount(unitPrice * count)}</strong>
           {count > 1 ? `, ${fmtWord(unitPrice)} each.` : "."}
         </p>
-        <UsdNote className="-mt-2" />
 
         {first ? (
           <div className="w-full border-t-2 border-dashed border-ink/25 pt-3">

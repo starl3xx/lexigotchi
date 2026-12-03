@@ -13,6 +13,7 @@ paths:
   - "src/lib/onchain/walletNetwork.ts"
   - "src/components/game/screens/**/*"
   - "src/components/game/sheets/CheatSheet.tsx"
+  - "src/components/game/CheatLink.tsx"
   - "src/components/game/sheets/BalanceSheet.tsx"
   - "src/components/game/inbox/**/*"
   - "src/lib/inbox/**/*"
@@ -56,6 +57,8 @@ paths:
   - "scripts/gifts-db-check.ts"
   - "scripts/notes-db-check.ts"
   - "src/components/game/UsdNote.tsx"
+  - "tests/cheat-sheet*"
+  - "tests/usd-figures*"
   - "src/components/game/walletTheme.ts"
   - "src/lib/db/gifts.ts"
   - "src/lib/howItWorks.ts"
@@ -96,7 +99,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `ConnectPanel.tsx` (the web front door: wallet required,
   via the RainbowKit modal or "Sign in with Coinbase Wallet" in `SignInWithCoinbaseWallet.tsx`, our own button for the Base Account connector under Coinbase's new name, decisions.md #13; Farcaster an optional
   link — decisions.md #9), `useViewer.ts` (FID/identity),
-  `useShare.ts` (`usePostToX` first, then composeCast), `screens/`, `sheets/` (incl. `BalanceSheet.tsx` and `CheatSheet.tsx`: the core loop on one screen, behind the rail's "Cheat sheet" on desktop and the header's "?" on phones; the docs and the intro replay are one tap inside it). The old in-game FAQ is gone: the player docs at lexigotchi.fun/docs (`docs-site/`) replace it, opened with `useOpenUrl` (`useShare.ts`; `DOCS_URL` in `site.ts`) so a mini-app host keeps the game.
+  `useShare.ts` (`usePostToX` first, then composeCast), `screens/`, `sheets/` (incl. `BalanceSheet.tsx` and `CheatSheet.tsx`: a two-tab reference behind the rail's "Cheat sheet" on desktop and the header's "?" on phones — **How to play** + **Prices & odds** with live prices, rarity weights, roll/ascension ladders, Grail pull summary + Mint jump, fee splits, and the canonical `UsdNote`; the docs and intro replay are one tap inside it). **Contextual `?` jump pills (`CheatLink.tsx`, decisions.md #120):** place them sparingly — only where players genuinely have a mid-flow question (~4–5 spots across the app as guidance, not a hard cap) so screens stay calm instead of sprouting `?` pills on every card. The old in-game FAQ is gone: the player docs at lexigotchi.fun/docs (`docs-site/`) replace it, opened with `useOpenUrl` (`useShare.ts`; `DOCS_URL` in `site.ts`) so a mini-app host keeps the game.
 - `/api/word` + `WordScreen` → the in-game **$WORD** page (rail: "$WORD universe", above LHAW): the
   real token on Base mainnet whatever NETWORK is (`lib/onchain/mainnet.ts`). Price and market cap from
   the app's oracle (one price source per page), supply and both kinds of burn (`lib/wordStats.ts`:
@@ -136,8 +139,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   UPPERCASE first to a limit, Spell, Mint) top right, next steps under the letters, then **the three
   pots** in one row of equal tiles across both columns (decisions.md #46; `TodayPots`, rules in
   `todayPots.ts`): the jackpot, the bounty, and the Rewards Pool, each its $WORD amount, "about $X"
-  (the test game: "≈$X" in "test $WORD", under the row's `UsdNote`; neither without a live price:
-  decisions.md #80, see "Dollar figures" below), and a line of its own; a pot not read yet is a dash
+  (the test game: "≈$X" in "test $WORD"; neither without a live price: decisions.md #80, #120), and a line of its own; a pot not read yet is a dash
   (`potsKnown`). Then the quick actions. Two free-flowing columns on lg; a phone stacks them in that
   order, the pots still three across (two layouts picked by `useWide`, each in reading order). Every card speaks to the player in
   front of it: the empty stage per `emptyStageCase` (loading, words only in a linked wallet, can

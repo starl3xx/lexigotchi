@@ -7078,6 +7078,29 @@ setter. All small, riding existing suite patterns.
       law or a security problem needs it sooner". This closes an audit finding on the test network,
       so it shipped under that exception, with the Terms and the privacy policy dated 3 December 2026.
 
+120. **Two-tab Cheat sheet (Direction C) + decision-point USD cleanup (Direction U1).** (starl3xx,
+     2026-12-03.)
+     - **Cheat sheet (`sheets/CheatSheet.tsx`):** split into two tabs behind the header's `?` and
+       desktop rail — **How to play** (the clean four-step loop without mid-sentence dollar clutter)
+       and **Prices & odds** (one compact, live-derived reference for USD-pegged prices in `$WORD`,
+       rarity earning weights `1×–4×` + claim ladder, care decay, weekly bounty, roll pity curve
+       `40% → 55% → 70% → 85%`, the full 5-stage ascension ladder `Gilded 1`–`Holographic`, a 5-Grail
+       letter pull summary with a 1-tap jump to Mint's 26-letter Specimen Tray, and visual fee-split
+       bars for core actions, waking, Market, and Shop).
+     - **Sparing contextual jump pills (`CheatLink.tsx`):** `openSheet({ kind: "cheatsheet", tab: "rates", focus })`
+       opens directly to a highlighted block (`prices`, `rates`, `odds`, `fees`). **Guidance for all
+       future sessions (not a hard cap):** place contextual `?` jump pills sparingly — only where
+       players genuinely have a mid-flow question (~4–5 spots across the app: Mint Pack `? All prices`,
+       WordSheet Raise `? Odds`, AscendSheet `? Full ladder`, EarningsSheet `? Tier rates`, Market
+       `? Fee splits`).
+     - **Decision-point USD display (U1, refining #80):** keep quiet `≈$` on macro values (Pots,
+       Balance, Earnings, Market asks/appraisals) and primary spend CTAs (`UsdLine` renders quiet
+       `≈$0.25` by default), while removing per-card `≈$` from dense Dictionary grids, trimming
+       secondary LookupSheet rows, and retiring repeated `UsdNote` banners across ~16 views. The
+       canonical `"Dollar figures (≈) are at current $WORD price."` explanation now lives in Cheat
+       sheet (`Prices & odds`) and `BalanceSheet` (`<UsdLine withNote>`), while `test $WORD` remains
+       named everywhere on Sepolia (`tests/usd-figures.test.tsx`).
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
