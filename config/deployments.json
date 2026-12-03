@@ -9,6 +9,8 @@
   "answerPool": "v2",
   "rollRounds": false,
   "wordRollRounds": false,
+  "feeCaps": false,
+  "repegDayCaps": false,
   "wordToken": "0x304e649e69979298bd1aee63e175adf07885fb4b",
   "roles": {
     "treasury": null,

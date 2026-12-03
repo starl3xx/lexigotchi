@@ -3,10 +3,13 @@
  *
  * The route tests mock the relayer, so they can't say whether the batch the server sends really
  * finishes every roll of a round. This does: on a fork, it puts the NEW Rolls code at the deployed
- * Rolls address (its storage and wiring kept), gives a test buyer five letters, rolls all five in
+ * Rolls address (its storage and wiring kept: `fork-rolls-swap.ts` moves the values the new layout
+ * shifted), gives a test buyer five letters, rolls all five in
  * one `commitLooseRolls`, asks the real route handler to finish them, and checks what the chain
  * then holds: five outcome events in the relayer's one Multicall3 transaction, each the outcome the
- * route decided, and the letters and pity to match.
+ * route decided, and the letters and pity to match. The round is the app's own builder with the fee
+ * cap (decisions.md #118), as mainnet will send it; the pack on the deployed Letters is its older,
+ * uncapped call.
  *
  *   anvil --fork-url https://sepolia.base.org --port 8612
  *   NEXT_PUBLIC_CHAIN_ID=84532 NEXT_PUBLIC_RPC_URL=http://127.0.0.1:8612 npx tsx scripts/round-relay-fork-check.ts
@@ -18,7 +21,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPublicClient, createTestClient, createWalletClient, decodeEventLog, encodeFunctionData, erc20Abi, http, parseAbi, type Hex } from "viem";
+import { createPublicClient, createTestClient, createWalletClient, decodeEventLog, encodeFunctionData, erc20Abi, http, parseAbi, toFunctionSelector, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 
@@ -56,6 +59,8 @@ async function main() {
   const A = await import("../src/lib/onchain/addresses");
   const { lettersAbi, rollsAbi } = await import("../src/lib/onchain/abis");
   const { lettersRevealDigest } = await import("../src/lib/onchain/digests");
+  const { UNCAPPED_ABI, commitLooseRollsCalls } = await import("../src/lib/onchain/actions");
+  const { swapInNewRolls } = await import("./fork-rolls-swap");
   const { signDigest } = await import("../src/lib/onchain/signer");
   const { BUILDER_DATA_SUFFIX } = await import("../src/lib/onchain/builderCode");
   const route = await import("../src/app/api/roll/reveal/route");
@@ -102,7 +107,7 @@ async function main() {
     args: [await read<Hex>("word"), await read<Hex>("feeRouter"), await read<Hex>("letters"), await read<Hex>("words"), before.rollPrice, before.signer],
   });
   const fresh = (await pub.waitForTransactionReceipt({ hash: deployHash })).contractAddress!;
-  await anvil.setCode({ address: rolls, bytecode: (await pub.getCode({ address: fresh }))! });
+  await swapInNewRolls(pub, anvil, rolls, (await pub.getCode({ address: fresh }))!);
   const after = await kept();
   check("the deployed Rolls keeps its storage under the new code (owner, signer, price, commits, staking)", JSON.stringify(after, (_k, v) => (typeof v === "bigint" ? String(v) : v)) === JSON.stringify(before, (_k, v) => (typeof v === "bigint" ? String(v) : v)), { before, after });
 
@@ -118,7 +123,7 @@ async function main() {
   await send(word, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [rolls, before.rollPrice * 20n] }));
 
   // 3. Five letters, a to e: a pack, revealed with that draw by the test signer.
-  const commitReceipt = await send(letters, encodeFunctionData({ abi: lettersAbi, functionName: "commitPack" }));
+  const commitReceipt = await send(letters, encodeFunctionData({ abi: UNCAPPED_ABI.letters, functionName: "commitPack" }));
   let packId: bigint | null = null;
   for (const log of commitReceipt.logs) {
     if (log.address.toLowerCase() !== letters.toLowerCase()) continue;
@@ -138,9 +143,22 @@ async function main() {
   const upperBefore = await held(ROUND.map((i) => i + 26));
   check("the buyer holds a, b, c, d, and e", lowerBefore.every((n) => n > 0), lowerBefore);
 
-  // 4. The round: one transaction, five commits, five fees.
+  // 4. The round: one transaction, five commits, five fees. The app's builder, capped at the price
+  //    shown, with the allowance already in place (so it is the one call).
+  const shown = { wei: { roll: before.rollPrice } } as unknown as Parameters<typeof commitLooseRollsCalls>[1];
+  const enough = { allowance: { rolls: before.rollPrice * 20n } } as unknown as Parameters<typeof commitLooseRollsCalls>[2];
+  const roundCalls = commitLooseRollsCalls(ROUND, shown, enough, { capped: true });
+  check("the capped round is ONE call to Rolls, commitLooseRolls(uint8[],uint256)", roundCalls.length === 1 && roundCalls[0].data!.startsWith(toFunctionSelector("commitLooseRolls(uint8[],uint256)")), roundCalls);
+  let aboveRefused = false;
+  try {
+    const under = commitLooseRollsCalls(ROUND, { wei: { roll: before.rollPrice - 1n } } as unknown as typeof shown, enough, { capped: true });
+    await pub.call({ account: buyer, to: rolls, data: under[0].data });
+  } catch (err) {
+    aboveRefused = /PriceAboveMax|0x8b8675a5/.test(String((err as Error)?.message ?? err));
+  }
+  check("a round capped one wei under the price is refused (PriceAboveMax), and charges nothing", aboveRefused);
   const wordBefore = (await pub.readContract({ address: word, abi: erc20Abi, functionName: "balanceOf", args: [buyer.address] })) as bigint;
-  const roundReceipt = await send(rolls, encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRolls", args: [ROUND] }));
+  const roundReceipt = await send(rolls, roundCalls[0].data!);
   const commits: { id: bigint; letterIndex: number; pity: number }[] = [];
   for (const log of roundReceipt.logs) {
     if (log.address.toLowerCase() !== rolls.toLowerCase()) continue;
@@ -160,7 +178,7 @@ async function main() {
   console.log(`NOTE  the round's commit used ${roundReceipt.gasUsed} gas`);
   let repeatRefused = false;
   try {
-    await pub.simulateContract({ account: buyer, address: rolls, abi: rollsAbi, functionName: "commitLooseRolls", args: [[0]] });
+    await pub.simulateContract({ account: buyer, address: rolls, abi: rollsAbi, functionName: "commitLooseRolls", args: [[0], before.rollPrice] });
   } catch (err) {
     repeatRefused = /RollOpen/.test(String((err as Error)?.message ?? err));
   }

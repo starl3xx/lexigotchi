@@ -56,3 +56,8 @@ yarn-error.log*
 
 # keeper epoch trees (operational state; deterministic, regenerable with --dry)
 keeper-output/
+
+# solidity-auditor skill: its run files and bundles (the ledger, memory.tsv, is kept)
+.solidity-auditor/runs/
+.solidity-auditor/memory.tsv.tmp
+.audit-*/

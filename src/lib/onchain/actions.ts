@@ -11,9 +11,9 @@
  * That's safe here (the worst case is an orphaned allowance) but it means the UI must re-read state
  * after a send rather than assume every call in the batch succeeded.
  */
-import { encodeFunctionData, maxUint256 } from "viem";
+import { encodeFunctionData, maxUint256, parseAbi } from "viem";
 import type { Call } from "./sendCalls";
-import { addressOf, rollsHaveWordRounds, wordTokenAddress } from "./addresses";
+import { addressOf, feeCapsOn, rollsHaveWordRounds, wordTokenAddress } from "./addresses";
 import { lettersAbi, wordsAbi, rollsAbi, stakingAbi, prestigeAbi, erc20Abi, merkleEpochsAbi, itemFeesAbi } from "./abis";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { claimFeeWei } from "@/lib/claimFee";
@@ -21,6 +21,50 @@ import { TIER_INDEX, type Tier } from "@/lib/economy";
 import { erc20ApprovalCalls, operatorApprovalCalls, prestigeTotalNeeded, feedManyNeeded } from "./allowances";
 import { NETWORK } from "./network";
 import type { GameParams, PlayerState } from "./reads";
+
+// --- the fee caps -------------------------------------------------------------------------------
+
+/**
+ * Every paid builder takes these. `capped`: send the call that names the most it may charge
+ * (decisions.md #116). It defaults to the registry's `feeCaps` (`feeCapsOn`); a fork check that
+ * puts new code at an old address passes it by hand.
+ *
+ * The most is the price the player was SHOWN: the same `params.wei` figure the button priced and
+ * the approval sized. The approvals are unlimited (`erc20ApprovalCalls`), so without this a repeg
+ * between the read and the send would charge more than the player agreed to; with it, the contract
+ * reverts `PriceAboveMax` and the game re-reads the price (`priceMoved`).
+ */
+export interface PaidOpts {
+  capped?: boolean;
+}
+
+/**
+ * The paid calls as a suite from before the fee caps has them (decisions.md #116): no most-price
+ * argument. Kept by hand, like `LEGACY_CLAIM_ABI`, because `npm run derive:abis` knows only the
+ * current contracts, and Base Sepolia's suite of 2026-12-02 predates the caps. Its selectors are
+ * pinned by tests/fee-caps.test.ts, so a typo here can't pass for the real thing.
+ */
+export const UNCAPPED_ABI = {
+  letters: parseAbi(["function commitPack() returns (uint256 commitId)"]),
+  words: parseAbi([
+    "function claim(string word_, uint8 tier, bytes32 salt, uint8 upperMask, bytes32[] proof) returns (uint256 tokenId)",
+    "function claim(string word_, uint8 tier, bytes32 salt, uint8 upperMask, bytes32[] proof, uint256 deadline, bytes sig) returns (uint256 tokenId)",
+  ]),
+  rolls: parseAbi([
+    "function commitLooseRoll(uint8 letterIndex) returns (uint256 commitId)",
+    "function commitLooseRolls(uint8[] letterIndexes) returns (uint256 firstCommitId)",
+    "function commitWordRoll(uint256 tokenId, uint8 pos) returns (uint256 commitId)",
+    "function commitWordRolls(uint256 tokenId, uint8[] positions) returns (uint256 firstCommitId)",
+  ]),
+  staking: parseAbi([
+    "function feed(uint256 tokenId)",
+    "function feedMany(uint256[] tokenIds)",
+    "function feedWithSnack(uint256[] tokenIds, address staker, address profile, uint256 deadline, bytes sig)",
+  ]),
+  prestige: parseAbi(["function commitPrestige(uint256 tokenId) returns (uint256 commitId)"]),
+} as const;
+
+const capsOn = (opts: PaidOpts) => opts.capped ?? feeCapsOn();
 
 // --- minting ------------------------------------------------------------------------------------
 
@@ -60,7 +104,10 @@ export function commitFreeDailyCalls(v: { fid: bigint; deadline: bigint; signatu
 }
 
 /** A paid pack of five: approve $WORD to LETTERS (the collector, never FeeRouter), then commit. */
-export function commitPackCalls(params: GameParams, player: PlayerState): Call[] {
+export function commitPackCalls(params: GameParams, player: PlayerState, opts: PaidOpts = {}): Call[] {
+  const data = capsOn(opts)
+    ? encodeFunctionData({ abi: lettersAbi, functionName: "commitPack", args: [params.wei.pack] })
+    : encodeFunctionData({ abi: UNCAPPED_ABI.letters, functionName: "commitPack" });
   return [
     ...erc20ApprovalCalls({
       token: wordTokenAddress(),
@@ -68,7 +115,7 @@ export function commitPackCalls(params: GameParams, player: PlayerState): Call[]
       current: player.allowance.letters,
       needed: params.wei.pack,
     }),
-    { to: addressOf("letters"), data: encodeFunctionData({ abi: lettersAbi, functionName: "commitPack" }) },
+    { to: addressOf("letters"), data },
   ];
 }
 
@@ -155,10 +202,14 @@ export function claimCalls(
    * gate has the other form, and only the server says a word is gated. The voucher names no tier.
    */
   voucher?: { deadline: bigint; sig: `0x${string}` },
+  opts: PaidOpts = {},
 ): Call[] {
   const words = addressOf("words");
   const W = word.toUpperCase();
   const p = proof as `0x${string}`[];
+  // The fee the contract takes for THIS word: the base times the tier's multiplier. With the caps,
+  // the claim names it as the most it may take (a Words without the ladder predates the caps).
+  const fee = tier === null ? params.wei.claim : claimFeeWei(params.wei.claim, params.claimTierBps, tier);
   let data: `0x${string}`;
   if (tier === null) {
     if (params.claimTierBps) throw new Error("This Words charges by rarity: the claim needs the proof's tier.");
@@ -168,9 +219,15 @@ export function claimCalls(
   } else {
     if (!salt) throw new Error("This Words checks salted leaves: the claim needs the proof's salt.");
     const t = TIER_INDEX[tier];
-    data = voucher
-      ? encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, salt, upperMask, p, voucher.deadline, voucher.sig] })
-      : encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, salt, upperMask, p] });
+    if (capsOn(opts)) {
+      data = voucher
+        ? encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, salt, upperMask, p, voucher.deadline, voucher.sig, fee] })
+        : encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [W, t, salt, upperMask, p, fee] });
+    } else {
+      data = voucher
+        ? encodeFunctionData({ abi: UNCAPPED_ABI.words, functionName: "claim", args: [W, t, salt, upperMask, p, voucher.deadline, voucher.sig] })
+        : encodeFunctionData({ abi: UNCAPPED_ABI.words, functionName: "claim", args: [W, t, salt, upperMask, p] });
+    }
   }
   return [
     ...operatorApprovalCalls({
@@ -182,8 +239,7 @@ export function claimCalls(
       token: wordTokenAddress(),
       spender: words,
       current: player.allowance.words,
-      // The fee the contract takes for THIS word: the base times the tier's multiplier.
-      needed: tier === null ? params.wei.claim : claimFeeWei(params.wei.claim, params.claimTierBps, tier),
+      needed: fee,
     }),
     { to: words, data },
   ];
@@ -242,8 +298,26 @@ export interface SnackVoucher {
  * another wallet of the profile may spend the snack first, and then the contract charges the first
  * feed too (no revert), so a (n-1) allowance would revert the batch.
  */
-export function feedWithSnackCalls(tokenIds: readonly bigint[], voucher: SnackVoucher, params: GameParams, player: PlayerState): Call[] {
+export function feedWithSnackCalls(
+  tokenIds: readonly bigint[],
+  voucher: SnackVoucher,
+  params: GameParams,
+  player: PlayerState,
+  opts: PaidOpts = {},
+): Call[] {
   const staking = addressOf("staking");
+  const ids = tokenIds as bigint[];
+  const data = capsOn(opts)
+    ? encodeFunctionData({
+        abi: stakingAbi,
+        functionName: "feedWithSnack",
+        args: [ids, voucher.staker, voucher.profile, BigInt(voucher.deadline), voucher.sig, params.wei.snack],
+      })
+    : encodeFunctionData({
+        abi: UNCAPPED_ABI.staking,
+        functionName: "feedWithSnack",
+        args: [ids, voucher.staker, voucher.profile, BigInt(voucher.deadline), voucher.sig],
+      });
   return [
     ...erc20ApprovalCalls({
       token: wordTokenAddress(),
@@ -251,14 +325,7 @@ export function feedWithSnackCalls(tokenIds: readonly bigint[], voucher: SnackVo
       current: player.allowance.staking,
       needed: feedManyNeeded(tokenIds.length, params.wei.snack, false),
     }),
-    {
-      to: staking,
-      data: encodeFunctionData({
-        abi: stakingAbi,
-        functionName: "feedWithSnack",
-        args: [tokenIds as bigint[], voucher.staker, voucher.profile, BigInt(voucher.deadline), voucher.sig],
-      }),
-    },
+    { to: staking, data },
   ];
 }
 
@@ -273,8 +340,11 @@ export function unstakeCalls(tokenId: bigint): Call[] {
  * for the profile). There is no onchain guard against feeding an already-fed word, so the caller must
  * gate on hunger or it will happily burn a snack for nothing.
  */
-export function feedCalls(tokenId: bigint, params: GameParams, player: PlayerState): Call[] {
+export function feedCalls(tokenId: bigint, params: GameParams, player: PlayerState, opts: PaidOpts = {}): Call[] {
   const staking = addressOf("staking");
+  const data = capsOn(opts)
+    ? encodeFunctionData({ abi: stakingAbi, functionName: "feed", args: [tokenId, params.wei.snack] })
+    : encodeFunctionData({ abi: UNCAPPED_ABI.staking, functionName: "feed", args: [tokenId] });
   return [
     ...erc20ApprovalCalls({
       token: wordTokenAddress(),
@@ -282,7 +352,7 @@ export function feedCalls(tokenId: bigint, params: GameParams, player: PlayerSta
       current: player.allowance.staking,
       needed: params.wei.snack,
     }),
-    { to: staking, data: encodeFunctionData({ abi: stakingAbi, functionName: "feed", args: [tokenId] }) },
+    { to: staking, data },
   ];
 }
 
@@ -294,8 +364,14 @@ export function feedManyCalls(
   tokenIds: readonly bigint[],
   params: GameParams,
   player: PlayerState,
+  opts: PaidOpts = {},
 ): Call[] {
   const staking = addressOf("staking");
+  const ids = tokenIds as bigint[];
+  // The most is each word's snack: feedMany checks it once a word.
+  const data = capsOn(opts)
+    ? encodeFunctionData({ abi: stakingAbi, functionName: "feedMany", args: [ids, params.wei.snack] })
+    : encodeFunctionData({ abi: UNCAPPED_ABI.staking, functionName: "feedMany", args: [ids] });
   return [
     ...erc20ApprovalCalls({
       token: wordTokenAddress(),
@@ -303,17 +379,17 @@ export function feedManyCalls(
       current: player.allowance.staking,
       needed: feedManyNeeded(tokenIds.length, params.wei.snack, false),
     }),
-    {
-      to: staking,
-      data: encodeFunctionData({ abi: stakingAbi, functionName: "feedMany", args: [tokenIds as bigint[]] }),
-    },
+    { to: staking, data },
   ];
 }
 
 // --- rolls & prestige ---------------------------------------------------------------------------
 
-export function commitLooseRollCalls(letterIndex: number, params: GameParams, player: PlayerState): Call[] {
+export function commitLooseRollCalls(letterIndex: number, params: GameParams, player: PlayerState, opts: PaidOpts = {}): Call[] {
   const rolls = addressOf("rolls");
+  const data = capsOn(opts)
+    ? encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRoll", args: [letterIndex, params.wei.roll] })
+    : encodeFunctionData({ abi: UNCAPPED_ABI.rolls, functionName: "commitLooseRoll", args: [letterIndex] });
   return [
     ...erc20ApprovalCalls({
       token: wordTokenAddress(),
@@ -321,17 +397,27 @@ export function commitLooseRollCalls(letterIndex: number, params: GameParams, pl
       current: player.allowance.rolls,
       needed: params.wei.roll,
     }),
-    { to: rolls, data: encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRoll", args: [letterIndex] }) },
+    { to: rolls, data },
   ];
 }
 
 /**
  * A round (decisions.md #94): one roll per letter in ONE transaction (Rolls.commitLooseRolls). The
  * approval covers every letter's full fee: under-approving reverts the whole round. Only on a Rolls
- * the registry says has it (`rollsHaveRounds`).
+ * the registry says has it (`rollsHaveRounds`). The most is ONE letter's fee: the contract checks
+ * the roll price once a letter, as each letter pays the full fee.
  */
-export function commitLooseRollsCalls(letterIndexes: readonly number[], params: GameParams, player: PlayerState): Call[] {
+export function commitLooseRollsCalls(
+  letterIndexes: readonly number[],
+  params: GameParams,
+  player: PlayerState,
+  opts: PaidOpts = {},
+): Call[] {
   const rolls = addressOf("rolls");
+  const idx = letterIndexes as number[];
+  const data = capsOn(opts)
+    ? encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRolls", args: [idx, params.wei.roll] })
+    : encodeFunctionData({ abi: UNCAPPED_ABI.rolls, functionName: "commitLooseRolls", args: [idx] });
   return [
     ...erc20ApprovalCalls({
       token: wordTokenAddress(),
@@ -339,14 +425,18 @@ export function commitLooseRollsCalls(letterIndexes: readonly number[], params: 
       current: player.allowance.rolls,
       needed: params.wei.roll * BigInt(letterIndexes.length),
     }),
-    {
-      to: rolls,
-      data: encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRolls", args: [letterIndexes as number[]] }),
-    },
+    { to: rolls, data },
   ];
 }
 
-export function commitWordRollCalls(tokenId: bigint, pos: number, params: GameParams, player: PlayerState): Call[] {
+/** One position's word roll: the encoded call, capped or not (`commitWordRollsCalls` batches several). */
+function wordRollData(tokenId: bigint, pos: number, params: GameParams, capped: boolean): `0x${string}` {
+  return capped
+    ? encodeFunctionData({ abi: rollsAbi, functionName: "commitWordRoll", args: [tokenId, pos, params.wei.roll] })
+    : encodeFunctionData({ abi: UNCAPPED_ABI.rolls, functionName: "commitWordRoll", args: [tokenId, pos] });
+}
+
+export function commitWordRollCalls(tokenId: bigint, pos: number, params: GameParams, player: PlayerState, opts: PaidOpts = {}): Call[] {
   const rolls = addressOf("rolls");
   return [
     ...erc20ApprovalCalls({
@@ -355,7 +445,7 @@ export function commitWordRollCalls(tokenId: bigint, pos: number, params: GamePa
       current: player.allowance.rolls,
       needed: params.wei.roll,
     }),
-    { to: rolls, data: encodeFunctionData({ abi: rollsAbi, functionName: "commitWordRoll", args: [tokenId, pos] }) },
+    { to: rolls, data: wordRollData(tokenId, pos, params, capsOn(opts)) },
   ];
 }
 
@@ -370,10 +460,11 @@ export function commitWordRollsCalls(
   positions: readonly number[],
   params: GameParams,
   player: PlayerState,
-  opts: { native?: boolean } = {},
+  opts: { native?: boolean } & PaidOpts = {},
 ): Call[] {
-  if (positions.length === 1) return commitWordRollCalls(tokenId, positions[0], params, player);
+  if (positions.length === 1) return commitWordRollCalls(tokenId, positions[0], params, player, opts);
   const rolls = addressOf("rolls");
+  const capped = capsOn(opts);
   const approval = erc20ApprovalCalls({
     token: wordTokenAddress(),
     spender: rolls,
@@ -381,21 +472,13 @@ export function commitWordRollsCalls(
     needed: params.wei.roll * BigInt(positions.length),
   });
   if (opts.native ?? rollsHaveWordRounds()) {
-    return [
-      ...approval,
-      {
-        to: rolls,
-        data: encodeFunctionData({ abi: rollsAbi, functionName: "commitWordRolls", args: [tokenId, positions as number[]] }),
-      },
-    ];
+    const pos = positions as number[];
+    const data = capped
+      ? encodeFunctionData({ abi: rollsAbi, functionName: "commitWordRolls", args: [tokenId, pos, params.wei.roll] })
+      : encodeFunctionData({ abi: UNCAPPED_ABI.rolls, functionName: "commitWordRolls", args: [tokenId, pos] });
+    return [...approval, { to: rolls, data }];
   }
-  return [
-    ...approval,
-    ...positions.map((pos) => ({
-      to: rolls,
-      data: encodeFunctionData({ abi: rollsAbi, functionName: "commitWordRoll", args: [tokenId, pos] }),
-    })),
-  ];
+  return [...approval, ...positions.map((pos) => ({ to: rolls, data: wordRollData(tokenId, pos, params, capped) }))];
 }
 
 export function rollRevealCalls(commitId: bigint, success: boolean, signature: `0x${string}`): Call[] {
@@ -411,19 +494,24 @@ export function rollRevealCalls(commitId: bigint, success: boolean, signature: `
  * Ascend a word from `level` (its CURRENT stage). The allowance must cover the stage's fee + the
  * snack: commitPrestige collects TWICE in one transaction, so a fee-sized approval succeeds on the
  * first pull and reverts on the second. The word ladder prices a stage-N attempt at N × the base
- * `prestigeFee` (Prestige.stageFee), so the approval scales with the stage too.
+ * `prestigeFee` (Prestige.stageFee), so the approval scales with the stage too. With the caps, the
+ * most is that same total: the contract checks the stage's fee plus the snack against it.
  */
-export function commitPrestigeCalls(tokenId: bigint, level: number, params: GameParams, player: PlayerState): Call[] {
+export function commitPrestigeCalls(tokenId: bigint, level: number, params: GameParams, player: PlayerState, opts: PaidOpts = {}): Call[] {
   const prestige = addressOf("prestige");
   const stageFee = params.wei.prestigeFee * BigInt(stageFeeMultiple(level));
+  const total = prestigeTotalNeeded(stageFee, params.wei.prestigeSnackCost);
+  const data = capsOn(opts)
+    ? encodeFunctionData({ abi: prestigeAbi, functionName: "commitPrestige", args: [tokenId, total] })
+    : encodeFunctionData({ abi: UNCAPPED_ABI.prestige, functionName: "commitPrestige", args: [tokenId] });
   return [
     ...erc20ApprovalCalls({
       token: wordTokenAddress(),
       spender: prestige,
       current: player.allowance.prestige,
-      needed: prestigeTotalNeeded(stageFee, params.wei.prestigeSnackCost),
+      needed: total,
     }),
-    { to: prestige, data: encodeFunctionData({ abi: prestigeAbi, functionName: "commitPrestige", args: [tokenId] }) },
+    { to: prestige, data },
   ];
 }
 

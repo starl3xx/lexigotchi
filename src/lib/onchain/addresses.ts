@@ -73,6 +73,21 @@ type Registry = {
    * on every wallet.
    */
   wordRollRounds?: boolean;
+  /**
+   * Was this network's suite deployed WITH the fee caps (decisions.md #116)? Then every paid call
+   * names the most it may charge (`commitPack(maxPrice)`, `claim(..., maxFee)`, `feed(id, maxPrice)`,
+   * `commitLooseRoll(i, maxPrice)`, `commitPrestige(id, maxFee)`, ...), and the contract reverts
+   * `PriceAboveMax` when its price has moved above the price the player was shown. Absent or false:
+   * the older suite (Base Sepolia's of 2026-12-02), whose calls take no such argument.
+   */
+  feeCaps?: boolean;
+  /**
+   * Was this network's suite deployed WITH the price keeper's daily band (decisions.md #116)? Then
+   * each priced contract holds every repeg within 25% of the price its day's window opened at
+   * (`repegDay(bytes32)`), and the keeper clamps its plan to that band. Absent or false: the older
+   * suite, whose only limit is `maxMoveBps` a move; the keeper keeps its own rolling day.
+   */
+  repegDayCaps?: boolean;
   /** The Shop beside the suite (decisions.md #22): never part of isSuiteDeployed. */
   shop?: { shop: string | null; cosmetics?: string | null; itemFees?: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
 };
@@ -212,6 +227,24 @@ export function rollsHaveRounds(): boolean {
  */
 export function rollsHaveWordRounds(): boolean {
   return REGISTRY.wordRollRounds === true && isSuiteDeployed();
+}
+
+/**
+ * Does every paid call on this network name the most it may charge (decisions.md #116)? The
+ * REGISTRY's answer, for the reason `wordsHaveGate` gives: a failed read must never pick calldata
+ * the contract doesn't have. False on a network with no suite (the practice game sends nothing).
+ */
+export function feeCapsOn(): boolean {
+  return REGISTRY.feeCaps === true && isSuiteDeployed();
+}
+
+/**
+ * Does each priced contract on this network hold the keeper to a daily band (`repegDay`,
+ * decisions.md #116)? The REGISTRY's answer: the keeper reads the band only where the contracts
+ * have it, and never mistakes a failed read for "no band".
+ */
+export function repegDayCapsOn(): boolean {
+  return REGISTRY.repegDayCaps === true && isSuiteDeployed();
 }
 
 /** The answer pool this network's AnswerChain commits to (`answerPool` in the registry). Throws when it is missing. */

@@ -231,12 +231,13 @@ were deployed on their own since then, and are redeployed now only because the s
 | **Salted dictionary leaves**: a leaf is (word, tier, salt) and both `claim` overloads take `bytes32 salt` after `tier` (selectors `0x1128fa09` and `0x4d4ac725`). Every claim's proof is public calldata, and unsalted, its neighbouring hashes told which dictionary words the root leaves out (a simulation found 162 of a 307-word held set from 60 proofs). The salt is an HMAC of the word under `DICTIONARY_SALT_SECRET` (`lib/onchain/dictionarySalt`); the proof route hands it out with the proof. The voucher check moves to `_checkVoucher` (stack depth; same checks, same order). `Deploy.s.sol` now REQUIRES `DICTIONARY_ROOT`: `economy.json`'s root is unsalted and would refuse every claim | Words, Deploy | #108 (the owner, 2026-12-01: "salted sounds good... can we do for redeploy on Sepolia?") | a claim through the game succeeds (its salt came from the proof route); `Words.dictionaryRoot()` is the root `npm run sets -- reserve` printed |
 | **The owner key can't name itself to the pots or the letter roles, and the keeper is capped** (the owner, 2026-12-01: "we should make it so the owner key can't set itself as those things... esp. before today's redeploy"; "contracts only, set once"; "cap it"). `FeeRouter.setPayers` works ONCE, and each payer must be a deployed contract that isn't the owner (`PayersAlreadySet`, `PayerNotAContract`). `Letters.setUpgrader` adds only a contract that isn't the owner and only until `lockUpgraders()`, which `Deploy.s.sol` calls after Rolls and Words; removing always works (`RoleLocked`, `RoleNotAContract`, `upgradersLocked`, `UpgradersLocked`). `Letters.setForger` names a Forge once (a contract, not the owner), then takes only `address(0)` (`forgerNamed`). `MerkleEpochs.openEpoch` asks each stream's `_checkOpen`: `YieldDistributor` opens only TODAY's UTC day, for at most 1% of the pool (`DAILY_CAP_BPS` = 100, `NotToday`, `OverDailyCap`); `Bounty` opens only the week that just ended (`PERIOD_DAYS` = 7, `NotLastWeek`). The keeper already numbers and sizes epochs this way (`tests/owner-key-limits.test.ts`) | FeeRouter, Letters, MerkleEpochs, YieldDistributor, Bounty, Deploy | #95 | `Letters.upgradersLocked()` is true; `Letters.isUpgrader(Rolls)` and `(Words)` are true; `FeeRouter.poolPayer()`, `jackpotPayer()`, `bountyPayer()` are the new YieldDistributor, Jackpot, Bounty; `YieldDistributor.DAILY_CAP_BPS()` is 100; `Bounty.PERIOD_DAYS()` is 7; after the next 00:05 UTC run, the keeper's log shows `yield: openEpoch success` |
 | **Words' raisers and Rolls' Staking take contracts only, and lock when the owner says** (the owner, 2026-12-01: "Add a lock, use it later"; found by Bugbot on #482). `Words.setRolls` / `setPrestige` and `Rolls.setStaking` take only an address with code that isn't the owner (`RoleNotAContract`; `setStaking` may also unset), and revert `RoleLocked` after the owner's one-way `Words.lockRaisers()` (both must be set; `raisersLocked`, `RaisersLocked`) or `Rolls.lockStaking()` (`stakingLocked`, `StakingLocked`). `Deploy.s.sol` names each once and locks NEITHER (`tests/owner-key-limits.test.ts`); the console has both locks (Wiring) | Words, Rolls, Deploy | #95 (section 1, decision 4) | `Words.rolls()` is the new Rolls, `Words.prestige()` the new Prestige, `Rolls.staking()` the new Staking; `Words.raisersLocked()` and `Rolls.stakingLocked()` are false |
-| Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter, Cosmetics (what a case is now: #90) | #67 (#341), #19 (#191), #21, #18 | nothing to check |
+| **Mainnet, not Sepolia: three guards** (decisions.md #118; the owner, 2026-12-02, on the thirteenth audit pass's three findings). (1) A daily band on the price keeper: `RepegKeeper` keeps `repegDay(priceId)` (`ref`, `since`) and refuses a keeper move more than `REPEG_DAY_CAP_BPS` (25%) from `ref` within a day (`RepegPastDayCap`); an owner price setter clears the window. It takes slot 3, so Rolls' later slots move up one (a fresh deploy never meets it). (2) A most-you'll-pay on every $WORD payment: `commitPack(maxPrice)`, `commitDaily(…, maxPrice)`, both `claim` overloads end in `maxFee`, `commitLooseRoll(s)` / `commitWordRoll(s)` end in `maxPrice` (one letter's price), `feed` / `feedMany` / `feedWithSnack` end in `maxPrice`, `commitPrestige(tokenId, maxFee)` (stage fee plus snack); each reverts `PriceAboveMax(price, maxPrice)`. The ETH paths are unchanged. (3) A word roll stores the word's `claimedAt` and its reveal raises nothing after a dissolve and a new claim. The app sends these calls only where the registry says `"feeCaps": true`, and the keeper reads the band only where it says `"repegDayCaps": true` (section 7) | RepegKeeper, Letters, Words, Rolls, Staking, Prestige, FeeCollector | #118 | `npm run registry:check -- --network base` passes with both flags true; `Rolls.repegDay(stringToHex("rollPrice", 32))` reads (0, 0) before the first keeper move |
+| Comments only | Words, YieldDistributor, Bounty, Rolls, Letters, IFeeRouter, Cosmetics (what a case is now: #90); RepegKeeper, Rolls, Letters (the fourteenth audit pass: the band's real bound, a bad leg reverts the whole `repegPrices`, a plain transfer keeps a word roll's claim) | #67 (#341), #19 (#191), #21, #18, #118 | nothing to check |
 
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `91ed0d8327af2372`
+Contracts fingerprint: `c66e9ec68ba0370b`
 
 ## 3. Before the day
 
@@ -735,9 +736,6 @@ for any file that names the redeploy and isn't here.
   mainnet means new words, so lock only when sure. The same day, /terms stops saying the key can
   change them (its "until it locks them" item and closing paragraph, and
   `tests/legal-pages.test.tsx`).
-- `contracts/erc7730/calldata-Words.json` (the clear-signing draft) still describes the old claim
-  without a tier. It is a mainnet-only draft with placeholder addresses, so it waits for the
-  mainnet steps in `contracts/erc7730/README.md`.
 - **Word multi-roll (`Rolls.commitWordRolls` + `"wordRollRounds": true`, #524):** Inline multi-roll
   inside a word card is already live on Base Sepolia by batching individual `commitWordRoll` calls
   (`"wordRollRounds": false` in `config/deployments.base-sepolia.json`). Mainnet deploys the updated
@@ -745,18 +743,18 @@ for any file that names the redeploy and isn't here.
   one ERC-20 transfer on every wallet, including legacy EOAs). Base Sepolia's Rolls can't be
   replaced in place (its Letters has locked its upgraders, so a new Rolls could never raise a loose
   letter there), so the fork test below is where it runs before mainnet. Reviewed in `contracts/AUDIT.md`, thirteenth pass (2026-12-02): nothing at
-  its threshold, and three findings below it, each older than this call, wait on the owner's
-  decision before Rolls is deployed (a limit on price moves across cooldown windows, a fee cap on
-  commits, and a re-claim check at a word roll's reveal; that pass says what each would take). The mainnet
+  its threshold, and three findings below it, which the owner decided the same day (decisions.md
+  #118, the item below; the fourteenth pass reviewed the fixes). The mainnet
   deploy and registry PR must (the owner, 2026-12-02, asked for the fork test and the flag check):
   1. **Rehearse on a fork, before the deploy:** with the final `Rolls.sol` built, run
      `scripts/word-round-relay-fork-check.ts` against a fork of Base Sepolia (its header has the
      commands). It swaps the new Rolls code in at the deployed address, rolls two letters of a word
      the way Sepolia does today and two the way mainnet will (one `commitWordRolls`, one $WORD
      transfer, a repeated letter's second slot), finishes each round through the real route, and
-     checks the guards. It must end "all N passed" (32 checks, or 31 on a run where no letter is
-     raised, which skips the `AlreadyRaised` check). First run 2026-12-02: all passed; the native
-     call used 269,788 gas for two letters, the separate calls 381,044.
+     checks the guards. It must end "all N passed" (34 checks since the fee caps of decisions.md #118, or 33 on a run
+     where no letter is raised, which skips the `AlreadyRaised` check). First run 2026-12-02: all
+     passed; the native call used 269,788 gas for two letters, the separate calls 381,044. With the
+     caps (the same day): all 34 passed; the native call 271,931 gas, the separate calls 384,456.
   2. **Flip the registry flag:** set `"wordRollRounds": true` (alongside `"rollRounds": true`) in
      `config/deployments.json` so `commitWordRollsCalls` switches from batched `commitWordRoll`
      calls to single-tx `commitWordRolls`.
@@ -765,14 +763,55 @@ for any file that names the redeploy and isn't here.
      passed". It reads Words' and Rolls' code and fails a flag that is true where the function is
      missing (every such call reverts) or false where it is there (for this flag, a plain wallet
      keeps one transaction per letter). It replaces the old `cast code` step and covers
-     `wordsGate`, `claimTiers`, and `rollRounds` too.
+     `wordsGate`, `claimTiers`, `rollRounds`, `feeCaps`, and `repegDayCaps` too.
   4. **Verify live onchain:** from both a smart wallet and a plain EOA, roll 2+ distinct lowercase
      letters on a word (confirming 1 approval + 1 `commitWordRolls` tx, one relayed Multicall3
      reveal, updated per-letter pity, and duplicate-letter slot swapping on a word with a repeated
      letter).
-  5. **ERC-7730 clear-signing:** `contracts/erc7730/calldata-Rolls.json` already carries both
-     `commitLooseRolls(uint8[])` and `commitWordRolls(uint256,uint8[])`; fill in the mainnet `Rolls`
-     address alongside `calldata-Words.json` before submitting clear-signing descriptors.
+  5. **ERC-7730 clear-signing:** the drafts in `contracts/erc7730/` describe mainnet's calls,
+     with the most-you'll-pay of #118 shown as "Most you’ll pay" (`commitLooseRolls(uint8[],uint256)`,
+     `commitWordRolls(uint256,uint8[],uint256)`, both tiered `claim` forms, and the rest); fill in
+     the mainnet addresses before submitting them (`contracts/erc7730/README.md`).
+- **The three guards of decisions.md #118 (`"feeCaps"` and `"repegDayCaps"`, false on Base
+  Sepolia, whose suite predates them):** mainnet deploys them with the final contracts, and its
+  registry PR sets both true in `config/deployments.json`. With `"feeCaps"` false the app sends the
+  older paid calls (`UNCAPPED_ABI` in `lib/onchain/actions.ts`), which mainnet's contracts don't
+  have, so every pack, claim, roll, wake, and ascension would revert; with `"repegDayCaps"` false
+  the price keeper plans from its own rolling day and the contract refuses its moves for up to a
+  day at a time. So:
+  1. **Before the deploy:** rerun `scripts/round-relay-fork-check.ts` and
+     `scripts/word-round-relay-fork-check.ts` against the final `Rolls.sol` (each swaps the new code
+     in at Sepolia's Rolls through `scripts/fork-rolls-swap.ts`, which moves the storage the band
+     shifted; each now also checks that a cap one wei under the price reverts `PriceAboveMax`), and
+     `scripts/repeg-fork-check.ts` on a fork of the new suite.
+  2. **The registry PR:** `"feeCaps": true` and `"repegDayCaps": true`, then `npm run registry:check
+     -- --network base --rpc <a Base mainnet RPC>` must print "all passed" (it reads all five priced
+     contracts for both flags).
+  3. **After it is live:** one pack, one claim, one roll, one wake, and one ascension from the game
+     (each wallet prompt shows the capped call), and the first price keeper run after the deploy
+     logs `moved` or `in_band`, never `RepegPastDayCap`.
+  4. **Copy that changes the same day:** `docs-site/contracts.mdx` names both claim forms without
+     `maxFee` (its Words section) and says nothing of the band; add both. `/terms` stays true (the
+     owner still sets the costs and how far one move may go; the 25% binds the keeper, not the
+     owner), and so does the fee copy in the game.
+- **Open from the fourteenth audit pass (`contracts/AUDIT.md`, 2026-12-02), before mainnet:**
+  1. **The band's real bound.** A price at one edge of its window near the window's end can be
+     swung across that end to about 2.08x up or 0.45x down in 20 minutes; the comments now say so.
+     The owner may still choose the stricter rule (a window remembers its lowest and highest price,
+     and refuses a move that makes the highest more than 1.25 times the lowest: at most 1.56x up or
+     0.64x down across two windows, and an honest 30% move still finishes in the second window).
+     It is a contract change, so it goes in before the deploy or not at all.
+  2. **The price keeper reads the pool's spot price.** In a pool about $20K deep, about $1.9K of
+     buying lifts $WORD 25%, and the next keeper run cuts every fee about 20%. Before mainnet the
+     keeper needs a time-averaged price (the June notes said 30 minutes) or a rule that holds a
+     move until the price stays there.
+  3. **The relayer pays for round reveals that always revert** (a holder contract that refuses its
+     uppercase letter). The fix is off-chain and comes in its own PR: simulate the batch, leave out
+     each reveal that reverts, and hand its signature to the player's wallet.
+  4. **After a $WORD move of more than 25% in a day**, the keeper follows in two windows. To follow
+     at once, the owner sets the price with the contract's own setter, which clears the window
+     (`Letters.setPrices`, `Words.setClaimPrice`, `Rolls.setRollPrice`, `Staking.setCareParams`,
+     `Prestige.setParams`; the console's Pricing, Care, and Economics groups).
 - **Letterpress launch (`setForger`):** With #365, the player docs say "65,685 letters in all"
   (`docs-site/letters.mdx`, `docs-site/faq.mdx`), and `/play` shows a **Coming soon** preview tab
   (`src/components/game/screens/LetterpressScreen.tsx`, #500) whose reserved Grail pool follows

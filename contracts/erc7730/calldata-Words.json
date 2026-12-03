@@ -20,18 +20,61 @@
   },
   "display": {
     "formats": {
-      "claim(string,uint8,bytes32[])": {
+      "claim(string,uint8,bytes32,uint8,bytes32[],uint256)": {
         "intent": "Spell a word \u2014 claim it as your NFT",
         "fields": [
           {
             "path": "word_",
             "label": "Word",
             "format": "raw"
+          },
+          {
+            "path": "maxFee",
+            "label": "Most you\u2019ll pay",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
           }
         ],
         "excluded": [
+          "tier",
+          "salt",
           "upperMask",
           "proof"
+        ]
+      },
+      "claim(string,uint8,bytes32,uint8,bytes32[],uint256,bytes,uint256)": {
+        "intent": "Spell a word \u2014 claim it as your NFT",
+        "fields": [
+          {
+            "path": "word_",
+            "label": "Word",
+            "format": "raw"
+          },
+          {
+            "path": "deadline",
+            "label": "Voucher expires",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          },
+          {
+            "path": "maxFee",
+            "label": "Most you\u2019ll pay",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
+          }
+        ],
+        "excluded": [
+          "tier",
+          "salt",
+          "upperMask",
+          "proof",
+          "sig"
         ]
       },
       "dissolve(uint256,string)": {

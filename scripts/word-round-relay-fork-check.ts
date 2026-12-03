@@ -6,13 +6,16 @@
  * and Sepolia's Rolls can't be replaced in place: its Letters has locked its list of upgraders, so
  * a new Rolls could never raise a loose letter there (only a whole-suite redeploy gives Sepolia one
  * Rolls with both). This runs it first: on a fork, it puts the NEW Rolls code at the deployed Rolls
- * address (its storage and wiring kept), as `round-relay-fork-check.ts` does, then
+ * address (its storage and wiring kept: `fork-rolls-swap.ts` moves the values the new layout
+ * shifted), as `round-relay-fork-check.ts` does, then
  *
  *   1. claims a test word whose five letters include one letter twice (under a one-word dictionary
  *      root the fork's Words owner is impersonated to set),
- *   2. rolls two of its letters the way Base Sepolia does today: the app's own `commitWordRollsCalls`
- *      with no native call (an approval, then one `commitWordRoll` per letter, sent one at a time as
- *      a plain wallet sends them),
+ *   2. rolls two of its letters the way a network without the native call does: the app's own
+ *      `commitWordRollsCalls` with no native call (an approval, then one `commitWordRoll` per letter,
+ *      sent one at a time as a plain wallet sends them), capped at the price shown (decisions.md
+ *      #118: the new code has only the capped calls; the registry's own pick here is the older,
+ *      uncapped shape Base Sepolia's real Rolls takes, and the check holds the builder to it),
  *   3. rolls two more the way mainnet will: the same builder with the native call, which must be ONE
  *      `commitWordRolls` transaction with ONE $WORD transfer, including the repeated letter's second
  *      slot,
@@ -108,7 +111,8 @@ async function main() {
   const { lettersRevealDigest } = await import("../src/lib/onchain/digests");
   const { signDigest } = await import("../src/lib/onchain/signer");
   const { LEAF_TYPES } = await import("../src/lib/onchain/dictionaryTree");
-  const { commitWordRollsCalls } = await import("../src/lib/onchain/actions");
+  const { UNCAPPED_ABI, commitWordRollsCalls } = await import("../src/lib/onchain/actions");
+  const { swapInNewRolls } = await import("./fork-rolls-swap");
   const route = await import("../src/app/api/roll/reveal/route");
 
   const rolls = A.addressOf("rolls");
@@ -158,13 +162,14 @@ async function main() {
       }
     return out;
   };
-  const refusal = async (fn: "commitWordRolls" | "commitWordRoll", args: readonly unknown[], from: Hex = buyer.address) => {
+  // Every call names the most it may charge (the fee caps): the price shown, unless a check says otherwise.
+  const refusal = async (fn: "commitWordRolls" | "commitWordRoll", args: readonly unknown[], from: Hex = buyer.address, maxPrice: bigint = fee) => {
     try {
-      await pub.simulateContract({ account: from, address: rolls, abi: rollsAbi, functionName: fn as never, args: args as never });
+      await pub.simulateContract({ account: from, address: rolls, abi: rollsAbi, functionName: fn as never, args: [...args, maxPrice] as never });
       return "went through";
     } catch (err) {
       const m = String((err as Error)?.message ?? err);
-      return ["NoRolls", "NotBeneficialOwner", "RollOpen", "AlreadyRaised"].find((e) => m.includes(e)) ?? m.slice(0, 120);
+      return ["NoRolls", "NotBeneficialOwner", "RollOpen", "AlreadyRaised", "PriceAboveMax"].find((e) => m.includes(e)) ?? m.slice(0, 120);
     }
   };
   const params = (roll: bigint) => ({ wei: { roll } }) as never;
@@ -188,7 +193,7 @@ async function main() {
   const fresh = (await pub.waitForTransactionReceipt({ hash: deployHash })).contractAddress!;
   const nativeSelector = toFunctionSelector("commitWordRolls(uint256,uint8[])").slice(2);
   check("the deployed Rolls had no commitWordRolls before the swap", !((await pub.getCode({ address: rolls })) ?? "").includes(nativeSelector));
-  await anvil.setCode({ address: rolls, bytecode: (await pub.getCode({ address: fresh }))! });
+  await swapInNewRolls(pub, anvil, rolls, (await pub.getCode({ address: fresh }))!);
   check("the deployed Rolls keeps its storage under the new code (owner, signer, price, commits, staking)", json(await kept()) === json(before), { before, after: await kept() });
   const fee = before.rollPrice;
 
@@ -206,7 +211,8 @@ async function main() {
   await send(word, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [words, claimFee] }));
 
   // 3. The word's five letters (a pack revealed with that draw by the test signer), then the claim.
-  const commitReceipt = await send(letters, encodeFunctionData({ abi: lettersAbi, functionName: "commitPack" }));
+  // The deployed Letters and Words are Base Sepolia's, from before the fee caps: their older calls.
+  const commitReceipt = await send(letters, encodeFunctionData({ abi: UNCAPPED_ABI.letters, functionName: "commitPack" }));
   let packId: bigint | null = null;
   for (const log of commitReceipt.logs) {
     if (log.address.toLowerCase() !== letters.toLowerCase()) continue;
@@ -221,7 +227,7 @@ async function main() {
   const sig = await signDigest(lettersRevealDigest({ letters, commitId: packId, buyer: buyer.address, letterIndexes: LETTERS }));
   await send(letters, encodeFunctionData({ abi: lettersAbi, functionName: "reveal", args: [packId, LETTERS, sig] }));
   await send(letters, encodeFunctionData({ abi: lettersAbi, functionName: "setApprovalForAll", args: [words, true] }));
-  await send(words, encodeFunctionData({ abi: wordsAbi, functionName: "claim", args: [WORD, TIER, SALT, 0, tree.getProof(0) as Hex[]] }));
+  await send(words, encodeFunctionData({ abi: UNCAPPED_ABI.words, functionName: "claim", args: [WORD, TIER, SALT, 0, tree.getProof(0) as Hex[]] }));
   const tokenId = BigInt(keccak256(stringToBytes(WORD)));
   const slot = async (pos: number) => readWords<readonly [number, boolean]>("escrowLetter", [tokenId, pos]);
   const slotsBefore = await Promise.all(LETTERS.map((_, pos) => slot(pos)));
@@ -231,12 +237,16 @@ async function main() {
     slotsBefore,
   );
 
-  // 4. The way Base Sepolia rolls today: an approval, then one commitWordRoll per letter, one transaction each.
+  // 4. The way a network without the native call rolls: an approval, then one commitWordRoll per
+  //    letter, one transaction each. Capped, because the code at the address is the new Rolls.
   const defaultCalls = commitWordRollsCalls(tokenId, PLAIN_ROUND, params(fee), player(0n));
-  const plainCalls = commitWordRollsCalls(tokenId, PLAIN_ROUND, params(fee), player(0n), { native: false });
-  check("with no override the builder follows the registry: the separate calls on this network", json(defaultCalls) === json(plainCalls));
+  const sepoliaCalls = commitWordRollsCalls(tokenId, PLAIN_ROUND, params(fee), player(0n), { native: false, capped: false });
+  check("with no override the builder follows the registry: separate, uncapped calls on this network", json(defaultCalls) === json(sepoliaCalls));
+  check("and those name Base Sepolia's own commitWordRoll(uint256,uint8)", sepoliaCalls.slice(1).every((c) => c.data!.startsWith(toFunctionSelector("commitWordRoll(uint256,uint8)"))));
+  const plainCalls = commitWordRollsCalls(tokenId, PLAIN_ROUND, params(fee), player(0n), { native: false, capped: true });
+  check("a word roll capped one wei under the price is refused (PriceAboveMax)", (await refusal("commitWordRoll", [tokenId, PLAIN_ROUND[0]], buyer.address, fee - 1n)) === "PriceAboveMax");
   const approval = decodeFunctionData({ abi: erc20Abi, data: plainCalls[0].data! });
-  const commitSel = toFunctionSelector("commitWordRoll(uint256,uint8)");
+  const commitSel = toFunctionSelector("commitWordRoll(uint256,uint8,uint256)");
   check(
     "the separate calls are one approval (to the most, once) and then one commitWordRoll per letter",
     plainCalls.length === 3 &&
@@ -305,10 +315,10 @@ async function main() {
 
   // 7. The way mainnet will roll: the same builder with the native call. ONE transaction, ONE transfer.
   const allowance = (await pub.readContract({ address: word, abi: erc20Abi, functionName: "allowance", args: [buyer.address, rolls] })) as bigint;
-  const nativeCalls = commitWordRollsCalls(tokenId, NATIVE_ROUND, params(fee), player(allowance), { native: true });
+  const nativeCalls = commitWordRollsCalls(tokenId, NATIVE_ROUND, params(fee), player(allowance), { native: true, capped: true });
   check(
     "with the approval in place, the native builder makes ONE call: commitWordRolls on Rolls",
-    nativeCalls.length === 1 && nativeCalls[0].to.toLowerCase() === rolls.toLowerCase() && nativeCalls[0].data!.startsWith(`0x${nativeSelector}`),
+    nativeCalls.length === 1 && nativeCalls[0].to.toLowerCase() === rolls.toLowerCase() && nativeCalls[0].data!.startsWith(toFunctionSelector("commitWordRolls(uint256,uint8[],uint256)")),
     nativeCalls,
   );
   const nativeBefore = await wordBalance();

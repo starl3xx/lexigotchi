@@ -34,21 +34,39 @@
           "tokenId"
         ]
       },
-      "feed(uint256)": {
+      "feed(uint256,uint256)": {
         "intent": "Feed a word a snack",
-        "fields": [],
+        "fields": [
+          {
+            "path": "maxPrice",
+            "label": "Most you’ll pay",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
+          }
+        ],
         "excluded": [
           "tokenId"
         ]
       },
-      "feedMany(uint256[])": {
+      "feedMany(uint256[],uint256)": {
         "intent": "Feed your hungry words",
-        "fields": [],
+        "fields": [
+          {
+            "path": "maxPrice",
+            "label": "Most you’ll pay per word",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
+          }
+        ],
         "excluded": [
           "tokenIds"
         ]
       },
-      "feedWithSnack(uint256[],address,address,uint256,bytes)": {
+      "feedWithSnack(uint256[],address,address,uint256,bytes,uint256)": {
         "intent": "Feed your words, the first with today’s free snack",
         "fields": [
           {
@@ -57,6 +75,14 @@
             "format": "date",
             "params": {
               "encoding": "timestamp"
+            }
+          },
+          {
+            "path": "maxPrice",
+            "label": "Most you’ll pay per word",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
             }
           }
         ],

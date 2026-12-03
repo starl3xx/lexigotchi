@@ -136,6 +136,7 @@ import { NETWORK, networkById } from "@/lib/onchain/network";
 import type { Tier } from "@/lib/economy";
 import { PRACTICE_TIER_BPS, aTierWord, claimFeeWord, claimLadderLive, isTier } from "@/lib/claimFee";
 import { guardedAction, NOT_STARTED } from "@/lib/onchain/guardedAction";
+import { PRICE_MOVED_LINE, priceMoved } from "@/lib/onchain/priceMoved";
 import { createActionGate, type Busy, type SetPhase } from "@/lib/onchain/actionGate";
 import type { Call, Eip1193Provider, SendResult } from "@/lib/onchain/sendCalls";
 import { orThrowAfter, settleSend, shortHash, withTimeout, type SendTrace } from "@/lib/onchain/traceSend";
@@ -805,7 +806,12 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const msg = (err as Error).message ?? "";
         // A user rejection is not a failure worth alarming anyone about.
         if (/reject|denied|4001/i.test(msg)) toast("Cancelled", "info");
-        else toast(`${label} failed: ${msg.slice(0, 80)}`, "bad");
+        // The fee caps (decisions.md #118): the price moved above the one shown, and nothing was
+        // charged. Say so, and read the prices again so the next tap shows the new one.
+        else if (priceMoved(msg)) {
+          toast(PRICE_MOVED_LINE, "info");
+          void chain.refresh();
+        } else toast(`${label} failed: ${msg.slice(0, 80)}`, "bad");
         return false;
       }
     },
@@ -888,10 +894,18 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
 
   /** Server error codes → something a player can act on. */
   /** See lib/onchain/guardedAction — the classification logic lives there so it can be tested. */
+  // `chain` is a new object each render; its `refresh` is stable, so `guarded` stays stable too.
+  const refreshChain = chain.refresh;
   const guarded = useCallback(
     (flow: Parameters<typeof guardedAction>[0]) =>
-      guardedAction(flow, { onError: (m) => toast(`Something went wrong: ${m.slice(0, 70)}`, "bad") }),
-    [toast],
+      guardedAction(flow, {
+        onError: (m) => {
+          if (!priceMoved(m)) return toast(`Something went wrong: ${m.slice(0, 70)}`, "bad");
+          toast(PRICE_MOVED_LINE, "info");
+          void refreshChain();
+        },
+      }),
+    [toast, refreshChain],
   );
 
   /**

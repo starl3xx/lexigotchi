@@ -6992,6 +6992,61 @@ setter. All small, riding existing suite patterns.
     - **Non-overbearing Mailbox note (`inbox.ts`, `useInbox.ts`, `InboxList.tsx`):** Derived immediately from `state.wordsSpelled` (`reachedMilestones`, held while words are loading so `pruneSeen` never re-badges on reload). Unread milestones appear at the top of Notes with a 3-card `FaceFan` icon, serif `"{N} words"` label, and `"Try them"` button; opening the mailbox clears the badge right away (never sticky like an unopened gift), and seen milestones settle cleanly below recent timestamped notes.
     - **3-Face Try-On (`FaceMilestoneSheet.tsx`, `kind: "faceMilestone"`):** Mirrors `ShopBoughtSheet` with a live `SceneFrame`, 3 clickable face thumbs, word switcher chips, and one-tap `"Put {Face} on {WORD}"` / `"Later"`. Opening it marks the milestone both seen and tried (`"Try them"` → `"See them"`) so trying faces straight from `CelebrateSheet` leaves no redundant mailbox badge.
 
+118. **Three guards before mainnet's Rolls: a daily band on the price keeper, a most-you'll-pay on
+    every payment, and a word roll bound to its claim.** (The owner, 2026-12-02, on the three
+    findings `contracts/AUDIT.md`'s thirteenth pass left open: "max fee makes sense", "good with this
+    fix as well", and, on the band, after asking "what if $WORD organically pumps or drops 30% in
+    less than a day?", "Add it"; the fee cap on "Every paid action".) In the contracts now; Base
+    Sepolia's suite predates them, so the app sends the older calls there until the next redeploy
+    (two registry flags, below).
+    - **The daily band** (`RepegKeeper`): besides `maxMoveBps` a move, a keeper move may take a price
+      at most `REPEG_DAY_CAP_BPS` (25%, a constant) from where it stood when its day's window opened
+      (`repegDay(priceId)`: `ref` and `since`). A window opens at the first keeper move after the
+      last one ran out, at the price that move leaves; an owner price setter clears it. Before, the
+      25% lived only in the off-chain keeper, so a leaked keeper key could move a price 20% every
+      five minutes (about 9× in an hour). Now it is bounded, though not to 25% a day: a window
+      restarts where the last left the price, so a price that sits at one edge of a window near its
+      end (an honest move after a big swing can leave it there) can be swung across that end to
+      about 2.08× up or down to 0.45×, in five moves of at most 20% over 20 minutes (the fourteenth
+      audit pass). The 30% answer: a real move that big closes in two
+      windows, 25% at once and the rest when the window runs out, at most a day behind; the owner's
+      setters can close it sooner, since they clear the window.
+    - **The keeper plans inside the contract's window** (`bandRefsFrom` in `lib/keeper/repegRun.ts`,
+      read in one multicall), never its own rolling day, on a suite with the band. The fourteenth
+      audit pass showed the two disagree after a window restarts or an owner sets a price, and the
+      contract then refused every run for up to a day (`RepegPastDayCap`; one leg past the band
+      also stops `repegPrices`' and `repegFees`' other price). `tests/repeg-band.test.ts` holds the
+      planner to a copy of `_clampRepeg` over three weeks of moving prices and owner resets.
+    - **A most-you'll-pay on every payment in $WORD:** a pack, the paid daily, a roll or a round, a
+      claim, a wake (`feed`, `feedMany`, `feedWithSnack`), and an ascension take the price the player
+      was shown as their last argument (`maxPrice`, or `maxFee` for a claim and an ascension) and
+      revert `PriceAboveMax(price, maxPrice)` when the price is higher. Players approve $WORD without
+      a limit, so a keeper move between the quote and the transaction was charged in full. A round
+      names one letter's price (checked once a letter), a claim its own tier's fee, an ascension its
+      stage's fee plus the snack. The game shows "The cost went up since you looked, so nothing was
+      charged. Check the new cost and try again." and reads the prices again
+      (`lib/onchain/priceMoved.ts`). The ETH paths (`commitPackETH`, `commitDailyETH`) stay as they
+      were: the ETH sent bounds them, and the app calls neither.
+    - **A word roll is bound to the word's claim:** `commitWordRoll(s)` stores the word's
+      `claimedAt`, and a reveal raises nothing when it differs (the word was dissolved and claimed
+      again). Not its owner: a plain transfer before the reveal keeps the claim, and the success
+      raises the new holder's letter, which costs nobody but the roller (the fourteenth pass lists
+      it).
+    - **Two registry flags, false on Base Sepolia:** `feeCaps` (`feeCapsOn()`: every builder in
+      `lib/onchain/actions.ts` sends the capped call; false sends `UNCAPPED_ABI`'s older call byte
+      for byte) and `repegDayCaps` (`repegDayCapsOn()`: the keeper reads the band). `npm run
+      registry:check` reads all five priced contracts for both. Mainnet sets both true
+      (`docs/next-redeploy.md`).
+    - **Storage:** `repegDay` takes RepegKeeper's slot 3, so every later Rolls slot moves up by one.
+      A real deploy is fresh; the two fork checks that swap the new Rolls code in place move the
+      values they need (`scripts/fork-rolls-swap.ts`).
+    - **Open before mainnet** (the fourteenth pass, `contracts/AUDIT.md`; `docs/next-redeploy.md`,
+      section 7): the stricter band (a window keeps its lowest and highest price, at most 1.25 times
+      apart) is the owner's choice, and the comments state the 2.08× bound until then; the keeper
+      prices from the pool's spot price, which about $1.9K of buying moves 25%, so it needs a
+      time-averaged price first; and the relayer's round reveals that always revert get their own
+      PR.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

@@ -40,7 +40,7 @@ export function chainDay(unixSeconds: number | bigint): number {
 
 const chainId = () => BigInt(NETWORK.id);
 
-/** Letters.commitDaily — the PAID daily. No kind byte. (Letters.sol:181) */
+/** Letters.commitDaily — the PAID daily. No kind byte. (Letters.sol `commitDaily`) */
 export function paidDailyDigest(a: {
   letters: Hex;
   buyer: Hex;

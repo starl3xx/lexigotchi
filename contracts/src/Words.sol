@@ -200,16 +200,21 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     ///        and anything between starts the word Mixed. Any mix is allowed (starl3xx, 2026-11-24,
     ///        replacing v0.1's "uniform case only"); the case stays derived from the escrow, so a
     ///        Mixed word is jackpot-eligible when staked and earns yield only once fully raised.
+    /// @param maxFee The most the caller agreed to pay: the tier's `claimFee` it was shown (decisions.md
+    ///        #118). A claim price the keeper raised after the caller read it reverts `PriceAboveMax`.
     /// @dev   Reverts `VoucherRequired` while the word is gated: use the overload below with the
     ///        backend's voucher. For every word that isn't gated this is the claim it always was.
-    function claim(string calldata word_, uint8 tier, bytes32 salt, uint8 upperMask, bytes32[] calldata proof)
-        external
-        nonReentrant
-        returns (uint256 tokenId)
-    {
+    function claim(
+        string calldata word_,
+        uint8 tier,
+        bytes32 salt,
+        uint8 upperMask,
+        bytes32[] calldata proof,
+        uint256 maxFee
+    ) external nonReentrant returns (uint256 tokenId) {
         tokenId = _checkClaim(word_, tier, salt, upperMask, proof);
         if (block.timestamp < gatedUntil[tokenId]) revert VoucherRequired();
-        _finishClaim(tokenId, word_, tier, upperMask);
+        _finishClaim(tokenId, word_, tier, upperMask, maxFee);
     }
 
     /// @notice Claim `word` with a voucher: the way to claim a word while it is gated (the first
@@ -228,7 +233,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     ///        backend's count, per profile, and it signs one word's voucher at a time).
     ///
     ///        The voucher doesn't name the tier or the salt: the proof already fixes both, and the
-    ///        fee is the tier's like any other claim's.
+    ///        fee is the tier's like any other claim's, and so is `maxFee`.
     function claim(
         string calldata word_,
         uint8 tier,
@@ -236,11 +241,12 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
         uint8 upperMask,
         bytes32[] calldata proof,
         uint256 deadline,
-        bytes calldata sig
+        bytes calldata sig,
+        uint256 maxFee
     ) external nonReentrant returns (uint256 tokenId) {
         tokenId = _checkClaim(word_, tier, salt, upperMask, proof);
         if (block.timestamp < gatedUntil[tokenId]) _checkVoucher(tokenId, deadline, sig);
-        _finishClaim(tokenId, word_, tier, upperMask);
+        _finishClaim(tokenId, word_, tier, upperMask, maxFee);
     }
 
     /// @dev The voucher a gated word's claim needs (the overload above): unexpired, and signed by
@@ -278,7 +284,12 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     }
 
     /// @dev The claim itself, once it is allowed: escrow the five letters, take the tier's fee, mint.
-    function _finishClaim(uint256 tokenId, string calldata word_, uint8 tier, uint8 upperMask) internal {
+    ///      The fee is checked against `maxFee` first, before anything moves.
+    function _finishClaim(uint256 tokenId, string calldata word_, uint8 tier, uint8 upperMask, uint256 maxFee)
+        internal
+    {
+        uint256 fee = claimFee(tier);
+        _atMost(fee, maxFee);
         bytes memory b = bytes(word_);
         uint8[5] memory idx;
         uint256[] memory ids = new uint256[](5);
@@ -294,7 +305,6 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
 
         // Escrow the five letters (reverts if the claimer doesn't own each one in its chosen case).
         letters.safeBatchTransferFrom(msg.sender, address(this), ids, amounts, "");
-        uint256 fee = claimFee(tier);
         _collect(msg.sender, fee, FeeSource.CLAIM);
 
         escrows[tokenId] = Escrow({letters: idx, upperMask: upperMask, exists: true, claimedAt: uint64(block.timestamp)});
@@ -435,6 +445,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     }
 
     function setClaimPrice(uint256 price) external onlyOwner {
+        if (price != claimPrice) _resetRepegDay("claimPrice"); // the owner's price starts the next window
         claimPrice = price;
         emit ClaimPriceSet(price);
     }
@@ -544,7 +555,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     ///         it, so one repeg moves the whole ladder by the same fraction.
     function repegClaimPrice(uint256 price) external onlyPriceKeeper repegRateLimited {
         uint256 old = claimPrice;
-        if (_clampRepeg(old, price)) {
+        if (_clampRepeg("claimPrice", old, price)) {
             claimPrice = price;
             emit ClaimPriceSet(price);
             emit Repegged("claimPrice", old, price);

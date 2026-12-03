@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createPublicClient, http, type Hex } from "viem";
-import { checkRegistryFlags, type FlagContract, type RegistryFlags } from "../src/lib/onchain/registryFlags";
+import { FLAG_CONTRACTS, checkRegistryFlags, type FlagContract, type RegistryFlags } from "../src/lib/onchain/registryFlags";
 
 const NETWORKS = {
   base: { chainId: 8453, file: "config/deployments.json", rpc: "https://mainnet.base.org" },
@@ -38,7 +38,7 @@ async function main() {
   if (onChain !== net.chainId) throw new Error(`The RPC is chain ${onChain}, not ${network}'s ${net.chainId}.`);
 
   const codeOf: Partial<Record<FlagContract, Hex | null>> = {};
-  for (const c of ["words", "rolls"] as const) {
+  for (const c of FLAG_CONTRACTS) {
     const address = registry.contracts?.[c];
     codeOf[c] = address ? ((await client.getCode({ address: address as Hex })) ?? "0x") : null;
   }

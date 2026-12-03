@@ -89,9 +89,16 @@ async function main() {
   await send(word, encodeFunctionData({ abi: mint, functionName: "mint", args: [buyer.address, price * 4n] }));
   await send(word, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [letters, price * 4n] }));
 
+  // The pack is the app's own builder, as the game sends it on this network: the registry says Base
+  // Sepolia's Letters predates the fee caps (decisions.md #118), so the call is the older commitPack().
+  const { commitPackCalls } = await import("../src/lib/onchain/actions");
+  const packCalls = commitPackCalls({ wei: { pack: price } } as never, { allowance: { letters: price * 4n } } as never);
+  const { toFunctionSelector } = await import("viem");
+  check("the game's pack on this network is ONE call: Letters' older commitPack(), with no most-price", packCalls.length === 1 && packCalls[0].data === toFunctionSelector("commitPack()"), packCalls);
+
   /** Buy one pack; its commit id is in the receipt's own `Committed` event. */
   const buy = async (): Promise<bigint> => {
-    const receipt = await send(letters, encodeFunctionData({ abi: lettersAbi, functionName: "commitPack" }));
+    const receipt = await send(letters, packCalls[0].data!);
     for (const log of receipt.logs) {
       if (log.address.toLowerCase() !== letters.toLowerCase()) continue;
       try {
