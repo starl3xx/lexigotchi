@@ -23,6 +23,7 @@ import { Button, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
 import { fmtWord, useGame, wordCase, wordUnit, type ActionOutcome } from "../state";
 import { UsdLine } from "../UsdNote";
+import { CheatLink } from "../CheatLink";
 import { nextTry, phaseAfter, resultToast, shownStage, stageAfter, waveOf, type AscendPhase } from "../ascendFlow";
 
 /** The practice game has no chain to wait for: its letters still get a moment to be nervous in. */
@@ -217,7 +218,10 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
           </div>
         </div>
 
-        <Ladder level={shown.level} max={maxLevel} goal={atTop ? null : goal} pulsing={waiting} />
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Ladder level={shown.level} max={maxLevel} goal={atTop ? null : goal} pulsing={waiting} />
+          {!waiting && <CheatLink focus="odds" label="Full ladder" />}
+        </div>
 
         {/* What the phase says. The box keeps one height, the tallest phase's, so the word above it
             never jumps when a result takes the place of the odds: a phone's sheet grows from the

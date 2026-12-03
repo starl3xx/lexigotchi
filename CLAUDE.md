@@ -156,8 +156,11 @@ solvency ledger and the agents), `contracts/` (`contracts/README.md` for the tru
   `NEXT_PUBLIC_CHAIN_ID` (Base mainnet when unset) and throws on an unknown one. The game is the
   chain store wherever the network's registry has the whole suite, else the practice store
   (`gameMode.ts`; `onchain.md`). `docs/web3-runtime-plan.md` is the launch runbook.
-- **Dollar figures** beside a $WORD amount in the game use `lib/usdFigure` and `UsdNote`: a live
-  price only, always read "at current $WORD price" (decisions.md #80; `economy.md`).
+- **Dollar figures** beside a $WORD amount in the game use `lib/usdFigure` and `UsdNote` (decisions.md #80, #120): a live
+  price only, shown quietly (`≈$X`) at decision points/pots/Market (omitted from dense Dictionary grids), with the canonical
+  `"Dollar figures (≈) are at current $WORD price."` explanation centralized in `CheatSheet` ("Prices & odds" tab) and
+  `BalanceSheet` (`<UsdLine withNote>`). Contextual `CheatLink` (`?`) jump pills into the Cheat sheet are placed sparingly
+  (~4–5 high-value spots as guidance, not a hard cap).
 
 ## v0.2 mechanics (the ones easy to get wrong)
 

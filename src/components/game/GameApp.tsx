@@ -462,7 +462,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "ascend") return <AscendSheet word={state.sheet.word} />;
   if (state.sheet?.kind === "balance") return <BalanceSheet />;
   if (state.sheet?.kind === "profile") return <ProfileSheet />;
-  if (state.sheet?.kind === "cheatsheet") return <CheatSheet />;
+  if (state.sheet?.kind === "cheatsheet") return <CheatSheet tab={state.sheet.tab} focus={state.sheet.focus} />;
   if (state.sheet?.kind === "addapp") return <AddAppSheet />;
   if (state.sheet?.kind === "celebrate") return <CelebrateSheet word={state.sheet.word} bought={state.sheet.bought} />;
   if (state.sheet?.kind === "boughtLetters") return <BoughtLettersSheet letterId={state.sheet.letterId} count={state.sheet.count} unitPrice={state.sheet.unitPrice} had={state.sheet.had} />;
@@ -541,7 +541,7 @@ function TopBar({ still }: { still: boolean }) {
   const helpBtn = (
     <button
       onClick={() => openSheet({ kind: "cheatsheet" })}
-      title="Cheat sheet: how to play"
+      title="Cheat sheet: how to play, prices & odds"
       aria-label="Open the cheat sheet"
       // Phones only: on desktop the rail's "Cheat sheet" is the same thing (starl3xx, 2026-11-24).
       className="hit-44 hud-circle-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full md:hidden"

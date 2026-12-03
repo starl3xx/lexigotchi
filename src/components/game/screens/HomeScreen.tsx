@@ -24,7 +24,6 @@ import { Countdown, SectionTitle, TINT, TweenNumber } from "../primitives";
 import { Eye } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { THEMES, isTestWord, jackpotEligible, useGame } from "../state";
-import { UsdNote } from "../UsdNote";
 import { POOL_DAILY_SHARE, jackpotStanding, potLine } from "../todayPots";
 import { liveWordPrice } from "@/lib/params";
 import { QuickGrid } from "../QuickGrid";
@@ -150,8 +149,6 @@ export function TodayPots() {
       <PotTile label="Rewards Pool" word={state.rewardsPool} tone="teal" icon={<GameIcon name="wordCoin" size={24} />} onClick={() => g.openSheet({ kind: "earnings" })}>
         <span className="block">{POOL_DAILY_SHARE} shared every day</span>
       </PotTile>
-      {/* the test game's "≈$" is read with its words (the real game's "about $X" stands alone, #46) */}
-      {isTestWord(state) && <UsdNote className="col-span-3 -mt-1" />}
     </section>
   );
 }

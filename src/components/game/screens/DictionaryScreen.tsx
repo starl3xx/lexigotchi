@@ -42,9 +42,8 @@ import { ChipCount, ChipRow, FilterChip, INPUT_CLS } from "../controls";
 import { Lock } from "../ui/icons";
 import { TierMark } from "../TierMark";
 import { GameIcon } from "../GameIcon";
-import { THEMES, sectionLetter, usdApprox, useGame, wordUnit } from "../state";
+import { THEMES, sectionLetter, useGame, wordUnit } from "../state";
 import { themePill } from "@/lib/themes";
-import { UsdNote } from "../UsdNote";
 import { useDictionary } from "../useDictionary";
 import { SetsSection } from "../SetsSection";
 import { DictionaryEntry } from "../DictionaryEntry";
@@ -400,14 +399,12 @@ export function DictionaryScreen() {
           </ChipRow>
 
           <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} scroll labelClassName={LABEL} />
-          {/* the words the entries' "≈$" figures are read with */}
-          <UsdNote />
 
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
             {list.words.slice(0, shown).map((w, idx) => (
               // one entry, shared with the Sets view (../DictionaryEntry)
               // (a word of a REVEALED set is counted here as in its set's box: `ahead`)
-              <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} wished={wished.has(w)} usd={usdApprox} unit={wordUnit(g.state)} deferred={idx >= 12} />
+              <DictionaryEntry key={w} word={w} d={d} counting={counting} tierOf={tierOf} claimFee={g.claimFee} onOpen={open} ahead={revealed.has(w)} wished={wished.has(w)} unit={wordUnit(g.state)} deferred={idx >= 12} />
             ))}
           </div>
           {list.words.length > shown && (

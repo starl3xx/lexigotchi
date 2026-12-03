@@ -21,7 +21,7 @@ import { GameIcon } from "../GameIcon";
 import { CaretLeft, Heart } from "../ui/icons";
 import { isSignedOut } from "../signedOut";
 import { fmtWord, sectionLetter, useGame } from "../state";
-import { UsdNote } from "../UsdNote";
+import { CheatLink } from "../CheatLink";
 import { useDictionary, useOpenWord } from "../useDictionary";
 import { useWishlist } from "../useWishlist";
 import { useStoredChoice } from "../useStoredChoice";
@@ -110,10 +110,12 @@ export function MarketScreen() {
 
   return (
     <div className="space-y-3.5">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold md:hidden">Market</h1>
-        <p className="text-sm text-ink/70">Buy and sell words and letters for $WORD. A sale happens the moment someone buys.</p>
-        <UsdNote className="mt-0.5" />
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold md:hidden">Market</h1>
+          <p className="text-sm text-ink/70">Buy and sell words and letters for $WORD. A sale happens the moment someone buys.</p>
+        </div>
+        <CheatLink focus="fees" label="Fee splits" />
       </div>
 
       {g.market.unavailable && (

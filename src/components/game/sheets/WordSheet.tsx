@@ -22,14 +22,13 @@ import { stageName } from "@/lib/ascension";
 import { MISS_POINTS, STAGE_SHARE } from "@/lib/howItWorks";
 import { useAccount } from "wagmi";
 import { usePublicProfile } from "../useProfile";
-import { UsdLine, UsdNote } from "../UsdNote";
-import { USD_NOTE } from "@/lib/usdFigure";
+import { UsdLine } from "../UsdNote";
+import { CheatLink } from "../CheatLink";
 import {
   charToIdx,
   fmtWord,
   hunger,
   jackpotEligible,
-  usdApprox,
   useGame,
   wordAndUsd,
   wordCase,
@@ -98,9 +97,7 @@ export function WordSheet({ word: wordKey, openCase = false }: { word: string; o
   const snack = g.price("snack");
   const snackShort =
     word.staked && word.daysUnfed > 0 && state.freeSnackUsed && !g.canAfford(snack)
-      ? // the sentence carries its figure's words itself: no note may be on this sheet (a caretaker's
-        // view of a word at the top stage shows neither the roll nor the ascension; Bugbot on #386)
-        ` Waking it costs ${fmtWord(snack)} ${wordUnit(state)}${usdApprox(snack) ? ` (${usdApprox(snack)} ${USD_NOTE})` : ""}, and you don’t have enough.`
+      ? ` Waking it costs ${wordAndUsd(state, snack)}, and you don’t have enough.`
       : null;
   const { note, feedOff } = careNote(word, h, { snackShort, nowSec: Math.floor(Date.now() / 1000) });
 
@@ -236,7 +233,6 @@ export function WordSheet({ word: wordKey, openCase = false }: { word: string; o
               {STAGE_SHARE}. A miss never harms it and raises the next try’s odds {MISS_POINTS} points.
             </p>
           )}
-          {!atTop && <UsdNote className="mt-0.5" />}
           {/* A try that ended paid and unfinished (the store remembers it for the session): the
               cue the old inline button's "Unfinished" label gave. */}
           {unfinishedAscent && (
@@ -321,8 +317,11 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
 
   return (
     <Card className={`mb-3 ${canAct ? "" : "pointer-events-none opacity-40"}`}>
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <span className="font-display font-extrabold">Raise to UPPERCASE</span>
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-2">
+          <span className="font-display font-extrabold">Raise to UPPERCASE</span>
+          <CheatLink focus="odds" label="Odds" />
+        </span>
         <span className="text-xs text-ink/70">
           <span className="fact">{raisedCount}/5</span> · earns $WORD at 5/5
         </span>
@@ -449,10 +448,7 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
           {picked.length > 0 ? (
             <UsdLine word={cost} className="mt-1.5 text-center" />
           ) : (
-            <>
-              <p className="mt-1.5 text-center text-xs text-ink/70">Each letter rolls on its own odds · {wordAndUsd(state, price)}</p>
-              <UsdNote className="mt-0.5 text-center" />
-            </>
+            <p className="mt-1.5 text-center text-xs text-ink/70">Each letter rolls on its own odds · {wordAndUsd(state, price)}</p>
           )}
           {canAct && short && <RollShortfall amount={cost} count={picked.length} />}
           {showingDupSwap && (

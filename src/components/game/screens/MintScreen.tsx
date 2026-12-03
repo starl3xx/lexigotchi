@@ -10,7 +10,7 @@ import { LetterTile } from "../LetterTile";
 import { Check } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { idxToChar, mineLower, mineUpper, useGame, wordAndUsd } from "../state";
-import { UsdNote } from "../UsdNote";
+import { CheatLink } from "../CheatLink";
 import { DailyUnlock, useDailyEligibility } from "../DailyUnlock";
 import { PendingReveal } from "../PendingReveal";
 import { LetterOdds, supplyStatus } from "../LetterOdds";
@@ -70,8 +70,10 @@ export function MintScreen() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-2xl font-extrabold leading-tight">Pack of 5</h2>
-              <div className="fig mt-1 text-base">{wordAndUsd(state, packPrice)}</div>
-              <UsdNote className="mt-0.5" />
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <span className="fig text-base">{wordAndUsd(state, packPrice)}</span>
+                <CheatLink focus="prices" label="All prices" />
+              </div>
             </div>
             <GameIcon name="pack" size={44} className="shrink-0" />
           </div>
