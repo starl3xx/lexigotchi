@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MYTHICS, wordsByTier } from "@/lib/ranking";
 import { NO_COLLAB } from "@/lib/rarity";
 import { WORDS } from "@/lib/dictionary";
+import { tokenIdOf } from "@/lib/onchain/tokenId";
 
 vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", "84532"); // the Sepolia registry has a deployed suite
 
@@ -17,7 +18,7 @@ const COMMON = wordsByTier("Common")[0];
 const AT = 70_000_000n; // after the suite's deploy block
 const T0 = 1_000_000;
 const timeOf = (n: bigint) => T0 + Number(n - AT) * 2;
-const chain = { latest: AT + 1_000n, claims: [] as { blockNumber: bigint; logIndex: number; transactionHash: string; args: { word: string; owner: string; upperMask: number } }[], down: false };
+const chain = { latest: AT + 1_000n, claims: [] as { blockNumber: bigint; logIndex: number; transactionHash: string; args: { word: string; owner: string; upperMask: number } }[], down: false, owned: new Set<string>(), existsDown: false };
 vi.mock("@/lib/onchain/reads", async (orig) => ({
   ...(await orig<typeof import("@/lib/onchain/reads")>()),
   readChainTime: async () => {
@@ -31,6 +32,11 @@ vi.mock("@/lib/onchain/reads", async (orig) => ({
       return { number, timestamp: BigInt(timeOf(number)) };
     },
     getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => chain.claims.filter((l) => l.blockNumber >= fromBlock && l.blockNumber <= toBlock),
+    // Words.exists for each word asked (lib/sets/server claimedAmong): the words in `owned`
+    multicall: async ({ contracts }: { contracts: { args: readonly [bigint] }[] }) => {
+      if (chain.existsDown) throw new Error("rpc down");
+      return contracts.map((c) => chain.owned.has(String(c.args[0])));
+    },
   }),
 }));
 
@@ -78,6 +84,18 @@ describe("the alert's words", () => {
     expect(post.text).toBe(["💎 Mythic word", "----------------", `ann just made ${MYTHIC}, one of the game’s 44 Mythic words.`].join("\n"));
     expect(post.text.slice(post.bold[0].offset, post.bold[0].offset + post.bold[0].length)).toBe("Mythic word");
     expect(post.bold).toHaveLength(1);
+  });
+
+  it("say how many of its tier are left to claim, and when it was the last (the owner, 2026-12-02)", async () => {
+    const { alertPost, leftLine } = await import("@/lib/telegramAlerts");
+    const offered = { Common: 2076, Uncommon: 1206, Rare: 575, Legendary: 170, Mythic: 44 };
+    expect(alertPost({ word: MYTHIC, upper: [] }, "ann", NO_COLLAB, offered, 37).text.split("\n")[2]).toBe(`ann just made ${MYTHIC}, one of the game’s 44 Mythic words. 37 are left to claim.`);
+    expect(leftLine(1)).toBe("1 is left to claim.");
+    expect(leftLine(0)).toBe("That was the last one left to claim.");
+    expect(leftLine(1200)).toBe("1,200 are left to claim.");
+    // the chain couldn't say, or the words on offer couldn't be read: no sentence
+    expect(alertPost({ word: MYTHIC, upper: [] }, "ann", NO_COLLAB, offered, null).text).not.toMatch(/left/);
+    expect(alertPost({ word: MYTHIC, upper: [] }, "ann", NO_COLLAB, null, 37).text).not.toMatch(/left|\d/);
   });
 
   it("count only the words on offer, and give no number when they can't be read (decisions.md #111)", async () => {
@@ -195,17 +213,50 @@ describe("the alert's route", () => {
     marks.unavailable = false;
     marks.log = [];
     offer.known = true;
+    // claimed on the chain: the made word and two other Mythics on offer, so 41 of the 44 are left
+    chain.owned = new Set([MYTHIC, MYTHICS[7], MYTHICS[8]].map((w) => String(tokenIdOf(w))));
+    chain.existsDown = false;
   });
 
   it("posts a fresh Mythic claim with its card, the heading in bold, and never again", async () => {
     const first = await run();
     expect(first).toMatchObject({ status: 200, body: { ok: true, posted: [MYTHIC] } });
     expect(first.sent).toEqual([
-      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 44 Mythic words.`, entities: [{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }], photo: true }, // the Mythic mark over 💎 (lib/telegramSigns)
+      { method: "sendPhoto", text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 44 Mythic words. 41 are left to claim.`, entities: [{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }], photo: true }, // the Mythic mark over 💎 (lib/telegramSigns)
     ]);
     expect(marks.log).toEqual(["claim 0xa1:2"]);
     // five minutes on, the claim is still fresh, and already told: not even its card is asked for
     expect(await run()).toMatchObject({ status: 200, body: { posted: [] }, sent: [], cards: [] });
+  });
+
+  it("gives each post what was left at its own moment when two Mythics were made in one run", async () => {
+    chain.claims = [claim(MYTHIC, 6, "0xa1"), claim(MYTHICS[7], 3, "0xa2")];
+    const r = await run();
+    expect(r.sent.map((m: { text: string }) => m.text.split("\n")[2])).toEqual([
+      `ann just made ${MYTHIC}, one of the game’s 44 Mythic words. 42 are left to claim.`,
+      `ann just made ${MYTHICS[7]}, one of the game’s 44 Mythic words. 41 are left to claim.`,
+    ]);
+  });
+
+  it("never counts a later word twice: one dissolved again is already left now (Bugbot on #542)", async () => {
+    // the later Mythic was made and dissolved again before the run read the chain: 42 left now
+    chain.claims = [claim(MYTHIC, 6, "0xa1"), claim(MYTHICS[7], 3, "0xa2")];
+    chain.owned = new Set([MYTHIC, MYTHICS[8]].map((w) => String(tokenIdOf(w))));
+    const r = await run();
+    expect(r.sent.map((m: { text: string }) => m.text.split("\n")[2].replace(/^.*words\. /, ""))).toEqual(["42 are left to claim.", "42 are left to claim."]);
+    const { leftAt } = await import("@/lib/telegramAlerts");
+    const c = [{ word: MYTHIC }, { word: MYTHICS[7] }, { word: MYTHICS[7] }, { word: "CRANE" }];
+    // a later word held now counts once however often it was claimed; another tier's never
+    expect(leftAt(c, 0, NO_COLLAB, 40, new Set([MYTHIC, MYTHICS[7], "CRANE"]))).toBe(41);
+    expect(leftAt(c, 0, NO_COLLAB, 40, new Set([MYTHIC]))).toBe(40);
+  });
+
+  it("leaves out what's left when the chain can't say, and every number when the words on offer can't be read", async () => {
+    chain.existsDown = true;
+    expect((await run()).sent[0].text.split("\n")[2]).toBe(`ann just made ${MYTHIC}, one of the game’s 44 Mythic words.`);
+    marks.taken.clear();
+    offer.known = false;
+    expect((await run()).sent[0].text.split("\n")[2]).toBe(`ann just made ${MYTHIC}, a Mythic word.`);
   });
 
   it("claims the mark last: a run that dies while the card is drawn has claimed nothing", async () => {

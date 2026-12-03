@@ -5,13 +5,16 @@
  *
  *   💎 Mythic word
  *   ----------------
- *   ann just made OXBOW, one of the game’s 44 Mythic words.
+ *   ann just made OXBOW, one of the game’s 44 Mythic words. 37 are left to claim.
  *
  * - **Only the rarest tier.** The dictionary has 50 Mythic words, so this can't become a feed. To
  *   alert on another tier, add it to `ALERT_TIERS`; the words below name whichever tier the word has.
  * - **The count is of the words the game offers** (decisions.md #111: a held word is never counted
  *   where a player reads it), so it grows as sets come out. When they can't be read, no number:
  *   "ann just made OXBOW, a Mythic word." Never the whole dictionary's count.
+ * - **How many are left** (the owner, 2026-12-02: "X mythics left to claim"): the words of its tier
+ *   on offer that nobody holds, asked of the chain once a run (`readOfferFacts`, Words `exists`, so
+ *   a dissolved word is left again). The last one says so. Left out when the chain can't say.
  * - **Only a fresh claim** (`ALERT_WINDOW_S`): the post says "just". A claim older than the window
  *   (the check was down, or this is the first run after a deploy) is never announced late.
  * - **Public game facts only,** sent with no parse mode: the heading is bold by an entity, so a
@@ -19,7 +22,8 @@
  * - **House copy rules** (tests/telegram-alerts.test.ts): curly apostrophes, no em dashes.
  */
 import type { Tier } from "./economy";
-import { tierWith, type CollabWords } from "./rarity";
+import { tierCountsIn, tierWith, type CollabWords } from "./rarity";
+import { offeredSoon } from "./raritySoon";
 import { showcaseCardUrl, showcaseWordText } from "./showcase";
 import { readClaimsBetween, type Claim } from "./onchain/claims";
 import { readChainTime } from "./onchain/reads";
@@ -54,19 +58,60 @@ export function isAlertWord(word: string, collab: CollabWords): boolean {
  * The alert for one claim: its words (the photo's caption, or the message when the card can't be
  * drawn), where its heading's label sits, and the card's address, in the case the word was made in.
  * `offered`: how many words of each tier the game offers (`tierCountsIn` over `offeredSoon`), or
- * null when that can't be read.
+ * null when that can't be read. `left`: how many words of the word's tier on offer nobody holds,
+ * the made word not among them (`readOfferFacts`), or null when the chain couldn't say.
  */
-export function alertPost(claim: Pick<Claim, "word" | "upper">, maker: string, collab: CollabWords & { get?(word: string): { mark: string } | undefined }, offered: Readonly<Record<Tier, number>> | null): { text: string; bold: { offset: number; length: number }[]; photoUrl: string } {
+export function alertPost(claim: Pick<Claim, "word" | "upper">, maker: string, collab: CollabWords & { get?(word: string): { mark: string } | undefined }, offered: Readonly<Record<Tier, number>> | null, left: number | null = null): { text: string; bold: { offset: number; length: number }[]; photoUrl: string } {
   const tier = tierWith(claim.word, collab);
   const { emoji, rule } = HEADING[tier] ?? PLAIN_HEADING;
   const head = `${emoji} `;
   const label = `${tier} word`;
   const which = offered ? `one of the game’s ${offered[tier].toLocaleString("en-US")} ${tier} words` : `${/^[AEIOU]/.test(tier) ? "an" : "a"} ${tier} word`;
   return {
-    text: `${head}${label}\n${"-".repeat(rule)}\n${maker} just made ${claim.word}, ${which}.`,
+    text: `${head}${label}\n${"-".repeat(rule)}\n${maker} just made ${claim.word}, ${which}.${offered && left !== null ? ` ${leftLine(left)}` : ""}`,
     bold: [{ offset: head.length, length: label.length }],
     photoUrl: showcaseCardUrl(showcaseWordText(claim.word, claim.upper), "x", undefined, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark),
   };
+}
+
+/** How many of the tier are left to claim, after this one. */
+export function leftLine(left: number): string {
+  if (left <= 0) return "That was the last one left to claim.";
+  return `${left.toLocaleString("en-US")} ${left === 1 ? "is" : "are"} left to claim.`;
+}
+
+/**
+ * What the alerts of one run say of the words on offer: how many of each tier the game offers, and
+ * how many of each alerted tier nobody holds (Words `exists`, read now, so every claim the run tells
+ * is already counted out), and which of those tiers' words somebody holds now (`held`). Null when the
+ * words on offer can't be read; `left` leaves out a tier the chain couldn't answer for.
+ */
+export async function readOfferFacts(collab: CollabWords, ms = 5_000): Promise<{ counts: Record<Tier, number>; left: Partial<Record<Tier, number>>; held: ReadonlySet<string> } | null> {
+  const words = await offeredSoon(ms);
+  if (!words) return null;
+  const left: Partial<Record<Tier, number>> = {};
+  const held = new Set<string>();
+  const { claimedAmong } = await import("./sets/server");
+  for (const tier of ALERT_TIERS) {
+    const ofTier = [...words].filter((w) => tierWith(w, collab) === tier);
+    const claimed = await claimedAmong(ofTier).catch(() => null);
+    if (!claimed) continue;
+    left[tier] = ofTier.length - claimed.length;
+    for (const w of claimed) held.add(w);
+  }
+  return { counts: tierCountsIn(words, collab), left, held };
+}
+
+/**
+ * What was left of `claims[i]`'s tier at its own moment: what is left now, plus each LATER claim of
+ * the run of that tier whose word somebody still holds (it was free when `claims[i]` was made). A
+ * later word dissolved again is already counted as left now, so it is never added twice (Bugbot on
+ * #542). A dissolve isn't read at all: a word held at that moment and dissolved since counts as left.
+ */
+export function leftAt(claims: readonly Pick<Claim, "word">[], i: number, collab: CollabWords, leftNow: number, held: ReadonlySet<string>): number {
+  const tier = tierWith(claims[i].word, collab);
+  const later = new Set(claims.slice(i + 1).map((c) => c.word).filter((w) => w !== claims[i].word && held.has(w) && tierWith(w, collab) === tier));
+  return leftNow + later.size;
 }
 
 /** A claim's send-once mark: its own event, so a word made again after a dissolve is announced again. */

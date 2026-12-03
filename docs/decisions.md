@@ -6895,7 +6895,10 @@ setter. All small, riding existing suite patterns.
       (`tierCountsIn`, `raritySoon` `offeredSoon`); when they can't be read, no number ("a Mythic
       word"), never the dictionary's. `/word` gives a held word nobody holds the game's one line
       (`heldLine`), with no rarity: it used to add its rarity and count to that line. While the
-      words on offer can't be read, `/word` shows nobody's word. The cards' backs still say "One
+      words on offer can't be read, `/word` shows nobody's word. The alert then says how many of
+      its tier are left to claim (his ask: "X mythics left to claim"): the words on offer nobody
+      holds, read from the chain once a run ("37 are left to claim.", and "That was the last one
+      left to claim."), with no sentence when the chain can't say. The cards' backs still say "One
       of 50 Mythic words" (the dictionary's count, drawn into the NFT pictures): the owner's call.
 
 112. **Collector's Case polish pass & 1080p exports.** (starl3xx, 2026-12-02.)
