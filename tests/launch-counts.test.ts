@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { WORD_COUNT } from "@/lib/dictionary";
 import { TIERS, TIER_COUNTS } from "@/lib/economy";
 import { LAUNCH_CLAIMABLE, LAUNCH_CLAIMABLE_BY_TIER, LAUNCH_HELD, LAUNCH_HELD_BY_TIER, LAUNCH_SETS } from "@/lib/launchCounts";
-import { CLAIMABLE, HELD, HOW_IT_WORKS } from "@/lib/howItWorks";
+import { CLAIMABLE, HELD, HOW_IT_WORKS, TOP_TIER } from "@/lib/howItWorks";
 
 const docs = resolve(__dirname, "../docs-site");
 const page = (name: string) => readFileSync(resolve(docs, name), "utf8");
@@ -56,5 +56,12 @@ describe("the docs quote them as they are", () => {
     expect(CLAIMABLE).toBe(n(LAUNCH_CLAIMABLE));
     expect(HELD).toBe(n(LAUNCH_HELD));
     expect(HOW_IT_WORKS.find((s) => s.id === "spell")?.body).toContain(`Lexigotchi launches with ${CLAIMABLE} claimable words`);
+  });
+  it("the landing page's top-tier figure is its words at launch, never the dictionary's (decisions.md #111)", () => {
+    expect(TOP_TIER.atLaunch).toBe(LAUNCH_CLAIMABLE_BY_TIER[TOP_TIER.name]);
+    expect(TOP_TIER.atLaunch).toBeLessThan(TIER_COUNTS[TOP_TIER.name]);
+    const landing = readFileSync(resolve(__dirname, "../src/components/landing/LandingPage.tsx"), "utf8");
+    expect(landing).toContain("{TOP_TIER.atLaunch}");
+    expect(landing).toContain("{TOP_TIER.name} words at launch");
   });
 });

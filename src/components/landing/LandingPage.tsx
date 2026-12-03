@@ -393,12 +393,12 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
           <Stat
             figure={
               <>
-                {TOP_TIER.count}
+                {TOP_TIER.atLaunch}
                 <TierMark tier={TOP_TIER.name} size={30} />
               </>
             }
           >
-            {TOP_TIER.name} words
+            {TOP_TIER.name} words at launch
           </Stat>
           <Stat
             figure={
