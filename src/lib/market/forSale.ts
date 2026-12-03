@@ -69,13 +69,13 @@ export const letterNames = (ids: readonly number[]) => {
 };
 
 /**
- * Why a word or a roll can't use these letters, and what to do: "Your w is on sale. Take it off
- * sale on the Market to spell CROWN." `doing`: "spell CROWN", "roll it", "roll them".
+ * Why a word or a roll can't use these letters, and what to do: "Your z is for sale. Take it off
+ * sale on the Market to spell BLAZE." `doing`: "spell BLAZE", "roll it", "roll them".
  */
 export function onSaleLine(ids: readonly number[], doing: string): string {
   if (ids.length === 0) return "";
   const one = ids.length === 1;
-  return `Your ${letterNames(ids)} ${one ? "is" : "are"} on sale. Take ${one ? "it" : "them"} off sale on the Market to ${doing}.`;
+  return `Your ${letterNames(ids)} ${one ? "is" : "are"} for sale. Take ${one ? "it" : "them"} off sale on the Market to ${doing}.`;
 }
 
 /** The letter ids on sale, UPPERCASE first then lowercase, A to Z: from 26 counts per case (forSaleLower / forSaleUpper). */

@@ -6930,30 +6930,41 @@ setter. All small, riding existing suite patterns.
 114. **Dictionary Sets: no per-draft locked wall; `Words | Sets` segmented view once sets are public.** (starl3xx, 2026-12-02: "The Dictionary *definitely* doesn't need to show a spot for every forthcoming set... it's a waste of space and not helpful to the user at all"; chose M1.)
     - **Zero repeated locked boxes:** `SetsSection` no longer renders one dashed `"A new set is coming"` slot per draft. At launch (0 public sets, N locked drafts), `SetsSection` renders nothing and `DictionaryScreen` starts directly with Search and the word list, noting held-back words (`total - released`, e.g. `"308 held for upcoming sets"`) quietly in its top stats line with a tap-to-open explainer and a one-tap **Set reminders** link (`openSheet({ kind: "profile", focus: "reminders" })`).
     - **`Words | Sets` switch (mirrors Collection's `Words | Letters`):** Once at least one set is revealed or released, `DictionaryScreen` shows a `Words | Sets` segmented control at the top. **Words** stays pure Dictionary (with a single slim live-drop callout above Search whenever a set is `revealed`, `firstDay`, or `fresh`, plus the existing `Sets` filter chips). **Sets** renders `SetsSection` grouped cleanly into **Live & upcoming** above **Unlocked sets** (with one-tap **View in Words** / **Filter in Words**), plus a single compact **More coming** dashed footer bar when drafts remain. Deep links to `sets` (`TodaySets`, `/play?go=sets`) land directly on the **Sets** tab; links to `bounty` or `needs:<letter>` always land on **Words**.
-115. **Letters on sale are out of play.** (The owner, 2026-12-02: "letters that are for sale shouldn't
-    be allowed for the user to use to make words (until/unless they're removed from sale)". The old
-    rule came to light when letters in the owner's Market listings went into the owner's words.) A
-    letter listing is a Seaport order: nothing moves until it fills, so the letters stay in the wallet,
-    and `Words.claim` took them like any other letter; the listing then paused with nothing to sell.
-    Now the game holds back what the connected wallet's own listings have unsold
-    (`lib/market/forSale` `listedLetters`; `GameState.forSale`, filled by both stores) from every
-    word and roll. `spendLower` / `spendUpper` (what the wallet holds, less that) are what Spell, the
-    Dictionary, Today's steps, the bounty, and the mail and bought-letters sheets' "now you can
-    spell" read. The Dictionary's `all` also leaves out every linked wallet's letters on sale, so a
-    listed letter is never "in another wallet, move it here". The chain store reads the listings
-    fresh just before a claim, a loose roll, or a round, and refuses with "Your w is on sale. Take it
-    off sale on the Market to spell CROWN." The player's listings now load on every screen (every
-    60 s off the Market, 30 s on it), and a failed read keeps the last answer, never "nothing on
-    sale". Spell, the word view, the roll sheet, and the Collection name the letters on sale, and the
-    first three link to the Market's Sell. The sell forms still read what the wallet holds
-    (`mineLower` / `mineUpper`), because a new listing of a letter replaces the old one. **My
-    readings, for the owner to strike:** rolls are held back too (a roll burns the lowercase letter,
-    which pauses the listing the same way); Move to another wallet is not (it moves the letters and
-    pauses the listing, which comes back if they return). `unsold`, not `available`: a paused
-    listing claims the next letter the wallet gets, because the signed order fills again by itself,
-    and the Sell page's paused line now says so. **Limit:** this is the game's rule, not the
-    contract's. A transfer outside the game, or a claim sent to the contract directly, still takes a
-    listed letter and pauses its listing. `tests/letters-for-sale.test.ts` holds it.
+115. **Letters for sale are out of play.** (The owner, 2026-12-02: "letters that are for sale
+    shouldn't be allowed for the user to use to make words (until/unless they're removed from
+    sale)". The old rule came to light when letters in the owner's Market listings went into the
+    owner's words.) A letter listing is a Seaport order: nothing moves until it fills, so the letters
+    stay in the wallet, and `Words.claim` took them like any other letter; the listing then paused
+    with nothing to sell. Now the game holds back what the connected wallet's own listings have
+    unsold (`lib/market/forSale` `listedLetters`; `GameState.forSale`, filled by both stores) from
+    every word and roll. `spendLower` / `spendUpper` (what the wallet holds, less that) are what
+    Spell, the Dictionary, Today's steps, the bounty, and the mail and bought-letters sheets' "now
+    you can spell" read. The Dictionary's `all` also leaves out every linked wallet's letters for
+    sale, so a listed letter is never "in another wallet, move it here". The daily deal and wishlist
+    alerts count letters the same way (`lettersLessListed` in the keeper's `notify` job; a failed
+    read of the listings leaves the counts as they were, since the alert is a courtesy). The sell
+    forms still read what the wallet holds (`mineLower` / `mineUpper`), because a new listing of a
+    letter replaces the old one.
+    - **The player's listings load on every screen** (every 60 s off the Market, 30 s on it). A
+      failed read keeps the listings last read. Before the first read lands, screens count every
+      letter as free; the guard below is what holds.
+    - **Claims and rolls ask fresh.** Just before a claim, a loose roll, or a round sends, the chain
+      store reads the listings again and refuses with "Your z is for sale. Take it off sale on the
+      Market to spell BLAZE." If that read fails and none was ever read, it waits with "Couldn’t
+      check your letters for sale just now. Try again in a moment." (unknown is not "none"). A row
+      whose Seaport status read fails comes back from the server with nothing unsold, so for that
+      one read its letters count as free.
+    - **The player is told.** Spell, the word view, and the roll sheet name the letters for sale and
+      link to the Market's Sell; the Collection names them; the sell sheet and Sell's "For sale by
+      you" say that letters for sale stay in the Collection but can't be spelled or rolled.
+    - **My readings, for the owner to strike:** rolls are held back too (a roll burns the lowercase
+      letter, which pauses the listing the same way); Move to another wallet is not (it moves the
+      letters and pauses the listing, which comes back if they return). `unsold`, not `available`:
+      a paused listing claims the next letter the wallet gets, because the signed order fills again
+      by itself, and Sell's paused line now says so.
+    - **Limit:** this is the game's rule, not the contract's. A transfer outside the game, or a
+      claim sent to the contract directly, still takes a listed letter and pauses its listing.
+      `tests/letters-for-sale.test.ts` holds it.
 
 ## Pricing & launch economics (decided June 2026)
 

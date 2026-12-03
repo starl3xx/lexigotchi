@@ -159,6 +159,8 @@ export function useChainMarket(a: { enabled: boolean; onMarket: boolean; wallets
       letterBook: bookQ.data?.book ?? {},
       lettersClosed: bookQ.data?.closed ?? false,
       myLetters: mineQ.data ?? [],
+      /** The player's own listings have been read at least once (or there are no wallets to read). */
+      mineKnown: !a.enabled || wallets.length === 0 || mineQ.data !== undefined,
       sales: salesQ.data?.sales ?? [],
       letterStats: salesQ.data?.letters ?? {},
       tierStats: salesQ.data?.tiers ?? {},
@@ -171,6 +173,6 @@ export function useChainMarket(a: { enabled: boolean; onMarket: boolean; wallets
       moreAsks,
       mineNow,
     }),
-    [bookQ.data, bookQ.isError, mineQ.data, salesQ.data, oldSwapsQ.data, loading, a.enabled, a.onMarket, refresh, moreAsks, mineNow],
+    [bookQ.data, bookQ.isError, mineQ.data, salesQ.data, oldSwapsQ.data, loading, a.enabled, a.onMarket, wallets, refresh, moreAsks, mineNow],
   );
 }

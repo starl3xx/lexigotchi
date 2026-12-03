@@ -423,10 +423,10 @@ export function ClaimScreen() {
             </div>
           )}
 
-          {/* Letters on sale aren't in the tray: say which, and where to take them off sale. */}
+          {/* Letters for sale aren't in the tray: say which, and where to take them off sale. */}
           {onSale.length > 0 && (
             <p className="mt-3 text-sm text-ink/70">
-              Your {letterNames(onSale)} {onSale.length === 1 ? "is on sale, so it isn’t" : "are on sale, so they aren’t"} here. To spell with{" "}
+              Your {letterNames(onSale)} {onSale.length === 1 ? "is for sale, so it isn’t" : "are for sale, so they aren’t"} here. To spell with{" "}
               {onSale.length === 1 ? "it" : "them"}, take {onSale.length === 1 ? "it" : "them"} off sale on the{" "}
               <button type="button" onClick={() => g.nav("swap", "sellLetters")} className="font-medium text-ink underline">
                 Market

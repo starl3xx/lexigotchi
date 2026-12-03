@@ -49,6 +49,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   draws it 7 slots wide on a phone and 13 from md, so the grid's column counts are written twice, in
   `LettersBoard` and in globals.css (`tests/market-shelf.test.ts` holds them equal). A piece under each
   letter showed a tick or a gap at every join at pixel ratios 1.25 and 1.5.
+  **Letters for sale are out of play** (decisions.md #115): a listing moves nothing, so the game
+  holds back what the connected wallet's own listings have unsold (`lib/market/forSale`,
+  `GameState.forSale`, both stores). Anything that spends, spells, or says "you can spell" reads
+  `spendLower` / `spendUpper`; only the sell forms and "how many does this wallet hold" read
+  `mineLower` / `mineUpper` (a relist replaces the old listing). Keep `unsold`, never `available`:
+  a paused listing claims the next letter that comes in. The player's own listings (`?mine=`) load
+  on every screen, and a failed read keeps the last answer; claims and rolls read them fresh
+  (`lettersNow`) and wait when they were never read. The deal and wishlist alerts subtract them too
+  (`lettersLessListed`).
   **Letters for sale** (`lib/onchain/letterSale.ts`, `/api/market/letters`, table `letter_listings`,
   migration 0017): one Seaport order offers `qty` of one letter id at a price each, PARTIAL_OPEN,
   filled k of qty with `fulfillAdvancedOrder` (`fulfillPartCalls`). **Every amount is a per-letter

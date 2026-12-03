@@ -167,7 +167,7 @@ export function RollSheet({ target }: { target: RollTarget }) {
           <p className="mt-1.5 text-center text-sm text-ink/70">
             {onSaleLine([target.idx], "roll it")}{" "}
             <button type="button" onClick={() => g.nav("swap", "sellLetters")} className="font-medium text-ink underline">
-              Your letters on sale
+              Your letters for sale
             </button>
           </p>
         )}

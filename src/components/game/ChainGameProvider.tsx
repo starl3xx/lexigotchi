@@ -166,6 +166,9 @@ import { heldLine } from "@/lib/sets/copy";
 import { wordsToFeed } from "./feedAll";
 import type { WakeOutcome } from "./wake/wakeFlow";
 
+/** A claim or a roll waits when the player's letters for sale can't be read (decisions.md #115: unknown is not "none"). */
+const LISTINGS_UNKNOWN = "Couldn’t check your letters for sale just now. Try again in a moment.";
+
 const EMPTY_26 = Array.from({ length: 26 }, () => 0);
 
 /**
@@ -687,12 +690,14 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
   /**
    * What the connected wallet holds and what its listings have unsold RIGHT NOW (52 counts each),
    * with the listings read fresh: a claim or a roll asks just before it sends, so a listing made a
-   * moment ago in another tab still counts. A failed read keeps the last listings. Null while the
-   * wallet is unread.
+   * moment ago in another tab still counts. A failed read falls back to the last listings read.
+   * "unknown" when there are none to fall back on: unknown is not "nothing for sale", so the
+   * action waits. Null while the wallet is unread.
    */
-  const lettersNow = useCallback(async (): Promise<{ held: number[]; sale: number[] } | null> => {
+  const lettersNow = useCallback(async (): Promise<{ held: number[]; sale: number[] } | "unknown" | null> => {
     if (!chain.player) return null;
-    const listings = (await market.mineNow()) ?? market.myLetters;
+    const listings = (await market.mineNow()) ?? (market.mineKnown ? market.myLetters : null);
+    if (!listings) return "unknown";
     return { held: chain.player.letters, sale: listedLetters(listings.filter((l) => here(l.maker))) };
   }, [chain.player, market, here]);
 
@@ -1979,6 +1984,10 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           // A roll burns the lowercase letter: one on sale stays out of play (decisions.md #115).
           // Only a NEW roll asks; finishing a paid one (above) never does.
           const now = await lettersNow();
+          if (now === "unknown") {
+            toast(LISTINGS_UNKNOWN, "info");
+            return { status: "not-started" as const };
+          }
           if (now && now.held[idx] > 0 && now.held[idx] - now.sale[idx] < 1) {
             toast(onSaleLine([idx], "roll it"), "info");
             return { status: "not-started" as const };
@@ -2027,6 +2036,10 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               }
               // Letters on sale stay out of play (decisions.md #115): a round never burns one.
               const now = await lettersNow();
+              if (now === "unknown") {
+                toast(LISTINGS_UNKNOWN, "info");
+                return ROUND_NOT_STARTED;
+              }
               const onSale = now ? letters.filter((idx) => now.held[idx] > 0 && now.held[idx] - now.sale[idx] < 1) : [];
               if (onSale.length) {
                 toast(onSaleLine(onSale, onSale.length === 1 ? "roll it" : "roll them"), "info");
@@ -2377,6 +2390,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           // Letters on sale are out of play (decisions.md #115): the contract would take them, and
           // the listing would pause with nothing to sell. Asked fresh, just before the send.
           const now = await lettersNow();
+          if (now === "unknown") return void toast(LISTINGS_UNKNOWN, "info");
           if (now) {
             const free = lessForSale(now.held, now.sale);
             if (!canSpellAs(word, cases, free.slice(0, 26), free.slice(26, 52))) {

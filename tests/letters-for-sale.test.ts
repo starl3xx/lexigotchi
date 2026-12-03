@@ -75,19 +75,19 @@ describe("counting letters on sale", () => {
 });
 
 describe("why a word can't use a letter", () => {
-  it("names the held letters on sale that the word needs", () => {
-    const held = held52("crownw");
-    const listed = listedLetters([{ letterId: id("w"), unsold: 2 }]);
-    expect(onSaleBlocking("CROWN", lower5, held, listed)).toEqual([id("w")]);
-    expect(onSaleLine([id("w")], "spell CROWN")).toBe("Your w is on sale. Take it off sale on the Market to spell CROWN.");
-    expect(onSaleLine([id("w"), id("N")], "roll them")).toBe("Your w and N are on sale. Take them off sale on the Market to roll them.");
-    expect(onSaleLine([], "spell CROWN")).toBe("");
+  it("names the held letters for sale that the word needs", () => {
+    const held = held52("blazez");
+    const listed = listedLetters([{ letterId: id("z"), unsold: 2 }]);
+    expect(onSaleBlocking("BLAZE", lower5, held, listed)).toEqual([id("z")]);
+    expect(onSaleLine([id("z")], "spell BLAZE")).toBe("Your z is for sale. Take it off sale on the Market to spell BLAZE.");
+    expect(onSaleLine([id("w"), id("N")], "roll them")).toBe("Your w and N are for sale. Take them off sale on the Market to roll them.");
+    expect(onSaleLine([], "spell BLAZE")).toBe("");
   });
 
-  it("blames nothing on sale when the word is short of a letter the wallet never held", () => {
-    const held = held52("crow"); // no n at all
-    const listed = listedLetters([{ letterId: id("w"), unsold: 1 }]);
-    expect(onSaleBlocking("CROWN", lower5, held, listed)).toEqual([]);
+  it("blames nothing for sale when the word is short of a letter the wallet never held", () => {
+    const held = held52("blaz"); // no e at all
+    const listed = listedLetters([{ letterId: id("z"), unsold: 1 }]);
+    expect(onSaleBlocking("BLAZE", lower5, held, listed)).toEqual([]);
   });
 
   it("counts doubles: BLOOD needs both o's, and one is on sale", () => {
@@ -97,11 +97,11 @@ describe("why a word can't use a letter", () => {
   });
 
   it("reads the case each letter is spelled in", () => {
-    const held = held52("croWn");
-    const listed = listedLetters([{ letterId: id("W"), unsold: 1 }]);
-    expect(onSaleBlocking("CROWN", [false, false, false, true, false], held, listed)).toEqual([id("W")]);
-    // spelled with a lowercase w it isn't held, so nothing on sale is to blame
-    expect(onSaleBlocking("CROWN", lower5, held, listed)).toEqual([]);
+    const held = held52("blaZe");
+    const listed = listedLetters([{ letterId: id("Z"), unsold: 1 }]);
+    expect(onSaleBlocking("BLAZE", [false, false, false, true, false], held, listed)).toEqual([id("Z")]);
+    // spelled with a lowercase z it isn't held, so nothing for sale is to blame
+    expect(onSaleBlocking("BLAZE", lower5, held, listed)).toEqual([]);
   });
 });
 

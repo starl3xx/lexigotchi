@@ -206,10 +206,10 @@ export function BagScreen() {
             </Part>
           )}
 
-          {/* Letters on sale stay in the bag, out of play (decisions.md #115): say which. */}
+          {/* Letters for sale stay in the Collection, out of play (decisions.md #115): say which. */}
           {onSale.length > 0 && (
             <p className="text-xs text-ink/70">
-              On sale: {letterNames(onSale)}. {onSale.length === 1 ? "It stays" : "They stay"} in your bag, but you can’t spell or roll with{" "}
+              For sale: {letterNames(onSale)}. {onSale.length === 1 ? "It stays" : "They stay"} in your Collection, but you can’t spell or roll with{" "}
               {onSale.length === 1 ? "it" : "them"} until you take {onSale.length === 1 ? "it" : "them"} off sale.
             </p>
           )}

@@ -399,7 +399,7 @@ A staked word's care state is a function of days since last fed:
   (`src/lib/onchain/wordSale.ts`, `letterSale.ts`), each with a **10% fee to the Rewards Pool**
   (`SaleFees` → the `ROYALTY` split); OpenSea stays open. A letter listing holds several of one letter
   at a price each, and a buyer takes any number of them. The old one-for-one letter swap is retired.
-  **Letters on sale are out of play** (decisions.md #115): a listing moves nothing until it fills, so
+  **Letters for sale are out of play** (decisions.md #115): a listing moves nothing until it fills, so
   the game leaves what the connected wallet's listings have unsold out of every word and roll
   (`src/lib/market/forSale.ts`; `GameState.forSale`, read through `spendLower` / `spendUpper`). The
   sell forms still read what the wallet holds (`mineLower` / `mineUpper`): a new listing replaces the old.

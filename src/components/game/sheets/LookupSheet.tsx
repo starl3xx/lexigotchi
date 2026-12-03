@@ -365,7 +365,7 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
         {counting && onSale.length > 0 && (
           <Action hint={onSaleLine(onSale, `spell ${word}`)}>
             <Button full variant="ghost" onClick={() => go("swap", "sellLetters")}>
-              Your letters on sale
+              Your letters for sale
             </Button>
           </Action>
         )}

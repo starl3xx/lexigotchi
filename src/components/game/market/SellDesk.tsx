@@ -221,7 +221,7 @@ export function SellDesk({
             <p className="text-xs text-ink/70">90% to you · 10% Rewards Pool · instant sale</p>
             {/* Letters on sale are out of play (decisions.md #115). */}
             {g.market.myLetters.length > 0 && (
-              <p className="mt-0.5 text-xs text-ink/70">Letters on sale stay in your bag, but you can’t spell or roll with them until you take them off sale.</p>
+              <p className="mt-0.5 text-xs text-ink/70">Letters for sale stay in your Collection, but you can’t spell or roll with them until you take them off sale.</p>
             )}
           </div>
           {liveCount > 0 && <Pill tone="gold">{liveCount} live</Pill>}

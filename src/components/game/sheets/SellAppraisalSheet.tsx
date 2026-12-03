@@ -506,7 +506,7 @@ export function SellLetterSheet({ letterId }: { letterId: number }) {
 
         <p className="mt-2.5 text-xs text-ink/70">
           Listing is a free signature. Listed letters stay in your collection until they sell, but you can’t spell or roll with them
-          while they’re on sale. A buyer can take any number of them.
+          while they’re for sale. A buyer can take any number of them.
           {current && " Your old listing is replaced in the same step."}
         </p>
 
