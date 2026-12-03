@@ -86,12 +86,12 @@ export interface CostItem {
   amountUsd: number;
   /** Calendar date `YYYY-MM-DD` when the cost starts (or occurred for one-time). */
   startDate: string;
-  /** Optional `YYYY-MM-DD` when a recurring cost ended. Null while ongoing. */
+  /** Optional `YYYY-MM-DD` when a recurring cost ends (inclusive of final cycle). Null while ongoing. */
   endDate: string | null;
-  /** Active recurring items count toward monthly burn; pausing preserves history without deleting. */
-  active: boolean;
   notes: string;
 }
+
+export type CostStatus = "active" | "scheduled" | "ended" | "one-time";
 
 export interface RevenueEntry {
   id: string;
@@ -140,7 +140,6 @@ export const STARTER_FINANCES_LEDGER: FinancesLedger = {
       amountUsd: 30,
       startDate: "2026-12-02",
       endDate: null,
-      active: true,
       notes: "X Premium tier ($30/mo) for @lexigotchi",
     },
   ],
@@ -332,7 +331,6 @@ export function checkFinancesLedger(
         amountUsd: roundCents(amountUsd),
         startDate,
         endDate: c.cadence === "one-time" ? null : endDate,
-        active: c.cadence === "one-time" ? true : Boolean(c.active),
         notes,
       });
     }
@@ -413,7 +411,6 @@ export function financesLedgerOf(raw: unknown): FinancesLedger {
         amountUsd: roundCents(amountUsd),
         startDate: c.startDate,
         endDate: c.cadence === "one-time" ? null : endDate,
-        active: c.cadence === "one-time" ? true : Boolean(c.active),
         notes: typeof c.notes === "string" ? c.notes.trim().slice(0, 300) : "",
       });
     }
@@ -476,81 +473,29 @@ export function billingCyclesElapsed(startYmd: string, throughYmd: string, caden
 }
 
 /**
- * Apply an active/paused toggle to one recurring cost in `costs` on `todayYmd` without losing
- * history or backfilling paused months:
- * - Pausing before `startDate`: sets `active: false, endDate: null` (never ran; accrues $0).
- * - Pausing a started item: clamps `endDate` to `todayYmd` (or keeps an earlier past `endDate`).
- * - Resuming a pre-start paused item (`endDate === null`): advances `startDate` to `max(startDate, todayYmd)` so skipped months aren't backfilled.
- * - Resuming an item paused today (or with a future `endDate`): reactivates the same row in place.
- * - Resuming an item paused on an earlier day (`endDate < todayYmd`): keeps the closed historical
- *   row intact and starts a new active row from `todayYmd` so paused months are never backfilled.
+ * Derived status of a cost item on `todayYmd`:
+ * - `"one-time"` for one-time expenses
+ * - `"scheduled"` for recurring costs whose `startDate > todayYmd`
+ * - `"ended"` for recurring costs with `endDate <= todayYmd` (no longer renewing)
+ * - `"active"` for recurring costs currently running (`startDate <= todayYmd` and `endDate` null or `> todayYmd`)
  */
-export function applyCostActiveToggle(
-  costs: readonly CostItem[],
-  id: string,
-  active: boolean,
-  todayYmd: string,
-): CostItem[] {
-  const target = costs.find((c) => c.id === id);
-  if (!target || target.cadence === "one-time") return [...costs];
-
-  if (!active) {
-    const endDate =
-      target.startDate > todayYmd
-        ? null
-        : target.endDate && target.endDate < todayYmd
-          ? target.endDate
-          : todayYmd;
-    return costs.map((c) => (c.id === id ? { ...c, active: false, endDate } : c));
-  }
-
-  // Resuming a pre-start paused item (no charges accrued yet).
-  if (!target.endDate) {
-    const startDate = target.startDate < todayYmd ? todayYmd : target.startDate;
-    return costs.map((c) => (c.id === id ? { ...c, active: true, startDate, endDate: null } : c));
-  }
-
-  // Resuming an item paused earlier than today: preserve the closed span and start a new span today.
-  if (target.endDate < todayYmd) {
-    const taken = new Set(costs.map((c) => c.id));
-    const base = target.id.slice(0, 56);
-    let n = 2;
-    let nextId = `${base}-${n}`;
-    while (taken.has(nextId)) {
-      n += 1;
-      nextId = `${base}-${n}`;
-    }
-    const resumed: CostItem = {
-      ...target,
-      id: nextId,
-      startDate: todayYmd,
-      endDate: null,
-      active: true,
-    };
-    return [...costs, resumed];
-  }
-
-  // Resuming an item paused today (clear today's stamp) or with a planned future endDate (keep it).
-  const endDate = target.endDate > todayYmd ? target.endDate : null;
-  return costs.map((c) => (c.id === id ? { ...c, active: true, endDate } : c));
+export function costItemStatus(item: CostItem, todayYmd: string): CostStatus {
+  if (item.cadence === "one-time") return "one-time";
+  if (item.startDate > todayYmd) return "scheduled";
+  if (item.endDate !== null && item.endDate <= todayYmd) return "ended";
+  return "active";
 }
 
-/** Monthly normalized burn for a single item (0 for one-time, inactive, future-start, or ended items). */
+/** Monthly normalized burn for a single item (only currently active recurring costs count). */
 export function itemMonthlyBurnUsd(item: CostItem, todayYmd: string): number {
-  if (item.cadence === "one-time" || !item.active) return 0;
-  if (item.startDate > todayYmd) return 0;
-  if (item.endDate && item.endDate < todayYmd) return 0;
+  if (costItemStatus(item, todayYmd) !== "active") return 0;
   return item.cadence === "monthly" ? item.amountUsd : item.amountUsd / 12;
 }
 
-/**
- * Cumulative USD cost accrued for one item from `startDate` through `todayYmd` (capped at `endDate`).
- * A paused recurring item without an `endDate` (for instance, paused before its start date) accrues $0.
- */
+/** Cumulative USD cost accrued for one item from `startDate` through `todayYmd` (capped at `endDate`). */
 export function itemAccruedCostUsd(item: CostItem, todayYmd: string): number {
   if (todayYmd < item.startDate) return 0;
   if (item.cadence === "one-time") return item.amountUsd;
-  if (!item.active && !item.endDate) return 0;
   const through = item.endDate && item.endDate < todayYmd ? item.endDate : todayYmd;
   const cycles = billingCyclesElapsed(item.startDate, through, item.cadence);
   return roundCents(cycles * item.amountUsd);
@@ -793,7 +738,6 @@ export function buildMonthlyBreakdown(ledger: FinancesLedger, todayYmd: string, 
         if (c.startDate.startsWith(ym) && c.startDate <= todayYmd) costsUsd += c.amountUsd;
         continue;
       }
-      if (!c.active && !c.endDate) continue;
       if (c.startDate > effectiveEnd) continue;
       if (c.endDate && c.endDate < `${ym}-01`) continue;
       const [sy, sm, sd] = ymdParts(c.startDate);

@@ -26,8 +26,8 @@ import {
   REVENUE_SOURCES,
   REVENUE_SOURCE_LABEL,
   WORD_CLANKER_FALLBACK_CONFIG,
-  applyCostActiveToggle,
   buildMonthlyBreakdown,
+  costItemStatus,
   fmtMoney,
   fmtWeth,
   itemAccruedCostUsd,
@@ -56,7 +56,6 @@ import {
   Spinner,
   StatusBadge,
   TextField,
-  Toggle,
 } from "../ui";
 import {
   CaretDown,
@@ -84,7 +83,7 @@ const BTN_PRIMARY =
 const PILL =
   "rounded-lg border-2 border-ink px-2.5 py-1 text-[11px] font-bold transition-colors";
 
-type CostFilter = "all" | "recurring" | "one-time" | "paused";
+type CostFilter = "all" | "active" | "scheduled" | "ended" | "one-time";
 
 function makeEntryId(prefix: string, name: string, taken: ReadonlySet<string>): string {
   const slug =
@@ -251,13 +250,6 @@ export function FinancesTab() {
     const taken = new Set(data.ledger.costs.map((c) => c.id));
     const existing = costDraft.editingId ? data.ledger.costs.find((c) => c.id === costDraft.editingId) : null;
     const nextEndDate = costDraft.cadence === "one-time" || !costDraft.endDate ? null : costDraft.endDate;
-    const nextActive = costDraft.cadence === "one-time" ? true : existing ? existing.active : true;
-    if (costDraft.cadence !== "one-time" && !nextActive && nextEndDate && nextEndDate > today) {
-      return void setSaveErr("A paused recurring cost can’t have a future end date: resume it first or set the end date to today or earlier.");
-    }
-    if (costDraft.cadence !== "one-time" && !nextActive && !nextEndDate && costDraft.startDate <= today) {
-      return void setSaveErr("A paused recurring cost that already started needs an end date (or resume it so it keeps accruing).");
-    }
     const nextItem: CostItem = {
       id: existing ? existing.id : makeEntryId("cost", name, taken),
       name,
@@ -266,7 +258,6 @@ export function FinancesTab() {
       amountUsd: Math.round(amount * 100) / 100,
       startDate: costDraft.startDate,
       endDate: nextEndDate,
-      active: nextActive,
       notes: costDraft.notes.trim(),
     };
 
@@ -281,19 +272,24 @@ export function FinancesTab() {
     if (ok) setCostDraft(null);
   };
 
-  const toggleCostActive = (item: CostItem, active: boolean) => {
-    // Close any open edit form for this item so stale form state can't overwrite the toggled endDate.
+  const endCostToday = (item: CostItem) => {
     if (costDraft?.editingId === item.id) setCostDraft(null);
-    const nextCosts = applyCostActiveToggle(data.ledger.costs, item.id, active, today);
-    const splitResume = active && item.endDate !== null && item.endDate < today;
-    void saveLedger(
-      { ...data.ledger, costs: nextCosts },
-      active
-        ? splitResume
-          ? `Resumed “${item.name}” starting ${today} (prior period kept closed).`
-          : `Resumed “${item.name}”.`
-        : `Paused “${item.name}”.`,
-    );
+    const nextCosts = data.ledger.costs.map((c) => (c.id === item.id ? { ...c, endDate: today } : c));
+    void saveLedger({ ...data.ledger, costs: nextCosts }, `Ended “${item.name}” on ${today}.`);
+  };
+
+  const restartCostDraft = (item: CostItem) => {
+    setSaveErr(null);
+    setCostDraft({
+      editingId: null,
+      name: item.name,
+      category: item.category,
+      cadence: item.cadence,
+      amountUsd: String(item.amountUsd),
+      startDate: today,
+      endDate: "",
+      notes: item.notes,
+    });
   };
 
   const deleteCost = (item: CostItem) => {
@@ -329,10 +325,8 @@ export function FinancesTab() {
   };
 
   const filteredCosts = data.ledger.costs.filter((c) => {
-    if (costFilter === "recurring") return c.cadence !== "one-time" && c.active;
-    if (costFilter === "one-time") return c.cadence === "one-time";
-    if (costFilter === "paused") return c.cadence !== "one-time" && !c.active;
-    return true;
+    if (costFilter === "all") return true;
+    return costItemStatus(c, today) === costFilter;
   });
 
   const clanker = data.clanker;
@@ -836,9 +830,10 @@ export function FinancesTab() {
           {(
             [
               ["all", `All (${data.ledger.costs.length})`],
-              ["recurring", `Active recurring (${data.ledger.costs.filter((c) => c.cadence !== "one-time" && c.active).length})`],
-              ["one-time", `One-time (${data.ledger.costs.filter((c) => c.cadence === "one-time").length})`],
-              ["paused", `Paused (${data.ledger.costs.filter((c) => c.cadence !== "one-time" && !c.active).length})`],
+              ["active", `Active (${data.ledger.costs.filter((c) => costItemStatus(c, today) === "active").length})`],
+              ["scheduled", `Scheduled (${data.ledger.costs.filter((c) => costItemStatus(c, today) === "scheduled").length})`],
+              ["ended", `Ended (${data.ledger.costs.filter((c) => costItemStatus(c, today) === "ended").length})`],
+              ["one-time", `One-time (${data.ledger.costs.filter((c) => costItemStatus(c, today) === "one-time").length})`],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -871,6 +866,7 @@ export function FinancesTab() {
               </thead>
               <tbody>
                 {filteredCosts.map((c) => {
+                  const status = costItemStatus(c, today);
                   const monthlyEq = itemMonthlyBurnUsd(c, today);
                   const accrued = itemAccruedCostUsd(c, today);
                   return (
@@ -892,31 +888,55 @@ export function FinancesTab() {
                       </td>
                       <td className="py-2.5 pr-3 font-mono text-[11px] text-ink/65">
                         {c.startDate}
-                        {c.endDate
-                          ? ` → ${c.endDate}`
-                          : c.cadence === "one-time"
-                            ? ""
-                            : c.active
-                              ? " → ongoing"
-                              : " (paused · no charges)"}
+                        {c.endDate ? ` → ${c.endDate}` : c.cadence !== "one-time" ? " → ongoing" : ""}
                       </td>
                       <td className="py-2.5 pr-3 text-right font-mono">
                         {c.cadence === "one-time" ? "–" : fmtMoney(monthlyEq)}
                       </td>
                       <td className="py-2.5 pr-3 text-right font-mono font-bold">{fmtMoney(accrued)}</td>
                       <td className="py-2.5 pr-3">
-                        {c.cadence === "one-time" ? (
-                          <StatusBadge tone="accent">One-time</StatusBadge>
-                        ) : (
-                          <Toggle
-                            checked={c.active}
-                            onChange={(v) => toggleCostActive(c, v)}
-                            label={<span className="text-[11px]">{c.active ? "Active" : "Paused"}</span>}
-                          />
-                        )}
+                        <StatusBadge
+                          tone={
+                            status === "active"
+                              ? "ok"
+                              : status === "scheduled"
+                                ? "warning"
+                                : status === "ended"
+                                  ? "error"
+                                  : "accent"
+                          }
+                        >
+                          {status === "active"
+                            ? "Active"
+                            : status === "scheduled"
+                              ? "Scheduled"
+                              : status === "ended"
+                                ? "Ended"
+                                : "One-time"}
+                        </StatusBadge>
                       </td>
                       <td className="py-2.5 text-right">
                         <div className="inline-flex items-center gap-1">
+                          {status === "active" && (
+                            <button
+                              type="button"
+                              disabled={saving || data.ready !== true}
+                              onClick={() => endCostToday(c)}
+                              className="rounded-lg border-2 border-ink/25 bg-paper px-2 py-0.5 text-[11px] font-bold text-ink/75 hover:border-ink hover:text-ink disabled:opacity-40"
+                            >
+                              End
+                            </button>
+                          )}
+                          {status === "ended" && (
+                            <button
+                              type="button"
+                              disabled={saving || data.ready !== true}
+                              onClick={() => restartCostDraft(c)}
+                              className="rounded-lg border-2 border-ink/25 bg-paper px-2 py-0.5 text-[11px] font-bold text-teal hover:border-ink disabled:opacity-40"
+                            >
+                              Restart
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={saving || data.ready !== true}

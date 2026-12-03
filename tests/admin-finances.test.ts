@@ -3,10 +3,10 @@ import { issueSession } from "@/lib/profile/session";
 import {
   FINANCES_LEDGER_KEY,
   STARTER_FINANCES_LEDGER,
-  applyCostActiveToggle,
   billingCyclesElapsed,
   buildMonthlyBreakdown,
   checkFinancesLedger,
+  costItemStatus,
   financesLedgerOf,
   itemAccruedCostUsd,
   itemMonthlyBurnUsd,
@@ -104,7 +104,7 @@ describe("operator finances ledger validation", () => {
       name: "X Premium (@lexigotchi)",
       cadence: "monthly",
       amountUsd: 30,
-      active: true,
+      endDate: null,
     });
   });
 
@@ -113,8 +113,8 @@ describe("operator finances ledger validation", () => {
       version: 1,
       clankerMode: "bogus",
       costs: [
-        { id: "a", name: "", category: "social", cadence: "monthly", amountUsd: -5, startDate: "2026-13-01", endDate: null, active: true, notes: "" },
-        { id: "a", name: "Dup", category: "social", cadence: "monthly", amountUsd: 10, startDate: "2026-12-10", endDate: "2026-12-01", active: true, notes: "" },
+        { id: "a", name: "", category: "social", cadence: "monthly", amountUsd: -5, startDate: "2026-13-01", endDate: null, notes: "" },
+        { id: "a", name: "Dup", category: "social", cadence: "monthly", amountUsd: 10, startDate: "2026-12-10", endDate: "2026-12-01", notes: "" },
       ],
       manualRevenue: [
         { id: "r", label: "", source: "bad", amountUsd: Number.NaN, date: "nope", notes: "" },
@@ -130,8 +130,8 @@ describe("operator finances ledger validation", () => {
     const clean = financesLedgerOf({
       clankerMode: "manual-only",
       costs: [
-        { id: "ok", name: "Vercel", category: "infra", cadence: "monthly", amountUsd: 20, startDate: "2026-12-01", endDate: null, active: true, notes: "" },
-        { id: "bad", name: "", category: "infra", cadence: "monthly", amountUsd: -1, startDate: "nope", endDate: null, active: true, notes: "" },
+        { id: "ok", name: "Vercel", category: "infra", cadence: "monthly", amountUsd: 20, startDate: "2026-12-01", endDate: null, notes: "" },
+        { id: "bad", name: "", category: "infra", cadence: "monthly", amountUsd: -1, startDate: "nope", endDate: null, notes: "" },
       ],
       manualRevenue: [],
     });
@@ -155,65 +155,38 @@ describe("billing cycles and cost accrual", () => {
     expect(billingCyclesElapsed("2026-06-15", "2027-06-15", "yearly")).toBe(2);
   });
 
-  it("handles monthly, yearly, one-time, and paused costs cleanly", () => {
-    const monthly: CostItem = { id: "x", name: "X Premium", category: "social", cadence: "monthly", amountUsd: 30, startDate: "2026-10-02", endDate: null, active: true, notes: "" };
-    const future: CostItem = { id: "f", name: "Future plan", category: "infra", cadence: "monthly", amountUsd: 50, startDate: "2027-01-01", endDate: null, active: true, notes: "" };
-    const pausedNoEnd: CostItem = { id: "p", name: "Paused pre-start", category: "infra", cadence: "monthly", amountUsd: 40, startDate: "2026-11-01", endDate: null, active: false, notes: "" };
-    const ended: CostItem = { id: "e", name: "Old tool", category: "infra", cadence: "monthly", amountUsd: 20, startDate: "2026-09-01", endDate: "2026-10-15", active: false, notes: "" };
-    const yearly: CostItem = { id: "d", name: "Domain", category: "domain", cadence: "yearly", amountUsd: 60, startDate: "2026-01-01", endDate: null, active: true, notes: "" };
-    const once: CostItem = { id: "g", name: "Gas", category: "gas", cadence: "one-time", amountUsd: 100, startDate: "2026-11-10", endDate: null, active: true, notes: "" };
+  it("derives status, monthly burn, and accrued cost purely from startDate and endDate", () => {
+    const monthly: CostItem = { id: "x", name: "X Premium", category: "social", cadence: "monthly", amountUsd: 30, startDate: "2026-10-02", endDate: null, notes: "" };
+    const future: CostItem = { id: "f", name: "Future plan", category: "infra", cadence: "monthly", amountUsd: 50, startDate: "2027-01-01", endDate: null, notes: "" };
+    const endedToday: CostItem = { id: "et", name: "Cancelled today", category: "infra", cadence: "monthly", amountUsd: 40, startDate: "2026-10-01", endDate: "2026-12-02", notes: "" };
+    const ended: CostItem = { id: "e", name: "Old tool", category: "infra", cadence: "monthly", amountUsd: 20, startDate: "2026-09-01", endDate: "2026-10-15", notes: "" };
+    const plannedStop: CostItem = { id: "ps", name: "Promo", category: "marketing", cadence: "monthly", amountUsd: 25, startDate: "2026-11-01", endDate: "2027-02-01", notes: "" };
+    const yearly: CostItem = { id: "d", name: "Domain", category: "domain", cadence: "yearly", amountUsd: 60, startDate: "2026-01-01", endDate: null, notes: "" };
+    const once: CostItem = { id: "g", name: "Gas", category: "gas", cadence: "one-time", amountUsd: 100, startDate: "2026-11-10", endDate: null, notes: "" };
+
+    expect(costItemStatus(monthly, "2026-12-02")).toBe("active");
+    expect(costItemStatus(future, "2026-12-02")).toBe("scheduled");
+    expect(costItemStatus(endedToday, "2026-12-02")).toBe("ended");
+    expect(costItemStatus(ended, "2026-12-02")).toBe("ended");
+    expect(costItemStatus(plannedStop, "2026-12-02")).toBe("active");
+    expect(costItemStatus(once, "2026-12-02")).toBe("one-time");
 
     expect(itemMonthlyBurnUsd(monthly, "2026-12-02")).toBe(30);
     expect(itemMonthlyBurnUsd(future, "2026-12-02")).toBe(0);
-    expect(itemMonthlyBurnUsd(pausedNoEnd, "2026-12-02")).toBe(0);
+    expect(itemMonthlyBurnUsd(endedToday, "2026-12-02")).toBe(0);
     expect(itemMonthlyBurnUsd(ended, "2026-12-02")).toBe(0);
+    expect(itemMonthlyBurnUsd(plannedStop, "2026-12-02")).toBe(25);
     expect(itemMonthlyBurnUsd(yearly, "2026-12-02")).toBe(5);
     expect(itemMonthlyBurnUsd(once, "2026-12-02")).toBe(0);
 
     expect(itemAccruedCostUsd(monthly, "2026-12-02")).toBe(90); // Oct, Nov, Dec
     expect(itemAccruedCostUsd(future, "2026-12-02")).toBe(0);
-    expect(itemAccruedCostUsd(pausedNoEnd, "2026-12-02")).toBe(0);
+    expect(itemAccruedCostUsd(endedToday, "2026-12-02")).toBe(120); // Oct, Nov, Dec paid; stops accruing in Jan
+    expect(itemAccruedCostUsd(endedToday, "2027-04-01")).toBe(120);
     expect(itemAccruedCostUsd(ended, "2026-12-02")).toBe(40); // Sep, Oct
     expect(itemAccruedCostUsd(yearly, "2026-12-02")).toBe(60);
     expect(itemAccruedCostUsd(once, "2026-12-02")).toBe(100);
     expect(itemAccruedCostUsd(once, "2026-11-09")).toBe(0);
-  });
-
-  it("pausing clamps future endDate to today (or null before startDate) and resuming never backfills paused months", () => {
-    const planned: CostItem = { id: "pl", name: "Promo", category: "marketing", cadence: "monthly", amountUsd: 50, startDate: "2026-10-01", endDate: "2027-06-01", active: true, notes: "" };
-    const [pausedPlanned] = applyCostActiveToggle([planned], "pl", false, "2026-12-02");
-    expect(pausedPlanned.active).toBe(false);
-    expect(pausedPlanned.endDate).toBe("2026-12-02");
-    // Stops accruing after pause even when later dates arrive.
-    expect(itemAccruedCostUsd(pausedPlanned, "2027-04-01")).toBe(150); // Oct, Nov, Dec only
-
-    // Same-day resume reactivates the row in place.
-    const [resumedSameDay] = applyCostActiveToggle([pausedPlanned], "pl", true, "2026-12-02");
-    expect(resumedSameDay.active).toBe(true);
-    expect(resumedSameDay.endDate).toBeNull();
-
-    // Resuming on a later date preserves the closed period and starts a fresh active span (no gap backfill).
-    const resumedLater = applyCostActiveToggle([pausedPlanned], "pl", true, "2027-03-02");
-    expect(resumedLater).toHaveLength(2);
-    expect(resumedLater[0]).toMatchObject({ id: "pl", active: false, endDate: "2026-12-02" });
-    expect(resumedLater[1]).toMatchObject({ id: "pl-2", active: true, startDate: "2027-03-02", endDate: null });
-    expect(resumedLater.reduce((a, c) => a + itemAccruedCostUsd(c, "2027-03-02"), 0)).toBe(200); // 150 (Oct-Dec) + 50 (Mar), never Jan/Feb
-
-    // Pausing before startDate keeps endDate null, and resuming after original startDate advances startDate to today (no backfill).
-    const futureStart: CostItem = { id: "fs", name: "Upcoming", category: "infra", cadence: "monthly", amountUsd: 25, startDate: "2027-01-01", endDate: "2027-06-01", active: true, notes: "" };
-    const [pausedFuture] = applyCostActiveToggle([futureStart], "fs", false, "2026-12-02");
-    expect(pausedFuture.active).toBe(false);
-    expect(pausedFuture.endDate).toBeNull();
-    expect(checkFinancesLedger({ version: 1, clankerMode: "active-live", costs: [pausedFuture], manualRevenue: [] }).ok).toBe(true);
-    expect(itemAccruedCostUsd(pausedFuture, "2027-03-01")).toBe(0);
-
-    const [resumedAfterStart] = applyCostActiveToggle([pausedFuture], "fs", true, "2027-03-15");
-    expect(resumedAfterStart).toMatchObject({ active: true, startDate: "2027-03-15", endDate: null });
-    expect(itemAccruedCostUsd(resumedAfterStart, "2027-03-15")).toBe(25); // 1 cycle, never backfilling Jan/Feb
-
-    // Resuming a paused item that still has a future planned endDate preserves it.
-    const pausedWithFuture: CostItem = { ...planned, active: false, endDate: "2027-06-01" };
-    expect(applyCostActiveToggle([pausedWithFuture], "pl", true, "2026-12-02")[0].endDate).toBe("2027-06-01");
   });
 });
 
@@ -322,8 +295,8 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
       version: 1,
       clankerMode: "active-live",
       costs: [
-        { id: "x", name: "X Premium", category: "social", cadence: "monthly", amountUsd: 30, startDate: "2026-10-02", endDate: null, active: true, notes: "" },
-        { id: "g", name: "Gas", category: "gas", cadence: "one-time", amountUsd: 50, startDate: "2026-11-15", endDate: null, active: true, notes: "" },
+        { id: "x", name: "X Premium", category: "social", cadence: "monthly", amountUsd: 30, startDate: "2026-10-02", endDate: null, notes: "" },
+        { id: "g", name: "Gas", category: "gas", cadence: "one-time", amountUsd: 50, startDate: "2026-11-15", endDate: null, notes: "" },
       ],
       manualRevenue: [{ id: "r", label: "Sponsor", source: "sponsor", amountUsd: 200, date: "2026-11-20", notes: "" }],
     };
