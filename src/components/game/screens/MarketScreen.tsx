@@ -27,7 +27,7 @@ import { useWishlist } from "../useWishlist";
 import { useStoredChoice } from "../useStoredChoice";
 import { useWorld } from "../useWorld";
 import { useAppTheme } from "@/lib/theme";
-import { LettersBoard } from "../market/LettersBoard";
+import { LettersBoard, type ShelfCase } from "../market/LettersBoard";
 import { SellDesk, type SellKind } from "../market/SellDesk";
 import { SoldList } from "../market/SoldList";
 import { WordsBoard, useCostPrices } from "../market/WordsBoard";
@@ -47,6 +47,7 @@ export function MarketScreen() {
   const openWord = useOpenWord();
   const [tab, setTab] = useStoredChoice<Tab>("lexi:market:tab", TABS, "words");
   const [openLetter, setOpenLetter] = useState<number | null>(null);
+  const [shelfCase, setShelfCase] = useState<ShelfCase>("all");
   const [sellKind, setSellKind] = useState<SellKind>("words");
   const [wishOnly, setWishOnly] = useState(false);
 
@@ -62,6 +63,7 @@ export function MarketScreen() {
       const letter = sectionLetter(section, "letter");
       if (letter === null) return;
       setTab("letters");
+      setShelfCase("all");
       setOpenLetter(letter);
     }
   }, [section, navSeq, setTab]);
@@ -99,6 +101,8 @@ export function MarketScreen() {
 
   const showLetter = (letterId: number) => {
     setTab("letters");
+    const upper = isUpperId(letterId);
+    setShelfCase((cur) => ((upper && cur === "lower") || (!upper && cur === "upper") ? "all" : cur));
     setOpenLetter(letterId % 26);
   };
 
@@ -267,6 +271,8 @@ export function MarketScreen() {
         <LettersBoard
           open={openLetter}
           setOpen={setOpenLetter}
+          shelfCase={shelfCase}
+          setShelfCase={setShelfCase}
           short={short}
           here={here}
           all={all}
