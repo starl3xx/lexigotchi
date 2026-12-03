@@ -8,7 +8,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FACE_MILESTONES, crossedMilestone, faceListText, milestoneAt, reachedMilestones } from "@/lib/scenes";
-import { milestoneKey, milestoneTriedKey, newCount, pruneSeen, seenNow } from "@/components/game/inbox/inbox";
+import { milestoneKey, milestoneTriedKey, newCount, pruneSeen, seenKey, seenNow } from "@/components/game/inbox/inbox";
 import type { Inbox } from "@/components/game/inbox/useInbox";
 import type { NoteView } from "@/lib/inbox/notes";
 
@@ -121,9 +121,9 @@ describe("card-face unlock milestone rules", () => {
 });
 
 describe("CelebrateSheet inline milestone strip", () => {
-  it("shows the 3 newly unlocked faces when a claim newly crossed 3, 5, or 10 words spelled, and opens FaceMilestoneSheet on click", () => {
+  it("shows the 3 newly unlocked faces when a claim crosses 3, 5, or 10 words spelled, and opens FaceMilestoneSheet on click", () => {
     const g = fakeGame({ wordsSpelled: 3 });
-    wrap(g.api, <CelebrateSheet word="CRANE" milestone={3} />);
+    wrap(g.api, <CelebrateSheet word="CRANE" spelledBefore={2} />);
     expect(screen.getByText("3 words spelled: 3 new card faces unlocked")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stake it" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bookshelf" }));
@@ -132,13 +132,46 @@ describe("CelebrateSheet inline milestone strip", () => {
     expect(g.openSheet).toHaveBeenLastCalledWith({ kind: "faceMilestone", words: 3, word: "CRANE" });
   });
 
-  it("stays quiet when no milestone was newly crossed (including re-spells at 3) and on bought words", () => {
+  it("reveals the milestone strip reactively if the bag query settles after CelebrateSheet opens", () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const loading = fakeGame({ wordsSpelled: 2, wordsLoading: true });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <GameCtx.Provider value={loading.api}>
+          <CelebrateSheet word="CRANE" spelledBefore={2} />
+        </GameCtx.Provider>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText(/new card faces unlocked/)).toBeNull();
+    const settled = fakeGame({ wordsSpelled: 3, wordsLoading: false });
+    view.rerender(
+      <QueryClientProvider client={qc}>
+        <GameCtx.Provider value={settled.api}>
+          <CelebrateSheet word="CRANE" spelledBefore={2} />
+        </GameCtx.Provider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("3 words spelled: 3 new card faces unlocked")).toBeTruthy();
+  });
+
+  it("stays quiet on re-spells at 3, on bought words, and on already-seen fallback counts, while celebrating unseen fallbacks", () => {
     const g1 = fakeGame({ wordsSpelled: 3 });
-    wrap(g1.api, <CelebrateSheet word="CRANE" />);
+    wrap(g1.api, <CelebrateSheet word="CRANE" spelledBefore={3} />);
     expect(screen.queryByText(/new card faces unlocked/)).toBeNull();
     cleanup();
     const g2 = fakeGame({ wordsSpelled: 3 });
-    wrap(g2.api, <CelebrateSheet word="CRANE" bought={{ price: 5_000_000 }} milestone={3} />);
+    wrap(g2.api, <CelebrateSheet word="CRANE" bought={{ price: 5_000_000 }} spelledBefore={2} />);
+    expect(screen.queryByText(/new card faces unlocked/)).toBeNull();
+    cleanup();
+    // Pre-claim count unavailable (`spelledBefore` omitted): celebrates if unseen, stays quiet if already seen.
+    const g3 = fakeGame({ wordsSpelled: 3 });
+    wrap(g3.api, <CelebrateSheet word="CRANE" />);
+    expect(screen.getByText("3 words spelled: 3 new card faces unlocked")).toBeTruthy();
+    cleanup();
+    window.localStorage.setItem(seenKey(84532, null), JSON.stringify({ [milestoneKey(3)]: 1 }));
+    window.localStorage.setItem(seenKey(8453, null), JSON.stringify({ [milestoneKey(3)]: 1 }));
+    const g4 = fakeGame({ wordsSpelled: 3 });
+    wrap(g4.api, <CelebrateSheet word="CRANE" />);
     expect(screen.queryByText(/new card faces unlocked/)).toBeNull();
   });
 });

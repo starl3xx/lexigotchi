@@ -25,7 +25,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Rea
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { encodeFunctionData } from "viem";
-import { crossedMilestone } from "@/lib/scenes";
 import {
   type FreeLetterView,
   type GameApi,
@@ -2342,6 +2341,25 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           // Words.claim takes the letters from THIS wallet, each in the case named: a case this
           // wallet doesn't hold reverts onchain, so say it here instead of sending.
           if (!canSpellAs(word, cases, mineLower(state), mineUpper(state))) return void toast(`Can’t claim ${word} with these letters`, "bad");
+          // Capture the pre-claim spelled count so CelebrateSheet can tell a genuine 3/5/10 crossing
+          // from a dissolved-word re-spell. If ownedWords hasn't finished its first read yet, join it
+          // in parallel with the proof fetch (bounded so a slow RPC never holds up claiming).
+          const existingSpelled =
+            qc.getQueryData<{ spelled?: number }>(["ownedWords", NETWORK.id, bagKey])?.spelled ?? wordsQ.data?.spelled;
+          let preSpelledTimer: ReturnType<typeof setTimeout> | undefined;
+          const preSpelledPromise: Promise<number | undefined> =
+            existingSpelled !== undefined
+              ? Promise.resolve(existingSpelled)
+              : Promise.race([
+                  wordsQ
+                    .refetch({ cancelRefetch: false })
+                    .then((r) => r.data?.spelled)
+                    .catch(() => undefined)
+                    .finally(() => clearTimeout(preSpelledTimer)),
+                  new Promise<undefined>((resolve) => {
+                    preSpelledTimer = setTimeout(() => resolve(undefined), 1500);
+                  }),
+                ]);
           const proof = await fetch(`/api/dictionary/proof?word=${encodeURIComponent(word)}`).then((r) => r.json());
           if (!proof.ok) {
             // The word list was updated and the contract hasn't caught up (setDictionaryRoot).
@@ -2394,7 +2412,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               return void toast(note.text, note.tone);
             }
           }
-          const spelledBefore = wordsQ.data?.spelled;
+          const spelledBefore =
+            qc.getQueryData<{ spelled?: number }>(["ownedWords", NETWORK.id, bagKey])?.spelled ?? (await preSpelledPromise);
           const landed = await sendAndSettle(
             run,
             `Claim ${word}`,
@@ -2405,15 +2424,10 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               pending: `Sent. ${W} will show in your Collection once the chain confirms it.`,
             },
           );
-          // The new word celebrates once it reads back (sheets/CelebrateSheet); include the card-face
-          // milestone only when this claim actually crossed 3, 5, or 10 (never on a re-spell).
+          // The new word celebrates once it reads back (sheets/CelebrateSheet); pass `spelledBefore`
+          // so CelebrateSheet checks live `wordsSpelled` reactively as the bag query settles.
           if (landed) {
-            const spelledAfter = qc.getQueryData<{ spelled?: number }>(["ownedWords", NETWORK.id, bagKey])?.spelled;
-            const milestone =
-              spelledBefore !== undefined && spelledAfter !== undefined
-                ? crossedMilestone(spelledBefore, spelledAfter)?.words
-                : undefined;
-            dispatch({ t: "sheet", sheet: { kind: "celebrate", word: W, ...(milestone ? { milestone } : {}) } });
+            dispatch({ t: "sheet", sheet: { kind: "celebrate", word: W, ...(spelledBefore !== undefined ? { spelledBefore } : {}) } });
           }
         }, undefined);
       },

@@ -57,6 +57,23 @@ export interface Inbox {
   reloadNotes: () => void;
 }
 
+/** Whether a card-face milestone has already been seen in this browser's mailbox record. */
+export function useIsMilestoneSeen(words: number | null): boolean {
+  const { state } = useGame();
+  const { address } = useAccount();
+  const key = seenKey(NETWORK.id, state.chainBacked ? address : null);
+  return useMemo(() => {
+    if (words === null) return false;
+    const cached = seenCache.get(key);
+    if (cached && cached[milestoneKey(words)]) return true;
+    try {
+      return Boolean(parseSeen(window.localStorage.getItem(key))[milestoneKey(words)]);
+    } catch {
+      return false;
+    }
+  }, [key, words]);
+}
+
 /** Mark a card-face milestone as seen & tried in the shared inbox seen store without mounting a full inbox observer. */
 export function useMarkMilestoneTried() {
   const { state } = useGame();

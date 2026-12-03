@@ -464,7 +464,9 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "profile") return <ProfileSheet />;
   if (state.sheet?.kind === "cheatsheet") return <CheatSheet />;
   if (state.sheet?.kind === "addapp") return <AddAppSheet />;
-  if (state.sheet?.kind === "celebrate") return <CelebrateSheet word={state.sheet.word} bought={state.sheet.bought} milestone={state.sheet.milestone} />;
+  if (state.sheet?.kind === "celebrate") {
+    return <CelebrateSheet word={state.sheet.word} bought={state.sheet.bought} spelledBefore={state.sheet.spelledBefore} />;
+  }
   if (state.sheet?.kind === "boughtLetters") return <BoughtLettersSheet letterId={state.sheet.letterId} count={state.sheet.count} unitPrice={state.sheet.unitPrice} had={state.sheet.had} />;
   if (state.sheet?.kind === "scene") return <SceneSheet word={state.sheet.word} fromWord={state.sheet.fromWord} />;
   if (state.sheet?.kind === "sellWord") return <SellWordSheet word={state.sheet.word} fromWord={state.sheet.fromWord} />;
