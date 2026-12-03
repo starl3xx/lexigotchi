@@ -89,6 +89,21 @@ describe("CheatSheet two-tab reference hub", () => {
     expect(closeSheet).toHaveBeenCalledTimes(1);
     expect(nav).toHaveBeenCalledWith("mint");
   });
+  it("derives claim dollars from live tierClaimFee instead of static defaults and labels test $WORD on testnet", async () => {
+    setLiveWordUsd(0.000_000_25, Date.now());
+    // Override Mythic to a custom onchain tier fee (20M $WORD = ≈$5.00 at $0.25/M, not default $4.00)
+    const origClaim = mockGame.tierClaimFee;
+    mockGame.tierClaimFee = (tier: string) => (tier === "Mythic" ? 20_000_000 : origClaim(tier));
+    try {
+      render(<CheatSheet tab="rates" />);
+      const ratesTable = document.getElementById("cheat-rates");
+      expect(ratesTable?.textContent).toContain("20.00M");
+      expect(ratesTable?.textContent).toContain("≈$5.00");
+      expect(ratesTable?.textContent).not.toContain("$4");
+    } finally {
+      mockGame.tierClaimFee = origClaim;
+    }
+  });
 });
 
 describe("CheatLink contextual jump pill", () => {

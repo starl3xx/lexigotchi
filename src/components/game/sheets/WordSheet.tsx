@@ -316,7 +316,7 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
   const short = picked.length > 0 && !g.canAfford(cost);
 
   return (
-    <Card className={`mb-3 ${canAct ? "" : "pointer-events-none opacity-40"}`}>
+    <Card className="mb-3">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <span className="font-display font-extrabold">Raise to UPPERCASE</span>
@@ -326,6 +326,7 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
           <span className="fact">{raisedCount}/5</span> · earns $WORD at 5/5
         </span>
       </div>
+      <div className={canAct ? "" : "pointer-events-none opacity-40"}>
       {fullyRaised ? (
         <div className="flex items-center justify-center gap-1 rounded-xl bg-gold/15 py-2 text-center text-sm font-medium text-gold-ink">
           Fully raised <EngravedMark kind="crown" size={16} className="text-ink" />
@@ -456,6 +457,7 @@ function RaiseWordCard({ word }: { word: OwnedWord }) {
           )}
         </>
       )}
+      </div>
     </Card>
   );
 }

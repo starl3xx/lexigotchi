@@ -25,14 +25,12 @@ import { useLetterSupply } from "../useLetterSupply";
 import { DOCS_URL } from "@/lib/site";
 import {
   DEFAULT_PARAMS,
-  claimFeeUsd,
   expectedRollsToSuccess,
-  prestigeStageFeeUsd,
   prestigeSuccessProbability,
   rollSuccessProbability,
 } from "@/lib/params";
 import { ALPHABET, GRAILS, TIERS, TIER_COUNTS, timesLabel, type Tier } from "@/lib/economy";
-import { claimLadderLive, ladderDollars } from "@/lib/claimFee";
+import { claimLadderLive } from "@/lib/claimFee";
 import { HOLOGRAPHIC_LEVEL, stageName } from "@/lib/ascension";
 import { FREE_DAILIES, FREE_PACK, days } from "@/lib/howItWorks";
 import { PACK_DRAWS, fmtOdds, letterOdds, packsPer } from "@/lib/letterOdds";
@@ -97,7 +95,7 @@ export function CheatSheet({
   const testnet = isTestWord(g.state);
   const oneMillionUsd = usdApprox(1_000_000);
   const { peckishAfterDays, hungryAfterDays, peckishYieldFactor } = DEFAULT_PARAMS.care;
-  const { splits, roll, prestige, staking, bounty, market, prices } = DEFAULT_PARAMS;
+  const { splits, roll, prestige, staking, bounty, market } = DEFAULT_PARAMS;
 
   const packWord = g.price("pack");
   const rollWord = g.price("roll");
@@ -107,6 +105,18 @@ export function CheatSheet({
   const mythicClaimWord = g.tierClaimFee("Mythic");
   const stage1TotalWord = g.prestigePrice(0) + prestigeSnackWord;
   const topStageTotalWord = g.prestigePrice(HOLOGRAPHIC_LEVEL - 1) + prestigeSnackWord;
+
+  const usdParen = (word: number) => {
+    const u = usdApprox(word);
+    return u ? <span className="ml-1.5 text-ink/70">({u})</span> : null;
+  };
+  const usdRangeParen = (lo: number, hi: number) => {
+    const a = usdApprox(lo);
+    const b = usdApprox(hi);
+    return a && b ? (
+      <span className="ml-1.5 text-ink/70">({a === b ? a : `${a}–${b}`})</span>
+    ) : null;
+  };
 
   const rollSteps = rollLadderPercents();
   const avgRolls = expectedRollsToSuccess().toFixed(2);
@@ -232,7 +242,7 @@ export function CheatSheet({
               {oneMillionUsd ? (
                 <span>
                   <strong className="text-ink">Live rate:</strong>{" "}
-                  <span className="fig text-ink">1M $WORD {oneMillionUsd}</span>
+                  <span className="fig text-ink">1M {unit} {oneMillionUsd}</span>
                 </span>
               ) : (
                 <strong className="text-ink">Prices paid in {unit}</strong>
@@ -259,7 +269,7 @@ export function CheatSheet({
                 value={
                   <>
                     <span className="fig">{fmtWord(packWord)}</span>
-                    <span className="ml-1.5 text-ink/70">({ladderDollars(prices.pack)})</span>
+                    {usdParen(packWord)}
                   </>
                 }
               />
@@ -268,7 +278,7 @@ export function CheatSheet({
                 value={
                   <>
                     <span className="fig">{fmtWord(rollWord)}</span>
-                    <span className="ml-1.5 text-ink/70">({ladderDollars(prices.roll)})</span>
+                    {usdParen(rollWord)}
                   </>
                 }
               />
@@ -277,7 +287,7 @@ export function CheatSheet({
                 value={
                   <>
                     <span className="fig">{fmtWord(snackWord)}</span>
-                    <span className="ml-1.5 text-ink/70">({ladderDollars(prices.snack)})</span>
+                    {usdParen(snackWord)}
                   </>
                 }
               />
@@ -287,14 +297,12 @@ export function CheatSheet({
                   ladder ? (
                     <>
                       <span className="fig">{fmtWord(commonClaimWord)}–{fmtWord(mythicClaimWord)}</span>
-                      <span className="ml-1.5 text-ink/70">
-                        ({ladderDollars(claimFeeUsd("Common"))}–{ladderDollars(claimFeeUsd("Mythic"))})
-                      </span>
+                      {usdRangeParen(commonClaimWord, mythicClaimWord)}
                     </>
                   ) : (
                     <>
                       <span className="fig">{fmtWord(commonClaimWord)}</span>
-                      <span className="ml-1.5 text-ink/70">({ladderDollars(prices.claim)})</span>
+                      {usdParen(commonClaimWord)}
                     </>
                   )
                 }
@@ -304,9 +312,7 @@ export function CheatSheet({
                 value={
                   <>
                     <span className="fig">{fmtWord(stage1TotalWord)}–{fmtWord(topStageTotalWord)}</span>
-                    <span className="ml-1.5 text-ink/70">
-                      ({ladderDollars(prestigeStageFeeUsd(0) + prices.snack)}–{ladderDollars(prestigeStageFeeUsd(HOLOGRAPHIC_LEVEL - 1) + prices.snack)})
-                    </span>
+                    {usdRangeParen(stage1TotalWord, topStageTotalWord)}
                   </>
                 }
               />
@@ -351,7 +357,7 @@ export function CheatSheet({
                 <tbody className="divide-y divide-dashed divide-ink/10">
                   {TIERS.map((t) => {
                     const feeW = g.tierClaimFee(t.name);
-                    const feeUsd = ladder ? claimFeeUsd(t.name) : prices.claim;
+                    const feeUsd = usdApprox(feeW);
                     const tierTotal = TIER_COUNTS[t.name].toLocaleString("en-US");
                     return (
                       <tr key={t.name}>
@@ -360,8 +366,8 @@ export function CheatSheet({
                           {t.name === "Legendary" ? "Legendary / Collab" : t.name}
                         </td>
                         <td className="py-1.5 pr-2 whitespace-nowrap">
-                          <span className="fig text-ink">{ladderDollars(feeUsd)}</span>
-                          <span className="ml-1 text-xs text-ink/70">{fmtWord(feeW)}</span>
+                          <span className="fig text-ink">{fmtWord(feeW)}</span>
+                          {feeUsd && <span className="ml-1 text-xs text-ink/70">{feeUsd}</span>}
                         </td>
                         <td className={`py-1.5 pr-2 fig ${t.name === "Mythic" ? "text-gold-ink" : "text-ink"}`}>
                           {timesLabel(t.weight)}
@@ -410,8 +416,8 @@ export function CheatSheet({
                 <tbody className="divide-y divide-dashed divide-ink/10">
                   {Array.from({ length: HOLOGRAPHIC_LEVEL }, (_, lvl) => {
                     const nextStage = lvl + 1;
-                    const totalUsd = prestigeStageFeeUsd(lvl) + prices.snack;
                     const totalW = g.prestigePrice(lvl) + prestigeSnackWord;
+                    const totalUsd = usdApprox(totalW);
                     const startOdds = prestigeSuccessProbability(0, lvl);
                     const mult = prestige.yieldMultPerLevel ** nextStage;
                     return (
@@ -420,8 +426,8 @@ export function CheatSheet({
                           {nextStage === HOLOGRAPHIC_LEVEL ? <strong>{stageName(nextStage)}</strong> : stageName(nextStage)}
                         </td>
                         <td className="py-1.5 pr-2 whitespace-nowrap">
-                          <span className="fig text-ink">{ladderDollars(totalUsd)}</span>
-                          <span className="ml-1 text-xs text-ink/70">{fmtWord(totalW)}</span>
+                          <span className="fig text-ink">{fmtWord(totalW)}</span>
+                          {totalUsd && <span className="ml-1 text-xs text-ink/70">{totalUsd}</span>}
                         </td>
                         <td className="py-1.5 pr-2 fig text-ink">{pctInt(startOdds)}</td>
                         <td className={`py-1.5 text-right fig ${nextStage === HOLOGRAPHIC_LEVEL ? "text-gold-ink" : "text-ink"}`}>
