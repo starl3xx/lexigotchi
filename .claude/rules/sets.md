@@ -118,7 +118,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   has its own sentence (`components/game/setGate.ts`). A release leaves words somebody already
   holds out of its gate (`setGate` reverts on one), and **a gated release is planned only when
   `Words.claimSigner()` is this server's `SIGNER_PRIVATE_KEY` address** (`gate_signer` otherwise:
-  every voucher would be refused for the whole first day). **Before a deploy** (no suite on the
+  every voucher would be refused for the whole first day). `npm run sets -- release` runs on the
+  owner's machine, which signs no vouchers: it passes `signsVouchersHere: false` and prints the
+  claim signer to check against `/admin/system` instead. **Before a deploy** (no suite on the
   network) `planReserve` builds the deploy's `DICTIONARY_ROOT` from the sets alone, with nothing
   to send (`predeploy`), and only when the registry says `"claimTiers": true`
   (`predeploy_untiered` otherwise: the root's format follows the flag).

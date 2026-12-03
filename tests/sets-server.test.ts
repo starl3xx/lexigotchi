@@ -570,6 +570,18 @@ describe("releasing", () => {
     if (!none.ok) expect(none.error).toBe("gate_signer");
   });
 
+  it("npm run sets, on a machine that signs no vouchers, never compares its own key: it names Words' signer instead", async () => {
+    const { server } = await reserved();
+    world.gate = true;
+    world.sets[0].status = "revealed";
+    server.forgetSets();
+    world.signer = null; // the owner's machine has no SIGNER_PRIVATE_KEY of production's
+    const plan = await server.planRelease(1, 1_800_000_000, { signsVouchersHere: false });
+    if (!plan.ok) throw new Error(`no plan: ${plan.error}`);
+    expect(plan.claimSigner).toBe("0x00000000000000000000000000000000000000aa");
+    expect(plan.intents.map((i) => i.signature)).toEqual(["setGate(uint256[],uint64)", "setDictionaryRoot(bytes32)"]);
+  });
+
   it("a word somebody already holds is left out of the gate (setGate would revert the whole release)", async () => {
     const { server } = await reserved();
     world.gate = true;

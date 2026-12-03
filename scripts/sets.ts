@@ -111,7 +111,9 @@ async function main() {
   if (cmd === "release") {
     const id = Number(args[1]);
     if (!Number.isInteger(id)) throw new Error("usage: npm run sets -- release <set id>");
-    const plan = await planRelease(id);
+    // This machine doesn't sign the first-day vouchers (production does), so its own key is never
+    // compared with Words' claim signer here: the plan names the signer for the owner to check.
+    const plan = await planRelease(id, undefined, { signsVouchersHere: false });
     if (!plan.ok) throw new Error(`no plan: ${plan.error}${plan.detail ? ` (${plan.detail})` : ""}`);
     const set = book.sets.find((x) => x.id === id);
     console.log(`release “${set?.name ?? id}”`);
@@ -120,6 +122,11 @@ async function main() {
     console.log(`words added (${plan.added.length}): ${plan.added.join(" ")}`);
     console.log("words removed (0): a release never removes a word");
     console.log(plan.gate ? `first-day gate until ${new Date(plan.gate.until * 1000).toISOString()}, set BEFORE the root` : `no gate: ${plan.gateNote}`);
+    if (plan.claimSigner) {
+      console.log(
+        `first-day vouchers must be signed by Words' claim signer ${plan.claimSigner}: check /admin/system shows the production signer key as that address, or every first-day claim is refused`,
+      );
+    }
     return void printCalls(plan.intents, `Words: release ${set?.name ?? id}`);
   }
 

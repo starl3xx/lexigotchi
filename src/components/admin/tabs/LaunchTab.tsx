@@ -100,7 +100,7 @@ const ENV: EnvField[] = [
   // --- dictionary --------------------------------------------------------------------------------
   // Required by Deploy.s.sol since the salted leaves (decisions.md #108): economy.json's root is
   // unsalted and would refuse every claim.
-  { key: "DICTIONARY_ROOT", label: "Dictionary root (the reserve root)", group: G.dictionary, required: true, type: "bytes32", help: "what npm run sets -- reserve printed (salted, held words left out); never economy.json's" },
+  { key: "DICTIONARY_ROOT", label: "Dictionary root (the reserve root)", group: G.dictionary, required: true, type: "bytes32", help: "the Sets tab's Build the reserve root (or npm run sets -- reserve) against this network's database: salted, held words left out; never economy.json's" },
 
   // --- care --------------------------------------------------------------------------------------
   { key: "PECKISH_AFTER", label: "Peckish after", group: G.care, type: "uint", default: "86400", help: "seconds unfed → ½ yield" },
@@ -337,7 +337,9 @@ export function LaunchTab() {
           defaults are a frozen snapshot. Per-letter caps ({economy.caps.length} ids,{" "}
           {economy.totalSupplyCap.toLocaleString("en-US")} total) and the claim tier multipliers are read from{" "}
           <code>config/economy.json</code> by the script, not env. The dictionary root is NOT: it is{" "}
-          <code>DICTIONARY_ROOT</code> above, the salted reserve root.
+          <code>DICTIONARY_ROOT</code> above, the salted reserve root: with no suite on this network yet, the Sets tab&apos;s{" "}
+          <strong>Build the reserve root</strong> shows it with nothing to send (it needs <code>&quot;claimTiers&quot;: true</code> in this
+          network&apos;s registry and <code>DICTIONARY_SALT_SECRET</code> on the server).
         </p>
       </AdminCard>
 
