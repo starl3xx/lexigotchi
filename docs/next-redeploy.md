@@ -795,17 +795,11 @@ for any file that names the redeploy and isn't here.
      owner still sets the costs and how far one move may go; the 25% binds the keeper, not the
      owner), and so does the fee copy in the game.
 - **Open from the fourteenth audit pass (`contracts/AUDIT.md`, 2026-12-02), before mainnet:**
-  1. **The band's real bound.** A price at one edge of its window near the window's end can be
-     swung across that end to about 2.08x up or 0.45x down in 20 minutes; the comments now say so.
-     The owner may still choose the stricter rule (a window remembers its lowest and highest price,
-     and refuses a move that makes the highest more than 1.25 times the lowest: at most 1.56x up or
-     0.64x down across two windows, and an honest 30% move still finishes in the second window).
-     It is a contract change, so it goes in before the deploy or not at all.
-  2. **The price keeper reads the pool's spot price.** In a pool about $20K deep, about $1.9K of
+  1. **The price keeper reads the pool's spot price.** In a pool about $20K deep, about $1.9K of
      buying lifts $WORD 25%, and the next keeper run cuts every fee about 20%. Before mainnet the
      keeper needs a time-averaged price (the June notes said 30 minutes) or a rule that holds a
      move until the price stays there.
-  3. **After a $WORD move of more than 25% in a day**, the keeper follows in two windows. To follow
+  2. **After a $WORD move of more than 25% in a day**, the keeper follows in two windows. To follow
      at once, the owner sets the price with the contract's own setter, which clears the window
      (`Letters.setPrices`, `Words.setClaimPrice`, `Rolls.setRollPrice`, `Staking.setCareParams`,
      `Prestige.setParams`; the console's Pricing, Care, and Economics groups).

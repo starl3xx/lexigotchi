@@ -51,7 +51,7 @@ export function Accounts() {
   const fcLabel = viewer.username ? `@${viewer.username}` : viewer.fid ? `FID ${viewer.fid}` : "Farcaster";
 
   return (
-    <Section id="accounts" title="Accounts" sub="Any one of these unlocks your free letters.">
+    <Section id="accounts" title="Accounts" sub="Any one of these unlocks your free letters, and makes the first word you wake each day free.">
       <div className={`mt-2 flex items-start gap-2 rounded-xl border-2 border-ink/15 px-3 py-2 text-sm ${daily.eligible ? "bg-wash-teal" : "bg-wash-gold"}`}>
         <GameIcon name="gift" size={18} className="mt-0.5 shrink-0" />
         <span>
