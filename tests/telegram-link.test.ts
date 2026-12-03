@@ -65,7 +65,7 @@ vi.mock("@/lib/db/telegramLinks", () => {
   };
 });
 
-// "Tag me on leaderboards", kept with the reminder choices (the rest of that module is real).
+// "Tag me on leaderboards and bot posts", kept with the reminder choices (the rest of that module is real).
 const tags = vi.hoisted(() => ({ off: new Set<string>(), broken: false }));
 vi.mock("@/lib/db/reminderPrefs", async (orig) => ({
   ...(await orig<typeof import("@/lib/db/reminderPrefs")>()),

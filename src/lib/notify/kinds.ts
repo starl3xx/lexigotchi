@@ -103,8 +103,9 @@ export function mergeStored(stored: unknown, changes: KindChoices): Record<strin
 }
 
 /**
- * **"Tag me on leaderboards"** (decisions.md #91; starl3xx, 2026-11-30: the bot's `/leaderboard`
- * "tags the people in TG (if it's connected)", and a player can turn it off). It is not a reminder, so it is not a kind
+ * **"Tag me on leaderboards and bot posts"** (decisions.md #91; starl3xx, 2026-11-30: the bot's
+ * `/leaderboard` "tags the people in TG (if it's connected)", and a player can turn it off; #116,
+ * 2026-12-02: the same switch covers the bot's posts, the Mythic word's first, lib/telegramTags). It is not a reminder, so it is not a kind
  * and never shows under "What to tell me": it is the profile's Telegram row's own switch. It is
  * kept in the same row as the kinds, under this key, so it needs no table of its own: `parseChoices`
  * skips it, and `mergeStored` keeps it exactly as stored when a reminder is saved. On unless the

@@ -108,11 +108,11 @@ export async function savePrefs(account: string, changes: { kinds?: KindChoices;
   });
 }
 
-// ── "Tag me on leaderboards" (lib/notify/kinds `TELEGRAM_TAG_KEY`) ─────────────────────────────────
+// ── "Tag me on leaderboards and bot posts" (lib/notify/kinds `TELEGRAM_TAG_KEY`) ───────────────────
 
 /**
- * Which of these accounts turned the bot's leaderboard tag OFF, for `/leaderboard`
- * (lib/telegramLeaderboard). No table is nobody (the default is on); a read that FAILED is null,
+ * Which of these accounts turned the bot's tags OFF, for `/leaderboard` and the bot's posts
+ * (lib/telegramTags). No table is nobody (the default is on); a read that FAILED is null,
  * and the caller then tags nobody: someone may have turned it off, and unknown is not "on".
  */
 export async function telegramTagsOff(accounts: readonly string[]): Promise<Set<string> | null> {
@@ -123,7 +123,7 @@ export async function telegramTagsOff(accounts: readonly string[]): Promise<Set<
     return new Set(rows.filter((r) => !tagOnIn(r.kinds)).map((r) => lower(r.account)));
   } catch (err) {
     if (isMissingTable(err)) return new Set();
-    console.error("[telegram] couldn’t read who turned leaderboard tags off, so nobody is tagged:", String((err as Error)?.message ?? err).slice(0, 160));
+    console.error("[telegram] couldn’t read who turned tags off, so nobody is tagged:", String((err as Error)?.message ?? err).slice(0, 160));
     return null;
   }
 }

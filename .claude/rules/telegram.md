@@ -88,8 +88,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `t.me/<bot>?start=<code>`, and the bot's `/start <code>` links whoever presses Start. The code is
   the proof, so GET never returns one. One Telegram account names one profile and a profile has
   one: a new link replaces the old on both sides, in one transaction. `/unlink` (or Unlink in the
-  profile) stops it. Never public, with ONE exception: a `/leaderboard` tag in the beta group
-  (decisions.md #91, below), which the player can turn off. **Telegram is a fourth reminder channel**
+  profile) stops it. Never public, with ONE exception: a tag in the beta group, on a `/leaderboard`
+  or a post of the bot's that names them (decisions.md #91 and #116, below), which the player can
+  turn off. **Telegram is a fourth reminder channel**
   (`lib/notify/telegram.ts`): like email it goes to a linked player whatever else reached them,
   under a send-once mark of its own (`telegram:<kind>` in `reminder_marks`, claimed BEFORE the send,
   given back only on Telegram's clear refusal). **Each message opens with its kind's emoji and its title in
@@ -193,7 +194,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   their game name, never with an "@". **A tag shows which Telegram account plays which profile,
   so it is given only where ALL of these hold:** the answer goes to THE beta group (never a
   private chat, where anyone on Telegram can ask); the player's account linked Telegram; it left
-  "Tag me on leaderboards" on (the profile's Telegram row; kept in `reminder_prefs.kinds` under
+  "Tag me on leaderboards and bot posts" on (the profile's Telegram row; kept in `reminder_prefs.kinds` under
   `TELEGRAM_TAG_KEY`, which is no reminder kind: `parseChoices` skips it, `mergeStored` keeps it,
   and `saveTelegramTag` takes `savePrefs`'s lock); Telegram says they are in the group now
   (`groupMember`, which also gives their name there today); and they weren't pinged by a
@@ -204,7 +205,24 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   choices (`telegramTagsOff` null), or no answer from Telegram leave the game name. If Telegram
   refuses a tag ("Bad Request"), the webhook sends the same words untagged. The player docs
   (`docs-site/profile.mdx`, "Telegram reminders") say all of this; they promised "never shown to
-  anyone" before, so a change to who is tagged changes that page in the same PR.
+  anyone" before, so a change to who is tagged changes that page in the same PR, and the privacy
+  page's list of what others see (`legal.md`).
+  **The bot's posts tag the same way** (decisions.md #116; the owner, 2026-12-02: "can this be 'Tag
+  me on leaderboards and bot posts' so it includes Mythic words finds and anything else we might
+  decide to add later?"). `lib/telegramTags` `tagStates` is the ONE rule (linked, the switch left
+  on, in the group now; a failed read tags nobody), which `/leaderboard` and the Mythic-word post
+  both call; the leaderboard adds its 10 minutes of quiet, and a post, which comes once per claim,
+  has none. A new post that names a player tags them through `tagStates` too, and its
+  words go in the switch's line, the docs, and the privacy page. The Mythic post tags its maker
+  (`readMakerTag`), and a post Telegram refuses with the tag goes once more with the game name.
+  **Its word links to the card** (the owner, the same day: "like ZIPPY links to
+  https://lexigotchi.fun/s/zippy?scene=space or whatever I have it set as"): a `text_link`
+  (`SendOptions.links`) to the link the game's Share gives, on the face the maker picked when the
+  post goes out, and the picture shows the same face (`readFace`: no pick is Stock (light), the
+  owner's "yeah show stock light", where the picture had drawn the Stage; unread names none). A
+  face picked after the post is not followed: the link names the face, as a shared link
+  does. `tagStates` reads each wallet as its profile's account first (`accountsOf`): the link and
+  the switch are kept by the account, and a claim names whichever wallet made the word. Each alert logs one line: tagged or why not, and the face (never a name or an id).
 
 - **Beta testers' updates** (a private Telegram group; never put its invite link anywhere public): a PR
   that changes something testers would notice adds a `## Tester note (KIND)` section right after
