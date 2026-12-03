@@ -96,6 +96,9 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   //    polish and 1080p saved exports (decisions.md #112): the banner draws uncased `bare: true` fronts,
   //    and `npm run brand:art` left all collection art files byte for byte as they were.
   7: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "5a59c798661c7fe2ac3a" },
+  // 8: SVG-native Söhne Fett vector glyph outlines in OgTile (CARD_LOOK 30), removing Satori's
+  //    2-decimal CSS transform drift on the Words banner's three card fronts.
+  8: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "61dfc2a6f1b9be39441e" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),
