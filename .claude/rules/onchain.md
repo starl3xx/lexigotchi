@@ -8,6 +8,8 @@ paths:
   - "src/app/api/faucet/**/*"
   - "scripts/pack-relay-fork-check.ts"
   - "scripts/round-relay-fork-check.ts"
+  - "scripts/word-round-relay-fork-check.ts"
+  - "scripts/registry-flag-check.ts"
   - "contracts/src/Letters.sol"
   - "contracts/src/Rolls.sol"
   - "src/components/game/rollRound.ts"
@@ -95,6 +97,20 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   proves a round end to end on an Anvil fork (the new Rolls code set at the deployed address, five
   letters, the real route, five outcome events in one Multicall3 transaction): rerun it after
   touching `commitLooseRolls`, the route's round path, or `relayRollReveals`.
+  **Several letters inside one word** (`commitWordRollsCalls`): the registry's `wordRollRounds`
+  picks ONE `Rolls.commitWordRolls` (one transaction and one $WORD transfer on every wallet) or
+  separate `commitWordRoll` calls (Base Sepolia, whose Rolls predates it and can't be replaced in
+  place: its Letters has locked its upgraders). `scripts/word-round-relay-fork-check.ts` runs both on an Anvil fork with
+  the app's own builder and the real route, under a test word that is NOT a dictionary word (it
+  refuses one, so the public file never names a held word): rerun it after touching
+  `commitWordRolls`, `commitWordRollsCalls`, the route's round path, or `relayRollReveals`.
+- **The registry's flags against the code** (`lib/onchain/registryFlags.ts`, pure;
+  `npm run registry:check -- --network <base|base-sepolia>`): the app trusts `wordsGate`,
+  `claimTiers`, `rollRounds`, and `wordRollRounds` and never asks the chain, so the check reads
+  Words' and Rolls' deployed code and fails a flag that is true where its functions are missing or
+  false where they are there. Run it on the branch of a redeploy's registry PR before it merges. A
+  new boolean flag goes in `FLAG_CHECKS` with the functions it promises (`tests/registry-flags.test.ts`
+  fails until it does, and when a named function is renamed).
 
 - `src/lib/onchain/network.ts` → **the chain single-source-of-truth** (id / hex / explorer / CAIP-2),
   selected by `NEXT_PUBLIC_CHAIN_ID`: Base mainnet (8453) when unset, Base Sepolia (84532) opt-in. An

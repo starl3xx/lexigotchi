@@ -28,6 +28,7 @@
     "contracts:setup": "bash contracts/setup.sh",
     "contracts:build": "cd contracts && forge build",
     "contracts:test": "cd contracts && forge test",
+    "registry:check": "tsx scripts/registry-flag-check.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",

@@ -151,6 +151,10 @@ generator's encoding matches `AnswerChain.reveal` exactly.
       word is held back in a set at launch. Words can't change after it is deployed: a Words without
       the gate can never gate a release, and one deployed with the full root has every held-back
       word claimable from its first block.
+- [ ] **The registry's flags match the deployed code** (`npm run registry:check -- --network base`
+      on the registry PR's branch), and `scripts/word-round-relay-fork-check.ts` passes against the
+      final `Rolls.sol` on a fork: Base Sepolia's Rolls has no `commitWordRolls`, so the fork is
+      where it runs before mainnet (`docs/next-redeploy.md`, section 7).
 - [ ] Production `SwapRouter` adapter over a real Uniswap v3 / aggregator route (slippage-bounded).
 - [ ] Fuzz/invariant campaign on FeeRouter solvency and letter-supply conservation.
 - [ ] Publish the AnswerChain head + the dictionary Merkle root for independent verification
