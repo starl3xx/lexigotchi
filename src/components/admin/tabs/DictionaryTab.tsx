@@ -99,9 +99,11 @@ function pitchPreviewText(taken: number, partners: readonly string[], showNames:
   const total = FOUNDING_SETS;
   const remaining = Math.max(0, total - taken);
   const named = showNames && partners.length > 0 ? partners.join(", ") : null;
-  if (taken <= 0) return `First ${["no", "one", "two", "three", "four", "five"][total] ?? total} launch sets are $0`;
+  // spelled where the page spells it (its first and last lines), digits where it uses digits
+  const spelled = ["no", "one", "two", "three", "four", "five"][total] ?? String(total);
+  if (taken <= 0) return `First ${spelled} launch sets are $0`;
   if (remaining > 0) return `${remaining} of ${total} free launch sets ${remaining === 1 ? "remains" : "remain"}${named ? `, alongside ${named}` : ""}`;
-  return `All ${total} free launch sets are filled${named ? ` (${named})` : ""}`;
+  return `All ${spelled} free launch sets are filled${named ? ` (${named})` : ""}`;
 }
 
 function BucketCard({
