@@ -16,6 +16,7 @@
  * player made, has no limit of its own.
  */
 import { groupMember, type TgUser } from "./telegram";
+import { accountsOf } from "./db/walletLinks";
 import { telegramChats } from "./db/telegramLinks";
 import { telegramTagsOff } from "./db/reminderPrefs";
 
@@ -47,10 +48,17 @@ export function within<T>(read: Promise<T>, ms: number): Promise<T | null> {
  * What the rule allows for each of these players (wallet addresses), in order. Never throws: links
  * or choices that can't be read come back as `ok: false` (tag nobody), and a player Telegram didn't
  * answer for as "away". Telegram is asked only about the linked players who left tags on.
+ *
+ * The link and the switch are both kept by the profile's ACCOUNT (its first wallet), so each wallet
+ * is read as its account first: a claim names whichever wallet of the profile made it. A wallet
+ * whose account can't be read is read as itself, which can only fail to find a link: both reads
+ * use the same key, so a switch turned off is never missed.
  */
 export async function tagStates(addresses: readonly string[], ms = TAG_DB_WAIT_MS): Promise<TagRead> {
   if (addresses.length === 0) return { ok: true, linked: 0, each: [] };
-  const chats = await within(telegramChats(addresses), ms);
+  const owners = (await within(accountsOf(addresses), ms)) ?? new Map<string, string>();
+  const accounts = addresses.map((a) => owners.get(a.toLowerCase()) ?? a.toLowerCase());
+  const chats = await within(telegramChats(accounts), ms);
   if (!chats) return { ok: false, why: "links", linked: 0 };
   if (chats.size === 0) return { ok: true, linked: 0, each: addresses.map(() => "unlinked") };
   const off = await within(telegramTagsOff([...chats.keys()]).then((s) => ({ s })), ms);
@@ -58,8 +66,7 @@ export async function tagStates(addresses: readonly string[], ms = TAG_DB_WAIT_M
   if (!off || off.s === null) return { ok: false, why: "choices", linked: chats.size };
   const tagsOff = off.s;
   const each = await Promise.all(
-    addresses.map(async (address): Promise<TagState> => {
-      const account = address.toLowerCase();
+    accounts.map(async (account): Promise<TagState> => {
       const id = chats.get(account);
       if (id === undefined) return "unlinked";
       if (tagsOff.has(account)) return "off";

@@ -10,8 +10,9 @@
  * - **The word links to its card** (the owner, 2026-12-02: "could also include a link to the card's
  *   share URL, like ZIPPY links to https://lexigotchi.fun/s/zippy?scene=space or whatever I have it
  *   set as"): the word is a `text_link` to the link the game's Share gives (`showcaseUrl`), on the
- *   face its maker picked for it when the post goes out, and the picture shows that face too
- *   (`readFace`: no pick is the stock card, as in the game; a pick that can't be read names no face).
+ *   face its maker picked for it when the post goes out (`readFace`: no pick is the stock card, as
+ *   in the game; picks that can't be read name no face). The picture shows a PICKED face; without
+ *   a pick it stays as it always was (it names no face, which the card route draws as the Stage).
  * - **The maker is TAGGED where the rule allows** (decisions.md #116; the owner, 2026-12-02: "Tag me
  *   on leaderboards and bot posts"): lib/telegramTags, the `/leaderboard`'s own rule, with no ten
  *   minutes of quiet (a post comes once per claim). Otherwise their game name, never with an "@".
@@ -70,7 +71,7 @@ export const ALERT_CARD_WAIT_MS = 45_000;
  * could be stopped after claiming a mark and before its post. The rest are still fresh at the next
  * run. `tests/telegram-alerts.test.ts` holds the sum.
  */
-export const ALERT_RUN_BUDGET_MS = 150_000;
+export const ALERT_RUN_BUDGET_MS = 120_000;
 
 /**
  * The heading, in the update posts' own shape (.github/scripts/tester-note.mjs): a bold label over
@@ -93,8 +94,10 @@ export function isAlertWord(word: string, collab: CollabWords): boolean {
  * `maker`: their game name, or a tag of their Telegram account (`mention`: a `text_mention`).
  * `offered`: how many words of each tier the game offers (`tierCountsIn` over `offeredSoon`), or
  * null when that can't be read. `left`: how many words of the word's tier on offer nobody holds,
- * the made word not among them (`readOfferFacts`), or null when the chain couldn't say. `face`: the
- * face the word wears (`readFace`), or undefined when that couldn't be read (the link names none).
+ * the made word not among them (`readOfferFacts`), or null when the chain couldn't say. `pick`: the
+ * face the maker picked for the word (`readFace`), null for none (the link names the stock card, as
+ * the game's Share does, and the picture names no face, as before), or undefined when the picks
+ * couldn't be read (neither names a face).
  */
 export function alertPost(
   claim: Pick<Claim, "word" | "upper">,
@@ -102,7 +105,7 @@ export function alertPost(
   collab: CollabWords & { get?(word: string): { mark: string } | undefined },
   offered: Readonly<Record<Tier, number>> | null,
   left: number | null = null,
-  face?: SceneId,
+  pick?: SceneId | null,
 ): { text: string; bold: { offset: number; length: number }[]; mentions: TgMention[]; links: { offset: number; length: number; url: string }[]; link: string; photoUrl: string } {
   const who = typeof maker === "string" ? { text: maker } : maker;
   const tier = tierWith(claim.word, collab);
@@ -113,29 +116,28 @@ export function alertPost(
   const top = `${head}${label}\n${"-".repeat(rule)}\n`;
   const made = `${top}${who.text} just made `;
   const shown = showcaseWordText(claim.word, claim.upper);
-  const link = showcaseUrl(shown, face);
+  const link = showcaseUrl(shown, pick === null ? DEFAULT_SCENE : pick);
   return {
     text: `${made}${claim.word}, ${which}.${offered && left !== null ? ` ${leftLine(left)}` : ""}`,
     bold: [{ offset: head.length, length: label.length }],
     mentions: who.mention !== undefined ? [{ type: "text_mention", offset: top.length, length: who.text.length, user: { id: who.mention } }] : [],
     links: [{ offset: made.length, length: claim.word.length, url: link }],
     link,
-    photoUrl: showcaseCardUrl(shown, "x", face, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark),
+    photoUrl: showcaseCardUrl(shown, "x", pick ?? undefined, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark),
   };
 }
 
 /**
- * The face a word wears for the wallet that holds it, as the game's Share names it: the holder's
- * profile's pick (lib/db/wordPicks, keyed by the word in capitals), the stock card when there is
- * none (`DEFAULT_SCENE`, as in the game), or undefined when the picks can't be read in `ms` (a read
- * that fails is never "no pick"). Never throws.
+ * The face the holder's profile picked for a word (lib/db/wordPicks, keyed by the word in capitals;
+ * a retired face reads as the stock card, as in the game), null when it picked none, or undefined
+ * when the picks can't be read in `ms` (a read that fails is never "no pick"). Never throws.
  */
-export async function readFace(owner: string, word: string, ms = 3_000): Promise<SceneId | undefined> {
+export async function readFace(owner: string, word: string, ms = 3_000): Promise<SceneId | null | undefined> {
   const { scenePicksFor } = await import("./db/wordPicks");
   const picks = await within(scenePicksFor([owner]), ms);
   if (!picks) return undefined;
   const pick = picks.find((p) => p.word.toUpperCase() === word.toUpperCase());
-  return pick ? (storedScene(pick.scene) ?? DEFAULT_SCENE) : DEFAULT_SCENE;
+  return pick ? (storedScene(pick.scene) ?? DEFAULT_SCENE) : null;
 }
 
 /** How many of the tier are left to claim, after this one. */

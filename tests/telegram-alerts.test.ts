@@ -164,17 +164,21 @@ describe("the alert's words", () => {
     const named = alertPost({ word: MYTHIC, upper }, { text: "@ann_tg" }, NO_COLLAB, null);
     expect(named.text.split("\n")[2]).toBe(`@ann_tg just made ${MYTHIC}, a Mythic word.`);
     expect(named.mentions).toEqual([]);
-    // the face unknown: the link and the picture name none
+    // the picks unread: the link and the picture name no face
     expect(named.link).not.toMatch(/scene=/);
     expect(named.photoUrl).not.toMatch(/scene=/);
+    // no face picked: the link is the game's Share's (the stock card); the picture stays as it was (no face)
+    const fresh = alertPost({ word: MYTHIC, upper }, "ann", NO_COLLAB, null, null, null);
+    expect(fresh.link).toMatch(/\?scene=stock$/);
+    expect(fresh.photoUrl).not.toMatch(/scene=/);
   });
 
-  it("read the face the game's Share names: the maker's pick, the stock card when none, nothing when unread", async () => {
+  it("read the maker's pick for the word: the face, null when none, undefined when unread", async () => {
     const { readFace } = await import("@/lib/telegramAlerts");
     picks.rows = [{ word: MYTHIC.toUpperCase(), scene: "space" }];
     expect(await readFace("0xa1", MYTHIC.toLowerCase())).toBe("space");
     picks.rows = [{ word: "OTHER", scene: "space" }];
-    expect(await readFace("0xa1", MYTHIC)).toBe("stock");
+    expect(await readFace("0xa1", MYTHIC)).toBeNull();
     // a retired face reads as the stock card, as in the game
     picks.rows = [{ word: MYTHIC, scene: "summer" }];
     expect(await readFace("0xa1", MYTHIC)).toBe("stock");
@@ -409,14 +413,14 @@ describe("the alert's route", () => {
         { type: "text_link", offset: 46, length: MYTHIC.length, url: expect.stringMatching(/\?scene=space$/) },
       ]);
       expect(r.cards).toHaveLength(1);
-      expect(logs).toContain(`[cron/telegram-alerts] ${MYTHIC}: the maker tagged; the link on space`);
+      expect(logs).toContain(`[cron/telegram-alerts] ${MYTHIC}: the maker tagged; the link and the picture on space`);
       marks.taken.clear();
       tags.state = "off";
       picks.rows = null;
       const plain = await run();
       expect(plain.sent[0].entities).not.toContainEqual(expect.objectContaining({ type: "text_mention" }));
       expect(plain.sent[0].text.split("\n")[2]).toMatch(/^ann just made/);
-      expect(logs).toContain(`[cron/telegram-alerts] ${MYTHIC}: the maker by game name (turned tags off); the link on no face (the picks couldn’t be read)`);
+      expect(logs).toContain(`[cron/telegram-alerts] ${MYTHIC}: the maker by game name (turned tags off); no face (the picks couldn’t be read)`);
     } finally {
       console.log = log;
       tags.state = "unlinked";
@@ -451,9 +455,10 @@ describe("the alert's route", () => {
     const { maxDuration } = await import("@/app/api/cron/telegram-alerts/route");
     // a claimed word's saved card took about 12.5 s on a warm server (2026-12-02): the old 15 s left 2.5 s
     expect(ALERT_CARD_WAIT_MS).toBeGreaterThanOrEqual(3 * 12_500);
-    // the last alert started, at its worst: its reads (30 s, generously), the card, and four sends of
-    // 10 s each (the photo with and without its icon, then the words with and without it)
-    expect(maxDuration * 1000).toBeGreaterThanOrEqual(ALERT_RUN_BUDGET_MS + 30_000 + ALERT_CARD_WAIT_MS + 4 * 10_000);
+    // the last alert started, at its worst: its reads (30 s, generously: the tag's are 20 at most), the
+    // card, and eight sends of 10 s each (the photo with and without its icon, then the words with and
+    // without it, and all four again with the game name when the tag is refused)
+    expect(maxDuration * 1000).toBeGreaterThanOrEqual(ALERT_RUN_BUDGET_MS + 30_000 + ALERT_CARD_WAIT_MS + 8 * 10_000);
     // past the budget, the rest wait for the next run, still fresh
     chain.claims = [3, 2, 1].map((minutes, i) => claim(MYTHICS[i], minutes, `0x${i}`));
     const r = await run({ late: true });

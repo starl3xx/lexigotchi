@@ -218,9 +218,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   **Its word links to the card** (the owner, the same day: "like ZIPPY links to
   https://lexigotchi.fun/s/zippy?scene=space or whatever I have it set as"): a `text_link`
   (`SendOptions.links`) to the link the game's Share gives, on the face the maker picked when the
-  post goes out (`readFace`: no pick is the stock card; unread names none), and the picture shows
-  that face. A face picked after the post is not followed: the link names the face, as a shared
-  link does. Each alert logs one line: tagged or why not, and the face (never a name or an id).
+  post goes out (`readFace`: no pick is the stock card; unread names none). The picture shows a
+  PICKED face; with none it names no face, as it always did, which the card route draws as the
+  Stage. A face picked after the post is not followed: the link names the face, as a shared link
+  does. `tagStates` reads each wallet as its profile's account first (`accountsOf`): the link and
+  the switch are kept by the account, and a claim names whichever wallet made the word. Each alert logs one line: tagged or why not, and the face (never a name or an id).
 
 - **Beta testers' updates** (a private Telegram group; never put its invite link anywhere public): a PR
   that changes something testers would notice adds a `## Tester note (KIND)` section right after
