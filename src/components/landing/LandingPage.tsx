@@ -31,6 +31,7 @@ import {
   type HowItWorksStep,
 } from "@/lib/howItWorks";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
+import { hasEnoughLandingStats, type LandingActivityStats } from "@/lib/onchain/landingStats";
 import { NETWORK } from "@/lib/onchain/network";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
 import { TileCharacter, TileWord } from "@/components/game/TileCharacter";
@@ -215,6 +216,41 @@ const stepVisuals = (lead: string): Record<HowItWorksStep["id"], ReactNode> => (
   ),
 });
 
+/** Quiet live activity ledger for the beta/social-proof section (quieter than the top 4-stat bar). */
+function LiveActivityStrip({ stats }: { stats: LandingActivityStats }) {
+  const rows: readonly { id: string; count: number; caption: string }[] = [
+    { id: "letters", count: stats.lettersMinted, caption: "Letters collected" },
+    { id: "packs", count: stats.packsOpened, caption: "Packs opened" },
+    { id: "words", count: stats.wordsClaimed, caption: "Words spelled" },
+  ];
+  const source = stats.isTestnet ? `Live from the ${stats.networkName} testnet` : `Live on ${stats.networkName}`;
+
+  return (
+    <div
+      aria-label="Live game activity"
+      className="mt-6 rounded-2xl border-2 border-ink/20 bg-paper px-5 py-4 sm:px-6 sm:py-5"
+    >
+      <p className="flex items-center gap-2 text-xs font-medium text-ink/70">
+        <span className="h-2 w-2 shrink-0 rounded-full bg-teal" aria-hidden />
+        {source}
+      </p>
+      <dl className="mt-3 divide-y-2 divide-ink/10 border-t-2 border-ink/10 sm:grid sm:grid-cols-3 sm:divide-x-2 sm:divide-y-0 sm:pt-3.5">
+        {rows.map((item, i) => (
+          <div
+            key={item.id}
+            className={`flex items-baseline justify-between gap-4 py-2.5 first:pt-3 last:pb-0 sm:flex-col-reverse sm:items-start sm:gap-1 sm:py-0 sm:first:pt-0 ${
+              i === 0 ? "sm:pr-6" : i === rows.length - 1 ? "sm:pl-6" : "sm:px-6"
+            }`}
+          >
+            <dt className="text-sm font-medium text-ink/70">{item.caption}</dt>
+            <dd className="fig text-2xl sm:text-3xl">{item.count.toLocaleString("en-US")}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 /** One fact in the strip under the hero: a big figure and a few words. */
 export function Stat({ figure, children }: { figure: ReactNode; children: ReactNode }) {
   return (
@@ -308,8 +344,21 @@ export const A = ({ href, children }: { href: string; children: ReactNode }) => 
  * `examples`: the words the page shows (`lib/sets/landingExamples`, read by the page on the server:
  * words the game offers, decisions.md #111). Null or left out: they can't be read, and the page
  * shows the house card and no dictionary word.
+ * `stats`: live onchain activity counts (`lib/onchain/landingStats`), shown inside the beta
+ * social-proof section once every counter clears its display floor; omitted cleanly when null or
+ * below floor.
  */
-export function LandingPage({ xOn = false, emailOn = false, examples = null }: { xOn?: boolean; emailOn?: boolean; examples?: ExampleSlots | null }) {
+export function LandingPage({
+  xOn = false,
+  emailOn = false,
+  examples = null,
+  stats = null,
+}: {
+  xOn?: boolean;
+  emailOn?: boolean;
+  examples?: ExampleSlots | null;
+  stats?: LandingActivityStats | null;
+}) {
   const slots = examples ?? HOUSE_SLOTS;
   const steps = stepVisuals(slots.lead);
   const practice = !isRealEconomy();
@@ -491,6 +540,7 @@ export function LandingPage({ xOn = false, emailOn = false, examples = null }: {
               </a>
             ))}
           </div>
+          {stats && hasEnoughLandingStats(stats) && <LiveActivityStrip stats={stats} />}
         </div>
       </section>
 
