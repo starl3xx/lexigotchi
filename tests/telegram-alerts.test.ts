@@ -18,7 +18,9 @@ const COMMON = wordsByTier("Common")[0];
 const AT = 70_000_000n; // after the suite's deploy block
 const T0 = 1_000_000;
 const timeOf = (n: bigint) => T0 + Number(n - AT) * 2;
-const chain = { latest: AT + 1_000n, claims: [] as { blockNumber: bigint; logIndex: number; transactionHash: string; args: { word: string; owner: string; upperMask: number } }[], down: false, owned: new Set<string>(), existsDown: false };
+const chain = { latest: AT + 1_000n, claims: [] as { blockNumber: bigint; logIndex: number; transactionHash: string; args: { word: string; owner: string; upperMask: number } }[], down: false, owned: new Set<string>(), existsDown: false, slowLogsMs: 0 };
+/** How far the run's clock has been moved on (`chain.slowLogsMs` moves it on each read of the logs). */
+const clock = { offset: 0 };
 vi.mock("@/lib/onchain/reads", async (orig) => ({
   ...(await orig<typeof import("@/lib/onchain/reads")>()),
   readChainTime: async () => {
@@ -31,7 +33,10 @@ vi.mock("@/lib/onchain/reads", async (orig) => ({
       const number = q?.blockNumber ?? chain.latest;
       return { number, timestamp: BigInt(timeOf(number)) };
     },
-    getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => chain.claims.filter((l) => l.blockNumber >= fromBlock && l.blockNumber <= toBlock),
+    getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => {
+      clock.offset += chain.slowLogsMs;
+      return chain.claims.filter((l) => l.blockNumber >= fromBlock && l.blockNumber <= toBlock);
+    },
     // Words.exists for each word asked (lib/sets/server claimedAmong): the words in `owned`
     multicall: async ({ contracts }: { contracts: { args: readonly [bigint] }[] }) => {
       if (chain.existsDown) throw new Error("rpc down");
@@ -163,18 +168,24 @@ describe("the alert's route", () => {
    * Run the route with the card server and Telegram replaced. `telegram` answers a Telegram call
    * (by method), `card` is whether the card can be drawn.
    */
-  async function run(opts: { telegram?: (method: string) => { ok: boolean; description?: string } | Error; card?: boolean; auth?: string | null } = {}) {
+  async function run(opts: { telegram?: (method: string) => { ok: boolean; description?: string } | Error; card?: boolean | "slow"; auth?: string | null; late?: boolean } = {}) {
     const sent: { method: string; text: string; entities: unknown; photo: boolean }[] = [];
     /** What had been claimed each time a card was asked for. */
     const cards: string[][] = [];
-    const real = { fetch: globalThis.fetch, error: console.error, warn: console.warn };
+    /** What the route warned of. */
+    const warns: string[] = [];
+    const real = { fetch: globalThis.fetch, error: console.error, warn: console.warn, now: Date.now };
     console.error = () => {};
-    console.warn = () => {};
+    console.warn = (...args: unknown[]) => void warns.push(args.map(String).join(" "));
+    // `late`: the run's clock jumps past its budget once a post has gone
+    let posts = 0;
+    Date.now = () => real.now() + clock.offset + (opts.late && posts > 0 ? 10 * 60_000 : 0);
     globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
       const u = String(url);
       if (!u.includes("api.telegram.org")) {
         if (!u.includes("/card")) throw new Error(`unexpected fetch: ${u}`);
         cards.push([...marks.log]);
+        if (opts.card === "slow") throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
         return opts.card === false ? new Response("no", { status: 500 }) : new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "content-type": "image/png" } });
       }
       const method = u.split("/").pop()!;
@@ -188,13 +199,15 @@ describe("the alert's route", () => {
       });
       const answer = opts.telegram?.(method) ?? { ok: true };
       if (answer instanceof Error) throw answer;
+      posts++;
       return new Response(JSON.stringify(answer));
     }) as typeof fetch;
     try {
       const { GET } = await import("@/app/api/cron/telegram-alerts/route");
       const res = await GET(call(opts.auth));
-      return { status: res.status, body: (await res.json()) as Record<string, unknown>, sent, cards };
+      return { status: res.status, body: (await res.json()) as Record<string, unknown>, sent, cards, warns };
     } finally {
+      Date.now = real.now;
       globalThis.fetch = real.fetch;
       console.error = real.error;
       console.warn = real.warn;
@@ -216,6 +229,8 @@ describe("the alert's route", () => {
     // claimed on the chain: the made word and two other Mythics on offer, so 41 of the 44 are left
     chain.owned = new Set([MYTHIC, MYTHICS[7], MYTHICS[8]].map((w) => String(tokenIdOf(w))));
     chain.existsDown = false;
+    chain.slowLogsMs = 0;
+    clock.offset = 0;
   });
 
   it("posts a fresh Mythic claim with its card, the heading in bold, and never again", async () => {
@@ -282,12 +297,40 @@ describe("the alert's route", () => {
   it("sends the words alone when the card can't be drawn, or Telegram refuses the picture", async () => {
     const noCard = await run({ card: false });
     expect(noCard.sent.map((s) => [s.method, s.photo])).toEqual([["sendMessage", false]]);
+    // the log says why, by the word alone (WHIZZ, WOJAK, and ZIPPY went without a word of it)
+    expect(noCard.warns).toContain(`[cron/telegram-alerts] ${MYTHIC}: no card (status 500)`);
+    marks.taken.clear();
+    const slow = await run({ card: "slow" });
+    expect(slow.sent.map((s) => s.method)).toEqual(["sendMessage"]);
+    expect(slow.warns).toContain(`[cron/telegram-alerts] ${MYTHIC}: no card (not drawn within 45 s)`);
     expect(noCard.sent[0].entities).toEqual([{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }]);
     marks.taken.clear();
     const refused = await run({ telegram: (m) => (m === "sendPhoto" ? { ok: false, description: "Bad Request: IMAGE_PROCESS_FAILED" } : { ok: true }) });
     // refused: the picture once more without its icon (lib/telegram can't tell why it was refused), then the words alone
     expect(refused.sent.map((s) => s.method)).toEqual(["sendPhoto", "sendPhoto", "sendMessage"]);
     expect(refused.body).toMatchObject({ ok: true, posted: [MYTHIC] });
+  });
+
+  it("waits for a card as long as one takes to draw, and starts no alert its time limit can't finish", async () => {
+    const { ALERT_CARD_WAIT_MS, ALERT_RUN_BUDGET_MS } = await import("@/lib/telegramAlerts");
+    const { maxDuration } = await import("@/app/api/cron/telegram-alerts/route");
+    // a claimed word's saved card took about 12.5 s on a warm server (2026-12-02): the old 15 s left 2.5 s
+    expect(ALERT_CARD_WAIT_MS).toBeGreaterThanOrEqual(3 * 12_500);
+    // the last alert started, at its worst: its reads (30 s, generously), the card, and four sends of
+    // 10 s each (the photo with and without its icon, then the words with and without it)
+    expect(maxDuration * 1000).toBeGreaterThanOrEqual(ALERT_RUN_BUDGET_MS + 30_000 + ALERT_CARD_WAIT_MS + 4 * 10_000);
+    // past the budget, the rest wait for the next run, still fresh
+    chain.claims = [3, 2, 1].map((minutes, i) => claim(MYTHICS[i], minutes, `0x${i}`));
+    const r = await run({ late: true });
+    expect(r.body.posted).toEqual([MYTHICS[0]]);
+    expect(r.warns).toContain("[cron/telegram-alerts] out of time this run; 2 claim(s) left for the next");
+    expect((await run()).body.posted).toEqual(MYTHICS.slice(1, 3));
+    // the clock starts with the run: chain reads slow enough to use the budget leave every claim for the next run
+    marks.taken.clear();
+    chain.slowLogsMs = 200_000;
+    const slow = await run();
+    expect(slow.body.posted).toEqual([]);
+    expect(slow.warns).toContain("[cron/telegram-alerts] out of time this run; 3 claim(s) left for the next");
   });
 
   it("gives the mark back when Telegram clearly refuses, and keeps it when the post may have gone", async () => {
