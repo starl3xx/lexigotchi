@@ -83,20 +83,35 @@ export function leftLine(left: number): string {
 /**
  * What the alerts of one run say of the words on offer: how many of each tier the game offers, and
  * how many of each alerted tier nobody holds (Words `exists`, read now, so every claim the run tells
- * is already counted out). Null when the words on offer can't be read; `left` leaves out a tier the
- * chain couldn't answer for.
+ * is already counted out), and which of those tiers' words somebody holds now (`held`). Null when the
+ * words on offer can't be read; `left` leaves out a tier the chain couldn't answer for.
  */
-export async function readOfferFacts(collab: CollabWords, ms = 5_000): Promise<{ counts: Record<Tier, number>; left: Partial<Record<Tier, number>> } | null> {
+export async function readOfferFacts(collab: CollabWords, ms = 5_000): Promise<{ counts: Record<Tier, number>; left: Partial<Record<Tier, number>>; held: ReadonlySet<string> } | null> {
   const words = await offeredSoon(ms);
   if (!words) return null;
   const left: Partial<Record<Tier, number>> = {};
+  const held = new Set<string>();
   const { claimedAmong } = await import("./sets/server");
   for (const tier of ALERT_TIERS) {
     const ofTier = [...words].filter((w) => tierWith(w, collab) === tier);
     const claimed = await claimedAmong(ofTier).catch(() => null);
-    if (claimed) left[tier] = ofTier.length - claimed.length;
+    if (!claimed) continue;
+    left[tier] = ofTier.length - claimed.length;
+    for (const w of claimed) held.add(w);
   }
-  return { counts: tierCountsIn(words, collab), left };
+  return { counts: tierCountsIn(words, collab), left, held };
+}
+
+/**
+ * What was left of `claims[i]`'s tier at its own moment: what is left now, plus each LATER claim of
+ * the run of that tier whose word somebody still holds (it was free when `claims[i]` was made). A
+ * later word dissolved again is already counted as left now, so it is never added twice (Bugbot on
+ * #542). A dissolve isn't read at all: a word held at that moment and dissolved since counts as left.
+ */
+export function leftAt(claims: readonly Pick<Claim, "word">[], i: number, collab: CollabWords, leftNow: number, held: ReadonlySet<string>): number {
+  const tier = tierWith(claims[i].word, collab);
+  const later = new Set(claims.slice(i + 1).map((c) => c.word).filter((w) => w !== claims[i].word && held.has(w) && tierWith(w, collab) === tier));
+  return leftNow + later.size;
 }
 
 /** A claim's send-once mark: its own event, so a word made again after a dissolve is announced again. */

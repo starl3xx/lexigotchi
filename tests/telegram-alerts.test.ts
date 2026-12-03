@@ -238,6 +238,19 @@ describe("the alert's route", () => {
     ]);
   });
 
+  it("never counts a later word twice: one dissolved again is already left now (Bugbot on #542)", async () => {
+    // the later Mythic was made and dissolved again before the run read the chain: 42 left now
+    chain.claims = [claim(MYTHIC, 6, "0xa1"), claim(MYTHICS[7], 3, "0xa2")];
+    chain.owned = new Set([MYTHIC, MYTHICS[8]].map((w) => String(tokenIdOf(w))));
+    const r = await run();
+    expect(r.sent.map((m: { text: string }) => m.text.split("\n")[2].replace(/^.*words\. /, ""))).toEqual(["42 are left to claim.", "42 are left to claim."]);
+    const { leftAt } = await import("@/lib/telegramAlerts");
+    const c = [{ word: MYTHIC }, { word: MYTHICS[7] }, { word: MYTHICS[7] }, { word: "CRANE" }];
+    // a later word held now counts once however often it was claimed; another tier's never
+    expect(leftAt(c, 0, NO_COLLAB, 40, new Set([MYTHIC, MYTHICS[7], "CRANE"]))).toBe(41);
+    expect(leftAt(c, 0, NO_COLLAB, 40, new Set([MYTHIC]))).toBe(40);
+  });
+
   it("leaves out what's left when the chain can't say, and every number when the words on offer can't be read", async () => {
     chain.existsDown = true;
     expect((await run()).sent[0].text.split("\n")[2]).toBe(`ann just made ${MYTHIC}, one of the game’s 44 Mythic words.`);

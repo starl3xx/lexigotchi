@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isChainBacked } from "@/lib/onchain/gameMode";
 import { mayPostUnasked, sendMessage, sendPhoto, telegramConfigured } from "@/lib/telegram";
-import { ALERTS_PER_RUN, alertMark, alertPost, readAlertClaims, readOfferFacts } from "@/lib/telegramAlerts";
+import { ALERTS_PER_RUN, alertMark, alertPost, leftAt, readAlertClaims, readOfferFacts } from "@/lib/telegramAlerts";
 import { collabSoon } from "@/lib/raritySoon";
 import { tierWith } from "@/lib/rarity";
 import { nameOf } from "@/lib/telegramCommands";
@@ -79,12 +79,11 @@ export async function GET(req: Request) {
     if ((await hasMark(MARK.account, MARK.kind, mark)) !== false) continue;
     // The slow work first, the claim last: see the route's header.
     if (facts === undefined) facts = await readOfferFacts(collab);
-    // The chain was read after every claim of this run: a later one of the same tier was still left
-    // when this one was made, so each post says what was left at its own moment.
-    const tier = tierWith(claim.word, collab);
-    const leftNow = facts?.left[tier];
-    const later = new Set(claims.slice(i + 1).filter((c) => c.word !== claim.word && tierWith(c.word, collab) === tier).map((c) => c.word)).size;
-    const post = alertPost(claim, await nameOf(claim.owner), collab, facts?.counts ?? null, leftNow === undefined ? null : leftNow + later);
+    // The chain was read after every claim of this run, so each post says what was left at its own
+    // moment (`leftAt`).
+    const leftNow = facts?.left[tierWith(claim.word, collab)];
+    const left = facts && leftNow !== undefined ? leftAt(claims, i, collab, leftNow, facts.held) : null;
+    const post = alertPost(claim, await nameOf(claim.owner), collab, facts?.counts ?? null, left);
     // The card, uploaded by us as the welcome's is; without it the words still go.
     const card = await fetch(post.photoUrl, { signal: AbortSignal.timeout(15_000) })
       .then((res) => (res.ok ? res.blob() : null))

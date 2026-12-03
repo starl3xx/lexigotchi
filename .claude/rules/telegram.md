@@ -124,7 +124,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   number when they can't be read, never the dictionary's. The alert adds how many of its tier are
   left to claim ("37 are left to claim.", "That was the last one left to claim."): the words on
   offer nobody holds, Words `exists` read once a run (`readOfferFacts`, `claimedAmong`), each post
-  counting the later claims of its run as still left; no sentence when the chain can't say. `/word` gives a held word nobody holds
+  counting the later claims of its run whose word is still held as left at its moment (`leftAt`: a
+  later word dissolved again is already left, so never twice); no sentence when the chain can't say. `/word` gives a held word nobody holds
   the game's ONE line (`heldLine`: no rarity, set, or date), and while the words on offer can't
   be read it shows nobody's word (`OFFER_UNREAD`). Both post to real people unasked, so both:
   run on the production deployment only (`mayPostUnasked` in `lib/telegram.ts`: a Vercel preview
