@@ -90,6 +90,7 @@ import { erc1155ApprovalAbi, erc20Abi, itemFeesAbi, lettersAbi, mockUsdcAbi, sho
 import { buildWordSaleOrder, buyWordCalls, prepareListingCalls, MIN_WORD_PRICE, orderPriceWei } from "@/lib/onchain/wordSale";
 import { buildLetterSaleOrder, buyLettersCalls, lettersPriceWei, prepareLetterListingCalls, MIN_LETTER_PRICE } from "@/lib/onchain/letterSale";
 import { letterLabel } from "@/lib/market/deals";
+import { lessForSale, listedLetters, onSaleBlocking, onSaleLine } from "@/lib/market/forSale";
 import { fetchLetterOrder, fetchWordOrder, useChainMarket } from "./market/useChainMarket";
 import { getPublicClient, toWordWei } from "@/lib/onchain/reads";
 import { addressOf, itemFeesAddress, rollsHaveRounds, rollsHaveWordRounds, shopAddress, usdcAddress, wordTokenAddress } from "@/lib/onchain/addresses";
@@ -164,6 +165,9 @@ import { learnHeld } from "./heldWords";
 import { heldLine } from "@/lib/sets/copy";
 import { wordsToFeed } from "./feedAll";
 import type { WakeOutcome } from "./wake/wakeFlow";
+
+/** A claim or a roll waits when the player's letters for sale can't be read (decisions.md #115: unknown is not "none"). */
+const LISTINGS_UNKNOWN = "Couldn’t check your letters for sale just now. Try again in a moment.";
 
 const EMPTY_26 = Array.from({ length: 26 }, () => 0);
 
@@ -677,6 +681,25 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
 
   // Letters for sale, recent sales, and the player's own listings (decisions.md #30).
   const market = useChainMarket({ enabled: chain.deployed, onMarket: ui.view === "swap", wallets: bagWallets });
+  /**
+   * What the connected wallet's own listings have unsold (decisions.md #115): letters on sale are
+   * out of play. Only this wallet's listings: the others' letters can't be spent from here.
+   */
+  const here = useCallback((maker: string) => !!address && address.toLowerCase() === maker.toLowerCase(), [address]);
+  const forSale = useMemo(() => listedLetters(market.myLetters.filter((l) => here(l.maker))), [market.myLetters, here]);
+  /**
+   * What the connected wallet holds and what its listings have unsold RIGHT NOW (52 counts each),
+   * with the listings read fresh: a claim or a roll asks just before it sends, so a listing made a
+   * moment ago in another tab still counts. A failed read falls back to the last listings read.
+   * "unknown" when there are none to fall back on: unknown is not "nothing for sale", so the
+   * action waits. Null while the wallet is unread.
+   */
+  const lettersNow = useCallback(async (): Promise<{ held: number[]; sale: number[] } | "unknown" | null> => {
+    if (!chain.player) return null;
+    const listings = (await market.mineNow()) ?? (market.mineKnown ? market.myLetters : null);
+    if (!listings) return "unknown";
+    return { held: chain.player.letters, sale: listedLetters(listings.filter((l) => here(l.maker))) };
+  }, [chain.player, market, here]);
 
   const toast = useCallback(
     (text: string, tone: Toast["tone"] = "info", ms?: number) => dispatch({ t: "toast", text, tone, ms }),
@@ -711,6 +734,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         : EMPTY_26,
       lowerMine: chain.player ? chain.player.letters.slice(0, 26) : EMPTY_26,
       upperMine: chain.player ? chain.player.letters.slice(26, 52) : EMPTY_26,
+      forSale,
       pity: overlayPity(pityQ.data ?? EMPTY_26, myPityNotes ?? {}, Date.now()),
       words: (wordsQ.data?.words ?? []).map((w) => {
         const owned = toOwnedWord(w, tierOf, careFor);
@@ -750,7 +774,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       jackpotRevealed: false,
     }),
     // careFor: the caretaker read lands after the words; `care` must follow it (Bugbot on #173).
-    [ui, status, chain.error, chain.params, chain.player, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf],
+    [ui, status, chain.error, chain.params, chain.player, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf],
   );
 
   /** Run a batch, surfacing the two outcomes that matter: rejected, and "sent but unconfirmed". */
@@ -1957,6 +1981,17 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           // wallet-only player can always finish a roll they paid for.
           const resumed = await resumeOpenRoll(idx, markPaid, run);
           if (resumed) return resumed;
+          // A roll burns the lowercase letter: one on sale stays out of play (decisions.md #115).
+          // Only a NEW roll asks; finishing a paid one (above) never does.
+          const now = await lettersNow();
+          if (now === "unknown") {
+            toast(LISTINGS_UNKNOWN, "info");
+            return { status: "not-started" as const };
+          }
+          if (now && now.held[idx] > 0 && now.held[idx] - now.sale[idx] < 1) {
+            toast(onSaleLine([idx], "roll it"), "info");
+            return { status: "not-started" as const };
+          }
           const before = await readOpenRollCommits(address);
           if (!(await run("Roll", () => commitLooseRollCalls(idx, chain.params!, chain.player!)))) return { status: "not-started" as const };
           markPaid(); // the fee is taken from here on — no failure past this point is retryable
@@ -1998,6 +2033,17 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
                     note: "These rolls were already paid for, so nothing new was charged. Roll again for the rest.",
                   };
                 }
+              }
+              // Letters on sale stay out of play (decisions.md #115): a round never burns one.
+              const now = await lettersNow();
+              if (now === "unknown") {
+                toast(LISTINGS_UNKNOWN, "info");
+                return ROUND_NOT_STARTED;
+              }
+              const onSale = now ? letters.filter((idx) => now.held[idx] > 0 && now.held[idx] - now.sale[idx] < 1) : [];
+              if (onSale.length) {
+                toast(onSaleLine(onSale, onSale.length === 1 ? "roll it" : "roll them"), "info");
+                return ROUND_NOT_STARTED;
               }
               const before = await readOpenRollCommits(address);
               if (!(await run("Roll", () => commitLooseRollsCalls(letters, chain.params!, chain.player!)))) return ROUND_NOT_STARTED;
@@ -2341,6 +2387,17 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           // Words.claim takes the letters from THIS wallet, each in the case named: a case this
           // wallet doesn't hold reverts onchain, so say it here instead of sending.
           if (!canSpellAs(word, cases, mineLower(state), mineUpper(state))) return void toast(`Can’t claim ${word} with these letters`, "bad");
+          // Letters on sale are out of play (decisions.md #115): the contract would take them, and
+          // the listing would pause with nothing to sell. Asked fresh, just before the send.
+          const now = await lettersNow();
+          if (now === "unknown") return void toast(LISTINGS_UNKNOWN, "info");
+          if (now) {
+            const free = lessForSale(now.held, now.sale);
+            if (!canSpellAs(word, cases, free.slice(0, 26), free.slice(26, 52))) {
+              const blocking = onSaleBlocking(word, cases, now.held, now.sale);
+              return void toast(blocking.length ? onSaleLine(blocking, `spell ${word}`) : `Can’t claim ${word} with these letters`, "bad");
+            }
+          }
           // Capture the pre-claim spelled count so CelebrateSheet can tell a genuine 3/5/10 crossing
           // from a dissolved-word re-spell. If ownedWords hasn't finished its first read yet, join it
           // in parallel with the proof fetch (bounded so a slow RPC never holds up claiming).
@@ -3272,7 +3329,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         );
       },
     }),
-    [tierOf, state, chain, address, connector, qc, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, revealRolls, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, runFaucet, traceSent],
+    [tierOf, state, chain, address, connector, qc, lettersNow, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, revealRolls, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, runFaucet, traceSent],
   );
 
   return <GameCtx.Provider value={api}>{children}</GameCtx.Provider>;

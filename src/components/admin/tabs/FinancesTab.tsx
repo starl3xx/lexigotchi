@@ -27,6 +27,7 @@ import {
   REVENUE_SOURCE_LABEL,
   WORD_CLANKER_FALLBACK_CONFIG,
   buildMonthlyBreakdown,
+  checkFinancesLedger,
   costItemStatus,
   fmtMoney,
   fmtWeth,
@@ -34,6 +35,7 @@ import {
   itemMonthlyBurnUsd,
   nextRestartDateYmd,
   summarizeFinances,
+  type ClankerBaseline,
   type ClankerPnlMode,
   type CostCadence,
   type CostCategory,
@@ -47,6 +49,7 @@ import { GatedState } from "../GatedState";
 import {
   AdminCard,
   Banner,
+  CopyButton,
   ErrorState,
   Field,
   KeyVal,
@@ -155,6 +158,8 @@ export function FinancesTab() {
   const [revDraft, setRevDraft] = useState<RevenueDraft | null>(null);
   const [showPayments, setShowPayments] = useState(false);
   const [showRecipients, setShowRecipients] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState("");
 
   const data =
     savedPayload && (!api.data || savedPayload.fetchedAt >= api.data.fetchedAt)
@@ -203,10 +208,53 @@ export function FinancesTab() {
     return false;
   };
 
+  const snapshotCurrentBaseline = (): ClankerBaseline | null => {
+    if (!data.clanker) return null;
+    return {
+      asOf: today,
+      weth: data.clanker.claimed.activeRecipientsWeth + data.clanker.uncollected.totalWeth,
+    };
+  };
+
   const onModeChange = (mode: string) => {
     const nextMode = mode as ClankerPnlMode;
     if (nextMode === data.ledger.clankerMode) return;
-    void saveLedger({ ...data.ledger, clankerMode: nextMode }, "Updated Clanker P&L mode.");
+    const nextBaseline =
+      nextMode === "since-baseline" && !data.ledger.clankerBaseline
+        ? snapshotCurrentBaseline()
+        : data.ledger.clankerBaseline;
+    void saveLedger(
+      { ...data.ledger, clankerMode: nextMode, clankerBaseline: nextBaseline },
+      "Updated Clanker P&L mode.",
+    );
+  };
+
+  const resetBaselineToNow = () => {
+    const snap = snapshotCurrentBaseline();
+    if (!snap) return void setSaveErr("Can’t snapshot baseline while Clanker’s API is unread.");
+    void saveLedger(
+      { ...data.ledger, clankerMode: "since-baseline", clankerBaseline: snap },
+      `Reset Clanker baseline to current totals (${today}). Prior fees are excluded from P&L.`,
+    );
+  };
+
+  const submitImportJson = async () => {
+    setSaveErr(null);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(importText);
+    } catch {
+      return void setSaveErr("Invalid JSON: paste a complete exported finances ledger object.");
+    }
+    const checked = checkFinancesLedger(parsed);
+    if (!checked.ok) return void setSaveErr(checked.errors.join(" · "));
+    const ok = await saveLedger(checked.ledger, `Imported ledger (${checked.ledger.costs.length} costs, ${checked.ledger.manualRevenue.length} manual revenue).`);
+    if (ok) {
+      setShowImport(false);
+      setImportText("");
+      setCostDraft(null);
+      setRevDraft(null);
+    }
   };
 
   const openPreset = (preset: (typeof COST_PRESETS)[number]) => {
@@ -386,7 +434,7 @@ export function FinancesTab() {
         <Banner tone="accent" icon={<Info weight="bold" size={14} />}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs">
-              Starter ledger loaded with <strong>X Premium (@lexigotchi) at $30/mo</strong>. Save it once or add your other recurring costs to persist in Postgres.
+              Starter ledger loaded with <strong>X Premium (@lexigotchi) at $32.10/mo</strong> ($30 + $2.10 tax). Save it once or add your other recurring costs to persist in Postgres.
             </span>
             <button
               type="button"
@@ -475,16 +523,26 @@ export function FinancesTab() {
           </div>
 
           <div className="rounded-xl border-2 border-ink/15 bg-paper p-3">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-ink/45">Uncollected Clanker runway</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-ink/45">
+              {data.ledger.clankerMode === "since-baseline"
+                ? "New Clanker fees runway"
+                : data.ledger.clankerMode === "manual-only"
+                  ? "Logged Clanker runway"
+                  : "Uncollected Clanker runway"}
+            </div>
             <div className="mt-1 font-display text-lg font-extrabold tabular-nums">
               {summary.uncollectedRunwayMonths !== null
                 ? `${summary.uncollectedRunwayMonths} mo`
-                : summary.clanker.uncollectedUsd !== null && summary.monthlyBurnUsd === 0
+                : summary.monthlyBurnUsd === 0
                   ? "No active burn"
                   : "–"}
             </div>
             <div className="mt-0.5 text-[11px] text-ink/55">
-              {fmtMoney(summary.clanker.uncollectedUsd)} claimable right now at live prices
+              {data.ledger.clankerMode === "since-baseline"
+                ? `${fmtMoney(summary.clanker.sinceBaselineUsd)} earned since baseline (${data.ledger.clankerBaseline?.asOf ?? "unset"})`
+                : data.ledger.clankerMode === "manual-only"
+                  ? `${fmtMoney(summary.clanker.manualClankerUsd)} logged claims`
+                  : `${fmtMoney(summary.clanker.uncollectedUsd)} claimable right now at live prices`}
             </div>
           </div>
 
@@ -544,6 +602,38 @@ export function FinancesTab() {
             </Banner>
           ) : (
             <div className="space-y-1">
+              {data.ledger.clankerMode === "since-baseline" && (
+                <div className="mb-2 rounded-xl border-2 border-teal/40 bg-teal/10 p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-ink/60">
+                        New WETH fees since baseline ({data.ledger.clankerBaseline?.asOf ?? "unset"}) · counted in P&amp;L
+                      </div>
+                      <div className="mt-0.5 font-mono text-sm font-extrabold text-teal">
+                        {data.ledger.clankerBaseline
+                          ? `${fmtWeth(summary.clanker.newWethSinceBaseline)} (${fmtMoney(summary.clanker.sinceBaselineUsd)})`
+                          : "No baseline set yet"}
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-ink/50">
+                        Claim-invariant WETH delta; uncollected $WORD fees shown below for reference only.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={saving || data.ready !== true}
+                      onClick={resetBaselineToNow}
+                      className={BTN}
+                    >
+                      {data.ledger.clankerBaseline ? "Reset baseline to now" : "Set baseline to now"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {data.ledger.clankerMode === "since-baseline" && (
+                <div className="pt-1 text-[10px] font-bold uppercase tracking-wider text-ink/45">
+                  Lifetime / prior totals (excluded from P&amp;L)
+                </div>
+              )}
               <KeyVal
                 k="Uncollected (ready to claim)"
                 v={
@@ -722,20 +812,68 @@ export function FinancesTab() {
       <AdminCard
         title="Administrative upkeep & costs"
         action={
-          <button
-            type="button"
-            disabled={saving || data.ready !== true}
-            onClick={() => {
-              setSaveErr(null);
-              setCostDraft(costDraft ? null : emptyCostDraft(today));
-            }}
-            className={BTN_PRIMARY}
-          >
-            <Plus weight="bold" size={13} />
-            {costDraft ? "Close form" : "Add cost"}
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CopyButton small label="Export JSON" text={JSON.stringify(data.ledger, null, 2)} />
+            <button
+              type="button"
+              disabled={saving || data.ready !== true}
+              onClick={() => {
+                setSaveErr(null);
+                setShowImport((v) => !v);
+              }}
+              className={BTN}
+            >
+              {showImport ? "Close import" : "Import JSON"}
+            </button>
+            <button
+              type="button"
+              disabled={saving || data.ready !== true}
+              onClick={() => {
+                setSaveErr(null);
+                setCostDraft(costDraft ? null : emptyCostDraft(today));
+              }}
+              className={BTN_PRIMARY}
+            >
+              <Plus weight="bold" size={13} />
+              {costDraft ? "Close form" : "Add cost"}
+            </button>
+          </div>
         }
       >
+        {showImport && (
+          <div className="mb-4 rounded-2xl border-[3px] border-ink bg-paper p-3.5">
+            <div className="mb-1.5 text-xs font-bold text-ink/75">
+              Paste a complete finances ledger JSON to replace the saved ledger privately in Postgres:
+            </div>
+            <textarea
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+              rows={6}
+              placeholder='{"version":1,"clankerMode":"since-baseline","clankerBaseline":...,"costs":[...],"manualRevenue":[]}'
+              className="w-full rounded-xl border-[3px] border-ink bg-card p-2.5 font-mono text-xs outline-none"
+            />
+            <div className="mt-2.5 flex items-center gap-2">
+              <button
+                type="button"
+                disabled={saving || !importText.trim()}
+                onClick={() => void submitImportJson()}
+                className={BTN_PRIMARY}
+              >
+                {saving ? "Saving…" : "Import & save"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImport(false);
+                  setImportText("");
+                }}
+                className={BTN}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
         {/* Quick-add presets */}
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
           <span className="text-[10px] font-bold uppercase tracking-wider text-ink/45">Quick add:</span>

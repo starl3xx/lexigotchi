@@ -98,13 +98,15 @@ const SHOP_PRELAUNCH: MainnetShopRevenue = {
 };
 
 describe("operator finances ledger validation", () => {
-  it("starts with X Premium ($30/mo) and passes validation", () => {
+  it("starts with X Premium ($32.10/mo with tax) and since-baseline mode excluding prior Clanker fees", () => {
     const res = checkFinancesLedger(STARTER_FINANCES_LEDGER);
     expect(res.ok).toBe(true);
+    expect(STARTER_FINANCES_LEDGER.clankerMode).toBe("since-baseline");
+    expect(STARTER_FINANCES_LEDGER.clankerBaseline).not.toBeNull();
     expect(STARTER_FINANCES_LEDGER.costs[0]).toMatchObject({
       name: "X Premium (@lexigotchi)",
       cadence: "monthly",
-      amountUsd: 30,
+      amountUsd: 32.1,
       endDate: null,
     });
   });
@@ -237,28 +239,55 @@ describe("Clanker fees parser", () => {
 describe("P&L summary and unknown-is-not-no invariants", () => {
   const clanker: ClankerWordFees = parseClankerFees(SAMPLE_CLANKER_API)!;
 
-  it("computes P&L across all 4 Clanker modes and break-even math", () => {
+  it("computes P&L across all 5 Clanker modes, baseline delta across claims, and break-even math", () => {
     const ledger: FinancesLedger = {
       version: 1,
       clankerMode: "active-live",
-      costs: STARTER_FINANCES_LEDGER.costs, // $30/mo starting 2026-12-02
+      clankerBaseline: { asOf: "2026-12-02", weth: 1.26 }, // exact pre-existing active claimed (1.25) + uncollected (0.01) WETH
+      costs: STARTER_FINANCES_LEDGER.costs, // $32.10/mo starting 2026-12-02
       manualRevenue: [{ id: "m1", label: "Claim #1", source: "clanker", amountUsd: 50, date: "2026-12-01", notes: "" }],
     };
+
+    // since-baseline excludes all pre-existing Clanker fees ($0 revenue right at baseline)
+    const sBaselineAtStart = summarizeFinances({ ...ledger, clankerMode: "since-baseline" }, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
+    expect(sBaselineAtStart.clanker.newWethSinceBaseline).toBe(0);
+    expect(sBaselineAtStart.clanker.sinceBaselineUsd).toBe(0);
+    expect(sBaselineAtStart.totalRevenueUsd).toBe(0);
+    expect(sBaselineAtStart.netPnlUsd).toBe(-32.1);
+    expect(sBaselineAtStart.uncollectedRunwayMonths).toBe(0);
+
+    // New fees after baseline (+0.05 WETH = $100) count in P&L and survive being claimed without changing total
+    const clankerAfterSwaps: ClankerWordFees = {
+      ...clanker,
+      uncollected: { ...clanker.uncollected, totalWeth: 0.06 }, // 1.25 claimed + 0.06 uncollected = 1.31 WETH (+0.05 over 1.26 baseline)
+    };
+    const clankerAfterClaim: ClankerWordFees = {
+      ...clanker,
+      claimed: { ...clanker.claimed, activeRecipientsWeth: 1.31 },
+      uncollected: { ...clanker.uncollected, totalWeth: 0 }, // 1.31 claimed + 0 uncollected = 1.31 WETH (same +0.05 delta!)
+    };
+    expect(summarizeFinances({ ...ledger, clankerMode: "since-baseline" }, clankerAfterSwaps, SHOP_PRELAUNCH, PRICES, "2026-12-02").clanker.countedUsd).toBe(100);
+    expect(summarizeFinances({ ...ledger, clankerMode: "since-baseline" }, clankerAfterClaim, SHOP_PRELAUNCH, PRICES, "2026-12-02").clanker.countedUsd).toBe(100);
+
+    // since-baseline with no baseline set returns unknown (null), never $0
+    const sNoBaseline = summarizeFinances({ ...ledger, clankerMode: "since-baseline", clankerBaseline: null }, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
+    expect(sNoBaseline.clanker.known).toBe(false);
+    expect(sNoBaseline.totalRevenueUsd).toBeNull();
 
     // uncollected = 0.01 * 2000 ($20) + 100k * 0.00005 ($5) = $25
     // active claimed = 1.25 * 2000 = $2500
     // all claimed = 2.0 * 2000 = $4000
     const sActive = summarizeFinances(ledger, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
-    expect(sActive.monthlyBurnUsd).toBe(30);
-    expect(sActive.totalCostsToDateUsd).toBe(30);
+    expect(sActive.monthlyBurnUsd).toBe(32.1);
+    expect(sActive.totalCostsToDateUsd).toBe(32.1);
     expect(sActive.clanker.uncollectedUsd).toBe(25);
     expect(sActive.clanker.countedUsd).toBe(2525);
     expect(sActive.totalRevenueUsd).toBe(2525);
-    expect(sActive.netPnlUsd).toBe(2495);
-    // $30/mo / 30 days / 0.004 base creator rate = $250/day
-    expect(sActive.breakEvenDailyWordVolumeUsd).toBe(250);
-    // $30/mo / ($5 * 50% studio split = $2.50) = 12 sales/mo
-    expect(sActive.breakEvenShopSalesAt5Usd).toBe(12);
+    expect(sActive.netPnlUsd).toBe(2492.9);
+    // $32.10/mo / 30 days / 0.004 base creator rate = $267.50/day
+    expect(sActive.breakEvenDailyWordVolumeUsd).toBe(267.5);
+    // $32.10/mo / ($5 * 50% studio split = $2.50) = 13 sales/mo
+    expect(sActive.breakEvenShopSalesAt5Usd).toBe(13);
     // 24h vol $1,000 * 0.004 * 30 = $120/mo
     expect(sActive.estMonthlyClankerAt24hVolUsd).toBe(120);
 
@@ -270,7 +299,7 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
 
     const sManual = summarizeFinances({ ...ledger, clankerMode: "manual-only" }, null, SHOP_PRELAUNCH, PRICES, "2026-12-02");
     expect(sManual.clanker.countedUsd).toBe(50);
-    expect(sManual.netPnlUsd).toBe(20);
+    expect(sManual.netPnlUsd).toBe(17.9);
   });
 
   it("never fakes $0 when a required live feed is unreadable", () => {
@@ -300,13 +329,14 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
     const s = summarizeFinances({ ...STARTER_FINANCES_LEDGER, clankerMode: "manual-only" }, null, liveShop, PRICES, "2026-12-02");
     expect(s.shopRevenueUsd).toBe(25);
     expect(s.totalRevenueUsd).toBe(25);
-    expect(s.netPnlUsd).toBe(-5);
+    expect(s.netPnlUsd).toBe(-7.1);
   });
 
   it("builds monthly cashflow buckets accurately", () => {
     const ledger: FinancesLedger = {
       version: 1,
-      clankerMode: "active-live",
+      clankerMode: "since-baseline",
+      clankerBaseline: null,
       costs: [
         { id: "x", name: "X Premium", category: "social", cadence: "monthly", amountUsd: 30, startDate: "2026-10-02", endDate: null, notes: "" },
         { id: "g", name: "Gas", category: "gas", cadence: "one-time", amountUsd: 50, startDate: "2026-11-15", endDate: null, notes: "" },
@@ -397,7 +427,7 @@ describe("/api/admin/finances route", () => {
     expect(rGet.headers.get("cache-control")).toBe("no-store");
     const getBody = await rGet.json();
     expect(getBody.isStarter).toBe(true);
-    expect(getBody.ledger.costs[0].amountUsd).toBe(30);
+    expect(getBody.ledger.costs[0].amountUsd).toBe(32.1);
 
     // Invalid POST rejected with 400
     const rBad = await route.POST(

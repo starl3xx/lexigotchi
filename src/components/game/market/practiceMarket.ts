@@ -15,6 +15,7 @@
 import { rarerFirst, wordTier, type Tier } from "@/lib/economy";
 import type { PublicFace } from "@/lib/profile/rules";
 import type { LetterAsk, LetterBook, LetterSaleStat, MarketSale, MyLetterListing, TierSaleStat } from "@/lib/market/types";
+import { listedLetters } from "@/lib/market/forSale";
 import type { GameState, OwnedWord, WordListing } from "../state";
 
 /** The practice player's "address": what marks a listing as theirs. */
@@ -265,6 +266,14 @@ export function practiceLetterBook(s: GameState): Record<number, LetterBook> {
   }
   for (const b of Object.values(book)) b.asks.sort((x, y) => x.unitPrice - y.unitPrice);
   return book;
+}
+
+/**
+ * What the practice bag's own listings have unsold (decisions.md #115), 52 counts: the practice
+ * store spends and rolls only what is left over, as the chain store does.
+ */
+export function practiceForSale(s: Pick<GameState, "market">): number[] {
+  return listedLetters((s.market?.asks ?? []).filter((a) => a.maker === PRACTICE_ME).map((a) => ({ letterId: a.letterId, unsold: a.qty })));
 }
 
 export function practiceMyLetters(s: GameState): MyLetterListing[] {

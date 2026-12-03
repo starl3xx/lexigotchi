@@ -481,7 +481,7 @@ export function LaunchTab() {
         <ul className="space-y-1.5 text-sm text-ink/75">
           {[
             "FIRST: cast call each of Letters/Words/Rolls/Staking/Prestige feeRouter() and confirm all five equal the deployed FeeRouter. It is immutable — if any is wrong the suite misroutes every fee and must be redeployed.",
-            `Capture the ${SUITE_KEYS.length} printed addresses above, then export the JSON from Deployments and commit config/deployments.json (with the flags: wordsGate, claimTiers, answerPool, rollRounds, wordRollRounds).`,
+            `Capture the ${SUITE_KEYS.length} printed addresses above, then export the JSON from Deployments and commit config/deployments.json (with the flags: wordsGate, claimTiers, answerPool, rollRounds, wordRollRounds). Before that PR merges, run npm run registry:check -- --network base on its branch: every flag must match the deployed code.`,
             "Deploy the Shop and Cosmetics, then ItemFees, and add them to the registry's shop block.",
             "Read the wiring in Access & Safety: every check there must say ok (collectors, payers, upgraders, keys, the Shop).",
             "Confirm the Words base URI resolves (tokenURI = base + decimal tokenId) and the metadata server is live.",

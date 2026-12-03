@@ -7,7 +7,8 @@ import { NETWORK } from "@/lib/onchain/network";
 import { TileSolo } from "../TileCharacter";
 import { Button, PityMeter, Sheet } from "../primitives";
 import { EngravedMark } from "../EngravedMark";
-import { charToIdx, fmtWord, idxToChar, mineLower, useGame, wordUnit, type RollTarget } from "../state";
+import { charToIdx, fmtWord, forSaleLower, idxToChar, spendLower, useGame, wordUnit, type RollTarget } from "../state";
+import { onSaleLine } from "@/lib/market/forSale";
 import { UsdLine } from "../UsdNote";
 import { RollShortfall } from "./RollOddsPill";
 import { roundLetters, wordRoundPositions } from "../rollRound";
@@ -88,8 +89,11 @@ export function RollSheet({ target }: { target: RollTarget }) {
     window.setTimeout(() => setPhase(result ? "win" : "miss"), 850);
   };
 
-  // MINE, not the union — the roll commit checks msg.sender's balance of this letter.
-  const looseLeft = loose ? mineLower(state)[target.idx] : 0;
+  // MINE, not the union — the roll commit checks msg.sender's balance of this letter. Less what is
+  // on sale: a roll burns the lowercase letter, and letters on sale are out of play (decisions.md #115).
+  const looseLeft = loose ? spendLower(state)[target.idx] : 0;
+  /** Every copy of this loose letter is on sale: no roll until one comes off sale. */
+  const allOnSale = loose && looseLeft < 1 && (forSaleLower(state)[target.idx] ?? 0) > 0;
   // "Roll again" from the result, so rolling until it lands never means closing the sheet and
   // reopening it (starl3xx, 2026-11-24). A miss never touches the letter, so it can always roll
   // again: no holdings read, which may lag the reveal. A win can only on a loose letter with another
@@ -155,9 +159,17 @@ export function RollSheet({ target }: { target: RollTarget }) {
 
       <div className="mt-3">
         {phase === "ready" && (
-          <Button full size="lg" variant="gold" disabled={short} onClick={reveal}>
+          <Button full size="lg" variant="gold" disabled={short || allOnSale} onClick={reveal}>
             Roll · {fmtWord(rollPrice)} {unit}
           </Button>
+        )}
+        {phase === "ready" && allOnSale && (
+          <p className="mt-1.5 text-center text-sm text-ink/70">
+            {onSaleLine([target.idx], "roll it")}{" "}
+            <button type="button" onClick={() => g.nav("swap", "sellLetters")} className="font-medium text-ink underline">
+              Your letters for sale
+            </button>
+          </p>
         )}
         {phase === "rolling" && (
           <Button full size="lg" variant="gold" disabled>
@@ -187,7 +199,7 @@ export function RollSheet({ target }: { target: RollTarget }) {
         {showingRollCta && <UsdLine word={rollPrice} className="mt-1.5 text-center" />}
         {showingRollCta && short && <RollShortfall amount={rollPrice} count={1} />}
         {/* A round (decisions.md #94): this letter and others, one transaction, each on its own odds. */}
-        {phase === "ready" && loose && g.rollRounds && roundLetters(mineLower(state)).length > 1 && (
+        {phase === "ready" && loose && g.rollRounds && roundLetters(spendLower(state)).length > 1 && (
           <div className="mt-2 text-center">
             <button
               type="button"

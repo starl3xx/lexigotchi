@@ -23,7 +23,7 @@ export type NextStep =
 export interface NextStepsInput {
   words: readonly OwnedWord[];
   claimables: readonly { amount: number }[];
-  /** The connected wallet's own loose letters, 26 counts each (mineLower / mineUpper). */
+  /** The connected wallet's own loose letters it can play, 26 counts each (spendLower / spendUpper: less what is on sale, decisions.md #115). */
   lower: number[];
   upper: number[];
   /**

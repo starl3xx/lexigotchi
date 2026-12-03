@@ -22,7 +22,8 @@ import { getPublicClient } from "@/lib/onchain/reads";
 import { addressOf, wordTokenAddress } from "@/lib/onchain/addresses";
 import { erc1155ApprovalAbi, lettersAbi } from "@/lib/onchain/abis";
 import { unsoldLetters } from "@/lib/onchain/letterSale";
-import { deleteLetterRows, letterBookTops, letterRowCounts, letterRowsOfLetter, type LetterRow } from "@/lib/db/market";
+import { deleteLetterRows, letterBookTops, letterRowCounts, letterRowsOfLetter, letterRowsOfMakers, type LetterRow } from "@/lib/db/market";
+import { lessForSale } from "./forSale";
 import type { LetterAsk, LetterBook, MyLetterListing } from "./types";
 
 const WEI = 10n ** 18n;
@@ -95,6 +96,30 @@ export async function checkLetterRows(rows: readonly LetterRow[], nowSeconds = M
     left.set(key, has - c.available);
   }
   return out;
+}
+
+/**
+ * Each wallet's letters as the game lets it play them (decisions.md #115: letters on sale are out of
+ * play): `letters` (52 counts by lowercase address) less what that wallet's own listings have
+ * unsold. For the alerts that say a letter finishes a word, so they count as Spell and the Market's
+ * picks do. A failed read of the listings leaves the counts as they are: the alert is a courtesy.
+ */
+export async function lettersLessListed(letters: Record<string, number[]>): Promise<Record<string, number[]>> {
+  const makers = Object.keys(letters);
+  if (makers.length === 0) return letters;
+  let checked: CheckedLetterRow[];
+  try {
+    checked = await checkLetterRows(await letterRowsOfMakers(makers));
+  } catch (err) {
+    console.warn("[letters] own listings unreadable; counting listed letters as held:", String((err as Error)?.message ?? err).slice(0, 120));
+    return letters;
+  }
+  const listed: Record<string, number[]> = {};
+  for (const c of checked) {
+    if (c.spent || c.foreign || c.unsold <= 0 || c.row.letterId < 0 || c.row.letterId >= 52) continue;
+    (listed[c.row.maker.toLowerCase()] ??= new Array<number>(52).fill(0))[c.row.letterId] += c.unsold;
+  }
+  return Object.fromEntries(Object.entries(letters).map(([w, counts]) => [w, listed[w.toLowerCase()] ? lessForSale(counts, listed[w.toLowerCase()]) : counts]));
 }
 
 /** Delete what can never fill again. Best effort: a failed delete is retried by the next read. */

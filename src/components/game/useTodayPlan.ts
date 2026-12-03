@@ -5,7 +5,7 @@
  * one they can, and what the empty stage says.
  */
 import { useMemo } from "react";
-import { mineLower, mineUpper, spellableNow, useGame } from "./state";
+import { mineLower, mineUpper, spellableNow, spendLower, spendUpper, useGame } from "./state";
 import { useWorld } from "./useWorld";
 import { useSets } from "./useSets";
 import { emptyStageCase, type EmptyStageCase } from "./stagePick";
@@ -48,8 +48,9 @@ export function useCanSpell(): boolean {
   const { state } = useGame();
   const taken = useTakenWords();
   const pool = useWordPool();
-  const upper = mineUpper(state);
-  const lower = mineLower(state);
+  // Letters on sale are out of play (decisions.md #115).
+  const upper = spendUpper(state);
+  const lower = spendLower(state);
   return useMemo(() => spellableNow(lower, upper, taken, 1, pool).length > 0, [upper, lower, taken, pool]);
 }
 

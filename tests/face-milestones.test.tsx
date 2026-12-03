@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Card-face unlock milestones (decisions.md #115): celebrating 3, 5, and 10 words spelled inline in
+ * Card-face unlock milestones (decisions.md #116): celebrating 3, 5, and 10 words spelled inline in
  * CelebrateSheet, notifying in the Mailbox without nagging, and letting players try all 3 new faces
  * live on their own words in FaceMilestoneSheet.
  */
