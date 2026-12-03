@@ -238,6 +238,21 @@ describe("the alert's route", () => {
   const env = { TELEGRAM_BOT_TOKEN: "123:test", TELEGRAM_CHAT_ID: "-5000000001", TELEGRAM_WEBHOOK_SECRET: "hook-secret", CRON_SECRET: "s3cret" };
   const call = (auth: string | null = "Bearer s3cret") => new Request("http://localhost/api/cron/telegram-alerts", { headers: auth ? { authorization: auth } : {} });
 
+  /** A form's text fields as it sends them (split on its own boundary: the heading's hyphens would end a looser match). */
+  async function formAsSent(form: FormData): Promise<Record<string, string>> {
+    const res = new Response(form);
+    const boundary = `--${res.headers.get("content-type")!.split("boundary=")[1]}`;
+    const out: Record<string, string> = {};
+    for (const part of (await res.text()).split(boundary)) {
+      const m = part.match(/^\r\nContent-Disposition: form-data; name="([^"]+)"\r\n\r\n/);
+      if (m) out[m[1]] = part.slice(m[0].length, -2);
+    }
+    return out;
+  }
+  /** Each entity's type and the words it covers, as Telegram reads them. */
+  const covered = (s: { text: string; entities: unknown }) =>
+    ((s.entities ?? []) as { type: string; offset: number; length: number }[]).map((e) => [e.type, s.text.slice(e.offset, e.offset + e.length)]);
+
   /**
    * Run the route with the card server and Telegram replaced. `telegram` answers a Telegram call
    * (by method), `card` is whether the card can be drawn.
@@ -265,10 +280,12 @@ describe("the alert's route", () => {
       const method = u.split("/").pop()!;
       const form = init?.body instanceof FormData ? init.body : null;
       const json = form ? null : JSON.parse(String(init?.body));
-      const entities = form ? JSON.parse(String(form.get("caption_entities"))) : json.entities;
+      // a picture's caption as the form really sends it (its line breaks as "\r\n"), never the form's own fields
+      const fields = form ? await formAsSent(form) : null;
+      const entities = fields ? JSON.parse(fields.caption_entities ?? "null") : json.entities;
       sent.push({
         method,
-        text: form ? String(form.get("caption")) : json.text,
+        text: fields ? (fields.caption ?? "") : json.text,
         entities,
         photo: Boolean(form?.get("photo")),
       });
@@ -314,16 +331,19 @@ describe("the alert's route", () => {
     expect(first.sent).toEqual([
       {
         method: "sendPhoto",
-        text: `💎 Mythic word\n----------------\nann just made ${MYTHIC}, one of the game’s 44 Mythic words. 41 are left to claim.`,
+        // a caption's line breaks go as "\r\n" (a form's), and its entities are counted on that
+        text: `💎 Mythic word\r\n----------------\r\nann just made ${MYTHIC}, one of the game’s 44 Mythic words. 41 are left to claim.`,
         entities: [
-          { type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, // the Mythic mark over 💎 (lib/telegramSigns)
-          { type: "bold", offset: 3, length: 11 },
+          expect.objectContaining({ type: "custom_emoji", custom_emoji_id: expect.stringMatching(/^\d+$/) }), // the Mythic mark over 💎 (lib/telegramSigns)
+          expect.objectContaining({ type: "bold" }),
           // the word links to its card on the face the game shows: the stock card, as no face was picked
-          { type: "text_link", offset: 46, length: MYTHIC.length, url: expect.stringMatching(new RegExp(`/s/${MYTHIC.toLowerCase()}\\?scene=stock$`)) },
+          expect.objectContaining({ type: "text_link", url: expect.stringMatching(new RegExp(`/s/${MYTHIC.toLowerCase()}\\?scene=stock$`)) }),
         ],
         photo: true,
       },
     ]);
+    // each on its own words, as Telegram reads them (the link sat on "e KUD" of "made KUDZU" when they weren't)
+    expect(covered(first.sent[0])).toEqual([["custom_emoji", "💎"], ["bold", "Mythic word"], ["text_link", MYTHIC]]);
     expect(marks.log).toEqual(["claim 0xa1:2"]);
     // five minutes on, the claim is still fresh, and already told: not even its card is asked for
     expect(await run()).toMatchObject({ status: 200, body: { posted: [] }, sent: [], cards: [] });
@@ -389,6 +409,8 @@ describe("the alert's route", () => {
     expect(slow.sent.map((s) => s.method)).toEqual(["sendMessage"]);
     expect(slow.warns).toContain(`[cron/telegram-alerts] ${MYTHIC}: no card (not drawn within 45 s)`);
     expect(noCard.sent[0].entities).toEqual([{ type: "custom_emoji", offset: 0, length: 2, custom_emoji_id: expect.stringMatching(/^\d+$/) }, { type: "bold", offset: 3, length: 11 }, expect.objectContaining({ type: "text_link" })]);
+    // the words alone go as JSON, line breaks as they are: the same words covered
+    expect(covered(noCard.sent[0])).toEqual([["custom_emoji", "💎"], ["bold", "Mythic word"], ["text_link", MYTHIC]]);
     marks.taken.clear();
     const refused = await run({ telegram: (m) => (m === "sendPhoto" ? { ok: false, description: "Bad Request: IMAGE_PROCESS_FAILED" } : { ok: true }) });
     // refused: the picture once more without its icon (lib/telegram can't tell why it was refused), then the words alone
@@ -406,12 +428,9 @@ describe("the alert's route", () => {
       const r = await run();
       expect(r.sent).toHaveLength(1);
       expect(r.sent[0].text.split("\n")[2]).toBe(`Ann just made ${MYTHIC}, one of the game’s 44 Mythic words. 41 are left to claim.`);
-      expect(r.sent[0].entities).toEqual([
-        expect.objectContaining({ type: "custom_emoji" }),
-        { type: "bold", offset: 3, length: 11 },
-        { type: "text_mention", offset: 32, length: 3, user: { id: 7 } },
-        { type: "text_link", offset: 46, length: MYTHIC.length, url: expect.stringMatching(/\?scene=space$/) },
-      ]);
+      expect(covered(r.sent[0])).toEqual([["custom_emoji", "💎"], ["bold", "Mythic word"], ["text_mention", "Ann"], ["text_link", MYTHIC]]);
+      expect(r.sent[0].entities).toContainEqual(expect.objectContaining({ type: "text_mention", user: { id: 7 } }));
+      expect(r.sent[0].entities).toContainEqual(expect.objectContaining({ type: "text_link", url: expect.stringMatching(/\?scene=space$/) }));
       expect(r.cards).toHaveLength(1);
       expect(logs).toContain(`[cron/telegram-alerts] ${MYTHIC}: the maker tagged; the link and the picture on space`);
       marks.taken.clear();

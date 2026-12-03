@@ -143,6 +143,12 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   in a stretch of time (a log has a block number, not a time: it measures the chain's pace, checks
   its start block, and times each claim's block exactly). A heading is bold by an entity
   (`SendOptions.bold`), never a parse mode, over a line of hyphens measured as the update posts' are.
+  **A picture's caption goes in a form, and a form sends each line break as "\r\n"**: Telegram counts
+  entities on the words as they arrive, so `sendPhoto` sends the caption that way and moves its
+  entities onto it (`entitiesAsSent`); callers count on the caption as written, as for
+  `sendMessage`. Before, every entity after a line break landed one character early per break
+  (KUDZU's link on "e KUD", 2026-12-03). Tests read a form as it is sent (`new Response(form)`),
+  never its fields (`tests/telegram-captions.test.ts`).
   **The bot posts when $WORD moves** (starl3xx, 2026-11-26: "$WORD price alerts (+10%, -10%, huge
   buy, etc)"; 2026-11-29: choice A, "movement alerts first, big buys second", and every setting in
   the console; decisions.md #85; `lib/telegramWord.ts` says the rule, `/api/cron/telegram-word` every
