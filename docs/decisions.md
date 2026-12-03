@@ -6969,6 +6969,16 @@ setter. All small, riding existing suite patterns.
     - **Limit:** this is the game's rule, not the contract's. A transfer outside the game, or a
       claim sent to the contract directly, still takes a listed letter and pauses its listing.
       `tests/letters-for-sale.test.ts` holds it.
+    - **A contract rule was considered and declined** (the owner, 2026-12-02: "okay I agree, makes
+      sense"), so it is not on `docs/next-redeploy.md`. The contracts can't see a listing: it is a
+      signature the server stores until a buyer fills it. Enforcing the rule onchain would make
+      listing a transaction (escrow, or a locked count in Letters that Words and Rolls check), so
+      listing would stop being free and three contracts would change. The gap it closes is small,
+      and only the seller is hurt: only a seller who goes around the game can spend a listed letter,
+      and only their own listing pauses. Buyers are safe either way: the Market offers only what the
+      seller holds, and Seaport refuses a fill the seller can't cover. Revisit, with escrowed
+      listings, if bots or agents trade letters through the contracts directly or failed purchases
+      become a complaint.
 
 ## Pricing & launch economics (decided June 2026)
 
