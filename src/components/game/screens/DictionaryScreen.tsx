@@ -284,6 +284,11 @@ export function DictionaryScreen() {
           claimFee={g.claimFee}
           wished={wished}
           onFilterSet={(id) => {
+            // Drop any hidden Words-tab filters/search so jumping to a set never lands on an empty list.
+            setQ("");
+            setTier("All");
+            setFilter("all");
+            setBountyOn(false);
             setSetId(id);
             setDictTab("words");
           }}

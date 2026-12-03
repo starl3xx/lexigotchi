@@ -343,14 +343,17 @@ describe("the Dictionary", () => {
     expect(screen.getByRole("button", { name: /^Words · / })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Sets · 3/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Open Sets/ })).toBeTruthy();
+    // Leftover search / filter on Words must be cleared when jumping from Sets via Filter in Words
+    act(() => void fireEvent.change(screen.getByRole("searchbox", { name: "Search the dictionary" }), { target: { value: "zzzz" } }));
     // Clicking the live-drop callout opens the Sets tab with Live & upcoming + Unlocked sets + single More coming footer
     act(() => void fireEvent.click(screen.getByRole("button", { name: /Open Sets/ })));
     expect(container.querySelector("section[data-section='sets']")).toBeTruthy();
     expect(screen.getByText("Live & upcoming")).toBeTruthy();
     expect(screen.getByText("Unlocked sets")).toBeTruthy();
     expect(screen.getAllByText("More coming")).toHaveLength(1);
-    // Filter in Words switches back to Words with Garden Party chosen
+    // Filter in Words switches back to Words with Garden Party chosen and leftover search cleared
     act(() => void fireEvent.click(screen.getByRole("button", { name: "Filter in Words" })));
+    expect((screen.getByRole("searchbox", { name: "Search the dictionary" }) as HTMLInputElement).value).toBe("");
     expect(chips().getByRole("button", { name: /Garden Party/ }).getAttribute("aria-pressed")).toBe("true");
     expect(entries(container).sort()).toEqual(["ABODE", "ACORN", "JAZZY", "QUAKE"]);
     // Deep link to sets opens Sets tab; deep link to needs:<letter> returns to Words
