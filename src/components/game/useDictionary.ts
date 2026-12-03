@@ -20,7 +20,8 @@
 import { useCallback, useMemo } from "react";
 import type { LetterBag } from "@/lib/wordNeed";
 import { entryStatus, type EntryStatus } from "@/lib/dictionaryList";
-import { mineLower, mineUpper, useGame, type WordListing } from "./state";
+import { mineLower, mineUpper, spendLower, spendUpper, useGame, type WordListing } from "./state";
+import { freeAcrossWallets } from "@/lib/market/forSale";
 import { useMyWallets, useWorld } from "./useWorld";
 import { useSets } from "./useSets";
 
@@ -38,19 +39,36 @@ export function useDictionary() {
   const caseOf = useMemo(() => new Map(state.words.map((w) => [w.word, w.upper])), [state.words]);
   const listings = useMemo(() => new Map<string, WordListing>(g.wordBoard.map((l) => [l.word, l])), [g.wordBoard]);
 
-  const lowerHere = mineLower(state);
-  const upperHere = mineUpper(state);
+  // Letters for sale are out of play (decisions.md #115): `here` is what the connected wallet can
+  // spend, and `all` leaves out every wallet's letters for sale too, wallet by wallet, so a listed
+  // letter is never "in another wallet, move it here" either (wordNeed: away = all − here).
+  const lowerHere = spendLower(state);
+  const upperHere = spendUpper(state);
+  const all52 = freeAcrossWallets(
+    [...state.lower, ...state.upper],
+    [...mineLower(state), ...mineUpper(state)],
+    state.forSale,
+    g.market.myLetters.filter((l) => !g.market.isHere(l.maker)),
+  );
+  const lowerAll = all52.slice(0, 26);
+  const upperAll = all52.slice(26, 52);
   // The stores rebuild these arrays (and the practice store its board) whenever any UI state
   // changes (a sheet opening), so the bags and the listed words are kept by their CONTENTS: the
   // list and its distances recompute when a letter or a listing changes, not when a sheet opens.
   const hereKey = `${lowerHere.join()}|${upperHere.join()}`;
-  const allKey = `${state.lower.join()}|${state.upper.join()}`;
+  const allKey = `${lowerAll.join()}|${upperAll.join()}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const here: LetterBag = useMemo(() => ({ lower: lowerHere, upper: upperHere }), [hereKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const all: LetterBag = useMemo(() => ({ lower: state.lower, upper: state.upper }), [allKey]);
-  /** With no letters at all (a visitor, a brand-new player) there is nothing to count: entries say who has a word, not what it needs. */
-  const hasLetters = useMemo(() => all.lower.some((n) => n > 0) || all.upper.some((n) => n > 0), [all]);
+  const all: LetterBag = useMemo(() => ({ lower: lowerAll, upper: upperAll }), [allKey]);
+  /**
+   * With no letters at all (a visitor, a brand-new player) there is nothing to count: entries say who
+   * has a word, not what it needs. Letters for sale still count as letters here: a player whose
+   * letters are all for sale is told what each word needs.
+   */
+  const heldKey = `${state.lower.join()}|${state.upper.join()}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const hasLetters = useMemo(() => state.lower.some((n) => n > 0) || state.upper.some((n) => n > 0), [heldKey]);
 
   /** Every word on the Market's board, and whether its seller is the player (any wallet of theirs). */
   const isMine = g.market.isMine;

@@ -6,7 +6,9 @@
  * ChainGameProvider, where the wallet and the action gate are.
  *
  * The boards poll only while the Market is on screen. Sales load once for everyone (a sell form
- * anywhere suggests prices from them) and poll on the Market.
+ * anywhere suggests prices from them) and poll on the Market. The player's own listings load on
+ * every screen (slower off the Market): letters on sale are out of play, so Spell, the Dictionary,
+ * and every roll need to know them (decisions.md #115).
  */
 import { useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,6 +49,12 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
+/** These wallets' own letter listings (comma-joined, lowercase), paused ones included. Null when the read failed. */
+export async function fetchMyLetterListings(wallets: string): Promise<MyLetterListing[] | null> {
+  const data = await getJson<{ listings?: MyLetterListing[] }>(`/api/market/letters?mine=${wallets}`);
+  return data ? (data.listings ?? []) : null;
+}
+
 /** One listing's signed order, fetched when the player acts on it. Null when it is gone. */
 export async function fetchLetterOrder(orderHash: string): Promise<{ order: SeaportOrder; signature: `0x${string}`; qty: number; available: number } | null> {
   return getJson(`/api/market/letters?order=${orderHash}`);
@@ -73,13 +81,30 @@ export function useChainMarket(a: { enabled: boolean; onMarket: boolean; wallets
     retry: 1,
   });
 
+  // A failed read throws, so the last listings stay: a failure must never read as "nothing on sale".
   const mineQ = useQuery({
     queryKey: ["market", "mine", NETWORK.id, wallets],
-    queryFn: async () => (await getJson<{ listings: MyLetterListing[] }>(`/api/market/letters?mine=${wallets}`))?.listings ?? [],
-    enabled: a.enabled && a.onMarket && wallets.length > 0,
+    queryFn: async () => {
+      const listings = await fetchMyLetterListings(wallets);
+      if (!listings) throw new Error("own listings unavailable");
+      return listings;
+    },
+    enabled: a.enabled && wallets.length > 0,
     staleTime: 10_000,
-    refetchInterval: a.onMarket ? 30_000 : false,
+    refetchInterval: a.onMarket ? 30_000 : 60_000,
+    retry: 1,
   });
+
+  /**
+   * Read the player's own listings now and keep the answer: a claim or a roll asks just before it
+   * sends, so a listing made in another tab a moment ago still counts. Null when the read failed.
+   */
+  const mineNow = useCallback(async () => {
+    if (!a.enabled || wallets.length === 0) return [] as MyLetterListing[];
+    const listings = await fetchMyLetterListings(wallets);
+    if (listings) qc.setQueryData(["market", "mine", NETWORK.id, wallets], listings);
+    return listings;
+  }, [a.enabled, wallets, qc]);
 
   const salesQ = useQuery({
     queryKey: ["market", "sales", NETWORK.id],
@@ -134,6 +159,8 @@ export function useChainMarket(a: { enabled: boolean; onMarket: boolean; wallets
       letterBook: bookQ.data?.book ?? {},
       lettersClosed: bookQ.data?.closed ?? false,
       myLetters: mineQ.data ?? [],
+      /** The player's own listings have been read at least once (or there are no wallets to read). */
+      mineKnown: !a.enabled || wallets.length === 0 || mineQ.data !== undefined,
       sales: salesQ.data?.sales ?? [],
       letterStats: salesQ.data?.letters ?? {},
       tierStats: salesQ.data?.tiers ?? {},
@@ -144,7 +171,8 @@ export function useChainMarket(a: { enabled: boolean; onMarket: boolean; wallets
       oldSwaps: oldSwapsQ.data ?? [],
       refresh,
       moreAsks,
+      mineNow,
     }),
-    [bookQ.data, bookQ.isError, mineQ.data, salesQ.data, oldSwapsQ.data, loading, a.enabled, a.onMarket, refresh, moreAsks],
+    [bookQ.data, bookQ.isError, mineQ.data, salesQ.data, oldSwapsQ.data, loading, a.enabled, a.onMarket, wallets, refresh, moreAsks, mineNow],
   );
 }

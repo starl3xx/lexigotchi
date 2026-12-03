@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import { Button, Card, SectionTitle } from "./primitives";
 import { GameIcon } from "./GameIcon";
 import { EngravedMark } from "./EngravedMark";
-import { fmtWord, hunger, mineLower, mineUpper, useGame } from "./state";
+import { fmtWord, hunger, spendLower, spendUpper, useGame } from "./state";
 import { pickStage } from "./stagePick";
 import { nextSteps, type NextStep } from "./todaySteps";
 import { useTakenWords, useWordPool } from "./useTodayPlan";
@@ -42,8 +42,9 @@ export function NextSteps() {
   const steps = nextSteps({
     words: state.words,
     claimables: g.claimables,
-    lower: mineLower(state),
-    upper: mineUpper(state),
+    // what the connected wallet can play: letters on sale are out of play (decisions.md #115)
+    lower: spendLower(state),
+    upper: spendUpper(state),
     bagLetters: state.lower.reduce((a, b) => a + b, 0) + state.upper.reduce((a, b) => a + b, 0),
     pity: state.pity,
     rollProb: g.rollProb,

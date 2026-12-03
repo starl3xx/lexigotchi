@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { TileCharacter } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
 import { RollOddsPill, RollShortfall } from "./RollOddsPill";
-import { fmtWord, idxToChar, mineLower, useGame, wordUnit } from "../state";
+import { fmtWord, idxToChar, spendLower, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import {
   ROUND_MAX,
@@ -30,7 +30,8 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
   const g = useGame();
   const { state } = g;
   // MINE, not the union: the round's commit checks the connected wallet's balance of each letter.
-  const candidates = roundLetters(mineLower(state));
+  // Less what is on sale: a roll burns the letter, and letters on sale are out of play (decisions.md #115).
+  const candidates = roundLetters(spendLower(state));
   const [picked, setPicked] = useState<number[]>(() => (start ?? []).filter((i) => candidates.includes(i)).slice(0, ROUND_MAX));
   const [phase, setPhase] = useState<Phase>("pick");
   const [results, setResults] = useState<RoundResult[]>([]);

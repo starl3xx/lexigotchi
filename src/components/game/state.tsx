@@ -330,11 +330,20 @@ export interface GameState {
   lower: number[]; // [26] counts — the UNION bag on chain (every linked wallet); mock = the one bag
   upper: number[]; // [26] counts — same
   /**
-   * The CONNECTED wallet's own counts — what claim/roll can actually spend. Chain-only; absent in
-   * the mock (whose one bag IS the connected wallet). Read via mineLower/mineUpper, never raw.
+   * The CONNECTED wallet's own counts: what it holds, letters on sale included. Chain-only; absent
+   * in the mock (whose one bag IS the connected wallet). Read via mineLower/mineUpper, never raw.
+   * What claim and roll can spend is less than this when letters are on sale: spendLower/spendUpper.
    */
   lowerMine?: number[];
   upperMine?: number[];
+  /**
+   * What the connected wallet's own Market listings have unsold, 52 counts (0-25 lowercase, 26-51
+   * UPPERCASE; lib/market/forSale `listedLetters`). Letters on sale are out of play until they come
+   * off sale (decisions.md #115). It can be more than the wallet holds: a paused listing claims the
+   * next letter that comes in. Absent: none. Both stores fill it. Read it through
+   * spendLower/spendUpper and forSaleLower/forSaleUpper, never raw.
+   */
+  forSale?: number[];
   pity: number[]; // [26] loose-letter pity streak
   words: OwnedWord[];
   /**
@@ -418,12 +427,49 @@ export function jackpotEligible(w: OwnedWord): boolean {
 }
 
 /**
- * The letters the CONNECTED wallet can actually spend (claiming consumes them from msg.sender;
- * rolls check msg.sender's balance). `lower`/`upper` are the DISPLAY union across linked wallets —
- * spending against them would build transactions the contracts are guaranteed to revert.
+ * The letters the CONNECTED wallet holds (claiming consumes them from msg.sender; rolls check
+ * msg.sender's balance), letters on sale included. `lower`/`upper` are the DISPLAY union across
+ * linked wallets: spending against them would build transactions the contracts are sure to revert.
+ * Selling reads these (a new listing of a letter replaces the old one). To decide what a word or a
+ * roll can USE, read spendLower/spendUpper.
  */
 export const mineLower = (s: GameState): number[] => s.lowerMine ?? s.lower;
 export const mineUpper = (s: GameState): number[] => s.upperMine ?? s.upper;
+
+/** How many of the connected wallet's letters are on sale (decisions.md #115), 26 counts per case: never more than it holds. */
+export const forSaleLower = (s: GameState): number[] => (s.forSale ? onSaleOf(mineLower(s) ?? [], s.forSale.slice(0, 26)) : new Array<number>(26).fill(0));
+export const forSaleUpper = (s: GameState): number[] => (s.forSale ? onSaleOf(mineUpper(s) ?? [], s.forSale.slice(26, 52)) : new Array<number>(26).fill(0));
+
+/**
+ * The letters the connected wallet can spend on a word or a roll: what it holds, less what is on
+ * sale (decisions.md #115). Every claim, roll, and "you can spell" reads these.
+ */
+export const spendLower = (s: GameState): number[] => spendOf(mineLower(s), s.forSale, 0);
+export const spendUpper = (s: GameState): number[] => spendOf(mineUpper(s), s.forSale, 26);
+/**
+ * One answer per (what is held, what is listed): screens key their memos on these arrays (Spell's
+ * word list, Today's "can spell"), so the same counts must come back as the same array. With
+ * nothing listed it is the held array itself, as before letters on sale were held back.
+ */
+const SPEND = [new WeakMap<readonly number[], WeakMap<readonly number[], number[]>>(), new WeakMap<readonly number[], WeakMap<readonly number[], number[]>>()];
+function spendOf(held: number[], forSale: readonly number[] | undefined, from: 0 | 26): number[] {
+  if (!forSale || !held || !forSale.some((n, i) => n > 0 && i >= from && i < from + 26)) return held;
+  const cache = SPEND[from === 0 ? 0 : 1];
+  let byHeld = cache.get(forSale);
+  if (!byHeld) cache.set(forSale, (byHeld = new WeakMap()));
+  let out = byHeld.get(held);
+  if (!out) byHeld.set(held, (out = lessForSale(held, forSale.slice(from, from + 26))));
+  return out;
+}
+/** What the connected wallet's listings have unsold, as a bag (26 per case), or undefined when nothing is listed. */
+export const listedBag = (s: GameState): { lower: number[]; upper: number[] } | undefined =>
+  s.forSale?.some((n) => n > 0) ? { lower: s.forSale.slice(0, 26), upper: s.forSale.slice(26, 52) } : undefined;
+
+/** The practice store's own guards: its bag less its listings (it keeps no `forSale` of its own). */
+function practiceSpend(s: GameState): [number[], number[]] {
+  const sale = practiceForSale(s);
+  return [lessForSale(s.lower, sale.slice(0, 26)), lessForSale(s.upper, sale.slice(26, 52))];
+}
 
 /** Bounty themes — re-exported from the canonical module the keeper also reads (lib/themes). */
 import { THEMES } from "@/lib/themes";
@@ -693,7 +739,8 @@ export function reducer(s: GameState, a: Action): GameState {
       if (
         !WORD_SHAPE.test(info) ||
         s.words.some((w) => w.word === info) ||
-        !canSpellAs(info, a.cases, s.lower, s.upper) ||
+        // letters on sale are out of play (decisions.md #115)
+        !canSpellAs(info, a.cases, ...practiceSpend(s)) ||
         s.balance < a.fee
       ) {
         return s;
@@ -849,8 +896,9 @@ import type { Busy } from "@/lib/onchain/actionGate";
 import type { GameParams } from "@/lib/onchain/reads";
 import type { PublicFace } from "@/lib/profile/rules";
 import type { LetterAsk, LetterBook, LetterSaleStat, MarketSale, MyLetterListing, TierSaleStat } from "@/lib/market/types";
+import { lessForSale, onSaleOf } from "@/lib/market/forSale";
 import {
-  PRACTICE_FACES, PRACTICE_ME, practiceLetterBook, practiceMarketStep, practiceMyLetters, practiceStats, practiceWords, seedPracticeMarket,
+  PRACTICE_FACES, PRACTICE_ME, practiceForSale, practiceLetterBook, practiceMarketStep, practiceMyLetters, practiceStats, practiceWords, seedPracticeMarket,
   type MarketAction, type PracticeMarket,
 } from "./market/practiceMarket";
 import { addPracticeDay, practiceEarnings, practicePayout, type PlayerEarnings, type PracticeEarned } from "./earnings";
@@ -960,7 +1008,7 @@ export interface GameApi {
   rollWordMany: (word: string, positions: number[]) => WordRoundOutcome | Promise<WordRoundOutcome>;
   /**
    * Claim `word` with each letter in the case `cases` names (true = UPPERCASE; any mix,
-   * decisions.md #17). A quick claim passes `claimCase(word, mineUpper(state))`; the Spell rack
+   * decisions.md #17). A quick claim passes `claimCase(word, spendUpper(state))` (letters on sale are out of play, decisions.md #115); the Spell rack
    * passes the tiles the player picked.
    */
   claim: (word: string, cases: boolean[]) => void;
@@ -1182,7 +1230,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const sealedDaily = [mail, ...shelf].some((m) => !!m && m.count === 1 && !m.torn);
 
     return {
-      state: sealedDaily ? { ...state, dailyLetter: null } : state,
+      // The letters its own listings hold back (decisions.md #115), as the chain store fills it.
+      state: { ...state, ...(sealedDaily ? { dailyLetter: null } : {}), forSale: practiceForSale(state) },
       nav: (view, section) => dispatch({ t: "nav", view, section }),
       openSheet: (sheet) => dispatch({ t: "sheet", sheet }),
       closeSheet: () => dispatch({ t: "sheet", sheet: null }),
@@ -1211,7 +1260,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openPack: () => buyMockPack(),
       buyPack: () => buyMockPack(),
       rollLoose: (idx) => {
-        if (state.lower[idx] <= 0) return null; // no such loose letter to raise
+        if (practiceSpend(state)[0][idx] <= 0) return null; // no such loose letter to raise, or it's on sale
         if (state.balance < COST.roll) {
           needWord(COST.roll, "a roll");
           return null;
@@ -1225,7 +1274,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const letters = [...new Set(idxs)];
         // One of each letter the player holds, at most a round's limit: the contract's rules.
         if (letters.length === 0 || letters.length !== idxs.length || letters.length > ROUND_MAX) return ROUND_NOT_STARTED;
-        if (letters.some((i) => i < 0 || i > 25 || state.lower[i] <= 0)) return ROUND_NOT_STARTED;
+        const loose = practiceSpend(state)[0];
+        if (letters.some((i) => i < 0 || i > 25 || loose[i] <= 0)) return ROUND_NOT_STARTED;
         const cost = COST.roll * letters.length;
         if (state.balance < cost) {
           needWord(cost, letters.length === 1 ? "a roll" : `${letters.length} rolls`);
@@ -1272,7 +1322,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
       claim: (word, cases) => {
         // only a word the game offers (decisions.md #111): the practice store has no other list
-        if (!offered?.has(word) || state.words.some((w) => w.word === word) || !canSpellAs(word, cases, state.lower, state.upper)) {
+        if (!offered?.has(word) || state.words.some((w) => w.word === word) || !canSpellAs(word, cases, ...practiceSpend(state))) {
           toast("Can’t claim that word", "bad");
           return;
         }
