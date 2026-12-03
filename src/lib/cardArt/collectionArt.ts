@@ -55,8 +55,10 @@ import { tableDoc } from "./table";
  *     matching wordCard.tsx so zero inner cream margin is squeezed by the ink border.
  * 7 = the Words banner's third card is FUZZY, a Mythic word on offer (decisions.md #111: no word
  *     held back for a set is shown, and a banner shows its words).
+ * 8 = SVG-native Söhne Fett vector glyph outlines in OgTile (lib/showcase, CARD_LOOK 30), removing
+ *     Satori's 2-decimal CSS lean drift on the Words banner's three card fronts.
  */
-export const COLLECTION_ART_LOOK = 7;
+export const COLLECTION_ART_LOOK = 8;
 
 export type CollectionName = "letters" | "words";
 
