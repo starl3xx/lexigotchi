@@ -56,7 +56,7 @@ The claim fee follows the word's rarity (owner, 2026-11-27, decisions.md #60): C
 
 ## Landing page
 | Section | Proposed |
-| Eyebrow | A word-pet game on Base |
+| Eyebrow | A word-pet game on Base (the only eyebrow anywhere: decisions.md #113) |
 | Headline | Raise your letters. Spell your words. Own the dictionary. (keep) |
 | Subhead | Collect little letter characters, raise them to UPPERCASE, and spell five-letter words nobody else can own. Wake them every day, and every word you hold is in the running when the day's word is drawn. |
 | Main button | Get your free letters |

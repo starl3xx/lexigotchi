@@ -286,23 +286,20 @@ export function LhawScreen() {
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <div>
-            <div className="fig text-xs text-gold-ink">01</div>
-            <h3 className="mt-0.5 font-display text-sm font-extrabold">Everyone hunts one secret word</h3>
+            <h3 className="font-display text-sm font-extrabold">Everyone hunts one secret word</h3>
             <p className="mt-1 text-sm leading-snug text-ink/70">
               Every wrong guess removes that word for everybody, so the whole world narrows the field together.
             </p>
           </div>
           <div>
-            <div className="fig text-xs text-gold-ink">02</div>
-            <h3 className="mt-0.5 font-display text-sm font-extrabold">Play in Farcaster or Coinbase Wallet</h3>
+            <h3 className="font-display text-sm font-extrabold">Play in Farcaster or Coinbase Wallet</h3>
             <p className="mt-1 text-sm leading-snug text-ink/70">
               Get one free guess a day (resets at 11:00 UTC). Hold or stake about $3 of $WORD to play (you keep it; playing
               spends nothing). Earn more by sharing or holding $WORD, or buy packs of 3.
             </p>
           </div>
           <div>
-            <div className="fig text-xs text-gold-ink">03</div>
-            <h3 className="mt-0.5 font-display text-sm font-extrabold">Find it, win the pot</h3>
+            <h3 className="font-display text-sm font-extrabold">Find it, win the pot</h3>
             <p className="mt-1 text-sm leading-snug text-ink/70">
               The finder takes 80%, and the Top 10 Early Guessers share 10%. Each round’s words are committed onchain
               before anyone guesses, and anyone can check them afterward.

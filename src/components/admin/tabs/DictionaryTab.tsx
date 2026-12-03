@@ -91,18 +91,17 @@ function parseWordTokens(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Preview line showing what the collab pitch pages will render with the current slot settings. */
+/**
+ * Preview of the collab pitch pages' free-launch-sets line (under the hero's buttons, CollabPage)
+ * with the current slot settings. Its words follow that line's; the price after it is left out.
+ */
 function pitchPreviewText(taken: number, partners: readonly string[], showNames: boolean): string {
   const total = FOUNDING_SETS;
   const remaining = Math.max(0, total - taken);
   const named = showNames && partners.length > 0 ? partners.join(", ") : null;
-  if (taken <= 0) return `Launch collab · ${total} free founding sets`;
-  if (remaining > 0) {
-    return named
-      ? `Launch collab · ${remaining} of ${total} founding slots left (alongside ${named})`
-      : `Launch collab · ${remaining} of ${total} founding slots left`;
-  }
-  return named ? `Launch collab · Founding slots filled (${named})` : `Launch collab · Founding slots filled`;
+  if (taken <= 0) return `First ${["no", "one", "two", "three", "four", "five"][total] ?? total} launch sets are $0`;
+  if (remaining > 0) return `${remaining} of ${total} free launch sets ${remaining === 1 ? "remains" : "remain"}${named ? `, alongside ${named}` : ""}`;
+  return `All ${total} free launch sets are filled${named ? ` (${named})` : ""}`;
 }
 
 function BucketCard({
@@ -835,7 +834,7 @@ export function DictionaryTab() {
               </button>
             </div>
             <p className="mt-2 rounded-xl border-2 border-ink/15 bg-paper px-3 py-1.5 text-xs text-ink/75">
-              <strong>Live pill preview:</strong>{" "}
+              <strong>The pitch page’s free-sets line:</strong>{" "}
               {pitchPreviewText(Number(effectivePitch.taken) || 0, previewPartners, effectivePitch.showNames)}
             </p>
             {pitchNote && <p className="mt-2 text-xs font-bold text-teal">{pitchNote}</p>}

@@ -6910,6 +6910,23 @@ setter. All small, riding existing suite patterns.
     - **Sticker & web corner fixes:** `.cc-plastic` and `.cc-gloss` get concentric inner `border-radius: calc(var(--cc-r) - 3px)` so inset rims curve cleanly around every corner instead of crashing square into the outer border; `CORNER_STEPS` rises from `3` to `9` (<0.4% chord sag). Sticker `"Authenticated"`, barcode, and `lexigotchi.fun` print in palette ink black (`#1b1714`) while keeping rules, seal ring, and date in rarity/collab ink; right padding adds `+2cqw` so the barcode clears the pill curve; and `logoB({ round: true, ring })` draws the seal + border ring in one SVG so Satori/resvg exports never misalign the ring.
     - **Consistent controls & surfaces:** Word Focus action row orders `Face · Case · Share` (Share always rightmost). Share's Light/Dark `GroundChooser` renders a miniature cased slab when cased. Share pages (`/s/[text]`) render cased words inside interactive spinning `<ShowcaseCase>`. Collection (`BagWordCard`) shows a visible teal `Cased` pill with the `cardCase` icon (C1) and a `Cased` filter chip. Shop's Collector's Case detail sheet renders an interactive draggable/flippable 3D case with word preview and clear one-time buy + small one-time `$WORD` per-word fee copy. `/admin` Card Studio adds Collector's Case toggle + optional date across live 3D preview, PNGs, and 1080p MP4 export.
 
+113. **No eyebrows.** (The owner, 2026-12-02: "No eyebrows (design text) on the homepage or
+    anywhere else (“A word-pet game on Base” is fine)... we should be able to say what needs to be
+    said in the heading and whatever text/design follows".) No small line of text stands above a
+    heading anywhere a player or a partner looks; the landing hero's "A word-pet game on Base" pill
+    is the one exception. Removed: the landing's section kickers ("What players are saying", "The
+    cards and characters", "How it works", "Start playing", "FAQ") and "The daily jackpot" (its
+    heading now says "One word wins the jackpot every day."); the collab pages' kickers ("What you
+    get", "How a set comes out", "The words", "The game", "Terms") and the hero's "Launch collab ·"
+    pill (the free-launch-sets line under the buttons already says it, and the console's Dictionary
+    tab previews that line); "Legal" above the Terms and the Privacy Policy; Mint's "Sealed
+    envelope" (supersedes #101's eyebrow); the bounty card's "This week’s bounty" (its heading is
+    now "This week’s bounty: {theme}"); the LHAW page's "01/02/03" over its steps; and Mintlify's
+    group name above each docs page's title (hidden in `docs-site/style.css`). Kept, as not
+    eyebrows: a label for a value (a stat's name over its figure, a field's name over its control),
+    a step's number or a tag in the heading's own row, and the earnings picture's "My words have
+    earned" (the first half of its sentence). `tests/no-eyebrows.test.ts` holds it.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
