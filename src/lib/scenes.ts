@@ -274,6 +274,13 @@ export function milestoneAt(wordsSpelled: number): FaceMilestone | null {
   return FACE_MILESTONES.find((m) => m.words === wordsSpelled) ?? null;
 }
 
+/** The highest milestone newly crossed when `wordsSpelled` moves from `before` to `after`, or null (never fires when a re-spell leaves the count unchanged). */
+export function crossedMilestone(before: number, after: number): FaceMilestone | null {
+  if (after <= before) return null;
+  const hit = FACE_MILESTONES.filter((m) => before < m.words && after >= m.words);
+  return hit[hit.length - 1] ?? null;
+}
+
 /** Every milestone reached at `wordsSpelled`, highest first (10, then 5, then 3). */
 export function reachedMilestones(wordsSpelled: number): FaceMilestone[] {
   return FACE_MILESTONES.filter((m) => wordsSpelled >= m.words).reverse();

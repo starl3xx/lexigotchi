@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { ALPHABET, LETTER_ODDS, wordTier, type Tier } from "@/lib/economy";
-import type { SceneId } from "@/lib/scenes";
+import { crossedMilestone, type SceneId } from "@/lib/scenes";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { PRACTICE_TIER_BPS, claimFeeWord } from "@/lib/claimFee";
 import {
@@ -270,8 +270,9 @@ export type Sheet =
   | { kind: "cheatsheet" }
   | { kind: "addapp" }
   /** A claim just landed: the new word celebrates (sheets/CelebrateSheet). `bought`: it came from
-   *  the Market instead, for this many $WORD, so the sheet shows it in its scene with what was paid. */
-  | { kind: "celebrate"; word: string; bought?: { price: number } }
+   *  the Market instead, for this many $WORD, so the sheet shows it in its scene with what was paid.
+   *  `milestone`: set only when this claim crossed a card-face unlock count (3, 5, or 10). */
+  | { kind: "celebrate"; word: string; bought?: { price: number }; milestone?: number }
   /** Letters bought on the Market just arrived (sheets/BoughtLettersSheet): `count` of one letter id
    *  (0-25 lowercase, 26-51 UPPERCASE), at `unitPrice` $WORD each. `had`: how many of that letter
    *  the buying wallet held BEFORE, so "now you can spell" is measured from there. */
@@ -1284,8 +1285,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
           needWord(fee, "this claim"); // spellable but broke — a buy moment, not a dead end
           return;
         }
+        const afterSpelled = spellOnce(state, word).wordsSpelled;
+        const milestone = crossedMilestone(state.wordsSpelled, afterSpelled)?.words;
         dispatch({ t: "claim", word, cases, fee });
-        dispatch({ t: "sheet", sheet: { kind: "celebrate", word } });
+        dispatch({ t: "sheet", sheet: { kind: "celebrate", word, ...(milestone ? { milestone } : {}) } });
       },
       toggleStake: (word) => dispatch({ t: "stake", word }),
       feed: (word) => {

@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Rea
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { encodeFunctionData } from "viem";
+import { crossedMilestone } from "@/lib/scenes";
 import {
   type FreeLetterView,
   type GameApi,
@@ -2393,6 +2394,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               return void toast(note.text, note.tone);
             }
           }
+          const spelledBefore = wordsQ.data?.spelled;
           const landed = await sendAndSettle(
             run,
             `Claim ${word}`,
@@ -2403,8 +2405,16 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               pending: `Sent. ${W} will show in your Collection once the chain confirms it.`,
             },
           );
-          // The new word celebrates once it reads back (sheets/CelebrateSheet).
-          if (landed) dispatch({ t: "sheet", sheet: { kind: "celebrate", word: W } });
+          // The new word celebrates once it reads back (sheets/CelebrateSheet); include the card-face
+          // milestone only when this claim actually crossed 3, 5, or 10 (never on a re-spell).
+          if (landed) {
+            const spelledAfter = qc.getQueryData<{ spelled?: number }>(["ownedWords", NETWORK.id, bagKey])?.spelled;
+            const milestone =
+              spelledBefore !== undefined && spelledAfter !== undefined
+                ? crossedMilestone(spelledBefore, spelledAfter)?.words
+                : undefined;
+            dispatch({ t: "sheet", sheet: { kind: "celebrate", word: W, ...(milestone ? { milestone } : {}) } });
+          }
         }, undefined);
       },
 

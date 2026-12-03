@@ -21,11 +21,11 @@ import { useCostToMake } from "../WordValue";
 import { Versus, useAmount } from "../market/bits";
 import { UsdNote } from "../UsdNote";
 
-export function CelebrateSheet({ word, bought }: { word: string; bought?: { price: number } }) {
+export function CelebrateSheet({ word, bought, milestone }: { word: string; bought?: { price: number }; milestone?: number }) {
   const g = useGame();
   const w = g.state.words.find((x) => x.word === word);
   if (!w) return null;
-  return bought ? <BoughtWord w={w} price={bought.price} /> : <ClaimedWord w={w} />;
+  return bought ? <BoughtWord w={w} price={bought.price} /> : <ClaimedWord w={w} milestoneWords={milestone} />;
 }
 
 /**
@@ -69,12 +69,12 @@ function StakeButton({ w, className = "" }: { w: OwnedWord; className?: string }
   );
 }
 
-function ClaimedWord({ w }: { w: OwnedWord }) {
+function ClaimedWord({ w, milestoneWords }: { w: OwnedWord; milestoneWords?: number }) {
   const g = useGame();
   const step = useStakeStep(w);
-  // Crossing 3, 5, or 10 words spelled unlocks 3 card faces permanently: celebrate right here
-  // without popping a second modal, while keeping Later / Stake it untouched below.
-  const milestone = !g.state.wordsLoading ? milestoneAt(g.state.wordsSpelled) : null;
+  // Shown only when THIS claim newly crossed 3, 5, or 10 words spelled (never on a re-spell of a
+  // dissolved word that leaves the count unchanged): celebrate right here without a second popup.
+  const milestone = milestoneWords !== undefined ? milestoneAt(milestoneWords) : null;
   return (
     <Sheet open onClose={g.closeSheet} title="A new word">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
