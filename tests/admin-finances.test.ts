@@ -3,6 +3,7 @@ import { issueSession } from "@/lib/profile/session";
 import {
   FINANCES_LEDGER_KEY,
   STARTER_FINANCES_LEDGER,
+  applyCostActiveToggle,
   billingCyclesElapsed,
   buildMonthlyBreakdown,
   checkFinancesLedger,
@@ -10,7 +11,6 @@ import {
   itemAccruedCostUsd,
   itemMonthlyBurnUsd,
   summarizeFinances,
-  toggleCostItemActive,
   type ClankerWordFees,
   type CostItem,
   type FinancesLedger,
@@ -179,24 +179,41 @@ describe("billing cycles and cost accrual", () => {
     expect(itemAccruedCostUsd(once, "2026-11-09")).toBe(0);
   });
 
-  it("pausing clamps future endDate to today (or null before startDate) and resuming keeps future planned stop", () => {
+  it("pausing clamps future endDate to today (or null before startDate) and resuming never backfills paused months", () => {
     const planned: CostItem = { id: "pl", name: "Promo", category: "marketing", cadence: "monthly", amountUsd: 50, startDate: "2026-10-01", endDate: "2027-06-01", active: true, notes: "" };
-    const pausedPlanned = toggleCostItemActive(planned, false, "2026-12-02");
+    const [pausedPlanned] = applyCostActiveToggle([planned], "pl", false, "2026-12-02");
     expect(pausedPlanned.active).toBe(false);
     expect(pausedPlanned.endDate).toBe("2026-12-02");
     // Stops accruing after pause even when later dates arrive.
     expect(itemAccruedCostUsd(pausedPlanned, "2027-04-01")).toBe(150); // Oct, Nov, Dec only
 
+    // Same-day resume reactivates the row in place.
+    const [resumedSameDay] = applyCostActiveToggle([pausedPlanned], "pl", true, "2026-12-02");
+    expect(resumedSameDay.active).toBe(true);
+    expect(resumedSameDay.endDate).toBeNull();
+
+    // Resuming on a later date preserves the closed period and starts a fresh active span (no gap backfill).
+    const resumedLater = applyCostActiveToggle([pausedPlanned], "pl", true, "2027-03-02");
+    expect(resumedLater).toHaveLength(2);
+    expect(resumedLater[0]).toMatchObject({ id: "pl", active: false, endDate: "2026-12-02" });
+    expect(resumedLater[1]).toMatchObject({ id: "pl-2", active: true, startDate: "2027-03-02", endDate: null });
+    expect(resumedLater.reduce((a, c) => a + itemAccruedCostUsd(c, "2027-03-02"), 0)).toBe(200); // 150 (Oct-Dec) + 50 (Mar), never Jan/Feb
+
+    // Pausing before startDate keeps endDate null, and resuming after original startDate advances startDate to today (no backfill).
     const futureStart: CostItem = { id: "fs", name: "Upcoming", category: "infra", cadence: "monthly", amountUsd: 25, startDate: "2027-01-01", endDate: "2027-06-01", active: true, notes: "" };
-    const pausedFuture = toggleCostItemActive(futureStart, false, "2026-12-02");
+    const [pausedFuture] = applyCostActiveToggle([futureStart], "fs", false, "2026-12-02");
     expect(pausedFuture.active).toBe(false);
     expect(pausedFuture.endDate).toBeNull();
     expect(checkFinancesLedger({ version: 1, clankerMode: "active-live", costs: [pausedFuture], manualRevenue: [] }).ok).toBe(true);
     expect(itemAccruedCostUsd(pausedFuture, "2027-03-01")).toBe(0);
 
+    const [resumedAfterStart] = applyCostActiveToggle([pausedFuture], "fs", true, "2027-03-15");
+    expect(resumedAfterStart).toMatchObject({ active: true, startDate: "2027-03-15", endDate: null });
+    expect(itemAccruedCostUsd(resumedAfterStart, "2027-03-15")).toBe(25); // 1 cycle, never backfilling Jan/Feb
+
+    // Resuming a paused item that still has a future planned endDate preserves it.
     const pausedWithFuture: CostItem = { ...planned, active: false, endDate: "2027-06-01" };
-    expect(toggleCostItemActive(pausedWithFuture, true, "2026-12-02").endDate).toBe("2027-06-01");
-    expect(toggleCostItemActive(pausedPlanned, true, "2026-12-02").endDate).toBeNull();
+    expect(applyCostActiveToggle([pausedWithFuture], "pl", true, "2026-12-02")[0].endDate).toBe("2027-06-01");
   });
 });
 

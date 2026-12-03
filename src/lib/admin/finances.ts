@@ -476,23 +476,63 @@ export function billingCyclesElapsed(startYmd: string, throughYmd: string, caden
 }
 
 /**
- * Toggle a recurring cost item's active state on `todayYmd`:
- * - Pausing before `startDate` keeps `endDate: null` (avoids invalid `endDate < startDate` and accrues $0).
- * - Pausing a started item clamps any future planned `endDate` down to `todayYmd` while preserving an already-past `endDate`.
- * - Resuming preserves a planned future `endDate` and clears an auto-stamped past/today pause date.
+ * Apply an active/paused toggle to one recurring cost in `costs` on `todayYmd` without losing
+ * history or backfilling paused months:
+ * - Pausing before `startDate`: sets `active: false, endDate: null` (never ran; accrues $0).
+ * - Pausing a started item: clamps `endDate` to `todayYmd` (or keeps an earlier past `endDate`).
+ * - Resuming a pre-start paused item (`endDate === null`): advances `startDate` to `max(startDate, todayYmd)` so skipped months aren't backfilled.
+ * - Resuming an item paused today (or with a future `endDate`): reactivates the same row in place.
+ * - Resuming an item paused on an earlier day (`endDate < todayYmd`): keeps the closed historical
+ *   row intact and starts a new active row from `todayYmd` so paused months are never backfilled.
  */
-export function toggleCostItemActive(item: CostItem, active: boolean, todayYmd: string): CostItem {
-  if (item.cadence === "one-time") return item;
-  const endDate = active
-    ? item.endDate && item.endDate > todayYmd
-      ? item.endDate
-      : null
-    : item.startDate > todayYmd
-      ? null
-      : item.endDate && item.endDate < todayYmd
-        ? item.endDate
-        : todayYmd;
-  return { ...item, active, endDate };
+export function applyCostActiveToggle(
+  costs: readonly CostItem[],
+  id: string,
+  active: boolean,
+  todayYmd: string,
+): CostItem[] {
+  const target = costs.find((c) => c.id === id);
+  if (!target || target.cadence === "one-time") return [...costs];
+
+  if (!active) {
+    const endDate =
+      target.startDate > todayYmd
+        ? null
+        : target.endDate && target.endDate < todayYmd
+          ? target.endDate
+          : todayYmd;
+    return costs.map((c) => (c.id === id ? { ...c, active: false, endDate } : c));
+  }
+
+  // Resuming a pre-start paused item (no charges accrued yet).
+  if (!target.endDate) {
+    const startDate = target.startDate < todayYmd ? todayYmd : target.startDate;
+    return costs.map((c) => (c.id === id ? { ...c, active: true, startDate, endDate: null } : c));
+  }
+
+  // Resuming an item paused earlier than today: preserve the closed span and start a new span today.
+  if (target.endDate < todayYmd) {
+    const taken = new Set(costs.map((c) => c.id));
+    const base = target.id.slice(0, 56);
+    let n = 2;
+    let nextId = `${base}-${n}`;
+    while (taken.has(nextId)) {
+      n += 1;
+      nextId = `${base}-${n}`;
+    }
+    const resumed: CostItem = {
+      ...target,
+      id: nextId,
+      startDate: todayYmd,
+      endDate: null,
+      active: true,
+    };
+    return [...costs, resumed];
+  }
+
+  // Resuming an item paused today (clear today's stamp) or with a planned future endDate (keep it).
+  const endDate = target.endDate > todayYmd ? target.endDate : null;
+  return costs.map((c) => (c.id === id ? { ...c, active: true, endDate } : c));
 }
 
 /** Monthly normalized burn for a single item (0 for one-time, inactive, future-start, or ended items). */

@@ -26,13 +26,13 @@ import {
   REVENUE_SOURCES,
   REVENUE_SOURCE_LABEL,
   WORD_CLANKER_FALLBACK_CONFIG,
+  applyCostActiveToggle,
   buildMonthlyBreakdown,
   fmtMoney,
   fmtWeth,
   itemAccruedCostUsd,
   itemMonthlyBurnUsd,
   summarizeFinances,
-  toggleCostItemActive,
   type ClankerPnlMode,
   type CostCadence,
   type CostCategory,
@@ -255,6 +255,9 @@ export function FinancesTab() {
     if (costDraft.cadence !== "one-time" && !nextActive && nextEndDate && nextEndDate > today) {
       return void setSaveErr("A paused recurring cost can’t have a future end date: resume it first or set the end date to today or earlier.");
     }
+    if (costDraft.cadence !== "one-time" && !nextActive && !nextEndDate && costDraft.startDate <= today) {
+      return void setSaveErr("A paused recurring cost that already started needs an end date (or resume it so it keeps accruing).");
+    }
     const nextItem: CostItem = {
       id: existing ? existing.id : makeEntryId("cost", name, taken),
       name,
@@ -279,9 +282,18 @@ export function FinancesTab() {
   };
 
   const toggleCostActive = (item: CostItem, active: boolean) => {
-    const updated = toggleCostItemActive(item, active, today);
-    const nextCosts = data.ledger.costs.map((c) => (c.id === item.id ? updated : c));
-    void saveLedger({ ...data.ledger, costs: nextCosts }, active ? `Resumed “${item.name}”.` : `Paused “${item.name}”.`);
+    // Close any open edit form for this item so stale form state can't overwrite the toggled endDate.
+    if (costDraft?.editingId === item.id) setCostDraft(null);
+    const nextCosts = applyCostActiveToggle(data.ledger.costs, item.id, active, today);
+    const splitResume = active && item.endDate !== null && item.endDate < today;
+    void saveLedger(
+      { ...data.ledger, costs: nextCosts },
+      active
+        ? splitResume
+          ? `Resumed “${item.name}” starting ${today} (prior period kept closed).`
+          : `Resumed “${item.name}”.`
+        : `Paused “${item.name}”.`,
+    );
   };
 
   const deleteCost = (item: CostItem) => {
@@ -880,7 +892,13 @@ export function FinancesTab() {
                       </td>
                       <td className="py-2.5 pr-3 font-mono text-[11px] text-ink/65">
                         {c.startDate}
-                        {c.endDate ? ` → ${c.endDate}` : c.cadence !== "one-time" ? " → ongoing" : ""}
+                        {c.endDate
+                          ? ` → ${c.endDate}`
+                          : c.cadence === "one-time"
+                            ? ""
+                            : c.active
+                              ? " → ongoing"
+                              : " (paused · no charges)"}
                       </td>
                       <td className="py-2.5 pr-3 text-right font-mono">
                         {c.cadence === "one-time" ? "–" : fmtMoney(monthlyEq)}
