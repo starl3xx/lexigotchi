@@ -6962,9 +6962,10 @@ setter. All small, riding existing suite patterns.
       you" say that letters for sale stay in the Collection but can't be spelled or rolled.
     - **My readings, for the owner to strike:** rolls are held back too (a roll burns the lowercase
       letter, which pauses the listing the same way); Move to another wallet is not (it moves the
-      letters and pauses the listing, which comes back if they return). `unsold`, not `available`:
-      a paused listing claims the next letter the wallet gets, because the signed order fills again
-      by itself, and Sell's paused line now says so.
+      letters and pauses the listing, which comes back if they return). For the connected wallet,
+      `unsold`, not `available`: a paused listing claims the next letter the wallet gets, because
+      the signed order fills again by itself, and Sell's paused line now says so. (The Dictionary's
+      count of the other wallets uses `available`, as above.)
     - **Limit:** this is the game's rule, not the contract's. A transfer outside the game, or a
       claim sent to the contract directly, still takes a listed letter and pauses its listing.
       `tests/letters-for-sale.test.ts` holds it.

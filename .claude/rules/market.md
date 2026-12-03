@@ -53,8 +53,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   holds back what the connected wallet's own listings have unsold (`lib/market/forSale`,
   `GameState.forSale`, both stores). Anything that spends, spells, or says "you can spell" reads
   `spendLower` / `spendUpper`; only the sell forms and "how many does this wallet hold" read
-  `mineLower` / `mineUpper` (a relist replaces the old listing). Keep `unsold`, never `available`:
-  a paused listing claims the next letter that comes in. The player's own listings (`?mine=`) load
+  `mineLower` / `mineUpper` (a relist replaces the old listing). For the connected wallet keep
+  `unsold`, never `available`: a paused listing claims the next letter that comes in. Only the
+  Dictionary's `all` uses `available`, for the OTHER wallets (`freeAcrossWallets`): it is capped by
+  that wallet's balance, so a paused listing never hides another wallet's copies. The player's own listings (`?mine=`) load
   on every screen, and a failed read keeps the last answer; claims and rolls read them fresh
   (`lettersNow`) and wait when they were never read. The deal and wishlist alerts subtract them too
   (`lettersLessListed`).

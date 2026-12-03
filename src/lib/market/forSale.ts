@@ -16,8 +16,8 @@ const LETTER_IDS = 52;
  * What one wallet's own listings have unsold, per letter id, 52 counts (0-25 lowercase, 26-51
  * UPPERCASE). Pass only that wallet's listings. It can be MORE than the wallet holds: a paused
  * listing (the wallet holds none now) still claims the next one it gets, because the signed order
- * fills again by itself. So `unsold`, never `available` (which is capped by the balance, and 0 when
- * paused).
+ * fills again by itself. So `unsold`, not `available` (which is capped by the balance, and 0 when
+ * paused). `freeAcrossWallets` is the one place that reads `available`, for the other wallets.
  */
 export function listedLetters(listings: readonly Pick<MyLetterListing, "letterId" | "unsold">[]): number[] {
   const listed = new Array<number>(LETTER_IDS).fill(0);
