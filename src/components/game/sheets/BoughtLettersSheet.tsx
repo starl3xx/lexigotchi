@@ -12,7 +12,9 @@ import { useMemo, useState } from "react";
 import { isUpperId, letterLabel, letterOf, rarestFirst } from "@/lib/market/deals";
 import { Button, Sheet, TierBadge } from "../primitives";
 import { LetterTile, WordTiles } from "../LetterTile";
-import { claimCase, fmtWord, mineLower, mineUpper, spellableNow, useGame, wordUnit } from "../state";
+import { claimCase, fmtWord, listedBag, mineLower, mineUpper, spellableNow, useGame, wordUnit } from "../state";
+import { lessForSale } from "@/lib/market/forSale";
+import type { LetterBag } from "@/lib/wordNeed";
 import { UsdNote } from "../UsdNote";
 import { useTakenWords, useWordPool } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
@@ -51,8 +53,10 @@ export function newlySpellable(
   order: (a: string, b: string) => number = rarestFirst,
   /** The words it may name: the words the game offers (decisions.md #111; the browser has no other list). */
   pool: readonly string[],
+  /** What the wallet's own listings have unsold (decisions.md #115): out of play, before and after. */
+  listed?: LetterBag,
 ): { word: string; cases: boolean[] }[] {
-  return newlySpellableWith(lower, upper, [{ letterId, count, had }], taken, order, pool);
+  return newlySpellableWith(lower, upper, [{ letterId, count, had }], taken, order, pool, listed);
 }
 
 /**
@@ -61,6 +65,11 @@ export function newlySpellable(
  * the bag with that letter set back to `had`, and nothing at all is named until the bag shows
  * `had + count` of every one of them (a bag that hasn't caught up with the chain would call words
  * the player could already spell new).
+ *
+ * `lower`/`upper`/`had` are what the wallet HOLDS, letters on sale included: that is what the
+ * catch-up check compares. Letters on sale are out of play (decisions.md #115), so `listed` (what
+ * its own listings have unsold) comes off both bags before anything is called spellable: a letter
+ * that lands on a paused listing finishes nothing.
  */
 export function newlySpellableWith(
   lower: readonly number[],
@@ -71,6 +80,8 @@ export function newlySpellableWith(
   order: (a: string, b: string) => number = rarestFirst,
   /** The words it may name: the words the game offers (decisions.md #111; the browser has no other list). */
   pool: readonly string[],
+  /** What the wallet's own listings have unsold (decisions.md #115): out of play, before and after. */
+  listed?: LetterBag,
 ): { word: string; cases: boolean[] }[] {
   const before = { lower: lower.slice(), upper: upper.slice() };
   for (const { letterId, count, had } of added) {
@@ -79,11 +90,14 @@ export function newlySpellableWith(
     if ((side[i] ?? 0) < had + count) return [];
     side[i] = had;
   }
-  const was = new Set(spellableNow(before.lower, before.upper, taken, Infinity, pool));
-  return spellableNow(lower, upper, taken, Infinity, pool)
+  const free = (bag: readonly number[], sale: readonly number[] | undefined) => lessForSale(bag, sale);
+  const nowLower = free(lower, listed?.lower);
+  const nowUpper = free(upper, listed?.upper);
+  const was = new Set(spellableNow(free(before.lower, listed?.lower), free(before.upper, listed?.upper), taken, Infinity, pool));
+  return spellableNow(nowLower, nowUpper, taken, Infinity, pool)
     .filter((w) => !was.has(w))
     .sort(order)
-    .map((word) => ({ word, cases: claimCase(word, upper) }));
+    .map((word) => ({ word, cases: claimCase(word, nowUpper) }));
 }
 
 export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letterId: number; count: number; unitPrice: number; had: number }) {
@@ -97,16 +111,20 @@ export function BoughtLettersSheet({ letterId, count, unitPrice, had }: { letter
   const taken = useTakenWords();
   const pool = useWordPool();
   const world = useWorld();
+  // What the wallet holds (the catch-up check), and what is on sale, which nothing may use (decisions.md #115).
   const lower = mineLower(state);
   const upper = mineUpper(state);
+  const listedKey = (state.forSale ?? []).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const listed = useMemo(() => listedBag(state), [listedKey]);
   // In the chain game a word someone else owns can't be claimed, so while the world's owners are
   // still loading the sheet says it is checking, and names nothing. If that read FAILED, it does
   // what Spell does (useTakenWords: only the player's own words are taken), so the claim is never
   // hidden for good (Bugbot on #223).
   const checking = state.chainBacked && !world.data?.owners && world.isPending === true;
   const fresh = useMemo(
-    () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, wordOrder, pool)),
-    [checking, lower, upper, letterId, count, had, taken, wordOrder, pool],
+    () => (checking ? [] : newlySpellable(lower, upper, letterId, count, had, taken, wordOrder, pool, listed)),
+    [checking, lower, upper, letterId, count, had, taken, wordOrder, pool, listed],
   );
   const first = fresh[0];
   const name = letterLabel(letterId);

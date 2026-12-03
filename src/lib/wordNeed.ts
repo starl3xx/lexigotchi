@@ -5,7 +5,8 @@
  * The line is a promise, so the rules are strict:
  * - **Only the connected wallet's letters spell.** `Words.claim` takes letters from the caller, so a
  *   letter in another of the player's wallets is `away` ("move it here"), never held and never
- *   missing. Spell counts the same way (`mineLower` / `mineUpper`).
+ *   missing. Spell counts the same way (`spendLower` / `spendUpper`: what the connected wallet
+ *   holds, less its letters on sale, decisions.md #115).
  * - **Doubles are counted.** BLOOD with one o held needs one more o.
  * - **A held letter takes its UPPERCASE copy first,** as a claim does (`claimCase`), so an entry's
  *   tiles show the word as it would be claimed.

@@ -62,7 +62,7 @@ import { tellByTelegram, telegramRemindersOn } from "@/lib/notify/telegram";
 import { sendDigests, weekEarned, weekSold, wordsNeedingCare } from "@/lib/notify/digest";
 import { loadShares } from "@/lib/rewards/load";
 import { salesBySellers } from "@/lib/db/market";
-import { readLetterBook } from "@/lib/market/letterBoard";
+import { lettersLessListed, readLetterBook } from "@/lib/market/letterBoard";
 import { loadPrefs } from "@/lib/db/reminderPrefs";
 import type { SaleRow } from "@/lib/db/market";
 import { emailEnabled, reminderEmail, sendEmails } from "@/lib/notify/email";
@@ -670,9 +670,10 @@ export function createKeeper(opts: { dry: boolean }) {
           accounts,
           walletsOf: links.walletsOf,
           accountOf: links.accountOf,
+          // less each wallet's letters on sale, which no word may use (decisions.md #115)
           lettersOf: async (wallets) => {
             const balances = await readWalletBalances(wallets as `0x${string}`[]);
-            return Object.fromEntries(Object.entries(balances).map(([w, b]) => [w, b.letters]));
+            return lettersLessListed(Object.fromEntries(Object.entries(balances).map(([w, b]) => [w, b.letters])));
           },
           unclaimed: offered.filter((w) => !claimed.has(w)),
           book,
@@ -760,9 +761,10 @@ export function createKeeper(opts: { dry: boolean }) {
           wishes,
           walletsOf: links.walletsOf,
           accountOf: links.accountOf,
+          // less each wallet's letters on sale, which no word may use (decisions.md #115)
           lettersOf: async (wallets) => {
             const balances = await readWalletBalances(wallets as `0x${string}`[]);
-            return Object.fromEntries(Object.entries(balances).map(([w, b]) => [w, b.letters]));
+            return lettersLessListed(Object.fromEntries(Object.entries(balances).map(([w, b]) => [w, b.letters])));
           },
           // no letter half: nothing is unclaimed and no letter is for sale, so no letter is told of
           unclaimed: new Set((letters?.offered ?? []).filter((w) => !claimed.has(w))),

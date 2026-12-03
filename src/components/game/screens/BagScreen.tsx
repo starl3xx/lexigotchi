@@ -18,7 +18,8 @@ import { BagWordCard } from "../../cards/BagWordCard";
 import { feedAllLabel, wordsToFeed } from "../feedAll";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { useWake } from "../wake/wakeRun";
-import { hunger, idxToChar, useGame, mineLower, mineUpper, type OwnedWord } from "../state";
+import { forSaleLower, forSaleUpper, hunger, idxToChar, useGame, mineLower, mineUpper, spendLower, type OwnedWord } from "../state";
+import { letterNames, onSaleIds } from "@/lib/market/forSale";
 import { GameWalletNotice } from "../GameWalletNotice";
 import { WordsPending, wordsUnknown } from "../WordsPending";
 import { EarningsLine } from "../EarningsLine";
@@ -89,7 +90,9 @@ export function BagScreen() {
   const elsewhere =
     lowerCount + upperCount - (sum(mineLower(state)) + sum(mineUpper(state)));
 
-  const canRollSeveral = Boolean(g.rollRounds && roundLetters(mineLower(state)).length > 1);
+  // A round rolls only letters out of the Market: letters on sale are out of play (decisions.md #115).
+  const canRollSeveral = Boolean(g.rollRounds && roundLetters(spendLower(state)).length > 1);
+  const onSale = onSaleIds(forSaleLower(state), forSaleUpper(state));
 
   return (
     <div className="space-y-3">
@@ -201,6 +204,14 @@ export function BagScreen() {
               </div>
               <p className="mt-2 text-xs text-ink/70">Raised letters go into any word, with lowercase ones or on their own. Spell one in Spell.</p>
             </Part>
+          )}
+
+          {/* Letters on sale stay in the bag, out of play (decisions.md #115): say which. */}
+          {onSale.length > 0 && (
+            <p className="text-xs text-ink/70">
+              On sale: {letterNames(onSale)}. {onSale.length === 1 ? "It stays" : "They stay"} in your bag, but you can’t spell or roll with{" "}
+              {onSale.length === 1 ? "it" : "them"} until you take {onSale.length === 1 ? "it" : "them"} off sale.
+            </p>
           )}
 
           {/* C3: Compact tabletop footer strip (replaces stacked full-width desktop ghost buttons) */}

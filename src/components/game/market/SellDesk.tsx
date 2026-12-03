@@ -219,6 +219,10 @@ export function SellDesk({
           <div>
             <h2 className="font-display text-base font-extrabold text-ink">For sale by you</h2>
             <p className="text-xs text-ink/70">90% to you · 10% Rewards Pool · instant sale</p>
+            {/* Letters on sale are out of play (decisions.md #115). */}
+            {g.market.myLetters.length > 0 && (
+              <p className="mt-0.5 text-xs text-ink/70">Letters on sale stay in your bag, but you can’t spell or roll with them until you take them off sale.</p>
+            )}
           </div>
           {liveCount > 0 && <Pill tone="gold">{liveCount} live</Pill>}
         </div>
@@ -278,7 +282,8 @@ export function SellDesk({
                         ? l.available < l.unsold
                           ? `${l.available} of ${l.unsold} can sell now: the wallet holds ${l.available}.`
                           : `${l.unsold} of ${l.qty} left to sell.`
-                        : "Paused: the wallet holds none now. It goes back on sale by itself, at this price, if it holds one again."}
+                        : // A paused listing claims the next letter that comes in (decisions.md #115): say so.
+                          "Paused: the wallet holds none now. The next one it gets goes on sale at this price by itself. To keep that one for your words, take this off sale."}
                     </span>
                   </span>
                 </span>

@@ -51,7 +51,8 @@ import { useLetterSupply } from "../useLetterSupply";
 import { aheadLine, firstDayHeldNote, revealedSetOf } from "../sets";
 import { heldLine } from "@/lib/sets/copy";
 import { useMinuteClock, useSets } from "../useSets";
-import { THEMES, canSpellAs, claimCase, fmtWord, useGame, wordAndUsd, wordUnit } from "../state";
+import { THEMES, canSpellAs, claimCase, fmtWord, forSaleLower, forSaleUpper, useGame, wordAndUsd, wordUnit } from "../state";
+import { onSaleLine } from "@/lib/market/forSale";
 import { UsdNote } from "../UsdNote";
 import { aTierWord, claimAction, claimLadderLive } from "@/lib/claimFee";
 import { useTierOf } from "../useRarity";
@@ -94,6 +95,14 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
 
   const need = useMemo(() => wordNeed(word, d.here, d.all), [word, d.here, d.all]);
   const parts = useMemo(() => needParts(need, word), [need, word]);
+  // A letter the word lacks only because the player has it on sale (decisions.md #115): say so,
+  // and where to take it off sale. Named in the case that is on sale (UPPERCASE first).
+  const saleLower = forSaleLower(state);
+  const saleUpper = forSaleUpper(state);
+  const onSale = [...new Set(need.missing)].flatMap((ch) => {
+    const i = ch.toUpperCase().charCodeAt(0) - 65;
+    return saleUpper[i] > 0 ? [i + 26] : saleLower[i] > 0 ? [i] : [];
+  });
   const canSpell = open && d.hasLetters && need.missing.length === 0 && need.away.length === 0;
   // When opened from a case-filtered list or Spell's manual rack, preserve those exact letter cases
   // as long as the connected wallet still holds them; otherwise default to UPPERCASE-first.
@@ -350,6 +359,13 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
             {/* the shelf, at this letter's sellers when there is one letter to find */}
             <Button full variant={allSoldOut ? "primary" : "ghost"} onClick={() => go("swap", the ? `letter:${the.letter}` : "letters")}>
               {the ? `Find ${article(the.letter)} ${the.letter} in the Market` : "Find letters in the Market"}
+            </Button>
+          </Action>
+        )}
+        {counting && onSale.length > 0 && (
+          <Action hint={onSaleLine(onSale, `spell ${word}`)}>
+            <Button full variant="ghost" onClick={() => go("swap", "sellLetters")}>
+              Your letters on sale
             </Button>
           </Action>
         )}

@@ -17,7 +17,7 @@ import { TIER_WEIGHT } from "@/lib/economy";
 import { Button, Card, SectionTitle } from "../primitives";
 import { GameIcon } from "../GameIcon";
 import { TierMark } from "../TierMark";
-import { THEMES, fmtWord, jackpotEligible, mineLower, mineUpper, spellableNow, useGame, wordUnit } from "../state";
+import { THEMES, fmtWord, jackpotEligible, spendLower, spendUpper, spellableNow, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import { RunningWords } from "../RunningWords";
 import { useTakenWords, useWordPool } from "../useTodayPlan";
@@ -55,8 +55,9 @@ function ToSpell({ test }: { test: (word: string) => boolean }) {
   const tierOf = useTierOf();
   // wished first, then rarest (../useWishlist)
   const wordOrder = useWordOrder();
-  const lower = mineLower(state);
-  const upper = mineUpper(state);
+  // letters on sale are out of play (decisions.md #115)
+  const lower = spendLower(state);
+  const upper = spendUpper(state);
   const known = offeredWords != null && (!state.chainBacked || !!world.data?.owners);
   const words = useMemo(
     () => (known ? spellableNow(lower, upper, taken, Infinity, pool).filter(test).sort(wordOrder) : []),

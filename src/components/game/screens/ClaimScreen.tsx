@@ -23,7 +23,8 @@ import { TierMark } from "../TierMark";
 import { useWorld } from "../useWorld";
 import { LetterTile, WordTiles } from "../LetterTile";
 import { EngravedMark } from "../EngravedMark";
-import { THEMES, anagramsOf, canSpell, charToIdx, claimCase, fmtWord, idxToChar, mineLower, mineUpper, spellableNow, useGame, wordAndUsd } from "../state";
+import { THEMES, anagramsOf, canSpell, charToIdx, claimCase, fmtWord, forSaleLower, forSaleUpper, idxToChar, spendLower, spendUpper, spellableNow, useGame, wordAndUsd } from "../state";
+import { letterNames, onSaleIds } from "@/lib/market/forSale";
 import { themePill } from "@/lib/themes";
 import { GameIcon } from "../GameIcon";
 import { CaretRight } from "../ui/icons";
@@ -86,9 +87,11 @@ export function ClaimScreen() {
   const [show, setShow] = useState<CaseFilter>("all");
 
   // MINE, not the union: Words.claim consumes letters from msg.sender — spelling with a linked
-  // wallet's letters would build a transaction the contract is guaranteed to revert.
-  const lower = mineLower(state);
-  const upper = mineUpper(state);
+  // wallet's letters would build a transaction the contract is guaranteed to revert. And less what
+  // is on sale (decisions.md #115): a listed letter stays out of every word until it comes off sale.
+  const lower = spendLower(state);
+  const upper = spendUpper(state);
+  const onSale = onSaleIds(forSaleLower(state), forSaleUpper(state));
   const bag = useMemo(() => filterBag(show, lower, upper), [show, lower, upper]);
   const owned = useMemo(() => new Set(state.words.map((w) => w.word)), [state.words]);
 
@@ -418,6 +421,18 @@ export function ClaimScreen() {
                 );
               })}
             </div>
+          )}
+
+          {/* Letters on sale aren't in the tray: say which, and where to take them off sale. */}
+          {onSale.length > 0 && (
+            <p className="mt-3 text-sm text-ink/70">
+              Your {letterNames(onSale)} {onSale.length === 1 ? "is on sale, so it isn’t" : "are on sale, so they aren’t"} here. To spell with{" "}
+              {onSale.length === 1 ? "it" : "them"}, take {onSale.length === 1 ? "it" : "them"} off sale on the{" "}
+              <button type="button" onClick={() => g.nav("swap", "sellLetters")} className="font-medium text-ink underline">
+                Market
+              </button>
+              .
+            </p>
           )}
 
           {/* A filtered case that spells nothing on its own: say so, and where the words are. */}

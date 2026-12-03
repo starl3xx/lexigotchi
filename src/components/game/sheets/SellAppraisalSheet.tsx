@@ -505,7 +505,8 @@ export function SellLetterSheet({ letterId }: { letterId: number }) {
         {price > 0 && <PayoutReceipt unitPrice={price} qty={count} feeRate={LETTER_FEE} />}
 
         <p className="mt-2.5 text-xs text-ink/70">
-          Listing is a free signature. Listed letters stay in your collection until they sell: a buyer can take any number of them.
+          Listing is a free signature. Listed letters stay in your collection until they sell, but you can’t spell or roll with them
+          while they’re on sale. A buyer can take any number of them.
           {current && " Your old listing is replaced in the same step."}
         </p>
 
