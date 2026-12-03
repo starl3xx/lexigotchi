@@ -289,6 +289,22 @@ describe("/api/roll/reveal never pays twice for a reveal that can't land", () =>
     expect(again.body.reveals[1].signature).toMatch(/^0x[0-9a-f]{130}$/);
   });
 
+  it("a round whose whole send reverted: each commit still open is struck and goes to the wallet; one revealed first stays reverted", async () => {
+    relayRollReveals.mockResolvedValueOnce({ kind: "reverted", txHash: HASH, failed: new Set(["31"]) });
+    const { body } = await call({ commitIds: ["30", "31"], relay: true });
+    expect(skipRelay).toHaveBeenCalledTimes(1);
+    expect(String(skipRelay.mock.calls[0][1])).toBe("31");
+    expect(body.reveals[0]).toMatchObject({ relayed: "reverted", txHash: HASH });
+    expect(body.reveals[0].signature).toBeUndefined();
+    expect(body.reveals[1].relayed).toBeUndefined();
+    expect(body.reveals[1].signature).toMatch(/^0x[0-9a-f]{130}$/);
+    // asked again, the struck commit is neither screened nor sent
+    screenRollReveals.mockClear();
+    relayRollReveals.mockImplementationOnce(minedAll);
+    await call({ commitIds: ["30", "31"], relay: true });
+    expect(screenRollReveals.mock.calls[0][0].map((it) => String(it.commitId))).toEqual(["30"]);
+  });
+
   it("refuses a round whose commits name two owners: a batch never holds another player's reveal", async () => {
     commitsById = { ...ROUND, "31": ["0x000000000000000000000000000000000000bEEF", 16, 0, 0, false, 2, 0n] };
     const { status, body } = await call({ commitIds: ["30", "31"], relay: true });

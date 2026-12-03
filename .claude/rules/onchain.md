@@ -103,7 +103,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   never past the ceiling (a batch: one ceiling a reveal), so with `allowFailure` a reveal that runs
   out fails alone. An ascension's reveal mints nothing to the player, so it is neither screened nor
   capped.
-  A commit with no event in a mined batch, or a single reveal that reverted, is read at that block:
+  A commit with no event in a mined batch, a single reveal that reverted, or every commit of a round
+  whose WHOLE send reverted (Multicall3 caps no single call, so a hook can burn the batch's gas) is
+  read at that block:
   still open is `failed`, struck in `lib/onchain/relaySkip.ts` (Upstash, 30 days) and handed to the
   wallet, and never relayed again; revealed (a lost race) or unreadable stays `reverted`, never
   handed over. `scripts/round-relay-fork-check.ts` proves a round end to end on an Anvil fork (the

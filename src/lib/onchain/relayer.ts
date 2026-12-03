@@ -70,11 +70,15 @@ export type RollRelay = { kind: "mined"; txHash: Hash; success: boolean; pity: n
  * commit's outcome from its own event, keyed by commit id. A commit with NO outcome there had its
  * call fail inside the batch: in `failed` when the commit was still open at that block (it failed
  * for a reason of its own), otherwise another request revealed it first and the chain holds its
- * result, so nobody may send it again.
+ * result, so nobody may send it again. `reverted`: the WHOLE transaction reverted. Multicall3 caps
+ * no single call, so a hook that is cheap in the estimate can burn the batch's gas limit on chain;
+ * every commit still open at that block is in `failed` (a round has one owner, the route's
+ * `mixed_owners`, so no other player's reveal is struck with it).
  */
 export type RollsRelay =
   | { kind: "mined"; txHash: Hash; outcomes: Map<string, { success: boolean; pity: number }>; failed: Set<string> }
-  | Unmined;
+  | { kind: "reverted"; txHash: Hash; failed: Set<string> }
+  | Exclude<Unmined, { kind: "reverted" }>;
 
 /**
  * What the relayer's screen says of one reveal of a round: `send` it, it is revealed `already` (a
@@ -369,21 +373,28 @@ async function sendRollReveals(items: readonly RollRevealItem[]): Promise<RollsR
       gas: estimate ? gasLimit(estimate, ceiling) : ceiling,
     });
   });
-  if (sent.kind === "reverted") return { kind: "reverted", txHash: sent.txHash };
+  /** The commits among `some` still open at `block`: each failed for a reason of its own. */
+  const openAt = async (some: readonly RollRevealItem[], block: bigint) => {
+    const open = await Promise.all(
+      some.map((i) =>
+        stillOpen(
+          () => w.readContract({ address: rolls, abi: rollsAbi, functionName: "commits", args: [i.commitId], blockNumber: block }),
+          (c) => (c as readonly unknown[])[4],
+        ),
+      ),
+    );
+    return new Set(some.filter((_, k) => open[k]).map((i) => String(i.commitId)));
+  };
+  // The whole send reverted: no reveal landed, so each commit still open is struck by the route.
+  if (sent.kind === "reverted") return { kind: "reverted", txHash: sent.txHash, failed: await openAt(items, sent.blockNumber) };
   if (sent.kind !== "landed") return sent;
   // What the chain did to each commit, from each reveal's own event (lib/onchain/relayOutcome).
   const outcomes = rollRevealOutcomes(sent.receipt.logs, rolls);
   // A reveal with no event failed inside the batch. Still open at that block: its own failure.
-  const silent = items.filter((i) => !outcomes.has(String(i.commitId)));
-  const open = await Promise.all(
-    silent.map((i) =>
-      stillOpen(
-        () => w.readContract({ address: rolls, abi: rollsAbi, functionName: "commits", args: [i.commitId], blockNumber: sent.receipt.blockNumber }),
-        (c) => (c as readonly unknown[])[4],
-      ),
-    ),
+  const failed = await openAt(
+    items.filter((i) => !outcomes.has(String(i.commitId))),
+    sent.receipt.blockNumber,
   );
-  const failed = new Set(silent.filter((_, k) => open[k]).map((i) => String(i.commitId)));
   return { kind: "mined", txHash: sent.txHash, outcomes, failed };
 }
 

@@ -433,6 +433,24 @@ describe("a round: each reveal screened alone, and the batch capped", () => {
     expect(reads.filter((q) => q.functionName === "commits").every((q) => q.blockNumber === BLOCK)).toBe(true);
   });
 
+  it("a round whose WHOLE send reverted (a hook burned the batch's gas): each commit still open at that block is failed", async () => {
+    receipt = () => ({ status: "reverted", blockNumber: BLOCK, logs: [] });
+    const open = next();
+    const raced = next();
+    levelRead = (req) => [ROLLS, 4, 0, 0, req.args[0] === raced, 2, 0n];
+    const r = await relayRollReveals([item(open), item(raced)]);
+    expect(r.kind).toBe("reverted");
+    if (r.kind !== "reverted") return;
+    expect([...r.failed]).toEqual([String(open)]);
+    expect(reads.filter((q) => q.functionName === "commits").every((q) => q.blockNumber === BLOCK)).toBe(true);
+    // unreadable is never failed: nothing is handed to a wallet on a guess
+    levelRead = () => {
+      throw new Error("missing trie node");
+    };
+    const unread = await relayRollReveals([item(next())]);
+    expect(unread.kind === "reverted" && unread.failed.size).toBe(0);
+  });
+
   it("the same round asked in another order shares one send", async () => {
     receipt = () => ({ status: "success", blockNumber: BLOCK, logs: [] });
     levelRead = () => [ROLLS, 4, 0, 0, true, 2, 0n];

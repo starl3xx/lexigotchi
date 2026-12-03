@@ -268,7 +268,18 @@ async function revealRound(ids: bigint[], wantRelay: boolean) {
           }
           answered.add(o.at);
         }
-      } else if (r.kind === "pending" || r.kind === "reverted") {
+      } else if (r.kind === "reverted") {
+        // The whole send reverted (Multicall3 caps no single call, so a hook that is cheap in the
+        // estimate can burn the batch's gas on chain). A commit still open is struck, as above.
+        for (const o of toSend) {
+          if (r.failed.has(o.facts.commitId)) {
+            await skipRelay(rolls, o.id);
+            continue;
+          }
+          reveals[o.at] = { ...o.facts, relayed: "reverted", txHash: r.txHash };
+          answered.add(o.at);
+        }
+      } else if (r.kind === "pending") {
         for (const o of toSend) {
           reveals[o.at] = { ...o.facts, relayed: r.kind, txHash: r.txHash };
           answered.add(o.at);
