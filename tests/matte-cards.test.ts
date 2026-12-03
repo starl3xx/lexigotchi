@@ -435,7 +435,7 @@ describe("the stock is in every place a card is drawn: the game, the share pictu
 
   it("the video is made of those two pictures and draws no stock of its own", () => {
     const maker = read("src/components/cards/loop/makeLoop.ts");
-    expect(maker).toContain("loadImage(live.stage, { signal })"); // the front without its letters: the server's picture
+    expect(maker).toContain("loadImage(withHd(live.stage, hd), { signal })"); // the front without its letters: the server's picture
     expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("col = texture2D(tBack, vec2(1.0 - sampleUv.x, sampleUv.y)).rgb;");
     expect(maker + read("src/components/cards/loop/loopRenderer.ts")).not.toMatch(/weave|crosshatch/i);
   });
