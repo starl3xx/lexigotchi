@@ -47,6 +47,17 @@ describe("the docs' earning weights follow TIER_WEIGHT", () => {
     }
   });
 
+  it("a collab word's claim fee is the Legendary one, or Mythic's (decisions.md #53, #60)", () => {
+    const fee = (t: "Legendary" | "Mythic") => `\\$${claimFeeUsd(t).toFixed(2)}`;
+    const sets = page("sets.mdx");
+    expect(sets).toContain(`the Legendary claim fee, ${fee("Legendary")}.`);
+    expect(sets).toContain(`its claim fee stays Mythic’s, ${fee("Mythic")}.`);
+    expect(section(page("words.mdx"), "### What a claim costs").join("\n")).toContain(
+      `counts as Legendary, so it costs ${fee("Legendary")} (or ${fee("Mythic")} if it was already Mythic)`,
+    );
+    expect(page("faq.mdx")).toContain(`claiming one costs the Legendary claim fee, ${fee("Legendary")}.`);
+  });
+
   it("earning.mdx: a Mythic word's share against a Common word's", () => {
     const times = TIER_WEIGHT.Mythic / TIER_WEIGHT.Common;
     expect(page("earning.mdx")).toContain(`a Mythic word takes ${NUMBER_WORDS[times]} times a Common word’s share`);
