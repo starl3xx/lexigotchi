@@ -6940,7 +6940,10 @@ setter. All small, riding existing suite patterns.
     every word and roll. `spendLower` / `spendUpper` (what the wallet holds, less that) are what
     Spell, the Dictionary, Today's steps, the bounty, and the mail and bought-letters sheets' "now
     you can spell" read. The Dictionary's `all` also leaves out every linked wallet's letters for
-    sale, so a listed letter is never "in another wallet, move it here". The daily deal and wishlist
+    sale, so a listed letter is never "in another wallet, move it here". It counts wallet by wallet
+    (`freeAcrossWallets`): the connected wallet less its unsold, each other wallet less what its
+    listings can sell now (`available`, capped by that wallet's balance), so a paused listing in one
+    wallet never hides another wallet's copies (Bugbot on #553). The daily deal and wishlist
     alerts count letters the same way (`lettersLessListed` in the keeper's `notify` job; a failed
     read of the listings leaves the counts as they were, since the alert is a courtesy). The sell
     forms still read what the wallet holds (`mineLower` / `mineUpper`), because a new listing of a

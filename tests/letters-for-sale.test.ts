@@ -5,7 +5,7 @@
  * mail and bought-letters sheets' "now you can spell".
  */
 import { describe, it, expect } from "vitest";
-import { lessForSale, letterNames, listedLetters, onSaleBlocking, onSaleIds, onSaleLine, onSaleOf } from "@/lib/market/forSale";
+import { freeAcrossWallets, lessForSale, letterNames, listedLetters, onSaleBlocking, onSaleIds, onSaleLine, onSaleOf } from "@/lib/market/forSale";
 import { forSaleLower, reducer, seedState, spendLower, spendUpper, mineLower, type GameState } from "@/components/game/state";
 import { practiceForSale, practiceMyLetters } from "@/components/game/market/practiceMarket";
 import { newlySpellableWith } from "@/components/game/sheets/BoughtLettersSheet";
@@ -71,6 +71,30 @@ describe("counting letters on sale", () => {
     expect(letterNames([id("w")])).toBe("w");
     expect(letterNames([id("N"), id("w")])).toBe("N and w");
     expect(letterNames([id("N"), id("w"), id("E")])).toBe("N, w, and E");
+  });
+});
+
+describe("letters across wallets (the Dictionary's all)", () => {
+  it("a paused listing in another wallet never hides a third wallet's copy (Bugbot on #553)", () => {
+    // here holds nothing; wallet B listed a w and holds none (paused, available 0); wallet C holds a w
+    const union = held52("w");
+    const here = held52("");
+    const otherListings = [{ letterId: id("w"), available: 0 }];
+    expect(freeAcrossWallets(union, here, undefined, otherListings)[id("w")]).toBe(1);
+  });
+
+  it("another wallet's live listing holds back what it can sell", () => {
+    const union = held52("ww");
+    const here = held52("");
+    expect(freeAcrossWallets(union, here, undefined, [{ letterId: id("w"), available: 1 }])[id("w")]).toBe(1);
+  });
+
+  it("the connected wallet's own listings come off its own letters only", () => {
+    // here holds one w, listed (and a paused second unsold); another wallet holds a free w
+    const union = held52("ww");
+    const here = held52("w");
+    const hereListed = listedLetters([{ letterId: id("w"), unsold: 2 }]);
+    expect(freeAcrossWallets(union, here, hereListed, [])[id("w")]).toBe(1);
   });
 });
 

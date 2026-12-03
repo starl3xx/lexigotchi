@@ -42,6 +42,30 @@ export function lessForSale(held: readonly number[], listed: readonly number[] |
 }
 
 /**
+ * The player's letters across all their wallets that the game lets them play (the Dictionary's
+ * `all`), 52 counts: the connected wallet's (`here`) less its listings' unsold (`hereListed`), plus
+ * the other wallets' (`union` − `here`) less what their listings can sell now. For the other
+ * wallets that is `available`, which the server caps by that wallet's own balance, so a paused
+ * listing in one wallet never hides another wallet's copies (Bugbot on #553). Subtracting every
+ * wallet's unsold from the union would: `lessForSale` floors per letter, not per wallet.
+ */
+export function freeAcrossWallets(
+  union: readonly number[],
+  here: readonly number[],
+  hereListed: readonly number[] | undefined,
+  otherListings: readonly Pick<MyLetterListing, "letterId" | "available">[],
+): number[] {
+  const others = union.map((n, i) => Math.max(0, n - (here[i] ?? 0)));
+  const otherSale = new Array<number>(LETTER_IDS).fill(0);
+  for (const l of otherListings) {
+    if (Number.isInteger(l.letterId) && l.letterId >= 0 && l.letterId < LETTER_IDS && l.available > 0) otherSale[l.letterId] += l.available;
+  }
+  const hereFree = lessForSale(here, hereListed);
+  const othersFree = lessForSale(others, otherSale);
+  return union.map((_, i) => (hereFree[i] ?? 0) + (othersFree[i] ?? 0));
+}
+
+/**
  * The letters `word` needs, in the cases named (true = UPPERCASE), that the wallet holds but has on
  * sale: what the player would take off sale to spell it. Letter ids, each once, in word order.
  * Empty when the word is short of letters the wallet doesn't hold at all (nothing on sale to blame).

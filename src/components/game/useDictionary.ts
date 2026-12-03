@@ -20,8 +20,8 @@
 import { useCallback, useMemo } from "react";
 import type { LetterBag } from "@/lib/wordNeed";
 import { entryStatus, type EntryStatus } from "@/lib/dictionaryList";
-import { spendLower, spendUpper, useGame, type WordListing } from "./state";
-import { lessForSale, listedLetters } from "@/lib/market/forSale";
+import { mineLower, mineUpper, spendLower, spendUpper, useGame, type WordListing } from "./state";
+import { freeAcrossWallets } from "@/lib/market/forSale";
 import { useMyWallets, useWorld } from "./useWorld";
 import { useSets } from "./useSets";
 
@@ -39,14 +39,19 @@ export function useDictionary() {
   const caseOf = useMemo(() => new Map(state.words.map((w) => [w.word, w.upper])), [state.words]);
   const listings = useMemo(() => new Map<string, WordListing>(g.wordBoard.map((l) => [l.word, l])), [g.wordBoard]);
 
-  // Letters on sale are out of play (decisions.md #115): `here` is what the connected wallet can
-  // spend, and `all` leaves out every wallet's letters on sale too, so a listed letter is never
-  // "in another wallet, move it here" either (wordNeed: away = all − here).
+  // Letters for sale are out of play (decisions.md #115): `here` is what the connected wallet can
+  // spend, and `all` leaves out every wallet's letters for sale too, wallet by wallet, so a listed
+  // letter is never "in another wallet, move it here" either (wordNeed: away = all − here).
   const lowerHere = spendLower(state);
   const upperHere = spendUpper(state);
-  const listedAll = listedLetters(g.market.myLetters);
-  const lowerAll = lessForSale(state.lower, listedAll.slice(0, 26));
-  const upperAll = lessForSale(state.upper, listedAll.slice(26, 52));
+  const all52 = freeAcrossWallets(
+    [...state.lower, ...state.upper],
+    [...mineLower(state), ...mineUpper(state)],
+    state.forSale,
+    g.market.myLetters.filter((l) => !g.market.isHere(l.maker)),
+  );
+  const lowerAll = all52.slice(0, 26);
+  const upperAll = all52.slice(26, 52);
   // The stores rebuild these arrays (and the practice store its board) whenever any UI state
   // changes (a sheet opening), so the bags and the listed words are kept by their CONTENTS: the
   // list and its distances recompute when a letter or a listing changes, not when a sheet opens.
@@ -58,8 +63,8 @@ export function useDictionary() {
   const all: LetterBag = useMemo(() => ({ lower: lowerAll, upper: upperAll }), [allKey]);
   /**
    * With no letters at all (a visitor, a brand-new player) there is nothing to count: entries say who
-   * has a word, not what it needs. Letters on sale still count as letters here: a player whose
-   * letters are all on sale is told what each word needs.
+   * has a word, not what it needs. Letters for sale still count as letters here: a player whose
+   * letters are all for sale is told what each word needs.
    */
   const heldKey = `${state.lower.join()}|${state.upper.join()}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
