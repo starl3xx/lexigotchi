@@ -174,8 +174,8 @@ describe("a word in its Collector's case (decisions.md #110)", () => {
     casing.caseSoon.mockResolvedValue(CASED);
     expect(await size(await get("CRAne", "?k=20261202"))).toEqual([1200, 630]);
     expect(await size(await get("CRAne", "?ratio=3x2&k=20261202"))).toEqual([1200, 800]);
-    expect(await size(await get("CRAne", "?saved=1&ground=light&k=20261202"))).toEqual([1200, 630]);
-    expect(await size(await get("CRAne", "?saved=1&ratio=3x2&k=20261202"))).toEqual([1200, 800]);
+    expect(await size(await get("CRAne", "?saved=1&ground=light&k=20261202"))).toEqual([1920, 1080]);
+    expect(await size(await get("CRAne", "?saved=1&ratio=3x2&k=20261202"))).toEqual([1920, 1280]);
   }, 60_000);
 
   it("never on the NFT's square or the video's front: they never ask, and are drawn as they always were", async () => {

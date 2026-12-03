@@ -55,7 +55,8 @@ describe("the share video's background", () => {
     expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("new Camera(gl, { fov: LOOP_CAMERA.fov,");
     expect(read("src/components/cards/loop/loopRenderer.ts")).toContain("camera.position.set(0, 0, LOOP_CAMERA.distance);");
     expect(LOOP_CAMERA).toEqual({ fov: 30, distance: 2.65 });
-    expect(Math.round(CARD)).toBe(901);
+    expect(Math.round(CARD)).toBe(1352);
+    expect(Math.round(restingCardWidth(720))).toBe(901);
   });
 
   it("follows the engraving rules: no text, filter, mask, or anything fetched", () => {
