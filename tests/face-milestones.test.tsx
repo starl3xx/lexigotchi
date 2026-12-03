@@ -7,8 +7,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { FACE_MILESTONES, crossedMilestone, faceListText, milestoneAt, reachedMilestones } from "@/lib/scenes";
-import { milestoneKey, milestoneTriedKey, newCount, pruneSeen, seenKey, seenNow } from "@/components/game/inbox/inbox";
+import { FACE_MILESTONES, faceListText, milestoneAt, reachedMilestones } from "@/lib/scenes";
+import { spellCountsBy, unionRespelt } from "@/lib/onchain/unionBag";
+import { milestoneKey, milestoneTriedKey, newCount, pruneSeen, seenNow } from "@/components/game/inbox/inbox";
 import type { Inbox } from "@/components/game/inbox/useInbox";
 import type { NoteView } from "@/lib/inbox/notes";
 
@@ -25,7 +26,7 @@ vi.mock("@/components/scenes/useWordScene", () => ({
   useSceneUnlock: () => ({ known: true, count: 3 }),
 }));
 
-const { GameCtx, useGame } = await import("@/components/game/state");
+const { GameCtx, reducer, seedState, useGame } = await import("@/components/game/state");
 const { CelebrateSheet } = await import("@/components/game/sheets/CelebrateSheet");
 const { FaceMilestoneSheet } = await import("@/components/game/sheets/FaceMilestoneSheet");
 const { InboxList } = await import("@/components/game/inbox/InboxList");
@@ -45,7 +46,7 @@ const makeWord = (word: string, over: Partial<Word> = {}): Word =>
     ...over,
   }) as Word;
 
-function fakeGame(over: { words?: Word[]; wordsSpelled?: number; wordsLoading?: boolean } = {}) {
+function fakeGame(over: { words?: Word[]; wordsSpelled?: number; wordsLoading?: boolean; respeltWords?: ReadonlySet<string> } = {}) {
   const openSheet = vi.fn();
   const closeSheet = vi.fn();
   const toast = vi.fn();
@@ -57,6 +58,7 @@ function fakeGame(over: { words?: Word[]; wordsSpelled?: number; wordsLoading?: 
       words: over.words ?? [makeWord("CRANE"), makeWord("SPARK", { upper: [true, true, true, true, true] })],
       wordsSpelled: over.wordsSpelled ?? 3,
       wordsLoading: over.wordsLoading ?? false,
+      respeltWords: over.respeltWords,
     },
     openSheet,
     closeSheet,
@@ -94,15 +96,41 @@ describe("card-face unlock milestone rules", () => {
     expect(milestoneAt(4)).toBeNull();
     expect(milestoneAt(5)?.faces).toEqual(["bedtime", "spring", "winterhill"]);
     expect(milestoneAt(10)?.faces).toEqual(["trophy", "marquee", "telephonewire"]);
-    expect(crossedMilestone(2, 3)?.words).toBe(3);
-    expect(crossedMilestone(3, 3)).toBeNull(); // re-spelling a dissolved word leaves count unchanged
-    expect(crossedMilestone(4, 5)?.words).toBe(5);
-    expect(crossedMilestone(9, 10)?.words).toBe(10);
-    expect(crossedMilestone(3, 4)).toBeNull();
     expect(reachedMilestones(2)).toEqual([]);
     expect(reachedMilestones(5).map((m) => m.words)).toEqual([5, 3]);
     expect(reachedMilestones(12).map((m) => m.words)).toEqual([10, 5, 3]);
     expect(faceListText(["stage", "bookshelf", "writersdesk"])).toBe("Stage, Bookshelf, and Writer’s Desk");
+  });
+
+  it("detects dissolved-and-re-spelled words atomically across single and linked wallets and in practice state", () => {
+    const W1 = "0x00000000000000000000000000000000000000a1";
+    const W2 = "0x00000000000000000000000000000000000000a2";
+    const claims = [
+      { word: "CRANE", claimer: W1 },
+      { word: "CRANE", claimer: W1 }, // dissolved and re-spelled on same wallet
+      { word: "SPARK", claimer: W1 },
+      { word: "SPARK", claimer: W2 }, // dissolved and re-spelled on linked wallet
+      { word: "BLOOM", claimer: W2 }, // first-time spell
+    ];
+    const respelt = unionRespelt([
+      { spellCounts: spellCountsBy(claims, W1) },
+      { spellCounts: spellCountsBy(claims, W2) },
+    ]);
+    expect(respelt.has("CRANE")).toBe(true);
+    expect(respelt.has("SPARK")).toBe(true);
+    expect(respelt.has("BLOOM")).toBe(false);
+
+    // Practice store marks a word in respeltWords only once re-claimed after dissolve
+    const s0 = seedState();
+    const s1 = reducer(s0, { t: "claim", word: "LEARN", cases: [false, false, false, false, false], fee: 0 });
+    expect(s1.respeltWords?.has("LEARN")).toBeFalsy();
+    const s2 = reducer(reducer(s1, { t: "dissolve", word: "LEARN" }), {
+      t: "claim",
+      word: "LEARN",
+      cases: [false, false, false, false, false],
+      fee: 0,
+    });
+    expect(s2.respeltWords?.has("LEARN")).toBe(true);
   });
 
   it("counts unread milestones on the mailbox badge, clears on open, and preserves seen keys while loading", () => {
@@ -121,9 +149,9 @@ describe("card-face unlock milestone rules", () => {
 });
 
 describe("CelebrateSheet inline milestone strip", () => {
-  it("shows the 3 newly unlocked faces when a claim crosses 3, 5, or 10 words spelled, and opens FaceMilestoneSheet on click", () => {
+  it("shows the 3 newly unlocked faces when a first-time claim lands on 3, 5, or 10 words spelled, and opens FaceMilestoneSheet on click", () => {
     const g = fakeGame({ wordsSpelled: 3 });
-    wrap(g.api, <CelebrateSheet word="CRANE" spelledBefore={2} />);
+    wrap(g.api, <CelebrateSheet word="CRANE" />);
     expect(screen.getByText("3 words spelled: 3 new card faces unlocked")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stake it" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bookshelf" }));
@@ -132,13 +160,13 @@ describe("CelebrateSheet inline milestone strip", () => {
     expect(g.openSheet).toHaveBeenLastCalledWith({ kind: "faceMilestone", words: 3, word: "CRANE" });
   });
 
-  it("reveals the milestone strip reactively if the bag query settles after CelebrateSheet opens", () => {
+  it("reveals the milestone strip reactively when the bag query settles after CelebrateSheet opens", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const loading = fakeGame({ wordsSpelled: 2, wordsLoading: true });
+    const loading = fakeGame({ wordsSpelled: 0, wordsLoading: true });
     const view = render(
       <QueryClientProvider client={qc}>
         <GameCtx.Provider value={loading.api}>
-          <CelebrateSheet word="CRANE" spelledBefore={2} />
+          <CelebrateSheet word="CRANE" />
         </GameCtx.Provider>
       </QueryClientProvider>,
     );
@@ -147,31 +175,24 @@ describe("CelebrateSheet inline milestone strip", () => {
     view.rerender(
       <QueryClientProvider client={qc}>
         <GameCtx.Provider value={settled.api}>
-          <CelebrateSheet word="CRANE" spelledBefore={2} />
+          <CelebrateSheet word="CRANE" />
         </GameCtx.Provider>
       </QueryClientProvider>,
     );
     expect(screen.getByText("3 words spelled: 3 new card faces unlocked")).toBeTruthy();
   });
 
-  it("stays quiet on re-spells at 3, on bought words, and on already-seen fallback counts, while celebrating unseen fallbacks", () => {
-    const g1 = fakeGame({ wordsSpelled: 3 });
-    wrap(g1.api, <CelebrateSheet word="CRANE" spelledBefore={3} />);
+  it("stays quiet on re-spells at 3, on non-milestone totals (including after linked wallets load), and on bought words", () => {
+    const g1 = fakeGame({ wordsSpelled: 3, respeltWords: new Set(["CRANE"]) });
+    wrap(g1.api, <CelebrateSheet word="CRANE" />);
     expect(screen.queryByText(/new card faces unlocked/)).toBeNull();
     cleanup();
-    const g2 = fakeGame({ wordsSpelled: 3 });
-    wrap(g2.api, <CelebrateSheet word="CRANE" bought={{ price: 5_000_000 }} spelledBefore={2} />);
+    const g2 = fakeGame({ wordsSpelled: 6 });
+    wrap(g2.api, <CelebrateSheet word="CRANE" />);
     expect(screen.queryByText(/new card faces unlocked/)).toBeNull();
     cleanup();
-    // Pre-claim count unavailable (`spelledBefore` omitted): celebrates if unseen, stays quiet if already seen.
     const g3 = fakeGame({ wordsSpelled: 3 });
-    wrap(g3.api, <CelebrateSheet word="CRANE" />);
-    expect(screen.getByText("3 words spelled: 3 new card faces unlocked")).toBeTruthy();
-    cleanup();
-    window.localStorage.setItem(seenKey(84532, null), JSON.stringify({ [milestoneKey(3)]: 1 }));
-    window.localStorage.setItem(seenKey(8453, null), JSON.stringify({ [milestoneKey(3)]: 1 }));
-    const g4 = fakeGame({ wordsSpelled: 3 });
-    wrap(g4.api, <CelebrateSheet word="CRANE" />);
+    wrap(g3.api, <CelebrateSheet word="CRANE" bought={{ price: 5_000_000 }} />);
     expect(screen.queryByText(/new card faces unlocked/)).toBeNull();
   });
 });

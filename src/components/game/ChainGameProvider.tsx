@@ -84,7 +84,7 @@ import {
 } from "@/lib/onchain/reads";
 import { dailyKeysFor } from "@/lib/onchain/verifications";
 import { useProfileSession, usePublicProfile } from "./useProfile";
-import { unionSpelled, unionWords, sumLetterCounts, type BagWord } from "@/lib/onchain/unionBag";
+import { unionRespelt, unionSpelled, unionWords, sumLetterCounts, type BagWord } from "@/lib/onchain/unionBag";
 import { SEAPORT, seaportAbi, walletTypedDataJson, cancelOrderCalls, type SeaportOrder } from "@/lib/onchain/seaport";
 import { erc1155ApprovalAbi, erc20Abi, itemFeesAbi, lettersAbi, mockUsdcAbi, shopAbi, wordsAbi } from "@/lib/onchain/abis";
 import { buildWordSaleOrder, buyWordCalls, prepareListingCalls, MIN_WORD_PRICE, orderPriceWei } from "@/lib/onchain/wordSale";
@@ -335,7 +335,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       const perWallet = await Promise.all(
         bagWallets.map(async (wallet) => ({ wallet, ...(await readWordsHeld(wallet)) })),
       );
-      return { words: unionWords(perWallet, address), spelled: unionSpelled(perWallet) };
+      return { words: unionWords(perWallet, address), spelled: unionSpelled(perWallet), respelt: unionRespelt(perWallet) };
     },
     enabled: !!address && chain.deployed,
     staleTime: 10_000,
@@ -744,6 +744,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         return { ...owned, prestigeLevel: shown.level, prestigePity: shown.pity };
       }),
       wordsSpelled: wordsQ.data?.spelled ?? 0,
+      respeltWords: wordsQ.data?.respelt,
       // "No words yet, and a read in flight" is loading: the first read, and a retry after a failed one
       // (TanStack's isLoading stays false when refetching from an error; Bugbot on #164).
       wordsLoading: wordsQ.isLoading || (!wordsQ.data && wordsQ.isFetching),
@@ -2398,25 +2399,6 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               return void toast(blocking.length ? onSaleLine(blocking, `spell ${word}`) : `Can’t claim ${word} with these letters`, "bad");
             }
           }
-          // Capture the pre-claim spelled count so CelebrateSheet can tell a genuine 3/5/10 crossing
-          // from a dissolved-word re-spell. If ownedWords hasn't finished its first read yet, join it
-          // in parallel with the proof fetch (bounded so a slow RPC never holds up claiming).
-          const existingSpelled =
-            qc.getQueryData<{ spelled?: number }>(["ownedWords", NETWORK.id, bagKey])?.spelled ?? wordsQ.data?.spelled;
-          let preSpelledTimer: ReturnType<typeof setTimeout> | undefined;
-          const preSpelledPromise: Promise<number | undefined> =
-            existingSpelled !== undefined
-              ? Promise.resolve(existingSpelled)
-              : Promise.race([
-                  wordsQ
-                    .refetch({ cancelRefetch: false })
-                    .then((r) => r.data?.spelled)
-                    .catch(() => undefined)
-                    .finally(() => clearTimeout(preSpelledTimer)),
-                  new Promise<undefined>((resolve) => {
-                    preSpelledTimer = setTimeout(() => resolve(undefined), 1500);
-                  }),
-                ]);
           const proof = await fetch(`/api/dictionary/proof?word=${encodeURIComponent(word)}`).then((r) => r.json());
           if (!proof.ok) {
             // The word list was updated and the contract hasn't caught up (setDictionaryRoot).
@@ -2469,8 +2451,6 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               return void toast(note.text, note.tone);
             }
           }
-          const spelledBefore =
-            qc.getQueryData<{ spelled?: number }>(["ownedWords", NETWORK.id, bagKey])?.spelled ?? (await preSpelledPromise);
           const landed = await sendAndSettle(
             run,
             `Claim ${word}`,
@@ -2481,11 +2461,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               pending: `Sent. ${W} will show in your Collection once the chain confirms it.`,
             },
           );
-          // The new word celebrates once it reads back (sheets/CelebrateSheet); pass `spelledBefore`
-          // so CelebrateSheet checks live `wordsSpelled` reactively as the bag query settles.
-          if (landed) {
-            dispatch({ t: "sheet", sheet: { kind: "celebrate", word: W, ...(spelledBefore !== undefined ? { spelledBefore } : {}) } });
-          }
+          // The new word celebrates once it reads back (sheets/CelebrateSheet).
+          if (landed) dispatch({ t: "sheet", sheet: { kind: "celebrate", word: W } });
         }, undefined);
       },
 

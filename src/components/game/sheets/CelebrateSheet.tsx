@@ -10,23 +10,22 @@
  * the word's own sheet, so this sheet doesn't repeat it.
  */
 import type { CSSProperties } from "react";
-import { crossedMilestone, milestoneAt, sceneMeta } from "@/lib/scenes";
+import { milestoneAt, sceneMeta } from "@/lib/scenes";
 import { SceneFrame, SceneThumb } from "../../scenes/SceneFrame";
 import { useWordScene } from "../../scenes/useWordScene";
 import { TileWord, type Gild } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
 import { hunger, useGame, type OwnedWord } from "../state";
-import { useIsMilestoneSeen } from "../inbox/useInbox";
 import { useWorld } from "../useWorld";
 import { useCostToMake } from "../WordValue";
 import { Versus, useAmount } from "../market/bits";
 import { UsdNote } from "../UsdNote";
 
-export function CelebrateSheet({ word, bought, spelledBefore }: { word: string; bought?: { price: number }; spelledBefore?: number }) {
+export function CelebrateSheet({ word, bought }: { word: string; bought?: { price: number } }) {
   const g = useGame();
   const w = g.state.words.find((x) => x.word === word);
   if (!w) return null;
-  return bought ? <BoughtWord w={w} price={bought.price} /> : <ClaimedWord w={w} spelledBefore={spelledBefore} />;
+  return bought ? <BoughtWord w={w} price={bought.price} /> : <ClaimedWord w={w} />;
 }
 
 /**
@@ -70,22 +69,14 @@ function StakeButton({ w, className = "" }: { w: OwnedWord; className?: string }
   );
 }
 
-function ClaimedWord({ w, spelledBefore }: { w: OwnedWord; spelledBefore?: number }) {
+function ClaimedWord({ w }: { w: OwnedWord }) {
   const g = useGame();
   const step = useStakeStep(w);
-  // Shown when THIS claim newly crossed 3, 5, or 10 words spelled (never on a re-spell of a
-  // dissolved word that leaves the count unchanged). Evaluated reactively against live
-  // `wordsSpelled` so a bag read that settles after the sheet opens still celebrates; when the
-  // pre-claim count was unavailable, fall back only if that milestone isn't already seen here.
-  const fallback = spelledBefore === undefined && !g.state.wordsLoading ? milestoneAt(g.state.wordsSpelled) : null;
-  const fallbackSeen = useIsMilestoneSeen(fallback?.words ?? null);
-  const milestone = g.state.wordsLoading
-    ? null
-    : spelledBefore !== undefined
-      ? crossedMilestone(spelledBefore, g.state.wordsSpelled)
-      : fallback && !fallbackSeen
-        ? fallback
-        : null;
+  // Shown when THIS claim landed on 3, 5, or 10 distinct words spelled and this word wasn't
+  // previously spelled and dissolved. Read atomically from the same bag snapshot as `wordsSpelled`,
+  // so linked-wallet loads or slow bag reads never cause false jumps or missed celebrations.
+  const milestone =
+    !g.state.wordsLoading && !g.state.respeltWords?.has(w.word) ? milestoneAt(g.state.wordsSpelled) : null;
   return (
     <Sheet open onClose={g.closeSheet} title="A new word">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">

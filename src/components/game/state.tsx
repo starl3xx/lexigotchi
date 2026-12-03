@@ -270,10 +270,8 @@ export type Sheet =
   | { kind: "cheatsheet" }
   | { kind: "addapp" }
   /** A claim just landed: the new word celebrates (sheets/CelebrateSheet). `bought`: it came from
-   *  the Market instead, for this many $WORD, so the sheet shows it in its scene with what was paid.
-   *  `spelledBefore`: distinct words spelled before this claim, so CelebrateSheet detects crossing
-   *  3, 5, or 10 reactively without replaying on a re-spell of a dissolved word. */
-  | { kind: "celebrate"; word: string; bought?: { price: number }; spelledBefore?: number }
+   *  the Market instead, for this many $WORD, so the sheet shows it in its scene with what was paid. */
+  | { kind: "celebrate"; word: string; bought?: { price: number } }
   /** Letters bought on the Market just arrived (sheets/BoughtLettersSheet): `count` of one letter id
    *  (0-25 lowercase, 26-51 UPPERCASE), at `unitPrice` $WORD each. `had`: how many of that letter
    *  the buying wallet held BEFORE, so "now you can spell" is measured from there. */
@@ -364,6 +362,11 @@ export interface GameState {
    * (The chain store counts token ids, in lib/onchain/unionBag.)
    */
   spelledWords?: string[];
+  /**
+   * Words claimed more than once across the bag (dissolved and re-spelled). Read from the same bag
+   * snapshot as `wordsSpelled`, so CelebrateSheet never replays a 3/5/10 milestone on a re-spell.
+   */
+  respeltWords?: ReadonlySet<string>;
   /**
    * The words are still on their way (the chain store's first read; never in practice). `status` can be
    * "ready" before they land, and an empty `words` then would read as "no words yet".
@@ -766,12 +769,16 @@ export function reducer(s: GameState, a: Action): GameState {
         mine: true,
         since: practiceNow(),
       };
+      const respeltWords = (s.spelledWords ?? []).includes(info)
+        ? new Set([...(s.respeltWords ?? []), info])
+        : s.respeltWords;
       return {
         ...s,
         lower,
         upper,
         words: [word, ...s.words],
         ...spellOnce(s, info),
+        ...(respeltWords ? { respeltWords } : {}),
         balance: spend(s, a.fee),
       } as GameState;
     }
@@ -1336,9 +1343,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
           needWord(fee, "this claim"); // spellable but broke — a buy moment, not a dead end
           return;
         }
-        const spelledBefore = state.wordsSpelled;
         dispatch({ t: "claim", word, cases, fee });
-        dispatch({ t: "sheet", sheet: { kind: "celebrate", word, spelledBefore } });
+        dispatch({ t: "sheet", sheet: { kind: "celebrate", word } });
       },
       toggleStake: (word) => dispatch({ t: "stake", word }),
       feed: (word) => {
