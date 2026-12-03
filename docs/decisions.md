@@ -6970,6 +6970,12 @@ setter. All small, riding existing suite patterns.
       claim sent to the contract directly, still takes a listed letter and pauses its listing.
       `tests/letters-for-sale.test.ts` holds it.
 
+116. **The Telegram tag switch covers the bot's posts, and the Mythic post tags its maker and links its card.** (starl3xx, 2026-12-02, of the profile's "Tag me on leaderboards": "can this be 'Tag me on leaderboards and bot posts' so it includes Mythic words finds and anything else we might decide to add later?"; and of the Mythic post: "could also include a link to the card's share URL, like ZIPPY links to https://lexigotchi.fun/s/zippy?scene=space or whatever I have it set as".)
+    - **One switch, one rule.** The switch reads "Tag me on leaderboards and bot posts". `lib/telegramTags` (`tagStates`) is the rule #91 gave `/leaderboard`, now shared: the account linked Telegram, the switch left on (the default), and Telegram says they are in the group now; a read that fails tags nobody. A post must go to THE beta group. The leaderboard keeps its 10 minutes of quiet (anyone can ask for one); a post comes once per claim and has none. A future post that names a player calls the same rule, and its words join the switch's line, the docs, and the privacy page.
+    - **The Mythic post tags its maker** where the rule allows (an @username, or the first name as a `text_mention`), else their game name, never with an "@". A post Telegram refuses with the tag goes once more with the game name, so a tag never costs the post.
+    - **Its word links to the card**, as a `text_link` to the link the game's Share gives (`showcaseUrl`), on the face the maker picked when the post goes out (no pick is the stock card, as in the game; picks that can't be read name no face), and the picture shows that face too. A face picked later is not followed: the link names the face, as every shared link does.
+    - **Players who left the switch on agreed to leaderboard tags only**, so the change carries a tester note saying the bot now tags them on Mythic posts and how to turn it off, and the privacy page's list of what others can see names the Mythic post (its date moves).
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

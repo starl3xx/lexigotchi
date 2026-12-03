@@ -17,9 +17,9 @@
  * - **A player who linked Telegram is TAGGED instead** (decisions.md #91), and only where all of
  *   these hold, because a tag shows which Telegram account plays which profile, and notifies them:
  *   the answer goes to THE beta group (never a private chat, where anyone on Telegram can ask);
- *   they left "Tag me on leaderboards" on in their profile (lib/notify/kinds `TELEGRAM_TAG_KEY`);
- *   Telegram says they are in the group now; and they weren't pinged in the last 10 minutes
- *   (`TAG_QUIET_S`). Inside those 10 minutes they show by their Telegram name with no "@", which
+ *   the rule the bot's posts share holds (lib/telegramTags: linked, "Tag me on leaderboards and bot
+ *   posts" left on, and in the group now); and they weren't pinged by a leaderboard in the last 10
+ *   minutes (`TAG_QUIET_S`), since anyone can ask for one. Inside those 10 minutes they show by their Telegram name with no "@", which
  *   notifies nobody; without Redis nobody is pinged. A read that fails is never a yes: no link
  *   table, a failed read of the links or of the choices, or no answer from Telegram, and the
  *   player shows by their game name.
@@ -29,12 +29,13 @@
  */
 import { boardInfo, type BoardKey, type BoardScope } from "./boardInfo";
 import { fmtWord } from "./wordAmount";
-import { groupMember, mentionName, plainName, shortAddress, type TgMention } from "./telegram";
+import { mentionName, plainName, shortAddress, type TgMention } from "./telegram";
 import { isChainBacked } from "./onchain/gameMode";
 import { worldSoon } from "./worldSnapshot";
-import { telegramChats } from "./db/telegramLinks";
-import { telegramTagsOff } from "./db/reminderPrefs";
+import { tagStates, type ShownName } from "./telegramTags";
 import { getRedis } from "./redis";
+
+export type { ShownName };
 
 /** How many rows an answer shows (the world keeps 25). */
 export const BOARD_TOP = 10;
@@ -42,8 +43,6 @@ export const BOARD_TOP = 10;
 export const TAG_QUIET_S = 10 * 60;
 /** How long the answer waits for a world when none is kept (a scan reads every event since deploy). */
 const WORLD_WAIT_MS = 25_000;
-/** How long the database's reads may take before the answer goes without tags. */
-const DB_WAIT_MS = 5_000;
 
 // ── Which board ──────────────────────────────────────────────────────────────────────────────────
 
@@ -92,12 +91,6 @@ export const BOARD_USAGE = "I keep four boards: words, letters, uppercase, and w
 
 // ── The words ────────────────────────────────────────────────────────────────────────────────────
 
-/** A row's name as the answer writes it: plain words, or with `mention` (a Telegram id) a tag of them. */
-export interface ShownName {
-  text: string;
-  mention?: number;
-}
-
 export interface ShownRow {
   name: ShownName;
   value: number;
@@ -138,15 +131,6 @@ export function boardText(p: { board: BoardKey; scope: BoardScope; monthLabel?: 
 
 // ── The reads ────────────────────────────────────────────────────────────────────────────────────
 
-/** A read that answers within `ms`, or null when it fails or is late. */
-function within<T>(read: Promise<T>, ms: number): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms);
-  });
-  return Promise.race([read.catch(() => null), late]).finally(() => clearTimeout(timer));
-}
-
 /** True when this person may be pinged now, and marks it: at most once in `TAG_QUIET_S`. No Redis, or a failed write, is no. */
 async function mayPing(telegramId: number): Promise<boolean> {
   const redis = getRedis();
@@ -173,40 +157,31 @@ export async function namesFor(
   const plain = addresses.map((a) => ({ text: gameName(a, profiles[a] ?? profiles[a.toLowerCase()]) }));
   if (!inGroup || addresses.length === 0) return plain;
   const say = (what: string) => console.log(`[telegram] /leaderboard in the group: ${addresses.length} rows, ${what}`);
-  const chats = await within(telegramChats(addresses), DB_WAIT_MS);
-  if (!chats) {
-    say("the links couldn’t be read: nobody tagged");
+  // The rule (lib/telegramTags): linked, tags left on, and in the group now.
+  const read = await tagStates(addresses);
+  if (!read.ok) {
+    say(read.why === "links" ? "the links couldn’t be read: nobody tagged" : `${read.linked} linked, but who turned tags off couldn’t be read: nobody tagged`);
     return plain;
   }
-  if (chats.size === 0) {
+  if (read.linked === 0) {
     say("none linked Telegram");
     return plain;
   }
-  const off = await within(telegramTagsOff([...chats.keys()]).then((s) => ({ s })), DB_WAIT_MS);
-  // Unread choices: someone may have turned tags off, so nobody is tagged.
-  if (!off || off.s === null) {
-    say(`${chats.size} linked, but who turned tags off couldn’t be read: nobody tagged`);
-    return plain;
-  }
-  const tagsOff = off.s;
   const count = { off: 0, away: 0, quiet: 0, tagged: 0 };
   const names = await Promise.all(
-    addresses.map(async (address, i): Promise<ShownName> => {
-      const account = address.toLowerCase();
-      const id = chats.get(account);
-      if (id === undefined) return plain[i];
-      if (tagsOff.has(account)) {
+    read.each.map(async (state, i): Promise<ShownName> => {
+      if (state === "unlinked") return plain[i];
+      if (state === "off") {
         count.off++;
         return plain[i];
       }
-      const { member, user } = await groupMember(id);
-      const quiet = member === true && user ? plainName(user) : null;
-      if (!quiet) {
+      const quiet = state === "away" ? null : plainName(state.user);
+      if (state === "away" || !quiet) {
         count.away++;
         return plain[i];
       }
-      if (await mayPing(id)) {
-        const tag = mentionName(user!);
+      if (await mayPing(state.id)) {
+        const tag = mentionName(state.user);
         if (tag) {
           count.tagged++;
           return tag;
@@ -217,7 +192,7 @@ export async function namesFor(
     }),
   );
   say(
-    `${chats.size} linked: ${count.tagged} tagged, ${count.quiet} named without a ping (pinged in the last 10 minutes${getRedis() ? "" : ", or no Redis"}), ${count.off} turned tags off, ${count.away} not in the group or unread`,
+    `${read.linked} linked: ${count.tagged} tagged, ${count.quiet} named without a ping (pinged in the last 10 minutes${getRedis() ? "" : ", or no Redis"}), ${count.off} turned tags off, ${count.away} not in the group or unread`,
   );
   return names;
 }

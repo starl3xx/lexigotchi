@@ -156,8 +156,8 @@ export default function PrivacyPage() {
           <li>“Found by” your name, and how long you have held the word, on a word card’s back;</li>
           <li>
             in the testers’ Telegram group: the bot greets new members by name, names a player who makes a Mythic word or wins the
-            jackpot, answers <code>/word</code> with the word’s holder, and tags a linked player in <code>/leaderboard</code> unless they
-            turned that off in their profile;
+            jackpot, answers <code>/word</code> with the word’s holder, and tags a linked player in <code>/leaderboard</code> and in its
+            post about a Mythic word they made, unless they turned that off in their profile;
           </li>
           <li>
             what the game can look up from a wallet address alone, for anyone who knows the address: the card face picked for each word,

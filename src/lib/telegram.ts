@@ -252,6 +252,8 @@ export interface SendOptions {
   mentions?: TgMention[];
   /** Stretches of the text to set in bold (UTF-16 offsets): formatting with no parse mode, so nothing in the text can be read as markup. */
   bold?: { offset: number; length: number }[];
+  /** Stretches of the text that link to an address of our own (UTF-16 offsets): a `text_link`, so the address itself is never written. */
+  links?: { offset: number; length: number; url: string }[];
   /**
    * Lay the game's icon over the emoji the text opens with (`lib/telegramSigns`). Only for words the
    * bot wrote itself, never for what someone typed.
@@ -266,9 +268,14 @@ export interface SendOptions {
 
 const replyTo = (id: number | undefined) => (id ? { message_id: id, allow_sending_without_reply: true } : undefined);
 
-/** The entities for a send: the icon over the opening emoji (when asked and `icons`), the bold, and the mentions. */
+/** The entities for a send: the icon over the opening emoji (when asked and `icons`), the bold, the mentions, and the links. */
 function entitiesOf(text: string, opts: SendOptions, icons: boolean): object[] {
-  return [...(icons && opts.sign ? signOf(text) : []), ...(opts.bold ?? []).map((b) => ({ type: "bold", ...b })), ...(opts.mentions ?? [])];
+  return [
+    ...(icons && opts.sign ? signOf(text) : []),
+    ...(opts.bold ?? []).map((b) => ({ type: "bold", ...b })),
+    ...(opts.mentions ?? []),
+    ...(opts.links ?? []).map((l) => ({ type: "text_link", ...l })),
+  ];
 }
 
 /**

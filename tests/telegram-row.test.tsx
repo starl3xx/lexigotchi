@@ -133,15 +133,17 @@ describe("Telegram reminders", () => {
   });
 });
 
-describe("Tag me on leaderboards", () => {
+describe("Tag me on leaderboards and bot posts", () => {
   it("is on for a linked player, says what a tag shows, and turns off with the profile's session", async () => {
     linked = { name: "ann_plays", tagged: true };
     show();
-    const tag = (await screen.findByRole("switch", { name: "Tag me on leaderboards" })) as HTMLInputElement;
+    const tag = (await screen.findByRole("switch", { name: "Tag me on leaderboards and bot posts" })) as HTMLInputElement;
     expect(tag.checked).toBe(true);
-    expect(screen.getByText(/the group sees which Telegram account is yours/)).toBeTruthy();
+    expect(screen.getByText(/The group then sees which Telegram account is yours/)).toBeTruthy();
+    // the bot's posts too, the Mythic word's first (decisions.md #116)
+    expect(screen.getByText(/when you make a Mythic word/)).toBeTruthy();
     fireEvent.click(tag);
-    await waitFor(() => expect((screen.getByRole("switch", { name: "Tag me on leaderboards" }) as HTMLInputElement).checked).toBe(false));
+    await waitFor(() => expect((screen.getByRole("switch", { name: "Tag me on leaderboards and bot posts" }) as HTMLInputElement).checked).toBe(false));
     expect(calls.filter((c) => c.method === "PUT")).toEqual([{ method: "PUT", token: "tok", body: { tagged: false } }]);
   });
 

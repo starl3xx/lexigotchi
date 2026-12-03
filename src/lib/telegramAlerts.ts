@@ -7,6 +7,15 @@
  *   ----------------
  *   ann just made OXBOW, one of the game’s 44 Mythic words. 37 are left to claim.
  *
+ * - **The word links to its card** (the owner, 2026-12-02: "could also include a link to the card's
+ *   share URL, like ZIPPY links to https://lexigotchi.fun/s/zippy?scene=space or whatever I have it
+ *   set as"): the word is a `text_link` to the link the game's Share gives (`showcaseUrl`), on the
+ *   face its maker picked for it when the post goes out, and the picture shows that face too
+ *   (`readFace`: no pick is the stock card, as in the game; a pick that can't be read names no face).
+ * - **The maker is TAGGED where the rule allows** (decisions.md #116; the owner, 2026-12-02: "Tag me
+ *   on leaderboards and bot posts"): lib/telegramTags, the `/leaderboard`'s own rule, with no ten
+ *   minutes of quiet (a post comes once per claim). Otherwise their game name, never with an "@".
+ *
  * - **Only the rarest tier.** The dictionary has 50 Mythic words, so this can't become a feed. To
  *   alert on another tier, add it to `ALERT_TIERS`; the words below name whichever tier the word has.
  * - **The count is of the words the game offers** (decisions.md #111: a held word is never counted
@@ -18,13 +27,18 @@
  * - **Only a fresh claim** (`ALERT_WINDOW_S`): the post says "just". A claim older than the window
  *   (the check was down, or this is the first run after a deploy) is never announced late.
  * - **Public game facts only,** sent with no parse mode: the heading is bold by an entity, so a
- *   player's name can't be read as formatting. A name is never written with an "@".
+ *   player's name can't be read as formatting. A game name is never written with an "@" (in
+ *   Telegram that mentions whoever has that username there): only a tag of the maker's own linked
+ *   account is.
  * - **House copy rules** (tests/telegram-alerts.test.ts): curly apostrophes, no em dashes.
  */
 import type { Tier } from "./economy";
 import { tierCountsIn, tierWith, type CollabWords } from "./rarity";
 import { offeredSoon } from "./raritySoon";
-import { showcaseCardUrl, showcaseWordText } from "./showcase";
+import { showcaseCardUrl, showcaseUrl, showcaseWordText } from "./showcase";
+import { DEFAULT_SCENE, storedScene, type SceneId } from "./scenes";
+import { mentionName, type TgMention } from "./telegram";
+import { tagStates, within, type ShownName } from "./telegramTags";
 import { readClaimsBetween, type Claim } from "./onchain/claims";
 import { readChainTime } from "./onchain/reads";
 
@@ -73,22 +87,55 @@ export function isAlertWord(word: string, collab: CollabWords): boolean {
 
 /**
  * The alert for one claim: its words (the photo's caption, or the message when the card can't be
- * drawn), where its heading's label sits, and the card's address, in the case the word was made in.
+ * drawn), where its heading's label, its maker's tag, and its word's link sit (UTF-16 offsets,
+ * counted as the words are put together, never searched for: a name can hold the word), and the
+ * card's address, in the case the word was made in. Pure.
+ * `maker`: their game name, or a tag of their Telegram account (`mention`: a `text_mention`).
  * `offered`: how many words of each tier the game offers (`tierCountsIn` over `offeredSoon`), or
  * null when that can't be read. `left`: how many words of the word's tier on offer nobody holds,
- * the made word not among them (`readOfferFacts`), or null when the chain couldn't say.
+ * the made word not among them (`readOfferFacts`), or null when the chain couldn't say. `face`: the
+ * face the word wears (`readFace`), or undefined when that couldn't be read (the link names none).
  */
-export function alertPost(claim: Pick<Claim, "word" | "upper">, maker: string, collab: CollabWords & { get?(word: string): { mark: string } | undefined }, offered: Readonly<Record<Tier, number>> | null, left: number | null = null): { text: string; bold: { offset: number; length: number }[]; photoUrl: string } {
+export function alertPost(
+  claim: Pick<Claim, "word" | "upper">,
+  maker: string | ShownName,
+  collab: CollabWords & { get?(word: string): { mark: string } | undefined },
+  offered: Readonly<Record<Tier, number>> | null,
+  left: number | null = null,
+  face?: SceneId,
+): { text: string; bold: { offset: number; length: number }[]; mentions: TgMention[]; links: { offset: number; length: number; url: string }[]; link: string; photoUrl: string } {
+  const who = typeof maker === "string" ? { text: maker } : maker;
   const tier = tierWith(claim.word, collab);
   const { emoji, rule } = HEADING[tier] ?? PLAIN_HEADING;
   const head = `${emoji} `;
   const label = `${tier} word`;
   const which = offered ? `one of the game’s ${offered[tier].toLocaleString("en-US")} ${tier} words` : `${/^[AEIOU]/.test(tier) ? "an" : "a"} ${tier} word`;
+  const top = `${head}${label}\n${"-".repeat(rule)}\n`;
+  const made = `${top}${who.text} just made `;
+  const shown = showcaseWordText(claim.word, claim.upper);
+  const link = showcaseUrl(shown, face);
   return {
-    text: `${head}${label}\n${"-".repeat(rule)}\n${maker} just made ${claim.word}, ${which}.${offered && left !== null ? ` ${leftLine(left)}` : ""}`,
+    text: `${made}${claim.word}, ${which}.${offered && left !== null ? ` ${leftLine(left)}` : ""}`,
     bold: [{ offset: head.length, length: label.length }],
-    photoUrl: showcaseCardUrl(showcaseWordText(claim.word, claim.upper), "x", undefined, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark),
+    mentions: who.mention !== undefined ? [{ type: "text_mention", offset: top.length, length: who.text.length, user: { id: who.mention } }] : [],
+    links: [{ offset: made.length, length: claim.word.length, url: link }],
+    link,
+    photoUrl: showcaseCardUrl(shown, "x", face, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark),
   };
+}
+
+/**
+ * The face a word wears for the wallet that holds it, as the game's Share names it: the holder's
+ * profile's pick (lib/db/wordPicks, keyed by the word in capitals), the stock card when there is
+ * none (`DEFAULT_SCENE`, as in the game), or undefined when the picks can't be read in `ms` (a read
+ * that fails is never "no pick"). Never throws.
+ */
+export async function readFace(owner: string, word: string, ms = 3_000): Promise<SceneId | undefined> {
+  const { scenePicksFor } = await import("./db/wordPicks");
+  const picks = await within(scenePicksFor([owner]), ms);
+  if (!picks) return undefined;
+  const pick = picks.find((p) => p.word.toUpperCase() === word.toUpperCase());
+  return pick ? (storedScene(pick.scene) ?? DEFAULT_SCENE) : DEFAULT_SCENE;
 }
 
 /** How many of the tier are left to claim, after this one. */
@@ -140,4 +187,19 @@ export function alertMark(claim: Pick<Claim, "transactionHash" | "logIndex">): s
 export async function readAlertClaims(collab: CollabWords): Promise<Claim[]> {
   const now = await readChainTime();
   return (await readClaimsBetween(now - ALERT_WINDOW_S)).filter((c) => isAlertWord(c.word, collab));
+}
+
+/**
+ * The maker's tag where lib/telegramTags allows one (the post goes to THE beta group), else null,
+ * and in a few words why, for the log (never a name or an id). Never throws.
+ */
+export async function readMakerTag(owner: string): Promise<{ tag: ShownName | null; why: string }> {
+  const read = await tagStates([owner]);
+  if (!read.ok) return { tag: null, why: read.why === "links" ? "the links couldn’t be read" : "who turned tags off couldn’t be read" };
+  const state = read.each[0];
+  if (state === "unlinked") return { tag: null, why: "not linked" };
+  if (state === "off") return { tag: null, why: "turned tags off" };
+  if (state === "away") return { tag: null, why: "not in the group, or Telegram didn’t say" };
+  const tag = mentionName(state.user);
+  return tag ? { tag, why: "tagged" } : { tag: null, why: "no name to tag" };
 }

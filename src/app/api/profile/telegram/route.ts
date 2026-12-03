@@ -18,7 +18,7 @@ export interface TelegramLinkState {
   ok: true;
   /**
    * The Telegram account linked to this profile: its name there (no "@"), or null. `tagged`: may
-   * the bot's /leaderboard tag them in the beta group (decisions.md #91); null when it couldn't be
+   * the bot tag them where it names them in the beta group (decisions.md #91, #116); null when it couldn't be
    * read, which the card never shows as either.
    */
   linked: { name: string; tagged: boolean | null } | null;
