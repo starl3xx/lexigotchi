@@ -46,8 +46,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (write-once add/onboard, cast proof, status). Migrations in `drizzle/`; liveness `/api/health/db`.
   **`app_values`** (migration 0026, `lib/db/appValues.ts`): small values kept by name, as JSON
   that the name's owner checks on read: the console's settings and what a sender remembers
-  between runs (the $WORD move post's, `.claude/rules/telegram.md`, and `admin.dictionary.plan` for
-  private launch holds and live collab pitch slots, `.claude/rules/admin.md`). `swapValue` writes
+  between runs (the $WORD move post's, `.claude/rules/telegram.md`, `admin.dictionary.plan` for
+  private launch holds and live collab pitch slots, and `admin.finances.ledger` for operator upkeep
+  and P&L, `.claude/rules/admin.md`). `swapValue` writes
   only if the row's `rev` is the one read, so it can serve as a send-once claim or optimistic lock.
   A missing table and a failed read are told apart, and neither is "no value". Add a new setting
   here rather than a new table.

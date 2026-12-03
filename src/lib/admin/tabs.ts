@@ -39,6 +39,7 @@ export const ADMIN_TABS = [
   { slug: "deployments", label: "Deployments", section: "Settings" },
   { slug: "broadcast", label: "Broadcast", section: "Settings" },
   { slug: "notifications", label: "Notifications", section: "Settings" },
+  { slug: "finances", label: "Finances", section: "Analytics" },
 ] as const satisfies readonly AdminTabMeta[];
 
 export type AdminTabSlug = (typeof ADMIN_TABS)[number]["slug"];
