@@ -30,7 +30,7 @@ import { bagTotals } from "@/lib/wordNeed";
 import { TileCharacter, usePrefersReducedMotion, useWordLife, type TileState } from "../TileCharacter";
 import { Button, Sheet, TierBadge } from "../primitives";
 import { WordTiles } from "../LetterTile";
-import { fmtWord, mineLower, mineUpper, useGame } from "../state";
+import { fmtWord, mineLower, mineUpper, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import { useTakenWords, useWordPool } from "../useTodayPlan";
 import { useWorld } from "../useWorld";
@@ -398,6 +398,7 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
   // The fee for THIS word, by its tier (decisions.md #60).
   const claim = first ? g.claimFee(first.word) : g.tierClaimFee("Common");
   const packPrice = g.price("pack");
+  const unit = wordUnit(g.state);
   const again = () => {
     if (!g.canAfford(packPrice)) return g.openSheet({ kind: "balance", need: { amount: packPrice, action: "a pack" } });
     void g.buyPack();
@@ -556,15 +557,15 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
                     Claim {first.word} · {fmtWord(claim)}
                   </Button>
                 ) : (
-                  <Button variant="primary" className="flex-1" onClick={() => g.openSheet({ kind: "balance", need: { amount: claim, action: claimAction(tierOf(first.word)) } })}>
-                    Get $WORD to claim it
+                  <Button variant="gold" className="flex-1" onClick={() => g.openSheet({ kind: "balance", need: { amount: claim, action: claimAction(tierOf(first.word)) } })}>
+                    Get {unit} to claim it
                   </Button>
                 )}
               </div>
-              <button type="button" className="mt-2.5 w-full text-center text-xs font-medium text-candy-ink underline" onClick={again}>
-                or rip {n === 1 ? "a" : "another"} pack · {fmtWord(packPrice)} $WORD
-              </button>
-              <UsdLine word={packPrice} className="mt-1 text-center" />
+              <Button full variant="primary" className="mt-2" onClick={again}>
+                {n === 1 ? "Rip a pack" : "Rip another pack"} · {fmtWord(packPrice)} {unit}
+              </Button>
+              <UsdLine word={packPrice} className="mt-1.5 text-center" />
             </div>
           ) : (
             <>
