@@ -555,7 +555,7 @@ describe("every company has a page of its own", () => {
         availability={{ foundingTaken: 1, foundingPartners: ["Acme"] }}
       />,
     );
-    expect(container.textContent).toContain("1 of 2 founding slots left (alongside Acme)");
+    expect(container.textContent).toContain("1 of 2 free launch sets remains, alongside Acme");
     expect(container.textContent).toContain("One free founding set left.");
     expect(container.textContent).toContain("1 of 2 slots left");
 
@@ -577,7 +577,7 @@ describe("every company has a page of its own", () => {
         availability={{ foundingTaken: 1, foundingPartners: [] }}
       />,
     );
-    expect(quiet.textContent).toContain("1 of 2 founding slots left");
+    expect(quiet.textContent).toContain("1 of 2 free launch sets remains");
     expect(quiet.textContent).not.toContain("alongside Acme");
     expect(quiet.textContent).not.toContain("(alongside");
     unmountQuiet();

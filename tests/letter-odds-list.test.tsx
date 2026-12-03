@@ -162,10 +162,9 @@ describe("the Mint tab’s letter odds", () => {
     expect(screen.queryByText("need")).toBeNull();
   });
 
-  it("Collector’s Counter eyebrow stays concise without redundant “5 pulls”", () => {
+  it("the Pack of 5 card has no eyebrow above its heading (decisions.md #113)", () => {
     const src = readFileSync("src/components/game/screens/MintScreen.tsx", "utf8");
-    expect(src).toContain("Sealed envelope");
-    expect(src).not.toMatch(/Sealed envelope\s*·\s*5 pulls/i);
+    expect(src).not.toContain("Sealed envelope");
   });
 });
 

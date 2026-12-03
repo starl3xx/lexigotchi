@@ -119,6 +119,17 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   or an `accent-*` tint in player-facing code: `tests/own-controls.test.tsx`. A reduced-motion
   rule must name a control as its own rule does (`.ctl-switch .ctl-mark::after`): the plainer
   `.ctl-mark::after` lost, and the knob still slid.
+- **No eyebrows** (decisions.md #113; the owner, 2026-12-02: "No eyebrows (design text) on the
+  homepage or anywhere else (“A word-pet game on Base” is fine)... we should be able to say what
+  needs to be said in the heading and whatever text/design follows"). No small line of text stands
+  above a heading anywhere a player or a partner looks: the game, `/`, the collab pages, the legal
+  pages, and the player docs (Mintlify's group-name eyebrow is hidden in `docs-site/style.css`,
+  since `styling.eyebrows` has no off value). The landing hero's "A word-pet game on Base" pill is
+  the one exception. What an eyebrow said goes INTO the heading ("This week’s bounty: {theme}",
+  "One word wins the jackpot every day.") or the line after it. Not eyebrows: a label for a value
+  (a stat's name over its figure, a field's name over its control), and a step's number or a tag
+  in the heading's own row. `SectionHead` takes no `kicker`; `tests/no-eyebrows.test.ts` scans for
+  a small block line just above a heading.
 - **The game's visual system (UI proposal, Nov 2026).** One meaning per color: teal = grow and care
   (claim, stake, feed), gold = chance (roll, jackpot), candy = spend (packs, Buy $WORD, connect),
   ink = "you are here" (active tab, switches, filters). Colored text uses the `-ink` shades and

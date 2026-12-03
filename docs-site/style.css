@@ -49,3 +49,11 @@ html.dark article img[src*="/images/"],
   padding: 6px;
   box-shadow: 0 4px 0 #091016;
 }
+
+/*
+ * No eyebrow above a page's title (the owner, 2026-12-02: "No eyebrows ... anywhere"). Mintlify prints
+ * the page's group name there, and `styling.eyebrows` has no off value (only section or breadcrumbs).
+ */
+#header .eyebrow {
+  display: none !important;
+}

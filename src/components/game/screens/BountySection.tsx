@@ -143,8 +143,7 @@ export function BountySection() {
       <Card tint="teal">
         <div className="flex items-start justify-between">
           <div>
-            <div className="text-sm font-medium text-teal-ink">This week’s bounty</div>
-            <div className="font-display text-xl font-extrabold">{theme.name}</div>
+            <h3 className="font-display text-xl font-extrabold">This week’s bounty: {theme.name}</h3>
             {/* every word that fits, in the Dictionary, with its bounty chip on (starl3xx, 2026-11-30) */}
             <button onClick={() => g.nav("dictionary", "bounty")} className="mt-0.5 text-xs font-medium text-ink/70 underline">
               See every word that fits
