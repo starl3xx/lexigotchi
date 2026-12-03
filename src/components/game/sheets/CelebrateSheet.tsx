@@ -10,7 +10,8 @@
  * the word's own sheet, so this sheet doesn't repeat it.
  */
 import type { CSSProperties } from "react";
-import { SceneFrame } from "../../scenes/SceneFrame";
+import { milestoneAt, sceneMeta } from "@/lib/scenes";
+import { SceneFrame, SceneThumb } from "../../scenes/SceneFrame";
 import { useWordScene } from "../../scenes/useWordScene";
 import { TileWord, type Gild } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
@@ -71,6 +72,11 @@ function StakeButton({ w, className = "" }: { w: OwnedWord; className?: string }
 function ClaimedWord({ w }: { w: OwnedWord }) {
   const g = useGame();
   const step = useStakeStep(w);
+  // Shown when THIS claim landed on 3, 5, or 10 distinct words spelled and this word wasn't
+  // previously spelled and dissolved. Read atomically from the same bag snapshot as `wordsSpelled`,
+  // so linked-wallet loads or slow bag reads never cause false jumps or missed celebrations.
+  const milestone =
+    !g.state.wordsLoading && !g.state.respeltWords?.has(w.word) ? milestoneAt(g.state.wordsSpelled) : null;
   return (
     <Sheet open onClose={g.closeSheet} title="A new word">
       <div className="flex flex-col items-center gap-3 pb-2 text-center">
@@ -82,6 +88,38 @@ function ClaimedWord({ w }: { w: OwnedWord }) {
         {/* The practice store stakes a word as it is claimed, so ask only when it isn't staked:
             toggleStake on a staked word would UNstake it (Bugbot on #125). */}
         <p className="max-w-[30ch] text-sm text-ink/70">One of one: nobody else can own it while you do. {step.line}</p>
+        {milestone && (
+          <div className="w-full border-t-2 border-dashed border-ink/25 pt-3">
+            <p className="text-sm font-medium text-ink">
+              {milestone.words} words spelled: {milestone.faces.length} new card faces unlocked
+            </p>
+            <div className="mt-2 grid w-full grid-cols-3 gap-2">
+              {milestone.faces.map((id) => {
+                const s = sceneMeta(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => g.openSheet({ kind: "faceMilestone", words: milestone.words, word: w.word, face: id })}
+                    className="cel-sm press flex flex-col gap-1 rounded-xl bg-card p-1 text-left"
+                  >
+                    <span className="card-corner block overflow-hidden border-2 border-ink">
+                      <SceneThumb scene={id} tier={w.tier} word={w.word} />
+                    </span>
+                    <span className="truncate px-0.5 text-xs font-medium text-ink">{s.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => g.openSheet({ kind: "faceMilestone", words: milestone.words, word: w.word })}
+              className="mt-2 text-xs font-medium text-teal-ink underline underline-offset-2"
+            >
+              Try them on {w.word}
+            </button>
+          </div>
+        )}
         {step.offer ? (
           <div className="flex w-full gap-2 pt-1">
             <Button variant="ghost" className="flex-1" onClick={g.closeSheet}>

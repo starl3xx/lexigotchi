@@ -8,8 +8,9 @@ import { useAccount } from "wagmi";
 import { NETWORK } from "@/lib/onchain/network";
 import { useGame } from "../state";
 import { useDailyEligibility } from "../DailyUnlock";
-import { heldBy, newCount, noteKey, openedKey, parseSeen, pruneSeen, sameSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
+import { heldBy, milestoneKey, milestoneTriedKey, newCount, noteKey, openedKey, parseSeen, pruneSeen, sameSeen, seenKey, seenNow, todosOf, utcDay, type Seen, type Todo, type TodoInput } from "./inbox";
 import { parseNotes, type NoteView } from "@/lib/inbox/notes";
+import { reachedMilestones, type FaceMilestone } from "@/lib/scenes";
 
 /** How often the notes are asked for again while the game is open (and whenever the tab comes back). */
 const NOTES_EVERY_MS = 5 * 60_000;
@@ -37,15 +38,48 @@ export interface Inbox {
   todos: Todo[] | null;
   /** The notes (lib/inbox/notes), "failed" when they couldn't be read (the last good list stays when it can), null while the first read is on its way. */
   notes: NoteView[] | "failed" | null;
+  /** Reached card-face unlock milestones (3, 5, 10 words spelled), highest first. */
+  milestones: FaceMilestone[];
   /** The notes not seen yet, by id: the mailbox marks them new for as long as it is open. */
   unread: ReadonlySet<number>;
+  /** The milestones not seen yet, by word count: stay marked while the mailbox is open, clear badge on open. */
+  unreadMilestones: ReadonlySet<number>;
   /** The gifts the player has opened, by note id (the ceremony, in this browser: the face was theirs already). */
   opened: ReadonlySet<number>;
+  /** The milestones the player has opened the 3-face Try-On sheet for, by word count ("Try them" -> "See them"). */
+  triedMilestones: ReadonlySet<number>;
   /** Mark a gift opened. */
   markOpened: (id: number) => void;
+  /** Mark a card-face milestone seen and tried. */
+  markMilestoneTried: (words: number) => void;
   count: number | null;
   markSeen: () => void;
   reloadNotes: () => void;
+}
+
+/** Mark a card-face milestone as seen & tried in the shared inbox seen store without mounting a full inbox observer. */
+export function useMarkMilestoneTried() {
+  const { state } = useGame();
+  const { address } = useAccount();
+  const key = seenKey(NETWORK.id, state.chainBacked ? address : null);
+  return useCallback(
+    (words: number) => {
+      let cur = seenCache.get(key);
+      if (!cur) {
+        try {
+          cur = parseSeen(window.localStorage.getItem(key));
+        } catch {
+          cur = {};
+        }
+        seenCache.set(key, cur);
+      }
+      const next = { ...cur, [milestoneKey(words)]: 1, [milestoneTriedKey(words)]: 1 };
+      if (sameSeen(next, cur)) return;
+      write(key, next);
+      listeners.forEach((fn) => fn(key, next));
+    },
+    [key],
+  );
 }
 
 export function useInbox(): Inbox {
@@ -82,6 +116,11 @@ export function useInbox(): Inbox {
     [state.status, state.wordsLoading, state.words, mail, dailyReady, g.unfinishedAscents, shares],
   );
   const todos = useMemo(() => todosOf(input), [input]);
+  // Reached card-face unlock milestones (3, 5, 10 words spelled). Null while words are loading so
+  // pruneSeen never drops previously seen milestones on page load before wordsQ lands.
+  const milestonesReady = state.status === "ready" && !state.wordsLoading;
+  const reached = useMemo(() => (milestonesReady ? reachedMilestones(state.wordsSpelled) : null), [milestonesReady, state.wordsSpelled]);
+  const milestoneCounts = useMemo(() => (reached ? reached.map((m) => m.words) : null), [reached]);
 
   // The notes: this wallet's account's, from the server (/api/inbox/notes). The practice game has
   // none, and nor does a game with no wallet. Tied to the wallet they were read for, like the record.
@@ -159,25 +198,36 @@ export function useInbox(): Inbox {
   useEffect(() => {
     const cur = seenCache.get(key) ?? seen;
     if (!todos || !cur) return;
-    const next = pruneSeen(cur, todos, heldBy(input), notes);
+    const next = pruneSeen(cur, todos, heldBy(input), notes, milestoneCounts);
     if (next === cur || sameSeen(next, cur)) return;
     write(key, next);
     listeners.forEach((fn) => fn(key, next));
-  }, [todos, seen, key, input, notes]);
+  }, [todos, seen, key, input, notes, milestoneCounts]);
 
   const markSeen = useCallback(() => {
     const cur = seenCache.get(key) ?? seen;
     if (!todos || !cur) return;
     // what can't be read yet stays as it was seen; everything in the list is seen now
-    // an opened gift's mark stays while its note is in the list (pruneSeen keeps it)
-    const next = { ...pruneSeen(cur, [], heldBy(input), notes), ...seenNow(todos, Array.isArray(notes) ? notes : []) };
+    // an opened gift's mark and tried milestones stay while in the list (pruneSeen keeps them)
+    const next = {
+      ...pruneSeen(cur, [], heldBy(input), notes, milestoneCounts),
+      ...seenNow(todos, Array.isArray(notes) ? notes : [], milestoneCounts ?? []),
+    };
     if (sameSeen(next, cur)) return;
     write(key, next);
     listeners.forEach((fn) => fn(key, next));
-  }, [todos, seen, key, input, notes]);
+  }, [todos, seen, key, input, notes, milestoneCounts]);
 
   const unread = useMemo(() => new Set(Array.isArray(notes) && seen ? notes.filter((n) => !seen[noteKey(n.id)]).map((n) => n.id) : []), [notes, seen]);
+  const unreadMilestones = useMemo(
+    () => new Set(reached && seen ? reached.filter((m) => !seen[milestoneKey(m.words)]).map((m) => m.words) : []),
+    [reached, seen],
+  );
   const opened = useMemo(() => new Set(Array.isArray(notes) && seen ? notes.filter((n) => seen[openedKey(n.id)]).map((n) => n.id) : []), [notes, seen]);
+  const triedMilestones = useMemo(
+    () => new Set(reached && seen ? reached.filter((m) => seen[milestoneTriedKey(m.words)]).map((m) => m.words) : []),
+    [reached, seen],
+  );
   const markOpened = useCallback(
     (id: number) => {
       const cur = seenCache.get(key) ?? seen;
@@ -189,7 +239,31 @@ export function useInbox(): Inbox {
     },
     [seen, key],
   );
+  const markMilestoneTried = useCallback(
+    (words: number) => {
+      const cur = seenCache.get(key) ?? seen;
+      if (!cur) return;
+      const next = { ...cur, [milestoneKey(words)]: 1, [milestoneTriedKey(words)]: 1 };
+      if (sameSeen(next, cur)) return;
+      write(key, next);
+      listeners.forEach((fn) => fn(key, next));
+    },
+    [seen, key],
+  );
   const reloadNotes = useCallback(() => setReload((n) => n + 1), []);
 
-  return { todos, notes, unread, opened, markOpened, count: newCount(todos, seen, notes), markSeen, reloadNotes };
+  return {
+    todos,
+    notes,
+    milestones: reached ?? [],
+    unread,
+    unreadMilestones,
+    opened,
+    triedMilestones,
+    markOpened,
+    markMilestoneTried,
+    count: newCount(todos, seen, notes, milestoneCounts ?? []),
+    markSeen,
+    reloadNotes,
+  };
 }

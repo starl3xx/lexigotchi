@@ -291,6 +291,9 @@ export type Sheet =
    *  is and its Buy. `id` is the registry's; the sheet reads the item live. `word`: the player's
    *  word to show a card face on first (the face picker names the word being dressed). */
   | { kind: "shopItem"; id: number; word?: string }
+  /** A card-face unlock milestone (3, 5, or 10 words spelled; sheets/FaceMilestoneSheet): lets the
+   *  player try all 3 new faces live on their words and equip one in a tap. */
+  | { kind: "faceMilestone"; words: number; word?: string; face?: SceneId }
   /** A Shop purchase or airmail gift face just landed (sheets/ShopBoughtSheet): celebrates the
    *  new item and lets the player put a new card face on one of their words right away. */
   | { kind: "shopBought"; id: number; name: string; scene: SceneId | null; isCase: boolean; word?: string; note?: { title: string; body: string } }
@@ -359,6 +362,11 @@ export interface GameState {
    * (The chain store counts token ids, in lib/onchain/unionBag.)
    */
   spelledWords?: string[];
+  /**
+   * Words claimed more than once across the bag (dissolved and re-spelled). Read from the same bag
+   * snapshot as `wordsSpelled`, so CelebrateSheet never replays a 3/5/10 milestone on a re-spell.
+   */
+  respeltWords?: ReadonlySet<string>;
   /**
    * The words are still on their way (the chain store's first read; never in practice). `status` can be
    * "ready" before they land, and an empty `words` then would read as "no words yet".
@@ -761,12 +769,16 @@ export function reducer(s: GameState, a: Action): GameState {
         mine: true,
         since: practiceNow(),
       };
+      const respeltWords = (s.spelledWords ?? []).includes(info)
+        ? new Set([...(s.respeltWords ?? []), info])
+        : s.respeltWords;
       return {
         ...s,
         lower,
         upper,
         words: [word, ...s.words],
         ...spellOnce(s, info),
+        ...(respeltWords ? { respeltWords } : {}),
         balance: spend(s, a.fee),
       } as GameState;
     }

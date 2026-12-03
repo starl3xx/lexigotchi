@@ -90,6 +90,36 @@ export function unionSpelled(perWallet: readonly { spelled: readonly string[] }[
   return new Set(perWallet.flatMap((p) => p.spelled)).size;
 }
 
+/**
+ * How many times one wallet has claimed each word (UPPERCASE), from the Words contract's `Claimed`
+ * events. Paired with `unionRespelt` so a dissolved-and-re-spelled word is recognized atomically
+ * from the same bag read as `spelled`, without comparing counts across changing wallet sets.
+ */
+export function spellCountsBy(
+  claims: readonly { word: string; claimer: string }[],
+  wallet: string,
+): Record<string, number> {
+  const me = wallet.toLowerCase();
+  const out: Record<string, number> = {};
+  for (const c of claims) {
+    if (c.claimer.toLowerCase() !== me) continue;
+    const w = c.word.toUpperCase();
+    out[w] = (out[w] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** Words claimed more than once across the bag's wallets (dissolved and re-spelled). */
+export function unionRespelt(perWallet: readonly { spellCounts: Record<string, number> }[]): ReadonlySet<string> {
+  const total = new Map<string, number>();
+  for (const p of perWallet) {
+    for (const [w, n] of Object.entries(p.spellCounts)) total.set(w, (total.get(w) ?? 0) + n);
+  }
+  const out = new Set<string>();
+  for (const [w, n] of total) if (n > 1) out.add(w);
+  return out;
+}
+
 /** Element-wise sum of letter-count arrays (52 slots: 26 lowercase + 26 uppercase). */
 export function sumLetterCounts(counts: readonly (readonly number[])[]): number[] {
   const out = Array.from({ length: 52 }, () => 0);
