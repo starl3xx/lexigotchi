@@ -18,7 +18,7 @@ import { rpcTransport } from "./transport";
 import { ACTIVE_CHAIN } from "./chain";
 import { addressOf, wordTokenAddress, deployBlock, wordsHaveClaimTiers } from "./addresses";
 import { lettersAbi, wordsAbi, rollsAbi, stakingAbi, prestigeAbi, feeRouterAbi, erc20Abi, erc1155ApprovalAbi } from "./abis";
-import { spelledBy } from "./unionBag";
+import { spellCountsBy, spelledBy } from "./unionBag";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL || undefined;
@@ -857,7 +857,7 @@ export async function readOwnedWords(player: `0x${string}`): Promise<ChainWord[]
  * sold stays in it: the event is on the chain for good. (Until this rule the count was every word
  * ever HELD, read from the transfers in.)
  */
-export async function readWordsHeld(player: `0x${string}`): Promise<{ words: ChainWord[]; spelled: string[] }> {
+export async function readWordsHeld(player: `0x${string}`): Promise<{ words: ChainWord[]; spelled: string[]; spellCounts: Record<string, number> }> {
   const words = addressOf("words");
   const staking = addressOf("staking");
   const prestige = addressOf("prestige");
@@ -874,11 +874,12 @@ export async function readWordsHeld(player: `0x${string}`): Promise<{ words: Cha
   const wordById = new Map<string, string>();
   for (const l of claimedAll) wordById.set(String(l.args.tokenId), String(l.args.word).toUpperCase());
   const spelled = spelledBy(claimedAll.map((l) => ({ tokenId: String(l.args.tokenId), claimer: String(l.args.owner) })), player);
+  const spellCounts = spellCountsBy(claimedAll.map((l) => ({ word: String(l.args.word), claimer: String(l.args.owner) })), player);
 
   const candidates = new Set<string>();
   for (const l of transfersIn) candidates.add(String(l.args.tokenId));
   for (const l of stakedByPlayer) candidates.add(String(l.args.tokenId));
-  if (candidates.size === 0) return { words: [], spelled };
+  if (candidates.size === 0) return { words: [], spelled, spellCounts };
 
   const ids = [...candidates].map((s) => BigInt(s));
 
@@ -906,7 +907,7 @@ export async function readWordsHeld(player: `0x${string}`): Promise<{ words: Cha
       stakedFlag.set(String(id), isStaked);
     }
   });
-  if (owned.length === 0) return { words: [], spelled };
+  if (owned.length === 0) return { words: [], spelled, spellCounts };
 
   // Per-word detail. escrowLetter is 5 calls each because `escrows` is internal — there is no
   // whole-struct getter (Words.sol:44).
@@ -953,7 +954,7 @@ export async function readWordsHeld(player: `0x${string}`): Promise<{ words: Cha
       prestigePity,
     };
   });
-  return { words: held, spelled };
+  return { words: held, spelled, spellCounts };
 }
 
 /** The FeeRouter's three player-facing buckets, in whole $WORD — the real pots the screens show. */

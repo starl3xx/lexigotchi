@@ -57,7 +57,7 @@ contract LexigotchiTest is Test {
     Bounty bounty;
 
     uint256 constant SIGNER_PK = 0xA11CE;
-    /// @dev The most a test call agrees to pay: no cap. The caps have their own tests (decisions.md #116).
+    /// @dev The most a test call agrees to pay: no cap. The caps have their own tests (decisions.md #118).
     uint256 constant MAX = type(uint256).max;
     address signer;
     address keeper = makeAddr("keeper");
@@ -909,7 +909,7 @@ contract LexigotchiTest is Test {
     /// order.
     function test_Gate_ungatedClaimIsUnchanged() public {
         vm.warp(1755000000);
-        // The selector the app calls (decisions.md #60 added the tier, #108 the salt, #116 the most the
+        // The selector the app calls (decisions.md #60 added the tier, #108 the salt, #118 the most the
         // caller pays; the gate added nothing).
         assertEq(bytes4(keccak256("claim(string,uint8,bytes32,uint8,bytes32[],uint256)")), bytes4(0x549c0c4e));
         uint256 id = _tokenId("CRANE");
@@ -2327,7 +2327,7 @@ contract LexigotchiTest is Test {
         vm.expectRevert(RepegKeeper.RepegTooSoon.selector);
         rolls.repegRollPrice(up2);
 
-        // after the cooldown elapses, the next repeg works, inside the day's band (decisions.md #116):
+        // after the cooldown elapses, the next repeg works, inside the day's band (decisions.md #118):
         // 1.2 x 1.2 = 1.44 would pass the clamp but not the band, so the second step stops at 1.25
         vm.warp(block.timestamp + 5 minutes);
         uint256 top = p0 + (p0 * 2500) / 10000;
@@ -2366,7 +2366,7 @@ contract LexigotchiTest is Test {
     // --- signatures ---
 
     // ---------------------------------------------------------------------------------------------
-    // decisions.md #116: the most a caller pays, the keeper's daily band, a re-claimed word's rolls
+    // decisions.md #118: the most a caller pays, the keeper's daily band, a re-claimed word's rolls
     // ---------------------------------------------------------------------------------------------
 
     function test_Caps_rollsRefuseAPriceAboveTheShownOne() public {
@@ -2580,7 +2580,7 @@ contract LexigotchiTest is Test {
     }
 
     function test_WordRoll_aReclaimInTheSameSecondSharesTheClaimTime() public {
-        // Accepted (decisions.md #116): the check compares `Words.claimedAt`, a timestamp, so a dissolve
+        // Accepted (decisions.md #118): the check compares `Words.claimedAt`, a timestamp, so a dissolve
         // and a new claim in the same second as the commit read as the same claim. It takes all three in
         // one block; this pins that the comparison is exactly that, and no wider.
         vm.warp(1755000000);

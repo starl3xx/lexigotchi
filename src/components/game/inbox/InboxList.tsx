@@ -18,7 +18,8 @@ import { LOGO, LOGO_A, logoA } from "@/lib/cardArt/logo";
 import { svgDataUri } from "@/lib/cardArt/engrave";
 import { goTarget } from "@/lib/gameLinks";
 import type { NoteKind, NoteView } from "@/lib/inbox/notes";
-import { sceneMeta } from "@/lib/scenes";
+import { faceListText, sceneMeta, type FaceMilestone } from "@/lib/scenes";
+import { SceneThumb } from "../../scenes/SceneFrame";
 import { MailThumb } from "../mail/MailThumb";
 import { EngravedMark } from "../EngravedMark";
 import { useWake } from "../wake/wakeRun";
@@ -28,18 +29,36 @@ import { ago, todoText, type Todo } from "./inbox";
 import type { Inbox } from "./useInbox";
 
 /** `fresh`: the notes that were new when the mailbox opened (they stay marked while it is open). */
-export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: ReadonlySet<number>; onDone: () => void }) {
+export function InboxList({
+  inbox,
+  fresh,
+  freshMilestones = EMPTY_SET,
+  onDone,
+}: {
+  inbox: Inbox;
+  fresh: ReadonlySet<number>;
+  freshMilestones?: ReadonlySet<number>;
+  onDone: () => void;
+}) {
   const g = useGame();
-  const { todos, notes } = inbox;
+  const { todos, notes, milestones = [], triedMilestones = EMPTY_SET, markMilestoneTried } = inbox;
   const noteList = Array.isArray(notes) ? notes : [];
+  const newMilestones = milestones.filter((m) => freshMilestones.has(m.words));
+  const seenMilestones = milestones.filter((m) => !freshMilestones.has(m.words));
+  const hasNotes = noteList.length > 0 || milestones.length > 0 || notes === "failed";
   if (!todos) return <p className="py-4 text-sm text-ink/70">Checking what waits for you…</p>;
-  if (todos.length === 0 && noteList.length === 0 && notes !== "failed")
+  if (todos.length === 0 && !hasNotes)
     return (
       <div className="py-4">
         <p className="text-sm font-medium">{notes === null ? "Checking your notes…" : "Nothing is waiting for you."}</p>
         <p className="text-xs text-ink/70">Mail to open, words to wake, and news about your words come here.</p>
       </div>
     );
+  const openMilestone = (m: FaceMilestone) => {
+    markMilestoneTried?.(m.words);
+    onDone();
+    g.openSheet({ kind: "faceMilestone", words: m.words });
+  };
   return (
     <div className="flex flex-col gap-4">
       {todos.length > 0 && (
@@ -54,10 +73,10 @@ export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: Reado
           </ul>
         </section>
       )}
-      {(noteList.length > 0 || notes === "failed") && (
+      {hasNotes && (
         <section aria-label="Notes" className={todos.length > 0 ? "border-t-2 border-ink/15 pt-3" : ""}>
           <h3 className="mb-2 text-sm font-medium text-ink/70">Notes</h3>
-          {notes === "failed" ? (
+          {notes === "failed" && milestones.length === 0 ? (
             <p className="text-sm text-ink/70">
               Your notes couldn’t be read just now.{" "}
               <button onClick={inbox.reloadNotes} className="font-medium text-ink underline">
@@ -66,6 +85,21 @@ export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: Reado
             </p>
           ) : (
             <ul className="flex flex-col gap-3">
+              {newMilestones.map((m) => (
+                <li key={`milestone-${m.words}`}>
+                  <MilestoneRow milestone={m} fresh tried={triedMilestones.has(m.words)} onOpen={() => openMilestone(m)} />
+                </li>
+              ))}
+              {notes === "failed" && (
+                <li>
+                  <p className="text-sm text-ink/70">
+                    Other notes couldn’t be read just now.{" "}
+                    <button onClick={inbox.reloadNotes} className="font-medium text-ink underline">
+                      Try again
+                    </button>
+                  </p>
+                </li>
+              )}
               {noteList.map((n) => (
                 <li key={n.id}>
                   {n.kind === "gift" && n.face ? (
@@ -92,6 +126,11 @@ export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: Reado
                   )}
                 </li>
               ))}
+              {seenMilestones.map((m) => (
+                <li key={`milestone-${m.words}`}>
+                  <MilestoneRow milestone={m} fresh={false} tried={triedMilestones.has(m.words)} onOpen={() => openMilestone(m)} />
+                </li>
+              ))}
             </ul>
           )}
         </section>
@@ -99,6 +138,8 @@ export function InboxList({ inbox, fresh, onDone }: { inbox: Inbox; fresh: Reado
     </div>
   );
 }
+
+const EMPTY_SET: ReadonlySet<number> = new Set();
 
 /**
  * The game's own mark (logo A: its tile, with the letters' eyes, without the paper square), for a
@@ -145,6 +186,53 @@ function NoteHead({ title, at, fresh }: { title: string; at: string; fresh: bool
       <time dateTime={at} className="fact shrink-0 whitespace-nowrap text-xs text-ink/70">
         {ago(at, Date.now())}
       </time>
+    </div>
+  );
+}
+
+/** A card-face unlock milestone (3, 5, or 10 words spelled): mini 3-card fan + one-tap Try-On. */
+function MilestoneRow({ milestone: m, fresh, tried, onOpen }: { milestone: FaceMilestone; fresh: boolean; tried: boolean; onOpen: () => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex w-[60px] shrink-0 justify-center">
+        <FaceFan faces={m.faces} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="min-w-0 text-sm font-medium leading-snug">
+            {fresh && <span className="mb-[2px] mr-1.5 inline-block h-2 w-2 rounded-full bg-ink align-middle" aria-label="New" />}
+            {m.faces.length} new card faces unlocked
+          </div>
+          <span className="fact shrink-0 whitespace-nowrap text-xs text-ink/70">{m.words} words</span>
+        </div>
+        <div className="text-xs leading-snug text-ink/70">{faceListText(m.faces)} are yours for good. Try them on any card.</div>
+      </div>
+      <div className="shrink-0">
+        <Button size="sm" variant="ghost" onClick={onOpen}>
+          {tried ? "See them" : "Try them"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Three miniature face cards fanned neatly for the mailbox milestone icon. */
+function FaceFan({ faces }: { faces: readonly FaceMilestone["faces"][number][] }) {
+  const layout = [
+    "left-0 top-2 -rotate-[9deg] z-[1]",
+    "left-[9px] top-1 z-[2]",
+    "left-[18px] top-2 rotate-[9deg] z-[3]",
+  ];
+  return (
+    <div className="relative h-9 w-[52px]" aria-hidden>
+      {faces.slice(0, 3).map((id, i) => (
+        <span
+          key={id}
+          className={`card-corner absolute block w-[34px] overflow-hidden border-[1.5px] border-ink bg-card ${layout[i] ?? ""}`}
+        >
+          <SceneThumb scene={id} />
+        </span>
+      ))}
     </div>
   );
 }

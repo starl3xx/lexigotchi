@@ -1,5 +1,5 @@
 /**
- * The fee caps in the app (decisions.md #116): every paid builder names the price the player was
+ * The fee caps in the app (decisions.md #118): every paid builder names the price the player was
  * shown as the most the contract may charge, and on a suite from before the caps (Base Sepolia's of
  * 2026-12-02) it sends the older call byte for byte.
  */

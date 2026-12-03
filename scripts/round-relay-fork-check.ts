@@ -8,7 +8,7 @@
  * one `commitLooseRolls`, asks the real route handler to finish them, and checks what the chain
  * then holds: five outcome events in the relayer's one Multicall3 transaction, each the outcome the
  * route decided, and the letters and pity to match. The round is the app's own builder with the fee
- * cap (decisions.md #116), as mainnet will send it; the pack on the deployed Letters is its older,
+ * cap (decisions.md #118), as mainnet will send it; the pack on the deployed Letters is its older,
  * uncapped call.
  *
  *   anvil --fork-url https://sepolia.base.org --port 8612

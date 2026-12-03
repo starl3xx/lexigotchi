@@ -54,7 +54,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   one nonce, so it is NOT in the keeper's default jobs). Five minutes is the contracts' own floor
   (`REPEG_COOLDOWN`). It moves each onchain price toward its USD target when it drifts more than
   1%, one bps inside the contract's `maxMoveBps` per move, and at most 25% a day. **Where the
-  registry says `"repegDayCaps": true`** (decisions.md #116; mainnet's suite, not Sepolia's) the 25%
+  registry says `"repegDayCaps": true`** (decisions.md #118; mainnet's suite, not Sepolia's) the 25%
   is the contract's own band and the keeper plans inside its window exactly (`bandRefsFrom`: each
   price's `repegDay` `ref` while `since` + 1 day is ahead, else the current price, read in one
   multicall); its own rolling day would disagree after a window restarts or an owner sets a price,

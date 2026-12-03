@@ -225,8 +225,10 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     field 63 rx=8 -> field hairline 57 rx=14).
  * 29: Collector's Case sticker polish (ink-black barcode, "Authenticated", and site; extra right
  *     padding; single-SVG centered seal ring) and 1080p (1920px) saved image & video exports.
+ * 30: SVG-native curved-ground pose + Söhne Fett vector glyph outlines in OgTile (zero Satori
+ *     2-decimal CSS matrix rounding drift on curved scenes and 1080p canvases).
  */
-export const CARD_LOOK = 29;
+export const CARD_LOOK = 30;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, caseDay?: string | null): string {

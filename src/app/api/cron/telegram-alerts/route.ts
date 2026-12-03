@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { isChainBacked } from "@/lib/onchain/gameMode";
 import { mayPostUnasked, sendMessage, sendPhoto, telegramConfigured } from "@/lib/telegram";
-import { ALERT_CARD_WAIT_MS, ALERT_RUN_BUDGET_MS, ALERTS_PER_RUN, alertMark, alertPost, leftAt, readAlertClaims, readOfferFacts } from "@/lib/telegramAlerts";
+import { ALERT_CARD_WAIT_MS, ALERT_RUN_BUDGET_MS, ALERTS_PER_RUN, alertMark, alertPost, leftAt, readAlertClaims, readFace, readMakerTag, readOfferFacts } from "@/lib/telegramAlerts";
+import { gameName } from "@/lib/telegramLeaderboard";
 import { collabSoon } from "@/lib/raritySoon";
 import { tierWith } from "@/lib/rarity";
 import { nameOf } from "@/lib/telegramCommands";
@@ -27,9 +28,13 @@ const MARK = { account: "telegram:group", kind: "mythic" };
  * - **Once per claim:** the claim's mark is CLAIMED in `reminder_marks` before the send, so the
  *   next run (the claim is still fresh for half an hour) finds it taken. With no mark to claim (no
  *   table, or the write failed) nothing is posted.
- * - **The mark is claimed last, right before the send.** The maker's name and the card are fetched
- *   first: a run that dies while a card is being drawn has claimed nothing, so the next run still
- *   announces the word. (A claim already told is skipped before any of that work: `hasMark`.)
+ * - **The mark is claimed last, right before the send.** The maker's name and tag, the word's face,
+ *   and the card are fetched first: a run that dies while a card is being drawn has claimed nothing,
+ *   so the next run still announces the word. (A claim already told is skipped before any of that
+ *   work: `hasMark`.)
+ * - **The maker is tagged where lib/telegramTags allows** (decisions.md #116). A post Telegram
+ *   refuses with the tag goes once more with their game name, so a tag never costs the post; one
+ *   line per alert logs whether they were tagged and why not, and the face (never a name or an id).
  * - A send Telegram clearly refuses gives the mark back; after a timeout the post may be in the
  *   group, so the mark stays.
  * - At most `ALERTS_PER_RUN` posts a run, and none started after `ALERT_RUN_BUDGET_MS`; the rest
@@ -94,7 +99,13 @@ export async function GET(req: Request) {
     // moment (`leftAt`).
     const leftNow = facts?.left[tierWith(claim.word, collab)];
     const left = facts && leftNow !== undefined ? leftAt(claims, i, collab, leftNow, facts.held) : null;
-    const post = alertPost(claim, await nameOf(claim.owner), collab, facts?.counts ?? null, left);
+    // Who made it (a tag where the rule allows, else their game name) and the face the word wears, at once.
+    const [name, maker, face] = await Promise.all([nameOf(claim.owner), readMakerTag(claim.owner), readFace(claim.owner, claim.word)]);
+    const game = gameName(claim.owner, { username: name });
+    const counts = facts?.counts ?? null;
+    const post = alertPost(claim, maker.tag ?? game, collab, counts, left, face);
+    // The same words with the game name, for a post Telegram refuses with the tag.
+    const untagged = maker.tag ? alertPost(claim, game, collab, counts, left, face) : null;
     // The card, uploaded by us as the welcome's is; without it the words still go, and the log says why.
     const card = await fetch(post.photoUrl, { signal: AbortSignal.timeout(ALERT_CARD_WAIT_MS) })
       .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(`status ${res.status}`))))
@@ -104,20 +115,33 @@ export async function GET(req: Request) {
         return null;
       });
     if ((await claimMark(MARK.account, MARK.kind, mark)) !== "claimed") continue;
-    try {
+    console.log(`[cron/telegram-alerts] ${claim.word}: the maker ${maker.tag ? "tagged" : `by game name (${maker.why})`}; ${face ? `the link and the picture on ${face}` : face === null ? "no face picked: the link and the picture on stock" : "no face (the picks couldn’t be read)"}`);
+    const refused = (err: unknown) => err instanceof Error && /Bad Request/i.test(err.message);
+    const deliver = async (p: typeof post) => {
+      const opts = { bold: p.bold, mentions: p.mentions, links: p.links, sign: true };
       // A picture Telegram clearly refuses is not a reason to say nothing: the words go alone.
       // (Only on a clear refusal: after a timeout the picture may already be in the group.)
       const pictured = card
-        ? await sendPhoto(chatId, card, post.text, { bold: post.bold, sign: true }).then(
+        ? await sendPhoto(chatId, card, p.text, opts).then(
             () => true,
             (err) => {
-              if (!(err instanceof Error && /Bad Request/i.test(err.message))) throw err;
-              console.warn(`[cron/telegram-alerts] ${claim.word}: picture refused, sending the words alone:`, err.message);
+              if (!refused(err)) throw err;
+              console.warn(`[cron/telegram-alerts] ${claim.word}: picture refused, sending the words alone:`, (err as Error).message);
               return false;
             },
           )
         : false;
-      if (!pictured) await sendMessage(chatId, post.text, { bold: post.bold, sign: true });
+      if (!pictured) await sendMessage(chatId, p.text, opts);
+    };
+    try {
+      try {
+        await deliver(post);
+      } catch (err) {
+        // Refused with the tag: once more with the game name, so a tag never costs the post.
+        if (!untagged || !refused(err)) throw err;
+        console.warn(`[cron/telegram-alerts] ${claim.word}: refused with the tag, posting with the game name:`, (err as Error).message);
+        await deliver(untagged);
+      }
       posted.push(claim.word);
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);

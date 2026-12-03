@@ -84,7 +84,7 @@ import {
 } from "@/lib/onchain/reads";
 import { dailyKeysFor } from "@/lib/onchain/verifications";
 import { useProfileSession, usePublicProfile } from "./useProfile";
-import { unionSpelled, unionWords, sumLetterCounts, type BagWord } from "@/lib/onchain/unionBag";
+import { unionRespelt, unionSpelled, unionWords, sumLetterCounts, type BagWord } from "@/lib/onchain/unionBag";
 import { SEAPORT, seaportAbi, walletTypedDataJson, cancelOrderCalls, type SeaportOrder } from "@/lib/onchain/seaport";
 import { erc1155ApprovalAbi, erc20Abi, itemFeesAbi, lettersAbi, mockUsdcAbi, shopAbi, wordsAbi } from "@/lib/onchain/abis";
 import { buildWordSaleOrder, buyWordCalls, prepareListingCalls, MIN_WORD_PRICE, orderPriceWei } from "@/lib/onchain/wordSale";
@@ -336,7 +336,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       const perWallet = await Promise.all(
         bagWallets.map(async (wallet) => ({ wallet, ...(await readWordsHeld(wallet)) })),
       );
-      return { words: unionWords(perWallet, address), spelled: unionSpelled(perWallet) };
+      return { words: unionWords(perWallet, address), spelled: unionSpelled(perWallet), respelt: unionRespelt(perWallet) };
     },
     enabled: !!address && chain.deployed,
     staleTime: 10_000,
@@ -745,6 +745,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         return { ...owned, prestigeLevel: shown.level, prestigePity: shown.pity };
       }),
       wordsSpelled: wordsQ.data?.spelled ?? 0,
+      respeltWords: wordsQ.data?.respelt,
       // "No words yet, and a read in flight" is loading: the first read, and a retry after a failed one
       // (TanStack's isLoading stays false when refetching from an error; Bugbot on #164).
       wordsLoading: wordsQ.isLoading || (!wordsQ.data && wordsQ.isFetching),
@@ -805,7 +806,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const msg = (err as Error).message ?? "";
         // A user rejection is not a failure worth alarming anyone about.
         if (/reject|denied|4001/i.test(msg)) toast("Cancelled", "info");
-        // The fee caps (decisions.md #116): the price moved above the one shown, and nothing was
+        // The fee caps (decisions.md #118): the price moved above the one shown, and nothing was
         // charged. Say so, and read the prices again so the next tap shows the new one.
         else if (priceMoved(msg)) {
           toast(PRICE_MOVED_LINE, "info");

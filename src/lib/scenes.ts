@@ -253,6 +253,37 @@ export function nextWordFaces(wordsSpelled: number, has: ReadonlySet<SceneId> = 
 /** "the Stage and the Bookshelf"; "a, b, and c". */
 const andList = (names: readonly string[]) => (names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`);
 
+/** A word-count milestone that unlocks a trio of card faces permanently (3, 5, and 10 words spelled). */
+export interface FaceMilestone {
+  words: number;
+  faces: SceneId[];
+}
+
+/** Every word-count milestone, lowest first, derived directly from SCENE_IDS and SCENE_WORDS. */
+export const FACE_MILESTONES: readonly FaceMilestone[] = Array.from(
+  new Set(Object.values(SCENE_WORDS).filter((n): n is number => typeof n === "number")),
+)
+  .sort((a, b) => a - b)
+  .map((words) => ({
+    words,
+    faces: SCENE_IDS.filter((id) => wordsToOpen(id) === words),
+  }));
+
+/** The milestone unlocked at exactly `wordsSpelled` (3, 5, or 10), or null. */
+export function milestoneAt(wordsSpelled: number): FaceMilestone | null {
+  return FACE_MILESTONES.find((m) => m.words === wordsSpelled) ?? null;
+}
+
+/** Every milestone reached at `wordsSpelled`, highest first (10, then 5, then 3). */
+export function reachedMilestones(wordsSpelled: number): FaceMilestone[] {
+  return FACE_MILESTONES.filter((m) => wordsSpelled >= m.words).reverse();
+}
+
+/** Capitalized face list for a sentence: "Stage, Bookshelf, and Writer’s Desk". */
+export function faceListText(faces: readonly SceneId[]): string {
+  return andList(faces.map((id) => sceneMeta(id).name));
+}
+
 /**
  * The picker's line about the faces that open by words: the next count to reach and the faces it
  * opens, by name ("Spell 5 words to unlock Bedtime, Spring, and Winter Hill for good. You’ve

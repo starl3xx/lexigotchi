@@ -14,7 +14,7 @@
  *   2. rolls two of its letters the way a network without the native call does: the app's own
  *      `commitWordRollsCalls` with no native call (an approval, then one `commitWordRoll` per letter,
  *      sent one at a time as a plain wallet sends them), capped at the price shown (decisions.md
- *      #116: the new code has only the capped calls; the registry's own pick here is the older,
+ *      #118: the new code has only the capped calls; the registry's own pick here is the older,
  *      uncapped shape Base Sepolia's real Rolls takes, and the check holds the builder to it),
  *   3. rolls two more the way mainnet will: the same builder with the native call, which must be ONE
  *      `commitWordRolls` transaction with ONE $WORD transfer, including the repeated letter's second

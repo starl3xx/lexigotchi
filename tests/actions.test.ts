@@ -139,7 +139,7 @@ describe("claim composes operator + allowance + claim, in that order", () => {
   it("on a Words with the ladder, sends the tier with the claim", () => {
     const calls = A.claimCalls("CRANE", [PROOF], "Rare", SALT, 0b00101, tieredParams(), approvedPlayer());
     expect(calls[0].data!.slice(0, 10)).toBe("0x1128fa09"); // claim(string,uint8,bytes32,uint8,bytes32[])
-    // Base Sepolia's Words predates the fee caps (decisions.md #116): the older call, byte for byte.
+    // Base Sepolia's Words predates the fee caps (decisions.md #118): the older call, byte for byte.
     const decoded = decodeFunctionData({ abi: A.UNCAPPED_ABI.words, data: calls[0].data! });
     expect(decoded.args).toEqual(["CRANE", 2, SALT, 5, [PROOF]]);
   });

@@ -1,5 +1,5 @@
 /**
- * The price keeper against the contracts' daily band (decisions.md #116; RepegKeeper.sol
+ * The price keeper against the contracts' daily band (decisions.md #118; RepegKeeper.sol
  * `_clampRepeg`). On a suite with the band the keeper plans from the contract's own window
  * (`bandRefsFrom`), never from its rolling day: the fourteenth audit pass showed the two disagree
  * after a window restarts or an owner sets a price, and then every run asked for a move the

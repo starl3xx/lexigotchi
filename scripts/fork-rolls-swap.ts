@@ -3,7 +3,7 @@
  * it (`round-relay-fork-check.ts`, `word-round-relay-fork-check.ts`). Not a script of its own.
  *
  * The new code's storage starts one slot later: the price keeper's daily band (`repegDay`,
- * RepegKeeper.sol, decisions.md #116) takes slot 3, so every slot of Rolls' own from there on moves
+ * RepegKeeper.sol, decisions.md #118) takes slot 3, so every slot of Rolls' own from there on moves
  * up by one. A real deploy is fresh and never meets this; a fork that swaps code in place does, and
  * would read the roll price where Staking's address was. So the swap moves the four values the
  * checks lean on: Staking and its lock (one slot), the roll price, the signer, and the commit count

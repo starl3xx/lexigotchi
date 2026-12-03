@@ -525,9 +525,9 @@ were checked by hand.
 - **Before mainnet:** run the skill in DEEP mode on the final `Rolls.sol` with the current skill
   version, as for `Words.sol`, and again after any fix above.
 
-### Fourteenth internal pass (2026-12-02): the three guards of decisions.md #116
+### Fourteenth internal pass (2026-12-02): the three guards of decisions.md #118
 
-The thirteenth pass's three findings, as the owner decided them (decisions.md #116, this PR): a
+The thirteenth pass's three findings, as the owner decided them (decisions.md #118, this PR): a
 `maxPrice` (or `maxFee`) on every paid $WORD call (`FeeCollector._atMost`, `PriceAboveMax`), a
 daily band in `RepegKeeper` (`REPEG_DAY_CAP_BPS`, 25% from where each price's window opened;
 `repegDay(priceId)`; an owner setter clears it), and the Word's `claimedAt` in each word-roll
@@ -539,7 +539,7 @@ owner's "run it on Rolls.sol"), at `b5915e06`, with the uncommitted keeper and r
 The report and the run files are in `.solidity-auditor/` (gitignored); its ledger,
 `.solidity-auditor/memory.tsv`, is kept, so the next scan knows these 26 records.
 
-- **The thirteenth pass's three findings are closed** by #116 (the band and the fee caps), and the
+- **The thirteenth pass's three findings are closed** by #118 (the band and the fee caps), and the
   re-claim case of the third by `claimedAt`. A plain transfer still keeps the claim (a lead below).
 - **Findings (confidence 75, the threshold):**
   - **The keeper planned from a different day than the contract's band** (`keeper-window-mismatch`,
@@ -578,7 +578,7 @@ The report and the run files are in `.solidity-auditor/` (gitignored); its ledge
     live Sepolia.
 - **Leads** (no exploit proved, a trusted role only, or accepted):
   - `Rolls.reveal`: after a plain transfer, the old owner's word-roll success raises the new
-    holder's letter and resets the roller's pity (#116 accepts it). The reveal route gives any caller
+    holder's letter and resets the roller's pity (#118 accepts it). The reveal route gives any caller
     a roll's outcome before the reveal lands, so a buyer could fill a listed word's order first and
     take the raise (the game holds back listed letters from rolls, #115, but not listed words); no
     race against the relayer was proved. When the owner removes Rolls as an upgrader or replaces it
@@ -609,7 +609,7 @@ The report and the run files are in `.solidity-auditor/` (gitignored); its ledge
   `price_changed`); the NatSpec of `Letters.repegPrices` says a bad leg reverts the whole call; the
   Rolls comments say a plain transfer keeps the claim; the `RepegKeeper` NatSpec says the keeper
   plans inside its window.
-- **Tests:** `forge test`: 216 pass, 1 skipped. Vitest: 316 files, 4,543 tests. Fork checks on Base
+- **Tests:** `forge test`: 216 pass, 1 skipped. Vitest: 319 files, 4,564 tests. Fork checks on Base
   Sepolia (fresh Anvil forks): the round relay "all passed" (a round capped one wei under the price
   is refused `PriceAboveMax`), the word round relay "all 34 passed", the pack relay "all passed",
   and the repeg check (moves, waits out its cooldown, holds the day cap; 38,809 gas on average).

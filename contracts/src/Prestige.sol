@@ -89,7 +89,7 @@ contract Prestige is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     /// @notice Begin an ascension attempt on a full-UPPERCASE Word you stake, or one whose staker
     ///         named you its caretaker (Staking.setCaretaker).
     /// @param maxFee The most the caller agreed to pay in all: the stage's fee plus the snack, as it was
-    ///        shown (decisions.md #116). A price the keeper raised since reverts `PriceAboveMax`.
+    ///        shown (decisions.md #118). A price the keeper raised since reverts `PriceAboveMax`.
     function commitPrestige(uint256 tokenId, uint256 maxFee) external nonReentrant returns (uint256 commitId) {
         address bo = staking.beneficialOwner(tokenId);
         // The staker ascends, or a wallet it named as caretaker on Staking. An unstaked Word has no
@@ -159,7 +159,7 @@ contract Prestige is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
 
     function setParams(uint8 _maxLevel, uint256 _prestigeFee, uint256 _snackCost) external onlyOwner {
         maxLevel = _maxLevel;
-        // The owner's price starts the next window of the keeper's daily band (decisions.md #116).
+        // The owner's price starts the next window of the keeper's daily band (decisions.md #118).
         if (_prestigeFee != prestigeFee) _resetRepegDay("prestigeFee");
         if (_snackCost != snackCost) _resetRepegDay("snackCost");
         prestigeFee = _prestigeFee;

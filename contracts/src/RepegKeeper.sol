@@ -18,7 +18,7 @@ pragma solidity 0.8.28;
  *         Going on/off zero, or moving beyond the band, stays an owner-only action via the original
  *         unclamped setters. The keeper is a distinct role from the resolution keeper (jackpot/epochs).
  *
- *         THE DAILY BAND (decisions.md #116). The cooldown alone still let the clamp compound: one
+ *         THE DAILY BAND (decisions.md #118). The cooldown alone still let the clamp compound: one
  *         20% move every five minutes is about a 9x move in an hour. So each price also keeps a
  *         24-hour window: its first keeper move opens the window at the price it moves FROM, and no
  *         keeper move in that window may take the price more than REPEG_DAY_CAP_BPS (25%) from that
@@ -39,7 +39,7 @@ abstract contract RepegKeeper {
     // can't loop the per-call clamp in a single tx/block to compound a price arbitrarily. Hardcoded so
     // it can't be misconfigured to 0; the owner's unclamped setters remain the fast override.
     uint32 internal constant REPEG_COOLDOWN = 5 minutes;
-    /// @dev How far a keeper may take a price from where its current day began, in bps (decisions.md #116).
+    /// @dev How far a keeper may take a price from where its current day began, in bps (decisions.md #118).
     ///      The off-chain keeper plans inside this same window (lib/keeper/repegRun.ts `bandRefsFrom`,
     ///      where the registry says `repegDayCaps`), never from a rolling day of its own: the two
     ///      disagree after a window restarts or an owner sets a price (the fourteenth audit pass).

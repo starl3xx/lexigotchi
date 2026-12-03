@@ -98,9 +98,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   letters, the real route, five outcome events in one Multicall3 transaction): rerun it after
   touching `commitLooseRolls`, the route's round path, or `relayRollReveals`. Both round checks swap
   the new code in through `scripts/fork-rolls-swap.ts`, which moves the four storage values they
-  need one slot up (the price keeper's band took slot 3, decisions.md #116); a Rolls laid out
+  need one slot up (the price keeper's band took slot 3, decisions.md #118); a Rolls laid out
   otherwise fails their before-and-after checks by name.
-- **Every $WORD payment names its most** (decisions.md #116; `"feeCaps"` in the registry,
+- **Every $WORD payment names its most** (decisions.md #118; `"feeCaps"` in the registry,
   `feeCapsOn()`). Each paid builder in `lib/onchain/actions.ts` (pack, claim, loose and word rolls
   and rounds, wakes, ascension) passes the price the player was SHOWN (`params.wei.*`, the same
   read the button priced from) as the call's last argument: one letter's price for a round, the

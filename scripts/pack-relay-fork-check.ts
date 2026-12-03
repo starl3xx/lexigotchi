@@ -90,7 +90,7 @@ async function main() {
   await send(word, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [letters, price * 4n] }));
 
   // The pack is the app's own builder, as the game sends it on this network: the registry says Base
-  // Sepolia's Letters predates the fee caps (decisions.md #116), so the call is the older commitPack().
+  // Sepolia's Letters predates the fee caps (decisions.md #118), so the call is the older commitPack().
   const { commitPackCalls } = await import("../src/lib/onchain/actions");
   const packCalls = commitPackCalls({ wei: { pack: price } } as never, { allowance: { letters: price * 4n } } as never);
   const { toFunctionSelector } = await import("viem");

@@ -36,10 +36,16 @@ export function InboxPanel({ inbox, button, onClose }: { inbox: Inbox; button: R
   // The notes that were new when it opened, and any that arrive while it is open, stay marked while
   // it is open (seeing them marks them seen at once; Bugbot on #373). Before markSeen's effect.
   const [fresh, setFresh] = useState<ReadonlySet<number>>(() => inbox.unread);
-  const { unread } = inbox;
+  const [freshMilestones, setFreshMilestones] = useState<ReadonlySet<number>>(() => inbox.unreadMilestones);
+  const { unread, unreadMilestones } = inbox;
   useEffect(() => {
     if ([...unread].some((id) => !fresh.has(id))) setFresh(new Set([...fresh, ...unread]));
   }, [unread, fresh]);
+  useEffect(() => {
+    if ([...unreadMilestones].some((w) => !freshMilestones.has(w))) {
+      setFreshMilestones(new Set([...freshMilestones, ...unreadMilestones]));
+    }
+  }, [unreadMilestones, freshMilestones]);
 
   // What the player can see is seen: on opening, and as anything arrives while it is open.
   useEffect(() => markSeen(), [markSeen]);
@@ -137,7 +143,7 @@ export function InboxPanel({ inbox, button, onClose }: { inbox: Inbox; button: R
         </button>
       </div>
       <div className="ink-scroll max-h-[70dvh] overflow-y-auto overscroll-contain px-4 pb-5 pt-3">
-        <InboxList inbox={inbox} fresh={fresh} onDone={() => onClose(false)} />
+        <InboxList inbox={inbox} fresh={fresh} freshMilestones={freshMilestones} onDone={() => onClose(false)} />
       </div>
     </dialog>
   );

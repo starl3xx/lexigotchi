@@ -13,10 +13,11 @@
  * then asks the server every few seconds until the link shows, and stops when the link has
  * expired: "Link Telegram" comes back, for a fresh one.
  *
- * Once linked, "Tag me on leaderboards" (decisions.md #91): on unless the player turns it off, the
- * bot's /leaderboard in the game's Telegram group tags them, which shows that group which Telegram
- * account plays this profile. Off, it shows their game name. A choice that couldn't be read hides
- * the switch rather than show it on or off.
+ * Once linked, "Tag me on leaderboards and bot posts" (decisions.md #91, #116): on unless the player
+ * turns it off, the bot tags them wherever it names them in the game's Telegram group (a /leaderboard
+ * they're in the top 10 of, the post when they make a Mythic word, and any post the bot adds later
+ * under lib/telegramTags), which shows that group which Telegram account plays this profile. Off, it
+ * shows their game name. A choice that couldn't be read hides the switch rather than show it on or off.
  *
  * The row is rendered only where linking works (useProfile `telegramEnabled`).
  */
@@ -174,11 +175,11 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
         <div>
           <label className="flex cursor-pointer items-center gap-2.5 text-sm">
             <Switch checked={linked.tagged} disabled={busy} onChange={(e) => void setTagged(e.target.checked)} />
-            <span>Tag me on leaderboards</span>
+            <span>Tag me on leaderboards and bot posts</span>
           </label>
           <p className="mt-1 text-xs text-ink/70">
-            When you’re in the top 10 of a /leaderboard someone asks the bot for in the game’s Telegram group, it tags you there, so the group sees
-            which Telegram account is yours. Off, it shows your game name.
+            When the bot names you in the game’s Telegram group, it tags you there: on a /leaderboard you’re in the top 10 of, or when you make a
+            Mythic word. The group then sees which Telegram account is yours. Off, it shows your game name.
           </p>
         </div>
       )}

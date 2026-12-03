@@ -201,7 +201,7 @@ contract Words is IWords, ERC721, ERC1155Holder, ERC2981, Ownable2Step, Reentran
     ///        replacing v0.1's "uniform case only"); the case stays derived from the escrow, so a
     ///        Mixed word is jackpot-eligible when staked and earns yield only once fully raised.
     /// @param maxFee The most the caller agreed to pay: the tier's `claimFee` it was shown (decisions.md
-    ///        #116). A claim price the keeper raised after the caller read it reverts `PriceAboveMax`.
+    ///        #118). A claim price the keeper raised after the caller read it reverts `PriceAboveMax`.
     /// @dev   Reverts `VoucherRequired` while the word is gated: use the overload below with the
     ///        backend's voucher. For every word that isn't gated this is the claim it always was.
     function claim(

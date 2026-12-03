@@ -120,7 +120,7 @@ contract Staking is IStaking, ERC721Holder, Ownable2Step, ReentrancyGuard, FeeCo
 
     /// @notice Feed `tokenId` with a paid snack. The day's free snack comes only with a voucher
     ///         (`feedWithSnack`): it's the profile's, and only the signer knows a wallet's profile.
-    /// @param maxPrice The most the caller agreed to pay: the `snackPrice` it was shown (decisions.md #116).
+    /// @param maxPrice The most the caller agreed to pay: the `snackPrice` it was shown (decisions.md #118).
     function feed(uint256 tokenId, uint256 maxPrice) public nonReentrant {
         _atMost(snackPrice, maxPrice);
         _feed(tokenId, false);
@@ -141,7 +141,7 @@ contract Staking is IStaking, ERC721Holder, Ownable2Step, ReentrancyGuard, FeeCo
     /// @param profile The staker's profile (its account), as the voucher names it.
     /// @param deadline The voucher's last valid second (it's also valid only on the UTC day it names).
     /// @param maxPrice The most the caller agreed to pay PER PAID WORD: the `snackPrice` it was shown
-    ///        (decisions.md #116). Checked even when every snack turns out free: the caller can't know.
+    ///        (decisions.md #118). Checked even when every snack turns out free: the caller can't know.
     function feedWithSnack(
         uint256[] calldata tokenIds,
         address staker,

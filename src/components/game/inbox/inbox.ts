@@ -91,6 +91,12 @@ export const noteKey = (id: number): string => `note:${id}`;
 /** A gift's key in the record once the player has opened it: a gift is new until then (C-A). */
 export const openedKey = (id: number): string => `opened:${id}`;
 
+/** A face-unlock milestone's key in the seen record: clears as soon as the mailbox opens (never sticky). */
+export const milestoneKey = (words: number): string => `milestone:${words}`;
+
+/** Whether the player has opened the 3-face Try-On sheet for a milestone ("Try them" -> "See them"). */
+export const milestoneTriedKey = (words: number): string => `milestoneTried:${words}`;
+
 /** A note as the count reads it: its id, and whether it is a gift (lib/inbox/gifts). */
 export interface CountedNote {
   id: number;
@@ -100,6 +106,9 @@ const isGift = (n: CountedNote) => n.kind === "gift";
 
 /** What the notes add to the seen record (an id is all a note needs: it never changes). */
 const noteKeys = (notes: readonly { id: number }[]): [string, number][] => notes.map((n) => [noteKey(n.id), 1]);
+
+/** What reached face milestones add to the seen record. */
+const milestoneKeys = (milestones: readonly number[]): [string, number][] => milestones.map((w) => [milestoneKey(w), 1]);
 
 /**
  * How many new things a to-do holds, against what was seen.
@@ -118,18 +127,20 @@ export function newIn(t: Todo, seen: Seen): number {
 export type NotesState = readonly CountedNote[] | "failed" | null;
 
 /** The number on the button: what is new. Null (no number, never 0) while anything it reads isn't known. */
-export function newCount(todos: readonly Todo[] | null, seen: Seen | null, notes: NotesState = []): number | null {
+export function newCount(todos: readonly Todo[] | null, seen: Seen | null, notes: NotesState = [], milestones: readonly number[] = []): number | null {
   if (!todos || !seen || notes === null) return null;
-  // a gift is new until it is opened, whatever has been seen; any other note until the mailbox shows it
+  // a gift is new until it is opened, whatever has been seen; any other note or milestone until the mailbox shows it
   const fromNotes = notes === "failed" ? 0 : notes.filter((n) => !seen[isGift(n) ? openedKey(n.id) : noteKey(n.id)]).length;
-  return todos.reduce((sum, t) => sum + newIn(t, seen), 0) + fromNotes;
+  const fromMilestones = milestones.filter((w) => !seen[milestoneKey(w)]).length;
+  return todos.reduce((sum, t) => sum + newIn(t, seen), 0) + fromNotes + fromMilestones;
 }
 
 /** What the player has now seen: everything in the list, and nothing older (the record stays small). */
-export function seenNow(todos: readonly Todo[], notes: readonly { id: number }[] = []): Seen {
+export function seenNow(todos: readonly Todo[], notes: readonly { id: number }[] = [], milestones: readonly number[] = []): Seen {
   const out: Seen = {};
   for (const t of todos) for (const [k, n] of seenKeys(t)) out[k] = n;
   for (const [k, n] of noteKeys(notes)) out[k] = n;
+  for (const [k, n] of milestoneKeys(milestones)) out[k] = n;
   return out;
 }
 
@@ -148,15 +159,26 @@ export function heldBy(input: Pick<TodoInput, "mail" | "shares" | "daily">): (ke
  * whenever the list is known, not only when the mailbox opens. A count that fell keeps the lower
  * number, so the pieces that come after are new. The same object when nothing changed.
  */
-export function pruneSeen(seen: Seen, todos: readonly Todo[], held: (key: string) => boolean = () => false, notes: readonly { id: number }[] | "failed" | null = null): Seen {
-  const now = seenNow(todos, Array.isArray(notes) ? notes : []);
+export function pruneSeen(
+  seen: Seen,
+  todos: readonly Todo[],
+  held: (key: string) => boolean = () => false,
+  notes: readonly { id: number }[] | "failed" | null = null,
+  milestones: readonly number[] | null = null,
+): Seen {
+  const now = seenNow(todos, Array.isArray(notes) ? notes : [], Array.isArray(milestones) ? milestones : []);
   const out: Seen = {};
   let changed = false;
   for (const [k, n] of Object.entries(seen)) {
-    // a source not known yet (heldBy), or notes that couldn't be read or aren't yet: left as they
-    // were, since they may well still be there
+    // a source not known yet (heldBy), or notes/milestones that couldn't be read or aren't yet:
+    // left as they were, since they may well still be there
     if (held(k) || ((k.startsWith("note:") || k.startsWith("opened:")) && !Array.isArray(notes))) {
       out[k] = n;
+      continue;
+    }
+    if (k.startsWith("milestone:") || k.startsWith("milestoneTried:")) {
+      if (milestones === null || milestones.some((w) => milestoneKey(w) === k || milestoneTriedKey(w) === k)) out[k] = n;
+      else changed = true;
       continue;
     }
     // an opened gift stays opened while its note is in the list

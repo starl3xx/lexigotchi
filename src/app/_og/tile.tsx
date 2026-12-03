@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { Tier } from "@/lib/economy";
+import { SOEHNE_CAP, SOEHNE_EM, SOEHNE_GLYPHS } from "@/lib/cardArt/soehneGlyphs";
 import { finishFor, polished, type Finish, type TileTier } from "@/lib/rarityFinish";
 import { facets, glintFlare, haloInk, SCROLL_MIRRORS, SCROLL_PATH } from "@/components/game/TileFinish";
 
@@ -308,6 +309,8 @@ export function OgTile({
   footing,
   leftFooting,
   rightFooting,
+  pose,
+  vectorGlyph = false,
 }: {
   char: string;
   upper?: boolean;
@@ -355,6 +358,18 @@ export function OgTile({
   footing?: RigFooting;
   leftFooting?: RigFooting;
   rightFooting?: RigFooting;
+  /**
+   * Curved-ground placement in pixels (`drop`) and degrees (`deg`), applied inside the SVG in
+   * 64-bit float precision about `(CX, FOOT_Y + 2)` rather than via Satori's CSS `transform`
+   * (which rounds `matrix()` components to 2 decimals and causes visible drift on 1080p curves).
+   */
+  pose?: { drop: number; deg: number };
+  /**
+   * Draw the printed glyph as a true Söhne Fett SVG `<path>` inside `<g transform={tilt}>` so
+   * the letter, tile face, finish, glints, and pips share one single SVG coordinate space with
+   * zero Satori transform-rounding drift.
+   */
+  vectorGlyph?: boolean;
 }): ReactElement {
   const glyph = upper ? char.toUpperCase() : char.toLowerCase();
   // crop: full character (with limbs) vs a tight tile+head box (icon)
@@ -384,9 +399,112 @@ export function OgTile({
   const links = linkGeometry("rest", "rest", footing, leftFooting, rightFooting);
   const foot = (x: number, flip: 1 | -1) => `translate(${x} ${FOOT_Y}) scale(${flip} 1)`;
 
+  // When a curved-ground pose is present, expand the SVG viewBox by whole-pixel margins so the
+  // scale (`sx`, `sy`) stays bit-exact with unposed tiles and apply `translateY + rotate` around
+  // the feet pivot `(CX, FOOT_Y + 2)` inside SVG in 64-bit float precision.
+  const hasPose = Boolean(pose && (pose.drop !== 0 || pose.deg !== 0));
+  const dropVb = pose ? pose.drop / sy : 0;
+  const padPxX = hasPose ? Math.ceil(100 * sx) : 0;
+  const padPxTop = hasPose ? Math.ceil(Math.max(80, Math.ceil(-dropVb) + 50) * sy) : 0;
+  const padPxBot = hasPose ? Math.ceil(Math.max(80, Math.ceil(dropVb) + 50) * sy) : 0;
+  const padX = padPxX / sx;
+  const padTop = padPxTop / sy;
+  const padBot = padPxBot / sy;
+  const svgVb = { x: vb.x - padX, y: vb.y - padTop, W: vb.W + 2 * padX, H: vb.H + padTop + padBot };
+  const svgW = w + 2 * padPxX;
+  const svgH = h + padPxTop + padPxBot;
+  const svgLeft = -padPxX;
+  const svgTop = -padPxTop;
+  const poseTransform = hasPose ? `translate(0 ${dropVb.toFixed(3)}) rotate(${pose!.deg.toFixed(3)} ${CX} ${FOOT_Y + 2})` : undefined;
+
+  const outline = vectorGlyph || hasPose ? SOEHNE_GLYPHS[glyph] : undefined;
+  const glyphScale = 92 / SOEHNE_EM;
+  // Center flat capitals (height SOEHNE_CAP) on MID (175), nudged up when gilded pips sit below.
+  // Lowercase uses the same optical baseline slightly lifted (~2 units) so both ascenders and
+  // descenders sit comfortably inside the tile face.
+  const glyphX = outline ? CX - (outline.adv / 2) * glyphScale : 0;
+  const glyphY = MID - (g >= 1 ? PIP_NUDGE : 0) + (SOEHNE_CAP / 2) * glyphScale - (upper ? 0 : 2);
+
+  const svgContent = [
+    limbs ? (
+      <g key="feet">
+        {/* the ground shadow as ruled lines (tileShapes, SHADOW_LINES; on a crest, only those at or below the feet line; on a perch, none): every attribute given, for Satori */}
+        {shadowLines(crest, perch).map((l) => (
+          <path key={l.y} d={`M ${l.x0} ${l.y} H ${l.x1}`} fill="none" stroke={INK} strokeOpacity={SHADOW_LINE_OPACITY} strokeWidth={l.w} strokeLinecap="round" />
+        ))}
+        <path d={SHOE} transform={foot(FOOT_LX, -1)} fill={INK} />
+        <path d={SHOE} transform={foot(FOOT_RX, 1)} fill={INK} />
+        {w >= SHINE_FROM ? <path d={SHOE_SHINE} transform={foot(FOOT_LX, -1)} stroke="#ffffff" strokeOpacity={0.55} strokeWidth={2.2} strokeLinecap="round" fill="none" /> : null}
+        {w >= SHINE_FROM ? <path d={SHOE_SHINE} transform={foot(FOOT_RX, 1)} stroke="#ffffff" strokeOpacity={0.55} strokeWidth={2.2} strokeLinecap="round" fill="none" /> : null}
+      </g>
+    ) : null,
+
+    /* behind the arms: the rarity's aura, the case's ring or wooden edge, and the legs. The legs
+       come over an UPPERCASE letter's ring and under its face, as the arms do (decisions.md #48). */
+    <g key="behind" transform={tilt}>
+      {/* a whole character only: a tile on a rack has none, as in the game (the rig's "tile" detail) */}
+      {fin && limbs ? finishAura(fin, tileOuter(upper, g)) : null}
+      {upper ? ringRects(g).map((r, i) => <rect key={`ring-${i}`} x={r.x} y={r.y} width={r.w} height={r.h} rx={r.rx} fill="none" stroke={ringPaint(r.part)} strokeWidth={r.sw} />) : null}
+      {limbs ? limb("leg-l", LEG_L) : null}
+      {limbs ? limb("leg-r", LEG_R) : null}
+      {upper ? null : <rect x={T.x} y={T.y + 7} width={T.w} height={T.h} rx={T.r} fill={EDGE_WOOD} />}
+    </g>,
+
+    /* the arms that reach for a neighbour's hand: upright, over the ring and under the face */
+    limbs && linkLeft ? limb("link-l", links.linkL) : null,
+    limbs && linkRight ? limb("link-r", links.linkR) : null,
+
+    <g key="front" transform={tilt}>
+      {/* the free arms hang at rest, each ending in its mitt */}
+      {limbs && !linkLeft ? limb("arm-l", ARM_REST.d) : null}
+      {limbs && !linkLeft ? mitt("mitt-l", ARM_REST.hand, darts) : null}
+      {limbs && !linkRight ? limb("arm-r", ARM_REST_R.d) : null}
+      {limbs && !linkRight ? mitt("mitt-r", ARM_REST_R.hand, darts) : null}
+
+      {/* tile face */}
+      <rect x={T.x} y={T.y} width={T.w} height={T.h} rx={T.r} fill={upper ? "#ffffff" : TILE_FACE} stroke={upper ? LHAW : INK} strokeWidth={bw} />
+      {/* the rarity's material over the face, then the border again over its edge */}
+      {fin && finishSurface(fin, u, bw)}
+      {fin && border}
+
+      {/* the printed letter as an exact Söhne Fett SVG path (when vectorGlyph/pose is on),
+          followed by glints and gilding pips in the exact same coordinate space */}
+      {outline ? (
+        <path
+          d={outline.d}
+          fill={upper ? LHAW_INK : INK}
+          transform={`translate(${glyphX.toFixed(2)} ${glyphY.toFixed(2)}) scale(${glyphScale.toFixed(5)})`}
+        />
+      ) : null}
+      {outline ? glints : null}
+      {outline && g >= 1
+        ? [0, 1, 2, 3, 4].map((i) =>
+            i < g ? (
+              <path key={`pip-${i}`} d={pipPath(i)} fill={INK} stroke={INK} strokeWidth={2.1} strokeLinejoin="round" />
+            ) : (
+              <path key={`pip-${i}`} d={pipPath(i)} fill="none" stroke={INK} strokeOpacity={0.26} strokeWidth={1.9} strokeLinejoin="round" />
+            ),
+          )
+        : null}
+
+      {/* the laurels of a Gilded 4 or Holographic letter (a whole character only) */}
+      {limbs && g >= 4 ? laurels(holo ?? GOLD) : null}
+
+      {/* pie-eyes on the top edge, wide open */}
+      {eye("eye-l", CX - eyes.dx, eyes.y, eyes.rx, eyes.ry, -1)}
+      {eye("eye-r", CX + eyes.dx, eyes.y, eyes.rx, eyes.ry, 1)}
+      {/* a rare letter's twinkle in the tile's corner, where the rig draws it */}
+      {spark && g === 0 ? <path d={star4(T.x + T.w - 6, T.y + 6, 6, 2.2)} fill={GOLD} stroke={INK} strokeWidth={0.8} /> : null}
+    </g>,
+
+    /* the held hands, on top (claspHalf says why each letter draws its own) */
+    limbs && linkRight ? claspHalf("under", links.claspUnder, darts) : null,
+    limbs && linkLeft ? claspHalf("over", links.clasp, darts) : null,
+  ];
+
   return (
     <div style={{ position: "relative", display: "flex", width: w, height: h }}>
-      <svg width={w} height={h} viewBox={`${vb.x} ${vb.y} ${vb.W} ${vb.H}`} style={{ position: "absolute", left: 0, top: 0 }}>
+      <svg width={svgW} height={svgH} viewBox={`${svgVb.x} ${svgVb.y} ${svgVb.W} ${svgVb.H}`} style={{ position: "absolute", left: svgLeft, top: svgTop }}>
         {fin && finishDefs(fin, u, bw)}
         {holo && (
           <defs>
@@ -397,85 +515,34 @@ export function OgTile({
             </linearGradient>
           </defs>
         )}
-        {limbs && (
-          <g>
-            {/* the ground shadow as ruled lines (tileShapes, SHADOW_LINES; on a crest, only those at or below the feet line; on a perch, none): every attribute given, for Satori */}
-            {shadowLines(crest, perch).map((l) => (
-              <path key={l.y} d={`M ${l.x0} ${l.y} H ${l.x1}`} fill="none" stroke={INK} strokeOpacity={SHADOW_LINE_OPACITY} strokeWidth={l.w} strokeLinecap="round" />
-            ))}
-            <path d={SHOE} transform={foot(FOOT_LX, -1)} fill={INK} />
-            <path d={SHOE} transform={foot(FOOT_RX, 1)} fill={INK} />
-            {w >= SHINE_FROM ? <path d={SHOE_SHINE} transform={foot(FOOT_LX, -1)} stroke="#ffffff" strokeOpacity={0.55} strokeWidth={2.2} strokeLinecap="round" fill="none" /> : null}
-            {w >= SHINE_FROM ? <path d={SHOE_SHINE} transform={foot(FOOT_RX, 1)} stroke="#ffffff" strokeOpacity={0.55} strokeWidth={2.2} strokeLinecap="round" fill="none" /> : null}
-          </g>
-        )}
-
-        {/* behind the arms: the rarity's aura, the case's ring or wooden edge, and the legs. The legs
-            come over an UPPERCASE letter's ring and under its face, as the arms do (decisions.md #48). */}
-        <g transform={tilt}>
-          {/* a whole character only: a tile on a rack has none, as in the game (the rig's "tile" detail) */}
-          {fin && limbs ? finishAura(fin, tileOuter(upper, g)) : null}
-          {upper ? ringRects(g).map((r, i) => <rect key={`ring-${i}`} x={r.x} y={r.y} width={r.w} height={r.h} rx={r.rx} fill="none" stroke={ringPaint(r.part)} strokeWidth={r.sw} />) : null}
-          {limbs ? limb("leg-l", LEG_L) : null}
-          {limbs ? limb("leg-r", LEG_R) : null}
-          {upper ? null : <rect x={T.x} y={T.y + 7} width={T.w} height={T.h} rx={T.r} fill={EDGE_WOOD} />}
-        </g>
-
-        {/* the arms that reach for a neighbour's hand: upright, over the ring and under the face */}
-        {limbs && linkLeft ? limb("link-l", links.linkL) : null}
-        {limbs && linkRight ? limb("link-r", links.linkR) : null}
-
-        <g transform={tilt}>
-          {/* the free arms hang at rest, each ending in its mitt */}
-          {limbs && !linkLeft ? limb("arm-l", ARM_REST.d) : null}
-          {limbs && !linkLeft ? mitt("mitt-l", ARM_REST.hand, darts) : null}
-          {limbs && !linkRight ? limb("arm-r", ARM_REST_R.d) : null}
-          {limbs && !linkRight ? mitt("mitt-r", ARM_REST_R.hand, darts) : null}
-
-          {/* tile face */}
-          <rect x={T.x} y={T.y} width={T.w} height={T.h} rx={T.r} fill={upper ? "#ffffff" : TILE_FACE} stroke={upper ? LHAW : INK} strokeWidth={bw} />
-          {/* the rarity's material over the face, then the border again over its edge */}
-          {fin && finishSurface(fin, u, bw)}
-          {fin && border}
-
-          {/* the laurels of a Gilded 4 or Holographic letter (a whole character only); the stage's pips are drawn last, over the glints */}
-          {limbs && g >= 4 ? laurels(holo ?? GOLD) : null}
-
-          {/* pie-eyes on the top edge, wide open */}
-          {eye("eye-l", CX - eyes.dx, eyes.y, eyes.rx, eyes.ry, -1)}
-          {eye("eye-r", CX + eyes.dx, eyes.y, eyes.rx, eyes.ry, 1)}
-          {/* a rare letter's twinkle in the tile's corner, where the rig draws it */}
-          {spark && g === 0 ? <path d={star4(T.x + T.w - 6, T.y + 6, 6, 2.2)} fill={GOLD} stroke={INK} strokeWidth={0.8} /> : null}
-        </g>
-
-        {/* the held hands, on top (claspHalf says why each letter draws its own) */}
-        {limbs && linkRight ? claspHalf("under", links.claspUnder, darts) : null}
-        {limbs && linkLeft ? claspHalf("over", links.clasp, darts) : null}
+        {poseTransform ? <g transform={poseTransform}>{svgContent}</g> : svgContent}
       </svg>
 
-      {/* the printed letter — Söhne via Satori text, centred on the tile face, leaning with it
-          (the face's bottom centre is the feet's pivot's x, so the lean turns about 50% 100%) */}
-      <div
-        style={{
-          position: "absolute",
-          left: faceLeft,
-          top: faceTop,
-          width: faceSize,
-          height: faceSize,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: faceSize * 0.62,
-          fontWeight: 800,
-          // the printed letter rises when pips sit under it, as in the rig
-          paddingBottom: g >= 1 ? PIP_NUDGE * 2 * sy : 0,
-          color: upper ? LHAW_INK : INK,
-          transform: `rotate(${lean}deg)`,
-          transformOrigin: "50% 100%",
-        }}
-      >
-        {glyph}
-      </div>
+      {/* Fallback Satori text overlay when vectorGlyph is off (e.g. standalone unrotated letter NFT)
+          or for any character outside A-Z / a-z. */}
+      {!outline && (
+        <div
+          style={{
+            position: "absolute",
+            left: faceLeft,
+            top: faceTop,
+            width: faceSize,
+            height: faceSize,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: faceSize * 0.62,
+            fontWeight: 800,
+            // the printed letter rises when pips sit under it, as in the rig
+            paddingBottom: g >= 1 ? PIP_NUDGE * 2 * sy : 0,
+            color: upper ? LHAW_INK : INK,
+            transform: `rotate(${lean}deg)`,
+            transformOrigin: "50% 100%",
+          }}
+        >
+          {glyph}
+        </div>
+      )}
 
       {/* a lowercase letter's points, where the rig prints them: right-aligned 14 units in from the
           face's right edge, their baseline 13 units above its bottom, 20 units tall */}
@@ -499,10 +566,8 @@ export function OgTile({
         </div>
       )}
 
-      {/* The glints, over the letter as in the app, and then the stage's pips OVER the glints, as the
-          rig paints them (its pips come after its shine): a Mythic word's glint sits on the lower
-          face, and drawn the other way round it covered a pip (Bugbot on #247). */}
-      {(glints.length > 0 || g >= 1) && (
+      {/* Glints and pips over the fallback text overlay when vectorGlyph is off */}
+      {!outline && (glints.length > 0 || g >= 1) && (
         <svg width={w} height={h} viewBox={`${vb.x} ${vb.y} ${vb.W} ${vb.H}`} style={{ position: "absolute", left: 0, top: 0 }}>
           <g transform={tilt}>
             {glints}

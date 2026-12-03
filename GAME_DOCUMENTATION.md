@@ -102,7 +102,7 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   its own, so a round changes no odds (three fresh letters: all three raised 6.4% of the time). One
   copy of each letter a round (a repeat reverts `RollOpen`, including duplicate letters inside a word
   like `APPLE`), at most 5 letters in the game (`params.roll.roundMax`). A round names one letter's
-  price as its most (decisions.md #116), checked once a letter. The server finishes a
+  price as its most (decisions.md #118), checked once a letter. The server finishes a
   round's reveals in one Multicall3 transaction.
 
 ---
@@ -449,12 +449,12 @@ in the simulation.
   they allow). It moves a price once it is more than 1% off, at most 20% a move (`maxMoveBps`) and
   25% a day, and only on a price two sources agree on: the WORD/WETH pool's own price times
   Chainlink's ETH/USD, read on Base mainnet, checked against GeckoTerminal within 5%. The 25% is
-  the contracts' own since decisions.md #116 (`REPEG_DAY_CAP_BPS`: measured from where the price
+  the contracts' own since decisions.md #118 (`REPEG_DAY_CAP_BPS`: measured from where the price
   stood when its day's window opened, `repegDay(priceId)`; an owner price setter clears the
   window), and the keeper plans inside that window (`bandRefsFrom`). On a suite from before it
   (Base Sepolia's, `repegDayCaps` false) the keeper keeps the 25% itself, from the price 24 hours
   before. No multisig; the owner keeps an unclamped override, and the keeper can never cross zero.
-  **A purchase names its most** (#116): every paid $WORD call carries the price the player was
+  **A purchase names its most** (#118): every paid $WORD call carries the price the player was
   shown (`maxPrice` / `maxFee`, the last argument) and reverts `PriceAboveMax` if the price rose
   since; the game says the cost went up, nothing was charged, and reads the prices again. A suite
   from before the caps (`feeCaps` false) takes the older calls, which pay the price the contract
@@ -502,7 +502,7 @@ trust model, and the deploy + pre-mainnet checklist.
 |---|---|
 | `FeeRouter` | The four-bucket ledger: split fees, hold pool/jackpot/bounty, cap every payout at balance |
 | `Letters` | 52-id ERC-1155: demand-mirrored capped draws, commit/reveal, FID daily + free vouchers (free daily / free-pack airdrop), ETH swap, clamped `priceKeeper` repeg, `upgrade` |
-| `Words` | One ERC-721 per word, Merkle dictionary (the owner’s root decides which words are claimable: reserved sets), letter escrow, case-as-state, dissolve, prestige level, the first-day gate (`setGate`, `gatedUntil`, a `claim` form that takes the `claimSigner`’s voucher), and the claim fee by rarity (decisions.md #60): each leaf is (word, tier, salt), OpenZeppelin leaf types `["string","uint8","bytes32"]`, tiers 0 Common … 4 Mythic, the salt an HMAC under the backend's secret so a public proof can't tell which words the root leaves out (decisions.md #108); `claim(word, tier, salt, upperMask, proof, maxFee)` names the tier and the salt and the proof checks both, and `maxFee` is the most the player agreed to pay (decisions.md #116); the fee is `claimFee(tier)` = `claimPrice × tierMultiplierBps[tier] / 10,000` (owner-set, 1× to 20×, `TierMultiplierSet`), and every claim emits `ClaimFeePaid(tokenId, payer, tier, fee)` beside an unchanged `Claimed`. The token id never involves the tier |
+| `Words` | One ERC-721 per word, Merkle dictionary (the owner’s root decides which words are claimable: reserved sets), letter escrow, case-as-state, dissolve, prestige level, the first-day gate (`setGate`, `gatedUntil`, a `claim` form that takes the `claimSigner`’s voucher), and the claim fee by rarity (decisions.md #60): each leaf is (word, tier, salt), OpenZeppelin leaf types `["string","uint8","bytes32"]`, tiers 0 Common … 4 Mythic, the salt an HMAC under the backend's secret so a public proof can't tell which words the root leaves out (decisions.md #108); `claim(word, tier, salt, upperMask, proof, maxFee)` names the tier and the salt and the proof checks both, and `maxFee` is the most the player agreed to pay (decisions.md #118); the fee is `claimFee(tier)` = `claimPrice × tierMultiplierBps[tier] / 10,000` (owner-set, 1× to 20×, `TierMultiplierSet`), and every claim emits `ClaimFeePaid(tokenId, payer, tier, fee)` beside an unchanged `Claimed`. The token id never involves the tier |
 | `Rolls` | Commit→signed-reveal upgrades; fail no-op; pity per `(beneficialOwner, letter)` |
 | `Staking` | Word custody + hunger clock + snack feed; the eligibility truth read by Jackpot |
 | `Prestige` | Ascension of full-UPPERCASE staked words (signed reveal, monotonic, fail no-op) |

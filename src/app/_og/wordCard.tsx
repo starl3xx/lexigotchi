@@ -2,7 +2,7 @@ import { lockupDoc } from "@/lib/cardArt/logo";
 import type { ReactElement } from "react";
 import { OgTile } from "./tile";
 import { leanFor, toRigFooting } from "@/components/game/tileShapes";
-import { FOOT_SHARE, wordFootings, wordLayout } from "@/components/scenes/layout";
+import { wordFootings, wordLayout } from "@/components/scenes/layout";
 import type { ShowcaseTile } from "@/lib/showcase";
 import type { SceneId } from "@/lib/scenes";
 import { isWord } from "@/lib/dictionary";
@@ -326,10 +326,6 @@ export function wordCard({
               style={{
                 display: "flex",
                 marginLeft: i ? -L.overlap : 0,
-                // on a scene whose ground is curved, the letter stands on the curve, turned to it about its feet.
-                // The drop is written as it comes, with its sign: on a hill it is down, and in a hollow (a
-                // bridge's deck, a boat's, a wire) it is UP, the letter lifted above the feet line.
-                ...(f.drop || f.deg ? { transform: `translateY(${f.drop.toFixed(1)}px) rotate(${f.deg.toFixed(2)}deg)`, transformOrigin: `50% ${(FOOT_SHARE * 100).toFixed(2)}%` } : {}),
               }}
             >
               <OgTile
@@ -348,6 +344,8 @@ export function wordCard({
                 footing={toRigFooting(f, L.tileW)}
                 leftFooting={i > 0 ? toRigFooting(footings[i - 1], L.tileW) : undefined}
                 rightFooting={i < tiles.length - 1 ? toRigFooting(footings[i + 1], L.tileW) : undefined}
+                pose={f.drop || f.deg ? f : undefined}
+                vectorGlyph
               />
             </div>
           );

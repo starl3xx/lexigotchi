@@ -18,7 +18,7 @@ abstract contract FeeCollector {
     IERC20 public immutable word;
     IFeeRouter public immutable feeRouter;
 
-    /// @notice A call would charge more than its caller agreed to pay (decisions.md #116).
+    /// @notice A call would charge more than its caller agreed to pay (decisions.md #118).
     error PriceAboveMax(uint256 price, uint256 maxPrice);
 
     constructor(IERC20 _word, IFeeRouter _feeRouter) {
@@ -34,7 +34,7 @@ abstract contract FeeCollector {
         }
     }
 
-    /// @dev Refuse to charge more than the caller saw (decisions.md #116). Every paid entrypoint takes
+    /// @dev Refuse to charge more than the caller saw (decisions.md #118). Every paid entrypoint takes
     ///      the price, or the fee, its caller was shown as its last argument; when the price keeper moved
     ///      the price up after the caller read it, the call reverts here instead of charging the higher
     ///      price. A lower price is simply charged. The ETH entrypoints need no cap: `msg.value` bounds them.
