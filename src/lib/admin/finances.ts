@@ -57,25 +57,36 @@ export const REVENUE_SOURCE_LABEL: Record<RevenueSource, string> = {
 
 /**
  * How `$WORD`'s Clanker swap fees enter the P&L headline:
- * - `active-live`: active recipient(s) claimed WETH + uncollected WETH + uncollected $WORD at live prices
- * - `uncollected-plus-manual`: live uncollected WETH + $WORD + manual `clanker` entries (separates new claims from historical ones)
- * - `all-live`: all historical claimed WETH across every recipient + uncollected WETH + $WORD
+ * - `since-baseline` (default): only NEW fees earned after `clankerBaseline` (excludes pre-Lexigotchi history)
  * - `manual-only`: only manual `clanker` entries (exact realized USD at claim/sell time)
+ * - `uncollected-plus-manual`: live uncollected WETH + $WORD + manual `clanker` entries
+ * - `active-live`: active recipient(s) lifetime claimed WETH + uncollected WETH + $WORD (includes prior)
+ * - `all-live`: all historical claimed WETH across every recipient + uncollected WETH + $WORD (includes prior)
  */
 export const CLANKER_PNL_MODES = [
-  "active-live",
-  "uncollected-plus-manual",
-  "all-live",
+  "since-baseline",
   "manual-only",
+  "uncollected-plus-manual",
+  "active-live",
+  "all-live",
 ] as const;
 export type ClankerPnlMode = (typeof CLANKER_PNL_MODES)[number];
 
 export const CLANKER_PNL_MODE_LABEL: Record<ClankerPnlMode, string> = {
-  "active-live": "Active recipient claimed + uncollected (live)",
-  "uncollected-plus-manual": "Uncollected (live) + logged claims",
-  "all-live": "All recipients claimed + uncollected (live)",
+  "since-baseline": "New fees since baseline (excludes prior)",
   "manual-only": "Logged claims only (exact realized USD)",
+  "uncollected-plus-manual": "Uncollected (live) + logged claims",
+  "active-live": "Active recipient lifetime (includes prior)",
+  "all-live": "All recipients lifetime (includes prior)",
 };
+
+/** Snapshot of pre-Lexigotchi `$WORD` Clanker WETH fees so prior history is excluded from P&L. */
+export interface ClankerBaseline {
+  /** Calendar date `YYYY-MM-DD` when the baseline was captured. */
+  asOf: string;
+  /** Active-recipient lifetime WETH (claimed + uncollected) already accrued at baseline. */
+  weth: number;
+}
 
 export interface CostItem {
   id: string;
@@ -106,6 +117,8 @@ export interface RevenueEntry {
 export interface FinancesLedger {
   version: 1;
   clankerMode: ClankerPnlMode;
+  /** Baseline snapshot subtracted in `since-baseline` mode so prior Clanker fees stay out of P&L. */
+  clankerBaseline: ClankerBaseline | null;
   costs: CostItem[];
   manualRevenue: RevenueEntry[];
 }
@@ -114,6 +127,12 @@ export const MAX_COSTS = 500;
 export const MAX_MANUAL_REVENUE = 1000;
 const MAX_AMOUNT_USD = 10_000_000;
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Pre-Lexigotchi `$WORD` Clanker WETH fees snapshotted on 2026-12-02 (active recipient claimed + uncollected). */
+export const DEFAULT_CLANKER_BASELINE: ClankerBaseline = {
+  asOf: "2026-12-02",
+  weth: 1.3117785947122766,
+};
 
 /** Default Clanker v4 dynamic fee schedule for `$WORD` (used as reference when live API is unread). */
 export const WORD_CLANKER_FALLBACK_CONFIG = {
@@ -130,7 +149,8 @@ export const WORD_CLANKER_FALLBACK_CONFIG = {
 /** Pre-populated starter ledger before the operator's first save to Postgres. */
 export const STARTER_FINANCES_LEDGER: FinancesLedger = {
   version: 1,
-  clankerMode: "active-live",
+  clankerMode: "since-baseline",
+  clankerBaseline: DEFAULT_CLANKER_BASELINE,
   costs: [
     {
       id: "x-premium-lexigotchi",
@@ -284,6 +304,22 @@ export function checkFinancesLedger(
   const clankerMode = isClankerMode(obj.clankerMode) ? obj.clankerMode : null;
   if (!clankerMode) errors.push("Invalid Clanker P&L mode.");
 
+  let clankerBaseline: ClankerBaseline | null = null;
+  if (obj.clankerBaseline !== undefined && obj.clankerBaseline !== null) {
+    if (typeof obj.clankerBaseline !== "object") {
+      errors.push("Clanker baseline must be an object or null.");
+    } else {
+      const b = obj.clankerBaseline as Record<string, unknown>;
+      const asOf = typeof b.asOf === "string" ? b.asOf.trim() : "";
+      const weth = typeof b.weth === "number" ? b.weth : Number(b.weth);
+      if (!isValidYmd(asOf)) errors.push("Clanker baseline needs a valid date (YYYY-MM-DD).");
+      if (!Number.isFinite(weth) || weth < 0) errors.push("Clanker baseline WETH must be non-negative.");
+      if (isValidYmd(asOf) && Number.isFinite(weth) && weth >= 0) {
+        clankerBaseline = { asOf, weth };
+      }
+    }
+  }
+
   if (!Array.isArray(obj.costs)) errors.push("Costs must be a list.");
   if (!Array.isArray(obj.manualRevenue)) errors.push("Manual revenue must be a list.");
   if (!Array.isArray(obj.costs) || !Array.isArray(obj.manualRevenue)) return { ok: false, errors };
@@ -377,6 +413,7 @@ export function checkFinancesLedger(
     ledger: {
       version: 1,
       clankerMode,
+      clankerBaseline,
       costs,
       manualRevenue,
     },
@@ -389,7 +426,15 @@ export function financesLedgerOf(raw: unknown): FinancesLedger {
   if (checked.ok) return checked.ledger;
   if (!raw || typeof raw !== "object") return STARTER_FINANCES_LEDGER;
   const obj = raw as Record<string, unknown>;
-  const clankerMode = isClankerMode(obj.clankerMode) ? obj.clankerMode : "active-live";
+  const clankerMode = isClankerMode(obj.clankerMode) ? obj.clankerMode : "since-baseline";
+  let clankerBaseline: ClankerBaseline | null = null;
+  if (obj.clankerBaseline && typeof obj.clankerBaseline === "object") {
+    const b = obj.clankerBaseline as Record<string, unknown>;
+    const weth = Number(b.weth);
+    if (isValidYmd(b.asOf) && Number.isFinite(weth) && weth >= 0) {
+      clankerBaseline = { asOf: b.asOf, weth };
+    }
+  }
   const costs: CostItem[] = [];
   const seenC = new Set<string>();
   if (Array.isArray(obj.costs)) {
@@ -437,7 +482,7 @@ export function financesLedgerOf(raw: unknown): FinancesLedger {
       });
     }
   }
-  return { version: 1, clankerMode, costs, manualRevenue };
+  return { version: 1, clankerMode, clankerBaseline, costs, manualRevenue };
 }
 
 // ---------------------------------------------------------------------------
@@ -530,6 +575,10 @@ export interface ClankerValuation {
   known: boolean;
   /** USD counted toward headline revenue under the ledger's `clankerMode`, or null if unreadable. */
   countedUsd: number | null;
+  /** New WETH earned by the active recipient since `clankerBaseline` (claimed + uncollected delta, claim-invariant). */
+  newWethSinceBaseline: number | null;
+  /** Live USD value of new WETH fees earned since `clankerBaseline`. */
+  sinceBaselineUsd: number | null;
   uncollectedUsd: number | null;
   activeClaimedUsd: number | null;
   allClaimedUsd: number | null;
@@ -537,6 +586,8 @@ export interface ClankerValuation {
   /** Effective creator fee fraction at base fee (e.g. 0.004 = 0.40% = 80% of 0.50% LP fee). */
   baseCreatorFeeRate: number;
 }
+
+const ZERO_EPS = 1e-12;
 
 export function valueClankerFees(
   clanker: ClankerWordFees | null,
@@ -567,53 +618,70 @@ export function valueClankerFees(
     allClaimedUsd = roundCents(clanker.claimed.totalWeth * prices.ethUsd);
   }
 
+  // Clanker's API tracks lifetime claimed fees for WETH (paired token) only, not $WORD.
+  // Using (active claimed WETH + uncollected WETH) - baseline.weth stays invariant across claims.
+  let newWethSinceBaseline: number | null = null;
+  let sinceBaselineUsd: number | null = null;
+  if (clanker && ledger.clankerBaseline) {
+    const rawWeth = clanker.claimed.activeRecipientsWeth + clanker.uncollected.totalWeth - ledger.clankerBaseline.weth;
+    newWethSinceBaseline = rawWeth > ZERO_EPS ? rawWeth : 0;
+    sinceBaselineUsd =
+      newWethSinceBaseline === 0
+        ? 0
+        : prices.ethUsd !== null
+          ? roundCents(newWethSinceBaseline * prices.ethUsd)
+          : null;
+  }
+
+  const base = {
+    newWethSinceBaseline,
+    sinceBaselineUsd,
+    uncollectedUsd,
+    activeClaimedUsd,
+    allClaimedUsd,
+    manualClankerUsd,
+    baseCreatorFeeRate,
+  };
+
+  if (ledger.clankerMode === "since-baseline") {
+    return {
+      ...base,
+      known: sinceBaselineUsd !== null,
+      countedUsd: sinceBaselineUsd,
+    };
+  }
+
   if (ledger.clankerMode === "manual-only") {
     return {
+      ...base,
       known: true,
       countedUsd: manualClankerUsd,
-      uncollectedUsd,
-      activeClaimedUsd,
-      allClaimedUsd,
-      manualClankerUsd,
-      baseCreatorFeeRate,
     };
   }
 
   if (ledger.clankerMode === "uncollected-plus-manual") {
     return {
+      ...base,
       known: uncollectedUsd !== null,
       countedUsd: uncollectedUsd !== null ? roundCents(uncollectedUsd + manualClankerUsd) : null,
-      uncollectedUsd,
-      activeClaimedUsd,
-      allClaimedUsd,
-      manualClankerUsd,
-      baseCreatorFeeRate,
     };
   }
 
   if (ledger.clankerMode === "all-live") {
     const known = uncollectedUsd !== null && allClaimedUsd !== null;
     return {
+      ...base,
       known,
       countedUsd: known ? roundCents(allClaimedUsd! + uncollectedUsd!) : null,
-      uncollectedUsd,
-      activeClaimedUsd,
-      allClaimedUsd,
-      manualClankerUsd,
-      baseCreatorFeeRate,
     };
   }
 
-  // active-live (default)
+  // active-live
   const known = uncollectedUsd !== null && activeClaimedUsd !== null;
   return {
+    ...base,
     known,
     countedUsd: known ? roundCents(activeClaimedUsd! + uncollectedUsd!) : null,
-    uncollectedUsd,
-    activeClaimedUsd,
-    allClaimedUsd,
-    manualClankerUsd,
-    baseCreatorFeeRate,
   };
 }
 
@@ -700,9 +768,16 @@ export function summarizeFinances(
       ? roundCents(prices.wordVolume24hUsd * clankerVal.baseCreatorFeeRate * 30)
       : null;
 
+  const runwaySourceUsd =
+    ledger.clankerMode === "since-baseline"
+      ? clankerVal.sinceBaselineUsd
+      : ledger.clankerMode === "manual-only"
+        ? clankerVal.manualClankerUsd
+        : clankerVal.uncollectedUsd;
+
   const uncollectedRunwayMonths =
-    monthlyBurnUsd > 0 && clankerVal.uncollectedUsd !== null
-      ? Math.round((clankerVal.uncollectedUsd / monthlyBurnUsd) * 10) / 10
+    monthlyBurnUsd > 0 && runwaySourceUsd !== null
+      ? Math.round((runwaySourceUsd / monthlyBurnUsd) * 10) / 10
       : null;
 
   const studioBps = shop.revenueBps ?? 5000;
