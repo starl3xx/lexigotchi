@@ -98,9 +98,11 @@ const SHOP_PRELAUNCH: MainnetShopRevenue = {
 };
 
 describe("operator finances ledger validation", () => {
-  it("starts with X Premium ($32.10/mo with tax) and passes validation", () => {
+  it("starts with X Premium ($32.10/mo with tax) and since-baseline mode excluding prior Clanker fees", () => {
     const res = checkFinancesLedger(STARTER_FINANCES_LEDGER);
     expect(res.ok).toBe(true);
+    expect(STARTER_FINANCES_LEDGER.clankerMode).toBe("since-baseline");
+    expect(STARTER_FINANCES_LEDGER.clankerBaseline).not.toBeNull();
     expect(STARTER_FINANCES_LEDGER.costs[0]).toMatchObject({
       name: "X Premium (@lexigotchi)",
       cadence: "monthly",
@@ -237,13 +239,40 @@ describe("Clanker fees parser", () => {
 describe("P&L summary and unknown-is-not-no invariants", () => {
   const clanker: ClankerWordFees = parseClankerFees(SAMPLE_CLANKER_API)!;
 
-  it("computes P&L across all 4 Clanker modes and break-even math", () => {
+  it("computes P&L across all 5 Clanker modes, baseline delta across claims, and break-even math", () => {
     const ledger: FinancesLedger = {
       version: 1,
       clankerMode: "active-live",
-      costs: STARTER_FINANCES_LEDGER.costs, // $30/mo starting 2026-12-02
+      clankerBaseline: { asOf: "2026-12-02", weth: 1.26, word: 100_000 }, // exact pre-existing active claimed (1.25) + uncollected (0.01) + word (100k)
+      costs: STARTER_FINANCES_LEDGER.costs, // $32.10/mo starting 2026-12-02
       manualRevenue: [{ id: "m1", label: "Claim #1", source: "clanker", amountUsd: 50, date: "2026-12-01", notes: "" }],
     };
+
+    // since-baseline excludes all pre-existing Clanker fees ($0 revenue right at baseline)
+    const sBaselineAtStart = summarizeFinances({ ...ledger, clankerMode: "since-baseline" }, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
+    expect(sBaselineAtStart.clanker.newWethSinceBaseline).toBe(0);
+    expect(sBaselineAtStart.clanker.sinceBaselineUsd).toBe(0);
+    expect(sBaselineAtStart.totalRevenueUsd).toBe(0);
+    expect(sBaselineAtStart.netPnlUsd).toBe(-32.1);
+    expect(sBaselineAtStart.uncollectedRunwayMonths).toBe(0);
+
+    // New fees after baseline (+0.05 WETH = $100) count in P&L and survive being claimed without changing total
+    const clankerAfterSwaps: ClankerWordFees = {
+      ...clanker,
+      uncollected: { ...clanker.uncollected, totalWeth: 0.06 }, // 1.25 claimed + 0.06 uncollected = 1.31 WETH (+0.05 over 1.26 baseline)
+    };
+    const clankerAfterClaim: ClankerWordFees = {
+      ...clanker,
+      claimed: { ...clanker.claimed, activeRecipientsWeth: 1.31 },
+      uncollected: { ...clanker.uncollected, totalWeth: 0 }, // 1.31 claimed + 0 uncollected = 1.31 WETH (same +0.05 delta!)
+    };
+    expect(summarizeFinances({ ...ledger, clankerMode: "since-baseline" }, clankerAfterSwaps, SHOP_PRELAUNCH, PRICES, "2026-12-02").clanker.countedUsd).toBe(100);
+    expect(summarizeFinances({ ...ledger, clankerMode: "since-baseline" }, clankerAfterClaim, SHOP_PRELAUNCH, PRICES, "2026-12-02").clanker.countedUsd).toBe(100);
+
+    // since-baseline with no baseline set returns unknown (null), never $0
+    const sNoBaseline = summarizeFinances({ ...ledger, clankerMode: "since-baseline", clankerBaseline: null }, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
+    expect(sNoBaseline.clanker.known).toBe(false);
+    expect(sNoBaseline.totalRevenueUsd).toBeNull();
 
     // uncollected = 0.01 * 2000 ($20) + 100k * 0.00005 ($5) = $25
     // active claimed = 1.25 * 2000 = $2500
@@ -306,7 +335,8 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
   it("builds monthly cashflow buckets accurately", () => {
     const ledger: FinancesLedger = {
       version: 1,
-      clankerMode: "active-live",
+      clankerMode: "since-baseline",
+      clankerBaseline: null,
       costs: [
         { id: "x", name: "X Premium", category: "social", cadence: "monthly", amountUsd: 30, startDate: "2026-10-02", endDate: null, notes: "" },
         { id: "g", name: "Gas", category: "gas", cadence: "one-time", amountUsd: 50, startDate: "2026-11-15", endDate: null, notes: "" },
