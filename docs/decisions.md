@@ -6900,6 +6900,9 @@ setter. All small, riding existing suite patterns.
       holds, read from the chain once a run ("37 are left to claim.", and "That was the last one
       left to claim."), with no sentence when the chain can't say. The cards' backs still say "One
       of 50 Mythic words" (the dictionary's count, drawn into the NFT pictures): the owner's call.
+    - **The landing page's top-tier figure is "44 Mythic words at launch"** (the owner, 2026-12-02:
+      "44 at launch is good"), beside "4,071 words at launch": `howItWorks` `TOP_TIER.atLaunch`, from
+      `launchCounts`. It was the dictionary's 50, which counts the six held for sets.
 
 112. **Collector's Case polish pass & 1080p exports.** (starl3xx, 2026-12-02.)
     - **1080p exports (`CARD_LOOK = 29`):** Saved images (`?saved=1`) export at `1920×1080` (16:9; `1920×1280` for 3:2) while crawler OG cards stay fast `1200×630` / `1200×800`. Share videos (`support.ts`, `makeLoop.ts`) encode `1920×1080` @ 30fps (8 Mbps, H.264 Level 4.0/4.1) with automatic `1280×720` fallback for devices capped at Level 3.1; bare video textures load via `?hd=1` (`1920×1080`) and cased video slabs render at `CASE_VIDEO = { width: 1140, px: 4/3, cssScale: 1.5 }` (~1520px). Admin Card Studio upgrades X (`1920×1080`), Farcaster (`1920×1280`), front (`1920×1080`), back (`1920×1080`), and 3D MP4 to 1080p.

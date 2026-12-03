@@ -11,7 +11,7 @@
  */
 import { HOLOGRAPHIC_LEVEL, stageName } from "@/lib/ascension";
 import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
-import { LAUNCH_CLAIMABLE, LAUNCH_HELD } from "@/lib/launchCounts";
+import { LAUNCH_CLAIMABLE, LAUNCH_CLAIMABLE_BY_TIER, LAUNCH_HELD } from "@/lib/launchCounts";
 import { LETTERS_BY_FREQUENCY, LETTER_SUPPLY_CAP, TIERS, TIER_COUNTS } from "@/lib/economy";
 import { FREE_LETTERS } from "@/lib/freeLetters";
 import { DEFAULT_PARAMS, claimFeeUsd } from "@/lib/params";
@@ -35,10 +35,12 @@ export const HELD = count(LAUNCH_HELD);
 
 const TOP = TIERS[TIERS.length - 1].name;
 /**
- * The rarest rarity tier: its name and how many words are in it ("Mythic", 46). The name comes from
- * `TIERS`, so copy follows a rename on its own (decisions.md #23 renamed Legendary → Mythic).
+ * The rarest rarity tier: its name and how many of its words can be claimed at launch ("Mythic", 44),
+ * beside `CLAIMABLE`'s "words at launch". Never the whole dictionary's 50: that counts the words held
+ * back for sets (decisions.md #111; the owner, 2026-12-02: "44 at launch is good"). The name comes
+ * from `TIERS`, so copy follows a rename on its own (decisions.md #23 renamed Legendary → Mythic).
  */
-export const TOP_TIER = { name: TOP, count: TIER_COUNTS[TOP] } as const;
+export const TOP_TIER = { name: TOP, atLaunch: LAUNCH_CLAIMABLE_BY_TIER[TOP] } as const;
 
 const RAREST = LETTERS_BY_FREQUENCY[LETTERS_BY_FREQUENCY.length - 1];
 /**
