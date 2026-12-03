@@ -583,7 +583,7 @@ export function LandingPage({
           </Feature>
           <Feature id="care" title="They nod off." visual={<WakeDemo />}>
             An awake word bounces. Miss {days(care.peckishAfterDays)} and it’s sleepy; miss {spelled(care.hungryAfterDays)} and it’s
-            asleep, and it sits out the jackpot until you wake it.{care.freeDailySnack && " The first word you wake each day is free."}
+            asleep, and it sits out the jackpot until you wake it.{care.freeDailySnack && " With a linked account, the first word you wake each day is free."}
           </Feature>
           <Feature
             id="ladder"

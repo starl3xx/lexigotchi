@@ -267,7 +267,10 @@ A staked word's care state is a function of days since last fed:
 - **Feed** a snack to reset the clock. **Snacks are 100% burned**. One **free snack per day per
   profile** (a retention hook), however many of the profile's wallets stake: the server signs a
   voucher for it (`Staking.feedWithSnack`), because only the server knows which wallets share a
-  profile; a plain `feed` always pays. Snack price: **$0.02** (~84K $WORD).
+  profile; a plain `feed` always pays. Only a profile with a linked account gets it (a Farcaster
+  account, an X account older than 90 days, or a Coinbase-verified wallet, as for the free letters),
+  and one such account gets one a day however many profiles it is in (decisions.md #119). Snack
+  price: **$0.02** (~84K $WORD).
 - **The clock keeps running while a word is unstaked.** Only a word's first stake after it is
   claimed starts fed (`Words.claimedAt`: a word dissolved and claimed again is a new word, but one
   passed to another wallet is not); after that only `feed` resets the clock, so unstake + stake can't stand in for a snack (internal

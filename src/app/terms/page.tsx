@@ -196,7 +196,7 @@ export default function TermsPage() {
             the last, and it also burns {usd(P.prices.snack)} in $WORD.
           </li>
           <li>
-            Waking a word: {usd(P.prices.snack)} in $WORD. The first word you wake each day is free. What you pay is burned.
+            Waking a word: {usd(P.prices.snack)} in $WORD. The first word you wake each day is free, for a profile that can have free letters (below). What you pay is burned.
           </li>
           <li>Card faces and other items in the Shop: the price the Shop shows, in USDC.</li>
         </List>
@@ -225,8 +225,8 @@ export default function TermsPage() {
 
       <Section id="free" title="Free letters, and one profile per person">
         <p>
-          Free letters need a Farcaster account, an X account more than {X_MIN_AGE_DAYS} days old, or a Coinbase-verified wallet. They are
-          for one profile per person. Do not make more profiles, accounts, or wallets to get more free letters, free wakes, or first-day
+          Free letters, and waking the first word each day for free, need a Farcaster account, an X account more than {X_MIN_AGE_DAYS} days
+          old, or a Coinbase-verified wallet. They are for one profile per person. Do not make more profiles, accounts, or wallets to get more free letters, free wakes, or first-day
           words from a set. We may refuse free things to any profile we believe does.
         </p>
       </Section>

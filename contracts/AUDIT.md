@@ -557,8 +557,9 @@ The report and the run files are in `.solidity-auditor/` (gitignored); its ledge
     to about 2.08x up or down to 0.45x, in five moves of at most 20% over 20 minutes. The NatSpec
     said 1.56x and 0.56x. **The comments now state the real bound; the code is unchanged.** The
     stricter rule (a window keeps its lowest and highest price, and refuses a move that makes the
-    highest more than 1.25 times the lowest: at most 1.56x up or 0.64x down across two windows) is
-    the owner's choice before mainnet (`docs/next-redeploy.md`, section 7).
+    highest more than 1.25 times the lowest: at most 1.56x up or 0.64x down across two windows) was
+    the owner's choice, and he kept the band as built (2026-12-03, "option B is fine"; decisions.md
+    #118).
   - **A pushed pool moves every fee** (`spot-oracle-push`, two passes). The price keeper prices
     every fee from the pool's spot price (`getSlot0`), and its cross-check reads the same pool. In
     a pool about $20K deep, about $1.9K of buying lifts $WORD 25%, the next run cuts every fee about
@@ -609,6 +610,11 @@ The report and the run files are in `.solidity-auditor/` (gitignored); its ledge
   - `Staking`: a new claim in the same second as the old claim's last wake starts asleep, and a
     player who keeps each word in its own unlinked wallet gets a free snack for every word (the
     voucher route needs no identity, unlike the free daily letter; about $0.02 a word a day).
+    **Fixed off-chain** (decisions.md #119, `free-snack-sybil`): the voucher route signs only for a
+    staker's profile with a Farcaster account, an X account older than 90 days, or a
+    Coinbase-verified wallet (`resolveFreeIdentity`, the free letters' own check), and holds the
+    day's snack for that identity before it signs, so one identity takes one snack a day however
+    many profiles it vouches for (`lib/onchain/snackIdentity.ts`; `tests/free-snack-route.test.ts`).
 - **Rejected:** a pity ratchet on a voided success (each commit pays the full fee, so throwing a
   success away to keep a high pity never pays: about 1.97 fees a raise in plain play against 2.05
   with rolls spread over several wallets), and a dependency swap.

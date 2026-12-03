@@ -6,14 +6,28 @@
  * "only one wallet per profile should get a free anything"): the snack is the STAKER's profile's,
  * whoever feeds, and only this server knows which wallets share a profile, so it names the profile.
  *
- * No sign-in: the voucher names the caller, so it's useless to anyone else, and it names the staker,
- * so it feeds only that staker's Words (the contract checks both, and that the caller may feed them).
- * Asking for a stranger's voucher spends nothing.
+ * Only for a profile that proves it is one person, as the free daily letter does (decisions.md #119;
+ * the owner, 2026-12-03): a Farcaster account, an X account older than 90 days, or a Coinbase-verified
+ * wallet, found by the free letters' own `resolveFreeIdentity` for the STAKER's profile (a caretaker's
+ * Farcaster sign-in counts only where it counts for that profile). Before it, every wallet was a
+ * profile of its own and a free snack, so a player who kept each word in its own wallet woke every
+ * word free (the fourteenth audit pass, `free-snack-sybil`). And one identity gets one snack a day,
+ * however many profiles it vouches for (`lib/onchain/snackIdentity.ts`, held before signing).
  *
- * Refused (`used_today`) when the profile, or any of its wallets as a profile of its own, already
- * used today's snack: a wallet that spent its snack and then joined this profile can't add a second.
- * Then the app feeds paid. A database error refuses (`try_again`): read as unlinked, a wallet would be
- * a profile of its own, and could take a second snack.
+ * No sign-in is needed for the voucher itself: it names the caller, so it's useless to anyone else,
+ * and it names the staker, so it feeds only that staker's Words (the contract checks both, and that
+ * the caller may feed them). Asking for a stranger's voucher spends nothing. The game sends its
+ * Farcaster token and profile session when it has them, for the Farcaster identity.
+ *
+ * Refused, in this order, and the app then feeds paid:
+ * - `used_today` when the profile, or any of its wallets as a profile of its own, already used today's
+ *   snack (a wallet that spent its snack and then joined this profile can't add a second). Checked
+ *   first, because the game asks on every wake and the identity check costs lookups.
+ * - the free letters' refusals (`verification_required`, `x_too_young`, `farcaster_wallet_unverified`,
+ *   and `verification_unavailable` when Coinbase couldn't be asked: unknown is not no).
+ * - `used_today` when the identity already took today's snack for another profile.
+ * - `try_again` on a database or Redis error: read as unlinked, a wallet would be a profile of its
+ *   own, and an identity nobody could count could take a second snack.
  */
 import { NextResponse } from "next/server";
 import { getAddress, isAddress } from "viem";
@@ -25,6 +39,9 @@ import { chainDay, freeSnackDigest } from "@/lib/onchain/digests";
 import { signDigest } from "@/lib/onchain/signer";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
 import { accountWalletsStrict } from "@/lib/db/walletLinks";
+import { resolveFreeIdentity } from "@/lib/onchain/freeIdentity";
+import { holdSnackIdentity } from "@/lib/onchain/snackIdentity";
+import { NETWORK } from "@/lib/onchain/network";
 
 /** Seconds a voucher stays spendable (and never past the UTC day it names: the contract binds the day). */
 const VOUCHER_TTL_SECONDS = 600;
@@ -66,6 +83,14 @@ export async function POST(req: Request) {
   if (used.some((u) => Number(u) === today + 1)) {
     return NextResponse.json({ ok: false, error: "used_today" }, { status: 409 });
   }
+
+  // One person: the staker's profile proves an identity, as the free letters do.
+  const who = await resolveFreeIdentity(req, staker, "care/free", { profile: { account: profile, wallets }, bucket: "free-snack" });
+  if (!who.ok) return NextResponse.json({ ok: false, error: who.error }, { status: who.status });
+  // One snack a day per identity, whatever profile it vouches for (lib/onchain/snackIdentity.ts).
+  const hold = await holdSnackIdentity({ chainId: NETWORK.id, staking, day: today, key: who.key, profile });
+  if (hold === "taken") return NextResponse.json({ ok: false, error: "used_today" }, { status: 409 });
+  if (hold === "unavailable") return NextResponse.json({ ok: false, error: "try_again" }, { status: 503 });
 
   const deadline = BigInt(Math.min(now + VOUCHER_TTL_SECONDS, (today + 1) * 86_400 - 1));
   const sig = await signDigest(

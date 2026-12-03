@@ -63,7 +63,7 @@ The claim fee follows the word's rarity (owner, 2026-11-27, decisions.md #60): C
 | Fact strip | 4,071 words at launch, one owner each · 44 Mythic words at launch · 138 q's, ever · 15 free letters to start |
 | How it works | From one letter to a word that's yours. (keep the four steps) |
 | Ownership | Every word has one owner. Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one letter you're missing, or keep the whole set. |
-| Care | They nod off. An awake word bounces. Miss a day and it's sleepy; miss three and it's asleep, and it sits out the jackpot until you wake it. The first word you wake each day is free. |
+| Care | They nod off. An awake word bounces. Miss a day and it's sleepy; miss three and it's asleep, and it sits out the jackpot until you wake it. With a linked account, the first word you wake each day is free. |
 | The ladder | Every letter starts lowercase. Raise it to UPPERCASE, then take a finished word up the ladder: Gilded 1 through 4, then Holographic. A miss never hurts it. |
 | Jackpot and bounty | Each day one word is drawn. If you hold it, staked and awake, the pot is yours. |
 | $WORD universe | Same dictionary as Let's Have A Word! The words you guess there, you can own here. |

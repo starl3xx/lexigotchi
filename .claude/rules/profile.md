@@ -142,12 +142,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   letters stop. A missing 0015 reads as "can't count" and those rules are skipped: run it at merge. **The free snack, once per profile** (live since Sepolia rehearsal #4, block 63,309,448):
   `Staking.feedWithSnack(ids, staker, profile, deadline, sig)` frees `ids[0]` when the signer vouched
   for (caller, staker, profile = the staker's account, UTC day) and `freeSnackDayPlusOne[profile]`
-  isn't today; otherwise it pays, no revert. Plain `feed`/`feedMany` always pay. No database record:
-  the onchain key is the cap. App: `POST /api/care/free-snack {wallet, staker}` signs it (no sign-in:
-  the voucher is the caller's only), refusing `used_today` when the profile OR any of its wallets as
-  a key used today (a wallet that joined after spending its own), and `try_again` on a DB error
-  (`accountWalletsStrict` throws; `accountWallets` would read the staker as its own profile). The
-  feed flows ask first and feed paid on null; approvals are always sized as if nothing were free.
+  isn't today; otherwise it pays, no revert. Plain `feed`/`feedMany` always pay. App:
+  `POST /api/care/free-snack {wallet, staker}` signs it (no sign-in needed: the voucher is the
+  caller's only), refusing `used_today` when the profile OR any of its wallets as a key used today (a
+  wallet that joined after spending its own), and `try_again` on a DB error (`accountWalletsStrict`
+  throws; `accountWallets` would read the staker as its own profile). **Only for a profile with a
+  linked account** (decisions.md #119): then `resolveFreeIdentity` for the STAKER's profile (its
+  refusals pass through), and a hold of (identity key, day) → profile in Upstash for two days
+  (`lib/onchain/snackIdentity.ts`; SET NX, refused when another profile holds it, `try_again` when
+  Redis is unset or fails), because the contract caps per profile and one Farcaster account can
+  vouch for many. The feed flows ask with `openPostJson` (the identity needs its token and session),
+  feed paid on null, and say once a session why (`snackRefusalLine`); approvals are always sized as
+  if nothing were free.
   `accountClaimedToday` also holds Unlink and the Farcaster prune on a snack day.
 
 - Mints are **100% lowercase**; uppercase exists **only** via rolls. Daily single is gated on

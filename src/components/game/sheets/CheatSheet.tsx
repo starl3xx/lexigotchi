@@ -108,7 +108,7 @@ export function CheatSheet() {
         <Step n={4} icon={<GameIcon name="wake" size={18} />} title="Wake them every day">
           <li>
             <strong>Stake your words and wake each one once a day.</strong> The first word you wake each day is
-            free, for your whole profile; after that, waking a word costs {price("snack")}. A word you haven’t
+            free, for your whole profile, once it has a linked account or a Coinbase-verified wallet; after that, waking a word costs {price("snack")}. A word you haven’t
             woken for {days(peckishAfterDays)} gets sleepy and earns half. After {days(hungryAfterDays)} it’s
             asleep: it sits out the jackpot and earns no $WORD until you wake it. Your mail, the mailbox at the
             top, lists the words that need waking, with your other mail and anything else waiting for you.

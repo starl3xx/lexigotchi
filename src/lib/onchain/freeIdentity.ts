@@ -19,7 +19,7 @@
  * and with neither the request is refused (`farcaster_wallet_unverified`), which says how to fix it.
  */
 import { getAuthedFid } from "@/lib/auth/quickAuth";
-import { allow } from "@/lib/ratelimit";
+import { allow, type RateKind } from "@/lib/ratelimit";
 import { getProfile } from "@/lib/db/profiles";
 import { accountWallets } from "@/lib/db/walletLinks";
 import { profilesEnabled } from "@/lib/profile/session";
@@ -46,11 +46,26 @@ export type FreeIdentity =
     }
   | { ok: false; status: number; error: string };
 
-export async function resolveFreeIdentity(req: Request, wallet: string, tag: string): Promise<FreeIdentity> {
+export async function resolveFreeIdentity(
+  req: Request,
+  wallet: string,
+  tag: string,
+  opts: {
+    /**
+     * The profile already read by the caller. The free snack passes its STRICT read
+     * (`accountWalletsStrict`): read as unlinked after a database error, a wallet would be a profile
+     * of its own, and could take a second snack.
+     */
+    profile?: { account: string; wallets: string[] };
+    /** The rate bucket spent per FID and per wallet: the free letters' own by default. */
+    bucket?: RateKind;
+  } = {},
+): Promise<FreeIdentity> {
+  const bucket = opts.bucket ?? "record-add";
   const fid = await getAuthedFid(req);
   // The profile, and so the X link, is the account's. A profile read that fails (or a database
   // without migration 0006 or 0008) just means no X: the other two paths still work.
-  const { account, wallets } = await accountWallets(wallet);
+  const { account, wallets } = opts.profile ?? (await accountWallets(wallet));
   const xRow = profilesEnabled() ? await getProfile(account).catch(() => null) : null;
   const xUserId = xRow?.xUserId ?? null;
   const xCounts = Boolean(xUserId) && xEnabled() && xOldEnough(xRow?.xCreatedAt);
@@ -62,7 +77,7 @@ export async function resolveFreeIdentity(req: Request, wallet: string, tag: str
 
   let fidElsewhere = false;
   if (fid) {
-    if (!(await allow("record-add", fid))) return limited;
+    if (!(await allow(bucket, fid))) return limited;
     const signedInAs = sessionAddress(req);
     const owned =
       (signedInAs !== null && wallets.includes(signedInAs)) ||
@@ -70,7 +85,7 @@ export async function resolveFreeIdentity(req: Request, wallet: string, tag: str
     if (owned) return { ok: true, key: BigInt(fid), source: "fid", ...base, fid };
     fidElsewhere = true; // a Farcaster sign-in this profile can't vouch for: try its X and Coinbase
   }
-  if (!(await allow("record-add", wallet.toLowerCase()))) return limited;
+  if (!(await allow(bucket, wallet.toLowerCase()))) return limited;
   if (xCounts && xUserId) return { ok: true, key: xDailyKey(xUserId), source: "x", ...base };
 
   // The connected wallet first, then the account's other wallets. The key is always the PROVING

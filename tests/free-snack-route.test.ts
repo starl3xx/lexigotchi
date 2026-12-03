@@ -4,6 +4,11 @@
  * profile and verifies against the signer; a profile that used today's snack under ANY of its
  * wallets' keys is refused; the deadline never passes the day the voucher names; a database error
  * refuses rather than read the staker as a profile of its own.
+ *
+ * And only for a profile that proves one person, as the free daily letter does (decisions.md #119):
+ * the real `resolveFreeIdentity` runs over mocked lookups (the Farcaster token, the profile session,
+ * the X row, the Coinbase attestation), and one identity takes one snack a day however many profiles
+ * it vouches for (a fake Redis holds it).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -26,7 +31,7 @@ const DAY = 20_400;
 let now = DAY * 86_400 + 3_600;
 let toggle = true;
 let used: Record<string, number> = {};
-let links: (() => Promise<{ account: string; wallets: string[] }>) | null = null;
+let links: ((a: string) => Promise<{ account: string; wallets: string[] }>) | null = null;
 
 vi.mock("@/lib/onchain/reads", async (orig) => ({
   ...(await orig<typeof import("@/lib/onchain/reads")>()),
@@ -37,12 +42,60 @@ vi.mock("@/lib/onchain/reads", async (orig) => ({
   }),
 }));
 vi.mock("@/lib/db/walletLinks", () => ({
-  accountWalletsStrict: async (a: string) => (links ? links() : { account: a.toLowerCase(), wallets: [a.toLowerCase()] }),
+  accountWalletsStrict: async (a: string) => (links ? links(a) : { account: a.toLowerCase(), wallets: [a.toLowerCase()] }),
+  accountWallets: async () => {
+    throw new Error("the snack passes its own strict profile read");
+  },
 }));
 
-const call = async (body: unknown) => {
+// The identity's lookups. A request carries its Farcaster sign-in as `authorization: Bearer fid:<n>`
+// and its profile session as `x-lexigotchi-session: <wallet>`, both read by these mocks only.
+let verified = new Set<string>();
+let coinbaseDown = false;
+let coinbaseAsked = 0;
+let fidVerifies = new Map<number, string[]>();
+vi.mock("@/lib/auth/quickAuth", () => ({
+  getAuthedFid: async (req: Request) => {
+    const h = req.headers.get("authorization");
+    return h?.startsWith("Bearer fid:") ? Number(h.slice(11)) : null;
+  },
+}));
+vi.mock("@/lib/profile/session", () => ({
+  profilesEnabled: () => false,
+  sessionAddress: (req: Request) => req.headers.get("x-lexigotchi-session")?.toLowerCase() ?? null,
+}));
+vi.mock("@/lib/db/freeClaims", () => ({
+  keyOwnedByProfile: async ({ fid, accountWallets }: { fid: number; accountWallets: readonly string[] }) =>
+    (fidVerifies.get(fid) ?? []).some((w) => accountWallets.includes(w)),
+}));
+vi.mock("@/lib/onchain/verifications", async (orig) => ({
+  ...(await orig<typeof import("@/lib/onchain/verifications")>()),
+  isCoinbaseVerified: async (w: string) => {
+    coinbaseAsked++;
+    if (coinbaseDown) throw new Error("mainnet RPC down");
+    return verified.has(w.toLowerCase());
+  },
+}));
+
+// A fake Upstash: SET NX with a value, GET, or none at all, or one that throws.
+let store: Map<string, string> | null = new Map();
+let redisThrows = false;
+vi.mock("@/lib/redis", () => ({
+  getRedis: () =>
+    store && {
+      set: async (k: string, v: string, o: { nx?: boolean }) => {
+        if (redisThrows) throw new Error("redis timeout");
+        if (o.nx && store!.has(k)) return null;
+        store!.set(k, v);
+        return "OK";
+      },
+      get: async (k: string) => store!.get(k) ?? null,
+    },
+}));
+
+const call = async (body: unknown, headers: Record<string, string> = {}) => {
   const { POST } = await import("@/app/api/care/free-snack/route");
-  const res = await POST(new Request("http://localhost/api/care/free-snack", { method: "POST", body: JSON.stringify(body) }));
+  const res = await POST(new Request("http://localhost/api/care/free-snack", { method: "POST", body: JSON.stringify(body), headers }));
   return { status: res.status, body: await res.json() };
 };
 
@@ -52,6 +105,12 @@ beforeEach(() => {
   toggle = true;
   used = {};
   links = async () => ({ account: P, wallets: [P, S] });
+  verified = new Set([P]);
+  coinbaseDown = false;
+  coinbaseAsked = 0;
+  fidVerifies = new Map();
+  store = new Map();
+  redisThrows = false;
 });
 
 describe("/api/care/free-snack", () => {
@@ -76,9 +135,10 @@ describe("/api/care/free-snack", () => {
     expect(signer).toBe(privateKeyToAccount(KEY).address);
   });
 
-  it("refuses once the profile used today's snack", async () => {
+  it("refuses once the profile used today's snack, before it asks who the player is", async () => {
     used[P] = DAY + 1;
     expect(await call({ wallet: S, staker: S })).toMatchObject({ status: 409, body: { error: "used_today" } });
+    expect(coinbaseAsked).toBe(0);
   });
 
   it("refuses when a wallet used it as a profile of its own earlier today, then joined", async () => {
@@ -114,5 +174,70 @@ describe("/api/care/free-snack", () => {
     expect(await call({ wallet: P, staker: P })).toMatchObject({ status: 409, body: { error: "no_free_snack" } });
     expect((await call({ wallet: "nope", staker: P })).status).toBe(400);
     expect((await call({ wallet: P })).status).toBe(400);
+  });
+});
+
+describe("/api/care/free-snack: one person (decisions.md #119)", () => {
+  // Three wallets, each a profile of its own, and nothing verified unless a test says so.
+  beforeEach(() => {
+    links = async (a: string) => ({ account: a.toLowerCase(), wallets: [a.toLowerCase()] });
+    verified = new Set();
+  });
+
+  it("refuses a profile with no linked account or Coinbase-verified wallet", async () => {
+    expect(await call({ wallet: S, staker: S })).toMatchObject({ status: 403, body: { error: "verification_required" } });
+  });
+
+  it("counts a Coinbase-verified wallet anywhere in the STAKER's profile, whoever wakes", async () => {
+    links = async () => ({ account: P, wallets: [P, S] });
+    verified = new Set([S]);
+    expect((await call({ wallet: C, staker: P })).status).toBe(200);
+  });
+
+  it("says Coinbase couldn't be asked, never that the player isn't verified", async () => {
+    coinbaseDown = true;
+    expect(await call({ wallet: S, staker: S })).toMatchObject({ status: 502, body: { error: "verification_unavailable" } });
+  });
+
+  it("counts a Farcaster account that verified one of the profile's wallets", async () => {
+    fidVerifies.set(77, [S]);
+    expect((await call({ wallet: S, staker: S }, { authorization: "Bearer fid:77" })).status).toBe(200);
+  });
+
+  it("doesn't count a caretaker's own Farcaster account for someone else's profile", async () => {
+    fidVerifies.set(77, [C]);
+    expect(await call({ wallet: C, staker: S }, { authorization: "Bearer fid:77", "x-lexigotchi-session": C })).toMatchObject({
+      status: 403,
+      body: { error: "farcaster_wallet_unverified" },
+    });
+  });
+
+  it("gives one Farcaster account one snack a day, however many profiles it signs in to", async () => {
+    // Two profiles of their own, each with its own session, under one Farcaster sign-in: the session
+    // makes the account count for both, as it does for the free letters.
+    const as = (w: string) => ({ authorization: "Bearer fid:77", "x-lexigotchi-session": w });
+    expect((await call({ wallet: S, staker: S }, as(S))).status).toBe(200);
+    expect((await call({ wallet: S, staker: S }, as(S))).status).toBe(200); // the same profile again: a re-issue
+    expect(await call({ wallet: C, staker: C }, as(C))).toMatchObject({ status: 409, body: { error: "used_today" } });
+    now += 86_400; // a new day
+    expect((await call({ wallet: C, staker: C }, as(C))).status).toBe(200);
+  });
+
+  it("gives one Coinbase-verified wallet's identity to one profile a day", async () => {
+    links = async (a: string) => ({ account: a.toLowerCase() === S ? P : a.toLowerCase(), wallets: a.toLowerCase() === S ? [P, S] : [a.toLowerCase()] });
+    verified = new Set([S]);
+    expect((await call({ wallet: S, staker: S })).status).toBe(200);
+    // S leaves P's profile mid-day (a new read of the links) and asks as a profile of its own.
+    links = async (a: string) => ({ account: a.toLowerCase(), wallets: [a.toLowerCase()] });
+    expect(await call({ wallet: S, staker: S })).toMatchObject({ status: 409, body: { error: "used_today" } });
+  });
+
+  it("refuses when the hold can't be read or written: unknown is not no", async () => {
+    verified = new Set([S]);
+    redisThrows = true;
+    expect(await call({ wallet: S, staker: S })).toMatchObject({ status: 503, body: { error: "try_again" } });
+    redisThrows = false;
+    store = null;
+    expect(await call({ wallet: S, staker: S })).toMatchObject({ status: 503, body: { error: "try_again" } });
   });
 });

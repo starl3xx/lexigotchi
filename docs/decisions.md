@@ -7042,13 +7042,41 @@ setter. All small, riding existing suite patterns.
     - **Storage:** `repegDay` takes RepegKeeper's slot 3, so every later Rolls slot moves up by one.
       A real deploy is fresh; the two fork checks that swap the new Rolls code in place move the
       values they need (`scripts/fork-rolls-swap.ts`).
+    - **The band stays as built** (the owner, 2026-12-03, on the stricter rule, "option B is fine"):
+      no window keeps its lowest and highest price, and the comments state the 2.08× bound. A
+      stricter band would have been a contract change before the deploy or never.
     - **Open before mainnet** (the fourteenth pass, `contracts/AUDIT.md`; `docs/next-redeploy.md`,
-      section 7): the stricter band (a window keeps its lowest and highest price, at most 1.25 times
-      apart) is the owner's choice, and the comments state the 2.08× bound until then; the keeper
-      prices from the pool's spot price, which about $1.9K of buying moves 25%, so it needs a
-      time-averaged price first. The relayer's reveals that always revert were fixed off-chain in
-      the follow-up PR (each reveal estimated alone, a gas ceiling on every send, and a reveal that
-      failed on chain handed to the player's wallet; `.claude/rules/onchain.md`).
+      section 7): the keeper prices from the pool's spot price, which about $1.9K of buying moves
+      25%, so it needs a time-averaged price first. The relayer's reveals that always revert were
+      fixed off-chain in the follow-up PR (each reveal estimated alone, a gas ceiling on every send,
+      and a reveal that failed on chain handed to the player's wallet; `.claude/rules/onchain.md`).
+119. **The free wake needs a linked account, as the free letters do.** (The owner, 2026-12-03, "yes"
+    to "should a free snack need a linked account (Farcaster, X, or a Coinbase-verified wallet), as
+    the daily letter does?", on the fourteenth audit pass's `free-snack-sybil`.) The first word a
+    profile wakes each day is free only when the staker's profile has a Farcaster account, an X
+    account older than 90 days (while X is on), or a Coinbase-verified wallet. Before, every wallet
+    was a profile of its own, so a player who kept each word in its own wallet woke every word free.
+    Off-chain only: `Staking.feedWithSnack` checks the server's signature, and the server now signs
+    less.
+    - **The same check as the free letters** (`resolveFreeIdentity`, run for the STAKER's profile
+      with the route's strict profile read and the route's own rate bucket): a caretaker's
+      Farcaster sign-in counts only where it counts for that profile, and "couldn't check Coinbase"
+      is `verification_unavailable`, never "not verified".
+    - **One identity, one free wake a day.** The contract caps the snack per profile, and a
+      Farcaster account can vouch for many profiles (any wallet it verified, and any wallet whose own
+      profile session rides along). So before signing, the route holds (identity key, day) for the
+      profile in Upstash for two days (`lib/onchain/snackIdentity.ts`): the first profile wins, the
+      same profile asking again is a re-issue, another is refused `used_today`. Redis unset or
+      failing refuses (`try_again`): the wake is paid, never a second free one signed. A person with
+      two identities in two profiles can still have two, one for each identity, as with the letters.
+    - **Order:** the profile's onchain `used_today` first (the game asks on every wake), then the
+      identity, then the hold, then the signature.
+    - **The game** asks with `openPostJson` (its Farcaster token and profile session, without which
+      a Farcaster identity could never count), feeds paid on any refusal as before, and says once a
+      session why a wake wasn't free (`snackRefusalLine`). The practice game is unchanged.
+    - **Notice:** the Terms promise a mailbox note 14 days before a change that matters "unless the
+      law or a security problem needs it sooner". This closes an audit finding on the test network,
+      so it shipped under that exception, with the Terms and the privacy policy dated 3 December 2026.
 
 ## Pricing & launch economics (decided June 2026)
 

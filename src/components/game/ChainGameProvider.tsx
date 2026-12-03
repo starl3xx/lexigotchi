@@ -165,6 +165,7 @@ import { usePlayerWallets } from "./usePlayerWallets";
 import { learnHeld } from "./heldWords";
 import { heldLine } from "@/lib/sets/copy";
 import { wordsToFeed } from "./feedAll";
+import { snackRefusalLine } from "./snackRefusal";
 import type { WakeOutcome } from "./wake/wakeFlow";
 
 /** A claim or a roll waits when the player's letters for sale can't be read (decisions.md #115: unknown is not "none"). */
@@ -911,24 +912,29 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
 
   /**
    * Today's free snack voucher for `staker`'s profile (POST /api/care/free-snack), or null: the
-   * profile used it today, or the server can't say. Null feeds paid, so a lookup never blocks a feed.
+   * profile used it today, it has no linked account (decisions.md #119), or the server can't say.
+   * Null feeds paid, so a lookup never blocks a feed. Sent with `openPostJson`, so a Farcaster
+   * sign-in and the profile session count, as they do for the free letters; the reason a wake isn't
+   * free is told once a session (`snackRefusalLine`).
    */
+  const snackToldRef = useRef(false);
   const snackVoucher = useCallback(
     async (staker: string | undefined): Promise<SnackVoucher | null> => {
       if (!address || !staker) return null;
       try {
-        const res = await fetch("/api/care/free-snack", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ wallet: address, staker }),
-        });
-        const j = (await res.json()) as { ok?: boolean; voucher?: SnackVoucher };
-        return j?.ok && j.voucher ? j.voucher : null;
+        const j = await openPostJson<{ voucher?: SnackVoucher }>("/api/care/free-snack", { wallet: address, staker });
+        if (j.ok && j.voucher) return j.voucher;
+        const line = j.ok ? null : snackRefusalLine(j.error);
+        if (line && !snackToldRef.current) {
+          snackToldRef.current = true;
+          toast(line, "info");
+        }
+        return null;
       } catch {
         return null;
       }
     },
-    [address],
+    [address, openPostJson, toast],
   );
 
   const authError = useCallback((code: string | undefined, what: string) => {
