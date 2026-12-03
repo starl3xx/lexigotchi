@@ -5,8 +5,10 @@
  *
  * Per contract, in order: is this key its `priceKeeper` (else skip); is it inside the contract's
  * five-minute `REPEG_COOLDOWN` (skip: the call could only revert `RepegTooSoon`); the plan; only
- * when the plan moves something, the contract's `Repegged` events of the last 24 hours (the rolling
- * day cap) and the plan again; a simulation; then the send, and its receipt. A failure on one
+ * when the plan moves something, the day's reference and the plan again; a simulation; then the
+ * send, and its receipt. The day's reference is the contract's own daily band where the registry
+ * says it has one (`repegDayCapsOn`: each price's `repegDay` window, decisions.md #116), else the
+ * contract's `Repegged` events of the last 24 hours (the keeper's rolling day). A failure on one
  * contract never stops the others. A DISTINCT hot key (PRICE_KEEPER_PRIVATE_KEY), never the
  * owner's and never the resolution keeper's: the cron and the daily keeper would race one nonce.
  */
@@ -14,7 +16,7 @@ import { createWalletClient, parseAbiItem, publicActions, stringToHex, type Publ
 import { privateKeyToAccount } from "viem/accounts";
 import { rpcTransport } from "@/lib/onchain/transport";
 import { ACTIVE_CHAIN } from "@/lib/onchain/chain";
-import { addressOf, deployBlock } from "@/lib/onchain/addresses";
+import { addressOf, deployBlock, repegDayCapsOn } from "@/lib/onchain/addresses";
 import { BUILDER_DATA_SUFFIX } from "@/lib/onchain/builderCode";
 import { lettersAbi, prestigeAbi, rollsAbi, stakingAbi, wordsAbi } from "@/lib/onchain/abis";
 import { getPublicClient, readGameParams } from "@/lib/onchain/reads";
@@ -61,7 +63,7 @@ export type ContractKey = "letters" | "rolls" | "words" | "staking" | "prestige"
 
 export interface ContractResult {
   key: ContractKey;
-  result: "not_wired" | "cooling_down" | "in_band" | "moved" | "dry_run" | "failed";
+  result: "not_wired" | "cooling_down" | "in_band" | "moved" | "dry_run" | "failed" | "price_changed";
   moves: { item: RepegItem; from: string; to: string; clamped: boolean }[];
   tx?: string;
   error?: string;
@@ -86,6 +88,75 @@ export function dayRefsFrom(events: readonly { priceId: string; oldPrice: bigint
     if (first) refs[item] = first.oldPrice;
   }
   return refs;
+}
+
+/** The contracts' REPEG_DAY (RepegKeeper.sol): how long a daily band's window stays open. */
+export const REPEG_DAY_S = 24 * 60 * 60;
+
+/** A price's window as the contract holds it (`repegDay(priceId)`): `since` 0 means none is open. */
+export interface BandWindow {
+  ref: bigint;
+  since: bigint;
+}
+
+/**
+ * On a contract with the daily band (decisions.md #116), the reference each item's NEXT move is
+ * measured from, exactly as `_clampRepeg` measures it: the open window's `ref`, or, when no window
+ * is open (none yet, the last one ran out, or an owner setter cleared it), the current price,
+ * because the move itself opens a new window there. Pure, so the rule is tested against a copy of
+ * the contract's check.
+ *
+ * It REPLACES the rolling day (`dayRefsFrom`) on such a contract, never adds to it: the two windows
+ * disagree after a window restarts or an owner sets a price, and the rolling one then asked for
+ * moves the contract refused (`RepegPastDayCap`) for up to a day, or held a price the owner had
+ * reset (the fourteenth audit pass). A window still open at the plan and gone when the move lands
+ * is safe while `maxMoveBps` is at most the band (Deploy's 20%): the new window starts at the
+ * current price and one move stays inside it. Above 25%, that one run's simulation refuses the move
+ * and the next run plans from the new window.
+ */
+export function bandRefsFrom(windows: Partial<Record<RepegItem, BandWindow>>, points: readonly PricePoint[], now: number): DayRefs {
+  const refs: DayRefs = {};
+  for (const p of points) {
+    const w = windows[p.item];
+    const open = !!w && w.since !== 0n && BigInt(now) < w.since + BigInt(REPEG_DAY_S);
+    refs[p.item] = open ? w!.ref : p.currentWei;
+  }
+  return refs;
+}
+
+/**
+ * True when every price still reads what the plan was built from. Each repeg call carries only the
+ * new prices, an unmoved one passed through as read, so a call built before an owner price change
+ * would set the owner's price back (inside the band, since the owner's setter cleared the window;
+ * the fourteenth audit pass). Pure, so the rule is tested without a chain.
+ */
+export function pricesUnchanged(points: readonly PricePoint[], nowWei: readonly bigint[]): boolean {
+  return points.length === nowWei.length && points.every((p, k) => p.currentWei === nowWei[k]);
+}
+
+/** Each candidate's band windows, in one multicall (`repegDay(bytes32)` per price). */
+async function readBandRefsAll(
+  client: PublicClient,
+  wanted: readonly { address: `0x${string}`; points: readonly PricePoint[] }[],
+  now: number,
+): Promise<Map<string, DayRefs>> {
+  const out = new Map<string, DayRefs>();
+  const calls = wanted.flatMap((w) =>
+    w.points.map((p) => ({ address: w.address, abi: rollsAbi, functionName: "repegDay" as const, args: [stringToHex(PRICE_IDS[p.item], { size: 32 })] as const })),
+  );
+  if (calls.length === 0) return out;
+  // allowFailure false: a window that can't be read is never "no window" (the cap can't be kept).
+  const read = (await client.multicall({ allowFailure: false, contracts: calls })) as unknown as (readonly [bigint, bigint])[];
+  let k = 0;
+  for (const w of wanted) {
+    const windows: Partial<Record<RepegItem, BandWindow>> = {};
+    for (const p of w.points) {
+      const [ref, since] = read[k++];
+      windows[p.item] = { ref, since: BigInt(since) };
+    }
+    out.set(w.address.toLowerCase(), bandRefsFrom(windows, w.points, now));
+  }
+  return out;
 }
 
 /**
@@ -213,10 +284,13 @@ export async function runRepeg(opts: {
     }
   }
 
-  // Pass 2: the day's history (the rolling cap), then the real plan, a simulation, and the send.
+  // Pass 2: the day's reference (the contracts' daily band, or the rolling day before it), then the
+  // real plan, a simulation, and the send.
   let refs: Map<string, DayRefs>;
   try {
-    refs = await readDayRefsAll(client, candidates.map((c) => ({ address: c.address, items: c.points.map((p) => p.item) })), opts.historyFrom);
+    refs = repegDayCapsOn()
+      ? await readBandRefsAll(client, candidates.map((c) => ({ address: c.address, points: c.points })), now)
+      : await readDayRefsAll(client, candidates.map((c) => ({ address: c.address, items: c.points.map((p) => p.item) })), opts.historyFrom);
   } catch (err) {
     // Without the day's history the cap can't be kept: move nothing this run.
     const error = ((err as Error).message ?? "error").slice(0, 200);
@@ -247,6 +321,17 @@ export async function runRepeg(opts: {
         const until = nowWall + (t.readyIn + 3) * 1000;
         console.log(`repeg: ${t.key} — its cooldown ends in ${t.readyIn} s; waiting`);
         await sleep(Math.max(0, until - Date.now()));
+      }
+      // The prices again, just before the send: an owner price change since the run's first read
+      // is the owner's to keep. The next run plans from it.
+      const nowWei = (await client.multicall({
+        allowFailure: false,
+        contracts: t.points.map((p) => ({ address: t.address, abi, functionName: PRICE_IDS[p.item] as "packPrice" })),
+      })) as bigint[];
+      if (!pricesUnchanged(t.points, nowWei)) {
+        console.log(`repeg: ${t.key} — its prices changed since this run read them (an owner setter); moved nothing`);
+        results.push({ key: t.key, result: "price_changed", moves: [] });
+        continue;
       }
       const next = t.points.map((p) => moves.find((m) => m.item === p.item)?.toWei ?? p.currentWei);
       const call = { address: t.address, abi, functionName: t.fn as "repegPrices", args: next as [bigint, bigint] };

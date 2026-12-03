@@ -24,10 +24,14 @@ pragma solidity 0.8.28;
  *         keeper move in that window may take the price more than REPEG_DAY_CAP_BPS (25%) from that
  *         price. The first move after the window has run out opens the next one. The window restarts
  *         rather than rolls (a rolling window needs the price's history), so two windows back to back
- *         allow at most 1.25 x 1.25 (about +56%) or 0.75 x 0.75 (about -44%) inside a few minutes of
- *         each other: bounded, where the cooldown alone was not. The cap is a constant, so it is no
- *         owner setting. An owner price setter clears its price's window (`_resetRepegDay`): the
- *         owner's price is the next window's start, and the owner stays the fast override.
+ *         allow at most 1.25 x 1.25 (about +56%) or 0.75 x 0.75 (about -44%) from where the first
+ *         began. But a price that sits at one edge of a window near its end (an honest move after
+ *         a big swing can leave it there) can be swung across that end to about 2.08x up
+ *         (1.25 x 1.25 / 0.75) or down to 0.45x (0.75 x 0.75 / 1.25), in five moves of at most 20%
+ *         over 20 minutes (the fourteenth audit pass): bounded, where the cooldown alone was not.
+ *         The cap is a constant, so it is no owner setting. An owner price setter clears its
+ *         price's window (`_resetRepegDay`): the owner's price is the next window's start, and the
+ *         owner stays the fast override.
  */
 abstract contract RepegKeeper {
     uint16 internal constant REPEG_DENOM_BPS = 10_000;
@@ -36,7 +40,9 @@ abstract contract RepegKeeper {
     // it can't be misconfigured to 0; the owner's unclamped setters remain the fast override.
     uint32 internal constant REPEG_COOLDOWN = 5 minutes;
     /// @dev How far a keeper may take a price from where its current day began, in bps (decisions.md #116).
-    ///      The off-chain keeper keeps the same 25% (lib/keeper/repeg.ts `dayCapBps`).
+    ///      The off-chain keeper plans inside this same window (lib/keeper/repegRun.ts `bandRefsFrom`,
+    ///      where the registry says `repegDayCaps`), never from a rolling day of its own: the two
+    ///      disagree after a window restarts or an owner sets a price (the fourteenth audit pass).
     uint16 internal constant REPEG_DAY_CAP_BPS = 2_500;
     uint32 internal constant REPEG_DAY = 1 days;
 

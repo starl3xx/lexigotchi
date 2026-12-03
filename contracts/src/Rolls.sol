@@ -47,7 +47,10 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         // For KIND_WORD: the Word's `Words.claimedAt` at commit, cut to 32 bits (good to the year 2106).
         // It fits the first slot's last four bytes. A reveal raises the letter only while the Word is
         // still that same claim: dissolved and claimed again (by anyone) is a new Word, and a signed
-        // success meant for the old one must not raise the new owner's letter (decisions.md #116).
+        // success meant for the old one must not raise the new claim's letter (decisions.md #116). A
+        // plain transfer keeps the claim, so a success still raises the letter for whoever holds the
+        // Word at the reveal, and resets the roller's pity: only the roller loses, and decisions.md
+        // #116 accepts it (the fourteenth audit pass).
         uint32 claimedAt;
         uint256 tokenId; // for KIND_WORD
     }
@@ -284,8 +287,9 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
 
     /// @dev True if the escrow position can still be raised: the token exists, it is the SAME claim the
     ///      roll was committed on (a dissolve and a new claim give a new `claimedAt`), and the slot is
-    ///      lowercase. Two claims in one block share a timestamp; that needs a commit, a dissolve, and a
-    ///      new claim of the same word all in one block, and is accepted (decisions.md #116).
+    ///      lowercase. Two claims in one block share a timestamp; that needs the first claim, a commit,
+    ///      a dissolve, and a new claim of the same word all in one block, and is accepted (decisions.md
+    ///      #116). The holder is not checked: a plain transfer keeps the claim (see `Commit.claimedAt`).
     function _wordSlotRaisable(uint256 tokenId, uint8 pos, uint32 claimedAt) internal view returns (bool) {
         if (!words.exists(tokenId)) return false;
         if (uint32(words.claimedAt(tokenId)) != claimedAt) return false;

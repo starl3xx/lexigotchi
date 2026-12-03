@@ -20,9 +20,18 @@
   },
   "display": {
     "formats": {
-      "commitPrestige(uint256)": {
+      "commitPrestige(uint256,uint256)": {
         "intent": "Ascend a word \u2014 attempt the next gilded level",
-        "fields": [],
+        "fields": [
+          {
+            "path": "maxFee",
+            "label": "Most you\u2019ll pay",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
+          }
+        ],
         "excluded": [
           "tokenId"
         ]

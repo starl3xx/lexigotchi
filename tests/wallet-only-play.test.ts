@@ -59,13 +59,13 @@ describe("a paid pack", () => {
     expect(approve.functionName).toBe("approve");
     // The collector is Letters, never the FeeRouter: approving the router would revert the commit.
     expect((approve.args![0] as string).toLowerCase()).toBe(LETTERS);
-    expect(decodeFunctionData({ abi: abis.lettersAbi, data: calls[1].data! }).functionName).toBe("commitPack");
+    expect(decodeFunctionData({ abi: A.UNCAPPED_ABI.letters, data: calls[1].data! }).functionName).toBe("commitPack");
   });
 
   it("skips the approval when the allowance already covers it", () => {
     const calls = A.commitPackCalls(params(), player(maxUint256));
     expect(calls).toHaveLength(1);
-    expect(decodeFunctionData({ abi: abis.lettersAbi, data: calls[0].data! }).functionName).toBe("commitPack");
+    expect(decodeFunctionData({ abi: A.UNCAPPED_ABI.letters, data: calls[0].data! }).functionName).toBe("commitPack");
   });
 });
 

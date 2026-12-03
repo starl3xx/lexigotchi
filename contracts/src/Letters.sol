@@ -495,8 +495,11 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
 
     // --- repeg (price keeper) ---------------------------------------------------------------------
 
-    /// @notice Keeper-driven clamped repeg of pack + daily prices (each leg independent; an unchanged
-    ///         or zero leg is skipped, so the FREE daily — dailyPrice == 0 — is never moved off zero).
+    /// @notice Keeper-driven clamped repeg of pack + daily prices. A leg equal to its current price is
+    ///         skipped, so the FREE daily (dailyPrice == 0) stays at zero while the keeper passes 0. A
+    ///         leg that moves a zero price, moves a price to zero, or passes its band reverts the WHOLE
+    ///         call, the other leg too, so the keeper passes the current price for a leg it does not
+    ///         move (the fourteenth audit pass).
     function repegPrices(uint256 packPrice_, uint256 dailyPrice_) external onlyPriceKeeper repegRateLimited {
         uint256 oldPack = packPrice;
         if (_clampRepeg("packPrice", oldPack, packPrice_)) {

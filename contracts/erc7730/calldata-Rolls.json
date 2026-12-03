@@ -20,31 +20,67 @@
   },
   "display": {
     "formats": {
-      "commitLooseRoll(uint8)": {
+      "commitLooseRoll(uint8,uint256)": {
         "intent": "Roll a letter \u2014 try to raise it to UPPERCASE",
-        "fields": [],
+        "fields": [
+          {
+            "path": "maxPrice",
+            "label": "Most you\u2019ll pay",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
+          }
+        ],
         "excluded": [
           "letterIndex"
         ]
       },
-      "commitLooseRolls(uint8[])": {
+      "commitLooseRolls(uint8[],uint256)": {
         "intent": "Roll several letters \u2014 try to raise them to UPPERCASE",
-        "fields": [],
+        "fields": [
+          {
+            "path": "maxPrice",
+            "label": "Most you\u2019ll pay per letter",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
+          }
+        ],
         "excluded": [
           "letterIndexes"
         ]
       },
-      "commitWordRoll(uint256,uint8)": {
+      "commitWordRoll(uint256,uint8,uint256)": {
         "intent": "Roll a letter inside your word \u2014 try to raise it",
-        "fields": [],
+        "fields": [
+          {
+            "path": "maxPrice",
+            "label": "Most you\u2019ll pay",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
+          }
+        ],
         "excluded": [
           "tokenId",
           "pos"
         ]
       },
-      "commitWordRolls(uint256,uint8[])": {
+      "commitWordRolls(uint256,uint8[],uint256)": {
         "intent": "Roll several letters inside your word \u2014 try to raise them",
-        "fields": [],
+        "fields": [
+          {
+            "path": "maxPrice",
+            "label": "Most you\u2019ll pay per letter",
+            "format": "tokenAmount",
+            "params": {
+              "token": "$WORD"
+            }
+          }
+        ],
         "excluded": [
           "tokenId",
           "positions"

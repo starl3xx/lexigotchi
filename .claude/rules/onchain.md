@@ -96,7 +96,21 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   that runs out of gas fails alone and the batch still succeeds. `scripts/round-relay-fork-check.ts`
   proves a round end to end on an Anvil fork (the new Rolls code set at the deployed address, five
   letters, the real route, five outcome events in one Multicall3 transaction): rerun it after
-  touching `commitLooseRolls`, the route's round path, or `relayRollReveals`.
+  touching `commitLooseRolls`, the route's round path, or `relayRollReveals`. Both round checks swap
+  the new code in through `scripts/fork-rolls-swap.ts`, which moves the four storage values they
+  need one slot up (the price keeper's band took slot 3, decisions.md #116); a Rolls laid out
+  otherwise fails their before-and-after checks by name.
+- **Every $WORD payment names its most** (decisions.md #116; `"feeCaps"` in the registry,
+  `feeCapsOn()`). Each paid builder in `lib/onchain/actions.ts` (pack, claim, loose and word rolls
+  and rounds, wakes, ascension) passes the price the player was SHOWN (`params.wei.*`, the same
+  read the button priced from) as the call's last argument: one letter's price for a round, the
+  word's own tier fee for a claim, stage fee plus snack for an ascension. Never a padded or maximum
+  value: the cap is what stops a keeper move between the quote and the send being charged against
+  an unlimited approval. A revert `PriceAboveMax` (`lib/onchain/priceMoved.ts`, by name or selector
+  `0x8b8675a5`) toasts "The cost went up since you looked, so nothing was charged…" and refreshes
+  the prices. Where the flag is false (Base Sepolia) every builder sends `UNCAPPED_ABI`'s older call
+  byte for byte (`tests/fee-caps.test.ts` pins main's selectors); `opts.capped` overrides it for the
+  fork checks only.
   **Several letters inside one word** (`commitWordRollsCalls`): the registry's `wordRollRounds`
   picks ONE `Rolls.commitWordRolls` (one transaction and one $WORD transfer on every wallet) or
   separate `commitWordRoll` calls (Base Sepolia, whose Rolls predates it and can't be replaced in
@@ -106,9 +120,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `commitWordRolls`, `commitWordRollsCalls`, the route's round path, or `relayRollReveals`.
 - **The registry's flags against the code** (`lib/onchain/registryFlags.ts`, pure;
   `npm run registry:check -- --network <base|base-sepolia>`): the app trusts `wordsGate`,
-  `claimTiers`, `rollRounds`, and `wordRollRounds` and never asks the chain, so the check reads
-  Words' and Rolls' deployed code and fails a flag that is true where its functions are missing or
-  false where they are there. Run it on the branch of a redeploy's registry PR before it merges. A
+  `claimTiers`, `rollRounds`, `wordRollRounds`, `feeCaps`, and `repegDayCaps` and never asks the
+  chain, so the check reads the deployed code of Letters, Words, Rolls, Staking, and Prestige and
+  fails a flag that is true where its functions are missing or false where they are there. Run it on the branch of a redeploy's registry PR before it merges. A
   new boolean flag goes in `FLAG_CHECKS` with the functions it promises (`tests/registry-flags.test.ts`
   fails until it does, and when a named function is renamed).
 

@@ -12,9 +12,11 @@
   },
   "display": {
     "formats": {
-      "commitPack()": {
+      "commitPack(uint256)": {
         "intent": "Purchase a 5-pack of letters",
-        "fields": []
+        "fields": [
+          { "path": "maxPrice", "label": "Most you’ll pay", "format": "tokenAmount", "params": { "token": "$WORD" } }
+        ]
       },
       "commitPackETH(uint256,uint256)": {
         "intent": "Purchase a 5-pack of letters with ETH",
@@ -23,10 +25,11 @@
           { "path": "deadline", "label": "Swap deadline", "format": "date", "params": { "encoding": "timestamp" } }
         ]
       },
-      "commitDaily(uint256,uint256,bytes)": {
+      "commitDaily(uint256,uint256,bytes,uint256)": {
         "intent": "Claim your daily letter",
         "fields": [
-          { "path": "deadline", "label": "Voucher expires", "format": "date", "params": { "encoding": "timestamp" } }
+          { "path": "deadline", "label": "Voucher expires", "format": "date", "params": { "encoding": "timestamp" } },
+          { "path": "maxPrice", "label": "Most you’ll pay", "format": "tokenAmount", "params": { "token": "$WORD" } }
         ],
         "excluded": ["fid", "sig"]
       },

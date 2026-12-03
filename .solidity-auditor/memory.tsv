@@ -1,0 +1,27 @@
+#solidity-auditor-memory v1	key	status	scans	sha	title	kind
+repegkeeper|-clamprepeg|keeper-window-mismatch	NEW	1	b5915e06	The committed keeper still plans from its own rolling day, not the contract's wi	FINDING
+repegkeeper|-clamprepeg|stale-read-overwrite	NEW	1	b5915e06	A keeper call built before an owner price change can still replace that price	LEAD
+rolls|reveal|stale-reveal-owner-change	NEW	1	b5915e06	After a transfer, the old owner's word roll success raises the new holder's lett	LEAD
+rolls|reveal|relayer-gas-drain	NEW	1	b5915e06	A holder contract makes the relayer pay again and again for a round reveal that 	FINDING
+letters|reveal|selective-abort	NEW	1	b5915e06	A buyer contract can refuse a pack draw and wait for a new one	LEAD
+letters|commitpacketh|missing-price-cap	NEW	1	b5915e06	The ETH pack path has no price cap	LEAD
+letters|repegprices|lagging-peg-oracle	NEW	1	b5915e06	A low `packPrice` makes the Shop and ItemFees ask too little $WORD	LEAD
+words|dissolve|unchecked-event-data	NEW	1	b5915e06	dissolve logs a word that it does not check	LEAD
+prestige|commitprestige|attempt-lock-survives-transfer	NEW	1	b5915e06	An open ascension attempt, and its pity, stay with the word after it changes han	LEAD
+repegkeeper|-clamprepeg|band-bound-understated	NEW	1	b5915e06	A leaked price keeper key moves a price 2.08 times in 20 minutes, not 1.56 times	FINDING
+repegkeeper|-clamprepeg|spot-oracle-push	NEW	1	b5915e06	A buyer who pushes the $WORD pool for one keeper run cuts every $WORD fee by 20%	FINDING
+rolls|reveal|raiser-swap-strands-reveal	NEW	1	b5915e06	Replacing Rolls in Words or Letters makes every open success revert for good	LEAD
+rolls|reveal|outcome-before-reveal	NEW	1	b5915e06	The reveal route tells any caller a roll's outcome before the reveal lands	LEAD
+letters|commitpacketh|unverified-swap-output	NEW	1	b5915e06	The ETH pack path trusts the amount the router says it swapped	LEAD
+letters|repegprices|coupled-repeg-legs	NEW	1	b5915e06	A bad leg in `repegPrices` reverts both price moves, though the NatSpec says it 	LEAD
+words|dissolve|reclaim-listing-swap	NEW	1	b5915e06	A seller can dissolve a listed word, claim it again in lowercase, and let the ol	LEAD
+words|applyupgrade|listing-survives-raise	NEW	1	b5915e06	A raised word's listing still fills at its old price	LEAD
+words|setgate|gate-batch-revert	NEW	1	b5915e06	One claimed word makes the owner's whole `setGate` batch revert	LEAD
+prestige|reveal|outcome-before-reveal	NEW	1	b5915e06	The ascension reveal route tells any caller an attempt's outcome before the reve	LEAD
+prestige|reveal|raiser-swap-strands-reveal	NEW	1	b5915e06	Replacing Prestige in Words makes every open ascension success revert	LEAD
+letters|reveal|relayer-gas-drain	NEW	1	b5915e06	A buyer contract with a costly mint hook makes the relayer pay for each pack rev	LEAD
+letters|commitdailyeth|missing-price-cap	NEW	1	b5915e06	The ETH daily path has no price cap	LEAD
+letters|commitdailyeth|unverified-swap-output	NEW	1	b5915e06	The ETH daily path trusts the amount the router says it swapped	LEAD
+prestige|repegfees|coupled-repeg-legs	NEW	1	b5915e06	A bad leg in `repegFees` reverts both fee moves	LEAD
+staking|stake|same-second-clock-carryover	NEW	1	b5915e06	A new claim that shares a second with the old claim's last wake starts asleep	LEAD
+staking|feedwithsnack|free-snack-sybil	NEW	1	b5915e06	A player who keeps each word in its own unlinked wallet gets a free snack for ev	LEAD

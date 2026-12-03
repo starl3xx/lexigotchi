@@ -525,6 +525,95 @@ were checked by hand.
 - **Before mainnet:** run the skill in DEEP mode on the final `Rolls.sol` with the current skill
   version, as for `Words.sol`, and again after any fix above.
 
+### Fourteenth internal pass (2026-12-02): the three guards of decisions.md #116
+
+The thirteenth pass's three findings, as the owner decided them (decisions.md #116, this PR): a
+`maxPrice` (or `maxFee`) on every paid $WORD call (`FeeCollector._atMost`, `PriceAboveMax`), a
+daily band in `RepegKeeper` (`REPEG_DAY_CAP_BPS`, 25% from where each price's window opened;
+`repegDay(priceId)`; an owner setter clears it), and the Word's `claimedAt` in each word-roll
+commit, compared at reveal (`_wordSlotRaisable`). **The skill is now version 4.1** (pashov/skills,
+pulled daily), which answers the thirteenth pass's "before mainnet" line. Loop mode, 3 passes of 12
+agents each on Opus, on `Rolls.sol`, `RepegKeeper.sol`, `FeeCollector.sol`, `Letters.sol`,
+`Words.sol`, `Staking.sol`, and `Prestige.sol` (every contract the change touches, wider than the
+owner's "run it on Rolls.sol"), at `b5915e06`, with the uncommitted keeper and route code in view.
+The report and the run files are in `.solidity-auditor/` (gitignored); its ledger,
+`.solidity-auditor/memory.tsv`, is kept, so the next scan knows these 26 records.
+
+- **The thirteenth pass's three findings are closed** by #116 (the band and the fee caps), and the
+  re-claim case of the third by `claimedAt`. A plain transfer still keeps the claim (a lead below).
+- **Findings (confidence 75, the threshold):**
+  - **The keeper planned from a different day than the contract's band** (`keeper-window-mismatch`,
+    all three passes). The keeper measured the 25% from its oldest `Repegged` in a rolling day; the
+    contract measures it from the window, which restarts and which an owner setter clears. After
+    either, every keeper move was refused for up to a day, and in `Prestige.repegFees` one refused
+    leg stopped the other fee too. **Fixed in this PR:** where the registry says `repegDayCaps`, the
+    keeper plans from `repegDay` with the block's own clock (`bandRefsFrom`,
+    `tests/repeg-band.test.ts`, 9 tests, among them a three-week random walk with owner resets that
+    the contract refuses nothing of).
+  - **The band's bound was stated too small** (`band-bound-understated`, all three passes, 11 of 12
+    agents in the last). A window starts where the last move left the price, and one window allows
+    0.75 to 1.25 times its `ref` up to its last second. So a price that sits at one edge of a window
+    near its end (an honest move after a big swing can leave it there) can be swung across that end
+    to about 2.08x up or down to 0.45x, in five moves of at most 20% over 20 minutes. The NatSpec
+    said 1.56x and 0.56x. **The comments now state the real bound; the code is unchanged.** The
+    stricter rule (a window keeps its lowest and highest price, and refuses a move that makes the
+    highest more than 1.25 times the lowest: at most 1.56x up or 0.64x down across two windows) is
+    the owner's choice before mainnet (`docs/next-redeploy.md`, section 7).
+  - **A pushed pool moves every fee** (`spot-oracle-push`, two passes). The price keeper prices
+    every fee from the pool's spot price (`getSlot0`), and its cross-check reads the same pool. In
+    a pool about $20K deep, about $1.9K of buying lifts $WORD 25%, the next run cuts every fee about
+    20%, and the buyer sells back; at a 1% pool fee the push pays for itself above about $190 of
+    fees, and it repeats inside the band. Timed into a window's turnover, it starts the next window
+    at the pushed price. **Not in this PR:** before mainnet the keeper needs a time-averaged price
+    (the June notes said 30 minutes) or a rule that holds a move until the price stays there.
+  - **A holder contract can make the relayer pay again and again for a round reveal**
+    (`relayer-gas-drain`, all three passes; a passing proof-of-concept test with 26 open successes
+    used about 1,324,000 gas on each repeat). A loose success mints to `c.owner`; a contract that
+    refuses the uppercase id makes that reveal revert and the commit stay open; the round relay
+    (`sendRollReveals`, Multicall3 with `allowFailure`) is mined and paid each time it is asked, and
+    a one-id request takes the same path. A hook that burns gas and then accepts passes every
+    estimate, on either path, and the relayer sets no gas limit. **Not in this PR:** the fix is
+    off-chain (simulate the batch, leave out each reveal that reverts, hand its signature to the
+    player's wallet, and cap each relayed reveal's gas), a follow-up PR, because a merge changes
+    live Sepolia.
+- **Leads** (no exploit proved, a trusted role only, or accepted):
+  - `Rolls.reveal`: after a plain transfer, the old owner's word-roll success raises the new
+    holder's letter and resets the roller's pity (#116 accepts it). The reveal route gives any caller
+    a roll's outcome before the reveal lands, so a buyer could fill a listed word's order first and
+    take the raise (the game holds back listed letters from rolls, #115, but not listed words); no
+    race against the relayer was proved. When the owner removes Rolls as an upgrader or replaces it
+    in Words, every open success reverts for good and keeps `rollOpen`.
+  - `Prestige`: an open attempt and its pity stay with the word after a dissolve and a new claim
+    (Prestige stores no `claimedAt`); one call to the open reveal route clears the lock, and the
+    inherited pity gives one cheap try. Replacing Prestige in Words makes its open successes revert.
+    The ascension reveal route also gives the outcome early; Staking holds the word, so no use was
+    found. `repegFees` reverts both fees when one leg fails, like `repegPrices`.
+  - `Letters`: the ETH paths (`commitPackETH`, `commitDailyETH`) take no price cap and trust the
+    router's reported output (`setSwapRouter` is outside #95's set-once rule; no router is set and
+    the app calls neither). A low `packPrice` makes `Shop.floorFor` and `ItemFees.quote` ask too
+    little $WORD. A buyer contract can refuse a pack draw and wait for a new one, and one with a
+    costly mint hook makes the relayer pay for each relayed pack reveal.
+  - `RepegKeeper`: a keeper call built before an owner price change can still replace it (the
+    keeper's new re-read narrows the gap; the call takes no expected old price).
+  - `Words`: a raise or a dissolve and re-claim leaves a live Seaport order on the token id;
+    `dissolve` logs a word it does not check; one claimed word makes the whole `setGate` batch
+    revert.
+  - `Staking`: a new claim in the same second as the old claim's last wake starts asleep, and a
+    player who keeps each word in its own unlinked wallet gets a free snack for every word (the
+    voucher route needs no identity, unlike the free daily letter; about $0.02 a word a day).
+- **Rejected:** a pity ratchet on a voided success (each commit pays the full fee, so throwing a
+  success away to keep a high pity never pays: about 1.97 fees a raise in plain play against 2.05
+  with rolls spread over several wallets), and a dependency swap.
+- **Also fixed in this PR** (from the leads): the keeper reads every price again just before it
+  sends, and skips a plan built before an owner price change (`pricesUnchanged`, result
+  `price_changed`); the NatSpec of `Letters.repegPrices` says a bad leg reverts the whole call; the
+  Rolls comments say a plain transfer keeps the claim; the `RepegKeeper` NatSpec says the keeper
+  plans inside its window.
+- **Tests:** `forge test`: 216 pass, 1 skipped. Vitest: 316 files, 4,543 tests. Fork checks on Base
+  Sepolia (fresh Anvil forks): the round relay "all passed" (a round capped one wei under the price
+  is refused `PriceAboveMax`), the word round relay "all 34 passed", the pack relay "all passed",
+  and the repeg check (moves, waits out its cooldown, holds the day cap; 38,809 gas on average).
+
 ## Suggested external focus
 
 Commit-reveal + voucher signature surface (digest layouts, replay, the KIND tags); FeeRouter

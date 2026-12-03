@@ -139,7 +139,8 @@ describe("claim composes operator + allowance + claim, in that order", () => {
   it("on a Words with the ladder, sends the tier with the claim", () => {
     const calls = A.claimCalls("CRANE", [PROOF], "Rare", SALT, 0b00101, tieredParams(), approvedPlayer());
     expect(calls[0].data!.slice(0, 10)).toBe("0x1128fa09"); // claim(string,uint8,bytes32,uint8,bytes32[])
-    const decoded = decodeFunctionData({ abi: abis.wordsAbi, data: calls[0].data! });
+    // Base Sepolia's Words predates the fee caps (decisions.md #116): the older call, byte for byte.
+    const decoded = decodeFunctionData({ abi: A.UNCAPPED_ABI.words, data: calls[0].data! });
     expect(decoded.args).toEqual(["CRANE", 2, SALT, 5, [PROOF]]);
   });
 
@@ -147,7 +148,7 @@ describe("claim composes operator + allowance + claim, in that order", () => {
     const sig = ("0x" + "ab".repeat(65)) as `0x${string}`;
     const calls = A.claimCalls("CRANE", [PROOF], "Mythic", SALT, 0, tieredParams(), approvedPlayer(), { deadline: 9n, sig });
     expect(calls[0].data!.slice(0, 10)).toBe("0x4d4ac725"); // claim(string,uint8,bytes32,uint8,bytes32[],uint256,bytes)
-    expect(decodeFunctionData({ abi: abis.wordsAbi, data: calls[0].data! }).args).toEqual(["CRANE", 4, SALT, 0, [PROOF], 9n, sig]);
+    expect(decodeFunctionData({ abi: A.UNCAPPED_ABI.words, data: calls[0].data! }).args).toEqual(["CRANE", 4, SALT, 0, [PROOF], 9n, sig]);
   });
 
   it("the allowance covers the tier's fee, not the base", () => {
@@ -199,7 +200,7 @@ describe("staking", () => {
     const one = A.feedWithSnackCalls([1n], v, params(), barePlayer());
     expect(one).toHaveLength(2);
     expect(decodeFunctionData({ abi: abis.erc20Abi, data: one[0].data! }).functionName).toBe("approve");
-    const decoded = decodeFunctionData({ abi: abis.stakingAbi, data: one[1].data! });
+    const decoded = decodeFunctionData({ abi: A.UNCAPPED_ABI.staking, data: one[1].data! });
     expect(one[1].to.toLowerCase()).toBe(STAKING);
     expect(decoded.functionName).toBe("feedWithSnack");
     expect(decoded.args).toEqual([[1n], v.staker, v.profile, 1786000000n, v.sig]);
@@ -278,14 +279,15 @@ describe("word multi-roll (commitWordRollsCalls)", () => {
     const p = params();
     const pl = { allowance: { rolls: 0n } } as unknown as Parameters<typeof A.commitWordRollsCalls>[3];
 
-    // Batched path (Sepolia before commitWordRolls ships): approve + 3 commitWordRoll calls
+    // Batched path (Sepolia before commitWordRolls ships): approve + 3 commitWordRoll calls, in
+    // Sepolia's older, uncapped shape (tests/fee-caps.test.ts has the capped one)
     const batched = A.commitWordRollsCalls(42n, [0, 2, 4], p as never, pl, { native: false });
     expect(batched).toHaveLength(4);
-    expect(decodeFunctionData({ abi: abis.rollsAbi, data: batched[1].data! })).toEqual({
+    expect(decodeFunctionData({ abi: A.UNCAPPED_ABI.rolls, data: batched[1].data! })).toEqual({
       functionName: "commitWordRoll",
       args: [42n, 0],
     });
-    expect(decodeFunctionData({ abi: abis.rollsAbi, data: batched[3].data! })).toEqual({
+    expect(decodeFunctionData({ abi: A.UNCAPPED_ABI.rolls, data: batched[3].data! })).toEqual({
       functionName: "commitWordRoll",
       args: [42n, 4],
     });
@@ -293,7 +295,7 @@ describe("word multi-roll (commitWordRollsCalls)", () => {
     // Native path (mainnet Rolls with commitWordRolls): approve + 1 commitWordRolls call
     const native = A.commitWordRollsCalls(42n, [0, 2, 4], p as never, pl, { native: true });
     expect(native).toHaveLength(2);
-    expect(decodeFunctionData({ abi: abis.rollsAbi, data: native[1].data! })).toEqual({
+    expect(decodeFunctionData({ abi: A.UNCAPPED_ABI.rolls, data: native[1].data! })).toEqual({
       functionName: "commitWordRolls",
       args: [42n, [0, 2, 4]],
     });
@@ -301,7 +303,7 @@ describe("word multi-roll (commitWordRollsCalls)", () => {
     // Single position always uses commitWordRoll
     const single = A.commitWordRollsCalls(42n, [3], p as never, pl, { native: true });
     expect(single).toHaveLength(2);
-    expect(decodeFunctionData({ abi: abis.rollsAbi, data: single[1].data! })).toEqual({
+    expect(decodeFunctionData({ abi: A.UNCAPPED_ABI.rolls, data: single[1].data! })).toEqual({
       functionName: "commitWordRoll",
       args: [42n, 3],
     });

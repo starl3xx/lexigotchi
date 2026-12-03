@@ -1,7 +1,7 @@
 # ERC-7730 clear-signing metadata (drafts)
 
 Plain-English wallet prompts for every player-facing transaction — "Purchase a 5-pack of
-letters" instead of `commitPack()`. Jake's call (2026-08-13): we want this at mainnet.
+letters" instead of `commitPack(uint256)`. Jake's call (2026-08-13): we want this at mainnet.
 
 These are DRAFTS against the current ABIs. They cannot be submitted yet because the registry
 keys on deployed addresses and the suite only exists on Sepolia (chainId 8453 addresses are

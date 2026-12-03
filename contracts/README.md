@@ -36,7 +36,7 @@ The whole economy flows through one accounting hub, mirroring the sim's four-buc
 | **FeeRouter** | Splits every fee into pool/jackpot/burn/treasury (tunable bps). Holds the pool/jackpot/bounty buckets; `payFrom*` caps each payout at its balance → **solvency by construction**. The bounty carve diverts a slice of the pool share zero-sum. Owner-only `seed(bucket, amount)` tops up the Pool (0) or Bounty (2) by pulling $WORD from the owner (the only non-`route` inflow); the Jackpot (1) reverts — it self-funds from fees (lottery compliance). |
 | **Letters** | 52-id ERC-1155 (lowercase `i`=`i`, uppercase `i`=`26+i`). 100%-lowercase demand-mirrored draws with per-letter caps; commit→server-signed reveal (no expiry, so fees are never forfeited). Pack-of-5 + a FREE FID-gated daily single + signer-issued free vouchers (free daily / one-time free-pack airdrop); $WORD-only at launch (an ETH auto-swap path exists, deferred). Clamped `priceKeeper` repeg. EIP-2981 royalty **signal** (2.5% → treasury, unenforced). `upgrade` (Rolls/Words only) burns a lowercase, mints its uppercase — conserving supply. |
 | **Words** | One ERC-721 per dictionary word, `tokenId = keccak256(word)`; membership via Merkle proof of the leaf (word, tier, salt) (OZ leaf types `["string","uint8","bytes32"]`; the claim names the tier and the salt and the proof checks both; the salt, an HMAC under the backend's secret, keeps a public proof from telling which words the root leaves out: decisions.md #108). The claim fee is `claimFee(tier)` = `claimPrice` (the base, Common's, price-keeper repegged) × `tierMultiplierBps[tier]` / 10,000 (owner-set within 1×–20×; deploy 1/2/3/5/8× from `config/economy.json`: the claim ladder, its own numbers, independent of the tiers' earning weights 1/1.25/1.75/2.5/4, which the keeper applies off chain; decisions.md #67); each claim emits `ClaimFeePaid` (decisions.md #60). Escrows 5 letters, each in the case the claimer names (`upperMask`; any mix, decisions.md #17); **case is derived from the escrow, never stored**. In-place upgrade rolls; dissolve recovers letters + frees the name. `tokenURI` = owner-set base + decimal id (metadata is dynamic — case lives in escrow); EIP-2981 royalty **signal** (2.5% → treasury, unenforced). |
-| **Rolls** | EGGS commit→**server-signed** reveal. Failure is an explicit no-op (asset untouched). Pity per `(beneficialOwner, letter)` — resolved through staking custody so escrowed-letter pity can't be shared/pumped. One open roll per `(owner, letter)`. `commitLooseRolls(uint8[])` and `commitWordRolls(uint256,uint8[])` are "rounds" (decisions.md #94): one ordinary roll per letter/position in one transaction, each at the full `rollPrice` (one transfer) with its own commit, pity snapshot, and reveal; a repeated letter reverts `RollOpen`. |
+| **Rolls** | EGGS commit→**server-signed** reveal. Failure is an explicit no-op (asset untouched). Pity per `(beneficialOwner, letter)` — resolved through staking custody so escrowed-letter pity can't be shared/pumped. One open roll per `(owner, letter)`. `commitLooseRolls(uint8[],uint256)` and `commitWordRolls(uint256,uint8[],uint256)` are "rounds" (decisions.md #94): one ordinary roll per letter/position in one transaction, each at the full `rollPrice` (one transfer) with its own commit, pity snapshot, and reveal; a repeated letter reverts `RollOpen`. A word roll stores the word's claim time and its reveal raises nothing once the word was dissolved and claimed again (decisions.md #116). |
 | **Staking** | Custodial Word staking + the hunger clock (feed = snack, 100% burned). One free snack per profile per UTC day, on a signer voucher (`feedWithSnack`, keyed `freeSnackDayPlusOne[profile]`); plain `feed`/`feedMany` always pay. Caretakers (`setCaretaker`). Owns the eligibility truth (staked + not-hungry) read by Jackpot. |
 | **SaleFees** | Receives the 10% fee on word sales settled through Seaport (the in-game board) and routes it through FeeSource.ROYALTY into the Rewards Pool. `flush()` is permissionless (the keeper calls it daily); no owner. Registered with `FeeRouter.setCollector`; `script/DeploySaleFees.s.sol` adds it to a deployed suite, and `Deploy.s.sol` deploys it with the rest. |
 | **ItemFees** (decisions.md #90) | A Shop item's one-time $WORD fee to use it on one target (the case: $1 a word). The owner sets each item's dollar price and the FeeRouter source whose split it takes; a payer pays at Letters' peg (the Shop's own conversion), capped by `maxWordIn`, straight into the FeeRouter, and `paid[item][target][payer]` is set for good. It checks nobody's holdings (a staked word is the Staking contract's; a player's wallets are linked off chain): the game decides what a paid fee allows. Registered with `FeeRouter.setCollector`; `script/DeployItemFees.s.sol` adds it beside a deployed suite. |
@@ -72,10 +72,26 @@ These mirror the EGGS reference (`docs/reference/eggs/PATTERN.md`) and are inten
   most 1% of the pool (`DAILY_CAP_BPS`), and the Bounty only the week that just ended, so a rogue or
   leaked keeper key can misdirect at most a day's 1% or a week's bounty, never a bucket at once.
 - **`priceKeeper` (the 5 price contracts — a DISTINCT hot key)** — an automated peg keeper that nudges
-  on-chain prices within an owner-set `±maxMoveBps` band (no owner action per update). Separate from
-  the resolution `keeper` (smaller blast radius). **Solvency-irrelevant** — it only scales future fee
-  sizes within the clamp, never moves funds, and can never cross zero (can't start charging the free
-  daily, can't zero a live price). Defaults to `address(0)` = disabled until the owner wires it.
+  on-chain prices within an owner-set `±maxMoveBps` band (no owner action per update), and at most
+  `REPEG_DAY_CAP_BPS` (25%, a constant) from where each price stood when its day's window opened
+  (`repegDay(priceId)`: a window opens at the first keeper move after the last one ran out, and an
+  owner price setter clears it; decisions.md #116). So a leaked key is bounded where the cooldown
+  alone was not (20% every five minutes, about 9x in an hour), but not to 25% a day: a window
+  restarts where the last one left the price, so two windows back to back allow 1.25 x 1.25 from the
+  first one's start, and a price that sits at one edge of a window near its end (an honest move
+  after a big swing can leave it there) can be swung across that end to about 2.08x up or down to
+  0.45x, in five moves of at most 20% over 20 minutes (the fourteenth audit pass). Separate
+  from the resolution `keeper` (smaller blast radius).
+  **Solvency-irrelevant** — it only scales future fee sizes within the clamp, never moves funds, and
+  can never cross zero (can't start charging the free daily, can't zero a live price). Defaults to
+  `address(0)` = disabled until the owner wires it.
+- **Every $WORD payment names its most** (decisions.md #116): each paid call a player makes in $WORD
+  (a pack, the paid daily, a roll or a round, a claim, a wake, an ascension) takes the price the
+  player was shown as its last argument (`maxPrice` / `maxFee`) and reverts `PriceAboveMax(price,
+  maxPrice)` when the price it would charge is higher. Players approve $WORD without a limit, so
+  without it a keeper move (or a leaked keeper key) between the quote and the transaction would be
+  charged in full. A round names one letter's price, checked once a letter. The ETH paths
+  (`commitPackETH`, `commitDailyETH`) are bounded by the ETH sent instead; the app calls neither.
 - **`owner` (a single EOA — a hardware wallet, NO multisig)** — tunes splits/prices/care/caps and wires
   the keeper roles. Used rarely; the unclamped price setters are the owner's override over the keeper.
   **It can't name itself to the buckets or to Letters' roles** (decisions.md #95; the owner,
@@ -154,7 +170,8 @@ generator's encoding matches `AnswerChain.reveal` exactly.
 - [ ] **The registry's flags match the deployed code** (`npm run registry:check -- --network base`
       on the registry PR's branch), and `scripts/word-round-relay-fork-check.ts` passes against the
       final `Rolls.sol` on a fork: Base Sepolia's Rolls has no `commitWordRolls`, so the fork is
-      where it runs before mainnet (`docs/next-redeploy.md`, section 7).
+      where it runs before mainnet (`docs/next-redeploy.md`, section 7). The same check covers
+      `feeCaps` and `repegDayCaps` (decisions.md #116), which must be true on mainnet.
 - [ ] Production `SwapRouter` adapter over a real Uniswap v3 / aggregator route (slippage-bounded).
 - [ ] Fuzz/invariant campaign on FeeRouter solvency and letter-supply conservation.
 - [ ] Publish the AnswerChain head + the dictionary Merkle root for independent verification

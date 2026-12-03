@@ -53,15 +53,28 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   own key `PRICE_KEEPER_PRIVATE_KEY`, Production only, never the keeper's: two runners would race
   one nonce, so it is NOT in the keeper's default jobs). Five minutes is the contracts' own floor
   (`REPEG_COOLDOWN`). It moves each onchain price toward its USD target when it drifts more than
-  1%, one bps inside the contract's `maxMoveBps` per move, and at most 25% from the price 24 hours
-  before (the oldest `Repegged` of the day, read in ONE log query for every contract about to move);
+  1%, one bps inside the contract's `maxMoveBps` per move, and at most 25% a day. **Where the
+  registry says `"repegDayCaps": true`** (decisions.md #116; mainnet's suite, not Sepolia's) the 25%
+  is the contract's own band and the keeper plans inside its window exactly (`bandRefsFrom`: each
+  price's `repegDay` `ref` while `since` + 1 day is ahead, else the current price, read in one
+  multicall); its own rolling day would disagree after a window restarts or an owner sets a price,
+  and the contract would refuse every run for up to a day (`tests/repeg-band.test.ts` holds the
+  plan to a copy of `_clampRepeg`). Elsewhere the keeper keeps the 25% itself, from the price 24
+  hours before (the oldest `Repegged` of the day, read in ONE log query for every contract about to
+  move). **A $WORD move bigger than 25% in a day is followed a day late** (the second window): the
+  owner's price setters (`setPrices`, `setRollPrice`, …) catch the prices up at once and clear the
+  window. `packPrice` is also the dollar peg the Shop's floor and `ItemFees` read, so they lag with
+  it (the fourteenth audit pass);
   only on a CHECKED price (`lib/oracle/repegPrice`: the WORD/WETH v4 pool's own price times
   Chainlink's ETH/USD, read on Base mainnet by `lib/oracle/onchainWordPrice`, agreeing with
   GeckoTerminal within 5%: GeckoTerminal alone lags ETH between $WORD trades); never below $5K of
   $WORD in the pool (the oracle's `reserveUsd` is the $WORD side, about half the pool: so a ~$10K
   pool), never a zero price. A cooldown that ends within 40 s is WAITED for in the same run
   (`cooldownWait`: a move lands seconds after its run starts, so without it each contract moved
-  every other run); one further off is skipped. It simulates before sending. GeckoTerminal counts
+  every other run); one further off is skipped. Just before sending it reads the contract's
+  prices again and moves nothing if any changed since the run began (`pricesUnchanged`, result
+  `price_changed`): a repeg call passes an unmoved price through as read, so it would undo an owner
+  price set mid-run (the fourteenth audit pass). It simulates before sending. GeckoTerminal counts
   as the cross-check only when its answer is under two minutes old (its reader keeps a stale one
   on a 429), else DexScreener is asked.
   The same read also feeds the beta group's $WORD move post (`.claude/rules/telegram.md`), which
