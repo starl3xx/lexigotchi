@@ -137,10 +137,10 @@ export const STARTER_FINANCES_LEDGER: FinancesLedger = {
       name: "X Premium (@lexigotchi)",
       category: "social",
       cadence: "monthly",
-      amountUsd: 30,
+      amountUsd: 32.1,
       startDate: "2026-12-02",
       endDate: null,
-      notes: "X Premium tier ($30/mo) for @lexigotchi",
+      notes: "X Premium tier ($30.00 + $2.10 tax) for @lexigotchi",
     },
   ],
   manualRevenue: [],
@@ -155,7 +155,7 @@ export const COST_PRESETS: readonly {
   suggestedUsd?: number;
   notes: string;
 }[] = [
-  { label: "X Premium", name: "X Premium (@lexigotchi)", category: "social", cadence: "monthly", suggestedUsd: 30, notes: "X Premium subscription for @lexigotchi" },
+  { label: "X Premium", name: "X Premium (@lexigotchi)", category: "social", cadence: "monthly", suggestedUsd: 32.1, notes: "X Premium subscription ($30.00 + $2.10 tax) for @lexigotchi" },
   { label: "Vercel", name: "Vercel Pro", category: "infra", cadence: "monthly", suggestedUsd: 20, notes: "App hosting and scheduled crons" },
   { label: "Neon", name: "Neon Postgres", category: "infra", cadence: "monthly", notes: "Production database" },
   { label: "Upstash", name: "Upstash Redis", category: "infra", cadence: "monthly", notes: "API rate limits" },

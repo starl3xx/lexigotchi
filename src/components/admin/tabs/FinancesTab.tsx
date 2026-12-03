@@ -386,7 +386,7 @@ export function FinancesTab() {
         <Banner tone="accent" icon={<Info weight="bold" size={14} />}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs">
-              Starter ledger loaded with <strong>X Premium (@lexigotchi) at $30/mo</strong>. Save it once or add your other recurring costs to persist in Postgres.
+              Starter ledger loaded with <strong>X Premium (@lexigotchi) at $32.10/mo</strong> ($30 + $2.10 tax). Save it once or add your other recurring costs to persist in Postgres.
             </span>
             <button
               type="button"

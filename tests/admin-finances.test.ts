@@ -98,13 +98,13 @@ const SHOP_PRELAUNCH: MainnetShopRevenue = {
 };
 
 describe("operator finances ledger validation", () => {
-  it("starts with X Premium ($30/mo) and passes validation", () => {
+  it("starts with X Premium ($32.10/mo with tax) and passes validation", () => {
     const res = checkFinancesLedger(STARTER_FINANCES_LEDGER);
     expect(res.ok).toBe(true);
     expect(STARTER_FINANCES_LEDGER.costs[0]).toMatchObject({
       name: "X Premium (@lexigotchi)",
       cadence: "monthly",
-      amountUsd: 30,
+      amountUsd: 32.1,
       endDate: null,
     });
   });
@@ -249,16 +249,16 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
     // active claimed = 1.25 * 2000 = $2500
     // all claimed = 2.0 * 2000 = $4000
     const sActive = summarizeFinances(ledger, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
-    expect(sActive.monthlyBurnUsd).toBe(30);
-    expect(sActive.totalCostsToDateUsd).toBe(30);
+    expect(sActive.monthlyBurnUsd).toBe(32.1);
+    expect(sActive.totalCostsToDateUsd).toBe(32.1);
     expect(sActive.clanker.uncollectedUsd).toBe(25);
     expect(sActive.clanker.countedUsd).toBe(2525);
     expect(sActive.totalRevenueUsd).toBe(2525);
-    expect(sActive.netPnlUsd).toBe(2495);
-    // $30/mo / 30 days / 0.004 base creator rate = $250/day
-    expect(sActive.breakEvenDailyWordVolumeUsd).toBe(250);
-    // $30/mo / ($5 * 50% studio split = $2.50) = 12 sales/mo
-    expect(sActive.breakEvenShopSalesAt5Usd).toBe(12);
+    expect(sActive.netPnlUsd).toBe(2492.9);
+    // $32.10/mo / 30 days / 0.004 base creator rate = $267.50/day
+    expect(sActive.breakEvenDailyWordVolumeUsd).toBe(267.5);
+    // $32.10/mo / ($5 * 50% studio split = $2.50) = 13 sales/mo
+    expect(sActive.breakEvenShopSalesAt5Usd).toBe(13);
     // 24h vol $1,000 * 0.004 * 30 = $120/mo
     expect(sActive.estMonthlyClankerAt24hVolUsd).toBe(120);
 
@@ -270,7 +270,7 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
 
     const sManual = summarizeFinances({ ...ledger, clankerMode: "manual-only" }, null, SHOP_PRELAUNCH, PRICES, "2026-12-02");
     expect(sManual.clanker.countedUsd).toBe(50);
-    expect(sManual.netPnlUsd).toBe(20);
+    expect(sManual.netPnlUsd).toBe(17.9);
   });
 
   it("never fakes $0 when a required live feed is unreadable", () => {
@@ -300,7 +300,7 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
     const s = summarizeFinances({ ...STARTER_FINANCES_LEDGER, clankerMode: "manual-only" }, null, liveShop, PRICES, "2026-12-02");
     expect(s.shopRevenueUsd).toBe(25);
     expect(s.totalRevenueUsd).toBe(25);
-    expect(s.netPnlUsd).toBe(-5);
+    expect(s.netPnlUsd).toBe(-7.1);
   });
 
   it("builds monthly cashflow buckets accurately", () => {
@@ -397,7 +397,7 @@ describe("/api/admin/finances route", () => {
     expect(rGet.headers.get("cache-control")).toBe("no-store");
     const getBody = await rGet.json();
     expect(getBody.isStarter).toBe(true);
-    expect(getBody.ledger.costs[0].amountUsd).toBe(30);
+    expect(getBody.ledger.costs[0].amountUsd).toBe(32.1);
 
     // Invalid POST rejected with 400
     const rBad = await route.POST(
