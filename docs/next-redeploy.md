@@ -714,7 +714,10 @@ for any file that names the redeploy and isn't here.
 - **The operator console on mainnet** (its audit, 2026-12-02). A mainnet build has every tab, empty
   until the registry PR names the suite. On the day: the Launch tab's `DICTIONARY_ROOT` is the
   reserve root `npm run sets -- reserve` prints against the mainnet database (the tab refuses to
-  build the command without it), and `WORD_TOKEN` fills from the registry. After the registry PR,
+  build the command without it), and `WORD_TOKEN` fills from the registry. With no suite there,
+  the command and `/admin/sets` build that root from the sets alone, and both refuse until
+  `config/deployments.json` says `"claimTiers": true` (the root's format follows the flag; the
+  command used to fail on a network with no Words). After the registry PR,
   `/admin/access` must read every wiring check "ok", and its handover builds the transfer and the
   accept for every owned contract that is deployed, read from the chain. A browser's saved
   registry fields are per network and per suite, so none from Sepolia apply.

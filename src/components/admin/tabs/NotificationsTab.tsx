@@ -20,9 +20,16 @@ import {
   jackpotWon,
   jackpotRollover,
   earningsPaid,
+  bountyPaid,
   pityCapped,
   marketSold,
   remindersOn,
+  dealAlert,
+  wishWordAlert,
+  wishLetterAlert,
+  setRevealed,
+  setUnlocked,
+  setOpen,
   type Notification,
 } from "@/lib/notify/templates";
 import { clamp, LIMITS } from "@/lib/notify/limits"; // NOT ./send — see limits.ts
@@ -48,6 +55,9 @@ interface StatusPayload {
   }[];
 }
 
+/** A made-up set for the previews (the repo is public: never a real set's name). */
+const SAMPLE_SET = { id: 0, name: "Sample set" };
+
 const SAMPLE_HASH = "0x4f2c1d8e9a0b3c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5";
 
 /** Every template, rendered with realistic data. `day` rotates the variants the way production does. */
@@ -57,7 +67,14 @@ function gallery(day: number): { kind: "nudge" | "receipt"; when: string; note: 
     { kind: "nudge", when: `cron ${clockOf("13:00")} — hasn't pulled, played in the last 7 days`, note: dailyReady(day) },
     { kind: "receipt", when: "keeper — on a winning resolve", note: jackpotWon("cabin", "1,250,000 $WORD", day) },
     { kind: "nudge", when: "not yet wired — pot crossed a threshold", note: jackpotRollover("4,800,000 $WORD", day) },
-    { kind: "receipt", when: "not yet wired — a payout paid the player’s words", note: earningsPaid("42,000 $WORD", day) },
+    { kind: "receipt", when: "keeper, after the payout: what the player’s words earned (a kind the player turns on)", note: earningsPaid("42,000 $WORD", day) },
+    { kind: "receipt", when: "keeper, after the bounty’s payout: the week’s share (on unless turned off)", note: bountyPaid("120,000 $WORD", "Animals", 12, day) },
+    { kind: "nudge", when: "keeper, daily: a letter on the Market finishes a word nobody owns (a kind the player turns on)", note: dealAlert({ letter: "q", word: "QUICK", more: 2, from: 900_000 }, day) },
+    { kind: "nudge", when: "keeper, daily: a word on the player’s wish list is for sale", note: wishWordAlert({ word: "CABIN", price: 2_400_000 }, day) },
+    { kind: "nudge", when: "keeper, daily: a wished-for word’s missing letter is for sale", note: wishLetterAlert({ letter: "b", word: "CABIN", from: 600_000 }, day) },
+    { kind: "nudge", when: "the sets cron, hourly: a set’s words are shown", note: setRevealed(SAMPLE_SET) },
+    { kind: "nudge", when: "the sets cron, hourly: a set unlocks, with a first day", note: setUnlocked(SAMPLE_SET, { limit: 1 }) },
+    { kind: "nudge", when: "the sets cron, hourly: a set’s first day ends", note: setOpen(SAMPLE_SET) },
     { kind: "nudge", when: "not yet wired — pity hit the 85% cap", note: pityCapped("q", day) },
     { kind: "receipt", when: "the Market’s sales reader — a word sold (Farcaster or browser, not email)", note: marketSold([{ kind: "word", name: "CABIN", qty: 1, amount: 2_400_000, txHash: SAMPLE_HASH, logIndex: 7 }], day)! },
     { kind: "receipt", when: "the Market’s sales reader — part of a letter listing sold", note: marketSold([{ kind: "letter", name: "w", qty: 3, amount: 3_900_000, txHash: SAMPLE_HASH, logIndex: 9 }], day)! },
@@ -190,10 +207,11 @@ export function NotificationsTab() {
 
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
-          There is no send button here on purpose. Every other action in this console is signed by
-          the owner wallet — a push has no signature, so an endpoint that could send one would be
-          the entire authority for something irreversible. Sending lives in the keeper
-          (<code>npm run keeper -- --notify</code>, <code>--announce</code>) and the daily cron.
+          This tab has no push send button, on purpose: a push carries no signature, so an endpoint that
+          could send one would be the whole authority for something that can&apos;t be taken back. Pushes
+          come from the keeper (<code>npm run keeper -- --notify</code>, <code>--announce</code>) and the crons. The
+          Broadcast tab&apos;s mailbox message is different: it lands in the game&apos;s own mailbox, behind the
+          console&apos;s wallet sign-in, and can be deleted.
         </span>
       </Banner>
 

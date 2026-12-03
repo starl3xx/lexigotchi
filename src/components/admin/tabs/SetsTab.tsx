@@ -181,6 +181,17 @@ function WordList({ label, words, tone = "ok" }: { label: string; words: string[
   );
 }
 
+/** A plan's refusal, in words (lib/sets/server PlanError, and the route's own). */
+const PLAN_WHY: Record<string, string> = {
+  not_migrated: "The sets can’t be read: run the sets migrations first.",
+  no_salt_secret: "DICTIONARY_SALT_SECRET isn’t set on this server: no root can be built without it (decisions.md #108).",
+  chain_unreadable: "Couldn’t read the chain’s root just now. Try again.",
+  predeploy_untiered:
+    "This network’s registry doesn’t say \"claimTiers\": true yet. The Words being deployed verifies salted (word, tier, salt) leaves, so record the flag in the registry first, then build: a root built now would refuse every claim.",
+  dictionary_mismatch: "The chain’s root doesn’t match this dictionary: build the reserve root first.",
+  failed: "The server couldn’t build it. Try again, then check the server log.",
+};
+
 function ReserveCard({ data, send, reload }: { data: AdminSetsPayload; send: Send; reload: () => void }) {
   const [plan, setPlan] = useState<ReservePlan | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -192,7 +203,7 @@ function ReserveCard({ data, send, reload }: { data: AdminSetsPayload; send: Sen
     setErr(null);
     const res = await send<ReservePlan>(ROUTE, { action: "planReserve" });
     setBusy(false);
-    if (!res.ok) return void setErr(res.error);
+    if (!res.ok) return void setErr(PLAN_WHY[res.error] ?? res.error);
     setPlan(res);
   };
   const confirm = async () => {
@@ -207,11 +218,45 @@ function ReserveCard({ data, send, reload }: { data: AdminSetsPayload; send: Sen
       <div className="grid gap-x-6 sm:grid-cols-2">
         <KeyVal k="Words.dictionaryRoot" v={data.chain.deployed ? short(data.chain.root) : "no deployment here"} mono />
         <KeyVal k="The full dictionary’s root" v={short(data.chain.fullRoot)} mono />
-        <KeyVal k="Held back on the chain" v={data.chain.known ? `${data.chain.held} words` : "unknown root"} />
+        <KeyVal
+          k="Held back on the chain"
+          v={
+            data.chain.known
+              ? `${data.chain.held} words`
+              : !data.chain.deployed
+                ? "no deployment here"
+                : data.chain.problem === "mismatch"
+                  ? "unknown root"
+                  : "? (couldn’t read just now)"
+          }
+        />
         <KeyVal k="Jackpot days rolled over on a held word" v={data.heldRollovers === null ? "couldn’t read the chain" : String(data.heldRollovers)} />
         <KeyVal k="First-day gate" v={data.chain.gate ? "this Words has it" : "not on this Words"} />
       </div>
-      {!data.chain.known && (
+      {!data.chain.known && !data.chain.deployed && (
+        <div className="mt-3">
+          <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
+            No suite on {NETWORK.name} yet. <strong>Build the reserve root</strong> gives the deploy&apos;s <code>DICTIONARY_ROOT</code> (the
+            Launch tab), so no held word is claimable for even one block.
+          </Banner>
+        </div>
+      )}
+      {data.chain.deployed && data.chain.fullRoot === null && (
+        <div className="mt-3">
+          <Banner tone="error" icon={<Warning weight="bold" size={14} />}>
+            <code>DICTIONARY_SALT_SECRET</code> isn&apos;t set on this server, so no root can be built or matched here (decisions.md #108). On
+            a network whose Words takes salted leaves, every claim through this server is refused until it is set.
+          </Banner>
+        </div>
+      )}
+      {data.chain.fullRoot !== null && data.chain.problem === "unread" && (
+        <div className="mt-3">
+          <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
+            Couldn&apos;t read the chain&apos;s root just now, so what it holds back is unknown. Reload to read it again before building or sending.
+          </Banner>
+        </div>
+      )}
+      {data.chain.fullRoot !== null && data.chain.problem === "mismatch" && (
         <div className="mt-3">
           <Banner tone="error" icon={<Warning weight="bold" size={14} />}>
             The chain holds a root this server can’t rebuild: one never built here, or one built before the word list last grew. Claims answer
@@ -245,7 +290,18 @@ function ReserveCard({ data, send, reload }: { data: AdminSetsPayload; send: Sen
       </div>
       {plan && (
         <div className="mt-3 space-y-2 rounded-xl border-2 border-ink/15 p-3">
-          {plan.upToDate ? (
+          {plan.predeploy ? (
+            <>
+              <p className="text-sm">
+                No suite on {NETWORK.name} yet. This is the deploy&apos;s <code>DICTIONARY_ROOT</code> (the Launch tab): it holds back{" "}
+                {plan.holds} words, so none of them is claimable for even one block.
+              </p>
+              <div className="flex items-center gap-2">
+                <span className="break-all font-mono text-[11px]">{plan.root}</span>
+                <CopyButton small text={plan.root} label="Copy" />
+              </div>
+            </>
+          ) : plan.upToDate ? (
             <p className="text-sm text-ink/70">Nothing to send: the chain already holds this root.</p>
           ) : (
             <>

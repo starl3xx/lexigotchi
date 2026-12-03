@@ -33,6 +33,19 @@ const world = vi.hoisted(() => ({
   tokenDown: false, // a token rule's contract can't be read on Base
   tokenAsked: [] as string[],
   tiers: false, // this network's Words charges the claim fee by rarity (decisions.md #60)
+  // The key this server signs first-day vouchers with (null: SIGNER_PRIVATE_KEY unset). Words'
+  // claimSigner below answers 0x…aa, so a gated release is planned only when they match.
+  signer: "0x00000000000000000000000000000000000000aa" as string | null,
+  deployed: true, // false: no suite on this network yet (mainnet before its deploy)
+}));
+
+// The server's voucher key, as its address only (the test never holds a key).
+vi.mock("@/lib/onchain/signer", async (orig) => ({
+  ...(await orig<typeof import("@/lib/onchain/signer")>()),
+  signerAccount: () => {
+    if (!world.signer) throw new Error("SIGNER_PRIVATE_KEY is not set");
+    return { address: world.signer };
+  },
 }));
 
 // A token rule's contract is asked on Base MAINNET, whatever network the game is on.
@@ -140,6 +153,7 @@ vi.mock("@/lib/onchain/addresses", async (orig) => ({
   ...(await orig<typeof import("@/lib/onchain/addresses")>()),
   wordsHaveGate: () => world.gate,
   wordsHaveClaimTiers: () => world.tiers,
+  isSuiteDeployed: () => world.deployed,
 }));
 
 vi.mock("@/lib/onchain/reads", async (orig) => ({
@@ -197,6 +211,8 @@ beforeEach(async () => {
   world.fail = false;
   world.gate = false;
   world.gateUnreadable = false;
+  world.signer = "0x00000000000000000000000000000000000000aa";
+  world.deployed = true;
   world.gateOf = new Map();
   world.owned = new Set();
   world.ownedUnreadable = false;
@@ -537,6 +553,21 @@ describe("releasing", () => {
     expect(plan.gate).toEqual({ until: now + 86_400, tokenIds: [words.A, words.B].map((w) => tokenIdOf(w).toString()), owned: [] });
     expect(plan.intents[0].args[0].value).toBe(`[${plan.gate!.tokenIds.join(",")}]`);
     expect(plan.intents[0].args[1].value).toBe(String(now + 86_400));
+  });
+
+  it("no gated release when Words checks another voucher key: every first-day claim would be refused", async () => {
+    const { server } = await reserved();
+    world.gate = true;
+    world.sets[0].status = "revealed";
+    server.forgetSets();
+    world.signer = "0x00000000000000000000000000000000000000bb";
+    const other = await server.planRelease(1, 1_800_000_000);
+    expect(other.ok).toBe(false);
+    if (!other.ok) expect(other.error).toBe("gate_signer");
+    world.signer = null;
+    const none = await server.planRelease(1, 1_800_000_000);
+    expect(none.ok).toBe(false);
+    if (!none.ok) expect(none.error).toBe("gate_signer");
   });
 
   it("a word somebody already holds is left out of the gate (setGate would revert the whole release)", async () => {
@@ -1281,5 +1312,31 @@ describe("the claim fee by rarity (decisions.md #60): every root's leaves carry 
     expect(plan.root).toBe(treeWithout([words.A], { format: "salted", ...saltOptions() }).root.toLowerCase());
     expect(plan.root).not.toBe(treeWithout([words.A], { format: "tiered" }).root.toLowerCase());
     expect(plan.root).not.toBe(treeWithout([words.A]).root.toLowerCase());
+  });
+
+  it("before the deploy, the reserve root is the deploy's DICTIONARY_ROOT: salted, from the sets alone, and no transaction", async () => {
+    world.deployed = false;
+    world.tiers = true;
+    world.chainRoot = ""; // nothing to read: there is no Words yet
+    world.sets = [draft(1, "First", [words.A])];
+    const server = await import("@/lib/sets/server");
+    const plan = await server.planReserve();
+    if (!plan.ok) throw new Error(`no plan: ${plan.error}`);
+    const { treeWithout } = await import("@/lib/onchain/dictionaryTree");
+    const { saltOptions } = await import("@/lib/onchain/dictionarySalt");
+    expect(plan.predeploy).toBe(true);
+    expect(plan.root).toBe(treeWithout([words.A], { format: "salted", ...saltOptions() }).root.toLowerCase());
+    expect(plan.holds).toBe(1);
+    expect(plan.intents).toEqual([]);
+  });
+
+  it("before the deploy, no root while the registry doesn't say claimTiers: the Words being deployed would refuse every claim", async () => {
+    world.deployed = false;
+    world.tiers = false;
+    world.sets = [draft(1, "First", [words.A])];
+    const server = await import("@/lib/sets/server");
+    const plan = await server.planReserve();
+    expect(plan.ok).toBe(false);
+    if (!plan.ok) expect(plan.error).toBe("predeploy_untiered");
   });
 });

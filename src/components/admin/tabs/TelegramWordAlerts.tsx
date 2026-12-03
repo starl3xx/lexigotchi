@@ -125,7 +125,11 @@ export function TelegramWordAlerts() {
           </>
         ) : (
           <span className="text-xs text-ink/60">
-            {data.settings.moves ? "The bot starts watching $WORD on its next run (every five minutes)." : "Not watching: $WORD posts are off."}
+            {data.unread.watch
+              ? "Couldn’t read what the bot remembers just now. Try again in a minute."
+              : data.settings.moves
+                ? "The bot starts watching $WORD on its next run (every five minutes)."
+                : "Not watching: $WORD posts are off."}
           </span>
         )}
       </div>
@@ -137,7 +141,13 @@ export function TelegramWordAlerts() {
             <KeyVal k="Big-buy posts in the last 24 hours" v={`${data.buys.postsToday} of ${data.settings.buysPerDay}`} mono />
           </>
         ) : (
-          <span className="text-xs text-ink/60">{data.settings.bigBuys ? "The bot reads the pool for big buys from its next run." : "Big-buy posts are off."}</span>
+          <span className="text-xs text-ink/60">
+            {data.unread.buys
+              ? "Couldn’t read where the bot stopped reading big buys just now. Try again in a minute."
+              : data.settings.bigBuys
+                ? "The bot reads the pool for big buys from its next run."
+                : "Big-buy posts are off."}
+          </span>
         )}
       </div>
 

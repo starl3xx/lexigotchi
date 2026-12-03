@@ -30,11 +30,18 @@ export function BroadcastTab() {
   const theme = THEMES[themeForPeriod(Math.floor(utcDay() / DEFAULT_PARAMS.bounty.periodDays))];
   const [text, setText] = useState("");
 
-  const templates: { label: string; build: () => string }[] = [
+  // A template is offered only when the numbers it quotes were read: a post never carries a "–" or
+  // a guess in place of a number (unknown is not no). No em dashes in what players read.
+  const jackpot = live?.buckets ? `${fmtWordCompact(live.buckets.jackpot)} ${coin}` : null;
+  const offer = live?.words?.dictionary ? { claimed: live.words.claimed, of: live.words.dictionary } : null;
+  const templates: { label: string; build: (() => string) | null; waits?: string }[] = [
     {
       label: "Daily jackpot",
-      build: () =>
-        `🏆 Today's Lexigotchi jackpot: ${live?.buckets ? `${fmtWordCompact(live.buckets.jackpot)} ${coin}` : "–"}.\n\nHold the day's secret word, staked and awake, and the whole pot is yours. Raise your letters, claim your word, check in daily. ↓`,
+      waits: "the jackpot",
+      build: jackpot
+        ? () =>
+            `🏆 Today's Lexigotchi jackpot: ${jackpot}.\n\nHold the day's secret word, staked and awake, and the whole pot is yours. Raise your letters, claim your word, check in daily. ↓`
+        : null,
     },
     {
       label: "New bounty theme",
@@ -43,8 +50,11 @@ export function BroadcastTab() {
     },
     {
       label: "Collection milestone",
-      build: () =>
-        `📖 ${live?.words ? fmtPct(live.words.claimed / live.words.dictionary) : "–"} of the ${live?.words ? `${live.words.dictionary.toLocaleString("en-US")}-word ` : ""}Lexigotchi dictionary is now claimed${live?.words ? ` (${live.words.claimed.toLocaleString("en-US")} words)` : ""}.\n\nEvery word is a one-of-one. The rare ones are going fast — claim yours. ↓`,
+      waits: "the words claimed and on offer",
+      build: offer
+        ? () =>
+            `📖 ${fmtPct(offer.claimed / offer.of)} of the ${offer.of.toLocaleString("en-US")} words on offer in Lexigotchi are now claimed (${offer.claimed.toLocaleString("en-US")} words).\n\nEvery word is a one-of-one. The rare ones are going fast. Claim yours. ↓`
+        : null,
     },
     {
       label: "General",
@@ -78,13 +88,15 @@ export function BroadcastTab() {
       </Banner>
 
       <AdminCard title="Templates">
-        <SectionLabel>fill the composer — then edit freely</SectionLabel>
+        <SectionLabel>fill the composer, then edit freely (a greyed one waits for the numbers it quotes)</SectionLabel>
         <div className="flex flex-wrap gap-2">
           {templates.map((t) => (
             <button
               key={t.label}
-              onClick={() => setText(t.build())}
-              className="rounded-lg border-2 border-ink bg-paper px-2.5 py-1 text-xs font-bold active:translate-y-[1px]"
+              disabled={!t.build}
+              title={t.build ? undefined : `Waits for ${t.waits}: the live read hasn’t answered`}
+              onClick={() => t.build && setText(t.build())}
+              className="rounded-lg border-2 border-ink bg-paper px-2.5 py-1 text-xs font-bold active:translate-y-[1px] disabled:opacity-40"
             >
               {t.label}
             </button>

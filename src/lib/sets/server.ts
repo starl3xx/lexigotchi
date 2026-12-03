@@ -26,6 +26,7 @@ import { getAbiItem } from "viem";
 import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
 import { dictionaryRoot, treeWithout, type DictionaryTree, type LeafFormat, type TreeOptions } from "@/lib/onchain/dictionaryTree";
 import { MissingSaltSecret, saltOptions } from "@/lib/onchain/dictionarySalt";
+import { signerAccount } from "@/lib/onchain/signer";
 import { addressOf, deployBlock, isSuiteDeployed, wordsHaveClaimTiers, wordsHaveGate } from "@/lib/onchain/addresses";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { getLogsAdaptive } from "@/lib/onchain/logs";
@@ -425,6 +426,8 @@ export async function reconcile(): Promise<number[]> {
 
 export type PlanError =
   | "not_migrated"
+  | "no_salt_secret"
+  | "predeploy_untiered"
   | "chain_unreadable"
   | "dictionary_mismatch"
   | "not_found"
@@ -432,7 +435,8 @@ export type PlanError =
   | "empty"
   | "not_reserved"
   | "gate_too_far"
-  | "gate_rule";
+  | "gate_rule"
+  | "gate_signer";
 
 const rootIntent = (root: string, note: string): TxIntent => ({
   contractKey: "words",
@@ -477,6 +481,11 @@ export interface ReservePlan {
   ok: true;
   /** The chain already holds back exactly what the sets say. */
   upToDate: boolean;
+  /**
+   * No suite on this network yet (mainnet before its deploy): `root` is the deploy's
+   * DICTIONARY_ROOT (the Launch tab), not a transaction, so `intents` is empty and `currentRoot` "".
+   */
+  predeploy?: boolean;
   currentRoot: string;
   root: string;
   /** How many words the new root holds back in all. */
@@ -517,6 +526,32 @@ export async function planReserve(): Promise<ReservePlan | { ok: false; error: P
   const sets = await loadSets({ fresh: true, strict: true });
   if (!sets.known || !sets.migrated) return { ok: false, error: "not_migrated" };
   const collab = collabOf(sets);
+  if (!isSuiteDeployed()) {
+    // Before the deploy there is no chain to read: the root is the sets' alone, and it goes to
+    // Deploy.s.sol as DICTIONARY_ROOT, so no held word is claimable for even one block. Only in the
+    // salted format the Words being deployed verifies: a registry without "claimTiers": true would
+    // build the old word-only root, and that Words would refuse every claim (web3-runtime-plan.md,
+    // "Mainnet must include").
+    if (!wordsHaveClaimTiers()) return { ok: false, error: "predeploy_untiered" };
+    const held = reserveChange(new Set(), heldOf(sets.sets)).held;
+    const root = treeFor(held, collab).root.toLowerCase();
+    await saveRoot(NETWORK.id, root, held, "reserve");
+    heldByRoot.set(root, held);
+    return {
+      ok: true,
+      predeploy: true,
+      upToDate: false,
+      currentRoot: "",
+      root,
+      holds: held.length,
+      chainKnown: false,
+      dictionaryChanged: false,
+      removed: [],
+      added: [],
+      alreadyClaimed: [],
+      intents: [],
+    };
+  }
   const chain = await chainNow(collab);
   if ("error" in chain) return { ok: false, error: chain.error };
   const change = reserveChange(chain.held ?? new Set(), heldOf(sets.sets));
@@ -613,10 +648,28 @@ export async function planRelease(setId: number, nowSec = Math.floor(Date.now() 
     // The registry says this Words has the gate. Ask the contract too before planning a call to
     // it: a registry that is wrong, or a chain that can't be read, gets no plan at all, never a
     // release without its gate.
+    let claimSigner: string;
     try {
-      await getPublicClient().readContract({ address: addressOf("words"), abi: wordsAbi, functionName: "claimSigner" });
+      claimSigner = String(await getPublicClient().readContract({ address: addressOf("words"), abi: wordsAbi, functionName: "claimSigner" }));
     } catch {
       return { ok: false, error: "chain_unreadable", detail: "couldn’t read the gate on this network’s Words (Words.claimSigner)" };
+    }
+    // Every first-day claim carries a voucher this server signs (/api/sets/voucher): if Words
+    // checks another key, every one of them is refused for the whole first day.
+    let mine: string | null = null;
+    try {
+      mine = signerAccount().address;
+    } catch {
+      mine = null;
+    }
+    if (!mine || mine.toLowerCase() !== claimSigner.toLowerCase()) {
+      return {
+        ok: false,
+        error: "gate_signer",
+        detail: mine
+          ? `Words’ claim signer is ${claimSigner}, but this server signs first-day vouchers as ${mine}: every first-day claim would be refused. Set Words.setClaimSigner (Parameters) or the server’s SIGNER_PRIVATE_KEY first`
+          : "this server has no SIGNER_PRIVATE_KEY, so it can’t sign the first-day vouchers Words asks for",
+      };
     }
     const g = gateUntilFor(nowSec, set);
     if ("error" in g) return { ok: false, error: "gate_too_far", detail: g.error };

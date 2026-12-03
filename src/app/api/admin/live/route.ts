@@ -5,7 +5,7 @@ import { isSuiteDeployed, roleAddresses, wordTokenAddress } from "@/lib/onchain/
 import { NETWORK } from "@/lib/onchain/network";
 import { scanWorld } from "@/lib/world";
 import { WORD_COUNT } from "@/lib/dictionary";
-import { releasedWordCount } from "@/lib/sets/server";
+import { releasedWords } from "@/lib/sets/server";
 import { freeLetterTotals } from "@/lib/db/freeClaims";
 import { freeLetterBudget } from "@/lib/freeLetters";
 import { DEFAULT_PARAMS } from "@/lib/params";
@@ -31,9 +31,10 @@ export interface LivePayload {
   letters?: { minted: number; cap: number };
   /**
    * `dictionary` is the words the game offers NOW (the whole dictionary less every word held back
-   * in a reserved set); `held` is how many are held back. Counts only: never which words.
+   * in a reserved set); `held` is how many are held back. Counts only: never which words. Both are
+   * null when the sets can't be read: unknown, never "the whole dictionary, none held".
    */
-  words?: { claimed: number; dictionary: number; held: number; uppercase: number; staked: number };
+  words?: { claimed: number; dictionary: number | null; held: number | null; uppercase: number; staked: number };
   /** Wallets holding at least one letter or word (the game's own contracts left out). */
   holders?: number;
   /**
@@ -74,7 +75,7 @@ async function build(): Promise<LivePayload> {
       ? client.readContract({ address: wordTokenAddress(), abi: erc20Abi, functionName: "balanceOf", args: [treasury] })
       : Promise.resolve(null),
     freeLetterTotals(NETWORK.id).catch(() => null),
-    releasedWordCount(),
+    releasedWords().then((w) => w?.length ?? null).catch(() => null),
     readClaimRevenue().catch(() => null),
   ]);
   const budget = freeLetterBudget();
@@ -90,7 +91,7 @@ async function build(): Promise<LivePayload> {
     words: {
       claimed: world.words.length,
       dictionary: released,
-      held: WORD_COUNT - released,
+      held: released === null ? null : WORD_COUNT - released,
       uppercase: world.words.filter((w) => w.raised >= 5).length,
       staked: world.words.filter((w) => w.staked).length,
     },

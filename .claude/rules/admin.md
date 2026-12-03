@@ -106,7 +106,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   supporting any 1–10 letter word (dictionary or custom), per-letter casing, all 18 card faces,
   any rarity or plain house card, ascension 0–5, moods/poses, custom collab colors + seal stamp,
   custom card back details, PNG downloads (X, Farcaster, Square, Bare Front, Card Back), and
-  6-second 3D MP4 videos via `makeLoop`. **Players, System, Sets, Dictionary, and Card Studio render
+  6-second 3D MP4 videos via `makeLoop`. Its collab presets read `/api/admin/sets?view=looks` (each
+  collab set's colors and stamp, nothing else), and Randomize never picks a face nobody can get yet
+  (`STUDIO_RANDOM_SKIP`, held equal to `tests/faces-not-out-yet.test.ts`'s list). **Players, System, Sets, Dictionary, and Card Studio render
   are GATED on the server** (`lib/admin/serverAuth.ts`): a wallet session (the profile's SIWE token) for a wallet
   in `NEXT_PUBLIC_ADMIN_WALLETS`, or a Quick Auth FID in `NEXT_PUBLIC_ADMIN_FIDS`;
   `NEXT_PUBLIC_ADMIN_OPEN` does NOT open them in production, and they're `no-store`. The client

@@ -25,19 +25,23 @@ export interface TelegramWordState {
   watch: { at: string; change: number | null; postsToday: number } | null;
   /** When the bot last read the pool for big buys (ISO), and its big-buy posts in the last 24 hours. Null before its first read. */
   buys: { at: string; postsToday: number } | null;
+  /** The bot's memory couldn't be read: `watch` / `buys` null then means unknown, never "before its first run". */
+  unread: { watch: boolean; buys: boolean };
 }
 
 async function state(): Promise<TelegramWordState> {
   const stored = await readValue(SETTINGS_KEY);
-  if (!stored.ok) return { ok: true, ready: stored.missing ? "no_table" : "unread", settings: wordAlertSettingsOf(null), saved: null, watch: null, buys: null };
+  if (!stored.ok) return { ok: true, ready: stored.missing ? "no_table" : "unread", settings: wordAlertSettingsOf(null), saved: null, watch: null, buys: null, unread: { watch: false, buys: false } };
   const settings = wordAlertSettingsOf(stored.value);
   const saved = stored.updatedAt ? { by: stored.updatedBy, at: stored.updatedAt.toISOString() } : null;
   const nowS = Math.floor(Date.now() / 1000);
   const [kept, read] = await Promise.all([readValue(WATCH_KEY), readValue(BUYS_KEY)]);
   const cursor = read.ok ? buysCursorOf(read.value) : null;
   const buys = cursor && cursor.at > 0 ? { at: new Date(cursor.at * 1000).toISOString(), postsToday: cursor.posts.filter((p) => p > nowS - 86_400 && p <= nowS).length } : null;
+  // A missing row is "before its first run"; a failed read is unknown (`readValue` says which).
+  const unread = { watch: !kept.ok && !kept.missing, buys: !read.ok && !read.missing };
   const watch = kept.ok ? watchOf(kept.value) : null;
-  if (!watch) return { ok: true, ready: true, settings, saved, watch: null, buys };
+  if (!watch) return { ok: true, ready: true, settings, saved, watch: null, buys, unread };
   const word = await readWordNow(nowS);
   return {
     ok: true,
@@ -46,6 +50,7 @@ async function state(): Promise<TelegramWordState> {
     saved,
     watch: { at: new Date(watch.at * 1000).toISOString(), change: word === null ? null : word.usd / watch.usd - 1, postsToday: postsInDay(watch, nowS).length },
     buys,
+    unread,
   };
 }
 

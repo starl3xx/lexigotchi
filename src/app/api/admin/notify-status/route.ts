@@ -13,10 +13,11 @@ export const runtime = "nodejs";
  * Read-only status for the operator console's Notifications tab: each reminder channel's switch and
  * how many players it would reach.
  *
- * DELIBERATELY READ-ONLY, and this is the important part. The other admin routes are unauthenticated
- * on the server on purpose (`src/lib/admin/auth.ts`): the console's on-chain operations are
- * transaction BUILDERS, so the real boundary is the owner key's signature, and the route gate is
- * about discoverability rather than secrecy.
+ * DELIBERATELY READ-ONLY, and this is the important part. This route, like the console's other
+ * public reads (pulse, economy, live, shop), is open on the server on purpose: the console's onchain
+ * operations are transaction BUILDERS, so the real boundary is the owner key's signature. The routes
+ * that read private data or write the database (players, system, sets, dictionary, the mailbox,
+ * Telegram, reports, words) are gated by `lib/admin/serverAuth.ts` instead.
  *
  * A notification send has NO such backstop. There is no signature to forge-proof it — the endpoint
  * itself would be the whole authority, and anyone who found the URL could push to every player, once,

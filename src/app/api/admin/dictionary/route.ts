@@ -10,7 +10,7 @@ import { readValue, swapValue } from "@/lib/db/appValues";
 import { NETWORK } from "@/lib/onchain/network";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { loadSets } from "@/lib/sets/server";
-import { scanWorld } from "@/lib/world";
+import { worldSoon } from "@/lib/worldSnapshot";
 import { DICTIONARY_PLAN_KEY, EMPTY_DICTIONARY_PLAN, type ActiveSetRef, type DictionaryPlan } from "@/lib/admin/dictionaryPlan";
 import { checkDictionaryPlan, dictionaryPlanOf } from "@/lib/admin/dictionaryPlanCheck";
 import { forgetDictionaryPlan } from "@/lib/admin/dictionaryPlanServer";
@@ -34,7 +34,10 @@ export interface AdminDictionaryPayload {
   plan: DictionaryPlan;
   /** Active sets on the current network (`word_sets`). Null if unread. */
   activeSets: ActiveSetRef[] | null;
-  /** Words currently claimed onchain on the active network (UPPERCASE). Null if unread or undeployed. */
+  /**
+   * Words currently claimed onchain on the active network (UPPERCASE). Empty where no suite is
+   * deployed (nothing can be claimed there); null only when the chain couldn't be read.
+   */
   claimedWords: string[] | null;
 }
 
@@ -42,9 +45,9 @@ async function loadState(): Promise<AdminDictionaryPayload> {
   const [stored, setsBook, worldRes] = await Promise.all([
     readValue(DICTIONARY_PLAN_KEY),
     loadSets({ fresh: true }),
-    isSuiteDeployed()
-      ? scanWorld().catch(() => null)
-      : Promise.resolve(null),
+    // The game's own world, kept for a minute and shared with every player's read (worldSoon), not a
+    // whole scan of the chain's logs on every load and every save of this tab.
+    isSuiteDeployed() ? worldSoon(8_000) : Promise.resolve(undefined),
   ]);
 
   const ready: AdminDictionaryPayload["ready"] = stored.ok ? true : stored.missing ? "no_table" : "unread";
@@ -63,9 +66,12 @@ async function loadState(): Promise<AdminDictionaryPayload> {
       }))
     : null;
 
-  const claimedWords: string[] | null = worldRes
-    ? [...new Set(worldRes.words.map((w) => w.word.toUpperCase()))].sort()
-    : null;
+  const claimedWords: string[] | null =
+    worldRes === undefined
+      ? []
+      : worldRes?.body.owners
+        ? [...new Set(Object.keys(worldRes.body.owners).map((w) => w.toUpperCase()))].sort()
+        : null;
 
   return {
     ok: true,

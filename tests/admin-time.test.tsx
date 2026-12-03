@@ -124,7 +124,7 @@ describe("anywhere else on /admin", () => {
   it("the old UTC helper is gone, and no tab formats a moment by hand", () => {
     const src = [...files("src/components"), ...files("src/app"), ...files("src/lib")];
     expect(src.filter((f) => /\bwhenUtc\b/.test(readFileSync(join(ROOT, f), "utf8")))).toEqual([]);
-    const byHand = console_.filter((f) => f !== "src/components/admin/time.tsx" && /toLocale(Date|Time)String|Intl\.DateTimeFormat/.test(code(f)));
+    const byHand = console_.filter((f) => f !== "src/components/admin/time.tsx" && /toLocale(Date|Time)String|Intl\.DateTimeFormat|Date\([^)]*\)\.toLocaleString\(/.test(code(f)));
     expect(byHand).toEqual([]);
   });
 
