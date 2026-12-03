@@ -42,6 +42,22 @@ export const ALERT_WINDOW_S = 30 * 60;
 export const ALERTS_PER_RUN = 3;
 
 /**
+ * How long an alert waits for its card's picture before the words go alone. The picture is the
+ * saved one, 1920 px wide since the 1080p exports (#536), and a claimed word's takes about 12.5 s
+ * to draw on a warm server (measured 2026-12-02). The wait was 15 s: WHIZZ, WOJAK, and ZIPPY went
+ * out without their cards that evening, WOJAK's post exactly 15 s after WHIZZ's in the same run.
+ */
+export const ALERT_CARD_WAIT_MS = 45_000;
+
+/**
+ * No new alert is started this long after a run began: the route's `maxDuration` must hold the
+ * last one started at its worst (its reads, `ALERT_CARD_WAIT_MS`, and every send's wait), or a run
+ * could be stopped after claiming a mark and before its post. The rest are still fresh at the next
+ * run. `tests/telegram-alerts.test.ts` holds the sum.
+ */
+export const ALERT_RUN_BUDGET_MS = 150_000;
+
+/**
  * The heading, in the update posts' own shape (.github/scripts/tester-note.mjs): a bold label over
  * a line of hyphens about as wide as it (16 in SF Pro for "💎 Mythic word"; measure again if a
  * label changes). The label is the word's own tier.

@@ -134,7 +134,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   mark can be kept, give the mark back only on Telegram's clear refusal, and are muted by
   `TELEGRAM_RECAP=off` / `TELEGRAM_ALERTS=off` (a setting needs a deploy to take effect). The alert
   claims its mark LAST, after the name and the card are fetched (`hasMark` skips what was told), so
-  a run that dies mid-fetch loses nothing. The
+  a run that dies mid-fetch loses nothing. **It waits up to `ALERT_CARD_WAIT_MS` (45 s) for the card:**
+  the saved picture is 1920 px since #536 and a claimed word's takes about 12.5 s to draw, so the old
+  15 s sent WHIZZ, WOJAK, and ZIPPY without cards (2026-12-02). A missing card is logged with its
+  reason, and no alert starts past `ALERT_RUN_BUDGET_MS`, so `maxDuration` (300) holds the last one. The
   recap waits for the day's draw (no draw, no recap). `lib/onchain/claims.ts` reads the words made
   in a stretch of time (a log has a block number, not a time: it measures the chain's pace, checks
   its start block, and times each claim's block exactly). A heading is bold by an entity

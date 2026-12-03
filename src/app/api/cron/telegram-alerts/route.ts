@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isChainBacked } from "@/lib/onchain/gameMode";
 import { mayPostUnasked, sendMessage, sendPhoto, telegramConfigured } from "@/lib/telegram";
-import { ALERTS_PER_RUN, alertMark, alertPost, leftAt, readAlertClaims, readOfferFacts } from "@/lib/telegramAlerts";
+import { ALERT_CARD_WAIT_MS, ALERT_RUN_BUDGET_MS, ALERTS_PER_RUN, alertMark, alertPost, leftAt, readAlertClaims, readOfferFacts } from "@/lib/telegramAlerts";
 import { collabSoon } from "@/lib/raritySoon";
 import { tierWith } from "@/lib/rarity";
 import { nameOf } from "@/lib/telegramCommands";
@@ -9,8 +9,9 @@ import { claimMark, hasMark, releaseMark } from "@/lib/db/reminderMarks";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-// Three alerts at their worst waits (a slow card, a slow send) fit with room to spare.
-export const maxDuration = 120;
+// The last alert a run starts (no later than ALERT_RUN_BUDGET_MS in) fits at its worst waits: its
+// reads, a card that takes ALERT_CARD_WAIT_MS, and every send's wait (tests/telegram-alerts.test.ts).
+export const maxDuration = 300;
 
 /** The send-once mark's owner and kind in `reminder_marks`: one alert per claim. */
 const MARK = { account: "telegram:group", kind: "mythic" };
@@ -31,7 +32,10 @@ const MARK = { account: "telegram:group", kind: "mythic" };
  *   announces the word. (A claim already told is skipped before any of that work: `hasMark`.)
  * - A send Telegram clearly refuses gives the mark back; after a timeout the post may be in the
  *   group, so the mark stays.
- * - At most `ALERTS_PER_RUN` posts a run; the rest are still fresh at the next one.
+ * - At most `ALERTS_PER_RUN` posts a run, and none started after `ALERT_RUN_BUDGET_MS`; the rest
+ *   are still fresh at the next one.
+ * - The card is waited for up to `ALERT_CARD_WAIT_MS` (it takes about 12.5 s to draw). Without it
+ *   the words go alone, and the log says why (the word and the reason, nothing else).
  *
  * `TELEGRAM_ALERTS=off` mutes it. Auth: Vercel sends `Authorization: Bearer ${CRON_SECRET}`; fails
  * closed in production without it.
@@ -72,8 +76,13 @@ export async function GET(req: Request) {
   let facts: Awaited<ReturnType<typeof readOfferFacts>> | undefined;
   const posted: string[] = [];
   let failed = 0;
+  const lastStart = Date.now() + ALERT_RUN_BUDGET_MS;
   for (const [i, claim] of claims.entries()) {
     if (posted.length >= ALERTS_PER_RUN) break;
+    if (Date.now() > lastStart) {
+      console.warn(`[cron/telegram-alerts] out of time this run; ${claims.length - i} claim(s) left for the next`);
+      break;
+    }
     const mark = alertMark(claim);
     // Told already (or it can't be told whether it was): nothing to do, and nothing to fetch.
     if ((await hasMark(MARK.account, MARK.kind, mark)) !== false) continue;
@@ -84,10 +93,14 @@ export async function GET(req: Request) {
     const leftNow = facts?.left[tierWith(claim.word, collab)];
     const left = facts && leftNow !== undefined ? leftAt(claims, i, collab, leftNow, facts.held) : null;
     const post = alertPost(claim, await nameOf(claim.owner), collab, facts?.counts ?? null, left);
-    // The card, uploaded by us as the welcome's is; without it the words still go.
-    const card = await fetch(post.photoUrl, { signal: AbortSignal.timeout(15_000) })
-      .then((res) => (res.ok ? res.blob() : null))
-      .catch(() => null);
+    // The card, uploaded by us as the welcome's is; without it the words still go, and the log says why.
+    const card = await fetch(post.photoUrl, { signal: AbortSignal.timeout(ALERT_CARD_WAIT_MS) })
+      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(`status ${res.status}`))))
+      .catch((err) => {
+        const why = err instanceof Error && err.name === "TimeoutError" ? `not drawn within ${ALERT_CARD_WAIT_MS / 1000} s` : String(err instanceof Error ? err.message : err).slice(0, 120);
+        console.warn(`[cron/telegram-alerts] ${claim.word}: no card (${why})`);
+        return null;
+      });
     if ((await claimMark(MARK.account, MARK.kind, mark)) !== "claimed") continue;
     try {
       // A picture Telegram clearly refuses is not a reason to say nothing: the words go alone.
