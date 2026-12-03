@@ -27,13 +27,16 @@ const MISS_LOGS = [
 const BLOCK = 63_722_225n;
 const SIG = `0x${"11".repeat(65)}` as const;
 
-type Req = { address: string; functionName: string; args: readonly unknown[]; dataSuffix?: string; blockNumber?: bigint };
+type Req = { address: string; functionName: string; args: readonly unknown[]; dataSuffix?: string; blockNumber?: bigint; gas?: bigint };
 const writes: Req[] = [];
 const reads: Req[] = [];
+const estimates: Req[] = [];
 let n = 0;
 let writeError: Error | null = null;
 let receipt: (hash: string) => unknown = () => ({ status: "success", blockNumber: BLOCK, logs: [] });
-let levelRead: () => unknown = () => 3;
+let levelRead: (req: Req) => unknown = () => 3;
+/** The relayer's own estimate of a call (it screens every reveal before sending). */
+let estimate: (req: Req) => bigint = () => 60_000n;
 const client = {
   writeContract: async (req: Req) => {
     if (writeError) throw writeError;
@@ -43,7 +46,11 @@ const client = {
   waitForTransactionReceipt: async ({ hash }: { hash: string }) => receipt(hash),
   readContract: async (req: Req) => {
     reads.push(req);
-    return levelRead();
+    return levelRead(req);
+  },
+  estimateContractGas: async (req: Req) => {
+    estimates.push(req);
+    return estimate(req);
   },
 };
 vi.mock("viem", async (orig) => ({
@@ -63,9 +70,11 @@ beforeEach(() => {
   vi.stubEnv("RELAYER_PRIVATE_KEY", generatePrivateKey());
   writes.length = 0;
   reads.length = 0;
+  estimates.length = 0;
   writeError = null;
   receipt = () => ({ status: "success", blockNumber: BLOCK, logs: [] });
   levelRead = () => 3;
+  estimate = () => 60_000n;
 });
 
 describe("a relayed ascension reveal", () => {
@@ -287,5 +296,149 @@ describe("a relayed pack reveal", () => {
     // a repeat request for the same pack is answered by the first send, not a second one
     expect(await relayLettersReveal(id, PACK_LETTERS, SIG)).toBe(pack);
     expect(writes).toHaveLength(2);
+  });
+});
+
+/**
+ * A reveal that can't land is never paid for twice (the fourteenth audit pass, `relayer-gas-drain`).
+ * A roll's or a pack's reveal mints to the player, whose holder contract can refuse the letter (the
+ * reveal then reverts every time) or burn gas. Each reveal is estimated alone before it is sent.
+ */
+const { screenRollReveals, relayRollReveals, ROLL_REVEAL_GAS_CEILING, LETTERS_REVEAL_GAS_CEILING } = await import("@/lib/onchain/relayer");
+const { rollsAbi } = await import("@/lib/onchain/abis");
+const { ContractFunctionExecutionError, ContractFunctionRevertedError, encodeErrorResult } = await import("viem");
+
+/** What viem throws when an estimate reverts: the contract's own error inside, when the ABI knows it. */
+const revertError = (data: `0x${string}`) =>
+  new ContractFunctionExecutionError(new ContractFunctionRevertedError({ abi: rollsAbi, data, functionName: "reveal" }), {
+    abi: rollsAbi,
+    functionName: "reveal",
+    args: [],
+  });
+const ALREADY = encodeErrorResult({ abi: rollsAbi, errorName: "AlreadyRevealed" });
+/** A holder contract's own revert (not one of Rolls' errors). */
+const REFUSED = "0xf23a6e61" as const;
+
+describe("a reveal that would fail is never broadcast", () => {
+  it("a single roll whose estimate reverts sends nothing: the wallet gets it (a holder that refuses its letter)", async () => {
+    estimate = () => {
+      throw revertError(REFUSED);
+    };
+    expect(await relayRollReveal(next(), true, SIG)).toEqual({ kind: "unavailable", reason: "reverts" });
+    expect(writes).toHaveLength(0);
+  });
+
+  it("a single roll another request revealed first says so, and sends nothing", async () => {
+    estimate = () => {
+      throw revertError(ALREADY);
+    };
+    expect(await relayRollReveal(next(), true, SIG)).toEqual({ kind: "unavailable", reason: "already_revealed" });
+    expect(writes).toHaveLength(0);
+  });
+
+  it("an estimate that fails for want of the RPC is a refused send, never quoting the error", async () => {
+    estimate = () => {
+      throw new Error("fetch failed: https://rpc.example/v2/SECRET");
+    };
+    expect(await relayRollReveal(next(), true, SIG)).toEqual({ kind: "unavailable", reason: "send_failed" });
+    expect(writes).toHaveLength(0);
+  });
+
+  it("a reveal estimated above its ceiling is not sent (a hook that burns gas)", async () => {
+    estimate = () => ROLL_REVEAL_GAS_CEILING + 1n;
+    expect(await relayRollReveal(next(), true, SIG)).toEqual({ kind: "unavailable", reason: "gas_ceiling" });
+    estimate = () => LETTERS_REVEAL_GAS_CEILING + 1n;
+    expect(await relayLettersReveal(next(), PACK_LETTERS, SIG)).toEqual({ kind: "unavailable", reason: "gas_ceiling" });
+    expect(writes).toHaveLength(0);
+  });
+
+  it("every roll and pack reveal carries a gas limit: half again on the estimate, never past the ceiling", async () => {
+    receipt = () => ({ status: "success", blockNumber: BLOCK, logs: ROLL_MISS_LOGS });
+    estimate = () => 60_000n;
+    await relayRollReveal(next(), false, SIG);
+    estimate = () => ROLL_REVEAL_GAS_CEILING - 1n;
+    await relayRollReveal(next(), false, SIG);
+    receipt = () => ({ status: "success", blockNumber: BLOCK, logs: PACK_REVEAL_LOGS });
+    estimate = () => 127_000n;
+    await relayLettersReveal(next(), PACK_LETTERS, SIG);
+    expect(writes.map((w) => w.gas)).toEqual([90_000n, ROLL_REVEAL_GAS_CEILING, 190_500n]);
+    // the estimate is the relayer's own, of the very call it sends
+    expect(estimates[0]).toMatchObject({ functionName: "reveal", dataSuffix: BUILDER_DATA_SUFFIX });
+  });
+
+  it("mined, reverted, and the commit still open at that block: failed, for a reason of its own", async () => {
+    receipt = () => ({ status: "reverted", blockNumber: BLOCK, logs: [] });
+    levelRead = () => [ROLLS, 4, 0, 0, false, 2, 0n]; // Rolls.commits: revealed is false
+    const id = next();
+    expect((await relayRollReveal(id, true, SIG)).kind).toBe("failed");
+    expect(reads.at(-1)).toMatchObject({ functionName: "commits", args: [id], blockNumber: BLOCK });
+    levelRead = () => [LETTERS, 5, false]; // Letters.commits: (buyer, count, revealed)
+    expect((await relayLettersReveal(next(), PACK_LETTERS, SIG)).kind).toBe("failed");
+  });
+
+  it("mined, reverted, and revealed at that block (a lost race), or unreadable: reverted, as before, never struck", async () => {
+    receipt = () => ({ status: "reverted", blockNumber: BLOCK, logs: [] });
+    levelRead = () => [ROLLS, 4, 0, 0, true, 2, 0n];
+    expect((await relayRollReveal(next(), true, SIG)).kind).toBe("reverted");
+    levelRead = () => {
+      throw new Error("missing trie node");
+    };
+    expect((await relayRollReveal(next(), true, SIG)).kind).toBe("reverted");
+  });
+});
+
+describe("a round: each reveal screened alone, and the batch capped", () => {
+  const item = (commitId: bigint, success = true) => ({ commitId, success, signature: SIG });
+
+  it("screens each reveal by itself: send, already revealed, or the wallet (a revert, or over the ceiling)", async () => {
+    const [a, b, c, d] = [next(), next(), next(), next()];
+    estimate = (req) => {
+      const id = req.args[0];
+      if (id === b) throw revertError(ALREADY);
+      if (id === c) throw revertError(REFUSED);
+      return id === d ? ROLL_REVEAL_GAS_CEILING + 1n : 60_000n;
+    };
+    const verdicts = await screenRollReveals([item(a), item(b), item(c), item(d)]);
+    expect([...verdicts.entries()]).toEqual([
+      [String(a), "send"],
+      [String(b), "already"],
+      [String(c), "wallet"],
+      [String(d), "wallet"],
+    ]);
+    expect(estimates.every((e) => e.functionName === "reveal" && e.address.toLowerCase() === ROLLS)).toBe(true);
+    expect(writes).toHaveLength(0);
+  });
+
+  it("with no relayer key, every reveal goes to the wallet", async () => {
+    vi.stubEnv("RELAYER_PRIVATE_KEY", "");
+    const id = next();
+    expect([...(await screenRollReveals([item(id)])).values()]).toEqual(["wallet"]);
+  });
+
+  it("the batch's gas limit is never past one ceiling a reveal; a silent reveal still open at that block is failed", async () => {
+    // commit 135 has its RollFailed event; two others have none: one still open, one revealed by another request
+    receipt = () => ({ status: "success", blockNumber: BLOCK, logs: ROLL_MISS_LOGS });
+    const open = next();
+    const raced = next();
+    levelRead = (req) => [ROLLS, 4, 0, 0, req.args[0] === raced, 2, 0n];
+    estimate = () => 10_000_000n; // a node's estimate far past any honest round
+    const r = await relayRollReveals([item(135n, false), item(open), item(raced)]);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ functionName: "aggregate3", gas: ROLL_REVEAL_GAS_CEILING * 3n, dataSuffix: BUILDER_DATA_SUFFIX });
+    expect(r.kind).toBe("mined");
+    if (r.kind !== "mined") return;
+    expect(r.outcomes.get("135")).toEqual({ success: false, pity: 2 });
+    expect([...r.failed]).toEqual([String(open)]);
+    // both silent reveals were read at the batch's own block
+    expect(reads.filter((q) => q.functionName === "commits").every((q) => q.blockNumber === BLOCK)).toBe(true);
+  });
+
+  it("the same round asked in another order shares one send", async () => {
+    receipt = () => ({ status: "success", blockNumber: BLOCK, logs: [] });
+    levelRead = () => [ROLLS, 4, 0, 0, true, 2, 0n];
+    const [a, b] = [next(), next()];
+    const first = await relayRollReveals([item(a), item(b)]);
+    expect(await relayRollReveals([item(b), item(a)])).toBe(first);
+    expect(writes).toHaveLength(1);
   });
 });

@@ -1,7 +1,8 @@
 /**
  * The server finishes rolls (decisions.md #14): /api/roll/reveal with `{ relay: true }` sends the
  * reveal from the relayer key, so the player's wallet never previews the result. Pinned here: which
- * answer carries a signature (only "nothing was broadcast"), and that an old client, or a server
+ * answer carries a signature (only "nothing was broadcast", or a broadcast reveal that failed and
+ * left its commit open), and that an old client, or a server
  * with no relayer key, keeps the wallet path exactly as before.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -38,11 +39,23 @@ const relayRollReveal = vi.fn(async (..._a: unknown[]): Promise<Relay> => ({ kin
 type Relays = import("@/lib/onchain/relayer").RollsRelay;
 type Item = import("@/lib/onchain/relayer").RollRevealItem;
 const relayRollReveals = vi.fn(async (_items: readonly Item[]): Promise<Relays> => ({ kind: "unavailable", reason: "send_failed" }));
+type Screen = import("@/lib/onchain/relayer").RevealScreen;
+/** The relayer's screen, by commit id; an id not named here says "send". */
+let screen: Record<string, Screen> = {};
+const screenRollReveals = vi.fn(async (items: readonly Item[]) => new Map(items.map((it) => [String(it.commitId), screen[String(it.commitId)] ?? "send"])));
 vi.mock("@/lib/onchain/relayer", () => ({
   RELAY_WAIT_MS: 20_000,
   relayerConfigured: () => configured,
   relayRollReveal: (...a: unknown[]) => relayRollReveal(...a),
   relayRollReveals: (items: readonly Item[]) => relayRollReveals(items),
+  screenRollReveals: (items: readonly Item[]) => screenRollReveals(items),
+}));
+/** Commits struck before (lib/onchain/relaySkip), and the ones this request strikes. */
+let struck = new Set<string>();
+const skipRelay = vi.fn(async (_contract: string, id: bigint) => void struck.add(String(id)));
+vi.mock("@/lib/onchain/relaySkip", () => ({
+  relaySkipped: async (_contract: string, id: bigint) => struck.has(String(id)),
+  skipRelay: (contract: string, id: bigint) => skipRelay(contract, id),
 }));
 
 const post = (body: unknown) =>
@@ -61,6 +74,10 @@ beforeEach(() => {
   configured = true;
   relayRollReveal.mockClear();
   relayRollReveals.mockClear();
+  screenRollReveals.mockClear();
+  skipRelay.mockClear();
+  screen = {};
+  struck = new Set();
   commitTuple = [PLAYER, 4, 0, 0, false, 2, 0n];
   commitsById = {};
 });
@@ -152,6 +169,7 @@ describe("/api/roll/reveal for a round", () => {
       kind: "mined",
       txHash: HASH,
       outcomes: new Map(items.map((it, k) => [String(it.commitId), { success: k === 1, pity: k === 1 ? 0 : 9 }])),
+      failed: new Set<string>(),
     }));
     const { body } = await call({ commitIds: ["20", "21", "22"], relay: true });
     expect(relayRollReveals).toHaveBeenCalledTimes(1);
@@ -163,8 +181,8 @@ describe("/api/roll/reveal for a round", () => {
     for (const r of body.reveals) expect(r.signature).toBeUndefined();
   });
 
-  it("a commit with no outcome in the mined batch is 'reverted': broadcast, so never handed to the wallet", async () => {
-    relayRollReveals.mockResolvedValueOnce({ kind: "mined", txHash: HASH, outcomes: new Map([["20", { success: true, pity: 0 }]]) });
+  it("a commit with no outcome in the mined batch and not still open is 'reverted': broadcast, so never handed to the wallet", async () => {
+    relayRollReveals.mockResolvedValueOnce({ kind: "mined", txHash: HASH, outcomes: new Map([["20", { success: true, pity: 0 }]]), failed: new Set() });
     const { body } = await call({ commitIds: ["20", "21"], relay: true });
     expect(body.reveals[0].relayed).toBe("mined");
     expect(body.reveals[1].relayed).toBe("reverted");
@@ -197,6 +215,7 @@ describe("/api/roll/reveal for a round", () => {
       kind: "mined",
       txHash: HASH,
       outcomes: new Map(items.map((it) => [String(it.commitId), { success: false, pity: 1 }])),
+      failed: new Set<string>(),
     }));
     const { body } = await call({ commitIds: ["20", "21", "23"], relay: true });
     expect(relayRollReveals.mock.calls[0][0].map((it) => String(it.commitId))).toEqual(["20"]);
@@ -213,5 +232,94 @@ describe("/api/roll/reveal for a round", () => {
       expect(body.error).toBe("bad_commit_ids");
     }
     expect(relayRollReveals).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A reveal that can't land is never paid for twice (the fourteenth audit pass, `relayer-gas-drain`):
+ * a holder contract that refuses its uppercase letter makes every success reveal of its commit
+ * revert. The relayer screens each reveal alone first; one that would fail goes to the wallet, and
+ * one that failed on chain with its commit still open is struck and never relayed again.
+ */
+describe("/api/roll/reveal never pays twice for a reveal that can't land", () => {
+  const ROUND = { "30": [PLAYER, 4, 0, 0, false, 0, 0n], "31": [PLAYER, 16, 0, 0, false, 2, 0n], "32": [PLAYER, 25, 0, 0, false, 5, 0n] } as const;
+  beforeEach(() => {
+    commitsById = { ...ROUND };
+  });
+  const minedAll = async (items: readonly Item[]): Promise<Relays> => ({
+    kind: "mined",
+    txHash: HASH,
+    outcomes: new Map(items.map((it) => [String(it.commitId), { success: false, pity: 1 }])),
+    failed: new Set<string>(),
+  });
+
+  it("a round: only reveals the screen passes are sent; one that would revert gets its signature, a lost race says already", async () => {
+    screen = { "31": "wallet", "32": "already" };
+    relayRollReveals.mockImplementationOnce(minedAll);
+    const { body } = await call({ commitIds: ["30", "31", "32"], relay: true });
+    expect(screenRollReveals).toHaveBeenCalledTimes(1);
+    expect(relayRollReveals.mock.calls[0][0].map((it) => String(it.commitId))).toEqual(["30"]);
+    expect(body.reveals[0]).toMatchObject({ relayed: "mined" });
+    expect(body.reveals[1].relayed).toBeUndefined();
+    expect(body.reveals[1].signature).toMatch(/^0x[0-9a-f]{130}$/);
+    expect(body.reveals[2]).toMatchObject({ relayed: "already" });
+    expect(body.reveals[2].signature).toBeUndefined();
+  });
+
+  it("a round the screen refuses whole sends nothing at all", async () => {
+    screen = { "30": "wallet", "31": "wallet" };
+    const { body } = await call({ commitIds: ["30", "31"], relay: true });
+    expect(relayRollReveals).not.toHaveBeenCalled();
+    for (const r of body.reveals) expect(r.signature).toMatch(/^0x[0-9a-f]{130}$/);
+  });
+
+  it("a reveal that failed inside a mined batch with its commit still open is struck and goes to the wallet", async () => {
+    relayRollReveals.mockResolvedValueOnce({ kind: "mined", txHash: HASH, outcomes: new Map([["30", { success: false, pity: 1 }]]), failed: new Set(["31"]) });
+    const { body } = await call({ commitIds: ["30", "31"], relay: true });
+    expect(skipRelay).toHaveBeenCalledTimes(1);
+    expect(String(skipRelay.mock.calls[0][1])).toBe("31");
+    expect(body.reveals[1].relayed).toBeUndefined();
+    expect(body.reveals[1].signature).toMatch(/^0x[0-9a-f]{130}$/);
+    // asked again, the struck commit is neither screened nor sent: its wallet sends it
+    relayRollReveals.mockImplementationOnce(minedAll);
+    screenRollReveals.mockClear();
+    const again = await call({ commitIds: ["30", "31"], relay: true });
+    expect(screenRollReveals.mock.calls[0][0].map((it) => String(it.commitId))).toEqual(["30"]);
+    expect(relayRollReveals.mock.calls[1][0].map((it) => String(it.commitId))).toEqual(["30"]);
+    expect(again.body.reveals[1].signature).toMatch(/^0x[0-9a-f]{130}$/);
+  });
+
+  it("refuses a round whose commits name two owners: a batch never holds another player's reveal", async () => {
+    commitsById = { ...ROUND, "31": ["0x000000000000000000000000000000000000bEEF", 16, 0, 0, false, 2, 0n] };
+    const { status, body } = await call({ commitIds: ["30", "31"], relay: true });
+    expect(status).toBe(400);
+    expect(body.error).toBe("mixed_owners");
+    expect(screenRollReveals).not.toHaveBeenCalled();
+    expect(relayRollReveals).not.toHaveBeenCalled();
+  });
+
+  it("one owner in two spellings of case is one owner", async () => {
+    commitsById = { ...ROUND, "31": [PLAYER.toLowerCase(), 16, 0, 0, false, 2, 0n] };
+    relayRollReveals.mockImplementationOnce(minedAll);
+    expect((await call({ commitIds: ["30", "31"], relay: true })).status).toBe(200);
+  });
+
+  it("a single roll: failed on chain with the commit open is struck and goes to the wallet; then it is never relayed", async () => {
+    relayRollReveal.mockResolvedValueOnce({ kind: "failed", txHash: HASH });
+    const first = await call({ commitId: "7", relay: true });
+    expect(skipRelay).toHaveBeenCalledTimes(1);
+    expect(first.body.reveal.relayed).toBeUndefined();
+    expect(first.body.reveal.signature).toMatch(/^0x[0-9a-f]{130}$/);
+    const second = await call({ commitId: "7", relay: true });
+    expect(relayRollReveal).toHaveBeenCalledTimes(1);
+    expect(second.body.reveal.signature).toMatch(/^0x[0-9a-f]{130}$/);
+  });
+
+  it("a single roll another request revealed first answers already, never a signature for the wallet", async () => {
+    relayRollReveal.mockResolvedValueOnce({ kind: "unavailable", reason: "already_revealed" });
+    const { body } = await call({ commitId: "7", relay: true });
+    expect(body.reveal).toMatchObject({ relayed: "already" });
+    expect(body.reveal.signature).toBeUndefined();
+    expect(skipRelay).not.toHaveBeenCalled();
   });
 });

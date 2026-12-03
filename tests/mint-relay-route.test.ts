@@ -4,7 +4,8 @@
  * names the letters before the game shows them. Pinned here:
  * - without `relay: true` the route answers exactly as it did before (an old client bundle keeps
  *   working through a deploy);
- * - which answer carries a signature (only "nothing was broadcast");
+ * - which answer carries a signature (only "nothing was broadcast", or a broadcast reveal that
+ *   failed and left the commit open);
  * - that a relayed answer names the letters the CHAIN minted, never the draw that was signed;
  * - that a broadcast reveal not seen to land names no letters at all.
  */
@@ -54,6 +55,13 @@ vi.mock("@/lib/onchain/relayer", () => ({
   relayerConfigured: () => configured,
   relayLettersReveal: (...a: unknown[]) => relayLettersReveal(...a),
 }));
+/** Commits struck before (lib/onchain/relaySkip), and the ones this request strikes. */
+let struck = new Set<string>();
+const skipRelay = vi.fn(async (_contract: string, id: bigint) => void struck.add(String(id)));
+vi.mock("@/lib/onchain/relaySkip", () => ({
+  relaySkipped: async (_contract: string, id: bigint) => struck.has(String(id)),
+  skipRelay: (contract: string, id: bigint) => skipRelay(contract, id),
+}));
 
 const post = (body: unknown) =>
   new Request("http://localhost/api/mint/reveal", {
@@ -74,6 +82,8 @@ beforeEach(() => {
   configured = true;
   readFails = false;
   relayLettersReveal.mockClear();
+  skipRelay.mockClear();
+  struck = new Set();
   logQueries.length = 0;
   revealedLogs = () => [];
   commitTuple = [BUYER, 5, false];
@@ -199,6 +209,42 @@ describe("/api/mint/reveal with relay, for a pack opened already", () => {
   it("an id in the event that is not a lowercase letter is never passed on", async () => {
     revealedLogs = () => [{ args: { commitId: 177n, buyer: BUYER, letterIds: [26n, 1n, 2n, 3n, 4n] } }];
     expect((await call({ commitId: "177", relay: true })).body.reveal.letterIndexes).toBeUndefined();
+  });
+});
+
+/**
+ * A reveal that can't land is never paid for twice (the fourteenth audit pass, `relayer-gas-drain`):
+ * a buyer contract that refuses its letters makes the pack's reveal revert every time.
+ */
+describe("/api/mint/reveal with relay never pays twice for a reveal that can't land", () => {
+  it("failed on chain with the commit still open: struck, and the signature goes to the wallet; then it is never relayed", async () => {
+    relayLettersReveal.mockResolvedValueOnce({ kind: "failed", txHash: HASH });
+    const first = await call({ commitId: "177", relay: true });
+    expect(skipRelay).toHaveBeenCalledTimes(1);
+    expect(String(skipRelay.mock.calls[0][1])).toBe("177");
+    const plain = await call({ commitId: "177" });
+    expect(first.body).toEqual(plain.body);
+    const second = await call({ commitId: "177", relay: true });
+    expect(relayLettersReveal).toHaveBeenCalledTimes(1);
+    expect(second.body).toEqual(plain.body);
+  });
+
+  it("revealed by another request first (the screen saw AlreadyRevealed): “already”, with the chain's letters, never a signature", async () => {
+    relayLettersReveal.mockResolvedValueOnce({ kind: "unavailable", reason: "already_revealed" });
+    revealedLogs = () => [{ args: { commitId: 177n, buyer: BUYER, letterIds: MINTED.map(BigInt) } }];
+    const { body } = await call({ commitId: "177", relay: true });
+    expect(body.reveal).toEqual({ commitId: "177", buyer: BUYER, letterIndexes: MINTED, relayed: "already" });
+    expect(skipRelay).not.toHaveBeenCalled();
+  });
+
+  it("a screen that refuses the send (it would revert, or cost past its ceiling) hands the signature over and strikes nothing", async () => {
+    for (const reason of ["reverts", "gas_ceiling"] as const) {
+      relayLettersReveal.mockResolvedValueOnce({ kind: "unavailable", reason });
+      const { body } = await call({ commitId: "177", relay: true });
+      expect(body.reveal.relayed).toBeUndefined();
+      expect(body.reveal.signature).toMatch(/^0x[0-9a-f]{130}$/);
+    }
+    expect(skipRelay).not.toHaveBeenCalled();
   });
 });
 

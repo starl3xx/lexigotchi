@@ -9,19 +9,23 @@
  * then holds: five outcome events in the relayer's one Multicall3 transaction, each the outcome the
  * route decided, and the letters and pity to match. The round is the app's own builder with the fee
  * cap (decisions.md #118), as mainnet will send it; the pack on the deployed Letters is its older,
- * uncapped call.
+ * uncapped call. Then a holder contract that refuses its UPPERCASE letter (contracts/test/mocks/
+ * RefusingHolder.sol, the fourteenth audit pass's `relayer-gas-drain`) rolls ten letters, and the
+ * route is asked again and again: each of its successes comes back as a signature for its wallet,
+ * and the relayer's nonce moves only for the reveals that can land.
  *
  *   anvil --fork-url https://sepolia.base.org --port 8612
  *   NEXT_PUBLIC_CHAIN_ID=84532 NEXT_PUBLIC_RPC_URL=http://127.0.0.1:8612 npx tsx scripts/round-relay-fork-check.ts
  *
- * Run `npm run contracts:build` first (it reads contracts/out/Rolls.sol/Rolls.json). Nothing reaches
+ * Run `npm run contracts:build` first (it reads contracts/out/Rolls.sol/Rolls.json and
+ * contracts/out/RefusingHolder.sol/RefusingHolder.json). Nothing reaches
  * the real chain, and no real key is used: the buyer, the signer, and the relayer are Anvil's public
  * test accounts, and the fork's Letters and Rolls are told to trust that signer (as their owner,
  * impersonated). It refuses an RPC that isn't on this machine, and any DATABASE_URL.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPublicClient, createTestClient, createWalletClient, decodeEventLog, encodeFunctionData, erc20Abi, http, parseAbi, toFunctionSelector, type Hex } from "viem";
+import { createPublicClient, createTestClient, createWalletClient, decodeEventLog, encodeFunctionData, erc20Abi, http, parseAbi, toFunctionSelector, type Abi, type Hex, type TransactionReceipt } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 
@@ -123,20 +127,23 @@ async function main() {
   await send(word, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [rolls, before.rollPrice * 20n] }));
 
   // 3. Five letters, a to e: a pack, revealed with that draw by the test signer.
-  const commitReceipt = await send(letters, encodeFunctionData({ abi: UNCAPPED_ABI.letters, functionName: "commitPack" }));
-  let packId: bigint | null = null;
-  for (const log of commitReceipt.logs) {
-    if (log.address.toLowerCase() !== letters.toLowerCase()) continue;
-    try {
-      const ev = decodeEventLog({ abi: lettersAbi, data: log.data, topics: log.topics });
-      if (ev.eventName === "Committed") packId = (ev.args as unknown as { commitId: bigint }).commitId;
-    } catch {
-      /* another event */
+  const openPack = async (draw: number[]) => {
+    const commitReceipt = await send(letters, encodeFunctionData({ abi: UNCAPPED_ABI.letters, functionName: "commitPack" }));
+    let packId: bigint | null = null;
+    for (const log of commitReceipt.logs) {
+      if (log.address.toLowerCase() !== letters.toLowerCase()) continue;
+      try {
+        const ev = decodeEventLog({ abi: lettersAbi, data: log.data, topics: log.topics });
+        if (ev.eventName === "Committed") packId = (ev.args as unknown as { commitId: bigint }).commitId;
+      } catch {
+        /* another event */
+      }
     }
-  }
-  if (packId === null) throw new Error("no Committed event");
-  const sig = await signDigest(lettersRevealDigest({ letters, commitId: packId, buyer: buyer.address, letterIndexes: ROUND }));
-  await send(letters, encodeFunctionData({ abi: lettersAbi, functionName: "reveal", args: [packId, ROUND, sig] }));
+    if (packId === null) throw new Error("no Committed event");
+    const sig = await signDigest(lettersRevealDigest({ letters, commitId: packId, buyer: buyer.address, letterIndexes: draw }));
+    await send(letters, encodeFunctionData({ abi: lettersAbi, functionName: "reveal", args: [packId, draw, sig] }));
+  };
+  await openPack(ROUND);
   const held = async (ids: number[]) =>
     ((await pub.multicall({ allowFailure: false, contracts: ids.map((i) => ({ address: letters, abi: lettersAbi, functionName: "balanceOf" as const, args: [buyer.address, BigInt(i)] as const })) })) as bigint[]).map(Number);
   const lowerBefore = await held(ROUND);
@@ -159,19 +166,23 @@ async function main() {
   check("a round capped one wei under the price is refused (PriceAboveMax), and charges nothing", aboveRefused);
   const wordBefore = (await pub.readContract({ address: word, abi: erc20Abi, functionName: "balanceOf", args: [buyer.address] })) as bigint;
   const roundReceipt = await send(rolls, roundCalls[0].data!);
-  const commits: { id: bigint; letterIndex: number; pity: number }[] = [];
-  for (const log of roundReceipt.logs) {
-    if (log.address.toLowerCase() !== rolls.toLowerCase()) continue;
-    try {
-      const ev = decodeEventLog({ abi: rollsAbi, data: log.data, topics: log.topics });
-      if (ev.eventName === "RollCommitted") {
-        const a = ev.args as unknown as { commitId: bigint; letterIndex: number; pity: number };
-        commits.push({ id: a.commitId, letterIndex: Number(a.letterIndex), pity: Number(a.pity) });
+  const committed = (r: TransactionReceipt) => {
+    const out: { id: bigint; letterIndex: number; pity: number }[] = [];
+    for (const log of r.logs) {
+      if (log.address.toLowerCase() !== rolls.toLowerCase()) continue;
+      try {
+        const ev = decodeEventLog({ abi: rollsAbi, data: log.data, topics: log.topics });
+        if (ev.eventName === "RollCommitted") {
+          const a = ev.args as unknown as { commitId: bigint; letterIndex: number; pity: number };
+          out.push({ id: a.commitId, letterIndex: Number(a.letterIndex), pity: Number(a.pity) });
+        }
+      } catch {
+        /* another event */
       }
-    } catch {
-      /* another event */
     }
-  }
+    return out;
+  };
+  const commits = committed(roundReceipt);
   const wordAfter = (await pub.readContract({ address: word, abi: erc20Abi, functionName: "balanceOf", args: [buyer.address] })) as bigint;
   check("one transaction made five commits, in the order given, with consecutive ids", commits.length === 5 && commits.every((c, k) => c.letterIndex === ROUND[k] && c.id === commits[0].id + BigInt(k)), commits);
   check("and took five full roll fees", wordBefore - wordAfter === before.rollPrice * 5n, { paid: wordBefore - wordAfter, fee: before.rollPrice });
@@ -231,6 +242,55 @@ async function main() {
   // 7. Asked again: done already, and the relayer sends nothing more.
   const again = await post({ commitIds: ids, relay: true });
   check("a second ask answers “already” for each, and nothing is sent", again.ok && (again.reveals ?? []).every((r) => r.relayed === "already") && (await pub.getTransactionCount({ address: relayer.address })) === nonce + 1, again);
+
+  // 8. A holder contract that refuses its UPPERCASE letter (the fourteenth audit pass,
+  //    `relayer-gas-drain`): each success reveal of its rolls reverts in its ERC-1155 hook. Before
+  //    the fix, the round relay (Multicall3 with allowFailure) was mined and paid on every ask.
+  const holderArtifact = JSON.parse(readFileSync(resolve(process.cwd(), "contracts/out/RefusingHolder.sol/RefusingHolder.json"), "utf8")) as { abi: Abi; bytecode: { object: Hex } };
+  const holder = (await pub.waitForTransactionReceipt({ hash: await wallet.deployContract({ abi: holderArtifact.abi, bytecode: holderArtifact.bytecode.object }) })).contractAddress!;
+  const holderAbi = parseAbi(["function exec(address target, bytes data) returns (bytes)"]);
+  const viaHolder = (target: Hex, data: Hex) => send(holder, encodeFunctionData({ abi: holderAbi, functionName: "exec", args: [target, data] }));
+  const TAKEN = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]; // f to o: ten rolls, so some draw a success
+  await send(word, encodeFunctionData({ abi: mint, functionName: "mint", args: [buyer.address, packPrice * 2n] }));
+  await send(word, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [letters, packPrice * 2n] }));
+  await openPack(TAKEN.slice(0, 5));
+  await openPack(TAKEN.slice(5));
+  const batchTransfer = parseAbi(["function safeBatchTransferFrom(address from, address to, uint256[] ids, uint256[] values, bytes data)"]);
+  await send(letters, encodeFunctionData({ abi: batchTransfer, functionName: "safeBatchTransferFrom", args: [buyer.address, holder, TAKEN.map(BigInt), TAKEN.map(() => 1n), "0x"] }));
+  await send(word, encodeFunctionData({ abi: mint, functionName: "mint", args: [holder, before.rollPrice * 10n] }));
+  await viaHolder(word, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [rolls, before.rollPrice * 10n] }));
+  const holderCommits = committed(await viaHolder(rolls, encodeFunctionData({ abi: rollsAbi, functionName: "commitLooseRolls", args: [TAKEN, before.rollPrice] })));
+  check("the holder contract rolled its ten letters in one round", holderCommits.length === TAKEN.length, holderCommits);
+  const hIds = holderCommits.map((c) => String(c.id));
+  const hDecided = ((await post({ commitIds: hIds })).reveals ?? []).map((r) => r.success === true);
+  const wins = hIds.filter((_, k) => hDecided[k]);
+  const misses = hIds.filter((_, k) => !hDecided[k]);
+  if (!wins.length) {
+    console.log("NOTE  none of the holder's ten rolls drew a success on this fork, so the refused-reveal checks were skipped: rerun on a later block");
+  } else {
+    const n0 = await pub.getTransactionCount({ address: relayer.address });
+    const first = await post({ commitIds: hIds, relay: true });
+    const byId = new Map((first.reveals ?? []).map((r) => [String(r.commitId), r]));
+    check(
+      `relayed: each of the holder's ${misses.length} misses is mined, each of its ${wins.length} successes comes back as its signature (its hook would revert)`,
+      first.ok && misses.every((id) => byId.get(id)?.relayed === "mined") && wins.every((id) => byId.get(id)?.relayed === undefined && typeof byId.get(id)?.signature === "string"),
+      first,
+    );
+    const n1 = await pub.getTransactionCount({ address: relayer.address });
+    check("the relayer sent one transaction, for the misses only", n1 === n0 + (misses.length ? 1 : 0), { n0, n1 });
+    let repeats = true;
+    for (let k = 0; k < 3; k++) {
+      const r = await post({ commitIds: hIds, relay: true });
+      const m = new Map((r.reveals ?? []).map((x) => [String(x.commitId), x]));
+      repeats &&= r.ok && misses.every((id) => m.get(id)?.relayed === "already") && wins.every((id) => typeof m.get(id)?.signature === "string");
+    }
+    const single = await post({ commitId: wins[0], relay: true });
+    check("asked three more times as a round, and once as a single roll, each success is a signature again", repeats && typeof (single as unknown as { reveal?: { signature?: string } }).reveal?.signature === "string", single);
+    const n2 = await pub.getTransactionCount({ address: relayer.address });
+    check("and the relayer sent nothing more (its nonce did not move)", n2 === n1, { sentAfter: n2 - n1 });
+    const still = await Promise.all(wins.map((id) => read<readonly unknown[]>("commits", [BigInt(id)])));
+    check("each refused success is still open on chain, for the holder's own wallet to send", still.every((c) => c[4] === false));
+  }
 
   console.log(failed ? `\n${failed} FAILED` : "\nall passed");
   process.exit(failed ? 1 : 0);

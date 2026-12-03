@@ -805,10 +805,7 @@ for any file that names the redeploy and isn't here.
      buying lifts $WORD 25%, and the next keeper run cuts every fee about 20%. Before mainnet the
      keeper needs a time-averaged price (the June notes said 30 minutes) or a rule that holds a
      move until the price stays there.
-  3. **The relayer pays for round reveals that always revert** (a holder contract that refuses its
-     uppercase letter). The fix is off-chain and comes in its own PR: simulate the batch, leave out
-     each reveal that reverts, and hand its signature to the player's wallet.
-  4. **After a $WORD move of more than 25% in a day**, the keeper follows in two windows. To follow
+  3. **After a $WORD move of more than 25% in a day**, the keeper follows in two windows. To follow
      at once, the owner sets the price with the contract's own setter, which clears the window
      (`Letters.setPrices`, `Words.setClaimPrice`, `Rolls.setRollPrice`, `Staking.setCareParams`,
      `Prestige.setParams`; the console's Pricing, Care, and Economics groups).

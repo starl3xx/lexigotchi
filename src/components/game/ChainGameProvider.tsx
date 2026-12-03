@@ -220,8 +220,9 @@ interface RollReveal extends OutcomeReveal {
   /**
    * Set when we asked the server to finish the roll (decisions.md #14). "mined": done, with the
    * outcome and exact `pity` from the reveal's event. "pending"/"reverted": broadcast, the chain
-   * finishes it. "already": revealed before. Absent: nothing was sent, so `signature` is here and
-   * the player's wallet sends it, as before relaying existed.
+   * finishes it. "already": revealed before. Absent: nothing was sent (or a reveal that was sent
+   * failed and left its commit open: lib/onchain/relaySkip), so `signature` is here and the
+   * player's wallet sends it, as before relaying existed.
    */
   relayed?: "mined" | "pending" | "reverted" | "already";
   pity?: number;
