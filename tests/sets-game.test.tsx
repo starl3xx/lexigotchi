@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { PublicSet } from "@/lib/sets/rules";
-import { firstDayAhead, firstDayNote, firstDayRule, leftText, releasedSetNames, setLines, setsPollMs, setStanding } from "@/components/game/sets";
+import { firstDayAhead, firstDayNote, firstDayRule, leftText, releasedSetNames, setLines, setsPollMs, setStanding, upcomingSetsNote, upcomingSetsShort } from "@/components/game/sets";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SetsSection } from "@/components/game/SetsSection";
@@ -123,9 +123,9 @@ describe("what a set says of itself", () => {
 });
 
 // --- the Dictionary's section ---
-const sets = vi.hoisted(() => ({ known: true, list: [] as unknown[], opened: [] as string[], gate: true }));
+const sets = vi.hoisted(() => ({ known: true, list: [] as unknown[], opened: [] as string[], gate: true, released: undefined as number | undefined, total: undefined as number | undefined }));
 vi.mock("@/components/game/useSets", () => ({
-  useSets: () => ({ known: sets.known, sets: sets.list, setNameOf: () => undefined, released: undefined, gate: sets.gate }),
+  useSets: () => ({ known: sets.known, sets: sets.list, setNameOf: () => undefined, released: sets.released, total: sets.total, gate: sets.gate }),
   useMinuteClock: () => Date.parse("2026-12-01T12:00:00Z"),
 }));
 vi.mock("@/components/game/useDictionary", () => ({ useOpenWord: () => (w: string) => void sets.opened.push(w) }));
@@ -165,10 +165,12 @@ afterEach(() => {
   sets.gate = true;
   sets.list = [];
   sets.opened = [];
+  sets.released = undefined;
+  sets.total = undefined;
 });
 
 describe("the Dictionary's Sets section", () => {
-  it("shows nothing while the sets aren't known, and nothing when there are none", async () => {
+  it("shows nothing while the sets aren't known, when there are none, or when every set is still locked", async () => {
     sets.known = false;
     sets.list = [locked];
     expect(render(<SetsSection {...P} dict={dict()} counting={false} />).container.innerHTML).toBe("");
@@ -176,13 +178,30 @@ describe("the Dictionary's Sets section", () => {
     sets.known = true;
     sets.list = [];
     expect(render(<SetsSection {...P} dict={dict()} counting={false} />).container.innerHTML).toBe("");
+    cleanup();
+    sets.list = [locked, locked, locked];
+    expect(render(<SetsSection {...P} dict={dict()} counting={false} />).container.innerHTML).toBe("");
   });
 
-  it("a locked slot says only that a set is coming", async () => {
-    sets.list = [locked, locked];
-    const { container } = render(<SetsSection {...P} dict={dict()} counting={false} />);
-    expect(screen.getAllByText("A new set is coming")).toHaveLength(2);
-    expect(container.querySelectorAll("button")).toHaveLength(0); // nothing to open
+  it("collapses any number of remaining locked drafts into one More coming footer beside public sets", async () => {
+    expect(upcomingSetsShort(308)).toBe("308 held for upcoming sets");
+    expect(upcomingSetsShort(null)).toBe("More sets unlock over time");
+    expect(upcomingSetsNote(308)).toBe("308 more words are held back for upcoming themed sets.");
+    expect(upcomingSetsNote(null)).toBe("More themed sets unlock over time.");
+
+    sets.list = [revealed(iso(NOW + 26 * H)), locked, locked, locked];
+    sets.released = 4071;
+    sets.total = 4379;
+    const onFilterSet = vi.fn();
+    const onOpenReminders = vi.fn();
+    render(<SetsSection {...P} dict={dict({ statusOf: () => "held" })} counting={false} onFilterSet={onFilterSet} onOpenReminders={onOpenReminders} />);
+    expect(screen.queryByText("A new set is coming")).toBeNull();
+    expect(screen.getAllByText("More coming")).toHaveLength(1);
+    expect(screen.getByText("308 more words are held back for upcoming themed sets.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Set reminders" }));
+    expect(onOpenReminders).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "View in Words" }));
+    expect(onFilterSet).toHaveBeenCalledWith(2);
   });
 
   it("a revealed themed set's teaser says the rest of its words stay a surprise (decisions.md #97)", async () => {

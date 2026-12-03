@@ -171,7 +171,7 @@ describe("the chip row", () => {
 
 // ---- the screens, in the practice game ----
 
-const fake = { known: true, list: [] as PublicSet[], held: null as Set<string> | null };
+const fake = { known: true, list: [] as PublicSet[], held: null as Set<string> | null, released: undefined as number | undefined, total: undefined as number | undefined };
 /** The words the game offers (decisions.md #111): every word but the held ones. */
 function offeredLess(held: ReadonlySet<string> | null) {
   const offeredWords = held ? WORDS.filter((w) => !held.has(w)) : WORDS;
@@ -180,7 +180,7 @@ function offeredLess(held: ReadonlySet<string> | null) {
 // the server's one-word answer, from the bundled list (decisions.md #111: the browser has none)
 vi.mock("@/components/game/useWordLookup", () => import("./word-lookup-mock"));
 vi.mock("@/components/game/useSets", () => ({
-  useSets: () => ({ held: fake.held, collab: new Map(), known: fake.known, sets: fake.list, setNameOf: () => undefined, released: undefined, gate: false, ...offeredLess(fake.held) }),
+  useSets: () => ({ held: fake.held, collab: new Map(), known: fake.known, sets: fake.list, setNameOf: () => undefined, released: fake.released, total: fake.total, gate: false, ...offeredLess(fake.held) }),
   useMinuteClock: () => NOW,
 }));
 vi.mock("@/components/game/useWorld", () => ({ useWorld: () => ({ data: undefined }), useMyWallets: () => new Set<string>(), shortAddress: (a: string) => a }));
@@ -290,7 +290,11 @@ describe("Spell", () => {
 });
 
 describe("the Dictionary", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    fake.released = undefined;
+    fake.total = undefined;
+  });
   // the list's entries, not the Sets section's above it
   const entries = (c: HTMLElement) =>
     [...c.querySelectorAll("button span.font-display")].filter((e) => !e.closest("[data-section='sets']")).map((e) => e.textContent);
@@ -310,5 +314,50 @@ describe("the Dictionary", () => {
     tap(/Garden Party/);
     act(() => g.nav("dictionary", "needs:q"));
     expect(chips().getByRole("button", { name: /Garden Party/ }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("at launch (only locked sets), shows no Sets tab and no locked wall, just an inline held-word note linking to reminders", () => {
+    fake.list = Array.from({ length: 14 }, () => LOCKED);
+    fake.held = HELD;
+    fake.known = true;
+    fake.released = 4071;
+    fake.total = 4379;
+    render(
+      <GameProvider>
+        <Grab />
+        <DictionaryScreen />
+      </GameProvider>,
+    );
+    expect(screen.queryByText("A new set is coming")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sets · / })).toBeNull();
+    const toggle = screen.getByRole("button", { name: /308 held for upcoming sets/ });
+    act(() => void fireEvent.click(toggle));
+    expect(screen.getByText(/308 more words are held back for upcoming themed sets\./)).toBeTruthy();
+    act(() => void fireEvent.click(screen.getByRole("button", { name: "Set reminders" })));
+    expect(g.state.sheet).toEqual({ kind: "profile", focus: "reminders" });
+  });
+
+  it("once sets are public, switches cleanly between Words and Sets, lands on Sets from nav('dictionary', 'sets'), and jumps back via Filter in Words", () => {
+    const { container } = play(DictionaryScreen);
+    // Opens on Words with the slim live-drop callout (Rocks is fresh, Kitchen is revealed)
+    expect(screen.getByRole("button", { name: /^Words · / })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Sets · 3/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Open Sets/ })).toBeTruthy();
+    // Clicking the live-drop callout opens the Sets tab with Live & upcoming + Unlocked sets + single More coming footer
+    act(() => void fireEvent.click(screen.getByRole("button", { name: /Open Sets/ })));
+    expect(container.querySelector("section[data-section='sets']")).toBeTruthy();
+    expect(screen.getByText("Live & upcoming")).toBeTruthy();
+    expect(screen.getByText("Unlocked sets")).toBeTruthy();
+    expect(screen.getAllByText("More coming")).toHaveLength(1);
+    // Filter in Words switches back to Words with Garden Party chosen
+    act(() => void fireEvent.click(screen.getByRole("button", { name: "Filter in Words" })));
+    expect(chips().getByRole("button", { name: /Garden Party/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(entries(container).sort()).toEqual(["ABODE", "ACORN", "JAZZY", "QUAKE"]);
+    // Deep link to sets opens Sets tab; deep link to needs:<letter> returns to Words
+    act(() => g.nav("dictionary", "sets"));
+    expect(container.querySelector("section[data-section='sets']")).toBeTruthy();
+    act(() => g.nav("dictionary", "needs:q"));
+    expect(container.querySelector("section[data-section='sets']")).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Search the dictionary" })).toBeTruthy();
   });
 });
