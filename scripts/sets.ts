@@ -81,6 +81,13 @@ async function main() {
   if (cmd === "reserve") {
     const plan = await planReserve();
     if (!plan.ok) throw new Error(`no plan: ${plan.error}`);
+    if (plan.predeploy) {
+      // No suite on this network yet (mainnet before its deploy): nothing to send, only the root
+      // Deploy.s.sol takes, so no held word is claimable for even one block.
+      console.log("no suite on this network yet: this is the deploy's DICTIONARY_ROOT (salted, held words left out)");
+      console.log(`DICTIONARY_ROOT=${plan.root}`);
+      return void console.log(`holds back ${plan.holds} words in all`);
+    }
     if (plan.upToDate) return void console.log("Nothing to send: the chain already holds this root.");
     console.log(`current root ${plan.currentRoot}`);
     console.log(`new root     ${plan.root}`);

@@ -100,7 +100,13 @@ export interface ScorecardItem {
 }
 
 export interface EconomyPayload {
-  prices: { key: string; label: string; usd: number; word: number }[];
+  /**
+   * `word`: the USD target in $WORD at the peg (the route reprices it at the LIVE peg); `chainWord`:
+   * what the contract charges now (null when the suite isn't deployed or the read failed).
+   */
+  prices: { key: string; label: string; usd: number; word: number; chainWord?: number | null }[];
+  /** The claim fee's multiplier per rarity, in bps, as Words charges it (null: not read). */
+  claimTierBps?: readonly number[] | null;
   splits: { id: number; label: string; note: string; pool: number; jackpot: number; burn: number; treasury: number }[];
   roi: { archetype: string; spent: number; earned: number; net: number; recoupPct: number; claims: number; players: number }[];
   scorecard: ScorecardItem[];
@@ -196,6 +202,7 @@ export function economyPayload(): EconomyPayload {
     { key: "roll", label: "Roll", usd: P.roll },
     { key: "claim", label: "Claim", usd: P.claim },
     { key: "snack", label: "Snack", usd: P.snack },
+    { key: "prestige", label: "Ascension (Gilded 1; stage N pays N×)", usd: DEFAULT_PARAMS.prestige.commitFeeUsd },
   ].map((p) => ({ ...p, word: usdToWord(p.usd) }));
 
   const splits = FEE_SOURCES.map((s) => ({

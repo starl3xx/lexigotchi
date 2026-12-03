@@ -234,7 +234,10 @@ predates it.
 - **The reserve root.** Set `DICTIONARY_ROOT` for `Deploy.s.sol` to the root `npm run sets -- reserve`
   prints against the mainnet database, so no held-back word is claimable for even one block. Never
   the full dictionary's root while any word is in an unreleased set. The letter caps always come
-  from the full dictionary.
+  from the full dictionary. With no suite on the network the command (and the Sets tab's "Build
+  the reserve root") builds it from the sets alone and prints `DICTIONARY_ROOT=…`; it refuses
+  until `config/deployments.json` says `"claimTiers": true`, because the root's format follows that
+  flag. (Until 2026-12-02 it read the chain's root first and failed on a network with no Words.)
 - **The claim signer.** `Deploy.s.sol` gives Words the same `SIGNER` as the other contracts; the
   hosted `SIGNER_PRIVATE_KEY` signs the vouchers.
 - **The claim fee by rarity** (decisions.md #60). Deploy the `Words.sol` whose leaves are

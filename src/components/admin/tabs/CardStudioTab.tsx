@@ -22,6 +22,7 @@ import { canMakeLoop } from "@/components/cards/live/support";
 import { MATERIAL_LINE, materialOf } from "@/components/cards/material";
 import { NO_COLLAB, tierWith } from "@/lib/rarity";
 import type { Tier } from "@/lib/economy";
+import type { AdminSetLooksPayload } from "@/app/api/admin/sets/route";
 import {
   FREE_SCENES,
   GIFT_SCENES,
@@ -40,6 +41,7 @@ import {
   CARD_STUDIO_TIERS,
   STUDIO_FORMAT_META,
   STUDIO_QUICK_WORDS,
+  STUDIO_RANDOM_SKIP,
   applyCasePreset,
   isValidHexColor,
   sanitizeStudioWord,
@@ -115,21 +117,6 @@ const COLLAB_SWATCHES: readonly { name: string; a: string; b: string }[] = [
   { name: "Gold & Ink", a: "#c88d19", b: "#f6e09e" },
 ];
 
-interface AdminSetRow {
-  id: number;
-  name: string;
-  collab?: {
-    partner: string;
-    colorA: string;
-    colorB: string;
-    stamp?: string | null;
-  } | null;
-}
-
-interface AdminSetsResponse {
-  ok: true;
-  sets: AdminSetRow[];
-}
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -147,7 +134,8 @@ export function CardStudioTab() {
   const qc = useQueryClient();
 
   // Optional collab set presets from the existing gated sets endpoint (never blocks preview).
-  const setsApi = useAdminApi<AdminSetsResponse>("/api/admin/sets");
+  // The light view: each collab set's colors and stamp (the route's `AdminSetLook`), never the Sets tab's whole read.
+  const setsApi = useAdminApi<AdminSetLooksPayload>("/api/admin/sets?view=looks");
 
   // Core card state
   const [wordInput, setWordInput] = useState("HEYOO");
@@ -248,7 +236,12 @@ export function CardStudioTab() {
   );
 
   const collabSets = useMemo(
-    () => (setsApi.data?.sets ?? []).filter((s) => s.collab && isValidHexColor(s.collab.colorA) && isValidHexColor(s.collab.colorB)),
+    () =>
+      (setsApi.data?.looks ?? []).flatMap((s) =>
+        s.colorA && s.colorB && isValidHexColor(s.colorA) && isValidHexColor(s.colorB)
+          ? [{ ...s, colorA: s.colorA, colorB: s.colorB, partner: s.partnerName?.trim() || s.name }]
+          : [],
+      ),
     [setsApi.data],
   );
 
@@ -328,7 +321,9 @@ export function CardStudioTab() {
 
   const randomize = () => {
     const sample = STUDIO_QUICK_WORDS[Math.floor(Math.random() * STUDIO_QUICK_WORDS.length)].word;
-    const nextScene = SCENE_IDS[Math.floor(Math.random() * SCENE_IDS.length)];
+    // Never a face nobody can get yet: a promo made from a random pick could name a surprise.
+    const pool = SCENE_IDS.filter((id) => !STUDIO_RANDOM_SKIP.includes(id));
+    const nextScene = pool[Math.floor(Math.random() * pool.length)];
     const nextTier = CARD_STUDIO_TIERS[Math.floor(Math.random() * CARD_STUDIO_TIERS.length)];
     const nextGild = ([0, 0, 1, 3, 5] as const)[Math.floor(Math.random() * 5)];
     setWordInput(sample);
@@ -1301,13 +1296,12 @@ export function CardStudioTab() {
                       key={s.id}
                       type="button"
                       onClick={() => {
-                        if (!s.collab) return;
-                        setCollabA(s.collab.colorA);
-                        setCollabB(s.collab.colorB);
-                        setCollabPartner(s.collab.partner);
+                        setCollabA(s.colorA);
+                        setCollabB(s.colorB);
+                        setCollabPartner(s.partner);
                         setSetName(s.name);
-                        if (s.collab.stamp) {
-                          void fetch(s.collab.stamp)
+                        if (s.stamp) {
+                          void fetch(s.stamp)
                             .then((res) => (res.ok ? res.blob() : null))
                             .then((blob) =>
                               blob ? readStampUpload(new File([blob], "stamp", { type: blob.type || "image/png" })) : null,
@@ -1322,9 +1316,9 @@ export function CardStudioTab() {
                       }}
                       className="inline-flex items-center gap-1 rounded-lg border border-ink bg-gold/20 px-2 py-1 text-[11px] font-bold"
                     >
-                      <span className="h-2.5 w-2.5 rounded-full border border-ink/40" style={{ backgroundColor: s.collab!.colorA }} />
-                      <span className="h-2.5 w-2.5 rounded-full border border-ink/40" style={{ backgroundColor: s.collab!.colorB }} />
-                      {s.collab!.partner}
+                      <span className="h-2.5 w-2.5 rounded-full border border-ink/40" style={{ backgroundColor: s.colorA }} />
+                      <span className="h-2.5 w-2.5 rounded-full border border-ink/40" style={{ backgroundColor: s.colorB }} />
+                      {s.partner}
                     </button>
                   ))}
                 </div>

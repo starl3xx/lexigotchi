@@ -17,6 +17,7 @@ import { useAdminApi } from "../useAdminApi";
 import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ConfirmButton, Field, SectionLabel, TextField, type Tone } from "../ui";
 import { Info, Warning } from "../icons";
+import { when } from "../time";
 
 const newSendId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -89,7 +90,8 @@ export function MailboxBroadcast() {
         <span className="text-xs">
           A note only goes to everyone: every player sees it in their mail for 30 days. With a card face it goes to the{" "}
           {active == null ? "active players" : `${active.toLocaleString("en-US")} active profile(s)`} (connected in the last 30 days, counted from the
-          unsigned wallet sightings), one a profile, and the face is theirs at once. It can&apos;t be taken back from here.
+          unsigned wallet sightings), one a profile, and the face is theirs at once. Anything sent can be deleted below: it leaves every mailbox
+          within five minutes, and a given face can be taken back too.
         </span>
       </Banner>
 
@@ -159,7 +161,7 @@ export function MailboxBroadcast() {
                 <div className="text-sm font-bold">{m.title}</div>
                 <div className="text-sm text-ink/70">{m.body}</div>
                 <div className="mt-1 text-xs text-ink/50">
-                  {new Date(m.at).toLocaleString()} ·{" "}
+                  {when(m.at)} ·{" "}
                   {m.to === "all" ? "to everyone" : `to ${m.to.toLocaleString("en-US")} profile(s)`}
                   {m.face ? ` · ${sceneMeta(m.face).name}, ${m.faces.toLocaleString("en-US")} still given` : ""}
                 </div>

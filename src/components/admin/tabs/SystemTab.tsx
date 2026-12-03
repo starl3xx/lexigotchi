@@ -104,7 +104,10 @@ function KeysCard({ data }: { data: SystemPayload }) {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {data.keys.map((k) => {
           const low = k.sends && k.balanceEth != null && k.balanceEth < LOW_GAS_ETH;
-          const tone = !k.configured ? "warning" : k.error || k.wired === false || low ? "error" : "ok";
+          // "ready" only when every contract that names the role was read and names this key: a read that
+          // failed is "couldn't check", never ready (unknown is not no).
+          const unchecked = k.configured && !k.error && k.checked && data.game.suiteDeployed && k.wired === null;
+          const tone = !k.configured ? "warning" : k.error || k.wired === false || low ? "error" : unchecked ? "warning" : "ok";
           return (
             <div key={k.role} className="cel rounded-2xl bg-paper p-3.5">
               <div className="flex items-center justify-between gap-2">
@@ -112,7 +115,7 @@ function KeysCard({ data }: { data: SystemPayload }) {
                   <Key weight="bold" size={14} /> {ROLE_LABEL[k.role]}
                 </span>
                 <StatusBadge tone={tone}>
-                  {!k.configured ? "not set" : k.error ? "malformed key" : k.wired === false ? "not wired" : low ? "low gas" : "ready"}
+                  {!k.configured ? "not set" : k.error ? "malformed key" : k.wired === false ? "not wired" : low ? "low gas" : unchecked ? "couldn’t check" : "ready"}
                 </StatusBadge>
               </div>
               <p className="mt-1 text-[11px] leading-snug text-ink/55">{k.job}</p>
@@ -139,9 +142,13 @@ function KeysCard({ data }: { data: SystemPayload }) {
                   <div>
                     <span className="text-ink/50">contracts expect </span>
                     <span className="font-mono">{shortAddr(k.onchain)}</span>
-                    {k.wired === false && <span className="font-bold text-candy"> (a different key)</span>}
+                    {k.wired === true && <span className="text-ink/50"> (all of them)</span>}
                   </div>
                 )}
+                {k.differs.length > 0 && (
+                  <div className="font-bold text-candy">a different key on: {k.differs.join(", ")}</div>
+                )}
+                {k.unread.length > 0 && <div className="text-candy-ink">couldn&apos;t read: {k.unread.join(", ")}</div>}
               </div>
             </div>
           );

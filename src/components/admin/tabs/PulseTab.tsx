@@ -9,6 +9,7 @@ import type { PulsePayload } from "@/lib/admin/metrics";
 import type { LivePayload } from "@/app/api/admin/live/route";
 import { currentWordUsd, fmtNum, fmtPct, fmtUsd, fmtWordCompact } from "@/lib/admin/format";
 import { useAppTheme } from "@/lib/theme";
+import { when } from "../time";
 import { ErrorState, MetricCard, Scorecard, SectionLabel, Spinner, RefreshButton, useFetch } from "../ui";
 import { TrendChart } from "../charts";
 import { Coins, CurrencyDollar, Fire, Package, Sparkle, Stack, Trophy, TrendUp, Users, Wallet } from "../icons";
@@ -82,7 +83,7 @@ function wordAndUsd(word: number, testnet: boolean): { value: string; sub: strin
 
 /** The live game on this network, read from the chain. Hidden (with a note) where nothing is deployed. */
 function LiveSection() {
-  const { data, error } = useFetch<LivePayload>("/api/admin/live");
+  const { data, error, loading, reload } = useFetch<LivePayload>("/api/admin/live");
   if (error) {
     return (
       <section>
@@ -106,7 +107,13 @@ function LiveSection() {
   const l = data.letters!;
   return (
     <section className="space-y-3">
-      <SectionLabel>Live · {data.network?.name} · read from the chain</SectionLabel>
+      <div className="flex items-center justify-between gap-3">
+        {/* The live route is edge-cached (a minute, and up to five more while it refreshes): say when this was read. */}
+        <SectionLabel>
+          Live · {data.network?.name} · read from the chain{data.at ? ` ${when(data.at)}` : ""}
+        </SectionLabel>
+        <RefreshButton onClick={reload} loading={loading} />
+      </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <MetricCard icon={<Coins weight="bold" size={14} />} label="Rewards Pool" tone="accent" {...wordAndUsd(b.pool, t)} />
         <MetricCard icon={<Trophy weight="bold" size={14} />} label="Jackpot pot" tone="warning" {...wordAndUsd(b.jackpot, t)} />
@@ -122,9 +129,9 @@ function LiveSection() {
         <MetricCard icon={<Users weight="bold" size={14} />} label="Wallets holding" tone="accent" value={fmtNum(data.holders ?? 0)} sub="a letter or a word, now" />
         <MetricCard
           icon={<Stack weight="bold" size={14} />}
-          label="Dictionary claimed"
-          value={fmtPct(w.dictionary ? w.claimed / w.dictionary : 0)}
-          sub={`${fmtNum(w.claimed)} / ${fmtNum(w.dictionary)} words`}
+          label="Words on offer claimed"
+          value={w.dictionary ? fmtPct(w.claimed / w.dictionary) : "?"}
+          sub={w.dictionary ? `${fmtNum(w.claimed)} / ${fmtNum(w.dictionary)} words` : `${fmtNum(w.claimed)} claimed; the sets couldn’t be read`}
         />
         <MetricCard icon={<Sparkle weight="bold" size={14} />} label="UPPERCASE words" tone="warning" value={fmtNum(w.uppercase)} sub={`${fmtNum(w.staked)} words staked`} />
         <MetricCard icon={<Package weight="bold" size={14} />} label="Letters minted" value={fmtNum(l.minted)} sub={`/ ${fmtNum(l.cap)} cap`} />

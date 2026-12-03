@@ -65,7 +65,7 @@ const STATUS_FILTERS = [
 ] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number]["id"];
 
-const CATEGORIES_LIST: readonly WordCategory[] = ["Core", "Places", "Names", "Forms", "Slang", "Round 36"];
+const CATEGORIES_LIST: readonly WordCategory[] = ["Core", "Places", "Names", "Forms", "Slang", "Round 36", "Round 41"];
 const TIER_NAMES: readonly Tier[] = TIERS.map((t) => t.name);
 
 const PAGE_STEP = 120;
@@ -1138,6 +1138,9 @@ export function DictionaryTab() {
                         >
                           + Hold
                         </button>
+                      ) : claimedSet === null ? (
+                        // Unknown is not "no": the claims couldn't be read, so this word may be owned.
+                        <span className="text-[11px] font-bold text-ink/60" title="couldn’t read the claims on this network">Open?</span>
                       ) : (
                         <span className="text-[11px] font-bold text-teal">Open</span>
                       )}

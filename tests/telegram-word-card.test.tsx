@@ -37,6 +37,7 @@ const ready = (over: Partial<TelegramWordState> = {}): TelegramWordState => ({
   saved: null,
   watch: { at: "2026-11-29T21:00:00.000Z", change: 0.042, postsToday: 1 },
   buys: { at: "2026-11-29T21:05:00.000Z", postsToday: 2 },
+  unread: { watch: false, buys: false },
   ...over,
 });
 
@@ -110,5 +111,17 @@ describe("the $WORD posts card", () => {
   it("says when $WORD couldn't be read, never a made-up move", async () => {
     show(ready({ watch: { at: "2026-11-29T21:00:00.000Z", change: null, postsToday: 0 } }));
     expect(screen.getByText("couldn’t be read")).toBeTruthy();
+  });
+
+  it("says the bot's memory couldn't be read, never that it starts on its next run", async () => {
+    show(ready({ watch: null, buys: null, unread: { watch: true, buys: true } }));
+    expect(screen.getByText(/Couldn’t read what the bot remembers/)).toBeTruthy();
+    expect(screen.getByText(/Couldn’t read where the bot stopped reading big buys/)).toBeTruthy();
+    expect(screen.queryByText(/starts watching \$WORD on its next run/)).toBeNull();
+  });
+
+  it("says a first run is still to come when the memory is simply empty", async () => {
+    show(ready({ watch: null, buys: null }));
+    expect(screen.getByText(/starts watching \$WORD on its next run/)).toBeTruthy();
   });
 });

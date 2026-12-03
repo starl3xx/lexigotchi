@@ -14,7 +14,7 @@ import { isSuiteDeployed, maybeAddressOf, registryAnswerPool } from "@/lib/oncha
 import { fullScheduleDays } from "@/lib/answerChain";
 import { NETWORK } from "@/lib/onchain/network";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
-import { answerChainAbi, jackpotAbi, lettersAbi } from "@/lib/onchain/abis";
+import { answerChainAbi, bountyAbi, jackpotAbi, lettersAbi, prestigeAbi, rollsAbi, stakingAbi, wordsAbi, yieldDistributorAbi } from "@/lib/onchain/abis";
 import { isCampaignConfigured } from "@/lib/db/client";
 import { schemaState } from "@/lib/db/adminReads";
 import { jobsFrom } from "@/lib/keeper/jobList";
@@ -32,11 +32,48 @@ export interface KeyStatus {
   /** Sends transactions, so it needs ETH for gas. */
   sends: boolean;
   balanceEth: number | null;
-  /** The address the contracts expect for this role, when the role exists onchain. */
+  /** The address the contracts expect for this role (the first that answered), when the role exists onchain. */
   onchain: string | null;
-  /** True/false once both are known; null when there is nothing to compare. */
+  /**
+   * true: every contract that names this role names this key. false: at least one names another
+   * (`differs`). null: nothing to compare (no key, no suite, the relayer), or a read failed and none
+   * differ (`unread`): unknown, never "ready".
+   */
   wired: boolean | null;
+  /** Whether the role is named onchain at all (the relayer isn't: anyone may send a signed reveal). */
+  checked: boolean;
+  /** The contracts that name another address for this role. */
+  differs: string[];
+  /** The contracts whose read failed. */
+  unread: string[];
 }
+
+/**
+ * Every contract view that names a server key's role. One contract per role hid a second that
+ * named an old key (Words' claim signer, a priced contract's price keeper).
+ */
+const ROLE_VIEWS: Record<ServerKeyRole, { name: string; key: Parameters<typeof maybeAddressOf>[0]; abi: readonly unknown[]; fn: string }[]> = {
+  signer: [
+    { name: "Letters", key: "letters", abi: lettersAbi, fn: "signer" },
+    { name: "Rolls", key: "rolls", abi: rollsAbi, fn: "signer" },
+    { name: "Staking", key: "staking", abi: stakingAbi, fn: "signer" },
+    { name: "Prestige", key: "prestige", abi: prestigeAbi, fn: "signer" },
+    { name: "Words (claim signer)", key: "words", abi: wordsAbi, fn: "claimSigner" },
+  ],
+  keeper: [
+    { name: "Jackpot", key: "jackpot", abi: jackpotAbi, fn: "keeper" },
+    { name: "YieldDistributor", key: "yieldDistributor", abi: yieldDistributorAbi, fn: "keeper" },
+    { name: "Bounty", key: "bounty", abi: bountyAbi, fn: "keeper" },
+  ],
+  priceKeeper: [
+    { name: "Letters", key: "letters", abi: lettersAbi, fn: "priceKeeper" },
+    { name: "Words", key: "words", abi: wordsAbi, fn: "priceKeeper" },
+    { name: "Rolls", key: "rolls", abi: rollsAbi, fn: "priceKeeper" },
+    { name: "Staking", key: "staking", abi: stakingAbi, fn: "priceKeeper" },
+    { name: "Prestige", key: "prestige", abi: prestigeAbi, fn: "priceKeeper" },
+  ],
+  relayer: [],
+};
 
 export interface MigrationStatus {
   tag: string;
@@ -84,29 +121,31 @@ const KEY_JOBS: Record<ServerKeyRole, { job: string; sends: boolean }> = {
 async function keyStatuses(): Promise<KeyStatus[]> {
   const keys = serverKeys();
   const client = isSuiteDeployed() ? getPublicClient() : null;
-  const letters = maybeAddressOf("letters");
-  const jackpot = maybeAddressOf("jackpot");
-  const wiredTo = async (role: ServerKeyRole): Promise<string | null> => {
-    if (!client) return null;
-    try {
-      if (role === "signer" && letters) return String(await client.readContract({ address: letters, abi: lettersAbi, functionName: "signer" })).toLowerCase();
-      if (role === "priceKeeper" && letters)
-        return String(await client.readContract({ address: letters, abi: lettersAbi, functionName: "priceKeeper" })).toLowerCase();
-      if (role === "keeper" && jackpot) return String(await client.readContract({ address: jackpot, abi: jackpotAbi, functionName: "keeper" })).toLowerCase();
-    } catch {
-      return null;
-    }
-    return null; // the relayer has no onchain role: anyone may send a signed reveal
+  /** Each contract's answer for the role: an address, or null when the read failed. */
+  const readRole = async (role: ServerKeyRole): Promise<{ name: string; at: string | null }[]> => {
+    if (!client) return [];
+    const views = ROLE_VIEWS[role].filter((v) => maybeAddressOf(v.key));
+    if (views.length === 0) return [];
+    const r = await client
+      .multicall({
+        allowFailure: true,
+        contracts: views.map((v) => ({ address: maybeAddressOf(v.key)!, abi: v.abi as never, functionName: v.fn as never })),
+      })
+      .catch(() => null);
+    return views.map((v, i) => ({ name: v.name, at: r && r[i].status === "success" ? String(r[i].result).toLowerCase() : null }));
   };
   return Promise.all(
     keys.map(async (k) => {
       const { job, sends } = KEY_JOBS[k.role];
-      const [onchain, balance] = await Promise.all([
-        wiredTo(k.role),
+      const me = k.address?.toLowerCase() ?? null;
+      const [reads, balance] = await Promise.all([
+        readRole(k.role),
         sends && k.address && client
           ? client.getBalance({ address: k.address }).then((b) => Number(formatEther(b))).catch(() => null)
           : Promise.resolve(null),
       ]);
+      const differs = me ? reads.filter((r) => r.at !== null && r.at !== me).map((r) => r.name) : [];
+      const unread = reads.filter((r) => r.at === null).map((r) => r.name);
       return {
         role: k.role,
         env: k.env,
@@ -116,8 +155,11 @@ async function keyStatuses(): Promise<KeyStatus[]> {
         job,
         sends,
         balanceEth: balance,
-        onchain,
-        wired: onchain && k.address ? onchain === k.address : null,
+        onchain: reads.find((r) => r.at)?.at ?? null,
+        wired: !k.address || reads.length === 0 ? null : differs.length > 0 ? false : unread.length > 0 ? null : true,
+        checked: ROLE_VIEWS[k.role].length > 0,
+        differs,
+        unread,
       };
     }),
   );

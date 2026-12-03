@@ -196,3 +196,20 @@ describe("groupPlayers never lists a wallet twice", () => {
     expect(players.find((p) => p.address === A)?.wallets.map((w) => w.address)).toEqual([A]);
   });
 });
+
+describe("the Players scan's events", () => {
+  it("are the contracts' own: a claim is counted (Claimed ends in uint8 upperMask, not bool uppercase)", async () => {
+    const { toEventSelector } = await import("viem");
+    const { EV } = await import("@/lib/admin/playersData");
+    const sol: Record<string, string> = {
+      committed: "Committed(uint256,address,uint8)",
+      revealed: "Revealed(uint256,address,uint256[])",
+      claimed: "Claimed(uint256,address,string,uint8)",
+      rollCommitted: "RollCommitted(uint256,address,uint8,uint8,uint32)",
+      rollSucceeded: "RollSucceeded(uint256,address,uint8)",
+      staked: "Staked(uint256,address)",
+      fed: "Fed(uint256,address,uint64)",
+    };
+    for (const [k, sig] of Object.entries(sol)) expect(toEventSelector(EV[k as keyof typeof EV]), k).toBe(toEventSelector(sig));
+  });
+});

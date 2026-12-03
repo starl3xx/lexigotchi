@@ -18,6 +18,12 @@ import { getRedis } from "@/lib/redis";
 import { shopEnabled } from "@/lib/shop/config";
 import { shopAddress } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
+import { SALT_SECRET_ENV, SALT_SECRET_MIN } from "@/lib/onchain/dictionarySalt";
+import { setRemindersOn } from "@/lib/notify/sets";
+import vercel from "../../../vercel.json";
+
+/** The scheduled jobs, from vercel.json itself: a list written here went stale at 3 of 9. */
+const CRONS = (vercel as { crons?: { path: string; schedule: string }[] }).crons ?? [];
 
 export interface Switch {
   key: string;
@@ -110,7 +116,8 @@ export function featureSwitches(): Switch[] {
       key: "profiles",
       label: "Profiles and wallet sessions",
       on: profilesEnabled(),
-      detail: "Name and picture, linked wallets, and the wallet sign-in this console uses for Players and System.",
+      detail:
+        "Name and picture, linked wallets, and the wallet sign-in this console's gated tabs use (Players, System, Sets, Dictionary, Card Studio, Broadcast's mailbox and Telegram, Reports).",
       missing: profilesMissing,
     },
     {
@@ -129,6 +136,30 @@ export function featureSwitches(): Switch[] {
     webPushSwitch(),
     telegramRemindersSwitch(),
     {
+      key: "claims",
+      label: "Claims (the dictionary's salted proofs)",
+      on: (process.env[SALT_SECRET_ENV]?.length ?? 0) >= SALT_SECRET_MIN,
+      detail: "Every claim's proof and every root the Sets tab builds are salted with it (decisions.md #108). Without it no word can be claimed.",
+      missing: need([[(process.env[SALT_SECRET_ENV]?.length ?? 0) >= SALT_SECRET_MIN, `${SALT_SECRET_ENV} (${SALT_SECRET_MIN}+ characters)`]]),
+    },
+    {
+      key: "outcomes",
+      label: "Draws, rolls, and ascension",
+      on: set("SIGNER_PRIVATE_KEY") && set("SIGNER_DRAW_SECRET"),
+      detail: `The signer signs each outcome, drawn from the draw secret. Without either, no pack, roll, or ascension resolves. ${set("RELAYER_PRIVATE_KEY") ? "The relayer key sends each reveal." : "No RELAYER_PRIVATE_KEY: each player sends their own reveal (a second wallet prompt)."}`,
+      missing: need([
+        [set("SIGNER_PRIVATE_KEY"), "SIGNER_PRIVATE_KEY"],
+        [set("SIGNER_DRAW_SECRET"), "SIGNER_DRAW_SECRET"],
+      ]),
+    },
+    {
+      key: "setReminders",
+      label: "Set reminders",
+      on: setRemindersOn(),
+      detail: "The hourly sets cron tells players when a set's words unlock and when its first day ends, on every reminder channel they have on.",
+      missing: need([[setRemindersOn(), "SET_REMINDERS not \"off\""]]),
+    },
+    {
       key: "neynar",
       label: "Farcaster data (Neynar)",
       on: set("NEYNAR_API_KEY"),
@@ -144,6 +175,26 @@ export function featureSwitches(): Switch[] {
         [set("TELEGRAM_BOT_TOKEN"), "TELEGRAM_BOT_TOKEN"],
         [set("TELEGRAM_CHAT_ID"), "TELEGRAM_CHAT_ID"],
         [set("TELEGRAM_WEBHOOK_SECRET"), "TELEGRAM_WEBHOOK_SECRET"],
+      ]),
+    },
+    {
+      key: "telegramRecap",
+      label: "Telegram daily recap",
+      on: telegramConfigured() && process.env.TELEGRAM_RECAP !== "off",
+      detail: "The beta group's recap after each day's jackpot (production only).",
+      missing: need([
+        [telegramConfigured(), "the beta group bot (see above)"],
+        [process.env.TELEGRAM_RECAP !== "off", 'TELEGRAM_RECAP not "off"'],
+      ]),
+    },
+    {
+      key: "telegramAlerts",
+      label: "Telegram word alerts",
+      on: telegramConfigured() && process.env.TELEGRAM_ALERTS !== "off",
+      detail: "The beta group's alert when a rare word is claimed (production only).",
+      missing: need([
+        [telegramConfigured(), "the beta group bot (see above)"],
+        [process.env.TELEGRAM_ALERTS !== "off", 'TELEGRAM_ALERTS not "off"'],
       ]),
     },
     {
@@ -178,7 +229,7 @@ export function featureSwitches(): Switch[] {
       key: "cron",
       label: "Scheduled jobs",
       on: set("CRON_SECRET"),
-      detail: "The keeper (00:05 UTC), the daily-letter reminder, and the share reconcile. Production refuses them without the secret.",
+      detail: `${CRONS.length} jobs in vercel.json: ${CRONS.map((c) => `${c.path.replace("/api/cron/", "")} (${c.schedule})`).join(", ")}. Production refuses them without the secret.`,
       missing: need([[set("CRON_SECRET"), "CRON_SECRET"]]),
     },
   ];

@@ -30,6 +30,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GIFT_SCENES, SCENES, SCENE_WORDS, SHOP_SCENES, type SceneId } from "@/lib/scenes";
+import { STUDIO_RANDOM_SKIP } from "@/lib/admin/cardStudio";
 
 const ROOT = resolve(__dirname, "..");
 
@@ -80,6 +81,10 @@ describe("the faces nobody can get yet", () => {
     expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave"]);
     // a face that opens by words is never on it: every player can earn one from the day it ships
     for (const id of NOT_OUT_YET) expect(id in SCENE_WORDS, id).toBe(false);
+  });
+
+  it("are the faces Card Studio's Randomize never picks (a promo from a random pick could name a surprise)", () => {
+    expect([...STUDIO_RANDOM_SKIP].sort()).toEqual([...NOT_OUT_YET].sort());
   });
 
   it("are named nowhere a player reads plain words: the docs, the cheat sheet, the intro, the website, and what the game sends", () => {

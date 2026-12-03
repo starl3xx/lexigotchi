@@ -8,6 +8,7 @@ import type { EconomyPayload } from "@/lib/admin/metrics";
 import { fmtBps, fmtNum, fmtPct, fmtUsd, fmtWordCompact } from "@/lib/admin/format";
 import { AdminCard, Banner, ErrorState, KeyVal, RefreshButton, Scorecard, SectionLabel, Spinner, useFetch } from "../ui";
 import { Info } from "../icons";
+import { TIERS } from "@/lib/economy";
 
 export function EconomyTab() {
   const { data, loading, error, reload } = useFetch<EconomyPayload>("/api/admin/economy");
@@ -38,7 +39,8 @@ export function EconomyTab() {
               <tr className="text-left text-[11px] uppercase tracking-wide text-ink/45">
                 <th className="pb-1">Action</th>
                 <th className="pb-1 text-right">USD</th>
-                <th className="pb-1 text-right">$WORD (at peg)</th>
+                <th className="pb-1 text-right">$WORD at the peg</th>
+                <th className="pb-1 text-right">onchain now</th>
               </tr>
             </thead>
             <tbody>
@@ -47,6 +49,9 @@ export function EconomyTab() {
                   <td className="py-1.5 font-bold">{p.label}</td>
                   <td className="py-1.5 text-right tabular-nums">{fmtUsd(p.usd)}</td>
                   <td className="py-1.5 text-right font-mono text-xs tabular-nums">{fmtWordCompact(p.word)}</td>
+                  <td className="py-1.5 text-right font-mono text-xs tabular-nums">
+                    {p.chainWord == null ? <span className="text-ink/40">?</span> : fmtWordCompact(p.chainWord)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -56,7 +61,15 @@ export function EconomyTab() {
             {data.pegInfo.source === "geckoterminal"
               ? " (live · GeckoTerminal)"
               : " (FALLBACK — GeckoTerminal unreachable, June snapshot)"}
-            . Re-set the on-chain $WORD amounts in the Parameters tab as the price moves.
+            . The price keeper moves the onchain amounts toward the peg every five minutes, a clamped step at a time
+            (decisions.md #78), so the two columns differ by up to a step. &quot;?&quot;: not deployed here, or the read failed.
+            {data.claimTierBps && data.claimTierBps.length > 0 && (
+              <>
+                {" "}
+                A claim costs the base claim fee times its rarity:{" "}
+                {data.claimTierBps.map((bps, i) => `${TIERS[i]?.name ?? `tier ${i}`} ${bps / 10_000}×`).join(", ")}.
+              </>
+            )}
           </p>
         </AdminCard>
 

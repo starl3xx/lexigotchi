@@ -96,7 +96,7 @@ export function PlayersTab() {
               <MetricCard
                 icon={<Users weight="bold" size={14} />}
                 label="Players"
-                value={fmtNum(data.funnel.any)}
+                value={data.funnelKnown.any ? fmtNum(data.funnel.any) : `≥ ${fmtNum(data.funnel.any)}`}
                 sub={`${fmtNum(data.wallets)} wallets · ${data.newPlayers.day} new today · ${data.newPlayers.week} this week`}
               />
               <MetricCard
@@ -114,7 +114,7 @@ export function PlayersTab() {
             </div>
           </section>
 
-          <FunnelCard funnel={data.funnel} testnet={data.network.isTestnet} sightingsOk={data.sources.sightings === "ok"} />
+          <FunnelCard funnel={data.funnel} known={data.funnelKnown} testnet={data.network.isTestnet} sightingsOk={data.sources.sightings === "ok"} />
 
           {data.reach && <PlayerReach reach={data.reach} showTeam={showTeam} farcasterUsers={data.farcaster?.users ?? null} />}
 
@@ -160,14 +160,25 @@ function SourceBanners({ data }: { data: PlayersPayload }) {
   );
 }
 
-function FunnelCard({ funnel, testnet, sightingsOk }: { funnel: Funnel; testnet: boolean; sightingsOk: boolean }) {
+function FunnelCard({
+  funnel,
+  known,
+  testnet,
+  sightingsOk,
+}: {
+  funnel: Funnel;
+  known: Record<keyof Funnel, boolean>;
+  testnet: boolean;
+  sightingsOk: boolean;
+}) {
   const top = Math.max(1, funnel.any);
   const steps = FUNNEL_STEPS.filter((s) => !s.testnetOnly || testnet).filter((s) => s.key !== "seen" || sightingsOk);
   return (
-    <AdminCard title={`How far testers got · of ${fmtNum(funnel.any)} players`}>
+    <AdminCard title={`How far testers got · of ${known.any ? "" : "at least "}${fmtNum(funnel.any)} players`}>
       <div className="space-y-1.5">
         {steps.map((s) => {
           const n = funnel[s.key];
+          const ok = known[s.key];
           return (
             <div key={s.key} className="grid grid-cols-[10rem_1fr_3rem] items-center gap-3 text-sm">
               <span className="font-bold">
@@ -175,9 +186,11 @@ function FunnelCard({ funnel, testnet, sightingsOk }: { funnel: Funnel; testnet:
                 {s.note && <span className="block text-[11px] font-normal text-ink/45">{s.note}</span>}
               </span>
               <div className="h-3 overflow-hidden rounded-full border-2 border-ink bg-paper-dark">
-                <div className="h-full bg-teal" style={{ width: `${Math.round((n / top) * 100)}%` }} />
+                {ok && <div className="h-full bg-teal" style={{ width: `${Math.round((n / top) * 100)}%` }} />}
               </div>
-              <span className="text-right font-mono font-bold tabular-nums">{fmtNum(n)}</span>
+              <span className="text-right font-mono font-bold tabular-nums" title={ok ? undefined : "couldn’t read this just now"}>
+                {ok ? fmtNum(n) : "?"}
+              </span>
             </div>
           );
         })}

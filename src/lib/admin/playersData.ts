@@ -11,9 +11,23 @@
  * and the latest block's real timestamps, which is exact while Base keeps a constant block time and
  * costs two block reads instead of one per wallet.
  */
-import { parseAbiItem } from "viem";
+import { getAbiItem, parseAbiItem } from "viem";
+import { lettersAbi, rollsAbi, stakingAbi, wordsAbi } from "@/lib/onchain/abis";
+import { getLogsAdaptive } from "@/lib/onchain/logs";
 import { getPublicClient } from "@/lib/onchain/reads";
-import { addressOf, allAddresses, deployBlock, isSuiteDeployed, roleAddresses, wordTokenAddress } from "@/lib/onchain/addresses";
+import {
+  addressOf,
+  allAddresses,
+  cosmeticsAddress,
+  deployBlock,
+  isSuiteDeployed,
+  itemFeesAddress,
+  roleAddresses,
+  shopAdapterAddress,
+  shopAddress,
+  usdcAddress,
+  wordTokenAddress,
+} from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { scanWorld } from "@/lib/world";
 import { isCampaignConfigured } from "@/lib/db/client";
@@ -46,16 +60,19 @@ import {
 const ZERO = "0x0000000000000000000000000000000000000000";
 const DAY_MS = 86_400_000;
 
-const EV = {
-  committed: parseAbiItem("event Committed(uint256 indexed commitId, address indexed buyer, uint8 count)"),
-  revealed: parseAbiItem("event Revealed(uint256 indexed commitId, address indexed buyer, uint256[] letterIds)"),
-  claimed: parseAbiItem("event Claimed(uint256 indexed tokenId, address indexed owner, string word, bool uppercase)"),
-  rollCommitted: parseAbiItem(
-    "event RollCommitted(uint256 indexed commitId, address indexed owner, uint8 letterIndex, uint8 kind, uint32 pity)",
-  ),
-  rollSucceeded: parseAbiItem("event RollSucceeded(uint256 indexed commitId, address indexed owner, uint8 letterIndex)"),
-  staked: parseAbiItem("event Staked(uint256 indexed tokenId, address indexed staker)"),
-  fed: parseAbiItem("event Fed(uint256 indexed tokenId, address indexed staker, uint64 at)"),
+/**
+ * The events, from the contracts' own ABIs: a hand-written signature that differs by one type is a
+ * different topic, and matches nothing. `Claimed` was written with `bool uppercase` (the contract's
+ * is `uint8 upperMask`), so no claim was ever counted (tests/admin-players.test.ts).
+ */
+export const EV = {
+  committed: getAbiItem({ abi: lettersAbi, name: "Committed" }),
+  revealed: getAbiItem({ abi: lettersAbi, name: "Revealed" }),
+  claimed: getAbiItem({ abi: wordsAbi, name: "Claimed" }),
+  rollCommitted: getAbiItem({ abi: rollsAbi, name: "RollCommitted" }),
+  rollSucceeded: getAbiItem({ abi: rollsAbi, name: "RollSucceeded" }),
+  staked: getAbiItem({ abi: stakingAbi, name: "Staked" }),
+  fed: getAbiItem({ abi: stakingAbi, name: "Fed" }),
   transfer: parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)"),
 };
 
@@ -71,6 +88,11 @@ export interface PlayersPayload {
   farcaster: { users: number; added: number } | null;
   /** Counted by player: linked wallets are one player. */
   funnel: Funnel;
+  /**
+   * Which funnel steps were read whole. False: a read this step counts failed, so its number is a
+   * floor at best and the tab shows "?" (unknown is not "no"). For `any`, a lower bound.
+   */
+  funnelKnown: Record<keyof Funnel, boolean>;
   newPlayers: { day: number; week: number };
   /** Wallets seen, the team's left out. */
   wallets: number;
@@ -102,18 +124,22 @@ async function scanActivity(): Promise<Map<string, ChainActivity>> {
   const client = getPublicClient();
   const fromBlock = deployBlock();
   const toBlock = await client.getBlockNumber();
-  const [first, last, letters, words, rolls, staking, faucet] = await Promise.all([
+  // getLogsAdaptive: one event a read, and a span the RPC refuses is halved, so a public RPC works too.
+  const logs = <E extends (typeof EV)[keyof typeof EV]>(address: `0x${string}`, event: E, args?: Record<string, unknown>) =>
+    getLogsAdaptive(client, { address, event, fromBlock, toBlock, args });
+  const [first, last, committed, revealed, claimed, rollCommitted, rollSucceeded, staked, fed, faucet] = await Promise.all([
     client.getBlock({ blockNumber: fromBlock }),
     client.getBlock({ blockNumber: toBlock }),
-    client.getLogs({ address: addressOf("letters"), events: [EV.committed, EV.revealed], fromBlock, toBlock }),
-    client.getLogs({ address: addressOf("words"), event: EV.claimed, fromBlock, toBlock }),
-    client.getLogs({ address: addressOf("rolls"), events: [EV.rollCommitted, EV.rollSucceeded], fromBlock, toBlock }),
-    client.getLogs({ address: addressOf("staking"), events: [EV.staked, EV.fed], fromBlock, toBlock }),
+    logs(addressOf("letters"), EV.committed),
+    logs(addressOf("letters"), EV.revealed),
+    logs(addressOf("words"), EV.claimed),
+    logs(addressOf("rolls"), EV.rollCommitted),
+    logs(addressOf("rolls"), EV.rollSucceeded),
+    logs(addressOf("staking"), EV.staked),
+    logs(addressOf("staking"), EV.fed),
     // The faucet exists only on testnet ($WORD there is a mock anyone can mint). On mainnet the token
     // is the real one, and scanning its every transfer since deploy would time out.
-    NETWORK.isTestnet
-      ? client.getLogs({ address: wordTokenAddress(), event: EV.transfer, args: { from: ZERO }, fromBlock, toBlock })
-      : Promise.resolve([]),
+    NETWORK.isTestnet ? logs(wordTokenAddress(), EV.transfer, { from: ZERO }) : Promise.resolve([]),
   ]);
 
   const b0 = Number(fromBlock);
@@ -133,33 +159,36 @@ async function scanActivity(): Promise<Map<string, ChainActivity>> {
     return cur;
   };
 
-  for (const l of letters) {
-    if (l.eventName === "Committed") {
-      const c = touch(l.args.buyer, l.blockNumber);
-      if (c) {
-        if (Number(l.args.count ?? 0) > 1) c.packs += 1;
-        else c.dailies += 1;
-      }
-    } else {
-      const c = touch(l.args.buyer, l.blockNumber);
-      if (c) c.reveals += 1;
+  for (const l of committed) {
+    const c = touch(l.args.buyer, l.blockNumber);
+    if (c) {
+      if (Number(l.args.count ?? 0) > 1) c.packs += 1;
+      else c.dailies += 1;
     }
   }
-  for (const l of words) {
+  for (const l of revealed) {
+    const c = touch(l.args.buyer, l.blockNumber);
+    if (c) c.reveals += 1;
+  }
+  for (const l of claimed) {
     const c = touch(l.args.owner, l.blockNumber);
     if (c) c.claims += 1;
   }
-  for (const l of rolls) {
+  for (const l of rollCommitted) {
     const c = touch(l.args.owner, l.blockNumber);
-    if (!c) continue;
-    if (l.eventName === "RollCommitted") c.rolls += 1;
-    else c.rollWins += 1;
+    if (c) c.rolls += 1;
   }
-  for (const l of staking) {
+  for (const l of rollSucceeded) {
+    const c = touch(l.args.owner, l.blockNumber);
+    if (c) c.rollWins += 1;
+  }
+  for (const l of staked) {
     const c = touch(l.args.staker, l.blockNumber);
-    if (!c) continue;
-    if (l.eventName === "Staked") c.stakes += 1;
-    else c.feeds += 1;
+    if (c) c.stakes += 1;
+  }
+  for (const l of fed) {
+    const c = touch(l.args.staker, l.blockNumber);
+    if (c) c.feeds += 1;
   }
   for (const l of faucet) {
     const c = touch(l.args.to, l.blockNumber);
@@ -268,7 +297,10 @@ export async function loadPlayers(): Promise<PlayersPayload> {
   }
 
   const [activity, holdings] = chain;
-  const contracts = new Set<string>(live ? [...Object.values(allAddresses()), wordTokenAddress()].map((a) => a.toLowerCase()) : []);
+  // Every contract the game deploys is left out of the rows, the Shop's included: the Shop, its
+  // Cosmetics, ItemFees, the swap adapter, and USDC each move tokens, so each was showing as a player.
+  const shopSide = [shopAddress(), cosmeticsAddress(), itemFeesAddress(), shopAdapterAddress(), usdcAddress()].filter((a): a is `0x${string}` => !!a);
+  const contracts = new Set<string>(live ? [...Object.values(allAddresses()), wordTokenAddress(), ...shopSide].map((a) => a.toLowerCase()) : []);
   contracts.add(ZERO);
 
   // Everyone who might be a row, for the account and name lookups.
@@ -354,6 +386,27 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     telegram: { members: await chatMemberCount() },
     farcaster,
     funnel: funnelOf(players),
+    funnelKnown: (() => {
+      // No deployment is a fact (nobody did anything onchain), not an unread chain.
+      const chainOk = sources.chain === "ok" || sources.chain === "no_deployment";
+      // Without a database there are no profiles, sightings, or links to count: those steps are unread.
+      const profilesOk = db && profilesKnown;
+      const reachOk = profilesOk && pushKnown && telegramKnown;
+      return {
+        any: chainOk && profilesOk && sources.sightings === "ok" && telegramKnown,
+        seen: sources.sightings === "ok",
+        faucet: chainOk,
+        letters: chainOk,
+        words: chainOk,
+        rolls: chainOk,
+        staked: chainOk,
+        linkedX: profilesOk,
+        email: profilesOk,
+        reminders: reachOk,
+        telegram: db && telegramKnown,
+        listings: profilesOk, // read in the same call as the profiles
+      };
+    })(),
     newPlayers: { day: newSince(players, now, DAY_MS), week: newSince(players, now, 7 * DAY_MS) },
     wallets: rows.filter((r) => !r.operator).length,
     players,

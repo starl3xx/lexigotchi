@@ -36,7 +36,7 @@ export function SupplyTab() {
   // The live free-letter ledger and claimed words (decisions.md #21), from the open live route.
   const { data: live } = useFetch<LivePayload>("/api/admin/live");
   const fl = live?.freeLetters ?? null;
-  const claimedShare = live?.words ? live.words.claimed / live.words.dictionary : null;
+  const claimedShare = live?.words?.dictionary ? live.words.claimed / live.words.dictionary : null;
   const { api: wordsApi, words } = useAdminWords();
   // Said in place of a list while it isn't in: why (sign in), or that it is on its way.
   const listWait = wordsApi.refusal ? "Sign in under Mythic words to see the words." : wordsApi.error ? "Couldn’t load the words." : "Loading…";
@@ -51,8 +51,14 @@ export function SupplyTab() {
           <MetricCard
             icon={<Stack weight="bold" size={14} />}
             label="Claimable words"
-            value={fmtNum(live?.words?.dictionary ?? DICTIONARY_SIZE)}
-            sub={live?.words?.held ? `of ${fmtNum(DICTIONARY_SIZE)} · ${fmtNum(live.words.held)} held back in sets` : "the full dictionary"}
+            value={live?.words?.dictionary == null ? (live?.words ? "?" : fmtNum(DICTIONARY_SIZE)) : fmtNum(live.words.dictionary)}
+            sub={
+              live?.words && live.words.held === null
+                ? "the sets couldn’t be read: how many are held back is unknown"
+                : live?.words?.held
+                  ? `of ${fmtNum(DICTIONARY_SIZE)} · ${fmtNum(live.words.held)} held back in sets`
+                  : "the full dictionary"
+            }
           />
           <MetricCard icon={<Package weight="bold" size={14} />} label="Letter supply cap" value={fmtNum(TOTAL_SUPPLY_CAP)} sub={`across 26 ids · ${DEMAND_MULTIPLE}× demand`} />
           <MetricCard icon={<Sparkle weight="bold" size={14} />} label="Tightest letter" tone="warning" value={`${tightest} · ${fmtNum(LETTER_SUPPLY_CAP[tightest])}`} sub="first to mint out" />
@@ -90,7 +96,7 @@ export function SupplyTab() {
               label="Dictionary claimed"
               tone={claimedShare !== null && claimedShare >= DEFAULT_PARAMS.freeLetters.freeStopClaimedFraction ? "warning" : undefined}
               value={claimedShare !== null ? `${(claimedShare * 100).toFixed(1)}%` : "–"}
-              sub={`free letters stop at ${Math.round(DEFAULT_PARAMS.freeLetters.freeStopClaimedFraction * 100)}%${live?.words ? ` · ${fmtNum(live.words.claimed)} of ${fmtNum(live.words.dictionary)}` : ""}`}
+              sub={`free letters stop at ${Math.round(DEFAULT_PARAMS.freeLetters.freeStopClaimedFraction * 100)}%${live?.words?.dictionary ? ` · ${fmtNum(live.words.claimed)} of ${fmtNum(live.words.dictionary)}` : ""}`}
             />
           </div>
         )}

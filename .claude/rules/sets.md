@@ -116,7 +116,12 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   spendable). One row per profile per word: the same word again renews or revives that row. The game's claim asks for the voucher when the proof route says `gate`
   (`claimCalls(..., voucher)`; without one it is the old call, byte for byte), and every refusal
   has its own sentence (`components/game/setGate.ts`). A release leaves words somebody already
-  holds out of its gate (`setGate` reverts on one).
+  holds out of its gate (`setGate` reverts on one), and **a gated release is planned only when
+  `Words.claimSigner()` is this server's `SIGNER_PRIVATE_KEY` address** (`gate_signer` otherwise:
+  every voucher would be refused for the whole first day). **Before a deploy** (no suite on the
+  network) `planReserve` builds the deploy's `DICTIONARY_ROOT` from the sets alone, with nothing
+  to send (`predeploy`), and only when the registry says `"claimTiers": true`
+  (`predeploy_untiered` otherwise: the root's format follows the flag).
   **In the game** (`GET /api/dictionary/sets`, `components/game/useSets.ts`, `sets.ts` pure,
   `SetsSection.tsx` at the top of the Dictionary): the route gives `publicSets` and two counts, so
   the app itself knows nothing of a draft's name, grouping, or dates. **The words on offer**

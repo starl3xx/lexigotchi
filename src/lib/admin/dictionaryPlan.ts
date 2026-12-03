@@ -118,7 +118,7 @@ export function pitchAvailabilityOf(plan: DictionaryPlan): PitchAvailability {
 }
 
 /** A dictionary word's provenance label (lib/admin/dictionaryPlanCheck `wordCategoryMap`). */
-export type WordCategory = "Core" | "Places" | "Names" | "Forms" | "Slang" | "Round 36";
+export type WordCategory = "Core" | "Places" | "Names" | "Forms" | "Slang" | "Round 36" | "Round 41";
 
 export interface ActiveSetRef {
   id: number;

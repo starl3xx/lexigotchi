@@ -56,6 +56,7 @@ import {
 } from "@/lib/sets/rules";
 import { TEST_COLLAB, pickTestWords, placeholderStamp } from "@/lib/sets/testCollab";
 import { wordTier } from "@/lib/economy";
+import { MissingSaltSecret } from "@/lib/onchain/dictionarySalt";
 import { claimedAmong, forgetSets, fullRootNow, hasGate, heldOnChain, loadSets, planRelease, planReserve, reconcile, serving } from "@/lib/sets/server";
 import { setStats, type SetClaim, type SetStats } from "@/lib/sets/stats";
 import { heldRolloverCount } from "@/lib/sets/rollovers";
@@ -123,8 +124,18 @@ export interface AdminSetsPayload {
     root: string | null;
     /** The full dictionary's root in this network's format. Null: the salt secret isn't set here (decisions.md #108). */
     fullRoot: string | null;
-    /** False: the chain holds a root this server never built (or the sets couldn't be read). */
+    /**
+     * False: the chain holds a root this server never built, the sets couldn't be read, or the
+     * chain's root couldn't be read (then the server serves its newest root as a guess, and that
+     * guess is never shown here as the chain's).
+     */
     known: boolean;
+    /**
+     * Why `known` is false, where a suite is deployed: "mismatch" when the chain holds a root this
+     * server can't rebuild (claims answer dictionary_mismatch), "unread" when the chain or the
+     * sets couldn't be read just now. Null when known, or with no deployment.
+     */
+    problem: "mismatch" | "unread" | null;
     /** How many words the chain's root leaves out. */
     held: number;
     /** Does this network's Words have the first-day gate? */
@@ -141,10 +152,38 @@ export interface AdminSetsPayload {
   file: ReturnType<typeof exportSets>;
 }
 
+/** One collab set's look, for Card Studio's presets (`?view=looks`): no words, no chain read. */
+export interface AdminSetLook {
+  id: number;
+  name: string;
+  partnerName: string | null;
+  colorA: string | null;
+  colorB: string | null;
+  /** A `data:` address, or null. */
+  stamp: string | null;
+}
+export interface AdminSetLooksPayload {
+  ok: true;
+  looks: AdminSetLook[];
+}
+
 export async function GET(req: Request) {
   const who = await checkAdmin(req);
   if (!who.ok) return json(refusalBody(who), who.status);
   try {
+    // Card Studio needs only each collab set's colors and stamp: never the reconcile, the chain's
+    // root, the claims scan, and every set's words that the Sets tab's read costs.
+    if (new URL(req.url).searchParams.get("view") === "looks") {
+      const book = await loadSets({ fresh: true });
+      if (!book.known) return json({ ok: false, error: "try_again" }, 503);
+      const collab = book.sets.filter((x) => x.type === "collab");
+      const stamps = collab.some((x) => x.stampAt) ? await readStamps(NETWORK.id) : new Map<number, string>();
+      const body: AdminSetLooksPayload = {
+        ok: true,
+        looks: collab.map((x) => ({ id: x.id, name: x.name, partnerName: x.partnerName, colorA: x.colorA, colorB: x.colorB, stamp: stamps.get(x.id) ?? null })),
+      };
+      return json(body);
+    }
     await reconcile().catch(() => []);
     // The sets are read for themselves. What the chain holds is a separate question, and when it
     // can't be answered (a root this server never built) the operator still needs the sets, the
@@ -186,11 +225,12 @@ export async function GET(req: Request) {
             return null; // the salt secret isn't set here (decisions.md #108)
           }
         })(),
-        known: s.ok,
-        held: s.ok ? s.chainHeld.size : 0,
+        known: s.ok && s.chainRoot !== null,
+        problem: !isSuiteDeployed() ? null : !s.ok ? (s.error === "dictionary_mismatch" ? "mismatch" : "unread") : s.chainRoot === null ? "unread" : null,
+        held: s.ok && s.chainRoot !== null ? s.chainHeld.size : 0,
         gate: hasGate(),
       },
-      pending: s.ok
+      pending: s.ok && s.chainRoot !== null
         ? (() => {
             const c = reserveChange(s.chainHeld, heldOf(sets));
             return { removed: c.removed.length, added: c.added.length };
@@ -477,6 +517,9 @@ export async function POST(req: Request) {
     }
     // The set tables aren't there (migration 0021 hasn't run): say that, for every action.
     if (isMissingTable(err)) return json({ ok: false, error: "not_migrated" }, 409);
+    // A root's leaves are salted (decisions.md #108): without the secret no root can be built, and
+    // "failed" sent the operator looking at the chain.
+    if (err instanceof MissingSaltSecret) return json({ ok: false, error: "no_salt_secret" }, 409);
     console.error(`[admin/sets] ${action} failed:`, codeOf(err));
     return json({ ok: false, error: "failed" }, 500);
   }
