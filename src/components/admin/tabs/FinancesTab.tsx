@@ -213,7 +213,6 @@ export function FinancesTab() {
     return {
       asOf: today,
       weth: data.clanker.claimed.activeRecipientsWeth + data.clanker.uncollected.totalWeth,
-      word: data.clanker.uncollected.totalWord,
     };
   };
 
@@ -608,12 +607,15 @@ export function FinancesTab() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-[10px] font-bold uppercase tracking-wider text-ink/60">
-                        New since baseline ({data.ledger.clankerBaseline?.asOf ?? "unset"}) · counted in P&amp;L
+                        New WETH fees since baseline ({data.ledger.clankerBaseline?.asOf ?? "unset"}) · counted in P&amp;L
                       </div>
                       <div className="mt-0.5 font-mono text-sm font-extrabold text-teal">
                         {data.ledger.clankerBaseline
-                          ? `${fmtWeth(summary.clanker.newWethSinceBaseline)} + ${fmtWordCompact(summary.clanker.newWordSinceBaseline ?? 0)} $WORD (${fmtMoney(summary.clanker.sinceBaselineUsd)})`
+                          ? `${fmtWeth(summary.clanker.newWethSinceBaseline)} (${fmtMoney(summary.clanker.sinceBaselineUsd)})`
                           : "No baseline set yet"}
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-ink/50">
+                        Claim-invariant WETH delta; uncollected $WORD fees shown below for reference only.
                       </div>
                     </div>
                     <button

@@ -243,7 +243,7 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
     const ledger: FinancesLedger = {
       version: 1,
       clankerMode: "active-live",
-      clankerBaseline: { asOf: "2026-12-02", weth: 1.26, word: 100_000 }, // exact pre-existing active claimed (1.25) + uncollected (0.01) + word (100k)
+      clankerBaseline: { asOf: "2026-12-02", weth: 1.26 }, // exact pre-existing active claimed (1.25) + uncollected (0.01) WETH
       costs: STARTER_FINANCES_LEDGER.costs, // $32.10/mo starting 2026-12-02
       manualRevenue: [{ id: "m1", label: "Claim #1", source: "clanker", amountUsd: 50, date: "2026-12-01", notes: "" }],
     };

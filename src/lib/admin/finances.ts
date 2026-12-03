@@ -80,14 +80,12 @@ export const CLANKER_PNL_MODE_LABEL: Record<ClankerPnlMode, string> = {
   "all-live": "All recipients lifetime (includes prior)",
 };
 
-/** Snapshot of pre-Lexigotchi `$WORD` Clanker fees so prior history is excluded from P&L. */
+/** Snapshot of pre-Lexigotchi `$WORD` Clanker WETH fees so prior history is excluded from P&L. */
 export interface ClankerBaseline {
   /** Calendar date `YYYY-MM-DD` when the baseline was captured. */
   asOf: string;
   /** Active-recipient lifetime WETH (claimed + uncollected) already accrued at baseline. */
   weth: number;
-  /** Uncollected `$WORD` already sitting at baseline. */
-  word: number;
 }
 
 export interface CostItem {
@@ -130,11 +128,10 @@ export const MAX_MANUAL_REVENUE = 1000;
 const MAX_AMOUNT_USD = 10_000_000;
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Pre-Lexigotchi `$WORD` Clanker fees snapshotted on 2026-12-02 (active recipient claimed + uncollected). */
+/** Pre-Lexigotchi `$WORD` Clanker WETH fees snapshotted on 2026-12-02 (active recipient claimed + uncollected). */
 export const DEFAULT_CLANKER_BASELINE: ClankerBaseline = {
   asOf: "2026-12-02",
   weth: 1.3117785947122766,
-  word: 282329.2174971635,
 };
 
 /** Default Clanker v4 dynamic fee schedule for `$WORD` (used as reference when live API is unread). */
@@ -315,12 +312,10 @@ export function checkFinancesLedger(
       const b = obj.clankerBaseline as Record<string, unknown>;
       const asOf = typeof b.asOf === "string" ? b.asOf.trim() : "";
       const weth = typeof b.weth === "number" ? b.weth : Number(b.weth);
-      const word = typeof b.word === "number" ? b.word : Number(b.word);
       if (!isValidYmd(asOf)) errors.push("Clanker baseline needs a valid date (YYYY-MM-DD).");
       if (!Number.isFinite(weth) || weth < 0) errors.push("Clanker baseline WETH must be non-negative.");
-      if (!Number.isFinite(word) || word < 0) errors.push("Clanker baseline $WORD must be non-negative.");
-      if (isValidYmd(asOf) && Number.isFinite(weth) && weth >= 0 && Number.isFinite(word) && word >= 0) {
-        clankerBaseline = { asOf, weth, word };
+      if (isValidYmd(asOf) && Number.isFinite(weth) && weth >= 0) {
+        clankerBaseline = { asOf, weth };
       }
     }
   }
@@ -436,9 +431,8 @@ export function financesLedgerOf(raw: unknown): FinancesLedger {
   if (obj.clankerBaseline && typeof obj.clankerBaseline === "object") {
     const b = obj.clankerBaseline as Record<string, unknown>;
     const weth = Number(b.weth);
-    const word = Number(b.word);
-    if (isValidYmd(b.asOf) && Number.isFinite(weth) && weth >= 0 && Number.isFinite(word) && word >= 0) {
-      clankerBaseline = { asOf: b.asOf, weth, word };
+    if (isValidYmd(b.asOf) && Number.isFinite(weth) && weth >= 0) {
+      clankerBaseline = { asOf: b.asOf, weth };
     }
   }
   const costs: CostItem[] = [];
@@ -581,11 +575,9 @@ export interface ClankerValuation {
   known: boolean;
   /** USD counted toward headline revenue under the ledger's `clankerMode`, or null if unreadable. */
   countedUsd: number | null;
-  /** New WETH earned by the active recipient since `clankerBaseline` (claimed + uncollected delta). */
+  /** New WETH earned by the active recipient since `clankerBaseline` (claimed + uncollected delta, claim-invariant). */
   newWethSinceBaseline: number | null;
-  /** New uncollected `$WORD` above `clankerBaseline`. */
-  newWordSinceBaseline: number | null;
-  /** Live USD value of new fees earned since `clankerBaseline`. */
+  /** Live USD value of new WETH fees earned since `clankerBaseline`. */
   sinceBaselineUsd: number | null;
   uncollectedUsd: number | null;
   activeClaimedUsd: number | null;
@@ -626,24 +618,23 @@ export function valueClankerFees(
     allClaimedUsd = roundCents(clanker.claimed.totalWeth * prices.ethUsd);
   }
 
+  // Clanker's API tracks lifetime claimed fees for WETH (paired token) only, not $WORD.
+  // Using (active claimed WETH + uncollected WETH) - baseline.weth stays invariant across claims.
   let newWethSinceBaseline: number | null = null;
-  let newWordSinceBaseline: number | null = null;
   let sinceBaselineUsd: number | null = null;
   if (clanker && ledger.clankerBaseline) {
     const rawWeth = clanker.claimed.activeRecipientsWeth + clanker.uncollected.totalWeth - ledger.clankerBaseline.weth;
-    const rawWord = clanker.uncollected.totalWord - ledger.clankerBaseline.word;
     newWethSinceBaseline = rawWeth > ZERO_EPS ? rawWeth : 0;
-    newWordSinceBaseline = rawWord > ZERO_EPS ? rawWord : 0;
-    const wethUsd =
-      newWethSinceBaseline === 0 ? 0 : prices.ethUsd !== null ? newWethSinceBaseline * prices.ethUsd : null;
-    const wordUsd =
-      newWordSinceBaseline === 0 ? 0 : prices.wordUsd !== null ? newWordSinceBaseline * prices.wordUsd : null;
-    if (wethUsd !== null && wordUsd !== null) sinceBaselineUsd = roundCents(wethUsd + wordUsd);
+    sinceBaselineUsd =
+      newWethSinceBaseline === 0
+        ? 0
+        : prices.ethUsd !== null
+          ? roundCents(newWethSinceBaseline * prices.ethUsd)
+          : null;
   }
 
   const base = {
     newWethSinceBaseline,
-    newWordSinceBaseline,
     sinceBaselineUsd,
     uncollectedUsd,
     activeClaimedUsd,
