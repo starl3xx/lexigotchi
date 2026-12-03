@@ -88,7 +88,9 @@ contract Prestige is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
 
     /// @notice Begin an ascension attempt on a full-UPPERCASE Word you stake, or one whose staker
     ///         named you its caretaker (Staking.setCaretaker).
-    function commitPrestige(uint256 tokenId) external nonReentrant returns (uint256 commitId) {
+    /// @param maxFee The most the caller agreed to pay in all: the stage's fee plus the snack, as it was
+    ///        shown (decisions.md #116). A price the keeper raised since reverts `PriceAboveMax`.
+    function commitPrestige(uint256 tokenId, uint256 maxFee) external nonReentrant returns (uint256 commitId) {
         address bo = staking.beneficialOwner(tokenId);
         // The staker ascends, or a wallet it named as caretaker on Staking. An unstaked Word has no
         // staker (address(0)), and nobody can be address(0)'s caretaker, so it still reverts.
@@ -99,8 +101,11 @@ contract Prestige is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         if (attemptOpen[tokenId]) revert AttemptOpen(); // finish (reveal) the open attempt first
         attemptOpen[tokenId] = true;
 
-        _collect(msg.sender, stageFee(level), FeeSource.PRESTIGE);
-        _collect(msg.sender, snackCost, FeeSource.SNACK); // the burned snack
+        uint256 fee = stageFee(level);
+        uint256 snack = snackCost;
+        _atMost(fee + snack, maxFee);
+        _collect(msg.sender, fee, FeeSource.PRESTIGE);
+        _collect(msg.sender, snack, FeeSource.SNACK); // the burned snack
 
         uint32 p = prestigePity[tokenId];
         commitId = commits.length;
@@ -154,6 +159,9 @@ contract Prestige is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
 
     function setParams(uint8 _maxLevel, uint256 _prestigeFee, uint256 _snackCost) external onlyOwner {
         maxLevel = _maxLevel;
+        // The owner's price starts the next window of the keeper's daily band (decisions.md #116).
+        if (_prestigeFee != prestigeFee) _resetRepegDay("prestigeFee");
+        if (_snackCost != snackCost) _resetRepegDay("snackCost");
         prestigeFee = _prestigeFee;
         snackCost = _snackCost;
         emit ParamsSet(_maxLevel, _prestigeFee, _snackCost);
@@ -172,13 +180,13 @@ contract Prestige is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     function repegFees(uint256 prestigeFee_, uint256 snackCost_) external onlyPriceKeeper repegRateLimited {
         bool changed;
         uint256 oldFee = prestigeFee;
-        if (_clampRepeg(oldFee, prestigeFee_)) {
+        if (_clampRepeg("prestigeFee", oldFee, prestigeFee_)) {
             prestigeFee = prestigeFee_;
             emit Repegged("prestigeFee", oldFee, prestigeFee_);
             changed = true;
         }
         uint256 oldSnack = snackCost;
-        if (_clampRepeg(oldSnack, snackCost_)) {
+        if (_clampRepeg("snackCost", oldSnack, snackCost_)) {
             snackCost = snackCost_;
             emit Repegged("snackCost", oldSnack, snackCost_);
             changed = true;

@@ -120,13 +120,16 @@ contract Staking is IStaking, ERC721Holder, Ownable2Step, ReentrancyGuard, FeeCo
 
     /// @notice Feed `tokenId` with a paid snack. The day's free snack comes only with a voucher
     ///         (`feedWithSnack`): it's the profile's, and only the signer knows a wallet's profile.
-    function feed(uint256 tokenId) public nonReentrant {
+    /// @param maxPrice The most the caller agreed to pay: the `snackPrice` it was shown (decisions.md #116).
+    function feed(uint256 tokenId, uint256 maxPrice) public nonReentrant {
+        _atMost(snackPrice, maxPrice);
         _feed(tokenId, false);
     }
 
-    function feedMany(uint256[] calldata tokenIds) external {
+    /// @param maxPrice The most the caller agreed to pay PER WORD: the `snackPrice` it was shown.
+    function feedMany(uint256[] calldata tokenIds, uint256 maxPrice) external {
         for (uint256 i = 0; i < tokenIds.length; i++) {
-            feed(tokenIds[i]);
+            feed(tokenIds[i], maxPrice);
         }
     }
 
@@ -137,14 +140,18 @@ contract Staking is IStaking, ERC721Holder, Ownable2Step, ReentrancyGuard, FeeCo
     /// @param staker  The staker of `tokenIds[0]`, as the voucher names it.
     /// @param profile The staker's profile (its account), as the voucher names it.
     /// @param deadline The voucher's last valid second (it's also valid only on the UTC day it names).
+    /// @param maxPrice The most the caller agreed to pay PER PAID WORD: the `snackPrice` it was shown
+    ///        (decisions.md #116). Checked even when every snack turns out free: the caller can't know.
     function feedWithSnack(
         uint256[] calldata tokenIds,
         address staker,
         address profile,
         uint256 deadline,
-        bytes calldata sig
+        bytes calldata sig,
+        uint256 maxPrice
     ) external nonReentrant {
         if (tokenIds.length == 0) revert NothingToFeed();
+        _atMost(snackPrice, maxPrice);
         if (block.timestamp > deadline) revert VoucherExpired();
         // The free snack belongs to the STAKER's profile, whoever feeds, and feeds only the staker's
         // Words: a voucher names both, so a wallet can't ask for a stranger's voucher and spend that
@@ -233,6 +240,7 @@ contract Staking is IStaking, ERC721Holder, Ownable2Step, ReentrancyGuard, FeeCo
     function setCareParams(uint64 _peckishAfter, uint64 _hungryAfter, uint256 _snackPrice) external onlyOwner {
         peckishAfter = _peckishAfter;
         hungryAfter = _hungryAfter;
+        if (_snackPrice != snackPrice) _resetRepegDay("snackPrice"); // the owner's price starts the next window
         snackPrice = _snackPrice;
         emit CareParamsSet(_peckishAfter, _hungryAfter, _snackPrice);
     }
@@ -254,7 +262,7 @@ contract Staking is IStaking, ERC721Holder, Ownable2Step, ReentrancyGuard, FeeCo
     ///         unchanged into the existing CareParamsSet event (the keeper can't touch governance args).
     function repegSnackPrice(uint256 snackPrice_) external onlyPriceKeeper repegRateLimited {
         uint256 old = snackPrice;
-        if (_clampRepeg(old, snackPrice_)) {
+        if (_clampRepeg("snackPrice", old, snackPrice_)) {
             snackPrice = snackPrice_;
             emit CareParamsSet(peckishAfter, hungryAfter, snackPrice_);
             emit Repegged("snackPrice", old, snackPrice_);

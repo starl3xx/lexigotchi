@@ -29,6 +29,9 @@ import {RepegKeeper} from "./RepegKeeper.sol";
  *         single shared counter — pump it cheap, harvest near-cap upgrades on anyone's word. So pity
  *         is keyed on `(beneficialOwner, letterIndex)`, where the beneficial owner is resolved
  *         through staking custody back to the human (see PATTERN.md property #5).
+ *
+ *         Every commit takes the most its caller agreed to pay per letter (`maxPrice`, decisions.md
+ *         #116): a `rollPrice` the keeper raised after the caller read it reverts `PriceAboveMax`.
  */
 contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     uint8 internal constant KIND_LOOSE = 0;
@@ -41,6 +44,11 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         uint8 pos; // escrow position for KIND_WORD
         bool revealed;
         uint32 pityAtCommit;
+        // For KIND_WORD: the Word's `Words.claimedAt` at commit, cut to 32 bits (good to the year 2106).
+        // It fits the first slot's last four bytes. A reveal raises the letter only while the Word is
+        // still that same claim: dissolved and claimed again (by anyone) is a new Word, and a signed
+        // success meant for the old one must not raise the new owner's letter (decisions.md #116).
+        uint32 claimedAt;
         uint256 tokenId; // for KIND_WORD
     }
 
@@ -61,7 +69,9 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     ///         roll at the 85% cap. Forcing each roll to resolve before the next one snapshots pity
     ///         keeps the curve honest. The reveal is permissionless, so a stuck roll is never a trap.
     mapping(bytes32 pityKey => bool) public rollOpen;
-    RollCommit[] public commits;
+    /// @dev Read through `commits(id)`, which returns the seven values the public getter always did:
+    ///      the app and the relayer decode exactly that shape, on every network.
+    RollCommit[] internal _commits;
 
     event RollCommitted(uint256 indexed commitId, address indexed owner, uint8 letterIndex, uint8 kind, uint32 pity);
     event RollSucceeded(uint256 indexed commitId, address indexed owner, uint8 letterIndex);
@@ -100,10 +110,13 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     // --- commit -----------------------------------------------------------------------------------
 
     /// @notice Roll a loose lowercase letter you hold toward its uppercase counterpart.
-    function commitLooseRoll(uint8 letterIndex) external nonReentrant returns (uint256 commitId) {
+    /// @param maxPrice The most the caller agreed to pay: the `rollPrice` it was shown.
+    function commitLooseRoll(uint8 letterIndex, uint256 maxPrice) external nonReentrant returns (uint256 commitId) {
         if (letterIndex > 25 || letters.balanceOf(msg.sender, letterIndex) == 0) revert NoSuchLetter();
-        _collect(msg.sender, rollPrice, FeeSource.ROLL);
-        commitId = _commit(msg.sender, letterIndex, KIND_LOOSE, 0, 0);
+        uint256 price = rollPrice;
+        _atMost(price, maxPrice);
+        _collect(msg.sender, price, FeeSource.ROLL);
+        commitId = _commit(msg.sender, letterIndex, KIND_LOOSE, 0, 0, 0);
     }
 
     /// @notice Roll several loose lowercase letters you hold, in one transaction (decisions.md #94:
@@ -118,23 +131,35 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     ///         (two open rolls on one letter would share a pity snapshot and let a player bank
     ///         signed successes), and it caps a round at 26 letters without a separate limit. A
     ///         letter with an unfinished roll reverts the same way: finish (reveal) it first.
-    function commitLooseRolls(uint8[] calldata letterIndexes) external nonReentrant returns (uint256 firstId) {
+    /// @param maxPrice The most the caller agreed to pay PER LETTER: the `rollPrice` it was shown.
+    function commitLooseRolls(uint8[] calldata letterIndexes, uint256 maxPrice)
+        external
+        nonReentrant
+        returns (uint256 firstId)
+    {
         uint256 n = letterIndexes.length;
         if (n == 0) revert NoRolls();
         for (uint256 i; i < n; ++i) {
             uint8 li = letterIndexes[i];
             if (li > 25 || letters.balanceOf(msg.sender, li) == 0) revert NoSuchLetter();
         }
-        _collect(msg.sender, rollPrice * n, FeeSource.ROLL);
-        firstId = commits.length;
+        uint256 price = rollPrice;
+        _atMost(price, maxPrice);
+        _collect(msg.sender, price * n, FeeSource.ROLL);
+        firstId = _commits.length;
         for (uint256 i; i < n; ++i) {
-            _commit(msg.sender, letterIndexes[i], KIND_LOOSE, 0, 0);
+            _commit(msg.sender, letterIndexes[i], KIND_LOOSE, 0, 0, 0);
         }
     }
 
     /// @notice Roll the `pos`-th escrowed letter of a Word you beneficially own, or of a staked Word
     ///         whose staker named you its caretaker (Staking.setCaretaker).
-    function commitWordRoll(uint256 tokenId, uint8 pos) external nonReentrant returns (uint256 commitId) {
+    /// @param maxPrice The most the caller agreed to pay: the `rollPrice` it was shown.
+    function commitWordRoll(uint256 tokenId, uint8 pos, uint256 maxPrice)
+        external
+        nonReentrant
+        returns (uint256 commitId)
+    {
         address bo = beneficialOwnerOf(tokenId);
         if (msg.sender != bo) {
             // A caretaker may roll too, but only a STAKED Word (a held Word moves with ordinary
@@ -146,8 +171,10 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         }
         (uint8 li, bool isUp) = words.escrowLetter(tokenId, pos);
         if (isUp) revert AlreadyRaised();
-        _collect(msg.sender, rollPrice, FeeSource.ROLL);
-        commitId = _commit(bo, li, KIND_WORD, pos, tokenId);
+        uint256 price = rollPrice;
+        _atMost(price, maxPrice);
+        _collect(msg.sender, price, FeeSource.ROLL);
+        commitId = _commit(bo, li, KIND_WORD, pos, uint32(words.claimedAt(tokenId)), tokenId);
     }
 
     /// @notice Roll several escrowed lowercase letters of one Word, in one transaction (decisions.md #94):
@@ -158,7 +185,12 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     ///         One open roll per `(owner, letter)`: a repeated position or two positions holding the same
     ///         letter revert `RollOpen`, and a position already raised reverts `AlreadyRaised`. A caretaker
     ///         of a staked Word may call it too, paying from `msg.sender` with pity keyed on `bo`.
-    function commitWordRolls(uint256 tokenId, uint8[] calldata positions) external nonReentrant returns (uint256 firstId) {
+    /// @param maxPrice The most the caller agreed to pay PER LETTER: the `rollPrice` it was shown.
+    function commitWordRolls(uint256 tokenId, uint8[] calldata positions, uint256 maxPrice)
+        external
+        nonReentrant
+        returns (uint256 firstId)
+    {
         uint256 n = positions.length;
         if (n == 0) revert NoRolls();
         address bo = beneficialOwnerOf(tokenId);
@@ -173,14 +205,16 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
             if (isUp) revert AlreadyRaised();
             letterIndexes[i] = li;
         }
+        _atMost(rollPrice, maxPrice); // read twice, not held: this function is at the stack's limit
         _collect(msg.sender, rollPrice * n, FeeSource.ROLL);
-        firstId = commits.length;
+        firstId = _commits.length;
+        uint32 claimedAt = uint32(words.claimedAt(tokenId));
         for (uint256 i; i < n; ++i) {
-            _commit(bo, letterIndexes[i], KIND_WORD, positions[i], tokenId);
+            _commit(bo, letterIndexes[i], KIND_WORD, positions[i], claimedAt, tokenId);
         }
     }
 
-    function _commit(address owner, uint8 letterIndex, uint8 kind, uint8 pos, uint256 tokenId)
+    function _commit(address owner, uint8 letterIndex, uint8 kind, uint8 pos, uint32 claimedAt, uint256 tokenId)
         internal
         returns (uint256 commitId)
     {
@@ -188,8 +222,8 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         if (rollOpen[key]) revert RollOpen(); // finish (reveal) the open roll on this letter first
         rollOpen[key] = true;
         uint32 p = pity[key];
-        commitId = commits.length;
-        commits.push(
+        commitId = _commits.length;
+        _commits.push(
             RollCommit({
                 owner: owner,
                 letterIndex: letterIndex,
@@ -197,6 +231,7 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
                 pos: pos,
                 revealed: false,
                 pityAtCommit: p,
+                claimedAt: claimedAt,
                 tokenId: tokenId
             })
         );
@@ -209,7 +244,7 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     ///         using the live pity-adjusted odds (EGGS superHen). The signature is bound to this
     ///         commit id, so it is single-use; the `revealed` flag prevents double resolution.
     function reveal(uint256 commitId, bool success, bytes calldata sig) external nonReentrant {
-        RollCommit storage c = commits[commitId];
+        RollCommit storage c = _commits[commitId];
         if (c.owner == address(0)) revert BadCommit();
         if (c.revealed) revert AlreadyRevealed();
 
@@ -222,13 +257,13 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         bytes32 key = _pityKey(c.owner, c.letterIndex);
         rollOpen[key] = false; // every outcome below resolves the open roll
         // Re-validate at reveal so a stale signed success (the loose letter was spent, the escrow
-        // position was already raised, or the word was dissolved since commit) becomes a no-op rather
-        // than a revert that would strand the paid fee.
+        // position was already raised, or the word was dissolved since commit, even if it was claimed
+        // again) becomes a no-op rather than a revert that would strand the paid fee.
         bool ok = success
             && (
                 c.kind == KIND_LOOSE
                     ? letters.balanceOf(c.owner, c.letterIndex) > 0
-                    : _wordSlotRaisable(c.tokenId, c.pos)
+                    : _wordSlotRaisable(c.tokenId, c.pos, c.claimedAt)
             );
         if (ok) {
             if (c.kind == KIND_LOOSE) {
@@ -247,9 +282,13 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
         }
     }
 
-    /// @dev True if the escrow position can still be raised (token exists and the slot is lowercase).
-    function _wordSlotRaisable(uint256 tokenId, uint8 pos) internal view returns (bool) {
+    /// @dev True if the escrow position can still be raised: the token exists, it is the SAME claim the
+    ///      roll was committed on (a dissolve and a new claim give a new `claimedAt`), and the slot is
+    ///      lowercase. Two claims in one block share a timestamp; that needs a commit, a dissolve, and a
+    ///      new claim of the same word all in one block, and is accepted (decisions.md #116).
+    function _wordSlotRaisable(uint256 tokenId, uint8 pos, uint32 claimedAt) internal view returns (bool) {
         if (!words.exists(tokenId)) return false;
+        if (uint32(words.claimedAt(tokenId)) != claimedAt) return false;
         (, bool isUp) = words.escrowLetter(tokenId, pos);
         return !isUp;
     }
@@ -275,7 +314,26 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     }
 
     function commitCount() external view returns (uint256) {
-        return commits.length;
+        return _commits.length;
+    }
+
+    /// @notice One roll as it was committed: the seven values the public array getter always returned
+    ///         (the claim time added by decisions.md #116 is left out, so every reader keeps its shape).
+    function commits(uint256 commitId)
+        external
+        view
+        returns (
+            address owner,
+            uint8 letterIndex,
+            uint8 kind,
+            uint8 pos,
+            bool revealed,
+            uint32 pityAtCommit,
+            uint256 tokenId
+        )
+    {
+        RollCommit storage c = _commits[commitId];
+        return (c.owner, c.letterIndex, c.kind, c.pos, c.revealed, c.pityAtCommit, c.tokenId);
     }
 
     function _pityKey(address owner, uint8 letterIndex) internal pure returns (bytes32) {
@@ -305,6 +363,7 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     }
 
     function setRollPrice(uint256 price) external onlyOwner {
+        if (price != rollPrice) _resetRepegDay("rollPrice"); // the owner's price starts the next window
         rollPrice = price;
         emit RollPriceSet(price);
     }
@@ -320,7 +379,7 @@ contract Rolls is Ownable2Step, ReentrancyGuard, FeeCollector, RepegKeeper {
     /// @notice Keeper-driven clamped repeg of the roll price (the durable-sink fee — primary target).
     function repegRollPrice(uint256 price) external onlyPriceKeeper repegRateLimited {
         uint256 old = rollPrice;
-        if (_clampRepeg(old, price)) {
+        if (_clampRepeg("rollPrice", old, price)) {
             rollPrice = price;
             emit RollPriceSet(price);
             emit Repegged("rollPrice", old, price);

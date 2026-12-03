@@ -160,8 +160,11 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     // --- mint: pack of five -----------------------------------------------------------------------
 
     /// @notice Commit + pay for a pack of five (in $WORD). Reveal with the signer's outcome.
-    function commitPack() external nonReentrant returns (uint256 commitId) {
-        _collect(msg.sender, packPrice, FeeSource.PACK_MINT);
+    /// @param maxPrice The most the caller agreed to pay: the `packPrice` it was shown (decisions.md #116).
+    function commitPack(uint256 maxPrice) external nonReentrant returns (uint256 commitId) {
+        uint256 price = packPrice;
+        _atMost(price, maxPrice);
+        _collect(msg.sender, price, FeeSource.PACK_MINT);
         commitId = _newCommit(msg.sender, PACK_SIZE);
     }
 
@@ -189,13 +192,16 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
 
     /// @notice Commit + pay for the discounted daily single. Requires a backend-signed allowance
     ///         proving this FID's Quick-Auth/Sybil gate passed; enforces one mint per FID per UTC day.
-    function commitDaily(uint256 fid, uint256 deadline, bytes calldata sig)
+    /// @param maxPrice The most the caller agreed to pay: the `dailyPrice` it was shown (decisions.md #116).
+    function commitDaily(uint256 fid, uint256 deadline, bytes calldata sig, uint256 maxPrice)
         external
         nonReentrant
         returns (uint256 commitId)
     {
+        uint256 price = dailyPrice;
+        _atMost(price, maxPrice);
         _verifyDaily(fid, deadline, sig);
-        _collect(msg.sender, dailyPrice, FeeSource.DAILY_MINT);
+        _collect(msg.sender, price, FeeSource.DAILY_MINT);
         commitId = _newCommit(msg.sender, 1);
         emit DailyMinted(fid, msg.sender, uint32(block.timestamp / 1 days));
     }
@@ -365,6 +371,9 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     }
 
     function setPrices(uint256 _packPrice, uint256 _dailyPrice) external onlyOwner {
+        // The owner's price starts the next window of the keeper's daily band (decisions.md #116).
+        if (_packPrice != packPrice) _resetRepegDay("packPrice");
+        if (_dailyPrice != dailyPrice) _resetRepegDay("dailyPrice");
         packPrice = _packPrice;
         dailyPrice = _dailyPrice;
         emit PricesSet(_packPrice, _dailyPrice);
@@ -490,12 +499,12 @@ contract Letters is ILetters, ERC1155, ERC2981, Ownable2Step, ReentrancyGuard, F
     ///         or zero leg is skipped, so the FREE daily — dailyPrice == 0 — is never moved off zero).
     function repegPrices(uint256 packPrice_, uint256 dailyPrice_) external onlyPriceKeeper repegRateLimited {
         uint256 oldPack = packPrice;
-        if (_clampRepeg(oldPack, packPrice_)) {
+        if (_clampRepeg("packPrice", oldPack, packPrice_)) {
             packPrice = packPrice_;
             emit Repegged("packPrice", oldPack, packPrice_);
         }
         uint256 oldDaily = dailyPrice;
-        if (_clampRepeg(oldDaily, dailyPrice_)) {
+        if (_clampRepeg("dailyPrice", oldDaily, dailyPrice_)) {
             dailyPrice = dailyPrice_;
             emit Repegged("dailyPrice", oldDaily, dailyPrice_);
         }
