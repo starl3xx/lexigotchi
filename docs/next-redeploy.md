@@ -744,7 +744,10 @@ for any file that names the redeploy and isn't here.
   `Rolls.sol` with native `commitWordRolls(uint256 tokenId, uint8[] positions)` (one transaction and
   one ERC-20 transfer on every wallet, including legacy EOAs). Base Sepolia can't get it without a
   whole-suite redeploy (its Letters has locked its upgraders), so the fork test below is where it
-  runs before mainnet. Reviewed in `contracts/AUDIT.md`, thirteenth pass (2026-12-02). The mainnet
+  runs before mainnet. Reviewed in `contracts/AUDIT.md`, thirteenth pass (2026-12-02): nothing at
+  its threshold, and three findings below it, each older than this call, wait on the owner's
+  decision before Rolls is deployed (a limit on price moves across cooldown windows, a fee cap on
+  commits, and a re-claim check at a word roll's reveal; that pass says what each would take). The mainnet
   deploy and registry PR must (the owner, 2026-12-02, asked for the fork test and the flag check):
   1. **Rehearse on a fork, before the deploy:** with the final `Rolls.sol` built, run
      `scripts/word-round-relay-fork-check.ts` against a fork of Base Sepolia (its header has the

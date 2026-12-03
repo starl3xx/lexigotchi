@@ -473,6 +473,57 @@ Reviewed by hand; the auditor skill was not run.
   tests' tree regenerated with salts by the app's own library; every claim in the suite names its
   salt. `forge test`: 205 pass, 1 skipped (with the eleventh pass's tests).
 
+### Thirteenth internal pass (2026-12-02): a round of letters inside one word in Rolls (decisions.md #94)
+
+`Rolls.commitWordRolls(uint256 tokenId, uint8[] positions)` (PR #524) commits one ordinary word
+roll per position in one transaction: the same owner-or-caretaker check as `commitWordRoll`, every
+slot read first (a raised one reverts `AlreadyRaised`), `rollPrice * n` in ONE `_collect` routed
+as `FeeSource.ROLL`, then `_commit` once per position, pity keyed on the beneficial owner. It is
+not deployed anywhere yet: Base Sepolia's Rolls predates it. The owner asked for this pass before
+mainnet (2026-12-02). The `solidity-auditor` skill in DEEP mode on `Rolls.sol`, with `FeeCollector.sol`
+and `RepegKeeper.sol` (four vector scanners and the adversarial reviewer). **The installed skill is
+version 1; version 4.1 is current.** The points the scanners couldn't see (they had no `Words.sol`)
+were checked by hand.
+
+- **No finding at or above the threshold (80).** The four scanners found nothing. The adversarial
+  reviewer found three below it, none in `commitWordRolls` itself: each was already true of the
+  single-letter functions or of the shared mixin.
+  - **[75] A price can compound across cooldown windows** (`RepegKeeper`, shared by Letters, Words,
+    Rolls, Staking, and Prestige). One `maxMoveBps` move (2,000 at deploy) per 5 minutes lets a
+    leaked price keeper multiply a price by 0.8 or 1.2 twelve times an hour. Invariant 6 holds as
+    written (no compounding in one transaction), but the 25%-a-day cap lives only in the off-chain
+    keeper (`src/lib/keeper/repeg.ts`, `dayCapBps`). The owner's answer to a leak is
+    `setMaxMoveBps(0)` or a new `setPriceKeeper` on the five contracts. Not fixed: whether to add a
+    daily anchor to `RepegKeeper` before mainnet is the owner's call.
+  - **[75] No fee cap on a commit.** Every commit charges the `rollPrice` in force at inclusion (a
+    round, n times it), and the game's allowance is the maximum (decisions.md #14), so a repeg that
+    lands after the quote charges up to `maxMoveBps` more per letter. The same is true of every
+    paid action with a keeper-moved price. Not fixed: a `maxFee` argument changes every commit's
+    ABI and the app's calls, the owner's call.
+  - **[65] A stale success can raise a re-claimed word.** `reveal` re-checks a word slot only by
+    `words.exists` and its case. If the committer dissolves the word (or transfers it) before the
+    reveal and someone claims it again (same `tokenId`), a signed success raises the new claim's
+    letter and resets the committer's pity. `Prestige.reveal` re-checks the beneficial owner;
+    Rolls doesn't, and its own comment ("the word was dissolved since commit" is a no-op) is true
+    only until a re-claim. Only the committer loses, by their own move while a roll is open, and
+    the relayer usually finishes a roll in seconds (a roll left "Finishing" widens the window).
+    `commitWordRolls` inherits it from `commitWordRoll`. A fix, if wanted: store
+    `words.claimedAt(tokenId)` in the commit and compare it at reveal, or Prestige's owner check.
+    Not fixed: the owner's call; Rolls is not on mainnet yet, so it can still change.
+- **Checked by hand.** A word's escrowed letters are written only at its claim (`Words.sol`
+  `_finishClaim`) and deleted at dissolve, so a slot's letter never changes under an open roll. A
+  position past 4 reverts at commit (`escrowLetter` indexes a five-slot array) and at reveal
+  (`applyUpgrade`'s `BadPosition`). A repeated position, or two slots holding the same letter,
+  reverts `RollOpen` at the second `_commit`, and the whole transaction reverts with its fee. The
+  caretaker path is `commitWordRoll`'s: a staked word only, paid by `msg.sender`, the commit and its
+  pity on the staker.
+- **Tests:** `test_Rolls_wordRoundIsOneRollPerPosition`, `test_Rolls_wordRoundAllowsCaretakerOnStakedWord`,
+  `test_Rolls_wordRoundGuards`. `forge test`: 208 pass, 1 skipped. Rolls is 9,906 bytes. End to
+  end on a fork of Base Sepolia (`scripts/word-round-relay-fork-check.ts`, the new code at the
+  deployed address, the real route): 34 of 34, the native call 269,788 gas for two letters.
+- **Before mainnet:** run the skill in DEEP mode on the final `Rolls.sol` with the current skill
+  version, as for `Words.sol`, and again after any fix above.
+
 ## Suggested external focus
 
 Commit-reveal + voucher signature surface (digest layouts, replay, the KIND tags); FeeRouter
