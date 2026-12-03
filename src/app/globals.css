@@ -1232,7 +1232,8 @@ dialog.inbox-popover:popover-open {
   box-shadow: 4px 5px 0 #1b1714;
   overflow: hidden;
 }
-/* C3 Framed Inset Well: continuous cabinet bezel around a concentric recessed cross-twill bay.
+/* C3 Framed Inset Well + B1 Matching Table Cutout: continuous cabinet bezel around a recessed
+   window using the page's exact engraved cross-twill (--table-pattern + --table-vignette).
    Fixed aspect ratio holds both cased slabs and bare cards centered with 0px height jump and no
    horizontal rule between the stage and the status/actions below. */
 .tt-bay-wrap { padding: 10px 10px 0; }
@@ -1245,12 +1246,10 @@ dialog.inbox-popover:popover-open {
   aspect-ratio: 1.44 / 1;
   padding: 12px 14px;
   border-radius: 11px;
-  border: 1.5px solid rgba(27, 23, 20, 0.16);
-  background-color: #e7dcc2;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(27, 23, 20, 0.055) 0 1px, transparent 1px 9px),
-    repeating-linear-gradient(-45deg, rgba(27, 23, 20, 0.055) 0 1px, transparent 1px 9px);
-  box-shadow: inset 0 2px 0 rgba(27, 23, 20, 0.09);
+  border: 1px solid rgba(27, 23, 20, 0.09);
+  background-color: var(--bg-sunk);
+  background-image: var(--table-pattern), var(--table-vignette);
+  box-shadow: inset 0 1px 3px rgba(27, 23, 20, 0.05);
 }
 .tt-card { position: relative; z-index: 1; width: 95%; --card-bw: 3px; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); }
 /* the blank card of a player with no word yet: the same edge, without a card to turn (inside a
@@ -2839,12 +2838,10 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   color: #f6efe0;
 }
 :root[data-theme="night"] .tt-bay {
-  background-color: #101b24;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(246, 239, 224, 0.05) 0 1px, transparent 1px 9px),
-    repeating-linear-gradient(-45deg, rgba(246, 239, 224, 0.05) 0 1px, transparent 1px 9px);
-  border-color: rgba(246, 239, 224, 0.14);
-  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.34);
+  background-color: #13202a;
+  background-image: var(--table-pattern), var(--table-vignette);
+  border-color: rgba(246, 239, 224, 0.1);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.28);
 }
 :root[data-theme="night"] .tt-plate {
   background-color: transparent;
