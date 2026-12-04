@@ -598,6 +598,16 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     ] as const,
     [address, chainDayNow, viewer.fid, profileToken, pubProfile.profile?.x?.id],
   );
+  // Confirmed onchain free-wake spend (ONLY set after `sendAndSettle` observes the wake onchain,
+  // never on unconfirmed broadcast), so a lagging RPC node on `GET /api/care/free-snack` can never
+  // flash "Free today" again after a confirmed spend, while a dropped tx never sticks as used.
+  const [snackConfirmedUsed, setSnackConfirmedUsed] = useState<{ wallet: string; day: number } | null>(null);
+  const snackConfirmedHere = Boolean(
+    address &&
+      snackConfirmedUsed &&
+      snackConfirmedUsed.wallet === address.toLowerCase() &&
+      snackConfirmedUsed.day === chainDayNow,
+  );
   // Read-only mirror of POST /api/care/free-snack using the exact same auth + identity + Redis checks.
   // Only runs when the player actually has at least one sleepy/asleep word of their own to wake.
   const freeSnackQ = useQuery({
@@ -614,12 +624,12 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         return "unknown";
       }
     },
-    enabled: Boolean(address) && chain.deployed && hasOwnWordToWake && chain.params?.freeDailySnack !== false,
+    enabled: Boolean(address) && chain.deployed && hasOwnWordToWake && chain.params?.freeDailySnack !== false && !snackConfirmedHere,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
   const freeSnackState: FreeSnackStatus =
-    chain.params?.freeDailySnack === false ? "used" : (freeSnackQ.data ?? "unknown");
+    chain.params?.freeDailySnack === false || snackConfirmedHere ? "used" : (freeSnackQ.data ?? "unknown");
   const freeSnackUsed = freeSnackState === "used";
 
   // Paid-but-unrevealed letter commits. Nonzero means a pull is stranded — the first live daily
@@ -2582,8 +2592,13 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             () => (sent = true),
           );
           if (voucher && address && staker?.toLowerCase() === address.toLowerCase()) {
-            if (seen) qc.setQueryData(freeSnackQueryKey, "used");
-            if (seen || sent) void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
+            if (seen) {
+              setSnackConfirmedUsed({ wallet: address.toLowerCase(), day: chainDayNow });
+              qc.setQueryData(freeSnackQueryKey, "used");
+            } else if (sent) {
+              qc.setQueryData(freeSnackQueryKey, "unknown");
+              void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
+            }
           }
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
@@ -2623,8 +2638,13 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             () => (sent = true),
           );
           if (voucher && address && firstStaker?.toLowerCase() === address.toLowerCase()) {
-            if (seen) qc.setQueryData(freeSnackQueryKey, "used");
-            if (seen || sent) void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
+            if (seen) {
+              setSnackConfirmedUsed({ wallet: address.toLowerCase(), day: chainDayNow });
+              qc.setQueryData(freeSnackQueryKey, "used");
+            } else if (sent) {
+              qc.setQueryData(freeSnackQueryKey, "unknown");
+              void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
+            }
           }
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
