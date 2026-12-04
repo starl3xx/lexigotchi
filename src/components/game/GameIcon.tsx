@@ -1,4 +1,6 @@
+import type { Ref } from "react";
 import { MARK_BOX, SHADE_FROM, markHairline, markStroke } from "@/lib/engravedMark";
+import { MOTION_MIN_SIZE, type IconPlace } from "@/lib/iconMotion";
 import {
   GAME_ICON_COLORS as C,
   GAME_ICON_DARK_COLORS as D,
@@ -50,6 +52,10 @@ function AmberGlow({ fill, d, ellipse }: { fill: string; d?: string; ellipse?: {
  * - A secondary line (a sparkle, a z, a dash, a glint, a shade line) is a hairline (`fine`) or a
  *   share of the outline, never a fixed width, so it stays lighter than the outline at every size
  *   (starl3xx, 2026-12-04, the icon review's C2). At most two accent hues (`lib/gameIcons`).
+ * - Motion (decisions.md #123; `lib/iconMotion`, `styles/icon-motion.css`): each moving part is a
+ *   named group (`gi-*`), and a part that shows only in a moment sits at opacity 0. The resting
+ *   drawing is the same with or without the groups, so pictures and stickers never change.
+ *   `place` lands as `data-gi-place` only where a moment can read (18 px and up, not muted).
  */
 export function GameIcon({
   name,
@@ -57,12 +63,24 @@ export function GameIcon({
   surface,
   muted = false,
   className = "",
+  place,
+  loop = false,
+  ref,
 }: {
   name: GameIconName;
   size?: number;
   surface?: GameIconSurface;
   muted?: boolean;
   className?: string;
+  /**
+   * Where the icon sits (`lib/iconMotion`: nav, button, tile, badge, row, picture), which decides
+   * what may start its moment. No place: it stays still (inline icons, pictures, server pages).
+   */
+  place?: IconPlace;
+  /** The one loop the game allows: an asleep face's z on a status mark (decisions.md #123). */
+  loop?: boolean;
+  /** The `<svg>`, for `MomentIcon`'s player. */
+  ref?: Ref<SVGSVGElement>;
 }) {
   const shade = size >= SHADE_FROM;
   const sw = markStroke(size);
@@ -100,9 +118,11 @@ export function GameIcon({
   // An empty heart: paper by day, the muted fill at night, where a cream heart would read as filled.
   const wishOff = tok("--gi-wish-off", C.card, D.mutedFill);
   const filter = dark ? DARK_DROP_SHADOW : light ? undefined : "var(--gi-shadow, none)";
+  const moves = size >= MOTION_MIN_SIZE && !muted;
 
   return (
     <svg
+      ref={ref}
       xmlns="http://www.w3.org/2000/svg"
       viewBox={`0 0 ${MARK_BOX} ${MARK_BOX}`}
       width={size}
@@ -112,42 +132,60 @@ export function GameIcon({
       strokeLinejoin="round"
       aria-hidden="true"
       data-game-icon={name}
+      data-gi-place={moves ? place : undefined}
+      data-gi-loop={moves && loop && name === "asleep" ? "" : undefined}
       style={{ flex: "none", opacity: muted ? 0.55 : undefined, filter }}
       className={className}
     >
       {name === "pot" && (
         <>
           {!muted && <AmberGlow fill={lampLit} ellipse={{ cx: 12, cy: 6.2, rx: 7.2, ry: 4.4 }} />}
-          <ellipse cx="9.4" cy="7.4" rx="2.7" ry="1.65" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
-          <ellipse cx="14.4" cy="6.5" rx="2.8" ry="1.7" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
-          {!muted && (
-            <>
-              <ellipse cx="9.2" cy="7.1" rx="1.35" ry="0.58" fill={goldGlint} stroke="none" />
-              <ellipse cx="14.2" cy="6.2" rx="1.45" ry="0.6" fill={goldGlint} stroke="none" />
-            </>
-          )}
-          <path d="M5.6 10.2C2.9 13.5 3.6 19.6 8 21.5h8c4.4-1.9 5.1-8 2.4-11.3z" fill={wood} stroke={outline} strokeWidth={sw} />
-          <rect x="4.5" y="8.2" width="15" height="2.8" rx="1.4" fill={wood} stroke={outline} strokeWidth={sw} />
+          <g className="gi-drop" opacity={0}>
+            <ellipse cx="12" cy="6.6" rx="2.7" ry="1.65" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
+            {!muted && <ellipse cx="11.8" cy="6.3" rx="1.35" ry="0.58" fill={goldGlint} stroke="none" />}
+          </g>
+          <g className="gi-coin-a">
+            <ellipse cx="9.4" cy="7.4" rx="2.7" ry="1.65" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
+            {!muted && <ellipse cx="9.2" cy="7.1" rx="1.35" ry="0.58" fill={goldGlint} stroke="none" />}
+          </g>
+          <g className="gi-coin-b">
+            <ellipse cx="14.4" cy="6.5" rx="2.8" ry="1.7" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
+            {!muted && <ellipse cx="14.2" cy="6.2" rx="1.45" ry="0.6" fill={goldGlint} stroke="none" />}
+          </g>
+          <g className="gi-body">
+            <path d="M5.6 10.2C2.9 13.5 3.6 19.6 8 21.5h8c4.4-1.9 5.1-8 2.4-11.3z" fill={wood} stroke={outline} strokeWidth={sw} />
+            <rect x="4.5" y="8.2" width="15" height="2.8" rx="1.4" fill={wood} stroke={outline} strokeWidth={sw} />
+            {shade && (
+              <path
+                d="M15.4 13.3c1.1 1.9 1.1 4.2 0 5.9M17.2 13c.9 1.7 1 3.8 .3 5.4"
+                stroke={inner}
+                strokeWidth={fine}
+                opacity={0.48}
+              />
+            )}
+          </g>
+          <g className="gi-spark-a">
+            <path className="gi-mark" d="M18.4 1.5v3.8M16.9 3.4h3.0" stroke={wire} strokeWidth={fine} />
+          </g>
           {shade && (
-            <path
-              d="M15.4 13.3c1.1 1.9 1.1 4.2 0 5.9M17.2 13c.9 1.7 1 3.8 .3 5.4"
-              stroke={inner}
-              strokeWidth={fine}
-              opacity={0.48}
-            />
+            <g className="gi-spark-b">
+              <path className="gi-mark" d="M6.4 2.7v2.4M5.4 3.9h2.0" stroke={wire} strokeWidth={fine} />
+            </g>
           )}
-          <path d="M18.4 1.5v3.8M16.9 3.4h3.0" stroke={wire} strokeWidth={fine} />
-          {shade && <path d="M6.4 2.7v2.4M5.4 3.9h2.0" stroke={wire} strokeWidth={fine} />}
         </>
       )}
 
       {name === "awake" && (
         <>
           <rect x="4" y="7.2" width="16" height="14" rx="3" fill={tile} stroke={outline} strokeWidth={sw} />
-          <circle cx="9.1" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
-          <circle cx="14.9" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
-          <circle cx="9.8" cy="7.7" r="1.25" fill={inner} stroke="none" />
-          <circle cx="15.6" cy="7.7" r="1.25" fill={inner} stroke="none" />
+          <g className="gi-eye-l">
+            <circle cx="9.1" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
+            <circle cx="9.8" cy="7.7" r="1.25" fill={inner} stroke="none" />
+          </g>
+          <g className="gi-eye-r">
+            <circle cx="14.9" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
+            <circle cx="15.6" cy="7.7" r="1.25" fill={inner} stroke="none" />
+          </g>
           <path d="M9.1 15.6c1.3 1.8 4.5 1.8 5.8 0" stroke={inner} strokeWidth={sw * 0.92} />
         </>
       )}
@@ -155,46 +193,82 @@ export function GameIcon({
       {name === "sleepy" && (
         <>
           <rect x="4" y="7.2" width="16" height="14" rx="3" fill={tile} stroke={outline} strokeWidth={sw} />
-          <circle cx="9.1" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
-          <circle cx="14.9" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
-          <path d="M6.2 6.8a3 3 0 0 1 5.8 0z" fill={tile} stroke={outline} strokeWidth={sw * 0.78} />
-          <path d="M12 6.8a3 3 0 0 1 5.8 0z" fill={tile} stroke={outline} strokeWidth={sw * 0.78} />
-          <circle cx="9.3" cy="8.6" r="1.05" fill={inner} stroke="none" />
-          <circle cx="15.1" cy="8.6" r="1.05" fill={inner} stroke="none" />
+          <g className="gi-eye-l">
+            <circle cx="9.1" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
+          </g>
+          <g className="gi-eye-r">
+            <circle cx="14.9" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
+          </g>
+          <g className="gi-lid">
+            <path d="M6.2 6.8a3 3 0 0 1 5.8 0z" fill={tile} stroke={outline} strokeWidth={sw * 0.78} />
+          </g>
+          <g className="gi-lid">
+            <path d="M12 6.8a3 3 0 0 1 5.8 0z" fill={tile} stroke={outline} strokeWidth={sw * 0.78} />
+          </g>
+          <g className="gi-eye-l">
+            <circle cx="9.3" cy="8.6" r="1.05" fill={inner} stroke="none" />
+          </g>
+          <g className="gi-eye-r">
+            <circle cx="15.1" cy="8.6" r="1.05" fill={inner} stroke="none" />
+          </g>
           <path d="M9.5 16.4h5" stroke={inner} strokeWidth={sw * 0.92} />
         </>
       )}
 
       {name === "asleep" && (
         <>
-          <rect x="4" y="7.2" width="16" height="14" rx="3" fill={stone} stroke={outline} strokeWidth={sw} />
-          <circle cx="9.1" cy="7.3" r="3" fill={tile} stroke={outline} strokeWidth={sw * 0.88} />
-          <circle cx="14.9" cy="7.3" r="3" fill={tile} stroke={outline} strokeWidth={sw * 0.88} />
-          <path d="M7.3 8c.6.9 3 .9 3.6 0M13.1 8c.6.9 3 .9 3.6 0" stroke={inner} strokeWidth={sw * 0.85} />
-          <path d="M9.3 17.3c1.2-1.2 4.2-1.2 5.4 0" stroke={inner} strokeWidth={sw * 0.92} />
-          {shade && <path d="M18.3 2.4h2.7l-2.7 3h2.7" stroke={wire} strokeWidth={fine} />}
+          <g className="gi-rock">
+            <rect x="4" y="7.2" width="16" height="14" rx="3" fill={stone} stroke={outline} strokeWidth={sw} />
+            <circle cx="9.1" cy="7.3" r="3" fill={tile} stroke={outline} strokeWidth={sw * 0.88} />
+            <circle cx="14.9" cy="7.3" r="3" fill={tile} stroke={outline} strokeWidth={sw * 0.88} />
+            <path d="M7.3 8c.6.9 3 .9 3.6 0M13.1 8c.6.9 3 .9 3.6 0" stroke={inner} strokeWidth={sw * 0.85} />
+            <path d="M9.3 17.3c1.2-1.2 4.2-1.2 5.4 0" stroke={inner} strokeWidth={sw * 0.92} />
+          </g>
+          {/* Under 20 px the z is not drawn at rest: a smaller one shows only while it drifts. */}
+          <g className="gi-z" opacity={shade ? undefined : 0}>
+            <path
+              className="gi-mark"
+              d={shade ? "M18.3 2.4h2.7l-2.7 3h2.7" : "M18.6 2.6h2.2l-2.2 2.4h2.2"}
+              stroke={wire}
+              strokeWidth={fine}
+            />
+          </g>
+          <g className="gi-z2" opacity={0}>
+            <path className="gi-mark" d="M16.2 5.6h1.8l-1.8 2h1.8" stroke={wire} strokeWidth={fine} />
+          </g>
         </>
       )}
 
       {name === "wake" && (
         <>
-          <path d="M12 6.2V3.8M10.4 3.8h3.2M7.8 19.3l-1.8 2.2M16.2 19.3l1.8 2.2" stroke={wire} strokeWidth={sw} />
-          <path d="M4.2 8.2a3.3 3.3 0 0 1 4.7-4.5l.8.8-4.7 4.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.88} />
-          <path d="M19.8 8.2a3.3 3.3 0 0 0-4.7-4.5l-.8.8 4.7 4.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.88} />
-          <circle cx="12" cy="13.4" r="7.1" fill={paper} stroke={outline} strokeWidth={sw} />
-          {shade && (
-            <path d="M13.6 18.6l3.9-3.9M11.2 19.1l6.2-6.2" stroke={inner} strokeWidth={fine} opacity={0.4} />
-          )}
-          <path d="M12 9.4v4.1l2.8 1.6" stroke={inner} strokeWidth={sw} />
-          <circle cx="12" cy="13.5" r="1" fill={inner} stroke="none" />
+          <g className="gi-ring" opacity={0}>
+            <path className="gi-mark" d="M3.4 4.4a4 4 0 0 1 1.6-1.9M20.6 4.4a4 4 0 0 0-1.6-1.9" stroke={wire} strokeWidth={fine} />
+          </g>
+          <g className="gi-clock">
+            <path d="M12 6.2V3.8M10.4 3.8h3.2M7.8 19.3l-1.8 2.2M16.2 19.3l1.8 2.2" stroke={wire} strokeWidth={sw} />
+            <g className="gi-bell-l">
+              <path d="M4.2 8.2a3.3 3.3 0 0 1 4.7-4.5l.8.8-4.7 4.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.88} />
+            </g>
+            <g className="gi-bell-r">
+              <path d="M19.8 8.2a3.3 3.3 0 0 0-4.7-4.5l-.8.8 4.7 4.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.88} />
+            </g>
+            <circle cx="12" cy="13.4" r="7.1" fill={paper} stroke={outline} strokeWidth={sw} />
+            {shade && (
+              <path d="M13.6 18.6l3.9-3.9M11.2 19.1l6.2-6.2" stroke={inner} strokeWidth={fine} opacity={0.4} />
+            )}
+            <path d="M12 9.4v4.1l2.8 1.6" stroke={inner} strokeWidth={sw} />
+            <circle cx="12" cy="13.5" r="1" fill={inner} stroke="none" />
+          </g>
         </>
       )}
 
       {name === "wordCoin" && (
-        <>
+        <g className="gi-coin">
           <circle cx="12" cy="12" r="9.3" fill={silver} stroke={outline} strokeWidth={sw} />
           {!muted && (
-            <path d="M5.6 9.2A7.2 7.2 0 0 1 14.8 5.2" stroke={silverGlint} strokeWidth={sw * 0.833} opacity={0.85} />
+            <g className="gi-glint">
+              <path d="M5.6 9.2A7.2 7.2 0 0 1 14.8 5.2" stroke={silverGlint} strokeWidth={sw * 0.833} opacity={0.85} />
+            </g>
           )}
           {shade && (
             <circle
@@ -208,7 +282,7 @@ export function GameIcon({
             />
           )}
           <path d={SOHNE_W_PATH} fill={inner} stroke="none" />
-        </>
+        </g>
       )}
 
       {name === "cardFace" && (
@@ -220,21 +294,29 @@ export function GameIcon({
             <path d="M16.6 17.6l3.7-3.7M14.1 17.7l6.1-6.1" stroke={inner} strokeWidth={fine} opacity={0.28} />
           )}
           <rect x="2.4" y="5.2" width="19.2" height="13.6" rx="2.3" stroke={outline} strokeWidth={sw} />
-          <rect x="5.4" y="9.8" width="3.7" height="4.8" rx="0.9" fill={wood} stroke={inner} strokeWidth={sw * 0.72} />
-          <rect x="10.15" y="9.8" width="3.7" height="4.8" rx="0.9" fill={wood} stroke={inner} strokeWidth={sw * 0.72} />
-          <rect x="14.9" y="9.8" width="3.7" height="4.8" rx="0.9" fill={wood} stroke={inner} strokeWidth={sw * 0.72} />
+          <g className="gi-t gi-t1">
+            <rect x="5.4" y="9.8" width="3.7" height="4.8" rx="0.9" fill={wood} stroke={inner} strokeWidth={sw * 0.72} />
+          </g>
+          <g className="gi-t gi-t2">
+            <rect x="10.15" y="9.8" width="3.7" height="4.8" rx="0.9" fill={wood} stroke={inner} strokeWidth={sw * 0.72} />
+          </g>
+          <g className="gi-t gi-t3">
+            <rect x="14.9" y="9.8" width="3.7" height="4.8" rx="0.9" fill={wood} stroke={inner} strokeWidth={sw * 0.72} />
+          </g>
         </>
       )}
 
       {name === "today" && (
         <>
           <path d="M5.2 10.6L12 5.2l6.8 5.4v10.4H5.2z" fill={paper} stroke={outline} strokeWidth={sw} />
-          <path
-            d="M2.4 11.4a1.15 1.15 0 0 1 .1-1.65L11.1 3.3a1.4 1.4 0 0 1 1.8 0l8.6 6.45a1.15 1.15 0 0 1 .1 1.65l-1.1 1.15a1 1 0 0 1-1.4.1L12 7.1l-7.1 5.55a1 1 0 0 1-1.4-.1z"
-            fill={teal}
-            stroke={outline}
-            strokeWidth={sw * 0.92}
-          />
+          <g className="gi-roof">
+            <path
+              d="M2.4 11.4a1.15 1.15 0 0 1 .1-1.65L11.1 3.3a1.4 1.4 0 0 1 1.8 0l8.6 6.45a1.15 1.15 0 0 1 .1 1.65l-1.1 1.15a1 1 0 0 1-1.4.1L12 7.1l-7.1 5.55a1 1 0 0 1-1.4-.1z"
+              fill={teal}
+              stroke={outline}
+              strokeWidth={sw * 0.92}
+            />
+          </g>
           <path d="M9.3 21v-5.3a2.7 2.7 0 0 1 5.4 0V21z" fill={wood} stroke={inner} strokeWidth={sw * 0.88} />
           {shade && <circle cx="13.1" cy="18.1" r="0.62" fill={inner} stroke="none" />}
           <path d="M3.6 21h16.8" stroke={wire} strokeWidth={sw} />
@@ -243,15 +325,21 @@ export function GameIcon({
 
       {name === "collection" && (
         <>
-          <g transform="rotate(-17 11 19)">
-            <rect x="5.4" y="5.4" width="9.8" height="13.4" rx="1.8" fill={wood} stroke={outline} strokeWidth={sw * 0.92} />
+          <g className="gi-c1">
+            <g transform="rotate(-17 11 19)">
+              <rect x="5.4" y="5.4" width="9.8" height="13.4" rx="1.8" fill={wood} stroke={outline} strokeWidth={sw * 0.92} />
+            </g>
           </g>
-          <g transform="rotate(-1 12 19)">
-            <rect x="7.1" y="4.4" width="9.8" height="13.4" rx="1.8" fill={sky} stroke={outline} strokeWidth={sw * 0.92} />
+          <g className="gi-c2">
+            <g transform="rotate(-1 12 19)">
+              <rect x="7.1" y="4.4" width="9.8" height="13.4" rx="1.8" fill={sky} stroke={outline} strokeWidth={sw * 0.92} />
+            </g>
           </g>
-          <g transform="rotate(14 13 19)">
-            <rect x="8.6" y="5.6" width="9.8" height="13.4" rx="1.8" fill={paper} stroke={outline} strokeWidth={sw * 0.95} />
-            {shade && <path d="M11 10h5M11 12.8h5M11 15.6h3.2" stroke={inner} strokeWidth={fine} opacity={0.6} />}
+          <g className="gi-c3">
+            <g transform="rotate(14 13 19)">
+              <rect x="8.6" y="5.6" width="9.8" height="13.4" rx="1.8" fill={paper} stroke={outline} strokeWidth={sw * 0.95} />
+              {shade && <path d="M11 10h5M11 12.8h5M11 15.6h3.2" stroke={inner} strokeWidth={fine} opacity={0.6} />}
+            </g>
           </g>
         </>
       )}
@@ -259,17 +347,41 @@ export function GameIcon({
       {name === "pack" && (
         <>
           <rect x="2.7" y="4.5" width="18.6" height="15" rx="3.1" fill={paper} stroke={outline} strokeWidth={sw} />
-          <path d="M3.6 6.2L12 12.4l8.4-6.2" stroke={inner} strokeWidth={sw * 0.92} />
-          <circle cx="12" cy="12.4" r="3.1" fill={candy} stroke={inner} strokeWidth={sw * 0.85} />
-          <path d="M12 10.6l1.3 1.8-1.3 1.8-1.3-1.8z" fill={paper} stroke="none" />
+          {/* The opening (A4): the flap folds up, a letter peeks out of the pocket, and it closes again. */}
+          <g className="gi-open" opacity={0}>
+            <path d="M3.4 5.6L12 0.4l8.6 5.2z" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
+          </g>
+          <g className="gi-peek" opacity={0}>
+            <rect x="8.4" y="6" width="7.2" height="7.6" rx="1.6" fill={sky} stroke={outline} strokeWidth={sw * 0.88} />
+            <circle cx="10.7" cy="8.7" r="0.75" fill={inner} stroke="none" />
+            <circle cx="13.3" cy="8.7" r="0.75" fill={inner} stroke="none" />
+          </g>
+          <g className="gi-pocket" opacity={0}>
+            <path d="M2.7 9.4V16.4a3.1 3.1 0 0 0 3.1 3.1h12.4a3.1 3.1 0 0 0 3.1-3.1V9.4z" fill={paper} stroke="none" />
+            <path d="M2.7 9.4V16.4a3.1 3.1 0 0 0 3.1 3.1h12.4a3.1 3.1 0 0 0 3.1-3.1V9.4" stroke={outline} strokeWidth={sw} />
+            <path d="M2.9 9.4h18.2" stroke={inner} strokeWidth={sw * 0.7} opacity={0.55} />
+          </g>
+          <g className="gi-flap">
+            <path d="M3.6 6.2L12 12.4l8.4-6.2" stroke={inner} strokeWidth={sw * 0.92} />
+          </g>
+          <g className="gi-seal">
+            <circle cx="12" cy="12.4" r="3.1" fill={candy} stroke={inner} strokeWidth={sw * 0.85} />
+            <path d="M12 10.6l1.3 1.8-1.3 1.8-1.3-1.8z" fill={paper} stroke="none" />
+          </g>
         </>
       )}
 
       {name === "spell" && (
         <>
-          <rect x="2.1" y="8.2" width="6.6" height="7.2" rx="1.5" fill={tile} stroke={outline} strokeWidth={sw * 0.9} />
-          <rect x="8.7" y="6.6" width="6.6" height="7.2" rx="1.5" fill={sky} stroke={outline} strokeWidth={sw * 0.9} />
-          <rect x="15.3" y="8.2" width="6.6" height="7.2" rx="1.5" fill={tile} stroke={outline} strokeWidth={sw * 0.9} />
+          <g className="gi-t gi-t1">
+            <rect x="2.1" y="8.2" width="6.6" height="7.2" rx="1.5" fill={tile} stroke={outline} strokeWidth={sw * 0.9} />
+          </g>
+          <g className="gi-t gi-t2">
+            <rect x="8.7" y="6.6" width="6.6" height="7.2" rx="1.5" fill={sky} stroke={outline} strokeWidth={sw * 0.9} />
+          </g>
+          <g className="gi-t gi-t3">
+            <rect x="15.3" y="8.2" width="6.6" height="7.2" rx="1.5" fill={tile} stroke={outline} strokeWidth={sw * 0.9} />
+          </g>
           <path d="M2.4 18.6h19.2" stroke={wire} strokeWidth={sw * 0.9} />
           {shade && <path d="M4.2 20.6h15.6" stroke={wire} strokeWidth={fine} opacity={0.55} />}
         </>
@@ -277,15 +389,21 @@ export function GameIcon({
 
       {name === "leaderboard" && (
         <>
-          <rect x="3" y="12.5" width="5.8" height="7.9" rx="1" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
-          <rect x="9.1" y="6.8" width="5.8" height="13.6" rx="1" fill={gold} stroke={outline} strokeWidth={sw * 0.92} />
-          <rect x="15.2" y="14.5" width="5.8" height="5.9" rx="1" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
-          {shade && <path d="M12 9.4v3" stroke={inner} strokeWidth={sw * 0.703} />}
+          <g className="gi-b gi-b2">
+            <rect x="3" y="12.5" width="5.8" height="7.9" rx="1" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
+          </g>
+          <g className="gi-b gi-b1">
+            <rect x="9.1" y="6.8" width="5.8" height="13.6" rx="1" fill={gold} stroke={outline} strokeWidth={sw * 0.92} />
+            {shade && <path d="M12 9.4v3" stroke={inner} strokeWidth={sw * 0.703} />}
+          </g>
+          <g className="gi-b gi-b3">
+            <rect x="15.2" y="14.5" width="5.8" height="5.9" rx="1" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
+          </g>
         </>
       )}
 
       {name === "dictionary" && (
-        <>
+        <g className="gi-book">
           <path d="M5 19.2a2 2 0 0 1 2-2h12.1v4H7a2 2 0 0 1-2-2z" fill={cardPage} stroke="none" />
           {shade && <path d="M7.6 19.3h10.8" stroke={inner} strokeWidth={fine} opacity={0.55} />}
           <path d="M19.1 17.2v4M19.8 21.2H7a2 2 0 0 1-2-2" stroke={outline} strokeWidth={sw} />
@@ -307,11 +425,11 @@ export function GameIcon({
             strokeWidth={sw * 0.78}
           />
           {shade && <path d="M12.1 8.3h3.6" stroke={inner} strokeWidth={fine} opacity={0.75} />}
-        </>
+        </g>
       )}
 
       {name === "market" && (
-        <>
+        <g className="gi-tag">
           <path d="M12 1.8v4" stroke={wire} strokeWidth={sw * 0.9} />
           <g transform="rotate(-6 12 13)">
             <path
@@ -323,11 +441,11 @@ export function GameIcon({
             <circle cx="12" cy="8.9" r="1.3" fill={hole} stroke={inner} strokeWidth={sw * 0.8} />
             {shade && <path d="M8.6 13.4h6.8M8.6 16.4h6.8" stroke={inner} strokeWidth={fine} opacity={0.7} />}
           </g>
-        </>
+        </g>
       )}
 
       {name === "shop" && (
-        <>
+        <g className="gi-bag">
           <path d="M8.8 7.8V5.8a3.2 3.2 0 0 1 6.4 0v2" stroke={wire} strokeWidth={sw} />
           <path
             d="M5.4 7.8h13.2l1.1 12.1a1.5 1.5 0 0 1-1.5 1.6H5.8a1.5 1.5 0 0 1-1.5-1.6z"
@@ -337,30 +455,42 @@ export function GameIcon({
           />
           <circle cx="8.8" cy="10.1" r="0.72" fill={inner} stroke="none" />
           <circle cx="15.2" cy="10.1" r="0.72" fill={inner} stroke="none" />
-          <path
-            d="M12 12.1l1.05 2.15 2.15 1.05-2.15 1.05L12 18.5l-1.05-2.15L8.8 15.3l2.15-1.05z"
-            fill={candy}
-            stroke={inner}
-            strokeWidth={sw * 0.72}
-          />
+          <g className="gi-star">
+            <path
+              d="M12 12.1l1.05 2.15 2.15 1.05-2.15 1.05L12 18.5l-1.05-2.15L8.8 15.3l2.15-1.05z"
+              fill={candy}
+              stroke={inner}
+              strokeWidth={sw * 0.72}
+            />
+          </g>
           {shade && <path d="M16.9 11.4l.7 8.1" stroke={inner} strokeWidth={fine} opacity={0.4} />}
-        </>
+        </g>
       )}
 
       {name === "letterpress" && (
         <>
-          {!muted && <AmberGlow fill={lampLit} d="M5.2 14.2h13.6l1.4 7.2H3.8z" />}
-          <path
-            d="M9.8 6.4a2.2 2.2 0 1 1 4.4 0c0 1.4-.9 2.3-.9 3.6h-2.6c0-1.3-.9-2.2-.9-3.6z"
-            fill={wood}
-            stroke={outline}
-            strokeWidth={sw}
-          />
-          <rect x="5.4" y="10" width="13.2" height="3.8" rx="1.3" fill={stone} stroke={outline} strokeWidth={sw} />
-          <rect x="6.8" y="15.8" width="10.4" height="5.4" rx="1.4" fill={gold} stroke={outline} strokeWidth={sw} />
-          {!muted && <path d="M8.4 16.6h2.8l-1.8 3.8H6.8z" fill={goldGlint} opacity={0.55} stroke="none" />}
-          {shade && <path d="M9.2 18.5h5.6" stroke={inner} strokeWidth={fine} opacity={0.65} />}
-          <path d="M4.2 6.8h1.8M18 6.8h1.8" stroke={wire} strokeWidth={fine} />
+          {!muted && (
+            <g className="gi-glow">
+              <AmberGlow fill={lampLit} d="M5.2 14.2h13.6l1.4 7.2H3.8z" />
+            </g>
+          )}
+          <g className="gi-head">
+            <path
+              d="M9.8 6.4a2.2 2.2 0 1 1 4.4 0c0 1.4-.9 2.3-.9 3.6h-2.6c0-1.3-.9-2.2-.9-3.6z"
+              fill={wood}
+              stroke={outline}
+              strokeWidth={sw}
+            />
+            <rect x="5.4" y="10" width="13.2" height="3.8" rx="1.3" fill={stone} stroke={outline} strokeWidth={sw} />
+          </g>
+          <g className="gi-plate">
+            <rect x="6.8" y="15.8" width="10.4" height="5.4" rx="1.4" fill={gold} stroke={outline} strokeWidth={sw} />
+            {!muted && <path d="M8.4 16.6h2.8l-1.8 3.8H6.8z" fill={goldGlint} opacity={0.55} stroke="none" />}
+            {shade && <path d="M9.2 18.5h5.6" stroke={inner} strokeWidth={fine} opacity={0.65} />}
+          </g>
+          <g className="gi-dash">
+            <path className="gi-mark" d="M4.2 6.8h1.8M18 6.8h1.8" stroke={wire} strokeWidth={fine} />
+          </g>
         </>
       )}
 
@@ -377,7 +507,9 @@ export function GameIcon({
 
       {name === "bounty" && (
         <>
-          <path d="M8.6 14.6L6.4 21.4l3.4-1.6 2.2 2 2.2-2 3.4 1.6-2.2-6.8" fill={teal} stroke={outline} strokeWidth={sw} />
+          <g className="gi-tails">
+            <path d="M8.6 14.6L6.4 21.4l3.4-1.6 2.2 2 2.2-2 3.4 1.6-2.2-6.8" fill={teal} stroke={outline} strokeWidth={sw} />
+          </g>
           <circle cx="12" cy="9.4" r="6.6" fill={teal} stroke={outline} strokeWidth={sw} />
           <circle cx="12" cy="9.4" r="3.5" fill={paper} stroke={inner} strokeWidth={sw * 0.85} />
         </>
@@ -387,34 +519,55 @@ export function GameIcon({
         <>
           <rect x="4.8" y="2.4" width="14.4" height="19.2" rx="2.2" fill={sky} stroke={outline} strokeWidth={sw} />
           <rect x="7.4" y="4.7" width="9.2" height="3.2" rx="0.8" fill={paper} stroke={inner} strokeWidth={sw * 0.72} />
-          <rect x="7.4" y="9.8" width="9.2" height="9.2" rx="1.2" fill={tile} stroke={inner} strokeWidth={sw * 0.78} />
-          <path d="M5.7 13.8L14.2 3.3h3.2L5.7 17.5z" fill={white} opacity={0.34} stroke="none" />
-          <path d="M10.4 20.7l7.9-9.8v2.5l-5.9 7.3z" fill={white} opacity={0.22} stroke="none" />
+          <g className="gi-card">
+            <rect x="7.4" y="9.8" width="9.2" height="9.2" rx="1.2" fill={tile} stroke={inner} strokeWidth={sw * 0.78} />
+          </g>
+          <g className="gi-glass">
+            <path className="gi-gleam-a" d="M5.7 13.8L14.2 3.3h3.2L5.7 17.5z" fill={white} opacity={0.34} stroke="none" />
+            <path className="gi-gleam-b" d="M10.4 20.7l7.9-9.8v2.5l-5.9 7.3z" fill={white} opacity={0.22} stroke="none" />
+          </g>
         </>
       )}
 
       {name === "gift" && (
         <>
           <rect x="4.4" y="10.2" width="15.2" height="10.6" rx="1.6" fill={paper} stroke={outline} strokeWidth={sw} />
-          <rect x="3.2" y="7" width="17.6" height="3.6" rx="1.1" fill={candy} stroke={outline} strokeWidth={sw * 0.92} />
-          <path d="M12 7v13.8" stroke={inner} strokeWidth={sw * 0.92} />
-          <path d="M12 7C10.5 3.6 7.3 3.6 7.3 5.5c0 1.4 2.1 1.5 4.7 1.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.82} />
-          <path d="M12 7c1.5-3.4 4.7-3.4 4.7-1.5 0 1.4-2.1 1.5-4.7 1.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.82} />
+          <path d="M12 10.2v10.6" stroke={inner} strokeWidth={sw * 0.92} />
+          <g className="gi-lid">
+            <rect x="3.2" y="7" width="17.6" height="3.6" rx="1.1" fill={candy} stroke={outline} strokeWidth={sw * 0.92} />
+            <path d="M12 7v3.6" stroke={inner} strokeWidth={sw * 0.92} />
+            <g className="gi-bow">
+              <path d="M12 7C10.5 3.6 7.3 3.6 7.3 5.5c0 1.4 2.1 1.5 4.7 1.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.82} />
+              <path d="M12 7c1.5-3.4 4.7-3.4 4.7-1.5 0 1.4-2.1 1.5-4.7 1.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.82} />
+            </g>
+          </g>
         </>
       )}
 
       {(name === "lamp" || name === "lampLit") && (
         <>
-          {name === "lampLit" && !muted && <AmberGlow fill={lampLit} d="M5.8 13.1h12.4l2.1 6.7H3.7z" />}
+          {/* Both lamps carry the glow and the band, hidden when off, so lighting up can fade them in (A1). */}
+          {!muted && (
+            <g className="gi-glow" opacity={name === "lampLit" ? undefined : 0}>
+              <AmberGlow fill={lampLit} d="M5.8 13.1h12.4l2.1 6.7H3.7z" />
+            </g>
+          )}
           <path d="M12 13v4.4M12 3.2v1.4" stroke={wire} strokeWidth={sw * 0.92} />
           <path
+            className="gi-shade"
             d="M7.2 4.6h9.6l2.7 8.4H4.5z"
             fill={name === "lampLit" ? lampLit : lampShade}
             stroke={outline}
             strokeWidth={sw}
           />
-          {name === "lampLit" && !muted && (
-            <path d="M6.4 10.6h11.2l.5 1.5H5.9z" fill={goldGlint} opacity={0.65} stroke="none" />
+          {!muted && (
+            <path
+              className="gi-band"
+              d="M6.4 10.6h11.2l.5 1.5H5.9z"
+              fill={goldGlint}
+              opacity={name === "lampLit" ? 0.65 : 0}
+              stroke="none"
+            />
           )}
           {shade && (
             <path
@@ -434,13 +587,21 @@ export function GameIcon({
       )}
 
       {name === "rulesCard" && (
-        <>
+        <g className="gi-cardr">
           <rect x="4.5" y="3.5" width="15" height="17" rx="2.6" fill={paper} stroke={outline} strokeWidth={sw} />
           <rect x="5.4" y="4.4" width="13.2" height="2.6" rx="0.9" fill={gold} stroke="none" />
           <path d="M4.5 7.5h15" stroke={outline} strokeWidth={sw * 0.85} />
-          <circle cx="8.2" cy="11.5" r="1.25" fill={teal} stroke="none" />
-          <path d="M11 11.5h5.2M8 15h8.2M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
-        </>
+          <g className="gi-dot">
+            <circle cx="8.2" cy="11.5" r="1.25" fill={teal} stroke="none" />
+          </g>
+          <path className="gi-lines" d="M11 11.5h5.2M8 15h8.2M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
+          {/* The rules write in (B14): the three lines draw themselves, then the drawn lines take over. */}
+          <g className="gi-write" opacity={0}>
+            <path className="gi-l1" pathLength={1} d="M11 11.5h5.2" stroke={inner} strokeWidth={sw * 0.82} />
+            <path className="gi-l2" pathLength={1} d="M8 15h8.2" stroke={inner} strokeWidth={sw * 0.82} />
+            <path className="gi-l3" pathLength={1} d="M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
+          </g>
+        </g>
       )}
 
       {name === "docs" && (
@@ -454,12 +615,14 @@ export function GameIcon({
             strokeWidth={sw}
           />
           <path d="M8.4 3.2v13.8" stroke={inner} strokeWidth={sw * 0.72} opacity={0.45} />
-          <path
-            d="M12.2 2.8h4.2v7.4l-2.1-1.7-2.1 1.7z"
-            fill={gold}
-            stroke={outline}
-            strokeWidth={sw * 0.78}
-          />
+          <g className="gi-ribbon">
+            <path
+              d="M12.2 2.8h4.2v7.4l-2.1-1.7-2.1 1.7z"
+              fill={gold}
+              stroke={outline}
+              strokeWidth={sw * 0.78}
+            />
+          </g>
         </>
       )}
 
@@ -468,14 +631,18 @@ export function GameIcon({
           <path d="M4.8 11.2v8.6h14.4v-8.6" fill={paper} stroke={outline} strokeWidth={sw} />
           <path d="M3.2 19.8h17.6" stroke={wire} strokeWidth={sw} />
           <rect x="9.3" y="14.6" width="5.4" height="5.2" rx="0.9" fill={wood} stroke={inner} strokeWidth={sw * 0.82} />
-          <path d="M3.6 9.6L5.3 4.2h13.4l1.7 5.4z" fill={candy} stroke={outline} strokeWidth={sw} />
-          <path d="M9.4 4.4l-.5 5.2M14.6 4.4l.5 5.2" stroke={stallStripe} strokeWidth={sw * 0.92} />
-          <path
-            d="M3.6 9.6c0 1.4 1.2 2.3 2.7 2.3 1.3 0 2.4-.8 2.6-2 .3 1.2 1.4 2 2.8 2h.6c1.4 0 2.5-.8 2.8-2 .2 1.2 1.3 2 2.6 2 1.5 0 2.7-.9 2.7-2.3"
-            fill={tile}
-            stroke={outline}
-            strokeWidth={sw * 0.9}
-          />
+          <g className="gi-awning">
+            <path d="M3.6 9.6L5.3 4.2h13.4l1.7 5.4z" fill={candy} stroke={outline} strokeWidth={sw} />
+            <path d="M9.4 4.4l-.5 5.2M14.6 4.4l.5 5.2" stroke={stallStripe} strokeWidth={sw * 0.92} />
+            <g className="gi-valance">
+              <path
+                d="M3.6 9.6c0 1.4 1.2 2.3 2.7 2.3 1.3 0 2.4-.8 2.6-2 .3 1.2 1.4 2 2.8 2h.6c1.4 0 2.5-.8 2.8-2 .2 1.2 1.3 2 2.6 2 1.5 0 2.7-.9 2.7-2.3"
+                fill={tile}
+                stroke={outline}
+                strokeWidth={sw * 0.9}
+              />
+            </g>
+          </g>
           {shade && <path d="M6.8 14.5h1.2M16 14.5h1.2" stroke={inner} strokeWidth={fine} opacity={0.5} />}
         </>
       )}
@@ -484,10 +651,14 @@ export function GameIcon({
       {name === "idle" && (
         <>
           <rect x="4" y="7.2" width="16" height="14" rx="3" fill={tile} stroke={outline} strokeWidth={sw} />
-          <circle cx="9.1" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
-          <circle cx="14.9" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
-          <circle cx="8.2" cy="8.4" r="1.25" fill={inner} stroke="none" />
-          <circle cx="14" cy="8.4" r="1.25" fill={inner} stroke="none" />
+          <g className="gi-eye-l">
+            <circle cx="9.1" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
+            <circle cx="8.2" cy="8.4" r="1.25" fill={inner} stroke="none" />
+          </g>
+          <g className="gi-eye-r">
+            <circle cx="14.9" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
+            <circle cx="14" cy="8.4" r="1.25" fill={inner} stroke="none" />
+          </g>
           <path d="M10.2 16.2h3.6" stroke={inner} strokeWidth={sw * 0.92} />
         </>
       )}
@@ -495,41 +666,52 @@ export function GameIcon({
       {/* The wishlist's heart: candy, because a wish leads to a buy. `wish` is the empty heart. */}
       {(name === "wish" || name === "wishOn") && (
         <>
-          <path
-            d="M12 20.4C7.2 17 3.4 13.8 3.4 9.5 3.4 6.9 5.4 4.9 8 4.9c1.7 0 3.1.9 4 2.2.9-1.3 2.3-2.2 4-2.2 2.6 0 4.6 2 4.6 4.6 0 4.3-3.8 7.5-8.6 10.9z"
-            fill={name === "wishOn" ? candy : wishOff}
-            stroke={outline}
-            strokeWidth={sw}
-          />
-          {name === "wishOn" && !muted && <path d="M6 9.4a2.3 2.3 0 0 1 1.9-2.2" stroke={white} strokeWidth={sw * 0.68} opacity={0.6} />}
-          {name === "wishOn" && shade && <path d="M15.2 15.1l2.6-2.6M13.4 17.2l3.4-3.4" stroke={inner} strokeWidth={fine} opacity={0.42} />}
+          <g className="gi-pop" opacity={0}>
+            <path className="gi-mark" d="M12 1.6v1.8M6.2 3.4l1.1 1.3M17.8 3.4l-1.1 1.3" stroke={wire} strokeWidth={fine} />
+          </g>
+          <g className="gi-heart">
+            <path
+              d="M12 20.4C7.2 17 3.4 13.8 3.4 9.5 3.4 6.9 5.4 4.9 8 4.9c1.7 0 3.1.9 4 2.2.9-1.3 2.3-2.2 4-2.2 2.6 0 4.6 2 4.6 4.6 0 4.3-3.8 7.5-8.6 10.9z"
+              fill={name === "wishOn" ? candy : wishOff}
+              stroke={outline}
+              strokeWidth={sw}
+            />
+            {name === "wishOn" && !muted && <path d="M6 9.4a2.3 2.3 0 0 1 1.9-2.2" stroke={white} strokeWidth={sw * 0.68} opacity={0.6} />}
+            {name === "wishOn" && shade && <path d="M15.2 15.1l2.6-2.6M13.4 17.2l3.4-3.4" stroke={inner} strokeWidth={fine} opacity={0.42} />}
+          </g>
         </>
       )}
 
       {/* $WORD burned: a candy flame with a paper core. */}
       {name === "burn" && (
-        <>
+        <g className="gi-flame">
           <path
             d="M12 21.4c-3.8 0-6.5-2.6-6.5-6.2 0-3.1 1.9-5 3.4-7.1.5 1.4 1.2 2.3 2.2 2.7-.3-2.9.9-5.6 3.1-7.6.3 3 1.5 4.5 2.8 6.3.9 1.3 1.5 2.9 1.5 4.9 0 4.3-2.9 7-6.5 7z"
             fill={candy}
             stroke={outline}
             strokeWidth={sw}
           />
-          <path d="M12 19.7c-1.7 0-2.9-1.2-2.9-2.8 0-1.5 1-2.5 1.9-3.6.3.9.7 1.4 1.3 1.6 0-1.2.5-2.2 1.3-2.9.4 1.4 1.3 2.3 1.3 4.1 0 2.1-1.2 3.6-2.9 3.6z" fill={paper} stroke="none" />
+          <g className="gi-core">
+            <path d="M12 19.7c-1.7 0-2.9-1.2-2.9-2.8 0-1.5 1-2.5 1.9-3.6.3.9.7 1.4 1.3 1.6 0-1.2.5-2.2 1.3-2.9.4 1.4 1.3 2.3 1.3 4.1 0 2.1-1.2 3.6-2.9 3.6z" fill={paper} stroke="none" />
+          </g>
           {shade && <path d="M15.4 17.6l1.6-1.6" stroke={inner} strokeWidth={fine} opacity={0.42} />}
-        </>
+        </g>
       )}
 
       {/* $WORD reaching the player (earnings, a payday, a sale): the coin itself at 77%, a second behind it. */}
       {name === "coins" && (
         <>
-          <circle cx="14.6" cy="9.3" r="6.6" fill={silver} stroke={outline} strokeWidth={sw} />
-          {shade && <circle cx="14.6" cy="9.3" r="5" stroke={inner} strokeWidth={fine} strokeDasharray="0.2 1.5" opacity={0.45} />}
-          <g transform={`translate(9.6 14.4) scale(${COIN_FRONT}) translate(-12 -12)`}>
-            <circle cx="12" cy="12" r="9.3" fill={silver} stroke={outline} strokeWidth={sw / COIN_FRONT} />
-            {!muted && <path d="M5.6 9.2A7.2 7.2 0 0 1 14.8 5.2" stroke={silverGlint} strokeWidth={(sw * 0.833) / COIN_FRONT} opacity={0.85} />}
-            {shade && <circle cx="12" cy="12" r="7.2" stroke={inner} strokeWidth={fine / COIN_FRONT} strokeDasharray="0.2 1.6" opacity={0.45} />}
-            <path d={SOHNE_W_PATH} fill={inner} stroke="none" />
+          <g className="gi-back">
+            <circle cx="14.6" cy="9.3" r="6.6" fill={silver} stroke={outline} strokeWidth={sw} />
+            {shade && <circle cx="14.6" cy="9.3" r="5" stroke={inner} strokeWidth={fine} strokeDasharray="0.2 1.5" opacity={0.45} />}
+          </g>
+          <g className="gi-front">
+            <g transform={`translate(9.6 14.4) scale(${COIN_FRONT}) translate(-12 -12)`}>
+              <circle cx="12" cy="12" r="9.3" fill={silver} stroke={outline} strokeWidth={sw / COIN_FRONT} />
+              {!muted && <path d="M5.6 9.2A7.2 7.2 0 0 1 14.8 5.2" stroke={silverGlint} strokeWidth={(sw * 0.833) / COIN_FRONT} opacity={0.85} />}
+              {shade && <circle cx="12" cy="12" r="7.2" stroke={inner} strokeWidth={fine / COIN_FRONT} strokeDasharray="0.2 1.6" opacity={0.45} />}
+              <path d={SOHNE_W_PATH} fill={inner} stroke="none" />
+            </g>
           </g>
         </>
       )}
