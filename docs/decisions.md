@@ -7127,6 +7127,37 @@ setter. All small, riding existing suite patterns.
     - **Telegram:** the five join the emoji pack at its end. The owner uploads them, and swaps the
       changed drawings (pot, asleep, $WORD coin, podium, press, lit lamp) by hand in @Stickers.
 
+123. **Icon moments: an icon moves once when something happens, and where it sits decides what may
+     start it.** (starl3xx, 2026-12-04, picking from the icon review page: "A1, A2-A, A3, A3 loop,
+     A4, A6, A7, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10-A, B11, B12, B13, B14, B15, … System and
+     rules", after asking "does this take into consideration where icons sit? sidebar, on a
+     button, standalone, etc? if not, we need to have a framework for that".)
+    - **The system:** `lib/iconMotion.ts` is the one list (six places plus inline, each with its
+      triggers; each moment's review card, timing token, and hover version). `styles/icon-motion.css`
+      holds every moment inside `prefers-reduced-motion: no-preference`; `MomentIcon` and
+      `lib/useIconMoment` play an arrival. Four timing tokens (`--t-icon-quick` 420 ms, `--t-icon`
+      760 ms, `--t-icon-long` 1.1 s, `--t-icon-story` 1.5 s) and two eases (`--ease-swing` for a
+      hanging thing, `--ease-drop` for a falling coin) sit in `globals.css`. The rules and the
+      placement table are in `.claude/rules/design.md` ("Icon moments"); `tests/icon-motion.test.tsx`
+      holds the list, the CSS, and the drawings together.
+    - **Where they play:** the lamp's light changing (A1); a tab's icon on hover, and as the tab
+      opens on a phone, with the Bag and Claim icons also playing when a word is claimed; Today's
+      pots on hover and, on a phone, as a pot grows; the quick grid, More's rows, and Collection on
+      hover; Case and Face as a word is cased or given a face; the wishlist heart on a tap (M1); a
+      status mark's face as it changes tone, with an asleep mark dozing (A3 and its loop, the one
+      loop); the newest inbox note or To do as it arrives while the inbox is open; the player's
+      face blinking on hover; the Cheat sheet's steps on hover; Mint's pack as it is ripped (A4);
+      the bounty rosette as the pool grows (B5); Letterpress and $WORD on hover.
+    - **Not yet:** `docs` and `rulesCard` (B13, B14) have their moments but no place that plays
+      them, built for later as asked. Your Stall (B15) has its moment but no trigger: stepping in
+      swaps the button for "Back to Market", and the Market has no "loaded" signal, so a listing
+      going live can't be told from the first load. The Face button on a word's sheet stays still,
+      because the face picker remounts it.
+    - **Lengths:** a moment approved at a length between two tokens takes the longer token and keeps
+      its approved speed (its steps scaled, then still): the lamp, the blink, the face's hop, the
+      glint, the case (B8, approved at 1.3 s after "it's too quick"), the ribbon, the rules card,
+      and the heart.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

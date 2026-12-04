@@ -138,11 +138,13 @@ describe("each kind of note has its own picture", () => {
   it("a note from the game wears the game's mark, never the coins that mean $WORD (the owner: \"why on earth is this the accompanying icon?!\")", () => {
     const src = readFileSync("src/components/game/inbox/InboxList.tsx", "utf8");
     // every kind is named: a new kind fails the typecheck instead of borrowing another kind's picture
-    expect(src).toContain("const NOTE_ICON: Record<NoteKind, ReactNode> = {");
-    expect(src).toMatch(/\n {2}news: gameMark,/);
-    expect(src).not.toMatch(/\?\? <(?:Coins|GameIcon name="(?:wordCoin|coins)")/);
+    // (each kind names its icon, which a note that lands while the inbox is open plays: decisions.md #123)
+    expect(src).toContain("const NOTE_ICON: Record<NoteKind, GameIconName | null> = {");
+    expect(src).toMatch(/\n {2}news: null, \/\/ the game's mark/);
+    expect(src).toMatch(/return name \? <MomentIcon name=\{name\}[^;]*: gameMark;/);
+    expect(src).not.toMatch(/\?\? (?:<(?:Coins|GameIcon name="(?:wordCoin|coins)")|"(?:wordCoin|coins)")/);
     // the coins only where the note is $WORD reaching the player (decisions.md #122: two coins)
-    const coins = [...src.matchAll(/\n {2}(\w+): <GameIcon name="(?:wordCoin|coins)"/g)].map((m) => m[1]);
+    const coins = [...src.matchAll(/\n {2}(\w+): "(?:wordCoin|coins)"/g)].map((m) => m[1]);
     expect(coins.sort()).toEqual(["payday", "sold"]);
   });
 });

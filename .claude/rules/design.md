@@ -13,6 +13,10 @@ paths:
   - "tests/own-controls*"
   - "tests/engraved-marks*"
   - "tests/game-icons*"
+  - "tests/icon-motion*"
+  - "src/styles/icon-motion.css"
+  - "src/lib/iconMotion.ts"
+  - "src/lib/useIconMoment.ts"
   - "tests/press-box*"
   - "src/lib/engravedMark.ts"
   - "src/lib/gameIcons.ts"
@@ -168,3 +172,48 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   styles are gated to real pointers (`hoverOnlyWhenSupported`), and all movement sits behind
   `prefers-reduced-motion: no-preference`: never cancel a transform under `reduce`, because that
   also clears resting transforms (the Segmented thumb's position, a selected tile's lift).
+- **Icon moments (decisions.md #123; `lib/iconMotion.ts`, `styles/icon-motion.css`,
+  `lib/useIconMoment.ts`, `components/game/MomentIcon.tsx`, `tests/icon-motion.test.tsx`).** An
+  icon moves only when something happens: it is touched, its tab opens, or the thing it draws
+  changes on screen. `GameIcon` names each moving part (`<g className="gi-lid">`) and draws its
+  hidden parts (the falling coin, the pop's rays) only where it can move; its resting drawing
+  never changes, so pictures, stickers, and server pages stay as they are (a hash snapshot holds
+  it). **`place`** says where the icon sits and lands on the `<svg>` as `data-gi-place`; an icon
+  with no place stays still (inline: pills, chips, word buttons, the token chip).
+  | place | where | what starts it |
+  | --- | --- | --- |
+  | `nav` | the rail's rows, the phone dock | hover on the row; the tab opening (touch only); news (claims) |
+  | `button` | Case, Face, the lamp, the wishlist heart | the action landing, never hover (the button lifts) |
+  | `tile` | Today's pots, the quick grid, More's rows, Collection | hover on the `.press`; a pot growing (touch only) |
+  | `badge` | inbox notes, the player's face | the newest note or To do arriving while the inbox is open; hover on a `.gi-host` |
+  | `row` | status marks, the Cheat sheet's steps | a face changing tone; hover on a `.gi-host` |
+  | `picture` | Mint's pack, the bounty, Letterpress, $WORD | the pack ripped, the bounty growing; hover on itself from 30 px |
+  The rules: (1) **moments, never loops**: one play per trigger, nothing on first load or as a
+  list loads; the one loop is an asleep status mark dozing at half speed (A3, picked). (2) **Only
+  where it reads**: never under 18 px, muted, under reduced motion, or in a picture. (3) **The
+  place decides the trigger** (`ICON_PLACES`; the test checks every `MomentIcon`). (4) **A moment
+  stays in its 24-unit box**, so a label beside it never moves. (5) **The place's motion goes on a
+  wrapper**: `.press-icon`'s tilt is on a span around the icon, never on the icon (tested), so
+  both run at once. (6) **Cheap properties only**: transform, opacity, a fill, and
+  `stroke-dashoffset`; never a filter, a path, or a size. (7) **Every step lists the same
+  transform functions** in the same order (mixed lists are where browsers disagree; tested).
+  (8) **Whole icon first**; move a part only when the part is the story. (9) **Three line
+  weights**: a mark that shows only in motion is a hairline too (tested). (10) **Real joints**:
+  joined parts stay joined, and a hanging thing swings from its pin on `--ease-swing`. (11) **The
+  game's clock**: `--t-icon-quick` 420 ms, `--t-icon` 760 ms, `--t-icon-long` 1.1 s,
+  `--t-icon-story` 1.5 s (plus `--t-turn` for the lamp going out) and a game ease; never a raw
+  number (tested). A moment approved at another length keeps its speed: its steps are scaled to
+  the token and the icon holds still for the rest. (12) **Three at most** at once. (13) **The
+  exact drawing at both ends.** (14) **Good news moves money; bad news moves the face.** (15)
+  **Hover is a bonus**: a moment that matters also answers a tap, a tab, or an arrival.
+  How it runs: every part declares inert `--gi-anim` / `--gi-hover` / `--gi-loop`; the triggers
+  apply them (`[data-gi-play]`, a host's `:hover` behind the real-pointer check, `[data-gi-loop]`),
+  all inside `prefers-reduced-motion: no-preference`. `MomentIcon`'s `playOn` plays when its value
+  changes; the first known value never plays (the mount value, a value in the first two frames as
+  the load settles, the first after `undefined`), and a change to `false` plays nothing, so a
+  toggle passes two truthy values. `touchPlayOn` plays only without hover; `arriving` plays as the
+  icon appears; `useRise(n)` turns an amount into a count of rises, unknown while `n` is.
+  **To add a moment:** name the part in `GameIcon`, add its block (66 keyframes, all `gi-`) to
+  `icon-motion.css`, and add its line to `ICON_MOMENTS`; the test names anything missing. The
+  kit's frame-by-frame reach check (Chromium, WebKit, Firefox) is a script, not CI: rerun it when
+  a moment changes.

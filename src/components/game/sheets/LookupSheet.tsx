@@ -272,7 +272,7 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
               className="press-icon grid size-8 shrink-0 place-items-center rounded-full text-ink"
             >
               {/* M1: on, the heart pops; off, a small squeeze. */}
-              <MomentIcon name={wishedHere ? "wishOn" : "wish"} size={20} place="button" playOn={wishedHere ? "on" : "off"} />
+              <MomentIcon key={word} name={wishedHere ? "wishOn" : "wish"} size={20} place="button" playOn={wishedHere ? "on" : "off"} />
             </button>
           )}
         </span>

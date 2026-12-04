@@ -8,7 +8,8 @@
  * nothing; to give a toggle a moment both ways, pass two truthy values (the lamp's "on" / "off").
  *
  * It plays by setting `data-gi-play` on the icon's `<svg>`, where `styles/icon-motion.css` runs the
- * moment, and clears it when every finite animation inside has finished: no timers, no layout read.
+ * moment, and clears it when every finite animation inside has finished: no layout read, and a
+ * timer only on an engine that cannot list an element's animations.
  * It skips an icon that cannot move there (no `data-gi-place`: under 18 px, muted, or no place),
  * reduced motion, a hidden tab, and a fourth icon while three are already playing. `touchOnly` plays
  * only where there is no hover (a phone's tab opening): with a mouse, the hover played it already.
@@ -22,6 +23,12 @@ import { MAX_PLAYING } from "@/lib/iconMotion";
 
 /** Changes in a fresh icon's first frames are the load settling, not an arrival. */
 const SETTLE_FRAMES = 2;
+/** The longest moment (`--t-icon-story`), for an engine that cannot list an icon's animations. */
+const LONGEST_MS = 1500;
+
+function matches(query: string) {
+  return typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+}
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -35,22 +42,26 @@ function unknown(v: unknown) {
 export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false) {
   if (!svg?.hasAttribute("data-gi-place")) return;
   if (typeof window === "undefined" || document.hidden) return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (touchOnly && window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  if (matches("(prefers-reduced-motion: reduce)")) return;
+  if (touchOnly && matches("(hover: hover) and (pointer: fine)")) return;
   const replay = svg.hasAttribute("data-gi-play");
   if (!replay && document.querySelectorAll("[data-gi-play]").length >= MAX_PLAYING) return;
 
   const start = () => {
     svg.setAttribute("data-gi-play", "");
-    const finite = svg
-      .getAnimations({ subtree: true })
-      .filter((a) => a.effect?.getTiming().iterations !== Infinity);
     const id = (plays.get(svg) ?? 0) + 1;
     plays.set(svg, id);
     const clear = () => {
       // A replay that started meanwhile owns the attribute now.
       if (plays.get(svg) === id) svg.removeAttribute("data-gi-play");
     };
+    if (typeof svg.getAnimations !== "function") {
+      window.setTimeout(clear, LONGEST_MS);
+      return;
+    }
+    const finite = svg
+      .getAnimations({ subtree: true })
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity);
     Promise.all(finite.map((a) => a.finished)).then(clear, clear);
   };
   if (replay) {

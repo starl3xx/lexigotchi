@@ -50,7 +50,7 @@ export const ICON_PLACES: Record<IconPlace | "inline", PlaceRule> = {
   },
   button: {
     // The button lifts on hover and pushes in on press; its icon answers only when the action lands.
-    where: "Case, Face, Your Stall, the lamp, and the wishlist heart",
+    where: "Case, Face, the lamp, the wishlist heart, and Your Stall (still: see `stall`)",
     triggers: ["arrival"],
   },
   tile: {
@@ -131,7 +131,9 @@ export const ICON_MOMENTS: Partial<Record<GameIconName, Moment>> = {
   dictionary: { card: "B12", token: "icon", does: "the book tips back and settles" },
   docs: { card: "B13", token: "icon", does: "the ribbon tugs down (no live place yet)" },
   rulesCard: { card: "B14", token: "long", does: "the card tilts in and its lines write themselves (no live place yet)" },
-  stall: { card: "B15", token: "icon", does: "the valance flutters and the awning lifts" },
+  // No trigger yet: stepping into the stall swaps the button for "Back to Market", and the Market
+  // has no "loaded" signal, so a listing going live can't be told from the first load.
+  stall: { card: "B15", token: "icon", does: "the valance flutters and the awning lifts (no live trigger yet)" },
   wishOn: { card: "M1", token: "icon", does: "the heart pops with three small rays" },
   wish: { card: "M1", token: "quick", does: "the heart gives a small squeeze" },
   burn: { card: "M2", token: "icon", does: "the flame flickers once" },
