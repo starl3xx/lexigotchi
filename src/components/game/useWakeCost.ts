@@ -1,8 +1,8 @@
 "use client";
 /**
- * React hook pairing live game state (`freeSnackUsed`, `freeSnackKnown`, `freeSnackEligible`,
- * `price("snack")`) with pure `wakeCost.ts` helpers. Reads only `useGame()`, so every Wake surface
- * stays decoupled from wagmi/profile providers in practice mode and component tests.
+ * React hook pairing live game state (`freeSnackUsed`, `freeSnackState`, `price("snack")`) with
+ * pure `wakeCost.ts` helpers. Reads only `useGame()`, so every Wake surface stays decoupled from
+ * wagmi/profile providers in practice mode and component tests.
  */
 import { useGame, wordAndUsd, type OwnedWord } from "./state";
 import {
@@ -14,19 +14,24 @@ import {
   type WakeFreeState,
 } from "./wakeCost";
 
-export function useWakeFreeState(targets: readonly Pick<OwnedWord, "mine">[]): WakeFreeState {
+export function useWakeFreeState(
+  targets: readonly Pick<OwnedWord, "mine">[],
+  opts?: { anyFirst?: boolean },
+): WakeFreeState {
   const { state } = useGame();
   return resolveWakeFreeState({
     chainBacked: state.chainBacked,
     freeSnackUsed: state.freeSnackUsed,
-    freeSnackKnown: state.freeSnackKnown ?? !state.chainBacked,
-    eligible: state.freeSnackEligible ?? !state.chainBacked,
-    checkingEligibility: false,
+    serverState: state.freeSnackState,
     targets,
+    anyFirst: opts?.anyFirst,
   });
 }
 
-export function useWakeCost(targets: readonly Pick<OwnedWord, "mine">[]): {
+export function useWakeCost(
+  targets: readonly Pick<OwnedWord, "mine">[],
+  opts?: { anyFirst?: boolean },
+): {
   freeState: WakeFreeState;
   cost: WakeCostSummary;
   bothLine: string;
@@ -35,7 +40,7 @@ export function useWakeCost(targets: readonly Pick<OwnedWord, "mine">[]): {
 } {
   const g = useGame();
   const { state } = g;
-  const freeState = useWakeFreeState(targets);
+  const freeState = useWakeFreeState(targets, opts);
   const hasPrice = typeof g.price === "function";
   const snackPrice = hasPrice ? g.price("snack") : 0;
   const formatAmount = (w: number) => wordAndUsd(state, w);

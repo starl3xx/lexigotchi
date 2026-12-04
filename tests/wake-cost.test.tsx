@@ -28,9 +28,6 @@ describe("resolveWakeFreeState", () => {
       resolveWakeFreeState({
         chainBacked: false,
         freeSnackUsed: false,
-        freeSnackKnown: true,
-        eligible: false,
-        checkingEligibility: true,
         targets: [{ mine: true }],
       }),
     ).toBe("available");
@@ -38,31 +35,32 @@ describe("resolveWakeFreeState", () => {
       resolveWakeFreeState({
         chainBacked: false,
         freeSnackUsed: true,
-        freeSnackKnown: true,
-        eligible: true,
-        checkingEligibility: false,
         targets: [{ mine: true }],
       }),
     ).toBe("used");
   });
 
-  it("handles chain mode verified, unverified, used, loading, and caretaker targets honestly", () => {
+  it("handles chain mode server states and caretaker targets honestly", () => {
     const base = {
       chainBacked: true,
       freeSnackUsed: false,
-      freeSnackKnown: true,
-      eligible: true,
-      checkingEligibility: false,
+      serverState: "available" as const,
       targets: [{ mine: true }],
     };
     expect(resolveWakeFreeState(base)).toBe("available");
-    expect(resolveWakeFreeState({ ...base, eligible: false })).toBe("unverified");
-    expect(resolveWakeFreeState({ ...base, freeSnackUsed: true })).toBe("used");
-    expect(resolveWakeFreeState({ ...base, freeSnackUsed: true, checkingEligibility: true })).toBe("used");
-    expect(resolveWakeFreeState({ ...base, freeSnackKnown: false })).toBe("unknown");
-    expect(resolveWakeFreeState({ ...base, checkingEligibility: true })).toBe("unknown");
+    expect(resolveWakeFreeState({ ...base, serverState: "unverified" })).toBe("unverified");
+    expect(resolveWakeFreeState({ ...base, serverState: "used" })).toBe("used");
+    expect(resolveWakeFreeState({ ...base, serverState: "unknown" })).toBe("unknown");
+    expect(resolveWakeFreeState({ ...base, serverState: undefined })).toBe("unknown");
     // Caretaker waking another staker's word cannot rely on the connected wallet's own profile
     expect(resolveWakeFreeState({ ...base, targets: [{ mine: false }] })).toBe("unknown");
+    // Independent multi-button lists check anyFirst across all listed targets
+    expect(
+      resolveWakeFreeState({ ...base, targets: [{ mine: true }, { mine: false }], anyFirst: true }),
+    ).toBe("unknown");
+    expect(
+      resolveWakeFreeState({ ...base, targets: [{ mine: true }, { mine: false }], anyFirst: false }),
+    ).toBe("available");
   });
 });
 

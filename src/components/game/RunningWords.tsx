@@ -91,8 +91,12 @@ export function RunningWords({
   const listed = r.out.filter((o) => o.why === "forSale").map((o) => o.word);
   const away = r.out.filter((o) => o.why === "away").map((o) => o.word);
   // one "Wake all" only when it wakes exactly this list (it wakes every sleepy word the player has)
-  const wakeAll = wakeAllCovers(r.toWake, wordsToFeed(state.words));
-  const wakeCost = useWakeCost(r.toWake);
+  const allFeedable = wordsToFeed(state.words);
+  const wakeAll = wakeAllCovers(r.toWake, allFeedable);
+  // Match feedAll()'s bag order when wakeAll is active, and treat multi-button partial lists as any-first.
+  const wakeTargets = wakeAll ? allFeedable : r.toWake;
+  const multipleButtons = !wakeAll && r.toWake.length > 1;
+  const wakeCost = useWakeCost(wakeTargets, { anyFirst: multipleButtons });
   // staking doesn't wake a word (its sleep clock runs while it's unstaked), so say so
   const stakeAsleep = r.toStake.filter((w) => hunger(w) === "hungry");
 
@@ -171,8 +175,8 @@ export function RunningWords({
                   .join(" ")}
                 note={
                   wakeCost.ready ? (
-                    <span className={`tabular-nums ${wakeAll && wakeCost.cost.isFree ? "font-medium text-teal-ink" : "text-ink/70"}`}>
-                      {wakeAll ? wakeCost.cost.text : wakeCost.eachLine}
+                    <span className={`tabular-nums ${!multipleButtons && wakeCost.cost.isFree ? "font-medium text-teal-ink" : "text-ink/70"}`}>
+                      {multipleButtons ? wakeCost.eachLine : wakeCost.cost.text}
                     </span>
                   ) : undefined
                 }

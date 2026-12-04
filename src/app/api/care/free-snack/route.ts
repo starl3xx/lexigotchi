@@ -40,8 +40,69 @@ import { signDigest } from "@/lib/onchain/signer";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
 import { accountWalletsStrict } from "@/lib/db/walletLinks";
 import { resolveFreeIdentity } from "@/lib/onchain/freeIdentity";
-import { holdSnackIdentity } from "@/lib/onchain/snackIdentity";
+import { holdSnackIdentity, peekSnackIdentity } from "@/lib/onchain/snackIdentity";
 import { NETWORK } from "@/lib/onchain/network";
+
+export type FreeSnackStatus = "available" | "used" | "unverified" | "unknown";
+
+const UNVERIFIED_ERRORS = new Set(["verification_required", "x_too_young", "farcaster_wallet_unverified"]);
+
+/**
+ * GET /api/care/free-snack?wallet=0x…: read-only mirror of POST below, answering whether the
+ * connected wallet's profile will receive today's free daily wake under the exact same onchain,
+ * identity (`resolveFreeIdentity`), and Redis (`peekSnackIdentity`) rules as POST.
+ * Never mutates Redis and never guesses `"available"` on any lookup/Redis failure (`"unknown"`).
+ */
+export async function GET(req: Request) {
+  if (!(await allow("free-snack-ip", clientIp(req)))) {
+    return NextResponse.json({ ok: true, status: "unknown" satisfies FreeSnackStatus }, { headers: { "Cache-Control": "no-store" } });
+  }
+  const u = new URL(req.url);
+  const wallet = u.searchParams.get("wallet") ?? "";
+  if (!isAddress(wallet)) {
+    return NextResponse.json({ ok: false, error: "bad_wallet" }, { status: 400 });
+  }
+  if (!isSuiteDeployed()) {
+    return NextResponse.json({ ok: true, status: "available" satisfies FreeSnackStatus }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  let profile: string;
+  let wallets: string[];
+  try {
+    ({ account: profile, wallets } = await accountWalletsStrict(wallet));
+  } catch {
+    return NextResponse.json({ ok: true, status: "unknown" satisfies FreeSnackStatus }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  const staking = addressOf("staking");
+  const keys = [...new Set([profile, ...wallets])] as `0x${string}`[];
+  let now: number;
+  let toggle: boolean;
+  let used: unknown[];
+  try {
+    [now, toggle, ...used] = await Promise.all([
+      readChainTime(),
+      getPublicClient().readContract({ address: staking, abi: stakingAbi, functionName: "freeDailySnack" }),
+      ...keys.map((k) => getPublicClient().readContract({ address: staking, abi: stakingAbi, functionName: "freeSnackDayPlusOne", args: [k] })),
+    ]);
+  } catch {
+    return NextResponse.json({ ok: true, status: "unknown" satisfies FreeSnackStatus }, { headers: { "Cache-Control": "no-store" } });
+  }
+  const today = chainDay(now);
+  if (!toggle || used.some((v) => Number(v) === today + 1)) {
+    return NextResponse.json({ ok: true, status: "used" satisfies FreeSnackStatus }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  const who = await resolveFreeIdentity(req, wallet, "care/free-status", { profile: { account: profile, wallets }, bucket: "free-snack" });
+  if (!who.ok) {
+    const status: FreeSnackStatus = UNVERIFIED_ERRORS.has(who.error) ? "unverified" : "unknown";
+    return NextResponse.json({ ok: true, status }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  const hold = await peekSnackIdentity({ chainId: NETWORK.id, staking, day: today, key: who.key, profile });
+  const status: FreeSnackStatus = hold === "ok" ? "available" : hold === "taken" ? "used" : "unknown";
+  return NextResponse.json({ ok: true, status }, { headers: { "Cache-Control": "no-store" } });
+}
 
 /** Seconds a voucher stays spendable (and never past the UTC day it names: the contract binds the day). */
 const VOUCHER_TTL_SECONDS = 600;

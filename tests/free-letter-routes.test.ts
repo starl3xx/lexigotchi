@@ -60,7 +60,6 @@ vi.mock("@/lib/db/draws", () => ({ claimDraw: async () => true, readDraw: async 
 
 // ── the chain ───────────────────────────────────────────────────────────────────────────────
 let dailyUsed: Record<string, number> = {};
-let snackDayPlusOne: Record<string, number> = {};
 let packClaimed = new Set<string>();
 let claimedWords: number | null = 10;
 const read = (functionName: string, args?: readonly unknown[]) => {
@@ -68,8 +67,6 @@ const read = (functionName: string, args?: readonly unknown[]) => {
   if (functionName === "dailyUsed") return dailyUsed[k] ?? 0;
   if (functionName === "freePackClaimed") return packClaimed.has(k);
   if (functionName === "freePackOpen") return true;
-  if (functionName === "freeDailySnack") return true;
-  if (functionName === "freeSnackDayPlusOne") return snackDayPlusOne[k.toLowerCase()] ?? 0;
   if (functionName === "commitCount") return 0n;
   throw new Error(`unexpected read ${functionName}`);
 };
@@ -151,7 +148,6 @@ beforeEach(() => {
   xProfile = null;
   verified = new Set([S]);
   dailyUsed = {};
-  snackDayPlusOne = {};
   packClaimed = new Set();
   claimedWords = 10;
   rows = [];
@@ -331,12 +327,6 @@ describe("the free pack for every verified player", () => {
     expect(res.body.voucher.fid).toBe(verifiedDailyKey(S).toString());
     expect(await recovers(res.body, S)).toBe(privateKeyToAccount(KEY).address);
     expect((await status(P)).packTaken).toBe(true);
-    expect((await status(P)).freeSnackUsed).toBe(false);
-
-    // Once any wallet in the profile uses today's free wake onchain, daily-status reports it for all linked wallets.
-    snackDayPlusOne[S.toLowerCase()] = DAY + 1;
-    expect((await status(P)).freeSnackUsed).toBe(true);
-    expect((await status(S)).freeSnackUsed).toBe(true);
 
     // The profile's other wallet, with a key of its own, is refused while the first voucher is live…
     verified.add(P);

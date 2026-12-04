@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
-import { lettersAbi, stakingAbi } from "@/lib/onchain/abis";
+import { lettersAbi } from "@/lib/onchain/abis";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
 import { relatedDailyKeys } from "@/lib/onchain/dailyIdentity";
-import { isSnackIdentityTaken } from "@/lib/onchain/snackIdentity";
 import { NETWORK } from "@/lib/onchain/network";
 import { accountWallets } from "@/lib/db/walletLinks";
 import { freeDailiesTaken, freeLettersSigned, freePackTaken, recordedFreeKey } from "@/lib/db/freeClaims";
@@ -33,8 +32,6 @@ export interface DailyStatus {
   packStop: FreeStop;
   /** The dictionary is about 95% claimed (the pack-buy card points at the Market). */
   dictionaryFull: boolean;
-  /** Today's free daily wake is already spent (or disabled onchain) for this profile or its identity. */
-  freeSnackUsed: boolean;
 }
 
 /**
@@ -51,7 +48,7 @@ export interface DailyStatus {
 export async function GET(req: Request) {
   const limit = DEFAULT_PARAMS.freeLetters.freeDailyLimit;
   if (!isSuiteDeployed()) {
-    return NextResponse.json({ ok: true, claimed: false, dailyTaken: null, dailyLimit: limit, done: false, packTaken: false, stop: null, packStop: null, dictionaryFull: false, freeSnackUsed: false } satisfies DailyStatus);
+    return NextResponse.json({ ok: true, claimed: false, dailyTaken: null, dailyLimit: limit, done: false, packTaken: false, stop: null, packStop: null, dictionaryFull: false } satisfies DailyStatus);
   }
   const u = new URL(req.url);
   const wallet = u.searchParams.get("wallet") ?? "";
@@ -60,7 +57,7 @@ export async function GET(req: Request) {
     // The FIDs that verified the profile's wallets come from the walk. A `fid` query parameter (older
     // clients send one) is ignored: the free routes count a FID only for a profile it belongs to, and a
     // FID proven by a wallet session instead shows through the profile's recorded keys below.
-    const [related, now, { account, wallets }] = await Promise.all([relatedDailyKeys({ fid: null, wallet }), readChainTime(), accountWallets(wallet)]);
+    const [related, now, { account }] = await Promise.all([relatedDailyKeys({ fid: null, wallet }), readChainTime(), accountWallets(wallet)]);
     const today = Math.floor(now / 86_400);
     await settleGrants(NETWORK.id, account);
     // The keys this PROFILE took today's letter and its pack under (lib/db/freeClaims.ts), whatever the
@@ -69,29 +66,15 @@ export async function GET(req: Request) {
     const recorded = await Promise.all([recordedFreeKey(NETWORK.id, account, "daily", today), recordedFreeKey(NETWORK.id, account, "pack", 0)]);
     const keys = [...new Set([...related, ...recorded.filter((k): k is bigint => k !== null)])];
     const letters = addressOf("letters");
-    const staking = addressOf("staking");
-    const stakingKeys = [...new Set([account, ...wallets])] as `0x${string}`[];
-    const letterCalls = keys.flatMap((k) => [
-      { address: letters, abi: lettersAbi, functionName: "dailyUsed" as const, args: [k] },
-      { address: letters, abi: lettersAbi, functionName: "freePackClaimed" as const, args: [k] },
-    ]);
-    const stakingCalls = [
-      { address: staking, abi: stakingAbi, functionName: "freeDailySnack" as const },
-      ...stakingKeys.map((k) => ({ address: staking, abi: stakingAbi, functionName: "freeSnackDayPlusOne" as const, args: [k] })),
-    ];
-    const [reads, identitySnackTaken] = await Promise.all([
-      getPublicClient().multicall({
-        allowFailure: false,
-        contracts: [...letterCalls, ...stakingCalls],
-      }) as Promise<(number | bigint | boolean)[]>,
-      isSnackIdentityTaken({ chainId: NETWORK.id, staking, day: today, keys, profile: account }),
-    ]);
+    const reads = (await getPublicClient().multicall({
+      allowFailure: false,
+      contracts: keys.flatMap((k) => [
+        { address: letters, abi: lettersAbi, functionName: "dailyUsed" as const, args: [k] },
+        { address: letters, abi: lettersAbi, functionName: "freePackClaimed" as const, args: [k] },
+      ]),
+    })) as unknown as (number | bigint | boolean)[];
     const claimed = keys.some((_, i) => Number(reads[i * 2]) === today + 1);
     const packOnchain = keys.some((_, i) => Boolean(reads[i * 2 + 1]));
-    const stakingOffset = letterCalls.length;
-    const freeDailySnackOn = Boolean(reads[stakingOffset]);
-    const snackUsedOnchain = stakingKeys.some((_, i) => Number(reads[stakingOffset + 1 + i]) === today + 1);
-    const freeSnackUsed = !freeDailySnackOn || snackUsedOnchain || identitySnackTaken;
 
     const [taken, packRecorded, signed, claimedWords, dictionary] = await Promise.all([
       freeDailiesTaken(NETWORK.id, account).catch(() => null),
@@ -113,7 +96,6 @@ export async function GET(req: Request) {
       stop: stopFor(FREE_LETTERS.daily),
       packStop: stopFor(FREE_LETTERS.pack),
       dictionaryFull: stopFor(0) === "dictionary",
-      freeSnackUsed,
     };
     return NextResponse.json(body, { headers: { "Cache-Control": "private, max-age=20" } });
   } catch (err) {

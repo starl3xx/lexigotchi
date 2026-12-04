@@ -12,24 +12,28 @@ export type WakeFreeState = "available" | "used" | "unverified" | "unknown";
 /**
  * Determine whether today's first-word-free rule applies to `targets` for the connected player.
  * - Practice mode knows `freeSnackUsed` synchronously.
- * - Onchain, a caretaker waking someone else's word (`!targets[0].mine`) spends the STAKER's
- *   profile's free allowance (not the connected wallet's), so we return `"unknown"` rather than
- *   guessing from the caretaker's own profile.
+ * - Onchain, `serverState` comes from `GET /api/care/free-snack` (mirroring POST's exact auth,
+ *   identity, onchain, and Redis rules).
+ * - A caretaker waking another staker's word (`!target.mine`) spends the STAKER's profile's free
+ *   allowance, not the connected wallet's, so we return `"unknown"` whenever the word that would
+ *   claim the free voucher (the first target for a batch, or any target for independent buttons)
+ *   is not `mine`.
  */
 export function resolveWakeFreeState(input: {
   chainBacked: boolean;
   freeSnackUsed: boolean;
-  freeSnackKnown: boolean;
-  eligible: boolean;
-  checkingEligibility: boolean;
+  serverState?: WakeFreeState;
   targets: readonly Pick<OwnedWord, "mine">[];
+  /** True when the UI shows independent per-word Wake buttons (so any target could be tapped first). */
+  anyFirst?: boolean;
 }): WakeFreeState {
   if (!input.chainBacked) return input.freeSnackUsed ? "used" : "available";
-  if (input.targets.length > 0 && !input.targets[0].mine) return "unknown";
-  if (input.freeSnackUsed) return "used";
-  if (!input.freeSnackKnown || input.checkingEligibility) return "unknown";
-  if (!input.eligible) return "unverified";
-  return "available";
+  const caretakerFirst = input.anyFirst
+    ? input.targets.some((t) => !t.mine)
+    : input.targets.length > 0 && !input.targets[0].mine;
+  if (caretakerFirst) return "unknown";
+  if (input.serverState) return input.serverState;
+  return input.freeSnackUsed ? "used" : "unknown";
 }
 
 export interface WakeCostSummary {
@@ -110,7 +114,7 @@ export function todayBothWakeCostLine(input: {
 }
 
 /**
- * Single compact line for RunningWords when showing individual "Wake WORD" buttons (partial list).
+ * Single compact line for RunningWords when showing multiple independent "Wake WORD" buttons.
  */
 export function eachWakeCostLine(input: {
   snackPrice: number;

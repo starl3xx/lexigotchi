@@ -44,27 +44,29 @@ export async function holdSnackIdentity(a: { chainId: number; staking: string; d
 }
 
 /**
- * Read-only check for `/api/mint/daily-status`: whether ANOTHER profile sharing any of `keys`
- * already held today's free snack in Redis. A hold belonging to `profile` itself is NOT treated as
- * used here (that profile might have cancelled its wallet prompt and can still re-issue; once
- * spent onchain, `Staking.freeSnackDayPlusOne[profile]` already marks it used).
+ * Read-only mirror of `holdSnackIdentity` for `GET /api/care/free-snack`:
+ * - `"unavailable"` when Redis is unset or errors (matches `holdSnackIdentity`, which refuses
+ *   so the wake is charged — never tell the UI `"available"` when POST would refuse).
+ * - `"taken"` when ANOTHER profile holds today's key for this identity.
+ * - `"ok"` when unclaimed or held by `profile` itself (same profile can re-issue until spent
+ *   onchain, at which point `Staking.freeSnackDayPlusOne[profile]` already marks it used).
  */
-export async function isSnackIdentityTaken(a: {
+export async function peekSnackIdentity(a: {
   chainId: number;
   staking: string;
   day: number;
-  keys: readonly bigint[];
+  key: bigint;
   profile: string;
-}): Promise<boolean> {
-  if (a.keys.length === 0) return false;
+}): Promise<SnackHold> {
   const redis = getRedis();
-  if (!redis) return false;
+  if (!redis) return "unavailable";
   const mine = a.profile.toLowerCase();
   try {
-    const redisKeys = a.keys.map((key) => snackHoldKey({ chainId: a.chainId, staking: a.staking, day: a.day, key }));
-    const holders = await redis.mget<(string | null)[]>(...redisKeys);
-    return holders.some((h) => h != null && String(h).toLowerCase() !== mine);
-  } catch {
-    return false;
+    const holder = await redis.get<string>(snackHoldKey(a));
+    if (holder === null || holder === undefined) return "ok";
+    return String(holder).toLowerCase() === mine ? "ok" : "taken";
+  } catch (err) {
+    console.error("[care/free] couldn't read the snack hold for its identity:", String((err as Error)?.message ?? err).slice(0, 120));
+    return "unavailable";
   }
 }

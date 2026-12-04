@@ -52,7 +52,7 @@ import {
   type ShopBuyRequest,
   type WordListing,
 } from "./state";
-import { rollSuccessProbability, prestigeSuccessProbability } from "@/lib/params";
+import { DEFAULT_PARAMS, rollSuccessProbability, prestigeSuccessProbability } from "@/lib/params";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { resultToast, strandedToast } from "./ascendFlow";
 import { REFRESH_RETRIES, useOnchain } from "./useOnchain";
@@ -158,14 +158,14 @@ import { DAILY_LOOK_MS, DAILY_STEP_MS, dailyPlan } from "@/lib/onchain/dailySend
 import { dailySealed, parseDailySeen, withDailyLetter, withDailyMail, type DailySeen } from "@/lib/dailyNote";
 import { mailboxKey, readMailbox, withMail, withoutMail, writeMailbox, type UnopenedMail } from "@/lib/mailbox";
 import { caughtUp, hadWithOwed, mailNumber, owedAfter, type Mail } from "./mail/mailFlow";
-import { authedPostJson, maybeAuthedPostJson } from "./campaignClient";
+import { authedPostJson, maybeAuthedFetch, maybeAuthedPostJson } from "./campaignClient";
 import type { DailyStatus } from "@/app/api/mint/daily-status/route";
+import type { FreeSnackStatus } from "@/app/api/care/free-snack/route";
 import type { PublicFace } from "@/lib/profile/rules";
 import { usePlayerWallets } from "./usePlayerWallets";
 import { learnHeld } from "./heldWords";
 import { heldLine } from "@/lib/sets/copy";
 import { wordsToFeed } from "./feedAll";
-import { useDailyEligibility } from "./DailyUnlock";
 import { snackRefusalLine } from "./snackRefusal";
 import type { WakeOutcome } from "./wake/wakeFlow";
 
@@ -574,21 +574,53 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         packStop: d.packStop ?? null,
         dictionaryFull: Boolean(d.dictionaryFull),
       };
-      return { claimed: Boolean(d.claimed), freeSnackUsed: Boolean(d.freeSnackUsed), view };
+      return { claimed: Boolean(d.claimed), view };
     },
     enabled: Boolean(address) && chain.deployed,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
 
-  const dailyElig = useDailyEligibility();
-  // Local memory that today's free wake was spent (or refused as used_today) in this tab, keyed by
-  // wallet + chain day so a switch or UTC rollover clears it immediately without waiting on refetch.
-  const [snackUsedLocal, setSnackUsedLocal] = useState<{ wallet: string; day: number } | null>(null);
-  const snackUsedHere = Boolean(address && snackUsedLocal && snackUsedLocal.wallet === address.toLowerCase() && snackUsedLocal.day === chainDayNow);
-  const freeSnackUsed = chain.params?.freeDailySnack === false || snackUsedHere || Boolean(relatedDayQ.data?.freeSnackUsed);
-  const freeSnackKnown = freeSnackUsed || (relatedDayQ.data != null && !dailyElig.checking);
-  const freeSnackEligible = dailyElig.eligible;
+  const { token: profileToken } = useProfileSession();
+  const hasOwnWordToWake = useMemo(
+    () => (wordsQ.data?.words ?? []).some((w) => w.mine && w.staked && w.daysUnfed >= DEFAULT_PARAMS.care.peckishAfterDays),
+    [wordsQ.data?.words],
+  );
+  const freeSnackQueryKey = useMemo(
+    () => [
+      "freeSnackStatus",
+      NETWORK.id,
+      address?.toLowerCase() ?? null,
+      chainDayNow,
+      viewer.fid ?? null,
+      profileToken ?? null,
+      pubProfile.profile?.x?.id ?? null,
+    ] as const,
+    [address, chainDayNow, viewer.fid, profileToken, pubProfile.profile?.x?.id],
+  );
+  // Read-only mirror of POST /api/care/free-snack using the exact same auth + identity + Redis checks.
+  // Only runs when the player actually has at least one sleepy/asleep word of their own to wake.
+  const freeSnackQ = useQuery({
+    queryKey: freeSnackQueryKey,
+    queryFn: async (): Promise<FreeSnackStatus> => {
+      try {
+        const res = await maybeAuthedFetch(`/api/care/free-snack?wallet=${address}`, {
+          headers: profileToken ? { "x-lexigotchi-session": profileToken } : {},
+        });
+        const d = (await res.json().catch(() => null)) as { ok?: boolean; status?: FreeSnackStatus } | null;
+        if (d?.ok && d.status) return d.status;
+        return "unknown";
+      } catch {
+        return "unknown";
+      }
+    },
+    enabled: Boolean(address) && chain.deployed && hasOwnWordToWake && chain.params?.freeDailySnack !== false,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+  const freeSnackState: FreeSnackStatus =
+    chain.params?.freeDailySnack === false ? "used" : (freeSnackQ.data ?? "unknown");
+  const freeSnackUsed = freeSnackState === "used";
 
   // Paid-but-unrevealed letter commits. Nonzero means a pull is stranded — the first live daily
   // stranded exactly here (commit mined, reveal never sent) and the UI had no way to finish it.
@@ -784,13 +816,12 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       bountyTheme: themeForPeriod(Math.floor(chainDayNow / 7)),
       mintCount: 0,
       freeSnackUsed,
-      freeSnackKnown,
-      freeSnackEligible,
+      freeSnackState,
       jackpotWord: "",
       jackpotRevealed: false,
     }),
     // careFor: the caretaker read lands after the words; `care` must follow it (Bugbot on #173).
-    [ui, status, chain.error, chain.params, chain.player, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackKnown, freeSnackEligible],
+    [ui, status, chain.error, chain.params, chain.player, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState],
   );
 
   /** Run a batch, surfacing the two outcomes that matter: rejected, and "sent but unconfirmed". */
@@ -899,7 +930,6 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
    * sign-in that hasn't verified the wallet still counts (lib/onchain/freeIdentity.ts). Everything
    * else stays on `postJson` — its `not_signed_in` pre-flight is load-bearing for the paid flows.
    */
-  const { token: profileToken } = useProfileSession();
   const openPostJson = useCallback(
     <T,>(url: string, body: unknown) =>
       maybeAuthedPostJson<T>(url, body, profileToken ? { "x-lexigotchi-session": profileToken } : {}),
@@ -937,8 +967,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const j = await openPostJson<{ voucher?: SnackVoucher }>("/api/care/free-snack", { wallet: address, staker });
         if (j.ok && j.voucher) return j.voucher;
         if (!j.ok && j.error === "used_today" && staker.toLowerCase() === address.toLowerCase()) {
-          setSnackUsedLocal({ wallet: address.toLowerCase(), day: chainDayNow });
-          void qc.invalidateQueries({ queryKey: ["dailyStatus"] });
+          void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
         }
         const line = j.ok ? null : snackRefusalLine(j.error);
         if (line && !snackToldRef.current) {
@@ -2550,14 +2579,12 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               done: () => `${word} is awake.`,
               pending: `Sent. ${word} will show as awake once the chain confirms it.`,
             },
-            () => {
-              sent = true;
-              if (voucher && address && staker?.toLowerCase() === address.toLowerCase()) {
-                setSnackUsedLocal({ wallet: address.toLowerCase(), day: chainDayNow });
-                void qc.invalidateQueries({ queryKey: ["dailyStatus"] });
-              }
-            },
+            () => (sent = true),
           );
+          if (voucher && address && staker?.toLowerCase() === address.toLowerCase()) {
+            if (seen) qc.setQueryData(freeSnackQueryKey, "used");
+            if (seen || sent) void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
+          }
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
       },
@@ -2593,14 +2620,12 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               done: () => (before.size === 1 ? `${[...before.keys()][0]} is awake.` : "Your words are awake."),
               pending: "Sent. Your words will show as awake once the chain confirms it.",
             },
-            () => {
-              sent = true;
-              if (voucher && address && firstStaker?.toLowerCase() === address.toLowerCase()) {
-                setSnackUsedLocal({ wallet: address.toLowerCase(), day: chainDayNow });
-                void qc.invalidateQueries({ queryKey: ["dailyStatus"] });
-              }
-            },
+            () => (sent = true),
           );
+          if (voucher && address && firstStaker?.toLowerCase() === address.toLowerCase()) {
+            if (seen) qc.setQueryData(freeSnackQueryKey, "used");
+            if (seen || sent) void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
+          }
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
       },
@@ -3355,7 +3380,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         );
       },
     }),
-    [tierOf, state, chain, address, connector, qc, lettersNow, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, revealRolls, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, runFaucet, traceSent],
+    [tierOf, state, chain, address, connector, qc, lettersNow, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, revealRolls, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, freeSnackQueryKey, runFaucet, traceSent],
   );
 
   return <GameCtx.Provider value={api}>{children}</GameCtx.Provider>;

@@ -391,10 +391,11 @@ export interface GameState {
   /** Daily/pack mints made this session — drives the one-time "add the mini app" nudge. */
   mintCount: number;
   freeSnackUsed: boolean;
-  /** Whether today's free daily wake status + eligibility have finished loading (always true in practice). */
-  freeSnackKnown?: boolean;
-  /** Whether this profile is verified for the free daily wake (decisions.md #119; always true in practice). */
-  freeSnackEligible?: boolean;
+  /**
+   * Authoritative server-verified daily free-wake status for the connected wallet's profile
+   * (`GET /api/care/free-snack` onchain; derived from `freeSnackUsed` in practice mode).
+   */
+  freeSnackState?: "available" | "used" | "unverified" | "unknown";
   jackpotWord: string;
   jackpotPot: number;
   /** The bounty bucket, whole $WORD — real on chain, seeded in the mock. */
@@ -620,8 +621,6 @@ export function seedState(): GameState {
     dailyLetter: null,
     mintCount: 0,
     freeSnackUsed: false,
-    freeSnackKnown: true,
-    freeSnackEligible: true,
     jackpotWord: "TEASE", // the player holds it, staked & fed → a winnable reveal
     jackpotPot: 18_500_000,
     bountyPool: 9_400_000,
@@ -894,7 +893,6 @@ export function reducer(s: GameState, a: Action): GameState {
         dailyMinted: false,
         dailyLetter: null,
         freeSnackUsed: false,
-        freeSnackKnown: true,
         jackpotWord: a.jackpotWord,
         jackpotRevealed: false,
         // a won pot is already 0 → seed a fresh one; an unwon pot rolls forward + grows

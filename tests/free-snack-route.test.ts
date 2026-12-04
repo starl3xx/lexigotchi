@@ -89,7 +89,10 @@ vi.mock("@/lib/redis", () => ({
         store!.set(k, v);
         return "OK";
       },
-      get: async (k: string) => store!.get(k) ?? null,
+      get: async (k: string) => {
+        if (redisThrows) throw new Error("redis timeout");
+        return store!.get(k) ?? null;
+      },
     },
 }));
 
@@ -239,5 +242,50 @@ describe("/api/care/free-snack: one person (decisions.md #119)", () => {
     redisThrows = false;
     store = null;
     expect(await call({ wallet: S, staker: S })).toMatchObject({ status: 503, body: { error: "try_again" } });
+  });
+});
+
+describe("GET /api/care/free-snack (read-only status mirror)", () => {
+  const status = async (wallet: string, headers: Record<string, string> = {}) => {
+    const { GET } = await import("@/app/api/care/free-snack/route");
+    const res = await GET(new Request(`http://localhost/api/care/free-snack?wallet=${wallet}`, { headers }));
+    return { status: res.status, body: (await res.json()) as { ok: boolean; status?: string; error?: string } };
+  };
+
+  beforeEach(() => {
+    links = async (a: string) => ({ account: a.toLowerCase(), wallets: [a.toLowerCase()] });
+    verified = new Set();
+  });
+
+  it("mirrors POST: available (without mutating Redis), self-hold still available, cross-profile hold used", async () => {
+    const as = (w: string) => ({ authorization: "Bearer fid:77", "x-lexigotchi-session": w });
+    // Available and read-only (does not create a Redis hold)
+    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "available" } });
+    expect(store?.size).toBe(0);
+
+    // After S obtains a voucher (holding fid:77 for S), S is still available until spent onchain,
+    // while another profile C under the same fid:77 sees "used".
+    expect((await call({ wallet: S, staker: S }, as(S))).status).toBe(200);
+    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "available" } });
+    expect(await status(C, as(C))).toMatchObject({ status: 200, body: { ok: true, status: "used" } });
+
+    // Once spent onchain, S sees "used".
+    used[S] = DAY + 1;
+    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "used" } });
+  });
+
+  it("reports unverified honestly and falls back to unknown on Coinbase or Redis errors", async () => {
+    expect(await status(S)).toMatchObject({ status: 200, body: { ok: true, status: "unverified" } });
+
+    coinbaseDown = true;
+    expect(await status(S)).toMatchObject({ status: 200, body: { ok: true, status: "unknown" } });
+    coinbaseDown = false;
+
+    verified = new Set([S]);
+    redisThrows = true;
+    expect(await status(S)).toMatchObject({ status: 200, body: { ok: true, status: "unknown" } });
+    redisThrows = false;
+    store = null;
+    expect(await status(S)).toMatchObject({ status: 200, body: { ok: true, status: "unknown" } });
   });
 });
