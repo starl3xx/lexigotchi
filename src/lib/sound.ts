@@ -57,7 +57,8 @@ export const CUES: readonly Cue[] = [...BANK_CUES.mail, ...BANK_CUES.roll, ...BA
 
 /** Are there sounds to play in this build? */
 export const SOUND_READY = process.env.NEXT_PUBLIC_SOUND_READY === "1";
-const ROOT = (process.env.NEXT_PUBLIC_SOUND_BASE || "/sfx").replace(/\/+$/, "").replace(/\/mail$/, "");
+/** Root URL hosting the bank directories (`mail/`, `roll/`, `ascend/`, `word/`); defaults to `/sfx`. */
+const ROOT = (process.env.NEXT_PUBLIC_SOUND_BASE || "/sfx").replace(/\/+$/, "");
 /** The file a cue plays. */
 export const cueUrl = (cue: Cue): string => `${ROOT}/${CUE_PATHS[cue]}.mp3`;
 
@@ -232,21 +233,33 @@ export function play(cue: Cue, o: { rate?: number; gain?: number } = {}): void {
   if (!ac) return;
   rouse(ac);
   const rate = o.rate ?? 1;
-  void buffer(cue, ac).then((buf) => {
-    if (!buf || !on) return;
-    try {
-      const src = ac.createBufferSource();
-      src.buffer = buf;
-      src.playbackRate.value = rate;
-      const vol = ac.createGain();
-      vol.gain.value = o.gain ?? 0.9;
-      src.connect(vol).connect(ac.destination);
-      src.start();
-      restSoon((buf.duration / rate) * 1000);
-    } catch {
-      /* silence */
-    }
-  });
+  // Keep the context awake while an uncached cue fetches/decodes so a prior hold releasing (e.g.
+  // `useHoldWhileBusy` clearing when `CelebrateSheet` opens) cannot suspend `ac` before `start()`.
+  const release = holdSound();
+  void buffer(cue, ac).then(
+    (buf) => {
+      let playMs = 0;
+      if (buf && on) {
+        try {
+          rouse(ac);
+          const src = ac.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = rate;
+          const vol = ac.createGain();
+          vol.gain.value = o.gain ?? 0.9;
+          src.connect(vol).connect(ac.destination);
+          src.start();
+          playMs = (buf.duration / rate) * 1000;
+        } catch {
+          /* silence */
+        }
+      }
+      release();
+      // Schedule post-playback rest AFTER releasing so a long clip isn't cut short by `restSoon(0)`.
+      if (playMs > 0) restSoon(playMs);
+    },
+    () => release(),
+  );
 }
 
 /** For tests: forget everything, as a fresh page would. */

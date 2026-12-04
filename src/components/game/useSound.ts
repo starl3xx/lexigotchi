@@ -174,6 +174,7 @@ export function useClaimCue(word: string): void {
     playedFor.current = word;
     if (soundOn()) play("word_claim");
   }, [word]);
+  useEffect(() => holdSound(), []);
 }
 
 /**

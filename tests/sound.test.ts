@@ -65,6 +65,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.NEXT_PUBLIC_SOUND_READY;
+  delete process.env.NEXT_PUBLIC_SOUND_BASE;
 });
 
 describe("off by default, and off means off", () => {
@@ -139,6 +140,15 @@ describe("turned on", () => {
     s.preloadBank("word");
     await settle();
     expect(fetched.sort()).toEqual(["/sfx/word/claim.mp3", "/sfx/word/place.mp3", "/sfx/word/wake.mp3"]);
+  });
+
+  it("NEXT_PUBLIC_SOUND_BASE serves the bank tree directly (mail/, roll/, ascend/, word/)", async () => {
+    process.env.NEXT_PUBLIC_SOUND_BASE = "https://cdn.example.com/audio/";
+    const s = await load(true);
+    expect(s.cueUrl("drop")).toBe("https://cdn.example.com/audio/mail/drop.mp3");
+    expect(s.cueUrl("roll_miss")).toBe("https://cdn.example.com/audio/roll/miss.mp3");
+    expect(s.cueUrl("ascend_miss")).toBe("https://cdn.example.com/audio/ascend/miss.mp3");
+    expect(s.cueUrl("word_claim")).toBe("https://cdn.example.com/audio/word/claim.mp3");
   });
 
   it("a later page finds it on, and still makes nothing until a tap or a cue", async () => {
@@ -294,6 +304,50 @@ describe("it rests, except while something on screen is still going to play", ()
     await settle();
     expect(FakeContext.made).toBe(0);
     release();
+  });
+
+  // Bugbot on #575: an uncached cue (like word_claim after g.busy clears) must keep the context
+  // awake while fetching, and keep it running for the full clip duration before resting.
+  it("stays awake while a slow uncached cue fetches, then waits for the full clip before resting", async () => {
+    vi.useFakeTimers();
+    let resolveFetch!: (res: { ok: boolean; arrayBuffer: () => Promise<ArrayBuffer> }) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        fetched.push(String(url));
+        if (String(url).endsWith("/word/claim.mp3")) {
+          return new Promise((r) => {
+            resolveFetch = r;
+          });
+        }
+        return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+      }),
+    );
+    const s = await load(true);
+    s.setSoundOn(true);
+    const releaseBusy = s.holdSound();
+    await vi.advanceTimersByTimeAsync(50);
+    FakeContext.last!.decodeAudioData = (_bytes: ArrayBuffer, done: (b: unknown) => void) => {
+      done({ duration: 2.5 });
+      return Promise.resolve({ duration: 2.5 });
+    };
+    // Claim sheet opens and starts word_claim right as busy releases its hold
+    s.play("word_claim");
+    releaseBusy();
+    // Even if fetch takes 4 seconds (past REST_AFTER_MS), the context stays running
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(state()).toBe("running");
+    // Now the fetch completes and playback starts on a running context
+    resolveFetch({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(FakeContext.sources).toHaveLength(1);
+    expect(state()).toBe("running");
+    // Still running during the 2.5 s clip (not cut off at 1.5 s REST_AFTER_MS)
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(state()).toBe("running");
+    // Rests cleanly after clip (2.5 s) + REST_AFTER_MS (1.5 s)
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(state()).toBe("suspended");
   });
 });
 
