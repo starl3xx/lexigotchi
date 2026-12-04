@@ -59,10 +59,16 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false) {
       window.setTimeout(clear, LONGEST_MS);
       return;
     }
+    // The moment's own animations: not a transition (the lamp's fills), which WebKit cancels as the
+    // light changes, and not the asleep doze, which never ends.
     const finite = svg
       .getAnimations({ subtree: true })
-      .filter((a) => a.effect?.getTiming().iterations !== Infinity);
-    Promise.all(finite.map((a) => a.finished)).then(clear, clear);
+      .filter((a) => "animationName" in a && a.effect?.getTiming().iterations !== Infinity);
+    // Nothing runs (a hidden copy: the rail's row while the phone shows the dock): free its place
+    // among the three at once, so it never keeps a visible icon from playing.
+    if (finite.length === 0) clear();
+    // Each one settles on its own: one cancelled early never cuts the rest short.
+    else Promise.all(finite.map((a) => a.finished.catch(() => undefined))).then(clear);
   };
   if (replay) {
     // Restarting needs one frame without the attribute, so the animations end and begin again.

@@ -175,6 +175,11 @@ export interface MarketApi {
   faces: Record<string, PublicFace>;
   /** The boards haven't answered yet: "nothing for sale" isn't known. */
   loading: boolean;
+  /**
+   * The player's own listings (their words on the board and `myLetters`) have answered, so a count
+   * of them is known: before that an empty list is unknown, not "none listed".
+   */
+  mineKnown: boolean;
   /** A board couldn't be read, and nothing is kept to show: a connection problem, not an empty Market. */
   unavailable: boolean;
   /** Letters can't be listed yet (the server isn't ready for them). */
@@ -1478,6 +1483,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         faces: PRACTICE_FACES,
         // the stall waits for the words on offer: "reading", never an empty stall
         loading: state.market?.stallAt !== undefined,
+        mineKnown: true, // the player's own listings live in the practice state
         unavailable: false,
         lettersClosed: false,
         oldSwaps: [],

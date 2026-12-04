@@ -310,6 +310,34 @@ describe("the player", () => {
     expect(playing(b.container)).toBe(true);
   });
 
+  /**
+   * WebKit cancels the lamp's fill transitions as the light changes: waiting on them (or letting
+   * one cancelled animation end the wait) cut the lamp's flicker off after 50 ms there.
+   */
+  it("waits for each moment animation to settle, never for a transition", async () => {
+    let finish!: () => void;
+    const timing = { getTiming: () => ({ iterations: 1 }) };
+    const long = { animationName: "gi-a", effect: timing, finished: new Promise<void>((r) => (finish = r)) };
+    const cancelled = { animationName: "gi-b", effect: timing, finished: Promise.reject(new Error("AbortError")) };
+    cancelled.finished.catch(() => undefined);
+    const transition = { transitionProperty: "fill", effect: timing, finished: new Promise(() => undefined) };
+    const proto = SVGElement.prototype as unknown as { getAnimations?: () => unknown[] };
+    proto.getAnimations = () => [long, cancelled, transition];
+    try {
+      const view = (v: number) => <MomentIcon name="pot" size={24} place="tile" playOn={v} />;
+      const { container, rerender } = render(view(1));
+      await settle();
+      rerender(view(2));
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      expect(playing(container)).toBe(true); // the cancelled one settled; the moment still runs
+      finish();
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      expect(playing(container)).toBe(false); // the transition was never waited for
+    } finally {
+      delete proto.getAnimations;
+    }
+  });
+
   it("plays an arriving icon as it appears, and no more than three at once", async () => {
     const { container } = render(
       <>

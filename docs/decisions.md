@@ -7147,12 +7147,13 @@ setter. All small, riding existing suite patterns.
       status mark's face as it changes tone, with an asleep mark dozing (A3 and its loop, the one
       loop); the newest inbox note or To do as it arrives while the inbox is open; the player's
       face blinking on hover; the Cheat sheet's steps on hover; Mint's pack as it is ripped (A4);
-      the bounty rosette as the pool grows (B5); Letterpress and $WORD on hover.
+      the bounty rosette as the pool grows (B5); Your Stall as one of the player's listings goes
+      live (B15: stepping in swaps the button for "Back to Market", so that can't be its moment;
+      the Market now says when the player's own listings are known, `market.mineKnown`);
+      Letterpress and $WORD on hover.
     - **Not yet:** `docs` and `rulesCard` (B13, B14) have their moments but no place that plays
-      them, built for later as asked. Your Stall (B15) has its moment but no trigger: stepping in
-      swaps the button for "Back to Market", and the Market has no "loaded" signal, so a listing
-      going live can't be told from the first load. The Face button on a word's sheet stays still,
-      because the face picker remounts it.
+      them, built for later as asked. The Face button on a word's sheet stays still, because the
+      face picker remounts it.
     - **Lengths:** a moment approved at a length between two tokens takes the longer token and keeps
       its approved speed (its steps scaled, then still): the lamp, the blink, the face's hop, the
       glint, the case (B8, approved at 1.3 s after "it's too quick"), the ribbon, the rules card,

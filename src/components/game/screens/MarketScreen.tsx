@@ -18,6 +18,8 @@ import { shopEnabled } from "@/lib/shop/config";
 import { isUpperId, letterLabel, letterMakeCost, oneLetterShort, pickDeals, type Deal } from "@/lib/market/deals";
 import { Segmented } from "../primitives";
 import { GameIcon } from "../GameIcon";
+import { MomentIcon } from "../MomentIcon";
+import { useRise } from "@/lib/useIconMoment";
 import { CaretLeft } from "../ui/icons";
 import { isSignedOut } from "../signedOut";
 import { fmtWord, sectionLetter, useGame } from "../state";
@@ -98,6 +100,9 @@ export function MarketScreen() {
     () => g.wordBoard.filter((l) => g.market.isMine(l.maker)).length + g.market.myLetters.filter((l) => l.state === "live").length,
     [g.wordBoard, g.market],
   );
+  // B15: the stall's awning lifts when one of the player's listings goes live while the button
+  // shows (a listing that lands as they step back out of the stall). The first known count is not news.
+  const stallNews = useRise(g.market.mineKnown ? myLiveCount : undefined);
 
   const showLetter = (letterId: number) => {
     setTab("letters");
@@ -151,7 +156,7 @@ export function MarketScreen() {
             </>
           ) : (
             <>
-              <GameIcon name="stall" size={18} surface={isNight ? "dark" : "light"} />
+              <MomentIcon name="stall" size={18} surface={isNight ? "dark" : "light"} place="button" playOn={stallNews} />
               <span>Your Stall</span>
               {myLiveCount > 0 && (
                 <span className="fig rounded-full bg-gold-ink px-1.5 py-0.5 text-xs leading-none text-paper">

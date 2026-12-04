@@ -50,7 +50,7 @@ export const ICON_PLACES: Record<IconPlace | "inline", PlaceRule> = {
   },
   button: {
     // The button lifts on hover and pushes in on press; its icon answers only when the action lands.
-    where: "Case, Face, the lamp, the wishlist heart, and Your Stall (still: see `stall`)",
+    where: "Case, Face, Your Stall, the lamp, and the wishlist heart",
     triggers: ["arrival"],
   },
   tile: {
@@ -66,7 +66,7 @@ export const ICON_PLACES: Record<IconPlace | "inline", PlaceRule> = {
   },
   row: {
     // Hover only where a host exists: the Cheat sheet's steps, where the row explains its icon.
-    where: "Status marks, Next steps, the Cheat sheet's steps, and the LHAW page's lines",
+    where: "Status marks and the Cheat sheet's steps",
     triggers: ["arrival", "hover"],
     hover: { via: "host" },
   },
@@ -131,9 +131,8 @@ export const ICON_MOMENTS: Partial<Record<GameIconName, Moment>> = {
   dictionary: { card: "B12", token: "icon", does: "the book tips back and settles" },
   docs: { card: "B13", token: "icon", does: "the ribbon tugs down (no live place yet)" },
   rulesCard: { card: "B14", token: "long", does: "the card tilts in and its lines write themselves (no live place yet)" },
-  // No trigger yet: stepping into the stall swaps the button for "Back to Market", and the Market
-  // has no "loaded" signal, so a listing going live can't be told from the first load.
-  stall: { card: "B15", token: "icon", does: "the valance flutters and the awning lifts (no live trigger yet)" },
+  // Stepping in swaps the button for "Back to Market", so it plays when a listing goes live instead.
+  stall: { card: "B15", token: "icon", does: "the valance flutters and the awning lifts as a listing goes live" },
   wishOn: { card: "M1", token: "icon", does: "the heart pops with three small rays" },
   wish: { card: "M1", token: "quick", does: "the heart gives a small squeeze" },
   burn: { card: "M2", token: "icon", does: "the flame flickers once" },
