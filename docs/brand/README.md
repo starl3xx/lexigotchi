@@ -85,8 +85,9 @@ Telegram account, so he can edit them in @Stickers.
 | [Lexigotchi](https://t.me/addstickers/lexigotchi_by_lexigotchi_bot) (stickers) | Six moving words (HEYOO, gm, gn, GRAIL, GG, oops), each standing on a die-cut of the card's paper with an ink line, then A and B, still. |
 
 A sticker or emoji is filed under the emoji in `telegramPacks.ts`. A rerun of the upload only adds
-what is missing from a pack's end. It never replaces a sticker, so a changed drawing is swapped in
-@Stickers by hand.
+what is missing from a pack's end. A changed drawing is swapped in its place by the same run, named
+with `--replace` (such as `--replace icon-pot,icon-asleep`), which records its new id; a swap by hand
+in @Stickers would leave the bot naming the old one.
 
 ## Where B is used in the game
 
