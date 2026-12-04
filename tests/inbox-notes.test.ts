@@ -11,7 +11,7 @@ const note = (id: string, body = "SPOON sold for 120 $WORD.") => ({ title: "Sold
 
 describe("what is kept", () => {
   it("only the kinds that are news: never sleep or today's letter (the To do says those as they are)", () => {
-    expect([...KEPT_KINDS].sort()).toEqual(["bounty", "deal", "jackpot", "payday", "sets", "sold"]);
+    expect([...KEPT_KINDS].sort()).toEqual(["bounty", "deal", "jackpot", "letterpress", "payday", "sets", "sold"]);
     expect(noteRowsOf("hunger", [{ account: "0xA", note: note("h-1") }])).toEqual([]);
     expect(noteRowsOf("daily", [{ account: "0xA", note: note("d-1") }])).toEqual([]);
   });

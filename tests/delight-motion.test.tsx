@@ -26,6 +26,12 @@ import { QuickJump } from "@/components/game/QuickJump";
 import { GameProvider, useGame } from "@/components/game/state";
 import { FannedDeck } from "@/components/landing/FannedDeck";
 
+// The Letterpress reads its status through wagmi; Quick Jump only needs the badge, so a closed press.
+vi.mock("@/components/game/useLetterpress", async (orig) => {
+  const real = await orig<typeof import("@/components/game/useLetterpress")>();
+  return { ...real, useLetterpressStatus: () => ({ status: null, deployed: false, loading: false, error: false, refetch: async () => undefined }) };
+});
+
 // The words the game offers (GET /api/dictionary/words, decisions.md #111): every word, here.
 vi.mock("@/components/game/useSets", async (orig) => {
   const real = await orig<typeof import("@/components/game/useSets")>();
