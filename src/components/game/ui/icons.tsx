@@ -8,18 +8,17 @@ export {
   IconContext,
   FilmStrip,
   DotsThree,
-  Fire,
   SkipForward,
   ArrowsLeftRight,
   Eye,
   // No Star and no Crown: the game draws its own (EngravedMark; decisions.md #66, part 2).
-  // No game-object icons here: GameIcon draws all 19 bespoke objects (Parts 5 & 6).
+  // No game-object icons here: GameIcon draws every game object (Parts 5 & 6), the wishlist's
+  // heart and the burn's flame too (the icon review, 2026-12-04).
   MagnifyingGlass,
   ShareNetwork,
   XLogo,
   DownloadSimple,
   LinkSimple,
-  Heart,
   X,
   Wallet,
   CircleNotch,

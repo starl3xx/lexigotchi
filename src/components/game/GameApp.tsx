@@ -80,7 +80,7 @@ import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
-import { CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, Lock, MagnifyingGlass, SkipForward, TelegramLogo, XLogo } from "./ui/icons";
+import { CaretDoubleLeft, CaretDoubleRight, DotsThree, IconContext, Lock, MagnifyingGlass, SkipForward, TelegramLogo, XLogo } from "./ui/icons";
 import { focusConnectDoor, isSignedOut, isWalletOnlyView } from "./signedOut";
 import { QuickJump } from "./QuickJump";
 import { GameIcon } from "./GameIcon";
@@ -577,7 +577,7 @@ function TopBar({ still }: { still: boolean }) {
           {/* From md only: a phone's row has no room for it beside Skip a day. */}
           {!state.chainBacked && (
             <span className="hidden shrink-0 items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper md:inline-flex">
-              <Fire weight="fill" size={12} /> {state.streak}
+              <GameIcon name="burn" size={12} surface="dark" /> {state.streak}
             </span>
           )}
           {/* The chain game on Base Sepolia: say so, so nobody takes test $WORD for the real token. From

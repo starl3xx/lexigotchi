@@ -11,7 +11,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { Button, Card, Pill, SectionTitle } from "../primitives";
-import { ArrowRight, Copy, Fire } from "../ui/icons";
+import { ArrowRight, Copy } from "../ui/icons";
 import { CopyMorphIcon, useCopied } from "../CopyMorph";
 import { GameIcon } from "../GameIcon";
 import { LhawMark } from "../../brand/LhawMark";
@@ -310,7 +310,7 @@ export function WordScreen() {
               {burnShares.map(([label, share]) => (
                 <div key={label} className="px-1.5 text-center">
                   <div className="fig flex items-center justify-center gap-0.5 text-base text-candy-ink">
-                    <Fire weight="fill" size={12} aria-hidden />
+                    <GameIcon name="burn" size={14} />
                     {pct(share)}
                   </div>
                   <div className="mt-0.5 text-xs text-ink/70">{label}</div>

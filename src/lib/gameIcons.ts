@@ -4,11 +4,14 @@
  * Three-Tier Color Ladder (approved Parts 5 & 6 spec):
  * - Tier 0: Monochrome utility grammar (Phosphor `currentColor` in `ui/icons.tsx`).
  * - Tier 1: Neutral tabletop material (ink + cream paper / warm wood, zero bright hues).
- * - Tier 2: Strict 1-accent semantic objects (at most one accent hue on top of neutral materials):
- *     Gold (#e0a93b)  = money, winnings & rank
+ * - Tier 2: Semantic objects with at most two accent hues on top of neutral materials (starl3xx,
+ *   2026-12-04: "I'm okay with icons having 2 accents (max)"; `tests/game-icons.test.tsx` counts
+ *   them). Most carry one; `rulesCard` and `docs` carry two.
+ *     Gold (#e0a93b)  = money, winnings & rank (the lamp's amber light counts as gold)
  *     Teal (#2a9d8f)  = home, care & earning
  *     Candy (#d8463f) = spend, urgency & gifts
  *     Sky (#bbd1fd)   = letters, cards & collectibles
+ *   Two golds, one meaning each: amber (`lampLit`) is light and the letters, gold is metal.
  *
  * Reuses `MARK_BOX` (24), `SHADE_FROM` (20), `markStroke`, and `markHairline` from `engravedMark.ts`
  * so every icon matches `EngravedMark`, `TierMark`, and `MailboxGlyph` without any clipPath, id,
@@ -22,6 +25,11 @@ export const CORE_GAME_ICONS = [
   "wake",
   "wordCoin",
   "cardFace",
+  "idle",
+  "coins",
+  "wish",
+  "wishOn",
+  "burn",
 ] as const;
 
 export const ROOM_GAME_ICONS = [

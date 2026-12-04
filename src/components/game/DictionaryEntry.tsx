@@ -28,7 +28,8 @@ import { NeedText } from "./NeedText";
 import { PlayerChip } from "./PlayerChip";
 import { TierBadge } from "./primitives";
 import { fmtWord } from "./state";
-import { Check, Heart } from "./ui/icons";
+import { Check } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import type { useDictionary } from "./useDictionary";
 
 /** What the Dictionary knows about every word (useDictionary), handed to each entry. */
@@ -119,7 +120,11 @@ export function DictionaryEntry({
       />
       <span className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span className="font-display text-[15px] font-extrabold leading-tight">{w}</span>
-        {wished && <Heart weight="fill" size={13} className="shrink-0 text-ink" aria-label="On your wishlist" />}
+        {wished && (
+          <span role="img" aria-label="On your wishlist" className="inline-flex shrink-0">
+            <GameIcon name="wishOn" size={13} />
+          </span>
+        )}
         <TierBadge tier={wTier} />
         {/* A word nobody has says what it costs to claim, whatever the player holds: its
             tier's fee (decisions.md #60). */}

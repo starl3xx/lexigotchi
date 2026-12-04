@@ -263,7 +263,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   tiles plain plus the logo in both versions and stickers of a handful of moving words like HEYOO
   GRAIL"; `lib/telegramPacks.ts` is the plan, `scripts/telegram-stickers.tsx` draws and uploads,
   `npm run telegram:stickers`, `tests/telegram-packs.test.ts`). An EMOJI pack (logo A, the round
-  seal B, then every letter tile with no rarity or gilding, a to z and A to Z, then the game's 33
+  seal B, then every letter tile with no rarity or gilding, a to z and A to Z, then the game's 38
   icons, `ICONS`, drawn for 32 px on a thin paper edge: still, 100 × 100)
   and a STICKER pack (moving words as VP9 WebM, then the two logos still). Files go to
   `out/telegram-stickers/` (gitignored). A letter is the rig (`components/brand/flatLetter`) with

@@ -43,7 +43,7 @@ export function WordCard({ word }: { word: OwnedWord }) {
                 title={latest > 0 ? `earned ${fmtWord(latest)} $WORD at the latest payout` : "earning $WORD"}
                 className="inline-flex items-center gap-0.5 text-xs font-medium text-gold-ink"
               >
-                <GameIcon name="wordCoin" size={15} />
+                <GameIcon name="coins" size={15} />
                 {latest > 0 && `+${fmtWord(latest)}`}
               </span>
             )}

@@ -491,7 +491,7 @@ function EarningsRow({ word, h }: { word: OwnedWord; h: Hunger }) {
       }
       className="cel-sm press mb-3 flex w-full items-center gap-2.5 rounded-xl bg-card px-3 py-2 text-left text-sm"
     >
-      <GameIcon name="wordCoin" size={18} className="shrink-0" />
+      <GameIcon name="coins" size={18} className="shrink-0" />
       <span className="min-w-0 flex-1">
         {/* What it earned. Hunger's effect on earning is the care note's to say (under Feed), so
             it isn't repeated here; a word that can't earn yet gets the step that would let it. */}

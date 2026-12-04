@@ -53,14 +53,28 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `<EngravedMark kind size>`, with `earned={false}` for a stage not yet reached. The bought
   sparkle and confetti are gone everywhere (`tests/engraved-marks.test.tsx`); Onboarding Step 4
   uses the 5F sleeping/gilded tiles, Mint uses `<GameIcon name="pack" />`, and the jackpot
-  cheers with the letters' own engraved confetti. **Twenty-four bespoke game-object icons**
+  cheers with the letters' own engraved confetti. **Thirty bespoke game-object icons**
   (Parts 5 & 6; `lib/gameIcons.ts`, `components/game/GameIcon.tsx`, `tests/game-icons.test.tsx`):
   every game object (`pot`, `wordCoin`, `awake`, `sleepy`, `asleep`, `wake`, `cardFace`, `today`,
   `collection`, `pack`, `spell`, `leaderboard`, `dictionary`, `market`, `shop`, `letterpress`,
-  `roll`, `bounty`, `cardCase`, `gift`, `lamp`, `lampLit`, `rulesCard`, `stall`) draws in the same
-  24×24 box with a strict 1-accent cap (Gold = money/rank,
-  Teal = home/care/bounty, Candy = spend/urgency/gifts, Sky = letters/cards/collectibles),
-  `surface="dark"` on active `bg-ink` surfaces, and zero `<clipPath>`/`id`/gradients/`<text>`.
+  `roll`, `bounty`, `cardCase`, `gift`, `lamp`, `lampLit`, `rulesCard`, `docs`, `stall`, and from
+  the icon review of 2026-12-04, decisions.md #122: `idle`, `coins`, `wish`, `wishOn`, `burn`) draws
+  in the same 24×24 box with **at most two accent hues** (starl3xx: "I'm okay with icons having 2
+  accents (max)"; most carry one, `rulesCard` and `docs` two; Gold = money/rank, Teal =
+  home/care/bounty, Candy = spend/urgency/gifts, Sky = letters/cards/collectibles). **Two golds,
+  one meaning each: amber (`lampLit`) is light and the letters, gold is metal**, so a glow (the
+  pot's shine, the press's bed, the lit lamp's pool) is the lamp's amber in two steps and counts
+  as gold. **A secondary line** (a sparkle, a z, a dash, a glint, a shade line) is a hairline or a
+  share of the outline, never a fixed width: no line is heavier than the outline at any size (the
+  test holds both). **Which picture says what:** one coin (`wordCoin`) is the token itself, a
+  balance, and the Rewards Pool; two coins (`coins`) are $WORD reaching the player (earnings, a
+  payday, a sale, a payout to collect, what a word earned). `wish` / `wishOn` is the wishlist's
+  heart, `burn` is $WORD burned (and the practice streak), and `idle` is a word not in play (a
+  status mark's quiet tone: not staked, or for sale), never the asleep face, which asks to be woken.
+  A GameIcon is `aria-hidden`: where the Phosphor sign it replaced carried a name, a wrapper keeps
+  it (`role="img"` and `aria-label`). An icon takes `surface="dark"` on an active `bg-ink` ground by
+  day (at night that ground is cream: `surface="light"`), and draws with zero
+  `<clipPath>`/`id`/gradients/`<text>`.
   Phosphor (`ui/icons.tsx`) stays strictly monochrome utility signs + `XLogo`/`TelegramLogo`, and
   the game's own `FarcasterArch` (Phosphor has none: `public/fc-arch-icon.png` as a mask, in the
   text's colour) beside Cast. Share is `<ShareNetwork />` in the default weight, its circles open,

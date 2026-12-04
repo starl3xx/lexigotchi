@@ -10,6 +10,7 @@ import { isUpperId, letterLabel, letterMakeCost, letterStalls } from "@/lib/mark
 import type { LetterAsk, LetterBook } from "@/lib/market/types";
 import { finishTokens, wordNeed, type LetterBag } from "@/lib/wordNeed";
 import { Button, Pill, Segmented } from "../primitives";
+import { GameIcon } from "../GameIcon";
 import { LetterTile } from "../LetterTile";
 import { MiniTiles } from "../MiniTiles";
 import { NeedText } from "../NeedText";
@@ -265,7 +266,12 @@ function Counter({
             {first && need && finishes && (
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 <span className="font-medium text-candy-ink">
-                  {isWished && "♥ Wishlisted · "}
+                  {isWished && (
+                    <>
+                      <GameIcon name="wishOn" size={13} className="mr-0.5 inline align-[-2px]" />
+                      Wishlisted ·{" "}
+                    </>
+                  )}
                   <NeedText tokens={finishTokens(ch.toLowerCase(), heldLower + heldUpper > 0, first)} />
                 </span>
                 <button type="button" className="word-press" aria-label={`Open ${first}`} onClick={() => openWord(first)}>

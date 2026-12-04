@@ -32,7 +32,9 @@ import { Button, Pill } from "../primitives";
 import { ChipCount, FilterChip, INPUT_CLS, Select } from "../controls";
 import { PlayerChip } from "../PlayerChip";
 import { TierMark } from "../TierMark";
-import { Heart, MagnifyingGlass, Rows, SlidersHorizontal, SquaresFour } from "../ui/icons";
+import { MagnifyingGlass, Rows, SlidersHorizontal, SquaresFour } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
+import { useAppTheme } from "@/lib/theme";
 import { useOpenWord } from "../useDictionary";
 import { useWishlist } from "../useWishlist";
 import { useMinuteClock, useSets } from "../useSets";
@@ -107,6 +109,7 @@ export function WordsBoard({
   const [limit, setLimit] = useState(PAGE);
 
   const wishOnly = wishProp ?? localWishOnly;
+  const { isNight } = useAppTheme();
   const setWishOnly = setWishProp ?? setLocalWishOnly;
 
   const { sets, known: setsKnown } = useSets();
@@ -332,7 +335,8 @@ export function WordsBoard({
               setLimit(PAGE);
             }}
           >
-            <Heart size={13} weight={wishOnly ? "fill" : "bold"} className={wishOnly ? "" : "text-candy-ink"} />
+            {/* An active chip is ink: dark by day, cream at night. */}
+            <GameIcon name="wishOn" size={13} surface={wishOnly ? (isNight ? "light" : "dark") : undefined} />
             Wishlisted
             <ChipCount n={counts.wish} active={wishOnly} />
           </FilterChip>
@@ -536,9 +540,9 @@ export function WordsBoard({
                           aria-label={wished ? `Remove ${l.word} from wishlist` : `Add ${l.word} to wishlist`}
                           aria-pressed={wished}
                           onClick={() => wishes.toggle(l.word)}
-                          className={wished ? "text-candy-ink" : "text-ink/70 hover:text-ink"}
+                          className="grid shrink-0 place-items-center"
                         >
-                          <Heart size={14} weight={wished ? "fill" : "regular"} />
+                          <GameIcon name={wished ? "wishOn" : "wish"} size={14} />
                         </button>
                         <button type="button" onClick={() => openWord(l.word)} className="font-display text-sm font-extrabold text-ink hover:underline">
                           {l.word}
@@ -672,7 +676,7 @@ function WordShowcaseCard({
           <SceneFrame scene="stock" word={l.word} upper={l.upper} gild={gild} tier={tier} animated={false} small />
         </button>
 
-        {/* Top-left Wishlist Heart */}
+        {/* Top-left: the wishlist's heart */}
         <button
           type="button"
           aria-label={wished ? `Remove ${l.word} from wishlist` : `Add ${l.word} to wishlist`}
@@ -683,7 +687,8 @@ function WordShowcaseCard({
           }}
           className="mk-heart-btn absolute left-2 top-2 z-10"
         >
-          <Heart size={14} weight={wished ? "fill" : "bold"} />
+          {/* The button is always cream, so the heart takes the day colours. */}
+          <GameIcon name={wished ? "wishOn" : "wish"} size={16} surface="light" />
         </button>
 
         {/* Top-right Gilding & Card Serial Stamps */}

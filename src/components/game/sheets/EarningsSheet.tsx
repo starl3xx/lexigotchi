@@ -60,7 +60,7 @@ export function EarningsSheet() {
     <Sheet open onClose={g.closeSheet} title="Your earnings">
       <Card tint="gold" className="text-center">
         <div className="flex items-center justify-center gap-1.5 text-ink/70">
-          <GameIcon name="wordCoin" size={18} />
+          <GameIcon name="coins" size={18} />
           <span className="text-sm font-medium">Earned by your words</span>
         </div>
         {e ? (

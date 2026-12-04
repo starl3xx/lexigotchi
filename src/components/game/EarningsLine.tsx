@@ -23,7 +23,7 @@ export function EarningsLine({ onDark = false, className = "w-full" }: { onDark?
       onClick={() => g.openSheet({ kind: "earnings" })}
       className={`press-icon flex items-center gap-2 rounded-xl px-1 text-left text-sm ${className} ${onDark ? "text-paper" : "text-ink"}`}
     >
-      <GameIcon name="wordCoin" size={16} surface={onDark ? "dark" : "light"} className="shrink-0" />
+      <GameIcon name="coins" size={16} surface={onDark ? "dark" : "light"} className="shrink-0" />
       <span className="min-w-0 flex-1">
         {text.lead}
         {text.amount && <strong className={onDark ? "text-gold" : "text-gold-ink"}>{text.amount}</strong>}
