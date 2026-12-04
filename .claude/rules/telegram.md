@@ -296,7 +296,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   A heading the bot writes itself opens with its kind's emoji, and with `SendOptions.sign` the bot
   lays the game's icon over it as a custom emoji (`SIGN_ICONS`: ⏰ the alarm clock, ✉️ the envelope,
   🎉 and 📅 the pot, 🏷️ the tag, 🎯 the rosette, 💰 and 🐋 the coin, 🛒 the stall, 📚 the book,
-  💎 the Mythic mark, 🏆 the podium; `PLAIN` keeps 💛 📈 📉 with their reasons). The plain emoji
+  💎 the Mythic mark, 🏆 the podium, 💛 the wishlist's heart; `PLAIN` keeps 📈 📉 with their reason). The plain emoji
   stays under it: Telegram shows it where an icon can't be (a notification), so no words change.
   `sign` is on for the reminders, the recap, the Mythic alert, the $WORD posts, and the commands'
   answers, and NEVER on what someone typed: the Broadcast goes out as typed, the welcome is left

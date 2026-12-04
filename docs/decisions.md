@@ -7127,7 +7127,9 @@ setter. All small, riding existing suite patterns.
     - **Telegram:** the five join the emoji pack at its end. The owner uploads them, and swaps the
       changed drawings (pot, asleep, $WORD coin, podium, press, lit lamp) in their places: the
       upload's `--replace` (Telegram's `replaceStickerInSet`) does it in the same run, and records
-      the new ids, where a swap by hand in @Stickers would leave the bot naming the old ones.
+      the new ids, where a swap by hand in @Stickers would leave the bot naming the old ones. Done
+      2026-12-04 (the owner: "can you take care of the Telegram emoji and stickers for me please"):
+      the pack has 92, and the bot's wishlist notes now wear `wishOn` over their 💛.
 
 123. **Icon moments: an icon moves once when something happens, and where it sits decides what may
      start it.** (starl3xx, 2026-12-04, picking from the icon review page: "A1, A2-A, A3, A3 loop,
