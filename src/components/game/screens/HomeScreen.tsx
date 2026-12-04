@@ -22,7 +22,8 @@
 import type { ReactNode } from "react";
 import { Countdown, SectionTitle, TINT, TweenNumber } from "../primitives";
 import { Eye } from "../ui/icons";
-import { GameIcon } from "../GameIcon";
+import { MomentIcon } from "../MomentIcon";
+import { useRise } from "@/lib/useIconMoment";
 import { THEMES, isTestWord, jackpotEligible, useGame } from "../state";
 import { POOL_DAILY_SHARE, jackpotStanding, potLine } from "../todayPots";
 import { liveWordPrice } from "@/lib/params";
@@ -111,6 +112,11 @@ export function TodayPots() {
   const g = useGame();
   const { state } = g;
   const theme = THEMES[state.bountyTheme];
+  // A pot's icon plays when its amount rises on a phone (a mouse plays it on hover); the first
+  // amount read is not a rise.
+  const jackpotRise = useRise(state.potsKnown ? state.jackpotPot : undefined);
+  const bountyRise = useRise(state.potsKnown ? state.bountyPool : undefined);
+  const poolRise = useRise(state.potsKnown ? state.rewardsPool : undefined);
   const owns = state.words.find((w) => w.word === state.jackpotWord);
   const standing = jackpotStanding({
     revealedWord: state.jackpotRevealed ? state.jackpotWord : null,
@@ -121,7 +127,7 @@ export function TodayPots() {
   });
   return (
     <section aria-label="Today’s pots" className="grid grid-cols-3 gap-2 md:gap-4 lg:col-span-2">
-      <PotTile label="Jackpot" word={state.jackpotPot} tone="gold" icon={<GameIcon name="pot" size={26} />} onClick={() => g.nav("jackpot")}>
+      <PotTile label="Jackpot" word={state.jackpotPot} tone="gold" icon={<MomentIcon name="pot" size={26} place="tile" touchPlayOn={jackpotRise} />} onClick={() => g.nav("jackpot")}>
         <span className="block">
           Draws in <Countdown />
         </span>
@@ -148,10 +154,10 @@ export function TodayPots() {
           </span>
         )}
       </PotTile>
-      <PotTile label="Bounty" word={state.bountyPool} tone="teal" icon={<GameIcon name="bounty" size={24} />} onClick={() => g.nav("jackpot", "bounty")}>
+      <PotTile label="Bounty" word={state.bountyPool} tone="teal" icon={<MomentIcon name="bounty" size={24} place="tile" touchPlayOn={bountyRise} />} onClick={() => g.nav("jackpot", "bounty")}>
         <span className="block font-display text-sm font-extrabold leading-tight text-ink">{theme.name}</span>
       </PotTile>
-      <PotTile label="Rewards Pool" word={state.rewardsPool} tone="teal" icon={<GameIcon name="wordCoin" size={24} />} onClick={() => g.openSheet({ kind: "earnings" })}>
+      <PotTile label="Rewards Pool" word={state.rewardsPool} tone="teal" icon={<MomentIcon name="wordCoin" size={24} place="tile" touchPlayOn={poolRise} />} onClick={() => g.openSheet({ kind: "earnings" })}>
         <span className="block">{POOL_DAILY_SHARE} shared every day</span>
       </PotTile>
     </section>

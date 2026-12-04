@@ -5,6 +5,7 @@
  * screen reader and on hover (a card in the Bag).
  */
 import { GameIcon } from "./GameIcon";
+import { MomentIcon } from "./MomentIcon";
 import type { GameIconName } from "@/lib/gameIcons";
 import { marksSentence, type MarkTone, type StageMark } from "./stageMarks";
 
@@ -19,6 +20,11 @@ function markIcon(m: StageMark): GameIconName {
   return "asleep";
 }
 
+/** The mark that draws the word's face (the other two are the pot and the coin). */
+function isFace(m: StageMark) {
+  return m.key !== "jackpot" && m.key !== "earns";
+}
+
 /** One meaning per colour (the game's rule): teal care and growth, gold chance, candy "it needs you", quiet nothing yet. */
 const TONE: Record<MarkTone, string> = {
   teal: "bg-teal/20 text-teal-ink",
@@ -27,7 +33,18 @@ const TONE: Record<MarkTone, string> = {
   quiet: "bg-ink/[0.07] text-ink/70",
 };
 
-export function StatusMarks({ marks, compact = false, className = "" }: { marks: readonly StageMark[]; compact?: boolean; className?: string }) {
+export function StatusMarks({
+  marks,
+  compact = false,
+  className = "",
+  word,
+}: {
+  marks: readonly StageMark[];
+  compact?: boolean;
+  className?: string;
+  /** Whose marks these are: another word's marks are new marks, so they don't play (Today's pager). */
+  word?: string;
+}) {
   if (compact) {
     return (
       <ul className={`tm tm-compact ${className}`} aria-label={marksSentence(marks)}>
@@ -42,8 +59,18 @@ export function StatusMarks({ marks, compact = false, className = "" }: { marks:
   return (
     <ul className={`tm ${className}`}>
       {marks.map((m) => (
-        <li key={m.key} className={`tm-mark ${TONE[m.tone]}`}>
-          <GameIcon name={markIcon(m)} size={20} muted={m.tone === "quiet"} className="shrink-0" />
+        <li key={isFace(m) ? `${m.key}:${word ?? ""}` : m.key} className={`tm-mark ${TONE[m.tone]}`}>
+          {/* A3: the face plays when its tone changes (a word wakes, grows sleepy, falls asleep), and
+              an asleep face dozes here, the game's one loop. Muted (quiet) marks stay still. */}
+          <MomentIcon
+            name={markIcon(m)}
+            size={20}
+            muted={m.tone === "quiet"}
+            className="shrink-0"
+            place="row"
+            playOn={isFace(m) ? m.tone : undefined}
+            loop
+          />
           <span>
             <small>{m.about}</small>
             <span className="tm-val">{m.value}</span>

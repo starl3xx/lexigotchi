@@ -192,6 +192,26 @@ function landed(qc: QueryClient, queryKey: QueryKey, holder: string, word: strin
  * A word's scene: the one to draw (`scene`: the stock card with no pick, or while a locked scene
  * is picked), the player's pick (`chosen`), and a setter.
  */
+/**
+ * How many faces the player has picked for each word in this visit: a count that only a pick moves,
+ * so the Face button's icon plays when a face is chosen and never when the saved pick loads
+ * (decisions.md #123). Unknown on the server.
+ */
+const facePicks = new Map<string, number>();
+const facePickSubs = new Set<() => void>();
+function subscribeFacePicks(f: () => void) {
+  facePickSubs.add(f);
+  return () => void facePickSubs.delete(f);
+}
+export function useFacePicks(word: string | undefined): number | undefined {
+  const W = word?.toUpperCase();
+  return useSyncExternalStore(
+    subscribeFacePicks,
+    () => (W ? (facePicks.get(W) ?? 0) : undefined),
+    () => undefined,
+  );
+}
+
 export function useWordScene(word: string | undefined) {
   const spelled = useSceneUnlock();
   const qc = useQueryClient();
@@ -208,6 +228,8 @@ export function useWordScene(word: string | undefined) {
       if (!W) return;
       const at = Date.now();
       writeLocal(holder, W, { scene, at, synced: false });
+      facePicks.set(W, (facePicks.get(W) ?? 0) + 1);
+      facePickSubs.forEach((f) => f());
       // Saved on the server only under a session the player already has, for a wallet in their
       // profile; otherwise it waits here for useSceneSync.
       if (!on || !session.token || !canWrite.has(holder)) return;

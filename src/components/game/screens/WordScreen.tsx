@@ -96,7 +96,7 @@ export function WordScreen() {
       <section aria-label="$WORD market summary" className="border-b-2 border-ink/15 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <GameIcon name="wordCoin" size={30} className="shrink-0" />
+            <GameIcon name="wordCoin" size={30} className="shrink-0" place="picture" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-xl font-extrabold leading-tight md:hidden">$WORD</h1>

@@ -50,7 +50,10 @@ export function QuickGrid({ extended = false }: { extended?: boolean }) {
           >
             <span className="flex w-full items-start justify-between gap-2">
               {t.gameIcon ? (
-                <GameIcon name={t.gameIcon} size={26} className="press-icon" />
+                // The tile's hover tilt is the wrapper's, so the icon's own moment can run inside it.
+                <span className="press-icon inline-flex">
+                  <GameIcon name={t.gameIcon} size={26} place="tile" />
+                </span>
               ) : (
                 t.Icon && <t.Icon size={26} weight="bold" className="press-icon text-ink" />
               )}

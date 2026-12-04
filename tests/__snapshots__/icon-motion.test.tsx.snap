@@ -1,0 +1,36 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GameIcon's moving parts > keeps every icon's resting drawing 1`] = `
+{
+  "asleep": "cc748282af15a3eb",
+  "awake": "34354919281d06c0",
+  "bounty": "7643faae487d9747",
+  "burn": "7b4df2f847b9b685",
+  "cardCase": "b5306462eca914fe",
+  "cardFace": "e1b064baa7a22b6b",
+  "coins": "0f66258cd60418dd",
+  "collection": "cbed0a0e8f0adfd8",
+  "dictionary": "7a55b40fea1b11ce",
+  "docs": "d304ab51812d88dd",
+  "gift": "b63cf227c33d331b",
+  "idle": "6a478b510008cebc",
+  "lamp": "2db9f9590047ee05",
+  "lampLit": "52fde6e64e6189af",
+  "leaderboard": "2b1e5e0aade52f95",
+  "letterpress": "b773428aa00ede0c",
+  "market": "cbd6d184fd5a53c6",
+  "pack": "d3c6b7588e5df90b",
+  "pot": "f0d3156abef2756e",
+  "roll": "c3777522295c9859",
+  "rulesCard": "6942a289a32f16a1",
+  "shop": "fcd8350a2ea7ab93",
+  "sleepy": "f289741af19a7872",
+  "spell": "274a4266d6c61a92",
+  "stall": "64eefd742a28366b",
+  "today": "8421188984ab947e",
+  "wake": "d880d460bc4bf783",
+  "wish": "d66683f8871681bd",
+  "wishOn": "fefbf43170c96798",
+  "wordCoin": "ced7df8a76ba3bf9",
+}
+`;
