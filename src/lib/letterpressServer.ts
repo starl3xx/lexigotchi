@@ -2,11 +2,16 @@
  * Server-side Letterpress chain snapshot reader — shared by /api/letterpress/status,
  * /api/letterpress/voucher, and the hourly /api/cron/sets announcement job.
  */
-import { isAddress } from "viem";
+import { getAbiItem, getAddress, isAddress } from "viem";
 import { letterpressAbi } from "@/lib/onchain/abis";
-import { letterpressAddress } from "@/lib/onchain/addresses";
+import { letterpressAddress, letterpressDeployBlock } from "@/lib/onchain/addresses";
 import { getPublicClient } from "@/lib/onchain/reads";
-import { buildGrailPool, type LetterpressStatus } from "@/lib/letterpress";
+import {
+  REFUND_DELAY_SEC,
+  buildGrailPool,
+  type LetterpressPendingCommit,
+  type LetterpressStatus,
+} from "@/lib/letterpress";
 import { accountWalletsStrict } from "@/lib/db/walletLinks";
 
 const ONE_WORD = 10n ** 18n;
@@ -79,6 +84,41 @@ export async function readLetterpressStatus(wallet?: string | null): Promise<Let
     if (res.length > 1) used = Number(res[1] ?? 0);
   }
 
+  let pendingCommit: LetterpressPendingCommit | null = null;
+  if (pendingPresses > 0 && wallet && isAddress(wallet)) {
+    try {
+      const buyer = getAddress(wallet);
+      const logs = await client.getLogs({
+        address: press,
+        event: getAbiItem({ abi: letterpressAbi, name: "PressCommitted" }),
+        args: { buyer },
+        fromBlock: letterpressDeployBlock(),
+        toBlock: "latest",
+      });
+      for (let i = logs.length - 1; i >= 0; i--) {
+        const cid = logs[i]?.args.commitId;
+        if (cid === undefined) continue;
+        const c = await client.readContract({
+          address: press,
+          abi: letterpressAbi,
+          functionName: "getCommit",
+          args: [cid],
+        });
+        if (!c.revealed && !c.refunded) {
+          const committedAt = Number(c.committedAt);
+          pendingCommit = {
+            commitId: cid.toString(),
+            committedAt,
+            canRecoverAt: committedAt + REFUND_DELAY_SEC,
+          };
+          break;
+        }
+      }
+    } catch {
+      /* leave pendingCommit null if log scan fails transiently */
+    }
+  }
+
   return {
     deployed: true,
     paused: Boolean(paused),
@@ -92,5 +132,6 @@ export async function readLetterpressStatus(wallet?: string | null): Promise<Let
     pendingPresses,
     remainingPool: Math.max(0, totalLeft - pendingPresses),
     pool,
+    pendingCommit,
   };
 }

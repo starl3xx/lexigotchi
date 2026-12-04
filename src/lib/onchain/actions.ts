@@ -595,6 +595,20 @@ export function letterpressRevealCalls(
   ];
 }
 
+/** Safety hatch: recover the 5 escrowed lowercase letters if a commit stays unrevealed past 1 hour. */
+export function letterpressRecoverCalls(letterpress: `0x${string}`, commitId: bigint): Call[] {
+  return [
+    {
+      to: letterpress,
+      data: encodeFunctionData({
+        abi: letterpressAbi,
+        functionName: "recoverUnrevealed",
+        args: [commitId],
+      }),
+    },
+  ];
+}
+
 // --- testnet only -------------------------------------------------------------------------------
 
 /**

@@ -10,6 +10,13 @@ export const WEEK_SECS = 7 * 86_400;
 export const DEFAULT_WINDOW_DURATION_SEC = 48 * 3_600;
 export const DEFAULT_MAX_PER_PROFILE = 2;
 export const LETTERS_PER_PRESS = 5;
+export const REFUND_DELAY_SEC = 3_600;
+
+export interface LetterpressPendingCommit {
+  commitId: string;
+  committedAt: number; // unix seconds
+  canRecoverAt: number; // unix seconds (committedAt + REFUND_DELAY_SEC)
+}
 
 export interface LetterpressWindow {
   open: boolean;
@@ -40,6 +47,8 @@ export interface LetterpressStatus {
   pendingPresses: number;
   remainingPool: number;
   pool: LetterpressPoolEntry[];
+  /** Unrevealed, unrefunded commit owned by the queried wallet (for resuming reveal or 1h recovery). */
+  pendingCommit?: LetterpressPendingCommit | null;
 }
 
 /** Pure Saturday 00:00 UTC -> Monday 00:00 UTC schedule math (mirrors Letterpress.sol `windowStateAt`). */

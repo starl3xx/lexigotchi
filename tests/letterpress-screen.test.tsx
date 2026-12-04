@@ -234,6 +234,42 @@ describe("LetterpressOpenView (Weekend Live Workbench)", () => {
     expect(text).not.toContain("—");
     expect(text).not.toMatch(/\b(yield|fed|NFT|scene|lottery|ticket|drawn)\b/i);
   });
+
+  it("shows Finish press and 1h Return 5 letters actions for an unfinished commit", () => {
+    const onResume = vi.fn().mockResolvedValue({ ok: true, mintIndex: 16 });
+    const onRecover = vi.fn().mockResolvedValue({ ok: true });
+    const pending = {
+      commitId: "42",
+      committedAt: SAT_DEC_5_2026 + 100,
+      canRecoverAt: SAT_DEC_5_2026 + 3700,
+    };
+    const status = sampleStatus({
+      window: { open: true, windowId: 2971, opensAt: SAT_DEC_5_2026, closesAt: SAT_DEC_5_2026 + 48 * 3600 },
+      pendingCommit: pending,
+    });
+    const avail = new Array(26).fill(0);
+    avail[4] = 6;
+    wrap(
+      <LetterpressOpenView
+        status={status}
+        nowSec={SAT_DEC_5_2026 + 4000}
+        availableByIndex={avail}
+        balance={50_000_000}
+        unit="test $WORD"
+        signedOut={false}
+        phase="idle"
+        onPress={vi.fn()}
+        onResume={onResume}
+        onRecover={onRecover}
+        onResetPhase={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Unfinished press waiting")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Finish press" }));
+    expect(onResume).toHaveBeenCalledWith("42");
+    fireEvent.click(screen.getByRole("button", { name: "Return 5 letters" }));
+    expect(onRecover).toHaveBeenCalledWith("42");
+  });
 });
 
 describe("Letterpress navigation wiring", () => {

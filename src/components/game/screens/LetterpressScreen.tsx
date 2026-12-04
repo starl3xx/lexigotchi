@@ -20,6 +20,7 @@ import {
   LETTERS_PER_PRESS,
   formatCountdown,
   formatShortCountdown,
+  type LetterpressPendingCommit,
   type LetterpressPoolEntry,
   type LetterpressStatus,
 } from "@/lib/letterpress";
@@ -269,6 +270,53 @@ function PrelaunchView() {
   );
 }
 
+/** Banner shown whenever the connected wallet has an unrevealed Letterpress commit onchain. */
+function PendingPressBanner({
+  pending,
+  nowSec,
+  busy,
+  onResume,
+  onRecover,
+}: {
+  pending: LetterpressPendingCommit;
+  nowSec: number;
+  busy: boolean;
+  onResume?: (commitId: string) => Promise<void> | void;
+  onRecover?: (commitId: string) => Promise<void> | void;
+}) {
+  const canRecover = nowSec >= pending.canRecoverAt;
+  const recoverIn = !canRecover ? formatCountdown(pending.canRecoverAt, nowSec) : null;
+  return (
+    <Card tint="gold" className="border-gold-ink/40">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-base font-extrabold text-ink">Unfinished press waiting</h2>
+          <p className="mt-0.5 text-xs text-ink/75">
+            Your 5 letters are held onchain for commit #{pending.commitId}. Finish the reveal to claim your Grail
+            {canRecover
+              ? ", or return your 5 escrowed letters."
+              : recoverIn
+                ? `. If it still won’t finish, you can return your 5 letters in ${recoverIn}.`
+                : "."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {onResume && (
+            <Button size="sm" variant="teal" disabled={busy} onClick={() => void onResume(pending.commitId)}>
+              {busy ? "Finishing…" : "Finish press"}
+            </Button>
+          )}
+          {onRecover && canRecover && (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void onRecover(pending.commitId)}>
+              Return 5 letters
+            </Button>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 /** Closed between weekends — anticipation & prep view. */
 export function LetterpressClosedView({
   status,
@@ -276,18 +324,24 @@ export function LetterpressClosedView({
   freeLower,
   unit,
   signedOut,
+  busy = false,
   onRemind,
   onNavMint,
   onNavMarket,
+  onResume,
+  onRecover,
 }: {
   status: LetterpressStatus;
   nowSec: number;
   freeLower: number;
   unit: string;
   signedOut: boolean;
+  busy?: boolean;
   onRemind?: () => void;
   onNavMint?: () => void;
   onNavMarket?: () => void;
+  onResume?: (commitId: string) => Promise<void> | void;
+  onRecover?: (commitId: string) => Promise<void> | void;
 }) {
   const opensAt = status.window.opensAt;
   const countdown = opensAt > nowSec ? formatCountdown(opensAt, nowSec) : null;
@@ -305,6 +359,16 @@ export function LetterpressClosedView({
         <h1 className="font-display text-2xl font-extrabold">Letterpress</h1>
         <Pill tone="gold">{status.paused ? "Paused" : shortCd ? `Opens in ${shortCd}` : "Closed"}</Pill>
       </div>
+
+      {status.pendingCommit && (
+        <PendingPressBanner
+          pending={status.pendingCommit}
+          nowSec={nowSec}
+          busy={busy}
+          onResume={onResume}
+          onRecover={onRecover}
+        />
+      )}
 
       {/* Hero anticipation card */}
       <Card tint="gold">
@@ -471,6 +535,8 @@ export function LetterpressOpenView({
   signedOut,
   phase,
   onPress,
+  onResume,
+  onRecover,
   onResetPhase,
   onOpenBalance,
   onNavMint,
@@ -484,6 +550,8 @@ export function LetterpressOpenView({
   signedOut: boolean;
   phase: PressPhase;
   onPress: (burnIndexes: readonly [number, number, number, number, number]) => Promise<{ ok: boolean; mintIndex?: number; error?: string }>;
+  onResume?: (commitId: string) => Promise<{ ok: boolean; mintIndex?: number; error?: string }>;
+  onRecover?: (commitId: string) => Promise<{ ok: boolean; error?: string }>;
   onResetPhase: () => void;
   onOpenBalance?: (need: number) => void;
   onNavMint?: () => void;
@@ -575,6 +643,29 @@ export function LetterpressOpenView({
     }
   };
 
+  const handleResume = async (commitId: string) => {
+    if (!onResume || isBusy) return;
+    setLastMinted(null);
+    const res = await onResume(commitId);
+    if (res.ok && typeof res.mintIndex === "number") {
+      setLastMinted(res.mintIndex);
+      const ch = ALPHABET[res.mintIndex]?.toLowerCase() ?? "grail";
+      onToast?.(`You pressed a ${ch}! It’s in your Collection.`, "good");
+    } else if (!res.ok && res.error) {
+      onToast?.(res.error, "bad");
+    }
+  };
+
+  const handleRecover = async (commitId: string) => {
+    if (!onRecover || isBusy) return;
+    const res = await onRecover(commitId);
+    if (res.ok) {
+      onToast?.("Your 5 escrowed letters are back in your Collection.", "good");
+    } else if (res.error) {
+      onToast?.(res.error, "bad");
+    }
+  };
+
   const mintedChar = lastMinted !== null ? (ALPHABET[lastMinted]?.toLowerCase() ?? null) : null;
 
   return (
@@ -583,6 +674,16 @@ export function LetterpressOpenView({
         <h1 className="font-display text-2xl font-extrabold">Letterpress</h1>
         <Pill tone="teal">{closesIn ? `Open · ${closesIn} left` : "Open"}</Pill>
       </div>
+
+      {status.pendingCommit && (
+        <PendingPressBanner
+          pending={status.pendingCommit}
+          nowSec={nowSec}
+          busy={isBusy}
+          onResume={onResume ? handleResume : undefined}
+          onRecover={onRecover ? handleRecover : undefined}
+        />
+      )}
 
       {/* Result celebration banner */}
       {mintedChar && phase === "done" && (
@@ -700,12 +801,21 @@ export function LetterpressOpenView({
               ) : (
                 <Button
                   variant="gold"
-                  disabled={isBusy || outOfPresses || poolEmpty || windowSoldOut || selected.length < LETTERS_PER_PRESS}
+                  disabled={
+                    isBusy ||
+                    Boolean(status.pendingCommit) ||
+                    outOfPresses ||
+                    poolEmpty ||
+                    windowSoldOut ||
+                    selected.length < LETTERS_PER_PRESS
+                  }
                   onClick={() => void handlePress()}
                 >
                   {isBusy
                     ? "Pressing…"
-                    : outOfPresses
+                    : status.pendingCommit
+                      ? "Finish waiting press first"
+                      : outOfPresses
                       ? "Used all weekend presses"
                       : windowSoldOut
                         ? "Weekend batch full"
@@ -808,7 +918,7 @@ export function LetterpressOpenView({
 export function LetterpressScreen({ previewStatus }: { previewStatus?: LetterpressStatus } = {}) {
   const g = useContext(GameCtx);
   const live = useLetterpressStatus();
-  const { press, phase, resetPhase } = useLetterpressPress();
+  const { press, resumeReveal, recoverPress, phase, resetPhase } = useLetterpressPress();
 
   const status = previewStatus ?? live.status;
   const deployed = previewStatus ? previewStatus.deployed : live.deployed;
@@ -853,6 +963,25 @@ export function LetterpressScreen({ previewStatus }: { previewStatus?: Letterpre
   const unit = g ? wordUnit(g.state) : "$WORD";
   const balance = g?.state.balance ?? 0;
 
+  const isBusy = phase === "voucher" || phase === "signing" || phase === "pressing";
+  const handleClosedResume = async (commitId: string) => {
+    const res = await resumeReveal(commitId);
+    if (res.ok && typeof res.mintIndex === "number") {
+      const ch = ALPHABET[res.mintIndex]?.toLowerCase() ?? "grail";
+      g?.toast(`You pressed a ${ch}! It’s in your Collection.`, "good");
+    } else if (!res.ok && res.error) {
+      g?.toast(res.error, "bad");
+    }
+  };
+  const handleClosedRecover = async (commitId: string) => {
+    const res = await recoverPress(commitId);
+    if (res.ok) {
+      g?.toast("Your 5 escrowed letters are back in your Collection.", "good");
+    } else if (res.error) {
+      g?.toast(res.error, "bad");
+    }
+  };
+
   if (!status.window.open || status.paused) {
     return (
       <LetterpressClosedView
@@ -861,9 +990,12 @@ export function LetterpressScreen({ previewStatus }: { previewStatus?: Letterpre
         freeLower={freeLower}
         unit={unit}
         signedOut={signedOut}
+        busy={isBusy}
         onRemind={g ? () => g.openSheet({ kind: "profile", focus: "reminders" }) : undefined}
         onNavMint={g ? () => g.nav("mint") : undefined}
         onNavMarket={g ? () => g.nav("swap") : undefined}
+        onResume={handleClosedResume}
+        onRecover={handleClosedRecover}
       />
     );
   }
@@ -878,6 +1010,8 @@ export function LetterpressScreen({ previewStatus }: { previewStatus?: Letterpre
       signedOut={signedOut}
       phase={phase}
       onPress={press}
+      onResume={resumeReveal}
+      onRecover={recoverPress}
       onResetPhase={resetPhase}
       onOpenBalance={
         g
