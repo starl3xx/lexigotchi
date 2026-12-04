@@ -119,6 +119,7 @@ vi.mock("@/components/game/state", () => ({
   mineLower: () => Array(26).fill(0),
   mineUpper: () => Array(26).fill(0),
   wordUnit: () => "test $WORD",
+  wordAndUsd: (_state: unknown, n: number) => `${n} test $WORD`,
 }));
 
 vi.mock("@/components/game/useForSale", () => ({ useForSale: () => new Map() }));
