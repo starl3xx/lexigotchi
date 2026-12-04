@@ -3,11 +3,13 @@ import { getAbiItem } from "viem";
 import { getAuthedFid } from "@/lib/auth/quickAuth";
 import { clientIp } from "@/lib/auth/clientIp";
 import { allow } from "@/lib/ratelimit";
+import { NETWORK } from "@/lib/onchain/network";
 import { letterpressAbi } from "@/lib/onchain/abis";
 import { letterpressAddress, letterpressDeployBlock } from "@/lib/onchain/addresses";
 import { letterpressRevealDigest } from "@/lib/onchain/digests";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { drawGrail, signDigest } from "@/lib/onchain/signer";
+import { stickyDraw } from "@/lib/onchain/stickyDraw";
 import { relayLetterpressReveal, relayerConfigured } from "@/lib/onchain/relayer";
 import { relaySkipped, skipRelay } from "@/lib/onchain/relaySkip";
 
@@ -88,47 +90,102 @@ export async function POST(req: Request) {
       );
     }
 
-    const [capsRaw, mintedRaw] = counts;
-    const available = capsRaw.map((c, i) => Math.max(0, Number(c) - Number(mintedRaw[i] ?? 0)));
-    const mintIndex = drawGrail(press, commitId, available);
-    const digest = letterpressRevealDigest({
-      letterpress: press,
-      commitId,
-      buyer: commit.buyer,
-      mintIndex,
-    });
-    const signature = await signDigest(digest);
+    const toAvailable = (c: readonly [readonly (number | bigint)[], readonly (number | bigint)[], number | bigint]) =>
+      c[0].map((cap, i) => Math.max(0, Number(cap) - Number(c[1][i] ?? 0)));
 
-    if (wantRelay && relayerConfigured() && !(await relaySkipped(press, commitId))) {
-      const relay = await relayLetterpressReveal(commitId, mintIndex, signature);
-      if (relay.kind === "mined") {
-        return NextResponse.json(
-          { ok: true, relayed: "mined", txHash: relay.txHash, mintIndex: relay.mintIndex },
-          { headers: NO_STORE },
-        );
+    let available = toAvailable(counts);
+    const drawKey = `lp:${press.toLowerCase()}:${commitId}`;
+    const canRelay = wantRelay && relayerConfigured() && !(await relaySkipped(press, commitId));
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (available.reduce((a, b) => a + b, 0) <= 0) {
+        return NextResponse.json({ ok: false, error: "pool_empty" }, { status: 503, headers: NO_STORE });
       }
-      if (relay.kind === "unavailable" && relay.reason === "already_revealed") {
-        const landed = await readRevealedGrail(commitId, press);
-        return NextResponse.json(
-          { ok: true, relayed: "already", ...(landed !== null ? { mintIndex: landed } : {}) },
-          { headers: NO_STORE },
-        );
+      const [mintIndex] = await stickyDraw({
+        chainId: NETWORK.id,
+        key: drawKey,
+        count: 1,
+        available,
+        draw: () => [drawGrail(press, commitId, available)],
+      });
+      const digest = letterpressRevealDigest({
+        letterpress: press,
+        commitId,
+        buyer: commit.buyer,
+        mintIndex,
+      });
+      const signature = await signDigest(digest);
+
+      if (canRelay) {
+        const relay = await relayLetterpressReveal(commitId, mintIndex, signature);
+        if (relay.kind === "mined") {
+          return NextResponse.json(
+            { ok: true, relayed: "mined", txHash: relay.txHash, mintIndex: relay.mintIndex },
+            { headers: NO_STORE },
+          );
+        }
+        if (relay.kind === "unavailable" && relay.reason === "already_revealed") {
+          const landed = await readRevealedGrail(commitId, press);
+          return NextResponse.json(
+            { ok: true, relayed: "already", ...(landed !== null ? { mintIndex: landed } : {}) },
+            { headers: NO_STORE },
+          );
+        }
+        if (relay.kind === "pending") {
+          return NextResponse.json(
+            { ok: false, error: "reveal_pending", relayed: "pending", txHash: relay.txHash },
+            { status: 202, headers: NO_STORE },
+          );
+        }
+        if (relay.kind === "reverted") {
+          const latest = await client.readContract({
+            address: press,
+            abi: letterpressAbi,
+            functionName: "getCommit",
+            args: [commitId],
+          });
+          if (latest.revealed) {
+            const landed = await readRevealedGrail(commitId, press);
+            return NextResponse.json(
+              { ok: true, relayed: "already", ...(landed !== null ? { mintIndex: landed } : {}) },
+              { headers: NO_STORE },
+            );
+          }
+          if (latest.refunded) {
+            return NextResponse.json({ ok: false, error: "refunded" }, { status: 409, headers: NO_STORE });
+          }
+          return NextResponse.json(
+            { ok: false, error: "reveal_reverted", relayed: "reverted", txHash: relay.txHash },
+            { status: 503, headers: NO_STORE },
+          );
+        }
+        if (relay.kind === "failed" || (relay.kind === "unavailable" && relay.reason === "reverts")) {
+          // Another pending press may have minted the last copy of `mintIndex` (`ForgeCapExceeded`).
+          // Re-read live pool counts before striking the commit: if `mintIndex` is now out of stock,
+          // redraw from the remaining reserve instead of sticking on the exhausted letter.
+          const freshCounts = await client.readContract({
+            address: press,
+            abi: letterpressAbi,
+            functionName: "poolCounts",
+          });
+          const freshAvailable = toAvailable(freshCounts);
+          if ((freshAvailable[mintIndex] ?? 0) <= 0) {
+            available = freshAvailable;
+            continue;
+          }
+          if (relay.kind === "failed") {
+            await skipRelay(press, commitId);
+          }
+        }
       }
-      if (relay.kind === "pending" || relay.kind === "reverted") {
-        return NextResponse.json(
-          { ok: true, relayed: relay.kind, txHash: relay.txHash },
-          { headers: NO_STORE },
-        );
-      }
-      if (relay.kind === "failed") {
-        await skipRelay(press, commitId);
-      }
+
+      return NextResponse.json(
+        { ok: true, commitId: commitId.toString(), mintIndex, signature },
+        { headers: NO_STORE },
+      );
     }
 
-    return NextResponse.json(
-      { ok: true, commitId: commitId.toString(), mintIndex, signature },
-      { headers: NO_STORE },
-    );
+    return NextResponse.json({ ok: false, error: "reveal_retry" }, { status: 503, headers: NO_STORE });
   } catch (err) {
     const e = err as { code?: string; name?: string } | null;
     console.error("[letterpress/reveal] failed:", String(e?.code ?? e?.name ?? "error").slice(0, 40));

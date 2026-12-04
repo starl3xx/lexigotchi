@@ -102,7 +102,7 @@ export function BalanceSheet() {
           <>
             <div className="text-sm text-ink/70">Test $WORD on {NETWORK.name}</div>
             {/* The figure a tester once took for money: said in full, beside what the balance is. */}
-            <UsdLine word={state.balance} className="mt-0.5 text-xs" />
+            <UsdLine word={state.balance} withNote className="mt-0.5 text-xs" />
             <div className="mt-1 text-xs text-ink/70">Your real $WORD stays on Base. It doesn’t count in the test game.</div>
           </>
         ) : (

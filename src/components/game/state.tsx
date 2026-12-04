@@ -246,6 +246,11 @@ export function sectionLetter(section: ViewSection | undefined, kind: "letter" |
 
 export type RollTarget = { kind: "loose"; idx: number } | { kind: "word"; word: string; pos: number };
 
+/** Tabs inside the Cheat sheet (sheets/CheatSheet): the four-step loop, or live prices, odds, rates & fees. */
+export type CheatSheetTab = "how" | "rates";
+/** Section anchors inside the Cheat sheet's Prices & odds tab, for sparing contextual jumps (CheatLink). */
+export type CheatSheetFocus = "prices" | "rates" | "odds" | "fees";
+
 export type Sheet =
   | { kind: "word"; word: string; openCase?: boolean }
   /** A pack, as mail (sheets/MailSheet, decisions.md #49): the envelope from the tap to the count.
@@ -266,8 +271,8 @@ export type Sheet =
   /** You, Accounts, Wallets, Reminders, This device (sheets/ProfileSheet; decisions.md #68). */
   /** `focus` brings a part into view: "reminders" (More), "wallets", or "move", which also opens the Move panel (a game wallet notice sends players there). */
   | { kind: "profile"; focus?: "move" | "wallets" | "reminders" }
-  /** The core loop on one screen (sheets/CheatSheet), behind the header's "?". */
-  | { kind: "cheatsheet" }
+  /** The core loop + live prices, odds, rates & fee splits (sheets/CheatSheet), behind the header's "?". */
+  | { kind: "cheatsheet"; tab?: CheatSheetTab; focus?: CheatSheetFocus }
   | { kind: "addapp" }
   /** A claim just landed: the new word celebrates (sheets/CelebrateSheet). `bought`: it came from
    *  the Market instead, for this many $WORD, so the sheet shows it in its scene with what was paid. */

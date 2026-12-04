@@ -811,10 +811,40 @@ export function LetterpressScreen({ previewStatus }: { previewStatus?: Letterpre
   const { press, phase, resetPhase } = useLetterpressPress();
 
   const status = previewStatus ?? live.status;
+  const deployed = previewStatus ? previewStatus.deployed : live.deployed;
   const nowSec = useNowSeconds(Boolean(status?.deployed));
 
-  if (!status || !status.deployed) {
+  if (!deployed || (status && !status.deployed)) {
     return <PrelaunchView />;
+  }
+
+  if (!status) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <GameIcon name="letterpress" size={30} className="press-icon" />
+          <h1 className="font-display text-2xl font-extrabold text-ink">Letterpress</h1>
+          <Pill tone="gold">Weekends</Pill>
+        </div>
+        <Card className="p-5 space-y-3">
+          <p className="font-display text-base font-extrabold text-ink">
+            {live.error ? "Couldn’t check the Letterpress right now" : "Checking the weekend press…"}
+          </p>
+          <p className="text-sm text-ink/75">
+            {live.error
+              ? "The Letterpress status didn’t respond in time. Try again in a moment."
+              : "Reading this weekend’s window, allowance, and Grail reserve."}
+          </p>
+          {live.error && (
+            <div>
+              <Button variant="teal" onClick={() => void live.refetch()}>
+                Try again
+              </Button>
+            </div>
+          )}
+        </Card>
+      </div>
+    );
   }
 
   const signedOut = g ? isSignedOut(g.state) : true;

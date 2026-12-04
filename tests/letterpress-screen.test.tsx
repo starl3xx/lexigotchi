@@ -259,4 +259,24 @@ describe("Letterpress navigation wiring", () => {
     expect(qj).toContain('name="letterpress"');
     expect(qj).toContain('go("letterpress")');
   });
+
+  it("uses strict linked-wallet lookup, stickyDraw cap-race retry, and never masks pending/failed reveals", () => {
+    const server = readFileSync(join(process.cwd(), "src/lib/letterpressServer.ts"), "utf8");
+    const reveal = readFileSync(join(process.cwd(), "src/app/api/letterpress/reveal/route.ts"), "utf8");
+    const hook = readFileSync(join(process.cwd(), "src/components/game/useLetterpress.ts"), "utf8");
+    const relayer = readFileSync(join(process.cwd(), "src/lib/onchain/relayer.ts"), "utf8");
+    const screenSrc = readFileSync(join(process.cwd(), "src/components/game/screens/LetterpressScreen.tsx"), "utf8");
+
+    expect(server).toContain("accountWalletsStrict");
+    expect(server).not.toContain("accountOf(");
+    expect(reveal).toContain("stickyDraw");
+    expect(reveal).toContain('error: "reveal_pending"');
+    expect(reveal).toContain('error: "reveal_reverted"');
+    expect(reveal).toContain("(freshAvailable[mintIndex] ?? 0) <= 0");
+    expect(relayer).toContain("`letterpress:${commitId}:${mintIndex}`");
+    expect(hook).toContain('revealed.relayed === "mined" || revealed.relayed === "already"');
+    expect(hook).toContain('revealed?.error === "reveal_pending"');
+    expect(screenSrc).toContain("Checking the weekend press…");
+    expect(screenSrc).toContain("Couldn’t check the Letterpress right now");
+  });
 });

@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 /**
  * Dollar figures beside $WORD amounts (lib/usdFigure, the game's usdApprox / wordAndUsd, UsdNote):
- * "≈$1.00", read "at current $WORD price" (starl3xx, 2026-11-29), in the test game too, where the
- * amount still says "test $WORD". What must hold:
+ * "≈$1.00", read "at current $WORD price" (decisions.md #80, refined in #120 / U1).
+ *
+ * What must hold:
  *   - no figure without a LIVE price (the cell starts at June's constant), or with a stale one;
  *   - the test game names its unit "test $WORD" beside every figure;
- *   - the words "at current $WORD price" are drawn on the screen wherever figures are, never only
- *     in a title (a phone and a mini-app host never show a title).
+ *   - `UsdLine` renders a quiet "≈$0.25" by default under decision-point CTAs & pots, and appends
+ *     "at current $WORD price" when `withNote` is set (BalanceSheet);
+ *   - the canonical "Dollar figures (≈) are at current $WORD price." note lives in CheatSheet
+ *     (Prices & odds tab) and BalanceSheet, rather than repeating across every screen;
+ *   - dense Dictionary grids omit per-card dollar clutter.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
@@ -75,21 +79,23 @@ describe("in the test game", () => {
       <>
         <g.UsdNote />
         <g.UsdLine word={969_555} />
+        <g.UsdLine word={969_555} withNote />
         <g.UsdFig word={969_555} />
       </>,
     );
     expect(document.body.textContent).toBe("");
   });
 
-  it("draws the words the figure is read with, on the screen", async () => {
+  it("renders quiet UsdLine by default, and carries USD_NOTE with withNote or UsdNote", async () => {
     const g = await gameOn("84532", 0.000_000_258);
     render(
       <>
         <g.UsdLine word={969_555} />
+        <g.UsdLine word={969_555} withNote />
         <g.UsdNote />
       </>,
     );
-    // just the figure and the words: no "That’s", no period (starl3xx, 2026-11-29)
+    expect(screen.getByText("≈$0.25")).toBeTruthy();
     expect(screen.getByText(`≈$0.25 ${USD_NOTE}`)).toBeTruthy();
     expect(screen.getByText(`Dollar figures (≈) are ${USD_NOTE}.`)).toBeTruthy();
   });
@@ -103,15 +109,26 @@ describe("in the real game", () => {
   });
 });
 
-describe("the jackpot and the bounty on their own pages (starl3xx, 2026-11-29)", () => {
+describe("U1 centralized USD note and clean surfaces (decisions.md #120)", () => {
   const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
-  it("say each pot's figure in its own words, only once the pots are read, and name the unit", () => {
+  it("keeps the canonical USD note in CheatSheet and BalanceSheet", () => {
+    expect(read("src/components/game/sheets/CheatSheet.tsx")).toContain("<UsdNote");
+    expect(read("src/components/game/sheets/BalanceSheet.tsx")).toContain("<UsdLine word={state.balance} withNote");
+  });
+
+  it("keeps quiet UsdLine and unit labels on the Jackpot and Bounty pages", () => {
     const jackpot = read("src/components/game/screens/JackpotScreen.tsx");
     expect(jackpot).toContain("{state.potsKnown && <UsdLine word={state.jackpotPot}");
     expect(jackpot).toContain('<div className="text-xs text-ink/70">{wordUnit(state)}</div>');
     const bounty = read("src/components/game/screens/BountySection.tsx");
     expect(bounty).toContain("{state.potsKnown && <UsdLine word={POOL}");
     expect(bounty).toContain("{wordUnit(state)} pool · fresh theme each week");
+  });
+
+  it("omits per-card USD clutter and UsdNote from the Dictionary grid", () => {
+    const dict = read("src/components/game/screens/DictionaryScreen.tsx");
+    expect(dict).not.toContain("<UsdNote");
+    expect(dict).not.toContain("usd={usdApprox}");
   });
 });

@@ -7078,7 +7078,30 @@ setter. All small, riding existing suite patterns.
       law or a security problem needs it sooner". This closes an audit finding on the test network,
       so it shipped under that exception, with the Terms and the privacy policy dated 3 December 2026.
 
-120. **Weekend Letterpress: recurring 48-hour event (Sat 00:00 to Mon 00:00 UTC), 2 presses per profile, anticipation prep view, and full notification kit.** (starl3xx, 2026-12-03: "once a week (48h window, 2 presses per profile per event) is a great suggestion, especially your suggestion that 'closed view has to feel like anticipation & prep'... I'd like to do a trial run of it on Sepolia this weekend"; "It should be Press #1 and Press #2".)
+120. **Two-tab Cheat sheet (Direction C) + decision-point USD cleanup (Direction U1).** (starl3xx,
+     2026-12-03.)
+     - **Cheat sheet (`sheets/CheatSheet.tsx`):** split into two tabs behind the header's `?` and
+       desktop rail — **How to play** (the clean four-step loop without mid-sentence dollar clutter)
+       and **Prices & odds** (one compact, live-derived reference for USD-pegged prices in `$WORD`,
+       rarity earning weights `1×–4×` + claim ladder, care decay, weekly bounty, roll pity curve
+       `40% → 55% → 70% → 85%`, the full 5-stage ascension ladder `Gilded 1`–`Holographic`, a 5-Grail
+       letter pull summary with a 1-tap jump to Mint's 26-letter Specimen Tray, and visual fee-split
+       bars for core actions, waking, Market, and Shop).
+     - **Sparing contextual jump pills (`CheatLink.tsx`):** `openSheet({ kind: "cheatsheet", tab: "rates", focus })`
+       opens directly to a highlighted block (`prices`, `rates`, `odds`, `fees`). **Guidance for all
+       future sessions (not a hard cap):** place contextual `?` jump pills sparingly — only where
+       players genuinely have a mid-flow question (~4–5 spots across the app: Mint Pack `? All prices`,
+       WordSheet Raise `? Odds`, AscendSheet `? Full ladder`, EarningsSheet `? Tier rates`, Market
+       `? Fee splits`).
+     - **Decision-point USD display (U1, refining #80):** keep quiet `≈$` on macro values (Pots,
+       Balance, Earnings, Market asks/appraisals) and primary spend CTAs (`UsdLine` renders quiet
+       `≈$0.25` by default), while removing per-card `≈$` from dense Dictionary grids, trimming
+       secondary LookupSheet rows, and retiring repeated `UsdNote` banners across ~16 views. The
+       canonical `"Dollar figures (≈) are at current $WORD price."` explanation now lives in Cheat
+       sheet (`Prices & odds`) and `BalanceSheet` (`<UsdLine withNote>`), while `test $WORD` remains
+       named everywhere on Sepolia (`tests/usd-figures.test.tsx`).
+
+121. **Weekend Letterpress: recurring 48-hour event (Sat 00:00 to Mon 00:00 UTC), 2 presses per profile, anticipation prep view, and full notification kit.** (starl3xx, 2026-12-03: "once a week (48h window, 2 presses per profile per event) is a great suggestion, especially your suggestion that 'closed view has to feel like anticipation & prep'... I'd like to do a trial run of it on Sepolia this weekend"; "It should be Press #1 and Press #2".)
     - **Contract (`contracts/src/Letterpress.sol`, `DeployLetterpress.s.sol`):** Deployed beside the suite (zero suite redeploy; wired via `FeeRouter.setCollector` and one-shot `Letters.setForger`). Automatic recurring Saturday 00:00 to Monday 00:00 UTC windows (`WEEKEND_EPOCH`), owner override windows (`setOverrideWindow`) for trials/extensions, `maxPerProfile = 2` shared across linked wallets via single-use server voucher, optional `windowCap` (default `0` = unlimited against the 875-Grail reserve), fee pegged live to `2× Letters.packPrice()` (`FeeSource.FORGE = 8`, 75/10/10/5 split) with `maxPrice` slippage guard, commit -> server auto-reveal (`relayLetterpressReveal`) with ERC-1155 letter escrow, and a 1-hour `recoverUnrevealed` safety hatch so escrowed letters can never be trapped.
     - **Server & Alerts (`/api/letterpress/*`, `lib/notify/letterpress.ts`, `/api/cron/sets`):** Live status, single-use profile voucher, deterministic weighted Grail draw + auto-relayer, new `"letterpress"` reminder kind (on by default across email, Web Push, Farcaster, Telegram DM), Mailbox note (`noteForAll`), and Telegram beta-group opening announcement.
     - **UI (`LetterpressScreen.tsx`, `GameApp.tsx`, `MoreScreen.tsx`, `QuickJump.tsx`):** Automatically shows Pre-launch (`Soon`) before deploy, **Closed (Prep)** between weekends (countdown, reminder button, `Press #1` / `Press #2` readiness against free loose lowercase letters excluding listed ones, Mint/Market jumps, live reserve & odds), and **Open (Weekend Live)** during the 48h window (2/2 counter, 5-letter workbench, Heavy Screw Press theater, living Grail reveal). Admin console registers `Letterpress` for Ledger schedule/limit/pause control.

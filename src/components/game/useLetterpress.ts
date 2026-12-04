@@ -222,36 +222,72 @@ export function useLetterpressPress() {
           return { ok: false, error: "Press sent, still confirming onchain. Check back in a moment." };
         }
 
-        // 4. Ask server to draw and auto-relay revealPress
-        const rRes = await fetch("/api/letterpress/reveal", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ commitId: commitId.toString(), relay: true }),
-        });
-        const revealed = (await rRes.json().catch(() => null)) as {
+        // 4. Ask server to draw and auto-relay revealPress (retry briefly if tx is still pending)
+        type RevealPayload = {
           ok?: boolean;
           relayed?: string;
           mintIndex?: number;
           signature?: `0x${string}`;
           error?: string;
-        } | null;
-
-        let mintIndex: number | undefined = typeof revealed?.mintIndex === "number" ? revealed.mintIndex : undefined;
-
-        // Fallback: if relayer was unavailable and returned a signature, finish from wallet
-        if (revealed?.ok && !revealed.relayed && revealed.signature && typeof revealed.mintIndex === "number") {
-          const revCalls = letterpressRevealCalls(pressAddr, commitId, revealed.mintIndex, revealed.signature);
-          await sendCallsAttributed(provider, address, revCalls, { sponsored: false });
-          mintIndex = revealed.mintIndex;
-        } else if (!revealed?.ok) {
-          await invalidateAll();
-          setPhase("idle");
-          return { ok: false, error: "Press committed, reveal is retrying. Refresh in a moment." };
+        };
+        let revealed: RevealPayload | null = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const rRes = await fetch("/api/letterpress/reveal", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ commitId: commitId.toString(), relay: true }),
+          });
+          revealed = (await rRes.json().catch(() => null)) as RevealPayload | null;
+          if (revealed?.error === "reveal_pending" && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 2_000));
+            continue;
+          }
+          break;
         }
 
+        // Case A: server relayer mined (or confirmed already mined) with the minted Grail index
+        if (
+          revealed?.ok &&
+          (revealed.relayed === "mined" || revealed.relayed === "already") &&
+          typeof revealed.mintIndex === "number"
+        ) {
+          await invalidateAll();
+          setPhase("done");
+          return { ok: true, mintIndex: revealed.mintIndex };
+        }
+
+        // Case B: fallback — relayer was unavailable and returned a signature for wallet reveal
+        if (revealed?.ok && !revealed.relayed && revealed.signature && typeof revealed.mintIndex === "number") {
+          const revCalls = letterpressRevealCalls(pressAddr, commitId, revealed.mintIndex, revealed.signature);
+          const revSent = await sendCallsAttributed(provider, address, revCalls, { sponsored: false });
+          if (revSent.via === "sendTransaction" && revSent.hashes.length > 0) {
+            const revHash = revSent.hashes[revSent.hashes.length - 1] as `0x${string}`;
+            const revReceipt = await pub.waitForTransactionReceipt({ hash: revHash, timeout: 30_000 }).catch(() => null);
+            if (revReceipt && revReceipt.status !== "success") {
+              await invalidateAll();
+              setPhase("idle");
+              return { ok: false, error: "Reveal didn’t land onchain. Refresh in a moment to retry." };
+            }
+          }
+          await invalidateAll();
+          setPhase("done");
+          return { ok: true, mintIndex: revealed.mintIndex };
+        }
+
+        // Case C: reveal already landed onchain, but log read couldn't resolve the index yet
+        if (revealed?.ok && revealed.relayed === "already") {
+          await invalidateAll();
+          setPhase("idle");
+          return { ok: false, error: "Press finished onchain. Check your Bag for your new Grail letter." };
+        }
+
+        // Any pending, reverted, or failed reveal must never report success
         await invalidateAll();
-        setPhase("done");
-        return { ok: true, mintIndex };
+        setPhase("idle");
+        if (revealed?.error === "reveal_pending") {
+          return { ok: false, error: "Press committed, reveal is still confirming onchain. Check your Bag in a moment." };
+        }
+        return { ok: false, error: "Press committed, reveal is retrying. Refresh in a moment." };
       } catch (err) {
         const msg = String((err as { shortMessage?: string; message?: string })?.shortMessage ?? (err as Error)?.message ?? "");
         setPhase("idle");

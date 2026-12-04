@@ -29,7 +29,6 @@ import { themePill } from "@/lib/themes";
 import { GameIcon } from "../GameIcon";
 import { CaretRight } from "../ui/icons";
 import { useWishlist } from "../useWishlist";
-import { UsdNote } from "../UsdNote";
 import { takeQueuedSpell } from "../spellHandoff";
 import { useDictionary, useOpenWord } from "../useDictionary";
 import { useTierOf } from "../useRarity";
@@ -266,7 +265,6 @@ export function ClaimScreen() {
             Any five letters, any mix of lowercase and UPPERCASE. Claiming locks all five inside your one-of-one word.
           </p>
         </div>
-        <UsdNote />
       </div>
 
       {/* S1: Side-by-side Spelling Desk on desktop (focal Rack card left + open-tabletop Tray right) */}

@@ -234,7 +234,7 @@ export function relayPrestigeReveal(commitId: bigint, success: boolean, signatur
 
 /** Send `Letterpress.revealPress(commitId, mintIndex, signature)` from the relayer key and wait for it. */
 export function relayLetterpressReveal(commitId: bigint, mintIndex: number, signature: Hex): Promise<LetterpressRelay> {
-  return once(`letterpress:${commitId}`, () => sendLetterpressReveal(commitId, mintIndex, signature));
+  return once(`letterpress:${commitId}:${mintIndex}`, () => sendLetterpressReveal(commitId, mintIndex, signature));
 }
 
 /** Send `Letters.reveal(commitId, letterIndexes, signature)` from the relayer key and wait for it. */

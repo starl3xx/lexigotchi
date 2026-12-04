@@ -7,13 +7,17 @@ import { letterpressAbi } from "@/lib/onchain/abis";
 import { letterpressAddress } from "@/lib/onchain/addresses";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { buildGrailPool, type LetterpressStatus } from "@/lib/letterpress";
-import { accountOf } from "@/lib/db/walletLinks";
+import { accountWalletsStrict } from "@/lib/db/walletLinks";
 
 const ONE_WORD = 10n ** 18n;
 
-/** Canonical profile key for a wallet: BigInt(canonicalAccountAddress). Shared across all linked wallets. */
+/**
+ * Canonical profile key for a wallet: BigInt(canonicalAccountAddress). Shared across all linked
+ * wallets. Uses `accountWalletsStrict` so a database outage throws instead of failing open and
+ * letting linked wallets split the weekend cap.
+ */
 export async function letterpressProfileKey(wallet: string): Promise<{ account: string; fid: bigint }> {
-  const account = await accountOf(wallet);
+  const { account } = await accountWalletsStrict(wallet);
   return { account, fid: BigInt(account) };
 }
 
