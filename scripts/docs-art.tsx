@@ -190,11 +190,12 @@ function feeChart(): string {
     ["Roll", s.roll],
     ["Claim", s.claim],
     ["Ascend", s.prestige ?? s.roll],
+    ["Letterpress", s.packMint],
     ["Waking", s.snack],
   ];
   const keys = ["burn", "pool", "jackpot", "treasury"] as const;
   const names = { burn: "Burned", pool: "Rewards Pool", jackpot: "Jackpot", treasury: "Treasury" };
-  const W = 640, labelW = 78, barX = 34 + labelW, barW = W - barX - 40, barH = 34, top = 92;
+  const W = 640, labelW = 108, barX = 34 + labelW, barW = W - barX - 40, barH = 34, top = 92;
   let body = "";
   // legend
   let lx = 34;

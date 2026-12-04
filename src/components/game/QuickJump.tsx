@@ -467,8 +467,8 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
         e.preventDefault();
         onClose();
       }}
-      onClose={() => {
-        if (open) onClose();
+      onClose={(e) => {
+        if (!e.currentTarget.open && open) onClose();
       }}
       className="qj-dialog m-auto mt-[11vh] w-[min(32rem,calc(100vw-2rem))] overflow-visible bg-transparent p-0 text-ink"
     >

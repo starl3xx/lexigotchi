@@ -73,6 +73,25 @@ describe("native modal <dialog> semantics", () => {
     expect(cancel.defaultPrevented).toBe(true);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  it("Sheet ignores stale close events while the dialog is still open, and closes when open is false", () => {
+    const onClose = vi.fn();
+    const { container } = render(
+      <Sheet open onClose={onClose} title="Your earnings">
+        <p>Body</p>
+      </Sheet>,
+    );
+    const dialog = container.querySelector("dialog") as HTMLDialogElement;
+    // Simulate a queued close event arriving after a synchronous showModal() (e.g. Strict Mode remount).
+    dialog.setAttribute("open", "");
+    fireEvent(dialog, new Event("close"));
+    expect(onClose).not.toHaveBeenCalled();
+
+    // When the browser actually closes the dialog, `dialog.open` is false and onClose fires.
+    dialog.removeAttribute("open");
+    fireEvent(dialog, new Event("close"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
 
 /**

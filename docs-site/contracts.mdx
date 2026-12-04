@@ -16,6 +16,13 @@ Right now the game runs on **Base Sepolia** (chain ID 84532), Base’s test netw
 | What | Standard | Details |
 | --- | --- | --- |
 | \$WORD | [ERC-20](https://eips.ethereum.org/EIPS/eip-20) | The real token is on Base mainnet at [`0x304e…fb4b`](https://basescan.org/token/0x304e649e69979298bd1aee63e175adf07885fb4b). The testnet game uses test \$WORD. See [\$WORD and prices](/word). |
+| Letters | [ERC-1155](https://eips.ethereum.org/EIPS/eip-1155) | 52 token IDs: 0 to 25 are lowercase, 26 to 51 are UPPERCASE. See [your letters, onchain](/letters#your-letters-onchain). |
+| Words | [ERC-721](https://eips.ethereum.org/EIPS/eip-721) | One token per word, whose ID is the word’s keccak256 hash. See [your word, onchain](/words#your-word-onchain). |
+
+## Contracts on Base Sepolia
+
+| Contract | What it does | Address |
+| --- | --- | --- |
 | Letters | Mints letters (packs and the daily letter), caps each letter’s supply, and raises letters | [`0xC657…7Fa4`](https://sepolia.basescan.org/address/0xC657e90D5d1B6a39989E7C0CAB77f1C39d857Fa4) |
 | Words | Claims and dissolves words, and holds their letters | [`0x7EF2…Cc47`](https://sepolia.basescan.org/address/0x7EF2AD21fB26E75C7CA65F34a32152484A32Cc47) |
 | Rolls | Rolls letters to UPPERCASE | [`0xdC09…50eE`](https://sepolia.basescan.org/address/0xdC0951a5284D02FA4726F716BBe83Bf4a37050eE) |
@@ -59,7 +66,7 @@ The Words contract checks every claim against the dictionary, and charges a fee 
 
 ## How draws are decided
 
-Packs, the daily letter, and rolls all work the same way. Your payment locks in the draw first. Then the game draws the result and signs it, and the contract checks that signature before it mints or raises anything. Minting also refuses any letter whose supply is used up. See [fairness](/fairness) for the jackpot.
+Packs, the daily letter, rolls, ascension tries, and weekend Letterpress presses all work the same way. Your payment locks in the draw first. Then the game draws the result and signs it, and the contract checks that signature before it mints, raises, or ascends anything. Minting also refuses any letter whose supply is used up, and the Letterpress draws only from what’s left in its reserve. See [fairness](/fairness) for the jackpot.
 
 ## Open source
 
