@@ -1272,15 +1272,20 @@ const MORE: View[] = ["more", "claim", "dictionary", "leaderboard", "word", "lha
  */
 /**
  * A tab's news (decisions.md #123): the Bag's icon plays when a word joins the Bag (claimed,
- * bought, or sent), the Claim tab's only for a claim (`wordsSpelled`, with a dissolved word
- * spelled again).
+ * bought, or sent), the Claim tab's for each claim. Both stores open the celebrate sheet as a
+ * claim lands, with no `bought` (a purchase opens it with its price), so each one counts, a
+ * dissolved word spelled again included.
  */
 function useRoomNews(): Partial<Record<View, unknown>> {
   const { state } = useGame();
   const known = !state.wordsLoading && !state.wordsError;
   const joined = useRise(known ? state.words.length : undefined);
-  const claimed = useRise(known ? state.wordsSpelled + (state.respeltWords?.size ?? 0) : undefined);
-  return { bag: joined, claim: claimed };
+  const [claims, setClaims] = useState(0);
+  const sheet = state.sheet;
+  useEffect(() => {
+    if (sheet?.kind === "celebrate" && !sheet.bought) setClaims((n) => n + 1);
+  }, [sheet]);
+  return { bag: joined, claim: claims };
 }
 
 function BottomNav() {

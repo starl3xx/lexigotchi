@@ -7142,7 +7142,7 @@ setter. All small, riding existing suite patterns.
       holds the list, the CSS, and the drawings together.
     - **Where they play:** the lamp's light changing (A1); a tab's icon on hover, and as the tab
       opens on a phone, with the Bag's icon also playing when a word joins the Bag (claimed, bought,
-      or sent) and the Claim tab's when a word is claimed (`wordsSpelled`); Today's
+      or sent) and the Claim tab's for each claim (the celebrate sheet a claim opens); Today's
       pots on hover and, on a phone, as a pot grows; the quick grid, More's rows, and Collection on
       hover; Case and Face as a word is cased or given a face; the wishlist heart on a tap (M1); a
       status mark's face as it changes tone, with an asleep mark dozing (A3 and its loop, the one
