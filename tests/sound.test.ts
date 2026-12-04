@@ -142,13 +142,18 @@ describe("turned on", () => {
     expect(fetched.sort()).toEqual(["/sfx/word/claim.mp3", "/sfx/word/place.mp3", "/sfx/word/wake.mp3"]);
   });
 
-  it("NEXT_PUBLIC_SOUND_BASE serves the bank tree directly (mail/, roll/, ascend/, word/)", async () => {
+  it("NEXT_PUBLIC_SOUND_BASE serves the bank tree directly and normalizes a legacy /mail suffix", async () => {
     process.env.NEXT_PUBLIC_SOUND_BASE = "https://cdn.example.com/audio/";
     const s = await load(true);
     expect(s.cueUrl("drop")).toBe("https://cdn.example.com/audio/mail/drop.mp3");
     expect(s.cueUrl("roll_miss")).toBe("https://cdn.example.com/audio/roll/miss.mp3");
     expect(s.cueUrl("ascend_miss")).toBe("https://cdn.example.com/audio/ascend/miss.mp3");
     expect(s.cueUrl("word_claim")).toBe("https://cdn.example.com/audio/word/claim.mp3");
+
+    process.env.NEXT_PUBLIC_SOUND_BASE = "https://cdn.example.com/sfx/mail/";
+    const legacy = await load(true);
+    expect(legacy.cueUrl("drop")).toBe("https://cdn.example.com/sfx/mail/drop.mp3");
+    expect(legacy.cueUrl("roll_start")).toBe("https://cdn.example.com/sfx/roll/start.mp3");
   });
 
   it("a later page finds it on, and still makes nothing until a tap or a cue", async () => {

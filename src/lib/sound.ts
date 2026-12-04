@@ -57,8 +57,8 @@ export const CUES: readonly Cue[] = [...BANK_CUES.mail, ...BANK_CUES.roll, ...BA
 
 /** Are there sounds to play in this build? */
 export const SOUND_READY = process.env.NEXT_PUBLIC_SOUND_READY === "1";
-/** Root URL hosting the bank directories (`mail/`, `roll/`, `ascend/`, `word/`); defaults to `/sfx`. */
-const ROOT = (process.env.NEXT_PUBLIC_SOUND_BASE || "/sfx").replace(/\/+$/, "");
+/** Root URL hosting the bank directories (`mail/`, `roll/`, `ascend/`, `word/`); defaults to `/sfx`. Legacy `/mail` suffix is normalized to its parent. */
+const ROOT = (process.env.NEXT_PUBLIC_SOUND_BASE || "/sfx").replace(/\/+$/, "").replace(/\/mail$/, "");
 /** The file a cue plays. */
 export const cueUrl = (cue: Cue): string => `${ROOT}/${CUE_PATHS[cue]}.mp3`;
 
