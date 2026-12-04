@@ -188,6 +188,18 @@ contract LetterpressTest is Test {
 
         // Burn five identical E's -> press 1 Q
         uint256 cid = _commit(alice, FID_ALICE, [IDX_E, IDX_E, IDX_E, IDX_E, IDX_E]);
+        assertEq(press.pendingCommitOf(alice), cid + 1);
+
+        // Cannot start a second press while an unrevealed commit is still escrowed
+        {
+            (, uint32 wid2, , ) = press.windowState();
+            uint256 dl2 = block.timestamp + 10 minutes;
+            bytes memory sig2 = _signCommit(alice, FID_ALICE, wid2, 1, dl2);
+            uint256 p2 = press.pressPrice();
+            vm.prank(alice);
+            vm.expectRevert(Letterpress.PendingCommitExists.selector);
+            press.commitPress([IDX_A, IDX_E, 14, 17, 18], FID_ALICE, dl2, sig2, p2);
+        }
         assertEq(press.pendingPresses(), 1);
         assertEq(press.remainingPool(), 874);
         assertEq(letters.balanceOf(alice, IDX_E), eBefore - 5);
@@ -205,6 +217,7 @@ contract LetterpressTest is Test {
         press.revealPress(cid, IDX_Q, rSig);
 
         assertEq(press.pendingPresses(), 0);
+        assertEq(press.pendingCommitOf(alice), 0);
         assertEq(press.remainingPool(), 874);
         assertEq(letters.balanceOf(address(press), IDX_E), 0);
         assertEq(letters.balanceOf(alice, IDX_Q), qBefore + 1);
@@ -299,6 +312,18 @@ contract LetterpressTest is Test {
         // Commit and never reveal -> cannot refund early, CAN refund after 1 hour
         uint256 eBefore = letters.balanceOf(alice, IDX_E);
         uint256 cid = _commit(alice, FID_ALICE, [IDX_E, IDX_E, IDX_E, IDX_E, IDX_E]);
+        assertEq(press.pendingCommitOf(alice), cid + 1);
+
+        // Cannot start a second press while an unrevealed commit is still escrowed
+        {
+            (, uint32 wid2, , ) = press.windowState();
+            uint256 dl2 = block.timestamp + 10 minutes;
+            bytes memory sig2 = _signCommit(alice, FID_ALICE, wid2, 1, dl2);
+            uint256 p2 = press.pressPrice();
+            vm.prank(alice);
+            vm.expectRevert(Letterpress.PendingCommitExists.selector);
+            press.commitPress([IDX_A, IDX_E, 14, 17, 18], FID_ALICE, dl2, sig2, p2);
+        }
         assertEq(letters.balanceOf(alice, IDX_E), eBefore - 5);
 
         vm.prank(alice);

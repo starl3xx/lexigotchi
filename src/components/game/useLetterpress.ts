@@ -241,7 +241,7 @@ export function useLetterpressPress() {
         // 2. Read live approvals and build attributed commit batch
         const pub = getPublicClient();
         const lettersAddr = addressOf("letters");
-        const [wordAllowance, lettersApproved, countBefore] = await Promise.all([
+        const [wordAllowance, lettersApproved] = await Promise.all([
           pub.readContract({
             address: wordTokenAddress(),
             abi: erc20Abi,
@@ -253,11 +253,6 @@ export function useLetterpressPress() {
             abi: erc1155ApprovalAbi,
             functionName: "isApprovedForAll",
             args: [address, pressAddr],
-          }),
-          pub.readContract({
-            address: pressAddr,
-            abi: letterpressAbi,
-            functionName: "commitCount",
           }),
         ]);
 
@@ -301,27 +296,19 @@ export function useLetterpressPress() {
           }
         }
         if (commitId === null) {
-          // Smart wallet batch id without direct txHash: poll commitCount for our new commit.
+          // Smart wallet batch id without direct txHash: poll O(1) `pendingCommitOf(buyer)`.
           for (let attempt = 0; attempt < 10 && commitId === null; attempt++) {
-            const countNow = await pub.readContract({
+            const slot = await pub.readContract({
               address: pressAddr,
               abi: letterpressAbi,
-              functionName: "commitCount",
+              functionName: "pendingCommitOf",
+              args: [address],
             });
-            for (let id = countNow - 1n; id >= countBefore; id--) {
-              const c = await pub.readContract({
-                address: pressAddr,
-                abi: letterpressAbi,
-                functionName: "getCommit",
-                args: [id],
-              });
-              if (c.buyer.toLowerCase() === address.toLowerCase() && !c.revealed && !c.refunded) {
-                commitId = id;
-                break;
-              }
-              if (id === 0n) break;
+            if (slot > 0n) {
+              commitId = slot - 1n;
+              break;
             }
-            if (commitId === null) await new Promise((r) => setTimeout(r, 1_500));
+            if (attempt < 9) await new Promise((r) => setTimeout(r, 1_500));
           }
         }
         if (commitId === null) {

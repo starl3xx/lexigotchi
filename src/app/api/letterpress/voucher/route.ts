@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     if (!(await allow("record-add", `lp:${account}`))) return no("rate_limited", 429);
 
     const client = getPublicClient();
-    const [win, paused, maxPerProfile, windowCap, remainingPool, priceWei, pendingPressesRaw, chainNow] =
+    const [win, paused, maxPerProfile, windowCap, remainingPool, priceWei, pending, chainNow] =
       await Promise.all([
         client.readContract({ address: press, abi: letterpressAbi, functionName: "windowState" }),
         client.readContract({ address: press, abi: letterpressAbi, functionName: "paused" }),
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
         client.readContract({ address: press, abi: letterpressAbi, functionName: "windowCap" }),
         client.readContract({ address: press, abi: letterpressAbi, functionName: "remainingPool" }),
         client.readContract({ address: press, abi: letterpressAbi, functionName: "pressPrice" }),
-        client.readContract({ address: press, abi: letterpressAbi, functionName: "pendingPresses" }),
+        findPendingCommit(press, buyer),
         readChainTime(),
       ]);
 
@@ -66,8 +66,6 @@ export async function POST(req: Request) {
     }
     if (remainingPool === 0n) return no("pool_empty", 409);
     if (priceWei === 0n) return no("zero_price", 503);
-
-    const pending = await findPendingCommit(press, buyer, Number(pendingPressesRaw));
     if (pending) return no("pending_commit", 409, { commitId: pending.commitId });
 
     const [usedRaw, countRaw] = await Promise.all([

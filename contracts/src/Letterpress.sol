@@ -95,6 +95,8 @@ contract Letterpress is Ownable2Step, Pausable, ReentrancyGuard, FeeCollector, E
     mapping(uint32 windowId => mapping(uint256 fid => uint8 used)) public windowUsed;
     /// @notice Total presses committed globally in a given window.
     mapping(uint32 windowId => uint32 count) public windowCount;
+    /// @notice Active (unrevealed, unrefunded) commit id + 1 for a buyer, or 0 if none.
+    mapping(address buyer => uint256) public pendingCommitOf;
 
     PressCommit[] internal _commits;
 
@@ -130,6 +132,7 @@ contract Letterpress is Ownable2Step, Pausable, ReentrancyGuard, FeeCollector, E
     error BadSignature();
     error NotBuyer();
     error RefundTooSoon();
+    error PendingCommitExists();
 
     constructor(
         IERC20 _word,
@@ -261,6 +264,8 @@ contract Letterpress is Ownable2Step, Pausable, ReentrancyGuard, FeeCollector, E
             if (burnIndexes[k] > 25) revert BadLetter();
         }
 
+        if (pendingCommitOf[msg.sender] != 0) revert PendingCommitExists();
+
         uint8 used = windowUsed[winId][fid];
         if (maxPerProfile == 0 || used >= maxPerProfile) revert AllowanceUsed();
         _verifyCommit(msg.sender, fid, winId, used, deadline, sig);
@@ -278,6 +283,7 @@ contract Letterpress is Ownable2Step, Pausable, ReentrancyGuard, FeeCollector, E
         pendingPresses += 1;
 
         commitId = _commits.length;
+        pendingCommitOf[msg.sender] = commitId + 1;
         _commits.push(
             PressCommit({
                 buyer: msg.sender,
@@ -315,6 +321,7 @@ contract Letterpress is Ownable2Step, Pausable, ReentrancyGuard, FeeCollector, E
 
         c.revealed = true;
         pendingPresses -= 1;
+        pendingCommitOf[c.buyer] = 0;
 
         uint8[5] memory burns = c.burnIndexes;
         address buyer = c.buyer;
@@ -337,6 +344,7 @@ contract Letterpress is Ownable2Step, Pausable, ReentrancyGuard, FeeCollector, E
 
         c.refunded = true;
         pendingPresses -= 1;
+        pendingCommitOf[c.buyer] = 0;
 
         uint8[5] memory burns = c.burnIndexes;
         _transferFive(address(this), c.buyer, burns);
