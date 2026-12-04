@@ -65,7 +65,7 @@ describe("the game's icons in the bot's messages", () => {
     expect(signOf("🏷️ Your word sold", fake)).toEqual([{ type: "custom_emoji", offset: 0, length: 3, custom_emoji_id: "2" }]);
     expect(signOf("⏰ Time to wake your words", fake)[0].length).toBe(1);
     expect(signOf("Your word sold 🏷️", fake)).toEqual([]);
-    expect(signOf("💛 A word you want is for sale", fake)).toEqual([]);
+    expect(signOf("📈 $WORD is up", fake)).toEqual([]); // kept plain
     // no id yet: the plain emoji stays
     expect(signOf("🎉 You won the jackpot", fake)).toEqual([]);
   });

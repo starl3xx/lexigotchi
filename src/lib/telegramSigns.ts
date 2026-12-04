@@ -38,6 +38,7 @@ export const SIGN_ICONS: Readonly<Record<string, string>> = {
   "🛒": "icon-stall", // a deal on the Market: the stall
   "📚": "icon-dictionary", // a word set: the Dictionary's book
   "🖨️": "icon-letterpress", // weekend Letterpress: the die stamp
+  "💛": "icon-wishOn", // a word on the wishlist is for sale: the wishlist's own heart (decisions.md #122)
   // the beta group's posts and the bot's answers
   "📅": "icon-pot", // the daily recap, which opens with the day's jackpot draw
   "💎": "icon-tier-Mythic", // a Mythic word: the rarity's own mark
@@ -47,7 +48,6 @@ export const SIGN_ICONS: Readonly<Record<string, string>> = {
 
 /** A kind's emoji that stays plain, and why. */
 export const PLAIN: Readonly<Record<string, string>> = {
-  "💛": "the wishlist: the game has no heart icon",
   "📈": "$WORD moved up: the arrow says which way at a glance",
   "📉": "$WORD moved down: the arrow says which way at a glance",
 };
