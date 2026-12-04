@@ -6,6 +6,7 @@
  *   npm run telegram:stickers -- --edge none      no paper edge round the moving words
  *   npm run telegram:stickers -- --detail tile    emoji letters as plain tiles, without eyes (the default is "bust")
  *   npm run telegram:stickers -- --upload --owner <id>   create the two packs (the owner's word first; see `upload`)
+ *   … --upload --owner <id> --replace icon-pot,icon-asleep   also swap these drawings in place (a changed drawing)
  *
  * - **Letters** are the rig (`flatLetter`), with Söhne Fett loaded into the page: the glyph is real
  *   text, and a missing font would fall back without a word.
@@ -489,10 +490,15 @@ function fileFor(pack: "emoji" | "stickers", item: EmojiItem | StickerItem): { p
 
 /**
  * Creates the two packs through the bot, from the files the drawing step wrote. **Only on the
- * owner's word:** a pack can be found by anyone the moment it exists. It never changes, moves, or
- * removes a sticker already in a pack (the bot's messages will name the emoji by their ids): a run
- * only adds what is missing from a pack's end, so a run that stopped part way is finished by
+ * owner's word:** a pack can be found by anyone the moment it exists. It never moves or removes a
+ * sticker already in a pack (the bot's messages name the emoji by their ids, matched by place): a
+ * run only adds what is missing from a pack's end, so a run that stopped part way is finished by
  * running it again, and a whole pack is left as it is.
+ *
+ * A changed drawing is swapped with `--replace <names>` (`fileOf`'s names, such as `icon-pot`):
+ * Telegram's `replaceStickerInSet` puts the new picture in the old one's place, with its emoji and
+ * keywords from the plan. The swapped emoji gets a new id, which the run records with the rest.
+ * Each swap is made once per run, after the pack is checked to be in the plan's order.
  *
  *   TELEGRAM_BOT_TOKEN=… npm run telegram:stickers -- --upload --owner <the owner's Telegram user id>
  *
@@ -516,6 +522,7 @@ async function upload() {
   const owner = Number(flag("--owner"));
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set");
   if (!Number.isSafeInteger(owner) || owner <= 0) throw new Error("--owner <the owner's Telegram user id> is required");
+  const replace = [...new Set((flag("--replace") ?? "").split(",").map((n) => n.trim()).filter(Boolean))];
   type Answer = { ok: boolean; result?: unknown; description?: string; parameters?: { retry_after?: number } };
   const call = async <T,>(method: string, body: Record<string, unknown> | FormData): Promise<T> => {
     for (let tries = 0; ; tries++) {
@@ -551,9 +558,24 @@ async function upload() {
   ] as const;
   // every file is there before anything is sent
   for (const p of packs) for (const item of p.items) if (!existsSync(fileFor(p.key, item).path)) throw new Error(`${fileFor(p.key, item).path} is missing: draw the packs first`);
+  // and every name to swap is an item of a pack
+  const known = new Set(packs.flatMap((p) => p.items.map(fileOf)));
+  const strangers = replace.filter((n) => !known.has(n));
+  if (strangers.length) throw new Error(`--replace: ${strangers.join(", ")} is not in either pack (names as fileOf gives them, such as icon-pot)`);
   const record = join(OUT, "uploaded.json");
   const made: Record<string, unknown> = existsSync(record) ? JSON.parse(readFileSync(record, "utf8")) : {};
-  type StickerSet = { sticker_type: string; stickers: { emoji?: string; custom_emoji_id?: string }[] };
+  type StickerSet = { sticker_type: string; stickers: { file_id: string; emoji?: string; custom_emoji_id?: string }[] };
+  // An id is matched to its item by its PLACE in the pack, so the pack must still be in our order:
+  // someone may have moved or removed a sticker in @Stickers. Each sticker's first emoji must be its
+  // item's (every icon opens with one no other item has; Telegram may drop the variation selector).
+  const bare = (e: string | undefined) => (e ?? "").replace(/\uFE0F/g, "");
+  const inOrder = (name: string, items: readonly (EmojiItem | StickerItem)[], set: StickerSet, then: string) => {
+    const astray = set.stickers.findIndex((st, i) => !items[i] || bare(st.emoji) !== bare(items[i].emoji[0]));
+    if (astray >= 0) {
+      const ours = items[astray] ? fileOf(items[astray]) : "none of ours";
+      throw new Error(`${name}: sticker ${astray + 1} is not where the plan has it (${ours}): it was moved or changed in @Stickers, so ${then}`);
+    }
+  };
   for (const p of packs) {
     const name = packName(PACKS[p.key].name, me.username);
     const read = () =>
@@ -566,44 +588,47 @@ async function upload() {
       );
     const before = await read();
     if (before && before.sticker_type !== p.type) throw new Error(`${name} is already there as a ${before.sticker_type} pack`);
+    // a pack someone rearranged is left alone: adding or swapping by place would put a picture astray
+    if (before) inOrder(name, p.items, before, "nothing was added or swapped");
     const have = before?.stickers.length ?? 0;
-    if (have >= p.items.length) {
-      console.log(`${name} already has ${have} stickers: left as it is`);
-    } else {
-      // one file at a time, each sent just before it is added
-      const input = async (item: EmojiItem | StickerItem, bytes?: Buffer, fileName?: string) => {
-        const { path, format } = fileFor(p.key, item);
-        const form = new FormData();
-        form.set("user_id", String(owner));
-        form.set("sticker_format", format);
-        form.set("sticker", new Blob([bytes ?? readFileSync(path)]), fileName ?? basename(path));
-        const file = await call<{ file_id: string }>("uploadStickerFile", form);
-        return { sticker: file.file_id, format, emoji_list: item.emoji, keywords: item.keywords };
-      };
-      // Telegram sometimes can't process a still it took ("IMAGE_PROCESS_FAILED", 2026-12-02, on
-      // one of the icons, with no word on which): the same file once more after a pause, then the
-      // same picture as lossless WEBP, which it takes for a still too. Nothing was added by a
-      // refused add, so trying again never puts an item out of its place; if every try is
-      // refused, the run stops there, naming the item.
-      const add = async (item: EmojiItem | StickerItem) => {
-        const { path, format } = fileFor(p.key, item);
-        const tries: (() => Promise<Record<string, unknown>>)[] = [() => input(item), () => input(item)];
-        if (format === "static") tries.push(async () => input(item, await sharp(readFileSync(path)).webp({ lossless: true }).toBuffer(), `${fileOf(item)}.webp`));
-        const refusals: string[] = [];
-        for (const [i, sticker] of tries.entries()) {
-          try {
-            await call("addStickerToSet", { user_id: owner, name, sticker: await sticker() });
-            if (refusals.length) console.log(`${fileOf(item)}: added on try ${i + 1}`);
-            return;
-          } catch (e) {
-            const why = (e as Error).message;
-            if (!/IMAGE_PROCESS_FAILED/.test(why)) throw new Error(`${fileOf(item)}: ${why}`);
-            refusals.push(why);
-            await new Promise((r) => setTimeout(r, 5000));
-          }
+    // one file at a time, each sent just before it is added
+    const input = async (item: EmojiItem | StickerItem, bytes?: Buffer, fileName?: string) => {
+      const { path, format } = fileFor(p.key, item);
+      const form = new FormData();
+      form.set("user_id", String(owner));
+      form.set("sticker_format", format);
+      form.set("sticker", new Blob([bytes ?? readFileSync(path)]), fileName ?? basename(path));
+      const file = await call<{ file_id: string }>("uploadStickerFile", form);
+      return { sticker: file.file_id, format, emoji_list: item.emoji, keywords: item.keywords };
+    };
+    // Telegram sometimes can't process a still it took ("IMAGE_PROCESS_FAILED", 2026-12-02, on
+    // one of the icons, with no word on which): the same file once more after a pause, then the
+    // same picture as lossless WEBP, which it takes for a still too. Nothing was added or swapped
+    // by a refused call, so trying again never puts an item out of its place; if every try is
+    // refused, the run stops there, naming the item.
+    const send = async (item: EmojiItem | StickerItem, act: (sticker: Record<string, unknown>) => Promise<unknown>) => {
+      const { path, format } = fileFor(p.key, item);
+      const tries: (() => Promise<Record<string, unknown>>)[] = [() => input(item), () => input(item)];
+      if (format === "static") tries.push(async () => input(item, await sharp(readFileSync(path)).webp({ lossless: true }).toBuffer(), `${fileOf(item)}.webp`));
+      const refusals: string[] = [];
+      for (const [i, sticker] of tries.entries()) {
+        try {
+          await act(await sticker());
+          if (refusals.length) console.log(`${fileOf(item)}: taken on try ${i + 1}`);
+          return;
+        } catch (e) {
+          const why = (e as Error).message;
+          if (!/IMAGE_PROCESS_FAILED/.test(why)) throw new Error(`${fileOf(item)}: ${why}`);
+          refusals.push(why);
+          await new Promise((r) => setTimeout(r, 5000));
         }
-        throw new Error(`${fileOf(item)}: Telegram couldn't process it, ${refusals.length} times (the PNG twice, then as WEBP)`);
-      };
+      }
+      throw new Error(`${fileOf(item)}: Telegram couldn't process it, ${refusals.length} times (the PNG twice, then as WEBP)`);
+    };
+    if (have >= p.items.length) {
+      console.log(`${name} already has ${have} stickers: none to add`);
+    } else {
+      const add = (item: EmojiItem | StickerItem) => send(item, (sticker) => call("addStickerToSet", { user_id: owner, name, sticker }));
       let missing = p.items.slice(have);
       if (!before) {
         const first = [];
@@ -613,17 +638,21 @@ async function upload() {
       }
       for (const item of missing) await add(item);
     }
-    const set = (await read())!;
-    // An id is matched to its item by its PLACE in the pack, so the pack must still be in our
-    // order: someone may have moved or removed a sticker in @Stickers. Each sticker's first emoji
-    // must be its item's (every icon opens with one no other item has; Telegram may drop the
-    // variation selector), or no id is recorded.
-    const bare = (e: string | undefined) => (e ?? "").replace(/\uFE0F/g, "");
-    const astray = set.stickers.findIndex((st, i) => !p.items[i] || bare(st.emoji) !== bare(p.items[i].emoji[0]));
-    if (astray >= 0) {
-      const ours = p.items[astray] ? fileOf(p.items[astray]) : "none of ours";
-      throw new Error(`${name}: sticker ${astray + 1} is not where the plan has it (${ours}): it was moved or changed in @Stickers, so no id was recorded`);
+    // the changed drawings, each in its own place
+    const items: readonly (EmojiItem | StickerItem)[] = p.items;
+    const swaps = items.flatMap((item, place) => (replace.includes(fileOf(item)) ? [{ item, place }] : []));
+    if (swaps.length) {
+      const now = (await read())!;
+      inOrder(name, items, now, "nothing was swapped");
+      for (const { item, place } of swaps) {
+        const old = now.stickers[place];
+        if (!old) throw new Error(`${name}: ${fileOf(item)} isn't in the pack yet, so there is nothing to swap`);
+        await send(item, (sticker) => call("replaceStickerInSet", { user_id: owner, name, old_sticker: old.file_id, sticker }));
+        console.log(`${name}: ${fileOf(item)} swapped in its place`);
+      }
     }
+    const set = (await read())!;
+    inOrder(name, p.items, set, "no id was recorded");
     made[p.key] = {
       name,
       link: `https://t.me/${p.link}/${name}`,

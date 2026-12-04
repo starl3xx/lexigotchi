@@ -277,10 +277,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   dictionary word the owner didn't name** (`OWNER_WORDS`): held words are private (decisions.md
   #97). **Uploading is the owner's word**, every time (`--upload --owner <his Telegram user id>`):
   the packs are his account's, his id is never written in the repository, and the token is in every
-  request's address, so no address or whole error is printed. It never changes, moves, or removes
-  a sticker in a pack: a rerun only adds what is missing from a pack's end (a run that stopped part
-  way is finished by running it again), and `uploaded.json` is written as each pack is done. A
-  changed drawing is swapped by hand in @Stickers. The token is a Vercel Secret: `vercel env pull`
+  request's address, so no address or whole error is printed. It never moves or removes a sticker in
+  a pack, and leaves a pack alone if someone rearranged it: a rerun only adds what is missing from a
+  pack's end (a run that stopped part way is finished by running it again), and `uploaded.json` is
+  written as each pack is done. A changed drawing is swapped with `--replace icon-pot,…` (`fileOf`'s
+  names): `replaceStickerInSet` keeps its place, and its new id is recorded with the rest. The token is a Vercel Secret: `vercel env pull`
   writes "[SENSITIVE]" in its place, and a Claude session is not allowed to read it anyway. So the
   owner runs the upload himself, with the token copied from @BotFather and read from the clipboard
   (`"$(pbpaste)"`), never typed (the script's comment has the line). **Both packs were made on 2026-12-02** on his word ("you're
