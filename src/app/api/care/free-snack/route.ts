@@ -89,19 +89,29 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, status: "unknown" satisfies FreeSnackStatus }, { headers: { "Cache-Control": "no-store" } });
   }
   const today = chainDay(now);
+  const profileLower = profile.toLowerCase();
   if (!toggle || used.some((v) => Number(v) === today + 1)) {
-    return NextResponse.json({ ok: true, status: "used" satisfies FreeSnackStatus }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { ok: true, status: "used" satisfies FreeSnackStatus, profile: profileLower, day: today },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   const who = await resolveFreeIdentity(req, wallet, "care/free-status", { profile: { account: profile, wallets }, bucket: "free-snack" });
   if (!who.ok) {
     const status: FreeSnackStatus = UNVERIFIED_ERRORS.has(who.error) ? "unverified" : "unknown";
-    return NextResponse.json({ ok: true, status }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { ok: true, status, profile: profileLower, day: today },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   const hold = await peekSnackIdentity({ chainId: NETWORK.id, staking, day: today, key: who.key, profile });
   const status: FreeSnackStatus = hold === "ok" ? "available" : hold === "taken" ? "used" : "unknown";
-  return NextResponse.json({ ok: true, status }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(
+    { ok: true, status, profile: profileLower, day: today },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 /** Seconds a voucher stays spendable (and never past the UTC day it names: the contract binds the day). */

@@ -259,19 +259,26 @@ describe("GET /api/care/free-snack (read-only status mirror)", () => {
 
   it("mirrors POST: available (without mutating Redis), self-hold still available, cross-profile hold used", async () => {
     const as = (w: string) => ({ authorization: "Bearer fid:77", "x-lexigotchi-session": w });
-    // Available and read-only (does not create a Redis hold)
-    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "available" } });
+    // Available and read-only (does not create a Redis hold), with canonical profile & chain day
+    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "available", profile: S, day: DAY } });
     expect(store?.size).toBe(0);
 
     // After S obtains a voucher (holding fid:77 for S), S is still available until spent onchain,
     // while another profile C under the same fid:77 sees "used".
     expect((await call({ wallet: S, staker: S }, as(S))).status).toBe(200);
-    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "available" } });
-    expect(await status(C, as(C))).toMatchObject({ status: 200, body: { ok: true, status: "used" } });
+    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "available", profile: S, day: DAY } });
+    expect(await status(C, as(C))).toMatchObject({ status: 200, body: { ok: true, status: "used", profile: C, day: DAY } });
 
     // Once spent onchain, S sees "used".
     used[S] = DAY + 1;
-    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "used" } });
+    expect(await status(S, as(S))).toMatchObject({ status: 200, body: { ok: true, status: "used", profile: S, day: DAY } });
+  });
+
+  it("returns the shared canonical profile across linked wallets", async () => {
+    links = async () => ({ account: P, wallets: [P, S] });
+    verified = new Set([S]);
+    expect(await status(P)).toMatchObject({ status: 200, body: { ok: true, status: "available", profile: P, day: DAY } });
+    expect(await status(S)).toMatchObject({ status: 200, body: { ok: true, status: "available", profile: P, day: DAY } });
   });
 
   it("reports unverified honestly and falls back to unknown on Coinbase or Redis errors", async () => {

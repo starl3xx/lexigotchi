@@ -80,6 +80,7 @@ import {
   waitForRoundCommits,
   readOpenPrestigeFor,
   readPrestigeAttempt,
+  readFreeSnackUsedOnDay,
   type PrestigeAttempt,
 } from "@/lib/onchain/reads";
 import { dailyKeysFor } from "@/lib/onchain/verifications";
@@ -598,38 +599,44 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     ] as const,
     [address, chainDayNow, viewer.fid, profileToken, pubProfile.profile?.x?.id],
   );
-  // Confirmed onchain free-wake spend (ONLY set after `sendAndSettle` observes the wake onchain,
-  // never on unconfirmed broadcast), so a lagging RPC node on `GET /api/care/free-snack` can never
-  // flash "Free today" again after a confirmed spend, while a dropped tx never sticks as used.
-  const [snackConfirmedUsed, setSnackConfirmedUsed] = useState<{ wallet: string; day: number } | null>(null);
-  const snackConfirmedHere = Boolean(
-    address &&
-      snackConfirmedUsed &&
-      snackConfirmedUsed.wallet === address.toLowerCase() &&
-      snackConfirmedUsed.day === chainDayNow,
-  );
+  // Profiles verified onchain (`Staking.freeSnackDayPlusOne[profile] === day + 1`) as having spent
+  // today's free wake. Keyed by profile (shared across linked wallets) + UTC day, and ONLY set after
+  // reading `freeSnackDayPlusOne` directly onchain — so a lagging RPC node on `GET /api/care/free-snack`
+  // can never flash "Free today" again on this wallet or any linked wallet, while a dropped/reverted
+  // voucher tx (even if an older feed advanced `lastFedAt`) never sticks as used.
+  type FreeSnackQueryData = { status: FreeSnackStatus; profile?: string; day?: number };
+  const [confirmedSnackProfiles, setConfirmedSnackProfiles] = useState<Record<string, number>>({});
   // Read-only mirror of POST /api/care/free-snack using the exact same auth + identity + Redis checks.
   // Only runs when the player actually has at least one sleepy/asleep word of their own to wake.
   const freeSnackQ = useQuery({
     queryKey: freeSnackQueryKey,
-    queryFn: async (): Promise<FreeSnackStatus> => {
+    queryFn: async (): Promise<FreeSnackQueryData> => {
       try {
         const res = await maybeAuthedFetch(`/api/care/free-snack?wallet=${address}`, {
           headers: profileToken ? { "x-lexigotchi-session": profileToken } : {},
         });
-        const d = (await res.json().catch(() => null)) as { ok?: boolean; status?: FreeSnackStatus } | null;
-        if (d?.ok && d.status) return d.status;
-        return "unknown";
+        const d = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          status?: FreeSnackStatus;
+          profile?: string;
+          day?: number;
+        } | null;
+        if (d?.ok && d.status) return { status: d.status, profile: d.profile, day: d.day };
+        return { status: "unknown" };
       } catch {
-        return "unknown";
+        return { status: "unknown" };
       }
     },
-    enabled: Boolean(address) && chain.deployed && hasOwnWordToWake && chain.params?.freeDailySnack !== false && !snackConfirmedHere,
+    enabled: Boolean(address) && chain.deployed && hasOwnWordToWake && chain.params?.freeDailySnack !== false,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
+  const snackConfirmedHere = Boolean(
+    freeSnackQ.data?.profile &&
+      confirmedSnackProfiles[freeSnackQ.data.profile] === (freeSnackQ.data.day ?? chainDayNow),
+  );
   const freeSnackState: FreeSnackStatus =
-    chain.params?.freeDailySnack === false || snackConfirmedHere ? "used" : (freeSnackQ.data ?? "unknown");
+    chain.params?.freeDailySnack === false || snackConfirmedHere ? "used" : (freeSnackQ.data?.status ?? "unknown");
   const freeSnackUsed = freeSnackState === "used";
 
   // Paid-but-unrevealed letter commits. Nonzero means a pull is stranded — the first live daily
@@ -976,7 +983,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       try {
         const j = await openPostJson<{ voucher?: SnackVoucher }>("/api/care/free-snack", { wallet: address, staker });
         if (j.ok && j.voucher) return j.voucher;
-        if (!j.ok && j.error === "used_today" && staker.toLowerCase() === address.toLowerCase()) {
+        if (!j.ok && j.error === "used_today") {
           void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
         }
         const line = j.ok ? null : snackRefusalLine(j.error);
@@ -989,7 +996,46 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         return null;
       }
     },
-    [address, chainDayNow, openPostJson, qc, toast],
+    [address, openPostJson, qc, toast],
+  );
+
+  const reconcileFreeSnack = useCallback(
+    async (
+      voucher: SnackVoucher | null,
+      staker: string | undefined,
+      startAddress: string | undefined,
+      startQueryKey: typeof freeSnackQueryKey,
+      sent: boolean,
+      seen: boolean,
+    ) => {
+      if (!voucher || !sent) return;
+      const voucherDay = Math.floor(Number(voucher.deadline) / 86_400);
+      const profileLower = voucher.profile.toLowerCase();
+      // Confirm onchain `Staking.freeSnackDayPlusOne[profile] === voucherDay + 1` rather than
+      // trusting `lastFedAt` alone (which could have advanced from an older feed while this voucher
+      // tx dropped or reverted).
+      const spent = seen
+        ? await readUntil(() => readFreeSnackUsedOnDay(voucher.profile, voucherDay), (u) => u, [0, 1_500, 4_000])
+        : await readFreeSnackUsedOnDay(voucher.profile, voucherDay).catch(() => false);
+      if (spent) {
+        setConfirmedSnackProfiles((prev) => (prev[profileLower] === voucherDay ? prev : { ...prev, [profileLower]: voucherDay }));
+        // Update every cached wallet in this profile (including linked wallets) and invalidate so
+        // switching to a linked wallet never reads a stale cached "available".
+        qc.setQueriesData<{ status: FreeSnackStatus; profile?: string; day?: number }>(
+          { queryKey: ["freeSnackStatus"] },
+          (old) => (old?.profile === profileLower ? { ...old, status: "used", day: voucherDay } : old),
+        );
+        if (startAddress && staker?.toLowerCase() === startAddress.toLowerCase()) {
+          qc.setQueryData(startQueryKey, { status: "used" as FreeSnackStatus, profile: profileLower, day: voucherDay });
+        }
+        void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
+      } else {
+        // Not confirmed spent onchain: do not latch "used"; reset cached statuses across wallets
+        // and refetch so a dropped/reverted tx cleanly recovers to "available".
+        void qc.resetQueries({ queryKey: ["freeSnackStatus"] });
+      }
+    },
+    [qc],
   );
 
   const authError = useCallback((code: string | undefined, what: string) => {
@@ -2574,6 +2620,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const before = w?.lastFedAt ?? 0;
         // The day's free snack is the staker's profile's: ask for its voucher, else feed paid.
         const staker = w?.mine ? address : w?.holder;
+        const startAddress = address;
+        const startQueryKey = freeSnackQueryKey;
         return track<WakeOutcome>(`Waking ${word}`, async (run) => {
           const voucher = await snackVoucher(staker);
           let sent = false;
@@ -2591,15 +2639,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             },
             () => (sent = true),
           );
-          if (voucher && address && staker?.toLowerCase() === address.toLowerCase()) {
-            if (seen) {
-              setSnackConfirmedUsed({ wallet: address.toLowerCase(), day: chainDayNow });
-              qc.setQueryData(freeSnackQueryKey, "used");
-            } else if (sent) {
-              qc.setQueryData(freeSnackQueryKey, "unknown");
-              void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
-            }
-          }
+          await reconcileFreeSnack(voucher, staker, startAddress, startQueryKey, sent, seen);
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
       },
@@ -2620,6 +2660,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         // One voucher, for the first word's staker's profile: it frees that word, the rest are paid.
         const first = hungryWords[0];
         const firstStaker = first.mine ? address : first.holder;
+        const startAddress = address;
+        const startQueryKey = freeSnackQueryKey;
         return track<WakeOutcome>("Waking your words", async (run) => {
           const voucher = await snackVoucher(firstStaker);
           let sent = false;
@@ -2637,15 +2679,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             },
             () => (sent = true),
           );
-          if (voucher && address && firstStaker?.toLowerCase() === address.toLowerCase()) {
-            if (seen) {
-              setSnackConfirmedUsed({ wallet: address.toLowerCase(), day: chainDayNow });
-              qc.setQueryData(freeSnackQueryKey, "used");
-            } else if (sent) {
-              qc.setQueryData(freeSnackQueryKey, "unknown");
-              void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
-            }
-          }
+          await reconcileFreeSnack(voucher, firstStaker, startAddress, startQueryKey, sent, seen);
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
       },
@@ -3400,7 +3434,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         );
       },
     }),
-    [tierOf, state, chain, address, connector, qc, lettersNow, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, revealRolls, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, freeSnackQueryKey, runFaucet, traceSent],
+    [tierOf, state, chain, address, connector, qc, lettersNow, pityNotes, settleAscension, noteAscension, unfinishedAscents, unfinishedMarks, markAscent, wordsQ, track, gate, busy, toast, postJson, openPostJson, authError, dailyError, packError, finishRoll, resumeOpenRoll, revealRolls, soldOutFor, revealCommit, knownPacks, chainDayNow, dailyIsSealed, mail, mailTorn, waitingMail, waitingPacks, beginMail, patchMail, dropMail, settleMail, mailGuard, bagBefore, guarded, pendingQ, claimablesQ, untornFor, boxKey, earningsQ, market, bagWallets, wordBoardQ, refreshWords, ui.view, sendAndSettle, snackVoucher, reconcileFreeSnack, freeSnackQueryKey, runFaucet, traceSent],
   );
 
   return <GameCtx.Provider value={api}>{children}</GameCtx.Provider>;
