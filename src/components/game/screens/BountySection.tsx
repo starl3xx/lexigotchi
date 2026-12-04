@@ -15,7 +15,8 @@
 import { useMemo } from "react";
 import { TIER_WEIGHT } from "@/lib/economy";
 import { Button, Card, SectionTitle } from "../primitives";
-import { GameIcon } from "../GameIcon";
+import { MomentIcon } from "../MomentIcon";
+import { useRise } from "@/lib/useIconMoment";
 import { TierMark } from "../TierMark";
 import { THEMES, fmtWord, jackpotEligible, spendLower, spendUpper, spellableNow, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
@@ -132,6 +133,7 @@ export function BountySection() {
   // The pot is real on chain (FeeRouter.bountyBalance); the share preview needs the whole field's
   // weight, which only the mock invents — so the projection renders mock-only.
   const POOL = state.bountyPool;
+  const bountyRise = useRise(state.potsKnown ? POOL : undefined);
   const myWeight = eligible.reduce((a, w) => a + TIER_WEIGHT[w.tier], 0);
   // Mock total field weight: about 130 matching words in the dictionary's mix of tiers (avg weight
   // ≈ 1.28 since decisions.md #67; it was 240 at the old 1/2/3/5/8 weights, the same field).
@@ -150,7 +152,8 @@ export function BountySection() {
               See every word that fits
             </button>
           </div>
-          <GameIcon name="bounty" size={40} />
+          {/* B5: the rosette swings when the bounty pot grows while the page is open. */}
+          <MomentIcon name="bounty" size={40} place="picture" playOn={bountyRise} />
         </div>
         <div className="mt-2 flex items-end justify-between">
           <div>

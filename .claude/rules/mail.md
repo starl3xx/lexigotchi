@@ -54,7 +54,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the ceremony only. **Mail opened late says
   less** (`Mail.plain`, `hadFor`): a commit that was already revealed when the card opened it, or
   letters that went to a linked wallet, get no tags, no "new", and no word named. **Sound**
-  (decisions.md #49 part 4, #123; `lib/sound.ts`, `mail/mailCues.ts`, `rollCues.ts`, `ascendCues.ts`,
+  (decisions.md #49 part 4, #124; `lib/sound.ts`, `mail/mailCues.ts`, `rollCues.ts`, `ascendCues.ts`,
   `wordCues.ts`, `useSound.ts`, `SoundToggle.tsx`): off until the player turns it on (More, the
   profile, since the desktop rail has no More, or the small switch under an envelope), kept per
   browser, and off means off (no file fetched, no AudioContext). **Four lazy-loaded banks (18 files)

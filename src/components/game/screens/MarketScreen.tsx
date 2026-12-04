@@ -18,6 +18,8 @@ import { shopEnabled } from "@/lib/shop/config";
 import { isUpperId, letterLabel, letterMakeCost, oneLetterShort, pickDeals, type Deal } from "@/lib/market/deals";
 import { Segmented } from "../primitives";
 import { GameIcon } from "../GameIcon";
+import { MomentIcon } from "../MomentIcon";
+import { useRise } from "@/lib/useIconMoment";
 import { CaretLeft } from "../ui/icons";
 import { isSignedOut } from "../signedOut";
 import { fmtWord, sectionLetter, useGame } from "../state";
@@ -98,6 +100,17 @@ export function MarketScreen() {
     () => g.wordBoard.filter((l) => g.market.isMine(l.maker)).length + g.market.myLetters.filter((l) => l.state === "live").length,
     [g.wordBoard, g.market],
   );
+  // B15: the stall's awning lifts when one of the player's listings goes live. Stepping in hides
+  // the button, so a listing that went live in the stall plays as the button comes back
+  // (`stallBack`: more live than it last showed), and one that lands later plays then (`stallNews`).
+  // The first known count is not news.
+  const liveKnown = g.market.mineKnown ? myLiveCount : undefined;
+  const stallNews = useRise(liveKnown);
+  const [stallShown, setStallShown] = useState<number>();
+  useEffect(() => {
+    if (tab !== "sell" && liveKnown !== undefined) setStallShown(liveKnown);
+  }, [tab, liveKnown]);
+  const stallBack = tab !== "sell" && liveKnown !== undefined && stallShown !== undefined && liveKnown > stallShown;
 
   const showLetter = (letterId: number) => {
     setTab("letters");
@@ -151,7 +164,7 @@ export function MarketScreen() {
             </>
           ) : (
             <>
-              <GameIcon name="stall" size={18} surface={isNight ? "dark" : "light"} />
+              <MomentIcon name="stall" size={18} surface={isNight ? "dark" : "light"} place="button" playOn={stallNews} arriving={stallBack} />
               <span>Your Stall</span>
               {myLiveCount > 0 && (
                 <span className="fig rounded-full bg-gold-ink px-1.5 py-0.5 text-xs leading-none text-paper">

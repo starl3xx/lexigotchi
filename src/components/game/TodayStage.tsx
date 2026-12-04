@@ -21,6 +21,7 @@ import { Button, HungerBadge, Pill } from "./primitives";
 import { ReminderToggle } from "./ReminderToggle";
 import { CaretLeft, CaretRight } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
+import { MomentIcon } from "./MomentIcon";
 import { fmtWord, hunger, useGame } from "./state";
 import { payoutWhen } from "./earnings";
 import { EarningsLine } from "./EarningsLine";
@@ -34,7 +35,7 @@ import { SceneCard } from "../cards/SceneCard";
 import { CardCase } from "../cards/CardCase";
 import { flipKey, useFlipOf } from "../cards/useFlipOf";
 import { useWordCases } from "./useShop";
-import { useWordScene } from "../scenes/useWordScene";
+import { useFacePicks, useWordScene } from "../scenes/useWordScene";
 import { useCardNumber } from "../cards/useCardNumber";
 import { StatusMarks } from "./StatusMarks";
 import { markInput, stageMarks } from "./stageMarks";
@@ -125,6 +126,10 @@ export function TodayStage() {
   // A word in a case shows in it (cards/CardCase; decisions.md #42).
   const cases = useWordCases();
   const casedNow = item ? cases.cased.has(item.word.word) : false;
+  // The Face and Case buttons' icons play when a face is picked or the word goes into its case
+  // (decisions.md #123); unknown until the cases are read, so a loaded case plays nothing.
+  const facePicks = useFacePicks(item?.word.word);
+  const casedKnown = cases.bought === undefined ? undefined : casedNow;
   // The card turned over, remembered with its word and how it is shown (bare, or in its case): the
   // next word opens on its scene, and so does a card that has just gone into a case or come out.
   const [isBack, setIsBack] = useFlipOf(item ? flipKey(item.word.word, casedNow) : null);
@@ -223,7 +228,7 @@ export function TodayStage() {
           <p className="sr-only" aria-live="polite">
             {act.acting ? `${W} is awake again. Thank you!` : stageLine({ word: w, mood }, earnedLatest)}
           </p>
-          <StatusMarks marks={marks} />
+          <StatusMarks marks={marks} word={W} />
           <div className="tt-actions">
             {(mood === "hungry" || mood === "peckish") && (
               <>
@@ -274,7 +279,7 @@ export function TodayStage() {
               title="Pick a card face"
               onClick={() => g.openSheet({ kind: "scene", word: W })}
             >
-              <GameIcon name="cardFace" size={20} />
+              <MomentIcon key={W} name="cardFace" size={20} place="button" playOn={facePicks} />
             </Button>
             {(cased || (cases.bought ?? 0) > 0 || cases.onSale !== null) && (
               <Button
@@ -284,7 +289,7 @@ export function TodayStage() {
                 title={cased ? "In its Collector’s case" : "Collector’s case"}
                 onClick={() => g.openSheet({ kind: "word", word: W, openCase: true })}
               >
-                <GameIcon name="cardCase" size={20} />
+                <MomentIcon key={W} name="cardCase" size={20} place="button" playOn={casedKnown} />
               </Button>
             )}
           </div>
@@ -341,7 +346,9 @@ export function TodayStage() {
           onClick={() => g.nav("bag")}
           className="cel-sm press flex min-w-0 items-center gap-2.5 rounded-xl bg-card px-2.5 py-2 text-left"
         >
-          <GameIcon name="collection" size={26} className="press-icon shrink-0" />
+          <span className="press-icon inline-flex shrink-0">
+            <GameIcon name="collection" size={26} place="tile" />
+          </span>
           <span className="min-w-0">
             <span className="block font-display text-sm font-extrabold">Collection</span>
             <span className="block text-xs text-ink/70">

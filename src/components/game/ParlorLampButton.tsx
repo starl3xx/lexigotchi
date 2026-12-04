@@ -5,7 +5,7 @@
  * persisted in `localStorage` via `lib/theme.ts`.
  */
 import { useAppTheme } from "@/lib/theme";
-import { GameIcon } from "./GameIcon";
+import { MomentIcon } from "./MomentIcon";
 
 export function ParlorLampButton({
   size = "md",
@@ -30,7 +30,14 @@ export function ParlorLampButton({
       title={suppressTitle ? undefined : label}
       className={`hit-44 hud-circle-btn flex shrink-0 items-center justify-center rounded-full ${dim} ${className}`}
     >
-      <GameIcon name={isNight ? "lampLit" : "lamp"} size={iconSize} surface={isNight ? "dark" : "light"} />
+      {/* A1: the icon is the state, so it plays on every change of light, both ways. */}
+      <MomentIcon
+        name={isNight ? "lampLit" : "lamp"}
+        size={iconSize}
+        surface={isNight ? "dark" : "light"}
+        place="button"
+        playOn={isNight ? "on" : "off"}
+      />
     </button>
   );
 }

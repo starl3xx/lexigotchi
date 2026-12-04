@@ -42,8 +42,9 @@ export function You() {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={me.pfpUrl} alt="" className="h-16 w-16 shrink-0 rounded-full border-[3px] border-ink object-cover" />
         ) : (
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-[3px] border-ink bg-paper-dark text-ink/70">
-            <GameIcon name="awake" size={32} />
+          // gi-host: the face blinks on hover (A3)
+          <span className="gi-host flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-[3px] border-ink bg-paper-dark text-ink/70">
+            <GameIcon name="awake" size={32} place="badge" />
           </span>
         )}
         <div className="min-w-0 flex-1 leading-tight">

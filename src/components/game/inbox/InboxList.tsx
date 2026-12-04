@@ -10,10 +10,11 @@
  *   first, each new one marked while the mailbox is open. A note that names a place in the game
  *   opens it. Notes that couldn't be read say so, never "no notes".
  */
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useGame } from "../state";
 import { Button } from "../primitives";
-import { GameIcon } from "../GameIcon";
+import { MomentIcon } from "../MomentIcon";
+import type { GameIconName } from "@/lib/gameIcons";
 import { LOGO, LOGO_A, logoA } from "@/lib/cardArt/logo";
 import { svgDataUri } from "@/lib/cardArt/engrave";
 import { goTarget } from "@/lib/gameLinks";
@@ -44,6 +45,8 @@ export function InboxList({
   const g = useGame();
   const { todos, notes, milestones = [], triedMilestones = EMPTY_SET, markMilestoneTried } = inbox;
   const noteList = Array.isArray(notes) ? notes : [];
+  const newestNote = useNewest(Array.isArray(notes) ? notes.map((n) => n.id) : null);
+  const newestTodo = useNewest(todos ? todos.map((t) => t.key) : null);
   const newMilestones = milestones.filter((m) => freshMilestones.has(m.words));
   const seenMilestones = milestones.filter((m) => !freshMilestones.has(m.words));
   const hasNotes = noteList.length > 0 || milestones.length > 0 || notes === "failed";
@@ -68,7 +71,7 @@ export function InboxList({
           <ul className="flex flex-col gap-3">
             {todos.map((t) => (
               <li key={t.key}>
-                <TodoRow todo={t} onDone={onDone} />
+                <TodoRow todo={t} arriving={newestTodo === t.key} onDone={onDone} />
               </li>
             ))}
           </ul>
@@ -123,7 +126,7 @@ export function InboxList({
                       }}
                     />
                   ) : (
-                    <NoteRow note={n} fresh={fresh.has(n.id)} onDone={onDone} />
+                    <NoteRow note={n} fresh={fresh.has(n.id)} arriving={newestNote === n.id} onDone={onDone} />
                   )}
                 </li>
               ))}
@@ -156,22 +159,44 @@ const gameMark = <img src={GAME_MARK} alt="" width={26} height={26} draggable={f
  * falls back to another kind's picture): coins only for $WORD (a sale, a payday), and the game's
  * mark for a note from the game.
  */
-const NOTE_ICON: Record<NoteKind, ReactNode> = {
-  sold: <GameIcon name="coins" size={20} />,
-  payday: <GameIcon name="coins" size={20} />,
-  bounty: <GameIcon name="bounty" size={20} />,
-  deal: <GameIcon name="market" size={20} />,
+const NOTE_ICON: Record<NoteKind, GameIconName | null> = {
+  sold: "coins",
+  payday: "coins",
+  bounty: "bounty",
+  deal: "market",
   // never kept as a note: it names a word on the player's private wishlist (lib/inbox/notes)
-  wish: <GameIcon name="wishOn" size={20} />,
-  jackpot: <GameIcon name="pot" size={20} />,
-  sets: <GameIcon name="dictionary" size={20} />,
-  letterpress: <GameIcon name="letterpress" size={20} />,
-  news: gameMark,
-  gift: <GameIcon name="gift" size={20} />,
+  wish: "wishOn",
+  jackpot: "pot",
+  sets: "dictionary",
+  letterpress: "letterpress",
+  news: null, // the game's mark
+  gift: "gift",
   // never kept as notes (the To do says them as they are), but named, so none is ever a guess
-  hunger: <GameIcon name="wake" size={20} />,
-  daily: <GameIcon name="pack" size={20} />,
+  hunger: "wake",
+  daily: "pack",
 };
+
+/** A note's picture. `arriving`: it landed while the inbox was open, so its icon plays once. */
+function noteIcon(kind: NoteKind, arriving = false): ReactNode {
+  const name = NOTE_ICON[kind];
+  return name ? <MomentIcon name={name} size={20} place="badge" arriving={arriving} /> : gameMark;
+}
+
+/**
+ * What arrived while the list was open: the newest entry, when it is one the list had not shown
+ * (decisions.md #123, a badge plays for the newest note only). The list's first load is not news.
+ */
+function useNewest<K>(keys: readonly K[] | null): K | undefined {
+  const [shown, setShown] = useState<ReadonlySet<K> | null>(null);
+  const joined = keys ? JSON.stringify(keys) : null;
+  useEffect(() => {
+    if (keys) setShown((had) => new Set([...(had ?? []), ...keys]));
+    // keys is read through `joined`, its identity changes on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [joined]);
+  const top = keys?.[0];
+  return shown && top !== undefined && !shown.has(top) ? top : undefined;
+}
 
 /**
  * A note's first line: its title, and when it came at the right, in the card's serif (a fact), so
@@ -259,13 +284,13 @@ function GiftRow({ note: n, fresh, opened, onOpen }: { note: NoteView; fresh: bo
   );
 }
 
-function NoteRow({ note: n, fresh, onDone }: { note: NoteView; fresh: boolean; onDone: () => void }) {
+function NoteRow({ note: n, fresh, arriving, onDone }: { note: NoteView; fresh: boolean; arriving: boolean; onDone: () => void }) {
   const g = useGame();
   const to = goTarget(n.go);
   const body = (
     <>
       <div className="flex w-[60px] shrink-0 justify-center">
-        <Round>{NOTE_ICON[n.kind] ?? gameMark}</Round>
+        <Round>{noteIcon(n.kind, arriving)}</Round>
       </div>
       <div className="min-w-0 flex-1 text-left">
         <NoteHead title={n.title} at={n.at} fresh={fresh} />
@@ -287,7 +312,7 @@ function NoteRow({ note: n, fresh, onDone }: { note: NoteView; fresh: boolean; o
   );
 }
 
-function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
+function TodoRow({ todo: t, arriving, onDone }: { todo: Todo; arriving: boolean; onDone: () => void }) {
   const g = useGame();
   const wake = useWake();
   const reduced = usePrefersReducedMotion();
@@ -325,7 +350,11 @@ function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
       );
       break;
     case "wake": {
-      pic = <Round><GameIcon name="wake" size={22} /></Round>;
+      pic = (
+        <Round>
+          <MomentIcon name="wake" size={22} place="badge" arriving={arriving} />
+        </Round>
+      );
       action = toWake.length ? (
         <Button size="sm" variant="teal" onClick={act(() => wake(toWake, { all: toWake.length > 1, focus: toWake[0].word, reduced }))}>
           {feedAllLabel(toWake)}
@@ -342,7 +371,11 @@ function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
       );
       break;
     case "collect":
-      pic = <Round><GameIcon name="coins" size={20} /></Round>;
+      pic = (
+        <Round>
+          <MomentIcon name="coins" size={20} place="badge" arriving={arriving} />
+        </Round>
+      );
       action = (
         <Button size="sm" variant="ghost" onClick={act(() => g.openSheet({ kind: "earnings" }))}>
           Open

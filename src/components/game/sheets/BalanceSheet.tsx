@@ -74,7 +74,7 @@ export function BalanceSheet() {
           <img src={me.pfpUrl} alt="" className="h-9 w-9 rounded-full border-2 border-ink object-cover" />
         ) : (
           <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink bg-paper-dark text-ink/70">
-            <GameIcon name="awake" size={20} />
+            <GameIcon name="awake" size={20} place="badge" />
           </span>
         )}
         <span className="min-w-0 flex-1 leading-tight">

@@ -84,6 +84,8 @@ import { CaretDoubleLeft, CaretDoubleRight, DotsThree, IconContext, Lock, Magnif
 import { focusConnectDoor, isSignedOut, isWalletOnlyView } from "./signedOut";
 import { QuickJump } from "./QuickJump";
 import { GameIcon } from "./GameIcon";
+import { MomentIcon } from "./MomentIcon";
+import { useRise } from "@/lib/useIconMoment";
 import { ParlorLampButton } from "./ParlorLampButton";
 import type { GameIconName } from "@/lib/gameIcons";
 import { useAppTheme } from "@/lib/theme";
@@ -750,14 +752,14 @@ function ViewerChip() {
       title={me.name ? `${me.name}: your profile` : "Your profile"}
       aria-label={me.name ? `Your profile, ${me.name}` : "Your profile and linked accounts"}
       // The fill is the button's, so the round button's hover shows through a picture's clear parts and the smiley.
-      className="round-btn relative -ml-4 shrink-0 rounded-full bg-card"
+      className="round-btn gi-host relative -ml-4 shrink-0 rounded-full bg-card"
     >
       {me.pfpUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={me.pfpUrl} alt="" className={`rounded-full border-[3px] border-ink object-cover ${size}`} />
       ) : (
         <span className={`flex items-center justify-center rounded-full border-[3px] border-ink text-ink/70 ${size}`}>
-          <GameIcon name="awake" size={22} surface={isNight ? "dark" : "light"} />
+          <GameIcon name="awake" size={22} surface={isNight ? "dark" : "light"} place="badge" />
         </span>
       )}
     </button>
@@ -964,6 +966,7 @@ function SideRail({ still }: { still: boolean }) {
   }, [syncScroll, syncRailThumb, collapsed, state.chainBacked]);
 
   const signedOut = isSignedOut(state);
+  const news = useRoomNews();
 
   const renderRow = (it: RailItem, inScrollList = true) => {
     const active = state.view === it.view;
@@ -992,7 +995,14 @@ function SideRail({ still }: { still: boolean }) {
       >
         <span className="tray-nav-ic inline-flex shrink-0">
           {it.gameIcon ? (
-            <GameIcon name={it.gameIcon} size={20} surface={darkSurface ? "dark" : "light"} />
+            <MomentIcon
+              name={it.gameIcon}
+              size={20}
+              surface={darkSurface ? "dark" : "light"}
+              place="nav"
+              touchPlayOn={active}
+              playOn={news[it.view]}
+            />
           ) : (
             Icon && <Icon size={20} weight={active ? "fill" : "regular"} />
           )}
@@ -1265,9 +1275,32 @@ const SIGNED_OUT_TABS: RailItem[] = [
 
 const MORE: View[] = ["more", "claim", "dictionary", "leaderboard", "word", "lhaw", "swap", "shop", "letterpress"];
 
+/**
+ * A room's news, which plays its tab's icon once (decisions.md #123): a claim landing plays
+ * Collection and Spell. Unknown while the words load, so the first list plays nothing.
+ */
+/**
+ * A tab's news (decisions.md #123): the Bag's icon plays when a word joins the Bag (claimed,
+ * bought, or sent), the Claim tab's for each claim. Both stores open the celebrate sheet as a
+ * claim lands, with no `bought` (a purchase opens it with its price), so each one counts, a
+ * dissolved word spelled again included.
+ */
+function useRoomNews(): Partial<Record<View, unknown>> {
+  const { state } = useGame();
+  const known = !state.wordsLoading && !state.wordsError;
+  const joined = useRise(known ? state.words.length : undefined);
+  const [claims, setClaims] = useState(0);
+  const sheet = state.sheet;
+  useEffect(() => {
+    if (sheet?.kind === "celebrate" && !sheet.bought) setClaims((n) => n + 1);
+  }, [sheet]);
+  return { bag: joined, claim: claims };
+}
+
 function BottomNav() {
   const { state, nav } = useGame();
   const { isNight } = useAppTheme();
+  const news = useRoomNews();
   const signedOut = isSignedOut(state);
   const tabs = signedOut ? SIGNED_OUT_TABS : TABS;
   const tabIdx = tabs.findIndex((t) => t.view === state.view);
@@ -1297,6 +1330,7 @@ function BottomNav() {
             isNight={isNight}
             Icon={t.Icon}
             gameIcon={t.gameIcon}
+            news={news[t.view]}
             label={t.label}
             onClick={() => nav(t.view)}
           />
@@ -1312,6 +1346,7 @@ function NavBtn({
   isNight,
   Icon,
   gameIcon,
+  news,
   label,
   onClick,
 }: {
@@ -1319,6 +1354,8 @@ function NavBtn({
   isNight: boolean;
   Icon?: RailIcon;
   gameIcon?: GameIconName;
+  /** The room's news (`useRoomNews`): a change plays the tab's icon once. */
+  news?: unknown;
   label: string;
   onClick: () => void;
 }) {
@@ -1333,7 +1370,14 @@ function NavBtn({
     >
       <span className="nav-dock-ic inline-flex">
         {gameIcon ? (
-          <GameIcon name={gameIcon} size={22} surface={darkSurface ? "dark" : "light"} />
+          <MomentIcon
+            name={gameIcon}
+            size={22}
+            surface={darkSurface ? "dark" : "light"}
+            place="nav"
+            touchPlayOn={active}
+            playOn={news}
+          />
         ) : (
           Icon && <Icon size={22} weight={active ? "fill" : "regular"} aria-hidden />
         )}

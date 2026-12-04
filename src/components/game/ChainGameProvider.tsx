@@ -2935,6 +2935,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         tierStats: market.tierStats,
         faces: market.faces,
         loading: market.loading || (ui.view === "swap" && wordBoardQ.isPending),
+        mineKnown: market.mineKnown && wordBoardQ.data !== undefined,
         unavailable: market.unavailable || (wordBoardQ.isError && !wordBoardQ.data),
         lettersClosed: market.lettersClosed,
         oldSwaps: market.oldSwaps.map(({ maker, giveId, wantId, orderHash }) => ({ maker, giveId, wantId, orderHash })),

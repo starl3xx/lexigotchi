@@ -1,5 +1,5 @@
 /**
- * The game's sound files (decisions.md #49 part 4, #123; public/sfx/{mail,roll,ascend,word}/).
+ * The game's sound files (decisions.md #49 part 4, #124; public/sfx/{mail,roll,ascend,word}/).
  *
  * The build asks only whether `mail/drop.mp3` is there before it offers the Sound switch
  * (next.config.mjs), so a cue whose file is missing would be silent with nothing said. And each
@@ -15,7 +15,7 @@ import { BANK_CUES, BANKS, CUE_PATHS, CUES, cueUrl, type Cue, type SoundBank } f
 
 const SFX_ROOT = join(__dirname, "..", "public", "sfx");
 
-/** The first 12 hex digits of each chosen take's SHA-256, as decisions.md #49 / #123 record them. */
+/** The first 12 hex digits of each chosen take's SHA-256, as decisions.md #49 / #124 record them. */
 const TAKES: Record<Cue, string> = {
   // Bank 1: Mail / pack-ripping
   drop: "81d6dda2b38f",
