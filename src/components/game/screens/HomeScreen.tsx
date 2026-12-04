@@ -34,6 +34,7 @@ import { TodayStage } from "../TodayStage";
 import { TodayLetters } from "../TodayLetters";
 import { TodaySets } from "../TodaySets";
 import { GameWalletNotice } from "../GameWalletNotice";
+import { TelegramGroupBanner } from "../TelegramGroupBanner";
 import { useWide } from "../useWide";
 
 export function HomeScreen() {
@@ -55,6 +56,10 @@ export function HomeScreen() {
       {/* a set that is news: coming, just unlocked, or in its first day (TodaySets) */}
       <div className="empty:hidden lg:col-span-2">
         <TodaySets />
+      </div>
+      {/* dismissible invite to the players' Telegram group for connected wallets */}
+      <div className="empty:hidden lg:col-span-2">
+        <TelegramGroupBanner />
       </div>
     </>
   );

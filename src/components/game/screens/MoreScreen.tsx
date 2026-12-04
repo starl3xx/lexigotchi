@@ -8,7 +8,7 @@ import { useGame } from "../state";
 import { useLetterpressStatus } from "../useLetterpress";
 import { usePublicProfile } from "../useProfile";
 import { useOpenUrl } from "../useShare";
-import { DOCS_URL, PRIVACY_URL, TERMS_URL, X_HANDLE, X_URL } from "@/lib/site";
+import { DOCS_URL, PRIVACY_URL, TELEGRAM_GROUP_URL, TERMS_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { QuickGrid } from "../QuickGrid";
 import { ReminderToggle } from "../ReminderToggle";
 import { SoundToggle } from "../SoundToggle";
@@ -63,16 +63,29 @@ export function MoreScreen() {
           </Button>
         </div>
       )}
-      {/* Telegram reminders live in the profile too: the same pointer as email's. */}
-      {telegramEnabled && (
+      {/* Telegram reminders live in the profile too: the same pointer as email's, plus the player group link. */}
+      {(telegramEnabled || TELEGRAM_GROUP_URL) && (
         <div className="cel rounded-2xl bg-card p-4">
           <div className="flex items-center gap-2 font-display font-extrabold">
-            <TelegramLogo weight="bold" /> Telegram reminders
+            <TelegramLogo weight="bold" /> {telegramEnabled ? "Telegram reminders & group" : "Players’ Telegram group"}
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-ink/70">The same reminders, as a message from the Lexigotchi bot in Telegram.</p>
-          <Button size="sm" variant="ghost" className="mt-3" onClick={() => openSheet({ kind: "profile", focus: "reminders" })}>
-            Set up in your profile
-          </Button>
+          <p className="mt-1 text-xs leading-relaxed text-ink/70">
+            {telegramEnabled
+              ? "Get reminders from the Lexigotchi bot in Telegram, and join the player group for letter trades, drops, and beta updates."
+              : "Join the player group for letter trades, word shares, drops, and weekend Letterpress updates."}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {TELEGRAM_GROUP_URL && (
+              <Button size="sm" variant="teal" onClick={() => void openUrl(TELEGRAM_GROUP_URL)}>
+                Join player group ↗
+              </Button>
+            )}
+            {telegramEnabled && (
+              <Button size="sm" variant="ghost" onClick={() => openSheet({ kind: "profile", focus: "reminders" })}>
+                Set up reminders
+              </Button>
+            )}
+          </div>
         </div>
       )}
       <SectionTitle>About</SectionTitle>
@@ -86,6 +99,11 @@ export function MoreScreen() {
         <button onClick={() => void openUrl(X_URL)} className="text-xs font-medium text-ink/70 underline">
           Follow @{X_HANDLE} on X ↗
         </button>
+        {TELEGRAM_GROUP_URL && (
+          <button onClick={() => void openUrl(TELEGRAM_GROUP_URL)} className="text-xs font-medium text-ink/70 underline">
+            Join Telegram group ↗
+          </button>
+        )}
         <button onClick={() => void openUrl(TERMS_URL)} className="text-xs font-medium text-ink/70 underline">
           Terms of Service ↗
         </button>
