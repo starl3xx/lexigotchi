@@ -286,6 +286,9 @@ function toOwnedWord(w: BagWord, tierOf: (word: string) => Tier, careFor?: Reado
 /** Today's daily as this browser saw it go out (see `dailySeen` in the provider). */
 /** How long the note alone counts as "claimed" before the chain's own read decides again. */
 const DAILY_SEEN_TRUST_MS = 10 * 60_000;
+/** How long an unconfirmed free-wake broadcast suppresses a lagging/unmined "available" read to "unknown". */
+const PENDING_SNACK_HOLD_MS = 90_000;
+type FreeSnackQueryData = { status: FreeSnackStatus; profile?: string; day?: number };
 
 function readDailySeen(key: string | null): DailySeen | null {
   if (!key) return null;
@@ -602,10 +605,34 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
   // Profiles verified onchain (`Staking.freeSnackDayPlusOne[profile] === day + 1`) as having spent
   // today's free wake. Keyed by profile (shared across linked wallets) + UTC day, and ONLY set after
   // reading `freeSnackDayPlusOne` directly onchain — so a lagging RPC node on `GET /api/care/free-snack`
-  // can never flash "Free today" again on this wallet or any linked wallet, while a dropped/reverted
-  // voucher tx (even if an older feed advanced `lastFedAt`) never sticks as used.
-  type FreeSnackQueryData = { status: FreeSnackStatus; profile?: string; day?: number };
+  // can never flash "Free today" again on this wallet or any linked wallet.
   const [confirmedSnackProfiles, setConfirmedSnackProfiles] = useState<Record<string, number>>({});
+  // Profiles with a broadcast free-wake tx not yet observed in `freeSnackDayPlusOne`: while the hold
+  // window is open, suppress a lagging/unmined "available" read to "unknown" ("Up to …") without
+  // latching "used" or wiping other cached "used" entries; once the window expires, live reads decide again.
+  const [pendingSnackProfiles, setPendingSnackProfiles] = useState<Record<string, { day: number; until: number }>>({});
+  useEffect(() => {
+    const now = Date.now();
+    const soonest = Object.values(pendingSnackProfiles).reduce<number | null>(
+      (min, p) => (p.until > now ? (min === null ? p.until : Math.min(min, p.until)) : min),
+      null,
+    );
+    if (soonest === null) return;
+    const t = setTimeout(() => {
+      const cutoff = Date.now();
+      setPendingSnackProfiles((prev) => {
+        const next: Record<string, { day: number; until: number }> = {};
+        let changed = false;
+        for (const [k, v] of Object.entries(prev)) {
+          if (v.until > cutoff) next[k] = v;
+          else changed = true;
+        }
+        return changed ? next : prev;
+      });
+      void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
+    }, Math.max(0, soonest - now) + 50);
+    return () => clearTimeout(t);
+  }, [pendingSnackProfiles, qc]);
   // Read-only mirror of POST /api/care/free-snack using the exact same auth + identity + Redis checks.
   // Only runs when the player actually has at least one sleepy/asleep word of their own to wake.
   const freeSnackQ = useQuery({
@@ -631,12 +658,20 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
-  const snackConfirmedHere = Boolean(
-    freeSnackQ.data?.profile &&
-      confirmedSnackProfiles[freeSnackQ.data.profile] === (freeSnackQ.data.day ?? chainDayNow),
+  const snackProfile = freeSnackQ.data?.profile;
+  const snackDay = freeSnackQ.data?.day ?? chainDayNow;
+  const snackConfirmedHere = Boolean(snackProfile && confirmedSnackProfiles[snackProfile] === snackDay);
+  const snackPendingHere = Boolean(
+    snackProfile &&
+      pendingSnackProfiles[snackProfile]?.day === snackDay &&
+      pendingSnackProfiles[snackProfile].until > Date.now(),
   );
   const freeSnackState: FreeSnackStatus =
-    chain.params?.freeDailySnack === false || snackConfirmedHere ? "used" : (freeSnackQ.data?.status ?? "unknown");
+    chain.params?.freeDailySnack === false || snackConfirmedHere
+      ? "used"
+      : snackPendingHere && freeSnackQ.data?.status === "available"
+        ? "unknown"
+        : (freeSnackQ.data?.status ?? "unknown");
   const freeSnackUsed = freeSnackState === "used";
 
   // Paid-but-unrevealed letter commits. Nonzero means a pull is stranded — the first live daily
@@ -1019,20 +1054,29 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         : await readFreeSnackUsedOnDay(voucher.profile, voucherDay).catch(() => false);
       if (spent) {
         setConfirmedSnackProfiles((prev) => (prev[profileLower] === voucherDay ? prev : { ...prev, [profileLower]: voucherDay }));
+        setPendingSnackProfiles((prev) => {
+          if (!(profileLower in prev)) return prev;
+          const next = { ...prev };
+          delete next[profileLower];
+          return next;
+        });
         // Update every cached wallet in this profile (including linked wallets) and invalidate so
         // switching to a linked wallet never reads a stale cached "available".
-        qc.setQueriesData<{ status: FreeSnackStatus; profile?: string; day?: number }>(
+        qc.setQueriesData<FreeSnackQueryData>(
           { queryKey: ["freeSnackStatus"] },
           (old) => (old?.profile === profileLower ? { ...old, status: "used", day: voucherDay } : old),
         );
         if (startAddress && staker?.toLowerCase() === startAddress.toLowerCase()) {
-          qc.setQueryData(startQueryKey, { status: "used" as FreeSnackStatus, profile: profileLower, day: voucherDay });
+          qc.setQueryData<FreeSnackQueryData>(startQueryKey, { status: "used", profile: profileLower, day: voucherDay });
         }
         void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
       } else {
-        // Not confirmed spent onchain: do not latch "used"; reset cached statuses across wallets
-        // and refetch so a dropped/reverted tx cleanly recovers to "available".
-        void qc.resetQueries({ queryKey: ["freeSnackStatus"] });
+        // Broadcast not yet confirmed in `freeSnackDayPlusOne`: suppress a lagging/unmined
+        // "available" read to "unknown" ("Up to …") for this profile for PENDING_SNACK_HOLD_MS
+        // (capped by voucher deadline), without latching "used" or wiping other cached "used" entries.
+        const until = Math.min(Date.now() + PENDING_SNACK_HOLD_MS, Number(voucher.deadline) * 1000);
+        setPendingSnackProfiles((prev) => ({ ...prev, [profileLower]: { day: voucherDay, until } }));
+        void qc.invalidateQueries({ queryKey: ["freeSnackStatus"] });
       }
     },
     [qc],
