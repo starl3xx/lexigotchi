@@ -3090,8 +3090,17 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .char-stage .bg-wash-candy {
   background-color: #f7dfcf;
 }
+:root[data-theme="night"] .char-stage .border-ink {
+  border-color: #1b1714;
+}
 :root[data-theme="night"] .char-stage .border-ink\/25 {
   border-color: rgba(27, 23, 20, 0.25);
+}
+:root[data-theme="night"] .char-stage .bg-ink\/30 {
+  background-color: rgba(27, 23, 20, 0.3);
+}
+:root[data-theme="night"] .char-stage .bg-ink\/80 {
+  background-color: rgba(27, 23, 20, 0.8);
 }
 :root[data-theme="night"] .char-stage .border-teal-ink\/35,
 :root[data-theme="night"] .char-stage .border-teal-ink\/40 {
