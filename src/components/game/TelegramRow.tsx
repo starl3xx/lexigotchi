@@ -196,15 +196,15 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
           </p>
         </div>
       )}
-      {TELEGRAM_GROUP_URL && (!linked || typeof linked.tagged !== "boolean") && (
+      {TELEGRAM_GROUP_URL && !q.isLoading && (!linked || typeof linked.tagged !== "boolean") && (
         <p className="text-xs text-ink/70">
-          Not in the chat yet?{" "}
+          Players’ chat:{" "}
           <button
             type="button"
             onClick={() => void openUrl(TELEGRAM_GROUP_URL)}
             className="font-medium text-ink underline hover:text-teal-ink"
           >
-            Join the players’ Telegram group ↗
+            Join the Lexigotchi Telegram group ↗
           </button>
         </p>
       )}
