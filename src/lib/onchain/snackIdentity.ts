@@ -42,3 +42,31 @@ export async function holdSnackIdentity(a: { chainId: number; staking: string; d
     return "unavailable";
   }
 }
+
+/**
+ * Read-only mirror of `holdSnackIdentity` for `GET /api/care/free-snack`:
+ * - `"unavailable"` when Redis is unset or errors (matches `holdSnackIdentity`, which refuses
+ *   so the wake is charged — never tell the UI `"available"` when POST would refuse).
+ * - `"taken"` when ANOTHER profile holds today's key for this identity.
+ * - `"ok"` when unclaimed or held by `profile` itself (same profile can re-issue until spent
+ *   onchain, at which point `Staking.freeSnackDayPlusOne[profile]` already marks it used).
+ */
+export async function peekSnackIdentity(a: {
+  chainId: number;
+  staking: string;
+  day: number;
+  key: bigint;
+  profile: string;
+}): Promise<SnackHold> {
+  const redis = getRedis();
+  if (!redis) return "unavailable";
+  const mine = a.profile.toLowerCase();
+  try {
+    const holder = await redis.get<string>(snackHoldKey(a));
+    if (holder === null || holder === undefined) return "ok";
+    return String(holder).toLowerCase() === mine ? "ok" : "taken";
+  } catch (err) {
+    console.error("[care/free] couldn't read the snack hold for its identity:", String((err as Error)?.message ?? err).slice(0, 120));
+    return "unavailable";
+  }
+}

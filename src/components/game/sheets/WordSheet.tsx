@@ -3,7 +3,7 @@
  * Word detail: the word's card (its scene, its back, its scene picker and share buttons), then stake,
  * feed, raise letters to UPPERCASE, ascend (prestige), sell, or dissolve.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { readPity } from "@/lib/onchain/reads";
 import { NETWORK } from "@/lib/onchain/network";
@@ -47,6 +47,7 @@ import { careNote } from "../careNote";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { useWakeAct } from "../wake/useWakeAct";
 import { useWake } from "../wake/wakeRun";
+import { useWakeCost } from "../useWakeCost";
 import { earningLine, earningStatus, earningsRowTarget, payoutWhen } from "../earnings";
 import { SellWord } from "../market/SellWord";
 import { ascendDoor } from "../ascendFlow";
@@ -70,6 +71,8 @@ export function WordSheet({ word: wordKey, openCase = false }: { word: string; o
   // open (sold, dissolved, moved), and a hook that ran only while the word was there would change
   // the hook count and crash the sheet in place of showing its fallback (Bugbot on #233).
   const forSale = useForSale();
+  const wakeTargets = useMemo(() => (word ? [word] : []), [word]);
+  const { freeState: wakeFreeState, cost: wakeCost, ready: wakeCostReady } = useWakeCost(wakeTargets);
 
   if (!word) {
     return (
@@ -96,7 +99,7 @@ export function WordSheet({ word: wordKey, openCase = false }: { word: string; o
   const ascendOdds = Math.round(g.prestigeProb(word.prestigeLevel, word.prestigePity) * 100);
   const snack = g.price("snack");
   const snackShort =
-    word.staked && word.daysUnfed > 0 && state.freeSnackUsed && !g.canAfford(snack)
+    word.staked && word.daysUnfed > 0 && (wakeFreeState === "used" || wakeFreeState === "unverified") && !g.canAfford(snack)
       ? ` Waking it costs ${wordAndUsd(state, snack)}, and you don’t have enough.`
       : null;
   const { note, feedOff } = careNote(word, h, { snackShort, nowSec: Math.floor(Date.now() / 1000) });
@@ -191,6 +194,11 @@ export function WordSheet({ word: wordKey, openCase = false }: { word: string; o
           Wake {word.staked && h === "fed" && <Check weight="bold" size={14} />}
         </Button>
       </div>
+      {(word.mine || word.care) && word.staked && (h === "peckish" || h === "hungry") && feedOff === null && wakeCostReady && wakeCost.text && (
+        <p className={`mt-1.5 text-xs tabular-nums ${wakeCost.isFree ? "font-medium text-teal-ink" : "text-ink/70"}`}>
+          Waking {word.word}: {wakeCost.text}
+        </p>
+      )}
       {word.mine && !word.staked && offGameWallet && (
         <p className="mt-2 text-xs font-medium text-candy-ink">
           This isn’t your game wallet. Once staked here, only this wallet, and the caretakers it names, can wake {word.word}.

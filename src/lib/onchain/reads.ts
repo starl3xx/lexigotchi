@@ -773,6 +773,17 @@ export async function readDayState(keys: bigint | readonly bigint[]): Promise<Da
   };
 }
 
+/** Whether `profile` has already spent its free daily wake onchain for UTC `day`. */
+export async function readFreeSnackUsedOnDay(profile: `0x${string}`, day: number): Promise<boolean> {
+  const used = (await getPublicClient().readContract({
+    address: addressOf("staking"),
+    abi: stakingAbi,
+    functionName: "freeSnackDayPlusOne",
+    args: [profile],
+  })) as number | bigint;
+  return Number(used) === day + 1;
+}
+
 /** Per-letter pity streaks for a player, indexed 0..25. Drives the roll odds the UI shows. */
 export async function readPity(player: `0x${string}`): Promise<number[]> {
   const rolls = addressOf("rolls");

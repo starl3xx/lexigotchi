@@ -26,6 +26,7 @@ import { useForSale } from "./useForSale";
 import { useOpenWord } from "./useDictionary";
 import { useTierOf } from "./useRarity";
 import { useWake } from "./wake/wakeRun";
+import { useWakeCost } from "./useWakeCost";
 import { usePrefersReducedMotion } from "./motionPrefs";
 import { rarestFirstBy } from "@/lib/market/deals";
 
@@ -90,7 +91,12 @@ export function RunningWords({
   const listed = r.out.filter((o) => o.why === "forSale").map((o) => o.word);
   const away = r.out.filter((o) => o.why === "away").map((o) => o.word);
   // one "Wake all" only when it wakes exactly this list (it wakes every sleepy word the player has)
-  const wakeAll = wakeAllCovers(r.toWake, wordsToFeed(state.words));
+  const allFeedable = wordsToFeed(state.words);
+  const wakeAll = wakeAllCovers(r.toWake, allFeedable);
+  // Match feedAll()'s bag order when wakeAll is active, and treat multi-button partial lists as any-first.
+  const wakeTargets = wakeAll ? allFeedable : r.toWake;
+  const multipleButtons = !wakeAll && r.toWake.length > 1;
+  const wakeCost = useWakeCost(wakeTargets, { anyFirst: multipleButtons });
   // staking doesn't wake a word (its sleep clock runs while it's unstaked), so say so
   const stakeAsleep = r.toStake.filter((w) => hunger(w) === "hungry");
 
@@ -167,6 +173,13 @@ export function RunningWords({
                 ]
                   .filter(Boolean)
                   .join(" ")}
+                note={
+                  wakeCost.ready ? (
+                    <span className={`tabular-nums ${!multipleButtons && wakeCost.cost.isFree ? "font-medium text-teal-ink" : "text-ink/70"}`}>
+                      {multipleButtons ? wakeCost.eachLine : wakeCost.cost.text}
+                    </span>
+                  ) : undefined
+                }
               >
                 {wakeAll ? (
                   <Button size="sm" variant="teal" onClick={() => wake(r.toWake, { all: r.toWake.length > 1, focus: r.toWake[0].word, reduced })}>
@@ -225,10 +238,13 @@ export function RunningWords({
 }
 
 /** A line saying what is wrong, and the button that puts it right. */
-function Fix({ text, children }: { text: string; children: ReactNode }) {
+function Fix({ text, note, children }: { text: string; note?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-      <p className="min-w-0 flex-[1_1_12rem] text-sm leading-snug">{text}</p>
+      <div className="min-w-0 flex-[1_1_12rem]">
+        <p className="text-sm leading-snug">{text}</p>
+        {note && <p className="mt-0.5 text-xs leading-snug">{note}</p>}
+      </div>
       {/* on the right, under the sentence too when it wraps there */}
       <div className="ml-auto shrink-0">{children}</div>
     </div>

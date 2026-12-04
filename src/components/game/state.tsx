@@ -391,6 +391,11 @@ export interface GameState {
   /** Daily/pack mints made this session — drives the one-time "add the mini app" nudge. */
   mintCount: number;
   freeSnackUsed: boolean;
+  /**
+   * Authoritative server-verified daily free-wake status for the connected wallet's profile
+   * (`GET /api/care/free-snack` onchain; derived from `freeSnackUsed` in practice mode).
+   */
+  freeSnackState?: "available" | "used" | "unverified" | "unknown";
   jackpotWord: string;
   jackpotPot: number;
   /** The bounty bucket, whole $WORD — real on chain, seeded in the mock. */
