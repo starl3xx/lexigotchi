@@ -25,6 +25,7 @@ import { fmtWord, useGame, wordCase, wordUnit, type ActionOutcome } from "../sta
 import { UsdLine } from "../UsdNote";
 import { CheatLink } from "../CheatLink";
 import { nextTry, phaseAfter, resultToast, shownStage, stageAfter, waveOf, type AscendPhase } from "../ascendFlow";
+import { useAscendCues } from "../useSound";
 
 /** The practice game has no chain to wait for: its letters still get a moment to be nervous in. */
 const PRACTICE_BEAT_MS = 1400;
@@ -97,6 +98,10 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
   // Back to the word's own sheet, where this one was opened.
   const close = () => g.openSheet({ kind: "word", word: wordKey });
 
+  const live: Stage = word ? { level: word.prestigeLevel, pity: word.prestigePity } : { level: 0, pity: 0 };
+  const stands = shownStage(phase, live, from, expected);
+  useAscendCues({ phase, level: stands.level });
+
   if (!word) {
     return (
       <Sheet open onClose={g.closeSheet} title="Ascend">
@@ -106,7 +111,6 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
   }
 
   const maxLevel = g.maxPrestigeLevel;
-  const live: Stage = { level: word.prestigeLevel, pity: word.prestigePity };
   const landed = reached >= letters; // the result has reached every letter
   const result = phase === "hit" || phase === "miss";
   // The sheet reads as "still trying" until the last letter has had the result.
@@ -114,7 +118,6 @@ export function AscendSheet({ word: wordKey }: { word: string }) {
   // Where the word stands, and what the sheet says: the same, except while a result is passing
   // along the word. Then the letters tell it one by one, and the stars, the odds, and the price
   // stay as they were at the tap until the last letter has it.
-  const stands = shownStage(phase, live, from, expected);
   const shown = result && !landed && from ? from : stands;
   const atTop = shown.level >= maxLevel;
 

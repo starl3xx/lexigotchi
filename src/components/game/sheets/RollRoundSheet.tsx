@@ -23,6 +23,7 @@ import {
   type RoundOutcome,
   type RoundResult,
 } from "../rollRound";
+import { useRollCues } from "../useSound";
 
 type Phase = "pick" | "rolling" | "done";
 
@@ -51,6 +52,10 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
   const pickShort = picked.length > 0 && !g.canAfford(cost);
   const full = picked.length >= ROUND_MAX;
   const { raised, missed, finishing } = tally(results);
+  useRollCues({
+    rolling: phase === "rolling",
+    outcome: phase !== "done" ? "none" : raised > 0 ? "win" : missed > 0 && finishing === 0 ? "miss" : "none",
+  });
   const misses = results.filter((r) => r.success === false).map((r) => r.idx);
   const missesCost = price * misses.length;
   const againShort = misses.length > 0 && finishing === 0 && !g.canAfford(missesCost);

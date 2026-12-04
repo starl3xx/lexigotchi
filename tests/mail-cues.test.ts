@@ -6,7 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { CUE_GAP_MS, HOP_CLIMB, cuesForStep, type MailView } from "@/components/game/mail/mailCues";
 
-const view = (over: Partial<MailView> = {}): MailView => ({ phase: "wallet", numbered: false, torn: false, fidget: false, out: 0, rareOut: false, word: false, ...over });
+const view = (over: Partial<MailView> = {}): MailView => ({ phase: "wallet", numbered: false, torn: false, fidget: false, out: 0, rareOut: false, sweep: false, ...over });
 const names = (prev: MailView | null, next: MailView) => cuesForStep(prev, next).map((c) => c.cue);
 
 describe("when the envelope appears", () => {
@@ -101,21 +101,24 @@ describe("the tear and the letters", () => {
   });
 });
 
-describe("the word", () => {
+describe("the 5-letter pack sweep", () => {
   const out = view({ phase: "ready", numbered: true, torn: true, out: 5 });
 
-  it("when the count names a word the letters finish", () => {
-    expect(names(out, { ...out, word: true })).toEqual(["word"]);
+  it("plays sweep when a 5-letter pack reaches its count", () => {
+    expect(names(out, { ...out, sweep: true })).toEqual(["sweep"]);
   });
 
-  it("also when the word shows late, after the count is already up", () => {
-    // the bag's read caught up a moment after the count appeared
-    expect(names(out, out)).toEqual([]);
-    expect(names(out, { ...out, word: true })).toEqual(["word"]);
+  it("stays silent on 1-letter daily mail (sweep never becomes true)", () => {
+    const oneOut = view({ phase: "ready", numbered: true, torn: true, out: 1 });
+    expect(names(oneOut, oneOut)).toEqual([]);
   });
 
-  it("never twice", () => {
-    expect(names({ ...out, word: true }, { ...out, word: true })).toEqual([]);
+  it("never fires twice", () => {
+    expect(names({ ...out, sweep: true }, { ...out, sweep: true })).toEqual([]);
+  });
+
+  it("never fires on mount if already swept", () => {
+    expect(names(null, { ...out, sweep: true })).toEqual([]);
   });
 });
 
@@ -131,7 +134,7 @@ describe("a whole pack, step by step", () => {
       view({ phase: "ready", numbered: true, torn: true }),
       ...[1, 2, 3, 4].map((out) => view({ phase: "ready", numbered: true, torn: true, out })),
       view({ phase: "ready", numbered: true, torn: true, out: 5, rareOut: true }),
-      view({ phase: "ready", numbered: true, torn: true, out: 5, rareOut: true, word: true }),
+      view({ phase: "ready", numbered: true, torn: true, out: 5, rareOut: true, sweep: true }),
     ];
     const played: string[] = [];
     let prev: MailView | null = null;
@@ -139,6 +142,6 @@ describe("a whole pack, step by step", () => {
       played.push(...names(prev, next));
       prev = next;
     }
-    expect(played).toEqual(["drop", "stamp", "postmark", "rustle", "tear", "hop", "hop", "hop", "hop", "rare", "word"]);
+    expect(played).toEqual(["drop", "stamp", "postmark", "rustle", "tear", "hop", "hop", "hop", "hop", "rare", "sweep"]);
   });
 });

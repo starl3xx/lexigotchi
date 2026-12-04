@@ -3,6 +3,9 @@ paths:
   - "src/components/game/mail/**/*"
   - "src/components/game/sheets/MailSheet.tsx"
   - "src/components/game/PendingReveal.tsx"
+  - "src/components/game/rollCues.ts"
+  - "src/components/game/ascendCues.ts"
+  - "src/components/game/wordCues.ts"
   - "src/components/game/useSound.ts"
   - "src/components/game/SoundToggle.tsx"
   - "src/lib/cardArt/mail.ts"
@@ -16,6 +19,7 @@ paths:
   - "tests/mail-*"
   - "tests/mailbox*"
   - "tests/sound*"
+  - "tests/game-cues*"
   - "tests/daily-*"
   - "scripts/pack-relay-fork-check.ts"
 ---
@@ -50,24 +54,28 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the ceremony only. **Mail opened late says
   less** (`Mail.plain`, `hadFor`): a commit that was already revealed when the card opened it, or
   letters that went to a linked wallet, get no tags, no "new", and no word named. **Sound**
-  (part 4; `lib/sound.ts`, `mail/mailCues.ts`, `useSound.ts`, `SoundToggle.tsx`): off until the
-  player turns it on (More, the profile, since the desktop rail has no More, or the small switch
-  under an envelope), kept per browser, and off
-  means off (no file fetched, no AudioContext). **The eight files are in the repository**
-  (`public/sfx/mail/`; starl3xx, 2026-11-27: "you can incorporate the sounds"), each the take he
-  chose, held to its hash by `tests/sound-files.test.ts`: a changed or new cue changes that test
-  in the same PR. `SOUND_READY` is worked out at build time (next.config.mjs:
+  (decisions.md #49 part 4, #124; `lib/sound.ts`, `mail/mailCues.ts`, `rollCues.ts`, `ascendCues.ts`,
+  `wordCues.ts`, `useSound.ts`, `SoundToggle.tsx`): off until the player turns it on (More, the
+  profile, since the desktop rail has no More, or the small switch under an envelope), kept per
+  browser, and off means off (no file fetched, no AudioContext). **Four lazy-loaded banks (18 files)
+  are in the repository** (`public/sfx/{mail,roll,ascend,word}/`; starl3xx, 2026-11-27 & 2026-12-04),
+  each the take he chose, held to its SHA-256 hash and bank byte budget by `tests/sound-files.test.ts`:
+  a changed or new cue changes that test in the same PR. Turning sound on prefetches `mail` (8 files);
+  `roll`, `ascend`, and `word` lazy-load via `preloadBank(bank)` when their sheet, screen, or wake
+  starts. Mail's `sweep` fires on every 5-letter pack count (`counted && n === 5`), silent on
+  1-letter daily mail. `SOUND_READY` is worked out at build time (next.config.mjs:
   `public/sfx/mail/drop.mp3` exists, or `NEXT_PUBLIC_SOUND_BASE` is set), so a build without
   them is dark. **A new sound is the owner's to hear and approve first**, and its terms are read
   before it is committed (the sound-effects terms forbid making output available as isolated audio
-  files, and this repository is public: he accepted that for these eight). A cue comes from a
-  STEP (`cuesForStep`, pure),
-  never from what the envelope shows when it appears, and letters make one cue a step. A new
-  sound goes through `play` from a step function like that one. A browser plays only after a
-  tap: `useSoundGestures` wakes the context on every tap while sound is on, and anything that
-  plays cues by itself later (an envelope: its stamp lands when the chain says so) keeps it
-  awake with `holdSound` while it is on screen, then lets it rest. To check sound without ears,
-  record `AudioBufferSourceNode.start` in Playwright, naming each buffer by the file it was
+  files, and this repository is public: he accepted that for these banks). Bank 5 (Jackpot win,
+  Market/Shop trade, Card Face milestone, Weekend Letterpress) is deferred for a later sound session.
+  A cue comes from a STEP (`cuesForStep`, `cuesForRollStep`, `cuesForAscendStep`, `cuesForPlaceStep`,
+  `cuesForWakeStep`, pure), never from what a sheet shows when it appears, and letters make one cue
+  a step. A new sound goes through `play` from a step function like those. A browser plays only after
+  a tap: `useSoundGestures` wakes the context on every tap while sound is on, and anything that
+  plays cues by itself later (an envelope, a roll, an ascension, a wake, or any busy chain action)
+  keeps it awake with `holdSound` while it is on screen, then lets it rest. To check sound without
+  ears, record `AudioBufferSourceNode.start` in Playwright, naming each buffer by the file it was
   decoded from (two cues are the same length).
   **Each mark on the envelope is a true step:** the sheet opens with the wallet, the stamp when the
   commit is sent, the postmark and its number (`mailNumber`: the commit id plus one, one series for

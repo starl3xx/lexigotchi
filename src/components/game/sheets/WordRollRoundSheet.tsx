@@ -28,6 +28,7 @@ import {
   type WordRoundOutcome,
   type WordRoundResult,
 } from "../rollRound";
+import { useRollCues } from "../useSound";
 
 type Phase = "pick" | "rolling" | "done";
 
@@ -189,6 +190,12 @@ export function WordRollRoundSheet({
     [g, wordText, land, landLost, launchId],
   );
 
+  const { raised, missed, finishing } = tally(results);
+  useRollCues({
+    rolling: phase === "rolling",
+    outcome: phase !== "done" ? "none" : raised > 0 ? "win" : missed > 0 && finishing === 0 ? "miss" : "none",
+  });
+
   if (!wordObj) {
     return (
       <Sheet open onClose={close} title={`Roll letters in ${wordKey}`}>
@@ -206,7 +213,6 @@ export function WordRollRoundSheet({
   const pickedLetterIndexes = picked.map((p) => charToIdx(wordText[p]));
   const pickShort = picked.length > 0 && !g.canAfford(cost);
 
-  const { raised, missed, finishing } = tally(results);
   const misses = results.filter((r) => r.success === false).map((r) => r.pos);
   // Combine live upper state with newly raised results from this round (in case chain refresh lags).
   const afterUpper = upperNow.map((up, i) => up || results.some((r) => r.pos === i && r.success === true));

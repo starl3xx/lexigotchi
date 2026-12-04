@@ -1,8 +1,10 @@
 /**
- * The game's sounds (decisions.md #49, part 4): today, the mail's eight cues.
+ * The game's sounds (decisions.md #49, part 4): four lazy-loaded banks (mail, roll, ascend, word).
  *
  * - **Off until the player turns it on** (starl3xx, 2026-11-26: "sound off by default"), kept per
  *   browser. And off means off: with sound off no sound file is fetched and no AudioContext is made.
+ * - **Bank-scoped preloading.** Turning sound on (or tapping while on) preloads the mail bank; the
+ *   roll, ascend, and word banks load lazily when their sheet, screen, or wake starts (`preloadBank`).
  * - **Dark without its files.** `SOUND_READY` is worked out at build time (next.config.mjs): the
  *   files are in the build, or `NEXT_PUBLIC_SOUND_BASE` names where they are served from. Without
  *   them no switch is offered and nothing here does anything.
@@ -14,14 +16,51 @@
  *   the last cue ends, and woken by the next tap or cue.
  */
 
-export type Cue = "drop" | "stamp" | "postmark" | "rustle" | "tear" | "hop" | "rare" | "word";
-export const CUES: readonly Cue[] = ["drop", "stamp", "postmark", "rustle", "tear", "hop", "rare", "word"];
+export type SoundBank = "mail" | "roll" | "ascend" | "word";
+
+export type MailCue = "drop" | "stamp" | "postmark" | "rustle" | "tear" | "hop" | "rare" | "sweep";
+export type RollCue = "roll_start" | "roll_win" | "roll_miss";
+export type AscendCue = "ascend_try" | "ascend_gilded" | "ascend_holo" | "ascend_miss";
+export type WordCue = "tile_place" | "word_claim" | "wake";
+export type Cue = MailCue | RollCue | AscendCue | WordCue;
+
+export const CUE_PATHS: Readonly<Record<Cue, `${SoundBank}/${string}`>> = {
+  drop: "mail/drop",
+  stamp: "mail/stamp",
+  postmark: "mail/postmark",
+  rustle: "mail/rustle",
+  tear: "mail/tear",
+  hop: "mail/hop",
+  rare: "mail/rare",
+  sweep: "mail/sweep",
+  roll_start: "roll/start",
+  roll_win: "roll/win",
+  roll_miss: "roll/miss",
+  ascend_try: "ascend/try",
+  ascend_gilded: "ascend/gilded",
+  ascend_holo: "ascend/holo",
+  ascend_miss: "ascend/miss",
+  tile_place: "word/place",
+  word_claim: "word/claim",
+  wake: "word/wake",
+};
+
+export const BANK_CUES: Readonly<Record<SoundBank, readonly Cue[]>> = {
+  mail: ["drop", "stamp", "postmark", "rustle", "tear", "hop", "rare", "sweep"],
+  roll: ["roll_start", "roll_win", "roll_miss"],
+  ascend: ["ascend_try", "ascend_gilded", "ascend_holo", "ascend_miss"],
+  word: ["tile_place", "word_claim", "wake"],
+};
+
+export const BANKS: readonly SoundBank[] = ["mail", "roll", "ascend", "word"];
+export const CUES: readonly Cue[] = [...BANK_CUES.mail, ...BANK_CUES.roll, ...BANK_CUES.ascend, ...BANK_CUES.word];
 
 /** Are there sounds to play in this build? */
 export const SOUND_READY = process.env.NEXT_PUBLIC_SOUND_READY === "1";
-const BASE = (process.env.NEXT_PUBLIC_SOUND_BASE || "/sfx/mail").replace(/\/+$/, "");
+/** Root URL hosting the bank directories (`mail/`, `roll/`, `ascend/`, `word/`); defaults to `/sfx`. Legacy `/mail` suffix is normalized to its parent. */
+const ROOT = (process.env.NEXT_PUBLIC_SOUND_BASE || "/sfx").replace(/\/+$/, "").replace(/\/mail$/, "");
 /** The file a cue plays. */
-export const cueUrl = (cue: Cue): string => `${BASE}/${cue}.mp3`;
+export const cueUrl = (cue: Cue): string => `${ROOT}/${CUE_PATHS[cue]}.mp3`;
 
 const KEY = "lexi-sound";
 /** How long after the last cue ends the context is put to rest. */
@@ -150,14 +189,24 @@ export function holdSound(): () => void {
 
 /**
  * Call from a tap or a key press while sound is on: it is what lets the browser play, and it
- * fetches the cues ahead so the first one isn't late. Does nothing while sound is off.
+ * fetches the mail cues ahead so the first one isn't late. Does nothing while sound is off.
  */
 export function wakeSound(): void {
   const ac = context();
   if (!ac) return;
   rouse(ac);
-  for (const cue of CUES) void buffer(cue, ac);
+  for (const cue of BANK_CUES.mail) void buffer(cue, ac);
   restSoon(4000);
+}
+
+/**
+ * Fetch and decode one sound bank ahead of time (when its sheet or screen opens). Does nothing
+ * while sound is off: off still means zero fetches and zero AudioContext.
+ */
+export function preloadBank(bank: SoundBank): void {
+  const ac = context();
+  if (!ac) return;
+  for (const cue of BANK_CUES[bank]) void buffer(cue, ac);
 }
 
 /** Turn sound on or off, and remember it. Call it from the tap itself: turning on wakes the browser's sound. */
@@ -184,21 +233,33 @@ export function play(cue: Cue, o: { rate?: number; gain?: number } = {}): void {
   if (!ac) return;
   rouse(ac);
   const rate = o.rate ?? 1;
-  void buffer(cue, ac).then((buf) => {
-    if (!buf || !on) return;
-    try {
-      const src = ac.createBufferSource();
-      src.buffer = buf;
-      src.playbackRate.value = rate;
-      const vol = ac.createGain();
-      vol.gain.value = o.gain ?? 0.9;
-      src.connect(vol).connect(ac.destination);
-      src.start();
-      restSoon((buf.duration / rate) * 1000);
-    } catch {
-      /* silence */
-    }
-  });
+  // Keep the context awake while an uncached cue fetches/decodes so a prior hold releasing (e.g.
+  // `useHoldWhileBusy` clearing when `CelebrateSheet` opens) cannot suspend `ac` before `start()`.
+  const release = holdSound();
+  void buffer(cue, ac).then(
+    (buf) => {
+      let playMs = 0;
+      if (buf && on) {
+        try {
+          rouse(ac);
+          const src = ac.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = rate;
+          const vol = ac.createGain();
+          vol.gain.value = o.gain ?? 0.9;
+          src.connect(vol).connect(ac.destination);
+          src.start();
+          playMs = (buf.duration / rate) * 1000;
+        } catch {
+          /* silence */
+        }
+      }
+      release();
+      // Schedule post-playback rest AFTER releasing so a long clip isn't cut short by `restSoon(0)`.
+      if (playMs > 0) restSoon(playMs);
+    },
+    () => release(),
+  );
 }
 
 /** For tests: forget everything, as a fresh page would. */

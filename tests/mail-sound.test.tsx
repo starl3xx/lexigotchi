@@ -16,11 +16,12 @@ let soundIsOn = true;
 const played: { cue: string; rate?: number }[] = [];
 vi.mock("@/lib/sound", () => ({
   SOUND_READY: true,
-  CUES: ["drop", "stamp", "postmark", "rustle", "tear", "hop", "rare", "word"],
+  CUES: ["drop", "stamp", "postmark", "rustle", "tear", "hop", "rare", "sweep"],
   soundOn: () => soundIsOn,
   subscribeSound: () => () => {},
   setSoundOn: (v: boolean) => void (soundIsOn = v),
   wakeSound: () => {},
+  preloadBank: () => {},
   holdSound: () => () => {},
   play: (cue: string, o: { rate?: number } = {}) => void played.push({ cue, rate: o.rate }),
 }));
@@ -99,9 +100,9 @@ describe("a pack", () => {
     expect(count("postmark")).toBe(1);
     // the tear comes before any letter
     expect(cues().indexOf("tear")).toBeLessThan(cues().findIndex((c) => c === "hop" || c === "rare"));
-    // the seeded first pack finishes a word: the count names it, once, after the letters
-    expect(count("word")).toBe(1);
-    expect(cues().at(-1)).toBe("word");
+    // a 5-letter pack finishes with the wooden tile cascade sweep, once, after the letters
+    expect(count("sweep")).toBe(1);
+    expect(cues().at(-1)).toBe("sweep");
   });
 
   it("the hops climb in pitch along the pack", () => {
@@ -136,7 +137,7 @@ describe("a pack", () => {
     played.length = 0;
     fireEvent.click(strip());
     run(800);
-    expect(cues().filter((c) => c !== "word")).toEqual(["tear", expect.stringMatching(/^(hop|rare)$/)]);
+    expect(cues().filter((c) => c !== "sweep")).toEqual(["tear", expect.stringMatching(/^(hop|rare)$/)]);
   });
 });
 
@@ -150,6 +151,8 @@ describe("a daily letter", () => {
     run(8_000);
     expect(count("tear")).toBe(1);
     expect(cues().filter((c) => c === "hop" || c === "rare")).toHaveLength(1);
+    // 1-letter daily mail never fires the 5-letter pack sweep
+    expect(count("sweep")).toBe(0);
   });
 });
 

@@ -421,7 +421,7 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
     fidget,
     out: torn ? pos.filter((v) => v === "out").length : 0,
     rareOut: !!pulls && pulls.some((p, i) => p.best && p.rare && pos[i] === "out"),
-    word: counted && !!first,
+    sweep: counted && n === 5,
   });
 
   return (
