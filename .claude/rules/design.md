@@ -182,7 +182,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   with no place stays still (inline: pills, chips, word buttons, the token chip).
   | place | where | what starts it |
   | --- | --- | --- |
-  | `nav` | the rail's rows, the phone dock | hover on the row; the tab opening (touch only); news (claims) |
+  | `nav` | the rail's rows, the phone dock | hover on the row; the tab opening (touch only); news (a word joining the Bag; a claim) |
   | `button` | Case, Face, Your Stall, the lamp, the wishlist heart | the action landing (the stall: a listing going live), never hover (the button lifts) |
   | `tile` | Today's pots, the quick grid, More's rows, Collection | hover on the `.press`; a pot growing (touch only) |
   | `badge` | inbox notes, the player's face | the newest note or To do arriving while the inbox is open; hover on a `.gi-host` |

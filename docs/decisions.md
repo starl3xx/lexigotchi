@@ -7141,15 +7141,17 @@ setter. All small, riding existing suite patterns.
       placement table are in `.claude/rules/design.md` ("Icon moments"); `tests/icon-motion.test.tsx`
       holds the list, the CSS, and the drawings together.
     - **Where they play:** the lamp's light changing (A1); a tab's icon on hover, and as the tab
-      opens on a phone, with the Bag and Claim icons also playing when a word is claimed; Today's
+      opens on a phone, with the Bag's icon also playing when a word joins the Bag (claimed, bought,
+      or sent) and the Claim tab's when a word is claimed (`wordsSpelled`); Today's
       pots on hover and, on a phone, as a pot grows; the quick grid, More's rows, and Collection on
       hover; Case and Face as a word is cased or given a face; the wishlist heart on a tap (M1); a
       status mark's face as it changes tone, with an asleep mark dozing (A3 and its loop, the one
       loop); the newest inbox note or To do as it arrives while the inbox is open; the player's
       face blinking on hover; the Cheat sheet's steps on hover; Mint's pack as it is ripped (A4);
       the bounty rosette as the pool grows (B5); Your Stall as one of the player's listings goes
-      live (B15: stepping in swaps the button for "Back to Market", so that can't be its moment;
-      the Market now says when the player's own listings are known, `market.mineKnown`);
+      live, or as the button comes back when one went live in the stall (B15: stepping in swaps the
+      button for "Back to Market", so that can't be its moment; the Market now says when the
+      player's own listings are known, `market.mineKnown`);
       Letterpress and $WORD on hover.
     - **Not yet:** `docs` and `rulesCard` (B13, B14) have their moments but no place that plays
       them, built for later as asked. The Face button on a word's sheet stays still, because the

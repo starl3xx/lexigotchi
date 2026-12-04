@@ -1270,10 +1270,17 @@ const MORE: View[] = ["more", "claim", "dictionary", "leaderboard", "word", "lha
  * A room's news, which plays its tab's icon once (decisions.md #123): a claim landing plays
  * Collection and Spell. Unknown while the words load, so the first list plays nothing.
  */
+/**
+ * A tab's news (decisions.md #123): the Bag's icon plays when a word joins the Bag (claimed,
+ * bought, or sent), the Claim tab's only for a claim (`wordsSpelled`, with a dissolved word
+ * spelled again).
+ */
 function useRoomNews(): Partial<Record<View, unknown>> {
   const { state } = useGame();
-  const claimed = useRise(state.wordsLoading || state.wordsError ? undefined : state.words.length);
-  return { bag: claimed, claim: claimed };
+  const known = !state.wordsLoading && !state.wordsError;
+  const joined = useRise(known ? state.words.length : undefined);
+  const claimed = useRise(known ? state.wordsSpelled + (state.respeltWords?.size ?? 0) : undefined);
+  return { bag: joined, claim: claimed };
 }
 
 function BottomNav() {
