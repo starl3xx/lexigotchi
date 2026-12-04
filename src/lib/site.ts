@@ -11,6 +11,14 @@ export const SPLASH_BG = "#f4ead2"; // game's aged-paper cream
 /** The game's own X account. Posts go out through Typefully (social set 372033), not the X API. */
 export const X_HANDLE = "lexigotchi";
 export const X_URL = `https://x.com/${X_HANDLE}`;
+/**
+ * The players' Telegram group invite link, kept inside `/play` (never on public landing/docs) so
+ * players who connect a wallet can find the group. Override via `NEXT_PUBLIC_TELEGRAM_GROUP_URL`
+ * to rotate or clear the invite without a code change.
+ */
+export const TELEGRAM_GROUP_URL = (
+  process.env.NEXT_PUBLIC_TELEGRAM_GROUP_URL ?? "https://t.me/+4wcJ7YNwIUY3NjIx"
+).trim();
 /** The player docs (docs-site/, Mintlify), proxied at /docs by the rewrites in vercel.json. Absolute,
  *  because a mini-app host opens links with sdk.actions.openUrl, and `next dev` has no rewrites. */
 export const DOCS_URL = "https://lexigotchi.fun/docs";

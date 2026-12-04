@@ -8,7 +8,7 @@
  * LookupSheet otherwise). Zero extra runtime dependencies; respects Daylight & Night Table themes.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
+import { DOCS_URL, TELEGRAM_GROUP_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { shopEnabled } from "@/lib/shop/config";
 import { useAppTheme } from "@/lib/theme";
 import { LhawMark } from "../brand/LhawMark";
@@ -17,7 +17,7 @@ import { Pill, TierBadge, popModalDialog, pushModalDialog, showModalDialog } fro
 import { isSignedOut, isWalletOnlyView } from "./signedOut";
 import { useGame, type View } from "./state";
 import { useLetterpressStatus } from "./useLetterpress";
-import { Lock, MagnifyingGlass, Wallet, X, XLogo } from "./ui/icons";
+import { Lock, MagnifyingGlass, TelegramLogo, Wallet, X, XLogo } from "./ui/icons";
 import { useTierOf } from "./useRarity";
 import { useWordPool } from "./useTodayPlan";
 import { useOpenUrl } from "./useShare";
@@ -347,6 +347,22 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
           void openUrl(X_URL);
         },
       },
+      ...(TELEGRAM_GROUP_URL
+        ? [
+            {
+              id: "act:telegram",
+              group: "Actions" as const,
+              label: "Join Telegram group",
+              hint: "Players chat and drops",
+              keywords: "telegram tg chat community group",
+              icon: <TelegramLogo size={17} weight="regular" />,
+              run: () => {
+                onClose();
+                void openUrl(TELEGRAM_GROUP_URL);
+              },
+            },
+          ]
+        : []),
     ];
 
     if (!q) return [...rooms, ...actions];

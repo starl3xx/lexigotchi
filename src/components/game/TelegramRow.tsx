@@ -23,6 +23,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { TELEGRAM_GROUP_URL } from "@/lib/site";
 import { Button } from "./primitives";
 import { Switch } from "./controls";
 import { TelegramLogo } from "./ui/icons";
@@ -178,10 +179,34 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
             <span>Tag me on leaderboards and bot posts</span>
           </label>
           <p className="mt-1 text-xs text-ink/70">
-            When the bot names you in the game’s Telegram group, it tags you there: on a /leaderboard you’re in the top 10 of, or when you make a
-            Mythic word. The group then sees which Telegram account is yours. Off, it shows your game name.
+            When the bot names you in{" "}
+            {TELEGRAM_GROUP_URL ? (
+              <button
+                type="button"
+                onClick={() => void openUrl(TELEGRAM_GROUP_URL)}
+                className="font-medium text-ink underline hover:text-teal-ink"
+              >
+                the game’s Telegram group ↗
+              </button>
+            ) : (
+              "the game’s Telegram group"
+            )}
+            , it tags you there: on a /leaderboard you’re in the top 10 of, or when you make a Mythic word. The group
+            then sees which Telegram account is yours. Off, it shows your game name.
           </p>
         </div>
+      )}
+      {TELEGRAM_GROUP_URL && (!linked || typeof linked.tagged !== "boolean") && (
+        <p className="text-xs text-ink/70">
+          Not in the chat yet?{" "}
+          <button
+            type="button"
+            onClick={() => void openUrl(TELEGRAM_GROUP_URL)}
+            className="font-medium text-ink underline hover:text-teal-ink"
+          >
+            Join the players’ Telegram group ↗
+          </button>
+        </p>
       )}
       {note && <Note>{note}</Note>}
     </Row>

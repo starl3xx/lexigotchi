@@ -13,7 +13,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { PRELAUNCH, DOCS_URL, X_HANDLE, X_URL } from "@/lib/site";
+import { PRELAUNCH, DOCS_URL, TELEGRAM_GROUP_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { GameProvider, useGame, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
 import { fmtUsdShort, fmtWordTenth } from "@/lib/wordAmount";
 import { useViewer } from "./useViewer";
@@ -80,7 +80,7 @@ import { CelebrateSheet } from "./sheets/CelebrateSheet";
 import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
-import { CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, Lock, MagnifyingGlass, SkipForward, XLogo } from "./ui/icons";
+import { CaretDoubleLeft, CaretDoubleRight, DotsThree, Fire, IconContext, Lock, MagnifyingGlass, SkipForward, TelegramLogo, XLogo } from "./ui/icons";
 import { focusConnectDoor, isSignedOut, isWalletOnlyView } from "./signedOut";
 import { QuickJump } from "./QuickJump";
 import { GameIcon } from "./GameIcon";
@@ -1160,25 +1160,25 @@ function SideRail({ still }: { still: boolean }) {
           </div>
         </nav>
 
-        {/* Footer Instrument Dock: Parlor Lamp · Rules Card · X · Sky Docs · Collapse */}
+        {/* Footer Instrument Dock: Parlor Lamp · Rules Card · X · Telegram · Sky Docs · Collapse */}
         <div
-          className={`flex shrink-0 items-center justify-between gap-1.5 border-t border-dashed border-ink/15 px-2.5 py-2.5 ${
-            collapsed ? "flex-col" : "flex-row"
+          className={`flex shrink-0 items-center justify-between gap-1 border-t border-dashed border-ink/15 py-2.5 ${
+            collapsed ? "flex-col px-2.5" : "flex-row px-2"
           }`}
         >
           <Tooltip label={isNight ? "Lights on" : "Lights off"} side={collapsed ? "right" : "top"} align={collapsed ? "center" : "start"}>
-            <ParlorLampButton size="sm" suppressTitle />
+            <ParlorLampButton size="sm" suppressTitle className={collapsed ? "" : "!h-[30px] !w-[30px]"} />
           </Tooltip>
           {!collapsed && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <Tooltip label="Cheat sheet" side="top">
                 <button
                   type="button"
                   onClick={() => openSheet({ kind: "cheatsheet" })}
                   aria-label="Open the cheat sheet"
-                  className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+                  className="hud-circle-btn flex h-[30px] w-[30px] items-center justify-center rounded-full"
                 >
-                  <GameIcon name="rulesCard" size={17} surface={isNight ? "dark" : "light"} />
+                  <GameIcon name="rulesCard" size={16} surface={isNight ? "dark" : "light"} />
                 </button>
               </Tooltip>
               <Tooltip label={`@${X_HANDLE} on X`} side="top">
@@ -1186,19 +1186,31 @@ function SideRail({ still }: { still: boolean }) {
                   type="button"
                   onClick={() => void openUrl(X_URL)}
                   aria-label={`@${X_HANDLE} on X`}
-                  className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+                  className="hud-circle-btn flex h-[30px] w-[30px] items-center justify-center rounded-full"
                 >
-                  <XLogo size={16} weight="regular" />
+                  <XLogo size={15} weight="regular" />
                 </button>
               </Tooltip>
+              {TELEGRAM_GROUP_URL && (
+                <Tooltip label="Join Telegram group ↗" side="top">
+                  <button
+                    type="button"
+                    onClick={() => void openUrl(TELEGRAM_GROUP_URL)}
+                    aria-label="Join the Lexigotchi Telegram group"
+                    className="hud-circle-btn flex h-[30px] w-[30px] items-center justify-center rounded-full"
+                  >
+                    <TelegramLogo size={15} weight="regular" />
+                  </button>
+                </Tooltip>
+              )}
               <Tooltip label="Player docs ↗" side="top">
                 <button
                   type="button"
                   onClick={() => void openUrl(DOCS_URL)}
                   aria-label="Open Lexigotchi Docs"
-                  className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+                  className="hud-circle-btn flex h-[30px] w-[30px] items-center justify-center rounded-full"
                 >
-                  <GameIcon name="docs" size={17} surface={isNight ? "dark" : "light"} />
+                  <GameIcon name="docs" size={16} surface={isNight ? "dark" : "light"} />
                 </button>
               </Tooltip>
             </div>
@@ -1213,9 +1225,9 @@ function SideRail({ still }: { still: boolean }) {
               onClick={toggleCollapsed}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-expanded={!collapsed}
-              className="hud-circle-btn flex h-8 w-8 items-center justify-center rounded-full"
+              className={`hud-circle-btn flex items-center justify-center rounded-full ${collapsed ? "h-8 w-8" : "h-[30px] w-[30px]"}`}
             >
-              {collapsed ? <CaretDoubleRight size={16} weight="bold" /> : <CaretDoubleLeft size={16} weight="bold" />}
+              {collapsed ? <CaretDoubleRight size={15} weight="bold" /> : <CaretDoubleLeft size={15} weight="bold" />}
             </button>
           </Tooltip>
         </div>
