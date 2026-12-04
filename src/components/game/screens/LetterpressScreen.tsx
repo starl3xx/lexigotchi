@@ -228,7 +228,7 @@ function PrelaunchView() {
       <Card tint="gold">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex max-w-[56ch] items-start gap-3">
-            <GameIcon name="letterpress" size={36} className="mt-0.5 shrink-0" />
+            <GameIcon name="letterpress" size={36} className="mt-0.5 shrink-0" place="picture" />
             <div>
               <h2 className="font-display text-lg font-extrabold leading-snug">
                 Press five extra letters into a Grail
@@ -374,7 +374,7 @@ export function LetterpressClosedView({
       <Card tint="gold">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex max-w-[54ch] items-start gap-3">
-            <GameIcon name="letterpress" size={36} className="mt-0.5 shrink-0" />
+            <GameIcon name="letterpress" size={36} className="mt-0.5 shrink-0" place="picture" />
             <div>
               <h2 className="font-display text-lg font-extrabold leading-snug">
                 {status.paused
@@ -932,7 +932,7 @@ export function LetterpressScreen({ previewStatus }: { previewStatus?: Letterpre
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2.5">
-          <GameIcon name="letterpress" size={30} className="press-icon" />
+          <GameIcon name="letterpress" size={30} place="picture" />
           <h1 className="font-display text-2xl font-extrabold text-ink">Letterpress</h1>
           <Pill tone="gold">Weekends</Pill>
         </div>

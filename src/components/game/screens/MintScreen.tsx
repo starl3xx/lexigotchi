@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Button, Card, Countdown, Pill } from "../primitives";
 import { LetterTile } from "../LetterTile";
 import { Check } from "../ui/icons";
-import { GameIcon } from "../GameIcon";
+import { MomentIcon } from "../MomentIcon";
 import { idxToChar, mineLower, mineUpper, useGame, wordAndUsd } from "../state";
 import { CheatLink } from "../CheatLink";
 import { DailyUnlock, useDailyEligibility } from "../DailyUnlock";
@@ -25,6 +25,8 @@ export function MintScreen() {
   const free = g.freeLetters;
   /** A paid chain pack is in flight (commit sent or about to be): hold the button. */
   const [buying, setBuying] = useState(false);
+  /** Packs ripped open here: A4's pack opens as the button is pressed, before the mail sheet rises. */
+  const [rips, setRips] = useState(0);
   const packPrice = g.price("pack");
   // Every letter in the game is minted or promised to an open pack: the contract would refuse.
   const soldOut = g.lettersLeft !== null && g.lettersLeft < 5;
@@ -75,7 +77,7 @@ export function MintScreen() {
                 <CheatLink focus="prices" label="All prices" />
               </div>
             </div>
-            <GameIcon name="pack" size={44} className="shrink-0" />
+            <MomentIcon name="pack" size={44} className="shrink-0" place="picture" playOn={rips} />
           </div>
 
           <div>
@@ -92,6 +94,7 @@ export function MintScreen() {
                 }
                 // The pack comes by mail (decisions.md #49): either store opens the mail sheet itself and
                 // fills it as the pack arrives. The practice store is done with its part at the tap.
+                setRips((r) => r + 1);
                 const result = g.buyPack();
                 if (Array.isArray(result)) return;
                 // Chain store: one wallet prompt, then the server opens the pack. Hold the button the

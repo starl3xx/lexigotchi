@@ -24,6 +24,7 @@ import { Button } from "../game/primitives";
 import { CircleNotch, DownloadSimple, FarcasterArch, ShareNetwork, XLogo } from "../game/ui/icons";
 import { CopyLink } from "../game/CopyLink";
 import { GameIcon } from "../game/GameIcon";
+import { MomentIcon } from "../game/MomentIcon";
 import { useGame, wordUnit, type OwnedWord } from "../game/state";
 import { usePostToX, useSaveImage, useShare } from "../game/useShare";
 import { caseDayOf, showcaseCardPath, showcasePostText, showcaseUrl, showcaseWordText, showcaseXText } from "@/lib/showcase";
@@ -99,7 +100,16 @@ export function WordSheetCard({ word, act, initialCase = false }: { word: OwnedW
             aria-expanded={casing}
             onClick={() => setCasing((c) => !c)}
           >
-            <GameIcon name="cardCase" size={18} surface={casing ? "dark" : "light"} /> Case
+            {/* B8: plays when the word goes into its case (unknown until the cases are read). */}
+            <MomentIcon
+              key={word.word}
+              name="cardCase"
+              size={18}
+              surface={casing ? "dark" : "light"}
+              place="button"
+              playOn={cases.bought === undefined ? undefined : cased}
+            />{" "}
+            Case
           </Button>
         )}
         <Button variant={sharing ? "ink" : "ghost"} aria-expanded={sharing} onClick={() => setSharing((s) => !s)}>

@@ -26,7 +26,9 @@ export function MoreScreen() {
       {/* The Shop (decisions.md #22, #55): a screen of its own, and no entry while SHOP_ENABLED is off. */}
       {state.chainBacked && shopEnabled() && (
         <button onClick={() => nav("shop")} className="cel-sm flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left press">
-          <GameIcon name="shop" size={26} className="press-icon" />
+          <span className="press-icon inline-flex shrink-0">
+            <GameIcon name="shop" size={26} place="tile" />
+          </span>
           <span>
             <span className="block font-display text-sm font-extrabold">Shop</span>
             <span className="block text-xs text-ink/70">Card faces and accessories for your words’ cards</span>
@@ -34,7 +36,9 @@ export function MoreScreen() {
         </button>
       )}
       <button onClick={() => nav("letterpress")} className="cel-sm flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left press">
-        <GameIcon name="letterpress" size={26} className="press-icon" />
+        <span className="press-icon inline-flex shrink-0">
+          <GameIcon name="letterpress" size={26} place="tile" />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-display text-sm font-extrabold">Letterpress</span>

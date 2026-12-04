@@ -12,6 +12,10 @@
  * It skips an icon that cannot move there (no `data-gi-place`: under 18 px, muted, or no place),
  * reduced motion, a hidden tab, and a fourth icon while three are already playing. `touchOnly` plays
  * only where there is no hover (a phone's tab opening): with a mouse, the hover played it already.
+ *
+ * `useArrival` is for an icon that is itself the thing arriving (a note that lands while the inbox
+ * is open): it plays once as the icon appears. The parent decides it is new, and a list's first
+ * load never is.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { MAX_PLAYING } from "@/lib/iconMotion";
@@ -85,6 +89,13 @@ export function useIconMoment(
     if (!settled.current || unknown(prev) || unknown(value) || value === false) return;
     playIconMoment(ref.current, touchOnly);
   }, [value, touchOnly, ref]);
+}
+
+export function useArrival(ref: RefObject<SVGSVGElement | null>, arriving: boolean) {
+  const first = useRef(arriving);
+  useIsoLayoutEffect(() => {
+    if (first.current) playIconMoment(ref.current);
+  }, [ref]);
 }
 
 /**

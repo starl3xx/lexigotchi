@@ -125,7 +125,7 @@ export function WordSheet({ word: wordKey, openCase = false }: { word: string; o
       </div>
       {/* how it stands: the same three marks as the Today placard and the Bag (game/stageMarks) */}
       <div className="tm-host mb-3">
-        <StatusMarks marks={stageMarks(markInput(word, moodOfWord(word, h, forSale.has(word.word)), { justFed: act.acting, earned: earnedLatest }))} />
+        <StatusMarks marks={stageMarks(markInput(word, moodOfWord(word, h, forSale.has(word.word)), { justFed: act.acting, earned: earnedLatest }))} word={word.word} />
       </div>
 
       {/* earnings: what this word has earned for the player, and what would make it earn */}

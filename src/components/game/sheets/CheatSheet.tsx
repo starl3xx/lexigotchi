@@ -160,7 +160,7 @@ export function CheatSheet({
           </p>
 
           <div className="space-y-3">
-            <Step n={1} icon={<GameIcon name="pack" size={18} />} title="Collect letters">
+            <Step n={1} icon={<GameIcon name="pack" size={18} place="row" />} title="Collect letters">
               <li>
                 <strong>
                   Free to start: a pack of {FREE_PACK} plus {FREE_DAILIES} free daily letters.
@@ -193,7 +193,7 @@ export function CheatSheet({
               )}
             </Step>
 
-            <Step n={3} icon={<GameIcon name="spell" size={18} />} title="Spell words">
+            <Step n={3} icon={<GameIcon name="spell" size={18} place="row" />} title="Spell words">
               <li>
                 <strong>Five letters make a word:</strong> any five that spell a dictionary word, in any mix of lowercase and UPPERCASE. Each word has one owner.
               </li>
@@ -206,7 +206,7 @@ export function CheatSheet({
               <li>A collab set is five words made with a partner, on their own style of card. They count as Legendary.</li>
             </Step>
 
-            <Step n={4} icon={<GameIcon name="wake" size={18} />} title="Wake them every day">
+            <Step n={4} icon={<GameIcon name="wake" size={18} place="row" />} title="Wake them every day">
               <li>
                 <strong>Stake your words and wake each one once a day.</strong> The first word you wake each day is free
                 for verified profiles; after that it takes a small waking fee. A word you haven’t woken for {days(peckishAfterDays)} gets
@@ -540,7 +540,8 @@ export function CheatSheet({
 
 function Step({ n, icon, title, children }: { n: number; icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <section className="cel-sm rounded-2xl bg-card p-3.5">
+    // gi-host: a step's icon plays its moment on hover, where the row explains it (decisions.md #123)
+    <section className="cel-sm gi-host rounded-2xl bg-card p-3.5">
       <h3 className="mb-2 flex items-center gap-2 font-display text-base font-extrabold">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-gold text-sm">
           {n}
