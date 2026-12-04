@@ -592,8 +592,10 @@ export function Sheet({
         e.preventDefault();
         if (!closing) onClose();
       }}
-      onClose={() => {
-        if (open && !closing) onClose();
+      onClose={(e) => {
+        // Ignore stale async `close` tasks queued before a synchronous `showModal()` (e.g. React
+        // Strict Mode effect double-invoke or rapid reopen during exit).
+        if (!e.currentTarget.open && open && !closing) onClose();
       }}
       className="sheet-dialog"
     >
