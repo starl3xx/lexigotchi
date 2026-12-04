@@ -37,6 +37,7 @@ export const SIGN_ICONS: Readonly<Record<string, string>> = {
   "💰": "icon-wordCoin", // payday: the $WORD coin
   "🛒": "icon-stall", // a deal on the Market: the stall
   "📚": "icon-dictionary", // a word set: the Dictionary's book
+  "🖨️": "icon-letterpress", // weekend Letterpress: the die stamp
   // the beta group's posts and the bot's answers
   "📅": "icon-pot", // the daily recap, which opens with the day's jackpot draw
   "💎": "icon-tier-Mythic", // a Mythic word: the rarity's own mark

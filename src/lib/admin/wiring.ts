@@ -39,6 +39,7 @@ const NAMES: Record<ContractKey, string> = {
   shop: "Shop",
   cosmetics: "Cosmetics",
   itemFees: "ItemFees",
+  letterpress: "Letterpress",
 };
 
 const ROLE_NAMES: Record<RoleKey, string> = {
@@ -57,7 +58,7 @@ export function wiringChecks(d: Deployments): WiringCheck[] {
   const out: WiringCheck[] = [];
 
   // --- fees: who may route into the FeeRouter, and who it pays -------------------------------------
-  const collectors: ContractKey[] = ["letters", "words", "rolls", "staking", "prestige", "saleFees", "shop", "itemFees"];
+  const collectors: ContractKey[] = ["letters", "words", "rolls", "staking", "prestige", "saleFees", "shop", "itemFees", "letterpress"];
   for (const k of collectors) {
     out.push({
       id: `collector:${k}`,
@@ -110,6 +111,8 @@ export function wiringChecks(d: Deployments): WiringCheck[] {
     { id: "shop:paused", group: "Shop", label: "Shop paused", contract: "shop", fn: "paused", expect: { kind: "false" } },
     { id: "itemFees:paused", group: "Shop", label: "ItemFees paused", contract: "itemFees", fn: "paused", expect: { kind: "false" } },
     { id: "shop:revenue", group: "Shop", label: "Shop revenue wallet", contract: "shop", fn: "revenueWallet", expect: { kind: "info" } },
+    { id: "letterpress:signer", group: "Keys", label: "Letterpress signer", contract: "letterpress", fn: "signer", expect: role("signer") },
+    { id: "letterpress:paused", group: "Raising", label: "Letterpress paused", contract: "letterpress", fn: "paused", expect: { kind: "false" } },
   );
   return out;
 }

@@ -61,6 +61,7 @@ import { AddAppSheet } from "./sheets/AddAppSheet";
 import { SceneSheet } from "./sheets/SceneSheet";
 import { ShopScreen } from "./screens/ShopScreen";
 import { LetterpressScreen } from "./screens/LetterpressScreen";
+import { useLetterpressStatus } from "./useLetterpress";
 import { shopEnabled } from "@/lib/shop/config";
 import { EarningsSheet } from "./sheets/EarningsSheet";
 import { InboxSheet } from "./sheets/InboxSheet";
@@ -848,6 +849,7 @@ const RAIL_COLLAPSED_KEY = "lexigotchi:rail-collapsed";
 function SideRail({ still }: { still: boolean }) {
   const onOpenQuickJump = useContext(QuickJumpContext);
   const { state, nav, openSheet } = useGame();
+  const lp = useLetterpressStatus();
   const { isNight } = useAppTheme();
   const openUrl = useOpenUrl();
   const [collapsed, setCollapsed] = useState(false);
@@ -959,6 +961,15 @@ function SideRail({ still }: { still: boolean }) {
     const locked = signedOut && isWalletOnlyView(it.view);
     const darkSurface = active ? !isNight : isNight;
     const Icon = it.Icon;
+    const lpOpen = it.view === "letterpress" && lp.deployed && Boolean(lp.status?.window.open && !lp.status?.paused);
+    const badge =
+      it.view === "letterpress" && lp.deployed
+        ? lpOpen
+          ? "Open"
+          : lp.status?.paused
+            ? "Paused"
+            : "Sat"
+        : it.badge;
     return (
       <button
         key={it.view}
@@ -978,12 +989,18 @@ function SideRail({ still }: { still: boolean }) {
           )}
         </span>
         {!collapsed && <span className="truncate">{it.label}</span>}
-        {!collapsed && it.badge && (
-          <span className="tray-nav-badge ml-auto shrink-0 rounded-full border-[1.25px] border-gold-ink/40 bg-gold/30 px-1.5 py-0.5 text-xs font-medium leading-none text-gold-ink">
-            {it.badge}
+        {!collapsed && badge && (
+          <span
+            className={`tray-nav-badge ml-auto shrink-0 rounded-full border-[1.25px] px-1.5 py-0.5 text-xs font-medium leading-none ${
+              lpOpen
+                ? "border-teal-ink/40 bg-teal/25 text-teal-ink"
+                : "border-gold-ink/40 bg-gold/30 text-gold-ink"
+            }`}
+          >
+            {badge}
           </span>
         )}
-        {!collapsed && !it.badge && locked && (
+        {!collapsed && !badge && locked && (
           <Lock
             size={13}
             weight="bold"

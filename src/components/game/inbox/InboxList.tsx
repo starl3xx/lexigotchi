@@ -164,6 +164,7 @@ const NOTE_ICON: Record<NoteKind, ReactNode> = {
   wish: <GameIcon name="market" size={20} />,
   jackpot: <GameIcon name="pot" size={20} />,
   sets: <GameIcon name="dictionary" size={20} />,
+  letterpress: <GameIcon name="letterpress" size={20} />,
   news: gameMark,
   gift: <GameIcon name="gift" size={20} />,
   // never kept as notes (the To do says them as they are), but named, so none is ever a guess

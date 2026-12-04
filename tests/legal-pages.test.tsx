@@ -80,6 +80,7 @@ const PICTURES = "where the letters’ and words’ pictures and details are ser
 const ROYALTY = "the royalty the tokens ask other marketplaces for";
 const KEEPER = "appoint any key as the keeper that reveals the daily word";
 const SHOP = "add, change, pause, and stop Shop items and their fees";
+const LETTERPRESS = "set the Letterpress’s schedule, press limits, fee multiple, and pause state, and open or extend a press window";
 const SHOP_ROUTE = "announces a change to the route it swaps its share through";
 // The slippage and sweep limits take effect at once, inside fixed bounds: never the delayed route.
 const SHOP_SWAPS = "tune the Shop’s swaps within limits the contract fixes";
@@ -109,6 +110,12 @@ const OWNER_POWERS: Record<string, string> = {
   "ItemFees.setPeg": SHOP,
   "ItemFees.pause": SHOP,
   "ItemFees.unpause": SHOP,
+  "Letterpress.setPriceMultipleBps": LETTERPRESS,
+  "Letterpress.setSchedule": LETTERPRESS,
+  "Letterpress.setLimits": LETTERPRESS,
+  "Letterpress.setOverrideWindow": LETTERPRESS,
+  "Letterpress.pause": LETTERPRESS,
+  "Letterpress.unpause": LETTERPRESS,
   "Letters.setPrices": PRICES,
   "Letters.setFreePackOpen": "open or close the free pack",
   "Letters.setSwapRouter": "change how a payment in ETH is swapped",

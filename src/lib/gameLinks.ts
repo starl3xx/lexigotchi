@@ -15,6 +15,8 @@ import { SITE_URL } from "./site";
 export const GO = {
   /** The Dictionary's Sets section. */
   sets: { view: "dictionary", section: "sets" },
+  /** The weekend Letterpress screen. */
+  letterpress: { view: "letterpress", section: undefined },
 } as const;
 
 export type GoKey = keyof typeof GO;

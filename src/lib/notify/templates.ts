@@ -386,6 +386,21 @@ export function setOpen(set: { id: number; name: string }): Notification {
   };
 }
 
+// ── Weekend Letterpress ───────────────────────────────────────────────────────────────
+const LETTERPRESS_OPEN_TITLES = ["Weekend Letterpress is open"] as const;
+
+/** The 48-hour weekend Letterpress window just opened: one alert per windowId. */
+export function letterpressOpen(opts: { windowId: number; maxPerProfile: number; hoursOpen: number }): Notification {
+  const presses = opts.maxPerProfile === 1 ? "1 press" : `up to ${opts.maxPerProfile} presses`;
+  const dur = opts.hoursOpen >= 24 ? `${Math.round(opts.hoursOpen)} hours` : `${Math.max(1, Math.round(opts.hoursOpen))}h`;
+  return {
+    title: LETTERPRESS_OPEN_TITLES[0],
+    body: `Open for ${dur}: press 5 loose letters into a guaranteed Grail (${presses} this weekend).`,
+    targetUrl: goUrl("letterpress"),
+    notificationId: `lp-open-${opts.windowId}`,
+  };
+}
+
 /** Every template pool, for the length guardrail test and the admin console's preview. */
 export const ALL_TITLE_POOLS: Record<string, readonly string[]> = {
   hunger: HUNGER_TITLES,
@@ -404,6 +419,7 @@ export const ALL_TITLE_POOLS: Record<string, readonly string[]> = {
   setRevealed: SET_REVEALED_TITLES,
   setUnlocked: SET_UNLOCKED_TITLES,
   setOpen: SET_OPEN_TITLES,
+  letterpressOpen: LETTERPRESS_OPEN_TITLES,
 };
 
 /** True when a notification is within every published limit before clamping saves it. */

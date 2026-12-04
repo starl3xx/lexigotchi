@@ -167,3 +167,24 @@ export function drawSuccess(
 ): boolean {
   return unitFloat(namespace, contract, commitId, 0) < probability;
 }
+
+/**
+ * Draw 1 Grail letter proportionally from the remaining `forgeCap - forgeMinted` reserve (indexed 0..25).
+ * Deterministic per `(chainId, letterpress, commitId)` so repeated reveal calls cannot re-roll.
+ */
+export function drawGrail(contract: `0x${string}`, commitId: bigint, available: readonly number[]): number {
+  let sum = 0;
+  for (let i = 0; i < 26; i++) sum += Math.max(0, available[i] ?? 0);
+  if (sum <= 0) throw new Error("No Grail letters remain in the Letterpress reserve.");
+  let r = unitFloat("letterpress", contract, commitId, 0) * sum;
+  let picked = -1;
+  for (let i = 0; i < 26; i++) {
+    const w = Math.max(0, available[i] ?? 0);
+    if (w <= 0) continue;
+    picked = i;
+    r -= w;
+    if (r <= 0) break;
+  }
+  if (picked < 0) throw new Error("No Grail letters remain in the Letterpress reserve.");
+  return picked;
+}

@@ -42,6 +42,7 @@ const EXTRAS = [
   ["shop", "Shop"],
   ["cosmetics", "Cosmetics"],
   ["itemFees", "ItemFees"],
+  ["letterpress", "Letterpress"],
   ["mockUsdc", "MockUSDC"],
 ] as const;
 

@@ -12,7 +12,7 @@
  *
  * Pure: the profile sheet, the route, and every sender read this file.
  */
-export const REMINDER_KINDS = ["hunger", "daily", "jackpot", "sold", "bounty", "payday", "deal", "wish", "sets"] as const;
+export const REMINDER_KINDS = ["hunger", "daily", "jackpot", "sold", "bounty", "payday", "deal", "wish", "sets", "letterpress"] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export interface KindInfo {
@@ -39,6 +39,8 @@ export const KIND_INFO: Record<ReminderKind, KindInfo> = {
   wish: { label: "A word on my wishlist", hint: "When a word on your wishlist, or the one letter that finishes it, is for sale on the Market. Once a day at most.", on: true },
   // On: it comes a few times for each set (a set is rare), and its whole point is the timing.
   sets: { label: "A new set of words", hint: "When a set is revealed, when it unlocks, and when its first day ends.", on: true },
+  // On: once a week when the 48-hour weekend Letterpress window opens.
+  letterpress: { label: "Weekend Letterpress opens", hint: "Once a week when the 48-hour Letterpress window opens.", on: true },
 };
 
 /**

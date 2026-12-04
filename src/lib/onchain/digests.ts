@@ -30,6 +30,10 @@ export const KIND_FREE_PACK = 1;
 /** Staking.sol `FREE_SNACK_KIND`: a bytes32 tag, not a uint8 like Letters' (it's `private`, so pinned here). */
 export const FREE_SNACK_KIND = keccak256(toBytes("lexigotchi.staking.freeSnack"));
 
+/** Letterpress.sol `KIND_COMMIT` / `KIND_REVEAL` domain tags. */
+export const LETTERPRESS_COMMIT_KIND = keccak256(toBytes("LETTERPRESS_COMMIT"));
+export const LETTERPRESS_REVEAL_KIND = keccak256(toBytes("LETTERPRESS_REVEAL"));
+
 /** Seconds per UTC day — the chain's day boundary, which is NOT the player's local midnight. */
 const DAY = 86_400;
 
@@ -213,6 +217,57 @@ export function gatedClaimDigest(a: { words: Hex; caller: Hex; tokenId: bigint; 
     encodeAbiParameters(
       [{ type: "address" }, { type: "uint256" }, { type: "bytes32" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }],
       [a.words, chainId(), GATED_CLAIM_KIND, a.caller, a.tokenId, a.deadline],
+    ),
+  );
+}
+
+/**
+ * Letterpress.commitPress voucher digest: binds `(contract, chainId, KIND_COMMIT, buyer, fid, windowId, used, deadline)`.
+ * Single-use per `(windowId, fid, used)` so a Press #1 voucher can never replay for Press #2.
+ */
+export function letterpressCommitDigest(a: {
+  letterpress: Hex;
+  buyer: Hex;
+  fid: bigint;
+  windowId: number;
+  used: number;
+  deadline: bigint;
+}): Hex {
+  return keccak256(
+    encodeAbiParameters(
+      [
+        { type: "address" },
+        { type: "uint256" },
+        { type: "bytes32" },
+        { type: "address" },
+        { type: "uint256" },
+        { type: "uint32" },
+        { type: "uint8" },
+        { type: "uint256" },
+      ],
+      [a.letterpress, chainId(), LETTERPRESS_COMMIT_KIND, a.buyer, a.fid, a.windowId, a.used, a.deadline],
+    ),
+  );
+}
+
+/** Letterpress.revealPress digest: binds `(contract, chainId, KIND_REVEAL, commitId, buyer, mintIndex)`. */
+export function letterpressRevealDigest(a: {
+  letterpress: Hex;
+  commitId: bigint;
+  buyer: Hex;
+  mintIndex: number;
+}): Hex {
+  return keccak256(
+    encodeAbiParameters(
+      [
+        { type: "address" },
+        { type: "uint256" },
+        { type: "bytes32" },
+        { type: "uint256" },
+        { type: "address" },
+        { type: "uint8" },
+      ],
+      [a.letterpress, chainId(), LETTERPRESS_REVEAL_KIND, a.commitId, a.buyer, a.mintIndex],
     ),
   );
 }

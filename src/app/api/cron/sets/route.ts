@@ -13,7 +13,12 @@ import { emailEnabled, reminderEmail, sendEmails } from "@/lib/notify/email";
 import { tellByTelegram, telegramRemindersOn } from "@/lib/notify/telegram";
 import { allTelegramLinks } from "@/lib/db/telegramLinks";
 import type { Notification } from "@/lib/notify/templates";
+import type { ReminderKind } from "@/lib/notify/kinds";
 import { setEvents, setRemindersOn, tellSetEvents } from "@/lib/notify/sets";
+import { letterpressOpenEvent, letterpressRemindersOn } from "@/lib/notify/letterpress";
+import { readLetterpressStatus } from "@/lib/letterpressServer";
+import { letterpressAddress } from "@/lib/onchain/addresses";
+import { mayPostUnasked, sendMessage, telegramConfigured } from "@/lib/telegram";
 import { loadSets, reconcile } from "@/lib/sets/server";
 
 export const dynamic = "force-dynamic";
@@ -47,23 +52,71 @@ export async function GET(req: Request) {
     await loadSets({ fresh: true }); // reveals what is due
     const released = await reconcile().catch(() => [] as number[]);
     const book = await loadSets({ fresh: true });
-    if (!book.known || !book.migrated) return NextResponse.json({ ok: true, sets: 0, released, told: [] });
-    const events = setRemindersOn() ? setEvents(book.sets, Date.now()) : [];
-    if (events.length === 0) return NextResponse.json({ ok: true, sets: book.sets.length, released, told: [] });
+    let told: Awaited<ReturnType<typeof tellSetEvents>> = [];
+    if (book.known && book.migrated) {
+      const events = setRemindersOn() ? setEvents(book.sets, Date.now()) : [];
+      if (events.length > 0) {
+        told = await tellSetEvents(events, {
+          claim: (mark) => claimMark("all", "sets", mark),
+          release: (mark) => releaseMark("all", "sets", mark),
+          send: (note) => tellEveryone("sets", note),
+          // the game's mailbox keeps it too, to everyone (decisions.md #77, part 3)
+          keep: async (e) => {
+            const row = noteForAll("sets", e.mark, e.note);
+            if (row) await (await import("@/lib/db/gameNotes")).keepNotes([row]);
+          },
+        });
+        console.log(`[cron/sets] ${told.map((t) => `set ${t.setId} ${t.moment}: ${t.outcome}${t.reached ? ` (${t.reached})` : ""}`).join("; ")}`);
+      }
+    }
 
-    const told = await tellSetEvents(events, {
-      claim: (mark) => claimMark("all", "sets", mark),
-      release: (mark) => releaseMark("all", "sets", mark),
-      send: tellEveryone,
-      // the game's mailbox keeps it too, to everyone (decisions.md #77, part 3)
-      keep: async (e) => {
-        const row = noteForAll("sets", e.mark, e.note);
-        if (row) await (await import("@/lib/db/gameNotes")).keepNotes([row]);
-      },
-    });
-    // Ids and counts only: a set's name is public by the time it has a moment, but nothing needs it here.
-    console.log(`[cron/sets] ${told.map((t) => `set ${t.setId} ${t.moment}: ${t.outcome}${t.reached ? ` (${t.reached})` : ""}`).join("; ")}`);
-    return NextResponse.json({ ok: true, sets: book.sets.length, released, told });
+    // Weekend Letterpress opening alert: Mailbox + Farcaster/WebPush/Email/Telegram DM + Telegram beta group.
+    let letterpress: { windowId: number; outcome: string; reached: number; telegramGroup?: boolean } | null = null;
+    if (letterpressAddress() && letterpressRemindersOn()) {
+      try {
+        const lpStatus = await readLetterpressStatus(null);
+        const ev = letterpressOpenEvent(lpStatus, Date.now());
+        if (ev) {
+          const claim = await claimMark("all", "letterpress", ev.mark).catch(() => "unavailable" as const);
+          if (claim === "claimed") {
+            const row = noteForAll("letterpress", ev.mark, ev.note);
+            if (row) await (await import("@/lib/db/gameNotes")).keepNotes([row]).catch(() => {});
+            let reached = 0;
+            try {
+              reached = await tellEveryone("letterpress", ev.note);
+            } catch {
+              reached = 0;
+            }
+            if (reached === 0) await releaseMark("all", "letterpress", ev.mark).catch(() => {});
+            let telegramGroup = false;
+            if (mayPostUnasked() && telegramConfigured() && process.env.TELEGRAM_ALERTS !== "off") {
+              const tgClaim = await claimMark("telegram:group", "letterpress", ev.mark).catch(() => "unavailable" as const);
+              if (tgClaim === "claimed") {
+                try {
+                  await sendMessage(process.env.TELEGRAM_CHAT_ID!, ev.telegram.text, {
+                    bold: ev.telegram.bold,
+                    links: ev.telegram.links,
+                    sign: true,
+                  });
+                  telegramGroup = true;
+                } catch {
+                  await releaseMark("telegram:group", "letterpress", ev.mark).catch(() => {});
+                }
+              }
+            }
+            letterpress = { windowId: ev.windowId, outcome: reached > 0 ? "sent" : "nobody", reached, telegramGroup };
+            console.log(`[cron/sets] letterpress window ${ev.windowId}: ${letterpress.outcome} (${reached}, tg=${telegramGroup})`);
+          } else {
+            letterpress = { windowId: ev.windowId, outcome: claim === "taken" ? "already" : "no_mark", reached: 0 };
+          }
+        }
+      } catch (err) {
+        const e = err as { code?: string; name?: string } | null;
+        console.error("[cron/sets] letterpress check failed:", String(e?.code ?? e?.name ?? "error").slice(0, 40));
+      }
+    }
+
+    return NextResponse.json({ ok: true, sets: book.known && book.migrated ? book.sets.length : 0, released, told, letterpress });
   } catch (err) {
     const e = err as { code?: string; name?: string } | null;
     console.error("[cron/sets] failed:", String(e?.code ?? e?.name ?? "error").slice(0, 40));
@@ -76,16 +129,16 @@ export async function GET(req: Request) {
  * the player's browsers; email and Telegram to those who asked for them. Returns how many it
  * reached (0 when the choices can't be read: no licence to send).
  */
-async function tellEveryone(note: Notification): Promise<number> {
+async function tellEveryone(kind: ReminderKind, note: Notification): Promise<number> {
   const [prefs, links] = await Promise.all([loadPrefs(), loadLinkMap()]);
   if (!prefs.known) return 0;
-  const wants = (address: string) => prefs.wants(links.accountOf(address), "sets");
+  const wants = (address: string) => prefs.wants(links.accountOf(address), kind);
   let reached = 0;
 
   // ── Farcaster ── reached by FID, a choice is kept by account: look up the FIDs of the accounts
   // that turned it off. If Farcaster can't say who they are, nobody is told there this run.
   const fids = await notifiableFids().catch(() => [] as number[]);
-  const offWallets = prefs.chose("sets", false).flatMap((account) => links.walletsOf(account));
+  const offWallets = prefs.chose(kind, false).flatMap((account) => links.walletsOf(account));
   const off = offWallets.length > 0 ? await fidsByAddressesDetailed(offWallets) : { fids: new Map<string, number[]>(), answered: true };
   const offFids = new Set([...off.fids.values()].flat());
   const targets = off.answered ? fids.filter((f) => !offFids.has(f)) : [];
@@ -125,7 +178,7 @@ async function tellEveryone(note: Notification): Promise<number> {
       const linked = (await allTelegramLinks())
         .map((l) => l.account.toLowerCase())
         .filter((account) => links.accountOf(account).toLowerCase() === account && wants(account));
-      const res = await tellByTelegram("sets", linked.map((account) => ({ account, note, mark: note.notificationId ?? "set" })));
+      const res = await tellByTelegram(kind, linked.map((account) => ({ account, note, mark: note.notificationId ?? kind })));
       reached += res?.sent ?? 0;
     } catch (err) {
       console.error("[cron/sets] telegram pass failed:", String((err as { code?: string })?.code ?? "error").slice(0, 40));
