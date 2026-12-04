@@ -173,7 +173,7 @@ describe("Collector's Tabletop shell invariants", () => {
       return pat.test(nightCss);
     };
     const watched =
-      /(?<![\w:/.\[\]-])((?:(?:hover|focus|disabled|group-hover):)?(?:bg-paper(?:-dark)?|bg-card|border-gold-(?:deep|ink)|border-teal-ink|border-candy-(?:deep|ink))(?:\/[\d[\].]+)?|(?:hover:border-ink|group-hover:text-ink)(?:\/[\d[\].]+)?)(?![\w/.\[\]-])/g;
+      /(?<![\w:/.\[\]-])((?:(?:hover|focus|disabled|group-hover):)?(?:bg-paper(?:-dark)?|bg-card|bg-gold-ink|border-gold-(?:deep|ink)|border-teal-ink|border-candy-(?:deep|ink))(?:\/[\d[\].]+)?|(?:hover:)?bg-ink(?:\/[\d[\].]+)?|decoration-ink(?:\/[\d[\].]+)?|(?:md:)?border-ink(?:\/[\d[\].]+)?|(?:hover:border-ink|hover:text-(?:teal|candy|gold)-ink|group-hover:text-ink)(?:\/[\d[\].]+)?)(?![\w/.\[\]-])/g;
     const missing = new Set<string>();
     for (const f of files) {
       const src = readFileSync(f, "utf8");

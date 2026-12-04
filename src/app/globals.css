@@ -2577,6 +2577,12 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .marker\:text-ink\/40::marker {
   color: inherit;
 }
+:root[data-theme="night"] .decoration-ink\/20 {
+  text-decoration-color: rgba(246, 239, 224, 0.25);
+}
+:root[data-theme="night"] .decoration-ink\/40 {
+  text-decoration-color: rgba(246, 239, 224, 0.45);
+}
 :root[data-theme="night"] .text-paper {
   color: #14212b;
 }
@@ -2627,6 +2633,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .text-gold-deep {
   color: #f0c463;
 }
+:root[data-theme="night"] .bg-gold-ink {
+  background-color: #f0c463;
+}
 :root[data-theme="night"] .text-candy-ink {
   color: #ff9a8c;
 }
@@ -2643,6 +2652,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   :root[data-theme="night"] .md\:border-ink {
     border-color: #3d5669;
   }
+  :root[data-theme="night"] .md\:border-ink\/15 {
+    border-color: rgba(246, 239, 224, 0.18);
+  }
 }
 :root[data-theme="night"] .border-ink\/10 {
   border-color: rgba(246, 239, 224, 0.12);
@@ -2657,6 +2669,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 }
 :root[data-theme="night"] .border-ink\/40 {
   border-color: rgba(246, 239, 224, 0.36);
+}
+:root[data-theme="night"] .border-ink\/50 {
+  border-color: rgba(246, 239, 224, 0.44);
 }
 :root[data-theme="night"] .border-ink\/70 {
   border-color: rgba(246, 239, 224, 0.58);
@@ -2750,11 +2765,17 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   :root[data-theme="night"] .hover\:bg-ink\/\[0\.06\]:hover {
     background-color: rgba(246, 239, 224, 0.09);
   }
+  :root[data-theme="night"] .hover\:bg-ink\/10:hover {
+    background-color: rgba(246, 239, 224, 0.12);
+  }
   :root[data-theme="night"] .hover\:bg-paper:hover {
     background-color: #243848;
   }
   :root[data-theme="night"] .hover\:text-ink:hover {
     color: #f6efe0;
+  }
+  :root[data-theme="night"] .hover\:text-teal-ink:hover {
+    color: #7fd6c8;
   }
   :root[data-theme="night"] .hover\:text-candy:hover {
     color: #f26a63;
@@ -2814,6 +2835,21 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 }
 :root[data-theme="night"] .bg-ink\/20 {
   background-color: rgba(246, 239, 224, 0.2);
+}
+:root[data-theme="night"] .bg-ink\/25 {
+  background-color: rgba(246, 239, 224, 0.28);
+}
+:root[data-theme="night"] .bg-ink\/30 {
+  background-color: rgba(246, 239, 224, 0.32);
+}
+:root[data-theme="night"] .bg-ink\/40 {
+  background-color: rgba(246, 239, 224, 0.48);
+}
+:root[data-theme="night"] .bg-ink\/45 {
+  background-color: rgba(246, 239, 224, 0.54);
+}
+:root[data-theme="night"] .bg-ink\/80 {
+  background-color: rgba(246, 239, 224, 0.78);
 }
 /* Market letters shelf rules and hanging price tags in Night Table */
 :root[data-theme="night"] .mk-rule {
