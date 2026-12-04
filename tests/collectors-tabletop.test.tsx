@@ -134,6 +134,7 @@ describe("Collector's Tabletop shell invariants", () => {
     expect(css).toContain(':root[data-theme="night"] .mk-slot[aria-pressed="true"] .mk-tag');
     expect(css).toContain(':root[data-theme="night"] .disabled\\:bg-paper-dark:disabled');
     expect(css).toContain(':root[data-theme="night"] .placeholder\\:text-ink\\/40::placeholder');
+    expect(css).toContain(':root[data-theme="night"] .marker\\:text-ink\\/40 *::marker');
     expect(css).toContain(':root[data-theme="night"] .divide-ink\\/10 > :not([hidden]) ~ :not([hidden])');
     expect(css).toContain(':root[data-theme="night"] .ring-offset-paper');
     expect(css).toContain(':root[data-theme="night"] .tween[data-delta="up"]');
