@@ -22,7 +22,7 @@ import { goTarget, type GoKey } from "@/lib/gameLinks";
 /** The kinds the mailbox keeps. */
 // Never "wish": a wishlist alert names a word on the player's PRIVATE wishlist (decisions.md #92),
 // and a note is public (above). It reaches the player on their own channels only.
-export const KEPT_KINDS: readonly ReminderKind[] = ["sold", "payday", "bounty", "deal", "jackpot", "sets"];
+export const KEPT_KINDS: readonly ReminderKind[] = ["sold", "payday", "bounty", "deal", "jackpot", "sets", "letterpress"];
 
 /** Everyone: a note to every player (a set's moments). */
 export const ALL = "all";

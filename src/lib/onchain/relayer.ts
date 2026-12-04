@@ -40,8 +40,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import { ACTIVE_CHAIN } from "./chain";
 import { rpcTransport } from "./transport";
 import { BUILDER_DATA_SUFFIX } from "./builderCode";
-import { lettersAbi, prestigeAbi, rollsAbi, wordsAbi } from "./abis";
-import { addressOf } from "./addresses";
+import { letterpressAbi, lettersAbi, prestigeAbi, rollsAbi, wordsAbi } from "./abis";
+import { addressOf, letterpressAddress } from "./addresses";
 import { lettersRevealOutcome, prestigeRevealOutcome, rollRevealOutcomes } from "./relayOutcome";
 import { MULTICALL3, multicall3Abi } from "@/lib/keeper/payout";
 
@@ -106,6 +106,9 @@ export type PrestigeRelay = { kind: "mined"; txHash: Hash; success: boolean; lev
  */
 export type LettersRelay = { kind: "mined"; txHash: Hash; letterIndexes: number[] } | Failed | Unmined;
 
+/** A Letterpress relayed reveal: carries the minted Grail index read from `PressRevealed`. */
+export type LetterpressRelay = { kind: "mined"; txHash: Hash; mintIndex: number } | Failed | Unmined;
+
 /** How long the route waits for the reveal to be mined. Base makes a block every 2 s. */
 export const RELAY_WAIT_MS = 20_000;
 
@@ -144,7 +147,7 @@ async function screenOne(estimate: () => Promise<bigint>, ceiling: bigint): Prom
     gas = await estimate();
   } catch (err) {
     const reverted = revertOf(err);
-    if (reverted?.name === "AlreadyRevealed") return { kind: "already" };
+    if (reverted?.name === "AlreadyRevealed" || reverted?.name === "AlreadySettled") return { kind: "already" };
     return { kind: "wallet", reason: reverted ? "reverts" : "send_failed" };
   }
   return gas > ceiling ? { kind: "wallet", reason: "gas_ceiling" } : { kind: "send", gas };
@@ -161,14 +164,14 @@ const NONCE_RACE = /nonce too low|nonce has already been used|replacement transa
  * Sends in flight, by contract AND commit: "roll:7", "prestige:7", and "letters:7" are different
  * commits (each contract counts its own), and one key for all would answer one with another's result.
  */
-const inflight = new Map<string, Promise<RollRelay | RollsRelay | PrestigeRelay | LettersRelay>>();
+const inflight = new Map<string, Promise<RollRelay | RollsRelay | PrestigeRelay | LettersRelay | LetterpressRelay>>();
 
 export function relayerConfigured(): boolean {
   return !!process.env.RELAYER_PRIVATE_KEY;
 }
 
 /** One send per (contract, commit) at a time on this instance; repeats get the first one's answer. */
-function once<T extends RollRelay | RollsRelay | PrestigeRelay | LettersRelay>(key: string, send: () => Promise<T>): Promise<T> {
+function once<T extends RollRelay | RollsRelay | PrestigeRelay | LettersRelay | LetterpressRelay>(key: string, send: () => Promise<T>): Promise<T> {
   const existing = inflight.get(key);
   if (existing) return existing as Promise<T>;
   const p = send().finally(() => {
@@ -227,6 +230,11 @@ export async function screenRollReveals(items: readonly RollRevealItem[]): Promi
 /** Send `Prestige.reveal(commitId, success, signature)` from the relayer key and wait for it. */
 export function relayPrestigeReveal(commitId: bigint, success: boolean, signature: Hex): Promise<PrestigeRelay> {
   return once(`prestige:${commitId}`, () => sendPrestigeReveal(commitId, success, signature));
+}
+
+/** Send `Letterpress.revealPress(commitId, mintIndex, signature)` from the relayer key and wait for it. */
+export function relayLetterpressReveal(commitId: bigint, mintIndex: number, signature: Hex): Promise<LetterpressRelay> {
+  return once(`letterpress:${commitId}`, () => sendLetterpressReveal(commitId, mintIndex, signature));
 }
 
 /** Send `Letters.reveal(commitId, letterIndexes, signature)` from the relayer key and wait for it. */
@@ -478,4 +486,57 @@ async function sendLettersReveal(commitId: bigint, letterIndexes: readonly numbe
   // Mined and successful, but no `Revealed` event: impossible for Letters.reveal. Say only what we know.
   if (!outcome) return { kind: "pending", txHash: sent.txHash };
   return { kind: "mined", txHash: sent.txHash, letterIndexes: outcome.letterIndexes };
+}
+
+async function sendLetterpressReveal(commitId: bigint, mintIndex: number, signature: Hex): Promise<LetterpressRelay> {
+  const pk = process.env.RELAYER_PRIVATE_KEY;
+  if (!pk) return { kind: "unavailable", reason: "no_relayer" };
+  const press = letterpressAddress();
+  if (!press) return { kind: "unavailable", reason: "not_deployed" };
+  const w = relayerClient(pk);
+  const screened = await screenOne(
+    () =>
+      w.estimateContractGas({
+        account: w.account,
+        dataSuffix: BUILDER_DATA_SUFFIX,
+        address: press,
+        abi: letterpressAbi,
+        functionName: "revealPress",
+        args: [commitId, mintIndex, signature],
+      }),
+    LETTERS_REVEAL_GAS_CEILING,
+  );
+  if (screened.kind !== "send") return unsent(screened);
+  const sent = await broadcast(w, () =>
+    w.writeContract({
+      dataSuffix: BUILDER_DATA_SUFFIX,
+      address: press,
+      abi: letterpressAbi,
+      functionName: "revealPress",
+      args: [commitId, mintIndex, signature],
+      gas: gasLimit(screened.gas, LETTERS_REVEAL_GAS_CEILING),
+    }),
+  );
+  if (sent.kind === "reverted") {
+    const open = await stillOpen(
+      () => w.readContract({ address: press, abi: letterpressAbi, functionName: "getCommit", args: [commitId], blockNumber: sent.blockNumber }),
+      (c) => (c as { revealed?: boolean; refunded?: boolean })?.revealed || (c as { refunded?: boolean })?.refunded,
+    );
+    return open ? { kind: "failed", txHash: sent.txHash } : { kind: "reverted", txHash: sent.txHash };
+  }
+  if (sent.kind !== "landed") return sent;
+
+  for (const log of sent.receipt.logs) {
+    if (log.address.toLowerCase() !== press.toLowerCase()) continue;
+    try {
+      const ev = decodeEventLog({ abi: letterpressAbi, data: log.data, topics: log.topics });
+      if (ev.eventName === "PressRevealed") {
+        const args = ev.args as { mintIndex: number | bigint };
+        return { kind: "mined", txHash: sent.txHash, mintIndex: Number(args.mintIndex) };
+      }
+    } catch {
+      /* another event of this contract; keep looking */
+    }
+  }
+  return { kind: "pending", txHash: sent.txHash };
 }

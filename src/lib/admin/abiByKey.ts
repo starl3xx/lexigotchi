@@ -12,6 +12,7 @@ import {
   feeRouterAbi,
   itemFeesAbi,
   jackpotAbi,
+  letterpressAbi,
   lettersAbi,
   prestigeAbi,
   rollsAbi,
@@ -38,6 +39,7 @@ export const ABI_BY_KEY: Record<ContractKey, Abi> & Record<string, Abi | undefin
   shop: shopAbi,
   cosmetics: cosmeticsAbi,
   itemFees: itemFeesAbi,
+  letterpress: letterpressAbi,
   /** The $WORD token (the Treasury tab's approve). */
   word: erc20Abi,
 };

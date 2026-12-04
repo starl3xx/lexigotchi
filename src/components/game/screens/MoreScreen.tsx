@@ -5,6 +5,7 @@ import { EnvelopeSimple, TelegramLogo } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { shopEnabled } from "@/lib/shop/config";
 import { useGame } from "../state";
+import { useLetterpressStatus } from "../useLetterpress";
 import { usePublicProfile } from "../useProfile";
 import { useOpenUrl } from "../useShare";
 import { DOCS_URL, PRIVACY_URL, TERMS_URL, X_HANDLE, X_URL } from "@/lib/site";
@@ -15,6 +16,8 @@ import { SoundToggle } from "../SoundToggle";
 export function MoreScreen() {
   const openUrl = useOpenUrl();
   const { openSheet, nav, state } = useGame();
+  const lp = useLetterpressStatus();
+  const lpOpen = lp.deployed && Boolean(lp.status?.window.open && !lp.status?.paused);
   const { emailEnabled, telegramEnabled } = usePublicProfile();
   return (
     <div className="space-y-3">
@@ -35,7 +38,9 @@ export function MoreScreen() {
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-display text-sm font-extrabold">Letterpress</span>
-            <Pill tone="gold">Coming soon</Pill>
+            <Pill tone={lpOpen ? "teal" : "gold"}>
+              {lp.deployed ? (lpOpen ? "Open" : lp.status?.paused ? "Paused" : "Weekends") : "Coming soon"}
+            </Pill>
           </span>
           <span className="block text-xs text-ink/70">Press 5 extra lowercase letters into a rare Grail</span>
         </span>

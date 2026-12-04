@@ -16,6 +16,7 @@ import { GameIcon } from "./GameIcon";
 import { Pill, TierBadge, popModalDialog, pushModalDialog, showModalDialog } from "./primitives";
 import { isSignedOut, isWalletOnlyView } from "./signedOut";
 import { useGame, type View } from "./state";
+import { useLetterpressStatus } from "./useLetterpress";
 import { Lock, MagnifyingGlass, Wallet, X, XLogo } from "./ui/icons";
 import { useTierOf } from "./useRarity";
 import { useWordPool } from "./useTodayPlan";
@@ -37,6 +38,8 @@ interface JumpEntry {
 
 export function QuickJump({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { state, nav, openSheet } = useGame();
+  const lp = useLetterpressStatus();
+  const lpOpen = lp.deployed && Boolean(lp.status?.window.open && !lp.status?.paused);
   const { isNight, toggle: toggleTheme } = useAppTheme();
   const openUrl = useOpenUrl();
   const tierOf = useTierOf();
@@ -222,8 +225,12 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
           group: "Rooms" as const,
           label: "Letterpress",
           hint: "Press 5 extra letters into a rare Grail",
-          keywords: "forge grail rare burn letters soon",
-          badge: <Pill tone="gold" className="tray-nav-badge">Soon</Pill>,
+          keywords: "forge grail rare burn letters weekend soon",
+          badge: (
+            <Pill tone={lpOpen ? "teal" : "gold"} className="tray-nav-badge">
+              {lp.deployed ? (lpOpen ? "Open" : lp.status?.paused ? "Paused" : "Sat") : "Soon"}
+            </Pill>
+          ),
           icon: <GameIcon name="letterpress" size={18} surface={surface} />,
           run: () => go("letterpress"),
         },

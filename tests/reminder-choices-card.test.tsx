@@ -17,7 +17,7 @@ vi.mock("@/components/game/useSets", () => ({
 }));
 
 const A = "0x00000000000000000000000000000000000000aa";
-const ALL_ON = { hunger: true, daily: true, jackpot: true, sold: true, bounty: true, payday: false, deal: false, sets: true };
+const ALL_ON = { hunger: true, daily: true, jackpot: true, sold: true, bounty: true, payday: false, deal: false, sets: true, letterpress: true };
 let calls: { method: string; body?: unknown; token?: string }[] = [];
 let answer: (method: string, body?: { kinds: Record<string, boolean> }) => { status?: number; json: unknown };
 
@@ -56,7 +56,7 @@ describe("What to tell me", () => {
     anySets.on = false;
     show();
     await waitFor(() => expect(box(/free daily letter/).checked).toBe(true));
-    expect(screen.getAllByRole("checkbox")).toHaveLength(8);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(9);
     expect(screen.queryByRole("checkbox", { name: /A new set of words/ })).toBeNull();
     cleanup();
     anySets.on = true;
@@ -68,7 +68,7 @@ describe("What to tell me", () => {
     answer = () => ({ json: { ok: true, kinds: { ...ALL_ON, daily: false } } });
     show();
     // "A new set of words" is offered only once the game has a set to speak of
-    expect(screen.getAllByRole("checkbox")).toHaveLength(anySets.on ? 9 : 8);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(anySets.on ? 10 : 9);
     // the one kind that comes every day starts off
     expect(box(/My words were paid/).checked).toBe(false);
     await waitFor(() => expect(box(/free daily letter/).checked).toBe(false));

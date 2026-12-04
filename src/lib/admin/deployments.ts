@@ -38,7 +38,9 @@ export type ContractKey =
   /** The ERC-1155 each Shop purchase mints (the registry's `shop.cosmetics`). */
   | "cosmetics"
   /** A Shop item's one-time $WORD fee, e.g. the Collector's case (decisions.md #90; `shop.itemFees`). */
-  | "itemFees";
+  | "itemFees"
+  /** The weekend Letterpress beside the suite (`letterpress.address`). */
+  | "letterpress";
 
 /** `priceKeeper` moves the onchain prices (repeg); a registry written before it existed has none. */
 export type RoleKey = "treasury" | "signer" | "keeper" | "owner" | "priceKeeper";
@@ -74,8 +76,8 @@ export const SUITE_KEYS: ContractKey[] = [
 /** The contracts beside the suite, in the registry's `shop` block (their key there is the same). */
 export const SHOP_KEYS: ContractKey[] = ["shop", "cosmetics", "itemFees"];
 
-/** Every contract the console knows: the suite, then the Shop's. */
-export const CONTRACT_KEYS: ContractKey[] = [...SUITE_KEYS, ...SHOP_KEYS];
+/** Every contract the console knows: the suite, the Shop's, and the weekend Letterpress. */
+export const CONTRACT_KEYS: ContractKey[] = [...SUITE_KEYS, ...SHOP_KEYS, "letterpress"];
 
 export const ROLE_KEYS: RoleKey[] = ["treasury", "signer", "keeper", "owner", "priceKeeper"];
 
@@ -88,10 +90,16 @@ export const BASE_DEPLOYMENTS: Deployments = {
   // Every role present, null where the file has none (mainnet's predates priceKeeper).
   roles: { priceKeeper: null, ...(baseline.roles as Partial<Deployments["roles"]>) } as Deployments["roles"],
   contracts: {
-    ...(baseline.contracts as Omit<Deployments["contracts"], "shop" | "cosmetics" | "itemFees">),
+    ...(baseline.contracts as Omit<Deployments["contracts"], "shop" | "cosmetics" | "itemFees" | "letterpress">),
     ...shopAddresses(baseline as { shop?: Record<string, unknown> }),
+    letterpress: letterpressAddrOf(baseline as { letterpress?: Record<string, unknown> }),
   },
 };
+
+function letterpressAddrOf(file: { letterpress?: Record<string, unknown> }): string | null {
+  const a = file.letterpress?.address;
+  return typeof a === "string" ? a : null;
+}
 
 /** The Shop block's contract addresses (null where the network has none). */
 function shopAddresses(file: { shop?: Record<string, unknown> }): Record<"shop" | "cosmetics" | "itemFees", string | null> {
@@ -240,6 +248,7 @@ export function exportRegistry(d: Deployments): Record<string, unknown> {
     roles: Record<string, string | null>;
     contracts: Record<string, string | null>;
     shop?: Record<string, unknown>;
+    letterpress?: Record<string, unknown>;
   };
   file.deployedAt = d.deployedAt;
   file.wordToken = d.wordToken;
@@ -252,6 +261,10 @@ export function exportRegistry(d: Deployments): Record<string, unknown> {
     if (!file.shop && d.contracts[k] === null) continue;
     file.shop = file.shop ?? {};
     if (k in file.shop || d.contracts[k] !== null) file.shop[k] = d.contracts[k];
+  }
+  if (file.letterpress || d.contracts.letterpress !== null) {
+    file.letterpress = file.letterpress ?? {};
+    file.letterpress.address = d.contracts.letterpress;
   }
   return file;
 }

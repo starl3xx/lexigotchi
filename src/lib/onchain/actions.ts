@@ -14,7 +14,7 @@
 import { encodeFunctionData, maxUint256, parseAbi } from "viem";
 import type { Call } from "./sendCalls";
 import { addressOf, feeCapsOn, rollsHaveWordRounds, wordTokenAddress } from "./addresses";
-import { lettersAbi, wordsAbi, rollsAbi, stakingAbi, prestigeAbi, erc20Abi, merkleEpochsAbi, itemFeesAbi } from "./abis";
+import { lettersAbi, wordsAbi, rollsAbi, stakingAbi, prestigeAbi, erc20Abi, merkleEpochsAbi, itemFeesAbi, letterpressAbi } from "./abis";
 import { stageFeeMultiple } from "@/lib/ascension";
 import { claimFeeWei } from "@/lib/claimFee";
 import { TIER_INDEX, type Tier } from "@/lib/economy";
@@ -536,6 +536,62 @@ export function payItemFeeCalls(a: { itemFees: `0x${string}`; itemId: number; ta
   return [
     ...erc20ApprovalCalls({ token: wordTokenAddress(), spender: a.itemFees, current: a.allowance, needed: a.quote, strategy: "exact" }),
     { to: a.itemFees, data: encodeFunctionData({ abi: itemFeesAbi, functionName: "pay", args: [BigInt(a.itemId), a.target, a.quote] }) },
+  ];
+}
+
+// --- weekend Letterpress --------------------------------------------------------------------------
+
+/**
+ * Commit 5 loose lowercase letters + $WORD fee into the weekend Letterpress.
+ * Approves Letters (ERC-1155 escrow) and $WORD (exact press fee) first when needed, so ERC-5792
+ * smart wallets confirm in 1 tap. `priceWei` is also passed as `maxPrice` (slippage guard).
+ */
+export function letterpressCommitCalls(a: {
+  letterpress: `0x${string}`;
+  burnIndexes: readonly [number, number, number, number, number];
+  fid: bigint;
+  deadline: bigint;
+  signature: `0x${string}`;
+  priceWei: bigint;
+  wordAllowance: bigint;
+  lettersApproved: boolean;
+}): Call[] {
+  return [
+    ...operatorApprovalCalls({ collection: addressOf("letters"), operator: a.letterpress, approved: a.lettersApproved }),
+    ...erc20ApprovalCalls({
+      token: wordTokenAddress(),
+      spender: a.letterpress,
+      current: a.wordAllowance,
+      needed: a.priceWei,
+      strategy: "exact",
+    }),
+    {
+      to: a.letterpress,
+      data: encodeFunctionData({
+        abi: letterpressAbi,
+        functionName: "commitPress",
+        args: [a.burnIndexes, a.fid, a.deadline, a.signature, a.priceWei],
+      }),
+    },
+  ];
+}
+
+/** Fallback wallet reveal when the auto-relayer is unavailable or skipped. */
+export function letterpressRevealCalls(
+  letterpress: `0x${string}`,
+  commitId: bigint,
+  mintIndex: number,
+  signature: `0x${string}`,
+): Call[] {
+  return [
+    {
+      to: letterpress,
+      data: encodeFunctionData({
+        abi: letterpressAbi,
+        functionName: "revealPress",
+        args: [commitId, mintIndex, signature],
+      }),
+    },
   ];
 }
 

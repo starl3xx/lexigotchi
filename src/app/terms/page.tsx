@@ -335,6 +335,9 @@ export default function TermsPage() {
             taken apart. No forge has been named yet;
           </li>
           <li>
+            set the Letterpress’s schedule, press limits, fee multiple, and pause state, and open or extend a press window;
+          </li>
+          <li>
             appoint the server keys that decide packs, rolls, and ascension tries, and that sign free letters, free wakes, and first-day
             words, and open or close the free pack;
           </li>

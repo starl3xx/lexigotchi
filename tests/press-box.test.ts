@@ -34,17 +34,19 @@ function withoutComments(text: string): string {
 const PRESS = /["'`\s]press(?=["'`\s]|$)/;
 const BOX = /\bcel(-sm)?\b|\bborder-|box-shadow/;
 
+/** Extract the className expression on a line, if any (never JSX text after a tag closes). */
+const CLASS_ATTR = /\bclassName\s*=\s*(?:"([^"]*)"|'([^']*)'|\{([^\n]*)\})/;
+
 describe("a press is a box", () => {
   it("every element with the `press` class has a cel, a border, or a shadow of its own", () => {
     const bare: string[] = [];
     for (const file of files(SRC)) {
       const lines = withoutComments(readFileSync(file, "utf8")).split("\n");
       lines.forEach((line, i) => {
-        const at = line.search(PRESS);
-        if (at < 0) return;
-        // in a string: a quote or a backtick opens before it on the line (JSX prose has none)
-        if (!/["'`]/.test(line.slice(0, at + 1))) return;
-        if (!BOX.test(line)) bare.push(`${relative(ROOT, file)}:${i + 1}: ${line.trim()}`);
+        const m = line.match(CLASS_ATTR);
+        const cls = m ? (m[1] ?? m[2] ?? m[3] ?? "") : /\bink-latch\b/.test(line) ? line : "";
+        if (!cls || !PRESS.test(` ${cls}`)) return;
+        if (!BOX.test(cls)) bare.push(`${relative(ROOT, file)}:${i + 1}: ${line.trim()}`);
       });
     }
     expect(bare).toEqual([]);

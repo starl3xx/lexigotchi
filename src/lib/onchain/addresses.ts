@@ -90,6 +90,8 @@ type Registry = {
   repegDayCaps?: boolean;
   /** The Shop beside the suite (decisions.md #22): never part of isSuiteDeployed. */
   shop?: { shop: string | null; cosmetics?: string | null; itemFees?: string | null; usdc: string | null; adapter: string | null; deployBlock: number | null };
+  /** The weekend Letterpress beside the suite (wires into Letters.setForger once deployed). */
+  letterpress?: { address: string | null; deployBlock?: number | null };
 };
 
 const REGISTRY: Registry =
@@ -189,6 +191,16 @@ export function shopAdapterAddress(): `0x${string}` | null {
 /** The block the Shop was deployed in: the floor for its event scans. */
 export function shopDeployBlock(): bigint {
   return BigInt(REGISTRY.shop?.deployBlock ?? 0);
+}
+
+/** The weekend Letterpress contract, or null until deployed on this network. */
+export function letterpressAddress(): `0x${string}` | null {
+  return (REGISTRY.letterpress?.address as `0x${string}` | null | undefined) ?? null;
+}
+
+/** The block the Letterpress was deployed in: the floor for its event scans. */
+export function letterpressDeployBlock(): bigint {
+  return BigInt(REGISTRY.letterpress?.deployBlock ?? REGISTRY.deployBlock ?? 0);
 }
 
 /**
