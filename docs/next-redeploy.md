@@ -126,7 +126,10 @@ stage 2.
   the 65,685 (`Letters.forge`).
 - **So at most 66,560 letters can ever exist** (65,685 + 875). Until Letterpress is named, the most
   is 65,685: `forger()` is `address(0)` at deploy, and `setForger` names a contract only once
-  (decisions.md #95).
+  (decisions.md #95). **On Sepolia it is named:** the Letterpress (`0xC9C2…C295`, block 67,380,380)
+  was deployed from the Ledger on 2026-12-04, then made a FeeRouter collector and named with
+  `Letters.setForger` from the Ledger (the registry's `letterpress` block). On mainnet, the suite
+  deploys with `forger()` at `address(0)`, and the Letterpress follows it the same way.
 - **Main's `contracts/config/economy.json` still says 68,760 and 890** (the old 4,584-word
   dictionary) until #365 merges. Never run `Deploy.s.sol` from a checkout without #365: the caps
   and the `forgeCaps` are constructor arguments, and they can't change after the deploy.
@@ -226,6 +229,7 @@ were deployed on their own since then, and are redeployed now only because the s
 | Decoupled fee sources: `FeeSource.SHOP` (7) and `FeeSource.FORGE` (8), `COUNT = 9`; `Shop` routes through `SHOP` (still 0% jackpot) so `ROYALTY` (Market fees) can later route independently; `FORGE` defaults to 75/10/10/5 | IFeeRouter, FeeRouter, Shop, Deploy, DeployShop, DeployShopTestnet | owner (2026-11-30) | `FeeRouter.splits(7)` is 10000/0/0/0, `FeeRouter.splits(8)` is 7500/1000/1000/500 |
 | Bounded rare-letter Forge hook on `Letters` (player-facing: **Letterpress**, #500): immutable `forgeCap[26]` (1.5× slots on the 5 Grails from `economy.json`), `forgeMinted[26]`, owner `setForger` (starts `address(0)`), and `forge(holder, burnIndexes[5], mintIndex)` | Letters, ILetters, Deploy | owner (2026-11-30), #433 | `Letters.forger()` is `address(0)`, `Letters.forgeCaps()` sums to 875, `economy.json`'s `totalForgeCap` with #365 (v 387, z 160, x 148, j 111, q 69; every other letter 0) |
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
+| **New, and not deployed by the day's scripts:** `Letterpress`, the weekend press (decisions.md #121, PR #569). A commit takes a signer voucher per profile (at most `maxPerProfile`, 2, presses a window, shared across linked wallets), a fee of 2× `Letters.packPrice()` (`priceMultipleBps` 20000) routed as `FeeSource.FORGE` (8), and 5 lowercase letters into escrow; one open commit a wallet (`pendingCommitOf`, `PendingCommitExists`). The server's signed reveal burns the 5 and mints one grail through `Letters.forge`, drawn by what is left of each grail's `forgeCap`; after 1 hour `recoverUnrevealed` returns the letters, not the fee. The window recurs from Saturday 00:00 UTC for 48 hours (`WEEKEND_EPOCH`, `setSchedule`), the owner can add one with `setOverrideWindow`, and `pause` stops new commits (reveals still land). Deployed beside the suite by `DeployLetterpress.s.sol` from the Ledger (`LETTERPRESS_OWNER` the Ledger, `WIRE=false`), then from the Ledger `FeeRouter.setCollector(<letterpress>, true)` and `Letters.setForger(<letterpress>)`, which names a forger once only | Letterpress | #121, #569 | `Letterpress.owner()` is the Ledger, `Letterpress.signer()` is the registry's signer, `Letters.forger()` is the Letterpress, `FeeRouter.isCollector(<letterpress>)` is true, `Letterpress.remainingPool()` is 875 less the letters pressed |
 | Several letters rolled in one transaction (a "round"): `commitLooseRolls(uint8[])` is one ordinary roll per letter, each paying the full `rollPrice` (one transfer, routed as ROLL), with its own commit id, its own pity snapshot, and its own reveal, so no odds change; a repeated letter or one with an open roll reverts `RollOpen`, an empty list `NoRolls`. Rounds are finished by the relayer through Multicall3, which needs no contract. The game offers a round only when the registry says `"rollRounds": true` (section 4, step 7) | Rolls | #94 (the owner, 2026-11-30: "make it part of tomorrow's redeploy") | `commitLooseRolls` is in the deployed ABI |
 | Several letters inside one Word rolled in one transaction: `commitWordRolls(uint256 tokenId, uint8[] positions)` is one ordinary `commitWordRoll` per position (including caretaker support on staked words), one ERC-20 transfer of `rollPrice * n`, consecutive commit ids, individual pity snapshots, and independent reveals (`AlreadyRaised` on uppercase slots, `RollOpen` on repeated positions or two slots holding the same letter). Gated by `"wordRollRounds": true` in the registry; before then the app batches `commitWordRoll` calls through `sendCallsAttributed` | Rolls | #94 (the owner, 2026-12-02: "Both: batch commitWordRoll now on Sepolia AND add native commitWordRolls to Rolls.sol for mainnet") | `commitWordRolls` is in the deployed ABI; set `"wordRollRounds": true` in the mainnet registry |
 | **Salted dictionary leaves**: a leaf is (word, tier, salt) and both `claim` overloads take `bytes32 salt` after `tier` (selectors `0x1128fa09` and `0x4d4ac725`). Every claim's proof is public calldata, and unsalted, its neighbouring hashes told which dictionary words the root leaves out (a simulation found 162 of a 307-word held set from 60 proofs). The salt is an HMAC of the word under `DICTIONARY_SALT_SECRET` (`lib/onchain/dictionarySalt`); the proof route hands it out with the proof. The voucher check moves to `_checkVoucher` (stack depth; same checks, same order). `Deploy.s.sol` now REQUIRES `DICTIONARY_ROOT`: `economy.json`'s root is unsalted and would refuse every claim | Words, Deploy | #108 (the owner, 2026-12-01: "salted sounds good... can we do for redeploy on Sepolia?") | a claim through the game succeeds (its salt came from the proof route); `Words.dictionaryRoot()` is the root `npm run sets -- reserve` printed |
@@ -237,7 +241,7 @@ were deployed on their own since then, and are redeployed now only because the s
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `c66e9ec68ba0370b`
+Contracts fingerprint: `b1d314457f4d4a1a`
 
 ## 3. Before the day
 
@@ -813,3 +817,8 @@ for any file that names the redeploy and isn't here.
   2. Flip `src/components/game/screens/LetterpressScreen.tsx` from Coming soon to the live press
      workbench and remove the `Soon` / `Coming soon` badges in `GameApp.tsx`, `MoreScreen.tsx`, and
      `QuickJump.tsx`.
+  **Sepolia, 2026-12-04:** both are done. #569 made the screen live (it shows the press once the
+  registry names a `letterpress` address, and Coming soon only where it names none), and the
+  registry PR that added the address wrote the docs (the Letterpress section in `letters.mdx`, the
+  66,560 in `letters.mdx` and `faq.mdx`). On mainnet, the same rule holds: the docs' 66,560 is
+  true only once mainnet's Letters names its Letterpress.

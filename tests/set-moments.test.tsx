@@ -139,7 +139,7 @@ describe("a link into the game", () => {
     for (const bad of [null, undefined, "", "SETS", "sets ", "dictionary", "constructor", "__proto__", "toString", '"],body[x="']) {
       expect(goTarget(bad), String(bad)).toBeNull();
     }
-    expect(Object.keys(GO)).toEqual(["sets"]);
+    expect(Object.keys(GO)).toEqual(["sets", "letterpress"]);
   });
 
   it("is an address on the game's own page", () => {

@@ -291,7 +291,7 @@ function PendingPressBanner({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-base font-extrabold text-ink">Unfinished press waiting</h2>
-          <p className="mt-0.5 text-xs text-ink/75">
+          <p className="mt-0.5 text-xs text-ink/70">
             Your 5 letters are held onchain for commit #{pending.commitId}. Finish the reveal to claim your Grail
             {canRecover
               ? ", or return your 5 escrowed letters."
@@ -940,7 +940,7 @@ export function LetterpressScreen({ previewStatus }: { previewStatus?: Letterpre
           <p className="font-display text-base font-extrabold text-ink">
             {live.error ? "Couldn’t check the Letterpress right now" : "Checking the weekend press…"}
           </p>
-          <p className="text-sm text-ink/75">
+          <p className="text-sm text-ink/70">
             {live.error
               ? "The Letterpress status didn’t respond in time. Try again in a moment."
               : "Reading this weekend’s window, allowance, and Grail reserve."}

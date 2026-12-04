@@ -36,6 +36,23 @@ vi.mock("@/lib/db/reminderMarks", () => ({
 }));
 // Every channel stands in, and records whom it was asked to tell.
 vi.mock("@/lib/db/queries", () => ({ notifiableFids: async () => [1, 2] }));
+// The registry names a Letterpress; the press here is closed, so the cron never reads the chain.
+vi.mock("@/lib/letterpressServer", () => ({
+  readLetterpressStatus: async () => ({
+    deployed: true,
+    paused: false,
+    window: { open: false, windowId: 2, opensAt: 0, closesAt: 0 },
+    maxPerProfile: 2,
+    used: 0,
+    windowCap: 0,
+    windowCount: 0,
+    priceWei: "0",
+    priceWord: 0,
+    pendingPresses: 0,
+    remainingPool: 875,
+    pool: [],
+  }),
+}));
 vi.mock("@/lib/notify/send", () => ({
   // `delivered` is how many the service took: all of them, unless the test says fewer.
   sendNotification: async ({ targetFids }: { targetFids: number[] }) => {
@@ -159,7 +176,7 @@ describe("GET /api/cron/sets", () => {
 
   it("does nothing before the tables exist, and nothing when there is nothing to say", async () => {
     world.migrated = false;
-    expect(await call()).toEqual({ status: 200, body: { ok: true, sets: 0, released: [], told: [] } });
+    expect(await call()).toEqual({ status: 200, body: { ok: true, sets: 0, released: [], told: [], letterpress: null } });
     world.migrated = true;
     world.sets = [{ ...revealedNow(5), status: "draft" }];
     expect((await call()).body.told).toEqual([]);

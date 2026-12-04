@@ -1,5 +1,5 @@
 {
-  "_comment": "Base Sepolia REHEARSAL deployment (2026-12-02, the fifth one, a full redeploy with the owner's go-ahead). Not production. Deployed by contracts/script/Deploy.s.sol from the old deployer (blocks 66,508,217 to 66,508,232), then every owned contract handed to the owner's Ledger (Ownable2Step: transferOwnership, then acceptOwnership from the Ledger; docs/next-redeploy.md section 4, step 4b). It adds the first-day gate (wordsGate), the claim fee by rarity with salted (word, tier, salt) leaves (claimTiers; decisions.md #60, #108), the 4,379-word dictionary and answer pool v2 (decisions.md #104 to #107), rounds of rolls (rollRounds; decisions.md #94), the owner key's limits (decisions.md #95, with #510's contracts-only raisers, not locked), 3.0x letter caps (65,685) and Letterpress caps (875, no forger named), and Shop cosmetics as ERC-1155 tokens. The Rewards Pool was seeded with 1B test $WORD. Rehearsal #4's suite (2026-11-25, block 63,309,448) is retired.",
+  "_comment": "Base Sepolia REHEARSAL deployment (2026-12-02, the fifth one, a full redeploy with the owner's go-ahead). Not production. Deployed by contracts/script/Deploy.s.sol from the old deployer (blocks 66,508,217 to 66,508,232), then every owned contract handed to the owner's Ledger (Ownable2Step: transferOwnership, then acceptOwnership from the Ledger; docs/next-redeploy.md section 4, step 4b). It adds the first-day gate (wordsGate), the claim fee by rarity with salted (word, tier, salt) leaves (claimTiers; decisions.md #60, #108), the 4,379-word dictionary and answer pool v2 (decisions.md #104 to #107), rounds of rolls (rollRounds; decisions.md #94), the owner key's limits (decisions.md #95, with #510's contracts-only raisers, not locked), 3.0x letter caps (65,685) and Letterpress caps (875; the Letterpress was named forger on 2026-12-04, see the `letterpress` block), and Shop cosmetics as ERC-1155 tokens. The Rewards Pool was seeded with 1B test $WORD. Rehearsal #4's suite (2026-11-25, block 63,309,448) is retired.",
   "network": "base-sepolia",
   "chainId": 84532,
   "deployedAt": "2026-12-02",
@@ -41,5 +41,10 @@
     "usdc": "0x0bD7Eca2B9D25BB0f67a645a97c96Dfe1cFb2ad8",
     "adapter": "0xC77C5806110d0772142995553AF4CCF497Ed822e",
     "deployBlock": 66508678
+  },
+  "letterpress": {
+    "_comment": "The weekend Letterpress (decisions.md #121, PR #569), beside the suite like the Shop. Deployed 2026-12-04 from the owner's Ledger by contracts/script/DeployLetterpress.s.sol against this suite's FeeRouter and Letters (block 67,380,380), owned by the Ledger, its signer the registry's. Then, from the Ledger, FeeRouter.setCollector(letterpress, true) and Letters.setForger(letterpress), which names a forger once only. Its window opens every Saturday 00:00 UTC for 48 hours.",
+    "address": "0xC9C2d24Bf2ADD11F50215e790494A0AbDCd1C295",
+    "deployBlock": 67380380
   }
 }
