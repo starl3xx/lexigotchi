@@ -1,6 +1,6 @@
-import type { Ref } from "react";
+import type { CSSProperties, Ref } from "react";
 import { MARK_BOX, SHADE_FROM, markHairline, markStroke } from "@/lib/engravedMark";
-import { MOTION_MIN_SIZE, type IconPlace } from "@/lib/iconMotion";
+import { canMove, hoverVia, type IconPlace } from "@/lib/iconMotion";
 import {
   GAME_ICON_COLORS as C,
   GAME_ICON_DARK_COLORS as D,
@@ -20,7 +20,18 @@ const SOHNE_W_PATH = "M11.1 7.94L12.96 7.94L14.13 12.88L15.29 7.94L17.6 7.94L15.
  * in two steps, a wide faint one and a tighter one, so it reads as warm light by day and at night.
  * The amber counts as gold, so it never adds an accent.
  */
-function AmberGlow({ fill, d, ellipse }: { fill: string; d?: string; ellipse?: { cx: number; cy: number; rx: number; ry: number } }) {
+function AmberGlow({
+  fill,
+  d,
+  ellipse,
+  className,
+}: {
+  fill: string;
+  d?: string;
+  ellipse?: { cx: number; cy: number; rx: number; ry: number };
+  /** A motion group's name for both pools (the press's bed warms as the head lands). */
+  className?: string;
+}) {
   if (ellipse) {
     return (
       <>
@@ -31,8 +42,15 @@ function AmberGlow({ fill, d, ellipse }: { fill: string; d?: string; ellipse?: {
   }
   return (
     <>
-      <path d={d} fill={fill} opacity={0.16} stroke="none" />
-      <path d={d} fill={fill} opacity={0.16} stroke="none" transform="translate(12 24) scale(0.72 0.82) translate(-12 -24)" />
+      <path className={className} d={d} fill={fill} opacity={0.16} stroke="none" />
+      <path
+        className={className}
+        d={d}
+        fill={fill}
+        opacity={0.16}
+        stroke="none"
+        transform="translate(12 24) scale(0.72 0.82) translate(-12 -24)"
+      />
     </>
   );
 }
@@ -118,7 +136,9 @@ export function GameIcon({
   // An empty heart: paper by day, the muted fill at night, where a cream heart would read as filled.
   const wishOff = tok("--gi-wish-off", C.card, D.mutedFill);
   const filter = dark ? DARK_DROP_SHADOW : light ? undefined : "var(--gi-shadow, none)";
-  const moves = size >= MOTION_MIN_SIZE && !muted;
+  // Live: it names a place and can move there (18 px and up, not muted). Only a live icon carries
+  // the parts that show during a moment, so every other icon's markup is the resting drawing alone.
+  const live = Boolean(place) && canMove(size, muted);
 
   return (
     <svg
@@ -132,18 +152,21 @@ export function GameIcon({
       strokeLinejoin="round"
       aria-hidden="true"
       data-game-icon={name}
-      data-gi-place={moves ? place : undefined}
-      data-gi-loop={moves && loop && name === "asleep" ? "" : undefined}
+      data-gi-place={live ? place : undefined}
+      data-gi-hover={live ? hoverVia(place, size) : undefined}
+      data-gi-loop={live && loop && name === "asleep" ? "" : undefined}
       style={{ flex: "none", opacity: muted ? 0.55 : undefined, filter }}
       className={className}
     >
       {name === "pot" && (
         <>
           {!muted && <AmberGlow fill={lampLit} ellipse={{ cx: 12, cy: 6.2, rx: 7.2, ry: 4.4 }} />}
-          <g className="gi-drop" opacity={0}>
-            <ellipse cx="12" cy="6.6" rx="2.7" ry="1.65" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
-            {!muted && <ellipse cx="11.8" cy="6.3" rx="1.35" ry="0.58" fill={goldGlint} stroke="none" />}
-          </g>
+          {live && (
+            <g className="gi-drop" opacity={0}>
+              <ellipse cx="12" cy="6.6" rx="2.7" ry="1.65" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
+              <ellipse cx="11.8" cy="6.3" rx="1.35" ry="0.58" fill={goldGlint} stroke="none" />
+            </g>
+          )}
           <g className="gi-coin-a">
             <ellipse cx="9.4" cy="7.4" rx="2.7" ry="1.65" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
             {!muted && <ellipse cx="9.2" cy="7.1" rx="1.35" ry="0.58" fill={goldGlint} stroke="none" />}
@@ -224,26 +247,27 @@ export function GameIcon({
             <path d="M7.3 8c.6.9 3 .9 3.6 0M13.1 8c.6.9 3 .9 3.6 0" stroke={inner} strokeWidth={sw * 0.85} />
             <path d="M9.3 17.3c1.2-1.2 4.2-1.2 5.4 0" stroke={inner} strokeWidth={sw * 0.92} />
           </g>
-          {/* Under 20 px the z is not drawn at rest: a smaller one shows only while it drifts. */}
-          <g className="gi-z" opacity={shade ? undefined : 0}>
-            <path
-              className="gi-mark"
-              d={shade ? "M18.3 2.4h2.7l-2.7 3h2.7" : "M18.6 2.6h2.2l-2.2 2.4h2.2"}
-              stroke={wire}
-              strokeWidth={fine}
-            />
-          </g>
-          <g className="gi-z2" opacity={0}>
-            <path className="gi-mark" d="M16.2 5.6h1.8l-1.8 2h1.8" stroke={wire} strokeWidth={fine} />
-          </g>
+          {/* The z is drawn from 20 px; under that the moment is the rock and the second z. */}
+          {shade && (
+            <g className="gi-z">
+              <path className="gi-mark" d="M18.3 2.4h2.7l-2.7 3h2.7" stroke={wire} strokeWidth={fine} />
+            </g>
+          )}
+          {live && (
+            <g className="gi-z2" opacity={0}>
+              <path className="gi-mark" d="M16.2 5.6h1.8l-1.8 2h1.8" stroke={wire} strokeWidth={fine} />
+            </g>
+          )}
         </>
       )}
 
       {name === "wake" && (
         <>
-          <g className="gi-ring" opacity={0}>
-            <path className="gi-mark" d="M3.4 4.4a4 4 0 0 1 1.6-1.9M20.6 4.4a4 4 0 0 0-1.6-1.9" stroke={wire} strokeWidth={fine} />
-          </g>
+          {live && (
+            <g className="gi-ring" opacity={0}>
+              <path className="gi-mark" d="M3.4 4.4a4 4 0 0 1 1.6-1.9M20.6 4.4a4 4 0 0 0-1.6-1.9" stroke={wire} strokeWidth={fine} />
+            </g>
+          )}
           <g className="gi-clock">
             <path d="M12 6.2V3.8M10.4 3.8h3.2M7.8 19.3l-1.8 2.2M16.2 19.3l1.8 2.2" stroke={wire} strokeWidth={sw} />
             <g className="gi-bell-l">
@@ -348,19 +372,23 @@ export function GameIcon({
         <>
           <rect x="2.7" y="4.5" width="18.6" height="15" rx="3.1" fill={paper} stroke={outline} strokeWidth={sw} />
           {/* The opening (A4): the flap folds up, a letter peeks out of the pocket, and it closes again. */}
-          <g className="gi-open" opacity={0}>
-            <path d="M3.4 5.6L12 0.4l8.6 5.2z" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
-          </g>
-          <g className="gi-peek" opacity={0}>
-            <rect x="8.4" y="6" width="7.2" height="7.6" rx="1.6" fill={sky} stroke={outline} strokeWidth={sw * 0.88} />
-            <circle cx="10.7" cy="8.7" r="0.75" fill={inner} stroke="none" />
-            <circle cx="13.3" cy="8.7" r="0.75" fill={inner} stroke="none" />
-          </g>
-          <g className="gi-pocket" opacity={0}>
-            <path d="M2.7 9.4V16.4a3.1 3.1 0 0 0 3.1 3.1h12.4a3.1 3.1 0 0 0 3.1-3.1V9.4z" fill={paper} stroke="none" />
-            <path d="M2.7 9.4V16.4a3.1 3.1 0 0 0 3.1 3.1h12.4a3.1 3.1 0 0 0 3.1-3.1V9.4" stroke={outline} strokeWidth={sw} />
-            <path d="M2.9 9.4h18.2" stroke={inner} strokeWidth={sw * 0.7} opacity={0.55} />
-          </g>
+          {live && (
+            <>
+              <g className="gi-open" opacity={0}>
+                <path d="M3.4 5.6L12 0.4l8.6 5.2z" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
+              </g>
+              <g className="gi-peek" opacity={0}>
+                <rect x="8.4" y="6" width="7.2" height="7.6" rx="1.6" fill={sky} stroke={outline} strokeWidth={sw * 0.88} />
+                <circle cx="10.7" cy="8.7" r="0.75" fill={inner} stroke="none" />
+                <circle cx="13.3" cy="8.7" r="0.75" fill={inner} stroke="none" />
+              </g>
+              <g className="gi-pocket" opacity={0}>
+                <path d="M2.7 9.4V16.4a3.1 3.1 0 0 0 3.1 3.1h12.4a3.1 3.1 0 0 0 3.1-3.1V9.4z" fill={paper} stroke="none" />
+                <path d="M2.7 9.4V16.4a3.1 3.1 0 0 0 3.1 3.1h12.4a3.1 3.1 0 0 0 3.1-3.1V9.4" stroke={outline} strokeWidth={sw} />
+                <path d="M2.9 9.4h18.2" stroke={inner} strokeWidth={sw * 0.7} opacity={0.55} />
+              </g>
+            </>
+          )}
           <g className="gi-flap">
             <path d="M3.6 6.2L12 12.4l8.4-6.2" stroke={inner} strokeWidth={sw * 0.92} />
           </g>
@@ -469,11 +497,7 @@ export function GameIcon({
 
       {name === "letterpress" && (
         <>
-          {!muted && (
-            <g className="gi-glow">
-              <AmberGlow fill={lampLit} d="M5.2 14.2h13.6l1.4 7.2H3.8z" />
-            </g>
-          )}
+          {!muted && <AmberGlow fill={lampLit} d="M5.2 14.2h13.6l1.4 7.2H3.8z" className="gi-glow-in" />}
           <g className="gi-head">
             <path
               d="M9.8 6.4a2.2 2.2 0 1 1 4.4 0c0 1.4-.9 2.3-.9 3.6h-2.6c0-1.3-.9-2.2-.9-3.6z"
@@ -532,10 +556,11 @@ export function GameIcon({
       {name === "gift" && (
         <>
           <rect x="4.4" y="10.2" width="15.2" height="10.6" rx="1.6" fill={paper} stroke={outline} strokeWidth={sw} />
-          <path d="M12 10.2v10.6" stroke={inner} strokeWidth={sw * 0.92} />
+          {/* A live gift's ribbon is two pieces, so the lid can lift its own; at rest it is one line. */}
+          {live && <path d="M12 10.2v10.6" stroke={inner} strokeWidth={sw * 0.92} />}
           <g className="gi-lid">
             <rect x="3.2" y="7" width="17.6" height="3.6" rx="1.1" fill={candy} stroke={outline} strokeWidth={sw * 0.92} />
-            <path d="M12 7v3.6" stroke={inner} strokeWidth={sw * 0.92} />
+            <path d={live ? "M12 7v3.6" : "M12 7v13.8"} stroke={inner} strokeWidth={sw * 0.92} />
             <g className="gi-bow">
               <path d="M12 7C10.5 3.6 7.3 3.6 7.3 5.5c0 1.4 2.1 1.5 4.7 1.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.82} />
               <path d="M12 7c1.5-3.4 4.7-3.4 4.7-1.5 0 1.4-2.1 1.5-4.7 1.5z" fill={candy} stroke={outline} strokeWidth={sw * 0.82} />
@@ -546,8 +571,8 @@ export function GameIcon({
 
       {(name === "lamp" || name === "lampLit") && (
         <>
-          {/* Both lamps carry the glow and the band, hidden when off, so lighting up can fade them in (A1). */}
-          {!muted && (
+          {/* A live lamp carries the glow and the band even when off (hidden), so lighting up fades them in (A1). */}
+          {(name === "lampLit" || live) && !muted && (
             <g className="gi-glow" opacity={name === "lampLit" ? undefined : 0}>
               <AmberGlow fill={lampLit} d="M5.8 13.1h12.4l2.1 6.7H3.7z" />
             </g>
@@ -557,10 +582,12 @@ export function GameIcon({
             className="gi-shade"
             d="M7.2 4.6h9.6l2.7 8.4H4.5z"
             fill={name === "lampLit" ? lampLit : lampShade}
+            // The flicker steps between the lamp's own two colors, whichever surface pins them.
+            style={live ? ({ "--gi-off": lampShade, "--gi-on": lampLit } as CSSProperties) : undefined}
             stroke={outline}
             strokeWidth={sw}
           />
-          {!muted && (
+          {(name === "lampLit" || live) && !muted && (
             <path
               className="gi-band"
               d="M6.4 10.6h11.2l.5 1.5H5.9z"
@@ -596,11 +623,13 @@ export function GameIcon({
           </g>
           <path className="gi-lines" d="M11 11.5h5.2M8 15h8.2M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
           {/* The rules write in (B14): the three lines draw themselves, then the drawn lines take over. */}
-          <g className="gi-write" opacity={0}>
-            <path className="gi-l1" pathLength={1} d="M11 11.5h5.2" stroke={inner} strokeWidth={sw * 0.82} />
-            <path className="gi-l2" pathLength={1} d="M8 15h8.2" stroke={inner} strokeWidth={sw * 0.82} />
-            <path className="gi-l3" pathLength={1} d="M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
-          </g>
+          {live && (
+            <g className="gi-write" opacity={0}>
+              <path className="gi-l1" pathLength={1} d="M11 11.5h5.2" stroke={inner} strokeWidth={sw * 0.82} />
+              <path className="gi-l2" pathLength={1} d="M8 15h8.2" stroke={inner} strokeWidth={sw * 0.82} />
+              <path className="gi-l3" pathLength={1} d="M8 17.7h5.6" stroke={inner} strokeWidth={sw * 0.82} />
+            </g>
+          )}
         </g>
       )}
 
@@ -666,9 +695,11 @@ export function GameIcon({
       {/* The wishlist's heart: candy, because a wish leads to a buy. `wish` is the empty heart. */}
       {(name === "wish" || name === "wishOn") && (
         <>
-          <g className="gi-pop" opacity={0}>
-            <path className="gi-mark" d="M12 1.6v1.8M6.2 3.4l1.1 1.3M17.8 3.4l-1.1 1.3" stroke={wire} strokeWidth={fine} />
-          </g>
+          {live && (
+            <g className="gi-pop" opacity={0}>
+              <path className="gi-mark" d="M12 1.6v1.8M6.2 3.4l1.1 1.3M17.8 3.4l-1.1 1.3" stroke={wire} strokeWidth={fine} />
+            </g>
+          )}
           <g className="gi-heart">
             <path
               d="M12 20.4C7.2 17 3.4 13.8 3.4 9.5 3.4 6.9 5.4 4.9 8 4.9c1.7 0 3.1.9 4 2.2.9-1.3 2.3-2.2 4-2.2 2.6 0 4.6 2 4.6 4.6 0 4.3-3.8 7.5-8.6 10.9z"
