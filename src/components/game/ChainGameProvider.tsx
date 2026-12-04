@@ -165,6 +165,7 @@ import { usePlayerWallets } from "./usePlayerWallets";
 import { learnHeld } from "./heldWords";
 import { heldLine } from "@/lib/sets/copy";
 import { wordsToFeed } from "./feedAll";
+import { useDailyEligibility } from "./DailyUnlock";
 import { snackRefusalLine } from "./snackRefusal";
 import type { WakeOutcome } from "./wake/wakeFlow";
 
@@ -573,12 +574,21 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         packStop: d.packStop ?? null,
         dictionaryFull: Boolean(d.dictionaryFull),
       };
-      return { claimed: Boolean(d.claimed), view };
+      return { claimed: Boolean(d.claimed), freeSnackUsed: Boolean(d.freeSnackUsed), view };
     },
     enabled: Boolean(address) && chain.deployed,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
+
+  const dailyElig = useDailyEligibility();
+  // Local memory that today's free wake was spent (or refused as used_today) in this tab, keyed by
+  // wallet + chain day so a switch or UTC rollover clears it immediately without waiting on refetch.
+  const [snackUsedLocal, setSnackUsedLocal] = useState<{ wallet: string; day: number } | null>(null);
+  const snackUsedHere = Boolean(address && snackUsedLocal && snackUsedLocal.wallet === address.toLowerCase() && snackUsedLocal.day === chainDayNow);
+  const freeSnackUsed = chain.params?.freeDailySnack === false || snackUsedHere || Boolean(relatedDayQ.data?.freeSnackUsed);
+  const freeSnackKnown = freeSnackUsed || (relatedDayQ.data != null && !dailyElig.checking);
+  const freeSnackEligible = dailyElig.eligible;
 
   // Paid-but-unrevealed letter commits. Nonzero means a pull is stranded — the first live daily
   // stranded exactly here (commit mined, reveal never sent) and the UI had no way to finish it.
@@ -773,12 +783,14 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       // ("contains a rare letter") whatever the week was.
       bountyTheme: themeForPeriod(Math.floor(chainDayNow / 7)),
       mintCount: 0,
-      freeSnackUsed: false,
+      freeSnackUsed,
+      freeSnackKnown,
+      freeSnackEligible,
       jackpotWord: "",
       jackpotRevealed: false,
     }),
     // careFor: the caretaker read lands after the words; `care` must follow it (Bugbot on #173).
-    [ui, status, chain.error, chain.params, chain.player, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf],
+    [ui, status, chain.error, chain.params, chain.player, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackKnown, freeSnackEligible],
   );
 
   /** Run a batch, surfacing the two outcomes that matter: rejected, and "sent but unconfirmed". */
@@ -924,6 +936,10 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       try {
         const j = await openPostJson<{ voucher?: SnackVoucher }>("/api/care/free-snack", { wallet: address, staker });
         if (j.ok && j.voucher) return j.voucher;
+        if (!j.ok && j.error === "used_today" && staker.toLowerCase() === address.toLowerCase()) {
+          setSnackUsedLocal({ wallet: address.toLowerCase(), day: chainDayNow });
+          void qc.invalidateQueries({ queryKey: ["dailyStatus"] });
+        }
         const line = j.ok ? null : snackRefusalLine(j.error);
         if (line && !snackToldRef.current) {
           snackToldRef.current = true;
@@ -934,7 +950,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         return null;
       }
     },
-    [address, openPostJson, toast],
+    [address, chainDayNow, openPostJson, qc, toast],
   );
 
   const authError = useCallback((code: string | undefined, what: string) => {
@@ -2534,7 +2550,13 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               done: () => `${word} is awake.`,
               pending: `Sent. ${word} will show as awake once the chain confirms it.`,
             },
-            () => (sent = true),
+            () => {
+              sent = true;
+              if (voucher && address && staker?.toLowerCase() === address.toLowerCase()) {
+                setSnackUsedLocal({ wallet: address.toLowerCase(), day: chainDayNow });
+                void qc.invalidateQueries({ queryKey: ["dailyStatus"] });
+              }
+            },
           );
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
@@ -2571,7 +2593,13 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               done: () => (before.size === 1 ? `${[...before.keys()][0]} is awake.` : "Your words are awake."),
               pending: "Sent. Your words will show as awake once the chain confirms it.",
             },
-            () => (sent = true),
+            () => {
+              sent = true;
+              if (voucher && address && firstStaker?.toLowerCase() === address.toLowerCase()) {
+                setSnackUsedLocal({ wallet: address.toLowerCase(), day: chainDayNow });
+                void qc.invalidateQueries({ queryKey: ["dailyStatus"] });
+              }
+            },
           );
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");

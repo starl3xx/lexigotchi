@@ -20,6 +20,8 @@ paths:
   - "src/lib/db/gameNotes.ts"
   - "src/app/api/inbox/**/*"
   - "src/components/game/wake/**/*"
+  - "src/components/game/wakeCost.ts"
+  - "src/components/game/useWakeCost.ts"
   - "src/components/game/StatusMarks.tsx"
   - "src/components/game/stageMarks.ts"
   - "src/components/game/TodayStage.tsx"

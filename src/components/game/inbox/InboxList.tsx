@@ -24,6 +24,7 @@ import { MailThumb } from "../mail/MailThumb";
 import { EngravedMark } from "../EngravedMark";
 import { useWake } from "../wake/wakeRun";
 import { wordsToFeed, feedAllLabel } from "../feedAll";
+import { useWakeCost } from "../useWakeCost";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { ago, todoText, type Todo } from "./inbox";
 import type { Inbox } from "./useInbox";
@@ -290,6 +291,8 @@ function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
   const g = useGame();
   const wake = useWake();
   const reduced = usePrefersReducedMotion();
+  const toWake = t.kind === "wake" ? wordsToFeed(g.state.words) : [];
+  const wakeCost = useWakeCost(toWake);
   const { title, sub } = todoText(t);
   const act = (fn: () => void) => () => {
     onDone();
@@ -322,8 +325,6 @@ function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
       );
       break;
     case "wake": {
-      // the words "Wake all" wakes, read again at the tap, so the button and the send agree
-      const toWake = wordsToFeed(g.state.words);
       pic = <Round><GameIcon name="wake" size={22} /></Round>;
       action = toWake.length ? (
         <Button size="sm" variant="teal" onClick={act(() => wake(toWake, { all: toWake.length > 1, focus: toWake[0].word, reduced }))}>
@@ -355,6 +356,11 @@ function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium leading-snug">{title}</div>
         <div className="text-xs leading-snug text-ink/70">{sub}</div>
+        {t.kind === "wake" && toWake.length > 0 && wakeCost.ready && wakeCost.cost.text && (
+          <div className={`mt-0.5 text-xs tabular-nums ${wakeCost.cost.isFree ? "font-medium text-teal-ink" : "text-ink/70"}`}>
+            {wakeCost.cost.text}
+          </div>
+        )}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>

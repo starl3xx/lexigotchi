@@ -16,6 +16,7 @@ import { Part } from "../market/bits";
 import { LetterTile } from "../LetterTile";
 import { BagWordCard } from "../../cards/BagWordCard";
 import { feedAllLabel, wordsToFeed } from "../feedAll";
+import { useWakeCost } from "../useWakeCost";
 import { usePrefersReducedMotion } from "../motionPrefs";
 import { useWake } from "../wake/wakeRun";
 import { forSaleLower, forSaleUpper, hunger, idxToChar, useGame, mineLower, mineUpper, spendLower, type OwnedWord } from "../state";
@@ -68,6 +69,7 @@ export function BagScreen() {
       ? filterWordsByQuery(state.words, wordQuery).length
       : 0;
   const toFeed = wordsToFeed(state.words);
+  const wakeCost = useWakeCost(toFeed);
   // Wake all: every card on the screen takes its small part (cards/BagWordCard, game/wake)
   const wake = useWake();
   const reduced = usePrefersReducedMotion();
@@ -113,9 +115,16 @@ export function BagScreen() {
           <div className="flex flex-wrap items-center gap-2">
             {/* Wake all (yours and the words you care for): one send, the free first. */}
             {toFeed.length > 0 && (
-              <Button size="sm" variant="teal" onClick={() => wake(toFeed, { all: true, reduced })}>
-                {feedAllLabel(toFeed)}
-              </Button>
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="teal" onClick={() => wake(toFeed, { all: true, reduced })}>
+                  {feedAllLabel(toFeed)}
+                </Button>
+                {wakeCost.ready && wakeCost.cost.shortText && (
+                  <span className={`text-xs tabular-nums ${wakeCost.cost.isFree ? "font-medium text-teal-ink" : "text-ink/70"}`}>
+                    {wakeCost.cost.shortText}
+                  </span>
+                )}
+              </span>
             )}
             <Button size="sm" variant={toFeed.length > 0 ? "ghost" : "teal"} onClick={() => g.nav("claim")}>
               + Spell

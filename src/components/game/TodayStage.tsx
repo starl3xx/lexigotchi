@@ -43,6 +43,7 @@ import type { OwnedWord } from "./state";
 import type { StageMood } from "./stagePick";
 import { useWakeAct } from "./wake/useWakeAct";
 import { useWake, useWakeRun } from "./wake/wakeRun";
+import { useWakeCost } from "./useWakeCost";
 
 /** Word cards under the stage; the fourth tile is the Bag, with all of them. */
 const UP_NEXT = 3;
@@ -130,6 +131,10 @@ export function TodayStage() {
 
   // This card's part in a wake: what its letters wear from the tap to the bow.
   const act = useWakeAct(item?.word.word ?? "", true);
+  // Live wake cost context for Wake WORD / Wake all N (called unconditionally before early return).
+  const stagedCanWake = Boolean(item && (item.mood === "hungry" || item.mood === "peckish"));
+  const singleWake = useWakeCost(stagedCanWake && item ? [item.word] : []);
+  const allWake = useWakeCost(toFeed);
 
   if (!item) return state.status === "ready" ? <EmptyStage /> : null;
   const w = item.word;
@@ -283,6 +288,24 @@ export function TodayStage() {
               </Button>
             )}
           </div>
+          {allWake.ready && (stagedCanWake || toFeed.length > 0) && (
+            <p
+              className={`text-center text-xs tabular-nums ${
+                (stagedCanWake && toFeed.length <= 1 && singleWake.cost.isFree) ||
+                (!stagedCanWake && allWake.cost.isFree)
+                  ? "font-medium text-teal-ink"
+                  : "text-ink/70"
+              }`}
+            >
+              {stagedCanWake
+                ? toFeed.length > 1
+                  ? singleWake.freeState === allWake.freeState
+                    ? allWake.bothLine
+                    : `${singleWake.cost.text} · all ${toFeed.length}: ${allWake.cost.text}`
+                  : singleWake.cost.text
+                : allWake.cost.text}
+            </p>
+          )}
           {/* What the words earned at the latest payout (decisions.md #16); opens Your earnings. */}
           <div className="empty:hidden">
             <EarningsLine />

@@ -42,3 +42,29 @@ export async function holdSnackIdentity(a: { chainId: number; staking: string; d
     return "unavailable";
   }
 }
+
+/**
+ * Read-only check for `/api/mint/daily-status`: whether ANOTHER profile sharing any of `keys`
+ * already held today's free snack in Redis. A hold belonging to `profile` itself is NOT treated as
+ * used here (that profile might have cancelled its wallet prompt and can still re-issue; once
+ * spent onchain, `Staking.freeSnackDayPlusOne[profile]` already marks it used).
+ */
+export async function isSnackIdentityTaken(a: {
+  chainId: number;
+  staking: string;
+  day: number;
+  keys: readonly bigint[];
+  profile: string;
+}): Promise<boolean> {
+  if (a.keys.length === 0) return false;
+  const redis = getRedis();
+  if (!redis) return false;
+  const mine = a.profile.toLowerCase();
+  try {
+    const redisKeys = a.keys.map((key) => snackHoldKey({ chainId: a.chainId, staking: a.staking, day: a.day, key }));
+    const holders = await redis.mget<(string | null)[]>(...redisKeys);
+    return holders.some((h) => h != null && String(h).toLowerCase() !== mine);
+  } catch {
+    return false;
+  }
+}
