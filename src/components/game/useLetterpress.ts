@@ -223,7 +223,9 @@ export function useLetterpressPress() {
         } | null;
         if (!voucher?.ok || !voucher.fid || !voucher.deadline || !voucher.priceWei || !voucher.signature) {
           const msg =
-            voucher?.error === "window_closed"
+            voucher?.error === "pending_commit"
+              ? "You already have an unfinished press waiting. Tap Finish press first."
+              : voucher?.error === "window_closed"
               ? "This weekend’s Letterpress window is closed."
               : voucher?.error === "allowance_used"
                 ? "You’ve used all your presses for this weekend."

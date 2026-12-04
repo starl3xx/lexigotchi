@@ -26,6 +26,82 @@ export async function letterpressProfileKey(wallet: string): Promise<{ account: 
   return { account, fid: BigInt(account) };
 }
 
+/**
+ * Locate any unrevealed, unrefunded commit owned by `buyer`.
+ * Tries the indexed `PressCommitted` log scan first, then falls back to scanning recent commits
+ * backwards from `commitCount()` (stopping once all `pendingPresses` open commits are accounted
+ * for) if the RPC rejects a wide log range. Throws on RPC failure so callers never fail open and
+ * mask an active escrow.
+ */
+export async function findPendingCommit(
+  press: `0x${string}`,
+  buyer: `0x${string}`,
+  pendingPresses: number,
+): Promise<LetterpressPendingCommit | null> {
+  if (pendingPresses <= 0) return null;
+  const client = getPublicClient();
+  const normalized = getAddress(buyer);
+
+  try {
+    const logs = await client.getLogs({
+      address: press,
+      event: getAbiItem({ abi: letterpressAbi, name: "PressCommitted" }),
+      args: { buyer: normalized },
+      fromBlock: letterpressDeployBlock(),
+      toBlock: "latest",
+    });
+    for (let i = logs.length - 1; i >= 0; i--) {
+      const cid = logs[i]?.args.commitId;
+      if (cid === undefined) continue;
+      const c = await client.readContract({
+        address: press,
+        abi: letterpressAbi,
+        functionName: "getCommit",
+        args: [cid],
+      });
+      if (!c.revealed && !c.refunded) {
+        const committedAt = Number(c.committedAt);
+        return {
+          commitId: cid.toString(),
+          committedAt,
+          canRecoverAt: committedAt + REFUND_DELAY_SEC,
+        };
+      }
+    }
+    return null;
+  } catch {
+    // Fallback when RPC rejects wide `getLogs` block range: scan commits backwards via `getCommit`.
+    const total = await client.readContract({
+      address: press,
+      abi: letterpressAbi,
+      functionName: "commitCount",
+    });
+    let openSeen = 0;
+    for (let id = total; id > 0n; id--) {
+      const cid = id - 1n;
+      const c = await client.readContract({
+        address: press,
+        abi: letterpressAbi,
+        functionName: "getCommit",
+        args: [cid],
+      });
+      if (!c.revealed && !c.refunded) {
+        if (c.buyer.toLowerCase() === normalized.toLowerCase()) {
+          const committedAt = Number(c.committedAt);
+          return {
+            commitId: cid.toString(),
+            committedAt,
+            canRecoverAt: committedAt + REFUND_DELAY_SEC,
+          };
+        }
+        openSeen += 1;
+        if (openSeen >= pendingPresses) break;
+      }
+    }
+    return null;
+  }
+}
+
 /** Read live Letterpress on-chain state, optionally including a player's per-window usage. */
 export async function readLetterpressStatus(wallet?: string | null): Promise<LetterpressStatus> {
   const press = letterpressAddress();
@@ -84,40 +160,10 @@ export async function readLetterpressStatus(wallet?: string | null): Promise<Let
     if (res.length > 1) used = Number(res[1] ?? 0);
   }
 
-  let pendingCommit: LetterpressPendingCommit | null = null;
-  if (pendingPresses > 0 && wallet && isAddress(wallet)) {
-    try {
-      const buyer = getAddress(wallet);
-      const logs = await client.getLogs({
-        address: press,
-        event: getAbiItem({ abi: letterpressAbi, name: "PressCommitted" }),
-        args: { buyer },
-        fromBlock: letterpressDeployBlock(),
-        toBlock: "latest",
-      });
-      for (let i = logs.length - 1; i >= 0; i--) {
-        const cid = logs[i]?.args.commitId;
-        if (cid === undefined) continue;
-        const c = await client.readContract({
-          address: press,
-          abi: letterpressAbi,
-          functionName: "getCommit",
-          args: [cid],
-        });
-        if (!c.revealed && !c.refunded) {
-          const committedAt = Number(c.committedAt);
-          pendingCommit = {
-            commitId: cid.toString(),
-            committedAt,
-            canRecoverAt: committedAt + REFUND_DELAY_SEC,
-          };
-          break;
-        }
-      }
-    } catch {
-      /* leave pendingCommit null if log scan fails transiently */
-    }
-  }
+  const pendingCommit =
+    pendingPresses > 0 && wallet && isAddress(wallet)
+      ? await findPendingCommit(press, getAddress(wallet), pendingPresses)
+      : null;
 
   return {
     deployed: true,
