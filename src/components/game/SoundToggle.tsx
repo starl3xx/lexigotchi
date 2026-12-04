@@ -33,7 +33,7 @@ export function SoundToggle({ compact = false }: { compact?: boolean }) {
             {on ? <SpeakerHigh weight="fill" className="text-teal-ink" /> : <SpeakerSlash weight="bold" className="text-ink/40" />}
             Sound
           </span>
-          <span className="mt-1 block text-xs leading-relaxed text-ink/70">Your mail makes a little noise: paper, a stamp, a tile for each letter, and a bell for a rare one.</span>
+          <span className="mt-1 block text-xs leading-relaxed text-ink/70">Tactile desk sounds for mail, letter rolls, word ascension, spelling, and waking your words.</span>
         </span>
       </label>
     </div>

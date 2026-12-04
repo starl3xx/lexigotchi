@@ -7127,6 +7127,41 @@ setter. All small, riding existing suite patterns.
     - **Telegram:** the five join the emoji pack at its end. The owner uploads them, and swaps the
       changed drawings (pot, asleep, $WORD coin, podium, press, lit lamp) by hand in @Stickers.
 
+123. **Sound design expansion — Banks 1–4 locked and shipped; Bank 5 deferred.** (starl3xx, 2026-12-04,
+     auditioning ElevenLabs SFX v3 takes in the living studio: locked Mail's three replacement cues,
+     Letter Roll, Word Ascension, and Spell/Claim/Wake, then "ship banks 1-4 now and note that we
+     have more to tackle later".)
+    - **Four lazy-loaded banks (`public/sfx/{mail,roll,ascend,word}/`, 18 files, 240.0 KB total,
+      44.1 kHz mono 112 kbps MP3 loudness-matched to `drop`/`tear`):**
+      - **Bank 1 — Mail (`83.9 KB` / 150 KB cap):** kept `drop`, `stamp`, `postmark`, `rustle`,
+        `tear`; replaced `hop` (`b7b10b6ccc63`, cardstock slip to wooden Scrabble tile pop, +7%
+        climb) and `rare` (`c33d90a4e5a2`, 2.15 s sunlit heavenly choir + golden harp bloom with
+        smooth fade); renamed & replaced `word` with `sweep` (`7d9d0fab1d3e`, 0.52 s clean 5-beat
+        wooden tile cascade) firing on every 5-letter pack count (`counted && n === 5`), silent on
+        1-letter daily mail.
+      - **Bank 2 — Letter Roll / Raise (`35.8 KB`; `RollSheet`, `RollRoundSheet`,
+        `WordRollRoundSheet`):** `start` (`8ed5826660ec`, extended zero-scrape wooden die roll),
+        `win` (`0c2dea376112`, bright rosewood marimba + brass pop), `miss` (`f0d83788f1c3`,
+        sympathetic 2-note descending wooden shrug).
+      - **Bank 3 — Word Ascension (`82.3 KB`; `AscendSheet`):** `try` (`d020fb91dada`, 5× offset
+        wooden dice from the same sonic family as `roll/start`), `gilded` (`522643cc4ef8`, distinct
+        golden harp & cast brass sweep climbing +4% per Gilded stage I–IV), `holo` (`d43c39ad4f51`,
+        2.38 s prismatic celesta/harp + sunlit heavenly choir crown), `miss` (`51df96332fc7`, warm
+        3-note descending rosewood chord sigh).
+      - **Bank 4 — Spell, Claim & Wake (`38.0 KB`; `ClaimScreen`, `CelebrateSheet`, `useWakeRun`):**
+        `place` (`ca1d3fa9fe27`, tight hardwood rack snap climbing +5% across slots 1–5, silent on
+        removals/handoffs), `claim` (`85d9be415c4a`, parlor celesta & acoustic pluck when a new
+        1-of-1 word celebrates), `wake` (`b5673101d0df`, cozy rising 3-note rosewood perk-up across
+        all Wake surfaces via `GameApp`'s `SoundSync`).
+    - **Architecture (`src/lib/sound.ts`, `useSound.ts`, `rollCues.ts`, `ascendCues.ts`,
+      `wordCues.ts`):** sound stays off by default (zero fetches, zero AudioContext). Turning sound
+      on prefetches `mail`; `roll`, `ascend`, and `word` lazy-load via `preloadBank(bank)`. Every
+      async sheet/action (`MailSheet`, Roll sheets, `AscendSheet`, active wakes, and `g.busy`) calls
+      `holdSound()` so mobile Safari / WebKit stays awake across chain waits. `tests/sound-files.test.ts`
+      locks all 18 SHA-256 hashes and per-bank byte budgets.
+    - **Still to tackle later (Bank 5 — P3 rituals):** Jackpot win fanfare, Market/Shop trade &
+      purchase cue, Card Face unlock cardstock slide, and Weekend Letterpress press pull.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

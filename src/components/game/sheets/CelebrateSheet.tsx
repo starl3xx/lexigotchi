@@ -19,6 +19,7 @@ import { hunger, useGame, type OwnedWord } from "../state";
 import { useWorld } from "../useWorld";
 import { useCostToMake } from "../WordValue";
 import { Versus, useAmount } from "../market/bits";
+import { useClaimCue } from "../useSound";
 
 export function CelebrateSheet({ word, bought }: { word: string; bought?: { price: number } }) {
   const g = useGame();
@@ -69,6 +70,7 @@ function StakeButton({ w, className = "" }: { w: OwnedWord; className?: string }
 }
 
 function ClaimedWord({ w }: { w: OwnedWord }) {
+  useClaimCue(w.word);
   const g = useGame();
   const step = useStakeStep(w);
   // Shown when THIS claim landed on 3, 5, or 10 distinct words spelled and this word wasn't

@@ -6,11 +6,12 @@
  * that waited is opened at "ready", and one that came back by itself is opened mid-way. Read from
  * the first look, those would all press the stamp and the postmark a second time.
  *
- * The cues (the owner's picks, 2026-11-26): "Paper and ink" for the drop, the stamp, the postmark,
- * the rustle, the tear, and the word; a wooden tile for a letter hopping out; a typewriter's bell
- * for the rare one.
+ * The cues: "Paper and ink" for the drop, the stamp, the postmark, the rustle, and the tear; a
+ * cardstock-to-wood Scrabble tile pop for each letter hopping out; a sunlit heavenly choir & golden
+ * harp sparkle for the rare best letter; and a clean 5-beat wooden tile cascade (`sweep`) when a
+ * 5-letter pack finishes counting (silent on 1-letter daily mail).
  */
-import type { Cue } from "@/lib/sound";
+import type { MailCue } from "@/lib/sound";
 import type { MailPhase } from "./mailFlow";
 
 /** What the envelope shows, as far as sound cares. */
@@ -26,12 +27,12 @@ export interface MailView {
   out: number;
   /** The rare best letter (the one that got the shake and the shy peek) is out. */
   rareOut: boolean;
-  /** The count is up, and it names a word these letters finish. */
-  word: boolean;
+  /** A 5-letter pack has finished its reveal and reached the count (silent on 1-letter daily mail). */
+  sweep: boolean;
 }
 
 export interface CueEvent {
-  cue: Cue;
+  cue: MailCue;
   /** Pitch: a hop climbs a little with each letter. */
   rate?: number;
   gain?: number;
@@ -70,7 +71,7 @@ export function cuesForStep(prev: MailView | null, next: MailView): CueEvent[] {
       if (!prev.rareOut && next.rareOut) cues.push({ cue: "rare" });
       else cues.push({ cue: "hop", rate: 1 + (next.out - 1) * HOP_CLIMB });
     }
-    if (!prev.word && next.word) cues.push({ cue: "word" });
+    if (!prev.sweep && next.sweep) cues.push({ cue: "sweep" });
   }
   return cues.map((c, i) => ({ ...c, delay: i * CUE_GAP_MS }));
 }

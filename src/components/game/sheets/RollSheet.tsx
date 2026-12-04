@@ -12,6 +12,7 @@ import { onSaleLine } from "@/lib/market/forSale";
 import { UsdLine } from "../UsdNote";
 import { RollShortfall } from "./RollOddsPill";
 import { roundLetters, wordRoundPositions } from "../rollRound";
+import { useRollCues } from "../useSound";
 
 type Phase = "ready" | "rolling" | "win" | "miss" | "stranded";
 
@@ -20,6 +21,10 @@ export function RollSheet({ target }: { target: RollTarget }) {
   const { state } = g;
   const [phase, setPhase] = useState<Phase>("ready");
   const [stranded, setStranded] = useState("");
+  useRollCues({
+    rolling: phase === "rolling",
+    outcome: phase === "win" ? "win" : phase === "miss" ? "miss" : "none",
+  });
   // A miss gets a visible reaction: the letter droops (the rig's peckish pose) for a moment, then
   // settles back to idle beside the new odds. It used to keep the same calm face as before the roll.
   const [shrug, setShrug] = useState(false);

@@ -98,14 +98,47 @@ describe("off by default, and off means off", () => {
 });
 
 describe("turned on", () => {
-  it("is remembered, wakes the browser's sound from that tap, and fetches the eight cues ahead", async () => {
+  it("is remembered, wakes the browser's sound from that tap, and fetches the eight mail cues ahead", async () => {
     const s = await load(true);
     s.setSoundOn(true);
     await settle();
     expect(s.soundOn()).toBe(true);
     expect(window.localStorage.getItem("lexi-sound")).toBe("on");
     expect(FakeContext.made).toBe(1);
-    expect(fetched.sort()).toEqual(s.CUES.map((c) => `/sfx/mail/${c}.mp3`).sort());
+    expect(fetched.sort()).toEqual(s.BANK_CUES.mail.map((c) => s.cueUrl(c)).sort());
+  });
+
+  it("preloadBank fetches only that bank when sound is on, and does nothing while sound is off", async () => {
+    const s = await load(true);
+    s.preloadBank("roll");
+    s.preloadBank("ascend");
+    s.preloadBank("word");
+    await settle();
+    expect(FakeContext.made).toBe(0);
+    expect(fetched).toEqual([]);
+
+    s.setSoundOn(true);
+    await settle();
+    fetched.length = 0;
+
+    s.preloadBank("roll");
+    await settle();
+    expect(fetched.sort()).toEqual(["/sfx/roll/miss.mp3", "/sfx/roll/start.mp3", "/sfx/roll/win.mp3"]);
+
+    fetched.length = 0;
+    s.preloadBank("ascend");
+    await settle();
+    expect(fetched.sort()).toEqual([
+      "/sfx/ascend/gilded.mp3",
+      "/sfx/ascend/holo.mp3",
+      "/sfx/ascend/miss.mp3",
+      "/sfx/ascend/try.mp3",
+    ]);
+
+    fetched.length = 0;
+    s.preloadBank("word");
+    await settle();
+    expect(fetched.sort()).toEqual(["/sfx/word/claim.mp3", "/sfx/word/place.mp3", "/sfx/word/wake.mp3"]);
   });
 
   it("a later page finds it on, and still makes nothing until a tap or a cue", async () => {

@@ -27,7 +27,7 @@ export function ThisDevice() {
           <Row
             icon={sound.on ? <SpeakerHigh weight="fill" size={14} className="text-teal-ink" /> : <SpeakerSlash weight="bold" size={14} className="text-ink/40" />}
             name="Sound"
-            detail="Your mail makes a little noise: paper, a stamp, a tile for each letter, and a bell for a rare one."
+            detail="Tactile desk sounds for mail, letter rolls, word ascension, spelling, and waking your words."
             // Its change event comes from the tap itself, which is what turning sound on needs.
             action={<Switch aria-label="Sound" checked={sound.on} onChange={(e) => sound.set(e.target.checked)} />}
           />

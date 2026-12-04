@@ -256,7 +256,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   turn. No tile is scaled: `.wk-rise` / `.wk-bow` are moments on the box around a letter, in the
   hover's own way; the raised hands are a second drawing of the arms (`armsUp`); a small card's
   hop is the `translate` property on the tile, never a `transform` (the stance is the box's
-  transform). The rig's state for a woken letter is `glad`. No sound, and no hook for one.
+  transform). The rig's state for a woken letter is `glad`. Landing a wake plays `word/wake.mp3`
+  once via `useWakeCues` (`wordCues.ts`, mounted in `GameApp`'s `SoundSync`).
 - **The Tabletop Delight & Motion System** (decisions.md #98; `tests/delight-motion.test.tsx` holds all
   eight). Zero extra motion libraries: every interaction uses pure CSS springs + lightweight React
   hooks, supports both Daylight & Night Table themes, respects `prefers-reduced-motion: reduce`, and

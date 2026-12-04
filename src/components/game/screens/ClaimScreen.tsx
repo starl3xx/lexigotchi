@@ -38,6 +38,7 @@ import { DictionaryEntry } from "../DictionaryEntry";
 import { chosenSet, filterSets } from "../sets";
 import { hiddenBySearch, needleOf, spellList, typedWhy, type SpellOrder } from "../spellList";
 import { isWordBy, useWordLookup } from "../useWordLookup";
+import { usePlaceCues } from "../useSound";
 
 /** A tile in the rack or the tray: a letter (0..25) and its case. */
 type Tile = { i: number; upper: boolean };
@@ -83,7 +84,9 @@ export function ClaimScreen() {
   const g = useGame();
   const { state } = g;
   const [rack, setRack] = useState<Tile[]>([]);
+  const [handoff, setHandoff] = useState(0);
   const [show, setShow] = useState<CaseFilter>("all");
+  usePlaceCues({ count: rack.length, handoff });
 
   // MINE, not the union: Words.claim consumes letters from msg.sender — spelling with a linked
   // wallet's letters would build a transaction the contract is guaranteed to revert. And less what
@@ -101,6 +104,7 @@ export function ClaimScreen() {
     const w = takeQueuedSpell();
     if (!w || !canSpell(w, lower, upper)) return;
     const cases = claimCase(w, upper);
+    setHandoff((h) => h + 1);
     setRack([...w].map((ch, k) => ({ i: charToIdx(ch), upper: cases[k] })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

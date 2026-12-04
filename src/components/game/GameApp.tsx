@@ -48,7 +48,7 @@ import { WordScreen } from "./screens/WordScreen";
 import { MarketScreen } from "./screens/MarketScreen";
 import { WordSheet } from "./sheets/WordSheet";
 import { MailSheet } from "./sheets/MailSheet";
-import { useSoundGestures } from "./useSound";
+import { useHoldWhileBusy, useSoundGestures, useWakeCues } from "./useSound";
 import { RollSheet } from "./sheets/RollSheet";
 import { RollRoundSheet } from "./sheets/RollRoundSheet";
 import { WordRollRoundSheet } from "./sheets/WordRollRoundSheet";
@@ -114,10 +114,19 @@ export function GameApp() {
         <SceneSync />
         <WishlistSync />
         <EarningsNote />
+        <SoundSync />
         <OnboardingHost />
       </Provider>
     </CollabLooksProvider>
   );
+}
+
+/** Plays daily wake cues across every Wake surface and holds AudioContext awake while a chain action is busy. */
+function SoundSync() {
+  const { busy } = useGame();
+  useWakeCues();
+  useHoldWhileBusy(Boolean(busy));
+  return null;
 }
 
 /** Owns the once-only onboarding flag (persisted in localStorage) and exposes a replay action. */
