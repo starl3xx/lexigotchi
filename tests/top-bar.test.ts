@@ -86,7 +86,7 @@ describe("what gives way on a phone", () => {
   });
 
   it("the practice game's streak chip shows from md only", () => {
-    expect(bar).toMatch(/className="hidden [^"]*\bitems-center gap-0\.5 rounded-full [^"]*md:inline-flex">\s*<Fire/);
+    expect(bar).toMatch(/className="hidden [^"]*\bitems-center gap-0\.5 rounded-full [^"]*md:inline-flex">\s*<GameIcon name="burn"/);
   });
 
   it("a page title stays on one line", () => {

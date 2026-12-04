@@ -7,9 +7,33 @@ import {
 } from "@/lib/gameIcons";
 
 const DARK_DROP_SHADOW = "drop-shadow(0 1px 1.2px rgba(7, 12, 18, 0.68))";
+/** The front coin of `coins` is the $WORD coin drawn at this scale; its lines are divided by it to keep their weight. */
+const COIN_FRONT = 0.774;
 
 /** Exact 13-vertex Söhne Fett "W" glyph outline extracted from public/fonts/soehne-fett.ttf, optically centered in 24 × 24. */
 const SOHNE_W_PATH = "M11.1 7.94L12.96 7.94L14.13 12.88L15.29 7.94L17.6 7.94L15.41 16.26L13.23 16.26L12 11.35L10.77 16.26L8.59 16.26L6.4 7.94L8.77 7.94L9.94 12.88Z";
+
+/**
+ * A light's glow (the pot's shine, the press's warm bed, the lit lamp's pool): the lamp's own amber
+ * in two steps, a wide faint one and a tighter one, so it reads as warm light by day and at night.
+ * The amber counts as gold, so it never adds an accent.
+ */
+function AmberGlow({ fill, d, ellipse }: { fill: string; d?: string; ellipse?: { cx: number; cy: number; rx: number; ry: number } }) {
+  if (ellipse) {
+    return (
+      <>
+        <ellipse {...ellipse} fill={fill} opacity={0.16} stroke="none" />
+        <ellipse {...ellipse} rx={+(ellipse.rx * 0.7).toFixed(2)} ry={+(ellipse.ry * 0.7).toFixed(2)} fill={fill} opacity={0.18} stroke="none" />
+      </>
+    );
+  }
+  return (
+    <>
+      <path d={d} fill={fill} opacity={0.16} stroke="none" />
+      <path d={d} fill={fill} opacity={0.16} stroke="none" transform="translate(12 24) scale(0.72 0.82) translate(-12 -24)" />
+    </>
+  );
+}
 
 /**
  * Lexigotchi's bespoke spot-color game-object icons (Parts 5 & 6 + Lamplight Tabletop 1A/2A/3A).
@@ -23,6 +47,9 @@ const SOHNE_W_PATH = "M11.1 7.94L12.96 7.94L14.13 12.88L15.29 7.94L17.6 7.94L15.
  *   and dark-calibrated semantic accents.
  * - On light surfaces (`surface="light"`, cream active pills, bright buttons, and physical cards),
  *   icons always render in full Daylight palette (`3A`).
+ * - A secondary line (a sparkle, a z, a dash, a glint, a shade line) is a hairline (`fine`) or a
+ *   share of the outline, never a fixed width, so it stays lighter than the outline at every size
+ *   (starl3xx, 2026-12-04, the icon review's C2). At most two accent hues (`lib/gameIcons`).
  */
 export function GameIcon({
   name,
@@ -70,6 +97,8 @@ export function GameIcon({
   const lampShade = tok("--gi-lamp-shade", C.lampShade, D.lampShade);
   const lampLit = tok("--gi-lamp-lit", C.lampLit, D.lampLit);
   const stallStripe = tok("--gi-stall-stripe", C.paper, D.stallStripe);
+  // An empty heart: paper by day, the muted fill at night, where a cream heart would read as filled.
+  const wishOff = tok("--gi-wish-off", C.card, D.mutedFill);
   const filter = dark ? DARK_DROP_SHADOW : light ? undefined : "var(--gi-shadow, none)";
 
   return (
@@ -88,7 +117,7 @@ export function GameIcon({
     >
       {name === "pot" && (
         <>
-          {!muted && <ellipse cx="12" cy="6.2" rx="7.2" ry="4.4" fill={goldGlint} opacity={0.22} stroke="none" />}
+          {!muted && <AmberGlow fill={lampLit} ellipse={{ cx: 12, cy: 6.2, rx: 7.2, ry: 4.4 }} />}
           <ellipse cx="9.4" cy="7.4" rx="2.7" ry="1.65" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
           <ellipse cx="14.4" cy="6.5" rx="2.8" ry="1.7" fill={gold} stroke={outline} strokeWidth={sw * 0.82} />
           {!muted && (
@@ -107,8 +136,8 @@ export function GameIcon({
               opacity={0.48}
             />
           )}
-          <path d="M18.4 1.5v3.8M16.9 3.4h3.0" stroke={wire} strokeWidth={size <= 16 ? 1.05 : 0.92} />
-          {shade && <path d="M6.4 2.7v2.4M5.4 3.9h2.0" stroke={wire} strokeWidth={0.82} />}
+          <path d="M18.4 1.5v3.8M16.9 3.4h3.0" stroke={wire} strokeWidth={fine} />
+          {shade && <path d="M6.4 2.7v2.4M5.4 3.9h2.0" stroke={wire} strokeWidth={fine} />}
         </>
       )}
 
@@ -143,7 +172,7 @@ export function GameIcon({
           <circle cx="14.9" cy="7.3" r="3" fill={tile} stroke={outline} strokeWidth={sw * 0.88} />
           <path d="M7.3 8c.6.9 3 .9 3.6 0M13.1 8c.6.9 3 .9 3.6 0" stroke={inner} strokeWidth={sw * 0.85} />
           <path d="M9.3 17.3c1.2-1.2 4.2-1.2 5.4 0" stroke={inner} strokeWidth={sw * 0.92} />
-          {shade && <path d="M18.3 2.4h2.7l-2.7 3h2.7" stroke={wire} strokeWidth={1.15} />}
+          {shade && <path d="M18.3 2.4h2.7l-2.7 3h2.7" stroke={wire} strokeWidth={fine} />}
         </>
       )}
 
@@ -165,7 +194,7 @@ export function GameIcon({
         <>
           <circle cx="12" cy="12" r="9.3" fill={silver} stroke={outline} strokeWidth={sw} />
           {!muted && (
-            <path d="M5.6 9.2A7.2 7.2 0 0 1 14.8 5.2" stroke={silverGlint} strokeWidth={1.6} opacity={0.85} />
+            <path d="M5.6 9.2A7.2 7.2 0 0 1 14.8 5.2" stroke={silverGlint} strokeWidth={sw * 0.833} opacity={0.85} />
           )}
           {shade && (
             <circle
@@ -173,7 +202,7 @@ export function GameIcon({
               cy="12"
               r="7.2"
               stroke={inner}
-              strokeWidth={0.8}
+              strokeWidth={fine}
               strokeDasharray="0.2 1.6"
               opacity={0.45}
             />
@@ -251,7 +280,7 @@ export function GameIcon({
           <rect x="3" y="12.5" width="5.8" height="7.9" rx="1" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
           <rect x="9.1" y="6.8" width="5.8" height="13.6" rx="1" fill={gold} stroke={outline} strokeWidth={sw * 0.92} />
           <rect x="15.2" y="14.5" width="5.8" height="5.9" rx="1" fill={paper} stroke={outline} strokeWidth={sw * 0.92} />
-          {shade && <path d="M12 9.4v3" stroke={inner} strokeWidth={1.35} />}
+          {shade && <path d="M12 9.4v3" stroke={inner} strokeWidth={sw * 0.703} />}
         </>
       )}
 
@@ -320,7 +349,7 @@ export function GameIcon({
 
       {name === "letterpress" && (
         <>
-          {!muted && <path d="M5.2 14.2h13.6l1.4 7.2H3.8z" fill={goldGlint} opacity={0.18} stroke="none" />}
+          {!muted && <AmberGlow fill={lampLit} d="M5.2 14.2h13.6l1.4 7.2H3.8z" />}
           <path
             d="M9.8 6.4a2.2 2.2 0 1 1 4.4 0c0 1.4-.9 2.3-.9 3.6h-2.6c0-1.3-.9-2.2-.9-3.6z"
             fill={wood}
@@ -331,7 +360,7 @@ export function GameIcon({
           <rect x="6.8" y="15.8" width="10.4" height="5.4" rx="1.4" fill={gold} stroke={outline} strokeWidth={sw} />
           {!muted && <path d="M8.4 16.6h2.8l-1.8 3.8H6.8z" fill={goldGlint} opacity={0.55} stroke="none" />}
           {shade && <path d="M9.2 18.5h5.6" stroke={inner} strokeWidth={fine} opacity={0.65} />}
-          <path d="M4.2 6.8h1.8M18 6.8h1.8" stroke={wire} strokeWidth={size <= 16 ? 1.05 : 0.9} />
+          <path d="M4.2 6.8h1.8M18 6.8h1.8" stroke={wire} strokeWidth={fine} />
         </>
       )}
 
@@ -376,9 +405,7 @@ export function GameIcon({
 
       {(name === "lamp" || name === "lampLit") && (
         <>
-          {name === "lampLit" && !muted && (
-            <path d="M5.8 13.1h12.4l2.1 6.7H3.7z" fill={goldGlint} opacity={0.22} stroke="none" />
-          )}
+          {name === "lampLit" && !muted && <AmberGlow fill={lampLit} d="M5.8 13.1h12.4l2.1 6.7H3.7z" />}
           <path d="M12 13v4.4M12 3.2v1.4" stroke={wire} strokeWidth={sw * 0.92} />
           <path
             d="M7.2 4.6h9.6l2.7 8.4H4.5z"
@@ -450,6 +477,60 @@ export function GameIcon({
             strokeWidth={sw * 0.9}
           />
           {shade && <path d="M6.8 14.5h1.2M16 14.5h1.2" stroke={inner} strokeWidth={fine} opacity={0.5} />}
+        </>
+      )}
+
+      {/* The face of a word that is not in play (not staked, or for sale): awake, eyes turned away. */}
+      {name === "idle" && (
+        <>
+          <rect x="4" y="7.2" width="16" height="14" rx="3" fill={tile} stroke={outline} strokeWidth={sw} />
+          <circle cx="9.1" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
+          <circle cx="14.9" cy="7.3" r="3" fill={white} stroke={outline} strokeWidth={sw * 0.88} />
+          <circle cx="8.2" cy="8.4" r="1.25" fill={inner} stroke="none" />
+          <circle cx="14" cy="8.4" r="1.25" fill={inner} stroke="none" />
+          <path d="M10.2 16.2h3.6" stroke={inner} strokeWidth={sw * 0.92} />
+        </>
+      )}
+
+      {/* The wishlist's heart: candy, because a wish leads to a buy. `wish` is the empty heart. */}
+      {(name === "wish" || name === "wishOn") && (
+        <>
+          <path
+            d="M12 20.4C7.2 17 3.4 13.8 3.4 9.5 3.4 6.9 5.4 4.9 8 4.9c1.7 0 3.1.9 4 2.2.9-1.3 2.3-2.2 4-2.2 2.6 0 4.6 2 4.6 4.6 0 4.3-3.8 7.5-8.6 10.9z"
+            fill={name === "wishOn" ? candy : wishOff}
+            stroke={outline}
+            strokeWidth={sw}
+          />
+          {name === "wishOn" && !muted && <path d="M6 9.4a2.3 2.3 0 0 1 1.9-2.2" stroke={white} strokeWidth={sw * 0.68} opacity={0.6} />}
+          {name === "wishOn" && shade && <path d="M15.2 15.1l2.6-2.6M13.4 17.2l3.4-3.4" stroke={inner} strokeWidth={fine} opacity={0.42} />}
+        </>
+      )}
+
+      {/* $WORD burned: a candy flame with a paper core. */}
+      {name === "burn" && (
+        <>
+          <path
+            d="M12 21.4c-3.8 0-6.5-2.6-6.5-6.2 0-3.1 1.9-5 3.4-7.1.5 1.4 1.2 2.3 2.2 2.7-.3-2.9.9-5.6 3.1-7.6.3 3 1.5 4.5 2.8 6.3.9 1.3 1.5 2.9 1.5 4.9 0 4.3-2.9 7-6.5 7z"
+            fill={candy}
+            stroke={outline}
+            strokeWidth={sw}
+          />
+          <path d="M12 19.7c-1.7 0-2.9-1.2-2.9-2.8 0-1.5 1-2.5 1.9-3.6.3.9.7 1.4 1.3 1.6 0-1.2.5-2.2 1.3-2.9.4 1.4 1.3 2.3 1.3 4.1 0 2.1-1.2 3.6-2.9 3.6z" fill={paper} stroke="none" />
+          {shade && <path d="M15.4 17.6l1.6-1.6" stroke={inner} strokeWidth={fine} opacity={0.42} />}
+        </>
+      )}
+
+      {/* $WORD reaching the player (earnings, a payday, a sale): the coin itself at 77%, a second behind it. */}
+      {name === "coins" && (
+        <>
+          <circle cx="14.6" cy="9.3" r="6.6" fill={silver} stroke={outline} strokeWidth={sw} />
+          {shade && <circle cx="14.6" cy="9.3" r="5" stroke={inner} strokeWidth={fine} strokeDasharray="0.2 1.5" opacity={0.45} />}
+          <g transform={`translate(9.6 14.4) scale(${COIN_FRONT}) translate(-12 -12)`}>
+            <circle cx="12" cy="12" r="9.3" fill={silver} stroke={outline} strokeWidth={sw / COIN_FRONT} />
+            {!muted && <path d="M5.6 9.2A7.2 7.2 0 0 1 14.8 5.2" stroke={silverGlint} strokeWidth={(sw * 0.833) / COIN_FRONT} opacity={0.85} />}
+            {shade && <circle cx="12" cy="12" r="7.2" stroke={inner} strokeWidth={fine / COIN_FRONT} strokeDasharray="0.2 1.6" opacity={0.45} />}
+            <path d={SOHNE_W_PATH} fill={inner} stroke="none" />
+          </g>
         </>
       )}
     </svg>

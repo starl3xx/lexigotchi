@@ -18,7 +18,7 @@ import { shopEnabled } from "@/lib/shop/config";
 import { isUpperId, letterLabel, letterMakeCost, oneLetterShort, pickDeals, type Deal } from "@/lib/market/deals";
 import { Segmented } from "../primitives";
 import { GameIcon } from "../GameIcon";
-import { CaretLeft, Heart } from "../ui/icons";
+import { CaretLeft } from "../ui/icons";
 import { isSignedOut } from "../signedOut";
 import { fmtWord, sectionLetter, useGame } from "../state";
 import { CheatLink } from "../CheatLink";
@@ -171,7 +171,7 @@ export function MarketScreen() {
         >
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-display text-sm font-extrabold text-candy-ink">
-              <Heart size={15} weight="fill" />
+              <GameIcon name="wishOn" size={15} />
               On your wishlist &amp; for sale now:
             </span>
             {wishedForSale.slice(0, 4).map((l) => (
@@ -238,7 +238,7 @@ export function MarketScreen() {
                 onClick={() => showLetter(d.ask.letterId)}
                 className="press inline-flex items-center gap-1.5 rounded-lg border border-ink/25 bg-card px-2.5 py-1 text-xs text-ink"
               >
-                {isWished && <Heart size={13} weight="fill" className="text-candy-ink" />}
+                {isWished && <GameIcon name="wishOn" size={13} />}
                 <strong className="font-display">
                   {isUpperId(d.ask.letterId) ? `UPPER ${name}` : name}
                 </strong>

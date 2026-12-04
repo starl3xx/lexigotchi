@@ -57,7 +57,7 @@ import { aTierWord, claimAction, claimLadderLive } from "@/lib/claimFee";
 import { useTierOf } from "../useRarity";
 import { useWishlist, useWordOrder } from "../useWishlist";
 import { WISH_LIMIT } from "@/lib/wishlist";
-import { Heart } from "../ui/icons";
+import { GameIcon } from "../GameIcon";
 import { tileTierOf, useCollabLook } from "../collabLooksContext";
 
 const LOWER = [false, false, false, false, false];
@@ -271,7 +271,7 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
               onClick={toggleWish}
               className="press-icon grid size-8 shrink-0 place-items-center rounded-full text-ink"
             >
-              <Heart weight={wishedHere ? "fill" : "bold"} size={20} />
+              <GameIcon name={wishedHere ? "wishOn" : "wish"} size={20} />
             </button>
           )}
         </span>

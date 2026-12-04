@@ -7106,6 +7106,27 @@ setter. All small, riding existing suite patterns.
     - **Server & Alerts (`/api/letterpress/*`, `lib/notify/letterpress.ts`, `/api/cron/sets`):** Live status, single-use profile voucher, deterministic weighted Grail draw + auto-relayer, new `"letterpress"` reminder kind (on by default across email, Web Push, Farcaster, Telegram DM), Mailbox note (`noteForAll`), and Telegram beta-group opening announcement.
     - **UI (`LetterpressScreen.tsx`, `GameApp.tsx`, `MoreScreen.tsx`, `QuickJump.tsx`):** Automatically shows Pre-launch (`Soon`) before deploy, **Closed (Prep)** between weekends (countdown, reminder button, `Press #1` / `Press #2` readiness against free loose lowercase letters excluding listed ones, Mint/Market jumps, live reserve & odds), and **Open (Weekend Live)** during the 48h window (2/2 counter, 5-letter workbench, Heavy Screw Press theater, living Grail reveal). Admin console registers `Letterpress` for Ledger schedule/limit/pause control.
 
+122. **The icon review: thinner secondary lines, an amber glow, two accents at most, and five new
+     icons.** (starl3xx, 2026-12-04, picking from the icon review page: "C1-B, C2, C3, C4 note",
+     "M1, M2, M3-B", and for M5 "Switch to A: two coins", after the side stack proved to read only
+     at 26 px and up while every earnings spot draws at 16 to 24 px.)
+    - **Drawings (`GameIcon.tsx`, `lib/gameIcons.ts`):** a secondary line (the pot's sparkles,
+      asleep's z, the press's dashes, the coin's glint and ring, the podium's tick) is a hairline or
+      a share of the outline, never a fixed width, so it no longer outweighs the outline on a large
+      icon (C2). A glow is the lamp's amber in two steps (C1-B) on the pot, the press, and the lit
+      lamp. Icons may carry two accent hues, no more (C3), and the lamp's amber counts as gold:
+      amber is light and the letters, gold is metal (C4). `tests/game-icons.test.tsx` counts the
+      hues and checks that no line outweighs the outline at any size.
+    - **New icons:** `wish` / `wishOn` replace Phosphor's Heart at all seven wishlist spots and on
+      the wish note (M1); `burn` replaces Phosphor's Fire on the $WORD page's burn shares and the
+      practice streak (M2); `idle`, an awake face looking away, is a status mark's quiet tone (not
+      staked, or for sale) in place of the asleep face, which asks to be woken (M3-B); `coins` is
+      $WORD reaching the player (the earnings line and sheet, payday, sale, and collect notes, the
+      unpaid-earnings step, a word's earnings) while one coin stays the token, balances, and the
+      Rewards Pool (M5-A). Heart and Fire leave `ui/icons.tsx`.
+    - **Telegram:** the five join the emoji pack at its end. The owner uploads them, and swaps the
+      changed drawings (pot, asleep, $WORD coin, podium, press, lit lamp) by hand in @Stickers.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

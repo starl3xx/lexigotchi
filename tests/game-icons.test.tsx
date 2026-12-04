@@ -13,6 +13,7 @@ import { cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GameIcon } from "@/components/game/GameIcon";
+import { markStroke } from "@/lib/engravedMark";
 import { GAME_ICONS, GAME_ICON_COLORS, GAME_ICON_DARK_COLORS, WIRE_GAME_ICONS } from "@/lib/gameIcons";
 
 afterEach(cleanup);
@@ -58,7 +59,43 @@ describe("GameIcon drawings", () => {
     }
   });
 
-  it("keeps all 22 replaced game-object Phosphor icons out of ui/icons.tsx", () => {
+  it("carries at most two accent hues at rest (starl3xx, 2026-12-04: “I'm okay with icons having 2 accents (max)”)", () => {
+    // The lamp's amber is light and counts as gold. A part hidden at rest (opacity 0) shows only in a moment.
+    const families = (P: Record<string, string>) => ({
+      [P.gold]: "gold", [P.goldGlint]: "gold", [P.lampLit]: "gold", [P.teal]: "teal", [P.candy]: "candy", [P.sky]: "sky",
+    });
+    for (const [surface, P] of [["light", GAME_ICON_COLORS], ["dark", GAME_ICON_DARK_COLORS]] as const) {
+      const fam = families(P);
+      for (const name of GAME_ICONS) {
+        const { container } = render(<GameIcon name={name} size={40} surface={surface} />);
+        const hues = new Set<string>();
+        container.querySelectorAll("[fill], [stroke]").forEach((el) => {
+          if (el.closest('[opacity="0"]')) return;
+          for (const a of ["fill", "stroke"]) { const f = fam[el.getAttribute(a) ?? ""]; if (f) hues.add(f); }
+        });
+        expect([...hues].length, `${name} on ${surface}: ${[...hues].join(", ")}`).toBeLessThanOrEqual(2);
+        cleanup();
+      }
+    }
+  });
+
+  it("never draws a line heavier than its outline, at any size (the icon review's C2: secondary lines are hairlines)", () => {
+    for (const size of [12, 16, 20, 26, 32, 40, 80]) {
+      const outline = markStroke(size);
+      for (const name of GAME_ICONS) {
+        const { container } = render(<GameIcon name={name} size={size} surface="light" />);
+        container.querySelectorAll("[stroke-width]").forEach((el) => {
+          // a part drawn at a scale (the front coin of `coins`) divides its widths by it: undo that
+          const k = Number(el.closest("g[transform*='scale(']")?.getAttribute("transform")?.match(/scale\(([\d.]+)/)?.[1] ?? 1);
+          const w = Number(el.getAttribute("stroke-width")) * k;
+          expect(w, `${name} at ${size} px: a ${el.tagName} line of ${w} against an outline of ${outline}`).toBeLessThanOrEqual(outline + 1e-6);
+        });
+        cleanup();
+      }
+    }
+  });
+
+  it("keeps every replaced game-object Phosphor icon out of ui/icons.tsx", () => {
     const iconsSrc = readFileSync(join(process.cwd(), "src/components/game/ui/icons.tsx"), "utf8");
     const banned = [
       "Trophy",
@@ -84,6 +121,9 @@ describe("GameIcon drawings", () => {
       "Package",
       "Gift",
       "BookBookmark",
+      // the icon review (2026-12-04): GameIcon wish / wishOn and burn
+      "Heart",
+      "Fire",
     ];
     for (const name of banned) {
       expect(iconsSrc, `${name} should be removed from ui/icons.tsx`).not.toMatch(new RegExp(`^\\s+${name},$`, "m"));

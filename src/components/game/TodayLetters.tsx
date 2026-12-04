@@ -12,7 +12,8 @@
 import { Button, Card, Countdown, SectionTitle } from "./primitives";
 import { LetterTile } from "./LetterTile";
 import { DailyUnlock, useDailyEligibility } from "./DailyUnlock";
-import { Check, Fire } from "./ui/icons";
+import { Check } from "./ui/icons";
+import { GameIcon } from "./GameIcon";
 import { idxToChar, useGame } from "./state";
 import { useCanSpell, useEmptyStageCase } from "./useTodayPlan";
 import { wordsUnknown } from "./WordsPending";
@@ -62,7 +63,7 @@ export function TodayLetters() {
                 {/* streak is a mock-only stat: on chain it would always read 0, which looks broken */}
                 {!state.chainBacked && (
                   <>
-                    {" "}· streak <Fire weight="fill" size={13} className="inline text-candy-ink" /> {state.streak}
+                    {" "}· streak <GameIcon name="burn" size={13} className="inline align-[-2px]" /> {state.streak}
                   </>
                 )}
               </span>

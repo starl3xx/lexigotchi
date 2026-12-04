@@ -14,6 +14,8 @@ function markIcon(m: StageMark): GameIconName {
   if (m.key === "earns") return "wordCoin";
   if (m.tone === "teal") return "awake";
   if (m.tone === "gold") return "sleepy";
+  // Quiet: not staked, or for sale. Not in play, so it is awake and looking away, never asleep.
+  if (m.tone === "quiet") return "idle";
   return "asleep";
 }
 

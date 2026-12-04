@@ -157,12 +157,12 @@ const gameMark = <img src={GAME_MARK} alt="" width={26} height={26} draggable={f
  * mark for a note from the game.
  */
 const NOTE_ICON: Record<NoteKind, ReactNode> = {
-  sold: <GameIcon name="wordCoin" size={20} />,
-  payday: <GameIcon name="wordCoin" size={20} />,
+  sold: <GameIcon name="coins" size={20} />,
+  payday: <GameIcon name="coins" size={20} />,
   bounty: <GameIcon name="bounty" size={20} />,
   deal: <GameIcon name="market" size={20} />,
   // never kept as a note: it names a word on the player's private wishlist (lib/inbox/notes)
-  wish: <GameIcon name="market" size={20} />,
+  wish: <GameIcon name="wishOn" size={20} />,
   jackpot: <GameIcon name="pot" size={20} />,
   sets: <GameIcon name="dictionary" size={20} />,
   letterpress: <GameIcon name="letterpress" size={20} />,
@@ -342,7 +342,7 @@ function TodoRow({ todo: t, onDone }: { todo: Todo; onDone: () => void }) {
       );
       break;
     case "collect":
-      pic = <Round><GameIcon name="wordCoin" size={20} /></Round>;
+      pic = <Round><GameIcon name="coins" size={20} /></Round>;
       action = (
         <Button size="sm" variant="ghost" onClick={act(() => g.openSheet({ kind: "earnings" }))}>
           Open

@@ -164,7 +164,7 @@ function describe(s: NextStep, openWord: (word: string, cases?: boolean[]) => vo
   switch (s.kind) {
     case "rewards":
       return {
-        icon: <GameIcon name="wordCoin" size={20} />,
+        icon: <GameIcon name="coins" size={20} />,
         text: (
           <>
             <strong>{fmtWord(s.amount)} $WORD</strong> your words earned hasn’t been paid out yet.

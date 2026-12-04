@@ -159,6 +159,12 @@ export const ICONS: IconEmoji[] = [
   { kind: "icon", icon: "mark-star", emoji: ["⭐"], keywords: ["star"] },
   { kind: "icon", icon: "mark-crown", emoji: ["👑"], keywords: ["crown"] },
   { kind: "icon", icon: "mark-twinkle", emoji: ["✨"], keywords: ["twinkle", "sparkle"] },
+  // Added 2026-12-04 with the icon review (M1 to M5): last, because the upload only adds at the end.
+  { kind: "icon", icon: "idle", emoji: ["😐"], keywords: ["idle", "not staked"] },
+  { kind: "icon", icon: "coins", emoji: ["💸"], keywords: ["coins", "earnings", "payday"] },
+  { kind: "icon", icon: "wish", emoji: ["🤍"], keywords: ["wish"] },
+  { kind: "icon", icon: "wishOn", emoji: ["❤️"], keywords: ["wishlist", "wish"] },
+  { kind: "icon", icon: "burn", emoji: ["🔥"], keywords: ["burn", "burned"] },
 ];
 
 /**
