@@ -13,7 +13,7 @@ import { cardNo } from "@/lib/cardFacts";
 import { cardNumberRead } from "@/lib/onchain/cardNumbers";
 import { cardLevelOf } from "@/lib/onchain/cardLevel";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
-import { collabSoonRead } from "@/lib/raritySoon";
+import { SETS_WHOLE_MS, collabSoonRead } from "@/lib/raritySoon";
 import { stampDataOf } from "@/lib/sets/stampData";
 import { DEFAULT_SCENE } from "@/lib/scenes";
 import { parseShowcase } from "@/lib/showcaseServer";
@@ -73,8 +73,6 @@ export class RevealFactsUnread extends Error {
   }
 }
 
-/** How long the sets get to answer: the job can wait, a crawler couldn't. */
-const SETS_WAIT_MS = 8000;
 
 const svgImage = (doc: string) => `data:image/svg+xml;base64,${Buffer.from(doc).toString("base64")}`;
 
@@ -151,6 +149,32 @@ function tag(t: RevealTag) {
 }
 
 /**
+ * What the chain and the sets say of the day's card, every fact read whole (Bugbot on #594), or
+ * `RevealFactsUnread`: the word's tiles in lowercase, its sets' looks, the game's tier, the stamp,
+ * its number, and its stage. The picture draws from it, and the X job sends the tier and the stage
+ * to the video's run (decisions.md #132), so the two never disagree.
+ */
+export async function readRevealCard(revealed: string) {
+  // The stock card in lowercase, as the game draws an unclaimed word, with what the chain says of it.
+  const tiles = parseShowcase(revealed.toLowerCase());
+  if (!tiles) throw new Error(`not a word: ${revealed}`);
+  const word = tiles.map((t) => t.char).join("");
+  const { looks: collab, known } = await collabSoonRead(SETS_WHOLE_MS);
+  if (!known) throw new RevealFactsUnread("look (the sets)");
+  const tier = cardTier(tiles, collab);
+  const mine = collab.get(word.toUpperCase());
+  const [stamp, number, level] = await Promise.all([
+    mine ? stampDataOf(mine) : null,
+    tier ? cardNumberRead(word) : null,
+    tier && isSuiteDeployed() ? cardLevelOf(word) : 0,
+  ]);
+  if (mine?.stamp && !stamp) throw new RevealFactsUnread("stamp");
+  if (number === undefined) throw new RevealFactsUnread("number");
+  if (level === null) throw new RevealFactsUnread("gilding");
+  return { tiles, collab, tier, stamp, number, level };
+}
+
+/**
  * The reveal's picture as PNG bytes, 1920 by 1080. Throws `RevealFactsUnread` when a fact on the
  * card couldn't be read (the caller waits a run), anything else when it can't be drawn (the caller
  * falls back to the word's saved picture).
@@ -160,22 +184,7 @@ export async function drawRevealPicture(text: RevealPictureText): Promise<ArrayB
   let card;
   if (text.word === null) card = faceDownCard(cardW);
   else {
-    // The stock card in lowercase, as the game draws an unclaimed word, with what the chain says of it.
-    const tiles = parseShowcase(text.word.toLowerCase());
-    if (!tiles) throw new Error(`not a word: ${text.word}`);
-    const word = tiles.map((t) => t.char).join("");
-    const { looks: collab, known } = await collabSoonRead(SETS_WAIT_MS);
-    if (!known) throw new RevealFactsUnread("look (the sets)");
-    const tier = cardTier(tiles, collab);
-    const mine = collab.get(word.toUpperCase());
-    const [stamp, number, level] = await Promise.all([
-      mine ? stampDataOf(mine) : null,
-      tier ? cardNumberRead(word) : null,
-      tier && isSuiteDeployed() ? cardLevelOf(word) : 0,
-    ]);
-    if (mine?.stamp && !stamp) throw new RevealFactsUnread("stamp");
-    if (number === undefined) throw new RevealFactsUnread("number");
-    if (level === null) throw new RevealFactsUnread("gilding");
+    const { tiles, collab, stamp, number, level } = await readRevealCard(text.word);
     card = wordCard({ tiles, scene: DEFAULT_SCENE, cardW, collab, stamp, no: cardNo(number), gild: level, ground: LINK_GROUND });
   }
   const font = (file: string) => readFileSync(join(process.cwd(), file));

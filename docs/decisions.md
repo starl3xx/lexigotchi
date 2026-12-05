@@ -7413,6 +7413,42 @@ setter. All small, riding existing suite patterns.
       touches the video maker. It posts nothing and uses no secrets.
     - **Not built yet, on purpose:** the keeper's run starting it, the upload to Typefully, and a
       video on a post. They wait for the test's answer.
+    - **The answer is yes** (run 47563521381, 2026-12-05): on ubuntu-latest with no GPU, Google
+      Chrome 158 and Playwright's Chromium 151 each made the 1080p H.264 video (SwiftShader, about
+      40 s, 6.0 MB, 180 frames), and its frames were right. #132 puts it on the reveal post.
+
+132. **The daily reveal's post carries the share video** (starl3xx, 2026-12-05: "you can merge
+     them and move on to the daily job"; the formats are his to change once the posts are live:
+     "we can iterate on formats and stuff after the posts are live"). Built on #131's answer.
+    - **The X job starts a GitHub run and waits for it** (`/api/cron/x-posts`, `lib/videoRun`,
+      `.github/workflows/reveal-video.yml`). The first run that reads the reveal reads the card's
+      facts whole (`readRevealCard`, the picture's own reads), claims a mark (`reveal-video`, the
+      day), and dispatches the workflow on main with the word, the day, the tier, and the stage.
+      Later runs read it until its MP4 is there, for 20 minutes at most from the start (the mark's
+      age by the database's clock, `markAgeSeconds`: the keeper's run can land late), then upload
+      it to Typefully and post it in place of the picture. A dispatched run starts in seconds; a
+      scheduled one runs hours late, so there is none.
+    - **The picture goes instead** when there is no token, the run fails or is late, the video
+      can't be fetched or uploaded, or GitHub won't start the run. **When X turns the post with its
+      video down**, it goes again at once with its picture, and the day's later runs skip the video
+      (`reveal-video`, `<day>:picture`): a refused video is never retried into a day with no post.
+    - **The video is made from the live site, never a practice build** (which has no chain: the
+      number, the stage, and the collab look would all come out as none). The runner opens
+      `lexigotchi.fun/video-lab?w=<word>&x=1&tier=…&gild=…` in its own headless Chrome; the letters
+      wear the tier and the stage the job read, and every picture is asked for with `x=1`.
+    - **`x=1` on the front (`/s/<word>/card?face=1&x=1`) and the back (`/s/<word>/back?x=1`):**
+      every fact read whole (the sets with `SETS_WHOLE_MS`, the number with `cardNumberRead`, the
+      stage, the story, the case), or a 503 and nothing drawn, so the video fails and the picture
+      goes. **The back names no player there:** its "Found by" line is left out (Typefully receives
+      no player data, the rule of #127). Without `x=1` both pictures are as they were.
+    - **Only a run the dispatch made is trusted:** event `workflow_dispatch`, on main, in this
+      repository, titled "Reveal video, day N". Never an artifact found by its name alone: a pull
+      request's run can upload one of any name, and what it holds would go on X. The file is kept
+      unzipped (`archive: false`) and checked for an MP4's `ftyp` box.
+    - **A held-back day's word never reaches GitHub,** where a run's inputs, logs, and artifacts
+      are public: that day posts its face-down picture, and no run starts.
+    - **The token is `GITHUB_VIDEO_TOKEN`,** in Vercel Production only: a fine-grained token for
+      this repository alone with Actions read and write. The runner holds no secret.
 
 ## Pricing & launch economics (decided June 2026)
 

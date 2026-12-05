@@ -6,9 +6,10 @@
  *
  * - **The key is `TYPEFULLY_API_KEY`,** set in Vercel for Production only. Without it nothing is
  *   posted: `typefullyConfigured()` is false and the caller skips.
- * - **A picture goes up first:** ask for an upload address (`media/upload`), PUT the bytes to it
- *   with NO headers at all (any header breaks the address's signature: a 403), then wait until
- *   Typefully says the file is "ready". Only then may a post name it.
+ * - **A picture or a video goes up first:** ask for an upload address (`media/upload`), PUT the
+ *   bytes to it with NO headers at all (any header breaks the address's signature: a 403), then
+ *   wait until Typefully says the file is "ready". Only then may a post name it. The X post's
+ *   6 MB video was ready within seconds of its PUT (2026-12-05); it is given `VIDEO_READY_MS`.
  * - **`publish_at: "now"` publishes at once,** but Typefully answers before X does: a 201 means
  *   the post was handed over. `publishPost` then asks after it until Typefully's job is
  *   "finished", and reads how it went from the post's `status` ("published", or "error" when X
@@ -26,6 +27,8 @@ export const TYPEFULLY_SOCIAL_SET = Number(process.env.TYPEFULLY_SOCIAL_SET_ID |
 const CALL_MS = 15_000;
 /** How long to wait for an uploaded picture to be ready, or a post to be published, and how often to ask. */
 const READY_MS = 30_000;
+/** A video gets longer to be ready, and to go up. */
+export const VIDEO_READY_MS = 90_000;
 const READY_EVERY_MS = 1_500;
 
 export function typefullyConfigured(): boolean {
@@ -63,25 +66,25 @@ async function call<T>(path: string, init: { method: "GET" | "POST"; body?: unkn
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Uploads a picture and waits until it is ready, then returns its id for a post's `media_ids`.
- * `fileName` names the type by its extension (".png", ".jpg"): letters, numbers, hyphens,
- * underscores, and periods only. `alt` is the picture's description for screen readers.
+ * Uploads a picture or a video and waits until it is ready, then returns its id for a post's
+ * `media_ids`. `fileName` names the type by its extension (".png", ".jpg", ".mp4"): letters,
+ * numbers, hyphens, underscores, and periods only. `alt` is its description for screen readers.
  *
  * Bytes only, never a Blob: fetch sends a Blob's type as a Content-Type, which breaks the upload
  * address's signature (tests/typefully.test.ts).
  */
-export async function uploadPicture(bytes: ArrayBuffer | Uint8Array, fileName: string, alt: string, f: Fetch = fetch, waitMs = READY_MS): Promise<string> {
+export async function uploadMedia(bytes: ArrayBuffer | Uint8Array, fileName: string, alt: string, f: Fetch = fetch, waitMs = READY_MS): Promise<string> {
   const set = TYPEFULLY_SOCIAL_SET;
   const { media_id, upload_url } = await call<{ media_id: string; upload_url: string }>(`/social-sets/${set}/media/upload`, { method: "POST", body: { file_name: fileName, alt_text: alt } }, f);
   // No headers at all: the address is signed for a bare PUT, and a Content-Type breaks it.
-  const put = await f(upload_url, { method: "PUT", body: bytes as BodyInit, signal: AbortSignal.timeout(CALL_MS) });
-  if (!put.ok) throw new Error(`the picture's upload failed: ${put.status}`);
+  const put = await f(upload_url, { method: "PUT", body: bytes as BodyInit, signal: AbortSignal.timeout(Math.max(CALL_MS, waitMs / 2)) });
+  if (!put.ok) throw new Error(`the upload of ${fileName} failed: ${put.status}`);
   const until = Date.now() + waitMs;
   for (;;) {
     const m = await call<{ status: "processing" | "ready" | "failed"; error_reason?: string | null }>(`/social-sets/${set}/media/${media_id}`, { method: "GET" }, f);
     if (m.status === "ready") return media_id;
-    if (m.status === "failed") throw new Error(`Typefully couldn’t use the picture: ${String(m.error_reason ?? "no reason given").slice(0, 120)}`);
-    if (Date.now() > until) throw new Error(`the picture wasn’t ready within ${waitMs / 1000} s`);
+    if (m.status === "failed") throw new Error(`Typefully couldn’t use ${fileName}: ${String(m.error_reason ?? "no reason given").slice(0, 120)}`);
+    if (Date.now() > until) throw new Error(`${fileName} wasn’t ready within ${waitMs / 1000} s`);
     await sleep(READY_EVERY_MS);
   }
 }

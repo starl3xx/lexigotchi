@@ -11,9 +11,9 @@ import { CARD_H, CARD_W } from "@/lib/cardArt/engrave";
 import { NAVY_TABLE, tableImage } from "@/lib/cardArt/table";
 import { GROUND_INK, LINK_GROUND, parseGround } from "@/lib/cardArt/videoGround";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
-import { collabSoonRead } from "@/lib/raritySoon";
+import { SETS_WHOLE_MS, collabSoonRead } from "@/lib/raritySoon";
 import { stampDataOf } from "@/lib/sets/stampData";
-import { cardNumberOf, cardNumberSoon } from "@/lib/onchain/cardNumbers";
+import { cardNumberOf, cardNumberRead, cardNumberSoon } from "@/lib/onchain/cardNumbers";
 import { cardLevelOf, cardLevelSoon } from "@/lib/onchain/cardLevel";
 import { isWord } from "@/lib/dictionary";
 import { CASE_VIDEO_WAIT_MS, NOT_CASED, caseSoon } from "@/lib/shop/caseSoon";
@@ -68,6 +68,11 @@ import { hiddenFromPages } from "@/lib/sets/pageHidden";
  *   finds in no case gets the bare front, the very picture `face=1` draws, and the video knows it
  *   by its size (cards/loop/makeLoop). `face=1` without `case=1` never asks, as before.
  *
+ * - **`?face=1&x=1` is the video's front for the game's own X post** (decisions.md #132): X keeps a
+ *   post for good, so every fact on the card is read whole (the sets with a long wait, the number
+ *   and the stage told apart from "none"), or the answer is a 503 and nothing is drawn. The video
+ *   then fails, and the post goes out with its picture. Only with `face=1`.
+ *
  * No name on a link card (decisions.md #23): X prints the site under the card and the post names
  * @lexigotchi; Farcaster's card carries the game's button. `?saved=1` is the picture that travels
  * alone (Save image), so it carries a quiet wordmark in the table's corner.
@@ -121,8 +126,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // one, and for the video's front when its address asks (`case=1`; the player's browser asks, so
   // it waits longer), and only for a dictionary word (a house card has no case).
   const caseFace = face && url.searchParams.get("case") === "1";
+  // The X post's video (`x=1`): every fact read whole, or a 503 (decisions.md #132).
+  const whole = face && url.searchParams.get("x") === "1";
   const casing = !isWord(word) ? Promise.resolve(NOT_CASED) : caseFace ? caseSoon(word, CASE_VIDEO_WAIT_MS) : !face && !square ? caseSoon(word) : Promise.resolve(NOT_CASED);
-  const { looks: collab, known: setsRead } = await collabSoonRead();
+  const { looks: collab, known: setsRead } = await collabSoonRead(whole ? SETS_WHOLE_MS : undefined);
   const tier = cardTier(tiles, collab);
   // A collab word's own look, and its set's stamp as bytes (never fetched from this site's own route).
   const mine = collab.get(word.toUpperCase());
@@ -141,10 +148,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // an address, and its metadata waited for the number and the stage, so the picture must as well.
   const waits = face || square;
   const [number, level, cased] = await Promise.all([
-    tier ? (waits ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
+    tier ? (whole ? cardNumberRead(word) : waits ? cardNumberOf(word).catch(() => null) : cardNumberSoon(word)) : null,
     tier && isSuiteDeployed() ? (waits ? cardLevelOf(word, hint) : cardLevelSoon(word, hint)) : 0,
     casing,
   ]);
+  if (whole) {
+    const unread = !setsRead ? "the sets" : mine?.stamp && !stamp ? "the stamp" : number === undefined ? "the number" : level === null ? "the stage" : !cased.known ? "the case" : null;
+    if (unread) return new Response(`Not drawn: ${unread} couldn’t be read`, { status: 503, headers: { "cache-control": "no-store" } });
+  }
   const no = cardNo(number);
   // In its case: the widest case that fits this picture (clear of a saved picture's corner mark), or
   // the video's front, the video's own case edge to edge; and the card drawn to fit its well.

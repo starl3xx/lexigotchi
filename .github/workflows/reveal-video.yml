@@ -1,0 +1,89 @@
+# The X post's video (decisions.md #132): the X job (/api/cron/x-posts) starts this run after the
+# daily reveal, with the day's word and the facts it read whole (the tier and the stage). It opens
+# /video-lab on the live site in the runner's own headless Google Chrome (scripts/video-test.mjs),
+# where every picture is asked for with `x=1` (read whole or not drawn, and no player named), and
+# keeps the MP4 as an artifact named for the day. The X job fetches that and posts it.
+#
+# It uses no secrets and posts nothing. Only the X job starts it (workflow_dispatch needs a token
+# that can write), never a schedule (a scheduled run starts hours late) and never a pull request:
+# the X job trusts only a run of this workflow started by dispatch, on main, titled with the day.
+# A held-back day's word is never sent here: a run's inputs, logs, and artifacts are public.
+name: Reveal video
+run-name: Reveal video, day ${{ inputs.day }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      word:
+        description: "The day's word, five lowercase letters (only once it is revealed)"
+        required: true
+      day:
+        description: "The day's number (days since 1970-01-01, UTC)"
+        required: true
+      tier:
+        description: "The word's tier as the game treats it"
+        required: true
+      gild:
+        description: "The word's stage, 0 to 5"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reveal-video-${{ inputs.day }}
+  cancel-in-progress: false
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://lexigotchi.fun
+      WORD: ${{ inputs.word }}
+      DAY: ${{ inputs.day }}
+      TIER: ${{ inputs.tier }}
+      GILD: ${{ inputs.gild }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/video-test.mjs
+            package-lock.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the inputs
+        run: |
+          [[ "$WORD" =~ ^[a-z]{5}$ ]] || { echo "::error::word must be five lowercase letters"; exit 1; }
+          [[ "$DAY" =~ ^[0-9]{5,6}$ ]] || { echo "::error::day must be a day number"; exit 1; }
+          [[ "$TIER" =~ ^(Common|Uncommon|Rare|Legendary|Mythic)$ ]] || { echo "::error::tier must be a tier"; exit 1; }
+          [[ "$GILD" =~ ^[0-5]$ ]] || { echo "::error::gild must be 0 to 5"; exit 1; }
+      # Playwright alone, at the lock file's version, beside a copy of the script: the game itself
+      # isn't built here, so its packages aren't needed. Chrome is the runner's own.
+      - name: Install Playwright
+        run: |
+          v=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          mkdir -p "$RUNNER_TEMP/video"
+          cp scripts/video-test.mjs "$RUNNER_TEMP/video/"
+          cd "$RUNNER_TEMP/video"
+          npm install --no-audit --no-fund "playwright@$v"
+          google-chrome --version
+      - name: Make the video
+        working-directory: ${{ runner.temp }}/video
+        env:
+          VIDEO_BROWSERS: chrome
+          VIDEO_FIRST: "1"
+        run: node video-test.mjs "$SITE/video-lab?w=$WORD&x=1&tier=$TIER&gild=$GILD" out
+      - name: Name it for the day
+        working-directory: ${{ runner.temp }}/video
+        run: mv "out/$WORD-chrome.mp4" "out/reveal-day-$DAY.mp4"
+      # one file, not zipped: the artifact's name is the file's, and the X job reads its bytes as they are
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/video/out/reveal-day-${{ inputs.day }}.mp4
+          archive: false
+          retention-days: 3
+          if-no-files-found: error

@@ -2,6 +2,8 @@
 paths:
   - "src/app/_og/revealPicture.tsx"
   - "src/lib/revealPicture.ts"
+  - "src/lib/videoRun.ts"
+  - ".github/workflows/reveal-video.yml"
   - "src/lib/showcase.ts"
   - "src/app/s/**/*"
   - "src/app/e/**/*"
@@ -121,6 +123,16 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the saved card goes up instead (`showcaseCardUrl(…, saved)`, about 1 MB), as it does for a Mythic
   word. Upload BYTES to Typefully, never a Blob: fetch sends a Blob's type as a Content-Type, which
   breaks the upload address's signature.
+  **The reveal carries the share video when it can** (decisions.md #132; `lib/videoRun`,
+  `.github/workflows/reveal-video.yml`): the job reads the card's facts whole, dispatches the
+  "Reveal video" run (the word, the day, the tier, the stage), and waits up to 20 minutes for its
+  MP4, made in the runner's headless Chrome from the live site's `/video-lab?…&x=1`. Every picture
+  it asks for with `x=1` reads its facts whole or answers 503, and the back's "Found by" is left
+  out. Anything that goes wrong posts the picture instead, and a post X refuses with the video goes
+  again at once with its picture. Trust only the dispatched run on main titled with the day, never
+  an artifact by its name (a pull request's run can make one). Never dispatch a held-back day: a
+  run is public. `GITHUB_VIDEO_TOKEN` (Production only, Actions read and write on this repository)
+  turns it on; without it, the picture.
   **Every X share tags @lexigotchi and carries a card of what's shared** (starl3xx, 2026-11-24): the
   text names `@lexigotchi` (`showcaseXText`; `xIntentUrl` appends it to any text that doesn't, and a
   test holds it), and the shared `url` is a page whose og:image pictures the thing (a showcase's own

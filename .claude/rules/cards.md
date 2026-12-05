@@ -184,4 +184,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   chosen one, the time); `scripts/video-test.mjs` drives it in headless Chrome and Chromium, and
   `.github/workflows/video-test.yml` runs that on a GitHub runner (a pull request that touches
   `cards/loop/` or `cards/live/` runs it too). On a Mac both browsers made the 1080p video
-  (Chrome 12.2 s, Chromium 5.7 s, 6.7 MB, H.264 Baseline, 180 frames).
+  (Chrome 12.2 s, Chromium 5.7 s, 6.7 MB, H.264 Baseline, 180 frames); on the runner, with no
+  GPU, both did too in about 40 s. **The X post's video is the lab's `x=1` mode** (decisions.md
+  #132, `shares.md`): the tier and the stage from the X job, and the pictures asked for with
+  `x=1`, which read every fact whole or answer 503 (the back names no player). Keep the player's
+  own video's pictures as they are: `x=1` changes nothing without the flag.

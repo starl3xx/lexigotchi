@@ -15,6 +15,12 @@ export async function collabSoon(ms = 1200): Promise<CollabLooks> {
 }
 
 /**
+ * How long a reader that must not guess waits for the sets (decisions.md #130, #132): the X job's
+ * reveal picture and the X post's video pictures (`x=1`). Neither has a crawler waiting on it.
+ */
+export const SETS_WHOLE_MS = 8000;
+
+/**
  * The same, saying whether the sets were READ. A picture that is kept for a week must know: drawn
  * while the sets couldn't be read, a collab word's card comes out in its rarity's look, and that
  * picture must be asked for again soon (app/s/[text]/card), never kept as if it were right.

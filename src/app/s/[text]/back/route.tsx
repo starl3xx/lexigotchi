@@ -9,7 +9,7 @@ import { parseShowcase } from "@/lib/showcaseServer";
 import { cardLevelOf } from "@/lib/onchain/cardLevel";
 import type { Tier } from "@/lib/economy";
 import { tierCountsWith, tierFn, tierWith } from "@/lib/rarity";
-import { collabSoon } from "@/lib/raritySoon";
+import { SETS_WHOLE_MS, collabSoon, collabSoonRead } from "@/lib/raritySoon";
 import { collabBack, tintOf } from "@/lib/collabLook";
 import { collabLine } from "@/lib/cardFacts";
 import { tierMarkPaths } from "@/lib/tierMark";
@@ -27,7 +27,7 @@ import { SEAL, sealInk } from "@/lib/cardArt/seal";
 import { CARD_CORNER } from "@/lib/cardArt/looks";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { readWordStory } from "@/lib/onchain/wordStory";
-import { cardNumberOf } from "@/lib/onchain/cardNumbers";
+import { cardNumberOf, cardNumberRead } from "@/lib/onchain/cardNumbers";
 import { playerFaces } from "@/lib/profile/faces";
 import { isWord } from "@/lib/dictionary";
 import { CASE_VIDEO_WAIT_MS, NOT_CASED, caseSoon } from "@/lib/shop/caseSoon";
@@ -64,6 +64,12 @@ import { hiddenFromPages } from "@/lib/sets/pageHidden";
  * seen through the clear plastic, mirrored (app/_og/caseCard, `side: "back"`). The video turns it
  * over and reads it from behind, so it is drawn the way round the back reads. A word the server
  * finds in no case gets this back as it always was, and the video knows it by its size.
+ *
+ * **`x=1` is the back for the game's own X post** (decisions.md #132): no player is named (the
+ * first finder's line is left out: Typefully receives no player data), and the facts a back must
+ * not get wrong are read whole, or the answer is a 503 and nothing is drawn: the sets, the card's
+ * number, the word's story, and its stage. The video then fails, and the post goes out with its
+ * picture. The ledger's lines below them keep their rule: one that doesn't arrive is left out.
  */
 
 // Söhne TTFs: Satori (next/og) can't read the app's woff2. Labels are bold here: Satori has no
@@ -126,6 +132,17 @@ function chainFactsOf(word: string): Promise<ChainFacts> {
   return read;
 }
 
+/**
+ * The X post's chain facts (`x=1`): the number and the story read whole, never a finder, never
+ * kept (a failed read must not be kept as "none" for the next ask). Throws when a read fails.
+ */
+async function wholeChainFacts(word: string): Promise<ChainFacts> {
+  if (!isSuiteDeployed()) return { number: null, finder: null, story: null };
+  const [number, story] = await Promise.all([cardNumberRead(word), readWordStory(word)]);
+  if (number === undefined) throw new Error("the number couldn’t be read");
+  return { number, finder: null, story };
+}
+
 /** Card number, ascension, and first finder, from the chain, when the game is live; nothing otherwise. */
 async function chainFacts(word: string): Promise<ChainFacts> {
   if (!isSuiteDeployed()) return { number: null, finder: null, story: null };
@@ -147,8 +164,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // draws once its set unlocks.
   if (await hiddenFromPages(tiles.map((t) => t.char).join(""))) return new Response("No such card", { status: 404, headers: { "Cache-Control": "public, max-age=60, s-maxage=60" } });
   const word = tiles.map((t) => t.char).join("");
+  // The X post's back (`x=1`): no player named, and the facts it must not get wrong read whole.
+  const whole = new URL(req.url).searchParams.get("x") === "1";
+  const notDrawn = (what: string) => new Response(`Not drawn: ${what} couldn’t be read`, { status: 503, headers: { "cache-control": "no-store" } });
   // The tier the game treats it as: a collab word is Legendary on its back as on its front.
-  const collab = await collabSoon();
+  let collab;
+  if (whole) {
+    const sets = await collabSoonRead(SETS_WHOLE_MS);
+    if (!sets.known) return notDrawn("the sets");
+    collab = sets.looks;
+  } else collab = await collabSoon();
   const tier = tierWith(word, collab);
   // A collab word's back is its set's colorway in place of its rarity's material (the game's
   // CardBack does the same): the two colors, deepened until the cream type reads on them.
@@ -162,8 +187,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ text: st
   // And whether the word is in its case, only when the address asks (the video of a cased word).
   const url = new URL(req.url);
   const casing = url.searchParams.get("case") === "1" && isWord(word) ? caseSoon(word, CASE_VIDEO_WAIT_MS) : Promise.resolve(NOT_CASED);
-  const [{ number, finder, story }, level, cased] = await Promise.all([chainFactsOf(word), cardLevelOf(word, parseLinkStage(url.searchParams.get("g"))), casing]);
+  const chain = whole ? wholeChainFacts(word).catch(() => null) : chainFactsOf(word);
+  const [read, level, cased] = await Promise.all([chain, cardLevelOf(word, parseLinkStage(url.searchParams.get("g"))), casing]);
   const live = isSuiteDeployed();
+  if (!read) return notDrawn("the number or the story");
+  if (whole && live && level === null) return notDrawn("the stage");
+  if (whole && !cased.known) return notDrawn("the case");
+  const { number, finder, story } = read;
   const more = live ? await readBackFacts(word, level, story, tierFn(collab)) : { since: null, perDay: null, cost: null, drawn: null };
   // A word released in a reserved set carries its set's name, as the game's back does. Only a
   // RELEASED set's: nothing of a set that isn't public can reach a picture. Unknown is left out.

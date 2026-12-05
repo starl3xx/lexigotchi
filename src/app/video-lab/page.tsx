@@ -15,13 +15,22 @@
  * - **The stock card by default** (`scene` names another face), the dark table by default
  *   (`ground=light` for the other), no stamp (only a player's own browser draws theirs), no case.
  * - Nothing is sent anywhere: the video stays in the page until the test reads it.
+ * - **`x=1&tier=Rare&gild=2` makes the X post's video** (decisions.md #132; .github/workflows/
+ *   reveal-video.yml, against the live site): the letters wear the tier and the stage the X job
+ *   read whole, the pictures' addresses name that stage, and each picture is asked for with `x=1`
+ *   (every fact read whole or a 503, and no player named on the back). A picture that isn't drawn
+ *   fails the video, and the post goes out with its picture. Without `x=1`, the tier is the word's
+ *   own and the stage none, as the test always was.
  */
 import { useEffect, useState } from "react";
 import { VIDEO, VIDEO_FALLBACK, canDrawLive, pickVideoSpec, type VideoSpec } from "@/components/cards/live/support";
 import { showcaseBackPath, showcaseFacePath, showcaseStagePath } from "@/lib/showcase";
 import { DEFAULT_SCENE, parseLinkScene } from "@/lib/scenes";
 import { NO_COLLAB, tierWith } from "@/lib/rarity";
+import type { Tier } from "@/lib/economy";
 import { parseGround } from "@/lib/cardArt/videoGround";
+
+const TIER_NAMES: readonly Tier[] = ["Common", "Uncommon", "Rare", "Legendary", "Mythic"];
 
 type CodecAnswer = { size: string; codec: string; supported: boolean | null; error?: string };
 
@@ -92,6 +101,11 @@ export default function VideoLabPage() {
     const word = /^[a-zA-Z]{5}$/.test(raw) ? raw : null;
     const scene = q.get("scene") ? parseLinkScene(q.get("scene")) : DEFAULT_SCENE;
     const ground = parseGround(q.get("ground")) ?? "dark";
+    // The X post's video: the facts the X job read whole, and pictures that fail rather than guess.
+    const x = q.get("x") === "1";
+    const tier = TIER_NAMES.find((t) => t === q.get("tier")) ?? null;
+    const gild = /^[0-5]$/.test(q.get("gild") ?? "") ? Number(q.get("gild")) : null;
+    const forX = (path: string) => (x ? `${path}&x=1` : path);
     const state: VideoLabState = {
       status: "probing",
       word,
@@ -122,14 +136,22 @@ export default function VideoLabPage() {
       try {
         show({ codecs: await askCodecs(), spec: await pickVideoSpec() });
         if (!word) throw new Error("w must be five letters");
+        if (x && (tier === null || gild === null)) throw new Error("x=1 needs tier and gild");
         if (!state.spec) throw new Error("no H.264 encoder");
         show({ status: "making" });
         const { makeLoop } = await import("@/components/cards/loop/makeLoop");
         const started = performance.now();
         blob = await makeLoop({
-          front: showcaseFacePath(word, scene, 0),
-          back: showcaseBackPath(word, 0),
-          live: { stage: showcaseStagePath(word, scene, 0), word: word.toUpperCase(), upper: [...word].map((c) => c !== c.toLowerCase()), tier: tierWith(word.toUpperCase(), NO_COLLAB), gild: 0, scene },
+          front: forX(showcaseFacePath(word, scene, gild ?? 0)),
+          back: forX(showcaseBackPath(word, gild ?? 0)),
+          live: {
+            stage: forX(showcaseStagePath(word, scene, gild ?? 0)),
+            word: word.toUpperCase(),
+            upper: [...word].map((c) => c !== c.toLowerCase()),
+            tier: (x && tier) || tierWith(word.toUpperCase(), NO_COLLAB),
+            gild: gild ?? 0,
+            scene,
+          },
           ground,
           onProgress: (p) => show({ progress: Math.round(p * 100) / 100 }),
         });
