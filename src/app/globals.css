@@ -3952,6 +3952,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
     inset 0 -4px 0 rgba(27, 23, 20, 0.14),
     0 2px 0 #1b1714;
 }
+.lp-type-block.is-unknown {
+  background: #f3d79e;
+}
 
 .lp-input-row {
   transform: translateY(0) scale(1);

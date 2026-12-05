@@ -232,7 +232,7 @@ export function LetterpressTheater({
                 <span
                   key={`${ch}-${i}`}
                   className={`lp-type-block flex h-10 w-9 items-center justify-center rounded-[7px] border-2 border-ink font-display text-lg font-extrabold text-ink ${
-                    ch === "?" ? "bg-gold/40" : ""
+                    ch === "?" ? "is-unknown" : ""
                   }`}
                 >
                   {ch}
