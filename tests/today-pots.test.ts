@@ -76,8 +76,8 @@ describe("jackpotStanding", () => {
     expect(jackpotStanding({ ...base, revealedWord: "CRANE", closest })).toMatchObject({ word: "CRANE", note: "Your CRANK shares 4 letters." });
     expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "won", closest })?.note).toBe("You held it, staked and awake.");
     expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "asleep", closest })?.note).toBe("Yours, but it’s asleep, so it sat out.");
-    expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "unstaked" })?.note).toBe("Yours, but it isn’t staked, so it sat out.");
-    expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "out" })?.note).toBe("Yours, but it sat out.");
+    // unstaked or awake now: they may have spelled or bought it since the reveal, so no "why"
+    expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "yours", closest })?.note).toBe("It’s yours now.");
   });
 
   it("adds no note when nothing is known to say (no closest word, or the words unread)", () => {

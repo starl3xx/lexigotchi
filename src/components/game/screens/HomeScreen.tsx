@@ -135,7 +135,7 @@ export function TodayPots() {
   const iWon = chainToday
     ? !!chainToday.winner && [...wallets].some((a) => a.toLowerCase() === chainToday.winner)
     : !!yoursNow && jackpotEligible(yoursNow);
-  const revealedYours: RevealedYours = iWon ? "won" : yoursNow ? (!yoursNow.staked ? "unstaked" : jackpotEligible(yoursNow) ? "out" : "asleep") : null;
+  const revealedYours: RevealedYours = iWon ? "won" : yoursNow ? (yoursNow.staked && !jackpotEligible(yoursNow) ? "asleep" : "yours") : null;
   const standing = jackpotStanding({
     revealedWord,
     revealedYours,

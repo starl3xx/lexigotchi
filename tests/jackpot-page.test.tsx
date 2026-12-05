@@ -132,16 +132,28 @@ describe("the recent jackpot words, onchain", () => {
       expect(screen.queryByText(/shares/)).toBeNull();
     });
 
-    it("tells the owner why their word sat out today, asleep or not staked, and names no closest word", () => {
+    it("tells the owner their word sat out today because it's asleep, and names no closest word", () => {
       words = [w("CRANE", { daysUnfed: 5 }), w("CRANK")];
       world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
       render(<RecentWords />);
-      expect(screen.getByText(/You hold it, but it’s asleep, so it sat out the jackpot and 1\.00M .*rolled over\. Wake it every day to stay in the running\./)).toBeTruthy();
+      expect(screen.getByText(/You hold it, but it’s asleep, so it sat out the jackpot and 1\.00M .*rolled over\. Wake your words every day to keep them in the running\./)).toBeTruthy();
       expect(screen.queryByText(/shares/)).toBeNull();
-      cleanup();
-      words = [w("CRANE", { staked: false })];
+    });
+
+    it("gives no advice for an asleep word on another of the player's wallets, which this one can't wake (Bugbot on #585)", () => {
+      words = [{ ...w("CRANE", { daysUnfed: 5 }), mine: false }];
+      world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
       render(<RecentWords />);
-      expect(screen.getByText(/You hold it, but it isn’t staked, so it sat out the jackpot .*Stake it and wake it every day to be in the running\./)).toBeTruthy();
+      expect(screen.getByText(/You hold it, but it’s asleep, so it sat out the jackpot/)).toBeTruthy();
+      expect(screen.queryByText(/Wake your words/)).toBeNull();
+    });
+
+    it("says nothing about why for an unstaked word: it may have been spelled or bought since the reveal", () => {
+      words = [w("CRANE", { staked: false })];
+      world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
+      render(<RecentWords />);
+      expect(screen.getByText(/It’s yours now, but it wasn’t staked and awake when it was revealed/)).toBeTruthy();
+      expect(screen.queryByText(/isn’t staked|Stake it/)).toBeNull();
     });
 
     it("keeps the plain line for a word woken since the reveal", () => {

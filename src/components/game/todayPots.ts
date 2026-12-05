@@ -50,17 +50,18 @@ export interface JackpotStanding {
 }
 
 /**
- * What today's revealed word was to the player: they held it staked and awake ("won"), they hold
- * it and it sat out (asleep or not staked now; "out" when it is awake again), or null.
+ * What today's revealed word is to the player: they held it staked and awake ("won"), they hold it
+ * and it's asleep, so it sat out ("asleep": a word takes three days to fall asleep, so they held it
+ * at the reveal), they hold it otherwise ("yours": unstaked or awake now, and they may have spelled
+ * or bought it since the reveal, so nothing is said about why), or null.
  */
-export type RevealedYours = "won" | "asleep" | "unstaked" | "out" | null;
+export type RevealedYours = "won" | "asleep" | "yours" | null;
 
 /** The line under today's word on the tile. The owner's care line is theirs alone; the closest word is word play. */
 function revealedNote(yours: RevealedYours | undefined, closest: Closest | null | undefined): string | undefined {
   if (yours === "won") return "You held it, staked and awake.";
   if (yours === "asleep") return "Yours, but it’s asleep, so it sat out.";
-  if (yours === "unstaked") return "Yours, but it isn’t staked, so it sat out.";
-  if (yours === "out") return "Yours, but it sat out.";
+  if (yours === "yours") return "It’s yours now.";
   return closest ? closestShort(closest) : undefined;
 }
 

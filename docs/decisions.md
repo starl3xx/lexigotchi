@@ -7245,12 +7245,13 @@ setter. All small, riding existing suite patterns.
       words are unread.
     - **The words:** what is shared, and nothing about the pot: never "so close", "almost", or
       "one letter away" (tested). The practice game's "So close: you held it" toast went with it.
-    - **The care line** (the owner's alone): a player who holds today's word and didn't win is told
-      why as it stands now: "You hold it, but it's asleep, so it sat out the jackpot ... Wake it
-      every day to stay in the running." or "... it isn't staked ... Stake it and wake it every day
-      to be in the running." A word woken since keeps the old line ("It's yours now, but it wasn't
-      staked and awake when it was revealed"), since its state then can't be read now. The tile
-      says the same in short.
+    - **The care line** (the owner's alone), for a word that is asleep now: "You hold it, but it's
+      asleep, so it sat out the jackpot ... Wake your words every day to keep them in the running."
+      Asleep is the one state that says what it was at the reveal (a word takes three days to fall
+      asleep). An unstaked word, or one awake again, keeps the old line ("It's yours now, but it
+      wasn't staked and awake when it was revealed"): the player may have spelled or bought it since.
+      The advice is for every word (a revealed word is never drawn again), and only for a word on
+      the wallet that can wake it (Bugbot on #585). The tile says the same in short.
     - **Next** (parts 2 and 3): an opt-in ping at the reveal, and the X account's own posts through
       Typefully, which the owner made autonomous ("this can be autonomous... we can iterate on
       formats and stuff after the posts are live"), starting on Sepolia in test $WORD, with no

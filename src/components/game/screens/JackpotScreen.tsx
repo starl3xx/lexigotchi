@@ -221,20 +221,18 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
 }
 
 /**
- * Why a word the player holds sat out today's jackpot, as it stands NOW: asleep, or not staked.
- * Null when it is staked and awake again (woken since the reveal), which the line can't explain.
- * The care line is the owner's alone (starl3xx, 2026-12-05): never in a post or a public place.
+ * Whether the player's own copy of today's word is asleep: the one case the care line names. A
+ * word takes three days to fall asleep, so they held it, staked, at the reveal. An unstaked word
+ * says nothing about why: they may have spelled it, or bought it, since the reveal. The care line
+ * is the owner's alone (starl3xx, 2026-12-05): never in a post or a public place.
  */
-function satOut(w: OwnedWord): "asleep" | "unstaked" | null {
-  if (!w.staked) return "unstaked";
-  return jackpotEligible(w) ? null : "asleep";
+function asleepNow(w: OwnedWord): boolean {
+  return w.staked && !jackpotEligible(w);
 }
 
 /** The day's line for a word the player holds that didn't win, up to "…so": the amount follows. */
 function satOutLine(w: OwnedWord, today: boolean): string {
-  const why = today ? satOut(w) : null;
-  if (why === "asleep") return "You hold it, but it’s asleep, so it sat out the jackpot and";
-  if (why === "unstaked") return "You hold it, but it isn’t staked, so it sat out the jackpot and";
+  if (today && asleepNow(w)) return "You hold it, but it’s asleep, so it sat out the jackpot and";
   return "It’s yours now, but it wasn’t staked and awake when it was revealed, so";
 }
 
@@ -318,7 +316,8 @@ export function RecentWords() {
             ) : held ? (
               <>
                 {satOutLine(held, top.day === today)} {fmtWord(top.rolled ?? 0)} {unit} rolled over.
-                {top.day === today && satOut(held) && <> {satOut(held) === "asleep" ? "Wake it every day to stay in the running." : "Stake it and wake it every day to be in the running."}</>}
+                {/* A revealed word is never drawn again, so the care is for every word: and only on a word this wallet can wake (Bugbot on #585). */}
+                {top.day === today && asleepNow(held) && held.mine && <> Wake your words every day to keep them in the running.</>}
               </>
             ) : (
               <>Nobody held it, staked and awake, so {fmtWord(top.rolled ?? 0)} {unit} rolled over to the next day.</>
