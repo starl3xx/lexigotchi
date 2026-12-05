@@ -25,11 +25,20 @@
   [data-game-icon] [class*="gi-"] {
     transform-box: view-box;
   }
-  /* Every part is still unless its block names a moment. */
-  [data-game-icon] * {
+  /* Every part is still unless its block names a moment. Scoped to named parts ([class*="gi-"])
+     so toggling data-gi-play never resolves custom properties or animation rules across every
+     static SVG primitive inside the icon. */
+  [data-game-icon],
+  [data-game-icon] [class*="gi-"] {
     --gi-anim: none;
     --gi-hover: initial;
     --gi-loop: none;
+  }
+  /* WebKit redraws an animating <svg> on the CPU every frame; a CSS drop-shadow filter adds an
+     offscreen blur pass per frame at 3x Retina DPR, so drop the shadow while a moment runs. */
+  [data-game-icon][data-gi-play],
+  [data-game-icon][data-gi-loop] {
+    filter: none !important;
   }
 
   /* A1 · lamp: on, two flickers and then a steady glow; off, a quick fade. Either way the lamp
@@ -43,6 +52,12 @@
   [data-gi-place] .gi-shade { transition: fill var(--t-answer) var(--ease-out); }
   [data-gi-place] .gi-glow,
   [data-gi-place] .gi-band { transition: opacity var(--t-answer) var(--ease-out); }
+  /* While lighting up, the flicker keyframes own fill and opacity without racing the 200 ms fade. */
+  [data-game-icon="lampLit"][data-gi-play] .gi-shade,
+  [data-game-icon="lampLit"][data-gi-play] .gi-glow,
+  [data-game-icon="lampLit"][data-gi-play] .gi-band {
+    transition: none;
+  }
 
   /* A2-A · wake: the clock shakes about its feet, its bells chatter, and two sound lines flare. */
   [data-game-icon="wake"] .gi-clock { transform-origin: 12px 20px; --gi-anim: gi-ring var(--t-icon) linear; }
@@ -118,17 +133,17 @@
   [data-game-icon="market"] .gi-tag { transform-origin: 12px 1.8px; --gi-anim: gi-swing var(--t-icon-long) var(--ease-swing); }
 
   /* B2 · collection: the cards fan out and close. */
-  [data-game-icon="collection"] .gi-c1 { transform-origin: 11px 19px; --gi-angle: -7deg; --gi-anim: gi-fan var(--t-icon) var(--ease-in-out); }
-  [data-game-icon="collection"] .gi-c3 { transform-origin: 13px 19px; --gi-angle: 7deg; --gi-anim: gi-fan var(--t-icon) var(--ease-in-out); }
+  [data-game-icon="collection"] .gi-c1 { transform-origin: 11px 19px; --gi-anim: gi-fan-l var(--t-icon) var(--ease-in-out); }
+  [data-game-icon="collection"] .gi-c3 { transform-origin: 13px 19px; --gi-anim: gi-fan-r var(--t-icon) var(--ease-in-out); }
   [data-game-icon="collection"] .gi-c2 { --gi-anim: gi-fan-m var(--t-icon) var(--ease-in-out); }
 
   /* B3 · spell, B9 · card face: the three tiles hop in turn (the card's smaller). */
-  [data-game-icon="spell"] .gi-t { --gi-lift: 2.6px; --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) backwards; }
+  [data-game-icon="spell"] .gi-t { --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) backwards; }
   [data-game-icon="spell"] .gi-t2 { --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.18) backwards; }
   [data-game-icon="spell"] .gi-t3 { --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.36) backwards; }
-  [data-game-icon="cardFace"] .gi-t { --gi-lift: 1.6px; --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) backwards; }
-  [data-game-icon="cardFace"] .gi-t2 { --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.18) backwards; }
-  [data-game-icon="cardFace"] .gi-t3 { --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.36) backwards; }
+  [data-game-icon="cardFace"] .gi-t { --gi-anim: gi-hop-sm var(--t-icon-quick) var(--ease-out) backwards; }
+  [data-game-icon="cardFace"] .gi-t2 { --gi-anim: gi-hop-sm var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.18) backwards; }
+  [data-game-icon="cardFace"] .gi-t3 { --gi-anim: gi-hop-sm var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.36) backwards; }
 
   /* B4 · gift: the lid lifts and lands, and the bow puffs. */
   [data-game-icon="gift"] .gi-lid { transform-origin: 3.4px 10.6px; --gi-anim: gi-lid var(--t-icon) var(--ease-out); }
@@ -160,9 +175,9 @@
   [data-game-icon="today"] .gi-roof { --gi-anim: gi-roof var(--t-icon) var(--ease-out); }
 
   /* B11 · leaderboard: third, then second, then first, which hops highest. */
-  [data-game-icon="leaderboard"] .gi-b { --gi-lift: 2.6px; --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) backwards; }
+  [data-game-icon="leaderboard"] .gi-b { --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) backwards; }
   [data-game-icon="leaderboard"] .gi-b2 { --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.19) backwards; }
-  [data-game-icon="leaderboard"] .gi-b1 { --gi-lift: 3.2px; --gi-anim: gi-hop var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.38) backwards; }
+  [data-game-icon="leaderboard"] .gi-b1 { --gi-anim: gi-hop-hi var(--t-icon-quick) var(--ease-out) calc(var(--t-icon-quick) * 0.38) backwards; }
 
   /* B12 · dictionary: the book tips back on its corner and settles. */
   [data-game-icon="dictionary"] .gi-book { transform-origin: 5px 21.2px; --gi-anim: gi-tip var(--t-icon) var(--ease-out); }
@@ -199,26 +214,26 @@
 
   /* ------------------------------------ the triggers ------------------------------------ */
   /* The doze: zero specificity, so a play or a hover takes over and the doze resumes after. */
-  :where([data-gi-loop], [data-gi-loop] *) {
+  :where([data-gi-loop], [data-gi-loop] [class*="gi-"]) {
     animation: var(--gi-loop);
   }
   /* A hover, keyed on the icon's place (data-gi-hover), never on a bare .press:hover: a button's
      icon stays still while the button itself lifts. */
   @media (hover: hover) and (pointer: fine) {
-    :where(.press, .tray-nav-btn, .gi-host):hover :where([data-gi-hover="host"], [data-gi-hover="host"] *),
+    :where(.press, .tray-nav-btn, .gi-host):hover :where([data-gi-hover="host"], [data-gi-hover="host"] [class*="gi-"]),
     :where([data-gi-hover="self"]):hover,
-    :where([data-gi-hover="self"]):hover * {
+    :where([data-gi-hover="self"]):hover [class*="gi-"] {
       animation: var(--gi-hover, var(--gi-anim));
     }
   }
   /* One play, from the player. In the rail and the dock a play is the hover's version, so nothing
      there runs past 1.1 s. */
   [data-gi-play],
-  [data-gi-play] * {
+  [data-gi-play] [class*="gi-"] {
     animation: var(--gi-anim);
   }
   [data-gi-place="nav"][data-gi-play],
-  [data-gi-place="nav"][data-gi-play] * {
+  [data-gi-place="nav"][data-gi-play] [class*="gi-"] {
     animation: var(--gi-hover, var(--gi-anim));
   }
 
@@ -607,16 +622,30 @@
     72% { transform:translateY(.6px); }
     86% { transform:translateY(-.2px); }
   }
-  /* the hops (spell, card face, podium): one shape, its height from --gi-lift */
+  /* the hops (spell, card face, podium): static distances so WebKit doesn't re-resolve calc(var()) every frame */
   @keyframes gi-hop {
     0%, 100% { transform: none; }
-    40% { transform: translateY(calc(var(--gi-lift) * -1)); }
-    72% { transform: translateY(calc(var(--gi-lift) * 0.12)); }
+    40% { transform: translateY(-2.6px); }
+    72% { transform: translateY(0.31px); }
   }
-  /* the collection's two outer cards fan out by --gi-angle */
-  @keyframes gi-fan {
+  @keyframes gi-hop-sm {
     0%, 100% { transform: none; }
-    35%, 65% { transform: rotate(var(--gi-angle)); }
+    40% { transform: translateY(-1.6px); }
+    72% { transform: translateY(0.19px); }
+  }
+  @keyframes gi-hop-hi {
+    0%, 100% { transform: none; }
+    40% { transform: translateY(-3.2px); }
+    72% { transform: translateY(0.38px); }
+  }
+  /* the collection's two outer cards fan out (static angles, no var() per frame) */
+  @keyframes gi-fan-l {
+    0%, 100% { transform: none; }
+    35%, 65% { transform: rotate(-7deg); }
+  }
+  @keyframes gi-fan-r {
+    0%, 100% { transform: none; }
+    35%, 65% { transform: rotate(7deg); }
   }
   /* the press's warm bed brightens as the head lands (each of its two pools rests at 0.16) */
   @keyframes gi-press-glow {

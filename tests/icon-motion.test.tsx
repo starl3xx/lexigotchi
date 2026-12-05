@@ -295,19 +295,80 @@ describe("the player", () => {
     }
   });
 
-  it("plays a touch-only change only where there is no hover", async () => {
+  it("plays a touch-only change only where there is no hover, deferring nav tab switches until settled", async () => {
     const view = (v: boolean) => <MomentIcon name="today" size={22} place="nav" touchPlayOn={v} />;
     media.hover = true;
     const a = render(view(false));
     await settle();
     a.rerender(view(true));
+    await act(() => new Promise((r) => setTimeout(r, 320)));
     expect(playing(a.container)).toBe(false);
     cleanup();
     media.hover = false;
     const b = render(view(false));
     await settle();
     b.rerender(view(true));
+    // Deferred past screen mount & `.nav-dock-ic` lift so it doesn't stutter on phones
+    expect(playing(b.container)).toBe(false);
+    await act(() => new Promise((r) => setTimeout(r, 320)));
     expect(playing(b.container)).toBe(true);
+    cleanup();
+    // Switching away before the settle window expires cancels the pending play
+    const c = render(view(false));
+    await settle();
+    c.rerender(view(true));
+    c.rerender(view(false));
+    await act(() => new Promise((r) => setTimeout(r, 320)));
+    expect(playing(c.container)).toBe(false);
+    cleanup();
+    // Re-entering a tab while its moment is still playing (or news firing in the same commit)
+    // still waits out the nav settle window instead of restarting mid-lift
+    const both = (active: boolean, news: number) => (
+      <MomentIcon name="collection" size={22} place="nav" touchPlayOn={active} playOn={news} />
+    );
+    const d = render(both(false, 0));
+    await settle();
+    d.rerender(both(true, 1));
+    expect(playing(d.container)).toBe(false);
+    await act(() => new Promise((r) => setTimeout(r, 320)));
+    expect(playing(d.container)).toBe(true);
+    // Mid-play switch away and right back waits out the dock lift again
+    d.rerender(both(false, 1));
+    d.rerender(both(true, 1));
+    expect(playing(d.container)).toBe(false);
+    // Multiple news updates arriving mid-lift keep respecting the remaining nav settle window
+    await act(() => new Promise((r) => setTimeout(r, 40)));
+    d.rerender(both(true, 2));
+    expect(playing(d.container)).toBe(false);
+    await act(() => new Promise((r) => setTimeout(r, 40)));
+    d.rerender(both(true, 3));
+    expect(playing(d.container)).toBe(false);
+    await act(() => new Promise((r) => setTimeout(r, 240)));
+    expect(playing(d.container)).toBe(true);
+    // Leaving the tab cancels the lift deadline so subsequent news plays immediately
+    d.rerender(both(false, 3));
+    d.rerender(both(true, 3));
+    d.rerender(both(false, 3));
+    d.rerender(both(false, 4));
+    expect(playing(d.container)).toBe(true);
+  });
+
+  it("skips hidden copies (desktop rail on phones) without mutating data-gi-play or calling getAnimations", async () => {
+    const proto = SVGElement.prototype as unknown as { checkVisibility?: () => boolean; getAnimations?: () => unknown[] };
+    const getAnims = vi.fn(() => []);
+    proto.checkVisibility = () => false;
+    proto.getAnimations = getAnims;
+    try {
+      const view = (v: number) => <MomentIcon name="pot" size={24} place="tile" playOn={v} />;
+      const { container, rerender } = render(view(1));
+      await settle();
+      rerender(view(2));
+      expect(playing(container)).toBe(false);
+      expect(getAnims).not.toHaveBeenCalled();
+    } finally {
+      delete proto.checkVisibility;
+      delete proto.getAnimations;
+    }
   });
 
   /**
@@ -328,7 +389,8 @@ describe("the player", () => {
       const { container, rerender } = render(view(1));
       await settle();
       rerender(view(2));
-      await act(() => new Promise((r) => setTimeout(r, 0)));
+      // Finish watcher attaches on the next animation frame so layout commits don't flush styles
+      await act(() => new Promise((r) => setTimeout(r, 40)));
       expect(playing(container)).toBe(true); // the cancelled one settled; the moment still runs
       finish();
       await act(() => new Promise((r) => setTimeout(r, 0)));
