@@ -181,7 +181,7 @@ let rareBackPlateUri: string | null = null;
 /** Sample engraved Rare card back shown when spinning the empty Shop case with no word selected. */
 function EmptyCaseBack() {
   const plate = (rareBackPlateUri ??= svgDataUri(svgDoc(materialPlate(materialOf("Rare")))));
-  return <img src={plate} alt="" className="block h-full w-full object-cover" />;
+  return <img src={plate} width={1200} height={675} decoding="async" alt="" className="block h-full w-full object-cover" />;
 }
 
 /** A card face with the player's word standing on it, as the face picker shows it: clear, never

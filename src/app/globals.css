@@ -8,7 +8,6 @@
 @font-face { font-family: "Soehne"; src: url("/fonts/soehne-halbfett.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
 @font-face { font-family: "Soehne"; src: url("/fonts/soehne-dreiviertelfett.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Soehne"; src: url("/fonts/soehne-fett.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
-@font-face { font-family: "Soehne"; src: url("/fonts/soehne-extrafett.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
 /* The card's serif: Source Serif 4 (SIL Open Font License; public/fonts/sourceserif4-LICENSE.txt).
    Two files hold every weight (200 to 900) and every optical size (8 to 60): the browser draws
    small lettering with a sturdier cut and large lettering with a finer one, by itself. Latin only. */

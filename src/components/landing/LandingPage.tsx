@@ -91,7 +91,7 @@ function PlayButton({
   const pad = size === "lg" ? "px-6 py-3.5 text-lg" : "px-4 py-2 text-sm";
   const color = tone === "gold" ? "bg-gold text-ink" : "bg-candy-deep text-paper";
   return (
-    <Link href="/play" className={`${BTN} ${pad} ${color}`}>
+    <Link href="/play" prefetch={false} className={`${BTN} ${pad} ${color}`}>
       {label}
       <ArrowRight weight="bold" size={size === "lg" ? 20 : 16} aria-hidden />
     </Link>
@@ -483,6 +483,8 @@ export function LandingPage({
                 alt="Clanker"
                 width={32}
                 height={32}
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-contain"
                 draggable={false}
               />
@@ -677,7 +679,7 @@ export function LandingPage({
           <Door
             icon={
               // eslint-disable-next-line @next/next/no-img-element
-              <img src="/fc-arch-icon.png" alt="" width={24} height={24} />
+              <img src="/fc-arch-icon.png" alt="" width={24} height={21} loading="lazy" decoding="async" />
             }
             name="Farcaster"
             tag="Optional"
@@ -759,7 +761,7 @@ export function LandingPage({
             </span>
           </div>
           <nav className="flex flex-wrap gap-x-6 gap-y-2 font-medium text-ink/70">
-            <Link href="/play" className="hover:text-candy">
+            <Link href="/play" prefetch={false} className="hover:text-candy">
               Play
             </Link>
             <a href={LINKS.word} target="_blank" rel="noopener noreferrer" className="hover:text-candy">

@@ -81,7 +81,7 @@ function SetLogo({ src }: { src: string }) {
   return (
     <span aria-hidden className="grid size-[18px] flex-none place-items-center rounded-full bg-paper ring-1 ring-ink/25">
       {/* eslint-disable-next-line @next/next/no-img-element -- a served stamp, drawn as it is */}
-      <img src={src} alt="" draggable={false} className="size-[13px] object-contain" />
+      <img src={src} alt="" width={13} height={13} loading="lazy" decoding="async" draggable={false} className="size-[13px] object-contain" />
     </span>
   );
 }

@@ -76,6 +76,7 @@ export function LandingHeroCard({
               src={backSrc}
               width={1200}
               height={675}
+              decoding="async"
               alt={`The back of ${text}’s card.`}
               className="block h-full w-full"
               draggable={false}

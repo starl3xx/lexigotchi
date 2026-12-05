@@ -6,7 +6,7 @@
  */
 import type { Gild } from "@/components/game/TileCharacter";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
-import { CardCase } from "./CardCase";
+import { CaseSlab } from "./CaseSlab";
 import type { Tier } from "@/lib/economy";
 import type { SceneId } from "@/lib/scenes";
 import type { CollabLook } from "@/lib/collabLook";
@@ -37,13 +37,13 @@ export function ShowcaseCase({
   const ink = (collab ? collabCardLook(collab) : CARD_LOOKS[tier ?? "Common"]).ink;
   return (
     <div className="w-full max-w-3xl">
-      <CardCase
+      <CaseSlab
         drag
         code={word}
         ink={ink}
         since={sinceMs}
         front={<SceneFrame scene={scene} word={word} upper={upper} tier={tier} number={number} gild={gild} collab={collab} watch />}
-        backContent={<img src={backSrc} alt={`${word}’s card back`} className="block h-full w-full object-cover" />}
+        backContent={<img src={backSrc} width={1200} height={675} decoding="async" alt={`${word}’s card back`} className="block h-full w-full object-cover" />}
       />
     </div>
   );

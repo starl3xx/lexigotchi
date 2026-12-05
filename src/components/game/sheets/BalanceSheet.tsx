@@ -71,7 +71,7 @@ export function BalanceSheet() {
       >
         {me.pfpUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={me.pfpUrl} alt="" className="h-9 w-9 rounded-full border-2 border-ink object-cover" />
+          <img src={me.pfpUrl} alt="" width={36} height={36} decoding="async" referrerPolicy="no-referrer" className="h-9 w-9 rounded-full border-2 border-ink object-cover" />
         ) : (
           <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink bg-paper-dark text-ink/70">
             <GameIcon name="awake" size={20} place="badge" />

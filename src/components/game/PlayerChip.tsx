@@ -19,7 +19,7 @@ export function PlayerChip({
     <span className="inline-flex min-w-0 items-center gap-1.5" title={address}>
       {profile?.pfpUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={profile.pfpUrl} alt="" width={size} height={size} className="shrink-0 rounded-full border-2 border-ink object-cover" style={{ width: size, height: size }} />
+        <img src={profile.pfpUrl} alt="" width={size} height={size} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="shrink-0 rounded-full border-2 border-ink object-cover" style={{ width: size, height: size }} />
       ) : (
         <span
           aria-hidden
