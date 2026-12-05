@@ -7328,7 +7328,12 @@ setter. All small, riding existing suite patterns.
       face-down card. Its file is "reveal.png" and its description names no word. This replaces
       #127's "with no card" for that day.
     - **What the card shows:** the word's rarity and collab look, and its number and gilding when it
-      has an owner (the link picture's short waits). Never its case, and never who holds it.
+      has an owner. Never its case, and never who holds it.
+    - **Every fact on the card is read whole, or the post waits a run** (Bugbot on #594): X keeps a
+      post for good, so a read that failed or ran late is never drawn as "no number", "not
+      gilded", or a collab word in its rarity's look. The job waits for the reads (never the link
+      picture's short waits; `cardNumberRead` tells a failed read from "no number yet"), and on
+      `RevealFactsUnread` it claims nothing and tries again five minutes later.
     - **An unread jackpot leaves the tag's lower half off,** and the description says only the day.
     - **An amount is measured by the serif's own widths** (Source Serif 4 Bold: a figure is 0.569
       em, read from the font file): the earnings tag's half-em guess set "213.40M" past the tag.

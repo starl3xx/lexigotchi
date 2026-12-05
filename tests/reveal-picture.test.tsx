@@ -10,12 +10,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NO_LOOKS } from "@/lib/collabLook";
 
-vi.mock("@/lib/raritySoon", async (orig) => ({ ...(await orig<typeof import("@/lib/raritySoon")>()), collabSoonRead: async () => ({ looks: NO_LOOKS, known: true }) }));
-vi.mock("@/lib/onchain/cardNumbers", async (orig) => ({ ...(await orig<typeof import("@/lib/onchain/cardNumbers")>()), cardNumberSoon: async () => null }));
-vi.mock("@/lib/onchain/cardLevel", async (orig) => ({ ...(await orig<typeof import("@/lib/onchain/cardLevel")>()), cardLevelSoon: async () => 0 }));
+const reads = vi.hoisted(() => ({ setsKnown: true, number: null as number | null | undefined, level: 0 as number | null, deployed: true }));
+vi.mock("@/lib/raritySoon", async (orig) => ({ ...(await orig<typeof import("@/lib/raritySoon")>()), collabSoonRead: async () => ({ looks: NO_LOOKS, known: reads.setsKnown }) }));
+vi.mock("@/lib/onchain/cardNumbers", async (orig) => ({ ...(await orig<typeof import("@/lib/onchain/cardNumbers")>()), cardNumberRead: async () => reads.number }));
+vi.mock("@/lib/onchain/cardLevel", async (orig) => ({ ...(await orig<typeof import("@/lib/onchain/cardLevel")>()), cardLevelOf: async () => reads.level }));
+vi.mock("@/lib/onchain/addresses", async (orig) => ({ ...(await orig<typeof import("@/lib/onchain/addresses")>()), isSuiteDeployed: () => reads.deployed }));
 
 const { revealDate, revealPictureText } = await import("@/lib/revealPicture");
-const { REVEAL_H, REVEAL_W, drawRevealPicture, figureEms } = await import("@/app/_og/revealPicture");
+const { REVEAL_H, REVEAL_W, RevealFactsUnread, drawRevealPicture, figureEms } = await import("@/app/_og/revealPicture");
 
 const DEC_5 = 20_792; // 2026-12-05, a Saturday
 
@@ -76,6 +78,26 @@ describe("the picture", () => {
       const meta = await (await png(t)).metadata();
       expect(meta).toMatchObject({ format: "png", width: REVEAL_W, height: REVEAL_H });
     }
+  }, 60_000);
+
+  it("draws nothing from a read that failed, so X never keeps a guess (Bugbot on #594)", async () => {
+    const t = revealPictureText({ word: "VANES", winner: null }, 213_400_000, DEC_5, true)!;
+    for (const [what, set] of [
+      ["look (the sets)", () => (reads.setsKnown = false)],
+      ["number", () => (reads.number = undefined)],
+      ["gilding", () => (reads.level = null)],
+    ] as const) {
+      Object.assign(reads, { setsKnown: true, number: null, level: 0, deployed: true });
+      set();
+      await expect(drawRevealPicture(t)).rejects.toThrow(new RevealFactsUnread(what));
+    }
+    // a word with no number yet, and an undeployed game, are answers, not failures
+    Object.assign(reads, { setsKnown: true, number: null, level: 0, deployed: false });
+    await expect(drawRevealPicture(t)).resolves.toBeInstanceOf(ArrayBuffer);
+    // a held-back day reads nothing about its word
+    reads.setsKnown = false;
+    await expect(drawRevealPicture(revealPictureText({ word: null, winner: null, held: true }, 5, DEC_5, true)!)).resolves.toBeInstanceOf(ArrayBuffer);
+    Object.assign(reads, { setsKnown: true, number: null, level: 0, deployed: true });
   }, 60_000);
 
   it("measures an amount by the serif's own widths, so the longest one fits its tag", () => {

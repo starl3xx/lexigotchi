@@ -12,7 +12,7 @@ import { claimMark, hasMark, releaseMark } from "@/lib/db/reminderMarks";
 import { TypefullyPostFailed, TypefullyRefused, publishPost, typefullyConfigured, uploadPicture } from "@/lib/typefully";
 import { mythicXPost, revealXPost, type XPost } from "@/lib/xPosts";
 import { revealPictureText } from "@/lib/revealPicture";
-import { drawRevealPicture } from "@/app/_og/revealPicture";
+import { RevealFactsUnread, drawRevealPicture } from "@/app/_og/revealPicture";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -117,21 +117,30 @@ async function postReveal(): Promise<string> {
   const { draw, pot, newTheme } = recap.facts;
   if (!draw.held && !draw.word) return "word_unread";
   const post = revealXPost(draw, pot, newTheme, NETWORK.isTestnet);
-  return send("reveal", String(recap.day), post, await revealMedia(draw, pot, recap.day, post));
+  const media = await revealMedia(draw, pot, recap.day, post);
+  // A fact on the card couldn't be read: nothing is claimed, and the next run tries again.
+  if (media === "facts_unread") return media;
+  return send("reveal", String(recap.day), post, media);
 }
 
 /**
- * The reveal's picture on Typefully: the card beside its tag, drawn here. If that fails, the
- * word's saved picture (the stock card, in lowercase, as the game draws it under the day's word);
- * a held-back day has none to fall back to.
+ * The reveal's picture on Typefully: the card beside its tag, drawn here. A fact on the card that
+ * couldn't be read waits for the next run ("facts_unread": X keeps a post for good, so never a
+ * guess; Bugbot on #594). If the drawing fails otherwise, the word's saved picture goes up (the
+ * stock card, in lowercase, as the game draws it under the day's word); a held-back day has none
+ * to fall back to.
  */
-async function revealMedia(draw: Parameters<typeof revealXPost>[0], pot: number | null, day: number, post: XPost): Promise<string[]> {
+async function revealMedia(draw: Parameters<typeof revealXPost>[0], pot: number | null, day: number, post: XPost): Promise<string[] | "facts_unread"> {
   const text = revealPictureText(draw, pot, day, NETWORK.isTestnet);
   if (text) {
     try {
       // a held-back day's file is named for nothing about its word
       return [await uploadPicture(await drawRevealPicture(text), `${text.word?.toLowerCase() ?? "reveal"}.png`, text.alt)];
     } catch (err) {
+      if (err instanceof RevealFactsUnread) {
+        console.warn(`[cron/x-posts] reveal: ${err.message}; trying at the next run`);
+        return "facts_unread";
+      }
       console.warn("[cron/x-posts] reveal: the tagged picture failed, so the word's saved picture goes up:", String(err instanceof Error ? err.message : err).slice(0, 200));
     }
   }

@@ -116,7 +116,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `app/_og/revealPicture`, its words `lib/revealPicture`): the stock card beside a tag with the day
   and the jackpot, 1920 by 1080, never served at an address (one would let anyone put any amount
   on the game's picture); a held-back day's card lies face down (`faceDownCard`: no word, no
-  rarity). The job's function ships the fonts (`outputFileTracingIncludes`). If it can't be drawn,
+  rarity). Every fact on the card is read whole or the post waits a run (`RevealFactsUnread`: X
+  keeps a post for good, so never a guess). The job's function ships the fonts (`outputFileTracingIncludes`). If it can't be drawn,
   the saved card goes up instead (`showcaseCardUrl(…, saved)`, about 1 MB), as it does for a Mythic
   word. Upload BYTES to Typefully, never a Blob: fetch sends a Blob's type as a Content-Type, which
   breaks the upload address's signature.

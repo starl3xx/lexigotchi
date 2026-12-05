@@ -10,8 +10,8 @@ import { GROUND_INK, LINK_GROUND } from "@/lib/cardArt/videoGround";
 import { SEAL, sealInk } from "@/lib/cardArt/seal";
 import { MATERIAL_LINE, materialPlate } from "@/components/cards/material";
 import { cardNo } from "@/lib/cardFacts";
-import { cardNumberSoon } from "@/lib/onchain/cardNumbers";
-import { cardLevelSoon } from "@/lib/onchain/cardLevel";
+import { cardNumberRead } from "@/lib/onchain/cardNumbers";
+import { cardLevelOf } from "@/lib/onchain/cardLevel";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { collabSoonRead } from "@/lib/raritySoon";
 import { stampDataOf } from "@/lib/sets/stampData";
@@ -31,7 +31,11 @@ import type { RevealPictureText, RevealTag } from "@/lib/revealPicture";
  *   the chain would be a second reader of the day. The X job has the facts in hand.
  * - **The card is the stock card, in lowercase, as the game draws an unclaimed word** (the picture
  *   the X post had before this one): the word's rarity and its collab look, its number and its
- *   gilding when it has an owner (read with the link picture's short waits), never its case.
+ *   gilding when it has an owner, never its case.
+ * - **Every fact on the card is read whole, or nothing is drawn** (Bugbot on #594): X keeps a post
+ *   for good, so a read that failed or ran late is never drawn as "no number", "not gilded", or a
+ *   collab word in its rarity's look. The job isn't a crawler, so it waits for the reads (never the
+ *   link picture's short waits), and `RevealFactsUnread` tells it to try at its next run.
  * - **A held-back day's card lies face down** (decisions.md #97): `faceDownCard` takes no word and
  *   no rarity, on purpose, as the Jackpot page's face-down card (cards/FaceDownCard): Common's plate
  *   and the game's seal, whatever the word is worth.
@@ -60,6 +64,17 @@ const RULE = `${u(3)}px dashed rgba(27, 23, 20, 0.3)`;
 const CARD_UNITS = 680;
 const GAP_UNITS = 30;
 const TAG_UNITS = CARD_W - 2 * 38 - CARD_UNITS - GAP_UNITS;
+
+/** A fact the card needs couldn't be read: nothing is drawn, and the X job tries again at its next run. */
+export class RevealFactsUnread extends Error {
+  constructor(what: string) {
+    super(`the card's ${what} couldn't be read`);
+    this.name = "RevealFactsUnread";
+  }
+}
+
+/** How long the sets get to answer: the job can wait, a crawler couldn't. */
+const SETS_WAIT_MS = 8000;
 
 const svgImage = (doc: string) => `data:image/svg+xml;base64,${Buffer.from(doc).toString("base64")}`;
 
@@ -135,7 +150,11 @@ function tag(t: RevealTag) {
   );
 }
 
-/** The reveal's picture as PNG bytes, 1920 by 1080. Throws when it can't be drawn: the caller falls back. */
+/**
+ * The reveal's picture as PNG bytes, 1920 by 1080. Throws `RevealFactsUnread` when a fact on the
+ * card couldn't be read (the caller waits a run), anything else when it can't be drawn (the caller
+ * falls back to the word's saved picture).
+ */
 export async function drawRevealPicture(text: RevealPictureText): Promise<ArrayBuffer> {
   const cardW = u(CARD_UNITS);
   let card;
@@ -145,15 +164,19 @@ export async function drawRevealPicture(text: RevealPictureText): Promise<ArrayB
     const tiles = parseShowcase(text.word.toLowerCase());
     if (!tiles) throw new Error(`not a word: ${text.word}`);
     const word = tiles.map((t) => t.char).join("");
-    const { looks: collab } = await collabSoonRead();
+    const { looks: collab, known } = await collabSoonRead(SETS_WAIT_MS);
+    if (!known) throw new RevealFactsUnread("look (the sets)");
     const tier = cardTier(tiles, collab);
     const mine = collab.get(word.toUpperCase());
     const [stamp, number, level] = await Promise.all([
       mine ? stampDataOf(mine) : null,
-      tier ? cardNumberSoon(word) : null,
-      tier && isSuiteDeployed() ? cardLevelSoon(word) : 0,
+      tier ? cardNumberRead(word) : null,
+      tier && isSuiteDeployed() ? cardLevelOf(word) : 0,
     ]);
-    card = wordCard({ tiles, scene: DEFAULT_SCENE, cardW, collab, stamp, no: cardNo(number), gild: level ?? 0, ground: LINK_GROUND });
+    if (mine?.stamp && !stamp) throw new RevealFactsUnread("stamp");
+    if (number === undefined) throw new RevealFactsUnread("number");
+    if (level === null) throw new RevealFactsUnread("gilding");
+    card = wordCard({ tiles, scene: DEFAULT_SCENE, cardW, collab, stamp, no: cardNo(number), gild: level, ground: LINK_GROUND });
   }
   const font = (file: string) => readFileSync(join(process.cwd(), file));
   const res = new ImageResponse(

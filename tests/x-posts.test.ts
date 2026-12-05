@@ -56,14 +56,19 @@ vi.mock("@/lib/typefully", async (orig) => {
 });
 
 // The reveal's picture is drawn in the route (app/_og/revealPicture; tests/reveal-picture.test.tsx draws it for real).
-const drawn = vi.hoisted(() => ({ texts: [] as { word: string | null; alt: string }[], fail: false }));
-vi.mock("@/app/_og/revealPicture", () => ({
-  drawRevealPicture: async (t: { word: string | null; alt: string }) => {
-    if (drawn.fail) throw new Error("no fonts");
-    drawn.texts.push(t);
-    return new Uint8Array([137, 80, 78, 71]).buffer;
-  },
-}));
+const drawn = vi.hoisted(() => ({ texts: [] as { word: string | null; alt: string }[], fail: false, unread: false }));
+vi.mock("@/app/_og/revealPicture", () => {
+  class RevealFactsUnread extends Error {}
+  return {
+    RevealFactsUnread,
+    drawRevealPicture: async (t: { word: string | null; alt: string }) => {
+      if (drawn.unread) throw new RevealFactsUnread("the card's number couldn't be read");
+      if (drawn.fail) throw new Error("no fonts");
+      drawn.texts.push(t);
+      return new Uint8Array([137, 80, 78, 71]).buffer;
+    },
+  };
+});
 
 const { revealXPost, mythicXPost, xLength, X_MAX, TESTNET_LINE } = await import("@/lib/xPosts");
 
@@ -260,6 +265,7 @@ describe("the route", () => {
     cards = [];
     drawn.texts = [];
     drawn.fail = false;
+    drawn.unread = false;
   });
 
   it("posts today's reveal with its picture, the card beside its tag, once the day's mark is claimed", async () => {
@@ -269,6 +275,14 @@ describe("the route", () => {
     expect(cards).toEqual([]); // drawn here: no picture fetched
     expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"] }]);
     expect(tf.published[0].text).toContain("test $WORD");
+  });
+
+  it("waits a run when a fact on the card couldn't be read, claiming nothing and posting nothing (Bugbot on #594)", async () => {
+    drawn.unread = true;
+    expect((await run()).body).toMatchObject({ reveal: "facts_unread" });
+    expect(marks.log.some((l) => l.startsWith("claim"))).toBe(false);
+    expect(cards).toEqual([]);
+    expect(tf.published).toEqual([]);
   });
 
   it("puts the word's saved picture up in its place when the tagged one can't be drawn", async () => {
