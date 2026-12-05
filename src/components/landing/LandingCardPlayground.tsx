@@ -162,6 +162,7 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
                 src={backSrc}
                 width={1200}
                 height={675}
+                decoding="async"
                 alt={`The back of ${text}’s card.`}
                 className="block h-full w-full"
                 draggable={false}
@@ -330,6 +331,7 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
           <span className="text-xs text-ink/70">Like how {word} looks?</span>
           <Link
             href="/play"
+            prefetch={false}
             className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-4 py-2 font-display text-sm font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714]"
           >
             Get your free letters

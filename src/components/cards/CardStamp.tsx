@@ -63,7 +63,7 @@ export function CardStampChoice() {
       icon={
         me.pfpUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={me.pfpUrl} alt="" className="h-full w-full object-cover grayscale" />
+          <img src={me.pfpUrl} alt="" width={40} height={40} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover grayscale" />
         ) : null
       }
       name="Show my picture on my cards"

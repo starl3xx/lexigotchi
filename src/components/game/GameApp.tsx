@@ -756,7 +756,7 @@ function ViewerChip() {
     >
       {me.pfpUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={me.pfpUrl} alt="" className={`rounded-full border-[3px] border-ink object-cover ${size}`} />
+        <img src={me.pfpUrl} alt="" width={48} height={48} decoding="async" referrerPolicy="no-referrer" className={`rounded-full border-[3px] border-ink object-cover ${size}`} />
       ) : (
         <span className={`flex items-center justify-center rounded-full border-[3px] border-ink text-ink/70 ${size}`}>
           <GameIcon name="awake" size={22} surface={isNight ? "dark" : "light"} place="badge" />

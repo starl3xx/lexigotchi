@@ -40,7 +40,7 @@ export function You() {
       <div className="flex items-center gap-3">
         {me.pfpUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={me.pfpUrl} alt="" className="h-16 w-16 shrink-0 rounded-full border-[3px] border-ink object-cover" />
+          <img src={me.pfpUrl} alt="" width={64} height={64} decoding="async" referrerPolicy="no-referrer" className="h-16 w-16 shrink-0 rounded-full border-[3px] border-ink object-cover" />
         ) : (
           // gi-host: the face blinks on hover (A3)
           <span className="gi-host flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-[3px] border-ink bg-paper-dark text-ink/70">
@@ -90,7 +90,7 @@ export function You() {
                   <Radio name="name-source" checked={me.source === s.id} disabled={p.busy} onChange={() => void p.setNameSource(s.id)} />
                   {s.pfpUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.pfpUrl} alt="" className="h-7 w-7 rounded-full border-2 border-ink object-cover" />
+                    <img src={s.pfpUrl} alt="" width={28} height={28} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full border-2 border-ink object-cover" />
                   ) : (
                     <GameIcon name="awake" size={22} muted />
                   )}

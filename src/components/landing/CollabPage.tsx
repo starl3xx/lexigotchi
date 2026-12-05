@@ -324,7 +324,7 @@ export function CollabPage({
               // the card's own seal (lib/cardArt/collabSeal), at the size a reader can study it
               <span className="grid h-[124px] w-[124px] place-items-center bg-contain" style={{ backgroundImage: `url("${collabSealUri(inks.ink, inks.accent)}")` }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- the partner's picture, only ever scaled */}
-                <img src={pitch.stamp} alt={`Illustration only: ${pitch.partner}’s logo in a set’s seal.`} className="object-contain" style={{ width: `${SEAL_AT.mark * 100}%`, height: `${SEAL_AT.mark * 100}%` }} />
+                <img src={pitch.stamp} width={64} height={64} loading="lazy" decoding="async" alt={`Illustration only: ${pitch.partner}’s logo in a set’s seal.`} className="object-contain" style={{ width: `${SEAL_AT.mark * 100}%`, height: `${SEAL_AT.mark * 100}%` }} />
               </span>
             }
           >
@@ -482,7 +482,7 @@ export function CollabPage({
               <Link href="/" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
                 See the game
               </Link>
-              <Link href="/play" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
+              <Link href="/play" prefetch={false} className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
                 Play it
               </Link>
               <a href="/docs" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
@@ -583,7 +583,7 @@ export function CollabPage({
             <Link href="/" className="hover:text-candy">
               The game
             </Link>
-            <Link href="/play" className="hover:text-candy">
+            <Link href="/play" prefetch={false} className="hover:text-candy">
               Play
             </Link>
             <a href="/docs" className="hover:text-candy">

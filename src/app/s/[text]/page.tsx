@@ -142,6 +142,7 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/play"
+          prefetch={false}
           className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-6 py-3.5 font-display text-lg font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep"
         >
           Play Lexigotchi
@@ -165,6 +166,7 @@ function HeldWordPage({ word }: { word: string }) {
       <h1 className="max-w-md text-center font-display text-2xl font-extrabold">{heldLine(word)}</h1>
       <Link
         href="/play"
+        prefetch={false}
         className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-6 py-3.5 font-display text-lg font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep"
       >
         Play Lexigotchi

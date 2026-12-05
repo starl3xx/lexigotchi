@@ -251,7 +251,7 @@ function FarcasterRow() {
     <Row
       icon={
         // eslint-disable-next-line @next/next/no-img-element
-        <img src="/fc-arch-icon.png" alt="" className="h-3 w-auto" />
+        <img src="/fc-arch-icon.png" alt="" width={14} height={12} decoding="async" className="h-3 w-auto" />
       }
       iconBg="bg-[#855DCD]"
       name="Farcaster"

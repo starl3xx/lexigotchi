@@ -191,9 +191,9 @@ const ownIds = (markup: string, prefix: string) => (prefix ? markup.replace(/id=
  *   the plain drawing, and the default: nothing about it changes.
  * - `prefix`: put before every id. Give each drawing on a page its own.
  */
-export function lockup({ tone = "paper", oneInk = false, alive = false, pose = "open", prefix = "" }: { tone?: "paper" | "dark"; oneInk?: boolean; alive?: boolean; pose?: LockupPose; prefix?: string } = {}): { markup: string; width: number; height: number } {
+export function lockup({ tone = "paper", oneInk = false, alive = false, pose = "open", prefix = "" }: { tone?: "paper" | "dark" | "current"; oneInk?: boolean; alive?: boolean; pose?: LockupPose; prefix?: string } = {}): { markup: string; width: number; height: number } {
   const A = LOGO_A;
-  const fg = tone === "paper" ? LOCKUP.ink : LOCKUP.paper;
+  const fg = tone === "current" ? "currentColor" : tone === "paper" ? LOCKUP.ink : LOCKUP.paper;
   const s = LOCKUP.tile / A.ring.s;
   const e = A.eyes;
   const eyePairs = ([-1, 1] as const).map((side) => ({ side, ex: e.cx + side * e.dx, p: pupilOf(e.cx + side * e.dx, e.y, e.rx, e.ry, side) }));

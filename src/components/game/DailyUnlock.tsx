@@ -60,6 +60,9 @@ export function DailyUnlock() {
           <img
             src="/fc-arch-icon.png"
             alt=""
+            width={16}
+            height={14}
+            decoding="async"
             className={`h-3.5 w-auto ${viewer.environment === "loading" ? "invert opacity-40" : ""}`}
           />{" "}
           Connect Farcaster

@@ -416,7 +416,7 @@ export function SceneFrame({
         // browser can differ in a last digit, and either picture is right (Bugbot on #344).
         <span className="cf-seal" style={{ backgroundImage: sealImage(mineLook.ink, mineLook.accent) }} suppressHydrationWarning>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="cf-stamp" src={mine.stamp} alt="" draggable={false} />
+          <img className="cf-stamp" src={mine.stamp} width={64} height={64} decoding="async" alt="" draggable={false} />
         </span>
       )}
       {word && (

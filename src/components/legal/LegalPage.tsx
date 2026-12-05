@@ -8,7 +8,7 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Lockup } from "@/components/brand/Lockup";
+import { StaticLockup } from "@/components/brand/StaticLockup";
 import { HELP_EMAIL, LEGAL_ENTITY, LEGAL_STATE } from "@/lib/legal";
 
 /** A link inside the text. */
@@ -73,13 +73,13 @@ export function LegalPage({ title, updated, intro, children }: { title: string; 
       <header className="sticky top-0 z-30 border-b-2 border-ink/15 bg-paper/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
           <Link href="/" className="min-w-0 shrink" aria-label="Lexigotchi home">
-            <Lockup height={34} />
+            <StaticLockup height={34} />
           </Link>
           <nav aria-label="Primary" className="flex shrink-0 items-center gap-4 text-sm font-medium sm:gap-6">
             <a href="/docs" className="hover:text-candy">
               Docs
             </a>
-            <Link href="/play" className="hover:text-candy">
+            <Link href="/play" prefetch={false} className="hover:text-candy">
               Play
             </Link>
           </nav>

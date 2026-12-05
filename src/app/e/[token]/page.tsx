@@ -74,7 +74,7 @@ export default async function EarningsSharePage({ params, searchParams }: Props)
       <div className="w-full max-w-3xl overflow-hidden rounded-2xl border-[3px] border-ink shadow-[4px_4px_0_#1b1714]">
         {/* the same picture the post carries, at 16:9 */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={earningsCardPath(token, "wide", look)} width={1200} height={675} alt="A word’s card in Lexigotchi, beside a tag that says what its player’s words have earned" className="block h-auto w-full" />
+        <img src={earningsCardPath(token, "wide", look)} width={1200} height={675} decoding="async" alt="A word’s card in Lexigotchi, beside a tag that says what its player’s words have earned" className="block h-auto w-full" />
       </div>
       <p className="max-w-md text-center text-lg font-medium text-ink/70">
         Lexigotchi is a word-pet game on Base. Collect little letter characters, raise them to UPPERCASE, and spell words nobody else can own. A
@@ -83,6 +83,7 @@ export default async function EarningsSharePage({ params, searchParams }: Props)
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/play"
+          prefetch={false}
           className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-6 py-3.5 font-display text-lg font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep"
         >
           Play Lexigotchi

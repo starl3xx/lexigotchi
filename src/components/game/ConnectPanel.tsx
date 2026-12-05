@@ -156,7 +156,7 @@ export function ConnectPanel() {
                 className="flex w-full items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-[#855DCD] px-4 py-3 font-display text-base font-extrabold text-white press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/fc-arch-icon.png" alt="" className="h-3.5 w-auto" />
+                <img src="/fc-arch-icon.png" alt="" width={16} height={14} decoding="async" className="h-3.5 w-auto" />
                 {hostPending ? "Check your Farcaster wallet…" : hostError ? "Try my Farcaster wallet again" : "Use my Farcaster wallet"}
               </button>
               {hostError && (
@@ -222,7 +222,7 @@ export function ConnectPanel() {
               className="cel press mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#855DCD] px-4 py-2.5 text-sm font-extrabold text-white"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/fc-arch-icon.png" alt="" className="h-3.5 w-auto" />
+              <img src="/fc-arch-icon.png" alt="" width={16} height={14} decoding="async" className="h-3.5 w-auto" />
               Sign in with Farcaster
             </button>
           </>
