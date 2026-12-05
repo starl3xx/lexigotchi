@@ -133,8 +133,11 @@ export function WordsBoard({
     return map;
   }, [listings, prices, g.state.chainBacked, g.state.pricesKnown]);
   const makeCost = useMemo(
-    () => (l: WordForSale) => makeCostMap.get(l.word) ?? null,
-    [makeCostMap],
+    () => (l: WordForSale) => {
+      if (g.state.chainBacked && !g.state.pricesKnown) return null;
+      return makeCostMap.get(l.word) ?? null;
+    },
+    [makeCostMap, g.state.chainBacked, g.state.pricesKnown],
   );
   const yieldMap = useMemo(() => {
     const map = new Map<string, number>();

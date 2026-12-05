@@ -15,7 +15,6 @@
  * 2026-08-14. Web identity now comes from Sign In With Farcaster (lib/auth/siwfWeb), which needs no
  * provider — just a session in sessionStorage.
  */
-import "@neynar/react/dist/style.css";
 import "@rainbow-me/rainbowkit/styles.css";
 import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

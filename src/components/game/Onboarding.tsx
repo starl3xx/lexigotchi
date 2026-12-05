@@ -4,7 +4,7 @@
  * Collect → Create → Roll → Feed & Win. Shown once (persisted in localStorage by the OnboardingHost in
  * GameApp); replayable from the FAQ. Matches the cel / rubber-hose aesthetic of the game.
  */
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { HOW_IT_WORKS, type HowItWorksStep } from "@/lib/howItWorks";
@@ -12,9 +12,7 @@ import { Button, popModalDialog, pushModalDialog, showModalDialog } from "./prim
 import { Lockup } from "../brand/Lockup";
 import { TileCharacter, TileWord } from "./TileCharacter";
 
-/** Lets any screen (e.g. the FAQ) replay the intro. Provided by GameApp's OnboardingHost. */
-export const OnboardingContext = createContext<{ replay: () => void }>({ replay: () => {} });
-export const useOnboarding = () => useContext(OnboardingContext);
+export { OnboardingContext, useOnboarding } from "./onboardingContext";
 
 interface Step {
   n: number;

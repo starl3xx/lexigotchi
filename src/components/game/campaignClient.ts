@@ -9,7 +9,7 @@
  * the `useMiniApp()` hook (./MiniAppHost) the rest of the app uses.
  */
 import sdk from "@farcaster/miniapp-sdk";
-import { webAuthToken, hasWebSession } from "@/lib/auth/siwfWeb";
+import { webAuthToken, hasWebSession } from "@/lib/auth/siwfSession";
 
 /**
  * Whether we're actually running inside a Farcaster host.
