@@ -28,6 +28,7 @@ import { GameCtx, spendLower, wordUnit } from "../state";
 import { isSignedOut } from "../signedOut";
 import { GameIcon } from "../GameIcon";
 import { TileCharacter } from "../TileCharacter";
+import { LetterpressTheater } from "../LetterpressTheater";
 import { Button, Card, Pill } from "../primitives";
 import { useLetterpressPress, useLetterpressStatus, type PressPhase } from "../useLetterpress";
 
@@ -151,67 +152,6 @@ function RecipeStrip({ compact = false }: { compact?: boolean }) {
           <span className="fact">2 per profile per 48h weekend</span>.
         </p>
       </div>
-    </div>
-  );
-}
-
-function ScrewPressTheater({
-  inputs,
-  phase,
-  mintedLetter,
-}: {
-  inputs: readonly string[];
-  phase: PressPhase;
-  mintedLetter: string | null;
-}) {
-  const down = phase === "signing" || phase === "pressing";
-  const revealed = phase === "done" && mintedLetter;
-  const caption =
-    phase === "voucher"
-      ? "Checking weekend allowance…"
-      : phase === "signing"
-        ? "Confirm in your wallet to lock 5 letters in the chase…"
-        : phase === "pressing"
-          ? "Pressing 5 letters into 1 Grail…"
-          : revealed
-            ? `Freshly pressed: ${mintedLetter}`
-            : "Ready in the chase";
-
-  return (
-    <div className="char-stage relative mb-3 flex flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-ink bg-paper px-4 py-5 text-center">
-      {/* Screw press platen bar */}
-      <div
-        className={`flex flex-col items-center transition-transform duration-500 ${
-          down ? "translate-y-4" : revealed ? "-translate-y-2" : "translate-y-0"
-        }`}
-        aria-hidden="true"
-      >
-        <div className="h-2 w-24 rounded-full border-2 border-ink bg-gold" />
-        <div className="h-4 w-3 border-x-2 border-ink bg-ink/30" />
-        <div className="h-3.5 w-44 rounded-md border-2 border-ink bg-ink/80" />
-      </div>
-
-      {/* Type blocks or revealed Grail */}
-      <div className="mt-4 flex min-h-[76px] items-center justify-center">
-        {revealed ? (
-          <TileCharacter char={mintedLetter} size={74} state="celebrate" detail="full" />
-        ) : (
-          <div className={`flex items-center gap-2 transition-all duration-300 ${down ? "scale-y-75 opacity-75" : ""}`}>
-            {inputs.map((ch, i) => (
-              <span
-                key={`${ch}-${i}`}
-                className="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-ink bg-card font-display text-lg font-extrabold text-ink"
-              >
-                {ch}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Iron chase bed */}
-      <div className="mt-2 h-2 w-52 rounded-full border-2 border-ink bg-ink/20" aria-hidden="true" />
-      <p className="mt-2 text-xs font-medium text-ink/70">{caption}</p>
     </div>
   );
 }
@@ -685,35 +625,6 @@ export function LetterpressOpenView({
         />
       )}
 
-      {/* Result celebration banner */}
-      {mintedChar && phase === "done" && (
-        <Card tint="gold">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <TileCharacter char={mintedChar} size={62} state="celebrate" detail="full" />
-              <div>
-                <h2 className="font-display text-lg font-extrabold">You pressed a {mintedChar}!</h2>
-                <p className="mt-0.5 text-xs text-ink/70">
-                  {pressesLeft > 0
-                    ? `Added to your Collection. You still have ${pressesLeft} press left this weekend (Press #${nextPressNumber}).`
-                    : "Added to your Collection. That’s all your presses for this weekend. Next window opens Saturday 00:00 UTC."}
-                </p>
-              </div>
-            </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setLastMinted(null);
-                onResetPhase();
-              }}
-            >
-              Done
-            </Button>
-          </div>
-        </Card>
-      )}
-
       {/* Interactive Workbench */}
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -745,7 +656,17 @@ export function LetterpressOpenView({
         </div>
 
         {(isBusy || (phase === "done" && mintedChar)) && (
-          <ScrewPressTheater inputs={lastInputs} phase={phase} mintedLetter={mintedChar} />
+          <LetterpressTheater
+            inputs={lastInputs}
+            phase={phase}
+            mintedLetter={mintedChar}
+            pressesLeft={pressesLeft}
+            nextPressNumber={nextPressNumber}
+            onDone={() => {
+              setLastMinted(null);
+              onResetPhase();
+            }}
+          />
         )}
 
         {/* Selected 5 slots -> ? Grail + primary CTA */}
