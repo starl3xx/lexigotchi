@@ -98,7 +98,10 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   7: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "5a59c798661c7fe2ac3a" },
   // 8: SVG-native Söhne Fett vector glyph outlines in OgTile (CARD_LOOK 30), removing Satori's
   //    2-decimal CSS transform drift on the Words banner's three card fronts.
-  8: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "61dfc2a6f1b9be39441e" },
+  //    Corrected once, from 61dfc2a6f1b9be39441e, when CARD_LOOK went to 31 for Night Rooftop's bulbs
+  //    and the Gondola's poles (decisions.md #125): the banner's three cards stand on Stock (light), and
+  //    `npm run brand:art` left all collection art files byte for byte as they were.
+  8: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "84c1d1b7cd2e0404d1be" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),
