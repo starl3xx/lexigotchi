@@ -64,7 +64,33 @@ import { CollabLooksProvider } from "./collabLooks";
 // Code-split secondary screens, modal sheets, QuickJump, and Onboarding so `/play` first paint
 // only parses Today + shell chrome.
 const PreLaunchScreen = dynamic(() => import("./screens/PreLaunchScreen").then((m) => m.PreLaunchScreen));
-const Onboarding = dynamic(() => import("./Onboarding").then((m) => m.Onboarding), { ssr: false });
+function OnboardingScrim() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-busy="true"
+      aria-label="Loading introduction"
+      onKeyDown={(e) => {
+        if (e.key === "Tab") e.preventDefault();
+      }}
+      className="fixed inset-0 z-[70] bg-paper outline-none md:bg-ink/60"
+    />
+  );
+}
+
+const Onboarding = dynamic(() => import("./Onboarding").then((m) => m.Onboarding), {
+  ssr: false,
+  // Lock pointer + keyboard immediately while the first-run Onboarding chunk downloads so the
+  // underlying game is never interactive before the modal takes focus.
+  loading: () => <OnboardingScrim />,
+});
 const QuickJump = dynamic(() => import("./QuickJump").then((m) => m.QuickJump), { ssr: false });
 
 const MoreScreen = dynamic(() => import("./screens/MoreScreen").then((m) => m.MoreScreen));
@@ -262,10 +288,33 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
-    const target = state.section ? main.querySelector<HTMLElement>(`[data-section="${state.section}"]`) : null;
-    const offset = target ? target.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop : 0;
-    const pad = parseFloat(getComputedStyle(main).paddingTop) || 0;
-    main.scrollTo({ top: offset > main.clientHeight / 3 ? offset - pad : 0 });
+    const scrollToSection = (): boolean => {
+      if (!state.section) {
+        main.scrollTo({ top: 0 });
+        return true;
+      }
+      const target = Array.from(main.querySelectorAll<HTMLElement>("[data-section]")).find(
+        (el) => el.dataset.section === state.section,
+      );
+      if (!target) return false;
+      const offset = target.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      const pad = parseFloat(getComputedStyle(main).paddingTop) || 0;
+      main.scrollTo({ top: offset > main.clientHeight / 3 ? offset - pad : 0 });
+      return true;
+    };
+    if (scrollToSection()) return;
+    // Code-split screen may still be mounting: reset to top now and scroll once the section arrives.
+    main.scrollTo({ top: 0 });
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => {
+      if (scrollToSection()) observer.disconnect();
+    });
+    observer.observe(main, { childList: true, subtree: true });
+    const stop = window.setTimeout(() => observer.disconnect(), 5000);
+    return () => {
+      window.clearTimeout(stop);
+      observer.disconnect();
+    };
   }, [state.view, state.section]);
 
   // Keep the browser tab title in sync with the active SPA screen (WCAG 2.4.2).

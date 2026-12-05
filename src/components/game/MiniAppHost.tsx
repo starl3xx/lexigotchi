@@ -11,12 +11,15 @@
  * `useMiniApp()` here replaces `@neynar/react`'s hook, which throws outside Neynar's provider. It
  * carries only what the game reads.
  */
-import type { Context } from "@farcaster/miniapp-sdk";
-import dynamic from "next/dynamic";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import sdk, { type Context } from "@farcaster/miniapp-sdk";
+import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { hostable, watchHost, type HostMode } from "@/lib/miniAppHost";
 
-const NeynarHostBridge = dynamic(() => import("./NeynarHostBridge"), { ssr: false });
+type BridgeProps = {
+  analyticsEnabled?: boolean;
+  backButtonEnabled?: boolean;
+  children: ReactNode;
+};
 
 export interface MiniApp {
   /** False while the page is still deciding. */
@@ -37,23 +40,45 @@ export function useMiniApp(): MiniApp {
 
 export function MiniAppHost({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<HostMode>("deciding");
-  useEffect(
-    () =>
-      watchHost({
-        hostable: hostable(window),
-        context: async () => (await import("@farcaster/miniapp-sdk")).default.context,
-        set: setMode,
-      }),
-    [],
-  );
+  const [Bridge, setBridge] = useState<ComponentType<BridgeProps> | null>(null);
+  useEffect(() => {
+    let active = true;
+    const stop = watchHost({
+      hostable: hostable(window),
+      context: () => sdk.context,
+      set: (next) => {
+        if (!active) return;
+        if (next === "web") {
+          setMode("web");
+          return;
+        }
+        // Load NeynarHostBridge before flipping to "host" so the tree never unmounts to null
+        // while `@neynar/react` downloads, and dismiss the splash screen if the chunk fails.
+        void import("./NeynarHostBridge")
+          .then((mod) => {
+            if (!active) return;
+            setBridge(() => mod.default);
+            setMode("host");
+          })
+          .catch(() => {
+            void sdk.actions.ready().catch(() => {});
+            if (active) setMode("web");
+          });
+      },
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  }, []);
 
   // Nothing until decided, as before, so the server's HTML and the first paint don't change. A late
   // host answer swaps "web" for "host" and remounts the game once, early, on a slow host only.
   if (mode === "deciding") return null;
-  if (mode === "web") return <MiniAppContext.Provider value={WEB}>{children}</MiniAppContext.Provider>;
+  if (mode === "web" || !Bridge) return <MiniAppContext.Provider value={WEB}>{children}</MiniAppContext.Provider>;
   return (
-    <NeynarHostBridge analyticsEnabled backButtonEnabled>
+    <Bridge analyticsEnabled backButtonEnabled>
       {children}
-    </NeynarHostBridge>
+    </Bridge>
   );
 }
