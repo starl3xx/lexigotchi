@@ -1,7 +1,7 @@
 /**
  * The Gondola. A long black gondola lies across a Venetian canal, and the word stands along its
  * deck. Behind it, across the water, a sidewalk runs along the foot of a row of house fronts; at
- * each side a striped mooring pole stands in the water in front of the boat.
+ * each side a striped mooring pole stands in the water at the sidewalk's foot, behind the boat.
  *
  * The idea is the owner's own draft. How it is built on the game's card:
  *
@@ -37,7 +37,8 @@
  *   strokes under the hull; the ripples come in sizes by distance.
  * - THE MOORING POLES' stripes wind round them: each stripe's edge is half a turn of a screw seen
  *   from a little above. Each has a gilded cap in the Stage's golds, rings on the water round its
- *   foot, and a reflection that wriggles off the card's bottom edge.
+ *   foot, and a reflection that wriggles under it. They stand in the water by the sidewalk, behind
+ *   the boat (version 3, below).
  *
  * The light comes from the upper left: a form's right side is ruled, and a sill, a shutter, or a
  * door throws a short ruled shade down and to the right. The houses' and the poles' shade is never
@@ -96,6 +97,15 @@
  *    without letters nobody can tell where they go. One thing was LIGHTENED where it stands, never
  *    moved: the pink house's fanlight is behind the middle letter's eyes, so its glass is pale and
  *    its bars are faint.
+ *
+ * VERSION 3 (the owner, 2026-12-05: "I want the poles in the Gondola face to be in the background
+ * (behind the boat, closer to the sidewalk) rather than in the foreground"). Only the two poles
+ * changed. Each is the same drawing as before, made smaller about its own foot (`POLE_K`) and stood
+ * in the water 17 units out from the sidewalk's wall, at the same two places across the card (x 78
+ * and x 1122), so the pair still matches and stays whole. Its size was chosen beside what stands at
+ * that distance: it is about two doors tall, and its cap stops under the first floor's sills. Its
+ * inks are taken a little toward the distance's grey (`POLE_FAR`, less than the houses', which are
+ * farther), and its lines are finer with its size. It is drawn after the water and before the boat.
  *
  * NO <pattern> ANYWHERE: every tone is real lines, cut to its shape. Every gradient is in the
  * card's own units, and every opacity is on its own element.
@@ -683,6 +693,15 @@ export function gondola(): string {
   // -------------------------------------------------------------------------------------------
   // The mooring poles: barber stripes that wind round the pole, seen from a little above.
   // -------------------------------------------------------------------------------------------
+  // VERSION 3 (the owner, 2026-12-05: "I want the poles in the Gondola face to be in the background
+  // (behind the boat, closer to the sidewalk) rather than in the foreground"). The pole is the same
+  // drawing, made smaller about its own foot and stood in the water a little out from the sidewalk's
+  // wall (`POLE_FOOT`, 17 units under the wall's foot): it is as far off as the water steps, so it is
+  // sized beside a door across the canal, and its inks are taken a little toward the distance's grey
+  // as the houses' are (less, since it is nearer than they are). It is drawn after the water and
+  // before the boat, so the boat is in front of it.
+  const [POLE_K, POLE_FOOT, POLE_FAR] = [0.4, BANK + 17, 0.22];
+  const [pWhite, pRed, pGold, pGoldDeep, pGoldLite] = [poleWhite, poleRed, gold, goldDeep, goldLite].map((c) => mix(c, cool, POLE_FAR));
   const poleAt = (id: string, cx: number, rad: number, y0: number, y1: number, pitch: number, sag: number, phase: number) => {
     // A stripe's edge is half a turn of a screw seen from a little above: it climbs half the pitch
     // from the pole's left edge to its right, and bellies down in the middle as a level ring would.
@@ -702,8 +721,8 @@ export function gondola(): string {
     // left edge turns away
     for (const f of [-0.95, -0.86, 0.3, 0.5, 0.66, 0.79, 0.89, 0.96]) shade += `M${n1(cx + rad * f)} ${n1(y0)}V${n1(y1)}`;
     const body = `M${n1(cx - rad)} ${n1(y0)}H${n1(cx + rad)}V${n1(y1)}A${n1(rad)} ${n1(sag)} 0 0 1 ${n1(cx - rad)} ${n1(y1)}Z`;
-    return `<clipPath id="${id}"><path d="${body}"/></clipPath><path d="${body}" fill="${poleWhite}"/>
-      <g clip-path="url(#${id})"><path d="${bands}" fill="${poleRed}"/><path d="${edges}" fill="none" stroke="${ink}" stroke-width="1" stroke-opacity="0.5"/>
+    return `<clipPath id="${id}"><path d="${body}"/></clipPath><path d="${body}" fill="${pWhite}"/>
+      <g clip-path="url(#${id})"><path d="${bands}" fill="${pRed}"/><path d="${edges}" fill="none" stroke="${ink}" stroke-width="1" stroke-opacity="0.5"/>
         <path d="${shade}" fill="none" stroke="${ink}" stroke-width="1" stroke-opacity="0.26"/><path d="M${n1(cx - rad * 0.56)} ${n1(y0)}V${n1(y1)}" fill="none" stroke="#fffaf0" stroke-width="1.6" stroke-opacity="0.5"/></g>
       <path d="M${n1(cx - rad)} ${n1(y0)}V${n1(y1)}A${n1(rad)} ${n1(sag)} 0 0 0 ${n1(cx + rad)} ${n1(y1)}V${n1(y0)}" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>`;
   };
@@ -714,20 +733,21 @@ export function gondola(): string {
   // copy would put its ruled shade and its cap's highlight on the side toward the light.
   const [LR, LTOP, LFOOT] = [17, 258, 600];
   const mooring = (id: string, LX: number) => {
-    const cap = `<g transform="translate(0 ${LTOP - 240})"><path d="M${LX - LR - 3} 236h${LR * 2 + 6}v8h${-(LR * 2 + 6)}Z" fill="${gold}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M${LX - LR + 1} 236C${LX - LR - 5} 222 ${LX - 7} 218 ${LX} 204C${LX + 7} 218 ${LX + LR + 5} 222 ${LX + LR - 1} 236Z" fill="${gold}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
-      <circle cx="${LX}" cy="201" r="5" fill="${gold}" stroke="${ink}" stroke-width="1.8"/>
-      <path d="M${LX - 9} 232C${LX - 11} 224 ${LX - 5} 219 ${LX - 2.4} 212" fill="none" stroke="${goldLite}" stroke-width="2" stroke-linecap="round"/><path d="M${LX + 5} 233C${LX + 9} 226 ${LX + 5} 221 ${LX + 2.6} 214M${LX + 10} 233C${LX + 13} 228 ${LX + 9} 224 ${LX + 7} 221" fill="none" stroke="${goldDeep}" stroke-width="1.2"/>
-      <path d="M${LX - LR - 1} 240h${LR * 2 + 2}" fill="none" stroke="${goldDeep}" stroke-width="1.2"/></g>`;
+    const cap = `<g transform="translate(0 ${LTOP - 240})"><path d="M${LX - LR - 3} 236h${LR * 2 + 6}v8h${-(LR * 2 + 6)}Z" fill="${pGold}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M${LX - LR + 1} 236C${LX - LR - 5} 222 ${LX - 7} 218 ${LX} 204C${LX + 7} 218 ${LX + LR + 5} 222 ${LX + LR - 1} 236Z" fill="${pGold}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="${LX}" cy="201" r="5" fill="${pGold}" stroke="${ink}" stroke-width="1.8"/>
+      <path d="M${LX - 9} 232C${LX - 11} 224 ${LX - 5} 219 ${LX - 2.4} 212" fill="none" stroke="${pGoldLite}" stroke-width="2" stroke-linecap="round"/><path d="M${LX + 5} 233C${LX + 9} 226 ${LX + 5} 221 ${LX + 2.6} 214M${LX + 10} 233C${LX + 13} 228 ${LX + 9} 224 ${LX + 7} 221" fill="none" stroke="${pGoldDeep}" stroke-width="1.2"/>
+      <path d="M${LX - LR - 1} 240h${LR * 2 + 2}" fill="none" stroke="${pGoldDeep}" stroke-width="1.2"/></g>`;
     let wriggle = "";
     [[604.6, 30, 3, 1], [610.6, 27, -5, 0], [616.8, 25, 6, 1], [623.4, 21, -4, 0], [630, 18, 3, 1]].forEach(([y, w, dx, c]) => {
-      wriggle += `<path d="M${n1(LX + dx - w / 2)} ${y}q${n1(w / 4)} -2.4 ${n1(w / 2)} 0t${n1(w / 2)} 0" fill="none" stroke="${c ? poleRed : poleWhite}" stroke-width="3.4" stroke-opacity="0.8" stroke-linecap="round"/>`;
+      wriggle += `<path d="M${n1(LX + dx - w / 2)} ${y}q${n1(w / 4)} -2.4 ${n1(w / 2)} 0t${n1(w / 2)} 0" fill="none" stroke="${c ? pRed : pWhite}" stroke-width="3.4" stroke-opacity="0.8" stroke-linecap="round"/>`;
     });
     const rings = `<path d="M${LX - 34} ${LFOOT + 1}a34 8.6 0 0 0 68 0M${LX - 50} ${LFOOT + 3}a50 12 0 0 0 40 11.4M${LX + 22} ${LFOOT + 13.4}a50 12 0 0 0 28 -10.4" fill="none" stroke="${waterInk}" stroke-width="1.3" stroke-opacity="0.5" stroke-linecap="round"/>
       <path d="M${LX - 30} ${LFOOT + 3.6}a30 7 0 0 0 60 0" fill="none" stroke="#e9f3ee" stroke-width="1.4" stroke-opacity="0.6" stroke-linecap="round"/>`;
     // the pole is dark and wet for a hand's height above the water
     const wet = `<path d="M${LX - LR} ${LFOOT - 15}H${LX + LR}V${LFOOT}A${LR} 5.6 0 0 1 ${LX - LR} ${LFOOT}Z" fill="#33473f" opacity="0.34"/><path d="M${LX - LR + 2} ${LFOOT - 15}H${LX + LR - 2}M${LX - LR + 2} ${LFOOT - 10}h${LR * 2 - 4}M${LX - LR + 2} ${LFOOT - 5.4}h${LR * 2 - 4}" fill="none" stroke="${ink}" stroke-width="0.9" stroke-opacity="0.4"/>`;
-    return `${wriggle}${rings}${poleAt(id, LX, LR, LTOP, LFOOT, 56, 5.6, 10)}${wet}${cap}`;
+    // drawn at its full size about x LX, then made smaller about its foot and stood at POLE_FOOT
+    return `<g transform="translate(${n1(LX * (1 - POLE_K))} ${n1(POLE_FOOT - POLE_K * LFOOT)}) scale(${POLE_K})">${wriggle}${rings}${poleAt(id, LX, LR, LTOP, LFOOT, 56, 5.6, 10)}${wet}${cap}</g>`;
   };
   const poles = mooring("gdp1", 78) + mooring("gdp2", W - 78);
 
@@ -767,8 +787,8 @@ export function gondola(): string {
     <path d="${strokes[0]}" fill="none" stroke="${waterInk}" stroke-width="0.9" stroke-opacity="0.22"/><path d="${strokes[1]}" fill="none" stroke="${waterInk}" stroke-width="1.1" stroke-opacity="0.3"/><path d="${strokes[2]}" fill="none" stroke="${waterInk}" stroke-width="1.4" stroke-opacity="0.36"/>
     ${reflection}
     <path d="${trough}" fill="none" stroke="${waterInk}" stroke-width="1.3" stroke-opacity="0.5" stroke-linecap="round"/><path d="${crest}" fill="none" stroke="#eef6f0" stroke-width="1.7" stroke-opacity="0.62" stroke-linecap="round"/>
-    ${boat}${curl}
     ${poles}
+    ${boat}${curl}
     <rect x="${X0}" y="${Y0}" width="${WIN.w}" height="${WIN.h}" fill="${CARD_PAPER}" opacity="0.06"/>
   </g>`;
 }

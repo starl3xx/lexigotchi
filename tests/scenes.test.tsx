@@ -487,7 +487,7 @@ describe("the card's art (lib/cardArt)", () => {
     telephonewire: 311,
     zengarden: 331,
     synthwave: 346,
-    gondola: 203,
+    gondola: 205, // 203 until its poles moved behind the boat (decisions.md #125): each pole is now one group, made smaller
   };
 
   it("stays a few hundred shapes: a picture, where a scene used to be a thousand elements in the page", () => {

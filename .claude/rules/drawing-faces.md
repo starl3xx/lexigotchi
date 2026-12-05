@@ -76,6 +76,11 @@ measured in the game on 2026-11-29: check one again before you lean on it.
   with one vanishing point for everything that runs back. Never a flat line or band.
 - **Things that stand on a surface MEET it,** at the same points. A thing on a ledge is no wider
   than the ledge's back edge. When he says two things "don't meet", make them meet exactly.
+- **A thing that hangs from a line MEETS the line and FOLLOWS it** (decisions.md #125: Night
+  Rooftop's bulbs "don't meet the wire" and "are all completely horizontal, rather than tracking
+  the arc of the wire"). Draw each one in the line's own frame at its place (`kit` `at` gives the
+  tangent): its top on the line's centre, its body square to the line. A highlight stays the
+  light's and does not turn with it.
 - **Light lies on the surface it falls on.** A free oval of light on a floor in perspective is
   wrong: every edge of a light on a plane is level or runs to the vanishing point.
 - **Curved ground: one curve, and one answer about the shadow.** A face gives its ground's height
@@ -101,6 +106,10 @@ measured in the game on 2026-11-29: check one again before you lean on it.
 
 **Depth**
 
+- **Keep a thing at the depth he asks for, and size and ink it for that depth** (decisions.md
+  #125: the Gondola's poles moved from the foreground to the water by the sidewalk, "behind the
+  boat"). Size it beside what stands at the same distance (a door, a step), not by a vanishing
+  point alone, and draw it before what stands in front of it.
 - **Size means distance.** A near thing is LARGE. Never a small upright thing in the foreground:
   "They're way too small." Scattered things (leaves, snow, ripples) come in sizes by depth: "some
   being closer to the foreground and some being farther away."

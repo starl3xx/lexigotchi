@@ -67,18 +67,30 @@ export function rooftop(): string {
     return (1 - t) * (1 - t) * WA[1] + 2 * t * (1 - t) * WQ[1] + t * t * WB[1];
   };
   const LAMPS = 23; // a lamp at each 23rd of the wire: the water tower's finial stands between two
+  // Each lamp HANGS FROM THE WIRE and follows it (the owner, 2026-12-05: the bulbs "don't meet the
+  // wire" and "are all completely horizontal, rather than tracking the arc of the wire"). It is
+  // drawn in the wire's own frame at its place: `along` the wire and `down`, square to it. The
+  // socket's top is on the wire's centre line, so the wire runs into it, and the bulb hangs below
+  // it on the same square line. The glint stays where it was on the bulb: it is the light's, not
+  // the bulb's, so it does not turn with it.
+  const SOCKET = 5.4; // the socket's length, square to the wire
+  const BULB = 5.8; // the bulb's radius
+  const HANG = SOCKET + BULB - 0.2; // from the wire's centre line to the bulb's centre
   let halos = "";
   let lamps = "";
   let caps = "";
   let glints = "";
   for (let i = 1; i < LAMPS; i++) {
     const q = at(wire, (i / LAMPS) * wire.len);
-    const x = n1(q.x);
-    const y = n1(q.y);
-    halos += `<circle cx="${x}" cy="${n1(y + 13.5)}" r="15.5" fill="url(#bg)"/>`;
-    caps += `M${n1(x - 2.6)} ${n1(y + 2.5)}h5.2v5.4h-5.2Z`;
-    lamps += dot(x, y + 13.5, 5.8);
-    glints += `M${n1(x - 2.8)} ${n1(y + 12)}a3.2 3.2 0 0 1 2.6 -2.4`;
+    const down: Pt = [-q.ty, q.tx]; // square to the wire, toward the ground
+    /** A point `a` units along the wire and `d` units down from it. */
+    const lp = (a: number, d: number) => `${n1(q.x + a * q.tx + d * down[0])} ${n1(q.y + a * q.ty + d * down[1])}`;
+    const bx = q.x + HANG * down[0];
+    const by = q.y + HANG * down[1];
+    halos += `<circle cx="${n1(bx)}" cy="${n1(by)}" r="15.5" fill="url(#bg)"/>`;
+    caps += `M${lp(-2.6, 0)}L${lp(2.6, 0)}L${lp(2.6, SOCKET)}L${lp(-2.6, SOCKET)}Z`;
+    lamps += dot(n1(bx), n1(by), BULB);
+    glints += `M${n1(bx - 2.8)} ${n1(by - 1.5)}a3.2 3.2 0 0 1 2.6 -2.4`;
   }
   const lights = `${halos}<path d="${pathD(wire.p)}" fill="none" stroke="${ink}" stroke-width="1.8"/><path d="${pathD(wire.p.map(([x, y]) => [x, y - 1.3] as Pt))}" fill="none" stroke="${cream}" stroke-width="0.7" opacity="0.45"/>
     <path d="${caps}" fill="${goldDeep}" stroke="${ink}" stroke-width="1.1" stroke-linejoin="round"/><path d="${lamps}" fill="#fff4cf" stroke="${ink}" stroke-width="1.3"/><path d="${glints}" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>`;

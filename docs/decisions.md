@@ -7200,6 +7200,30 @@ setter. All small, riding existing suite patterns.
     - **Still to tackle later (Bank 5 — P3 rituals):** Jackpot win fanfare, Market/Shop trade &
       purchase cue, Card Face unlock cardstock slide, and Weekend Letterpress press pull.
 
+125. **Two locked faces' details: Night Rooftop's bulbs hang from the wire, and the Gondola's poles
+     stand behind the boat.** (starl3xx, 2026-12-05: the rooftop's bulbs "a) don't meet the wire and
+     b) are all completely horizontal, rather than tracking the arc of the wire. these small details
+     matter"; "I want the poles in the Gondola face to be in the background (behind the boat, closer
+     to the sidewalk) rather than in the foreground".)
+    - **Night Rooftop (`faces/rooftop.ts`):** each lamp is drawn in the wire's own frame at its
+      place (`kit` `at`'s tangent): the socket's top lies on the wire's centre line and the socket
+      and bulb hang square to the wire, so at the ends they lean about 12 degrees with it. The halo
+      moves with the bulb; the glint keeps its place on the bulb, because it belongs to the light.
+      Still one path for the sockets, one for the bulbs, and one for the glints: the shape count is
+      the same. The stars and the windows are drawn from the same random numbers as before.
+    - **The Gondola (`faces/gondola.ts`, version 3):** the same pole drawing, made smaller about its
+      own foot (`POLE_K` 0.4) and stood in the water 17 units out from the sidewalk's wall, at x 78
+      and x 1122 as before, so the pair still matches and stays whole. It was sized beside a door
+      across the canal (about two doors tall; the cap stops under the first floor's sills; 0.32
+      and 0.48 were also drawn). Its inks are taken 22% toward the distance's grey, less than the
+      houses', which are farther. It is drawn after the water and before the boat. Each pole is
+      one group now (`APPROVED_SHAPES` 203 to 205).
+    - The two pins in `tests/face-pins.test.ts` moved, each with the hash of the picture it
+      replaced. `CARD_LOOK` is 31. The Gondola is still switched off in the Shop, so nothing a
+      player reads names it.
+    - **A rule from it** (`drawing-faces.md`): a thing that hangs from a line meets the line and
+      follows it.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
