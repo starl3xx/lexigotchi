@@ -37,6 +37,21 @@ export async function cardNumberOf(word: string): Promise<number | null> {
   return (await freshOrder())?.[word] ?? null;
 }
 
+/**
+ * One word's number as far as the chain can say: the number, null when it has none (not made yet,
+ * or the game isn't deployed), or undefined when the read failed. For a caller that keeps what it
+ * draws for good (the X reveal's picture, app/_og/revealPicture), which must never draw a failed
+ * read as "no number". `cardNumberOf` folds the two into null.
+ */
+export async function cardNumberRead(word: string): Promise<number | null | undefined> {
+  if (!isSuiteDeployed()) return null;
+  const known = order?.map[word];
+  if (known) return known;
+  if (order && Date.now() - order.at < ORDER_TTL_MS) return null;
+  const map = await freshOrder();
+  return map ? (map[word] ?? null) : undefined;
+}
+
 /** Several words' numbers at once: only the ones that have a number. One read at most. */
 export async function cardNumbersOf(words: readonly string[]): Promise<Record<string, number>> {
   if (!isSuiteDeployed() || words.length === 0) return {};

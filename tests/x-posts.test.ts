@@ -55,6 +55,21 @@ vi.mock("@/lib/typefully", async (orig) => {
   };
 });
 
+// The reveal's picture is drawn in the route (app/_og/revealPicture; tests/reveal-picture.test.tsx draws it for real).
+const drawn = vi.hoisted(() => ({ texts: [] as { word: string | null; alt: string }[], fail: false, unread: false }));
+vi.mock("@/app/_og/revealPicture", () => {
+  class RevealFactsUnread extends Error {}
+  return {
+    RevealFactsUnread,
+    drawRevealPicture: async (t: { word: string | null; alt: string }) => {
+      if (drawn.unread) throw new RevealFactsUnread("the card's number couldn't be read");
+      if (drawn.fail) throw new Error("no fonts");
+      drawn.texts.push(t);
+      return new Uint8Array([137, 80, 78, 71]).buffer;
+    },
+  };
+});
+
 const { revealXPost, mythicXPost, xLength, X_MAX, TESTNET_LINE } = await import("@/lib/xPosts");
 
 /** The house rules every post keeps (docs/messaging.md). */
@@ -248,14 +263,33 @@ describe("the route", () => {
     tf.uploads = [];
     tf.fail = null;
     cards = [];
+    drawn.texts = [];
+    drawn.fail = false;
+    drawn.unread = false;
   });
 
-  it("posts today's reveal with the word's card, once the day's mark is claimed", async () => {
+  it("posts today's reveal with its picture, the card beside its tag, once the day's mark is claimed", async () => {
     expect(await run()).toMatchObject({ status: 200, body: { ok: true, reveal: "posted", mythic: [] } });
     expect(marks.log).toContain("claim x:lexigotchi reveal 20792");
-    expect(cards[0]).toMatch(/\/s\/crane\/card\?saved=1&v=\d+&scene=stock$/);
+    expect(drawn.texts).toEqual([expect.objectContaining({ word: "CRANE", alt: "The Lexigotchi card for CRANE beside a tag: today’s word, Sat, Dec 5. Rolled over to 221.65M test $WORD." })]);
+    expect(cards).toEqual([]); // drawn here: no picture fetched
     expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"] }]);
     expect(tf.published[0].text).toContain("test $WORD");
+  });
+
+  it("waits a run when a fact on the card couldn't be read, claiming nothing and posting nothing (Bugbot on #594)", async () => {
+    drawn.unread = true;
+    expect((await run()).body).toMatchObject({ reveal: "facts_unread" });
+    expect(marks.log.some((l) => l.startsWith("claim"))).toBe(false);
+    expect(cards).toEqual([]);
+    expect(tf.published).toEqual([]);
+  });
+
+  it("puts the word's saved picture up in its place when the tagged one can't be drawn", async () => {
+    drawn.fail = true;
+    expect((await run()).body).toMatchObject({ reveal: "posted" });
+    expect(cards[0]).toMatch(/\/s\/crane\/card\?saved=1&v=\d+&scene=stock$/);
+    expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"] }]);
   });
 
   it("refuses a caller without the cron secret", async () => {
@@ -295,9 +329,18 @@ describe("the route", () => {
     expect(tf.published).toEqual([]);
   });
 
-  it("names no word and fetches no card on a day whose word is held back in a set", async () => {
+  it("names no word on a day whose word is held back in a set: its card lies face down, and nothing names the word", async () => {
     recap.next = ready({ word: null, winner: null, held: true });
     expect((await run()).body).toMatchObject({ reveal: "posted" });
+    expect(drawn.texts).toEqual([expect.objectContaining({ word: null, alt: expect.stringMatching(/^A Lexigotchi card lying face down/) })]);
+    expect(cards).toEqual([]);
+    expect(tf.uploads).toEqual(["reveal.png"]);
+    expect(tf.published).toEqual([{ text: expect.stringContaining("upcoming themed set"), media: ["media-reveal.png"] }]);
+    // and with no picture drawn, there is no word's picture to fall back to
+    drawn.fail = true;
+    marks.log = [];
+    tf.published = [];
+    await run();
     expect(cards).toEqual([]);
     expect(tf.published).toEqual([{ text: expect.stringContaining("upcoming themed set"), media: [] }]);
   });
