@@ -45,6 +45,8 @@ const plays = new WeakMap<SVGSVGElement, number>();
 const pendingStart = new WeakMap<SVGSVGElement, () => void>();
 /** Pending finish watcher (next-frame `getAnimations` or fallback timeout) for an active play. */
 const pendingWatch = new WeakMap<SVGSVGElement, () => void>();
+/** Timestamp until which a phone nav icon is still mid-lift (`.nav-dock-ic` 260 ms transition). */
+const navSettlingUntil = new WeakMap<SVGSVGElement, number>();
 
 function unknown(v: unknown) {
   return v === undefined || v === null;
@@ -83,6 +85,12 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
   if (matches("(prefers-reduced-motion: reduce)")) return noop;
   if (touchOnly && matches("(hover: hover) and (pointer: fine)")) return noop;
   if (isHidden(svg)) return noop;
+
+  const now = performance.now();
+  const isNavTouch = touchOnly && svg.getAttribute("data-gi-place") === "nav";
+  // Read any active nav-lift settle deadline BEFORE cancelling pendingStart (whose cancel clears it),
+  // so news (`playOn`) arriving mid-lift still waits out the remaining lift window.
+  const settleUntil = isNavTouch ? now + NAV_SETTLE_MS : (navSettlingUntil.get(svg) ?? 0);
 
   cancelMap(pendingStart, svg);
   const replay = svg.hasAttribute("data-gi-play");
@@ -132,6 +140,51 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
     setMap(pendingWatch, svg, () => cancelAnimationFrame(watchRaf));
   };
 
+  if (isNavTouch || settleUntil > now) {
+    // Phone tab switch (including replay while a previous play is still running, or news arriving
+    // mid-lift): clear any active play first, then let the newly mounted screen finish painting and
+    // `.nav-dock-ic` finish its 260 ms lift so the moment runs cleanly at 60 fps.
+    if (replay) {
+      cancelMap(pendingWatch, svg);
+      svg.removeAttribute("data-gi-play");
+    }
+    navSettlingUntil.set(svg, settleUntil);
+    let raf1 = 0;
+    let raf2 = 0;
+    let timer = 0;
+    const cancel = () => {
+      if (raf1) cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+      if (timer) window.clearTimeout(timer);
+      raf1 = 0;
+      raf2 = 0;
+      timer = 0;
+      if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
+      if (navSettlingUntil.get(svg) === settleUntil) navSettlingUntil.delete(svg);
+    };
+    setMap(pendingStart, svg, cancel);
+    raf1 = requestAnimationFrame(() => {
+      raf1 = 0;
+      raf2 = requestAnimationFrame(() => {
+        raf2 = 0;
+        const left = settleUntil - performance.now();
+        if (left > 16) {
+          timer = window.setTimeout(() => {
+            timer = 0;
+            if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
+            if (navSettlingUntil.get(svg) === settleUntil) navSettlingUntil.delete(svg);
+            start();
+          }, left);
+        } else {
+          if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
+          if (navSettlingUntil.get(svg) === settleUntil) navSettlingUntil.delete(svg);
+          start();
+        }
+      });
+    });
+    return cancel;
+  }
+
   if (replay) {
     // Restarting needs one frame without the attribute, so the animations end and begin again.
     cancelMap(pendingWatch, svg);
@@ -147,43 +200,6 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
       raf = 0;
       if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
       start();
-    });
-    return cancel;
-  }
-
-  if (touchOnly && svg.getAttribute("data-gi-place") === "nav") {
-    // Phone tab switch: let the newly mounted screen finish painting and `.nav-dock-ic` finish its
-    // 260 ms lift so the icon's moment runs cleanly at 60 fps instead of inside the mount stall.
-    const t0 = performance.now();
-    let raf1 = 0;
-    let raf2 = 0;
-    let timer = 0;
-    const cancel = () => {
-      if (raf1) cancelAnimationFrame(raf1);
-      if (raf2) cancelAnimationFrame(raf2);
-      if (timer) window.clearTimeout(timer);
-      raf1 = 0;
-      raf2 = 0;
-      timer = 0;
-      if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
-    };
-    setMap(pendingStart, svg, cancel);
-    raf1 = requestAnimationFrame(() => {
-      raf1 = 0;
-      raf2 = requestAnimationFrame(() => {
-        raf2 = 0;
-        const left = NAV_SETTLE_MS - (performance.now() - t0);
-        if (left > 16) {
-          timer = window.setTimeout(() => {
-            timer = 0;
-            if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
-            start();
-          }, left);
-        } else {
-          if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
-          start();
-        }
-      });
     });
     return cancel;
   }

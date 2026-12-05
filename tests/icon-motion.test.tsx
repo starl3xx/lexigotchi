@@ -320,6 +320,28 @@ describe("the player", () => {
     c.rerender(view(false));
     await act(() => new Promise((r) => setTimeout(r, 320)));
     expect(playing(c.container)).toBe(false);
+    cleanup();
+    // Re-entering a tab while its moment is still playing (or news firing in the same commit)
+    // still waits out the nav settle window instead of restarting mid-lift
+    const both = (active: boolean, news: number) => (
+      <MomentIcon name="collection" size={22} place="nav" touchPlayOn={active} playOn={news} />
+    );
+    const d = render(both(false, 0));
+    await settle();
+    d.rerender(both(true, 1));
+    expect(playing(d.container)).toBe(false);
+    await act(() => new Promise((r) => setTimeout(r, 320)));
+    expect(playing(d.container)).toBe(true);
+    // Mid-play switch away and right back waits out the dock lift again
+    d.rerender(both(false, 1));
+    d.rerender(both(true, 1));
+    expect(playing(d.container)).toBe(false);
+    // News arriving mid-lift also respects the remaining nav settle window
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    d.rerender(both(true, 2));
+    expect(playing(d.container)).toBe(false);
+    await act(() => new Promise((r) => setTimeout(r, 270)));
+    expect(playing(d.container)).toBe(true);
   });
 
   it("skips hidden copies (desktop rail on phones) without mutating data-gi-play or calling getAnimations", async () => {
