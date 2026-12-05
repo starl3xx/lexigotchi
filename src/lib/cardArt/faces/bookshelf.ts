@@ -402,9 +402,12 @@ export function bookshelf(): string {
   const lowBase = Y1 + 66;
   while (cur < X1 - 26) {
     const w0 = Math.min(X1 - 6 - cur, 22 + Math.floor(Q() * 34));
-    // the end books run on under the frame; the draws (and so every book) stay as they were
+    // the end books run on under the frame; the draws (and so every book) stay as they were. The
+    // last book is the one after which the loop stops, whether or not it reached X1 - 6, and it
+    // runs on to X1 + 14 either way, so no draw can leave a sliver of wall at the right end.
     const x = cur === X0 + 8 ? X0 - 14 : cur;
-    const w = w0 + (cur - x) + (cur + w0 >= X1 - 6.01 ? 20 : 0);
+    const last = cur + w0 + 1.4 >= X1 - 26;
+    const w = last ? X1 + 14 - x : w0 + (cur - x);
     const h = 150 + Q() * 38;
     let fill = was;
     while (fill === was) fill = TONES[Math.floor(Q() * TONES.length)];
