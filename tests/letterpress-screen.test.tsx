@@ -279,10 +279,10 @@ describe("LetterpressOpenView (Weekend Live Workbench)", () => {
     );
     expect(container.querySelector('[data-press-stage="poised"]')).toBeTruthy();
     expect(screen.getByText("Confirm in your wallet to press these 5 letters…")).toBeTruthy();
-    // Renders 5 living TileCharacters (each with layered rig SVGs) on the press bed
-    const tiles = container.querySelectorAll(".lp-input-tile");
-    expect(tiles.length).toBe(5);
-    for (const tile of tiles) expect(tile.querySelector("svg")).toBeTruthy();
+    // Renders 5 plain inanimate woodblock type sorts (never squishing living characters)
+    const blocks = container.querySelectorAll(".lp-type-block");
+    expect(blocks.length).toBe(5);
+    for (const block of blocks) expect(block.querySelector("svg")).toBeNull();
 
     rerender(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
