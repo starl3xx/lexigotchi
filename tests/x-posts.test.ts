@@ -370,6 +370,8 @@ describe("the route", () => {
       gh.startFail = new Error("GitHub 403: Resource not accessible");
       expect((await run()).body).toMatchObject({ reveal: "posted" });
       expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792"); // kept: not tried again today
+      // and a later run today goes straight to the picture, never waiting for a run that didn't start (Bugbot on #596)
+      expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792:picture");
       expect(tf.published[0].media).toEqual(["media-crane.png"]);
     });
 

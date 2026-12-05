@@ -7432,6 +7432,8 @@ setter. All small, riding existing suite patterns.
       can't be fetched or uploaded, or GitHub won't start the run. **When X turns the post with its
       video down**, it goes again at once with its picture, and the day's later runs skip the video
       (`reveal-video`, `<day>:picture`): a refused video is never retried into a day with no post.
+      A run GitHub wouldn't start sets the same mark (Bugbot on #596), so a later run never waits
+      out the deadline for a video that isn't coming.
     - **The video is made from the live site, never a practice build** (which has no chain: the
       number, the stage, and the collab look would all come out as none). The runner opens
       `lexigotchi.fun/video-lab?w=<word>&x=1&tier=…&gild=…` in its own headless Chrome; the letters

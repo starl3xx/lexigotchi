@@ -63,7 +63,8 @@ const VIDEO_WAIT_S = 20 * 60;
  *   The video goes up in place of the picture. The picture goes instead when there is no token, the
  *   day is held back (its word never reaches GitHub, where a run is public), the run fails or is
  *   late, the video can't be fetched or uploaded, or X turns the post with it down (then the post
- *   goes again at once with its picture, and every later run of the day skips the video).
+ *   goes again at once with its picture). After a refused post or a run GitHub wouldn't start,
+ *   every later run of the day skips the video (`reveal-video`, `<day>:picture`).
  *
  * `X_POSTS=off` mutes it. Auth: Vercel sends `Authorization: Bearer ${CRON_SECRET}`; fails closed in
  * production without it.
@@ -187,7 +188,9 @@ async function revealVideo(draw: Parameters<typeof revealXPost>[0], day: number)
       const id = await startVideoRun({ word, day, tier: card.tier, gild: card.level });
       return { state: "pending", why: `started${id ? ` run ${id}` : ""}` };
     } catch (err) {
-      // The mark stays: the post goes now with its picture, and the run isn't tried again.
+      // No video is coming: the post goes with its picture, now and at every later run today (Bugbot
+      // on #596: a later run would otherwise wait out the deadline for a run that never started).
+      await claimMark(X_MARK_ACCOUNT, "reveal-video", `${day}:picture`);
       return none(`GitHub didn't start the run (${String(err instanceof Error ? err.message : err).slice(0, 120)})`);
     }
   }
