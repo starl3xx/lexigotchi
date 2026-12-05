@@ -80,7 +80,7 @@ export function TelegramGroupBanner() {
           onClick={dismiss}
           aria-label="Dismiss Telegram group banner"
           title="Dismiss"
-          className="round-btn flex h-8 w-8 items-center justify-center rounded-lg text-ink/70 hover:bg-ink/10 hover:text-ink"
+          className="hit-44 round-btn flex h-8 w-8 items-center justify-center rounded-lg text-ink/70 hover:bg-ink/10 hover:text-ink"
         >
           <X size={15} weight="bold" />
         </button>

@@ -66,7 +66,9 @@ describe("a sheet's foot", () => {
     );
     const panel = panelOf(container);
     expect(panel.children).toHaveLength(2);
-    expect(panel.lastElementChild!.className).toBe("ink-scroll min-h-0 overflow-y-auto overscroll-contain px-4 pb-6 pt-4");
+    expect(panel.lastElementChild!.className).toBe(
+      "ink-scroll min-h-0 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:pb-6",
+    );
   });
 
   it("the face picker's Done is its sheet's foot, never the last thing in the scrolling body", () => {

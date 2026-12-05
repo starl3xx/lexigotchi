@@ -273,7 +273,7 @@ export function BagScreen() {
                     aria-label="Search your words"
                     autoComplete="off"
                     spellCheck={false}
-                    className={`${INPUT_CLS} min-w-0 flex-1 py-1.5 text-xs sm:w-40 sm:flex-none`}
+                    className={`${INPUT_CLS} min-w-0 flex-1 py-1.5 text-base sm:w-40 sm:flex-none md:text-xs`}
                   />
                 )}
                 <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-ink/70">

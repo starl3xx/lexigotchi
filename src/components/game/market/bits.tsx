@@ -98,7 +98,7 @@ export function FormHead({ title, onClose }: { title: ReactNode; onClose: () => 
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="press -mr-1 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-ink bg-card text-base font-extrabold leading-none"
+        className="hit-44 press -mr-1 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-ink bg-card text-base font-extrabold leading-none"
       >
         ×
       </button>
@@ -117,7 +117,7 @@ export function PriceInput({ id, value, onChange, placeholder }: { id: string; v
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="min-h-10 min-w-0 flex-1 rounded-xl border-2 border-ink bg-card px-3 text-sm font-medium tabular-nums text-ink placeholder:text-ink/40"
+      className="min-h-10 min-w-0 flex-1 rounded-xl border-2 border-ink bg-card px-3 text-base font-medium tabular-nums text-ink placeholder:text-ink/40 md:text-sm"
     />
   );
 }

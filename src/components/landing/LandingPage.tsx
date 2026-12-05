@@ -369,7 +369,7 @@ export function LandingPage({
   return (
     <div className="overflow-x-clip">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-30 border-b-2 border-ink/15 bg-paper/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b-2 border-ink/15 bg-paper">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
           <Link href="/" className="min-w-0 shrink">
             <Wordmark />

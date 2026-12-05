@@ -45,7 +45,7 @@ export function CopyLink({ url, compact = false }: { url: string; compact?: bool
       {shown && (
         <label className="block w-full basis-full text-xs text-ink/70">
           Copy the link from here:
-          <input readOnly value={shown} onFocus={(e) => e.currentTarget.select()} className={`${INPUT_CLS} mt-1 w-full font-mono text-xs`} />
+          <input readOnly value={shown} onFocus={(e) => e.currentTarget.select()} className={`${INPUT_CLS} mt-1 w-full font-mono text-base md:text-xs`} />
         </label>
       )}
     </>

@@ -470,7 +470,7 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
       onClose={(e) => {
         if (!e.currentTarget.open && open) onClose();
       }}
-      className="qj-dialog m-auto mt-[11vh] w-[min(32rem,calc(100vw-2rem))] overflow-visible bg-transparent p-0 text-ink"
+      className="qj-dialog m-auto mt-[11dvh] w-[min(32rem,calc(100vw-2rem))] overflow-visible bg-transparent p-0 text-ink"
     >
       <div className="qj-panel flex max-h-[min(34rem,76dvh)] flex-col overflow-hidden rounded-2xl border-[3px] border-ink bg-paper shadow-[6px_6px_0_#1b1714]">
         {/* Search header */}
@@ -489,13 +489,13 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
             aria-label="Jump to a room, action, or 5-letter word"
             aria-autocomplete="list"
             aria-controls="qj-listbox"
-            className="min-w-0 flex-1 bg-transparent text-sm font-medium text-ink placeholder:text-ink/40 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-base font-medium text-ink placeholder:text-ink/40 focus:outline-none md:text-sm"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close quick jump"
-            className="round-btn flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card text-ink"
+            className="hit-44 round-btn flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card text-ink"
           >
             <X size={14} weight="bold" />
           </button>
