@@ -54,6 +54,7 @@ export function LetterpressTheater({
   const playedStampRef = useRef(false);
   const playedRevealRef = useRef(false);
 
+  // Stage transition choreography: keep minimum stamp beat even if the relay finishes quickly.
   useEffect(() => {
     const timers: number[] = [];
     const later = (fn: () => void, ms: number) => {
@@ -69,30 +70,15 @@ export function LetterpressTheater({
       if (stampedAtRef.current === null) stampedAtRef.current = Date.now();
       playedRevealRef.current = false;
       setStage("stamping");
-      if (!playedStampRef.current) {
-        playedStampRef.current = true;
-        if (soundOn()) {
-          // Time the heavy stamp cue to platen contact (~180ms into the downstroke).
-          later(() => play("stamp"), reduced ? 0 : 180);
-        }
-      }
     } else if (phase === "done" && mintedLetter) {
       const elapsed = stampedAtRef.current === null ? MIN_STAMP_MS : Date.now() - stampedAtRef.current;
       const waitStamp = reduced || stampedAtRef.current === null ? 0 : Math.max(0, MIN_STAMP_MS - elapsed);
-      const finishReveal = () => {
-        setStage("revealed");
-        if (!playedRevealRef.current) {
-          playedRevealRef.current = true;
-          if (soundOn()) play("rare");
-        }
-      };
-
       if (waitStamp === 0 && (reduced || stampedAtRef.current === null)) {
-        finishReveal();
+        setStage("revealed");
       } else {
         later(() => {
           setStage("lifting");
-          later(finishReveal, LIFT_BEAT_MS);
+          later(() => setStage("revealed"), LIFT_BEAT_MS);
         }, waitStamp);
       }
     }
@@ -101,6 +87,27 @@ export function LetterpressTheater({
       for (const id of timers) window.clearTimeout(id);
     };
   }, [phase, mintedLetter, reduced]);
+
+  // Desk audio cues keyed directly on the rendered stage so phase handoffs never cancel them.
+  useEffect(() => {
+    if (stage === "stamping" && !playedStampRef.current) {
+      const fire = () => {
+        if (playedStampRef.current) return;
+        playedStampRef.current = true;
+        if (soundOn()) play("stamp");
+      };
+      if (reduced) {
+        fire();
+        return;
+      }
+      const id = window.setTimeout(fire, 180);
+      return () => window.clearTimeout(id);
+    }
+    if (stage === "revealed" && !playedRevealRef.current) {
+      playedRevealRef.current = true;
+      if (soundOn()) play("rare");
+    }
+  }, [stage, reduced]);
 
   const caption =
     phase === "voucher"
@@ -231,12 +238,8 @@ export function LetterpressTheater({
                     ?
                   </span>
                 ) : (
-                  <span
-                    key={`${ch}-${i}`}
-                    className="lp-input-tile inline-flex"
-                    style={{ "--lp-i": i } as CSSProperties}
-                  >
-                    <TileCharacter char={ch} size={36} state="rolling" detail="full" />
+                  <span key={`${ch}-${i}`} className="lp-input-tile inline-flex">
+                    <TileCharacter char={ch} size={36} state="rolling" detail="full" index={i} />
                   </span>
                 ),
               )}
@@ -303,7 +306,7 @@ export function LetterpressTheater({
           <circle cx="191" cy="42" r="2.2" fill="#1b1714" />
 
           {/* Rotating Brass T-Bar Lever with Weighted Ball Finials */}
-          <g className="lp-tbar" style={{ transformOrigin: "178px 16px" }}>
+          <g className="lp-tbar" style={{ transformBox: "fill-box", transformOrigin: "center" }}>
             <rect x="116" y="11" width="124" height="10" rx="5" fill="#e0a93b" stroke="#1b1714" strokeWidth="2.8" />
             <line x1="124" y1="14.5" x2="232" y2="14.5" stroke="#f9e29c" strokeWidth="2" strokeLinecap="round" />
             <circle cx="114" cy="16" r="9" fill="#e0a93b" stroke="#1b1714" strokeWidth="2.8" />
@@ -319,13 +322,13 @@ export function LetterpressTheater({
         {stage === "stamping" && (
           <div className="pointer-events-none absolute inset-x-0 bottom-[42px] z-30 flex justify-center" aria-hidden="true">
             <svg viewBox="0 0 356 60" className="h-[60px] w-full overflow-visible">
-              <g className="lp-sparks-left" style={{ transformOrigin: "76px 44px" }}>
+              <g className="lp-sparks-left" style={{ transformBox: "fill-box", transformOrigin: "right center" }}>
                 <path d="M68 44 L46 38" stroke="#e0a93b" strokeWidth="3" strokeLinecap="round" />
                 <path d="M70 48 L42 50" stroke="#1b1714" strokeWidth="2.4" strokeLinecap="round" />
                 <path d="M72 39 L56 26" stroke="#e0a93b" strokeWidth="2.6" strokeLinecap="round" />
                 <circle cx="40" cy="34" r="3" fill="#e0a93b" stroke="#1b1714" strokeWidth="1.4" />
               </g>
-              <g className="lp-sparks-right" style={{ transformOrigin: "280px 44px" }}>
+              <g className="lp-sparks-right" style={{ transformBox: "fill-box", transformOrigin: "left center" }}>
                 <path d="M288 44 L310 38" stroke="#e0a93b" strokeWidth="3" strokeLinecap="round" />
                 <path d="M286 48 L314 50" stroke="#1b1714" strokeWidth="2.4" strokeLinecap="round" />
                 <path d="M284 39 L300 26" stroke="#e0a93b" strokeWidth="2.6" strokeLinecap="round" />
