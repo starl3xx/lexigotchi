@@ -104,18 +104,24 @@ export function useOnchain(): OnchainState {
     if (target) connect({ connector: target });
   }, [connect, connectors]);
 
-  return {
-    address,
-    isConnected,
-    deployed,
-    isTestnet: NETWORK.isTestnet,
-    networkName: NETWORK.name,
-    params: paramsQ.data,
-    player: playerQ.data,
-    loading: paramsQ.isLoading || playerQ.isLoading,
-    error: (paramsQ.error as Error | null)?.message ?? (playerQ.error as Error | null)?.message,
-    connect: doConnect,
-    send,
-    refresh,
-  };
+  const errorMessage = (paramsQ.error as Error | null)?.message ?? (playerQ.error as Error | null)?.message;
+  const loading = paramsQ.isLoading || playerQ.isLoading;
+
+  return useMemo<OnchainState>(
+    () => ({
+      address,
+      isConnected,
+      deployed,
+      isTestnet: NETWORK.isTestnet,
+      networkName: NETWORK.name,
+      params: paramsQ.data,
+      player: playerQ.data,
+      loading,
+      error: errorMessage,
+      connect: doConnect,
+      send,
+      refresh,
+    }),
+    [address, isConnected, deployed, paramsQ.data, playerQ.data, loading, errorMessage, doConnect, send, refresh],
+  );
 }

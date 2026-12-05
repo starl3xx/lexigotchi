@@ -9,7 +9,7 @@
  * earnings ribbon, engraved Part headers & compact footer strip on Letters, Rarest letter sort,
  * and inline word search when holding 12+ words.
  */
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, EmptyState, Segmented } from "../primitives";
 import { ChipCount, FilterChip, INPUT_CLS, Select } from "../controls";
 import { Part } from "../market/bits";
@@ -42,7 +42,10 @@ import {
 } from "../bagView";
 import { useForSale } from "../useForSale";
 import { useWordCases } from "../useShop";
+import { useWordSceneLookup } from "../../scenes/useWordScene";
 import { useStoredChoice } from "../useStoredChoice";
+
+const BAG_PAGE = 24;
 
 export function BagScreen() {
   const g = useGame();
@@ -57,25 +60,49 @@ export function BagScreen() {
   const [wordQuery, setWordQuery] = useState("");
   const forSale = useForSale();
   const cases = useWordCases();
-  const ctx = { hungerOf: (w: OwnedWord) => hunger(w), forSale: new Set(forSale.keys()), cased: new Set(cases.cased.keys()) };
-  const counts = wordFilterCounts(state.words, ctx);
+  const sceneOf = useWordSceneLookup();
+  const ctx = useMemo(
+    () => ({
+      hungerOf: (w: OwnedWord) => hunger(w),
+      forSale: new Set(forSale.keys()),
+      cased: new Set(cases.cased.keys()),
+    }),
+    [forSale, cases.cased],
+  );
+  const counts = useMemo(() => wordFilterCounts(state.words, ctx), [state.words, ctx]);
   // A filter whose words all left (sold, staked, woken) shows everything rather than an empty list.
   const filter = counts[wordFilter] > 0 ? wordFilter : "all";
-  const filteredWords = state.words.filter((w) => matchesWord(w, filter, ctx));
   const searchOn = state.words.length >= 12;
-  const shown = sortWords(searchOn ? filterWordsByQuery(filteredWords, wordQuery) : filteredWords, wordSort, ctx.hungerOf);
-  const hiddenByFilter =
-    searchOn && filter !== "all" && shown.length === 0 && wordQuery.trim()
-      ? filterWordsByQuery(state.words, wordQuery).length
-      : 0;
-  const toFeed = wordsToFeed(state.words);
+  const shown = useMemo(() => {
+    const filteredWords = state.words.filter((w) => matchesWord(w, filter, ctx));
+    return sortWords(searchOn ? filterWordsByQuery(filteredWords, wordQuery) : filteredWords, wordSort, ctx.hungerOf);
+  }, [state.words, filter, ctx, searchOn, wordQuery, wordSort]);
+  const [wordLimit, setWordLimit] = useState(BAG_PAGE);
+  useEffect(() => {
+    setWordLimit(BAG_PAGE);
+  }, [filter, wordSort, wordQuery]);
+  const visibleWords = useMemo(() => shown.slice(0, wordLimit), [shown, wordLimit]);
+  const hiddenByFilter = useMemo(
+    () =>
+      searchOn && filter !== "all" && shown.length === 0 && wordQuery.trim()
+        ? filterWordsByQuery(state.words, wordQuery).length
+        : 0,
+    [searchOn, filter, shown.length, wordQuery, state.words],
+  );
+  const toFeed = useMemo(() => wordsToFeed(state.words), [state.words]);
   const wakeCost = useWakeCost(toFeed);
   // Wake all: every card on the screen takes its small part (cards/BagWordCard, game/wake)
   const wake = useWake();
   const reduced = usePrefersReducedMotion();
 
-  const lowerOwned = sortLetters(state.lower.map((c, i) => ({ i, c })).filter((x) => x.c > 0), letterSort);
-  const upperOwned = sortLetters(state.upper.map((c, i) => ({ i, c })).filter((x) => x.c > 0), letterSort);
+  const lowerOwned = useMemo(
+    () => sortLetters(state.lower.map((c, i) => ({ i, c })).filter((x) => x.c > 0), letterSort),
+    [state.lower, letterSort],
+  );
+  const upperOwned = useMemo(
+    () => sortLetters(state.upper.map((c, i) => ({ i, c })).filter((x) => x.c > 0), letterSort),
+    [state.upper, letterSort],
+  );
   const lowerCount = state.lower.reduce((a, b) => a + b, 0);
   const upperCount = state.upper.reduce((a, b) => a + b, 0);
   // An empty bag points at the free pack only while the server says it's there to take
@@ -317,10 +344,19 @@ export function BagScreen() {
               </p>
             )
           ) : (
-            <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 lg:grid-cols-3">
-              {shown.map((w, idx) => (
-                <BagWordCard key={w.word} word={w} price={forSale.get(w.word)} cased={cases.cased.has(w.word)} deferred={idx >= 12} />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 lg:grid-cols-3">
+                {visibleWords.map((w, idx) => (
+                  <BagWordCard key={w.word} word={w} scene={sceneOf(w.word)} price={forSale.get(w.word)} cased={cases.cased.has(w.word)} deferred={idx >= 12} />
+                ))}
+              </div>
+              {shown.length > visibleWords.length && (
+                <div className="flex justify-center">
+                  <Button size="sm" variant="ghost" onClick={() => setWordLimit((n) => n + BAG_PAGE)}>
+                    Show more ({shown.length - visibleWords.length} left)
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>

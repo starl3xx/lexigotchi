@@ -32,7 +32,7 @@
  *   ("?a??e"), and says under the box what a pattern asks for. A search the chips leave empty
  *   offers "Clear filters", which keeps the search.
  */
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { ALPHABET, type Tier } from "@/lib/economy";
 import { DICT_SORTS, isPattern, listDictionary, patternLetters, type DictFilter, type DictSort, type EntryStatus } from "@/lib/dictionaryList";
@@ -143,34 +143,50 @@ export function DictionaryScreen() {
   const picked = chosenSet(offered, setId);
   const pick = useMemo(() => (picked ? setPick(picked) : null), [picked]);
   const bounty = bountyOn ? theme.test : null;
+  const isSetsTab = activeTab === "sets";
+  const emptyList = useMemo(
+    () => ({ words: [] as string[], counts: { can: 0, one: 0, two: 0, letter: 0 }, totals: { all: 0, unclaimed: 0, claimed: 0, wished: 0 } }),
+    [],
+  );
   const list = useMemo(
-    () => listDictionary({ query, tier, filter: activeFilter, sort: counting ? sort : "az", letter, set: pick, bounty, wished }, d.statusOf, distances, tierOf, d.words),
-    [query, tier, activeFilter, sort, counting, letter, pick, bounty, wished, d.statusOf, distances, tierOf, d.words],
+    () =>
+      isSetsTab
+        ? emptyList
+        : listDictionary({ query, tier, filter: activeFilter, sort: counting ? sort : "az", letter, set: pick, bounty, wished }, d.statusOf, distances, tierOf, d.words),
+    [isSetsTab, emptyList, query, tier, activeFilter, sort, counting, letter, pick, bounty, wished, d.statusOf, distances, tierOf, d.words],
   );
   // Each set's chip counts its words under the search, the rarity, the filter, and the bounty, as
   // the list would show them with that set chosen.
   const setCounts = useMemo(
     () =>
-      new Map(
-        offered.map((s) => [s.id, listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: setPick(s), bounty, wished }, d.statusOf, distances, tierOf, d.words).words.length]),
-      ),
-    [offered, query, tier, activeFilter, letter, bounty, wished, d.statusOf, distances, tierOf, d.words],
+      isSetsTab
+        ? new Map<number, number>()
+        : new Map(
+            offered.map((s) => [s.id, listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: setPick(s), bounty, wished }, d.statusOf, distances, tierOf, d.words).words.length]),
+          ),
+    [isSetsTab, offered, query, tier, activeFilter, letter, bounty, wished, d.statusOf, distances, tierOf, d.words],
   );
   // The bounty's chip counts the same way: the words the list would show with it on.
   const bountyCount = useMemo(
-    () => (bountyOn ? list.words.length : listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: pick, bounty: theme.test, wished }, d.statusOf, distances, tierOf, d.words).words.length),
-    [bountyOn, list, query, tier, activeFilter, letter, pick, theme, wished, d.statusOf, distances, tierOf, d.words],
+    () =>
+      isSetsTab
+        ? 0
+        : bountyOn
+          ? list.words.length
+          : listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: pick, bounty: theme.test, wished }, d.statusOf, distances, tierOf, d.words).words.length,
+    [isSetsTab, bountyOn, list, query, tier, activeFilter, letter, pick, theme, wished, d.statusOf, distances, tierOf, d.words],
   );
   // Each rarity's chip counts the same way too (starl3xx, 2026-11-30: "Follow filters, add all"):
   // the words the list would show with that rarity chosen, so with "Can spell" on, Mythic says how
   // many Mythic words the player can spell. One pass over every rarity, grouped by the game's tier.
   const rarityCounts = useMemo(() => {
+    if (isSetsTab) return { all: 0, by: new Map<Tier, number>() };
     const words =
       tier === "All" ? list.words : listDictionary({ query, tier: "All", filter: activeFilter, sort: "az", letter, set: pick, bounty, wished }, d.statusOf, distances, tierOf, d.words).words;
     const by = new Map<Tier, number>();
     for (const w of words) by.set(tierOf(w), (by.get(tierOf(w)) ?? 0) + 1);
     return { all: words.length, by };
-  }, [tier, list, query, activeFilter, letter, pick, bounty, wished, d.statusOf, distances, tierOf, d.words]);
+  }, [isSetsTab, tier, list, query, activeFilter, letter, pick, bounty, wished, d.statusOf, distances, tierOf, d.words]);
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [query, tier, activeFilter, sort, letter, setId, bountyOn]);
   const linkedLetter = letter === null ? null : ALPHABET[letter].toLowerCase();
@@ -180,8 +196,11 @@ export function DictionaryScreen() {
   // `ahead`). A held word of a set nobody has seen is not in this, and stays as it was.
   const revealed = useMemo(() => new Set(sets.flatMap((s) => (s.kind === "revealed" ? s.words.map((x) => x.word) : []))), [sets]);
 
-  const open = (word: string, status: EntryStatus) =>
-    status === "mine" ? g.openSheet({ kind: "word", word }) : g.openSheet({ kind: "lookup", word });
+  const open = useCallback(
+    (word: string, status: EntryStatus) =>
+      status === "mine" ? g.openSheet({ kind: "word", word }) : g.openSheet({ kind: "lookup", word }),
+    [g],
+  );
 
   // Anything narrowing the list but the search: what "Clear filters" lets go of.
   const filtered = tier !== "All" || activeFilter !== "all" || !!pick || bountyOn;

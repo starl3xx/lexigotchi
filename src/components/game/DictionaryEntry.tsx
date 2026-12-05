@@ -19,6 +19,7 @@
  *   small tiles and less padding, so five tiles always fit their card (measured: the list's
  *   24 px tiles were up to 26 px wider than a set's card on a small phone).
  */
+import { memo } from "react";
 import { cardNumber } from "@/lib/cardFacts";
 import type { EntryStatus } from "@/lib/dictionaryList";
 import type { Tier } from "@/lib/economy";
@@ -37,7 +38,7 @@ export type Dict = ReturnType<typeof useDictionary>;
 
 const LOWER = [false, false, false, false, false];
 
-export function DictionaryEntry({
+export const DictionaryEntry = memo(function DictionaryEntry({
   word: w,
   d,
   counting,
@@ -163,4 +164,4 @@ export function DictionaryEntry({
       </span>
     </button>
   );
-}
+});

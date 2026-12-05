@@ -123,15 +123,32 @@ export function WordsBoard({
   const pickedSetWords = useMemo(() => (pickedSet ? setPick(pickedSet).words : null), [pickedSet]);
 
   const listings = g.wordBoard;
-  const makeCost = (l: WordForSale) => {
-    if (g.state.chainBacked && !g.state.pricesKnown) return null;
-    const c = costToMake({ word: l.word, upper: l.upper, prestigeLevel: l.prestigeLevel }, prices);
-    return Number.isFinite(c.total) && c.total > 0 ? c.total : null;
-  };
-  const yieldOf = (l: WordListing): number => {
-    if (!yieldToday || !l.upper.every(Boolean)) return 0;
-    return dailyEarnEstimate({ word: l.word, upper: l.upper, prestigeLevel: l.prestigeLevel }, yieldToday, tierOf) ?? 0;
-  };
+  const makeCostMap = useMemo(() => {
+    const map = new Map<string, number | null>();
+    if (g.state.chainBacked && !g.state.pricesKnown) return map;
+    for (const l of listings) {
+      const c = costToMake({ word: l.word, upper: l.upper, prestigeLevel: l.prestigeLevel }, prices);
+      map.set(l.word, Number.isFinite(c.total) && c.total > 0 ? c.total : null);
+    }
+    return map;
+  }, [listings, prices, g.state.chainBacked, g.state.pricesKnown]);
+  const makeCost = useMemo(
+    () => (l: WordForSale) => makeCostMap.get(l.word) ?? null,
+    [makeCostMap],
+  );
+  const yieldMap = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!yieldToday) return map;
+    for (const l of listings) {
+      if (!l.upper.every(Boolean)) continue;
+      map.set(l.word, dailyEarnEstimate({ word: l.word, upper: l.upper, prestigeLevel: l.prestigeLevel }, yieldToday, tierOf) ?? 0);
+    }
+    return map;
+  }, [listings, yieldToday, tierOf]);
+  const yieldOf = useMemo(
+    () => (l: WordListing): number => yieldMap.get(l.word) ?? 0,
+    [yieldMap],
+  );
 
   const counts = useMemo(() => {
     const byTier = new Map<Tier, number>();
@@ -155,25 +172,27 @@ export function WordsBoard({
   const activeWithinBal = !signedOut && withinBal;
   const activeHideMine = !signedOut && hideMine;
 
-  const filter: WordFilter = {
-    q,
-    tier,
-    cases,
-    within: activeWithinBal ? g.state.balance : null,
-    wished: wishOnly ? wishes.set : null,
-    underMake,
-    makeCost,
-    bounty: bountyOn ? theme.test : null,
-    ascension,
-    setWords: pickedSetWords,
-    hideMine: activeHideMine,
-    isMine: g.market.isMine,
-  };
-  const rows = sortWords(filterWords(listings, filter, tierOf), sort, makeCost, tierOf, {
-    wished: wishes.set,
-    yieldOf,
-    serialOf: (word) => numbers?.[word],
-  });
+  const rows = useMemo(() => {
+    const filter: WordFilter = {
+      q,
+      tier,
+      cases,
+      within: activeWithinBal ? g.state.balance : null,
+      wished: wishOnly ? wishes.set : null,
+      underMake,
+      makeCost,
+      bounty: bountyOn ? theme.test : null,
+      ascension,
+      setWords: pickedSetWords,
+      hideMine: activeHideMine,
+      isMine: g.market.isMine,
+    };
+    return sortWords(filterWords(listings, filter, tierOf), sort, makeCost, tierOf, {
+      wished: wishes.set,
+      yieldOf,
+      serialOf: (word) => numbers?.[word],
+    });
+  }, [listings, q, tier, cases, activeWithinBal, g.state.balance, wishOnly, wishes.set, underMake, makeCost, bountyOn, theme, ascension, pickedSetWords, activeHideMine, g.market.isMine, tierOf, sort, yieldOf, numbers]);
   const shown = rows.slice(0, limit);
 
   const tier2ActiveCount =

@@ -38,13 +38,18 @@ const SESSION_HEADER = "x-lexigotchi-session";
 const listeners = new Set<() => void>();
 // Storage blocked (some embedded browsers): picks last until the page reloads.
 const memory = new Map<string, string>();
+let localVersion = 0;
 
 function subscribe(fn: () => void) {
   listeners.add(fn);
-  window.addEventListener("storage", fn);
+  const onStorage = () => {
+    localVersion += 1;
+    fn();
+  };
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(fn);
-    window.removeEventListener("storage", fn);
+    window.removeEventListener("storage", onStorage);
   };
 }
 
@@ -71,6 +76,7 @@ function writeLocal(holder: string, word: string, pick: StoredPick) {
   } catch {
     memory.set(k, raw);
   }
+  localVersion += 1;
   listeners.forEach((fn) => fn());
 }
 
@@ -149,9 +155,14 @@ function useSaved() {
     },
   });
   // The connected wallet's own words carry no `holder`; a linked wallet's carry theirs.
+  const holderByWord = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const w of state.words) if (w.holder) map.set(w.word, w.holder);
+    return map;
+  }, [state.words]);
   const holderOf = useCallback(
-    (word: string) => state.words.find((w) => w.word === word.toUpperCase())?.holder ?? session.address ?? LOCAL,
-    [state.words, session.address],
+    (word: string) => holderByWord.get(word.toUpperCase()) ?? session.address ?? LOCAL,
+    [holderByWord, session.address],
   );
   return { on, session, saved: saved.data ?? null, queryKey, holderOf, canWrite };
 }
@@ -247,6 +258,33 @@ export function useWordScene(word: string | undefined) {
   const scene =
     chosen && sceneShows(chosen, { wordsSpelled: spelled.count, wordsKnown: spelled.known, has: shop.bought, shopKnown: shop.known, giftsKnown: shop.giftsKnown }) ? chosen : DEFAULT_SCENE;
   return { scene, chosen, set };
+}
+
+/**
+ * Shared read-only scene lookup for lists of cards (`BagScreen`): runs `useSaved()`,
+ * `useSceneUnlock()`, `useShopScenes()`, and the local storage subscription ONCE for the whole
+ * grid instead of repeating 3xN wallet/shop/viewer hooks per card.
+ */
+export function useWordSceneLookup(): (word: string) => SceneId {
+  const spelled = useSceneUnlock();
+  const { saved, holderOf } = useSaved();
+  const shop = useShopScenes();
+  const ver = useSyncExternalStore(subscribe, () => localVersion, () => 0);
+
+  return useCallback(
+    (word: string): SceneId => {
+      void ver;
+      const W = word.toUpperCase();
+      const holder = holderOf(W);
+      const local = parseStoredPick(readRaw(holder, W));
+      const fromServer = saved ? (saved.get(savedKey(holder, W)) ?? null) : null;
+      const chosen = newestPick(local, fromServer);
+      return chosen && sceneShows(chosen, { wordsSpelled: spelled.count, wordsKnown: spelled.known, has: shop.bought, shopKnown: shop.known, giftsKnown: shop.giftsKnown })
+        ? chosen
+        : DEFAULT_SCENE;
+    },
+    [ver, holderOf, saved, spelled.count, spelled.known, shop.bought, shop.known, shop.giftsKnown],
+  );
 }
 
 /**

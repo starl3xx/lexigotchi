@@ -22,13 +22,23 @@ export function useWordPrice(): { wordUsd: number; live: WordPrice | null } {
 
   useEffect(() => {
     let cancelled = false;
+    let lastPull = 0;
     async function pull() {
+      lastPull = Date.now();
       try {
         const res = await fetch("/api/oracle/word");
         const data = (await res.json()) as { ok?: boolean } & WordPrice;
         if (!cancelled && data?.ok && data.source === "geckoterminal") {
           setLiveWordUsd(data.priceUsd, data.fetchedAt); // guarded in params.ts — garbage is ignored
-          setLive(data);
+          // Avoid re-rendering the entire root tree every 60s when the price & FDV are unchanged.
+          setLive((prev) =>
+            prev &&
+            prev.source === data.source &&
+            prev.priceUsd === data.priceUsd &&
+            prev.fdvUsd === data.fdvUsd
+              ? prev
+              : data,
+          );
         }
         // source: "fallback" changes nothing — the cell already holds the same constant.
       } catch {
@@ -36,10 +46,24 @@ export function useWordPrice(): { wordUsd: number; live: WordPrice | null } {
       }
     }
     void pull();
-    const timer = setInterval(pull, REFRESH_MS);
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void pull();
+    }, REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastPull >= REFRESH_MS) {
+        void pull();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisible);
+    }
     return () => {
       cancelled = true;
       clearInterval(timer);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisible);
+      }
     };
   }, []);
 

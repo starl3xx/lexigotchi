@@ -95,7 +95,7 @@ export function useCardLight({
   useEffect(() => {
     if (!lit) return;
     let next = window.setTimeout(function tick() {
-      play();
+      if (!document.hidden) play();
       next = window.setTimeout(tick, period * 1000);
     }, 1200);
     return () => {

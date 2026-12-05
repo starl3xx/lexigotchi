@@ -102,6 +102,7 @@ const WindowEyes = memo(function WindowEyes({ count, look, asleep, gone, still }
     if (look || still) return;
     let back = 0;
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       setGlance({ i: Math.floor(Math.random() * count), g: Math.random() < 0.5 ? "left" : "right" });
       back = window.setTimeout(() => setGlance(null), 650);
     }, 1500);
@@ -217,11 +218,16 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
   useEffect(() => {
     if (!found || reduced || dozing) return;
     // somebody shifts inside, now and then
+    let resetId = 0;
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       setFidget(true);
-      window.setTimeout(() => setFidget(false), 520);
+      resetId = window.setTimeout(() => setFidget(false), 520);
     }, 2600);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(resetId);
+    };
   }, [found, reduced, dozing]);
   useEffect(() => {
     if (!found) return;
@@ -231,7 +237,13 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
   }, [found]);
   useEffect(() => {
     if (!dozing || !found) return;
-    const id = window.setInterval(() => setAsleep((v) => Math.min(n, v + 1)), 520);
+    const id = window.setInterval(() => {
+      setAsleep((v) => {
+        const next = Math.min(n, v + 1);
+        if (next >= n) window.clearInterval(id);
+        return next;
+      });
+    }, 520);
     return () => window.clearInterval(id);
   }, [dozing, found, n]);
   const ready = mail.phase === "ready";
