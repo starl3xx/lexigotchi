@@ -10,8 +10,6 @@
  * Desktop scans the QR; mobile taps through to the Farcaster app. Both resolve the same channel.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
-import { beginWebSignIn } from "@/lib/auth/siwfWeb";
 import { SESSION_EVENT, SIGN_IN_EVENT } from "./useViewer";
 import { CircleNotch, Check, Warning } from "./ui/icons";
 
@@ -58,6 +56,11 @@ export function WebSignInHost() {
     try {
       // A FRESH nonce per attempt — Quick Auth nonces are single-use, so a retry that reuses one
       // fails at the very last step with `invalid_nonce`.
+      const [{ beginWebSignIn }, QRCodeMod] = await Promise.all([
+        import("@/lib/auth/siwfWeb"),
+        import("qrcode"),
+      ]);
+      const QRCode = QRCodeMod.default ?? QRCodeMod;
       const handle = await beginWebSignIn();
       // Adopt the channel watch BEFORE any liveness check — the watch runs whether or not anyone is
       // looking. The session is stored by beginWebSignIn regardless, so announce an approval even if

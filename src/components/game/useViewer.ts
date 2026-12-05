@@ -17,7 +17,7 @@
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useMiniApp } from "./MiniAppHost";
-import { clearWebSession, webSession, type WebSession } from "@/lib/auth/siwfWeb";
+import { clearWebSession, webSession, type WebSession } from "@/lib/auth/siwfSession";
 import type { FarcasterProfile } from "@/lib/neynar";
 
 export type Environment = "loading" | "farcaster" | "web";

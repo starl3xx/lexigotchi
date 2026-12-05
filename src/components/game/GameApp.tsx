@@ -11,7 +11,8 @@
  * Overlays (sheets, onboarding, toasts) hang off the OUTER container so on desktop they cover the
  * whole window, not just the content column.
  */
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PRELAUNCH, DOCS_URL, TELEGRAM_GROUP_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { GameProvider, useGame, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
@@ -22,8 +23,7 @@ import { Tooltip } from "./Tooltip";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 const QuickJumpContext = createContext<() => void>(() => {});
-import { Onboarding, OnboardingContext } from "./Onboarding";
-import { PreLaunchScreen } from "./screens/PreLaunchScreen";
+import { OnboardingContext } from "./onboardingContext";
 import { markOnboardedServer, postFarcasterWalletsSync } from "./campaignClient";
 import { forgetVerifiedWallets } from "./useVerifiedWallet";
 import { Button, SHEET_EXIT_MS, SheetClosing, Toaster, TweenNumber } from "./primitives";
@@ -36,53 +36,20 @@ import { GoHost } from "./GoHost";
 import { isChainBacked } from "@/lib/onchain/gameMode";
 import { NETWORK } from "@/lib/onchain/network";
 import { HomeScreen } from "./screens/HomeScreen";
-import { MoreScreen } from "./screens/MoreScreen";
-import { BagScreen } from "./screens/BagScreen";
-import { MintScreen } from "./screens/MintScreen";
-import { ClaimScreen } from "./screens/ClaimScreen";
-import { JackpotScreen } from "./screens/JackpotScreen";
-import { DictionaryScreen } from "./screens/DictionaryScreen";
-import { LeaderboardScreen } from "./screens/LeaderboardScreen";
-import { LhawScreen } from "./screens/LhawScreen";
-import { WordScreen } from "./screens/WordScreen";
-import { MarketScreen } from "./screens/MarketScreen";
-import { WordSheet } from "./sheets/WordSheet";
-import { MailSheet } from "./sheets/MailSheet";
 import { useHoldWhileBusy, useSoundGestures, useWakeCues } from "./useSound";
-import { RollSheet } from "./sheets/RollSheet";
-import { RollRoundSheet } from "./sheets/RollRoundSheet";
-import { WordRollRoundSheet } from "./sheets/WordRollRoundSheet";
-import { AscendSheet } from "./sheets/AscendSheet";
-import { BalanceSheet } from "./sheets/BalanceSheet";
-import { ProfileSheet } from "./sheets/ProfileSheet";
 import { bustPublicProfile, readPendingLink, resolveIdentity, useProfile, writePendingLink } from "./useProfile";
-import { CheatSheet } from "./sheets/CheatSheet";
-import { AddAppSheet } from "./sheets/AddAppSheet";
-import { SceneSheet } from "./sheets/SceneSheet";
-import { ShopScreen } from "./screens/ShopScreen";
-import { LetterpressScreen } from "./screens/LetterpressScreen";
 import { useLetterpressStatus } from "./useLetterpress";
 import { shopEnabled } from "@/lib/shop/config";
-import { EarningsSheet } from "./sheets/EarningsSheet";
-import { InboxSheet } from "./sheets/InboxSheet";
 import { InboxButton } from "./inbox/InboxButton";
 import { InboxPanel, useMdUp } from "./inbox/InboxPanel";
 import { useInbox } from "./inbox/useInbox";
-import { LookupSheet } from "./sheets/LookupSheet";
-import { ShopItemSheet } from "./sheets/ShopItemSheet";
-import { ShopBoughtSheet } from "./sheets/ShopBoughtSheet";
-import { FaceMilestoneSheet } from "./sheets/FaceMilestoneSheet";
-import { SellLetterSheet, SellWordSheet } from "./sheets/SellAppraisalSheet";
 import { useEarningsNote } from "./useEarningsNote";
 import { useSceneSync } from "../scenes/useWordScene";
 import { useWishlistSync } from "./useWishlist";
-import { CelebrateSheet } from "./sheets/CelebrateSheet";
-import { BoughtLettersSheet } from "./sheets/BoughtLettersSheet";
 import { AddAppHost } from "./AddAppHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
 import { CaretDoubleLeft, CaretDoubleRight, DotsThree, IconContext, Lock, MagnifyingGlass, SkipForward, TelegramLogo, XLogo } from "./ui/icons";
 import { focusConnectDoor, isSignedOut, isWalletOnlyView } from "./signedOut";
-import { QuickJump } from "./QuickJump";
 import { GameIcon } from "./GameIcon";
 import { MomentIcon } from "./MomentIcon";
 import { useRise } from "@/lib/useIconMoment";
@@ -93,6 +60,73 @@ import { useWordPrice } from "@/lib/oracle/useWordPrice";
 import { useWalletSighting } from "./useWalletSighting";
 import { WordStripLive } from "@/components/WordStrip";
 import { CollabLooksProvider } from "./collabLooks";
+
+// Code-split secondary screens, modal sheets, QuickJump, and Onboarding so `/play` first paint
+// only parses Today + shell chrome.
+const PreLaunchScreen = dynamic(() => import("./screens/PreLaunchScreen").then((m) => m.PreLaunchScreen));
+function OnboardingScrim() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-busy="true"
+      aria-label="Loading introduction"
+      onKeyDown={(e) => {
+        if (e.key === "Tab") e.preventDefault();
+      }}
+      className="fixed inset-0 z-[70] bg-paper outline-none md:bg-ink/60"
+    />
+  );
+}
+
+const Onboarding = dynamic(() => import("./Onboarding").then((m) => m.Onboarding), {
+  ssr: false,
+  // Lock pointer + keyboard immediately while the first-run Onboarding chunk downloads so the
+  // underlying game is never interactive before the modal takes focus.
+  loading: () => <OnboardingScrim />,
+});
+const QuickJump = dynamic(() => import("./QuickJump").then((m) => m.QuickJump), { ssr: false });
+
+const MoreScreen = dynamic(() => import("./screens/MoreScreen").then((m) => m.MoreScreen));
+const BagScreen = dynamic(() => import("./screens/BagScreen").then((m) => m.BagScreen));
+const MintScreen = dynamic(() => import("./screens/MintScreen").then((m) => m.MintScreen));
+const ClaimScreen = dynamic(() => import("./screens/ClaimScreen").then((m) => m.ClaimScreen));
+const JackpotScreen = dynamic(() => import("./screens/JackpotScreen").then((m) => m.JackpotScreen));
+const DictionaryScreen = dynamic(() => import("./screens/DictionaryScreen").then((m) => m.DictionaryScreen));
+const LeaderboardScreen = dynamic(() => import("./screens/LeaderboardScreen").then((m) => m.LeaderboardScreen));
+const LhawScreen = dynamic(() => import("./screens/LhawScreen").then((m) => m.LhawScreen));
+const WordScreen = dynamic(() => import("./screens/WordScreen").then((m) => m.WordScreen));
+const MarketScreen = dynamic(() => import("./screens/MarketScreen").then((m) => m.MarketScreen));
+const ShopScreen = dynamic(() => import("./screens/ShopScreen").then((m) => m.ShopScreen));
+const LetterpressScreen = dynamic(() => import("./screens/LetterpressScreen").then((m) => m.LetterpressScreen));
+
+const WordSheet = dynamic(() => import("./sheets/WordSheet").then((m) => m.WordSheet), { ssr: false });
+const MailSheet = dynamic(() => import("./sheets/MailSheet").then((m) => m.MailSheet), { ssr: false });
+const RollSheet = dynamic(() => import("./sheets/RollSheet").then((m) => m.RollSheet), { ssr: false });
+const RollRoundSheet = dynamic(() => import("./sheets/RollRoundSheet").then((m) => m.RollRoundSheet), { ssr: false });
+const WordRollRoundSheet = dynamic(() => import("./sheets/WordRollRoundSheet").then((m) => m.WordRollRoundSheet), { ssr: false });
+const AscendSheet = dynamic(() => import("./sheets/AscendSheet").then((m) => m.AscendSheet), { ssr: false });
+const BalanceSheet = dynamic(() => import("./sheets/BalanceSheet").then((m) => m.BalanceSheet), { ssr: false });
+const ProfileSheet = dynamic(() => import("./sheets/ProfileSheet").then((m) => m.ProfileSheet), { ssr: false });
+const CheatSheet = dynamic(() => import("./sheets/CheatSheet").then((m) => m.CheatSheet), { ssr: false });
+const AddAppSheet = dynamic(() => import("./sheets/AddAppSheet").then((m) => m.AddAppSheet), { ssr: false });
+const SceneSheet = dynamic(() => import("./sheets/SceneSheet").then((m) => m.SceneSheet), { ssr: false });
+const EarningsSheet = dynamic(() => import("./sheets/EarningsSheet").then((m) => m.EarningsSheet), { ssr: false });
+const InboxSheet = dynamic(() => import("./sheets/InboxSheet").then((m) => m.InboxSheet), { ssr: false });
+const LookupSheet = dynamic(() => import("./sheets/LookupSheet").then((m) => m.LookupSheet), { ssr: false });
+const ShopItemSheet = dynamic(() => import("./sheets/ShopItemSheet").then((m) => m.ShopItemSheet), { ssr: false });
+const ShopBoughtSheet = dynamic(() => import("./sheets/ShopBoughtSheet").then((m) => m.ShopBoughtSheet), { ssr: false });
+const FaceMilestoneSheet = dynamic(() => import("./sheets/FaceMilestoneSheet").then((m) => m.FaceMilestoneSheet), { ssr: false });
+const SellLetterSheet = dynamic(() => import("./sheets/SellAppraisalSheet").then((m) => m.SellLetterSheet), { ssr: false });
+const SellWordSheet = dynamic(() => import("./sheets/SellAppraisalSheet").then((m) => m.SellWordSheet), { ssr: false });
+const CelebrateSheet = dynamic(() => import("./sheets/CelebrateSheet").then((m) => m.CelebrateSheet), { ssr: false });
+const BoughtLettersSheet = dynamic(() => import("./sheets/BoughtLettersSheet").then((m) => m.BoughtLettersSheet), { ssr: false });
 
 // Bump the version suffix whenever the onboarding flow materially changes, so players who already
 // dismissed an older version see the new one once (v2 added the "Roll to upgrade" step).
@@ -170,8 +204,10 @@ function OnboardingHost() {
     setOnboarded(false);
   }, [closeSheet]);
 
+  const onboardingValue = useMemo(() => ({ replay }), [replay]);
+
   return (
-    <OnboardingContext.Provider value={{ replay }}>
+    <OnboardingContext.Provider value={onboardingValue}>
       <Frame onboarded={onboarded} onFinishOnboarding={finish} />
     </OnboardingContext.Provider>
   );
@@ -252,10 +288,33 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
-    const target = state.section ? main.querySelector<HTMLElement>(`[data-section="${state.section}"]`) : null;
-    const offset = target ? target.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop : 0;
-    const pad = parseFloat(getComputedStyle(main).paddingTop) || 0;
-    main.scrollTo({ top: offset > main.clientHeight / 3 ? offset - pad : 0 });
+    const scrollToSection = (): boolean => {
+      if (!state.section) {
+        main.scrollTo({ top: 0 });
+        return true;
+      }
+      const target = Array.from(main.querySelectorAll<HTMLElement>("[data-section]")).find(
+        (el) => el.dataset.section === state.section,
+      );
+      if (!target) return false;
+      const offset = target.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      const pad = parseFloat(getComputedStyle(main).paddingTop) || 0;
+      main.scrollTo({ top: offset > main.clientHeight / 3 ? offset - pad : 0 });
+      return true;
+    };
+    if (scrollToSection()) return;
+    // Code-split screen may still be mounting: reset to top now and scroll once the section arrives.
+    main.scrollTo({ top: 0 });
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => {
+      if (scrollToSection()) observer.disconnect();
+    });
+    observer.observe(main, { childList: true, subtree: true });
+    const stop = window.setTimeout(() => observer.disconnect(), 5000);
+    return () => {
+      window.clearTimeout(stop);
+      observer.disconnect();
+    };
   }, [state.view, state.section]);
 
   // Keep the browser tab title in sync with the active SPA screen (WCAG 2.4.2).
@@ -303,7 +362,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
           </main>
           <BottomNav />
         </div>
-        <QuickJump open={quickJumpOpen} onClose={closeQuickJump} />
+        {quickJumpOpen && <QuickJump open={quickJumpOpen} onClose={closeQuickJump} />}
         <SheetHost onActiveChange={setSheetActive} />
         <AddAppHost />
         {/* Sign In With Farcaster for web players. Listens for the event useViewer().signIn()

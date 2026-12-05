@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { useViewer } from "./useViewer";
-import { webSession } from "@/lib/auth/siwfWeb";
+import { webSession } from "@/lib/auth/siwfSession";
 import { isChainBacked } from "@/lib/onchain/gameMode";
 import { enableFailure, iosNeedsHomeScreen, type EnableStep } from "@/lib/notify/webPushSubscription";
 

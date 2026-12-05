@@ -26,72 +26,9 @@
  */
 import { createAppClient, viemConnector } from "@farcaster/auth-client";
 import { decodeJwt } from "@farcaster/quick-auth";
+import { storeWebSession, type WebSession } from "./siwfSession";
 
-const SESSION_KEY = "lexigotchi:webAuth";
-/** Treat a token as expired slightly early, mirroring the SDK's own margin. */
-const EXPIRY_MARGIN_SECONDS = 15;
-
-export interface WebSession {
-  token: string;
-  fid: number;
-  /** Unix seconds. */
-  expiresAt: number;
-}
-
-let session: WebSession | null = null;
-
-function readStored(): WebSession | null {
-  if (typeof window === "undefined") return null;
-  try {
-    // sessionStorage, NOT localStorage: this is a bearer credential for routes that mint real
-    // assets, so it should not outlive the tab.
-    const raw = window.sessionStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as WebSession;
-    return parsed?.token && parsed?.fid ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function store(next: WebSession | null) {
-  session = next;
-  if (typeof window === "undefined") return;
-  try {
-    if (next) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
-    else window.sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    /* storage unavailable — the in-memory copy still works for this page */
-  }
-}
-
-function isFresh(s: WebSession | null): s is WebSession {
-  if (!s) return false;
-  return s.expiresAt - EXPIRY_MARGIN_SECONDS > Math.floor(Date.now() / 1000);
-}
-
-/** The current web session, or null when absent/expired. */
-export function webSession(): WebSession | null {
-  if (!session) session = readStored();
-  if (!isFresh(session)) {
-    if (session) store(null); // expired — clear rather than hand out a token that will 401
-    return null;
-  }
-  return session;
-}
-
-/** The bearer token for an authed request, or null. */
-export function webAuthToken(): string | null {
-  return webSession()?.token ?? null;
-}
-
-export function hasWebSession(): boolean {
-  return webSession() !== null;
-}
-
-export function clearWebSession() {
-  store(null);
-}
+export { clearWebSession, hasWebSession, webAuthToken, webSession, type WebSession } from "./siwfSession";
 
 export interface SignInHandle {
   /** Show this as a QR on desktop; it is also the mobile deeplink. */
@@ -140,7 +77,7 @@ export async function beginWebSignIn(): Promise<SignInHandle> {
     if (!Number.isFinite(fid) || fid <= 0) throw new Error("Signed in, but the token carried no FID.");
 
     const next: WebSession = { token: verified.token, fid, expiresAt: Number(claims.exp ?? 0) };
-    store(next);
+    storeWebSession(next);
     return next;
   })();
 
