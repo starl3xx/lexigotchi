@@ -461,7 +461,7 @@ export function writersdesk(): string {
     <path d="M-27 -28C-31 -20 -31 -11 -29 -3M-21 -30C-24 -21 -24 -11 -22.6 -1M-15 -31C-17 -22 -17 -11 -16 0" fill="none" stroke="#0f1016" stroke-width="1" opacity="0.6"/>
     <path d="M25 -27.6C29.6 -22 30.6 -14 29.6 -6" fill="none" stroke="#e6edf0" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/><path d="M19 -30.6L21.4 -29.4" fill="none" stroke="#e6edf0" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
     <path d="M-38.4 -22C-40.4 -14 -40 -8 -38.8 -2" fill="none" stroke="#c3ced4" stroke-width="1.1" stroke-linecap="round" opacity="0.6"/>
-    <rect x="-17.5" y="-62" width="35" height="9" rx="2.6" fill="${gold}" stroke="${ink}" stroke-width="1.8"/><rect x="-16" y="-61" width="11" height="7" rx="2" fill="${goldDeep}" opacity="0.8"/><path d="M4 -59.4H13" fill="none" stroke="${goldLite}" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="-15.5" y="-62" width="31" height="9" rx="2.6" fill="${gold}" stroke="${ink}" stroke-width="1.8"/><rect x="-14" y="-61" width="10" height="7" rx="2" fill="${goldDeep}" opacity="0.8"/><path d="M4 -59.4H13" fill="none" stroke="${goldLite}" stroke-width="1.4" stroke-linecap="round"/>
     <ellipse cx="0" cy="-62" rx="15.5" ry="4.2" fill="#17181e" stroke="${ink}" stroke-width="1.4"/><path d="M-15.5 -62A15.5 4.2 0 0 0 15.5 -62" fill="none" stroke="${goldLite}" stroke-width="1" opacity="0.7"/></g>`;
   const shaft = cubic([ix + 3, iy - 62], [ix + 5, 326], [ix + 30, 262], [ix + 58, 198], 40);
   const vaneC = curveOf(shaft.slice(10));

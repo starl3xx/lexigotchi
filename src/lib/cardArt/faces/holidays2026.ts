@@ -22,7 +22,7 @@
 import { hatch, n1, rng, star, sunburst } from "../engrave";
 import { CARD_PAPER, FEET_Y, WINDOW as WIN } from "../looks";
 import { X0, X1, Y0, Y1, clip } from "../faceParts";
-import { arc, at, beadReel, curveOf, offset, pathD, quad, ticksD, type Curve, type Pt } from "../kit";
+import { arc, at, beadReelRun, curveOf, offset, pathD, quad, ticksD, type Curve, type Pt } from "../kit";
 
 const CX = 600;
 /** The floor's vanishing height (the Stage's boards run to the same one). */
@@ -141,7 +141,8 @@ function candle(x: number, y: number): string {
     <path d="M${x} ${fy - 4}C${x + 3} ${fy + 1} ${x + 2.6} ${fy + 5} ${x} ${fy + 6}C${x - 2.6} ${fy + 5} ${x - 3} ${fy + 1} ${x} ${fy - 4}Z" fill="#fff6dc"/>`;
 }
 
-/** A stocking hung by its loop from (x, y); its toe points along `dir`. */
+/** A stocking hung by its loop from (x, y); its toe points along `dir`. Its shade stays on the
+ *  right whichever way it points (the light is the upper left's), so the mirror does not flip it. */
 function stocking(x: number, y: number, dir: 1 | -1, k: number, fill: string, deep: string, id: string): string {
   const body = "M-12 20V54C-12 70 -5 80 8 80H24C36 80 38 64 28 60L17 56C13.5 54 12 50 12 44V20Z";
   const sw = (v: number) => n1(v / k);
@@ -154,7 +155,7 @@ function stocking(x: number, y: number, dir: 1 | -1, k: number, fill: string, de
       <path d="M-14 60C-3 60 3 68 2 82H-14Z" fill="${cream}" stroke="${ink}" stroke-width="${sw(1.3)}"/>
       <path d="M40 56C28 56 21 64 22.5 82H40Z" fill="${cream}" stroke="${ink}" stroke-width="${sw(1.3)}"/>
       <path d="M-13 62H-2M-13 66H1M-13 70H2M-13 74H2M26 62H38M24 66H38M23 70H38M23 74H38" stroke="${ink}" stroke-width="0.8" opacity="0.35"/>
-      <path d="M7 22V56" stroke="${deep}" stroke-width="5" opacity="0.5"/></g>
+      <path d="M${7 * dir} 22V56" stroke="${deep}" stroke-width="5" opacity="0.5"/></g>
     <path d="${body}" fill="none" stroke="${ink}" stroke-width="${sw(2.5)}" stroke-linejoin="round"/>
     <rect x="-16" y="6" width="32" height="16" rx="4.5" fill="${cream}" stroke="${ink}" stroke-width="${sw(2.3)}"/>
     <path d="M-10 9V19M-5 9V19M0 9V19M5 9V19M10 9V19" stroke="${ink}" stroke-width="1" opacity="0.4"/></g>`;
@@ -703,7 +704,7 @@ export function holidays2026(): string {
   // ---- the mantel: a lip, the shelf's edge, a gilt bead-and-reel, and the cove under it ----
   const cove = `M${BL - 2} ${MT + 30}H${BR + 2}L${BR} ${BT}H${BL}Z`;
   const mantel = `<path d="${cove}" fill="${creamDeep}" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/><path d="${cove}" fill="url(#shadeh)"/>
-    <rect x="${BL - 8}" y="${MT + 18}" width="${BR - BL + 16}" height="12" fill="${gold}" stroke="${ink}" stroke-width="1.6"/><rect x="${BL - 8}" y="${MT + 18}" width="${BR - BL + 16}" height="12" fill="url(#br)"/>
+    <rect x="${BL - 8}" y="${MT + 18}" width="${BR - BL + 16}" height="12" fill="${gold}" stroke="${ink}" stroke-width="1.6"/>${beadReelRun(BL - 8, BR + 8, MT + 18, 22, 12, ink, goldLite)}
     <rect x="${BL - 14}" y="${MT + 5}" width="${BR - BL + 28}" height="13" fill="${cream}" stroke="${ink}" stroke-width="2.4"/><path d="M${BL - 14} ${MT + 14.5}H${BR + 14}" stroke="${ink}" stroke-width="1" opacity="0.5"/>
     <rect x="${BL - 18}" y="${MT}" width="${BR - BL + 36}" height="5.5" rx="1.5" fill="${cream}" stroke="${ink}" stroke-width="2"/>`;
 
@@ -730,7 +731,6 @@ export function holidays2026(): string {
   return `<defs>${clip("w")}${wp}
     ${hatch("wallh", 90, 5, ink, 1, 0.1)}${hatch("woodh", 0, 6, ink, 1, 0.22)}${hatch("knit", 62, 3.6, ink, 1, 0.22)}${hatch("shadeh", 0, 3, ink, 1, 0.3)}${hatch("rugh", 0, 3.2, ink, 1, 0.2)}
     ${hatch("nighth", 0, 4, "#17223f", 1.2, 0.4)}${hatch("barkh", 0, 2.6, ink, 1, 0.5)}${hatch("cheekh", 90, 4.5, ink, 1, 0.2)}
-    ${beadReel("br", 22, 12, ink, goldLite, `translate(${BL - 8} ${MT + 18})`)}
     <pattern id="bk" width="34" height="${n1(CH * 2)}" patternUnits="userSpaceOnUse" patternTransform="translate(${BL} ${n1(BT - CH / 2)})"><path d="M0 ${n1(CH / 2)}H34M0 ${n1(CH * 1.5)}H34M8.5 ${n1(CH / 2)}V${n1(CH * 1.5)}M25.5 ${n1(CH * 1.5)}V${n1(CH * 2)}M25.5 0V${n1(CH / 2)}" fill="none" stroke="${ink}" stroke-width="1.3" opacity="0.55"/></pattern>
     <pattern id="sootbk" width="44" height="30" patternUnits="userSpaceOnUse" patternTransform="translate(${CX} 200)"><path d="M0 7.5H44M0 22.5H44M11 7.5V22.5M33 22.5V30M33 0V7.5" fill="none" stroke="${ink}" stroke-width="1" opacity="0.15"/></pattern>
     <path id="open" d="${opening}"/><path id="cheek" d="${cheek}"/><clipPath id="fb"><path d="${opening}"/></clipPath>

@@ -25,7 +25,17 @@
  *
  * Moved against the shipped face: the globe's centre is 4 units higher and its ball 4 units
  * smaller (r 42 in a ring that reaches r 54.7; the shipped ball was r 46 in an arc at r 64), so
- * a turned stand fits under it. Nothing else moved.
+ * a turned stand fits under it.
+ *
+ * The case's sides are 116 deep, where they were 44 (the owner, 2026-12-05: 200 and then 160 were
+ * "way too deep", and he asked for "shallower still" with the back wall as it was). At 44 the shelf
+ * overhead's underside and the word's shelf ran to two vanishing points; now everything that runs
+ * back (the underside, the side walls and their grain, the shelf's edges and boards) runs to one,
+ * (600, 245.1). 116 is as shallow as one point allows: the underside's depth and the shelf top's
+ * add up to 270 x 116 / 558 (56 units), so the shelf top is 48 deep (its back edge 8 units forward,
+ * still clear of the shoes, whose tops are at y 435) and the underside 8. The back runs from x 158
+ * to 1042: the two narrow panels that stood at its ends are behind the side walls, and the wide
+ * panel is where it was (x 170 to 1030), its frame just inside each corner.
  */
 import { hatch, n1, rng } from "../engrave";
 import { FEET_Y, WINDOW as WIN } from "../looks";
@@ -211,10 +221,20 @@ export function bookshelf(): string {
   const L = rng(11); // the upper row's layout
   const G = rng(5); // the shelf's grain
   const Q = rng(23); // the lower row
-  const d = 44; // how much narrower a shelf's back is than its front, each side
   const topY = 188; // the shelf overhead: its top, where the books stand
-  const yb = FEET_Y - 30; // the word's shelf: its back edge
+  const yb = FEET_Y - 22; // the word's shelf: its back edge (8 units forward of where it was, for one vanishing point)
   const yf = FEET_Y + 26; // and its front edge
+  // ONE vanishing point for everything that runs back into the case (the owner, 2026-12-05: the
+  // shelf overhead's underside and the word's shelf top are parallel planes, and they ran to two
+  // points). It is worked out from the side walls' width, `d`, and the word's shelf: (600, 245.1),
+  // under the underside and over the shelf top, so one is seen from below and the other from above.
+  const d = 116; // how much narrower the case's back is than its front, each side: the side walls' width
+  const VY = yf - ((yf - yb) * (W / 2 - X0)) / d;
+  /** The height at x of the receding line that leaves the case's front (x = X0) at height y0. */
+  const toV = (y0: number, x: number) => y0 + ((x - X0) * (VY - y0)) / (W / 2 - X0);
+  // What is ON the back is drawn smaller than it was: the back is farther off (0.79 of the front's
+  // size, where it was drawn at 0.92), and so its rail and the shadow on it are 0.86 of what they were.
+  const far = (1 - d / (W / 2 - X0)) / 0.92;
 
   // ---- The upper row. Left to right: a run, a book leaning on it, three lying flat, a longer run
   // closed by a bookend, the globe, and at the far end a book leaning on a thick one.
@@ -230,7 +250,10 @@ export function bookshelf(): string {
   const deal = () => dealt++;
   const runA = volumes(L, deal, X0 + 8, 296, 92, 138);
   runA[runA.length - 1].h = Math.max(runA[runA.length - 1].h, 130);
-  stand(runA, X0 + 8);
+  // The end books run on under the frame, which cuts them (never a sliver of wall at a row's end).
+  // Only the end book widens, so every other book keeps its draw.
+  runA[0].w += 20;
+  stand(runA, X0 - 12);
   const rad = (deg: number) => (deg * Math.PI) / 180;
   const leanA: Vol = { ...pick(L, 114, 120, runA[runA.length - 1].fill), w: 30, kind: "cloth", label: 2 };
   upper += `<g transform="translate(${n1(297.4 + leanA.h * Math.sin(rad(9.5)))} ${topY}) rotate(-9.5)">${volume(leanA, 0, 0)}</g>`;
@@ -260,7 +283,7 @@ export function bookshelf(): string {
   const pxB = 1075 + leanB.w * Math.cos(rad(8));
   const xN = pxB + leanB.h * Math.sin(rad(8)) + 1;
   upper += `<g transform="translate(${n1(pxB)} ${topY}) rotate(8)">${volume(leanB, -leanB.w, 0)}</g>`;
-  upper += volume({ ...pick(L, 126, 130, leanB.fill), w: X1 - 6 - xN, kind: "band", n: 5, label: 1 }, xN, topY);
+  upper += volume({ ...pick(L, 126, 130, leanB.fill), w: X1 + 14 - xN, kind: "band", n: 5, label: 1 }, xN, topY);
 
   // ---- The globe: a ball in its meridian ring, on a turned stand. Seen from a little below, as
   // everything on this shelf is, so its parallels arch.
@@ -327,25 +350,26 @@ export function bookshelf(): string {
     <rect x="${X0}" y="${n1(y + h - c)}" width="${WIN.w}" height="${c}" fill="${WOOD_DEEP}"/><rect x="${X0}" y="${n1(y + h - c)}" width="${WIN.w}" height="${c}" fill="url(#grain)"/>
     <path d="M${X0} ${y + f}H${X1}M${X0} ${n1(y + h - c)}H${X1}" stroke="${INK}" stroke-width="1.1" opacity="0.7"/>
     <rect x="${X0}" y="${y}" width="${WIN.w}" height="${h}" fill="none" stroke="${INK}" stroke-width="2.6"/>`;
-  // the shelf overhead: we see its front and a little of its underside
-  const underD = `M${X0} ${topY + 18}H${X1}L${X1 - d} ${topY + 34}H${X0 + d}Z`;
+  // the shelf overhead: we see its front and its underside, running back to the vanishing point
+  const wy0 = n1(toV(topY + 18, X0 + d)); // the underside's back edge, and the top of the back
+  const underD = `M${X0} ${topY + 18}H${X1}L${X1 - d} ${wy0}H${X0 + d}Z`;
   const over = `<path d="${underD}" fill="${WOOD_DEEP}" stroke="${INK}" stroke-width="2"/><path d="${underD}" fill="url(#grain)"/><path d="${underD}" fill="url(#deep)"/>${front(topY, 18, 3.5, 4.5, "br1")}`;
 
-  // ---- The back of the case behind the word: one wide plain panel, a narrow one each side, a rail
-  // over them, and a soft light. The wide panel's two lines (x 170 and 175.5, and their mirror) are
-  // outside the word's quiet zone (x 180 to 1020), and its top (y 246) is above the letters' eyes.
-  const [wx0, wx1, wy0] = [X0 + d, X1 - d, topY + 34];
-  const fields = [[wx0 + 12, wx0 + 64], [wx0 + 84, wx1 - 84], [wx1 - 64, wx1 - 12]];
-  let panels = "";
-  for (const [a, b] of fields) {
-    panels += `<rect x="${a}" y="${wy0 + 24}" width="${b - a}" height="${yb - wy0}" fill="${mix(PAPER, "#ffffff", 0.1)}"/><rect x="${a}" y="${wy0 + 24}" width="${b - a}" height="12" fill="url(#rec)"/>
-      <rect x="${a}" y="${wy0 + 24}" width="${b - a}" height="${yb - wy0}" fill="none" stroke="${INK}" stroke-width="1.4" opacity="0.6"/><rect x="${a + 5.5}" y="${wy0 + 29.5}" width="${b - a - 11}" height="${yb - wy0}" fill="none" stroke="${INK}" stroke-width="1" opacity="0.3"/>`;
-  }
-  const back = `<rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="${yb - wy0}" fill="${PAPER}"/><rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="${yb - wy0}" fill="url(#rail)"/>
-    ${panels}<rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="54" fill="url(#cast)"/>
-    <rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="${yb - wy0}" fill="url(#wglow)"/>`;
+  // ---- The back of the case behind the word: a rail, the wide plain panel under it, and a soft light.
+  // The panel is where it was: its two lines at the left (x 170 and 174.7, and their mirror) are
+  // outside the word's quiet zone (x 180 to 1020), and the narrow panels that stood beside it are
+  // behind the side walls. Its top (y 234.8) is above the letters' eyes.
+  const [wx0, wx1, wh] = [X0 + d, X1 - d, n1(yb - wy0)];
+  const [pa, pb, pt, inset] = [170, 1030, n1(wy0 + 24 * far), n1(5.5 * far)];
+  const panels = `<rect x="${pa}" y="${pt}" width="${pb - pa}" height="${wh}" fill="${mix(PAPER, "#ffffff", 0.1)}"/><rect x="${pa}" y="${pt}" width="${pb - pa}" height="${n1(12 * far)}" fill="url(#rec)"/>
+      <rect x="${pa}" y="${pt}" width="${pb - pa}" height="${wh}" fill="none" stroke="${INK}" stroke-width="1.4" opacity="0.6"/><rect x="${pa + inset}" y="${n1(pt + inset)}" width="${n1(pb - pa - inset * 2)}" height="${wh}" fill="none" stroke="${INK}" stroke-width="1" opacity="0.3"/>`;
+  const back = `<rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="${wh}" fill="${PAPER}"/><rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="${wh}" fill="url(#rail)"/>
+    ${panels}<rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="${n1(54 * far)}" fill="url(#cast)"/>
+    <rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="${wh}" fill="url(#wglow)"/>`;
 
-  // ---- The case's inner sides, running back to its wall: their grain runs with them.
+  // ---- The case's inner sides, running back to its wall: their grain runs with them, to the
+  // vanishing point (a line that leaves the front a share of the way down meets the back the same
+  // share of the way down, because the back is the front made smaller about that point).
   let fan = "";
   for (let k = 1; k < 17; k++) fan += `M${X0} ${n1(topY + 18 + (k / 17) * (yf - topY - 18))}L${X0 + d} ${n1(wy0 + (k / 17) * (yb - wy0))}`;
   const sideD = `M${X0} ${topY + 18}L${X0 + d} ${wy0}V${yb}L${X0} ${yf}Z`;
@@ -373,11 +397,17 @@ export function bookshelf(): string {
 
   // ---- The row below: quiet. It is in the shelf's shadow, and the ribbon covers its middle.
   let lower = "";
-  let x = X0 + 8;
+  let cur = X0 + 8;
   let was = "";
   const lowBase = Y1 + 66;
-  while (x < X1 - 26) {
-    const w = Math.min(X1 - 6 - x, 22 + Math.floor(Q() * 34));
+  while (cur < X1 - 26) {
+    const w0 = Math.min(X1 - 6 - cur, 22 + Math.floor(Q() * 34));
+    // the end books run on under the frame; the draws (and so every book) stay as they were. The
+    // last book is the one after which the loop stops, whether or not it reached X1 - 6, and it
+    // runs on to X1 + 14 either way, so no draw can leave a sliver of wall at the right end.
+    const x = cur === X0 + 8 ? X0 - 14 : cur;
+    const last = cur + w0 + 1.4 >= X1 - 26;
+    const w = last ? X1 + 14 - x : w0 + (cur - x);
     const h = 150 + Q() * 38;
     let fill = was;
     while (fill === was) fill = TONES[Math.floor(Q() * TONES.length)];
@@ -389,7 +419,7 @@ export function bookshelf(): string {
     const yr = y + 9 + Q() * 14;
     const head = `V${n1(y + c)}Q${n1(x)} ${n1(y)} ${n1(x + c)} ${n1(y)}H${n1(x + w - c)}Q${n1(x + w)} ${n1(y)} ${n1(x + w)} ${n1(y + c)}`;
     // which treatment, from the draw already made (so the row keeps its sizes and colours)
-    const kind = w > 26 ? Math.floor(((s - 0.26) / 0.16) * 3) : 2;
+    const kind = w0 > 26 ? Math.floor(((s - 0.26) / 0.16) * 3) : 2;
     let mark = `<path d="M${n1(x + 3)} ${n1(yr + 6)}H${n1(x + w - 3)}M${n1(x + 3)} ${n1(yr + 10)}H${n1(x + w - 3)}" fill="none" stroke="${tool}" stroke-width="1.3" opacity="0.7"/>`;
     if (kind === 0) {
       const lh = 15 + (yr - y - 9) * 0.5;
@@ -403,7 +433,7 @@ export function bookshelf(): string {
       <rect x="${n1(x + w * (1 - s))}" y="${n1(y + c)}" width="${n1(w * s - 1.1)}" height="${n1(Y1 - y)}" fill="url(#bh)"/>
       ${mark}
       <path d="M${n1(x)} ${n1(y + 5.6)}H${n1(x + w)}" stroke="${INK}" stroke-width="1" opacity="0.6"/><path d="M${n1(x)} ${Y1 + 8}${head}V${Y1 + 8}" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>`;
-    x += w + 1.4;
+    cur += w0 + 1.4;
   }
 
   return `<defs>${clip("w")}${tools()}${hatch("bh", 90, 4, INK, 1, 0.34)}<pattern id="bd" width="4" height="4" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="4" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.3"/></pattern>

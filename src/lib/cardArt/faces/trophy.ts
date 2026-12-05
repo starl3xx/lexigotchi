@@ -10,7 +10,16 @@
  *
  * Version 2 (the owner's three notes on version 1): five
  * puck lights in the overhead shelf's underside, one over each letter; each rosette on a stand; and
- * the wall a slightly deeper green.
+ * the wall a slightly deeper green. On 2026-12-05 he asked for the wall darker again.
+ *
+ * The side walls are 124 deep, where they were 44 (the owner, 2026-12-05: 200 and then 160 were
+ * "way too deep"; "shallower still, like bookshelf"). At 44 the overhead shelf's underside and the
+ * velvet ran to two vanishing points; now everything that runs back (the underside, the side walls
+ * and their panels, the velvet's edges and nap, the shadow on the velvet) runs to one, (600, 260).
+ * The underside's depth and the velvet's add up to 264 x 124 / 558 (58.7 units): the velvet is 48
+ * deep (its far edge 8 units forward, still clear of the shoes, whose tops are at y 435) and the
+ * underside 10.7, about the least that shows the lamps. They are set in it straight over the
+ * letters, and are drawn as flat as a disc there is.
  */
 import { hatch, n1 } from "../engrave";
 import { CARD_PAPER, FEET_Y, WINDOW as WIN } from "../looks";
@@ -22,7 +31,8 @@ const CX = W / 2;
 
 // The shipped face's colours, as they are (all but the wall's green).
 const ink = "#2b2620";
-const baize = "#4a6c5e"; // the shipped face has #5d776d: the owner asked to see it "a slightly deeper green"
+const baize = "#355347"; // the shipped face has #5d776d; version 2 took "a slightly deeper green" (#4a6c5e), and
+// on 2026-12-05 he asked for "the green wall to be a darker green": the same hue, about 9 points darker
 const wood = "#bf9968";
 const woodTop = "#d3b487";
 const woodDark = "#8d6c47";
@@ -37,12 +47,30 @@ const baizeDeep = mix(baize, ink, 0.4);
 const lamp = "#fff1cc";
 const lens = "#f8e8be";
 
-// The shipped face's measures, as they are.
-const D = 44; // how far the side walls and the shelves run back, on the card
+// The shipped face's measures, but for the side walls' width (below).
 const TOP = 196; // the overhead shelf's top edge: the prizes stand on it
-const YB = FEET_Y - 30; // the velvet's far edge
+const YB = FEET_Y - 22; // the velvet's far edge (8 units forward of where it was, for one vanishing point)
 const YF = FEET_Y + 26; // the velvet's near edge
 const DY = YF + 38; // the drawers' top edge
+// ONE vanishing point for everything that runs back into the case (the owner, 2026-12-05: the
+// overhead shelf's underside and the velvet are parallel planes, and they ran to two points; he chose
+// side walls about 200 deep, then 160, and found both "way too deep"). It is worked out from the
+// walls' width and the velvet: (600, 260), under the underside and over the velvet, so one is seen
+// from below and the other from above.
+const D = 124; // how much narrower the case's back is than its front, each side: the side walls' width
+const VY = YF - ((YF - YB) * (CX - X0)) / D;
+/** The height at x of the receding line that leaves the case's front (x = X0) at height y0. */
+const toV = (y0: number, x: number) => y0 + ((x - X0) * (VY - y0)) / (CX - X0);
+/** How far the eye stands from the case's front, in card units: a circle lying level at height y is
+ *  drawn (y - VY) / F as tall as it is wide (the pools of light at the letters' feet are drawn so). */
+const F = 600;
+/** The case's depth, front to back, in the front's units (about 335): the back is F / (F + DEPTH) of the front. */
+const DEPTH = F * ((CX - X0) / (CX - X0 - D) - 1);
+/** Where a point `deep` units back from the case's front stands on the left side wall. */
+const wallX = (deep: number) => CX - ((CX - X0) * F) / (F + deep);
+/** What is on the back wall is drawn smaller than it was: the back is farther off (0.64 of the
+ *  front's size, where it was drawn at 0.92), so the shadows on it are 0.7 of what they were. */
+const FAR = (1 - D / (CX - X0)) / 0.92;
 /** Where the five letters stand: a word is always five letters, so the case has a light over each. */
 const LETTERS = [290, 445, 600, 755, 910];
 
@@ -343,8 +371,10 @@ export function trophy(): string {
   const prizes = `${shield(196, topY)}${cup(338, topY, 0.86, false)}${starCup(468, topY)}${cup(600, topY, 1.18, true)}${rosette(736, topY, 0.92, "#6d8fc0", true)}${cup(868, topY, 0.86, false)}${rosette(1004, topY, 0.92, "#b97a72", false)}`;
 
   // ---- the overhead shelf: a moulded front edge (a fillet, a bead and reel in its channel, a fillet), and its underside ----
-  const over = `<path d="M${X0} ${topY + 16}H${X1}L${X1 - d} ${topY + 30}H${X0 + d}Z" fill="${woodDark}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M${X0} ${topY + 16}H${X1}L${X1 - d} ${topY + 30}H${X0 + d}Z" fill="url(#rule)"/><path d="M${X0} ${topY + 16}H${X1}L${X1 - d} ${topY + 30}H${X0 + d}Z" fill="url(#deepen)"/>
+  const wallTop = n1(toV(topY + 16, X0 + d)); // the underside's back edge, where the back wall shows from
+  const underD = `M${X0} ${topY + 16}H${X1}L${X1 - d} ${wallTop}H${X0 + d}Z`;
+  const over = `<path d="${underD}" fill="${woodDark}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="${underD}" fill="url(#rule)"/><path d="${underD}" fill="url(#deepen)"/>
     <rect x="${X0}" y="${topY}" width="${WIN.w}" height="16" fill="${wood}"/><rect x="${X0}" y="${topY}" width="${WIN.w}" height="16" fill="url(#grain)"/>
     <rect x="${X0}" y="${topY}" width="${WIN.w}" height="4.2" fill="${woodTop}"/><path d="M${X0} ${topY + 1.6}H${X1}" stroke="${lite}" stroke-width="1.2" opacity="0.8"/>
     <rect x="${X0}" y="${topY + 4.2}" width="${WIN.w}" height="8" fill="${woodDark}" opacity="0.4"/><rect x="${X0}" y="${topY + 4.2}" width="${WIN.w}" height="8" fill="url(#br1)"/>
@@ -353,62 +383,77 @@ export function trophy(): string {
 
   // ---- five puck lights set into the shelf's underside, one over each letter (the owner: "subtle
   // puck lights on the underside of the shelf above the letters ... one for each letter"). The
-  // underside is seen from a little below, so each is a flattened disc: a brass trim ring and a warm
-  // pale lens. Each throws a faint cone down the wall, drawn as an engraver draws light: the ruled
-  // shadow under the shelf stops at the cone's edge, a few fine pale rays run down it, and all of it
-  // is gone well above the letters' heads. ----
-  const wallTop = topY + 30;
-  const py = n1(topY + 23.2);
+  // underside is seen from below, so each is a flattened disc: a brass trim ring and a warm pale
+  // lens. Each lamp is set straight over its letter (at the letters' own depth), and drawn as flat
+  // as a circle there is: (VY - py) / F as tall as it is wide. Each throws a faint cone down toward
+  // its letter, drawn as an engraver draws light: the ruled shadow under the shelf stops at the
+  // cone's edge, a few fine pale rays run down it, and all of it is gone well above the letters'
+  // heads. Lamp, cone, and the pool at the feet stand in one upright line. ----
+  const py = n1(VY + ((topY + 16 - VY) * (FEET_Y - VY)) / (yf - VY));
+  const h = (15 * (VY - py)) / F; // the trim ring's half height
+  const pv = (v: number) => n1(py + (v * h) / 4.3); // a height in the lamp, as it was drawn when the ring was 4.3 high
   const pucks = LETTERS.map(
-    (x) => `<ellipse cx="${x}" cy="${n1(py + 0.9)}" rx="16.8" ry="5.2" fill="${ink}" opacity="0.36"/>
-    <ellipse cx="${x}" cy="${py}" rx="15" ry="4.3" fill="${gold}" stroke="${ink}" stroke-width="1.2"/>
-    <ellipse cx="${x}" cy="${n1(py + 0.3)}" rx="11.2" ry="2.8" fill="${lens}" stroke="${ink}" stroke-width="0.8" stroke-opacity="0.7"/>
-    <path d="M${x - 9} ${n1(py + 1.6)}Q${x} ${n1(py + 3.4)} ${x + 9} ${n1(py + 1.6)}" fill="none" stroke="${goldDeep}" stroke-width="0.9" opacity="0.5"/>
-    <path d="M${n1(x - 13.4)} ${n1(py - 1.5)}Q${x - 9} ${n1(py - 3.5)} ${x - 2} ${n1(py - 3.8)}" fill="none" stroke="${lite}" stroke-width="1" stroke-linecap="round"/>`,
+    (x) => `<ellipse cx="${x}" cy="${pv(0.9)}" rx="16.8" ry="${n1((h * 5.2) / 4.3)}" fill="${ink}" opacity="0.36"/>
+    <ellipse cx="${x}" cy="${py}" rx="15" ry="${n1(h)}" fill="${gold}" stroke="${ink}" stroke-width="1.2"/>
+    <ellipse cx="${x}" cy="${pv(0.3)}" rx="11.2" ry="${n1((h * 2.8) / 4.3)}" fill="${lens}" stroke="${ink}" stroke-width="0.8" stroke-opacity="0.7"/>
+    <path d="M${x - 9} ${pv(1.6)}Q${x} ${pv(3.4)} ${x + 9} ${pv(1.6)}" fill="none" stroke="${goldDeep}" stroke-width="0.9" opacity="0.5"/>
+    <path d="M${n1(x - 13.4)} ${pv(-1.5)}Q${x - 9} ${pv(-3.5)} ${x - 2} ${pv(-3.8)}" fill="none" stroke="${lite}" stroke-width="1" stroke-linecap="round"/>`,
   ).join("");
-  const lit = (y: number) => 12 + (y - wallTop) * 0.9; // half the width of a light's cone on the wall, at height y
-  const reach = 42; // how far down the wall a cone runs before it has faded out: to y 268
-  const cones = LETTERS.map((x) => `<path d="M${x - 12} ${wallTop}H${x + 12}L${n1(x + lit(wallTop + reach))} ${wallTop + reach}H${n1(x - lit(wallTop + reach))}Z" fill="url(#cone)"/>`).join("");
-  const rays = LETTERS.map((x) => raysD(x, wallTop + 1, 9, wallTop + reach - 4, 40, 7)).join("");
+  const c0 = n1(py + 1); // a cone leaves its lamp's lens
+  const lit = (y: number) => 12 + (y - c0) * 0.9; // half the width of a light's cone at height y
+  const reach = n1(268 - c0); // how far a cone runs before it has faded out: to y 268, as it always has
+  const cones = LETTERS.map((x) => `<path d="M${x - 12} ${c0}H${x + 12}L${n1(x + lit(c0 + reach))} ${n1(c0 + reach)}H${n1(x - lit(c0 + reach))}Z" fill="url(#cone)"/>`).join("");
+  const rays = LETTERS.map((x) => raysD(x, c0, 9, c0 + reach - 4, 40, 7)).join("");
   const pools = LETTERS.map((x) => `<ellipse cx="${x}" cy="${FEET_Y + 5}" rx="60" ry="13" fill="url(#ppool)"/>`).join("");
 
   // ---- the side walls: the left one is turned from the light ----
-  const sideD = `M${X0} ${topY + 16}L${X0 + d} ${topY + 30}V${yb}L${X0} ${yf}Z`;
-  // a line the wall's own shape, `m` in from its top and bottom and from `xa` to `xb` across it
-  const sideAt = (xa: number, xb: number, m: number) => {
-    const top = (x: number) => n1(topY + 16 + ((x - X0) * 14) / d + m);
-    const foot = (x: number) => n1(yf - ((x - X0) * (yf - yb)) / d - m * 1.15);
+  const sideD = `M${X0} ${topY + 16}L${X0 + d} ${wallTop}V${yb}L${X0} ${yf}Z`;
+  // a panel on the wall, `m` in from each of its four edges (front and back by depth, so the far
+  // stile is drawn narrower), its top and foot running to the vanishing point
+  const sideAt = (m: number) => {
+    const [xa, xb] = [n1(wallX(m)), n1(wallX(DEPTH - m))];
+    const top = (x: number) => n1(toV(topY + 16 + m, x));
+    const foot = (x: number) => n1(toV(yf - m * 1.15, x));
     return `M${xa} ${top(xa)}L${xb} ${top(xb)}V${foot(xb)}L${xa} ${foot(xa)}Z`;
   };
   const sideWall = (shade: boolean) =>
     `<path d="${sideD}" fill="${woodDark}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="${sideD}" fill="url(#grainv)"/><path d="${sideD}" fill="url(#back)"/>${shade ? `<path d="${sideD}" fill="url(#sideh)"/>` : ""}
-     <path d="${sideAt(X0 + 8, X0 + d - 8, 13)}" fill="${ink}" opacity="0.1"/><path d="${sideAt(X0 + 8, X0 + d - 8, 13)}" fill="none" stroke="${ink}" stroke-width="1.3" opacity="0.6" stroke-linejoin="round"/>
-     <path d="${sideAt(X0 + 11.4, X0 + d - 11, 17.4)}" fill="none" stroke="${shade ? wood : lite}" stroke-width="1.1" opacity="${shade ? 0.5 : 0.4}" stroke-linejoin="round"/>
+     <path d="${sideAt(13)}" fill="${ink}" opacity="0.1"/><path d="${sideAt(13)}" fill="none" stroke="${ink}" stroke-width="1.3" opacity="0.6" stroke-linejoin="round"/>
+     <path d="${sideAt(17.4)}" fill="none" stroke="${shade ? wood : lite}" stroke-width="1.1" opacity="${shade ? 0.5 : 0.4}" stroke-linejoin="round"/>
      <path d="${sideD}" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
 
-  // ---- the shadows the case lays on its own wall: under the overhead shelf, and beside the left wall ----
+  // ---- the shadows the case lays on its own wall: under the overhead shelf, and beside the left
+  // wall. The wall is farther off than it was drawn, so each is ruled at FAR of its old spacing. ----
   let cast = "";
-  for (const y of [229, 231.8, 234.9, 238.4, 242.4, 247, 252.3, 258.5]) {
-    // the shadow is ruled between the lights' cones and left clear inside them
+  for (const o of [3, 5.8, 8.9, 12.4, 16.4, 21, 26.3, 32.5]) {
+    const y = n1(wallTop + o * FAR);
+    // the shadow is ruled between the lights' cones and left clear inside them; under the cones'
+    // ends (y 268), where their light has gone, it runs on unbroken
     let x = X0 + d;
-    for (const lx of LETTERS) {
-      cast += `M${n1(x)} ${y}H${n1(lx - lit(y))}`;
-      x = lx + lit(y);
-    }
+    if (y < c0 + reach)
+      for (const lx of LETTERS) {
+        cast += `M${n1(x)} ${y}H${n1(lx - lit(y))}`;
+        x = lx + lit(y);
+      }
     cast += `M${n1(x)} ${y}H${X1 - d}`;
   }
   let castL = "";
-  for (const x of [89, 92.2, 96, 100.6, 106.2]) castL += `M${x} ${topY + 30}V${yb}`;
+  for (const o of [3, 6.2, 10, 14.6, 20.2]) castL += `M${n1(X0 + d + o * FAR)} ${wallTop}V${yb}`;
   let castR = "";
-  for (const x of [89, 92.4, 96.6]) castR += `M${n1(W - x)} ${topY + 30}V${yb}`;
+  for (const o of [3, 6.4, 10.6]) castR += `M${n1(X1 - d - o * FAR)} ${wallTop}V${yb}`;
 
   // ---- the velvet top: its nap ruled to the shelf's own vanishing point, darker at the back, a pool of light under the word ----
   const topD = `M${X0 + d} ${yb}H${X1 - d}L${X1} ${yf}H${X0}Z`;
   let nap = "";
   const N = 104;
   for (let i = -N; i <= N; i++) nap += `M${n1(CX + (i / N) * (WIN.w / 2 - d))} ${yb}L${n1(CX + (i / N) * (WIN.w / 2))} ${yf}`;
-  // the shadow the left wall lays across the velvet, and the roll of cloth over the front edge
-  const fall = `M${X0 + d} ${yb}L${X0 + d + 44} ${yb}L${X0 + 96} ${yf}H${X0}Z`;
+  // the shadow the left wall lays across the velvet (a band along the wall's foot, its inner edge
+  // running to the vanishing point, fading across the band), and the roll of cloth over the front edge
+  const fx = n1(CX + (1 - d / (CX - X0)) * (X0 + 96 - CX));
+  const fall = `M${X0 + d} ${yb}L${fx} ${yb}L${X0 + 96} ${yf}H${X0}Z`;
+  const [ftx, fty] = [(X0 + d + fx) / 2 - (X0 + 48), yb - yf]; // the band's own direction, back to front
+  const ftl = Math.hypot(ftx, fty);
+  const [fgx, fgy] = [X0 + d / 2, (yb + yf) / 2]; // the middle of the wall's foot, where the fade starts
   const roll = 6.5;
   const rx = (edge: number, s: 1 | -1) => n1(edge + (s * d * roll) / (yf - yb));
   const shelfTop = `<path d="${topD}" fill="${velvet}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
@@ -473,15 +518,15 @@ export function trophy(): string {
     <linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ink}" stop-opacity="0.34"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient>
     <linearGradient id="deepen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ink}" stop-opacity="0"/><stop offset="1" stop-color="${ink}" stop-opacity="0.3"/></linearGradient>
     <linearGradient id="back" gradientUnits="userSpaceOnUse" x1="${X0}" y1="0" x2="${X0 + d}" y2="0"><stop offset="0" stop-color="${ink}" stop-opacity="0"/><stop offset="1" stop-color="${ink}" stop-opacity="0.26"/></linearGradient>
-    <linearGradient id="castg" gradientUnits="userSpaceOnUse" x1="0" y1="${topY + 30}" x2="0" y2="${topY + 64}"><stop offset="0" stop-color="${ink}" stop-opacity="0.5"/><stop offset="1" stop-color="${ink}" stop-opacity="0.04"/></linearGradient>
-    <linearGradient id="castl" gradientUnits="userSpaceOnUse" x1="${X0 + d}" y1="0" x2="${X0 + d + 30}" y2="0"><stop offset="0" stop-color="${ink}" stop-opacity="0.5"/><stop offset="1" stop-color="${ink}" stop-opacity="0.04"/></linearGradient>
-    <linearGradient id="fallg" gradientUnits="userSpaceOnUse" x1="${X0}" y1="0" x2="${X0 + 100}" y2="0"><stop offset="0" stop-color="${ink}" stop-opacity="0.26"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient>
+    <linearGradient id="castg" gradientUnits="userSpaceOnUse" x1="0" y1="${wallTop}" x2="0" y2="${n1(wallTop + 34 * FAR)}"><stop offset="0" stop-color="${ink}" stop-opacity="0.5"/><stop offset="1" stop-color="${ink}" stop-opacity="0.04"/></linearGradient>
+    <linearGradient id="castl" gradientUnits="userSpaceOnUse" x1="${X0 + d}" y1="0" x2="${n1(X0 + d + 30 * FAR)}" y2="0"><stop offset="0" stop-color="${ink}" stop-opacity="0.5"/><stop offset="1" stop-color="${ink}" stop-opacity="0.04"/></linearGradient>
+    <linearGradient id="fallg" gradientUnits="userSpaceOnUse" x1="${fgx}" y1="${fgy}" x2="${n1(fgx - (fty / ftl) * 24)}" y2="${n1(fgy + (ftx / ftl) * 24)}"><stop offset="0" stop-color="${ink}" stop-opacity="0.26"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient>
     <linearGradient id="ends" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${ink}" stop-opacity="0.2"/><stop offset="0.14" stop-color="${ink}" stop-opacity="0"/><stop offset="0.86" stop-color="${ink}" stop-opacity="0"/><stop offset="1" stop-color="${ink}" stop-opacity="0.2"/></linearGradient>
     <linearGradient id="tops" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ink}" stop-opacity="0.17"/><stop offset="0.7" stop-color="${ink}" stop-opacity="0"/></linearGradient>
     <radialGradient id="vig" gradientUnits="userSpaceOnUse" cx="${CX}" cy="323" r="640" gradientTransform="translate(0 323) scale(1 0.42) translate(0 -323)"><stop offset="0.6" stop-color="${ink}" stop-opacity="0"/><stop offset="1" stop-color="${ink}" stop-opacity="0.3"/></radialGradient>
     ${lightPool("pool", CX, FEET_Y + 5, 500, 32, "#ffe3d2", 0.3)}
     <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lamp}" stop-opacity="0.24"/><stop offset="1" stop-color="${lamp}" stop-opacity="0"/></linearGradient>
-    <linearGradient id="rayg" gradientUnits="userSpaceOnUse" x1="0" y1="${wallTop}" x2="0" y2="${wallTop + reach - 2}"><stop offset="0" stop-color="${lamp}" stop-opacity="0.44"/><stop offset="1" stop-color="${lamp}" stop-opacity="0"/></linearGradient>
+    <linearGradient id="rayg" gradientUnits="userSpaceOnUse" x1="0" y1="${c0}" x2="0" y2="${n1(c0 + reach - 2)}"><stop offset="0" stop-color="${lamp}" stop-opacity="0.44"/><stop offset="1" stop-color="${lamp}" stop-opacity="0"/></linearGradient>
     <radialGradient id="ppool"><stop offset="0" stop-color="${lamp}" stop-opacity="0.3"/><stop offset="0.5" stop-color="${lamp}" stop-opacity="0.14"/><stop offset="1" stop-color="${lamp}" stop-opacity="0"/></radialGradient>
     <!-- the light behind the word: the shipped glow, raised a little (0.42 to 0.47) now the wall is deeper, so the letters' dark arms read as they did -->
     <radialGradient id="wglow" cx="0.5" cy="0.62" r="0.62"><stop offset="0" stop-color="#ffffff" stop-opacity="0.47"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
@@ -492,8 +537,8 @@ export function trophy(): string {
     <rect x="${X0}" y="${topY}" width="${WIN.w}" height="${yb - topY}" fill="url(#wglow)"/>
     <rect x="${X0}" y="${topY}" width="${WIN.w}" height="${yb - topY}" fill="url(#vig)"/>
     <path d="${cast}" fill="none" stroke="url(#castg)" stroke-width="1.1"/><path d="${castL}" fill="none" stroke="url(#castl)" stroke-width="1.1"/><path d="${castR}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.2"/>
-    ${cones}<path d="${rays}" fill="none" stroke="url(#rayg)" stroke-width="1"/>
-    ${prizes}${over}${pucks}
+    ${prizes}${over}
+    ${cones}<path d="${rays}" fill="none" stroke="url(#rayg)" stroke-width="1"/>${pucks}
     ${sideWall(true)}<g transform="translate(${W} 0) scale(-1 1)">${sideWall(false)}</g>
     ${shelfTop}
     <rect x="${X0}" y="${dy - 8}" width="${WIN.w}" height="${Y1 - dy + 8}" fill="${woodDark}"/><rect x="${X0}" y="${dy - 8}" width="${WIN.w}" height="9" fill="url(#rule)"/>

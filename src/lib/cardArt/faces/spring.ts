@@ -343,7 +343,9 @@ export function spring(): string {
     const top = hillY(x);
     const y = top + 12 + Math.pow(rt(), 0.8) * (Y1 + 8 - top - 12);
     const kind = rt() < 0.55 ? "ta" : "tb";
-    const flip = rt() < 0.5 ? -1 : 1;
+    // The 14th tuft (at 107, 560) turns the other way: drawn as dealt, its seed head ended on the
+    // small daisy's centre at (114, 525), and the daisy read as a flower on a stalk of beads.
+    const flip = (rt() < 0.5 ? -1 : 1) * (made === 13 ? -1 : 1);
     const middle = Math.abs(x - cx) < 432;
     const k = 0.3 + 1.2 * Math.pow(nearness(x, y), 1.1);
     if ((middle && (y - top < 56 || rt() < 0.6)) || (x > 322 && x < 878 && y > 580) || !free(x, y, 14 * k)) continue;
