@@ -3,19 +3,18 @@
  * Cast-Iron Screw Press Theater for the Weekend Letterpress.
  *
  * Renders a hand-inked printshop screw press (bolted iron arch, brass counterweight T-bar,
- * threaded shaft, beveled platen with gold die-plate, and walnut bed) around Lexigotchi's living
- * `TileCharacter` rig.
+ * threaded shaft, beveled platen with gold die-plate, and walnut bed).
  *
  * Choreography (transform + opacity only, GPU-composited, reduced-motion safe):
- *  - `poised` (`voucher` / `signing`): press cocked at the top of its arch while the 5 chosen
- *    letters stand on the walnut bed trembling nervously (`state="rolling"`).
+ *  - `poised` (`voucher` / `signing`): press cocked at the top of its arch over 5 plain inanimate
+ *    woodblock type sorts (never squishing living characters).
  *  - `stamping` (`pressing`): brass T-bar cranks in 2.5D, threaded shaft drives the heavy iron
  *    platen down onto the bed with a damped frame thud, warm amber seam glow, symmetrical ink &
- *    brass impact sparks, and tiles squashing inward as they fuse. Held for at least MIN_STAMP_MS
+ *    brass impact sparks, and the 5 type blocks pressing together. Held for at least MIN_STAMP_MS
  *    so fast relays still feel weighty.
  *  - `lifting` -> `revealed` (`done` + `mintedLetter`): platen lifts cleanly back into the arch,
- *    engraved golden glory rays bloom behind the bed, and the newly minted Grail `TileCharacter`
- *    pops up celebrating.
+ *    engraved golden glory rays bloom behind the bed, and a newly alive Grail `TileCharacter`
+ *    pops up celebrating with eyes, gloves, and shoes.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { GLORY_CSS } from "@/lib/cardArt/glory";
@@ -225,24 +224,20 @@ export function LetterpressTheater({
           <line x1="168" y1="205.5" x2="188" y2="205.5" stroke="#1b1714" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
 
-        {/* Layer 2: Living Letters standing on the steel press plate (y=188 -> bottom=49px) */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-[49px] z-10 flex h-[106px] items-end justify-center">
+        {/* Layer 2: 5 plain inanimate woodblock type sorts -> newly alive celebrating Grail character */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-[50px] z-10 flex h-[106px] items-end justify-center">
           {showInputs && (
-            <div className="lp-input-row flex items-end justify-center gap-0.5">
-              {displayInputs.map((ch, i) =>
-                ch === "?" ? (
-                  <span
-                    key={`q-${i}`}
-                    className="flex h-10 w-9 items-center justify-center rounded-lg border-2 border-ink bg-gold/40 font-display text-base font-extrabold text-ink shadow-[0_2px_0_#1b1714]"
-                  >
-                    ?
-                  </span>
-                ) : (
-                  <span key={`${ch}-${i}`} className="lp-input-tile inline-flex">
-                    <TileCharacter char={ch} size={36} state="rolling" detail="full" index={i} />
-                  </span>
-                ),
-              )}
+            <div className="lp-input-row flex items-end justify-center gap-1.5">
+              {displayInputs.map((ch, i) => (
+                <span
+                  key={`${ch}-${i}`}
+                  className={`lp-type-block flex h-10 w-9 items-center justify-center rounded-[7px] border-2 border-ink font-display text-lg font-extrabold text-ink ${
+                    ch === "?" ? "is-unknown" : ""
+                  }`}
+                >
+                  {ch}
+                </span>
+              ))}
             </div>
           )}
 
