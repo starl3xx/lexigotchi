@@ -51,7 +51,8 @@ jobs:
       - name: Check the word
         run: |
           if ! [[ "$WORD" =~ ^[A-Za-z]{5}$ ]]; then echo "::error::The word must be five letters: $WORD"; exit 1; fi
-      - run: npm ci
+      # as Vercel installs (`npm ci` refuses while the lock file lacks an optional peer, utf-8-validate)
+      - run: npm install --no-audit --no-fund
       # Chrome is the runner's own; this adds Playwright's Chromium beside it, and ffmpeg to check the file
       - name: Install Chromium and ffmpeg
         run: |
