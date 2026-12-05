@@ -69,6 +69,7 @@ export function FannedDeck({ words }: { words: readonly string[] }) {
           >
             <SceneFrame
               small
+              animated={isFront}
               scene={card.scene}
               word={card.word}
               upper={card.upper}

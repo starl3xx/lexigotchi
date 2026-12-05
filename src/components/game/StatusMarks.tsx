@@ -1,9 +1,11 @@
+"use client";
 /**
  * A word's three status marks (./stageMarks: Fed, Jackpot, Earns), drawn. In full: an icon, the
  * mark's small label, and its few words, three across (the Today placard, the word's sheet).
  * `compact`: the three icons alone in the colours of their meaning, each with its words for a
  * screen reader and on hover (a card in the Bag).
  */
+import { useEffect, useRef, useState } from "react";
 import { GameIcon } from "./GameIcon";
 import { MomentIcon } from "./MomentIcon";
 import type { GameIconName } from "@/lib/gameIcons";
@@ -45,6 +47,33 @@ export function StatusMarks({
   /** Whose marks these are: another word's marks are new marks, so they don't play (Today's pager). */
   word?: string;
 }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const hasLoop = !compact && marks.some((m) => markIcon(m) === "asleep");
+  const [offscreen, setOffscreen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!hasLoop || !el || typeof IntersectionObserver === "undefined") {
+      setOffscreen(false);
+      return;
+    }
+    const io = new IntersectionObserver(([e]) => setOffscreen(!e.isIntersecting), { rootMargin: "40px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasLoop]);
+
+  useEffect(() => {
+    if (!hasLoop || typeof document === "undefined") {
+      setHidden(false);
+      return;
+    }
+    const sync = () => setHidden(document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [hasLoop]);
+
   if (compact) {
     return (
       <ul className={`tm tm-compact ${className}`} aria-label={marksSentence(marks)}>
@@ -57,7 +86,7 @@ export function StatusMarks({
     );
   }
   return (
-    <ul className={`tm ${className}`}>
+    <ul ref={listRef} data-gi-paused={hasLoop && (offscreen || hidden) ? "" : undefined} className={`tm ${className}`}>
       {marks.map((m) => (
         <li key={isFace(m) ? `${m.key}:${word ?? ""}` : m.key} className={`tm-mark ${TONE[m.tone]}`}>
           {/* A3: the face plays when its tone changes (a word wakes, grows sleepy, falls asleep), and

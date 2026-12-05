@@ -169,6 +169,35 @@ export function tassel(x: number, y: number, k: number, o: { gold: string; deep:
   </g>`;
 }
 
+/** A bead-and-reel moulding along a level band from x0 to x1 (its top at y, `h` tall), drawn as
+ *  real shapes: whole beads only, centred, so the first and last sit the same distance from their
+ *  ends, with each bead's two reels after it (and the reels of the bead before the first) where they
+ *  fit inside the band. The same look as `beadReel`'s repeat, but never a `<pattern>`: the server
+ *  draws a pattern's tile at a whole number of PIXELS at the picture's size, so a long repeat drifts
+ *  (the Marquee's 24.133-unit tile came out at 24 px in a 1200 px picture and 39 px at 1920, and
+ *  its last bead moved by up to 6 units). Two paths: the beads, then the reels. */
+export function beadReelRun(x0: number, x1: number, y: number, pitch: number, h: number, ink: string, lite: string): string {
+  const m = y + h / 2;
+  const r = n1(h * 0.3);
+  const rx = n1(r * 1.25);
+  const n = Math.round((x1 - x0) / pitch);
+  const c0 = x0 + (x1 - x0 - (n - 1) * pitch) / 2;
+  let beads = "";
+  let reels = "";
+  const reel = (x: number) => {
+    if (x >= x0 + 0.6 && x <= x1 - 0.6) reels += `M${n1(x)} ${n1(m - r)}V${n1(m + r)}`;
+  };
+  reel(c0 - 0.6 * pitch);
+  reel(c0 - 0.44 * pitch);
+  for (let i = 0; i < n; i++) {
+    const c = c0 + i * pitch;
+    beads += `M${n1(c - rx)} ${n1(m)}a${rx} ${r} 0 1 0 ${n1(2 * rx)} 0a${rx} ${r} 0 1 0 ${n1(-2 * rx)} 0Z`;
+    reel(c + 0.4 * pitch);
+    reel(c + 0.56 * pitch);
+  }
+  return `<path d="${beads}" fill="${lite}" stroke="${ink}" stroke-width="1.1"/><path d="${reels}" stroke="${ink}" stroke-width="1.2"/>`;
+}
+
 /** A bead-and-reel moulding as a pattern `pitch` long and `h` tall: a bead, then two thin reels. */
 export function beadReel(id: string, pitch: number, h: number, ink: string, lite: string, transform = ""): string {
   const m = h / 2;

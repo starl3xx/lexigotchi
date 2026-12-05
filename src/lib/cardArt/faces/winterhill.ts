@@ -371,8 +371,10 @@ export function winterhill(): string {
   // ---- the pines ----------------------------------------------------------------------------------
   const nearInk: PineInk = { needle, deep: needleDeep, snow, shade: snowInk, ink, sw: 2.2, fine: 2 };
   const farInk: PineInk = { needle: mix(needle, skyLow, 0.36), deep: mix(needleDeep, skyLow, 0.34), snow: mix(snow, skyLow, 0.14), shade: mix(snowInk, skyLow, 0.3), ink: mix(ink, skyLow, 0.24), sw: 1.5, fine: 1 };
-  // (The far pine at the left stands behind the cabin; what shows of it over the hill ends at x 178.)
-  const pinesBack = `${pine(156, 498, 136, 26, 5, 5, farInk)}${pine(1048, 498, 152, 30, 5, 9, farInk)}`;
+  // (The far pine at the left stands behind the cabin; what shows of it over the hill ends at x 178.
+  // Its tip stops 14 units under the near range's summit at (160, 362): a tip on the peak merges the
+  // two planes, and the tree reads as the mountain.)
+  const pinesBack = `${pine(156, 498, 122, 26, 5, 5, farInk)}${pine(1048, 498, 152, 30, 5, 9, farInk)}`;
   const pinesFront = `${pine(48, 512, 284, 80, 7, 3, nearInk)}${pine(1122, 512, 298, 84, 7, 7, nearInk)}`;
 
   // ---- the cabin ----------------------------------------------------------------------------------
@@ -526,9 +528,10 @@ export function winterhill(): string {
     [HUMMOCK[0], HUMMOCK[1] + HUMMOCK[3] * 3, HUMMOCK[2] - HUMMOCK[3] * 1.4, HUMMOCK[2] + 16],
   ];
   // An animal's track down the hill's right shoulder (a fox's: one print before another), from
-  // under the pine across the drift's lip and off the card: small and close together far off, larger
-  // and wider apart as it comes near.
-  const trail = curveOf(smooth([[1140, 508], [1108, 528], [1064, 548], [1022, 576], [1004, 608], [1010, 642]], 8));
+  // over the crest (the pine stands behind the hill, so the track cannot come from under it) across
+  // the drift's lip and off the card: small and close together far off, larger and wider apart as it
+  // comes near. Each print lies level on the snow, wider than it is tall, whichever way the track runs.
+  const trail = curveOf(smooth([[1155, 494], [1140, 508], [1108, 528], [1064, 548], [1022, 576], [1004, 608], [1010, 642]], 8));
   let prints = "";
   for (let s = 5, i = 0; s < trail.len; i++) {
     const near = s / trail.len;
@@ -536,8 +539,7 @@ export function winterhill(): string {
     const [rx, ry] = [n1(1.5 + 2 * near), n1(1 + 1.2 * near)];
     const side = (i % 2 ? 1 : -1) * (0.8 + 1.4 * near);
     const [ox, oy] = [q.x - q.ty * side, q.y + q.tx * side];
-    const deg = n1((Math.atan2(q.ty, q.tx) * 180) / Math.PI);
-    prints += `M${n1(ox - rx * q.tx)} ${n1(oy - rx * q.ty)}a${rx} ${ry} ${deg} 1 0 ${n1(2 * rx * q.tx)} ${n1(2 * rx * q.ty)}a${rx} ${ry} ${deg} 1 0 ${n1(-2 * rx * q.tx)} ${n1(-2 * rx * q.ty)}Z`;
+    prints += `M${n1(ox - rx)} ${n1(oy)}a${rx} ${ry} 0 1 0 ${n1(2 * rx)} 0a${rx} ${ry} 0 1 0 ${n1(-2 * rx)} 0Z`;
     s += 7 + 11 * near;
   }
   // a thin stipple on the snow, none of it under the feet; and the glints, white, where the snow is in shade

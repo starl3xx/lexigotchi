@@ -71,7 +71,7 @@ describe("the operator console and the tile lab", () => {
     expect(String(tileLab.title)).not.toMatch(/word-pet game/);
   });
 
-  it("the video lab gives no preview and is kept out of search (decisions.md #130)", () => {
+  it("the video lab gives no preview and is kept out of search (decisions.md #131)", () => {
     expect(videoLab.openGraph).toBeNull();
     expect(videoLab.twitter).toBeNull();
     expect(videoLab.robots).toEqual({ index: false, follow: false });

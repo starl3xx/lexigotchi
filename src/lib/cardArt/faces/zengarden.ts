@@ -310,7 +310,7 @@ export function zengarden(): string {
   const pine = (x: number, y: number, k: number) => `<path d="M${x} ${y}v${n1(-5 * k)}M${n1(x - 5 * k)} ${n1(y - 4 * k)}L${x} ${n1(y - 13 * k)}L${n1(x + 5 * k)} ${n1(y - 4 * k)}ZM${n1(x - 3.8 * k)} ${n1(y - 10 * k)}L${x} ${n1(y - 18 * k)}L${n1(x + 3.8 * k)} ${n1(y - 10 * k)}Z" fill="${mix(mMid, ink, 0.22)}" stroke="${ink}" stroke-width="0.9" stroke-opacity="0.55" stroke-linejoin="round"/>`;
   const midC = sampled(midR);
   const pines = (list: number[][]) => list.map(([x, k]) => pine(x, n1(yOn(midC, x) + 1), k)).join("");
-  const shrine = `${pines([[54, 0.66], [66, 0.9], [78, 0.6], [148, 0.7], [160, 0.5], [966, 0.9], [980, 0.66], [1034, 0.6], [1112, 0.66], [1126, 0.9], [1140, 0.6]])}${pagoda(1008, 269, 1)}`;
+  const shrine = `${pines([[54, 0.66], [66, 0.9], [78, 0.6], [148, 0.7], [160, 0.5], [966, 0.9], [980, 0.66], [1034, 0.6], [1112, 0.66], [1126, 0.9], [1140, 0.6]])}${pagoda(1008, 272, 1)}`; // 272: the slab's left corner meets the falling ridge
 
   // -------------------------------------------------------------------------------------------
   // The garden: raked sand. Its far edge is a mossy verge behind the bridge. The rake's lines lie

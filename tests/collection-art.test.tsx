@@ -101,7 +101,9 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   //    Corrected once, from 61dfc2a6f1b9be39441e, when CARD_LOOK went to 31 for Night Rooftop's bulbs
   //    and the Gondola's poles (decisions.md #125): the banner's three cards stand on Stock (light), and
   //    `npm run brand:art` left all collection art files byte for byte as they were.
-  8: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "84c1d1b7cd2e0404d1be" },
+  //    Corrected again, from 84c1d1b7cd2e0404d1be, when CARD_LOOK went to 32 for the face audit's fixes
+  //    (decisions.md #129), for the same reason: `npm run brand:art` again changed no file.
+  8: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "8894dc8f8dcab11707f3" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),

@@ -1,4 +1,4 @@
-# The video test (decisions.md #130): can a GitHub runner, a computer with no screen and no GPU,
+# The video test (decisions.md #131): can a GitHub runner, a computer with no screen and no GPU,
 # make the share video (the card turning over, 6 s, H.264) so a post on X can carry it? It builds
 # the game in practice mode, opens /video-lab in headless Chrome and headless Chromium
 # (scripts/video-test.mjs), and keeps what came out: the MP4s, three frames from each, ffprobe's

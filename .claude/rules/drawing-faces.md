@@ -82,7 +82,17 @@ measured in the game on 2026-11-29: check one again before you lean on it.
   tangent): its top on the line's centre, its body square to the line. A highlight stays the
   light's and does not turn with it.
 - **Light lies on the surface it falls on.** A free oval of light on a floor in perspective is
-  wrong: every edge of a light on a plane is level or runs to the vanishing point.
+  wrong: every edge of a light on a plane is level or runs to the vanishing point. Draw it as
+  Synthwave does: a level gradient laid in nested lanes whose sides run to the vanishing point
+  (decisions.md #129: Night Rooftop's and the Sea Floor's ovals). Choose lane widths so that no
+  lane's side crosses the feet line under a letter.
+- **Parallel planes share ONE vanishing point,** a shelf's underside and its top as well as the
+  floor (decisions.md #129: the Bookshelf's and the Trophy Case's undersides ran to (600, 409) and
+  their tops to (600, -234); their sides now run 116 and 124 deep, after 200 and 160 were "way too
+  deep"). Work the depth out from the geometry, and check it by extending the drawn lines. The
+  depth has a floor: the underside's depth plus the shelf top's is (front height between them) x
+  (side width) / (half the window's width), so narrower sides leave less of both. Show the owner
+  that trade in pictures before choosing a depth for him.
 - **Curved ground: one curve, and one answer about the shadow.** A face gives its ground's height
   across the card (`scenes` `GROUND`), and each letter is moved to it and turned to its slope.
   - *The curve* is a dome or a hollow (`faceParts`). On a DOME (`dome(r)`: Spring's and Winter
@@ -137,6 +147,20 @@ measured in the game on 2026-11-29: check one again before you lean on it.
   no ruled crease. A bed's top drawn as a ruled grid "looks incredibly flat, not like a soft bed".
 - **Draw a thing ONCE,** as nested layers of one shape; two shifted copies "look like a mistake".
 - **Do not repeat a motif inside one face** (a moon lamp beside a moon in the window).
+- **Two things never just touch, and never pass behind a thing at their own depth** (decisions.md
+  #129): a pine's tip on a peak, a book's corner on a table's edge, a seed head ending on a
+  flower, a bird's tail behind the arm it sits beside. They meet on purpose, or one stands a few
+  units clear. Look enlarged wherever two outlines come within 2 units. One kept exception: the
+  Telephone Wire's thin wires pass the glass on their own arms, and the owner kept them after
+  seeing two redraws ("The wires were fine"), so leave them.
+- **Everything lying flat on one plane is squashed alike, and lies level** (the Sea Floor's
+  starfish at 0.8 among pebbles at 0.62 read as tipped up; Winter Hill's prints, turned along the
+  track, stood upright).
+- **A mirrored copy keeps the light's side** (Holidays 2026's right stocking, drawn with
+  `scale(-1)`, had its shade on its lit side): inside a mirrored drawing, put a shade or a
+  highlight at `x * dir`.
+- **A run of ornament has matching ends:** whole units, centred, so the first and last sit the
+  same distance from their ends (`kit` `beadReelRun`).
 - **Keep what he drew, and add little.** A removed thing he liked reads as a loss. Every addition
   is noticed: he struck a stone lantern and three small firs, and kept one print. Add at most two
   or three things, at the sides, and list each as easy to strike.
@@ -190,8 +214,12 @@ kept by looking and by comparing the two renderers (section 4).
   of the shape they shade. No test forbids a pattern. The seven faces of 2026-11-29 and Spring
   use none. The frame and ten older faces do. A comparison at ship flagged the frame and seven of
   those faces: at the spots that were looked at, a repeating ornament started at another point
-  of its repeat on the server than in a browser, and nothing was missing. It did not prove that
-  the pattern is the cause.
+  of its repeat on the server than in a browser, and nothing was missing. **The cause** (found
+  2026-12-05, decisions.md #129): the server draws a pattern's tile at a whole number of PIXELS at
+  the picture's size, so a repeat drifts along its length, by a different amount at each size (the
+  Marquee's 24.133-unit bead and reel came out at 24 px at 1200 and 39 px at 1920, and its last
+  bead moved up to 6 units). No one pitch is whole at every size. A bead and reel is
+  `kit` `beadReelRun`: real shapes, centred.
 - **Opacity on the element itself,** never inherited from a `<g>` (the server draws an inherited
   one as 1: the Marquee's glow came out as a cream block).
 - **`stroke-opacity`, not `opacity`,** on a stroke-only element (in review, a level line with

@@ -33,7 +33,7 @@
 import { hatch, n1, rng } from "../engrave";
 import { CARD_PAPER, FEET_Y, WINDOW as WIN } from "../looks";
 import { X0, X1, Y0, Y1, clip, mix } from "../faceParts";
-import { arc, at, bandD, beadReel, boss, cubic, curveOf, join, offset, pathD, type Curve, type Pt } from "../kit";
+import { arc, at, bandD, beadReelRun, boss, cubic, curveOf, join, offset, pathD, type Curve, type Pt } from "../kit";
 
 const W = 1200;
 const CX = W / 2;
@@ -427,7 +427,7 @@ export function marquee(): string {
     <path d="${coveShade}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.34"/><path d="M${lx0 + 22} ${f4 - 2.2}H${lx1 - 22}" stroke="${goldLite}" stroke-width="1.2" opacity="0.7"/>
     <rect x="${lx0 + 24}" y="${f4}" width="${lx1 - lx0 - 48}" height="3.5" fill="${gold}" stroke="${ink}" stroke-width="1.6"/>
     <rect x="${lx0}" y="${yf}" width="${lx1 - lx0}" height="${f3 - yf}" fill="${gold}"/><rect x="${lx0}" y="${yf}" width="${lx1 - lx0}" height="5" fill="${goldLite}"/>
-    <rect x="${lx0}" y="${f1}" width="${lx1 - lx0}" height="14" fill="${goldDeep}" opacity="0.35"/><rect x="${lx0}" y="${f1}" width="${lx1 - lx0}" height="14" fill="url(#br)"/>
+    <rect x="${lx0}" y="${f1}" width="${lx1 - lx0}" height="14" fill="${goldDeep}" opacity="0.35"/>${beadReelRun(lx0, lx1, f1, PITCH, 14, ink, goldLite)}
     <path d="M${lx0} ${f1}H${lx1}M${lx0} ${f2}H${lx1}" stroke="${ink}" stroke-width="1.1" opacity="0.65"/><path d="M${lx0 + 2} ${yf + 1.8}H${lx1 - 2}M${lx0 + 2} ${f2 + 1.6}H${lx1 - 2}" stroke="#fffbe6" stroke-width="1" opacity="0.8"/>
     <rect x="${lx1 - 44}" y="${yf}" width="44" height="${f3 - yf}" fill="url(#endsh)"/>
     <rect x="${lx0}" y="${yf}" width="${lx1 - lx0}" height="${f3 - yf}" fill="none" stroke="${ink}" stroke-width="2.6"/>`;
@@ -498,7 +498,6 @@ export function marquee(): string {
 
   return `<defs>${clip("w")}${brick("bk")}${socket("sk")}${smallSocket("sk2")}${fanDef}${windowDef("win")}${chainDef("ch", ey - Y0 + 16)}
     ${hatch("twl", 45, 3.2, ink, 0.9, 0.55)}${hatch("twr", -45, 3.2, ink, 0.9, 0.55)}${hatch("lh", 0, 5, ink, 1, 0.16)}${hatch("gh", 58, 2.6, ink, 0.8, 0.4)}${hatch("rh", 58, 3, ink, 0.9, 0.26)}${hatch("sh", 0, 4, ink, 1, 0.1)}${hatch("bh", 0, 3, shade, 1, 0.34)}
-    ${beadReel("br", PITCH, 14, ink, goldLite, `translate(${lx0} ${f1})`)}
     <pattern id="pl" width="${PEARL}" height="${PEARL}" patternUnits="userSpaceOnUse" patternTransform="translate(${px0 - 7.5} ${py0 - 7.5})"><circle cx="${o3(PEARL / 2)}" cy="${o3(PEARL / 2)}" r="1.75" fill="${goldLite}" stroke="${ink}" stroke-width="0.7"/></pattern>
     <pattern id="cv" width="10" height="13" patternUnits="userSpaceOnUse" patternTransform="translate(${lx0} ${f3})"><path d="M0 0Q5 15 10 0" fill="none" stroke="${ink}" stroke-width="0.9" opacity="0.5"/><path d="M2.4 0Q5 8 7.6 0" fill="none" stroke="${goldLite}" stroke-width="0.9" opacity="0.5"/></pattern>
     <linearGradient id="fsh" gradientUnits="userSpaceOnUse" x1="0" y1="${top + band}" x2="0" y2="${yb}"><stop offset="0" stop-color="${ink}" stop-opacity="0"/><stop offset="1" stop-color="${ink}" stop-opacity="0.22"/></linearGradient>

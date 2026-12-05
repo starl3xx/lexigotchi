@@ -217,6 +217,10 @@
   :where([data-gi-loop], [data-gi-loop] [class*="gi-"]) {
     animation: var(--gi-loop);
   }
+  /* Pause the asleep loop while offscreen or when the browser tab is hidden. */
+  :where([data-gi-paused], .scene-offscreen) :where([data-gi-loop], [data-gi-loop] [class*="gi-"]) {
+    animation-play-state: paused !important;
+  }
   /* A hover, keyed on the icon's place (data-gi-hover), never on a bare .press:hover: a button's
      icon stays still while the button itself lifts. */
   @media (hover: hover) and (pointer: fine) {

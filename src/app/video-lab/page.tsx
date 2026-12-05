@@ -3,7 +3,7 @@
  * /video-lab?w=crane — the share video, made by the game's own maker (cards/loop/makeLoop) from a
  * word's pictures, with what the browser can do written out beside it. Linked from nowhere.
  *
- * It is the video test's page (decisions.md #130; .github/workflows/video-test.yml opens it in
+ * It is the video test's page (decisions.md #131; .github/workflows/video-test.yml opens it in
  * headless Chrome on a GitHub runner, scripts/video-test.mjs reads `window.__videoLab`): can a
  * browser with no screen and no GPU make the video a post on X would carry? So it writes down
  * everything that answers that, before it tries: the WebGL renderer, every H.264 profile the

@@ -1,5 +1,5 @@
 /**
- * The video test (decisions.md #130): can a browser with no screen make the share video, so a post
+ * The video test (decisions.md #131): can a browser with no screen make the share video, so a post
  * on X can carry it? Opens /video-lab (src/app/video-lab) in headless browsers, waits for the
  * game's own video maker, and keeps the MP4 and a report of what each browser could do.
  *

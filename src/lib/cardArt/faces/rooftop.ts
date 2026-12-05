@@ -6,14 +6,16 @@
  * A DARK face, so the word stands in light (../scenes, PEWTER, says why):
  * - behind it, the city's own light low in the sky: the far skyline there is the palest, quietest
  *   part of the picture, and the parapet's brick is left as plain tone;
- * - under it, a pool of lamp light on the deck, brightest at the deck's far edge.
+ * - under it, lamp light lying on the deck in the deck's own perspective, brightest at the deck's
+ *   far edge (just under the parapet's contact shadow) and fading toward you: level bands, in
+ *   lanes whose sides run to the vanishing point (`pool`, below).
  * The dark things (tall buildings, lit windows, the water tower) stand at the two sides.
  *
- * One vanishing point (VX, VY) for the deck's joints, its ruling, the hatch, and the buildings'
- * side faces.
+ * One vanishing point (VX, VY) for the deck's joints, its ruling, the hatch, the light's lanes, and
+ * the buildings' side faces.
  */
 import { hatch, n1, rng, star } from "../engrave";
-import { CARD_PAPER, FEET_Y, WINDOW as WIN } from "../looks";
+import { CARD_PAPER, WINDOW as WIN } from "../looks";
 import { X0, X1, Y0, Y1, clip, lightPool, mix } from "../faceParts";
 import { arc, at, beadsAlong, curveOf, pathD, quad, type Pt } from "../kit";
 
@@ -189,11 +191,12 @@ export function rooftop(): string {
     <path d="M134 207H158M158 202.5L167 207L158 211.5ZM134 207L129 201.5H136L140 207L136 212.5H129Z" fill="${gold}" stroke="${ink}" stroke-width="1.2" stroke-linejoin="round"/>
     <circle cx="148" cy="217" r="3" fill="${gold}" stroke="${ink}" stroke-width="1.1"/><circle cx="139" cy="224" r="1.6" fill="${ink}"/><circle cx="157" cy="224" r="1.6" fill="${ink}"/>`;
   // The tall house's fire escape: a landing under the windows of two columns, its rail, and a stair
-  // down to the next landing. Drawn in the pale line: ink is lost on a dark wall.
+  // down to the next landing's floor (not its rail: the rail is open bars, so the stair is seen to
+  // reach the floor). Drawn in the pale line: ink is lost on a dark wall.
   let escape = "";
   for (const y of [229, 254, 279, 304, 329]) {
     escape += `M64 ${y + 16.5}H100M64 ${y + 9}H100M64 ${y + 9}v7.5M100 ${y + 9}v7.5M73 ${y + 9}v7.5M82 ${y + 9}v7.5M91 ${y + 9}v7.5`;
-    if (y < 329) escape += `M66 ${y + 16.5}L80 ${y + 34}M70 ${y + 16.5}L84 ${y + 34}`;
+    if (y < 329) escape += `M66 ${y + 16.5}L86 ${y + 41.5}M70 ${y + 16.5}L90 ${y + 41.5}`;
   }
   const houseA = `<path d="${tank(70, 181, 1.5)}M90 181V160H99V181Z" fill="${wall}" stroke="${ink}" stroke-width="1.4" stroke-linejoin="round"/><path d="M58 164H82M58 170H82" fill="none" stroke="${cream}" stroke-width="0.9" opacity="0.4"/>
     ${block(X0 - 4, 104, 184, 22, 1)}${panes([50, 68, 86], [204, 229, 254, 279, 304, 329], 10, 14, 0.42)}
@@ -305,12 +308,31 @@ export function rooftop(): string {
     if (rg() < 0.22) gritLite += dot(x, y, s);
     else grit += dot(x, y, s);
   }
+  // The lamp light on the deck, in the deck's own perspective (the owner, 2026-12-05: "redraw in
+  // perspective, as synthwave does"). It was an oval, and nothing that lies on a floor in one-point
+  // perspective is a free oval: every edge of this light is LEVEL or RUNS TO (VX, VY). A level
+  // gradient (`pool`) is at full strength from the deck's far edge to the foot of the parapet's
+  // contact shadow (`ct`, POOL_TOP), so the deck is brightest there, and is gone by POOL_END. It is
+  // laid in nested lanes whose sides are lines of the deck: an odd number of pavers from the
+  // middle, so in every other row of pavers a lane's side runs along a joint (as Synthwave's lane
+  // is bounded by its grid's own lines), and at the feet line every side falls BETWEEN two letters
+  // (a paver there is half a letter's step), never under one. Each lane adds its own strength, so
+  // the light is brightest in the middle and steps down toward the sides; the floor under each
+  // letter is lit no less than the oval lit it. Two lanes would be two shapes fewer, but their
+  // steps are hard.
+  const POOL_TOP = PF + 16;
+  const POOL_END = PF + 130;
+  const POOL: [number, number][] = [[7, 0.14], [5, 0.23], [3, 0.21], [1, 0.13]]; // [half-width in pavers, strength]
+  const pool = POOL.map(([k, s]) => {
+    const u = k * PAVE;
+    return `<path d="M${n1(px(-u, PF))} ${PF}H${n1(px(u, PF))}L${n1(px(u, POOL_END))} ${POOL_END}H${n1(px(-u, POOL_END))}Z" fill="url(#pool)" fill-opacity="${s}"/>`;
+  }).join("");
   const floor = `<rect x="${X0}" y="${PF}" width="${WIN.w}" height="${Y1 - PF}" fill="${deck}"/>
     <path d="${worn}" fill="url(#pt)"/><path d="${ruled}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.2"/>
     ${seams.map((d, i) => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="1.4" opacity="${[0.16, 0.28, 0.46][i]}"/>`).join("")}
     <path d="${grit}" fill="${ink}" opacity="0.3"/><path d="${gritLite}" fill="${cream}" opacity="0.4"/>
     <rect x="${X0}" y="${PF}" width="${WIN.w}" height="16" fill="url(#ct)"/>
-    <rect x="${X0}" y="${PF}" width="${WIN.w}" height="${Y1 - PF}" fill="url(#pool)"/>
+    ${pool}
     <path d="M${X0} ${PF}H${X1}" fill="none" stroke="${ink}" stroke-width="2.2"/>`;
 
   // ---- the vent: a tin stack under a cap with a hollow curve, at the deck's left ----------------
@@ -384,7 +406,7 @@ export function rooftop(): string {
     ${hatch("mh", -40, 4, skyTop, 1.1, 0.42)}${hatch("bf", 0, 4, ink, 1, 0.36)}${hatch("bl", 90, 4.5, cream, 0.9, 0.2)}${hatch("mv", 90, 5, ink, 1, 0.2)}${hatch("bc", 0, 8, cream, 0.8, 0.1)}${hatch("th", 62, 3.6, ink, 1.1, 0.5)}${hatch("vh", 58, 3.4, ink, 1, 0.42)}${hatch("sh", 0, 3.2, ink, 1.3, 0.42)}${hatch("bk", 0, 3, ink, 0.8, 0.14)}${hatch("pt", 28, 5, ink, 1, 0.13)}
     <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="${Y0}" x2="0" y2="${PT}"><stop offset="0" stop-color="${skyTop}"/><stop offset="0.5" stop-color="${mix(skyTop, skyLow, 0.42)}"/><stop offset="1" stop-color="${skyLow}"/></linearGradient>
     ${lightPool("haze", VX, 366, 600, 210, glow, 0.6)}${lightPool("hz2", VX, PT + 4, 500, 120, glow, 0.3)}
-    ${lightPool("pw", VX, PT + 16, 600, 60, glow, 0.3)}${lightPool("pool", VX, FEET_Y - 14, 600, 96, glow, 0.5)}
+    ${lightPool("pw", VX, PT + 16, 600, 60, glow, 0.3)}<linearGradient id="pool" gradientUnits="userSpaceOnUse" x1="0" y1="${POOL_TOP}" x2="0" y2="${POOL_END}"><stop offset="0" stop-color="${glow}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></linearGradient>
     <radialGradient id="mg"><stop offset="0.3" stop-color="${cream}" stop-opacity="0.3"/><stop offset="1" stop-color="${cream}" stop-opacity="0"/></radialGradient>
     <radialGradient id="bg"><stop offset="0" stop-color="#ffefb8" stop-opacity="0.8"/><stop offset="0.4" stop-color="#ffefb8" stop-opacity="0.34"/><stop offset="1" stop-color="#ffefb8" stop-opacity="0"/></radialGradient>
     <linearGradient id="ml" gradientUnits="userSpaceOnUse" x1="178" y1="0" x2="372" y2="0"><stop offset="0" stop-color="#4f5e86"/><stop offset="1" stop-color="#7584a6" stop-opacity="0.75"/></linearGradient>
