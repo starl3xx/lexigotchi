@@ -75,7 +75,7 @@ describe("jackpotStanding", () => {
     const closest = { word: "CRANK", place: 4, shared: 4 };
     expect(jackpotStanding({ ...base, revealedWord: "CRANE", closest })).toMatchObject({ word: "CRANE", note: "Your CRANK shares 4 letters." });
     expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "won", closest })?.note).toBe("You held it, staked and awake.");
-    expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "asleep", closest })?.note).toBe("Yours, but it’s asleep, so it sat out.");
+    expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "asleep", closest })?.note).toBe("Yours is asleep now.");
     // unstaked or awake now: they may have spelled or bought it since the reveal, so no "why"
     expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "yours", closest })?.note).toBe("It’s yours now.");
   });

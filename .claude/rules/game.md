@@ -180,9 +180,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   player's closest word ("Your CRANK shares 4 letters with it, each in the same place.": in place,
   then shared, then rarer, then A to Z; under 2 shared, nothing). Word play, never a near win
   (`docs/messaging.md`), and the player's alone. Never on a held day, for the winner, or while the
-  words are unread. A player who holds the day's word asleep gets the care line (asleep says what it
-  was at the reveal; unstaked doesn't, since they may have spelled it since, so it keeps the plain
-  line), with advice for every word, only where this wallet can wake it. The tile reads
+  words are unread. A player who holds the day's word asleep gets the care line, said as it is NOW
+  (never why it sat out: the sleep clock runs unstaked and goes with a sale), with advice for every
+  word, only where this wallet can wake it (`wordsToFeed`: owner or caretaker); unstaked keeps the
+  plain line. The tile reads
   today's word onchain from `usePastWords` (the latest day, if it is today and not held), since the
   chain game never sets `jackpotRevealed`. One rule for the page, the tile, and the practice reveal.
 - **The Jackpot page is in the order a player asks** (decisions.md #88): how big and when (the

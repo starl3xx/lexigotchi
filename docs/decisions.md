@@ -7245,13 +7245,16 @@ setter. All small, riding existing suite patterns.
       words are unread.
     - **The words:** what is shared, and nothing about the pot: never "so close", "almost", or
       "one letter away" (tested). The practice game's "So close: you held it" toast went with it.
-    - **The care line** (the owner's alone), for a word that is asleep now: "You hold it, but it's
-      asleep, so it sat out the jackpot ... Wake your words every day to keep them in the running."
-      Asleep is the one state that says what it was at the reveal (a word takes three days to fall
-      asleep). An unstaked word, or one awake again, keeps the old line ("It's yours now, but it
-      wasn't staked and awake when it was revealed"): the player may have spelled or bought it since.
-      The advice is for every word (a revealed word is never drawn again), and only for a word on
-      the wallet that can wake it (Bugbot on #585). The tile says the same in short.
+    - **The care line** (the owner's alone), for a word they hold that is asleep now: "Nobody held
+      it, staked and awake, so ... rolled over. Yours is asleep now, and an asleep word sits out the
+      jackpot. Wake your words every day to keep them in the running." It says what is true now,
+      never why the word sat out at the reveal: a word's sleep clock runs while it's unstaked and
+      goes with it when it's sold, so a word staked or bought since may be asleep for another
+      reason (Bugbot on #585). An unstaked word, or one awake again, keeps the old line ("It's yours
+      now, but it wasn't staked and awake when it was revealed"): the player may have spelled or
+      bought it since. The advice is for every word (a revealed word is never drawn again), and
+      only where this wallet can wake the word, as its owner or its caretaker (`wordsToFeed`). The
+      tile says "Yours is asleep now."
     - **Next** (parts 2 and 3): an opt-in ping at the reveal, and the X account's own posts through
       Typefully, which the owner made autonomous ("this can be autonomous... we can iterate on
       formats and stuff after the posts are live"), starting on Sepolia in test $WORD, with no

@@ -130,10 +130,10 @@ describe("Today's pots", () => {
       expect(tiles()[0].textContent).toContain("Your CRANK shares 4 letters.");
     });
 
-    it("tells the owner their word sat out, asleep, and names no closest word", () => {
+    it("tells the owner their word is asleep now, and names no closest word", () => {
       pastDays = [{ day: today, word: "CRANE", rolled: 221_650_000 }];
       fakeGame({ chainBacked: true, words: [word("CRANE", { daysUnfed: 5 }), word("CRANK")] as never });
-      expect(tiles()[0].textContent).toContain("Yours, but it’s asleep, so it sat out.");
+      expect(tiles()[0].textContent).toContain("Yours is asleep now.");
       expect(tiles()[0].textContent).not.toContain("CRANK");
     });
 

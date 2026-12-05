@@ -43,6 +43,7 @@ import { useMyWallets } from "../useWorld";
 import { dayDate, dayName, usePastWords, utcDay } from "../usePastWords";
 import { HELD_DAY, HELD_DAY_SHORT, dropNote } from "@/lib/sets/copy";
 import { closestLine, closestShort, closestWord, type Closest } from "@/lib/closestWord";
+import { wordsToFeed } from "../feedAll";
 
 /** Earlier days listed under the latest before "Show all". */
 const EARLIER_SHOWN = 6;
@@ -221,19 +222,14 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
 }
 
 /**
- * Whether the player's own copy of today's word is asleep: the one case the care line names. A
- * word takes three days to fall asleep, so they held it, staked, at the reveal. An unstaked word
- * says nothing about why: they may have spelled it, or bought it, since the reveal. The care line
- * is the owner's alone (starl3xx, 2026-12-05): never in a post or a public place.
+ * Whether the player's own copy of today's word is asleep now: the one case the care line names.
+ * The line says only what is true now (an asleep word sits out the jackpot), never why the word sat
+ * out at the reveal: its sleep clock runs while it's unstaked and goes with it when it's sold, so
+ * a word staked or bought since may be asleep now and have sat out for another reason (Bugbot on
+ * #585). The care line is the owner's alone (starl3xx, 2026-12-05): never in a post or a public place.
  */
 function asleepNow(w: OwnedWord): boolean {
   return w.staked && !jackpotEligible(w);
-}
-
-/** The day's line for a word the player holds that didn't win, up to "…so": the amount follows. */
-function satOutLine(w: OwnedWord, today: boolean): string {
-  if (today && asleepNow(w)) return "You hold it, but it’s asleep, so it sat out the jackpot and";
-  return "It’s yours now, but it wasn’t staked and awake when it was revealed, so";
 }
 
 /**
@@ -313,12 +309,14 @@ export function RecentWords() {
                   <PlayerChip address={top.winner} profile={profiles[top.winner]} size={18} /> held it, staked and awake, and won {fmtWord(top.amount ?? 0)} {unit}.
                 </>
               )
-            ) : held ? (
+            ) : held && top.day === today && asleepNow(held) ? (
               <>
-                {satOutLine(held, top.day === today)} {fmtWord(top.rolled ?? 0)} {unit} rolled over.
-                {/* A revealed word is never drawn again, so the care is for every word: and only on a word this wallet can wake (Bugbot on #585). */}
-                {top.day === today && asleepNow(held) && held.mine && <> Wake your words every day to keep them in the running.</>}
+                Nobody held it, staked and awake, so {fmtWord(top.rolled ?? 0)} {unit} rolled over. Yours is asleep now, and an asleep word sits out the jackpot.
+                {/* A revealed word is never drawn again, so the care is for every word: and only where this wallet can wake it, as its owner or its caretaker (Bugbot on #585). */}
+                {wordsToFeed([held]).length > 0 && <> Wake your words every day to keep them in the running.</>}
               </>
+            ) : held ? (
+              <>It’s yours now, but it wasn’t staked and awake when it was revealed, so {fmtWord(top.rolled ?? 0)} {unit} rolled over.</>
             ) : (
               <>Nobody held it, staked and awake, so {fmtWord(top.rolled ?? 0)} {unit} rolled over to the next day.</>
             )}

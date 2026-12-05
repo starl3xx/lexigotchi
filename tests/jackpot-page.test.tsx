@@ -132,20 +132,25 @@ describe("the recent jackpot words, onchain", () => {
       expect(screen.queryByText(/shares/)).toBeNull();
     });
 
-    it("tells the owner their word sat out today because it's asleep, and names no closest word", () => {
+    it("tells the owner their word is asleep now, as it is now, never why it sat out at the reveal, and names no closest word", () => {
       words = [w("CRANE", { daysUnfed: 5 }), w("CRANK")];
       world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
       render(<RecentWords />);
-      expect(screen.getByText(/You hold it, but it’s asleep, so it sat out the jackpot and 1\.00M .*rolled over\. Wake your words every day to keep them in the running\./)).toBeTruthy();
+      expect(screen.getByText(/Nobody held it, staked and awake, so 1\.00M .*rolled over\. Yours is asleep now, and an asleep word sits out the jackpot\. Wake your words every day to keep them in the running\./)).toBeTruthy();
+      expect(screen.queryByText(/so it sat out/)).toBeNull(); // its sleep clock runs unstaked and goes with a sale (Bugbot on #585)
       expect(screen.queryByText(/shares/)).toBeNull();
     });
 
-    it("gives no advice for an asleep word on another of the player's wallets, which this one can't wake (Bugbot on #585)", () => {
+    it("gives the advice only where this wallet can wake the word: its owner's or its caretaker's (Bugbot on #585)", () => {
       words = [{ ...w("CRANE", { daysUnfed: 5 }), mine: false }];
       world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
       render(<RecentWords />);
-      expect(screen.getByText(/You hold it, but it’s asleep, so it sat out the jackpot/)).toBeTruthy();
+      expect(screen.getByText(/Yours is asleep now/)).toBeTruthy();
       expect(screen.queryByText(/Wake your words/)).toBeNull();
+      cleanup();
+      words = [{ ...w("CRANE", { daysUnfed: 5 }), mine: false, care: true } as never];
+      render(<RecentWords />);
+      expect(screen.getByText(/Wake your words every day/)).toBeTruthy();
     });
 
     it("says nothing about why for an unstaked word: it may have been spelled or bought since the reveal", () => {
