@@ -17,4 +17,5 @@ export const KIND_SHORT: Record<ReminderKind, string> = {
   wish: "wishlist",
   sets: "new sets",
   letterpress: "weekend Letterpress",
+  reveal: "today’s word",
 };

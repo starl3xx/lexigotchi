@@ -17,6 +17,8 @@ export const GO = {
   sets: { view: "dictionary", section: "sets" },
   /** The weekend Letterpress screen. */
   letterpress: { view: "letterpress", section: undefined },
+  /** The Jackpot page: today's word, and the player's closest word to it. */
+  jackpot: { view: "jackpot", section: undefined },
 } as const;
 
 export type GoKey = keyof typeof GO;

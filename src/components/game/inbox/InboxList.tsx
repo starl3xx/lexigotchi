@@ -169,6 +169,8 @@ const NOTE_ICON: Record<NoteKind, GameIconName | null> = {
   jackpot: "pot",
   sets: "dictionary",
   letterpress: "letterpress",
+  // never kept as a note: it comes every day, and the Jackpot page says the same
+  reveal: "pot",
   news: null, // the game's mark
   gift: "gift",
   // never kept as notes (the To do says them as they are), but named, so none is ever a guess

@@ -401,6 +401,31 @@ export function letterpressOpen(opts: { windowId: number; maxPerProfile: number;
   };
 }
 
+// ── Today's word is out ──────────────────────────────────────────────────────────────
+// Opt-in, once a day (decisions.md #128). The title is fixed, so it never carries a word or a name.
+const REVEAL_TITLES = ["Today’s word is out"] as const;
+
+/**
+ * Today's word and what happened to the jackpot (starl3xx, 2026-12-05: "Include the pot or the
+ * winner ... since that's what makes people tap"). `draw` as lib/telegramRecap reads it: a held
+ * day names no word (decisions.md #97); a winner by their game name, never with an "@". `pot` is
+ * the jackpot now in whole $WORD, or null when unread (then it says nothing of it). `unit` is
+ * "$WORD" or "test $WORD". No dollar figure, and nothing about the reader's own words.
+ */
+export function wordRevealed(draw: { word: string | null; winner: { name: string; amount: number } | null; held?: true }, pot: number | null, unit: string, day = epochDay()): Notification {
+  const now = pot === null ? "" : ` It’s now ${fmtWord(pot)} ${unit}.`;
+  let body: string;
+  if (draw.held) body = `Today’s word is part of an upcoming themed set, so the jackpot rolled over.${now}`;
+  else if (draw.winner) {
+    // Never an "@": a chosen name may carry one, and Telegram reads "@name" as a mention (Bugbot on #587).
+    const name = draw.winner.name.replace(/@/g, "").trim() || "a player";
+    const won = `${draw.word ?? "Today’s word"}: won by ${name}, ${fmtWord(draw.winner.amount)} ${unit}.`;
+    const next = pot === null ? "" : ` The next jackpot starts at ${fmtWord(pot)} ${unit}.`;
+    body = (won + next).length <= LIMITS.body ? won + next : won;
+  } else body = `${draw.word ?? "Today’s word"}. Nobody held it staked and awake, so the jackpot rolled over.${now}`;
+  return { title: REVEAL_TITLES[0], body, targetUrl: goUrl("jackpot"), notificationId: `reveal-${day}` };
+}
+
 /** Every template pool, for the length guardrail test and the admin console's preview. */
 export const ALL_TITLE_POOLS: Record<string, readonly string[]> = {
   hunger: HUNGER_TITLES,
@@ -420,6 +445,7 @@ export const ALL_TITLE_POOLS: Record<string, readonly string[]> = {
   setUnlocked: SET_UNLOCKED_TITLES,
   setOpen: SET_OPEN_TITLES,
   letterpressOpen: LETTERPRESS_OPEN_TITLES,
+  reveal: REVEAL_TITLES,
 };
 
 /** True when a notification is within every published limit before clamping saves it. */

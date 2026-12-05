@@ -91,6 +91,7 @@ export const TELEGRAM_EMOJI: Record<ReminderKind, string> = {
   wish: "💛",
   sets: "📚",
   letterpress: "🖨️",
+  reveal: "🔤",
 };
 
 /** A reminder as Telegram will show it: the words, and where its title sits, to be set in bold (UTF-16 offsets). */

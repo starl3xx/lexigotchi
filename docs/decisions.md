@@ -7291,6 +7291,25 @@ setter. All small, riding existing suite patterns.
     - **Every post fits X** (`xLength`, X's weighted count): the bounty's line is dropped first,
       and the network's line never is.
 
+128. **The daily reveal, part 3: an opt-in ping, "Today’s word is out".** (starl3xx, 2026-12-05:
+     "Pick the hour once. The chain day already turns over at 00:00 UTC ... Pinging at the same
+     moment the word reveals keeps it simple. The ping itself. Send at most one a day, to players
+     who opted in. Farcaster mini-app notifications are rate-limited. Include the pot or the winner
+     ... since that's what makes people tap.")
+    - **A new kind, `reveal`, off by default** (it comes every day), in "What to tell me" as
+      "Today’s word is out". `/api/cron/reveal-ping` runs every five minutes from 00:00 to 02:55
+      UTC; the first run after the keeper's that reads today's word (`readRecap`, as the Telegram
+      recap does) tells only the accounts that chose it, through `notifyPlayers` (Farcaster, else
+      their browsers; email unless they take the weekly digest; Telegram), once a chain day.
+    - **The words** (`wordRevealed`): a fixed title, then "CRANE. Nobody held it staked and awake,
+      so the jackpot rolled over. It’s now 221.65M $WORD." or "CRANE: won by ann, 221.65M $WORD.
+      The next jackpot starts at 5.00M $WORD." A winner by their game name, never with an "@"; a
+      held day names no word; "test $WORD" on a test network; no dollar figure. It opens the
+      Jackpot page, where the player's closest word is (#126). Nothing about the reader's own
+      words is in the ping itself: that would mean reading every opted-in player's words.
+    - **The winner is left out:** they already hear "I won the jackpot" from the keeper. Never
+      kept in the game's mailbox (it comes every day, and the Jackpot page says the same).
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
