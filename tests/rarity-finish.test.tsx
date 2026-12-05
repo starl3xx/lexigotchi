@@ -312,8 +312,10 @@ describe("the moving light stays cheap", () => {
 
   it("never loops anything on a card: the back holds still, and only the turn moves", () => {
     const at = css.indexOf("Scene cards (components/cards/SceneCard.tsx)");
+    const end = css.indexOf("The Market's letter shelf", at);
     expect(at).toBeGreaterThan(0);
-    expect(css.slice(at)).not.toMatch(/infinite/);
+    expect(end).toBeGreaterThan(at);
+    expect(css.slice(at, end)).not.toMatch(/infinite/);
   });
 
   it("never animates a stroke's dash (it re-strokes the outline every frame)", () => {

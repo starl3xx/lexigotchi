@@ -52,6 +52,7 @@ import { LandingCardPlayground } from "./LandingCardPlayground";
 import { FannedDeck } from "./FannedDeck";
 import { WakeDemo } from "./WakeDemo";
 import { OnchainSpecs } from "./OnchainSpecs";
+import { PauseOffscreen } from "./PauseOffscreen";
 
 const WORD_TOKEN = "0x304e649e69979298bd1aee63e175adf07885fb4b"; // $WORD on Base (the LHAW token)
 const LINKS = {
@@ -559,49 +560,53 @@ export function LandingPage({
       <section id="how-it-works" className="scroll-mt-20 border-y-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
           <SectionHead title="From one letter to a word that’s yours." />
-          <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {HOW_IT_WORKS.map((s) => (
-              <li key={s.n} className="cel flex flex-col rounded-2xl bg-card p-6">
-                <div className="char-stage flex h-[132px] items-center justify-center px-2">{steps[s.id]}</div>
-                <div className="mt-5 flex items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
-                    {s.n}
-                  </span>
-                  <h3 className="font-display text-xl font-extrabold">{s.title}</h3>
-                </div>
-                <p className="mt-3 leading-relaxed text-ink/70">{s.body}</p>
-              </li>
-            ))}
-          </ol>
+          <PauseOffscreen>
+            <ol className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+              {HOW_IT_WORKS.map((s) => (
+                <li key={s.n} className="cel flex flex-col rounded-2xl bg-card p-6">
+                  <div className="char-stage flex h-[132px] items-center justify-center px-2">{steps[s.id]}</div>
+                  <div className="mt-5 flex items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-candy text-sm font-medium text-paper">
+                      {s.n}
+                    </span>
+                    <h3 className="font-display text-xl font-extrabold">{s.title}</h3>
+                  </div>
+                  <p className="mt-3 leading-relaxed text-ink/70">{s.body}</p>
+                </li>
+              ))}
+            </ol>
+          </PauseOffscreen>
         </div>
       </section>
 
       {/* Three short pieces: one owner, the pet, the ladder + Built on Base specs */}
       <section id="onchain" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
-        <div className="grid gap-6 md:grid-cols-3">
-          <Feature id="ownership" title="Every word has one owner." visual={<FannedDeck words={slots.deck} />}>
-            Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one
-            letter you’re missing, or keep the whole set.
-          </Feature>
-          <Feature id="care" title="They nod off." visual={<WakeDemo />}>
-            An awake word bounces. Miss {days(care.peckishAfterDays)} and it’s sleepy; miss {spelled(care.hungryAfterDays)} and it’s
-            asleep, and it sits out the jackpot until you wake it.{care.freeDailySnack && " With a linked account, the first word you wake each day is free."}
-          </Feature>
-          <Feature
-            id="ladder"
-            title="Every letter starts lowercase."
-            visual={
-              <div className="char-stage flex h-full w-full items-end justify-center gap-1.5 px-2 pb-4">
-                <TileCharacter char="a" detail="full" state="idle" size={44} />
-                <TileCharacter char="a" upper detail="full" state="idle" size={50} />
-                <TileCharacter char="a" upper gild={2} detail="full" state="idle" size={56} />
-                <TileCharacter char="a" upper gild={5} detail="full" state="celebrate" size={62} />
-              </div>
-            }
-          >
-            Raise it to UPPERCASE, then take a finished word up the ladder: {LADDER}. A miss never hurts it.
-          </Feature>
-        </div>
+        <PauseOffscreen>
+          <div className="grid gap-6 md:grid-cols-3">
+            <Feature id="ownership" title="Every word has one owner." visual={<FannedDeck words={slots.deck} />}>
+              Your letters and words live in your wallet, not on our server. Sell a word on the Market, buy the one
+              letter you’re missing, or keep the whole set.
+            </Feature>
+            <Feature id="care" title="They nod off." visual={<WakeDemo />}>
+              An awake word bounces. Miss {days(care.peckishAfterDays)} and it’s sleepy; miss {spelled(care.hungryAfterDays)} and it’s
+              asleep, and it sits out the jackpot until you wake it.{care.freeDailySnack && " With a linked account, the first word you wake each day is free."}
+            </Feature>
+            <Feature
+              id="ladder"
+              title="Every letter starts lowercase."
+              visual={
+                <div className="char-stage flex h-full w-full items-end justify-center gap-1.5 px-2 pb-4">
+                  <TileCharacter char="a" detail="full" state="idle" size={44} />
+                  <TileCharacter char="a" upper detail="full" state="idle" size={50} />
+                  <TileCharacter char="a" upper gild={2} detail="full" state="idle" size={56} />
+                  <TileCharacter char="a" upper gild={5} detail="full" state="celebrate" size={62} />
+                </div>
+              }
+            >
+              Raise it to UPPERCASE, then take a finished word up the ladder: {LADDER}. A miss never hurts it.
+            </Feature>
+          </div>
+        </PauseOffscreen>
 
         <OnchainSpecs example={examples ? slots.lead : null} />
       </section>
@@ -631,7 +636,7 @@ export function LandingPage({
               <PlayButton size="md" tone="gold" label="Get your free letters" />
             </div>
           </div>
-          <div className="relative flex min-h-[300px] items-center justify-center">
+          <PauseOffscreen className="relative flex min-h-[300px] items-center justify-center">
             {/* the light behind the letter, engraved (lib/cardArt/glory): it is around the letter, so it
                 is drawn like the cards. It was a soft gold glow. Still, and its far ends fade. */}
             <div
@@ -645,7 +650,7 @@ export function LandingPage({
               }}
             />
             <TileCharacter char="w" upper gild={4} state="celebrate" detail="full" size={190} />
-          </div>
+          </PauseOffscreen>
         </div>
       </section>
 
@@ -739,13 +744,13 @@ export function LandingPage({
 
       {/* Closing call */}
       <section className="border-t-[3px] border-ink bg-candy text-paper">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-8 px-5 py-20 text-center sm:px-8">
+        <PauseOffscreen className="mx-auto flex max-w-6xl flex-col items-center gap-8 px-5 py-20 text-center sm:px-8">
           {/* `watch`: its letters look at a mouse over them, as the cards' do (decisions.md #79) */}
           <TileWord word="HEYOO" upper={[true, true, true, true, true]} state="celebrate" detail="full" size={64} className="sm:hidden" watch />
           <TileWord word="HEYOO" upper={[true, true, true, true, true]} state="celebrate" detail="full" size={96} className="hidden sm:flex" watch />
           <h2 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Your letters are waiting.</h2>
           <PlayButton size="lg" tone="gold" />
-        </div>
+        </PauseOffscreen>
       </section>
 
       {/* Footer */}

@@ -9,7 +9,7 @@
  * only the words on offer (decisions.md #111).
  */
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CardTurn } from "@/components/cards/CardTurn";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
 import { TierMark } from "@/components/game/TierMark";
@@ -120,12 +120,35 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
     if (query === word || query === "") setQuery(next);
   }, [offered, word, query, quick, pool, quickFromPage, served]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [nearView, setNearView] = useState(false);
+
   useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNearView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setNearView(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!nearView && !flipped) return;
     const t = window.setTimeout(() => {
       new Image().src = backSrc;
-    }, 900);
+    }, 400);
     return () => window.clearTimeout(t);
-  }, [backSrc]);
+  }, [backSrc, nearView, flipped]);
 
   const pickWord = (next: string) => {
     setQuery(next);
@@ -134,7 +157,7 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
   };
 
   return (
-    <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1.15fr_1fr]">
+    <div ref={rootRef} className="mt-10 grid items-start gap-8 lg:grid-cols-[1.15fr_1fr]">
       {/* Live interactive card */}
       <div className="flex flex-col gap-3">
         <div className="w-full" style={{ "--card-sx": "6px", "--card-sy": "6px" } as React.CSSProperties}>

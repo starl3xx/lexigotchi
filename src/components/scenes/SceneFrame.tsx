@@ -255,17 +255,44 @@ export function SceneFrame({
   // draws the least shadow (tileShapes, shadowLines).
   const perch = PERCH_SCENES.has(scene) || (was !== null && PERCH_SCENES.has(was));
 
-  // Nothing moves where it can't be seen: while the card is off screen its tiles and their finishes
-  // hold still (globals.css, .scene-offscreen), which keeps a long page cheap.
+  // Nothing moves where it can't be seen: while the card is off screen or the tab is hidden, its
+  // tiles, finishes, and Holographic SMIL foil hold still (globals.css, .scene-offscreen).
   const box = useRef<HTMLDivElement>(null);
   const [offscreen, setOffscreen] = useState(false);
+  const [pageHidden, setPageHidden] = useState(false);
   useEffect(() => {
     const el = box.current;
-    if (!animated || !el || typeof IntersectionObserver === "undefined") return;
+    if (!animated || !el || typeof IntersectionObserver === "undefined") {
+      setOffscreen(false);
+      return;
+    }
     const io = new IntersectionObserver(([e]) => setOffscreen(!e.isIntersecting), { rootMargin: "80px" });
     io.observe(el);
     return () => io.disconnect();
   }, [animated]);
+  useEffect(() => {
+    if (!animated || typeof document === "undefined") {
+      setPageHidden(false);
+      return;
+    }
+    const sync = () => setPageHidden(document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [animated]);
+  const paused = offscreen || pageHidden;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || gild < 5) return;
+    for (const svg of el.querySelectorAll<SVGSVGElement>("svg")) {
+      if (!svg.querySelector("animateTransform, animate")) continue;
+      if (paused || !animated) {
+        if (typeof svg.pauseAnimations === "function") svg.pauseAnimations();
+      } else {
+        if (typeof svg.unpauseAnimations === "function") svg.unpauseAnimations();
+      }
+    }
+  }, [paused, animated, gild, word]);
 
   // Swipe: a mostly sideways drag of 48 px or more. The tap that ends a swipe doesn't open the word.
   const down = useRef<{ x: number; y: number } | null>(null);
@@ -383,7 +410,7 @@ export function SceneFrame({
       // `cf-changing`: only while a face change is in flight do the letters glide to their new
       // stances (globals.css, .cf-stand). A stance is written in units of the card's width, so a
       // glide that was always on also ran on every resize: the letters drifted for half a second.
-      className={`cf ${small ? "cf-small" : ""} ${DARK_SCENES.has(scene) ? "cf-dark" : PALE_SCENES.has(scene) ? "cf-pale" : ""} ${was ? "cf-changing" : ""} ${offscreen ? "scene-offscreen" : ""} ${animated ? "" : "scene-still"} ${className}`}
+      className={`cf ${small ? "cf-small" : ""} ${DARK_SCENES.has(scene) ? "cf-dark" : PALE_SCENES.has(scene) ? "cf-pale" : ""} ${was ? "cf-changing" : ""} ${paused ? "scene-offscreen" : ""} ${animated ? "" : "scene-still"} ${className}`}
       style={{ "--cf-ink": look.ink, "--cf-ground": look.ground, ...(onSwipe ? { touchAction: "pan-y" } : {}) } as CSSProperties}
       {...swipe}
     >
