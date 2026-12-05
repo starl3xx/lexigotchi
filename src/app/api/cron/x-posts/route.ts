@@ -11,6 +11,8 @@ import { showcaseCardUrl, showcaseWordText } from "@/lib/showcase";
 import { claimMark, hasMark, releaseMark } from "@/lib/db/reminderMarks";
 import { TypefullyPostFailed, TypefullyRefused, publishPost, typefullyConfigured, uploadPicture } from "@/lib/typefully";
 import { mythicXPost, revealXPost, type XPost } from "@/lib/xPosts";
+import { revealPictureText } from "@/lib/revealPicture";
+import { drawRevealPicture } from "@/app/_og/revealPicture";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,10 +46,13 @@ const DAY_MS = 86_400_000;
  *   nothing was posted, so a later run tries again. After a timeout or a 5xx it may be on X, so
  *   the mark stays.
  * - **Only after today's reveal** (lib/telegramRecap `readRecap`), and never a word held back in a
- *   set (decisions.md #97): that day's post names no word and has no card. A reveal whose word
- *   couldn't be read waits for a later run.
+ *   set (decisions.md #97): that day's post names no word, and its card lies face down. A reveal
+ *   whose word couldn't be read waits for a later run.
  * - **No player is named,** and no player data goes to Typefully: the posts say "A player".
- * - The card goes up as a picture; without it the words go alone, and the log says why.
+ * - **The reveal's picture is drawn here** (app/_og/revealPicture, decisions.md #129): the day's
+ *   card beside a tag with the day and the jackpot, from the facts this run read. If it can't be
+ *   drawn, the word's saved picture goes up in its place; without either the words go alone, and
+ *   the log says why. A Mythic word's picture is its saved card, as its maker shows it.
  *
  * `X_POSTS=off` mutes it. Auth: Vercel sends `Authorization: Bearer ${CRON_SECRET}`; fails closed in
  * production without it.
@@ -112,9 +117,25 @@ async function postReveal(): Promise<string> {
   const { draw, pot, newTheme } = recap.facts;
   if (!draw.held && !draw.word) return "word_unread";
   const post = revealXPost(draw, pot, newTheme, NETWORK.isTestnet);
-  // The revealed card as the game draws it under the day's word: the stock card, in lowercase.
-  const media = post.card ? await picture(post.card, showcaseCardUrl(post.card.word.toLowerCase(), "x", DEFAULT_SCENE, true)) : [];
-  return send("reveal", String(recap.day), post, media);
+  return send("reveal", String(recap.day), post, await revealMedia(draw, pot, recap.day, post));
+}
+
+/**
+ * The reveal's picture on Typefully: the card beside its tag, drawn here. If that fails, the
+ * word's saved picture (the stock card, in lowercase, as the game draws it under the day's word);
+ * a held-back day has none to fall back to.
+ */
+async function revealMedia(draw: Parameters<typeof revealXPost>[0], pot: number | null, day: number, post: XPost): Promise<string[]> {
+  const text = revealPictureText(draw, pot, day, NETWORK.isTestnet);
+  if (text) {
+    try {
+      // a held-back day's file is named for nothing about its word
+      return [await uploadPicture(await drawRevealPicture(text), `${text.word?.toLowerCase() ?? "reveal"}.png`, text.alt)];
+    } catch (err) {
+      console.warn("[cron/x-posts] reveal: the tagged picture failed, so the word's saved picture goes up:", String(err instanceof Error ? err.message : err).slice(0, 200));
+    }
+  }
+  return post.card ? picture(post.card, showcaseCardUrl(post.card.word.toLowerCase(), "x", DEFAULT_SCENE, true)) : [];
 }
 
 async function postMythic(lastStart: number): Promise<{ posted: string[]; failed: number }> {

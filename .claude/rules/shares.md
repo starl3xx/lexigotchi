@@ -1,5 +1,7 @@
 ---
 paths:
+  - "src/app/_og/revealPicture.tsx"
+  - "src/lib/revealPicture.ts"
   - "src/lib/showcase.ts"
   - "src/app/s/**/*"
   - "src/app/e/**/*"
@@ -110,9 +112,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   guards (production only, a send-once mark claimed last, a refusal gives it back), name no player
   ("A player held it": no player data goes to Typefully), never name a held word, fit X's 280
   (`xLength`: the bounty's line goes first), and on a test network say "test $WORD" and end on
-  `TESTNET_LINE`. The picture is the saved card (`showcaseCardUrl(…, saved)`, about 1 MB, 1920 by
-  1080); a held day's post has none. Upload BYTES to Typefully, never a Blob: fetch sends a Blob's
-  type as a Content-Type, which breaks the upload address's signature.
+  `TESTNET_LINE`. **The reveal's picture is drawn in the job** (decisions.md #129;
+  `app/_og/revealPicture`, its words `lib/revealPicture`): the stock card beside a tag with the day
+  and the jackpot, 1920 by 1080, never served at an address (one would let anyone put any amount
+  on the game's picture); a held-back day's card lies face down (`faceDownCard`: no word, no
+  rarity). The job's function ships the fonts (`outputFileTracingIncludes`). If it can't be drawn,
+  the saved card goes up instead (`showcaseCardUrl(…, saved)`, about 1 MB), as it does for a Mythic
+  word. Upload BYTES to Typefully, never a Blob: fetch sends a Blob's type as a Content-Type, which
+  breaks the upload address's signature.
   **Every X share tags @lexigotchi and carries a card of what's shared** (starl3xx, 2026-11-24): the
   text names `@lexigotchi` (`showcaseXText`; `xIntentUrl` appends it to any text that doesn't, and a
   test holds it), and the shared `url` is a page whose og:image pictures the thing (a showcase's own
