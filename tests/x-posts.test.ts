@@ -1,0 +1,345 @@
+/**
+ * The game's own posts on X (lib/xPosts, lib/typefully, /api/cron/x-posts; decisions.md #127). They
+ * go to the public with nobody's tap, so the words follow the house rules, every post fits X, a
+ * test network says so, nobody is named, a held word is never named, and the route keeps the
+ * Telegram posts' guards: production only, once each, and a refusal gives the mark back.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { THEMES } from "@/lib/themes";
+
+vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", "84532"); // the Sepolia registry has a deployed suite
+
+const recap = vi.hoisted(() => ({ next: null as unknown }));
+vi.mock("@/lib/telegramRecap", async (orig) => ({
+  ...(await orig<typeof import("@/lib/telegramRecap")>()),
+  readRecap: async () => recap.next,
+}));
+
+const marks = vi.hoisted(() => ({ claim: "claimed" as "claimed" | "taken" | "unavailable", has: false as boolean | null, log: [] as string[] }));
+vi.mock("@/lib/db/reminderMarks", () => ({
+  claimMark: async (account: string, kind: string, mark: string) => {
+    marks.log.push(`claim ${account} ${kind} ${mark}`);
+    return marks.claim;
+  },
+  hasMark: async (account: string, kind: string, mark: string) => {
+    marks.log.push(`has ${account} ${kind} ${mark}`);
+    return marks.has;
+  },
+  releaseMark: async (account: string, kind: string, mark: string) => void marks.log.push(`release ${account} ${kind} ${mark}`),
+}));
+
+const face = vi.hoisted(() => ({ next: null as string | null | undefined }));
+const alerts = vi.hoisted(() => ({ claims: [] as { word: string; upper: boolean[]; owner: string; transactionHash: string; logIndex: number }[] }));
+vi.mock("@/lib/telegramAlerts", async (orig) => ({
+  ...(await orig<typeof import("@/lib/telegramAlerts")>()),
+  readAlertClaims: async () => alerts.claims,
+  readOfferFacts: async () => ({ counts: { Common: 0, Uncommon: 0, Rare: 0, Legendary: 0, Mythic: 44 }, left: { Mythic: 37 }, held: new Set<string>() }),
+  readFace: async () => face.next,
+}));
+vi.mock("@/lib/raritySoon", async (orig) => ({ ...(await orig<typeof import("@/lib/raritySoon")>()), collabSoon: async () => ({ has: () => false, get: () => undefined }) }));
+
+const tf = vi.hoisted(() => ({ published: [] as { text: string; media: readonly string[] }[], uploads: [] as string[], fail: null as Error | null }));
+vi.mock("@/lib/typefully", async (orig) => {
+  const real = await orig<typeof import("@/lib/typefully")>();
+  return {
+    ...real,
+    uploadPicture: async (_b: ArrayBuffer, name: string) => {
+      tf.uploads.push(name);
+      return `media-${name}`;
+    },
+    publishPost: async (text: string, media: readonly string[] = []) => {
+      if (tf.fail) throw tf.fail;
+      tf.published.push({ text, media });
+      return { id: 1, url: "https://x.com/lexigotchi/status/1" };
+    },
+  };
+});
+
+const { revealXPost, mythicXPost, xLength, X_MAX, TESTNET_LINE } = await import("@/lib/xPosts");
+
+/** The house rules every post keeps (docs/messaging.md). */
+function houseRules(text: string) {
+  expect(text).not.toMatch(/—/); // no em dash
+  expect(text).not.toMatch(/'/); // curly apostrophes only
+  expect(text).not.toMatch(/\$\d|USD|price|pump|moon|invest/i); // no dollar figure, no price talk
+  expect(text).not.toMatch(/\bdraw\b|lottery|ticket|\bfed\b|feed|hungry/i);
+  expect(text).not.toMatch(/so close|almost|nearly|shares \d letters/i); // the closest word is the player's own
+  expect(text).not.toMatch(/@/); // nobody is tagged or named
+  expect(xLength(text)).toBeLessThanOrEqual(X_MAX);
+}
+
+describe("the posts' words", () => {
+  const rolled = { word: "CRANE", winner: null };
+  const won = { word: "CRANE", winner: { name: "ann", amount: 221_650_000 } };
+  const held = { word: null, winner: null, held: true as const };
+
+  it("names the day's word and what happened to the pot, staked and awake, with its card", () => {
+    const p = revealXPost(rolled, 143_490_000, null, false);
+    expect(p.text).toBe("Today’s word: CRANE.\nNobody held it staked and awake, so the jackpot rolls over. It’s now 143.49M $WORD.");
+    expect(p.card).toMatchObject({ word: "CRANE", alt: expect.stringContaining("CRANE") });
+  });
+
+  it("never names the winner: a player held it", () => {
+    const p = revealXPost(won, 5_000_000, null, false);
+    expect(p.text).toBe("Today’s word: CRANE.\nA player held it, staked and awake, and won the jackpot: 221.65M $WORD. The next one starts at 5.00M $WORD.");
+    expect(p.text).not.toContain("ann");
+  });
+
+  it("names no word and shows no card on a day whose word is held back in a set", () => {
+    const p = revealXPost(held, 221_650_000, null, false);
+    expect(p.text).toBe("Today’s word is part of an upcoming themed set, so nobody could hold it and the jackpot rolls over. It’s now 221.65M $WORD.");
+    expect(p.card).toBeNull();
+  });
+
+  it("leaves an unread pot out, never as zero", () => {
+    expect(revealXPost(rolled, null, null, false).text).toBe("Today’s word: CRANE.\nNobody held it staked and awake, so the jackpot rolls over.");
+  });
+
+  it("refuses a reveal whose word couldn't be read: the route waits for a later run", () => {
+    expect(() => revealXPost({ word: null, winner: null }, 1, null, false)).toThrow();
+  });
+
+  it("says it's the beta on a test network, in the amounts and in a last line", () => {
+    const p = revealXPost(rolled, 143_490_000, null, true);
+    expect(p.text).toContain("143.49M test $WORD");
+    expect(p.text.endsWith(`\n\n${TESTNET_LINE}`)).toBe(true);
+    expect(TESTNET_LINE).toContain("Base Sepolia");
+    expect(revealXPost(rolled, 1, null, false).text).not.toContain("Sepolia");
+  });
+
+  it("names a new bounty week's theme on its first day", () => {
+    expect(revealXPost(rolled, 1_000_000, "Ends in Y", false).text).toContain("\n\nA new bounty week starts today. The theme: Ends in Y.");
+  });
+
+  it("fits X in every case, at the longest theme and the biggest amounts, dropping the theme first", () => {
+    const longest = [...THEMES].sort((a, b) => b.name.length - a.name.length)[0].name;
+    for (const draw of [rolled, won, held])
+      for (const testnet of [false, true]) {
+        const big = draw.winner ? { ...draw, winner: { ...draw.winner, amount: 999_999_999_999 } } : draw;
+        const p = revealXPost(big, 999_999_999_999, longest, testnet);
+        houseRules(p.text);
+        if (testnet) expect(p.text).toContain(TESTNET_LINE); // the network's line is never the one dropped
+      }
+    // and over the limit, the theme is what goes
+    const text = revealXPost({ word: "CRANE", winner: { name: "x", amount: 999_999_999_999 } }, 999_999_999_999, "x".repeat(120), true).text;
+    expect(text).not.toContain("bounty");
+    expect(text).toContain(TESTNET_LINE);
+  });
+
+  it("counts as X does: an emoji and an ellipsis count two, a curly apostrophe one", () => {
+    expect(xLength("ab")).toBe(2);
+    expect(xLength("’")).toBe(1);
+    expect(xLength("…")).toBe(2);
+    expect(xLength("🧪")).toBe(2);
+  });
+
+  it("says a Mythic word has an owner, never who, and how many are left", () => {
+    const p = mythicXPost("OXBOW", "Mythic", 44, 37, false);
+    expect(p.text).toBe("OXBOW has an owner. It’s one of the game’s 44 Mythic words, and 37 are left to claim.");
+    expect(mythicXPost("OXBOW", "Mythic", 44, 1, false).text).toContain("and 1 is left to claim.");
+    expect(mythicXPost("OXBOW", "Mythic", 44, 0, false).text).toContain("and it was the last one left to claim.");
+    expect(mythicXPost("OXBOW", "Mythic", null, null, false).text).toBe("OXBOW has an owner. It’s a Mythic word.");
+    for (const t of [p.text, mythicXPost("OXBOW", "Mythic", 44, 37, true).text]) houseRules(t);
+  });
+});
+
+describe("the Typefully client", () => {
+  type Call = { url: string; method: string; headers: Record<string, string>; body: unknown };
+  /** A fake Typefully: `answers` are replied in order, and every call is kept. */
+  function fake(answers: { status?: number; json?: unknown }[]) {
+    const calls: Call[] = [];
+    const f = (async (url: string, init: RequestInit = {}) => {
+      calls.push({ url: String(url), method: init.method ?? "GET", headers: (init.headers ?? {}) as Record<string, string>, body: init.body });
+      const a = answers.shift() ?? { status: 500 };
+      return new Response(a.json === undefined ? null : JSON.stringify(a.json), { status: a.status ?? 200 });
+    }) as unknown as typeof fetch;
+    return { f, calls };
+  }
+  const real = () => vi.importActual<typeof import("@/lib/typefully")>("@/lib/typefully");
+
+  beforeEach(() => vi.stubEnv("TYPEFULLY_API_KEY", "tf-test-key"));
+
+  it("uploads a picture: an upload address, a bare PUT of the bytes with no headers, then waits until it's ready", async () => {
+    const { uploadPicture } = await real();
+    const { f, calls } = fake([{ status: 201, json: { media_id: "m1", upload_url: "https://s3.example/put?sig=1" } }, { status: 200 }, { json: { status: "processing" } }, { json: { status: "ready" } }]);
+    const bytes = new Uint8Array([137, 80, 78, 71]).buffer;
+    expect(await uploadPicture(bytes, "crane.png", "The card", f, 10_000)).toBe("m1");
+    expect(calls.map((c) => `${c.method} ${c.url.replace("https://api.typefully.com/v2", "")}`)).toEqual([
+      "POST /social-sets/372033/media/upload",
+      "PUT https://s3.example/put?sig=1",
+      "GET /social-sets/372033/media/m1",
+      "GET /social-sets/372033/media/m1",
+    ]);
+    expect(calls[0].headers.Authorization).toBe("Bearer tf-test-key");
+    expect(JSON.parse(String(calls[0].body))).toEqual({ file_name: "crane.png", alt_text: "The card" });
+    // the signed address takes no header at all, not even the key (a Content-Type breaks its signature)
+    expect(calls[1].headers).toEqual({});
+    expect(calls[1].body).toBe(bytes);
+  }, 15_000);
+
+  it("throws when Typefully can't use the picture", async () => {
+    const { uploadPicture } = await real();
+    const { f } = fake([{ status: 201, json: { media_id: "m1", upload_url: "https://s3.example/put" } }, { status: 200 }, { json: { status: "failed", error_reason: "bad file" } }]);
+    await expect(uploadPicture(new ArrayBuffer(1), "crane.png", "x", f)).rejects.toThrow("bad file");
+  });
+
+  it("publishes now, and asks after the post until Typefully's job is finished", async () => {
+    const { publishPost } = await real();
+    const { f, calls } = fake([{ status: 201, json: { id: 7, status: "draft", publish_state: "in_progress" } }, { json: { id: 7, status: "published", publish_state: "finished", x_published_url: "https://x.com/lexigotchi/status/9" } }]);
+    expect(await publishPost("Today’s word: CRANE.", ["m1"], f, 10_000)).toEqual({ id: 7, url: "https://x.com/lexigotchi/status/9" });
+    expect(JSON.parse(String(calls[0].body))).toEqual({ platforms: { x: { enabled: true, posts: [{ text: "Today’s word: CRANE.", media_ids: ["m1"] }] } }, publish_at: "now" });
+    expect(calls[1].url).toBe("https://api.typefully.com/v2/social-sets/372033/drafts/7");
+  }, 15_000);
+
+  it("tells a refusal, and a post X refused, from a post that may be out", async () => {
+    const { publishPost, TypefullyRefused, TypefullyPostFailed } = await real();
+    await expect(publishPost("x", [], fake([{ status: 422, json: { error: { code: "VALIDATION_ERROR", message: "too long" } } }]).f)).rejects.toBeInstanceOf(TypefullyRefused);
+    await expect(publishPost("x", [], fake([{ status: 201, json: { id: 7, status: "error", publish_state: "finished" } }]).f)).rejects.toBeInstanceOf(TypefullyPostFailed);
+    // a 5xx may have posted: not a refusal
+    await expect(publishPost("x", [], fake([{ status: 502, json: {} }]).f)).rejects.not.toBeInstanceOf(TypefullyRefused);
+  });
+
+  it("never calls a failed ask a refusal once the post exists: it may be out (Bugbot on #586)", async () => {
+    const { publishPost } = await real();
+    for (const status of [404, 429, 503]) {
+      const { f } = fake([{ status: 201, json: { id: 7, status: "draft", publish_state: "in_progress" } }, { status, json: { error: { code: "X", message: "no" } } }]);
+      expect(await publishPost("x", [], f, 10_000)).toEqual({ id: 7, url: null });
+    }
+  }, 20_000);
+});
+
+describe("the route", () => {
+  const env = { CRON_SECRET: "s3cret", TYPEFULLY_API_KEY: "tf-test-key" };
+  const call = (auth: string | null = "Bearer s3cret") => new Request("http://localhost/api/cron/x-posts", { headers: auth ? { authorization: auth } : {} });
+  const ready = (draw: object) => ({ ok: true, day: 20_792, facts: { draw, pot: 221_650_000, made: [], newTheme: null } });
+  let cards: string[] = [];
+
+  async function run(auth?: string | null) {
+    const realFetch = globalThis.fetch;
+    const quiet = [console.error, console.log, console.warn] as const;
+    console.error = console.log = console.warn = () => {};
+    globalThis.fetch = (async (url: string | URL) => {
+      if (!String(url).includes("/s/")) throw new Error(`unexpected fetch: ${url}`);
+      cards.push(String(url));
+      return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "Content-Type": "image/png" } });
+    }) as typeof fetch;
+    try {
+      const { GET } = await import("@/app/api/cron/x-posts/route");
+      const res = await GET(call(auth));
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    } finally {
+      globalThis.fetch = realFetch;
+      [console.error, console.log, console.warn] = quiet;
+    }
+  }
+
+  beforeEach(() => {
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("X_POSTS", "");
+    recap.next = ready({ word: "CRANE", winner: null });
+    marks.claim = "claimed";
+    marks.has = false;
+    marks.log = [];
+    alerts.claims = [];
+    face.next = null;
+    tf.published = [];
+    tf.uploads = [];
+    tf.fail = null;
+    cards = [];
+  });
+
+  it("posts today's reveal with the word's card, once the day's mark is claimed", async () => {
+    expect(await run()).toMatchObject({ status: 200, body: { ok: true, reveal: "posted", mythic: [] } });
+    expect(marks.log).toContain("claim x:lexigotchi reveal 20792");
+    expect(cards[0]).toMatch(/\/s\/crane\/card\?saved=1&v=\d+&scene=stock$/);
+    expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"] }]);
+    expect(tf.published[0].text).toContain("test $WORD");
+  });
+
+  it("refuses a caller without the cron secret", async () => {
+    expect((await run("Bearer wrong")).status).toBe(401);
+    expect(tf.published).toEqual([]);
+  });
+
+  it("never posts outside production, when muted, without the key, and reads nothing then", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect((await run()).body).toMatchObject({ skipped: "not_production" });
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("X_POSTS", "off");
+    expect((await run()).body).toMatchObject({ skipped: "off" });
+    vi.stubEnv("X_POSTS", "");
+    vi.stubEnv("TYPEFULLY_API_KEY", "");
+    expect((await run()).body).toMatchObject({ skipped: "typefully_not_configured" });
+    expect(marks.log).toEqual([]);
+    expect(tf.published).toEqual([]);
+  });
+
+  it("reads nothing once today's post is made, or when that can't be told", async () => {
+    for (const has of [true, null]) {
+      marks.has = has;
+      recap.next = null; // would throw if read
+      expect((await run()).body).toMatchObject({ reveal: "done" });
+    }
+    expect(tf.published).toEqual([]);
+    expect(marks.log.some((l) => l.startsWith("claim"))).toBe(false);
+  });
+
+  it("waits for the reveal, and for its word, claiming nothing", async () => {
+    recap.next = { ok: false, why: "draw_not_done" };
+    expect((await run()).body).toMatchObject({ reveal: "draw_not_done" });
+    recap.next = ready({ word: null, winner: null });
+    expect((await run()).body).toMatchObject({ reveal: "word_unread" });
+    expect(marks.log.some((l) => l.startsWith("claim"))).toBe(false);
+    expect(tf.published).toEqual([]);
+  });
+
+  it("names no word and fetches no card on a day whose word is held back in a set", async () => {
+    recap.next = ready({ word: null, winner: null, held: true });
+    expect((await run()).body).toMatchObject({ reveal: "posted" });
+    expect(cards).toEqual([]);
+    expect(tf.published).toEqual([{ text: expect.stringContaining("upcoming themed set"), media: [] }]);
+  });
+
+  it("posts once: a taken mark posts nothing", async () => {
+    marks.claim = "taken";
+    expect((await run()).body).toMatchObject({ reveal: "taken" });
+    expect(tf.published).toEqual([]);
+  });
+
+  it("gives the mark back when Typefully or X refuses the post, and keeps it when the post may be out", async () => {
+    const { TypefullyRefused, TypefullyPostFailed } = await vi.importActual<typeof import("@/lib/typefully")>("@/lib/typefully");
+    for (const fail of [new TypefullyRefused(422, "VALIDATION_ERROR", "no"), new TypefullyPostFailed(7)]) {
+      marks.log = [];
+      tf.fail = fail;
+      expect(await run()).toMatchObject({ status: 500, body: { reveal: "failed" } });
+      expect(marks.log).toContain("release x:lexigotchi reveal 20792");
+    }
+    marks.log = [];
+    tf.fail = new Error("Typefully 502: bad gateway");
+    await run();
+    expect(marks.log.some((l) => l.startsWith("release"))).toBe(false);
+  });
+
+  it("posts a fresh Mythic claim once, never naming its maker", async () => {
+    marks.has = false;
+    alerts.claims = [{ word: "OXBOW", upper: [true, false, false, false, false], owner: "0x00000000000000000000000000000000000000aa", transactionHash: "0xabc", logIndex: 3 }];
+    const r = await run();
+    expect(r.body).toMatchObject({ mythic: ["OXBOW"] });
+    const post = tf.published.find((p) => p.text.startsWith("OXBOW"));
+    expect(post?.text).toContain("one of the game’s 44 Mythic words, and 37 are left to claim.");
+    expect(post?.text).not.toMatch(/0x/);
+    expect(cards.some((c) => /\/s\/Oxbow\/card\?saved=1/.test(c))).toBe(true);
+  });
+
+  it("waits a run when the maker's face can't be read, claiming nothing, never posting the stock card in its place (Bugbot on #586)", async () => {
+    face.next = undefined;
+    alerts.claims = [{ word: "OXBOW", upper: [true, false, false, false, false], owner: "0x00000000000000000000000000000000000000aa", transactionHash: "0xabc", logIndex: 3 }];
+    marks.has = false;
+    recap.next = { ok: false, why: "draw_not_done" };
+    expect((await run()).body).toMatchObject({ mythic: [] });
+    expect(marks.log.some((l) => l.startsWith("claim"))).toBe(false);
+    expect(tf.published).toEqual([]);
+  });
+});
