@@ -3248,6 +3248,15 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   place-items: center;
   transition: transform var(--t-press) var(--ease-arrive), background-color var(--t-answer) var(--ease-arrive);
 }
+.mk-heart-btn::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .mk-stall-btn:hover {
     transform: translateY(-1px);

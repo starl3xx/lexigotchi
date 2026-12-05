@@ -685,7 +685,7 @@ function WordShowcaseCard({
             e.stopPropagation();
             onToggleWish();
           }}
-          className="hit-44 mk-heart-btn absolute left-2 top-2 z-10"
+          className="mk-heart-btn absolute left-2 top-2 z-10"
         >
           {/* The button is always cream, so the heart takes the day colours. */}
           <GameIcon name={wished ? "wishOn" : "wish"} size={16} surface="light" />
