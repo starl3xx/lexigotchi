@@ -39,6 +39,7 @@ export const SIGN_ICONS: Readonly<Record<string, string>> = {
   "📚": "icon-dictionary", // a word set: the Dictionary's book
   "🖨️": "icon-letterpress", // weekend Letterpress: the die stamp
   "💛": "icon-wishOn", // a word on the wishlist is for sale: the wishlist's own heart (decisions.md #122)
+  "🔤": "icon-pot", // today's word is out: the jackpot's own reveal (decisions.md #128)
   // the beta group's posts and the bot's answers
   "📅": "icon-pot", // the daily recap, which opens with the day's jackpot draw
   "💎": "icon-tier-Mythic", // a Mythic word: the rarity's own mark

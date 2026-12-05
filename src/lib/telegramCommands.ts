@@ -136,8 +136,8 @@ export function statusText(f: StatusFacts): string {
 /** The last day's draw. The word is null when its reveal couldn't be matched to the draw. */
 export interface LastDraw {
   word: string | null;
-  /** Null when nobody held the word staked and fed: the pot rolled over. */
-  winner: { name: string; amount: number } | null;
+  /** Null when nobody held the word staked and fed: the pot rolled over. `address`: the winner's wallet, lowercase (never shown). */
+  winner: { name: string; amount: number; address?: string } | null;
   /** The word is held back in a set (or that can't be told), so it isn't named: decisions.md #97. */
   held?: true;
 }
@@ -320,7 +320,7 @@ async function readLastDraw(): Promise<LastDraw | null> {
   // can't tell, and owned by nobody. The game's rule, lib/sets/sealed `isSecret` (Bugbot on #488).
   if (!last.winner && last.word && (await isSecretWord(last.word))) return { word: null, winner: null, held: true };
   if (!last.winner) return { word: last.word, winner: null };
-  return { word: last.word, winner: { name: await nameOf(last.winner), amount: toWholeWord(last.amount ?? 0n) } };
+  return { word: last.word, winner: { name: await nameOf(last.winner), amount: toWholeWord(last.amount ?? 0n), address: last.winner.toLowerCase() } };
 }
 
 const readLastDrawDay = () => getPublicClient().readContract({ address: addressOf("jackpot"), abi: jackpotAbi, functionName: "lastResolvedDay" });

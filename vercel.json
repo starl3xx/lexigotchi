@@ -22,6 +22,10 @@
       "schedule": "20 0,2 * * *"
     },
     {
+      "path": "/api/cron/reveal-ping",
+      "schedule": "*/5 0-2 * * *"
+    },
+    {
       "path": "/api/cron/telegram-alerts",
       "schedule": "*/5 * * * *"
     },

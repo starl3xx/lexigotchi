@@ -4,6 +4,7 @@ paths:
   - "src/app/api/push/**/*"
   - "src/app/api/email/**/*"
   - "src/app/api/cron/notify-daily/**/*"
+  - "src/app/api/cron/reveal-ping/**/*"
   - "src/app/api/profile/reminders/**/*"
   - "src/app/api/profile/email/**/*"
   - "src/lib/db/webPush.ts"
@@ -88,6 +89,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   never shows under "What to tell me"; a reminder save keeps it (`mergeStored` keeps a key it
   doesn't know), and its own writer takes the row's one lock (`lockKey`). `reminder_marks`
   (same migration) is the send-once mark for any kind that has no column of its own.
+- **"Today’s word is out"** (kind `reveal`, OFF by default; decisions.md #128):
+  `/api/cron/reveal-ping`, every five minutes from 00:00 to 02:55 UTC, tells the accounts that
+  CHOSE it (`prefs.chose("reveal", true)`, never everyone not opted out: `tellEveryone` in the sets
+  cron would be wrong for an opt-in kind) through `notifyPlayers`, once a chain day (mark `all` /
+  `reveal` / day, claimed before the send and kept). Words: `templates.ts` `wordRevealed`, a fixed
+  title and the pot or the winner (game name, no "@"), never a held word, "test $WORD" on a test
+  network. The winner is left out (they get "I won the jackpot"). Never kept in the mailbox; a
+  weekly-digest player isn't emailed it (`DIGESTED_KINDS`). It opens the Jackpot page (`go=jackpot`).
+  `REVEAL_PINGS=off` mutes it.
   **A sale tells its seller** (decisions.md #45; `lib/notify/sold.ts`): a receipt hung on the sales
   recorder (`recordNewSales` hands a new row to the one caller that inserted it), sent by the
   Market's sales route after it answers (`lib/afterResponse.ts`) and by the keeper's `fees` job, to

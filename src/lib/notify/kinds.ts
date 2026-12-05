@@ -12,7 +12,7 @@
  *
  * Pure: the profile sheet, the route, and every sender read this file.
  */
-export const REMINDER_KINDS = ["hunger", "daily", "jackpot", "sold", "bounty", "payday", "deal", "wish", "sets", "letterpress"] as const;
+export const REMINDER_KINDS = ["hunger", "daily", "jackpot", "sold", "bounty", "payday", "deal", "wish", "sets", "letterpress", "reveal"] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export interface KindInfo {
@@ -41,6 +41,9 @@ export const KIND_INFO: Record<ReminderKind, KindInfo> = {
   sets: { label: "A new set of words", hint: "When a set is revealed, when it unlocks, and when its first day ends.", on: true },
   // On: once a week when the 48-hour weekend Letterpress window opens.
   letterpress: { label: "Weekend Letterpress opens", hint: "Once a week when the 48-hour Letterpress window opens.", on: true },
+  // Off unless asked for (starl3xx, 2026-12-05, decisions.md #128: "Send at most one a day, to
+  // players who opted in"): it comes every day.
+  reveal: { label: "Today’s word is out", hint: "Once a day, just after midnight UTC: the day’s word, and who won the jackpot or what it’s up to. Off unless you turn it on.", on: false },
 };
 
 /**
@@ -56,7 +59,7 @@ export const parseCadence = (raw: unknown): EmailCadence | null => (raw === "eac
  * email as they happen, because they can't wait a week (a word about to go hungry, a jackpot win)
  * or are rare and are the player's own business (a sale, a bounty share).
  */
-export const DIGESTED_KINDS: readonly ReminderKind[] = ["daily", "payday", "deal", "wish"];
+export const DIGESTED_KINDS: readonly ReminderKind[] = ["daily", "payday", "deal", "wish", "reveal"];
 
 /** Is this kind emailed as it happens, at this cadence? */
 export const emailedNow = (cadence: EmailCadence, kind: ReminderKind): boolean => cadence === "each" || !DIGESTED_KINDS.includes(kind);
