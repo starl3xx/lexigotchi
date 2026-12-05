@@ -70,6 +70,26 @@ export async function hasMark(account: string, kind: string, mark: string): Prom
   }
 }
 
+/**
+ * How long ago a mark was taken, in seconds, by the database's own clock (never a JS Date, which
+ * shifts by the server's offset): undefined when there is no such mark, null when that can't be
+ * told. For a sender that waits for something it started and gives up at a deadline (the X post's
+ * video run: decisions.md #132).
+ */
+export async function markAgeSeconds(account: string, kind: string, mark: string): Promise<number | null | undefined> {
+  try {
+    const rows = await getDb()
+      .select({ age: sql<number>`extract(epoch from now() - ${reminderMarks.at})::float8` })
+      .from(reminderMarks)
+      .where(and(eq(reminderMarks.account, account.toLowerCase()), eq(reminderMarks.kind, kind), eq(reminderMarks.mark, mark)))
+      .limit(1);
+    return rows.length > 0 ? Number(rows[0].age) : undefined;
+  } catch (err) {
+    if (!isMissingTable(err)) console.error("[reminders] couldn't read a send-once mark:", String((err as Error)?.message ?? err).slice(0, 160));
+    return null;
+  }
+}
+
 /** Give a mark back: the send it was claimed for didn't happen. Never throws. */
 export async function releaseMark(account: string, kind: string, mark: string): Promise<void> {
   try {

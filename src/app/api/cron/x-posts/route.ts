@@ -8,11 +8,12 @@ import { collabSoon } from "@/lib/raritySoon";
 import { tierWith } from "@/lib/rarity";
 import { DEFAULT_SCENE } from "@/lib/scenes";
 import { showcaseCardUrl, showcaseWordText } from "@/lib/showcase";
-import { claimMark, hasMark, releaseMark } from "@/lib/db/reminderMarks";
-import { TypefullyPostFailed, TypefullyRefused, publishPost, typefullyConfigured, uploadPicture } from "@/lib/typefully";
+import { claimMark, hasMark, markAgeSeconds, releaseMark } from "@/lib/db/reminderMarks";
+import { TypefullyPostFailed, TypefullyRefused, VIDEO_READY_MS, publishPost, typefullyConfigured, uploadMedia } from "@/lib/typefully";
+import { readVideoRun, startVideoRun, videoRunsConfigured } from "@/lib/videoRun";
 import { mythicXPost, revealXPost, type XPost } from "@/lib/xPosts";
 import { revealPictureText } from "@/lib/revealPicture";
-import { RevealFactsUnread, drawRevealPicture } from "@/app/_og/revealPicture";
+import { RevealFactsUnread, drawRevealPicture, readRevealCard } from "@/app/_og/revealPicture";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,6 +28,8 @@ const MYTHIC_PER_RUN = 2;
 const RUN_BUDGET_MS = 150_000;
 
 const DAY_MS = 86_400_000;
+/** How long the day's post waits for its video once the run is started: past it, the picture goes. */
+const VIDEO_WAIT_S = 20 * 60;
 
 /**
  * GET: the game's own posts on X (@lexigotchi), through Typefully (lib/typefully, lib/xPosts), every
@@ -53,6 +56,15 @@ const DAY_MS = 86_400_000;
  *   card beside a tag with the day and the jackpot, from the facts this run read. If it can't be
  *   drawn, the word's saved picture goes up in its place; without either the words go alone, and
  *   the log says why. A Mythic word's picture is its saved card, as its maker shows it.
+ * - **The reveal carries the share video when it can** (decisions.md #132; lib/videoRun, the
+ *   "Reveal video" workflow): the first run that reads the reveal reads the card's facts whole and
+ *   starts a GitHub run that makes the video in headless Chrome from the live site; later runs wait
+ *   for it, for `VIDEO_WAIT_S` at most from the start (the mark's age, by the database's clock).
+ *   The video goes up in place of the picture. The picture goes instead when there is no token, the
+ *   day is held back (its word never reaches GitHub, where a run is public), the run fails or is
+ *   late, the video can't be fetched or uploaded, or X turns the post with it down (then the post
+ *   goes again at once with its picture). After a refused post or a run GitHub wouldn't start,
+ *   every later run of the day skips the video (`reveal-video`, `<day>:picture`).
  *
  * `X_POSTS=off` mutes it. Auth: Vercel sends `Authorization: Bearer ${CRON_SECRET}`; fails closed in
  * production without it.
@@ -77,7 +89,7 @@ export async function GET(req: Request) {
 
   const reveal = await postReveal();
   const mythic = await postMythic(lastStart);
-  const ok = reveal !== "failed" && mythic.failed === 0;
+  const ok = reveal !== "failed" && reveal !== "refused" && mythic.failed === 0;
   return NextResponse.json({ ok, reveal, mythic: mythic.posted }, { status: ok ? 200 : 500 });
 }
 
@@ -86,7 +98,7 @@ async function picture(card: NonNullable<XPost["card"]>, url: string): Promise<s
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(ALERT_CARD_WAIT_MS) });
     if (!res.ok) throw new Error(`the card answered ${res.status}`);
-    return [await uploadPicture(await res.arrayBuffer(), `${card.word.toLowerCase()}.png`, card.alt)];
+    return [await uploadMedia(await res.arrayBuffer(), `${card.word.toLowerCase()}.png`, card.alt)];
   } catch (err) {
     const why = err instanceof Error && err.name === "TimeoutError" ? `not drawn within ${ALERT_CARD_WAIT_MS / 1000} s` : String(err instanceof Error ? err.message : err).slice(0, 160);
     console.warn(`[cron/x-posts] ${card.word}: no picture (${why})`);
@@ -94,8 +106,11 @@ async function picture(card: NonNullable<XPost["card"]>, url: string): Promise<s
   }
 }
 
-/** Claims the mark, then publishes. "posted", "taken" (made already, or can't tell), or "failed". */
-async function send(kind: "reveal" | "mythic", mark: string, post: XPost, mediaIds: string[]): Promise<"posted" | "taken" | "failed"> {
+/**
+ * Claims the mark, then publishes. "posted", "taken" (made already, or can't tell), "refused"
+ * (Typefully or X said no: the mark is given back), or "failed" (it may be out: the mark stays).
+ */
+async function send(kind: "reveal" | "mythic", mark: string, post: XPost, mediaIds: string[]): Promise<"posted" | "taken" | "refused" | "failed"> {
   if ((await claimMark(X_MARK_ACCOUNT, kind, mark)) !== "claimed") return "taken";
   try {
     const { url } = await publishPost(post.text, mediaIds);
@@ -103,9 +118,10 @@ async function send(kind: "reveal" | "mythic", mark: string, post: XPost, mediaI
     return "posted";
   } catch (err) {
     // Typefully's or X's own "no": nothing was posted, so a later run may try again.
-    if (err instanceof TypefullyRefused || err instanceof TypefullyPostFailed) await releaseMark(X_MARK_ACCOUNT, kind, mark);
+    const refused = err instanceof TypefullyRefused || err instanceof TypefullyPostFailed;
+    if (refused) await releaseMark(X_MARK_ACCOUNT, kind, mark);
     console.error(`[cron/x-posts] ${kind} ${mark} not posted:`, String(err instanceof Error ? err.message : err).slice(0, 300));
-    return "failed";
+    return refused ? "refused" : "failed";
   }
 }
 
@@ -117,10 +133,77 @@ async function postReveal(): Promise<string> {
   const { draw, pot, newTheme } = recap.facts;
   if (!draw.held && !draw.word) return "word_unread";
   const post = revealXPost(draw, pot, newTheme, NETWORK.isTestnet);
+  const video = await revealVideo(draw, recap.day);
+  // A fact on the card couldn't be read: nothing is claimed or started, and the next run tries again.
+  if (video === "facts_unread") return video;
+  if (video.state === "pending") {
+    console.log(`[cron/x-posts] reveal ${recap.day}: waiting for its video (${video.why})`);
+    return "video_pending";
+  }
+  if (video.state === "ready") {
+    const sent = await send("reveal", String(recap.day), post, [video.mediaId]);
+    if (sent !== "refused") return sent;
+    // Turned down with the video: the post goes with its picture, now and at every later run today.
+    await claimMark(X_MARK_ACCOUNT, "reveal-video", `${recap.day}:picture`);
+    console.warn(`[cron/x-posts] reveal ${recap.day}: the post with its video was turned down; posting it with its picture`);
+  } else if (video.why) console.log(`[cron/x-posts] reveal ${recap.day}: no video (${video.why}); posting it with its picture`);
   const media = await revealMedia(draw, pot, recap.day, post);
   // A fact on the card couldn't be read: nothing is claimed, and the next run tries again.
   if (media === "facts_unread") return media;
   return send("reveal", String(recap.day), post, media);
+}
+
+type RevealVideo = { state: "none"; why: string | null } | { state: "pending"; why: string } | { state: "ready"; mediaId: string };
+
+/**
+ * The day's video (decisions.md #132): started at the first run that reads the reveal, then
+ * waited for. "none" means the post goes with its picture (`why` says why, null when there is no
+ * token: nothing to log every day). Never for a held-back day: its word would be public on GitHub.
+ */
+async function revealVideo(draw: Parameters<typeof revealXPost>[0], day: number): Promise<RevealVideo | "facts_unread"> {
+  const none = (why: string | null): RevealVideo => ({ state: "none", why });
+  if (!videoRunsConfigured()) return none(null);
+  if (draw.held || !draw.word) return none("the day's word is held back");
+  const word = draw.word.toLowerCase();
+  if ((await hasMark(X_MARK_ACCOUNT, "reveal-video", `${day}:picture`)) !== false) return none("the video was turned down today, or that can't be told");
+  const age = await markAgeSeconds(X_MARK_ACCOUNT, "reveal-video", String(day));
+  if (age === null) return none("whether the run was started can't be told");
+  if (age === undefined) {
+    // Not started: the card's facts, read whole (the picture's own reads), go to the run.
+    let card;
+    try {
+      card = await readRevealCard(word);
+    } catch (err) {
+      if (err instanceof RevealFactsUnread) {
+        console.warn(`[cron/x-posts] reveal: ${err.message}; trying at the next run`);
+        return "facts_unread";
+      }
+      return none(`the card couldn't be read (${String(err instanceof Error ? err.message : err).slice(0, 120)})`);
+    }
+    if (!card.tier) return none("not a dictionary word");
+    const claim = await claimMark(X_MARK_ACCOUNT, "reveal-video", String(day));
+    if (claim === "taken") return { state: "pending", why: "another run started it" };
+    if (claim !== "claimed") return none("no mark could be kept for the run");
+    try {
+      const id = await startVideoRun({ word, day, tier: card.tier, gild: card.level });
+      return { state: "pending", why: `started${id ? ` run ${id}` : ""}` };
+    } catch (err) {
+      // No video is coming: the post goes with its picture, now and at every later run today (Bugbot
+      // on #596: a later run would otherwise wait out the deadline for a run that never started).
+      await claimMark(X_MARK_ACCOUNT, "reveal-video", `${day}:picture`);
+      return none(`GitHub didn't start the run (${String(err instanceof Error ? err.message : err).slice(0, 120)})`);
+    }
+  }
+  const run = await readVideoRun(day);
+  if (run.state === "ready") {
+    try {
+      return { state: "ready", mediaId: await uploadMedia(run.bytes, `${word}.mp4`, `The Lexigotchi card for ${word.toUpperCase()}, turning over to show its back.`, fetch, VIDEO_READY_MS) };
+    } catch (err) {
+      return none(`Typefully didn't take the video (${String(err instanceof Error ? err.message : err).slice(0, 120)})`);
+    }
+  }
+  if (run.state === "failed") return none(run.why);
+  return age < VIDEO_WAIT_S ? { state: "pending", why: run.why } : none(`no video ${Math.round(age / 60)} minutes after the start (${run.why})`);
 }
 
 /**
@@ -135,7 +218,7 @@ async function revealMedia(draw: Parameters<typeof revealXPost>[0], pot: number 
   if (text) {
     try {
       // a held-back day's file is named for nothing about its word
-      return [await uploadPicture(await drawRevealPicture(text), `${text.word?.toLowerCase() ?? "reveal"}.png`, text.alt)];
+      return [await uploadMedia(await drawRevealPicture(text), `${text.word?.toLowerCase() ?? "reveal"}.png`, text.alt)];
     } catch (err) {
       if (err instanceof RevealFactsUnread) {
         console.warn(`[cron/x-posts] reveal: ${err.message}; trying at the next run`);
@@ -181,7 +264,7 @@ async function postMythic(lastStart: number): Promise<{ posted: string[]; failed
     const media = post.card ? await picture(post.card, url) : [];
     const sent = await send("mythic", mark, post, media);
     if (sent === "posted") out.posted.push(claim.word);
-    if (sent === "failed") out.failed++;
+    if (sent === "failed" || sent === "refused") out.failed++;
   }
   return out;
 }

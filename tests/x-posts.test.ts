@@ -15,7 +15,7 @@ vi.mock("@/lib/telegramRecap", async (orig) => ({
   readRecap: async () => recap.next,
 }));
 
-const marks = vi.hoisted(() => ({ claim: "claimed" as "claimed" | "taken" | "unavailable", has: false as boolean | null, log: [] as string[] }));
+const marks = vi.hoisted(() => ({ claim: "claimed" as "claimed" | "taken" | "unavailable", has: false as boolean | null, taken: new Set<string>(), age: undefined as number | null | undefined, log: [] as string[] }));
 vi.mock("@/lib/db/reminderMarks", () => ({
   claimMark: async (account: string, kind: string, mark: string) => {
     marks.log.push(`claim ${account} ${kind} ${mark}`);
@@ -23,7 +23,11 @@ vi.mock("@/lib/db/reminderMarks", () => ({
   },
   hasMark: async (account: string, kind: string, mark: string) => {
     marks.log.push(`has ${account} ${kind} ${mark}`);
-    return marks.has;
+    return marks.taken.has(`${kind} ${mark}`) ? true : marks.has;
+  },
+  markAgeSeconds: async (account: string, kind: string, mark: string) => {
+    marks.log.push(`age ${account} ${kind} ${mark}`);
+    return marks.age;
   },
   releaseMark: async (account: string, kind: string, mark: string) => void marks.log.push(`release ${account} ${kind} ${mark}`),
 }));
@@ -38,17 +42,23 @@ vi.mock("@/lib/telegramAlerts", async (orig) => ({
 }));
 vi.mock("@/lib/raritySoon", async (orig) => ({ ...(await orig<typeof import("@/lib/raritySoon")>()), collabSoon: async () => ({ has: () => false, get: () => undefined }) }));
 
-const tf = vi.hoisted(() => ({ published: [] as { text: string; media: readonly string[] }[], uploads: [] as string[], fail: null as Error | null }));
+const tf = vi.hoisted(() => ({ published: [] as { text: string; media: readonly string[] }[], uploads: [] as string[], waits: [] as (number | undefined)[], fail: null as Error | null, failOnce: null as Error | null }));
 vi.mock("@/lib/typefully", async (orig) => {
   const real = await orig<typeof import("@/lib/typefully")>();
   return {
     ...real,
-    uploadPicture: async (_b: ArrayBuffer, name: string) => {
+    uploadMedia: async (_b: ArrayBuffer, name: string, _alt: string, _f?: unknown, waitMs?: number) => {
       tf.uploads.push(name);
+      tf.waits.push(waitMs);
       return `media-${name}`;
     },
     publishPost: async (text: string, media: readonly string[] = []) => {
       if (tf.fail) throw tf.fail;
+      if (tf.failOnce) {
+        const once = tf.failOnce;
+        tf.failOnce = null;
+        throw once;
+      }
       tf.published.push({ text, media });
       return { id: 1, url: "https://x.com/lexigotchi/status/1" };
     },
@@ -61,6 +71,10 @@ vi.mock("@/app/_og/revealPicture", () => {
   class RevealFactsUnread extends Error {}
   return {
     RevealFactsUnread,
+    readRevealCard: async () => {
+      if (drawn.unread) throw new RevealFactsUnread("the card's number couldn't be read");
+      return { tier: "Common", level: 2 };
+    },
     drawRevealPicture: async (t: { word: string | null; alt: string }) => {
       if (drawn.unread) throw new RevealFactsUnread("the card's number couldn't be read");
       if (drawn.fail) throw new Error("no fonts");
@@ -69,6 +83,18 @@ vi.mock("@/app/_og/revealPicture", () => {
     },
   };
 });
+
+// The video's GitHub run (lib/videoRun; tests/video-run.test.ts reads GitHub's answers for real).
+const gh = vi.hoisted(() => ({ started: [] as unknown[], startFail: null as Error | null, run: { state: "waiting", why: "no run yet" } as unknown }));
+vi.mock("@/lib/videoRun", async (orig) => ({
+  ...(await orig<typeof import("@/lib/videoRun")>()),
+  startVideoRun: async (inputs: unknown) => {
+    if (gh.startFail) throw gh.startFail;
+    gh.started.push(inputs);
+    return 99;
+  },
+  readVideoRun: async () => gh.run,
+}));
 
 const { revealXPost, mythicXPost, xLength, X_MAX, TESTNET_LINE } = await import("@/lib/xPosts");
 
@@ -175,10 +201,10 @@ describe("the Typefully client", () => {
   beforeEach(() => vi.stubEnv("TYPEFULLY_API_KEY", "tf-test-key"));
 
   it("uploads a picture: an upload address, a bare PUT of the bytes with no headers, then waits until it's ready", async () => {
-    const { uploadPicture } = await real();
+    const { uploadMedia } = await real();
     const { f, calls } = fake([{ status: 201, json: { media_id: "m1", upload_url: "https://s3.example/put?sig=1" } }, { status: 200 }, { json: { status: "processing" } }, { json: { status: "ready" } }]);
     const bytes = new Uint8Array([137, 80, 78, 71]).buffer;
-    expect(await uploadPicture(bytes, "crane.png", "The card", f, 10_000)).toBe("m1");
+    expect(await uploadMedia(bytes, "crane.png", "The card", f, 10_000)).toBe("m1");
     expect(calls.map((c) => `${c.method} ${c.url.replace("https://api.typefully.com/v2", "")}`)).toEqual([
       "POST /social-sets/372033/media/upload",
       "PUT https://s3.example/put?sig=1",
@@ -193,9 +219,9 @@ describe("the Typefully client", () => {
   }, 15_000);
 
   it("throws when Typefully can't use the picture", async () => {
-    const { uploadPicture } = await real();
+    const { uploadMedia } = await real();
     const { f } = fake([{ status: 201, json: { media_id: "m1", upload_url: "https://s3.example/put" } }, { status: 200 }, { json: { status: "failed", error_reason: "bad file" } }]);
-    await expect(uploadPicture(new ArrayBuffer(1), "crane.png", "x", f)).rejects.toThrow("bad file");
+    await expect(uploadMedia(new ArrayBuffer(1), "crane.png", "x", f)).rejects.toThrow("bad file");
   });
 
   it("publishes now, and asks after the post until Typefully's job is finished", async () => {
@@ -253,10 +279,18 @@ describe("the route", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("VERCEL_ENV", "production");
     vi.stubEnv("X_POSTS", "");
+    vi.stubEnv("GITHUB_VIDEO_TOKEN", "");
     recap.next = ready({ word: "CRANE", winner: null });
     marks.claim = "claimed";
     marks.has = false;
+    marks.taken = new Set();
+    marks.age = undefined;
     marks.log = [];
+    gh.started = [];
+    gh.startFail = null;
+    gh.run = { state: "waiting", why: "no run yet" };
+    tf.waits = [];
+    tf.failOnce = null;
     alerts.claims = [];
     face.next = null;
     tf.published = [];
@@ -275,6 +309,103 @@ describe("the route", () => {
     expect(cards).toEqual([]); // drawn here: no picture fetched
     expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"] }]);
     expect(tf.published[0].text).toContain("test $WORD");
+  });
+
+  describe("the video (decisions.md #132)", () => {
+    const video = (l: string) => l.includes("reveal-video");
+    beforeEach(() => vi.stubEnv("GITHUB_VIDEO_TOKEN", "gh-test-token"));
+
+    it("without a token, posts the picture as before and asks GitHub nothing", async () => {
+      vi.stubEnv("GITHUB_VIDEO_TOKEN", "");
+      expect((await run()).body).toMatchObject({ reveal: "posted" });
+      expect(gh.started).toEqual([]);
+      expect(marks.log.some(video)).toBe(false);
+      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"] }]);
+    });
+
+    it("starts the day's run with the facts read whole, and posts nothing yet", async () => {
+      expect((await run()).body).toMatchObject({ ok: true, reveal: "video_pending" });
+      expect(gh.started).toEqual([{ word: "crane", day: 20_792, tier: "Common", gild: 2 }]);
+      expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792");
+      expect(marks.log).not.toContain("claim x:lexigotchi reveal 20792");
+      expect(tf.published).toEqual([]);
+      expect(drawn.texts).toEqual([]);
+    });
+
+    it("starts nothing when a fact on the card couldn't be read: it waits a run, claiming nothing", async () => {
+      drawn.unread = true;
+      expect((await run()).body).toMatchObject({ reveal: "facts_unread" });
+      expect(gh.started).toEqual([]);
+      expect(marks.log.some((l) => l.startsWith("claim"))).toBe(false);
+    });
+
+    it("waits while the run is under way, and only until the deadline", async () => {
+      marks.age = 19 * 60;
+      expect((await run()).body).toMatchObject({ reveal: "video_pending" });
+      expect(tf.published).toEqual([]);
+      marks.age = 21 * 60;
+      expect((await run()).body).toMatchObject({ reveal: "posted" });
+      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"] }]);
+      expect(gh.started).toEqual([]); // never started twice
+    });
+
+    it("posts the video in place of the picture once the run has it", async () => {
+      marks.age = 180;
+      gh.run = { state: "ready", bytes: new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]).buffer };
+      expect((await run()).body).toMatchObject({ ok: true, reveal: "posted" });
+      expect(tf.uploads).toEqual(["crane.mp4"]);
+      expect(tf.waits).toEqual([90_000]);
+      expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.mp4"] }]);
+      expect(drawn.texts).toEqual([]); // no picture drawn
+    });
+
+    it("posts the picture at once when the run ended without a video, or GitHub wouldn't start it", async () => {
+      marks.age = 120;
+      gh.run = { state: "failed", why: 'the run ended "failure"' };
+      expect((await run()).body).toMatchObject({ reveal: "posted" });
+      expect(tf.published[0].media).toEqual(["media-crane.png"]);
+
+      tf.published = [];
+      marks.age = undefined;
+      gh.startFail = new Error("GitHub 403: Resource not accessible");
+      expect((await run()).body).toMatchObject({ reveal: "posted" });
+      expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792"); // kept: not tried again today
+      // and a later run today goes straight to the picture, never waiting for a run that didn't start (Bugbot on #596)
+      expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792:picture");
+      expect(tf.published[0].media).toEqual(["media-crane.png"]);
+    });
+
+    it("waits when another run started it a moment ago", async () => {
+      marks.claim = "taken";
+      expect((await run()).body).toMatchObject({ reveal: "video_pending" });
+      expect(gh.started).toEqual([]);
+    });
+
+    it("never sends a held-back day's word to GitHub, where a run is public", async () => {
+      recap.next = ready({ word: null, winner: null, held: true });
+      expect((await run()).body).toMatchObject({ reveal: "posted" });
+      expect(gh.started).toEqual([]);
+      expect(marks.log.some(video)).toBe(false);
+      expect(tf.uploads).toEqual(["reveal.png"]);
+    });
+
+    it("posts again with the picture when X turns the video down, and skips the video for the rest of the day", async () => {
+      const { TypefullyPostFailed } = await vi.importActual<typeof import("@/lib/typefully")>("@/lib/typefully");
+      marks.age = 180;
+      gh.run = { state: "ready", bytes: new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]).buffer };
+      tf.failOnce = new TypefullyPostFailed(7);
+      expect((await run()).body).toMatchObject({ ok: true, reveal: "posted" });
+      expect(marks.log).toContain("release x:lexigotchi reveal 20792");
+      expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792:picture");
+      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"] }]);
+
+      // a later run that day (the picture's post refused too, say) goes straight to the picture
+      tf.published = [];
+      tf.uploads = [];
+      marks.taken = new Set(["reveal-video 20792:picture"]);
+      expect((await run()).body).toMatchObject({ reveal: "posted" });
+      expect(tf.uploads).toEqual(["crane.png"]);
+    });
   });
 
   it("waits a run when a fact on the card couldn't be read, claiming nothing and posting nothing (Bugbot on #594)", async () => {
@@ -356,7 +487,7 @@ describe("the route", () => {
     for (const fail of [new TypefullyRefused(422, "VALIDATION_ERROR", "no"), new TypefullyPostFailed(7)]) {
       marks.log = [];
       tf.fail = fail;
-      expect(await run()).toMatchObject({ status: 500, body: { reveal: "failed" } });
+      expect(await run()).toMatchObject({ status: 500, body: { reveal: "refused" } });
       expect(marks.log).toContain("release x:lexigotchi reveal 20792");
     }
     marks.log = [];

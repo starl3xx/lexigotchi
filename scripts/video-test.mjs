@@ -13,6 +13,10 @@
  *
  * Writes `<out>/report.json`, `<out>/<word>-<browser>.mp4` for each browser that made one, and a
  * Markdown table to `$GITHUB_STEP_SUMMARY` when it is set. Exits 1 when no browser made a video.
+ *
+ * `VIDEO_BROWSERS=chrome,chromium` names the browsers to try, in order, and `VIDEO_FIRST=1` stops
+ * at the first video made: the X post's run (.github/workflows/reveal-video.yml, decisions.md #132)
+ * needs one video, soon.
  */
 import { chromium } from "playwright";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -24,10 +28,13 @@ const out = args.find((a) => !/^https?:\/\//.test(a)) ?? "out/video-test";
 mkdirSync(out, { recursive: true });
 
 const GL_ARGS = process.platform === "darwin" ? ["--use-angle=metal"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
-const BROWSERS = [
+const ALL_BROWSERS = [
   { name: "chrome", options: { channel: "chrome" } },
   { name: "chromium", options: {} },
 ];
+const asked = (process.env.VIDEO_BROWSERS ?? "").split(",").map((b) => b.trim()).filter(Boolean);
+const BROWSERS = asked.length ? asked.map((name) => ALL_BROWSERS.find((b) => b.name === name)).filter(Boolean) : ALL_BROWSERS;
+const FIRST = process.env.VIDEO_FIRST === "1";
 const WAIT_MS = 240_000;
 
 const report = { url, platform: `${process.platform} ${process.arch}`, browsers: [] };
@@ -58,6 +65,7 @@ for (const { name, options } of BROWSERS) {
   } finally {
     await browser?.close().catch(() => {});
   }
+  if (FIRST && row.file) break;
   console.log(`${name}: ${row.file ? `made ${row.file} in ${row.lab.ms} ms` : `no video (${row.lab?.error ?? row.errors[0] ?? "unknown"})`}`);
 }
 writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
