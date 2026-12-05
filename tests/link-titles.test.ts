@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { metadata as play } from "@/app/play/layout";
 import { metadata as tileLab } from "@/app/tile-lab/layout";
+import { metadata as videoLab } from "@/app/video-lab/layout";
 import { HOUSE_CARDS, showcaseTitle } from "@/lib/showcase";
 import { SITE_CARD_IMAGE } from "@/lib/site";
 
@@ -68,6 +69,13 @@ describe("the operator console and the tile lab", () => {
     expect(tileLab.twitter).toBeNull();
     expect(tileLab.robots).toEqual({ index: false, follow: false });
     expect(String(tileLab.title)).not.toMatch(/word-pet game/);
+  });
+
+  it("the video lab gives no preview and is kept out of search (decisions.md #131)", () => {
+    expect(videoLab.openGraph).toBeNull();
+    expect(videoLab.twitter).toBeNull();
+    expect(videoLab.robots).toEqual({ index: false, follow: false });
+    expect(String(videoLab.title)).toBe("Video lab · Lexigotchi");
   });
 
   it("the console the same (read as text: its layout loads the wallet providers)", () => {
