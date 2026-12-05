@@ -138,9 +138,15 @@ async function postMythic(lastStart: number): Promise<{ posted: string[]; failed
     const tier = tierWith(claim.word, collab);
     const leftNow = facts?.left[tier];
     const left = facts && leftNow !== undefined ? leftAt(claims, i, collab, leftNow, facts.held) : null;
-    const post = mythicXPost(claim.word, tier, facts?.counts[tier] ?? null, left, NETWORK.isTestnet);
-    // The card as its maker shows it: their face for it (the stock card when they picked none), their case.
+    // The card as its maker shows it: their face for it (the stock card when they picked none), their
+    // case. A face that couldn't be read is not "none" (Bugbot on #586): the claim waits for the next
+    // run (it is fresh for half an hour), with nothing claimed.
     const face = await readFace(claim.owner, claim.word);
+    if (face === undefined) {
+      console.warn(`[cron/x-posts] ${claim.word}: the maker's face couldn't be read; trying at the next run`);
+      continue;
+    }
+    const post = mythicXPost(claim.word, tier, facts?.counts[tier] ?? null, left, NETWORK.isTestnet);
     const url = showcaseCardUrl(showcaseWordText(claim.word, claim.upper), "x", face ?? DEFAULT_SCENE, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark);
     const media = post.card ? await picture(post.card, url) : [];
     const sent = await send("mythic", mark, post, media);

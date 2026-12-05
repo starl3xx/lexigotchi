@@ -28,12 +28,13 @@ vi.mock("@/lib/db/reminderMarks", () => ({
   releaseMark: async (account: string, kind: string, mark: string) => void marks.log.push(`release ${account} ${kind} ${mark}`),
 }));
 
+const face = vi.hoisted(() => ({ next: null as string | null | undefined }));
 const alerts = vi.hoisted(() => ({ claims: [] as { word: string; upper: boolean[]; owner: string; transactionHash: string; logIndex: number }[] }));
 vi.mock("@/lib/telegramAlerts", async (orig) => ({
   ...(await orig<typeof import("@/lib/telegramAlerts")>()),
   readAlertClaims: async () => alerts.claims,
   readOfferFacts: async () => ({ counts: { Common: 0, Uncommon: 0, Rare: 0, Legendary: 0, Mythic: 44 }, left: { Mythic: 37 }, held: new Set<string>() }),
-  readFace: async () => null,
+  readFace: async () => face.next,
 }));
 vi.mock("@/lib/raritySoon", async (orig) => ({ ...(await orig<typeof import("@/lib/raritySoon")>()), collabSoon: async () => ({ has: () => false, get: () => undefined }) }));
 
@@ -197,6 +198,14 @@ describe("the Typefully client", () => {
     // a 5xx may have posted: not a refusal
     await expect(publishPost("x", [], fake([{ status: 502, json: {} }]).f)).rejects.not.toBeInstanceOf(TypefullyRefused);
   });
+
+  it("never calls a failed ask a refusal once the post exists: it may be out (Bugbot on #586)", async () => {
+    const { publishPost } = await real();
+    for (const status of [404, 429, 503]) {
+      const { f } = fake([{ status: 201, json: { id: 7, status: "draft", publish_state: "in_progress" } }, { status, json: { error: { code: "X", message: "no" } } }]);
+      expect(await publishPost("x", [], f, 10_000)).toEqual({ id: 7, url: null });
+    }
+  }, 20_000);
 });
 
 describe("the route", () => {
@@ -234,6 +243,7 @@ describe("the route", () => {
     marks.has = false;
     marks.log = [];
     alerts.claims = [];
+    face.next = null;
     tf.published = [];
     tf.uploads = [];
     tf.fail = null;
@@ -321,5 +331,15 @@ describe("the route", () => {
     expect(post?.text).toContain("one of the game’s 44 Mythic words, and 37 are left to claim.");
     expect(post?.text).not.toMatch(/0x/);
     expect(cards.some((c) => /\/s\/Oxbow\/card\?saved=1/.test(c))).toBe(true);
+  });
+
+  it("waits a run when the maker's face can't be read, claiming nothing, never posting the stock card in its place (Bugbot on #586)", async () => {
+    face.next = undefined;
+    alerts.claims = [{ word: "OXBOW", upper: [true, false, false, false, false], owner: "0x00000000000000000000000000000000000000aa", transactionHash: "0xabc", logIndex: 3 }];
+    marks.has = false;
+    recap.next = { ok: false, why: "draw_not_done" };
+    expect((await run()).body).toMatchObject({ mythic: [] });
+    expect(marks.log.some((l) => l.startsWith("claim"))).toBe(false);
+    expect(tf.published).toEqual([]);
   });
 });

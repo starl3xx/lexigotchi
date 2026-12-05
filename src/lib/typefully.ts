@@ -13,9 +13,10 @@
  *   the post was handed over. `publishPost` then asks after it until Typefully's job is
  *   "finished", and reads how it went from the post's `status` ("published", or "error" when X
  *   refused it), since "finished" alone means only that the job is done.
- * - **A refusal says so** (`TypefullyRefused`, or a post whose status is "error"): nothing was
- *   posted, and the caller may try again later. Anything else (a timeout, a 5xx, a job still
- *   running when we stop asking) may have posted, so the caller keeps its send-once mark.
+ * - **A refusal says so** (`TypefullyRefused` from the call that makes the post, or a post whose
+ *   status is "error"): nothing was posted, and the caller may try again later. Anything else (a
+ *   timeout, a 5xx, a failed ask after the post was made, a job still running when we stop asking)
+ *   may have posted, so the caller keeps its send-once mark.
  */
 
 const API = "https://api.typefully.com/v2";
@@ -109,12 +110,19 @@ interface Draft {
 export async function publishPost(text: string, mediaIds: readonly string[] = [], f: Fetch = fetch, waitMs = READY_MS): Promise<{ id: number; url: string | null }> {
   const set = TYPEFULLY_SOCIAL_SET;
   const post = { text, ...(mediaIds.length ? { media_ids: [...mediaIds] } : {}) };
+  // Only this call may say "refused": once it answers, the post exists and is set to go out now.
   let d = await call<Draft>(`/social-sets/${set}/drafts`, { method: "POST", body: { platforms: { x: { enabled: true, posts: [post] } }, publish_at: "now" } }, f);
   const until = Date.now() + waitMs;
   while (d.publish_state !== "finished") {
     if (Date.now() > until) return { id: d.id, url: null };
     await sleep(READY_EVERY_MS);
-    d = await call<Draft>(`/social-sets/${set}/drafts/${d.id}`, { method: "GET" }, f);
+    try {
+      d = await call<Draft>(`/social-sets/${set}/drafts/${d.id}`, { method: "GET" }, f);
+    } catch {
+      // A failed ASK is not a failed post (Bugbot on #586): even a 4xx here comes after the post
+      // was made, so it may be out. Say we don't know, and the caller keeps its mark.
+      return { id: d.id, url: null };
+    }
   }
   if (d.status === "error") throw new TypefullyPostFailed(d.id);
   return { id: d.id, url: d.x_published_url ?? null };
