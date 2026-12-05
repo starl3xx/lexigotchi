@@ -138,6 +138,7 @@ describe("the look number", () => {
     // 29: Collector's case sticker polish (ink-black barcode/Authenticated/URL, centered single-SVG seal ring, +2cqw right padding) and 1080p saved images/videos (decisions.md #112)
     // 30: SVG-native curved-ground pose + Söhne Fett vector glyph outlines in OgTile (eliminating Satori 2-decimal CSS transform drift on curved scenes and 1080p exports)
     // 31: Night Rooftop's bulbs hang from the wire and turn with it, and the Gondola's poles stand behind the boat (decisions.md #125; tests/face-pins.test.ts holds the drawings)
-    expect(CARD_LOOK).toBe(31);
+    // 32: the face audit's fixes on thirteen faces (decisions.md #129; tests/face-pins.test.ts holds the drawings)
+    expect(CARD_LOOK).toBe(32);
   });
 });

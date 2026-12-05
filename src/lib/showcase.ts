@@ -231,8 +231,12 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     the wire and turn with it, and the Gondola's two poles stand behind the boat, by the sidewalk.
  *     No other face, the letters, the ribbon, or the back changed. A picture is kept for a week at
  *     the edge, so without a new number a kept copy would show the old drawing.
+ * 32: the face audit's fixes on thirteen faces (decisions.md #129; the owner, 2026-12-05): fourteen
+ *     small details, the Bookshelf's and the Trophy Case's sides run 116 and 124 units deep to one
+ *     vanishing point (and the Trophy Case's wall is a darker green), and Night Rooftop's and the Sea
+ *     Floor's floor light lies in perspective. The letters, the ribbon, and the back did not change.
  */
-export const CARD_LOOK = 31;
+export const CARD_LOOK = 32;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, caseDay?: string | null): string {

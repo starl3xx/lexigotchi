@@ -724,7 +724,7 @@ function lamp(): string {
 
 /** A book lying on the table, a ribbon marking the place. */
 function book(): string {
-  const [x, y] = [108.5, 399];
+  const [x, y] = [104.5, 399]; // its near corner 4 units in from the table's edge, never balanced on it
   // its two sides run back to the vanishing point, as the table's top does: both lean right
   return `<path d="M${x} ${y}L${x + 4} ${y - 6.5}H${n1(x + 27.8)}L${x + 24} ${y}Z" fill="${plum}" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>
     <path d="M${n1(x + 5.4)} ${y - 4.6}H${n1(x + 24.6)}M${n1(x + 3.8)} ${y - 2}H${n1(x + 23.2)}" stroke="${goldLite}" stroke-width="0.9" opacity="0.8"/>

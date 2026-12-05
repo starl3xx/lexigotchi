@@ -10,7 +10,9 @@
  *   side strips, the fish and the bubbles to the top of the water, the coral, the sea fan, the
  *   starfish, and the shell to the near sand, clear of the ribbon.
  * - THE LIGHT. Every ray fans from one place high above the card. The water is palest where the
- *   word stands, because the letters' arms and legs are dark ink.
+ *   word stands, because the letters' arms and legs are dark ink. Where the beams meet the dune,
+ *   their light lies on the sand in the bank's own perspective: level bands, in lanes whose sides
+ *   run to one vanishing point (`pool`, below).
  * - IT STILL READS ASLEEP. A sleeping word's face fades toward paper and loses its colour, so the
  *   structure is carried in ink line: water is ruled in wavy lines, sand is stippled and rippled.
  */
@@ -409,7 +411,8 @@ export function seafloor(): string {
   // ribbon is larger against the card: about x 312 to 892, from about y 573. Both stand clear of that.)
   // -------------------------------------------------------------------------------------------
   const starfish = (x: number, y: number, R: number, turn: number) => {
-    const pt = (deg: number, rad: number): Pt => [x + rad * Math.cos(deg * RAD), y + rad * 0.8 * Math.sin(deg * RAD)];
+    // Squashed 0.62 in depth, as the sand dollar and every pebble are: it lies flat on the sand.
+    const pt = (deg: number, rad: number): Pt => [x + rad * Math.cos(deg * RAD), y + rad * 0.62 * Math.sin(deg * RAD)];
     const p: Pt[] = [];
     let beads = "";
     for (let i = 0; i < 5; i++) {
@@ -418,9 +421,9 @@ export function seafloor(): string {
       beads += beadsAlong(curveOf([pt(a, R * 0.2), pt(a, R * 0.78)]), 5.2, 1.4, ink, 0.55);
     }
     const d = blob(p);
-    return `<ellipse cx="${n1(x - 6)}" cy="${n1(y + R * 0.62)}" rx="${n1(R * 0.9)}" ry="6" fill="url(#sh)"/><clipPath id="stf"><path d="${d}"/></clipPath>
+    return `<ellipse cx="${n1(x - 6)}" cy="${n1(y + R * 0.45)}" rx="${n1(R * 0.9)}" ry="6" fill="url(#sh)"/><clipPath id="stf"><path d="${d}"/></clipPath>
       <path d="${d}" fill="#dc9f6b"/><g clip-path="url(#stf)"><path d="${d}${blob(shift(p, 4.5, -4.5))}" fill-rule="evenodd" fill="#b9743f" opacity="0.7"/></g>
-      ${beads}<path d="${oval(x, y, R * 0.13, R * 0.1)}" fill="none" stroke="${ink}" stroke-width="1.2" opacity="0.6"/>
+      ${beads}<path d="${oval(x, y, R * 0.13, R * 0.08)}" fill="none" stroke="${ink}" stroke-width="1.2" opacity="0.6"/>
       <path d="${d}" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>`;
   };
   const shell = (x: number, y: number, R: number, turn: number) => {
@@ -451,10 +454,45 @@ export function seafloor(): string {
     .join("");
 
   const yb = DUNE + 8; // where the rays end: just under the dune line, behind the sand
+
+  // -------------------------------------------------------------------------------------------
+  // The light on the sand, in the bank's own perspective (the owner, 2026-12-05: "redraw in
+  // perspective, as synthwave does"). It was an oval, and nothing that lies on a floor in one-point
+  // perspective is a free oval: every edge of this light is LEVEL, RUNS TO (CX, VY), or is the dune
+  // line itself, where the sand ends. A level gradient (`pool`: faint at the dune, strongest a little
+  // under the feet, gone by POOL_END, as the oval was down the middle) is laid in nested lanes. Each
+  // lane's far end is where the edges of a beam of the light from above meet the dune (the middle
+  // beam, then the two side beams' inner edges, then their outer edges), so every step in the light
+  // starts at a beam's edge. Each lane adds its own strength, so the light is brightest under the
+  // middle beam and steps down toward the sides (the sand between the middle and side beams is a
+  // step brighter than the sand under the side beams: it is one pool, not three).
+  // -------------------------------------------------------------------------------------------
+  // The eye's height. Nothing on the sand runs back, so it is read from how the sand's own sizes
+  // grow toward you: a ripple's dash grows as 0.55 + 1.5 d, which would be nothing at y 316 (the
+  // gaps between dashes, 0.5 + d, give y 285, and a ripple's wavelength, 12 + 52 d, y 347).
+  const VY = 316;
+  const POOL_END = FEET_Y + 78;
+  /** Where the edge of the beam that starts at x0 (on the window's top) meets the dune line. */
+  const onDune = (x0: number): Pt => {
+    let y = DUNE;
+    for (let i = 0; i < 6; i++) y = duneY(ray(x0, y));
+    return [ray(x0, y), y];
+  };
+  /** A lane: along the dune (on the dune line's own points) between two beams' edges, then down a line to (CX, VY) from each to POOL_END. */
+  const lane = (a: number, b: number) => {
+    const [[xl, yl], [xr, yr]] = [onDune(a), onDune(b)];
+    /** The x, at the depth `to`, of the line from (CX, VY) through (x, y). */
+    const run = (x: number, y: number, to: number) => CX + ((x - CX) * (to - VY)) / (y - VY);
+    let d = `M${n1(xl)} ${n1(yl)}`;
+    for (let x = X0 + Math.ceil((xl - X0) / 12) * 12; x < xr; x += 12) d += `L${x} ${n1(duneY(x))}`;
+    return `${d}L${n1(xr)} ${n1(yr)}L${n1(run(xr, yr, POOL_END))} ${POOL_END}H${n1(run(xl, yl, POOL_END))}Z`;
+  };
+  const POOL: [number, number, number][] = [[395, 800, 0.12], [470, 735, 0.25], [545, 655, 0.38]]; // [beam edges on the window's top, strength]
+  const pool = POOL.map(([a, b, s]) => `<path d="${lane(a, b)}" fill="url(#pool)" fill-opacity="${s}"/>`).join("");
   return `<defs>${clip("w")}${hatch("kh", 28, 3.6, ink, 1, 0.3)}${hatch("rh", 58, 4.2, ink, 1.1, 0.42)}${hatch("rx", -36, 4.6, ink, 1, 0.34)}${hatch("rw", 58, 7, ink, 1, 0.3)}${hatch("sh", 0, 3.2, ink, 1.1, 0.34)}
     <pattern id="sea" width="48" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.5Q12 1.7 24 3.5T48 3.5" fill="none" stroke="${ink}" stroke-width="1" stroke-opacity="0.3"/></pattern>
     ${lightPool("glow", CX, 330, 640, 256, lite, 0.5)}
-    ${lightPool("pool", CX, FEET_Y + 8, 500, 70, "#fffbe6", 0.62)}
+    <linearGradient id="pool" gradientUnits="userSpaceOnUse" x1="0" y1="${DUNE}" x2="0" y2="${POOL_END}"><stop offset="0" stop-color="#fffbe6" stop-opacity="0.19"/><stop offset="${o2((FEET_Y + 8 - DUNE) / (POOL_END - DUNE))}" stop-color="#fffbe6"/><stop offset="1" stop-color="#fffbe6" stop-opacity="0"/></linearGradient>
     <linearGradient id="sideL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${deep}" stop-opacity="0.62"/><stop offset="1" stop-color="${deep}" stop-opacity="0"/></linearGradient>
     <linearGradient id="sideR" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="${deep}" stop-opacity="0.62"/><stop offset="1" stop-color="${deep}" stop-opacity="0"/></linearGradient>
     <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lite}" stop-opacity="0.5"/><stop offset="1" stop-color="${lite}" stop-opacity="0.14"/></linearGradient>
@@ -481,7 +519,7 @@ export function seafloor(): string {
     <path d="${crest[0]}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.34" stroke-linejoin="round"/>
     <path d="${under[0]}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.24" stroke-linejoin="round"/><path d="${crest[1]}" fill="none" stroke="${ink}" stroke-width="1.4" opacity="0.5" stroke-linejoin="round" stroke-linecap="round"/>
     <path d="${under[1]}" fill="none" stroke="${ink}" stroke-width="1.1" opacity="0.34" stroke-linejoin="round"/><path d="${under[2]}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.22" stroke-linejoin="round"/><path d="${crest[2]}" fill="none" stroke="${ink}" stroke-width="1.9" opacity="0.62" stroke-linejoin="round" stroke-linecap="round"/>
-    <ellipse cx="${CX}" cy="${FEET_Y + 8}" rx="500" ry="70" fill="url(#pool)"/>
+    ${pool}
     <path d="${brow}" fill="none" stroke="${ink}" stroke-width="1.3" stroke-linecap="round" opacity="0.4"/>
     <path d="${dune}" fill="none" stroke="${ink}" stroke-width="2.2" opacity="0.85" stroke-linejoin="round"/>
     <path d="${shades}" fill="url(#sh)"/><path d="${stones}" fill="${stone}" stroke="${ink}" stroke-width="1.6"/><path d="${glints}" fill="none" stroke="${stoneLite}" stroke-width="1.4" stroke-linecap="round"/><path d="${bellies}" fill="none" stroke="${ink}" stroke-width="1" stroke-linecap="round" opacity="0.5"/>
