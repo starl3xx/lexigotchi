@@ -1,0 +1,99 @@
+# The video test (decisions.md #131): can a GitHub runner, a computer with no screen and no GPU,
+# make the share video (the card turning over, 6 s, H.264) so a post on X can carry it? It builds
+# the game in practice mode, opens /video-lab in headless Chrome and headless Chromium
+# (scripts/video-test.mjs), and keeps what came out: the MP4s, three frames from each, ffprobe's
+# answer, and a report of what each browser could do (the job's summary has the table).
+#
+# It posts nothing and uses no secrets. Run it by hand (Actions → Video test → Run workflow) for
+# another word; a pull request that touches the video maker runs it too.
+name: Video test
+
+on:
+  workflow_dispatch:
+    inputs:
+      word:
+        description: "The word whose video to make (five letters, a dictionary word)"
+        default: "crane"
+  pull_request:
+    paths:
+      - ".github/workflows/video-test.yml"
+      - "scripts/video-test.mjs"
+      - "src/app/video-lab/**"
+      - "src/components/cards/loop/**"
+      - "src/components/cards/live/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # practice mode: no chain, no database, no keys
+      NEXT_PUBLIC_CHAIN_GAME: "0"
+      NEXT_PUBLIC_CHAIN_ID: ""
+      NEXT_TELEMETRY_DISABLED: "1"
+      # a hand-run's word, checked below; "crane" on a pull request
+      WORD: ${{ inputs.word || 'crane' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check the word
+        run: |
+          if ! [[ "$WORD" =~ ^[A-Za-z]{5}$ ]]; then echo "::error::The word must be five letters: $WORD"; exit 1; fi
+      # as Vercel installs (`npm ci` refuses while the lock file lacks an optional peer, utf-8-validate)
+      - run: npm install --no-audit --no-fund
+      # Chrome is the runner's own; this adds Playwright's Chromium beside it, and ffmpeg to check the file
+      - name: Install Chromium and ffmpeg
+        run: |
+          npx playwright install --with-deps chromium
+          command -v ffprobe >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          google-chrome --version || true
+      - run: npx next build
+      - name: Start the game
+        run: |
+          npx next start -p 3000 > next.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/video-lab && exit 0
+            sleep 2
+          done
+          cat next.log
+          exit 1
+      - name: Make the video
+        run: node scripts/video-test.mjs "http://localhost:3000/video-lab?w=$WORD" out/video-test
+      - name: Check the files
+        if: always()
+        run: |
+          cd out/video-test 2>/dev/null || exit 0
+          shopt -s nullglob
+          {
+            echo ""
+            echo "### ffprobe"
+            echo ""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in *.mp4; do
+            echo "$f" >> "$GITHUB_STEP_SUMMARY"
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,width,height,r_frame_rate,nb_frames:format=duration -of default=nw=1 "$f" | tee -a "$GITHUB_STEP_SUMMARY"
+            # three frames: the front, mid-turn, and the back (a file can be valid H.264 and black under software GL)
+            for t in 0.5 2.0 3.5; do ffmpeg -v error -y -ss "$t" -i "$f" -frames:v 1 -vf scale=960:-1 "${f%.mp4}-$t.png"; done
+          done
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: video-test
+          path: |
+            out/video-test
+            next.log
+          retention-days: 14

@@ -1,6 +1,9 @@
 ---
 paths:
   - "src/components/cards/**/*"
+  - "src/app/video-lab/**/*"
+  - "scripts/video-test.mjs"
+  - ".github/workflows/video-test.yml"
   - "src/components/scenes/**/*"
   - "src/lib/cardArt/**/*"
   - "src/lib/scenes.ts"
@@ -176,3 +179,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   makes its own WebGL context and loses it after; OGL and the muxer load on the tap.
   Two taps (make, then share or save), offered only where the file can leave; the preview plays
   twice (`tests/share-loop.test.ts` fails on a looping `<video>`); the game's lockup in the corner of every frame, its eyes on the video's written score (`score.ts` `markEyes`; the name in type if its pictures fail to load). **The card turns in front of the engraved table, light or dark, as the player chooses** (decisions.md #83; `lib/cardArt/videoGround`, ShareVideo's "Video background"): the LINK PICTURE'S OWN drawing (`table.ts` `tableArt`, one function for both), scaled to the video's card (`loop/camera` `restingCardWidth`) so its circles and rays run past the frame's edges. Never fit it to the frame: the owner turned down ovals "squashed to fit". Quieter than the link picture (0.19 on paper, 0.32 on pewter, his "quieter on both"); dark is pewter, with a deeper shadow (`SHADOW_DARK`) and the lockup's dark-ground drawing. It is one still picture drawn behind each frame pixel for pixel (`GROUND_VERT`), never a plane in the scene. The choice is kept per browser and starts on Light. **The same choice is Save image's** (decisions.md #84; `cards/GroundChooser`, "Background", above Save image and the video, one choice for both): a saved picture names it in its address (`ground`), and a link's picture lies on the dark one (`LINK_GROUND`), so every dark picture matches. The NFT's pictures keep the navy table. **A cased word's video turns in its case** (decisions.md #110; `loop/caseSlab`, which `attachLoop` puts in the card's place when given a `slab`): a solid slab, its two faces the server's pictures at `caseVideoGeometry`'s size (`?face=1&letters=0&case=1&k=…` and `back?case=1&k=…`), and a side all the way round. The server draws the case only where it says the word is in one, else the bare card's very picture, and `makeLoop` knows each face by its SIZE: the case's video only when both came back as the case, else the bare card's, the other face asked for again bare. The letters stand on the card in the well (`caseCardFace`, `liveFront`'s `slab`, `wordLayout(n, k)` as `wordCard` does), the stamp too, and the plastic's streak of light is the shader's pass over them. **Keep every line of the bare card's path as it is**: a word in no case must make the same video, frame for frame. Check a change to the loop with real frames: render the pictures through the routes' own `GET` with the reads stubbed (a vitest file), bundle the real `makeLoop` with esbuild into a page that serves them, and in headless Chromium (`--use-angle=metal`) keep frames as a spy on `VideoEncoder.encode` gets them. They are the same bytes run after run, so compare the bare video's with main's byte for byte.
+  **The video test** (decisions.md #131): `/video-lab?w=<word>` runs the real `makeLoop` on a word's
+  pictures and writes `window.__videoLab` (the WebGL renderer, every H.264 profile's answer, the
+  chosen one, the time); `scripts/video-test.mjs` drives it in headless Chrome and Chromium, and
+  `.github/workflows/video-test.yml` runs that on a GitHub runner (a pull request that touches
+  `cards/loop/` or `cards/live/` runs it too). On a Mac both browsers made the 1080p video
+  (Chrome 12.2 s, Chromium 5.7 s, 6.7 MB, H.264 Baseline, 180 frames).
