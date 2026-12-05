@@ -7204,7 +7204,8 @@ setter. All small, riding existing suite patterns.
      stand behind the boat.** (starl3xx, 2026-12-05: the rooftop's bulbs "a) don't meet the wire and
      b) are all completely horizontal, rather than tracking the arc of the wire. these small details
      matter"; "I want the poles in the Gondola face to be in the background (behind the boat, closer
-     to the sidewalk) rather than in the foreground".)
+     to the sidewalk) rather than in the foreground"; and of the two new pictures, the same day:
+     "gondola and rooftop look good".)
     - **Night Rooftop (`faces/rooftop.ts`):** each lamp is drawn in the wire's own frame at its
       place (`kit` `at`'s tangent): the socket's top lies on the wire's centre line and the socket
       and bulb hang square to the wire, so at the ends they lean about 12 degrees with it. The halo

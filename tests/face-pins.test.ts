@@ -37,7 +37,8 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   seafloor: { sha256: "2bb6712395e19f1b32ca93b116763c4cf356c004ef135c6a13fcff823e71ce33", length: 133963 },
   // The string light's bulbs hang from the wire and turn with it (the owner, 2026-12-05: they "don't meet the wire"
   // and "are all completely horizontal, rather than tracking the arc of the wire"; decisions.md #125). Only the
-  // lamps changed. The picture locked on 2026-11-28 was 019df0bcc4420b8c85e1a546a12a72237d7c3a435eb86c498f6619a37d67a1b0.
+  // lamps changed, and he approved it the same day ("gondola and rooftop look good"). The picture locked on 2026-11-28
+  // was 019df0bcc4420b8c85e1a546a12a72237d7c3a435eb86c498f6619a37d67a1b0.
   rooftop: { sha256: "7444a34c9bf34fbe0075911c33730f5ad79be5af38ddf4f445b5eeca48ee3b98", length: 52202 },
   holidays2026: { sha256: "d6bba33dd967ca6eda60a165db56080a2b58cdf73f4f1043281047c3071fee65", length: 150268 },
   // The seven of 2026-11-29, each as he locked it that day, in his words.
@@ -55,7 +56,8 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   telephonewire: { sha256: "ca74feb65b8c542bfa76e3195e68569921a4ecb2156d67a6e12eed604774429f", length: 60404 },
   // "Gondola is G2g... lock it in!" Then its two poles moved behind the boat (the owner, 2026-12-05: "I want the
   // poles in the Gondola face to be in the background (behind the boat, closer to the sidewalk)"; decisions.md
-  // #125). Only the poles changed. The picture locked on 2026-11-29 was
+  // #125). Only the poles changed, and he approved it the same day ("gondola and rooftop look good"). The picture
+  // locked on 2026-11-29 was
   // bf028632489bab431410f1ed6d7a1d4308204505e78b79f44d792ec08fe06662.
   gondola: { sha256: "e488e404ec5da5bcba7f96cc166c275dd5d759ac243b3966ad0005cdb180160a", length: 83968 },
 };
