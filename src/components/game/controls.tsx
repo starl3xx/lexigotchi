@@ -161,7 +161,7 @@ export function Select({
   return (
     <span className={`relative inline-flex items-center ${wrapperClassName}`}>
       <select
-        className={`min-h-9 cursor-pointer appearance-none rounded-xl border-2 border-ink bg-card pl-3 pr-8 text-xs font-medium text-ink disabled:cursor-not-allowed disabled:opacity-40 ${className}`}
+        className={`min-h-9 cursor-pointer appearance-none rounded-xl border-2 border-ink bg-card pl-3 pr-8 text-base font-medium text-ink disabled:cursor-not-allowed disabled:opacity-40 md:text-xs ${className}`}
         {...rest}
       >
         {children}
@@ -173,7 +173,7 @@ export function Select({
 
 /** Shared ink-and-paper styling for text, search, email, and amount inputs (uses the single global :focus-visible ring). */
 export const INPUT_CLS =
-  "min-h-10 rounded-xl border-2 border-ink bg-card px-3 text-sm font-medium text-ink placeholder:text-ink/40 disabled:cursor-not-allowed disabled:bg-paper-dark disabled:text-ink/40";
+  "min-h-10 rounded-xl border-2 border-ink bg-card px-3 text-base font-medium text-ink placeholder:text-ink/40 disabled:cursor-not-allowed disabled:bg-paper-dark disabled:text-ink/40 md:text-sm";
 
 /** A text, search, email, or amount input sharing the game's ink border and global focus ring. */
 export function TextInput({ className = "", ...rest }: InputHTMLAttributes<HTMLInputElement>) {

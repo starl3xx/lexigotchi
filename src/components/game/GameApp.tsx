@@ -266,7 +266,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
       {/* The outer box is the overlay host: fixed to the viewport, so the sheets, onboarding and
           toasts below (absolute inset-0) cover the whole window on desktop, rail included. */}
       <QuickJumpContext.Provider value={openQuickJump}>
-        <div className="tabletop-surface fixed inset-0 z-50 flex">
+        <div className="tabletop-surface fixed inset-0 z-50 flex pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
           <SideRail still={!onboarded} />
         <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar still={!onboarded} />
@@ -562,7 +562,7 @@ function TopBar({ still }: { still: boolean }) {
     </button>
   );
   return (
-    <div className="relative z-10 px-3 pt-2.5 md:px-8 md:pt-3">
+    <div className="relative z-10 px-3 pt-[max(0.625rem,env(safe-area-inset-top))] md:px-8 md:pt-3">
       <header
         className={`app-topbar ${room.headClass} mx-auto flex w-full max-w-[560px] items-center justify-between gap-2 rounded-2xl px-3 py-2 md:max-w-5xl md:px-4 md:py-2.5`}
       >
@@ -603,7 +603,7 @@ function TopBar({ still }: { still: boolean }) {
           )}
         </div>
         {/* gap-2 keeps the 44 px tap areas (hit-44) clear without overflowing narrow phones. */}
-        <div className="flex shrink-0 items-center gap-1.5 min-[380px]:gap-2.5">
+        <div className="flex shrink-0 items-center gap-2 min-[380px]:gap-2.5">
           <ParlorLampButton size="sm" className="md:hidden" />
           {helpBtn}
           {/* Practice game only: onchain, time moves on its own (and the chain store's skipDay is a no-op). */}

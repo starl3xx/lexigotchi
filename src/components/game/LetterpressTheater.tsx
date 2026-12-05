@@ -18,7 +18,7 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { GLORY_CSS } from "@/lib/cardArt/glory";
-import { play, soundOn } from "@/lib/sound";
+import { holdSound, play, preloadBank, soundOn } from "@/lib/sound";
 import { TileCharacter, usePrefersReducedMotion } from "./TileCharacter";
 import { Button } from "./primitives";
 import type { PressPhase } from "./useLetterpress";
@@ -86,6 +86,16 @@ export function LetterpressTheater({
       for (const id of timers) window.clearTimeout(id);
     };
   }, [phase, mintedLetter, reduced]);
+
+  // Preload mail bank ("stamp", "rare") on mount and hold AudioContext open through stamping/lifting
+  // so post-tx setTimeout cues aren't blocked by iOS WebKit auto-suspend.
+  useEffect(() => {
+    if (soundOn()) preloadBank("mail");
+  }, []);
+  useEffect(() => {
+    if (stage !== "stamping" && stage !== "lifting") return;
+    return holdSound();
+  }, [stage]);
 
   // Desk audio cues keyed directly on the rendered stage so phase handoffs never cancel them.
   useEffect(() => {

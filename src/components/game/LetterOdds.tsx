@@ -307,7 +307,7 @@ export function LetterOdds({
                 type="button"
                 aria-label="Close letter details"
                 onClick={() => setSelected(null)}
-                className="press grid h-7 w-7 place-items-center rounded-full border-2 border-ink bg-card text-sm font-extrabold leading-none"
+                className="hit-44 press grid h-7 w-7 place-items-center rounded-full border-2 border-ink bg-card text-sm font-extrabold leading-none"
               >
                 ×
               </button>

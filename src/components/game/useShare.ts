@@ -6,21 +6,67 @@
  * tab. Every cast embeds a link, so each share renders a launchable Lexigotchi card: the organic
  * growth loop the spec calls out (every showcase is an ad).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useViewer } from "./useViewer";
 import { useGame } from "./state";
 import { SITE_URL } from "@/lib/site";
 import { xIntentUrl } from "@/lib/showcase";
 
+/**
+ * Shared probe for whether we are inside ANY mini-app host (Farcaster OR Base App).
+ * `v.environment` reads "farcaster" only when the host supplies a FID, and Base App does not, so
+ * asking `sdk.isInMiniApp()` once and caching the result ensures `useShare`, `useOpenUrl`,
+ * `usePostToX`, and `useSaveImage` all route through `sdk.actions.*` inside Base App while
+ * keeping the open-web `window.open(...)` path 100% synchronous (no Safari popup blocking).
+ */
+let miniAppCached: boolean | null = null;
+let miniAppProbe: Promise<boolean> | null = null;
+
+function probeMiniApp(): Promise<boolean> {
+  if (miniAppProbe) return miniAppProbe;
+  miniAppProbe = (async () => {
+    try {
+      const sdk = (await import("@farcaster/miniapp-sdk")).default;
+      const inMini = await sdk.isInMiniApp();
+      miniAppCached = inMini;
+      return inMini;
+    } catch {
+      miniAppCached = false;
+      return false;
+    }
+  })();
+  return miniAppProbe;
+}
+
+function useMiniAppHost(): MutableRefObject<boolean | null> {
+  const host = useRef<boolean | null>(miniAppCached);
+  useEffect(() => {
+    if (miniAppCached !== null) {
+      host.current = miniAppCached;
+      return;
+    }
+    let alive = true;
+    void probeMiniApp().then((inMini) => {
+      if (alive) host.current = inMini;
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return host;
+}
+
 export function useShare() {
   const v = useViewer();
   const g = useGame();
+  const host = useMiniAppHost();
 
   return useCallback(
     /** `embed` is the link the cast carries (default `/play`); `embedPlay: false` sends none. */
     async ({ text, embedPlay = true, embed }: { text: string; embedPlay?: boolean; embed?: string }) => {
       const embeds = embedPlay ? ([embed ?? `${SITE_URL}/play`] as [string]) : undefined;
-      if (v.environment === "farcaster") {
+      const inHost = host.current ?? v.environment === "farcaster";
+      if (inHost) {
         try {
           const sdk = (await import("@farcaster/miniapp-sdk")).default;
           await sdk.actions.composeCast({ text, embeds });
@@ -35,20 +81,22 @@ export function useShare() {
       window.open(url.toString(), "_blank", "noopener,noreferrer");
       g.toast("Opening the cast composer…", "info");
     },
-    [v.environment, g],
+    [v.environment, g, host],
   );
 }
 
 /**
- * Open a page outside the game (the docs, say) without losing the game: inside a Farcaster client
- * through the host's openUrl (a mini app has no back button, so a same-tab link would strand the
- * player), elsewhere in a new tab.
+ * Open a page outside the game (the docs, say) without losing the game: inside a Farcaster or
+ * Base App mini-app host through `sdk.actions.openUrl` (a mini app has no back button, so a
+ * same-tab link would strand the player), elsewhere in a new tab.
  */
 export function useOpenUrl() {
   const v = useViewer();
+  const host = useMiniAppHost();
   return useCallback(
     async (url: string) => {
-      if (v.environment === "farcaster") {
+      const inHost = host.current ?? v.environment === "farcaster";
+      if (inHost) {
         try {
           const sdk = (await import("@farcaster/miniapp-sdk")).default;
           await sdk.actions.openUrl(url);
@@ -60,7 +108,7 @@ export function useOpenUrl() {
       // No await before this on the web path: a popup opened outside the tap's own task is blocked.
       window.open(url, "_blank", "noopener,noreferrer");
     },
-    [v.environment],
+    [v.environment, host],
   );
 }
 
@@ -68,11 +116,13 @@ export function useOpenUrl() {
 export function usePostToX() {
   const v = useViewer();
   const g = useGame();
+  const host = useMiniAppHost();
 
   return useCallback(
     async ({ text, url }: { text: string; url: string }) => {
       const intent = xIntentUrl(text, url);
-      if (v.environment === "farcaster") {
+      const inHost = host.current ?? v.environment === "farcaster";
+      if (inHost) {
         try {
           const sdk = (await import("@farcaster/miniapp-sdk")).default;
           await sdk.actions.openUrl(intent);
@@ -85,7 +135,7 @@ export function usePostToX() {
       window.open(intent, "_blank", "noopener,noreferrer");
       g.toast("Opening X…", "info");
     },
-    [v.environment, g],
+    [v.environment, g, host],
   );
 }
 
@@ -113,24 +163,7 @@ export function useSaveImage(src: string | null, filename: string): { save: () =
   const runId = useRef(0);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
-  // Inside ANY mini-app host, asked of the SDK itself: `v.environment` says "farcaster" only when the
-  // host hands over a FID, and the Base app doesn't, so its players read as "web" (Bugbot on #183).
-  const host = useRef<boolean | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const sdk = (await import("@farcaster/miniapp-sdk")).default;
-        const inMini = await sdk.isInMiniApp(); // a definitive boolean, with its own timeout
-        if (alive) host.current = inMini;
-      } catch {
-        if (alive) host.current = false;
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const host = useMiniAppHost();
 
   // Cancel any in-flight save if the image URL changes or the sheet unmounts.
   useEffect(() => {

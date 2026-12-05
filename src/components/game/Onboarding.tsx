@@ -103,7 +103,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     >
       <div className="tabletop-surface relative flex h-full w-full flex-col overflow-hidden md:h-[min(780px,90dvh)] md:rounded-[2rem] md:border-[3px] md:border-ink md:shadow-[0_10px_0_#1b1714]">
 
-        <div className="relative flex items-center justify-between px-4 pt-5">
+        <div className="relative flex items-center justify-between px-4 pt-[max(1.25rem,env(safe-area-inset-top))]">
           <Lockup alive height={32} />
           {!last && (
             <button type="button" onClick={finish} className="round-btn rounded-lg px-2 py-1 text-sm font-medium text-ink/70 hover:text-ink">
