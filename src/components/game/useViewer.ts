@@ -10,10 +10,14 @@
  *
  * Screens use this to greet the player, gate the FID-only daily mint, and decide whether to show a
  * "connect Farcaster" affordance. `environment` is "loading" until the SDK resolves.
+ *
+ * Both the web session listener and `/api/auth/profile?fid=...` fetches are deduplicated at module
+ * scope so mounting dozens of consumers (TopBar, screens, wallet union hooks) registers one window
+ * listener and fires one network request per FID instead of N parallel duplicates.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useMiniApp } from "./MiniAppHost";
-import { clearWebSession, webSession } from "@/lib/auth/siwfWeb";
+import { clearWebSession, webSession, type WebSession } from "@/lib/auth/siwfWeb";
 import type { FarcasterProfile } from "@/lib/neynar";
 
 export type Environment = "loading" | "farcaster" | "web";
@@ -41,41 +45,119 @@ export interface Viewer {
   signOut: () => void;
 }
 
+// ── Shared web session store (one window listener regardless of caller count) ─────────────────
+let cachedSession: WebSession | null | undefined = undefined;
+let expiryTimer: number | null = null;
+const sessionSubs = new Set<() => void>();
+
+function clearExpiryTimer() {
+  if (expiryTimer !== null) {
+    window.clearTimeout(expiryTimer);
+    expiryTimer = null;
+  }
+}
+
+function scheduleExpiryTimer(s: WebSession | null) {
+  clearExpiryTimer();
+  if (!s || typeof window === "undefined" || sessionSubs.size === 0) return;
+  // Mirror siwfWeb's 15s expiry margin (+50ms cushion) so webSession() returns null when this fires.
+  const delay = Math.max(0, (s.expiresAt - 15) * 1000 - Date.now() + 50);
+  // Clamp to max 32-bit signed int (~24.8 days) so setTimeout never overflows.
+  expiryTimer = window.setTimeout(handleSessionEvent, Math.min(delay, 2_147_483_647));
+}
+
+function readSessionSnapshot(): WebSession | null {
+  if (typeof window === "undefined") return null;
+  const fresh = webSession();
+  const prev = cachedSession;
+  if (
+    prev === undefined ||
+    prev?.fid !== fresh?.fid ||
+    prev?.token !== fresh?.token ||
+    prev?.expiresAt !== fresh?.expiresAt
+  ) {
+    cachedSession = fresh;
+    scheduleExpiryTimer(fresh);
+    // If an already-initialized session expired or changed outside SESSION_EVENT, notify all
+    // sibling useSyncExternalStore subscribers in a microtask so none keep a stale Viewer.
+    if (prev !== undefined && sessionSubs.size > 0) {
+      queueMicrotask(() => sessionSubs.forEach((fn) => fn()));
+    }
+  }
+  return cachedSession ?? null;
+}
+
+function handleSessionEvent() {
+  cachedSession = undefined;
+  readSessionSnapshot();
+  sessionSubs.forEach((fn) => fn());
+}
+
+function subscribeSession(fn: () => void): () => void {
+  const wasEmpty = sessionSubs.size === 0;
+  sessionSubs.add(fn);
+  if (wasEmpty && typeof window !== "undefined") {
+    window.addEventListener(SESSION_EVENT, handleSessionEvent);
+    scheduleExpiryTimer(cachedSession ?? null);
+  }
+  return () => {
+    sessionSubs.delete(fn);
+    if (sessionSubs.size === 0 && typeof window !== "undefined") {
+      window.removeEventListener(SESSION_EVENT, handleSessionEvent);
+      clearExpiryTimer();
+      cachedSession = undefined;
+    }
+  };
+}
+
+// ── Shared Farcaster profile cache + in-flight deduplication ──────────────────────────────────
+const profileCache = new Map<number, FarcasterProfile>();
+const profileInflight = new Map<number, Promise<void>>();
+const profileSubs = new Set<() => void>();
+
+function subscribeProfile(fn: () => void): () => void {
+  profileSubs.add(fn);
+  return () => void profileSubs.delete(fn);
+}
+
+function ensureProfile(fid: number): void {
+  if (profileCache.has(fid) || profileInflight.has(fid)) return;
+  const p = fetch(`/api/auth/profile?fid=${fid}`)
+    .then((r) => r.json())
+    .then((d) => {
+      if (d?.ok && d.profile) {
+        profileCache.set(fid, d.profile as FarcasterProfile);
+        profileSubs.forEach((fn) => fn());
+      }
+    })
+    .catch(() => {
+      /* cosmetic — the FID alone is enough to play */
+    })
+    .finally(() => {
+      profileInflight.delete(fid);
+    });
+  profileInflight.set(fid, p);
+}
+
 export function useViewer(): Viewer {
   const mini = useMiniApp();
-  const [session, setSession] = useState(() => webSession());
-  const [profile, setProfile] = useState<FarcasterProfile | null>(null);
-
-  // Re-read on session changes so a completed sign-in updates every consumer at once.
-  useEffect(() => {
-    const sync = () => setSession(webSession());
-    window.addEventListener(SESSION_EVENT, sync);
-    return () => window.removeEventListener(SESSION_EVENT, sync);
-  }, []);
+  const session = useSyncExternalStore(subscribeSession, readSessionSnapshot, () => null);
 
   // A SIWF credential proves the FID but carries no username or avatar — fetch them once. Inside
   // a host the SDK supplies those two, but NOT the account's linked wallets, and the union bag
   // needs them everywhere — so the profile fetch runs for either provenance.
   const hostFid = mini.isSDKLoaded ? mini.context?.user?.fid : undefined;
+  const activeFid = session?.fid ?? hostFid ?? null;
+
   useEffect(() => {
-    const fid = session?.fid ?? hostFid;
-    if (!fid) {
-      setProfile(null);
-      return;
-    }
-    let cancelled = false;
-    void fetch(`/api/auth/profile?fid=${fid}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled && d?.ok) setProfile(d.profile as FarcasterProfile);
-      })
-      .catch(() => {
-        /* cosmetic — the FID alone is enough to play */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [session?.fid, hostFid]);
+    if (activeFid) ensureProfile(activeFid);
+  }, [activeFid]);
+
+  const profile = useSyncExternalStore(
+    subscribeProfile,
+    () => (activeFid ? (profileCache.get(activeFid) ?? null) : null),
+    () => null,
+  );
 
   const signIn = useCallback(() => {
     window.dispatchEvent(new Event(SIGN_IN_EVENT));
@@ -86,47 +168,55 @@ export function useViewer(): Viewer {
     window.dispatchEvent(new Event(SESSION_EVENT));
   }, []);
 
-  // In a Farcaster client: the SDK context is the source of truth.
   const ctxUser = mini.context?.user;
-  if (mini.isSDKLoaded && ctxUser?.fid) {
+  const sdkLoaded = mini.isSDKLoaded;
+  const ctxFid = ctxUser?.fid ?? null;
+  const ctxUsername = ctxUser?.username ?? null;
+  const ctxPfpUrl = ctxUser?.pfpUrl ?? null;
+  const ctxDisplayName = ctxUser?.displayName ?? ctxUser?.username ?? null;
+
+  return useMemo<Viewer>(() => {
+    // In a Farcaster client: the SDK context is the source of truth.
+    if (sdkLoaded && ctxFid) {
+      return {
+        fid: ctxFid,
+        username: ctxUsername,
+        pfpUrl: ctxPfpUrl,
+        displayName: ctxDisplayName,
+        isAuthed: true,
+        environment: "farcaster",
+        linkedWallets: profile?.linkedWallets ?? null, // the union bag wants them in-host too
+        signIn,
+        signOut,
+      };
+    }
+
+    // On the web: a SIWF session, if present. The profile fills in a moment later; the FID is what
+    // actually gates play, so an unresolved profile never blocks anything.
+    if (session) {
+      return {
+        fid: session.fid,
+        username: profile?.username ?? null,
+        pfpUrl: profile?.pfpUrl ?? null,
+        displayName: profile?.displayName ?? profile?.username ?? `fid ${session.fid}`,
+        isAuthed: true,
+        environment: "web",
+        linkedWallets: profile?.linkedWallets ?? null,
+        signIn,
+        signOut,
+      };
+    }
+
     return {
-      fid: ctxUser.fid,
-      username: ctxUser.username ?? null,
-      pfpUrl: ctxUser.pfpUrl ?? null,
-      displayName: ctxUser.displayName ?? ctxUser.username ?? null,
-      isAuthed: true,
-      environment: "farcaster",
-      linkedWallets: profile?.linkedWallets ?? null, // the union bag wants them in-host too
+      fid: null,
+      username: null,
+      pfpUrl: null,
+      displayName: null,
+      isAuthed: false,
+      environment: sdkLoaded ? "web" : "loading",
+      linkedWallets: null,
       signIn,
       signOut,
     };
-  }
-
-  // On the web: a SIWF session, if present. The profile fills in a moment later; the FID is what
-  // actually gates play, so an unresolved profile never blocks anything.
-  if (session) {
-    return {
-      fid: session.fid,
-      username: profile?.username ?? null,
-      pfpUrl: profile?.pfpUrl ?? null,
-      displayName: profile?.displayName ?? profile?.username ?? `fid ${session.fid}`,
-      isAuthed: true,
-      environment: "web",
-      linkedWallets: profile?.linkedWallets ?? null,
-      signIn,
-      signOut,
-    };
-  }
-
-  return {
-    fid: null,
-    username: null,
-    pfpUrl: null,
-    displayName: null,
-    isAuthed: false,
-    environment: mini.isSDKLoaded ? "web" : "loading",
-    linkedWallets: null,
-    signIn,
-    signOut,
-  };
+  }, [sdkLoaded, ctxFid, ctxUsername, ctxPfpUrl, ctxDisplayName, session, profile, signIn, signOut]);
 }

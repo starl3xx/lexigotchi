@@ -116,8 +116,18 @@ export function useSets() {
 export function useMinuteClock(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(t);
+    const t = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      setNow(Date.now());
+    }, 30_000);
+    const onShow = () => {
+      if (document.visibilityState === "visible") setNow(Date.now());
+    };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onShow);
+    return () => {
+      clearInterval(t);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onShow);
+    };
   }, []);
   return now;
 }

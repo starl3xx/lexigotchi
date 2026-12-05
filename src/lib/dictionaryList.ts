@@ -231,7 +231,7 @@ export function listDictionary(
     const rarer = (a: string, b: string) => TIER_INDEX[tierOf(b)] - TIER_INDEX[tierOf(a)] || rarerFirst(a, b);
     // a wished word first among words as close (decisions.md #92)
     const wished = (w: string) => Number(!!q.wished?.has(w));
-    rows.sort((a, b) => a.key - b.key || wished(b.word) - wished(a.word) || rarer(a.word, b.word) || a.word.localeCompare(b.word));
+    rows.sort((a, b) => a.key - b.key || wished(b.word) - wished(a.word) || rarer(a.word, b.word) || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0));
   }
   return { words: rows.map((r) => r.word), counts, totals };
 }

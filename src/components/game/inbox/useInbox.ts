@@ -155,7 +155,10 @@ export function useInbox(): Inbox {
       noteListeners.forEach((fn) => fn(notesFor, next));
     };
     void load();
-    const every = window.setInterval(load, NOTES_EVERY_MS);
+    const every = window.setInterval(() => {
+      if (document.hidden) return;
+      void load();
+    }, NOTES_EVERY_MS);
     const onShow = () => document.visibilityState === "visible" && void load();
     document.addEventListener("visibilitychange", onShow);
     return () => {

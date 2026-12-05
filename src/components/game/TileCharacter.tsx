@@ -378,7 +378,7 @@ export function useFinishMoment(tier: TileTier | undefined, active: boolean, wor
   useEffect(() => {
     if (!on || !period) return;
     let next = window.setTimeout(function tick() {
-      play();
+      if (!document.hidden) play();
       next = window.setTimeout(tick, period * 1000);
     }, 1200);
     return () => {

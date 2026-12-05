@@ -98,6 +98,8 @@ import { CollabLooksProvider } from "./collabLooks";
 // dismissed an older version see the new one once (v2 added the "Roll to upgrade" step).
 const ONBOARDED_KEY = "lexigotchi:onboarded:v2";
 
+const ICON_CTX_VALUE = { weight: "bold", size: 18 } as const;
+
 export function GameApp() {
   // Live $WORD peg — mounted HERE, above every screen, so the re-render on oracle arrival repaints
   // all USD numbers at once (a lower mount could show two peg readings side by side).
@@ -262,7 +264,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
   }, [state.view]);
 
   return (
-    <IconContext.Provider value={{ weight: "bold", size: 18 }}>
+    <IconContext.Provider value={ICON_CTX_VALUE}>
       {/* The outer box is the overlay host: fixed to the viewport, so the sheets, onboarding and
           toasts below (absolute inset-0) cover the whole window on desktop, rail included. */}
       <QuickJumpContext.Provider value={openQuickJump}>

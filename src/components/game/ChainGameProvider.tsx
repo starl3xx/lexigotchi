@@ -815,20 +815,17 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
 
   const chainSaysClaimed = (dayQ.data?.dailyUsed ?? false) || (relatedDayQ.data?.claimed ?? false);
   const dailyClaimed = chainSaysClaimed || (seenToday !== null && Date.now() - seenToday.at < DAILY_SEEN_TRUST_MS);
-  const state: GameState = useMemo(
-    () => ({
+  const state: GameState = useMemo(() => {
+    const unionLetters = chain.player ? sumLetterCounts([chain.player.letters, othersLettersQ.data ?? []]) : null;
+    return {
       ...ui,
       status,
       chainBacked: true,
       error: chain.error,
       balance: chain.player?.balance ?? 0,
       // DISPLAY = the union bag (connected + linked wallets); SPEND = the connected wallet only.
-      lower: chain.player
-        ? sumLetterCounts([chain.player.letters, othersLettersQ.data ?? []]).slice(0, 26)
-        : EMPTY_26,
-      upper: chain.player
-        ? sumLetterCounts([chain.player.letters, othersLettersQ.data ?? []]).slice(26, 52)
-        : EMPTY_26,
+      lower: unionLetters ? unionLetters.slice(0, 26) : EMPTY_26,
+      upper: unionLetters ? unionLetters.slice(26, 52) : EMPTY_26,
       lowerMine: chain.player ? chain.player.letters.slice(0, 26) : EMPTY_26,
       upperMine: chain.player ? chain.player.letters.slice(26, 52) : EMPTY_26,
       forSale,
@@ -871,9 +868,10 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       freeSnackState,
       jackpotWord: "",
       jackpotRevealed: false,
-    }),
+    };
+  },
     // careFor: the caretaker read lands after the words; `care` must follow it (Bugbot on #173).
-    [ui, status, chain.error, chain.params, chain.player, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState],
+    [ui, status, chain.error, chain.params, chain.player, othersLettersQ.data, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState],
   );
 
   /** Run a batch, surfacing the two outcomes that matter: rejected, and "sent but unconfirmed". */

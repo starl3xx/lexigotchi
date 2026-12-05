@@ -57,7 +57,7 @@ export function WaitingFaceDown({ label, className = "" }: { /** What a screen r
   useEffect(() => {
     if (!on) return;
     let next = window.setTimeout(function tick() {
-      peek();
+      if (!document.hidden) peek();
       next = window.setTimeout(tick, PEEK_EVERY_MS);
     }, PEEK_FIRST_MS);
     return () => {

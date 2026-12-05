@@ -28,7 +28,17 @@ import { MiniAppHost } from "./MiniAppHost";
 export function Providers({ children }: { children: ReactNode }) {
   // One QueryClient per mount, held in state so React strict-mode double-invocation and any
   // remount can't swap the cache out from under in-flight chain reads.
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            refetchIntervalInBackground: false,
+          },
+        },
+      }),
+  );
   const [wagmiConfig] = useState(getWagmiConfig);
 
   return (
