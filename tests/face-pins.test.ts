@@ -35,7 +35,11 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   marquee: { sha256: "59d6538cafd66dd85b79916bc3bf1b4d37c1bf69b634a47f26973e1470f7462f", length: 51259 },
   space: { sha256: "1687a777630e73bb7cf4d44c00e7df3df9692676773509fe37cfd9d3d8d3a327", length: 31675 },
   seafloor: { sha256: "2bb6712395e19f1b32ca93b116763c4cf356c004ef135c6a13fcff823e71ce33", length: 133963 },
-  rooftop: { sha256: "019df0bcc4420b8c85e1a546a12a72237d7c3a435eb86c498f6619a37d67a1b0", length: 51716 },
+  // The string light's bulbs hang from the wire and turn with it (the owner, 2026-12-05: they "don't meet the wire"
+  // and "are all completely horizontal, rather than tracking the arc of the wire"; decisions.md #125). Only the
+  // lamps changed, and he approved it the same day ("gondola and rooftop look good"). The picture locked on 2026-11-28
+  // was 019df0bcc4420b8c85e1a546a12a72237d7c3a435eb86c498f6619a37d67a1b0.
+  rooftop: { sha256: "7444a34c9bf34fbe0075911c33730f5ad79be5af38ddf4f445b5eeca48ee3b98", length: 52202 },
   holidays2026: { sha256: "d6bba33dd967ca6eda60a165db56080a2b58cdf73f4f1043281047c3071fee65", length: 150268 },
   // The seven of 2026-11-29, each as he locked it that day, in his words.
   // "N6-C! Lock it in!" (N6-C was the petrol blue wall, one of three walls he was shown in place of the green.)
@@ -50,8 +54,12 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   synthwave: { sha256: "6b7da46e92ecfb7594097e5b0f553c36d2f38876ab14cbf60c1e6219e0305e47", length: 80863 },
   // "omfg telephone wire is PERFECT... lock it in"
   telephonewire: { sha256: "ca74feb65b8c542bfa76e3195e68569921a4ecb2156d67a6e12eed604774429f", length: 60404 },
-  // "Gondola is G2g... lock it in!"
-  gondola: { sha256: "bf028632489bab431410f1ed6d7a1d4308204505e78b79f44d792ec08fe06662", length: 83867 },
+  // "Gondola is G2g... lock it in!" Then its two poles moved behind the boat (the owner, 2026-12-05: "I want the
+  // poles in the Gondola face to be in the background (behind the boat, closer to the sidewalk)"; decisions.md
+  // #125). Only the poles changed, and he approved it the same day ("gondola and rooftop look good"). The picture
+  // locked on 2026-11-29 was
+  // bf028632489bab431410f1ed6d7a1d4308204505e78b79f44d792ec08fe06662.
+  gondola: { sha256: "e488e404ec5da5bcba7f96cc166c275dd5d759ac243b3966ad0005cdb180160a", length: 83968 },
 };
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");

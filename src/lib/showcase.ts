@@ -227,8 +227,12 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     padding; single-SVG centered seal ring) and 1080p (1920px) saved image & video exports.
  * 30: SVG-native curved-ground pose + Söhne Fett vector glyph outlines in OgTile (zero Satori
  *     2-decimal CSS matrix rounding drift on curved scenes and 1080p canvases).
+ * 31: two faces' details (decisions.md #125; the owner, 2026-12-05): Night Rooftop's bulbs hang from
+ *     the wire and turn with it, and the Gondola's two poles stand behind the boat, by the sidewalk.
+ *     No other face, the letters, the ribbon, or the back changed. A picture is kept for a week at
+ *     the edge, so without a new number a kept copy would show the old drawing.
  */
-export const CARD_LOOK = 30;
+export const CARD_LOOK = 31;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, caseDay?: string | null): string {
