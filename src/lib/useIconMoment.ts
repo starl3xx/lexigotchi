@@ -96,7 +96,8 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
   if (!replay && document.querySelectorAll("[data-gi-play]").length >= MAX_PLAYING) return noop;
 
   const start = () => {
-    if (!svg.isConnected || document.hidden || isHidden(svg)) return;
+    if (!svg.isConnected || !svg.hasAttribute("data-gi-place") || document.hidden) return;
+    if (matches("(prefers-reduced-motion: reduce)") || isHidden(svg)) return;
     if (!svg.hasAttribute("data-gi-play") && document.querySelectorAll("[data-gi-play]").length >= MAX_PLAYING) return;
     cancelMap(pendingWatch, svg);
     svg.setAttribute("data-gi-play", "");
@@ -230,6 +231,7 @@ export function useIconMoment(
   const cancelScheduled = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    const svg = ref.current;
     let frames = 0;
     let raf = 0;
     const tick = () => {
@@ -241,16 +243,18 @@ export function useIconMoment(
       cancelAnimationFrame(raf);
       cancelScheduled.current?.();
       cancelScheduled.current = null;
+      if (touchOnly && svg) navSettlingUntil.delete(svg);
     };
-  }, []);
+  }, [ref, touchOnly]);
 
   useIsoLayoutEffect(() => {
     const prev = last.current;
     if (Object.is(prev, value)) return;
     last.current = value;
+    cancelScheduled.current?.();
+    cancelScheduled.current = null;
     if (value === false || unknown(value)) {
-      cancelScheduled.current?.();
-      cancelScheduled.current = null;
+      if (touchOnly && ref.current) navSettlingUntil.delete(ref.current);
       return;
     }
     if (!settled.current || unknown(prev)) return;

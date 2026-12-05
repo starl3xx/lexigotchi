@@ -345,6 +345,12 @@ describe("the player", () => {
     expect(playing(d.container)).toBe(false);
     await act(() => new Promise((r) => setTimeout(r, 240)));
     expect(playing(d.container)).toBe(true);
+    // Leaving the tab cancels the lift deadline so subsequent news plays immediately
+    d.rerender(both(false, 3));
+    d.rerender(both(true, 3));
+    d.rerender(both(false, 3));
+    d.rerender(both(false, 4));
+    expect(playing(d.container)).toBe(true);
   });
 
   it("skips hidden copies (desktop rail on phones) without mutating data-gi-play or calling getAnimations", async () => {
