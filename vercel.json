@@ -26,6 +26,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/cron/x-posts",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/repeg",
       "schedule": "*/5 * * * *"
     },

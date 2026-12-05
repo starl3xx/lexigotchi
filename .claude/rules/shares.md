@@ -33,6 +33,10 @@ paths:
   - "public/fonts/**/*"
   - "docs-site/images/docs-card-*"
   - "next.config.mjs"
+  - "src/lib/typefully.ts"
+  - "src/lib/xPosts.ts"
+  - "src/app/api/cron/x-posts/**/*"
+  - "tests/x-posts*"
 ---
 
 # Shares and link pictures: word shares, the earnings share, the X account, and the site's link card
@@ -99,7 +103,16 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 
 - **The game's X account is [@lexigotchi](https://x.com/lexigotchi)** (`X_HANDLE`/`X_URL` in `site.ts`): the
   landing footer, the docs footer, More, and `twitter:site` point at it. Posts go out through
-  **Typefully social set 372033**, never the X API, and only with starl3xx's go-ahead for each post.
+  **Typefully social set 372033**, never the X API, and only with starl3xx's go-ahead for each post,
+  but for two that post by themselves (decisions.md #127): **the daily reveal and a Mythic word**
+  (`/api/cron/x-posts` every five minutes, `lib/xPosts` for the words, `lib/typefully` for the API,
+  `TYPEFULLY_API_KEY` in Production only, `X_POSTS=off` to mute). They keep the Telegram posts'
+  guards (production only, a send-once mark claimed last, a refusal gives it back), name no player
+  ("A player held it": no player data goes to Typefully), never name a held word, fit X's 280
+  (`xLength`: the bounty's line goes first), and on a test network say "test $WORD" and end on
+  `TESTNET_LINE`. The picture is the saved card (`showcaseCardUrl(…, saved)`, about 1 MB, 1920 by
+  1080); a held day's post has none. Upload BYTES to Typefully, never a Blob: fetch sends a Blob's
+  type as a Content-Type, which breaks the upload address's signature.
   **Every X share tags @lexigotchi and carries a card of what's shared** (starl3xx, 2026-11-24): the
   text names `@lexigotchi` (`showcaseXText`; `xIntentUrl` appends it to any text that doesn't, and a
   test holds it), and the shared `url` is a page whose og:image pictures the thing (a showcase's own
