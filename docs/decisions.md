@@ -7310,6 +7310,25 @@ setter. All small, riding existing suite patterns.
     - **The winner is left out:** they already hear "I won the jackpot" from the keeper. Never
       kept in the game's mailbox (it comes every day, and the Jackpot page says the same).
 
+130. **The video test: can a GitHub runner make the share video for X?** (starl3xx, 2026-12-05:
+     "picture test, then video"; "build the video test and the reveal picture". The design page
+     said to test one risk first: whether headless Chrome on a runner can encode H.264.)
+    - **The share video is made in a browser** (WebGL and WebCodecs, `cards/loop/makeLoop`), so a
+      Vercel function can't make it. A dispatched GitHub Action can run a browser.
+    - **`/video-lab?w=crane`** (`src/app/video-lab`, linked from nowhere, no preview, out of
+      search): the game's own maker, run on a word's three pictures from the same site, writing
+      down what answers the question first (the WebGL renderer, every H.264 profile asked and the
+      answer, the profile chosen), then the six seconds and how long they took. Five letters only;
+      a word that isn't in the dictionary has no pictures, so its video fails.
+    - **`.github/workflows/video-test.yml`** builds the game in practice mode on the runner, starts
+      it, and opens the lab in headless Google Chrome (the runner's own) and in Playwright's
+      Chromium (`scripts/video-test.mjs`), with WebGL in software (SwiftShader). It keeps the MP4s,
+      three frames of each (a valid H.264 file can still be black), ffprobe's answer, and a report;
+      the job's summary has the table. Run by hand for another word, or by a pull request that
+      touches the video maker. It posts nothing and uses no secrets.
+    - **Not built yet, on purpose:** the keeper's run starting it, the upload to Typefully, and a
+      video on a post. They wait for the test's answer.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
