@@ -336,11 +336,14 @@ describe("the player", () => {
     d.rerender(both(false, 1));
     d.rerender(both(true, 1));
     expect(playing(d.container)).toBe(false);
-    // News arriving mid-lift also respects the remaining nav settle window
-    await act(() => new Promise((r) => setTimeout(r, 50)));
+    // Multiple news updates arriving mid-lift keep respecting the remaining nav settle window
+    await act(() => new Promise((r) => setTimeout(r, 40)));
     d.rerender(both(true, 2));
     expect(playing(d.container)).toBe(false);
-    await act(() => new Promise((r) => setTimeout(r, 270)));
+    await act(() => new Promise((r) => setTimeout(r, 40)));
+    d.rerender(both(true, 3));
+    expect(playing(d.container)).toBe(false);
+    await act(() => new Promise((r) => setTimeout(r, 240)));
     expect(playing(d.container)).toBe(true);
   });
 

@@ -88,9 +88,8 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
 
   const now = performance.now();
   const isNavTouch = touchOnly && svg.getAttribute("data-gi-place") === "nav";
-  // Read any active nav-lift settle deadline BEFORE cancelling pendingStart (whose cancel clears it),
-  // so news (`playOn`) arriving mid-lift still waits out the remaining lift window.
-  const settleUntil = isNavTouch ? now + NAV_SETTLE_MS : (navSettlingUntil.get(svg) ?? 0);
+  const prevSettle = navSettlingUntil.get(svg) ?? 0;
+  const settleUntil = isNavTouch ? now + NAV_SETTLE_MS : prevSettle;
 
   cancelMap(pendingStart, svg);
   const replay = svg.hasAttribute("data-gi-play");
@@ -148,11 +147,14 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
       cancelMap(pendingWatch, svg);
       svg.removeAttribute("data-gi-play");
     }
-    navSettlingUntil.set(svg, settleUntil);
+    if (isNavTouch) navSettlingUntil.set(svg, settleUntil);
+    let active = true;
     let raf1 = 0;
     let raf2 = 0;
     let timer = 0;
     const cancel = () => {
+      if (!active) return;
+      active = false;
       if (raf1) cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
       if (timer) window.clearTimeout(timer);
@@ -160,25 +162,29 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
       raf2 = 0;
       timer = 0;
       if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
-      if (navSettlingUntil.get(svg) === settleUntil) navSettlingUntil.delete(svg);
     };
     setMap(pendingStart, svg, cancel);
+    const finish = () => {
+      if (!active) return;
+      active = false;
+      if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
+      if (navSettlingUntil.get(svg) === settleUntil) navSettlingUntil.delete(svg);
+      start();
+    };
     raf1 = requestAnimationFrame(() => {
       raf1 = 0;
+      if (!active) return;
       raf2 = requestAnimationFrame(() => {
         raf2 = 0;
+        if (!active) return;
         const left = settleUntil - performance.now();
         if (left > 16) {
           timer = window.setTimeout(() => {
             timer = 0;
-            if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
-            if (navSettlingUntil.get(svg) === settleUntil) navSettlingUntil.delete(svg);
-            start();
+            finish();
           }, left);
         } else {
-          if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
-          if (navSettlingUntil.get(svg) === settleUntil) navSettlingUntil.delete(svg);
-          start();
+          finish();
         }
       });
     });
@@ -189,8 +195,11 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
     // Restarting needs one frame without the attribute, so the animations end and begin again.
     cancelMap(pendingWatch, svg);
     svg.removeAttribute("data-gi-play");
+    let active = true;
     let raf = 0;
     const cancel = () => {
+      if (!active) return;
+      active = false;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
@@ -198,6 +207,8 @@ export function playIconMoment(svg: SVGSVGElement | null, touchOnly = false): ()
     setMap(pendingStart, svg, cancel);
     raf = requestAnimationFrame(() => {
       raf = 0;
+      if (!active) return;
+      active = false;
       if (pendingStart.get(svg) === cancel) pendingStart.delete(svg);
       start();
     });
@@ -243,7 +254,6 @@ export function useIconMoment(
       return;
     }
     if (!settled.current || unknown(prev)) return;
-    cancelScheduled.current?.();
     cancelScheduled.current = playIconMoment(ref.current, touchOnly);
   }, [value, touchOnly, ref]);
 }
