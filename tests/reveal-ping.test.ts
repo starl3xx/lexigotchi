@@ -64,6 +64,11 @@ describe("the ping's words", () => {
     expect(n.body).toBe("CRANE: won by ann, 221.65M test $WORD. The next jackpot starts at 5.00M test $WORD.");
   });
 
+  it("strips an @ from a winner's name, so no channel reads it as a mention (Bugbot on #587)", () => {
+    expect(wordRevealed({ word: "CRANE", winner: { name: "@ann", amount: 5 } }, null, "$WORD", 1).body).toBe("CRANE: won by ann, 5 $WORD.");
+    expect(wordRevealed({ word: "CRANE", winner: { name: "@", amount: 5 } }, null, "$WORD", 1).body).toBe("CRANE: won by a player, 5 $WORD.");
+  });
+
   it("names no word on a day whose word is held back in a set, and leaves an unread pot out", () => {
     expect(wordRevealed({ word: null, winner: null, held: true }, 221_650_000, "$WORD", 1).body).toBe("Today’s word is part of an upcoming themed set, so the jackpot rolled over. It’s now 221.65M $WORD.");
     expect(wordRevealed({ word: "CRANE", winner: null }, null, "$WORD", 1).body).toBe("CRANE. Nobody held it staked and awake, so the jackpot rolled over.");

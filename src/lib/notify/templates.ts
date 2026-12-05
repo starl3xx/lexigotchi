@@ -417,7 +417,9 @@ export function wordRevealed(draw: { word: string | null; winner: { name: string
   let body: string;
   if (draw.held) body = `Today’s word is part of an upcoming themed set, so the jackpot rolled over.${now}`;
   else if (draw.winner) {
-    const won = `${draw.word ?? "Today’s word"}: won by ${draw.winner.name}, ${fmtWord(draw.winner.amount)} ${unit}.`;
+    // Never an "@": a chosen name may carry one, and Telegram reads "@name" as a mention (Bugbot on #587).
+    const name = draw.winner.name.replace(/@/g, "").trim() || "a player";
+    const won = `${draw.word ?? "Today’s word"}: won by ${name}, ${fmtWord(draw.winner.amount)} ${unit}.`;
     const next = pot === null ? "" : ` The next jackpot starts at ${fmtWord(pot)} ${unit}.`;
     body = (won + next).length <= LIMITS.body ? won + next : won;
   } else body = `${draw.word ?? "Today’s word"}. Nobody held it staked and awake, so the jackpot rolled over.${now}`;
