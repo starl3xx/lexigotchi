@@ -162,7 +162,6 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
                 src={backSrc}
                 width={1200}
                 height={675}
-                loading="lazy"
                 decoding="async"
                 alt={`The back of ${text}’s card.`}
                 className="block h-full w-full"
