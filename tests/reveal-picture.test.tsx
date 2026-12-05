@@ -1,6 +1,6 @@
 /**
  * The daily reveal's picture on X (lib/revealPicture's words, app/_og/revealPicture's drawing;
- * decisions.md #129): the day's word as its card beside a tag with the day and the jackpot. The
+ * decisions.md #130): the day's word as its card beside a tag with the day and the jackpot. The
  * guards are the point: no player named, a held-back day's card face down with nothing of the word
  * on it, an unread jackpot left out, "test $WORD" on a test network, and every amount fits.
  */

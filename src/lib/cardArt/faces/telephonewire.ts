@@ -358,9 +358,11 @@ export function telephonewire(): string {
       <path d="${sun * face > 0 ? b.front : b.back}" fill="none" stroke="${warm}" stroke-width="1.3" opacity="0.9"/>
       ${b.eye[1] ? `<circle cx="${b.eye[0]}" cy="${b.eye[1]}" r="1.1" fill="${warm}"/>` : ""}</g>`;
   };
-  // His five: two at the left, beak to beak; three at the right.
-  const birds = `${bird("sit", 200, wire1, 1, 1, 1.18)}${bird("sit", 248.2, wire1, -1, 1, 1.12)}
-    ${bird("preen", 999, wire1, -1, -1, 1.12)}${bird("look", 953, wire1, -1, -1, 1.12)}${bird("sit", 905, wire2, -1, -1, 1.16)}`;
+  // His five: two at the left, beak to beak; three at the right. The two outer birds sit 8 to 9
+  // units in from where they first sat, so their tails clear the upper arms' end faces: a tail on
+  // the wire is in the arm's plane and cannot pass behind the wood (the owner, 2026-12-05).
+  const birds = `${bird("sit", 209, wire1, 1, 1, 1.18)}${bird("sit", 257.2, wire1, -1, 1, 1.12)}
+    ${bird("preen", 991, wire1, -1, -1, 1.12)}${bird("look", 953, wire1, -1, -1, 1.12)}${bird("sit", 905, wire2, -1, -1, 1.16)}`;
 
   // -------------------------------------------------------------------------------------------
   // A glass insulator on its pin, drawn about the middle of its foot. Seen from below: its skirt's

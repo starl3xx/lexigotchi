@@ -112,7 +112,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   guards (production only, a send-once mark claimed last, a refusal gives it back), name no player
   ("A player held it": no player data goes to Typefully), never name a held word, fit X's 280
   (`xLength`: the bounty's line goes first), and on a test network say "test $WORD" and end on
-  `TESTNET_LINE`. **The reveal's picture is drawn in the job** (decisions.md #129;
+  `TESTNET_LINE`. **The reveal's picture is drawn in the job** (decisions.md #130;
   `app/_og/revealPicture`, its words `lib/revealPicture`): the stock card beside a tag with the day
   and the jackpot, 1920 by 1080, never served at an address (one would let anyone put any amount
   on the game's picture); a held-back day's card lies face down (`faceDownCard`: no word, no

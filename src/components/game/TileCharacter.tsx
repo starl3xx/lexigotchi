@@ -1043,7 +1043,7 @@ export function TileCharacter({
             {HOLO_STOPS.map(([o, c]) => (
               <stop key={o} offset={o} stopColor={c} />
             ))}
-            {!reduced && (
+            {!reduced && !lowPower && (
               <animateTransform attributeName="gradientTransform" type="translate" values="0 0; 0.6 0.6; 0 0" dur="6s" repeatCount="indefinite" />
             )}
           </linearGradient>

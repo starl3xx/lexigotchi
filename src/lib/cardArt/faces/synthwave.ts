@@ -277,7 +277,8 @@ export function synthwave(): string {
   // A near palm's two planes. Both are darker than the darkest band of the sky (#3d3166), so the
   // palm keeps its silhouette: a lit plane as light as the sky behind it reads as a hole in the palm.
   const leaf = "#211936"; // the planes turned from the sun
-  const leafLit = "#3a2d58"; // and the planes turned to it
+  const leafLit = "#2c2247"; // and the planes turned to it (once #3a2d58: with the sky's lines and the
+  // leaf's cream edges it measured as light as the top band, and the upright fronds read as holes)
 
   // ---- the sky: ruled in bands, the lines thinning toward the sun's light -------------------------
   // VERSION 2: seven flat bands with a clean level edge between each two (the owner: "clear

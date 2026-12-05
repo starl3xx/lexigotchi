@@ -49,7 +49,7 @@ const DAY_MS = 86_400_000;
  *   set (decisions.md #97): that day's post names no word, and its card lies face down. A reveal
  *   whose word couldn't be read waits for a later run.
  * - **No player is named,** and no player data goes to Typefully: the posts say "A player".
- * - **The reveal's picture is drawn here** (app/_og/revealPicture, decisions.md #129): the day's
+ * - **The reveal's picture is drawn here** (app/_og/revealPicture, decisions.md #130): the day's
  *   card beside a tag with the day and the jackpot, from the facts this run read. If it can't be
  *   drawn, the word's saved picture goes up in its place; without either the words go alone, and
  *   the log says why. A Mythic word's picture is its saved card, as its maker shows it.

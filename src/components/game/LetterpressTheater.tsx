@@ -118,6 +118,15 @@ export function LetterpressTheater({
     }
   }, [stage, reduced]);
 
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const sync = () => setHidden(document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
   const caption =
     phase === "voucher"
       ? "Checking weekend allowance…"
@@ -152,6 +161,7 @@ export function LetterpressTheater({
 
       {/* Centered Press Rig Arena */}
       <div
+        data-paused={hidden ? "1" : undefined}
         className={`lp-rig relative mx-auto h-[238px] w-full max-w-[356px] select-none ${
           stage === "stamping" ? "is-stamping" : stage === "lifting" ? "is-lifting" : stage === "revealed" ? "is-revealed" : "is-poised"
         }`}
@@ -296,7 +306,7 @@ export function LetterpressTheater({
           </div>
         </div>
 
-        {/* Layer 4: Fixed Crown Brass Collar & Spinning Counterweight T-Bar Flywheel */}
+        {/* Layer 4a: Fixed Crown Brass Collar (static SVG, never repainted during stamping) */}
         <svg
           viewBox="0 0 356 72"
           className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[72px] w-full overflow-visible"
@@ -309,9 +319,15 @@ export function LetterpressTheater({
           <line x1="162" y1="34" x2="194" y2="34" stroke="#f9e29c" strokeWidth="2.5" strokeLinecap="round" />
           <circle cx="165" cy="42" r="2.2" fill="#1b1714" />
           <circle cx="191" cy="42" r="2.2" fill="#1b1714" />
+        </svg>
 
-          {/* Rotating Brass T-Bar Lever with Weighted Ball Finials */}
-          <g className="lp-tbar" style={{ transformBox: "fill-box", transformOrigin: "center" }}>
+        {/* Layer 4b: Spinning Counterweight T-Bar Flywheel (own HTML layer so lpCrank is GPU-composited in WebKit) */}
+        <div
+          className="lp-tbar pointer-events-none absolute inset-x-0 top-0 z-30 h-[72px] w-full"
+          style={{ transformOrigin: "50% 22.222%" }}
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 356 72" className="h-full w-full overflow-visible">
             <rect x="116" y="11" width="124" height="10" rx="5" fill="#e0a93b" stroke="#1b1714" strokeWidth="2.8" />
             <line x1="124" y1="14.5" x2="232" y2="14.5" stroke="#f9e29c" strokeWidth="2" strokeLinecap="round" />
             <circle cx="114" cy="16" r="9" fill="#e0a93b" stroke="#1b1714" strokeWidth="2.8" />
@@ -320,8 +336,8 @@ export function LetterpressTheater({
             <circle cx="239" cy="13" r="2.6" fill="#f9e29c" />
             <rect x="166" y="7" width="24" height="18" rx="5" fill="#3b434b" stroke="#1b1714" strokeWidth="2.8" />
             <circle cx="178" cy="16" r="3.2" fill="#e0a93b" stroke="#1b1714" strokeWidth="1.5" />
-          </g>
-        </svg>
+          </svg>
+        </div>
 
         {/* Symmetrical Brass Sparks & Ink Puffs bursting from the platen seam on stamp */}
         {stage === "stamping" && (

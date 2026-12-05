@@ -7275,7 +7275,7 @@ setter. All small, riding existing suite patterns.
       words, $WORD's moves, and the tester notes stay in Telegram.
     - **No player data goes to Typefully,** which is why no winner or maker is named: the privacy
       policy is unchanged. A held word is never named (its day's post says the word is part of an
-      upcoming set; its card lies face down since #129), and a reveal whose word can't be read
+      upcoming set; its card lies face down since #130), and a reveal whose word can't be read
       waits for a later run.
     - **The test network says so,** in every amount ("test $WORD") and in a last line ("🧪 Beta,
       on the Base Sepolia test network."). The owner chose to start on Sepolia to work out kinks.
@@ -7287,7 +7287,7 @@ setter. All small, riding existing suite patterns.
     - **Pictures first, video later:** the picture is the saved card (1920 by 1080, about 1 MB,
       with the wordmark), uploaded as bytes and posted once Typefully says it is ready (checked
       with a real card on 2026-12-05). The design's reveal picture with a tag beside the card is
-      #129; the share video (made in a browser, so it needs a GitHub Action with headless Chrome
+      #130; the share video (made in a browser, so it needs a GitHub Action with headless Chrome
       and an H.264 test first) is next.
     - **Every post fits X** (`xLength`, X's weighted count): the bounty's line is dropped first,
       and the network's line never is.
@@ -7311,7 +7311,64 @@ setter. All small, riding existing suite patterns.
     - **The winner is left out:** they already hear "I won the jackpot" from the keeper. Never
       kept in the game's mailbox (it comes every day, and the Jackpot page says the same).
 
-129. **The daily reveal's picture on X: the card beside a tag.** (starl3xx, 2026-12-05: "build the
+129. **The face audit's fixes on thirteen locked faces.** (starl3xx, 2026-12-05. He asked for an audit
+     of the other faces "for any small design details like this we should fix", read it as a page,
+     and picked: "Fix: 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16. Skip: 1, 3. Calls: A (one
+     shelf, two vanishing points): redraw the shelf sides (about 200 units deep); B (the light on
+     the floor is an oval): redraw in perspective, as synthwave does; C (thin wires pass behind the
+     outer insulators): run them back in depth." Skipped: Bedtime's pillows that do not meet, and
+     the Zen Garden's lashing above the beam.)
+    - **Small details** (each a few units; none visible at phone size): the Telephone Wire's two
+      outer birds sit 8 to 9 units in, so their tails clear the upper arms (#2); one Spring grass
+      tuft turns the other way, so its seed head no longer ends on a daisy (#4); Winter Hill's far
+      pine is 14 units shorter, so its tip is not on the peak (#5), and the fox track starts at the
+      crest with each print level (#11); the Zen Garden's pagoda stands 3 units lower, on the ridge
+      (#6); Holidays 2026's right stocking keeps its shade on the right (#7) and its mantel's bead
+      and reel is centred (#14); Synthwave's lit fronds are darker than the sky (#8); Night
+      Rooftop's fire-escape stairs reach each landing's floor (#9); the Sea Floor's starfish is
+      squashed 0.62, like everything flat on the sand (#10); the Writer's Desk's inkwell collar is
+      as wide as its mouth (#12); Bedtime's book stands 4 units in from the table's edge (#13); the
+      Marquee's canopy bead and reel is centred (#15); the Bookshelf's rows run under the frame,
+      with only the end books widened, so no book reshuffles (#16).
+    - **A: the shelf sides.** The Bookshelf's and the Trophy Case's undersides ran to (600, 409),
+      their tops to (600, -234). It took three rounds. 200 deep was drawn first, as he asked, and
+      he found it "way too deep"; 160 was "way too deep" too, and he asked for "shallower still"
+      and to keep "the original design of the back wall". One vanishing point puts a floor under
+      the depth: the underside's depth plus the shelf top's is (front height between them) x
+      (side width) / 558, so narrower sides leave less of both. He was shown the original shelves
+      (call A dropped) beside the shallowest one-point version, and chose the second: "Shelves:
+      option 2 (116 and 124 deep)".
+      - The Bookshelf's sides are 116 deep, to (600, 245.1). Its shelf's back edge is 8 units
+        forward (y 428, clear of the shoes' tops at 435), leaving an underside 8 deep. The wide
+        back panel is where it was (x 170 to 1030), its frame just inside each corner; the two
+        narrow panels are behind the side walls (`APPROVED_SHAPES` 602 to 594).
+      - The Trophy Case's sides are 124 deep, to (600, 260), its velvet's far edge 8 units forward,
+        leaving an underside 10.7 deep: about the least that shows the lamps. They sit in it above
+        each letter, flatter, with each cone from its lamp (count unchanged).
+      - He also asked for "the green wall to be a darker green", and picked the middle of three:
+        the Trophy Case's wall is the same hue about 9 points darker (#4a6c5e to #355347).
+    - **B: the floor light.** Night Rooftop's and the Sea Floor's oval pools are now Synthwave's
+      kind: a level gradient laid in nested lanes (four and three) whose sides run to the face's
+      vanishing point, (600, 286) and (600, 316). The Rooftop's light is now brightest at the
+      deck's far edge, as its header says; no letter stands in less light (`APPROVED_SHAPES` 262 to
+      264 and 230 to 232).
+    - **C: the thin wires, withdrawn.** Two redraws were shown: the wires from the inner pins run
+      back off the card (which took away the lower thin wire over the word), then a bracket on each
+      pole to carry the second wire. He chose neither: "I like two wires on the top", then "The
+      original one is fine, tbh, just move the birds a little bit like you suggested. The wires
+      were fine." The wires and pins are main's; only #2 changed the face.
+    - **The server rounds a pattern's tile to whole pixels.** #14 and #15 first moved each
+      pattern's start, and the server's pictures still did not match a browser's: the Marquee's
+      24.133-unit tile came out at 24 px at 1200 and 39 px at 1920. Both mouldings are now real
+      shapes (`kit` `beadReelRun`), centred, and match at every size (`APPROVED_SHAPES` 372 to 370
+      and 602 to 600). This answers the open question in `drawing-faces.md` about ornaments that
+      start at another point on the server.
+    - Thirteen pins in `tests/face-pins.test.ts` moved, each with the hash it replaced. `CARD_LOOK`
+      is 32. Five rules from it in `drawing-faces.md`: parallel planes share one vanishing point;
+      two things never just touch; flat things are squashed alike; a mirrored copy keeps the
+      light's side; a run of ornament has matching ends.
+
+130. **The daily reveal's picture on X: the card beside a tag.** (starl3xx, 2026-12-05: "build the
      video test and the reveal picture", the picture drawn on the daily reveal design page.)
     - **What it is** (`app/_og/revealPicture`, its words `lib/revealPicture`): the day's word as
       its stock card, in lowercase, on the share video's dark table, and beside it a paper tag:

@@ -472,14 +472,14 @@ describe("the card's art (lib/cardArt)", () => {
   // either way, never elements in the page, which is what the rule was written against.
   const APPROVED_SHAPES: Partial<Record<SceneId, number>> = {
     stage: 361,
-    bookshelf: 602,
+    bookshelf: 594, // 602 until its sides ran 116 units deep (decisions.md #129): the back's two narrow end panels went behind them
     spring: 488,
     trophy: 510,
-    marquee: 372,
+    marquee: 370, // 372 until the canopy's bead and reel became real shapes (decisions.md #129): a pattern is gone
     space: 215,
-    seafloor: 230,
-    rooftop: 262,
-    holidays2026: 602,
+    seafloor: 232, // 230 until its floor light lay in perspective (decisions.md #129): three lanes for one oval
+    rooftop: 264, // 262 until its floor light lay in perspective (decisions.md #129): four lanes for one oval
+    holidays2026: 600, // 602 until the mantel's bead and reel became real shapes (decisions.md #129)
     // the seven of 2026-11-29
     writersdesk: 334,
     bedtime: 403,
@@ -498,10 +498,10 @@ describe("the card's art (lib/cardArt)", () => {
       if (approved === undefined) expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThan(400);
       else expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThanOrEqual(approved);
     }
-    // the sixteen places, and only they, are held to their own count; the largest is 602
+    // the sixteen places, and only they, are held to their own count; the largest is 600
     expect(Object.keys(APPROVED_SHAPES).sort()).toEqual(SCENE_IDS.filter((id) => !RARITY_FACES.has(id)).sort());
     expect(Object.keys(APPROVED_SHAPES)).toHaveLength(16);
-    expect(Math.max(...Object.values(APPROVED_SHAPES))).toBe(602);
+    expect(Math.max(...Object.values(APPROVED_SHAPES))).toBe(600);
     expect(Object.entries(APPROVED_SHAPES).filter(([, n]) => n >= 400).map(([id]) => id).sort()).toEqual(["bedtime", "bookshelf", "holidays2026", "spring", "trophy"]);
     // each count is the picture's own, exactly: a face that lost a shape changed too
     for (const [id, n] of Object.entries(APPROVED_SHAPES) as [SceneId, number][]) expect(shapes(cardArt(id, "Rare")), id).toBe(n);
