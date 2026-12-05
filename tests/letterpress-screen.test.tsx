@@ -27,6 +27,7 @@ const { GameCtx } = await import("@/components/game/state");
 const { LetterpressScreen, LetterpressClosedView, LetterpressOpenView } = await import(
   "@/components/game/screens/LetterpressScreen"
 );
+const { LetterpressTheater } = await import("@/components/game/LetterpressTheater");
 
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -269,6 +270,45 @@ describe("LetterpressOpenView (Weekend Live Workbench)", () => {
     expect(onResume).toHaveBeenCalledWith("42");
     fireEvent.click(screen.getByRole("button", { name: "Return 5 letters" }));
     expect(onRecover).toHaveBeenCalledWith("42");
+  });
+
+  it("renders the Cast-Iron Screw Press theater across signing, pressing, and Grail reveal states", () => {
+    const onDone = vi.fn();
+    const { container, rerender } = wrap(
+      <LetterpressTheater inputs={["t", "a", "a", "t", "t"]} phase="signing" mintedLetter={null} />,
+    );
+    expect(container.querySelector('[data-press-stage="poised"]')).toBeTruthy();
+    expect(screen.getByText("Confirm in your wallet to press these 5 letters…")).toBeTruthy();
+    // Renders 5 living TileCharacters (each with layered rig SVGs) on the press bed
+    const tiles = container.querySelectorAll(".lp-input-tile");
+    expect(tiles.length).toBe(5);
+    for (const tile of tiles) expect(tile.querySelector("svg")).toBeTruthy();
+
+    rerender(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <LetterpressTheater inputs={["t", "a", "a", "t", "t"]} phase="pressing" mintedLetter={null} />
+      </QueryClientProvider>,
+    );
+    expect(container.querySelector('[data-press-stage="stamping"]')).toBeTruthy();
+    expect(screen.getByText("Pressing 5 letters into 1 Grail…")).toBeTruthy();
+
+    // Direct revealed state shows the celebrating Grail, glory rays, and Done action
+    cleanup();
+    const revealed = wrap(
+      <LetterpressTheater
+        inputs={["t", "a", "a", "t", "t"]}
+        phase="done"
+        mintedLetter="q"
+        pressesLeft={1}
+        nextPressNumber={2}
+        onDone={onDone}
+      />,
+    );
+    expect(revealed.container.querySelector('[data-press-stage="revealed"]')).toBeTruthy();
+    expect(revealed.container.querySelector(".lp-glory")).toBeTruthy();
+    expect(screen.getByText("You pressed a q!")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 });
 

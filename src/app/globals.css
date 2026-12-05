@@ -3855,3 +3855,191 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Weekend Letterpress — Cast-Iron Screw Press Theater (components/game/LetterpressTheater.tsx)
+   GPU-composited transform & opacity choreography only; respects prefers-reduced-motion.
+   --------------------------------------------------------------------------------------------- */
+.lp-reg {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  opacity: 0.28;
+  pointer-events: none;
+}
+.lp-reg::before,
+.lp-reg::after {
+  content: "";
+  position: absolute;
+  background: #1b1714;
+}
+.lp-reg::before {
+  left: 5.5px;
+  top: 0;
+  width: 1.25px;
+  height: 12px;
+}
+.lp-reg::after {
+  top: 5.5px;
+  left: 0;
+  width: 12px;
+  height: 1.25px;
+}
+.lp-reg-tl { top: 10px; left: 10px; }
+.lp-reg-tr { top: 10px; right: 10px; }
+.lp-reg-bl { bottom: 10px; left: 10px; }
+.lp-reg-br { bottom: 10px; right: 10px; }
+
+.lp-seam-glow {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  width: 224px;
+  height: 72px;
+  margin-left: -112px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(224, 169, 59, 0.56) 0%, rgba(224, 169, 59, 0.16) 52%, transparent 74%);
+  opacity: 0.28;
+  transform: scale(0.92);
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+.lp-rig.is-stamping .lp-seam-glow {
+  opacity: 0.95;
+  transform: scale(1.1);
+}
+.lp-rig.is-revealed .lp-seam-glow {
+  opacity: 0.45;
+  transform: scale(1.02);
+}
+
+.lp-glory {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 230px;
+  height: 230px;
+  margin-left: -115px;
+  pointer-events: none;
+  opacity: 0.82;
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 24%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 24%, transparent 100%);
+}
+.lp-glory::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--asc-glory) center / 100% 100% no-repeat;
+}
+
+.lp-platen-assembly {
+  transform: translateY(-20px);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lp-rig.is-stamping .lp-platen-assembly {
+  transform: translateY(50px);
+  transition: transform 240ms cubic-bezier(0.55, 0.04, 0.82, 0.22);
+}
+.lp-rig.is-lifting .lp-platen-assembly,
+.lp-rig.is-revealed .lp-platen-assembly {
+  transform: translateY(-40px);
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-input-row {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+  transition: transform 240ms cubic-bezier(0.55, 0.04, 0.82, 0.22), opacity 200ms ease;
+}
+.lp-rig.is-stamping .lp-input-row {
+  transform: translateY(14px) scaleX(0.56) scaleY(0.38);
+  opacity: 0.2;
+}
+.lp-rig.is-lifting .lp-input-row {
+  transform: translateY(18px) scale(0.25);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-rig.is-poised .lp-platen-assembly {
+    animation: lpPoise 2.2s ease-in-out infinite;
+  }
+  .lp-rig.is-stamping {
+    animation: lpThud 280ms cubic-bezier(0.22, 1, 0.36, 1) 180ms 1, lpPressureHum 180ms ease-in-out 480ms infinite;
+  }
+  .lp-rig.is-stamping .lp-tbar {
+    animation: lpCrank 460ms ease-in-out infinite;
+  }
+  .lp-rig.is-stamping .lp-seam-glow {
+    animation: lpGlowPulse 640ms ease-in-out 220ms infinite;
+  }
+  .lp-sparks-left {
+    animation: lpSparksLeft 460ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+  }
+  .lp-sparks-right {
+    animation: lpSparksRight 460ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+  }
+  .lp-glory {
+    animation: lpGloryIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .lp-glory::before {
+    animation: asc-rays-turn 18s linear infinite;
+  }
+  .lp-grail-pop {
+    animation: lpGrailPop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+}
+
+@keyframes lpPoise {
+  0%, 100% { transform: translateY(-20px); }
+  50% { transform: translateY(-15px); }
+}
+@keyframes lpCrank {
+  0% { transform: scaleX(1); }
+  25% { transform: scaleX(0.28); }
+  50% { transform: scaleX(1); }
+  75% { transform: scaleX(0.32); }
+  100% { transform: scaleX(1); }
+}
+@keyframes lpThud {
+  0% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(0, 4px, 0); }
+  45% { transform: translate3d(-2px, -1.5px, 0); }
+  70% { transform: translate3d(1.5px, 1px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes lpPressureHum {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0.6px, 0.8px, 0); }
+}
+@keyframes lpGlowPulse {
+  0%, 100% { opacity: 0.72; transform: scale(1.02); }
+  50% { opacity: 1; transform: scale(1.14); }
+}
+@keyframes lpSparksLeft {
+  0% { opacity: 0; transform: translate3d(10px, 4px, 0) scale(0.4); }
+  30% { opacity: 1; transform: translate3d(-4px, -2px, 0) scale(1.05); }
+  100% { opacity: 0; transform: translate3d(-16px, -6px, 0) scale(0.85); }
+}
+@keyframes lpSparksRight {
+  0% { opacity: 0; transform: translate3d(-10px, 4px, 0) scale(0.4); }
+  30% { opacity: 1; transform: translate3d(4px, -2px, 0) scale(1.05); }
+  100% { opacity: 0; transform: translate3d(16px, -6px, 0) scale(0.85); }
+}
+@keyframes lpGloryIn {
+  0% { opacity: 0; transform: scale(0.55); }
+  100% { opacity: 0.82; transform: scale(1); }
+}
+@keyframes lpGrailPop {
+  0% { opacity: 0; transform: translateY(24px) scale(0.45); }
+  65% { opacity: 1; transform: translateY(-4px) scale(1.06); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-platen-assembly,
+  .lp-input-row,
+  .lp-seam-glow {
+    transition-duration: 80ms;
+  }
+}
