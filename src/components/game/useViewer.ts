@@ -47,19 +47,44 @@ export interface Viewer {
 
 // ── Shared web session store (one window listener regardless of caller count) ─────────────────
 let cachedSession: WebSession | null | undefined = undefined;
+let expiryTimer: number | null = null;
 const sessionSubs = new Set<() => void>();
+
+function clearExpiryTimer() {
+  if (expiryTimer !== null) {
+    window.clearTimeout(expiryTimer);
+    expiryTimer = null;
+  }
+}
+
+function scheduleExpiryTimer(s: WebSession | null) {
+  clearExpiryTimer();
+  if (!s || typeof window === "undefined" || sessionSubs.size === 0) return;
+  // Mirror siwfWeb's 15s expiry margin (+50ms cushion) so webSession() returns null when this fires.
+  const delay = Math.max(0, (s.expiresAt - 15) * 1000 - Date.now() + 50);
+  // Clamp to max 32-bit signed int (~24.8 days) so setTimeout never overflows.
+  expiryTimer = window.setTimeout(handleSessionEvent, Math.min(delay, 2_147_483_647));
+}
 
 function readSessionSnapshot(): WebSession | null {
   if (typeof window === "undefined") return null;
   const fresh = webSession();
+  const prev = cachedSession;
   if (
-    cachedSession === undefined ||
-    cachedSession?.fid !== fresh?.fid ||
-    cachedSession?.token !== fresh?.token
+    prev === undefined ||
+    prev?.fid !== fresh?.fid ||
+    prev?.token !== fresh?.token ||
+    prev?.expiresAt !== fresh?.expiresAt
   ) {
     cachedSession = fresh;
+    scheduleExpiryTimer(fresh);
+    // If an already-initialized session expired or changed outside SESSION_EVENT, notify all
+    // sibling useSyncExternalStore subscribers in a microtask so none keep a stale Viewer.
+    if (prev !== undefined && sessionSubs.size > 0) {
+      queueMicrotask(() => sessionSubs.forEach((fn) => fn()));
+    }
   }
-  return cachedSession;
+  return cachedSession ?? null;
 }
 
 function handleSessionEvent() {
@@ -69,14 +94,17 @@ function handleSessionEvent() {
 }
 
 function subscribeSession(fn: () => void): () => void {
-  if (sessionSubs.size === 0 && typeof window !== "undefined") {
-    window.addEventListener(SESSION_EVENT, handleSessionEvent);
-  }
+  const wasEmpty = sessionSubs.size === 0;
   sessionSubs.add(fn);
+  if (wasEmpty && typeof window !== "undefined") {
+    window.addEventListener(SESSION_EVENT, handleSessionEvent);
+    scheduleExpiryTimer(cachedSession ?? null);
+  }
   return () => {
     sessionSubs.delete(fn);
     if (sessionSubs.size === 0 && typeof window !== "undefined") {
       window.removeEventListener(SESSION_EVENT, handleSessionEvent);
+      clearExpiryTimer();
       cachedSession = undefined;
     }
   };
