@@ -8,9 +8,10 @@
  *   Today’s word: CRANE.
  *   Nobody held it staked and awake, so the jackpot rolls over. It’s now 221.65M $WORD.
  *
- * - **The daily reveal**, once a day after the keeper's run, with the word's card. A win says "A
- *   player held it", never who: a name would make Typefully a new service that receives player
- *   data. A day whose word is held back in a set names no word and has no card (decisions.md #97).
+ * - **The daily reveal**, once a day after the keeper's run, with its picture (lib/revealPicture:
+ *   the word's card beside a tag, or the card face down on a day whose word is held back in a set).
+ *   A win says "A player held it", never who: a name would make Typefully a new service that
+ *   receives player data. A held-back day names no word (decisions.md #97).
  * - **A Mythic word**, as it is made: "OXBOW has an owner. It’s one of the game’s 44 Mythic words,
  *   and 37 are left to claim." Never who made it.
  * - **On a test network it says so,** twice: the amount is "test $WORD", and a last line says the
@@ -23,7 +24,10 @@ import { fmtWord } from "./wordAmount";
 import type { LastDraw } from "./telegramCommands";
 import type { Tier } from "./economy";
 
-/** A post: its words, and the word whose card goes with it (null: the words go alone). */
+/**
+ * A post: its words, and the word whose saved card goes with it (null: none). The reveal's own
+ * picture is drawn by the X job (app/_og/revealPicture); its `card` is the fallback.
+ */
 export interface XPost {
   text: string;
   card: { word: string; alt: string } | null;

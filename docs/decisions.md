@@ -7275,7 +7275,8 @@ setter. All small, riding existing suite patterns.
       words, $WORD's moves, and the tester notes stay in Telegram.
     - **No player data goes to Typefully,** which is why no winner or maker is named: the privacy
       policy is unchanged. A held word is never named (its day's post says the word is part of an
-      upcoming set, with no card), and a reveal whose word can't be read waits for a later run.
+      upcoming set; its card lies face down since #130), and a reveal whose word can't be read
+      waits for a later run.
     - **The test network says so,** in every amount ("test $WORD") and in a last line ("🧪 Beta,
       on the Base Sepolia test network."). The owner chose to start on Sepolia to work out kinks.
     - **The guards are the Telegram posts':** production only (`mayPostUnasked`), the chain game
@@ -7285,9 +7286,9 @@ setter. All small, riding existing suite patterns.
       it; without `TYPEFULLY_API_KEY` it does nothing.
     - **Pictures first, video later:** the picture is the saved card (1920 by 1080, about 1 MB,
       with the wordmark), uploaded as bytes and posted once Typefully says it is ready (checked
-      with a real card on 2026-12-05). The design's reveal picture with a tag beside the card, and
-      the share video (made in a browser, so it needs a GitHub Action with headless Chrome and an
-      H.264 test first), are next.
+      with a real card on 2026-12-05). The design's reveal picture with a tag beside the card is
+      #130; the share video (made in a browser, so it needs a GitHub Action with headless Chrome
+      and an H.264 test first) is next.
     - **Every post fits X** (`xLength`, X's weighted count): the bounty's line is dropped first,
       and the network's line never is.
 
@@ -7366,6 +7367,33 @@ setter. All small, riding existing suite patterns.
       is 32. Five rules from it in `drawing-faces.md`: parallel planes share one vanishing point;
       two things never just touch; flat things are squashed alike; a mirrored copy keeps the
       light's side; a run of ornament has matching ends.
+
+130. **The daily reveal's picture on X: the card beside a tag.** (starl3xx, 2026-12-05: "build the
+     video test and the reveal picture", the picture drawn on the daily reveal design page.)
+    - **What it is** (`app/_og/revealPicture`, its words `lib/revealPicture`): the day's word as
+      its stock card, in lowercase, on the share video's dark table, and beside it a paper tag:
+      "Today’s word", the chain day ("Sat, Dec 5", UTC), then "Rolled over to" or "A player won"
+      over the amount in the card's serif and the game's gold, and "$WORD" or "test $WORD". 1920
+      by 1080 with the corner wordmark, the earnings picture's design at a saved picture's size.
+    - **Drawn in the X job, from the facts it read, never at an address:** an address that took
+      the figures would let anyone make the game's picture say any amount. The job's function
+      ships the fonts (`outputFileTracingIncludes` in next.config.mjs), and reads them only when
+      it draws, so a missing file fails the picture, never the job. If the picture can't be
+      drawn, the word's saved picture goes up in its place (the picture #127 posted).
+    - **A held-back day's card lies face down** (decisions.md #97): Common's plate and the game's
+      seal, drawn by `faceDownCard`, which takes no word and no rarity, as the Jackpot page's
+      face-down card. Its file is "reveal.png" and its description names no word. This replaces
+      #127's "with no card" for that day.
+    - **What the card shows:** the word's rarity and collab look, and its number and gilding when it
+      has an owner. Never its case, and never who holds it.
+    - **Every fact on the card is read whole, or the post waits a run** (Bugbot on #594): X keeps a
+      post for good, so a read that failed or ran late is never drawn as "no number", "not
+      gilded", or a collab word in its rarity's look. The job waits for the reads (never the link
+      picture's short waits; `cardNumberRead` tells a failed read from "no number yet"), and on
+      `RevealFactsUnread` it claims nothing and tries again five minutes later.
+    - **An unread jackpot leaves the tag's lower half off,** and the description says only the day.
+    - **An amount is measured by the serif's own widths** (Source Serif 4 Bold: a figure is 0.569
+      em, read from the font file): the earnings tag's half-em guess set "213.40M" past the tag.
 
 ## Pricing & launch economics (decided June 2026)
 
