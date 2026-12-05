@@ -31,7 +31,8 @@ page (no wallet code); `/play` is the game and the mini app's `homeUrl`, laid ou
   Partners both sides approved for `/` (`LandingPage.tsx`, `public/partners/`; #93), whose sets
   stay private in Postgres until mainnet.
 - **The owner's word first** for: the whole-suite redeploy (its plan and its date), every post on X
-  (through Typefully), a Shop listing, a new sound, and the collab page's `TERMS`. Jake runs
+  (through Typefully) but the two that post by themselves (the daily reveal and a Mythic word,
+  decisions.md #127), a Shop listing, a new sound, and the collab page's `TERMS`. Jake runs
   production migrations.
 - **Never** make a new VAPID pair (it orphans every subscribed browser), print the answer chain's
   seed, or send a real mailbox broadcast to test (it reaches every active player at once).

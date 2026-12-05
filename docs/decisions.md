@@ -7260,6 +7260,37 @@ setter. All small, riding existing suite patterns.
       formats and stuff after the posts are live"), starting on Sepolia in test $WORD, with no
       winner named on X.
 
+127. **The X account posts the daily reveal and a Mythic word by itself, through Typefully.**
+     (starl3xx, 2026-12-05, answering the daily reveal design page's four calls: "1. this can be
+     autonomous... we can iterate on formats and stuff after the posts are live, that's no problem
+     2. we can start on testnet, as long as it's clear. I wanna work out kinks 3. picture test,
+     then video 4. no names on X is fine".)
+    - **What posts:** `/api/cron/x-posts`, every five minutes. The day's reveal, the first run after
+      the keeper's that reads today's word ("Today's word: CRANE. Nobody held it staked and awake,
+      so the jackpot rolls over. It's now 221.65M $WORD."), with the word's card; a win says "A
+      player held it", never who; a new bounty week's theme on its first day. And each fresh claim
+      of a Mythic word ("OXBOW has an owner. It's one of the game's 44 Mythic words, and 37 are
+      left to claim."), with the card as its maker shows it, never naming them. Everything else on
+      X still waits for the owner's go-ahead (CLAUDE.md), and nothing else moved to X: the new
+      words, $WORD's moves, and the tester notes stay in Telegram.
+    - **No player data goes to Typefully,** which is why no winner or maker is named: the privacy
+      policy is unchanged. A held word is never named (its day's post says the word is part of an
+      upcoming set, with no card), and a reveal whose word can't be read waits for a later run.
+    - **The test network says so,** in every amount ("test $WORD") and in a last line ("🧪 Beta,
+      on the Base Sepolia test network."). The owner chose to start on Sepolia to work out kinks.
+    - **The guards are the Telegram posts':** production only (`mayPostUnasked`), the chain game
+      only, a send-once mark in `reminder_marks` (owner `x:lexigotchi`, kinds `reveal` per day and
+      `mythic` per claim) claimed after the card is uploaded and right before the post, given back
+      when Typefully or X refuses (nothing was posted), kept after a timeout. `X_POSTS=off` mutes
+      it; without `TYPEFULLY_API_KEY` it does nothing.
+    - **Pictures first, video later:** the picture is the saved card (1920 by 1080, about 1 MB,
+      with the wordmark), uploaded as bytes and posted once Typefully says it is ready (checked
+      with a real card on 2026-12-05). The design's reveal picture with a tag beside the card, and
+      the share video (made in a browser, so it needs a GitHub Action with headless Chrome and an
+      H.264 test first), are next.
+    - **Every post fits X** (`xLength`, X's weighted count): the bounty's line is dropped first,
+      and the network's line never is.
+
 128. **The daily reveal, part 3: an opt-in ping, "Today’s word is out".** (starl3xx, 2026-12-05:
      "Pick the hour once. The chain day already turns over at 00:00 UTC ... Pinging at the same
      moment the word reveals keeps it simple. The ping itself. Send at most one a day, to players
