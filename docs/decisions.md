@@ -7225,6 +7225,41 @@ setter. All small, riding existing suite patterns.
     - **A rule from it** (`drawing-faces.md`): a thing that hangs from a line meets the line and
       follows it.
 
+126. **The daily reveal, part 1: the player's closest word, and the owner's care line.** (starl3xx,
+     2026-12-05, from the design page for "a daily moment at a fixed time": "Frame it as word play,
+     not a near win. Showing people how close they came to a prize is a classic gambling pattern";
+     "Count letters in the right position first, then shared letters, and break ties by tier ...
+     If nothing shares at least 2 letters, skip the line"; "If the day's word is in an unreleased
+     set, skip the closest-word line entirely"; and of the care line, "It's about caring for the
+     word, not chance. Show it only to the owner, never publicly"; "asleep is right".)
+    - **The rule:** `lib/closestWord.ts`, pure. A player's words are ordered by letters in the same
+      place, then letters shared anywhere (a letter both words have twice counts twice), then the
+      rarer tier (the game's, `useTierOf`), then A to Z. The top word shows only if it shares at
+      least `CLOSEST_MIN_SHARED` (2) letters. The day's word itself is left out.
+    - **Where it shows:** the Jackpot page's day entry, for TODAY's word only ("Your CRANK shares 4
+      letters with it, each in the same place.", beside the player's own card, small, which opens
+      the word); Today's jackpot tile, which onchain now names today's word for the rest of the
+      UTC day from the jackpot's own days (the chain game never set `jackpotRevealed`); and the
+      practice game's reveal. Never on a held day (no word to compare, and "You hold CRANK" would
+      give away four of a held word's letters), never for the winner, and never while the player's
+      words are unread.
+    - **The words:** what is shared, and nothing about the pot: never "so close", "almost", or
+      "one letter away" (tested). The practice game's "So close: you held it" toast went with it.
+    - **The care line** (the owner's alone), for a word they hold that is asleep now: "Nobody held
+      it, staked and awake, so ... rolled over. Yours is asleep now, and an asleep word sits out the
+      jackpot. Wake your words every day to keep them in the running." It says what is true now,
+      never why the word sat out at the reveal: a word's sleep clock runs while it's unstaked and
+      goes with it when it's sold, so a word staked or bought since may be asleep for another
+      reason (Bugbot on #585). An unstaked word, or one awake again, keeps the old line ("It's yours
+      now, but it wasn't staked and awake when it was revealed"): the player may have spelled or
+      bought it since. The advice is for every word (a revealed word is never drawn again), and
+      only where this wallet can wake the word, as its owner or its caretaker (`wordsToFeed`). The
+      tile says "Yours is asleep now."
+    - **Next** (parts 2 and 3): an opt-in ping at the reveal, and the X account's own posts through
+      Typefully, which the owner made autonomous ("this can be autonomous... we can iterate on
+      formats and stuff after the posts are live"), starting on Sepolia in test $WORD, with no
+      winner named on X.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

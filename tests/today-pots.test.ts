@@ -71,6 +71,19 @@ describe("jackpotStanding", () => {
     expect(jackpotStanding({ ...base, revealedWord: "CRANE", holds: "in" })).toMatchObject({ text: "Today’s word was", word: "CRANE" });
   });
 
+  it("says under today's word what it was to the player: theirs first, then their closest word", () => {
+    const closest = { word: "CRANK", place: 4, shared: 4 };
+    expect(jackpotStanding({ ...base, revealedWord: "CRANE", closest })).toMatchObject({ word: "CRANE", note: "Your CRANK shares 4 letters." });
+    expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "won", closest })?.note).toBe("You held it, staked and awake.");
+    expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "asleep", closest })?.note).toBe("Yours is asleep now.");
+    // unstaked or awake now: they may have spelled or bought it since the reveal, so no "why"
+    expect(jackpotStanding({ ...base, revealedWord: "CRANE", revealedYours: "yours", closest })?.note).toBe("It’s yours now.");
+  });
+
+  it("adds no note when nothing is known to say (no closest word, or the words unread)", () => {
+    expect(jackpotStanding({ ...base, revealedWord: "CRANE", closest: null })).toEqual({ text: "Today’s word was", word: "CRANE", tone: "quiet" });
+  });
+
   it("tells a player who holds today's word, in the running or not", () => {
     expect(jackpotStanding({ ...base, holds: "in" })).toMatchObject({ secret: true, tone: "candy" });
     expect(jackpotStanding({ ...base, holds: "out" })?.text).toMatch(/Stake it and wake it/);
