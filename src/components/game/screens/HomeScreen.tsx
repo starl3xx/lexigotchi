@@ -25,7 +25,11 @@ import { Eye } from "../ui/icons";
 import { MomentIcon } from "../MomentIcon";
 import { useRise } from "@/lib/useIconMoment";
 import { THEMES, isTestWord, jackpotEligible, useGame } from "../state";
-import { POOL_DAILY_SHARE, jackpotStanding, potLine } from "../todayPots";
+import { POOL_DAILY_SHARE, jackpotStanding, potLine, type RevealedYours } from "../todayPots";
+import { closestWord } from "@/lib/closestWord";
+import { useTierOf } from "../useRarity";
+import { useMyWallets } from "../useWorld";
+import { usePastWords, utcDay } from "../usePastWords";
 import { liveWordPrice } from "@/lib/params";
 import { QuickGrid } from "../QuickGrid";
 import { PendingReveal } from "../PendingReveal";
@@ -118,10 +122,26 @@ export function TodayPots() {
   const bountyRise = useRise(state.potsKnown ? state.bountyPool : undefined);
   const poolRise = useRise(state.potsKnown ? state.rewardsPool : undefined);
   const owns = state.words.find((w) => w.word === state.jackpotWord);
+  const tierOf = useTierOf();
+  const wallets = useMyWallets();
+  const { days } = usePastWords();
+  // Onchain, today's word comes from the jackpot's own days (the chain game never sets
+  // jackpotRevealed): the latest day, if it is today and its word isn't held back in a set.
+  const latest = days?.[0];
+  const chainToday = state.chainBacked && latest && latest.day === utcDay(Date.now()) && latest.word && !latest.held ? latest : null;
+  const revealedWord = state.jackpotRevealed ? state.jackpotWord : (chainToday?.word ?? null);
+  const wordsKnown = !state.wordsLoading && !state.wordsError;
+  const yoursNow = revealedWord ? state.words.find((w) => w.word === revealedWord) : undefined;
+  const iWon = chainToday
+    ? !!chainToday.winner && [...wallets].some((a) => a.toLowerCase() === chainToday.winner)
+    : !!yoursNow && jackpotEligible(yoursNow);
+  const revealedYours: RevealedYours = iWon ? "won" : yoursNow ? (!yoursNow.staked ? "unstaked" : jackpotEligible(yoursNow) ? "out" : "asleep") : null;
   const standing = jackpotStanding({
-    revealedWord: state.jackpotRevealed ? state.jackpotWord : null,
+    revealedWord,
+    revealedYours,
+    closest: revealedWord && !revealedYours && wordsKnown ? closestWord(revealedWord, state.words.map((w) => w.word), tierOf) : null,
     holds: owns ? (jackpotEligible(owns) ? "in" : "out") : null,
-    wordsKnown: !state.wordsLoading && !state.wordsError,
+    wordsKnown,
     words: state.words.length,
     inTheRunning: state.words.filter(jackpotEligible).length,
   });
@@ -153,6 +173,7 @@ export function TodayPots() {
             )}
           </span>
         )}
+        {standing?.note && <span className="mt-0.5 block text-ink/70">{standing.note}</span>}
       </PotTile>
       <PotTile label="Bounty" word={state.bountyPool} tone="teal" icon={<MomentIcon name="bounty" size={24} place="tile" touchPlayOn={bountyRise} />} onClick={() => g.nav("jackpot", "bounty")}>
         <span className="block font-display text-sm font-extrabold leading-tight text-ink">{theme.name}</span>

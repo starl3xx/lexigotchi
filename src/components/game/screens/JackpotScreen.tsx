@@ -42,6 +42,7 @@ import { useOpenWord } from "../useDictionary";
 import { useMyWallets } from "../useWorld";
 import { dayDate, dayName, usePastWords, utcDay } from "../usePastWords";
 import { HELD_DAY, HELD_DAY_SHORT, dropNote } from "@/lib/sets/copy";
+import { closestLine, closestShort, closestWord, type Closest } from "@/lib/closestWord";
 
 /** Earlier days listed under the latest before "Show all". */
 const EARLIER_SHOWN = 6;
@@ -139,10 +140,13 @@ export function NextReveal({ lastDay }: { lastDay: number | null | undefined }) 
 function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonToday: ReactNode }) {
   const g = useGame();
   const { state } = g;
+  const tierOf = useTierOf();
   const ownedAnswer = state.words.find((w) => w.word === state.jackpotWord);
   const won = state.jackpotRevealed && !!ownedAnswer && jackpotEligible(ownedAnswer);
   // the practice game's own day, revealed by hand; the game onchain never sets it (there the next word is always face down)
   const practiceRevealed = !state.chainBacked && state.jackpotRevealed;
+  // the practice game's closest word, as the chain game's day entry says it (lib/closestWord)
+  const closest = !state.chainBacked && !ownedAnswer ? closestWord(state.jackpotWord, state.words.map((w) => w.word), tierOf) : null;
 
   return (
     <Card tint="gold" className="overflow-hidden text-center">
@@ -173,7 +177,9 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
                   if (res === "win") g.toast("JACKPOT! You held the word", "good");
                   else if (res === "lose")
                     g.toast(
-                      ownedAnswer ? "So close: you held it, but it wasn’t staked and awake" : "Not your word today. It rolls over",
+                      ownedAnswer
+                        ? "You hold it, but it wasn’t staked and awake, so it sat out"
+                        : `Not your word today. It rolls over${closest ? `. ${closestShort(closest)}` : ""}`,
                       ownedAnswer ? "bad" : "info",
                     );
                 }}
@@ -204,12 +210,56 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
               ? "You owned it, but it wasn’t staked and awake. Wake your words!"
               : "You didn’t hold it. The pot rolls over."}
           </p>
+          {closest && <ClosestNote closest={closest} />}
           <Button full variant="ghost" className="mt-3" onClick={g.skipDay}>
             On to tomorrow →
           </Button>
         </div>
       )}
     </Card>
+  );
+}
+
+/**
+ * Why a word the player holds sat out today's jackpot, as it stands NOW: asleep, or not staked.
+ * Null when it is staked and awake again (woken since the reveal), which the line can't explain.
+ * The care line is the owner's alone (starl3xx, 2026-12-05): never in a post or a public place.
+ */
+function satOut(w: OwnedWord): "asleep" | "unstaked" | null {
+  if (!w.staked) return "unstaked";
+  return jackpotEligible(w) ? null : "asleep";
+}
+
+/** The day's line for a word the player holds that didn't win, up to "…so": the amount follows. */
+function satOutLine(w: OwnedWord, today: boolean): string {
+  const why = today ? satOut(w) : null;
+  if (why === "asleep") return "You hold it, but it’s asleep, so it sat out the jackpot and";
+  if (why === "unstaked") return "You hold it, but it isn’t staked, so it sat out the jackpot and";
+  return "It’s yours now, but it wasn’t staked and awake when it was revealed, so";
+}
+
+/**
+ * The player's word that shares the most letters with today's (lib/closestWord): their own card,
+ * small, which opens the word, beside the line. Word play, never a near win.
+ */
+function ClosestNote({ closest }: { closest: Closest }) {
+  const openWord = useOpenWord();
+  const g = useGame();
+  const mine = g.state.words.find((w) => w.word === closest.word);
+  const { scene } = useWordScene(closest.word);
+  if (!mine) return null;
+  const gild = Math.max(0, Math.min(5, Math.round(mine.prestigeLevel))) as Gild;
+  return (
+    <div className="mt-3 flex items-center gap-3 border-t-2 border-ink/10 pt-3 text-left">
+      <button type="button" onClick={() => openWord(closest.word)} aria-label={`Open ${closest.word}`} className="card-open w-28 shrink-0">
+        <div className="card-stand sc-small">
+          <div className="card-corner overflow-hidden border-2 border-ink">
+            <SceneFrame scene={scene} word={mine.word} upper={mine.upper} gild={gild} tier={mine.tier} small animated={false} />
+          </div>
+        </div>
+      </button>
+      <p className="min-w-0 text-sm">{closestLine(closest)}</p>
+    </div>
   );
 }
 
@@ -232,6 +282,12 @@ export function RecentWords() {
     const [top, ...earlier] = days;
     const held = top.word ? state.words.find((w) => w.word === top.word) : undefined;
     const iWon = isMe(top.winner);
+    // Today's word only, once it is out, never a held day's (no `word`), never the winner's, and only
+    // with the player's words read: unknown words are not "none in common" (lib/closestWord).
+    const closest =
+      top.day === today && top.word && !top.held && !iWon && !held && !state.wordsLoading && !state.wordsError
+        ? closestWord(top.word, state.words.map((w) => w.word), tierOf)
+        : null;
     const shown = all ? earlier : earlier.slice(0, EARLIER_SHOWN);
     body = (
       <>
@@ -260,12 +316,16 @@ export function RecentWords() {
                 </>
               )
             ) : held ? (
-              <>It’s yours now, but it wasn’t staked and awake when it was revealed, so {fmtWord(top.rolled ?? 0)} {unit} rolled over.</>
+              <>
+                {satOutLine(held, top.day === today)} {fmtWord(top.rolled ?? 0)} {unit} rolled over.
+                {top.day === today && satOut(held) && <> {satOut(held) === "asleep" ? "Wake it every day to stay in the running." : "Stake it and wake it every day to be in the running."}</>}
+              </>
             ) : (
               <>Nobody held it, staked and awake, so {fmtWord(top.rolled ?? 0)} {unit} rolled over to the next day.</>
             )}
           </p>
           {top.drop && <p className="mt-1 text-xs text-ink/70">{top.word}, {dropNote(top.drop)}.</p>}
+          {closest && <ClosestNote closest={closest} />}
         </div>
         {shown.length > 0 && (
           <ul className="mt-3 divide-y-2 divide-ink/10 border-t-2 border-ink/10">

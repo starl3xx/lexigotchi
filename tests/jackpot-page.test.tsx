@@ -104,6 +104,54 @@ describe("the recent jackpot words, onchain", () => {
     expect(screen.getByText(/It’s yours now, but it wasn’t staked and awake when it was revealed/)).toBeTruthy();
   });
 
+  describe("today's word and the player's own words (starl3xx, 2026-12-05)", () => {
+    const w = (word: string, o: Partial<{ staked: boolean; daysUnfed: number }> = {}) => ({ word, upper: [false, false, false, false, false], staked: true, daysUnfed: 0, prestigeLevel: 0, tier: "Common", mine: true, ...o });
+
+    it("names the player's closest word under today's, with their own card, as word play", () => {
+      words = [w("CRANK"), w("VANES"), w("OXBOW")];
+      world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
+      render(<RecentWords />);
+      expect(screen.getByText("Your CRANK shares 4 letters with it, each in the same place.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Open CRANK" }));
+      expect(openSheet).toHaveBeenLastCalledWith({ kind: "word", word: "CRANK" });
+    });
+
+    it("names none for an earlier day, a day held back in a set, or words that share under 2 letters", () => {
+      words = [w("CRANK")];
+      world = { data: { live: true, draws: [{ day: today - 1, word: "CRANE", rolled: 1_000_000 }] } };
+      render(<RecentWords />);
+      expect(screen.queryByText(/shares/)).toBeNull();
+      cleanup();
+      world = { data: { live: true, draws: [{ day: today, word: null, held: true, rolled: 1_000_000 }] } };
+      render(<RecentWords />);
+      expect(screen.queryByText(/shares/)).toBeNull();
+      cleanup();
+      words = [w("OXBOW")];
+      world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
+      render(<RecentWords />);
+      expect(screen.queryByText(/shares/)).toBeNull();
+    });
+
+    it("tells the owner why their word sat out today, asleep or not staked, and names no closest word", () => {
+      words = [w("CRANE", { daysUnfed: 5 }), w("CRANK")];
+      world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
+      render(<RecentWords />);
+      expect(screen.getByText(/You hold it, but it’s asleep, so it sat out the jackpot and 1\.00M .*rolled over\. Wake it every day to stay in the running\./)).toBeTruthy();
+      expect(screen.queryByText(/shares/)).toBeNull();
+      cleanup();
+      words = [w("CRANE", { staked: false })];
+      render(<RecentWords />);
+      expect(screen.getByText(/You hold it, but it isn’t staked, so it sat out the jackpot .*Stake it and wake it every day to be in the running\./)).toBeTruthy();
+    });
+
+    it("keeps the plain line for a word woken since the reveal", () => {
+      words = [w("CRANE")];
+      world = { data: { live: true, draws: [{ day: today, word: "CRANE", rolled: 1_000_000 }] } };
+      render(<RecentWords />);
+      expect(screen.getByText(/It’s yours now, but it wasn’t staked and awake when it was revealed/)).toBeTruthy();
+    });
+  });
+
   it("says when there has been no reveal yet: an empty list from the chain", () => {
     world = { data: { live: true, draws: [] } };
     render(<RecentWords />);

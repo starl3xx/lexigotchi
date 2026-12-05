@@ -8,6 +8,7 @@
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { approxUsd, type LivePrice } from "@/lib/usdFigure";
 import { fmtUsdShort, fmtWord } from "@/lib/wordAmount";
+import { closestShort, type Closest } from "@/lib/closestWord";
 
 /** One pot as a tile shows it. */
 export interface PotLine {
@@ -44,6 +45,23 @@ export interface JackpotStanding {
   word?: string;
   /** The player may be holding today's word (the eye icon follows). */
   secret?: boolean;
+  /** Under today's revealed word: what it was to the player (theirs, or their closest word). */
+  note?: string;
+}
+
+/**
+ * What today's revealed word was to the player: they held it staked and awake ("won"), they hold
+ * it and it sat out (asleep or not staked now; "out" when it is awake again), or null.
+ */
+export type RevealedYours = "won" | "asleep" | "unstaked" | "out" | null;
+
+/** The line under today's word on the tile. The owner's care line is theirs alone; the closest word is word play. */
+function revealedNote(yours: RevealedYours | undefined, closest: Closest | null | undefined): string | undefined {
+  if (yours === "won") return "You held it, staked and awake.";
+  if (yours === "asleep") return "Yours, but it’s asleep, so it sat out.";
+  if (yours === "unstaked") return "Yours, but it isn’t staked, so it sat out.";
+  if (yours === "out") return "Yours, but it sat out.";
+  return closest ? closestShort(closest) : undefined;
 }
 
 /**
@@ -52,8 +70,12 @@ export interface JackpotStanding {
  * in" line carries "staked and fed" (docs/messaging.md).
  */
 export function jackpotStanding(i: {
-  /** Today's word once drawn, else null. */
+  /** Today's word once drawn, else null. Never a word held back in a set (it has none to give). */
   revealedWord: string | null;
+  /** What today's word was to the player, once it is out. */
+  revealedYours?: RevealedYours;
+  /** The player's closest word to today's (lib/closestWord), or null: none, or their words unread. */
+  closest?: Closest | null;
   /** The player holds today's word: in the running ("in") or not ("out"); null if they don't. */
   holds: "in" | "out" | null;
   /** The player's words are read (not loading, no error). */
@@ -61,7 +83,10 @@ export function jackpotStanding(i: {
   words: number;
   inTheRunning: number;
 }): JackpotStanding | null {
-  if (i.revealedWord) return { text: "Today’s word was", word: i.revealedWord, tone: "quiet" };
+  if (i.revealedWord) {
+    const note = revealedNote(i.revealedYours, i.closest);
+    return { text: "Today’s word was", word: i.revealedWord, tone: "quiet", ...(note ? { note } : {}) };
+  }
   if (i.holds === "in") return { text: "You may be holding today’s word", tone: "candy", secret: true };
   if (i.holds === "out") return { text: "You hold today’s word. Stake it and wake it!", tone: "candy" };
   if (!i.wordsKnown) return null;

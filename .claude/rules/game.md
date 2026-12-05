@@ -175,6 +175,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `nav("jackpot", "bounty")`, and GameApp scrolls `main` to that `data-section` (a section already
   near the top, as in the second column, leaves the page at its top). A new link into part of a
   screen adds a `ViewSection` the same way.
+- **Today's word and the player's own words** (decisions.md #126; `lib/closestWord.ts`, pure and
+  tested): once today's word is out, the Jackpot page's day entry and Today's jackpot tile name the
+  player's closest word ("Your CRANK shares 4 letters with it, each in the same place.": in place,
+  then shared, then rarer, then A to Z; under 2 shared, nothing). Word play, never a near win
+  (`docs/messaging.md`), and the player's alone. Never on a held day, for the winner, or while the
+  words are unread. A player who holds the day's word and didn't win gets the care line, read from
+  the word's state NOW (asleep, not staked; awake again keeps the plain line). The tile reads
+  today's word onchain from `usePastWords` (the latest day, if it is today and not held), since the
+  chain game never sets `jackpotRevealed`. One rule for the page, the tile, and the practice reveal.
 - **The Jackpot page is in the order a player asks** (decisions.md #88): how big and when (the
   pot, the next word face down, the countdown), am I in (`RunningWords`), what happened (the
   recent jackpot words). **Onchain nothing is pressed:** the keeper's run reveals the word and

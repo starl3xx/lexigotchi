@@ -11,6 +11,20 @@ import { render, screen, fireEvent, cleanup, within } from "@testing-library/rea
 process.env.NEXT_PUBLIC_CHAIN_ID = "84532";
 window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 
+// Today's revealed word onchain comes from the jackpot's days (usePastWords) and "you" from the
+// player's wallets: both are other hooks' tests, so here they are plain values.
+const ME = "0x00000000000000000000000000000000000000aa";
+let pastDays: { day: number; word: string | null; winner?: string; amount?: number; rolled?: number; held?: true }[] | null = null;
+vi.mock("@/components/game/usePastWords", async (orig) => {
+  const real = await orig<typeof import("@/components/game/usePastWords")>();
+  return { ...real, usePastWords: () => ({ days: pastDays, failed: false, profiles: {} }) };
+});
+vi.mock("@/components/game/useWorld", () => ({ useMyWallets: () => new Set<string>([ME]) }));
+vi.mock("@/components/game/useRarity", async () => {
+  const { wordTier } = await import("@/lib/economy");
+  return { useTierOf: () => wordTier };
+});
+
 const { GameCtx, useGame } = await import("@/components/game/state");
 const { TodayPots } = await import("@/components/game/screens/HomeScreen");
 const { NETWORK } = await import("@/lib/onchain/network");
@@ -100,5 +114,50 @@ describe("Today's pots", () => {
   it("tells a player with no words how to get into the jackpot", () => {
     fakeGame();
     expect(tiles()[0].textContent).toContain("Spell a word, stake it, and wake it every day to enter");
+  });
+
+  describe("once today's word is out, onchain", () => {
+    const today = Math.floor(Date.now() / 86_400_000);
+    const word = (w: string, o: Partial<{ staked: boolean; daysUnfed: number }> = {}) => ({ word: w, upper: [false, false, false, false, false], staked: true, daysUnfed: 0, prestigeLevel: 0, tier: "Common", mine: true, ...o });
+    afterEach(() => {
+      pastDays = null;
+    });
+
+    it("names today's word and the player's closest word", () => {
+      pastDays = [{ day: today, word: "CRANE", rolled: 221_650_000 }];
+      fakeGame({ chainBacked: true, words: [word("CRANK"), word("VANES")] as never });
+      expect(tiles()[0].textContent).toContain("Today’s word was CRANE");
+      expect(tiles()[0].textContent).toContain("Your CRANK shares 4 letters.");
+    });
+
+    it("tells the owner their word sat out, asleep, and names no closest word", () => {
+      pastDays = [{ day: today, word: "CRANE", rolled: 221_650_000 }];
+      fakeGame({ chainBacked: true, words: [word("CRANE", { daysUnfed: 5 }), word("CRANK")] as never });
+      expect(tiles()[0].textContent).toContain("Yours, but it’s asleep, so it sat out.");
+      expect(tiles()[0].textContent).not.toContain("CRANK");
+    });
+
+    it("tells the winner they held it", () => {
+      pastDays = [{ day: today, word: "CRANE", winner: ME, amount: 221_650_000 }];
+      fakeGame({ chainBacked: true, words: [word("CRANE")] as never });
+      expect(tiles()[0].textContent).toContain("You held it, staked and awake.");
+    });
+
+    it("says nothing about a word held back in a set, nor about yesterday's", () => {
+      pastDays = [{ day: today, word: null, held: true, rolled: 221_650_000 }];
+      fakeGame({ chainBacked: true, words: [word("CRANK")] as never });
+      expect(tiles()[0].textContent).not.toContain("Today’s word was");
+      cleanup();
+      pastDays = [{ day: today - 1, word: "CRANE", rolled: 221_650_000 }];
+      fakeGame({ chainBacked: true, words: [word("CRANK")] as never });
+      expect(tiles()[0].textContent).not.toContain("CRANE");
+    });
+
+    it("names no closest word while the player's words are unread", () => {
+      pastDays = [{ day: today, word: "CRANE", rolled: 221_650_000 }];
+      fakeGame({ chainBacked: true, wordsLoading: true, words: [word("CRANK")] as never });
+      expect(tiles()[0].textContent).toContain("Today’s word was CRANE");
+      expect(tiles()[0].textContent).not.toContain("CRANK");
+    });
   });
 });

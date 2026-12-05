@@ -77,6 +77,8 @@ Page title and share description: "Lexigotchi: a word-pet game on Base. Collect 
 - Empty states: an empty bag says "No letters yet. Your free pack is waiting." An empty word list says "No words yet. Five letters make one."
 - Card backs keep "1 of 1" and "One of 50 Mythic words".
 - Bot posts write like the game, not like a changelog: short, using the letter's case.
+- A player's closest word to the day's (owner, 2026-12-05, decisions.md #126) is word play, never a near win: "Your CRANK shares 4 letters with it, each in the same place." Say which letters are shared; never "so close", "almost", "nearly", or "one letter away", and nothing about the pot in the same line. It is the player's alone: never in a post, the bot, or anywhere public. On a day whose word is held back in a set, say nothing about it at all.
+- The owner's care line, when their word sat out the day's jackpot, names why as it stands now and what to do: "You hold it, but it's asleep, so it sat out the jackpot. Wake it every day to stay in the running." Asleep, never hungry. Only the owner reads it.
 - When $WORD moves (owner, 2026-11-29, decisions.md #85, his choice A), the bot's post gives the move as a percent over the time it took ("$WORD is up 12% in the last 3 days") and what it did to a pack's cost in the game, in (test) $WORD. Never a dollar figure for $WORD there, and never the word "price". A big buy says what was bought and what was paid ("Someone just bought 115.01M $WORD for 0.018 ETH"), names nobody, and gives no dollar figure either.
 
 ## Social (reference only; nothing to build)
