@@ -182,52 +182,67 @@ async function readExistingProgress(chainId: number, wallets: string[]): Promise
   }
 }
 
-async function persistProgress(chainId: number, account: string, next: BetaProgressRecord): Promise<boolean> {
-  if (!isCampaignConfigured()) return false;
+/**
+ * Build the ratchet-only upsert query for `beta_campaign_progress`.
+ * Uses `excluded.*` in `ON CONFLICT DO UPDATE` so every timestamp/text value goes through Drizzle's
+ * typed `.values()` serializer once (binding raw JS `Date` instances inside `sql` templates crashes
+ * `postgres-js` `unsafe()` with `ERR_INVALID_ARG_TYPE`).
+ */
+export function buildBetaProgressUpsert(
+  db: Pick<ReturnType<typeof getDb>, "insert">,
+  chainId: number,
+  account: string,
+  next: BetaProgressRecord,
+) {
   const acct = account.toLowerCase();
   const toDate = (iso: string | null) => (iso ? new Date(iso) : null);
+  return db
+    .insert(betaCampaignProgress)
+    .values({
+      chainId,
+      account: acct,
+      verifiedAt: toDate(next.verifiedAt),
+      verifiedVia: next.verifiedVia,
+      openedPackAt: toDate(next.openedPackAt),
+      rolledLetterAt: toDate(next.rolledLetterAt),
+      spelledWordAt: toDate(next.spelledWordAt),
+      wokeWordAt: toDate(next.wokeWordAt),
+      triedRoomAt: toDate(next.triedRoomAt),
+      triedRoomVia: next.triedRoomVia,
+      sharedAt: toDate(next.sharedAt),
+      sharedVia: next.sharedVia,
+      shareProof: next.shareProof,
+      reachAt: toDate(next.reachAt),
+      reachVia: next.reachVia,
+      completedAt: toDate(next.completedAt),
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: [betaCampaignProgress.chainId, betaCampaignProgress.account],
+      set: {
+        verifiedAt: sql`COALESCE(${betaCampaignProgress.verifiedAt}, excluded.verified_at)`,
+        verifiedVia: sql`COALESCE(${betaCampaignProgress.verifiedVia}, excluded.verified_via)`,
+        openedPackAt: sql`COALESCE(${betaCampaignProgress.openedPackAt}, excluded.opened_pack_at)`,
+        rolledLetterAt: sql`COALESCE(${betaCampaignProgress.rolledLetterAt}, excluded.rolled_letter_at)`,
+        spelledWordAt: sql`COALESCE(${betaCampaignProgress.spelledWordAt}, excluded.spelled_word_at)`,
+        wokeWordAt: sql`COALESCE(${betaCampaignProgress.wokeWordAt}, excluded.woke_word_at)`,
+        triedRoomAt: sql`COALESCE(${betaCampaignProgress.triedRoomAt}, excluded.tried_room_at)`,
+        triedRoomVia: sql`COALESCE(${betaCampaignProgress.triedRoomVia}, excluded.tried_room_via)`,
+        sharedAt: sql`COALESCE(${betaCampaignProgress.sharedAt}, excluded.shared_at)`,
+        sharedVia: sql`COALESCE(${betaCampaignProgress.sharedVia}, excluded.shared_via)`,
+        shareProof: sql`COALESCE(${betaCampaignProgress.shareProof}, excluded.share_proof)`,
+        reachAt: sql`COALESCE(${betaCampaignProgress.reachAt}, excluded.reach_at)`,
+        reachVia: sql`COALESCE(${betaCampaignProgress.reachVia}, excluded.reach_via)`,
+        completedAt: sql`COALESCE(${betaCampaignProgress.completedAt}, excluded.completed_at)`,
+        updatedAt: sql`now()`,
+      },
+    });
+}
+
+async function persistProgress(chainId: number, account: string, next: BetaProgressRecord): Promise<boolean> {
+  if (!isCampaignConfigured()) return false;
   try {
-    await getDb()
-      .insert(betaCampaignProgress)
-      .values({
-        chainId,
-        account: acct,
-        verifiedAt: toDate(next.verifiedAt),
-        verifiedVia: next.verifiedVia,
-        openedPackAt: toDate(next.openedPackAt),
-        rolledLetterAt: toDate(next.rolledLetterAt),
-        spelledWordAt: toDate(next.spelledWordAt),
-        wokeWordAt: toDate(next.wokeWordAt),
-        triedRoomAt: toDate(next.triedRoomAt),
-        triedRoomVia: next.triedRoomVia,
-        sharedAt: toDate(next.sharedAt),
-        sharedVia: next.sharedVia,
-        shareProof: next.shareProof,
-        reachAt: toDate(next.reachAt),
-        reachVia: next.reachVia,
-        completedAt: toDate(next.completedAt),
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [betaCampaignProgress.chainId, betaCampaignProgress.account],
-        set: {
-          verifiedAt: sql`COALESCE(${betaCampaignProgress.verifiedAt}, ${toDate(next.verifiedAt)})`,
-          verifiedVia: sql`COALESCE(${betaCampaignProgress.verifiedVia}, ${next.verifiedVia})`,
-          openedPackAt: sql`COALESCE(${betaCampaignProgress.openedPackAt}, ${toDate(next.openedPackAt)})`,
-          rolledLetterAt: sql`COALESCE(${betaCampaignProgress.rolledLetterAt}, ${toDate(next.rolledLetterAt)})`,
-          spelledWordAt: sql`COALESCE(${betaCampaignProgress.spelledWordAt}, ${toDate(next.spelledWordAt)})`,
-          wokeWordAt: sql`COALESCE(${betaCampaignProgress.wokeWordAt}, ${toDate(next.wokeWordAt)})`,
-          triedRoomAt: sql`COALESCE(${betaCampaignProgress.triedRoomAt}, ${toDate(next.triedRoomAt)})`,
-          triedRoomVia: sql`COALESCE(${betaCampaignProgress.triedRoomVia}, ${next.triedRoomVia})`,
-          sharedAt: sql`COALESCE(${betaCampaignProgress.sharedAt}, ${toDate(next.sharedAt)})`,
-          sharedVia: sql`COALESCE(${betaCampaignProgress.sharedVia}, ${next.sharedVia})`,
-          shareProof: sql`COALESCE(${betaCampaignProgress.shareProof}, ${next.shareProof})`,
-          reachAt: sql`COALESCE(${betaCampaignProgress.reachAt}, ${toDate(next.reachAt)})`,
-          reachVia: sql`COALESCE(${betaCampaignProgress.reachVia}, ${next.reachVia})`,
-          completedAt: sql`COALESCE(${betaCampaignProgress.completedAt}, ${toDate(next.completedAt)})`,
-          updatedAt: sql`now()`,
-        },
-      });
+    await buildBetaProgressUpsert(getDb(), chainId, account, next);
     return true;
   } catch (err) {
     if (isMissingTable(err)) return false;
