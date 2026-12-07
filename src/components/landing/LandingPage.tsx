@@ -31,6 +31,7 @@ import {
   type HowItWorksStep,
 } from "@/lib/howItWorks";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
+import { BETA_REWARD_NAME, isPreLaunchCountdownOpen, MAINNET_LAUNCH_LABEL } from "@/lib/betaCampaign";
 import { hasEnoughLandingStats, type LandingActivityStats } from "@/lib/onchain/landingStats";
 import { NETWORK } from "@/lib/onchain/network";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
@@ -426,14 +427,25 @@ export function LandingPage({
           </div>
           <p className="mt-5 text-sm text-ink/70">Any wallet works. It also plays inside Farcaster and the Base App.</p>
           {practice && (
-            <p className="mt-2 text-sm text-ink/70">
-              <span className="mr-1.5 rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">
-                {testnet ? "Testnet beta" : "Preview"}
-              </span>
-              {testnet
-                ? "Game runs on Base Sepolia with free test $WORD while live $WORD trades on Base mainnet."
-                : "Balances are for practice until the contracts launch on Base."}
-            </p>
+            <div className="mt-2 space-y-1.5 text-sm text-ink/70">
+              {testnet && isPreLaunchCountdownOpen() && (
+                <p>
+                  <span className="mr-1.5 rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2 py-px text-xs font-medium text-gold-ink">
+                    Mainnet {MAINNET_LAUNCH_LABEL}
+                  </span>
+                  Play the Base Sepolia beta before Dec 21 to earn the limited{" "}
+                  <strong className="font-medium text-ink">{BETA_REWARD_NAME}</strong> card face free on Base mainnet.
+                </p>
+              )}
+              <p>
+                <span className="mr-1.5 rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">
+                  {testnet ? "Testnet beta" : "Preview"}
+                </span>
+                {testnet
+                  ? "Game runs on Base Sepolia with free test $WORD while live $WORD trades on Base mainnet."
+                  : "Balances are for practice until the contracts launch on Base."}
+              </p>
+            </div>
           )}
         </div>
         <Stage examples={slots} />

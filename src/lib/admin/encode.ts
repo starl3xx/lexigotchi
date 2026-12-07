@@ -59,8 +59,9 @@ export function typedValue(param: AbiParameter, raw: string): unknown {
     return comps.map((c, i) => typedValue(c, parts[i]));
   }
   if (param.type === "address") {
-    if (!isAddress(v)) throw new Error(`${name} must be a 0x address`);
-    return getAddress(v);
+    const clean = v.replace(/^["']|["']$/g, "");
+    if (!isAddress(clean)) throw new Error(`${name} must be a 0x address`);
+    return getAddress(clean);
   }
   if (param.type === "bool") {
     if (v !== "true" && v !== "false") throw new Error(`${name} must be true or false`);

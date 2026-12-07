@@ -116,6 +116,7 @@ const BalanceSheet = dynamic(() => import("./sheets/BalanceSheet").then((m) => m
 const ProfileSheet = dynamic(() => import("./sheets/ProfileSheet").then((m) => m.ProfileSheet), { ssr: false });
 const CheatSheet = dynamic(() => import("./sheets/CheatSheet").then((m) => m.CheatSheet), { ssr: false });
 const AddAppSheet = dynamic(() => import("./sheets/AddAppSheet").then((m) => m.AddAppSheet), { ssr: false });
+const BetaCampaignSheet = dynamic(() => import("./sheets/BetaCampaignSheet").then((m) => m.BetaCampaignSheet), { ssr: false });
 const SceneSheet = dynamic(() => import("./sheets/SceneSheet").then((m) => m.SceneSheet), { ssr: false });
 const EarningsSheet = dynamic(() => import("./sheets/EarningsSheet").then((m) => m.EarningsSheet), { ssr: false });
 const InboxSheet = dynamic(() => import("./sheets/InboxSheet").then((m) => m.InboxSheet), { ssr: false });
@@ -537,6 +538,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "profile") return <ProfileSheet />;
   if (state.sheet?.kind === "cheatsheet") return <CheatSheet tab={state.sheet.tab} focus={state.sheet.focus} />;
   if (state.sheet?.kind === "addapp") return <AddAppSheet />;
+  if (state.sheet?.kind === "betaCampaign") return <BetaCampaignSheet />;
   if (state.sheet?.kind === "celebrate") return <CelebrateSheet word={state.sheet.word} bought={state.sheet.bought} />;
   if (state.sheet?.kind === "boughtLetters") return <BoughtLettersSheet letterId={state.sheet.letterId} count={state.sheet.count} unitPrice={state.sheet.unitPrice} had={state.sheet.had} />;
   if (state.sheet?.kind === "scene") return <SceneSheet word={state.sheet.word} fromWord={state.sheet.fromWord} />;

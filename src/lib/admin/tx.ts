@@ -57,7 +57,7 @@ export function validateIntent(intent: TxIntent): string[] {
       // A list, written "[1,2,3]" (what `cast` and the Safe builder both take). Whole numbers only:
       // token ids (Words.setGate, refreshMetadata), or addresses for an `address[]` (Cosmetics.mintGift).
       const inner = v.replace(/^\[|\]$/g, "").trim();
-      const parts = inner === "" ? [] : inner.split(",").map((s) => s.trim());
+      const parts = inner === "" ? [] : inner.split(",").map((s) => s.trim().replace(/^["']|["']$/g, ""));
       if (!/^\[.*\]$/.test(v)) errs.push(`${a.name} must be a list like [1,2,3]`);
       else if (parts.length === 0) errs.push(`${a.name} needs at least one value`);
       else if (a.type === "address[]") {
@@ -94,6 +94,15 @@ function castArg(a: TxArgValue): string {
   // Single-quote strings and tuple literals so shell metacharacters — the tuple's parens, or a
   // `$`/backtick inside a string — reach cast verbatim instead of being interpreted by the shell.
   // A list is quoted too: its brackets are glob characters to a shell.
+  if (a.type === "address[]") {
+    const clean = `[${v
+      .replace(/^\[|\]$/g, "")
+      .split(",")
+      .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+      .filter(Boolean)
+      .join(",")}]`;
+    return `'${clean.replace(/'/g, "'\\''")}'`;
+  }
   if (a.type === "string" || a.type.startsWith("(") || a.type.endsWith("[]")) return `'${v.replace(/'/g, "'\\''")}'`;
   return v; // address / uint / bytes32 / bool are shell-safe
 }

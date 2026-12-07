@@ -42,7 +42,9 @@ export type RateKind =
   | "word"
   | "set-voucher"
   | "set-voucher-ip"
-  | "inbox-read";
+  | "inbox-read"
+  | "beta-status"
+  | "beta-action";
 
 // Limits are generous: the splash retries verify-cast a few times per share, and players re-tap.
 // `verify-cast` is the Neynar-bound one, so it gets a wider window; the rest just deter abuse.
@@ -155,6 +157,10 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "10 m"), prefix: "rl:set-voucher" });
     case "set-voucher-ip":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "10 m"), prefix: "rl:set-voucher:ip" });
+    case "beta-status":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, "1 m"), prefix: "rl:beta:status" });
+    case "beta-action":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "5 m"), prefix: "rl:beta:action" });
   }
 }
 

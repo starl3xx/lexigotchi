@@ -19,6 +19,7 @@ import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ErrorState, MetricCard, RefreshButton, SectionLabel, Spinner, StatusBadge, Toggle } from "../ui";
 import { Info, Plugs, TelegramLogo, Users, UserList, Warning } from "../icons";
 import { PlayerReach } from "./PlayerReach";
+import { BetaSnapshotCard } from "./BetaSnapshotCard";
 import { when } from "../time";
 
 /** "4 min ago", "3 h ago", "2 d ago". */
@@ -115,6 +116,8 @@ export function PlayersTab() {
           </section>
 
           <FunnelCard funnel={data.funnel} known={data.funnelKnown} testnet={data.network.isTestnet} sightingsOk={data.sources.sightings === "ok"} />
+
+          {data.network.isTestnet && <BetaSnapshotCard showTeam={showTeam} />}
 
           {data.reach && <PlayerReach reach={data.reach} showTeam={showTeam} farcasterUsers={data.farcaster?.users ?? null} />}
 

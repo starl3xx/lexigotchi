@@ -278,6 +278,8 @@ export type Sheet =
   | { kind: "profile"; focus?: "move" | "wallets" | "reminders" }
   /** The core loop + live prices, odds, rates & fee splits (sheets/CheatSheet), behind the header's "?". */
   | { kind: "cheatsheet"; tab?: CheatSheetTab; focus?: CheatSheetFocus }
+  /** Road to Opening Night (Dec 22) testnet beta checklist for the free Holidays 2026 card face. */
+  | { kind: "betaCampaign" }
   | { kind: "addapp" }
   /** A claim just landed: the new word celebrates (sheets/CelebrateSheet). `bought`: it came from
    *  the Market instead, for this many $WORD, so the sheet shows it in its scene with what was paid. */

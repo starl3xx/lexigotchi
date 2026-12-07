@@ -992,3 +992,40 @@ export const appValues = pgTable("app_values", {
   /** Who wrote it last: the console's admin (a wallet or a FID), or null for the app itself. */
   updatedBy: text("updated_by"),
 });
+
+/**
+ * Road to Opening Night (Dec 22, 2026) testnet beta checklist progress (migration 0028).
+ * Ratchet-only per canonical profile account (its first wallet in `wallet_links`, lowercase):
+ * once a step flips true on Base Sepolia, its timestamp is kept here so subsequent reads are instant
+ * and the Dec 21 snapshot for `Cosmetics.mintGift(recipients, 1001)` (Holidays 2026) is one query.
+ */
+export const betaCampaignProgress = pgTable(
+  "beta_campaign_progress",
+  {
+    chainId: integer("chain_id").notNull(),
+    /** Canonical profile account (first wallet in wallet_links), lowercase. */
+    account: text("account").notNull(),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    verifiedVia: text("verified_via"),
+    openedPackAt: timestamp("opened_pack_at", { withTimezone: true }),
+    rolledLetterAt: timestamp("rolled_letter_at", { withTimezone: true }),
+    spelledWordAt: timestamp("spelled_word_at", { withTimezone: true }),
+    wokeWordAt: timestamp("woke_word_at", { withTimezone: true }),
+    triedRoomAt: timestamp("tried_room_at", { withTimezone: true }),
+    triedRoomVia: text("tried_room_via"),
+    sharedAt: timestamp("shared_at", { withTimezone: true }),
+    sharedVia: text("shared_via"),
+    shareProof: text("share_proof"),
+    reachAt: timestamp("reach_at", { withTimezone: true }),
+    reachVia: text("reach_via"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.chainId, t.account] }),
+    index("beta_campaign_completed_idx").on(t.chainId, t.completedAt),
+  ],
+);
+
+export type BetaCampaignRow = typeof betaCampaignProgress.$inferSelect;

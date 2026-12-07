@@ -71,7 +71,7 @@ export interface CardStudioRenderPayload {
  * Faces Randomize never picks: the ones nobody can get yet (tests/faces-not-out-yet.test.ts holds
  * this list equal to its NOT_OUT_YET). The pickers still offer them, for an operator who means it.
  */
-export const STUDIO_RANDOM_SKIP: readonly SceneId[] = ["holidays2026", "gondola"];
+export const STUDIO_RANDOM_SKIP: readonly SceneId[] = ["gondola"];
 
 export const STUDIO_QUICK_WORDS: readonly { word: string; note: string }[] = [
   { word: "HEYOO", note: "House greeting" },

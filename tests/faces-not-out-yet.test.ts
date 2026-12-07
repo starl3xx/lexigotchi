@@ -35,7 +35,7 @@ import { STUDIO_RANDOM_SKIP } from "@/lib/admin/cardStudio";
 const ROOT = resolve(__dirname, "..");
 
 /** The faces nobody can get yet. A face leaves this list the day a player can have it. */
-const NOT_OUT_YET: readonly SceneId[] = ["holidays2026", "gondola"];
+const NOT_OUT_YET: readonly SceneId[] = ["gondola"];
 
 function walk(dir: string, keep: (path: string) => boolean): string[] {
   const out: string[] = [];
@@ -74,10 +74,9 @@ describe("the faces nobody can get yet", () => {
     expect(NOT_OUT_YET).not.toContain("space");
   });
 
-  it("are exactly two: Holidays 2026, and the Gondola, which the new Shop holds back", () => {
-    expect([...NOT_OUT_YET].sort()).toEqual(["gondola", "holidays2026"]);
-    // every gift-only face is on it, and the Shop's faces that are off it are the three he lists first
-    for (const id of GIFT_SCENES) expect(NOT_OUT_YET, id).toContain(id);
+  it("is only the Gondola, which the Shop still holds back (Holidays 2026 is live for the Dec 22 beta campaign)", () => {
+    expect([...NOT_OUT_YET].sort()).toEqual(["gondola"]);
+    expect(GIFT_SCENES).toContain("holidays2026");
     expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave"]);
     // a face that opens by words is never on it: every player can earn one from the day it ships
     for (const id of NOT_OUT_YET) expect(id in SCENE_WORDS, id).toBe(false);

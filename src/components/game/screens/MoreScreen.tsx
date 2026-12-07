@@ -4,6 +4,7 @@ import { Button, Pill, SectionTitle } from "../primitives";
 import { EnvelopeSimple, TelegramLogo } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { shopEnabled } from "@/lib/shop/config";
+import { BETA_REWARD_NAME, isBetaCampaignOpen, MAINNET_LAUNCH_SHORT } from "@/lib/betaCampaign";
 import { useGame } from "../state";
 import { useLetterpressStatus } from "../useLetterpress";
 import { usePublicProfile } from "../useProfile";
@@ -22,6 +23,25 @@ export function MoreScreen() {
   return (
     <div className="space-y-3">
       <h1 className="font-display text-2xl font-extrabold">Do something</h1>
+      {state.chainBacked && isBetaCampaignOpen() && (
+        <button
+          onClick={() => openSheet({ kind: "betaCampaign" })}
+          className="cel-sm flex w-full items-center gap-3 rounded-2xl bg-wash-gold p-3 text-left press"
+        >
+          <span className="press-icon inline-flex shrink-0">
+            <GameIcon name="gift" size={26} place="tile" surface="light" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-sm font-extrabold">Opening Night · {MAINNET_LAUNCH_SHORT}</span>
+              <Pill tone="gold">Free face</Pill>
+            </span>
+            <span className="block text-xs text-ink/70">
+              Finish 7 beta steps to earn the limited {BETA_REWARD_NAME} card face on Base mainnet
+            </span>
+          </span>
+        </button>
+      )}
       <QuickGrid extended />
       {/* The Shop (decisions.md #22, #55): a screen of its own, and no entry while SHOP_ENABLED is off. */}
       {state.chainBacked && shopEnabled() && (

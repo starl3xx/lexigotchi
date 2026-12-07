@@ -201,7 +201,7 @@ async function scanActivity(): Promise<Map<string, ChainActivity>> {
  * The team's own wallets: the console's allowlist, TEAM_WALLETS (the team's other wallets, marked
  * without being let in), the registry's roles, and the server's keys.
  */
-function operatorWallets(): Set<string> {
+export function operatorWallets(): Set<string> {
   const out = new Set<string>();
   for (const list of [process.env.NEXT_PUBLIC_ADMIN_WALLETS, process.env.TEAM_WALLETS])
     for (const a of (list ?? "").split(",")) if (a.trim()) out.add(a.trim().toLowerCase());
