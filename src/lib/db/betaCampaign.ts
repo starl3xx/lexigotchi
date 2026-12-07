@@ -17,7 +17,9 @@ import { and, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getAbiItem } from "viem";
 import {
   BETA_REWARD_TOKEN_ID,
+  BETA_SNAPSHOT_MS,
   EMPTY_BETA_PROGRESS,
+  isBetaCampaignOpen,
   summarizeBetaProgress,
   type BetaProgressRecord,
   type BetaReachVia,
@@ -26,6 +28,7 @@ import {
   type BetaSummary,
   type BetaVerifyVia,
 } from "@/lib/betaCampaign";
+import { lookupProfile } from "@/lib/neynar";
 import { letterpressAbi, lettersAbi, rollsAbi, stakingAbi, wordsAbi } from "@/lib/onchain/abis";
 import {
   addressOf,
@@ -227,8 +230,39 @@ export interface EvaluatedBetaStatus {
 }
 
 /**
+ * Verify that `fid` actually owns or was previously verified with at least one wallet in `wallets`.
+ * Prevents a caller from passing their Quick Auth JWT against an arbitrary `?address=` to credit
+ * another wallet with their Farcaster verification, cast proof, or mini-app install.
+ */
+export async function fidOwnsAnyWallet(fid: number, wallets: readonly string[]): Promise<boolean> {
+  if (!fid || fid <= 0 || wallets.length === 0) return false;
+  const set = new Set(wallets.map((w) => w.toLowerCase()));
+  const profile = await lookupProfile(fid).catch(() => null);
+  if (profile?.linkedWallets.some((w) => set.has(w.toLowerCase()))) return true;
+  if (!isCampaignConfigured()) return false;
+  const db = getDb();
+  const list = [...set];
+  const [sight, link] = await Promise.all([
+    db
+      .select({ fid: walletSightings.fid })
+      .from(walletSightings)
+      .where(and(inArray(walletSightings.address, list), eq(walletSightings.fid, fid)))
+      .limit(1)
+      .catch(() => []),
+    db
+      .select({ fid: walletLinks.fid })
+      .from(walletLinks)
+      .where(and(inArray(walletLinks.address, list), eq(walletLinks.fid, fid)))
+      .limit(1)
+      .catch(() => []),
+  ]);
+  return sight.length > 0 || link.length > 0;
+}
+
+/**
  * Evaluate and ratchet the 7-step beta checklist for a single wallet's profile.
- * Fast path: if `completedAt` is already stored in Postgres, zero RPC calls are made.
+ * Fast path: if `completedAt` is already stored in Postgres — or if the Dec 21 cutoff has passed —
+ * returns the frozen persisted state with zero RPC calls and zero post-cutoff writes.
  */
 export async function evaluateBetaProfile(
   wallet: string,
@@ -244,8 +278,8 @@ export async function evaluateBetaProfile(
 
   const { record: existing, tableReady } = await readExistingProgress(chainId, wallets);
 
-  // Fast path: already complete in Postgres.
-  if (existing.completedAt && !opts.forceRefresh) {
+  // Frozen after the Dec 21 cutoff (or once already complete in Postgres): never credit new play.
+  if (!isBetaCampaignOpen() || (existing.completedAt && !opts.forceRefresh)) {
     return {
       account,
       payoutWallet,
@@ -260,9 +294,8 @@ export async function evaluateBetaProfile(
   const dbReady = isCampaignConfigured();
   const db = dbReady ? getDb() : null;
 
-  // Gather FIDs linked to any wallet in this profile (Quick Auth + sightings + wallet_links).
+  // Gather FIDs linked to any wallet in this profile (sightings + wallet_links + verified Quick Auth).
   const fids = new Set<number>();
-  if (opts.authedFid && opts.authedFid > 0) fids.add(opts.authedFid);
   if (db) {
     const [sightRows, linkRows] = await Promise.all([
       db
@@ -278,6 +311,11 @@ export async function evaluateBetaProfile(
     ]);
     for (const r of sightRows) if (r.fid) fids.add(r.fid);
     for (const r of linkRows) if (r.fid) fids.add(r.fid);
+  }
+  if (opts.authedFid && opts.authedFid > 0 && !fids.has(opts.authedFid)) {
+    if (await fidOwnsAnyWallet(opts.authedFid, wallets)) {
+      fids.add(opts.authedFid);
+    }
   }
   const fidList = [...fids];
 
@@ -588,6 +626,8 @@ export async function loadBetaSnapshot(teamWallets: ReadonlySet<string>): Promis
 
   for (const [account, { rec, wallets }] of byProfile) {
     const summary = summarizeBetaProgress(rec);
+    const completedBeforeCutoff =
+      summary.complete && Boolean(rec.completedAt) && Date.parse(rec.completedAt!) <= BETA_SNAPSHOT_MS;
     const isOp = [...wallets].some((w) => teamWallets.has(w));
     const chosen = gwByAccount.get(account);
     const payoutWallet = chosen && wallets.has(chosen) ? chosen : account;
@@ -595,7 +635,7 @@ export async function loadBetaSnapshot(teamWallets: ReadonlySet<string>): Promis
       account,
       payoutWallet,
       doneCount: summary.doneCount,
-      complete: summary.complete,
+      complete: completedBeforeCutoff,
       completedAt: rec.completedAt,
       verifiedVia: rec.verifiedVia,
       triedRoomVia: rec.triedRoomVia,
@@ -608,7 +648,7 @@ export async function loadBetaSnapshot(teamWallets: ReadonlySet<string>): Promis
       for (const s of summary.steps) {
         if (s.done) emptyTotals.byStep[s.id] += 1;
       }
-      if (summary.complete) {
+      if (completedBeforeCutoff) {
         emptyTotals.completed += 1;
         recipientSet.add(payoutWallet);
       }

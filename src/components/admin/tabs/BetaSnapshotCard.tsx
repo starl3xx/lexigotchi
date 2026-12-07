@@ -47,7 +47,7 @@ export function BetaSnapshotCard({ showTeam }: { showTeam: boolean }) {
   };
 
   const copyBatch = async (addrs: string[], idx: number) => {
-    const formatted = `[${addrs.join(",")}]`;
+    const formatted = JSON.stringify(addrs);
     try {
       await navigator.clipboard.writeText(formatted);
       setCopiedIdx(idx);

@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
 import { getAuthedFid } from "@/lib/auth/quickAuth";
 import { isBetaCampaignOpen } from "@/lib/betaCampaign";
-import { evaluateBetaProfile, recordBetaAction } from "@/lib/db/betaCampaign";
-import { getDb, isCampaignConfigured } from "@/lib/db/client";
+import { evaluateBetaProfile, fidOwnsAnyWallet, recordBetaAction } from "@/lib/db/betaCampaign";
 import { markShareAttempted, recordCastProof } from "@/lib/db/queries";
-import { walletSightings } from "@/lib/db/schema";
 import { accountOf } from "@/lib/db/walletLinks";
-import { lookupProfile, verifyShareCast } from "@/lib/neynar";
+import { verifyShareCast } from "@/lib/neynar";
 import { sessionAccountOf } from "@/lib/profile/account";
 import { allow } from "@/lib/ratelimit";
 
@@ -44,18 +41,7 @@ export async function POST(req: Request) {
   let account: string | null = sessionAcct;
   if (!account && authedFid && rawAddress) {
     // Confirm the passed wallet belongs to this verified Farcaster FID before accepting a write.
-    const profile = await lookupProfile(authedFid).catch(() => null);
-    let owned = Boolean(profile?.linkedWallets.includes(rawAddress));
-    if (!owned && isCampaignConfigured()) {
-      const sighting = await getDb()
-        .select({ fid: walletSightings.fid })
-        .from(walletSightings)
-        .where(and(eq(walletSightings.address, rawAddress), eq(walletSightings.fid, authedFid)))
-        .limit(1)
-        .catch(() => []);
-      owned = sighting.length > 0;
-    }
-    if (owned) {
+    if (await fidOwnsAnyWallet(authedFid, [rawAddress])) {
       account = await accountOf(rawAddress).catch(() => rawAddress);
     }
   }

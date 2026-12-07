@@ -150,4 +150,24 @@ describe("/api/beta/status and /api/beta/action routes", () => {
     );
     expect(unauth.status).toBe(401);
   });
+
+  it("accepts JSON-quoted address[] batches in admin validateIntent and encodeIntent for Cosmetics.mintGift", async () => {
+    const { CONTRACTS } = await import("@/lib/admin/contracts");
+    const { buildIntent, validateIntent, castCommand } = await import("@/lib/admin/tx");
+    const { encodeIntent } = await import("@/lib/admin/encode");
+    const cosmetics = CONTRACTS.find((c) => c.key === "cosmetics")!;
+    const mintGift = cosmetics.fns.find((f) => f.fn === "mintGift")!;
+    const batch = JSON.stringify([
+      "0x1111111111111111111111111111111111111111",
+      "0x2222222222222222222222222222222222222222",
+    ]);
+    const intent = buildIntent(cosmetics, mintGift, "0x3333333333333333333333333333333333333333", {
+      recipients: batch,
+      id: String(BETA_REWARD_TOKEN_ID),
+    });
+    expect(validateIntent(intent)).toEqual([]);
+    const encoded = encodeIntent(intent);
+    expect(encoded.data).toMatch(/^0x[0-9a-f]+$/);
+    expect(castCommand(intent)).toContain("'[0x1111111111111111111111111111111111111111,0x2222222222222222222222222222222222222222]'");
+  });
 });

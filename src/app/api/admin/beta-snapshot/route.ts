@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkAdmin, refusalBody } from "@/lib/admin/serverAuth";
 import { loadPlayers, operatorWallets } from "@/lib/admin/playersData";
+import { isBetaCampaignOpen } from "@/lib/betaCampaign";
 import { evaluateBetaProfile, loadBetaSnapshot } from "@/lib/db/betaCampaign";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const gate = await checkAdmin(req);
   if (!gate.ok) return NextResponse.json(refusalBody(gate), { status: gate.status, headers: NO_STORE });
+  if (!isBetaCampaignOpen()) {
+    return NextResponse.json({ ok: false, error: "campaign_closed" }, { status: 409, headers: NO_STORE });
+  }
   try {
     const playersPayload = await loadPlayers();
     const candidates = playersPayload.players.filter((p) => !p.operator);
