@@ -9,7 +9,9 @@ import {
   summarizeBetaProgress,
   type BetaProgressRecord,
 } from "@/lib/betaCampaign";
-import { mergeBetaProgress } from "@/lib/db/betaCampaign";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { buildBetaProgressUpsert, mergeBetaProgress } from "@/lib/db/betaCampaign";
 
 describe("Dec 22 Opening Night beta campaign rules", () => {
   it("pins the launch date, snapshot cutoff, and gift-only Holidays 2026 cosmetic token", () => {
@@ -102,6 +104,21 @@ describe("Dec 22 Opening Night beta campaign rules", () => {
     const generic = betaShareText(null);
     expect(generic).toContain("Dec 22");
     expect(generic).not.toMatch(/—|\byield\b|\bfed\b|\bNFT\b/i);
+  });
+
+  it("serializes beta_campaign_progress upserts via excluded.* with zero raw Date params", () => {
+    const fakeDb = drizzle({} as never);
+    const query = buildBetaProgressUpsert(fakeDb, 84532, "0xAbCd", {
+      ...EMPTY_BETA_PROGRESS,
+      verifiedAt: "2026-12-07T12:00:00.000Z",
+      verifiedVia: "farcaster",
+      openedPackAt: "2026-12-07T12:05:00.000Z",
+      completedAt: "2026-12-07T12:10:00.000Z",
+    });
+    const built = new PgDialect().sqlToQuery(query.getSQL());
+    expect(built.sql).toContain("excluded.verified_at");
+    expect(built.sql).toContain("excluded.completed_at");
+    expect(built.params.some((p) => p instanceof Date)).toBe(false);
   });
 });
 
