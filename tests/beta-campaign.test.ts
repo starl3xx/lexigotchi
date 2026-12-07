@@ -85,9 +85,11 @@ describe("Dec 22 Opening Night beta campaign rules", () => {
     };
     const merged = mergeBetaProgress(a, b);
     expect(merged.verifiedAt).toBe("2026-12-07T01:00:00.000Z"); // earliest timestamp kept
+    expect(merged.verifiedVia).toBe("farcaster"); // via matches earliest timestamp
     expect(merged.openedPackAt).toBe("2026-12-08T02:00:00.000Z");
     expect(merged.triedRoomVia).toBe("letterpress");
-    expect(merged.completedAt).toBeTruthy();
+    // Completion time is derived from the latest step timestamp (not Date.now()), so pre-cutoff merges stay <= cutoff.
+    expect(merged.completedAt).toBe("2026-12-09T04:00:00.000Z");
     expect(summarizeBetaProgress(merged).complete).toBe(true);
   });
 

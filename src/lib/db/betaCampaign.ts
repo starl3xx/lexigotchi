@@ -56,7 +56,6 @@ import {
   telegramLinks,
   users,
   walletLinks,
-  walletSightings,
   wardrobe,
   webPushSubscriptions,
   wordListings,
@@ -145,7 +144,22 @@ export function mergeBetaProgress(a: BetaProgressRecord, b: BetaProgressRecord):
   };
 
   if (!merged.completedAt && summarizeBetaProgress(merged).complete) {
-    merged.completedAt = new Date().toISOString();
+    // Derive completion time deterministically from the latest required step timestamp so merging
+    // two partial pre-cutoff rows after Dec 21 preserves their true pre-cutoff completion time.
+    const stepTimes = [
+      merged.verifiedAt,
+      merged.openedPackAt,
+      merged.rolledLetterAt,
+      merged.spelledWordAt,
+      merged.wokeWordAt,
+      merged.triedRoomAt,
+      merged.sharedAt,
+      merged.reachAt,
+    ]
+      .filter((t): t is string => Boolean(t))
+      .map((t) => Date.parse(t))
+      .filter((ms) => Number.isFinite(ms));
+    merged.completedAt = stepTimes.length > 0 ? new Date(Math.max(...stepTimes)).toISOString() : new Date().toISOString();
   }
   return merged;
 }
@@ -230,9 +244,9 @@ export interface EvaluatedBetaStatus {
 }
 
 /**
- * Verify that `fid` actually owns or was previously verified with at least one wallet in `wallets`.
- * Prevents a caller from passing their Quick Auth JWT against an arbitrary `?address=` to credit
- * another wallet with their Farcaster verification, cast proof, or mini-app install.
+ * Verify that `fid` cryptographically owns at least one wallet in `wallets` (either via Farcaster's
+ * custody/verified addresses from Neynar, or via a verified `wallet_links` row). Never trusts
+ * unsigned `wallet_sightings` rows.
  */
 export async function fidOwnsAnyWallet(fid: number, wallets: readonly string[]): Promise<boolean> {
   if (!fid || fid <= 0 || wallets.length === 0) return false;
@@ -242,21 +256,13 @@ export async function fidOwnsAnyWallet(fid: number, wallets: readonly string[]):
   if (!isCampaignConfigured()) return false;
   const db = getDb();
   const list = [...set];
-  const [sight, link] = await Promise.all([
-    db
-      .select({ fid: walletSightings.fid })
-      .from(walletSightings)
-      .where(and(inArray(walletSightings.address, list), eq(walletSightings.fid, fid)))
-      .limit(1)
-      .catch(() => []),
-    db
-      .select({ fid: walletLinks.fid })
-      .from(walletLinks)
-      .where(and(inArray(walletLinks.address, list), eq(walletLinks.fid, fid)))
-      .limit(1)
-      .catch(() => []),
-  ]);
-  return sight.length > 0 || link.length > 0;
+  const link = await db
+    .select({ fid: walletLinks.fid })
+    .from(walletLinks)
+    .where(and(inArray(walletLinks.address, list), eq(walletLinks.fid, fid)))
+    .limit(1)
+    .catch(() => []);
+  return link.length > 0;
 }
 
 /**
@@ -294,22 +300,15 @@ export async function evaluateBetaProfile(
   const dbReady = isCampaignConfigured();
   const db = dbReady ? getDb() : null;
 
-  // Gather FIDs linked to any wallet in this profile (sightings + wallet_links + verified Quick Auth).
+  // Gather FIDs cryptographically linked to any wallet in this profile (`wallet_links` + verified
+  // Quick Auth via Neynar). Unsigned `wallet_sightings` are never trusted for identity or credit.
   const fids = new Set<number>();
   if (db) {
-    const [sightRows, linkRows] = await Promise.all([
-      db
-        .select({ fid: walletSightings.fid })
-        .from(walletSightings)
-        .where(and(inArray(walletSightings.address, wallets), isNotNull(walletSightings.fid)))
-        .catch(() => []),
-      db
-        .select({ fid: walletLinks.fid })
-        .from(walletLinks)
-        .where(and(inArray(walletLinks.address, wallets), isNotNull(walletLinks.fid)))
-        .catch(() => []),
-    ]);
-    for (const r of sightRows) if (r.fid) fids.add(r.fid);
+    const linkRows = await db
+      .select({ fid: walletLinks.fid })
+      .from(walletLinks)
+      .where(and(inArray(walletLinks.address, wallets), isNotNull(walletLinks.fid)))
+      .catch(() => []);
     for (const r of linkRows) if (r.fid) fids.add(r.fid);
   }
   if (opts.authedFid && opts.authedFid > 0 && !fids.has(opts.authedFid)) {
