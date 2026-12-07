@@ -34,6 +34,7 @@ export {
   Question,
   SealCheck,
   ArrowRight,
+  ArrowClockwise,
   Bell,
   BellSlash,
   SpeakerHigh,

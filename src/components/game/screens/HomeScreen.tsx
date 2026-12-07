@@ -39,6 +39,7 @@ import { TodayStage } from "../TodayStage";
 import { TodayLetters } from "../TodayLetters";
 import { TodaySets } from "../TodaySets";
 import { GameWalletNotice } from "../GameWalletNotice";
+import { BetaCampaignBanner } from "../BetaCampaignBanner";
 import { TelegramGroupBanner } from "../TelegramGroupBanner";
 import { useWide } from "../useWide";
 
@@ -61,6 +62,10 @@ export function HomeScreen() {
       {/* a set that is news: coming, just unlocked, or in its first day (TodaySets) */}
       <div className="empty:hidden lg:col-span-2">
         <TodaySets />
+      </div>
+      {/* Road to Opening Night (Dec 22) testnet beta checklist banner */}
+      <div className="empty:hidden lg:col-span-2">
+        <BetaCampaignBanner />
       </div>
       {/* dismissible invite to the players' Telegram group for connected wallets */}
       <div className="empty:hidden lg:col-span-2">
