@@ -5,6 +5,7 @@ n() { s "$@" | awk '{print $1}'; }
 t() { local a="$1" f="$2"; shift 2; cast call "$a" "$f" "$@" --rpc-url "$RPC" 2>&1 | awk '{print $1}' | paste -sd/ -; }
 sum() { local o; o=$(cast call "$1" "$2" --rpc-url "$RPC" 2>&1 | head -1); case "$o" in \[*) printf %s "$o" | tr -d '[] ' | tr ',' '\n' | paste -sd+ - | bc ;; *) printf %s "$o" ;; esac; }
 Z=0x0000000000000000000000000000000000000000
+isaddr() { printf %s "$1" | grep -qE '^0x[0-9a-fA-F]{40}$'; }
 ECON=~/.paradev/projects/lexigotchi/contracts/config/economy.json
 SUITE=("FeeRouter:$FEE_ROUTER_ADDR" "Letters:$LETTERS_ADDR" "Words:$WORDS_ADDR" "Rolls:$ROLLS_ADDR" "Staking:$STAKING_ADDR" "Prestige:$PRESTIGE_ADDR" "AnswerChain:$ANSWER_CHAIN_ADDR" "Jackpot:$JACKPOT_ADDR" "YieldDistributor:$YIELD_ADDR" "Bounty:$BOUNTY_ADDR")
 [ "$(cast chain-id --rpc-url "$RPC")" = 8453 ] || echo "✗ The RPC is not Base mainnet (chain 8453): every line below reads the wrong chain."
@@ -29,7 +30,14 @@ same "Words dictionaryRoot is the reserve root" "$(s "$WORDS_ADDR" 'dictionaryRo
 same "AnswerChain currentCommit is the head" "$(s "$ANSWER_CHAIN_ADDR" 'currentCommit()(bytes32)')" "$V2_HEAD"
 same "Letters caps sum (economy.json)" "$(sum "$LETTERS_ADDR" 'caps()(uint32[26])')" "$(jq '[.caps[]]|add' "$ECON")"
 same "Letters forgeCaps sum (economy.json)" "$(sum "$LETTERS_ADDR" 'forgeCaps()(uint32[26])')" "$(jq '[.forgeCaps[]]|add' "$ECON")"
-same "Letters forger (none until a Letterpress is named)" "$(s "$LETTERS_ADDR" 'forger()(address)')" "$Z"
+if isaddr "$LETTERPRESS_ADDR"; then
+  same "Letters forger is the Letterpress" "$(s "$LETTERS_ADDR" 'forger()(address)')" "$LETTERPRESS_ADDR"
+  same "FeeRouter isCollector(Letterpress)" "$(s "$FEE_ROUTER_ADDR" 'isCollector(address)(bool)' "$LETTERPRESS_ADDR")" true
+  same "Letterpress owner" "$(s "$LETTERPRESS_ADDR" 'owner()(address)')" "$LEDGER"
+  same "Letterpress pendingOwner" "$(s "$LETTERPRESS_ADDR" 'pendingOwner()(address)')" "$Z"
+else
+  same "Letters forger (none: no Letterpress on the day)" "$(s "$LETTERS_ADDR" 'forger()(address)')" "$Z"
+fi
 same "Letters upgradersLocked" "$(s "$LETTERS_ADDR" 'upgradersLocked()(bool)')" true
 same "Letters isUpgrader(Rolls)" "$(s "$LETTERS_ADDR" 'isUpgrader(address)(bool)' "$ROLLS_ADDR")" true
 same "Letters isUpgrader(Words)" "$(s "$LETTERS_ADDR" 'isUpgrader(address)(bool)' "$WORDS_ADDR")" true
@@ -61,7 +69,7 @@ same "Words contractURI" "$(s "$WORDS_ADDR" 'contractURI()(string)')" '"https://
 same "Letters contractURI" "$(s "$LETTERS_ADDR" 'contractURI()(string)')" '"https://lexigotchi.fun/api/collection/letters"'
 
 echo "== Shop and Cosmetics"
-if [ -n "$SHOP_ADDR" ] && [ -n "$COSMETICS_ADDR" ]; then
+if isaddr "$SHOP_ADDR" && isaddr "$COSMETICS_ADDR"; then
   for x in "Shop:$SHOP_ADDR" "Cosmetics:$COSMETICS_ADDR"; do
     same "${x%%:*} owner" "$(s "${x#*:}" 'owner()(address)')" "$LEDGER"
     same "${x%%:*} pendingOwner" "$(s "${x#*:}" 'pendingOwner()(address)')" "$Z"

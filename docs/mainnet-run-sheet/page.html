@@ -186,6 +186,7 @@ const counts = (st) => !st.sec.later && !skipped(st);
 function blockText(b){
   const miss = [];
   const pre = b.needs.map((k) => { const x = val(k); if (!x) { miss.push(k); return k + '="missing: fill in step ' + (NUM[VALUES.get(k).src] || "?") + '"'; } return k + '="' + x + '"'; });
+  (b.optional || []).forEach((k) => pre.push(k + '="' + val(k) + '"'));
   return {text: (pre.length ? pre.join("\n") + "\n" : "") + b.code, miss};
 }
 

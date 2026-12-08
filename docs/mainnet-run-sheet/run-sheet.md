@@ -41,6 +41,7 @@ SALE_FEES_ADDR | addr | go | SaleFees | suite
 ADAPTER_ADDR | addr | shop-go | UniV4UsdcWordAdapter | shop
 COSMETICS_ADDR | addr | shop-go | Cosmetics | shop
 SHOP_ADDR | addr | shop-go | Shop | shop
+LETTERPRESS_ADDR | addr | press-go | Letterpress | press
 ```
 
 ```wallets
@@ -252,7 +253,7 @@ Claude makes the registry PR’s branch from main at `~/.paradev/worktrees/lexig
 - status: draft
 - source: `docs/web3-runtime-plan.md` section 6 and “Player docs at launch”; `docs/next-redeploy.md` section 7 (“The three guards”, item 4)
 
-A draft PR with everything that changes at the switch except the addresses. Six player-docs pages describe the test build and do not switch by themselves: `docs-site/index.mdx`, `docs-site/faq.mdx`, `docs-site/contracts.mdx` (its Base Sepolia table becomes the mainnet one, and its Words section gains both claim forms with `maxFee` and the 25% band), `docs-site/shop.mdx`, `docs-site/quickstart.mdx`, and `docs-site/showcase-and-swap.mdx`. `tests/next-redeploy.test.ts` checks only Sepolia explorer links in `contracts.mdx`, so the PR teaches it the mainnet ones.
+A draft PR with everything that changes at the switch except the addresses. Six player-docs pages describe the test build and do not switch by themselves: `docs-site/index.mdx`, `docs-site/faq.mdx`, `docs-site/contracts.mdx` (its Base Sepolia table becomes the mainnet one, and its Words section gains both claim forms with `maxFee` and the 25% band), `docs-site/shop.mdx`, `docs-site/quickstart.mdx`, and `docs-site/showcase-and-swap.mdx`. `tests/next-redeploy.test.ts` checks only Sepolia explorer links in `contracts.mdx`, so the PR teaches it the mainnet ones. If Letterpress launches on the day, the docs’ letter total says 66,560 (`docs-site/letters.mdx`, `docs-site/faq.mdx`); if not, 65,685.
 
 ### The achievements route reads mainnet {#achievements}
 - who: claude
@@ -431,9 +432,9 @@ if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$
 
 Claude verifies the 11 contracts from the broadcast’s record, so Basescan shows their source.
 
-## 6. The Shop and Cosmetics {#shop-deploy}
+## 6. The Shop and Letterpress {#shop-deploy}
 
-Only if step 0.7 says the Shop deploys on the day. Cosmetics comes only with the Shop’s deploy, and the Holidays 2026 gift is a Cosmetics token.
+Each only if section 0 chose it for the day, and both before the handover: each script makes an owner call on the FeeRouter, which the deployer still owns. Cosmetics comes only with the Shop’s deploy, and the Holidays 2026 gift is a Cosmetics token.
 
 ### Dry run the Shop {#shop-dry}
 - who: deployer
@@ -461,6 +462,33 @@ if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rp
 
 ```sh label="Run" needs="RPC DEPLOYER"
 if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+```
+
+### Dry run Letterpress {#press-dry}
+- who: deployer
+- status: draft
+- source: `contracts/script/DeployLetterpress.s.sol` (with `WIRE=true` it also makes Letterpress a FeeRouter collector and calls `Letters.setForger`); `docs/next-redeploy.md` “The letters” and section 7 (“Letterpress launch”)
+- only-if: letterpress=day
+- expect: A simulation with no errors: the deploy, `setCollector`, and `setForger`. `setForger` names a contract only once, ever: the dry run is where a wrong address would show.
+
+`LETTERPRESS_OWNER` is the Ledger, so Letterpress needs no handover later. It is wired here, before the registry names it (step 10.3): with the address named and no wiring, a player could pay for a press that never reveals.
+
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR FEE_ROUTER_ADDR LETTERS_ADDR"
+cd ~/.paradev/projects/lexigotchi/contracts
+export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" SIGNER="$SIGNER_ADDR" LETTERPRESS_OWNER="$LEDGER" WIRE=true
+if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLetterpress --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}"; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+```
+
+### Deploy and wire Letterpress {#press-go}
+- who: deployer
+- status: draft
+- source: `contracts/script/DeployLetterpress.s.sol`
+- only-if: letterpress=day
+- paste: press
+- expect: `Letterpress 0x…`, then its owner (the Ledger) and signer. Step 9.1 checks that `Letters.forger()` names it.
+
+```sh label="Run" needs="RPC DEPLOYER"
+if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLetterpress --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
 ```
 
 ## 7. Seed the Rewards Pool {#seed-pool}
@@ -525,9 +553,9 @@ One read-only script for the whole suite, then the registry’s flags against th
 - who: read
 - status: draft
 - source: `docs/mainnet-run-sheet/check.sh`; `docs/next-redeploy.md` section 4, step 5 (81 checks on Sepolia)
-- expect: Every line ✓ and “0 failed”. The Shop’s lines are skipped if step 0.7 left the Shop for later.
+- expect: Every line ✓ and “0 failed”. The Shop’s lines are skipped if step 0.7 left the Shop for later; Letterpress’s lines check `forger()` is still empty if step 0.8 did.
 
-```sh label="Run" include="check.sh" needs="RPC LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR REVENUE_ADDR WORD_TOKEN_ADDR USDC_ADDR V2_HEAD ROOT POOL_SEED_WEI FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR SALE_FEES_ADDR SHOP_ADDR COSMETICS_ADDR"
+```sh label="Run" include="check.sh" needs="RPC LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR REVENUE_ADDR WORD_TOKEN_ADDR USDC_ADDR V2_HEAD ROOT POOL_SEED_WEI FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR SALE_FEES_ADDR" optional="SHOP_ADDR COSMETICS_ADDR LETTERPRESS_ADDR"
 ```
 
 ### The registry’s flags match the code {#registry-check}
@@ -564,7 +592,7 @@ For each: remove the old value (`npx vercel env rm NAME production`), then add t
 - source: `docs/web3-runtime-plan.md` section 6 (“Cutover”) and “Player docs at launch”; `config/deployments.json`; `src/lib/onchain/gameMode.ts`
 - expect: The deploy goes live within minutes. lexigotchi.fun loses its Testnet badge and the landing page’s test note.
 
-Right after the Vercel step: the registry PR (`config/deployments.json` with the 11 addresses, `deployBlock`, `deployedAt`, all six flags true, the roles with `priceKeeper`, and the `shop` block if the Shop deployed) together with the switch PR’s copy (step 2.6). `registry:check` passes first. The game becomes the real one only when the network and the registry change in the same build.
+Right after the Vercel step: the registry PR (`config/deployments.json` with the 11 addresses, `deployBlock`, `deployedAt`, all six flags true, the roles with `priceKeeper`, the `shop` block if the Shop deployed, and the `letterpress` block if Letterpress did) together with the switch PR’s copy (step 2.6). `registry:check` passes first. The game becomes the real one only when the network and the registry change in the same build.
 
 ### The live game is mainnet {#live}
 - who: claude
@@ -624,6 +652,13 @@ In the CDP console, Base mainnet: add the new Letters and Words (“All function
 - source: `docs/next-redeploy.md` section 7 (word multi-roll, item 5); `contracts/erc7730/README.md`
 Fill the mainnet addresses into the drafts in `contracts/erc7730/` and submit them.
 
+### The Collector’s case {#case-day}
+- who: ledger
+- status: draft
+- source: `docs/next-redeploy.md` section 5, step 13; `contracts/script/DeployItemFees.s.sol` (its `REGISTER` defaults to true, so the FeeRouter’s owner, the Ledger by now, sends it)
+- only-if: case=day
+In this order, so nobody can buy a case they can’t use: ItemFees from the FeeRouter’s owner, the case item switched off and its `shop_items` row, `ItemFees.setFee(<id>, 1000000, 0, true)`, the registry PR naming `itemFees`, then `setActive(<id>, true)` last.
+
 ## 12. Later {#later}
 - later: yes
 
@@ -634,20 +669,6 @@ Not on the day. Each waits for an earlier step or for the owner.
 - status: draft
 - source: `src/lib/betaCampaign.ts`; `src/components/admin/tabs/BetaSnapshotCard.tsx`; `src/app/api/admin/beta-snapshot/route.ts`; `contracts/src/Cosmetics.sol` (`mintGift`)
 From the batches saved in step 10.1, once mainnet’s Cosmetics is owned by the Ledger. The Ledger sends each `Cosmetics.mintGift(address[], 1001)` batch of 100. Two traps, read from `contracts/src/Cosmetics.sol`: `mintGift` has no duplicate check, so read one address of a batch first (`balanceOf(address,1001)`) and never send a batch twice; and a contract wallet that does not accept ERC-1155 tokens reverts its whole batch, so simulate each batch with `cast call` from the Ledger’s address before sending it, and leave out any wallet that fails.
-
-### Letterpress {#letterpress-day}
-- who: ledger
-- status: draft
-- source: `docs/next-redeploy.md` “The letters” and section 7 (“Letterpress launch”); `contracts/script/DeployLetterpress.s.sol`
-- only-if: letterpress=day
-Deploy it, make it a FeeRouter collector, then `Letters.setForger` (one time only). Wire it BEFORE the registry names it: with the address named and no wiring, a player could pay for a press that never reveals. Then the docs’ 66,560 and the live press screen.
-
-### The Collector’s case {#case-day}
-- who: ledger
-- status: draft
-- source: `docs/next-redeploy.md` section 5, step 13; `contracts/script/DeployItemFees.s.sol`
-- only-if: case=day
-In this order, so nobody can buy a case they can’t use: ItemFees from the FeeRouter’s owner, the case item switched off and its `shop_items` row, `ItemFees.setFee(<id>, 1000000, 0, true)`, the registry PR naming `itemFees`, then `setActive(<id>, true)` last.
 
 ### Lock Words’ raisers and Rolls’ Staking {#lock}
 - who: ledger

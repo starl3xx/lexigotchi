@@ -138,6 +138,8 @@ function body(lines) {
         const blk = {
           l: cur.attrs.label || "Run",
           needs: (cur.attrs.needs || "").split(/\s+/).filter(Boolean),
+          // `optional="KEY"`: a value the block may run without (it becomes "" and blocks nothing).
+          optional: (cur.attrs.optional || "").split(/\s+/).filter(Boolean),
           code: cur.code.join("\n"),
         };
         // `include="check.sh"`: build.mjs fills the block from that file in this folder.
@@ -277,7 +279,7 @@ export function validate(sheet) {
         if (!v || v.kind === "fixed") bad.push(`step ${st.id}: input ${st.input.key} is not a fill-in value`);
         else if (v.src !== st.id) bad.push(`step ${st.id}: value ${st.input.key} names step "${v.src}" as its source`);
       }
-      for (const b of st.blocks) for (const k of b.needs) if (!valueKeys.has(k)) bad.push(`step ${st.id}: block "${b.l}" needs ${k}, which is not in the values`);
+      for (const b of st.blocks) for (const k of [...b.needs, ...b.optional]) if (!valueKeys.has(k)) bad.push(`step ${st.id}: block "${b.l}" needs ${k}, which is not in the values`);
     });
   }
   for (const sec of sheet.sections)
