@@ -77,6 +77,18 @@ describe("the mainnet run sheet", () => {
     expect(hashes).toEqual([]);
   });
 
+  it("sends only what a dry run simulated: each --broadcast block is a dry-run block plus --broadcast", () => {
+    // A send that leans on an earlier terminal's exports would fall back to the script's defaults
+    // (DeployLetterpress: WIRE=false, owner = sender) in a new terminal, with no error.
+    const all = steps.flatMap((st) => st.blocks);
+    const strip = (b: Block) => ({ needs: b.needs.join(" "), code: b.code.replace(" --broadcast", "") });
+    const orphans = all
+      .filter((b) => b.code.includes("--broadcast"))
+      .filter((b) => !all.some((d) => !d.code.includes("--broadcast") && JSON.stringify(strip(d)) === JSON.stringify(strip(b))))
+      .map((b) => `${steps.find((st) => st.blocks.includes(b))!.id} / ${b.l}`);
+    expect(orphans).toEqual([]);
+  });
+
   it("never loops over an unquoted string (zsh does not split one into words)", () => {
     const loops = steps.flatMap((st) => st.blocks.flatMap((b) => [...b.code.matchAll(/for \w+ in \$[A-Za-z_]+\s*;/g)].map((m) => `${st.id}: ${m[0]}`)));
     expect(loops).toEqual([]);

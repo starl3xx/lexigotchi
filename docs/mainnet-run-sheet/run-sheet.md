@@ -419,9 +419,14 @@ if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$
 - paste: suite
 - expect: `== Logs ==` then the 11 addresses, from FeeRouter to SaleFees. Paste the log below: the addresses fill the values panel.
 
-The same command with `--broadcast`, in the same terminal, so the settings from the dry run still hold.
+The dry run’s settings and command, with `--broadcast`. The block repeats every setting, so a new terminal sends exactly what the dry run simulated.
 
-```sh label="Run" needs="RPC DEPLOYER"
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR WORD_TOKEN_ADDR V2_HEAD ROOT"
+cd ~/.paradev/projects/lexigotchi/contracts
+export TREASURY="$LEDGER" SIGNER="$SIGNER_ADDR" KEEPER="$KEEPER_ADDR" PRICE_KEEPER="$PRICE_KEEPER_ADDR" WORD_TOKEN="$WORD_TOKEN_ADDR"
+export ANSWERCHAIN_HEAD="$V2_HEAD" DICTIONARY_ROOT="$ROOT" PRESTIGE_MAX_LEVEL=5 BOUNTY_CARVE_BPS=1500
+export WORDS_URI='https://lexigotchi.fun/api/word/' LETTERS_URI='https://lexigotchi.fun/api/letter/{id}'
+export WORDS_CONTRACT_URI='https://lexigotchi.fun/api/collection/words' LETTERS_CONTRACT_URI='https://lexigotchi.fun/api/collection/letters'
 if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
 ```
 
@@ -460,7 +465,10 @@ if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rp
 - paste: shop
 - expect: The three addresses: UniV4UsdcWordAdapter, Cosmetics, and Shop. The Shop deploys with no items, and the game keeps the Shop screen off on mainnet (`shopOn`).
 
-```sh label="Run" needs="RPC DEPLOYER"
+```sh label="Run" needs="RPC DEPLOYER LEDGER FEE_ROUTER_ADDR LETTERS_ADDR REVENUE_ADDR"
+cd ~/.paradev/projects/lexigotchi/contracts
+export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" REVENUE_WALLET="$REVENUE_ADDR" SHOP_OWNER="$LEDGER" REGISTER=true
+export COSMETICS_URI='https://lexigotchi.fun/api/cosmetic/{id}' COSMETICS_CONTRACT_URI='https://lexigotchi.fun/api/collection/cosmetics'
 if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
 ```
 
@@ -487,7 +495,9 @@ if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLe
 - paste: press
 - expect: `Letterpress 0x…`, then its owner (the Ledger) and signer. Step 9.1 checks that `Letters.forger()` names it.
 
-```sh label="Run" needs="RPC DEPLOYER"
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR FEE_ROUTER_ADDR LETTERS_ADDR"
+cd ~/.paradev/projects/lexigotchi/contracts
+export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" SIGNER="$SIGNER_ADDR" LETTERPRESS_OWNER="$LEDGER" WIRE=true
 if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLetterpress --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
 ```
 
