@@ -11,7 +11,7 @@ import { load, render, HERE } from "../docs/mainnet-run-sheet/build.mjs";
 import { validate, NEVER } from "../docs/mainnet-run-sheet/parse.mjs";
 
 const ROOT = resolve(__dirname, "..");
-type Block = { l: string; needs: string[]; optional: string[]; code: string; include?: string };
+type Block = { l: string; needs: string[]; optional: string[]; choices: string[]; code: string; include?: string };
 type Step = { id: string; t: string; status: string; source: string; blocks: Block[] };
 type Section = { id: string; n: number; t: string; steps: Step[] };
 const sheet = load() as unknown as { meta: Record<string, string>; sections: Section[]; values: { key: string }[] };
@@ -61,7 +61,7 @@ describe("the mainnet run sheet", () => {
     for (const st of steps)
       for (const b of st.blocks)
         for (const sh of shells) {
-          const text = [...b.needs, ...b.optional].map((k) => `${k}="x"`).join("\n") + "\n" + b.code;
+          const text = [...b.needs, ...b.optional, ...b.choices.map((k) => `CHOICE_${k.toUpperCase()}`)].map((k) => `${k}="x"`).join("\n") + "\n" + b.code;
           try {
             execFileSync(sh, ["-n"], { input: text, stdio: ["pipe", "ignore", "pipe"] });
           } catch (e) {

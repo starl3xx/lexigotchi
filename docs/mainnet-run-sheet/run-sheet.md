@@ -553,9 +553,9 @@ One read-only script for the whole suite, then the registry’s flags against th
 - who: read
 - status: draft
 - source: `docs/mainnet-run-sheet/check.sh`; `docs/next-redeploy.md` section 4, step 5 (81 checks on Sepolia)
-- expect: Every line ✓ and “0 failed”. The Shop’s lines are skipped if step 0.7 left the Shop for later; Letterpress’s lines check `forger()` is still empty if step 0.8 did.
+- expect: Every line ✓ and “0 failed”. The Shop’s lines are skipped only if step 0.7 left the Shop for later; if step 0.8 did the same for Letterpress, one line checks that `forger()` is still empty. An undecided choice, or a deploy chosen for the day with no address on the page, is a failure, never a skip.
 
-```sh label="Run" include="check.sh" needs="RPC LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR REVENUE_ADDR WORD_TOKEN_ADDR USDC_ADDR V2_HEAD ROOT POOL_SEED_WEI FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR SALE_FEES_ADDR" optional="SHOP_ADDR COSMETICS_ADDR LETTERPRESS_ADDR"
+```sh label="Run" include="check.sh" needs="RPC LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR REVENUE_ADDR WORD_TOKEN_ADDR USDC_ADDR V2_HEAD ROOT POOL_SEED_WEI FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR SALE_FEES_ADDR" optional="SHOP_ADDR COSMETICS_ADDR LETTERPRESS_ADDR" choices="shop letterpress"
 ```
 
 ### The registry’s flags match the code {#registry-check}

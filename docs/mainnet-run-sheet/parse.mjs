@@ -140,6 +140,9 @@ function body(lines) {
           needs: (cur.attrs.needs || "").split(/\s+/).filter(Boolean),
           // `optional="KEY"`: a value the block may run without (it becomes "" and blocks nothing).
           optional: (cur.attrs.optional || "").split(/\s+/).filter(Boolean),
+          // `choices="key"`: the block gets CHOICE_KEY="option" ("" while undecided), so a script can tell
+          // "left for later" from "deployed but not pasted".
+          choices: (cur.attrs.choices || "").split(/\s+/).filter(Boolean),
           code: cur.code.join("\n"),
         };
         // `include="check.sh"`: build.mjs fills the block from that file in this folder.
@@ -283,8 +286,10 @@ export function validate(sheet) {
     });
   }
   for (const sec of sheet.sections)
-    for (const st of sec.steps)
+    for (const st of sec.steps) {
+      for (const b of st.blocks) for (const k of b.choices) if (!choices.has(k)) bad.push(`step ${st.id}: block "${b.l}" reads choice ${k}, which no step offers`);
       if (st.onlyIf && !(choices.get(st.onlyIf.key) || []).includes(st.onlyIf.v)) bad.push(`step ${st.id}: only-if ${st.onlyIf.key}=${st.onlyIf.v} matches no choice option`);
+    }
   for (const v of sheet.values) if (v.kind !== "fixed" && !stepNums.has(v.src)) bad.push(`value ${v.key}: its source step "${v.src}" does not exist`);
   return bad;
 }

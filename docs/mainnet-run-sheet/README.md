@@ -96,7 +96,9 @@ rest rests on this rule.
   `  - id: Label — note` (add `*` after the id of the decided option).
 - **A command block:** a ```` ```sh ```` fence with `label="…"`, `needs="KEY KEY"` (each value it
   cannot run without), `optional="KEY"` (a value it may run without: it is `""` until filled, and
-  the script must test it, as `check.sh` does with `isaddr`), or
+  the script must test it, as `check.sh` does with `isaddr`), `choices="key"` (the block gets
+  `CHOICE_KEY="option"`, or `""` while undecided, so a script can tell "left for later" from
+  "deployed but not pasted"), or
   `include="check.sh"` to take its text from a file here. **No comment in a block** (a `#` that
   starts a word): the owner pastes into zsh, which by default runs a `#` line as a command
   (backticks in it would run too). The test refuses one. Any block that sends a transaction is one
