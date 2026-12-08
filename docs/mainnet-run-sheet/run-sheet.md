@@ -1,0 +1,702 @@
+---
+title: Lexigotchi mainnet run sheet
+lede: The whole suite on Base mainnet, with real $WORD, then handed to the owner’s Ledger, and the game switched from the test build to the real one. Decide first, then go down the list in order, and tick each step when its check passes.
+deadline: 2026-12-22T00:00:00Z
+deadline-label: until Tuesday, December 22 begins (00:00 UTC), the launch day the game already shows (src/lib/betaCampaign.ts). The launch hour is not chosen yet (step 0.1).
+updated: 2026-12-07
+storage: lexi-mainnet-run-sheet
+---
+
+# Lexigotchi mainnet run sheet
+
+This file is the source of the owner’s run-sheet page. `README.md` in this folder says how it is
+written, how the page is found, and how to update it. Each step cites where it comes from:
+`docs/next-redeploy.md` stays the one list of what mainnet ships.
+
+```values
+# KEY | kind | source (a value, or the step that fills it) | label | group
+RPC | fixed | $BASE_MAINNET_RPC_URL | Base mainnet RPC (set in your terminal, step 3.1) |
+WORD_TOKEN_ADDR | fixed | 0x304e649e69979298bd1aee63e175adf07885fb4b | $WORD on Base (the registry’s wordToken) |
+USDC_ADDR | fixed | 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 | USDC on Base (the registry’s shop.usdc) |
+LEDGER | addr | w-owner | Owner and treasury (Ledger) |
+DEPLOYER | addr | w-deployer | The wallet that sends the deploy |
+SIGNER_ADDR | addr | w-signer | Signer |
+KEEPER_ADDR | addr | w-keeper | Keeper |
+PRICE_KEEPER_ADDR | addr | w-price | Price keeper |
+REVENUE_ADDR | addr | w-revenue | Revenue |
+POOL_SEED_WEI | uint | pool-seed | The pool seed, in $WORD’s smallest unit (18 decimals) |
+V2_HEAD | hash | seed | The answer chain’s head |
+ROOT | hash | root | The reserve root |
+PACK_PRICE | uint | prices | Pack price | prices
+ROLL_PRICE | uint | prices | Roll price | prices
+CLAIM_PRICE | uint | prices | Base claim price (Common) | prices
+SNACK_PRICE | uint | prices | Snack price | prices
+PRESTIGE_FEE | uint | prices | Prestige base fee (Gilded 1) | prices
+FEE_ROUTER_ADDR | addr | go | FeeRouter | suite
+LETTERS_ADDR | addr | go | Letters | suite
+WORDS_ADDR | addr | go | Words | suite
+ROLLS_ADDR | addr | go | Rolls | suite
+STAKING_ADDR | addr | go | Staking | suite
+PRESTIGE_ADDR | addr | go | Prestige | suite
+ANSWER_CHAIN_ADDR | addr | go | AnswerChain | suite
+JACKPOT_ADDR | addr | go | Jackpot | suite
+YIELD_ADDR | addr | go | YieldDistributor | suite
+BOUNTY_ADDR | addr | go | Bounty | suite
+SALE_FEES_ADDR | addr | go | SaleFees | suite
+ADAPTER_ADDR | addr | shop-go | UniV4UsdcWordAdapter | shop
+COSMETICS_ADDR | addr | shop-go | Cosmetics | shop
+SHOP_ADDR | addr | shop-go | Shop | shop
+LETTERPRESS_ADDR | addr | press-go | Letterpress | press
+```
+
+```wallets
+Owner and treasury (Ledger) | open
+The deployer (owns nothing after the handover) | open
+Signer (signs messages only) | open
+Keeper | open
+Price keeper | open
+Relayer (Vercel only) | open
+Revenue (receives only) | open
+$WORD on Base | 0x304e649e69979298bd1aee63e175adf07885fb4b
+USDC on Base | 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913
+```
+
+## 0. Decide {#decide}
+
+What the owner settles before anything is built for the day. Each one changes later steps.
+
+### The launch hour on December 22 {#hour}
+- who: you
+- status: open
+- source: `src/lib/betaCampaign.ts` (MAINNET_LAUNCH_DATE, BETA_SNAPSHOT_ISO); `docs/next-redeploy.md` section 0 (the Sepolia day waited for the 00:05 UTC keeper run)
+The game tells testers “Base mainnet opens December 22”, and the beta snapshot closes December 21 at 23:59 UTC. Choose the hour the deploy starts and the hour the game switches. Two things fix the order. The gift list must be saved after the snapshot closes and before the switch (step 10.1), because after it the snapshot reads mainnet and finds nobody. And the keeper runs at 00:05 UTC, so the first mainnet run after the switch starts the jackpot’s chain. Tell Claude the hour; it sets this page’s clock to it.
+
+### Wallets for mainnet: new hot keys, the same Ledger? {#wallets}
+- who: you
+- status: open
+- source: `docs/web3-runtime-plan.md` section 2 (“Never reuse Sepolia’s” signer); `docs/next-redeploy.md` “The wallets”; `contracts/README.md` “Pre-mainnet checklist” (one hardware-wallet owner, separate hot keys)
+- choice: wallets
+  - new: New signer, keeper, price keeper, relayer, and revenue wallets — The runbook’s rule for the signer, applied to every hot key. The Ledger stays the owner and treasury.
+  - reuse: Reuse the Sepolia role wallets — Not recommended: the runbook says never to reuse Sepolia’s signer on mainnet.
+The Ledger’s address is public and can be the same as on Sepolia (`0x4DDE…352e`) if it stays the owner. Each wallet’s address goes in section 1. Where each key is kept stays in your own notes, never here.
+
+### Who sends the deploy {#who-deploys}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` “The wallets” (why the old deployer sent it on Sepolia); `contracts/README.md` (deploy, then `transferOwnership` → `acceptOwnership` to the hardware wallet)
+- choice: deployer
+  - hot: A fresh deployer wallet, then the handover to the Ledger — As on Sepolia: the deploy and the day’s owner setup need no confirmation on the device, then the Ledger signs one acceptOwnership per contract.
+  - ledger: The Ledger sends everything — No handover, but every deploy transaction and owner call is a confirmation on the device.
+### How much real $WORD seeds the Rewards Pool, and from which wallet {#pool-seed}
+- who: you
+- status: open
+- source: `src/lib/params.ts` (`seed.pool`: 240, “≈ 1.01B $WORD”); `contracts/src/FeeRouter.sol` (`seed`); `docs/next-redeploy.md` section 1, decision 3 (Sepolia minted 1B test $WORD)
+- input: POOL_SEED_WEI | The seed in $WORD’s smallest unit (18 decimals)
+Mainnet has no faucet and no open mint: the seed is real $WORD. `params.ts` plans $240 (about 1.01B $WORD at its constant price). `FeeRouter.seed` is owner only and pulls the $WORD after an approve, so the wallet that owns the FeeRouter at that moment sends it: the deployer before the handover (section 7 as written), or the Ledger after it. Choose the amount and put the $WORD in that wallet before the day. Type the amount below in $WORD’s smallest unit: 1B $WORD is 1 followed by 27 zeros.
+
+### Which sets are held back at launch {#sets}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); `docs/web3-runtime-plan.md` “Reserved word sets”; `contracts/README.md` (Words deploys with the reserve root if any word is held back)
+Words can never change after the deploy. A word left out of the reserve root is claimable from the first block. Choose the sets in the console’s Sets tab on the mainnet build; their names stay there and in your notes, never here.
+
+### The price keeper’s price: spot, or averaged {#twap}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` section 7 (“Open from the fourteenth audit pass”, item 1); `contracts/AUDIT.md`
+The price keeper reads $WORD’s spot price. In a pool about $20K deep, about $1.9K of buying lifts $WORD 25%, and the next run cuts every fee about 20%. The audit says mainnet needs a time-averaged price or a rule that holds a move until the price stays there. Choose one to build before the day, or accept spot for launch with the contract’s 25% daily band as the only limit.
+
+### A mainnet Shop on the day, for the Holidays 2026 gift {#shop}
+- who: you
+- status: open
+- source: `src/lib/betaCampaign.ts` (the gift is `Cosmetics` id 1001 on mainnet); `docs/web3-runtime-plan.md` “The Shop” item 4; `src/lib/shop/rules.ts`; `contracts/script/DeployShop.s.sol`
+- choice: shop
+  - day: Deploy the Shop and Cosmetics on the day — The Shop screen stays off; the gift can go out once the snapshot’s list is saved.
+  - later: Later — Testers wait for the gift until the Shop deploys. Tell them before the day.
+Testers who finish the beta checklist were promised the Holidays 2026 face on mainnet. The face is a `Cosmetics` token, and Cosmetics comes with the Shop’s deploy. The runbook asks four things before a mainnet Shop: your go-ahead for its deploy script, a re-scan of the Shop’s audit fixes, a sales-tax check with an accountant, and a change to `shopOn`, which keeps mainnet’s Shop off on purpose. Only the Shop’s deploy script deploys Cosmetics, so the gift needs the Shop’s deploy. The game keeps the Shop screen off on mainnet either way, until `shopOn` changes.
+
+### Letterpress at launch, or later {#letterpress}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` “The letters” and section 7 (“Letterpress launch”)
+- choice: letterpress
+  - day: On the day, after the suite — Deploy it, make it a FeeRouter collector, and name it with `Letters.setForger` (one time only), before the registry names it.
+  - later: Later — The game shows Letterpress as Coming soon until the registry names one, and the docs say 65,685 letters until then.
+### The Collector’s case at launch, or later {#case}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` section 5, step 13 (the order the Sepolia case went live in)
+- choice: case
+  - day: On the day, after the registry PR — ItemFees, the case item switched off, its fee, the registry naming ItemFees, then the item switched on.
+  - later: Later — Nothing offers the case until the registry names ItemFees.
+### When to lock Words’ raisers and Rolls’ Staking {#locks}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` section 7 (“Lock Words’ raisers and Rolls’ Staking”); `docs/next-redeploy.md` section 1, decision 4
+After `Words.lockRaisers()` and `Rolls.lockStaking()`, a bug in Rolls or Prestige needs a whole-suite redeploy, which on mainnet means new words. The doc says lock only when sure. Choose: not on the day (the default the doc implies), or a date after launch. The same day, /terms drops “until it locks them”.
+
+### Gas sponsorship on mainnet {#paymaster}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` section 5, step 1 (the Sepolia paymaster); `docs/web3-runtime-plan.md` section 1, item 1
+- choice: sponsor
+  - yes: Sponsor “Move here” on mainnet — Only that action asks for sponsorship; each one costs real gas from the CDP account.
+  - no: No sponsorship on mainnet — Players pay their own gas for “Move here”, as for everything else.
+On Sepolia, sponsorship cost nothing. On mainnet it is real money from the CDP account. Choose whether “Move here” is sponsored on mainnet, and whether “Coinbase verified user” stays on (it makes Coinbase Wallet fail the whole send for an unverified wallet).
+
+### The Terms and the Privacy Policy for mainnet {#legal}
+- who: you
+- status: open
+- source: `docs/web3-runtime-plan.md` section 6 (“The Terms and the Privacy Policy”); `src/lib/legal.ts`
+Decision #96 left two things open for mainnet: counsel on the jackpot (no free way in), and whether to check age, place, or sanctions. The Terms’ beta section goes away by itself at the switch. Decide both before the day.
+
+### The automatic X posts on mainnet {#x-posts}
+- who: you
+- status: open
+- source: `.claude/rules/shares.md` (the X account; decisions.md #127); `CLAUDE.md` (“The owner’s word first”)
+The daily reveal and Mythic word posts go out on their own today, on your word to start on the testnet “as long as it’s clear” they are test $WORD. Decide whether they keep posting on their own once the game is real, and what the first mainnet post says. The testers’ Telegram workflows (`beta-updates.yml` on every production deploy, `beta-pulse.yml` every Friday) name no network and keep running too: keep, change, or stop them.
+
+### New server secrets for mainnet {#secrets}
+- who: you
+- status: open
+- source: `docs/web3-runtime-plan.md` section 2 (`SIGNER_DRAW_SECRET`: “Random and permanent”); `docs/next-redeploy.md` section 0, stage 2b (`DICTIONARY_SALT_SECRET`)
+
+Two secrets the server keeps: `SIGNER_DRAW_SECRET` (it decides letter draws) and `DICTIONARY_SALT_SECRET` (it hides which words are held back). Production’s values have served the test build. Decide whether mainnet gets new ones. A new salt must be in `.env.local` before the root (step 4.4) and in Vercel at the switch, never earlier, since the test build still needs the old one.
+
+## 1. Wallets {#wallets-list}
+
+Each role’s public address, once step 0.2 is decided. Paste each one; the commands below fill in from them. When they are final, Claude writes them into this sheet’s values, so they are fixed for every agent.
+
+### Owner and treasury (the Ledger) {#w-owner}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` “The wallets”
+- input: LEDGER | The Ledger’s address (it owns every contract after section 8)
+### The deployer {#w-deployer}
+- who: you
+- status: open
+- source: this sheet, step 0.3
+- input: DEPLOYER | The address that sends the deploy (the Ledger’s, if step 0.3 says the Ledger sends everything)
+### Signer {#w-signer}
+- who: you
+- status: open
+- source: `docs/web3-runtime-plan.md` section 2 (`SIGNER_PRIVATE_KEY`, the mint authority)
+- input: SIGNER_ADDR | The signer’s address (it signs messages only and sends nothing)
+### Keeper {#w-keeper}
+- who: you
+- status: open
+- source: `docs/web3-runtime-plan.md` section 2 (`KEEPER_PRIVATE_KEY`)
+- input: KEEPER_ADDR | The keeper’s address (the daily 00:05 UTC run)
+### Price keeper {#w-price}
+- who: you
+- status: open
+- source: `docs/web3-runtime-plan.md` section 2 (`PRICE_KEEPER_PRIVATE_KEY`: its own key, never the keeper’s)
+- input: PRICE_KEEPER_ADDR | The price keeper’s address (a run every five minutes)
+### Revenue {#w-revenue}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` “The wallets” (Revenue receives 80% of each Shop sale and the cosmetics royalty)
+- input: REVENUE_ADDR | The revenue wallet’s address (it only receives)
+### The relayer {#w-relayer}
+- who: you
+- status: open
+- source: `docs/web3-runtime-plan.md` section 2 (`RELAYER_PRIVATE_KEY`: no contract names it)
+No contract names the relayer, so its address goes nowhere but its key in Vercel (step 10.2). Fund it like the other hot wallets.
+
+### Fund the wallets that send {#w-fund}
+- who: you
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 2 (“Fund it with a little ETH”); `docs/next-redeploy.md` “The wallets” (balances read on chain before the Sepolia day)
+Send Base ETH to the deployer, the Ledger, the keeper, the price keeper, and the relayer. The signer and revenue wallets never send. Then read the balances.
+
+```sh label="Read the balances" needs="RPC DEPLOYER LEDGER KEEPER_ADDR PRICE_KEEPER_ADDR"
+for a in "$DEPLOYER" "$LEDGER" "$KEEPER_ADDR" "$PRICE_KEEPER_ADDR"; do printf '%s ' "$a"; cast balance --ether "$a" --rpc-url "$RPC"; done
+```
+
+## 2. Before the day {#prep}
+
+Code and checks that land by PR before the deploy. Claude does them; the owner merges nothing by hand.
+
+### Freeze mainnet’s word tiers {#freeze}
+- who: claude
+- status: draft
+- source: `scripts/freeze-tiers.ts`; `CLAUDE.md` (“Mainnet freezes its tiers at its deploy”, decisions.md #106); `docs/next-redeploy.md` (the contracts fingerprint)
+
+`npm run tiers:freeze -- --network base`, then `npm run derive:contracts`, in a PR. It runs once, before the root is built: the root’s leaves are (word, tier). The PR moves the contracts fingerprint in `docs/next-redeploy.md`.
+
+### Run the fork checks against the final contracts {#fork-checks}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (word multi-roll, item 1; “The three guards”, item 1); `scripts/word-round-relay-fork-check.ts`; `scripts/round-relay-fork-check.ts`; `scripts/repeg-fork-check.ts`
+- expect: Each ends “all N passed”. The word-round check had 34 checks on 2026-12-02 (33 on a run where no letter is raised).
+
+With the final `Rolls.sol` built (`npm run contracts:build`), each script’s header has its commands. They run on a fork of **Base Sepolia**: the two round checks swap the new Rolls code in at Sepolia’s address. `repeg-fork-check.ts` swaps no code, so it never sees the daily band; on mainnet’s contracts, only this sheet’s rehearsal (step 2.9) tests it.
+
+### The price keeper’s averaged price {#twap-build}
+- who: claude
+- status: draft
+- source: this sheet, step 0.6; `docs/next-redeploy.md` section 7 (“Open from the fourteenth audit pass”)
+
+Only if step 0.6 chooses an averaged price or a hold rule: build it, with `scripts/repeg-fork-check.ts` run on a fork afterwards.
+
+### Every production migration is applied {#migrations}
+- who: you
+- status: draft
+- source: `CLAUDE.md` (“Jake runs production migrations”); `docs/web3-runtime-plan.md` section 3
+
+Mainnet uses the same production database: its tables keep each network’s rows apart by a `chain_id` column (`src/lib/db/schema.ts`). Run `npm run db:migrate` from an up-to-date main in your checkout; the console’s System tab lists what production has applied.
+
+### The registry branch, with the claim ladder on {#reg-branch}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”: the root refuses until `config/deployments.json` says `"claimTiers": true`)
+
+Claude makes the registry PR’s branch from main at `~/.paradev/worktrees/lexigotchi/registry-mainnet`, sets `"claimTiers": true` in `config/deployments.json` with no addresses yet, and links `.env.local` into it. The reserve root takes its leaf format from that file.
+
+### Prepare the switch PR {#switch-pr}
+- who: claude
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 6 and “Player docs at launch”; `docs/next-redeploy.md` section 7 (“The three guards”, item 4)
+
+A draft PR with everything that changes at the switch except the addresses. Six player-docs pages describe the test build and do not switch by themselves: `docs-site/index.mdx`, `docs-site/faq.mdx`, `docs-site/contracts.mdx` (its Base Sepolia table becomes the mainnet one, and its Words section gains both claim forms with `maxFee` and the 25% band), `docs-site/shop.mdx`, `docs-site/quickstart.mdx`, and `docs-site/showcase-and-swap.mdx`. `tests/next-redeploy.test.ts` checks only Sepolia explorer links in `contracts.mdx`, so the PR teaches it the mainnet ones. If Letterpress launches on the day, the docs’ letter total says 66,560 (`docs-site/letters.mdx`, `docs-site/faq.mdx`); if not, 65,685.
+
+### The achievements route reads mainnet {#achievements}
+- who: claude
+- status: draft
+- source: `src/app/api/achievements/route.ts` (it names the Base Sepolia indexer and registry outright)
+
+It would show Sepolia’s achievements on mainnet. A PR makes it follow the network, like the rest of the app.
+
+### Correct the facts the docs have wrong {#stale-docs}
+- who: claude
+- status: draft
+- source: `docs/web3-runtime-plan.md` sections 4, 5, and “Player docs at launch”; `docs/next-redeploy.md` section 7; `contracts/script/Deploy.s.sol`; `contracts/src/Rolls.sol`
+
+Read from the code on 2026-12-07, and wrong in the docs: the deploy sends 41 transactions at its defaults and 50 with the runbook’s settings (not 38); mainnet has up to 14 owned contracts (not ten); the price keeper has its own five-minute cron and is not a keeper job; seven player-docs pages name Base Sepolia (not two); the Words collection is “Lexigotchi Words” (`LEXIWORD`); `commitWordRolls` takes a third argument, `maxPrice`; and `repeg-fork-check.ts` refuses any chain but Base Sepolia. One PR corrects them.
+
+### Rehearse this sheet on a fork of Base mainnet {#rehearse}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“A run sheet before the mainnet deploy”: “Rehearse every command on a fork of the network before handing it over”)
+
+Every command block on this page runs against `anvil --fork-url <Base mainnet RPC> --auto-impersonate`, with unlocked senders in place of keys and throwaway values for the head and the root (the real seed and the real root are made only on the day: `npm run sets -- reserve` writes to the production database). Each step that passes moves to “Rehearsed on a fork” in this file, by PR. The harness from the Sepolia run sheet comes into this folder with the first rehearsal.
+
+## 3. Get ready {#ready}
+
+On the day, in your own Terminal window. Run every later step in that same window, not through Claude Code’s `!` (each `!` starts a fresh shell and loses what this section sets).
+
+### The Base RPC in this terminal {#rpc}
+- who: you
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 4, step 2 (`BASE_MAINNET_RPC_URL` in `.env.local`, Lexigotchi’s own Alchemy app)
+- expect: `8453`. The RPC’s address never shows: it holds an API key.
+
+It reads the address from your `.env.local` without printing it.
+
+```sh label="Run" needs=""
+export BASE_MAINNET_RPC_URL="$(grep '^BASE_MAINNET_RPC_URL=' ~/.paradev/projects/lexigotchi/.env.local | cut -d= -f2-)"
+cast chain-id --rpc-url "$BASE_MAINNET_RPC_URL"
+```
+
+### The deployer’s key option {#key}
+- who: you
+- status: draft
+- source: the Sepolia run sheet of 2026-12-02 (its step 0.3); `docs/next-redeploy.md` “The wallets”
+- expect: The deployer’s address from step 1.2. Any other address would become the first owner of every contract: stop.
+
+Set `DEP` once in this terminal. Every command that sends adds it. For a hot deployer, it is the cast signing option your own notes give for that wallet. Never paste a key in chat.
+
+```sh label="A hot deployer (replace the words in quotes with the option from your notes)" needs=""
+DEP=("the cast signing option from your notes")
+```
+
+```sh label="Or, if the Ledger sends everything (step 0.3)" needs=""
+DEP=(--ledger)
+```
+
+```sh label="Check" needs=""
+cast wallet address "${DEP[@]}"
+```
+
+### The Ledger is ready {#ledger}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` “The wallets” (“After step 4b, every Owner call signs with the Ledger”)
+- expect: The Ledger’s address from step 1.1. If it prints another, it is Ledger Live account n: add `--mnemonic-derivation-path "m/44'/60'/n'/0/0"` to every `--ledger` command.
+
+Unlock it, open the Ethereum app, and turn on “Blind signing” in the app’s settings.
+
+```sh label="Check" needs=""
+cast wallet address --ledger
+```
+
+### Pull main {#pull}
+- who: you
+- status: checked
+- source: `contracts/config/economy.json` (read 2026-12-07: 65,685 letter caps, 875 Letterpress caps, 4,379 words)
+- expect: The last commits include the tier freeze (step 2.1), then `65685`, `875`, and `4379`. Another session may have left this checkout on its own branch: the command stops if it isn’t on main.
+
+```sh label="Run" needs=""
+cd ~/.paradev/projects/lexigotchi && if [ "$(git branch --show-current)" = main ]; then git pull --ff-only && git log --oneline -4 && jq '([.caps[]]|add), ([.forgeCaps[]]|add), .wordCount' contracts/config/economy.json; else echo "Stop: this checkout is on $(git branch --show-current), not main. Switch it to main first."; fi
+```
+
+## 4. Seed and root {#seedroot}
+
+The two values the deploy takes and can never change: the answer chain’s head and the dictionary’s root.
+
+### Generate the mainnet answer seed {#seed}
+- who: you
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 2 (“Answer seed”); `scripts/generate-answer-chain.ts`; `CLAUDE.md` (“never print the seed”)
+- expect: It prints `answerPool: "v2"` and 4,379 days. If it says 4584, stop.
+- input: V2_HEAD | Paste the head (the 0x… after ANSWERCHAIN_HEAD=). It’s public.
+
+A new file name: never `--force` over a seed file. Whoever holds the seed wins every future jackpot, and losing it ends the jackpot.
+
+```sh label="Run" needs=""
+cd ~/.paradev/projects/lexigotchi
+npm run answerchain:generate -- --new-seed --out contracts/answer-chain.base-v2-seed.secret.json
+```
+
+### Back up the seed file offline {#backup}
+- who: you
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 2 (“Back up the file offline and the seed on paper”)
+
+`contracts/answer-chain.base-v2-seed.secret.json` is the only copy of the schedule. Copy it to offline storage and the seed to paper now. Never paste the seed in chat.
+
+### Import the held sets on the mainnet build {#import}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); this sheet, step 0.5
+
+Only for the sets step 0.5 holds back. Production still runs the test build, so open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`) and import them there. The rehearsal checks this path first.
+
+### Build the reserve root {#root}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); `scripts/sets.ts`
+- expect: `status` lists the sets held for chain 8453; `reserve` prints `new root 0x…`.
+- warn: It writes the root’s row to the production database: that is expected, and it is why the rehearsal never runs it.
+- input: ROOT | Paste the new root (the 0x… after “new root”).
+
+From the registry branch (step 2.5), whose `config/deployments.json` says `"claimTiers": true`: the root takes its leaf format from that file. The tiers must be frozen first (step 2.1).
+
+```sh label="Run" needs=""
+cd ~/.paradev/worktrees/lexigotchi/registry-mainnet
+NEXT_PUBLIC_CHAIN_ID=8453 npm run sets -- status
+NEXT_PUBLIC_CHAIN_ID=8453 npm run sets -- reserve
+```
+
+## 5. Deploy the suite {#deploy}
+
+`Deploy.s.sol` from the deployer: 11 contracts and about 50 transactions.
+
+### The five prices at today’s $WORD price {#prices}
+- who: you
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 4, step 1 (the console’s Launch tab converts the USD ladder at the live price); `contracts/script/Deploy.s.sol` (`PACK_PRICE`, `ROLL_PRICE`, `CLAIM_PRICE`, `SNACK_PRICE`, `PRESTIGE_FEE`)
+- paste: prices
+- expect: “5 of 5 prices found”. The dry run and the deploy carry them from here, and step 9.1 checks them onchain.
+- warn: Without them the script uses its defaults, priced at an old constant. The price keeper can move a price at most 25% a day, so a wrong start takes days to correct.
+
+In the console’s Launch tab, copy the five price lines (`export PACK_PRICE=…` to `export PRESTIGE_FEE=…`) into the box below, not into the terminal: each line ends in a `#` note, which zsh would run as part of the command.
+
+### Dry run {#dry}
+- who: deployer
+- status: draft
+- source: `contracts/script/Deploy.s.sol` (its settings; it makes the deployer the first owner of all 10 owned contracts); `docs/next-redeploy.md` section 4, step 2 (the Sepolia deploy’s settings)
+- expect: A simulation with no errors: 11 contracts, then the owner calls. The script counts 41 transactions at its defaults, plus 1 for the bounty carve, 3 for the metadata links, and 5 for the price keeper: 50.
+
+Simulates the deploy; sends nothing.
+
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR WORD_TOKEN_ADDR V2_HEAD ROOT PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE"
+cd ~/.paradev/projects/lexigotchi/contracts
+export TREASURY="$LEDGER" SIGNER="$SIGNER_ADDR" KEEPER="$KEEPER_ADDR" PRICE_KEEPER="$PRICE_KEEPER_ADDR" WORD_TOKEN="$WORD_TOKEN_ADDR"
+export ANSWERCHAIN_HEAD="$V2_HEAD" DICTIONARY_ROOT="$ROOT" PRESTIGE_MAX_LEVEL=5 BOUNTY_CARVE_BPS=1500
+export PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE
+export WORDS_URI='https://lexigotchi.fun/api/word/' LETTERS_URI='https://lexigotchi.fun/api/letter/{id}'
+export WORDS_CONTRACT_URI='https://lexigotchi.fun/api/collection/words' LETTERS_CONTRACT_URI='https://lexigotchi.fun/api/collection/letters'
+if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}"; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+```
+
+### Deploy {#go}
+- who: deployer
+- status: draft
+- source: `contracts/script/Deploy.s.sol`; `docs/next-redeploy.md` section 4, step 2
+- paste: suite
+- expect: `== Logs ==` then the 11 addresses, from FeeRouter to SaleFees. Paste the log below: the addresses fill the values panel.
+
+The dry run’s settings and command, with `--broadcast`. The block repeats every setting, so a new terminal sends exactly what the dry run simulated.
+
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR WORD_TOKEN_ADDR V2_HEAD ROOT PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE"
+cd ~/.paradev/projects/lexigotchi/contracts
+export TREASURY="$LEDGER" SIGNER="$SIGNER_ADDR" KEEPER="$KEEPER_ADDR" PRICE_KEEPER="$PRICE_KEEPER_ADDR" WORD_TOKEN="$WORD_TOKEN_ADDR"
+export ANSWERCHAIN_HEAD="$V2_HEAD" DICTIONARY_ROOT="$ROOT" PRESTIGE_MAX_LEVEL=5 BOUNTY_CARVE_BPS=1500
+export PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE
+export WORDS_URI='https://lexigotchi.fun/api/word/' LETTERS_URI='https://lexigotchi.fun/api/letter/{id}'
+export WORDS_CONTRACT_URI='https://lexigotchi.fun/api/collection/words' LETTERS_CONTRACT_URI='https://lexigotchi.fun/api/collection/letters'
+if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+```
+
+### Verify the contracts on Basescan {#verify}
+- who: claude
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 4, step 2 (`--verify`)
+
+Claude verifies the 11 contracts from the broadcast’s record, so Basescan shows their source.
+
+## 6. The Shop and Letterpress {#shop-deploy}
+
+Each only if section 0 chose it for the day, and both before the handover: each script makes an owner call on the FeeRouter, which the deployer still owns. Cosmetics comes only with the Shop’s deploy, and the Holidays 2026 gift is a Cosmetics token.
+
+### Dry run the Shop {#shop-dry}
+- who: deployer
+- status: draft
+- source: `contracts/script/DeployShop.s.sol` (it refuses any chain but 8453, deploys the swap adapter, Cosmetics, and the Shop, and with `REGISTER` makes the Shop a FeeRouter collector); `docs/web3-runtime-plan.md` “The Shop”
+- only-if: shop=day
+- expect: A simulation with no errors and 5 transactions. `REGISTER` needs the sender to own the FeeRouter, so this runs before the handover (section 8).
+
+`SHOP_OWNER` is the Ledger, so the Shop and Cosmetics need no handover later.
+
+```sh label="Run" needs="RPC DEPLOYER LEDGER FEE_ROUTER_ADDR LETTERS_ADDR REVENUE_ADDR"
+cd ~/.paradev/projects/lexigotchi/contracts
+export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" REVENUE_WALLET="$REVENUE_ADDR" SHOP_OWNER="$LEDGER" REGISTER=true
+export COSMETICS_URI='https://lexigotchi.fun/api/cosmetic/{id}' COSMETICS_CONTRACT_URI='https://lexigotchi.fun/api/collection/cosmetics'
+if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}"; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+```
+
+### Deploy the Shop {#shop-go}
+- who: deployer
+- status: draft
+- source: `contracts/script/DeployShop.s.sol`
+- only-if: shop=day
+- paste: shop
+- expect: The three addresses: UniV4UsdcWordAdapter, Cosmetics, and Shop. The Shop deploys with no items, and the game keeps the Shop screen off on mainnet (`shopOn`).
+
+```sh label="Run" needs="RPC DEPLOYER LEDGER FEE_ROUTER_ADDR LETTERS_ADDR REVENUE_ADDR"
+cd ~/.paradev/projects/lexigotchi/contracts
+export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" REVENUE_WALLET="$REVENUE_ADDR" SHOP_OWNER="$LEDGER" REGISTER=true
+export COSMETICS_URI='https://lexigotchi.fun/api/cosmetic/{id}' COSMETICS_CONTRACT_URI='https://lexigotchi.fun/api/collection/cosmetics'
+if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+```
+
+### Dry run Letterpress {#press-dry}
+- who: deployer
+- status: draft
+- source: `contracts/script/DeployLetterpress.s.sol` (with `WIRE=true` it also makes Letterpress a FeeRouter collector and calls `Letters.setForger`); `docs/next-redeploy.md` “The letters” and section 7 (“Letterpress launch”)
+- only-if: letterpress=day
+- expect: A simulation with no errors: the deploy, `setCollector`, and `setForger`. `setForger` names a contract only once, ever: the dry run is where a wrong address would show.
+
+`LETTERPRESS_OWNER` is the Ledger, so Letterpress needs no handover later. It is wired here, before the registry names it (step 10.3): with the address named and no wiring, a player could pay for a press that never reveals.
+
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR FEE_ROUTER_ADDR LETTERS_ADDR"
+cd ~/.paradev/projects/lexigotchi/contracts
+export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" SIGNER="$SIGNER_ADDR" LETTERPRESS_OWNER="$LEDGER" WIRE=true
+if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLetterpress --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}"; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+```
+
+### Deploy and wire Letterpress {#press-go}
+- who: deployer
+- status: draft
+- source: `contracts/script/DeployLetterpress.s.sol`
+- only-if: letterpress=day
+- paste: press
+- expect: `Letterpress 0x…`, then its owner (the Ledger) and signer. Step 9.1 checks that `Letters.forger()` names it.
+
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR FEE_ROUTER_ADDR LETTERS_ADDR"
+cd ~/.paradev/projects/lexigotchi/contracts
+export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" SIGNER="$SIGNER_ADDR" LETTERPRESS_OWNER="$LEDGER" WIRE=true
+if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLetterpress --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+```
+
+## 7. Seed the Rewards Pool {#seed-pool}
+
+Real $WORD from the deployer into the pool, while the deployer still owns the FeeRouter.
+
+### Read the pool and the deployer’s $WORD {#pool-read}
+- who: read
+- status: draft
+- source: `contracts/src/FeeRouter.sol` (`poolBalance`); this sheet, step 0.4
+- expect: The pool holds `0`, and the deployer holds at least the seed from step 0.4.
+
+```sh label="Read" needs="RPC FEE_ROUTER_ADDR WORD_TOKEN_ADDR DEPLOYER"
+cast call "$FEE_ROUTER_ADDR" 'poolBalance()(uint256)' --rpc-url "$RPC"
+cast call "$WORD_TOKEN_ADDR" 'balanceOf(address)(uint256)' "$DEPLOYER" --rpc-url "$RPC"
+```
+
+### Approve and seed {#pool-go}
+- who: deployer
+- status: draft
+- source: `contracts/src/FeeRouter.sol` (`seed(uint8 bucket, uint256 amount)`: owner only; it pulls the $WORD with `safeTransferFrom`, so the approve comes first; bucket 0 is the Rewards Pool); `docs/next-redeploy.md` section 4, step 4 (the Sepolia seed)
+- expect: Two transactions. Then the pool holds the seed exactly.
+- warn: It sends nothing if the pool already holds anything, so it can never seed twice.
+
+```sh label="Run" needs="RPC FEE_ROUTER_ADDR WORD_TOKEN_ADDR POOL_SEED_WEI"
+if [ -z "${DEP[*]}" ]; then echo "Stop: DEP is not set in this terminal. Run step 3.2 here first."; elif [ "$(cast call "$FEE_ROUTER_ADDR" 'poolBalance()(uint256)' --rpc-url "$RPC" | awk '{print $1}')" != 0 ]; then echo "Stop: the pool already holds \$WORD. It was seeded."; else cast send "$WORD_TOKEN_ADDR" 'approve(address,uint256)' "$FEE_ROUTER_ADDR" "$POOL_SEED_WEI" --rpc-url "$RPC" "${DEP[@]}" && cast send "$FEE_ROUTER_ADDR" 'seed(uint8,uint256)' 0 "$POOL_SEED_WEI" --rpc-url "$RPC" "${DEP[@]}"; fi
+```
+
+## 8. Hand over to the Ledger {#handover}
+
+Only if the deployer is a hot wallet (step 0.3). The ten suite contracts move to the Ledger in two steps each.
+
+### Offer each contract to the Ledger {#transfer}
+- who: deployer
+- status: draft
+- source: `contracts/README.md` (`transferOwnership` → `acceptOwnership`); `src/lib/admin/contracts.ts` (the console’s handover list); `docs/next-redeploy.md` section 4, step 4b
+- only-if: deployer=hot
+- expect: Up to 10 transactions. A contract already offered to the Ledger is skipped, so it is safe to run again.
+
+```sh label="Run" needs="RPC DEPLOYER LEDGER FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR"
+if [ -z "${DEP[*]}" ]; then echo "Stop: DEP is not set in this terminal. Run step 3.2 here first."; else for a in "$FEE_ROUTER_ADDR" "$LETTERS_ADDR" "$WORDS_ADDR" "$ROLLS_ADDR" "$STAKING_ADDR" "$PRESTIGE_ADDR" "$ANSWER_CHAIN_ADDR" "$JACKPOT_ADDR" "$YIELD_ADDR" "$BOUNTY_ADDR"; do p=$(cast call "$a" 'pendingOwner()(address)' --rpc-url "$RPC"); if [ "$(printf %s "$p" | tr A-F a-f)" = "$(printf %s "$LEDGER" | tr A-F a-f)" ]; then echo "$a already offered"; else cast send "$a" 'transferOwnership(address)' "$LEDGER" --rpc-url "$RPC" "${DEP[@]}" || break; fi; done; fi
+```
+
+### Accept each contract on the Ledger {#accept}
+- who: ledger
+- status: draft
+- source: `contracts/README.md`; `docs/next-redeploy.md` section 4, step 4b (the Ledger signed 12 accepts on Sepolia)
+- only-if: deployer=hot
+- expect: One confirmation on the device for each of the 10. A contract already accepted is skipped.
+
+The console’s `/admin/access` builds the same calls for “Execute in wallet”, if you prefer the browser.
+
+```sh label="Run" needs="RPC LEDGER FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR"
+for a in "$FEE_ROUTER_ADDR" "$LETTERS_ADDR" "$WORDS_ADDR" "$ROLLS_ADDR" "$STAKING_ADDR" "$PRESTIGE_ADDR" "$ANSWER_CHAIN_ADDR" "$JACKPOT_ADDR" "$YIELD_ADDR" "$BOUNTY_ADDR"; do p=$(cast call "$a" 'pendingOwner()(address)' --rpc-url "$RPC"); if [ "$(printf %s "$p" | tr A-F a-f)" = "$(printf %s "$LEDGER" | tr A-F a-f)" ]; then cast send "$a" 'acceptOwnership()' --ledger --rpc-url "$RPC" || break; else echo "$a has nothing to accept"; fi; done
+```
+
+## 9. Check everything onchain {#check}
+
+One read-only script for the whole suite, then the registry’s flags against the deployed code.
+
+### Run the checks {#checks}
+- who: read
+- status: draft
+- source: `docs/mainnet-run-sheet/check.sh`; `docs/next-redeploy.md` section 4, step 5 (81 checks on Sepolia)
+- expect: Every line ✓ and “0 failed”. The Shop’s lines are skipped only if step 0.7 left the Shop for later; if step 0.8 did the same for Letterpress, one line checks that `forger()` is still empty. An undecided choice, or a deploy chosen for the day with no address on the page, is a failure, never a skip.
+
+```sh label="Run" include="check.sh" needs="RPC LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR REVENUE_ADDR WORD_TOKEN_ADDR USDC_ADDR V2_HEAD ROOT POOL_SEED_WEI FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR SALE_FEES_ADDR PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE" optional="SHOP_ADDR COSMETICS_ADDR LETTERPRESS_ADDR" choices="shop letterpress"
+```
+
+### The registry’s flags match the code {#registry-check}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (word multi-roll, item 3; “The three guards”, item 2); `scripts/registry-flag-check.ts`
+- expect: “all passed”, with all six flags true: `wordsGate`, `claimTiers`, `rollRounds`, `wordRollRounds`, `feeCaps`, and `repegDayCaps`.
+
+On the registry branch, with the new addresses filled in: `npm run registry:check -- --network base --rpc <the Base mainnet RPC>`. It reads the code of Letters, Words, Rolls, Staking, and Prestige; it checks no roles and no Shop.
+
+## 10. Switch the game {#switch}
+
+Production moves from the test build to mainnet in one build. Nothing else merges between the first step here and the registry PR.
+
+### Save the gift list while production still runs the test build {#gift-list}
+- who: you
+- status: draft
+- source: `src/lib/db/betaCampaign.ts` (the snapshot reads rows for the network production runs); `src/components/admin/tabs/BetaSnapshotCard.tsx`
+- warn: After the switch, the snapshot reads mainnet and finds nobody. Save the list first, after the snapshot closes (December 21, 23:59 UTC).
+
+In the console’s Players tab, the beta snapshot builds the `Cosmetics.mintGift(address[], 1001)` batches. Copy them into your own notes: they are players’ wallets, never for this repository or a public place.
+
+### Vercel’s mainnet settings {#vercel}
+- who: you
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 2 (the keys and secrets) and section 5; `CLAUDE.md` (Vercel: a setting reaches only the next build; add a value on standard input, Production only); `src/lib/onchain/network.ts`
+- warn: A Vercel setting reaches only the next build. If anything merges after this step and before the registry PR, the live test game runs with mainnet keys and every reveal fails.
+
+For each: remove the old value (`npx vercel env rm NAME production`), then add the new one with `printf %s "$v" | npx vercel env add NAME production`. The keys: `SIGNER_PRIVATE_KEY`, `KEEPER_PRIVATE_KEY`, `PRICE_KEEPER_PRIVATE_KEY`, and `RELAYER_PRIVATE_KEY`. The answer chain: `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`. The network: `NEXT_PUBLIC_CHAIN_ID=8453` (or remove it: unset means mainnet) and `NEXT_PUBLIC_RPC_URL`, the Base mainnet RPC (it serves whichever chain is active, and nothing checks that they match). The console: the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. Then the two secrets step 0.14 decides.
+
+### Merge the registry PR {#registry-pr}
+- who: claude
+- status: draft
+- source: `docs/web3-runtime-plan.md` section 6 (“Cutover”) and “Player docs at launch”; `config/deployments.json`; `src/lib/onchain/gameMode.ts`
+- expect: The deploy goes live within minutes. lexigotchi.fun loses its Testnet badge and the landing page’s test note.
+
+Right after the Vercel step: the registry PR (`config/deployments.json` with the 11 addresses, `deployBlock`, `deployedAt`, all six flags true, the roles with `priceKeeper`, the `shop` block if the Shop deployed, and the `letterpress` block if Letterpress did) together with the switch PR’s copy (step 2.6). `registry:check` passes first. The game becomes the real one only when the network and the registry change in the same build.
+
+### The live game is mainnet {#live}
+- who: claude
+- status: draft
+- source: `src/lib/onchain/network.ts`; `src/lib/onchain/gameMode.ts`
+- expect: `/play` shows no Testnet badge and reads the new suite. A wallet on Base mainnet sees its real $WORD balance.
+
+Claude opens lexigotchi.fun, `/play`, and the docs, and reads the first price keeper run (step 11.1).
+
+## 11. The first hours {#first-hours}
+
+Once the game runs on mainnet. Each step reads what the new suite did.
+
+### The price keeper’s first runs {#repeg}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 5, step 0; section 7 (“The three guards”, item 3)
+- expect: Moves toward the live price, then “within the drift threshold”, and `moved` or `in_band`, never `RepegPastDayCap`. “not its priceKeeper” means `PRICE_KEEPER` at deploy was another address: `setPriceKeeper` on each contract fixes it.
+Within five minutes of the switch, `/api/cron/repeg` runs on the new suite. Claude reads its log (`npx vercel logs -e production --since <ISO> --until <ISO> --json`, lines starting “repeg:”).
+
+### One of each paid action, from the game {#smoke}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“The three guards”, item 3); `docs/web3-runtime-plan.md` section 6 (“smoke-test with a small wallet”)
+- expect: Each goes through and shows its result. A round is one approval and one `commitWordRolls`, then one relayed reveal.
+From a small wallet on lexigotchi.fun: one pack, one claim, one roll, one wake, and one ascension. Each wallet prompt shows the capped call. Then a round of two letters on a word from a smart wallet and from a plain wallet.
+
+### The first keeper run {#first-keeper}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 5, step 5
+- expect: `resolve` reveals the new chain’s first answer (a wrong seed stops it), and `yield` opens an epoch paid from the pool seed.
+At 00:05 UTC after the switch, Claude reads the keeper’s log.
+
+### The NFT metadata links {#uris}
+- who: ledger
+- status: draft
+- source: `docs/next-redeploy.md` section 5, step 8
+Once each route answers 200: `Letters.setURI("https://lexigotchi.fun/api/letter/{id}")`, `Words.setContractURI(...)`, and `Letters.setContractURI(...)`. The console builds all three.
+
+### Look at the NFTs where people see them {#look}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 5, step 9
+A word and a letter on Basescan and in a wallet, each collection’s picture and banner on a marketplace, and the live card (`npx tsx scripts/live-card-check.mts https://lexigotchi.fun <a held word’s token id>`).
+
+### The paymaster’s mainnet allowlist {#paymaster-list}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` section 5, step 1; this sheet, step 0.11
+- only-if: sponsor=yes
+In the CDP console, Base mainnet: add the new Letters and Words (“All functions”) and $WORD. Only “Move here” asks for sponsorship.
+
+### Clear signing for wallets (ERC-7730) {#erc7730}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (word multi-roll, item 5); `contracts/erc7730/README.md`
+Fill the mainnet addresses into the drafts in `contracts/erc7730/` and submit them.
+
+### The Collector’s case {#case-day}
+- who: ledger
+- status: draft
+- source: `docs/next-redeploy.md` section 5, step 13; `contracts/script/DeployItemFees.s.sol` (its `REGISTER` defaults to true, so the FeeRouter’s owner, the Ledger by now, sends it)
+- only-if: case=day
+In this order, so nobody can buy a case they can’t use: ItemFees from the FeeRouter’s owner, the case item switched off and its `shop_items` row, `ItemFees.setFee(<id>, 1000000, 0, true)`, the registry PR naming `itemFees`, then `setActive(<id>, true)` last.
+
+## 12. Later {#later}
+- later: yes
+
+Not on the day. Each waits for an earlier step or for the owner.
+
+### Send the Holidays 2026 gift to the testers who finished {#gift}
+- who: ledger
+- status: draft
+- source: `src/lib/betaCampaign.ts`; `src/components/admin/tabs/BetaSnapshotCard.tsx`; `src/app/api/admin/beta-snapshot/route.ts`; `contracts/src/Cosmetics.sol` (`mintGift`)
+From the batches saved in step 10.1, once mainnet’s Cosmetics is owned by the Ledger. The Ledger sends each `Cosmetics.mintGift(address[], 1001)` batch of 100. Two traps, read from `contracts/src/Cosmetics.sol`: `mintGift` has no duplicate check, so read one address of a batch first (`balanceOf(address,1001)`) and never send a batch twice; and a contract wallet that does not accept ERC-1155 tokens reverts its whole batch, so simulate each batch with `cast call` from the Ledger’s address before sending it, and leave out any wallet that fails.
+
+### Lock Words’ raisers and Rolls’ Staking {#lock}
+- who: ledger
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“Lock Words’ raisers and Rolls’ Staking”); `tests/legal-pages.test.tsx`
+`Words.lockRaisers()` and `Rolls.lockStaking()` from the console’s Wiring group, on the date step 0.10 chose. The same day, /terms drops “until it locks them”.
+
+### Publish the answer chain’s head and the dictionary root {#publish-commitments}
+- who: claude
+- status: draft
+- source: `contracts/README.md` “Pre-mainnet checklist” (independent verification)
+Both are public onchain from the deploy. A short page or post lets anyone check them.
