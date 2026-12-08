@@ -43,8 +43,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 - `src/lib/onchain/builderCode.ts` → **Base Builder Code attribution (ERC-8021)**. Our code
   `bc_bu1cyzms` (base.dev) → `Attribution.toDataSuffix` (the `ox` lib) → a calldata suffix that credits
   our txs on Base. **Every on-chain write the app originates MUST carry it**: ERC-5792 wallets via
-  `builderCapabilities()` on `wallet_sendCalls` (wagmi `useSendCalls` or the mini-app EIP-1193
-  provider), raw `eth_sendTransaction` via `appendBuilderSuffix(data)`. The single write chokepoint that
+  `builderCapabilities()` on `wallet_sendCalls` AND `appendBuilderSuffix` on each call's calldata,
+  raw `eth_sendTransaction` via `appendBuilderSuffix(data)`. **Never trust the capability alone:**
+  it is optional, and the Farcaster wallet drops it (149 of its Base Sepolia transactions, from 7
+  wallets seen in a Farcaster host, carried no code; 2026-12-07). A plain wallet that honours it too
+  appends a second copy, and the last one, ours, is what Base reads. A smart account's code can only
+  come from the capability (it is read from the end of the UserOperation's callData). To check a
+  real send, its calldata (or a UserOperation's callData) ends with `…0b0080218021…8021`, or use
+  Base's checker at builder-code-checker.vercel.app. The single write chokepoint that
   injects it is `src/lib/onchain/sendCalls.ts` (`sendCallsAttributed`) — every contract write routes
   through it. **Every player action also runs through the action gate**
   (`src/lib/onchain/actionGate.ts`, `track()` in `ChainGameProvider`): the BusyPill shows it from the

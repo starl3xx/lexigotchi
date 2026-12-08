@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
+import { Attribution } from "ox/erc8021";
 import { sendCallsAttributed, CHAIN_ID_HEX, WrongChainError, type Eip1193Provider } from "@/lib/onchain/sendCalls";
-import { BUILDER_DATA_SUFFIX } from "@/lib/onchain/builderCode";
+import { BUILDER_CODE, BUILDER_DATA_SUFFIX } from "@/lib/onchain/builderCode";
 import { NETWORK } from "@/lib/onchain/network";
 
 const FROM = ("0x" + "1".repeat(40)) as `0x${string}`;
@@ -73,7 +74,39 @@ describe("sendCallsAttributed — the write chokepoint", () => {
     expect(p.from).toBe(FROM);
     expect(p.chainId).toBe(CHAIN_ID_HEX);
     expect(p.capabilities).toEqual({ dataSuffix: { value: BUILDER_DATA_SUFFIX, optional: true } });
-    expect((p.calls as Record<string, unknown>[])[0]).toMatchObject({ to: TO, data: DATA });
+    expect((p.calls as Record<string, unknown>[])[0]).toMatchObject({ to: TO, data: DATA + BUILDER_DATA_SUFFIX.slice(2) });
+  });
+
+  // The Farcaster wallet accepts wallet_sendCalls and drops the optional dataSuffix capability: 149
+  // game transactions on Base Sepolia from wallets seen in a Farcaster host carried no builder code
+  // (2026-12-07). So the suffix rides in every call's own calldata too, once.
+  it("appends the suffix to EVERY call's calldata on the batch path, once, and keeps the capability", async () => {
+    const OTHER = ("0x" + "3".repeat(40)) as `0x${string}`;
+    const APPROVE = ("0x095ea7b3" + "00".repeat(64)) as `0x${string}`;
+    const { provider, calls } = mockProvider({});
+    await sendCallsAttributed(provider, FROM, [
+      { to: OTHER, data: APPROVE },
+      { to: TO, data: DATA, value: "0x1" },
+    ]);
+    const p = (calls.find((c) => c.method === "wallet_sendCalls")!.params as Record<string, unknown>[])[0];
+    const sent = p.calls as { to: string; data: `0x${string}`; value?: string }[];
+    expect(sent).toEqual([
+      { to: OTHER, data: APPROVE + BUILDER_DATA_SUFFIX.slice(2), value: undefined },
+      { to: TO, data: DATA + BUILDER_DATA_SUFFIX.slice(2), value: "0x1" },
+    ]);
+    for (const c of sent) {
+      expect(Attribution.fromData(c.data)).toEqual({ codes: [BUILDER_CODE], id: 0 });
+      expect(c.data.split(BUILDER_DATA_SUFFIX.slice(2)).length - 1).toBe(1); // exactly one copy
+    }
+    expect(p.capabilities).toEqual({ dataSuffix: { value: BUILDER_DATA_SUFFIX, optional: true } });
+  });
+
+  it("leaves a bare value transfer's calldata empty on the batch path (a receive()-only contract refuses data)", async () => {
+    const { provider, calls } = mockProvider({});
+    await sendCallsAttributed(provider, FROM, [{ to: TO, value: "0x1" }]);
+    const p = (calls.find((c) => c.method === "wallet_sendCalls")!.params as Record<string, unknown>[])[0];
+    expect(p.calls).toEqual([{ to: TO, data: "0x", value: "0x1" }]);
+    expect(p.capabilities).toEqual({ dataSuffix: { value: BUILDER_DATA_SUFFIX, optional: true } });
   });
 
   it("falls back to eth_sendTransaction with the suffix appended when 5792 is unsupported", async () => {
@@ -83,8 +116,8 @@ describe("sendCallsAttributed — the write chokepoint", () => {
 
     const tx = (calls.find((c) => c.method === "eth_sendTransaction")!.params as Record<string, unknown>[])[0];
     expect(tx.to).toBe(TO);
-    expect((tx.data as string).startsWith(DATA)).toBe(true);
-    expect((tx.data as string).endsWith(BUILDER_DATA_SUFFIX.slice(2))).toBe(true);
+    // Exactly once: the fallback appends to the ORIGINAL call, not to the batch path's suffixed copy.
+    expect(tx.data).toBe(DATA + BUILDER_DATA_SUFFIX.slice(2));
   });
 
   it("re-throws a non-unsupported provider error (e.g. user rejection)", async () => {

@@ -7,8 +7,12 @@
  *
  * This module is the single source of truth. Two transports, depending on the wallet:
  *   - ERC-5792 `wallet_sendCalls` (preferred): pass `builderCapabilities()` as the call's
- *     `capabilities`. Works with wagmi's `useSendCalls` and with a raw EIP-1193 provider — including
- *     the Farcaster / Base mini-app wallet from `sdk.wallet.getEthereumProvider()`.
+ *     `capabilities` AND append the suffix to each call's calldata with `appendBuilderSuffix`. The
+ *     capability is optional, so a wallet may drop it, and the Farcaster wallet does (no builder code
+ *     on 149 of its Base Sepolia transactions, 2026-12-07). For a plain wallet each call is its own
+ *     transaction, so the appended suffix is where Base reads it. A smart account's code is read
+ *     from the end of the UserOperation's callData, which only the wallet writes: the capability
+ *     is the only way there.
  *   - Raw `eth_sendTransaction` (wallets without ERC-5792): append the suffix to the calldata with
  *     `appendBuilderSuffix(data)`.
  *

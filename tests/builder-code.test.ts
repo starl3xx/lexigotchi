@@ -45,4 +45,13 @@ describe("Base builder-code attribution (ERC-8021)", () => {
     expect(appendBuilderSuffix()).toBe(BUILDER_DATA_SUFFIX);
     expect(appendBuilderSuffix("0x")).toBe(BUILDER_DATA_SUFFIX);
   });
+
+  it("still decodes to our code when a wallet that honours the capability appends a second copy", () => {
+    // sendCallsAttributed appends the suffix itself AND asks for the capability (the Farcaster wallet
+    // drops the capability). A plain wallet that honours it then appends ours again; Base reads the
+    // last suffix, which is still ours.
+    const calldata = "0xa9059cbb" + "00".repeat(64);
+    const twice = appendBuilderSuffix(appendBuilderSuffix(calldata));
+    expect(Attribution.fromData(twice)).toEqual({ codes: [BUILDER_CODE], id: 0 });
+  });
 });
