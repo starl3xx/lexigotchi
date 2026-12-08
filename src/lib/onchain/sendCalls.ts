@@ -154,8 +154,14 @@ export async function sendCallsAttributed(
           // Sepolia and succeeded). A plain wallet that also honours the capability appends a
           // second copy; the last one is read, and it is ours. The capability stays for smart
           // accounts, whose code is read from the end of the UserOperation's callData, which only
-          // the wallet writes. The fallback below appends to the ORIGINAL calls, never twice.
-          calls: calls.map((c) => ({ to: c.to, data: appendBuilderSuffix(c.data), value: c.value })),
+          // the wallet writes. The fallback below appends to the ORIGINAL calls, never twice. A bare
+          // value transfer (no calldata) keeps "0x", as before: with data, a contract that has only
+          // a receive() function would refuse it. Every call the app builds today has calldata.
+          calls: calls.map((c) => ({
+            to: c.to,
+            data: c.data && c.data !== "0x" ? appendBuilderSuffix(c.data) : "0x",
+            value: c.value,
+          })),
           capabilities: builderCapabilities(opts.sponsored === true ? paymasterCapability() : {}),
         },
       ],

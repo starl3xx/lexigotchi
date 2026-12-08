@@ -101,6 +101,14 @@ describe("sendCallsAttributed — the write chokepoint", () => {
     expect(p.capabilities).toEqual({ dataSuffix: { value: BUILDER_DATA_SUFFIX, optional: true } });
   });
 
+  it("leaves a bare value transfer's calldata empty on the batch path (a receive()-only contract refuses data)", async () => {
+    const { provider, calls } = mockProvider({});
+    await sendCallsAttributed(provider, FROM, [{ to: TO, value: "0x1" }]);
+    const p = (calls.find((c) => c.method === "wallet_sendCalls")!.params as Record<string, unknown>[])[0];
+    expect(p.calls).toEqual([{ to: TO, data: "0x", value: "0x1" }]);
+    expect(p.capabilities).toEqual({ dataSuffix: { value: BUILDER_DATA_SUFFIX, optional: true } });
+  });
+
   it("falls back to eth_sendTransaction with the suffix appended when 5792 is unsupported", async () => {
     const { provider, calls } = mockProvider({ supports5792: false });
     const res = await sendCallsAttributed(provider, FROM, [{ to: TO, data: DATA }]);
