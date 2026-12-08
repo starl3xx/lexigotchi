@@ -64,6 +64,13 @@ same "FeeRouter poolBalance is the seed (step 0.4)" "$(n "$FEE_ROUTER_ADDR" 'poo
 same "YieldDistributor DAILY_CAP_BPS" "$(n "$YIELD_ADDR" 'DAILY_CAP_BPS()(uint16)')" 100
 same "Bounty PERIOD_DAYS" "$(n "$BOUNTY_ADDR" 'PERIOD_DAYS()(uint256)')" 7
 
+echo "== Launch prices (as deployed, until the first price keeper run)"
+same "Letters packPrice" "$(n "$LETTERS_ADDR" 'packPrice()(uint256)')" "$PACK_PRICE"
+same "Rolls rollPrice" "$(n "$ROLLS_ADDR" 'rollPrice()(uint256)')" "$ROLL_PRICE"
+same "Words claimPrice" "$(n "$WORDS_ADDR" 'claimPrice()(uint256)')" "$CLAIM_PRICE"
+same "Staking snackPrice" "$(n "$STAKING_ADDR" 'snackPrice()(uint256)')" "$SNACK_PRICE"
+same "Prestige prestigeFee" "$(n "$PRESTIGE_ADDR" 'prestigeFee()(uint256)')" "$PRESTIGE_FEE"
+
 echo "== Names and metadata"
 same "Words name" "$(s "$WORDS_ADDR" 'name()(string)')" '"Lexigotchi Words"'
 same "Words symbol" "$(s "$WORDS_ADDR" 'symbol()(string)')" '"LEXIWORD"'

@@ -27,6 +27,11 @@ REVENUE_ADDR | addr | w-revenue | Revenue |
 POOL_SEED_WEI | uint | pool-seed | The pool seed, in $WORD’s smallest unit (18 decimals) |
 V2_HEAD | hash | seed | The answer chain’s head |
 ROOT | hash | root | The reserve root |
+PACK_PRICE | uint | prices | Pack price | prices
+ROLL_PRICE | uint | prices | Roll price | prices
+CLAIM_PRICE | uint | prices | Base claim price (Common) | prices
+SNACK_PRICE | uint | prices | Snack price | prices
+PRESTIGE_FEE | uint | prices | Prestige base fee (Gilded 1) | prices
 FEE_ROUTER_ADDR | addr | go | FeeRouter | suite
 LETTERS_ADDR | addr | go | Letters | suite
 WORDS_ADDR | addr | go | Words | suite
@@ -391,9 +396,11 @@ NEXT_PUBLIC_CHAIN_ID=8453 npm run sets -- reserve
 - who: you
 - status: draft
 - source: `docs/web3-runtime-plan.md` section 4, step 1 (the console’s Launch tab converts the USD ladder at the live price); `contracts/script/Deploy.s.sol` (`PACK_PRICE`, `ROLL_PRICE`, `CLAIM_PRICE`, `SNACK_PRICE`, `PRESTIGE_FEE`)
+- paste: prices
+- expect: “5 of 5 prices found”. The dry run and the deploy carry them from here, and step 9.1 checks them onchain.
 - warn: Without them the script uses its defaults, priced at an old constant. The price keeper can move a price at most 25% a day, so a wrong start takes days to correct.
 
-In the console’s Launch tab, copy the `export` line for the five prices and run it in this terminal.
+In the console’s Launch tab, copy the five price lines (`export PACK_PRICE=…` to `export PRESTIGE_FEE=…`) into the box below, not into the terminal: each line ends in a `#` note, which zsh would run as part of the command.
 
 ### Dry run {#dry}
 - who: deployer
@@ -403,10 +410,11 @@ In the console’s Launch tab, copy the `export` line for the five prices and ru
 
 Simulates the deploy; sends nothing.
 
-```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR WORD_TOKEN_ADDR V2_HEAD ROOT"
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR WORD_TOKEN_ADDR V2_HEAD ROOT PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE"
 cd ~/.paradev/projects/lexigotchi/contracts
 export TREASURY="$LEDGER" SIGNER="$SIGNER_ADDR" KEEPER="$KEEPER_ADDR" PRICE_KEEPER="$PRICE_KEEPER_ADDR" WORD_TOKEN="$WORD_TOKEN_ADDR"
 export ANSWERCHAIN_HEAD="$V2_HEAD" DICTIONARY_ROOT="$ROOT" PRESTIGE_MAX_LEVEL=5 BOUNTY_CARVE_BPS=1500
+export PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE
 export WORDS_URI='https://lexigotchi.fun/api/word/' LETTERS_URI='https://lexigotchi.fun/api/letter/{id}'
 export WORDS_CONTRACT_URI='https://lexigotchi.fun/api/collection/words' LETTERS_CONTRACT_URI='https://lexigotchi.fun/api/collection/letters'
 if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}"; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
@@ -421,10 +429,11 @@ if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$
 
 The dry run’s settings and command, with `--broadcast`. The block repeats every setting, so a new terminal sends exactly what the dry run simulated.
 
-```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR WORD_TOKEN_ADDR V2_HEAD ROOT"
+```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR WORD_TOKEN_ADDR V2_HEAD ROOT PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE"
 cd ~/.paradev/projects/lexigotchi/contracts
 export TREASURY="$LEDGER" SIGNER="$SIGNER_ADDR" KEEPER="$KEEPER_ADDR" PRICE_KEEPER="$PRICE_KEEPER_ADDR" WORD_TOKEN="$WORD_TOKEN_ADDR"
 export ANSWERCHAIN_HEAD="$V2_HEAD" DICTIONARY_ROOT="$ROOT" PRESTIGE_MAX_LEVEL=5 BOUNTY_CARVE_BPS=1500
+export PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE
 export WORDS_URI='https://lexigotchi.fun/api/word/' LETTERS_URI='https://lexigotchi.fun/api/letter/{id}'
 export WORDS_CONTRACT_URI='https://lexigotchi.fun/api/collection/words' LETTERS_CONTRACT_URI='https://lexigotchi.fun/api/collection/letters'
 if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
@@ -565,7 +574,7 @@ One read-only script for the whole suite, then the registry’s flags against th
 - source: `docs/mainnet-run-sheet/check.sh`; `docs/next-redeploy.md` section 4, step 5 (81 checks on Sepolia)
 - expect: Every line ✓ and “0 failed”. The Shop’s lines are skipped only if step 0.7 left the Shop for later; if step 0.8 did the same for Letterpress, one line checks that `forger()` is still empty. An undecided choice, or a deploy chosen for the day with no address on the page, is a failure, never a skip.
 
-```sh label="Run" include="check.sh" needs="RPC LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR REVENUE_ADDR WORD_TOKEN_ADDR USDC_ADDR V2_HEAD ROOT POOL_SEED_WEI FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR SALE_FEES_ADDR" optional="SHOP_ADDR COSMETICS_ADDR LETTERPRESS_ADDR" choices="shop letterpress"
+```sh label="Run" include="check.sh" needs="RPC LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR REVENUE_ADDR WORD_TOKEN_ADDR USDC_ADDR V2_HEAD ROOT POOL_SEED_WEI FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR SALE_FEES_ADDR PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE" optional="SHOP_ADDR COSMETICS_ADDR LETTERPRESS_ADDR" choices="shop letterpress"
 ```
 
 ### The registry’s flags match the code {#registry-check}

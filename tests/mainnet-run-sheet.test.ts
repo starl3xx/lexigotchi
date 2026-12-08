@@ -89,6 +89,41 @@ describe("the mainnet run sheet", () => {
     expect(orphans).toEqual([]);
   });
 
+  it("sets every setting a deploy script reads, unless its default is the launch value", () => {
+    // Deploy.s.sol falls back to an old constant for each price it is not given, and
+    // DeployLetterpress to WIRE=false: a missing export sends the wrong contract with no error.
+    // Each default kept on purpose names where the launch value is written down.
+    const DEFAULTS: Record<string, string> = {
+      DAILY_PRICE: "0: the daily letter is free (Deploy.s.sol, locked launch decision #1)",
+      PECKISH_AFTER: "1 day: sleepy after a day (CLAUDE.md, staking)",
+      HUNGRY_AFTER: "3 days: asleep after three (CLAUDE.md, staking)",
+      MAX_MOVE_BPS: "2000: the documented repeg band (contracts/README.md)",
+      ROYALTY_BPS: "250: the 2.5% ERC-2981 signal (CLAUDE.md, rewards first)",
+      SWAP_ROUTER: "unset: $WORD only, no ETH swap at launch (docs/web3-runtime-plan.md)",
+      USDC: "Circle's USDC on Base, the registry's shop.usdc",
+      WETH: "Base's WETH predeploy",
+      UNIVERSAL_ROUTER: "Uniswap's router on Base (DeployShop.s.sol is chain 8453 only)",
+      USDC_WETH_FEE: "500: the USDC/WETH pool the adapter routes through (decisions.md, the route)",
+      WORD_POOL_FEE: "the live WORD/WETH v4 pool's key",
+      WORD_POOL_TICK_SPACING: "the live WORD/WETH v4 pool's key",
+      WORD_POOL_HOOKS: "the live WORD/WETH v4 pool's key",
+      WORD_POOL_ID: "the live WORD/WETH v4 pool's key",
+      PEG_PACK_USDC: "1e6: a pack is $1",
+      MAX_SLIPPAGE_BPS: "1000: the adapter's slippage cap",
+      ROYALTY_RECEIVER: "the revenue wallet",
+    };
+    const unset: string[] = [];
+    for (const st of steps)
+      for (const b of st.blocks) {
+        const m = b.code.match(/forge script script\/(\w+)\.s\.sol/);
+        if (!m) continue;
+        const reads = new Set([...readFileSync(join(ROOT, "contracts/script", `${m[1]}.s.sol`), "utf8").matchAll(/vm\.env\w*\("([A-Z0-9_]+)"/g)].map((x) => x[1]));
+        const set = new Set(b.code.split("\n").filter((l) => l.startsWith("export ")).flatMap((l) => l.slice(7).match(/(?<![\w$])[A-Z_][A-Z0-9_]*(?==|\s|$)/g) || []));
+        for (const k of reads) if (!set.has(k) && !DEFAULTS[k]) unset.push(`${st.id} / ${m[1]}: ${k}`);
+      }
+    expect(unset).toEqual([]);
+  });
+
   it("never loops over an unquoted string (zsh does not split one into words)", () => {
     const loops = steps.flatMap((st) => st.blocks.flatMap((b) => [...b.code.matchAll(/for \w+ in \$[A-Za-z_]+\s*;/g)].map((m) => `${st.id}: ${m[0]}`)));
     expect(loops).toEqual([]);

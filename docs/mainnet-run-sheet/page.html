@@ -277,10 +277,11 @@ SECTIONS.forEach((sec) => {
     if (st.paste) {
       const group = RUN.values.filter((v) => v.group === st.paste);
       const f = el("div", "field");
-      const lab = txt("label", null, "Paste the script’s log here: the addresses it prints fill the values panel."); lab.htmlFor = "paste-" + st.id;
-      const ta = el("textarea"); ta.id = "paste-" + st.id; ta.spellcheck = false; ta.placeholder = "== Logs ==\n" + group.slice(0, 2).map((v) => "  " + v.label + "  0x…").join("\n");
+      const nums = group.every((v) => v.kind === "uint"), noun = nums ? "prices" : "addresses";
+      const lab = txt("label", null, nums ? "Paste the export lines here: the numbers fill the values panel." : "Paste the script’s log here: the addresses it prints fill the values panel."); lab.htmlFor = "paste-" + st.id;
+      const ta = el("textarea"); ta.id = "paste-" + st.id; ta.spellcheck = false; ta.placeholder = nums ? group.slice(0, 2).map((v) => "export " + v.key + "='…'").join("\n") : "== Logs ==\n" + group.slice(0, 2).map((v) => "  " + v.label + "  0x…").join("\n");
       const stt = el("div", "st");
-      ta.addEventListener("input", () => { const n = parseLogs(ta.value, group); stt.textContent = n + " of " + group.length + " addresses found" + (n ? " and saved in the values panel." : "."); });
+      ta.addEventListener("input", () => { const n = parseLogs(ta.value, group); stt.textContent = n + " of " + group.length + " " + noun + " found" + (n ? " and saved in the values panel." : "."); });
       f.append(lab, ta, stt); body.appendChild(f);
     }
     if (st.ex) body.appendChild(el("p", "expect", "<b>Expect:</b> " + st.ex));
@@ -333,7 +334,10 @@ function setVal(k, x){ if (x) state.v[k] = x; else delete state.v[k]; changed();
 function parseLogs(text, group){
   let found = 0;
   group.forEach((v) => {
-    const m = text.match(new RegExp("^\\s*" + v.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":?\\s+(0x[0-9a-fA-F]{40})\\b", "m"));
+    /* A number is read from a KEY=value line (the console's export lines); an address from a forge log's "Label 0x…" line. */
+    const m = v.kind === "uint"
+      ? text.match(new RegExp("\\b" + v.key + "=['\"]?([0-9]+)['\"]?(?![0-9])"))
+      : text.match(new RegExp("^\\s*" + v.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":?\\s+(0x[0-9a-fA-F]{40})\\b", "m"));
     if (m) { state.v[v.key] = m[1]; found++; }
   });
   if (found) changed();
