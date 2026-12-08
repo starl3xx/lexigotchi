@@ -822,3 +822,52 @@ for any file that names the redeploy and isn't here.
   registry PR that added the address wrote the docs (the Letterpress section in `letters.mdx`, the
   66,560 in `letters.mdx` and `faq.mdx`). On mainnet, the same rule holds: the docs' 66,560 is
   true only once mainnet's Letters names its Letterpress.
+
+- **The Farcaster mini app on mainnet** (its audit, 2026-12-07). What already holds, checked
+  against the live site: the manifest (`/.well-known/farcaster.json`) and the `fc:miniapp` and
+  `fc:frame` tags on `/`, `/play`, `/s/…`, and `/e/…` pass the SDK's own schemas
+  (`@farcaster/miniapp-core`'s `domainManifestSchema` and `miniAppEmbedNextSchema`); the domain
+  proof is signed for lexigotchi.fun; the icon is a 1024 px square PNG with no transparency, and the
+  link picture 1200 by 800 (3:2). Neither the manifest nor a tag names a chain, so neither changes at
+  the switch. Quick Auth checks a token against `NEXT_PUBLIC_URL`'s host, notifications go through
+  Neynar by FID (no chain in them), and the host's Buy (`swapToken`) names the real $WORD on Base
+  whatever the network is. `NEXT_PUBLIC_PRELAUNCH` is not set in Production, so `/play` is the game.
+  Still to do:
+  1. **The builder code from the Farcaster wallet** (#600). The Farcaster wallet drops the optional
+     `dataSuffix` capability: 149 game transactions on Base Sepolia from 7 wallets seen inside a
+     Farcaster host carried no builder code. Since #600 every call's calldata carries the code too.
+     Prove it on the test build, before the day: one free daily letter or pack sent from the
+     Farcaster app, then its calldata on Base Sepolia's explorer ends with `…0b0080218021…8021`.
+     The owner sends it; Claude reads it.
+  2. **The paymaster settings follow the network.** Production has `NEXT_PUBLIC_PAYMASTER_ENABLED`
+     and `PAYMASTER_URL`, and a CDP paymaster endpoint serves one network: today's is the test
+     build's for as long as sponsored moves work there. At the switch (the run sheet's Vercel step),
+     either set `PAYMASTER_URL` to the Base mainnet endpoint, with the mainnet allowlist ready
+     (sponsor = yes), or remove `NEXT_PUBLIC_PAYMASTER_ENABLED` (sponsor = no). Left as it is,
+     "Move here" asks the test network's paymaster to pay for a mainnet call, and Coinbase Wallet
+     fails the whole send when a paymaster refuses (section 5, step 1). The Farcaster wallet is a
+     plain wallet and pays its own gas either way. Owner.
+  3. **One pass inside a Farcaster client, after the registry PR is live.** The run sheet's smoke
+     test is from a web wallet only. In the Farcaster app on a phone: a cast with a `/play` link
+     shows the card and its button launches the game, and the splash screen drops; the wallet
+     connects by itself on Base; the free daily letter (the FID gate, through Quick Auth); one paid
+     pack (the approval and the commit in one confirmation); save the app, turn on notifications,
+     and see one arrive; a word's Cast opens the composer with its card, and that card launches the
+     game; Buy $WORD opens the host's swap. With a Farcaster wallet that holds no ETH on Base, see
+     what the player is told: the game shows the wallet's own error, cut to 80 characters, and a
+     plainer line may be owed. Then one of the session's sends on Basescan ends with the builder
+     code. Claude, with the owner.
+  4. **Coinbase Wallet, the former Base App, opens `/play` as a web page.** Base retired its mini
+     apps (docs.base.org, "Migrated and Deprecated Products": "Status: Sunset"): the Base App is now
+     Coinbase Wallet, which opens any web app in its own browser and lists the apps registered on
+     the Base Dashboard (`base:app_id` in `/play`'s head, `BASE_APP_ID` in `lib/site.ts`). So there
+     the game plays as the web, with Coinbase Wallet's own connector. Open `/play` in Coinbase
+     Wallet on a phone on the day: it connects, a pack goes through, and "Move here" follows item 2.
+     Claude, with the owner.
+  5. **The listing's own fields (the owner's choice; not needed to launch).** The manifest has no
+     `screenshotUrls` (at most 3), `heroImageUrl`, `tagline`, `ogTitle`, `ogDescription`, or
+     `ogImageUrl`, which a Farcaster client's page for the app can show, and the SDK marks the
+     manifest's `imageUrl` and `buttonTitle` deprecated (each page's `fc:miniapp` tag carries them
+     already). `requiredChains: ["eip155:8453"]` can follow the network once mainnet is live, never
+     before (today it would name Base Sepolia). New pictures in a public listing wait for the
+     owner's word. Owner.
