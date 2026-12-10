@@ -425,12 +425,12 @@ export function LandingPage({
               Try a word
             </a>
           </div>
-          <p className="mt-5 text-sm text-ink/70">Any wallet works. It also plays inside Farcaster and the Base App.</p>
+          <p className="mt-5 text-sm leading-6 text-ink/70">Any wallet works. It also plays inside Farcaster and the Base App.</p>
           {practice && (
-            <div className="mt-2 space-y-1.5 text-sm text-ink/70">
+            <div className="mt-2 space-y-2 text-sm leading-6 text-ink/70">
               {testnet && isPreLaunchCountdownOpen() && (
                 <p>
-                  <span className="mr-1.5 rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2 py-px text-xs font-medium text-gold-ink">
+                  <span className="mr-1.5 inline-block rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2 py-px text-xs font-medium text-gold-ink">
                     Mainnet {MAINNET_LAUNCH_LABEL}
                   </span>
                   Play the Base Sepolia beta before Dec 21 to earn the limited{" "}
@@ -438,7 +438,7 @@ export function LandingPage({
                 </p>
               )}
               <p>
-                <span className="mr-1.5 rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">
+                <span className="mr-1.5 inline-block rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">
                   {testnet ? "Testnet beta" : "Preview"}
                 </span>
                 {testnet

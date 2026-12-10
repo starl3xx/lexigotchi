@@ -249,8 +249,8 @@ export function CollabPage({
             )}
           </p>
           {practice && (
-            <p className="mt-3 text-sm text-ink/70">
-              <span className="mr-1.5 rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
+            <p className="mt-3 text-sm leading-6 text-ink/70">
+              <span className="mr-1.5 inline-block rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
               {testnet
                 ? "Live on Base Sepolia with test $WORD ahead of launch on Base."
                 : "Balances are for practice until the contracts launch on Base."}
