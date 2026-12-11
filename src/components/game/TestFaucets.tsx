@@ -12,7 +12,7 @@
  * otherwise after one free wallet sign-in, once a week per wallet that has used Base mainnet (#135).
  * The Farcaster app's wallet pays its own gas, and the public faucets kept failing testers.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { Button } from "./primitives";
@@ -26,7 +26,7 @@ import { BASE_SEPOLIA_FAUCETS_URL } from "@/lib/site";
 import { shopEnabled, testUsdcFaucetOn } from "@/lib/shop/config";
 import { usdcLabel } from "@/lib/shop/rules";
 import { GAS_DRIP_LOW_WEI, gasDripLine } from "@/lib/onchain/gasDrip";
-import { maybeAuthedFetch } from "./campaignClient";
+import { authedPostJson } from "./campaignClient";
 import { useViewer } from "./useViewer";
 import { useProfile } from "./useProfile";
 
@@ -65,30 +65,41 @@ export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
   const profile = useProfile();
   const ethBal = useTestEthBalance();
   const [dripping, setDripping] = useState<false | "signing" | "sending">(false);
+  // The state shows it; this guards it at once, before a re-render (two quick taps, one prompt).
+  const busy = useRef(false);
   // Offered only on a balance READ as low: unknown is not "out of gas". A Farcaster sign-in asks as
   // it is; anyone else signs in with the wallet first (free, no transaction) where profiles are on.
   const dripOffered = (viewer.isAuthed || profile.enabled) && ethBal.data !== undefined && ethBal.data < GAS_DRIP_LOW_WEI;
   const needsSignIn = !viewer.isAuthed && !profile.sessionToken;
   const drip = async () => {
-    if (!address || dripping) return;
+    if (!address || busy.current) return;
     // Busy before the sign-in, so a second tap can't open a second wallet prompt.
+    busy.current = true;
     setDripping(needsSignIn ? "signing" : "sending");
     try {
-      let token = profile.sessionToken;
-      if (!viewer.isAuthed && !token) {
-        token = await profile.ensureToken();
-        if (!token) return; // the sign-in was declined or failed: nothing more to say here
-        setDripping("sending");
+      type Answer = { ok: true; status?: string } | { ok: false; error?: string };
+      let answer: Answer;
+      if (viewer.isAuthed) {
+        // A Farcaster sign-in sends its own token and nothing else, and never falls back to a plain
+        // request: without it the route would judge the ask by the wallet rules (Bugbot on #608).
+        answer = await authedPostJson<{ status?: string }>("/api/faucet/gas", { wallet: address });
+      } else {
+        let token = profile.sessionToken;
+        if (!token) {
+          token = await profile.ensureToken();
+          if (!token) return; // the sign-in was declined or failed: nothing more to say here
+          setDripping("sending");
+        }
+        const res = await fetch("/api/faucet/gas", {
+          method: "POST",
+          headers: { "content-type": "application/json", [SESSION_HEADER]: token },
+          body: JSON.stringify({ wallet: address }),
+        });
+        answer = (await res.json().catch(() => ({ ok: false, error: "request_failed" }))) as Answer;
+        // A sign-in the server no longer takes (expired, or a new secret): forget it, so the next
+        // tap asks for a fresh one instead of sending it again (Bugbot on #608).
+        if (!answer.ok && answer.error === "sign_in_required") profile.signOut();
       }
-      // The Farcaster token rides along when there is one; the wallet's session always does.
-      const res = await maybeAuthedFetch("/api/faucet/gas", {
-        method: "POST",
-        headers: { "content-type": "application/json", ...(token ? { [SESSION_HEADER]: token } : {}) },
-        body: JSON.stringify({ wallet: address }),
-      });
-      const answer = (await res.json().catch(() => ({ ok: false, error: "request_failed" }))) as
-        | { ok: true; status?: string }
-        | { ok: false; error?: string };
       const { text, tone } = gasDripLine(answer, NETWORK.name);
       g.toast(text, tone);
       // A drip still pending lands in a block or two: read once now and once after it should be in.
@@ -100,6 +111,7 @@ export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
       const { text, tone } = gasDripLine({ ok: false }, NETWORK.name);
       g.toast(text, tone);
     } finally {
+      busy.current = false;
       setDripping(false);
     }
   };

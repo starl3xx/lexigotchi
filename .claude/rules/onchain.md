@@ -186,5 +186,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   be a wallet the account verified (the Farcaster app's own wallet may not be). Test network only,
   twice: the route answers 404 on mainnet and `relayGasDrip` refuses there too. The game offers
   "Get some from the game" in `TestFaucets` to a Farcaster sign-in, or wherever profiles are on
-  (it asks for the wallet sign-in first, busy from the tap), whose wallet reads as out of gas (`lib/onchain/gasDrip`, shared with the route); the privacy policy names the hold and its
+  (it asks for the wallet sign-in first, busy from the tap), whose wallet reads as out of gas;
+  each sign-in sends only its own credential (a Farcaster one through `authedPostJson`, which never
+  falls back to a plain request), and a wallet session the route refuses is forgotten (Bugbot on #608) (`lib/onchain/gasDrip`, shared with the route); the privacy policy names the hold and its
   period (`GAS_DRIP_HOLD_DAYS`). The relayer's address can be topped up by anyone with test ETH.
