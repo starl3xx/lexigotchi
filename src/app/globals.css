@@ -2014,6 +2014,8 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
    Border sits directly on .cc-card (never ::after on top of .cf) so all four cream margins keep
    their full 13u width and stay concentric with the outer 2px ink edge. */
 .cc-card { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; --card-bw: 2px; border: 2px solid #1b1714; border-radius: calc(var(--card-rx) + var(--card-bw)) / calc(var(--card-ry) + var(--card-bw)); background: #1b1714; }
+/* Front of a cased card sits on paper (#fcf7ea), matching .sc-front. */
+.cc-frontface .cc-card { background: #fcf7ea; }
 .cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 /* The case's side, between the two faces, all the way round: four straight runs turned on end, and
    each rounded corner in short chords (CardCase's caseCorners places them). The runs alone left
