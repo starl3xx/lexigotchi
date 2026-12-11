@@ -175,6 +175,8 @@ describe("the illustration stays an illustration", () => {
     expect(ILLUSTRATION).toContain(`${MOCK.partner} is not a partner and has not endorsed this card`);
     const front = within(figure).getByRole("img", { name: /The front of a collab card/ });
     expect(front.getAttribute("aria-label")).toMatch(/^Illustration only, not a real set\./);
+    // fills .sc-front instead of collapsing to height: 0 around the absolutely positioned .cf
+    expect(front.className).toBe("absolute inset-0 h-full w-full");
     const preview = within(container.querySelector<HTMLElement>("#words")!).getByRole("img", { name: /Live preview of/ });
     expect(preview.getAttribute("aria-label")).toMatch(/^Illustration only, not a real set\./);
     // Flip the hero card so the back picture mounts, then verify every picture on the page.
