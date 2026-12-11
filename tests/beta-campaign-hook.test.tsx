@@ -136,6 +136,18 @@ describe("useBetaCampaign and the wallet's session", () => {
     expect(result.current.data?.progress.sharedAt).toBeTruthy();
   });
 
+  it("shares the read order between screens that use it, so the sheet's reads still show (Bugbot on #604)", async () => {
+    // Today's banner and the checklist sheet: two copies of the hook on one cache.
+    const { result } = renderHook(() => ({ banner: useBetaCampaign(), sheet: useBetaCampaign() }), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.banner.data).not.toBeNull());
+    await act(async () => void (await result.current.banner.refresh()));
+    await act(async () => expect((await result.current.sheet.recordAction("share_x")).ok).toBe(true));
+    expect(result.current.sheet.data?.progress.sharedAt).toBeTruthy();
+    expect(result.current.banner.data?.progress.sharedAt).toBeTruthy();
+    await act(async () => expect(await result.current.sheet.signInToCount()).toBe(true));
+    expect(result.current.sheet.data?.progress.verifiedAt).toBeTruthy();
+  });
+
   it("says the sign-in didn't count when its read failed, so the step still offers it", async () => {
     const { result } = renderHook(() => useBetaCampaign(), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.data).not.toBeNull());

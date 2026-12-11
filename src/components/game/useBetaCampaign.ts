@@ -34,6 +34,14 @@ export interface BetaStatusPayload {
 
 export type BetaActionKind = "share_farcaster" | "share_x" | "telegram_group";
 
+/**
+ * When each checklist read started, counted for the whole page: the cache is shared by every
+ * screen that uses this hook (Today's banner and the checklist sheet), so the count must be too
+ * (Bugbot on #604). See `isNewer`.
+ */
+let readsStarted = 0;
+const nextRead = () => ++readsStarted;
+
 export function useBetaCampaign() {
   const { address } = useAccount();
   const addr = address?.toLowerCase() ?? null;
@@ -72,7 +80,6 @@ export function useBetaCampaign() {
   // when it STARTS, and goes on screen only if it started after the one shown, so an older answer
   // never replaces a newer checklist or a step just saved, and a failed read changes nothing
   // (Bugbot on #604).
-  const startedRef = useRef(0);
   const isNewer = useCallback(
     (seq: number) => seq > (qc.getQueryData<BetaStatusPayload | null>(queryKey)?.seq ?? 0),
     [qc, queryKey],
@@ -85,22 +92,26 @@ export function useBetaCampaign() {
     retry: 1,
     queryFn: async () => {
       if (!addr) return null;
-      const seq = ++startedRef.current;
+      const seq = nextRead();
       // The session at the moment of the read, never one captured when the query was set up.
       const body = await readStatus(false, tokenRef.current);
       return isNewer(seq) ? { ...body, seq } : (qc.getQueryData<BetaStatusPayload | null>(queryKey) ?? { ...body, seq });
     },
   });
 
-  /** A fresh read with `token`, shown unless a newer one already is. Null when it failed. */
+  /** A fresh read with `token`, shown unless a newer one already is; the checklist then on screen, or null when it failed. */
   const refresh = useCallback(
     async (token: string | null = tokenRef.current) => {
       if (!addr || !open) return null;
-      const seq = ++startedRef.current;
+      const seq = nextRead();
       try {
         const body = await readStatus(true, token);
-        if (isNewer(seq)) qc.setQueryData(queryKey, { ...body, seq });
-        return body;
+        if (isNewer(seq)) {
+          qc.setQueryData(queryKey, { ...body, seq });
+          return body;
+        }
+        // A read that started later is already on screen: that one is the answer.
+        return qc.getQueryData<BetaStatusPayload | null>(queryKey) ?? body;
       } catch {
         return null;
       }
@@ -142,7 +153,7 @@ export function useBetaCampaign() {
       if (!addr) return { ok: false, error: "Connect your wallet first." };
       setActing(action);
       setActionNote(null);
-      const seq = ++startedRef.current;
+      const seq = nextRead();
       try {
         const headers: Record<string, string> = { "Content-Type": "application/json" };
         // Prefer an existing 30-day wallet profile session; otherwise rely on Farcaster Quick Auth
