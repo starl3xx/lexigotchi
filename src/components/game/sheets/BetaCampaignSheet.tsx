@@ -12,6 +12,7 @@ import {
   BETA_REWARD_SCENE,
   BETA_SNAPSHOT_LABEL,
   betaShareText,
+  betaVerifyHint,
   EMPTY_BETA_PROGRESS,
   MAINNET_LAUNCH_LABEL,
   summarizeBetaProgress,
@@ -33,6 +34,7 @@ import { useAddMiniApp } from "../useAddMiniApp";
 import { useOpenUrl, usePostToX } from "../useShare";
 import { useLetterpressStatus } from "../useLetterpress";
 import { useBetaCampaign } from "../useBetaCampaign";
+import { useFarcasterVouch } from "../useFarcasterVouch";
 
 const TIER_ORDER: Record<Tier, number> = { Mythic: 0, Legendary: 1, Rare: 2, Uncommon: 3, Common: 4 };
 
@@ -60,6 +62,7 @@ export function BetaCampaignSheet() {
   const [castPosted, setCastPosted] = useState(false);
 
   const signedOut = isSignedOut(state);
+  const fcUnverified = useFarcasterVouch() === "no";
   const summary = beta.data?.summary ?? summarizeBetaProgress(EMPTY_BETA_PROGRESS);
   const progress = beta.data?.progress ?? EMPTY_BETA_PROGRESS;
 
@@ -169,7 +172,13 @@ export function BetaCampaignSheet() {
 
     switch (id) {
       case "verify":
-        return (
+        // Signed in with a Farcaster account that hasn't verified this profile's wallets: the fix
+        // the game can do is under Wallets (link the Farcaster wallet), so open it there.
+        return fcUnverified ? (
+          <Button size="sm" variant="ghost" onClick={() => openSheet({ kind: "profile", focus: "wallets" })}>
+            Wallets
+          </Button>
+        ) : (
           <Button size="sm" variant="ghost" onClick={() => openSheet({ kind: "profile" })}>
             Profile
           </Button>
@@ -376,7 +385,9 @@ export function BetaCampaignSheet() {
                 </span>
                 <div className="min-w-0">
                   <p className="font-display text-sm font-extrabold leading-tight text-ink">{step.title}</p>
-                  <p className="mt-0.5 text-xs leading-snug text-ink/70">{step.detail ?? step.sub}</p>
+                  <p className="mt-0.5 text-xs leading-snug text-ink/70">
+                    {step.id === "verify" && !step.done && fcUnverified ? betaVerifyHint(viewer.username) : (step.detail ?? step.sub)}
+                  </p>
                 </div>
               </div>
               {renderAction(step.id, step.done)}

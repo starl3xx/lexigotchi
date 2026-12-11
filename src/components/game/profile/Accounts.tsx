@@ -15,6 +15,8 @@ import { useVerifiedWallet } from "../useVerifiedWallet";
 import { useDailyEligibility } from "../DailyUnlock";
 import { useProfile } from "../useProfile";
 import { useOpenUrl } from "../useShare";
+import { useFarcasterVouch } from "../useFarcasterVouch";
+import { isBetaCampaignOpen } from "@/lib/betaCampaign";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
 import { xEligibleOn, xOldEnough } from "@/lib/profile/rules";
 import { Done, Quiet, Row, Section } from "./parts";
@@ -48,6 +50,7 @@ export function Accounts() {
   // Signed in IS linked, even before the username arrives (web sign-in proves the FID first, and
   // /api/auth/profile fills the name in later, or fails): Bugbot on #136.
   const fcLinked = viewer.isAuthed;
+  const vouch = useFarcasterVouch();
   const fcLabel = viewer.username ? `@${viewer.username}` : viewer.fid ? `FID ${viewer.fid}` : "Farcaster";
 
   return (
@@ -100,7 +103,19 @@ export function Accounts() {
               </Button>
             ) : null
           }
-        />
+        >
+          {/* Signed in is not yet this profile's: the account must have verified one of its wallets
+              (useFarcasterVouch). Without this line the row read as done while the beta checklist
+              didn't count it (2026-12-11). */}
+          {fcLinked && vouch === "no" && (
+            <p className="text-xs leading-snug text-ink/70">
+              {isBetaCampaignOpen()
+                ? "It hasn’t verified a wallet in this profile, so the beta checklist can’t count it yet."
+                : "It hasn’t verified a wallet in this profile, so this wallet’s letters won’t show in the Farcaster app."}{" "}
+              Verify this wallet in Farcaster (Settings, then Verified addresses), or link your Farcaster wallet under Wallets.
+            </p>
+          )}
+        </Row>
 
         {/* X: shown once the server has it switched on, and while an X account is still linked with
             X switched off (the link stays public, so its Unlink must stay reachable: Bugbot on #137).

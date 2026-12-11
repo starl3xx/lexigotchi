@@ -495,6 +495,7 @@ export function usePublicProfile(): {
   emailEnabled: boolean;
   telegramEnabled: boolean;
   profilesEnabled: boolean;
+  configKnown: boolean;
 } {
   const { address } = useAccount();
   const addr = address?.toLowerCase() ?? null;
@@ -528,6 +529,8 @@ export function usePublicProfile(): {
     telegramEnabled: Boolean(config.data?.telegram),
     /** Profiles are on, so wallets can be linked into one account. */
     profilesEnabled: Boolean(config.data?.profiles),
+    /** The switches above were read. False while loading or after a failed read: "off" is then unknown, never "no". */
+    configKnown: Boolean(config.data),
     // Mirrors the server (free-daily): X switched on, linked, and older than 90 days.
     xCounts: xEnabled && Boolean(profile?.x) && xOldEnough(profile?.x?.createdAt),
     loading: config.isLoading || (enabled && !!addr && pub.isLoading),

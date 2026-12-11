@@ -28,6 +28,8 @@ const env = vi.hoisted(() => ({
   ownLoaded: true,
   disconnects: 0,
   pending: null as null | { code: string; account?: string; madeBy?: string },
+  fcSignedIn: false,
+  vouch: "signed-out" as "signed-out" | "unknown" | "yes" | "no",
 }));
 
 vi.mock("wagmi", () => ({ useAccount: () => ({ address: env.address }), useDisconnect: () => ({ disconnect: () => void env.disconnects++ }) }));
@@ -45,8 +47,17 @@ vi.mock("@/components/game/state", () => ({
   }),
 }));
 vi.mock("@/components/game/useViewer", () => ({
-  useViewer: () => ({ environment: "web", isAuthed: false, username: null, fid: null, pfpUrl: null, signIn: fn, signOut: fn }),
+  useViewer: () => ({
+    environment: "web",
+    isAuthed: env.fcSignedIn,
+    username: env.fcSignedIn ? "quillcasts" : null,
+    fid: env.fcSignedIn ? 4242 : null,
+    pfpUrl: null,
+    signIn: fn,
+    signOut: fn,
+  }),
 }));
+vi.mock("@/components/game/useFarcasterVouch", () => ({ useFarcasterVouch: () => env.vouch }));
 vi.mock("@/components/game/useVerifiedWallet", () => ({ useVerifiedWallet: () => ({ verified: true, recheck: fn }) }));
 vi.mock("@/components/game/DailyUnlock", () => ({ useDailyEligibility: () => ({ eligible: true, checking: false }) }));
 vi.mock("@/components/game/useShare", () => ({ useOpenUrl: () => fn }));
@@ -96,6 +107,8 @@ function his(over: Partial<typeof env> = {}) {
     signedIn: true,
     ownLoaded: true,
     pending: null,
+    fcSignedIn: false,
+    vouch: "signed-out",
     holdings: { [G]: { letters: 212, words: 21, staked: 0, word: 99_750_006 }, [F1]: empty, [F2]: { ...empty, letters: 5, word: 11_352_000 } },
     profile: {
       address: G,
@@ -171,6 +184,31 @@ describe("the profile's parts", () => {
     expect(accounts.getByText(/2 wallets joined through it/)).toBeTruthy();
     expect(accounts.getByRole("button", { name: "Sign in" })).toBeTruthy();
     expect(accounts.queryByRole("button", { name: "Link" })).toBeNull(); // X is linked, Farcaster says Sign in
+  });
+});
+
+// A web sign-in proves the Farcaster account, not that it is this profile's. The row used to read
+// as done while the beta checklist didn't count it and Today warned (2026-12-11).
+describe("the Farcaster row, signed in on the web", () => {
+  const unverified = /hasn’t verified a wallet in this profile/;
+
+  it("says so, and names both fixes, when the account verified none of the profile's wallets", () => {
+    his({ fcSignedIn: true, vouch: "no" });
+    draw();
+    const accounts = within(part("accounts"));
+    expect(accounts.getByText(/@quillcasts/)).toBeTruthy();
+    const line = accounts.getByText(unverified);
+    expect(line.textContent).toMatch(/Verify this wallet in Farcaster \(Settings, then Verified addresses\)/);
+    expect(line.textContent).toMatch(/link your Farcaster wallet under Wallets/);
+  });
+
+  it("says nothing more once it verified one, or while that is unknown", () => {
+    for (const vouch of ["yes", "unknown"] as const) {
+      his({ fcSignedIn: true, vouch });
+      draw();
+      expect(within(part("accounts")).queryByText(unverified)).toBeNull();
+      cleanup();
+    }
   });
 });
 

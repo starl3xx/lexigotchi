@@ -1779,7 +1779,17 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       const before = await balanceOf().catch(() => undefined);
       let sent: SendResult | undefined;
       const ok = await run("Faucet", f.calls, { settles: true, onSent: (r) => (sent = r) });
-      if (!ok) return false;
+      if (!ok) {
+        // Refused before anything was sent. In the Farcaster app that is usually a wallet with no
+        // Base Sepolia ETH: it pays its own gas, and its own error (cut short in the "failed" toast)
+        // doesn't say so (testers, 2026-12-09 and 2026-12-11). Said only when the balance READS 0,
+        // and with "if", since a sponsored smart wallet holds none and needs none.
+        const eth = await withTimeout(client.getBalance({ address }).catch(() => null), READ_MS, null);
+        if (eth === 0n) {
+          toast(`Your wallet has no ${NETWORK.name} ETH. If it pays its own gas, it needs a little: Your $WORD has a link to get some free.`, "info", 15_000);
+        }
+        return false;
+      }
 
       const trace = await traceSent(sent, before === undefined ? undefined : async () => (await balanceOf()) >= before + f.amount);
       void chain.refresh();
