@@ -28,6 +28,8 @@ export interface BetaStatusPayload {
    * the hook can tell a checklist read before the wallet signed in from one read after.
    */
   readWith?: string | null;
+  /** When this read started, in this hook's order (client-side only): see `isNewer`. */
+  seq?: number;
 }
 
 export type BetaActionKind = "share_farcaster" | "share_x" | "telegram_group";
@@ -66,32 +68,44 @@ export function useBetaCampaign() {
     [addr],
   );
 
+  // Reads can land out of order (a slow read, a fresh one, an action's answer). Each takes a number
+  // when it STARTS, and goes on screen only if it started after the one shown, so an older answer
+  // never replaces a newer checklist or a step just saved, and a failed read changes nothing
+  // (Bugbot on #604).
+  const startedRef = useRef(0);
+  const isNewer = useCallback(
+    (seq: number) => seq > (qc.getQueryData<BetaStatusPayload | null>(queryKey)?.seq ?? 0),
+    [qc, queryKey],
+  );
+
   const query = useQuery<BetaStatusPayload | null>({
     queryKey,
     enabled: open && Boolean(addr),
     staleTime: 60_000,
     retry: 1,
-    // The session at the moment of the read, never one captured when the query was set up.
-    queryFn: () => (addr ? readStatus(false, tokenRef.current) : Promise.resolve(null)),
+    queryFn: async () => {
+      if (!addr) return null;
+      const seq = ++startedRef.current;
+      // The session at the moment of the read, never one captured when the query was set up.
+      const body = await readStatus(false, tokenRef.current);
+      return isNewer(seq) ? { ...body, seq } : (qc.getQueryData<BetaStatusPayload | null>(queryKey) ?? { ...body, seq });
+    },
   });
 
-  /**
-   * A fresh read with `token`. Any older read still out is cancelled first, so it can't land after
-   * this one and put back a checklist read without the session (Bugbot on #604). Null when it failed.
-   */
+  /** A fresh read with `token`, shown unless a newer one already is. Null when it failed. */
   const refresh = useCallback(
     async (token: string | null = tokenRef.current) => {
       if (!addr || !open) return null;
-      await qc.cancelQueries({ queryKey });
+      const seq = ++startedRef.current;
       try {
         const body = await readStatus(true, token);
-        qc.setQueryData(queryKey, body);
+        if (isNewer(seq)) qc.setQueryData(queryKey, { ...body, seq });
         return body;
       } catch {
         return null;
       }
     },
-    [addr, open, qc, queryKey, readStatus],
+    [addr, open, qc, queryKey, readStatus, isNewer],
   );
 
   /**
@@ -128,6 +142,7 @@ export function useBetaCampaign() {
       if (!addr) return { ok: false, error: "Connect your wallet first." };
       setActing(action);
       setActionNote(null);
+      const seq = ++startedRef.current;
       try {
         const headers: Record<string, string> = { "Content-Type": "application/json" };
         // Prefer an existing 30-day wallet profile session; otherwise rely on Farcaster Quick Auth
@@ -167,7 +182,7 @@ export function useBetaCampaign() {
               | { ok: false; error?: string }
               | null;
             if (retry.ok && retryBody?.ok) {
-              qc.setQueryData(queryKey, {
+              if (isNewer(seq)) qc.setQueryData(queryKey, {
                 ok: true,
                 active: open,
                 launchDate: query.data?.launchDate ?? "2026-12-22",
@@ -178,6 +193,7 @@ export function useBetaCampaign() {
                 summary: retryBody.summary,
                 persisted: retryBody.persisted,
                 readWith: signedTok,
+                seq,
               });
               return { ok: true, verified: retryBody.verified };
             }
@@ -196,7 +212,7 @@ export function useBetaCampaign() {
           return { ok: false, error: msg };
         }
 
-        qc.setQueryData(queryKey, {
+        if (isNewer(seq)) qc.setQueryData(queryKey, {
           ok: true,
           active: open,
           launchDate: query.data?.launchDate ?? "2026-12-22",
@@ -207,6 +223,7 @@ export function useBetaCampaign() {
           summary: body.summary,
           persisted: body.persisted,
           readWith: tok ?? null,
+          seq,
         });
 
         if (action === "share_farcaster" && body.verified === false) {
@@ -221,7 +238,7 @@ export function useBetaCampaign() {
         setActing(null);
       }
     },
-    [addr, open, profile, qc, query.data?.launchDate, query.data?.snapshotIso, queryKey, viewer.fid],
+    [addr, open, profile, qc, query.data?.launchDate, query.data?.snapshotIso, queryKey, viewer.fid, isNewer],
   );
 
   return {

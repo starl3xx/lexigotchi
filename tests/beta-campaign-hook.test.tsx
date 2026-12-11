@@ -34,7 +34,10 @@ vi.mock("@/components/game/campaignClient", () => ({
   maybeAuthedFetch: async (url: string, init?: RequestInit) => {
     const session = new Headers(init?.headers).get("x-lexigotchi-session");
     env.reads.push({ url, session });
-    if (!session && env.gate) await env.gate;
+    if (!session && env.gate && url.includes("/api/beta/status")) await env.gate;
+    if (url.includes("/api/beta/action")) {
+      return Response.json({ ok: true, verified: true, account: W, payoutWallet: W, progress: { verifiedAt: null, sharedAt: "2026-12-11T12:00:00Z" }, summary: {}, persisted: true });
+    }
     if (env.fail) return new Response("nope", { status: 500 });
     const verifiedAt = env.verified || session === "fresh-token" ? "2026-12-11T12:00:00Z" : null;
     return Response.json({ ok: true, account: W, payoutWallet: W, progress: { verifiedAt }, summary: {}, persisted: true });
@@ -113,6 +116,24 @@ describe("useBetaCampaign and the wallet's session", () => {
     });
     expect(result.current.data?.progress.verifiedAt).toBeTruthy();
     expect(result.current.data?.readWith).toBe("fresh-token");
+  });
+
+  it("never lets a slower, older read replace a step just saved (Bugbot on #604)", async () => {
+    const { result } = renderHook(() => useBetaCampaign(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.data).not.toBeNull());
+    let letGo = () => {};
+    env.gate = new Promise<void>((r) => (letGo = r));
+    let slow: Promise<unknown> = Promise.resolve();
+    act(() => {
+      slow = result.current.refresh(); // starts first, answers last
+    });
+    await act(async () => expect((await result.current.recordAction("share_x")).ok).toBe(true));
+    expect(result.current.data?.progress.sharedAt).toBeTruthy();
+    await act(async () => {
+      letGo();
+      await slow;
+    });
+    expect(result.current.data?.progress.sharedAt).toBeTruthy();
   });
 
   it("says the sign-in didn't count when its read failed, so the step still offers it", async () => {
