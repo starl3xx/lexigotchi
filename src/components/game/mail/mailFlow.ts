@@ -314,24 +314,29 @@ export const packWaitingNote = (free: boolean) =>
   `Your pack is ${free ? "yours" : "paid for"} and safe onchain. It’ll be waiting in ${MAIL_PLACE}.`;
 
 /**
- * A pack whose commit didn't show in the wait, decided by its send's OWN result
- * (lib/onchain/traceSend) and one more look at the chain (`commitThere`: false when the look found
- * none, null when it couldn't say). On 2026-12-11 a tester's Farcaster wallet said "sent", nothing
- * reached Base Sepolia, and the game said "paid for and safe onchain".
+ * A pack whose commit didn't show in the wait, decided by its send's OWN result, looked at after the
+ * wait (lib/onchain/traceSend), and one more look at the chain (`commitThere`: false when the look
+ * found none, null when it couldn't say). On 2026-12-11 a tester's Farcaster wallet said "sent",
+ * nothing reached Base Sepolia, and the game said "paid for and safe onchain". "Safe onchain" is
+ * never one of these: it is said only of a commit the chain shows.
  * - `gone`: the send is KNOWN to have failed (reverted, the wallet says it failed, or it ran on
  *   another chain) and no commit is there, so nothing was bought or spent.
- * - `safe`: the send landed; the commit is only slow to show.
- * - `unsure`: the chain hasn't seen it. It may still land (a wallet can send late, and Base's
- *   mempool is private), and nothing is spent unless it does.
+ * - `late`: the send landed, but no commit shows. The logs may be behind, or only the approval
+ *   landed (Bugbot on #609), so it says it can't see the pack yet.
+ * - `unsure`: the chain hasn't seen the send. It may still land (a wallet can send late, and
+ *   Base's mempool is private), and nothing is spent unless it does.
  */
-export type PackWait = { do: "gone"; otherChain: boolean } | { do: "safe" } | { do: "unsure" };
+export type PackWait = { do: "gone"; otherChain: boolean } | { do: "late" } | { do: "unsure" };
 
 export function packWaitPlan(trace: SendTrace["kind"], commitThere: boolean | null): PackWait {
-  if (trace === "landed" || trace === "seen") return { do: "safe" };
   const failed = trace === "reverted" || trace === "wallet_failed" || trace === "other_chain";
   if (failed && commitThere === false) return { do: "gone", otherChain: trace === "other_chain" };
+  if (trace === "landed" || trace === "seen") return { do: "late" };
   return { do: "unsure" };
 }
+
+/** What the envelope says for a pack whose send landed but whose commit doesn't show yet. */
+export const packLateNote = `The game can’t see your pack yet. If it went through, it’ll be waiting in ${MAIL_PLACE}.`;
 
 /** What the envelope says for a pack the chain hasn't seen yet. `network` is the chain's name. */
 export const packUnsureNote = (network: string) =>
@@ -340,5 +345,7 @@ export const packUnsureNote = (network: string) =>
 /** What the game says when a pack's send is known to have failed: nothing was bought. */
 export function packGoneLine(free: boolean, otherChain: boolean, network: string): string {
   if (otherChain) return `Your wallet sent your pack to another network, so nothing was spent. Switch to ${network} and try again.`;
-  return free ? "Your free pack didn’t go through, and it wasn’t used." : "Your pack didn’t go through, so nothing was spent. Try again.";
+  // A free pack's voucher holds it for ten minutes (`VOUCHER_TTL_SECONDS`), and Mint offers it again
+  // once that runs out (Bugbot on #609).
+  return free ? "Your free pack didn’t go through, and it wasn’t used. Mint offers it again in about ten minutes." : "Your pack didn’t go through, so nothing was spent. Try again.";
 }

@@ -24,6 +24,7 @@ import {
   owedAfter,
   nextTearIsQuick,
   packGoneLine,
+  packLateNote,
   packUnsureNote,
   packWaitPlan,
   resetSitting,
@@ -219,8 +220,10 @@ describe("a pack whose commit didn't show in the wait (2026-12-11)", () => {
     for (const k of kinds) expect(packWaitPlan(k, null).do).not.toBe("gone");
   });
 
-  it("calls it safe only when the send landed", () => {
-    for (const k of kinds) expect(packWaitPlan(k, false).do === "safe").toBe(k === "landed" || k === "seen");
+  it("never calls a pack safe onchain without its commit: a send that landed with none seen may be the approval alone (Bugbot on #609)", () => {
+    for (const k of kinds) for (const there of [false, null]) expect(packWaitPlan(k, there).do === "late").toBe(k === "landed" || k === "seen");
+    expect(packLateNote).not.toMatch(/safe onchain|paid/i);
+    expect(packLateNote).toContain(MAIL_PLACE);
   });
 
   it("a send the chain hasn't seen is unsure, never “safe onchain”: a wallet's “sent” can come to nothing", () => {
@@ -233,7 +236,7 @@ describe("a pack whose commit didn't show in the wait (2026-12-11)", () => {
 
   it("a pack that never went through says nothing was spent, and a free one that it wasn't used", () => {
     expect(packGoneLine(false, false, "Base Sepolia")).toMatch(/nothing was spent/);
-    expect(packGoneLine(true, false, "Base Sepolia")).toMatch(/wasn’t used/);
+    expect(packGoneLine(true, false, "Base Sepolia")).toMatch(/wasn’t used.*Mint offers it again in about ten minutes/);
     expect(packGoneLine(false, true, "Base Sepolia")).toMatch(/another network.*Switch to Base Sepolia/);
   });
 });
