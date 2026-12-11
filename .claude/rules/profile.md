@@ -23,11 +23,14 @@ paths:
   - "src/components/game/GameWalletNotice.tsx"
   - "src/components/game/useHiddenWalletNotices.ts"
   - "src/components/game/DailyUnlock.tsx"
+  - "src/components/game/useFarcasterVouch.ts"
+  - "src/components/game/WalletMismatch.tsx"
   - "contracts/src/Staking.sol"
   - "docs/linked-wallets-onchain.md"
   - "tests/profile-*"
   - "tests/linked-wallets*"
   - "tests/farcaster-wallets*"
+  - "tests/farcaster-vouch*"
   - "tests/free-*"
   - "tests/game-wallet-*"
   - "tests/move*"
@@ -168,3 +171,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   skipped day isn't lost. The free pack signs under the same three key namespaces (X and Coinbase keys
   reach `freePackClaimed`, which never reads the key). Packs of 5 for everyone. ETH accepted via
   auto-swap → all accounting in $WORD.
+
+- **"Is this Farcaster account this profile's?" has one answer** (`lib/profile/farcasterVouch.ts`,
+  `useFarcasterVouch`): it counts once it has verified (custody or verified address) a wallet IN
+  THE PROFILE, the beta checklist's rule (`fidOwnsAnyWallet`). A web sign-in alone proves the
+  account, not that it is this profile's. The profile's Farcaster row, the checklist's first step,
+  and Today's `WalletMismatch` all read it: on 2026-12-11 a tester saw the row say "Linked", the
+  checklist not count it, and Today warn, all at once, because the three asked three questions.
+  On "no", each names both fixes (verify this wallet in Farcaster, "Settings, then Verified
+  addresses", as the docs say; or link the Farcaster wallet under Wallets) and opens Wallets;
+  "unknown" says nothing. Not changed: the free letters still also count a sign-in that comes with
+  the wallet's profile session (`resolveFreeIdentity`); whether the checklist should too is the
+  owner's call (one Farcaster account could then qualify many profiles).

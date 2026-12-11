@@ -197,6 +197,22 @@ export function summarizeBetaProgress(p: BetaProgressRecord): BetaSummary {
   };
 }
 
+/**
+ * Step 1's line for a player signed in with Farcaster whose account hasn't verified a wallet in
+ * this profile (lib/profile/farcasterVouch, `useFarcasterVouch` "no"). The checklist counts
+ * Farcaster only then (`fidOwnsAnyWallet`), and the profile used to read "Linked" anyway (a
+ * tester, 2026-12-11), so this says why the step isn't done and both ways to finish it. The
+ * server's Farcaster read is cached for five minutes, hence the last sentence. `canLink`: wallets
+ * can be linked into a profile (profiles switched on); without it, linking isn't offered.
+ */
+export function betaVerifyHint(username: string | null, canLink = true): string {
+  const who = username ? ` as @${username}` : "";
+  const fix = canLink
+    ? "Verify this wallet in Farcaster (Settings, then Verified addresses), or link your Farcaster wallet under Wallets."
+    : "Verify this wallet in Farcaster (Settings, then Verified addresses).";
+  return `You’re signed in with Farcaster${who}, but it hasn’t verified a wallet in this profile, so it can’t count yet. ${fix} It can take a few minutes to show here.`;
+}
+
 /** Ready-to-post share text for Farcaster casts and X posts (follows Lexigotchi house copy rules). */
 export function betaShareText(word?: string | null): string {
   const clean = word?.trim().toUpperCase();
