@@ -182,7 +182,7 @@ const PILL_TONE: Record<PillTone, string> = {
 export function Pill({ children, tone, title, className = "" }: { children: ReactNode; tone?: PillTone; title?: string; className?: string }) {
   const toneCls = tone ? PILL_TONE[tone] : "border-ink/25";
   return (
-    <span title={title} className={`inline-flex max-w-full items-center gap-1 rounded-full border-[1.25px] px-2 py-0.5 text-xs font-medium ${toneCls} ${className}`}>
+    <span title={title} className={`inline-flex max-w-full shrink-0 items-center gap-1 rounded-full border-[1.25px] px-2 py-0.5 text-xs font-medium ${toneCls} ${className}`}>
       {children}
     </span>
   );
