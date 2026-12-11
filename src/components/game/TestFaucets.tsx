@@ -6,7 +6,12 @@
  * `runFaucet`). Nothing here exists on mainnet: the caller renders it only on a test network, and
  * the USDC button only while the Shop is on (SHOP_ENABLED) with MockUSDC in the registry. Test USDC
  * never shows as dollars.
+ *
+ * A player signed in with Farcaster whose wallet reads as out of gas can also get a little test
+ * ETH from the game (decisions.md #134; `/api/faucet/gas`, once a week per Farcaster account): the
+ * Farcaster app's wallet pays its own gas, and the public faucets kept failing testers.
  */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { Button } from "./primitives";
@@ -19,6 +24,9 @@ import { NETWORK } from "@/lib/onchain/network";
 import { BASE_SEPOLIA_FAUCETS_URL } from "@/lib/site";
 import { shopEnabled, testUsdcFaucetOn } from "@/lib/shop/config";
 import { usdcLabel } from "@/lib/shop/rules";
+import { GAS_DRIP_LOW_WEI, gasDripLine } from "@/lib/onchain/gasDrip";
+import { authedPostJson } from "./campaignClient";
+import { useViewer } from "./useViewer";
 
 /** The connected wallet's test USDC, or undefined while unknown (null where there is none to read). */
 export function useTestUsdcBalance() {
@@ -33,9 +41,42 @@ export function useTestUsdcBalance() {
   });
 }
 
+/** The connected wallet's test ETH, or undefined while unknown. */
+function useTestEthBalance() {
+  const { address } = useAccount();
+  return useQuery({
+    queryKey: ["gas", "eth", address],
+    enabled: !!address && NETWORK.isTestnet,
+    staleTime: 10_000,
+    queryFn: () => getPublicClient().getBalance({ address: address! }),
+  });
+}
+
 export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
   const g = useGame();
   const openUrl = useOpenUrl();
+  const { address } = useAccount();
+  const viewer = useViewer();
+  const ethBal = useTestEthBalance();
+  const [dripping, setDripping] = useState(false);
+  // Offered only on a balance READ as low: unknown is not "out of gas".
+  const dripOffered = viewer.isAuthed && ethBal.data !== undefined && ethBal.data < GAS_DRIP_LOW_WEI;
+  const drip = async () => {
+    if (!address || dripping) return;
+    setDripping(true);
+    try {
+      const answer = await authedPostJson<{ status?: string }>("/api/faucet/gas", { wallet: address });
+      const { text, tone } = gasDripLine(answer, NETWORK.name);
+      g.toast(text, tone);
+      // A drip still pending lands in a block or two: read once now and once after it should be in.
+      if (answer.ok) {
+        void ethBal.refetch();
+        setTimeout(() => void ethBal.refetch(), 6_000);
+      }
+    } finally {
+      setDripping(false);
+    }
+  };
   // Test USDC is for the Shop: offered only while the Shop is switched on.
   const usdcOn = testUsdcFaucetOn() && shopEnabled();
   const usdcBal = useTestUsdcBalance();
@@ -65,9 +106,22 @@ export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
       <p className="mt-1.5 text-center text-xs text-ink/70">
         Free from the testnet {usdcOn ? "faucets (test USDC: 25 a day)" : "faucet"}. If your wallet pays its own gas, it needs a
         little {NETWORK.name} ETH.{" "}
-        <button onClick={() => void openUrl(BASE_SEPOLIA_FAUCETS_URL)} className="font-medium underline">
-          Get some free
-        </button>
+        {dripOffered ? (
+          <>
+            <button onClick={() => void drip()} disabled={dripping} className="font-medium underline">
+              {dripping ? "Sending…" : "Get some from the game"}
+            </button>
+            , or{" "}
+            <button onClick={() => void openUrl(BASE_SEPOLIA_FAUCETS_URL)} className="font-medium underline">
+              try a faucet
+            </button>
+            .
+          </>
+        ) : (
+          <button onClick={() => void openUrl(BASE_SEPOLIA_FAUCETS_URL)} className="font-medium underline">
+            Get some free
+          </button>
+        )}
       </p>
     </div>
   );

@@ -162,3 +162,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   mainnet addresses; `NEXT_PUBLIC_CHAIN_GAME=0` is the emergency brake back to practice. In the
   chain game the prototype buttons are gone (no skip-a-day; the faucet only on testnet), and
   ascension hides while `Prestige.maxLevel` is 0. **`docs/web3-runtime-plan.md`** is the launch runbook.
+- **Test ETH for gas from the game** (decisions.md #134; the owner, 2026-12-11, "yes!"). The
+  Farcaster app's wallet pays its own gas, and the public faucets kept failing testers, so a wallet
+  with no Base Sepolia ETH couldn't even take the free test $WORD. `POST /api/faucet/gas
+  {wallet}` sends `GAS_DRIP_WEI` (0.0001 ETH) from `RELAYER_PRIVATE_KEY` (`relayGasDrip` in
+  `relayer.ts`, through `broadcast`, with the builder code as its calldata; the suffix test counts
+  `sendTransaction({` too). It needs a Farcaster sign-in, gives one drip per Farcaster account a
+  week and at most `GAS_DRIP_DAILY_CAP` a day (`lib/onchain/gasDripHold`: SET NX in Upstash BEFORE
+  the send, given back only when nothing was broadcast; no Redis refuses, since the rate limits
+  fail open), sends only to a wallet READ as below `GAS_DRIP_LOW_WEI` (a failed read refuses), and
+  never takes the relayer below `GAS_DRIP_RESERVE_WEI`, which keeps paying the reveals. It need not
+  be a wallet the account verified (the Farcaster app's own wallet may not be). Test network only,
+  twice: the route answers 404 on mainnet and `relayGasDrip` refuses there too. The game offers
+  "Get some from the game" in `TestFaucets` only to a Farcaster sign-in whose wallet reads as out
+  of gas (`lib/onchain/gasDrip`, shared with the route); the privacy policy names the hold and its
+  period (`GAS_DRIP_HOLD_DAYS`). The relayer's address can be topped up by anyone with test ETH.
