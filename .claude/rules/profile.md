@@ -174,12 +174,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 
 - **"Is this Farcaster account this profile's?" has one answer** (`lib/profile/farcasterVouch.ts`,
   `useFarcasterVouch`): it counts once it has verified (custody or verified address) a wallet IN
-  THE PROFILE, the beta checklist's rule (`fidOwnsAnyWallet`). A web sign-in alone proves the
-  account, not that it is this profile's. The profile's Farcaster row, the checklist's first step,
-  and Today's `WalletMismatch` all read it: on 2026-12-11 a tester saw the row say "Linked", the
-  checklist not count it, and Today warn, all at once, because the three asked three questions.
-  On "no", each names both fixes (verify this wallet in Farcaster, "Settings, then Verified
-  addresses", as the docs say; or link the Farcaster wallet under Wallets) and opens Wallets;
-  "unknown" says nothing. Not changed: the free letters still also count a sign-in that comes with
-  the wallet's profile session (`resolveFreeIdentity`); whether the checklist should too is the
-  owner's call (one Farcaster account could then qualify many profiles).
+  THE PROFILE (`fidOwnsAnyWallet`). A web sign-in alone proves the account, not that it is this
+  profile's. The profile's Farcaster row, the checklist's first step, and Today's `WalletMismatch`
+  all read it: on 2026-12-11 a tester saw the row say "Linked", the checklist not count it, and
+  Today warn, all at once, because the three asked three questions. On "no", each names both
+  fixes (verify this wallet in Farcaster, "Settings, then Verified addresses", as the docs say; or
+  link the Farcaster wallet under Wallets, only where profiles are on) and opens Wallets;
+  "unknown" says nothing. **The beta checklist also counts a sign-in that comes with a profile
+  session** from one of the profile's wallets, as the free letters do (`evaluateBetaProfile`'s
+  `sessionWallet`; decisions.md #133, knowing one Farcaster account can then verify several
+  profiles). The status reads send the session (`useBetaCampaign`), the first step offers one free
+  wallet sign-in when that is all it lacks (`betaSignHint`), and the copy about the checklist
+  reads `checklistCounts`, never `answer`: the Farcaster app still shows only the account's own
+  wallets, so Today's "won't show in the Farcaster app" stays true. Once counted, step 1 is kept
+  (the progress row only ever fills in), and the FID's other steps (its cast, its Farcaster
+  reminders) count for that profile too.

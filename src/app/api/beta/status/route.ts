@@ -4,6 +4,7 @@ import { BETA_SNAPSHOT_ISO, isBetaCampaignOpen, MAINNET_LAUNCH_DATE } from "@/li
 import { evaluateBetaProfile } from "@/lib/db/betaCampaign";
 import { allow } from "@/lib/ratelimit";
 import { clientIp } from "@/lib/auth/clientIp";
+import { sessionAddress } from "@/lib/profile/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -17,6 +18,10 @@ const json = (body: unknown, status = 200) =>
  * Returns the 7-item Road to Opening Night (Dec 22) checklist status for a wallet's profile.
  * Returns only boolean/via checklist progress (no private emails or personal identifiers), so
  * connected players see live progress immediately without a wallet signature prompt.
+ *
+ * A Farcaster sign-in (Quick Auth) counts for step 1 when it verified one of the profile's wallets,
+ * or when the request also carries a profile session (`x-lexigotchi-session`) from one of them, as
+ * the free letters count it (the owner, 2026-12-11).
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -34,7 +39,7 @@ export async function GET(req: Request) {
   const fresh = url.searchParams.get("fresh") === "1";
 
   try {
-    const status = await evaluateBetaProfile(addr, { authedFid, forceRefresh: fresh });
+    const status = await evaluateBetaProfile(addr, { authedFid, sessionWallet: sessionAddress(req), forceRefresh: fresh });
     return json({
       ok: true,
       active: isBetaCampaignOpen(),

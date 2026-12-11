@@ -287,7 +287,12 @@ export async function fidOwnsAnyWallet(fid: number, wallets: readonly string[]):
  */
 export async function evaluateBetaProfile(
   wallet: string,
-  opts: { authedFid?: number | null; forceRefresh?: boolean } = {},
+  opts: {
+    authedFid?: number | null;
+    /** The wallet whose profile session (`x-lexigotchi-session`) came with the request, if any. */
+    sessionWallet?: string | null;
+    forceRefresh?: boolean;
+  } = {},
 ): Promise<EvaluatedBetaStatus> {
   const chainId = NETWORK.id;
   const addr = wallet.toLowerCase();
@@ -327,7 +332,12 @@ export async function evaluateBetaProfile(
     for (const r of linkRows) if (r.fid) fids.add(r.fid);
   }
   if (opts.authedFid && opts.authedFid > 0 && !fids.has(opts.authedFid)) {
-    if (await fidOwnsAnyWallet(opts.authedFid, wallets)) {
+    // The free letters' rule (lib/onchain/freeIdentity `resolveFreeIdentity`): a Farcaster sign-in
+    // counts for this profile when it verified one of its wallets, OR when the same request carries
+    // a profile session signed by one of them (the player proved both at once). The owner chose this
+    // on 2026-12-11, knowing one Farcaster account can then verify several profiles.
+    const sessionWallet = opts.sessionWallet?.toLowerCase() ?? null;
+    if ((sessionWallet !== null && wallets.includes(sessionWallet)) || (await fidOwnsAnyWallet(opts.authedFid, wallets))) {
       fids.add(opts.authedFid);
     }
   }

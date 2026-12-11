@@ -109,7 +109,7 @@ export function Accounts() {
               didn't count it (2026-12-11). */}
           {fcLinked && vouch.answer === "no" && (
             <p className="text-xs leading-snug text-ink/70">
-              {isBetaCampaignOpen()
+              {isBetaCampaignOpen() && !vouch.checklistCounts
                 ? "It hasn’t verified a wallet in this profile, so the beta checklist can’t count it yet."
                 : "It hasn’t verified a wallet in this profile, so this wallet’s letters won’t show in the Farcaster app."}{" "}
               {vouch.canLink

@@ -6,6 +6,7 @@ import { markShareAttempted, recordCastProof } from "@/lib/db/queries";
 import { accountOf } from "@/lib/db/walletLinks";
 import { verifyShareCast } from "@/lib/neynar";
 import { sessionAccountOf } from "@/lib/profile/account";
+import { sessionAddress } from "@/lib/profile/session";
 import { allow } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +61,7 @@ export async function POST(req: Request) {
       const cast = await verifyShareCast(authedFid);
       if (!cast) {
         await markShareAttempted(authedFid).catch(() => {});
-        const status = await evaluateBetaProfile(account, { authedFid });
+        const status = await evaluateBetaProfile(account, { authedFid, sessionWallet: sessionAddress(req) });
         return json({ ok: true, verified: false, ...status });
       }
       await recordCastProof(authedFid, cast.castHash, cast.castUrl).catch(() => {});

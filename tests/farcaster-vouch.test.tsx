@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { farcasterVerifiesProfile } from "@/lib/profile/farcasterVouch";
-import { betaVerifyHint } from "@/lib/betaCampaign";
+import { betaSignHint, betaVerifyHint } from "@/lib/betaCampaign";
 
 // Made-up wallets: W the connected web wallet, L a wallet linked into its profile, F the
 // Farcaster account's own wallet.
@@ -29,13 +29,24 @@ const env = vi.hoisted(() => ({
     profilesEnabled: true,
   },
   opened: [] as unknown[],
+  /** The connected wallet's stored profile session. */
+  session: null as string | null,
+  betaOpen: false,
 }));
 
 vi.mock("wagmi", () => ({ useAccount: () => ({ address: env.address }) }));
 vi.mock("@/components/game/useViewer", () => ({
   useViewer: () => ({ isAuthed: env.isAuthed, linkedWallets: env.fidWallets, environment: "web" }),
 }));
-vi.mock("@/components/game/useProfile", () => ({ usePublicProfile: () => env.pub }));
+vi.mock("@/components/game/useProfile", () => ({
+  usePublicProfile: () => env.pub,
+  useProfileSession: () => ({ enabled: true, address: env.address ?? null, token: env.session, forget: () => {} }),
+}));
+// The checklist is open only on the test network before its cutoff; here it is a switch.
+vi.mock("@/lib/betaCampaign", async (orig) => ({
+  ...(await orig<typeof import("@/lib/betaCampaign")>()),
+  isBetaCampaignOpen: () => env.betaOpen,
+}));
 vi.mock("@/components/game/state", () => ({ useGame: () => ({ openSheet: (s: unknown) => void env.opened.push(s) }) }));
 
 const { useFarcasterVouch } = await import("@/components/game/useFarcasterVouch");
@@ -43,10 +54,11 @@ const { WalletMismatch } = await import("@/components/game/WalletMismatch");
 
 function setup(over: Partial<Omit<typeof env, "pub">> & { pub?: Partial<typeof env.pub> } = {}) {
   const { pub, ...rest } = over;
-  Object.assign(env, { address: W, isAuthed: true, fidWallets: [F], opened: [] }, rest);
+  Object.assign(env, { address: W, isAuthed: true, fidWallets: [F], opened: [], session: null, betaOpen: false }, rest);
   env.pub = { profile: { wallets: [W] }, loading: false, configKnown: true, profilesEnabled: true, ...pub };
 }
 const vouch = () => renderHook(() => useFarcasterVouch()).result.current.answer;
+const counts = () => renderHook(() => useFarcasterVouch()).result.current.checklistCounts;
 
 afterEach(cleanup);
 
@@ -101,6 +113,25 @@ describe("useFarcasterVouch", () => {
   });
 });
 
+describe("useFarcasterVouch: what the checklist counts (the owner, 2026-12-11)", () => {
+  it("counts a sign-in that comes with this wallet's profile session, though Farcaster verified none", () => {
+    setup({ session: "tok" });
+    expect(vouch()).toBe("no");
+    expect(counts()).toBe(true);
+  });
+
+  it("counts a verified profile wallet, and nothing without a sign-in or a session", () => {
+    setup({ fidWallets: [W] });
+    expect(counts()).toBe(true);
+    setup();
+    expect(counts()).toBe(false);
+    setup({ isAuthed: false, session: "tok" });
+    expect(counts()).toBe(false);
+    setup({ address: undefined, session: "tok" });
+    expect(counts()).toBe(false);
+  });
+});
+
 describe("Today's notice (WalletMismatch)", () => {
   it("warns only when the account verified no wallet in the profile, and opens Wallets", () => {
     setup();
@@ -126,6 +157,18 @@ describe("Today's notice (WalletMismatch)", () => {
     expect(screen.queryByRole("button", { name: "Open Wallets" })).toBeNull();
   });
 
+  it("names the checklist only while it can't count the account", () => {
+    setup({ betaOpen: true });
+    render(<WalletMismatch />);
+    expect(document.body.textContent).toMatch(/the beta checklist can’t count Farcaster for this profile/);
+    cleanup();
+    // With a profile session the checklist counts it; the Farcaster app still won't show these letters.
+    setup({ betaOpen: true, session: "tok" });
+    render(<WalletMismatch />);
+    expect(screen.getByText("Your Farcaster account hasn’t verified this wallet.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/beta checklist/);
+  });
+
   it("stays quiet while anything is unknown", () => {
     setup({ fidWallets: null });
     render(<WalletMismatch />);
@@ -143,5 +186,13 @@ describe("the beta checklist's first step", () => {
     expect(betaVerifyHint(null)).toMatch(/^You’re signed in with Farcaster, but/);
     expect(betaVerifyHint("quillcasts", false)).not.toMatch(/link your Farcaster wallet/);
     expect(betaVerifyHint("quillcasts", false)).toMatch(/Verified addresses\)\. It can take a few minutes/);
+  });
+
+  it("asks for the free wallet sign-in when that is all it takes, in the house style", () => {
+    const line = betaSignHint("quillcasts");
+    expect(line).toMatch(/^You’re signed in with Farcaster as @quillcasts\. Sign in once with this wallet/);
+    expect(line).toMatch(/no transaction/);
+    expect(line).not.toMatch(/[—']/);
+    expect(betaSignHint(null)).toMatch(/^You’re signed in with Farcaster\. Sign in/);
   });
 });
