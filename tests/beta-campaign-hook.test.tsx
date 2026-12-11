@@ -17,6 +17,8 @@ const env = vi.hoisted(() => ({
   fail: false,
   verified: false,
   reads: [] as { url: string; session: string | null }[],
+  /** When set, a read WITHOUT a session waits for this to be called. */
+  gate: null as Promise<void> | null,
 }));
 
 vi.mock("wagmi", () => ({ useAccount: () => ({ address: W }) }));
@@ -32,6 +34,7 @@ vi.mock("@/components/game/campaignClient", () => ({
   maybeAuthedFetch: async (url: string, init?: RequestInit) => {
     const session = new Headers(init?.headers).get("x-lexigotchi-session");
     env.reads.push({ url, session });
+    if (!session && env.gate) await env.gate;
     if (env.fail) return new Response("nope", { status: 500 });
     const verifiedAt = env.verified || session === "fresh-token" ? "2026-12-11T12:00:00Z" : null;
     return Response.json({ ok: true, account: W, payoutWallet: W, progress: { verifiedAt }, summary: {}, persisted: true });
@@ -46,7 +49,7 @@ function wrapper() {
 }
 
 beforeEach(() => {
-  Object.assign(env, { token: null, issued: "fresh-token", fail: false, verified: false, reads: [] });
+  Object.assign(env, { token: null, issued: "fresh-token", fail: false, verified: false, reads: [], gate: null });
 });
 afterEach(cleanup);
 
@@ -83,6 +86,41 @@ describe("useBetaCampaign and the wallet's session", () => {
     expect(env.reads.at(-1)).toMatchObject({ session: "fresh-token" });
     expect(result.current.data?.progress.verifiedAt).toBeTruthy();
     expect(result.current.signing).toBe(false);
+    expect(result.current.readWithSession).toBe(false); // the mock's stored token never changed
+  });
+
+  it("reads again when a session arrives another way, so step 1 can count it (Bugbot on #604)", async () => {
+    const { result, rerender } = renderHook(() => useBetaCampaign(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.data).not.toBeNull());
+    expect(result.current.readWithSession).toBe(false);
+    env.token = "fresh-token"; // signed in from the Profile sheet, or loaded from storage
+    rerender();
+    await waitFor(() => expect(result.current.readWithSession).toBe(true));
+    expect(env.reads.at(-1)).toMatchObject({ session: "fresh-token" });
+    expect(result.current.data?.progress.verifiedAt).toBeTruthy();
+  });
+
+  it("never lets an older read land over the read made with the new session (Bugbot on #604)", async () => {
+    let letGo = () => {};
+    env.gate = new Promise<void>((r) => (letGo = r));
+    const { result } = renderHook(() => useBetaCampaign(), { wrapper: wrapper() });
+    await waitFor(() => expect(env.reads.length).toBe(1)); // the first read, without a session, is out
+    await act(async () => expect(await result.current.signInToCount()).toBe(true));
+    expect(result.current.data?.progress.verifiedAt).toBeTruthy();
+    await act(async () => {
+      letGo();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(result.current.data?.progress.verifiedAt).toBeTruthy();
+    expect(result.current.data?.readWith).toBe("fresh-token");
+  });
+
+  it("says the sign-in didn't count when its read failed, so the step still offers it", async () => {
+    const { result } = renderHook(() => useBetaCampaign(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.data).not.toBeNull());
+    env.fail = true;
+    await act(async () => expect(await result.current.signInToCount()).toBe(false));
+    expect(result.current.data?.readWith).toBeNull();
   });
 
   it("reads nothing more when the wallet sign-in is refused", async () => {

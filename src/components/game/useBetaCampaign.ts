@@ -5,7 +5,7 @@
  * and posts share / Telegram group completions via `/api/beta/action` using either Farcaster
  * Quick Auth or the player's 30-day SIWE profile session.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isBetaCampaignOpen, type BetaProgressRecord, type BetaSummary } from "@/lib/betaCampaign";
@@ -23,6 +23,11 @@ export interface BetaStatusPayload {
   progress: BetaProgressRecord;
   summary: BetaSummary;
   persisted: boolean;
+  /**
+   * The profile session this read was made with (client-side only; the server never sends it), so
+   * the hook can tell a checklist read before the wallet signed in from one read after.
+   */
+  readWith?: string | null;
 }
 
 export type BetaActionKind = "share_farcaster" | "share_x" | "telegram_group";
@@ -39,9 +44,12 @@ export function useBetaCampaign() {
 
   // The wallet's profile session rides with every status read: with a Farcaster sign-in, it is what
   // lets step 1 count that account for this profile (decisions.md #133). It is NOT in the query key:
-  // a new key would show an empty checklist while its first read is out (Bugbot on #604). A sign-in
-  // here reads again at once (`signInToCount`); one made elsewhere rides with the next read.
+  // a new key would show an empty checklist while its first read is out (Bugbot on #604). Instead
+  // each read records the session it was made with (`readWith`), and a read made without the
+  // session the wallet has now is read again (the effect below), whenever and wherever it signed in.
   const sessionToken = profile.sessionToken;
+  const tokenRef = useRef(sessionToken);
+  tokenRef.current = sessionToken;
   const queryKey = useMemo(() => ["betaCampaign", addr, viewer.fid] as const, [addr, viewer.fid]);
 
   /** One status read. A failed read THROWS, so the checklist on screen keeps the last good read. */
@@ -53,7 +61,7 @@ export function useBetaCampaign() {
       );
       const body = res.ok ? ((await res.json().catch(() => null)) as BetaStatusPayload | null) : null;
       if (!body?.ok) throw new Error(`beta status ${res.status}`);
-      return body;
+      return { ...body, readWith: token };
     },
     [addr],
   );
@@ -63,12 +71,18 @@ export function useBetaCampaign() {
     enabled: open && Boolean(addr),
     staleTime: 60_000,
     retry: 1,
-    queryFn: () => (addr ? readStatus(false, sessionToken) : Promise.resolve(null)),
+    // The session at the moment of the read, never one captured when the query was set up.
+    queryFn: () => (addr ? readStatus(false, tokenRef.current) : Promise.resolve(null)),
   });
 
+  /**
+   * A fresh read with `token`. Any older read still out is cancelled first, so it can't land after
+   * this one and put back a checklist read without the session (Bugbot on #604). Null when it failed.
+   */
   const refresh = useCallback(
-    async (token: string | null = sessionToken) => {
+    async (token: string | null = tokenRef.current) => {
       if (!addr || !open) return null;
+      await qc.cancelQueries({ queryKey });
       try {
         const body = await readStatus(true, token);
         qc.setQueryData(queryKey, body);
@@ -77,26 +91,37 @@ export function useBetaCampaign() {
         return null;
       }
     },
-    [addr, open, qc, queryKey, readStatus, sessionToken],
+    [addr, open, qc, queryKey, readStatus],
   );
 
   /**
    * Signed in with Farcaster but without this wallet's profile session: one gasless wallet sign-in
    * makes the session, and a fresh read with it follows at once, so step 1 counts. `signing` holds
-   * until that read is back, so the step never shows the other hint in between.
+   * until that read is back, so the step never shows the other hint in between. False when the
+   * sign-in was refused or the read failed: the step then still offers the sign-in.
    */
   const [signing, setSigning] = useState(false);
+  const signingRef = useRef(false);
   const signInToCount = useCallback(async (): Promise<boolean> => {
     setSigning(true);
+    signingRef.current = true;
     try {
       const tok = await profile.ensureToken();
       if (!tok) return false;
-      await refresh(tok);
-      return true;
+      return (await refresh(tok)) !== null;
     } finally {
+      signingRef.current = false;
       setSigning(false);
     }
   }, [profile, refresh]);
+
+  // A session that arrived any other way (loaded from storage, or a sign-in in the Profile sheet):
+  // the checklist on screen was read without it, so read again now rather than after `staleTime`.
+  const readWith = query.data?.readWith ?? null;
+  useEffect(() => {
+    if (!sessionToken || !query.data || readWith === sessionToken || signingRef.current) return;
+    void refresh(sessionToken);
+  }, [sessionToken, readWith, query.data, refresh]);
 
   const recordAction = useCallback(
     async (action: BetaActionKind): Promise<{ ok: boolean; verified?: boolean; error?: string }> => {
@@ -152,6 +177,7 @@ export function useBetaCampaign() {
                 progress: retryBody.progress,
                 summary: retryBody.summary,
                 persisted: retryBody.persisted,
+                readWith: signedTok,
               });
               return { ok: true, verified: retryBody.verified };
             }
@@ -180,6 +206,7 @@ export function useBetaCampaign() {
           progress: body.progress,
           summary: body.summary,
           persisted: body.persisted,
+          readWith: tok ?? null,
         });
 
         if (action === "share_farcaster" && body.verified === false) {
@@ -208,8 +235,8 @@ export function useBetaCampaign() {
     setActionNote,
     refresh,
     recordAction,
-    /** This wallet has a profile session (sent with every status read). */
-    hasSession: Boolean(sessionToken),
+    /** The checklist on screen was read with this wallet's current profile session. */
+    readWithSession: Boolean(sessionToken) && readWith === sessionToken,
     /** Profiles are switched on, so a wallet session can be made at all. */
     canSignIn: profile.enabled,
     signing,
