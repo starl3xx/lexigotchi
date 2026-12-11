@@ -215,16 +215,20 @@ export function SellDesk({
 
       {/* Right: Your Active Listings */}
       <section className="rounded-2xl border-2 border-ink bg-card p-3.5 shadow-[0_3px_0_var(--shadow-ink)]">
-        <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-dashed border-ink/15 pb-2.5">
-          <div>
+        <div className="mb-3 border-b-2 border-dashed border-ink/15 pb-2.5">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-extrabold text-ink">For sale by you</h2>
-            <p className="text-xs text-ink/70">90% to you · 10% Rewards Pool · instant sale</p>
-            {/* Letters on sale are out of play (decisions.md #115). */}
-            {g.market.myLetters.length > 0 && (
-              <p className="mt-0.5 text-xs text-ink/70">Letters for sale stay in your Collection, but you can’t spell or roll with them until you take them off sale.</p>
+            {liveCount > 0 && (
+              <Pill tone="gold" className="whitespace-nowrap">
+                {liveCount} live
+              </Pill>
             )}
           </div>
-          {liveCount > 0 && <Pill tone="gold">{liveCount} live</Pill>}
+          <p className="text-xs text-ink/70">90% to you · 10% Rewards Pool · instant sale</p>
+          {/* Letters on sale are out of play (decisions.md #115). */}
+          {g.market.myLetters.length > 0 && (
+            <p className="mt-0.5 text-xs text-ink/70">Letters for sale stay in your Collection, but you can’t spell or roll with them until you take them off sale.</p>
+          )}
         </div>
 
         {nothingListed ? (
