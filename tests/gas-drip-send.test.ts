@@ -1,6 +1,6 @@
 /**
- * The test-ETH drip (decisions.md #134): the send from the relayer key, the weekly hold per
- * Farcaster account, and what the game says. The chain and Redis are faked; the route is held in
+ * The test-ETH drip (decisions.md #134, #135): the send from the relayer key, the weekly hold per
+ * Farcaster account or wallet, the Base history check, and what the game says. The chain and Redis are faked; the route is held in
  * tests/gas-drip-route.test.ts.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -69,9 +69,37 @@ const redis = {
 };
 vi.mock("@/lib/redis", () => ({ getRedis: () => (redisOn ? redis : null) }));
 
-const { relayGasDrip, GAS_DRIP_WEI, GAS_DRIP_RESERVE_WEI } = await import("@/lib/onchain/relayer");
+/** Base mainnet, as `hasUsedBase` reads it: one wallet's sent count, balance, and code. */
+const mainnetRpc = { sent: 0, balance: 0n, code: "0x", fail: false };
+vi.mock("@/lib/onchain/transport", async (orig) => {
+  const { custom, toHex } = await import("viem");
+  return {
+    ...(await orig<typeof import("@/lib/onchain/transport")>()),
+    rpcTransport: () =>
+      custom(
+        {
+          request: async ({ method }: { method: string }) => {
+            if (mainnetRpc.fail) throw new Error("rpc down");
+            if (method === "eth_getTransactionCount") return toHex(mainnetRpc.sent);
+            if (method === "eth_getBalance") return toHex(mainnetRpc.balance);
+            if (method === "eth_getCode") return mainnetRpc.code;
+            if (method === "eth_chainId") return "0x2105";
+            throw new Error(`unexpected ${method}`);
+          },
+        },
+        { retryCount: 0 },
+      ),
+  };
+});
+
+const { relayGasDrip, GAS_DRIP_WEI, GAS_DRIP_RESERVE_WEI, GAS_DRIP_WALLET_FLOOR_WEI } = await import("@/lib/onchain/relayer");
+const { hasUsedBase } = await import("@/lib/onchain/mainnet");
 const { BUILDER_DATA_SUFFIX } = await import("@/lib/onchain/builderCode");
-const { holdGasDrip, releaseGasDrip, dripFidKey, GAS_DRIP_DAILY_CAP, lockGasDrip, unlockGasDrip } = await import("@/lib/onchain/gasDripHold");
+const { holdGasDrip, releaseGasDrip, dripHoldKey, GAS_DRIP_DAILY_CAP, GAS_DRIP_WALLET_DAILY_CAP, lockGasDrip, unlockGasDrip } = await import(
+  "@/lib/onchain/gasDripHold"
+);
+const fid = (n: number) => ({ kind: "fid" as const, fid: n });
+const wallet = (a: string) => ({ kind: "wallet" as const, wallet: a });
 const { gasDripLine } = await import("@/lib/onchain/gasDrip");
 
 beforeEach(() => {
@@ -84,6 +112,7 @@ beforeEach(() => {
   chain.nonce = { latest: 10, pending: 10 };
   store.clear();
   redisOn = true;
+  Object.assign(mainnetRpc, { sent: 0, balance: 0n, code: "0x", fail: false });
 });
 
 describe("relayGasDrip", () => {
@@ -146,6 +175,15 @@ describe("relayGasDrip", () => {
     expect(await relayGasDrip(TO)).toEqual({ kind: "unavailable", reason: "drip_empty" });
   });
 
+  it("stops a wallet's drip at its higher floor, kept for Farcaster testers (decisions.md #135)", async () => {
+    chain.relayerBalance = GAS_DRIP_WALLET_FLOOR_WEI + GAS_DRIP_WEI - 1n;
+    expect(await relayGasDrip(TO, GAS_DRIP_WALLET_FLOOR_WEI)).toEqual({ kind: "unavailable", reason: "drip_empty" });
+    expect((await relayGasDrip(TO)).kind).toBe("sent");
+    // A floor below the reveals' reserve never lowers it.
+    chain.relayerBalance = GAS_DRIP_RESERVE_WEI;
+    expect(await relayGasDrip(TO, 0n)).toEqual({ kind: "unavailable", reason: "drip_empty" });
+  });
+
   it("never sends without the relayer key", async () => {
     vi.stubEnv("RELAYER_PRIVATE_KEY", "");
     expect(await relayGasDrip(TO)).toEqual({ kind: "unavailable", reason: "no_relayer" });
@@ -165,25 +203,42 @@ describe("relayGasDrip", () => {
   });
 });
 
-describe("the weekly hold per Farcaster account", () => {
+describe("the weekly hold per Farcaster account or wallet", () => {
   it("lets an account have one drip, until a drip that was never sent is given back", async () => {
-    expect(await holdGasDrip(84532, 7)).toBe("ok");
-    expect(await holdGasDrip(84532, 7)).toBe("taken");
-    expect(await holdGasDrip(84532, 8)).toBe("ok");
-    await releaseGasDrip(84532, 7);
-    expect(store.has(dripFidKey(84532, 7))).toBe(false);
-    expect(await holdGasDrip(84532, 7)).toBe("ok");
+    expect(await holdGasDrip(84532, fid(7))).toBe("ok");
+    expect(await holdGasDrip(84532, fid(7))).toBe("taken");
+    expect(await holdGasDrip(84532, fid(8))).toBe("ok");
+    await releaseGasDrip(84532, fid(7));
+    expect(store.has(dripHoldKey(84532, fid(7)))).toBe(false);
+    expect(await holdGasDrip(84532, fid(7))).toBe("ok");
   });
 
   it("stops at the day's cap, holding nothing for the account it refused", async () => {
-    for (let fid = 1; fid <= GAS_DRIP_DAILY_CAP; fid++) expect(await holdGasDrip(84532, fid)).toBe("ok");
-    expect(await holdGasDrip(84532, 999)).toBe("full");
-    expect(store.has(dripFidKey(84532, 999))).toBe(false);
+    for (let n = 1; n <= GAS_DRIP_DAILY_CAP; n++) expect(await holdGasDrip(84532, fid(n))).toBe("ok");
+    expect(await holdGasDrip(84532, fid(999))).toBe("full");
+    expect(store.has(dripHoldKey(84532, fid(999)))).toBe(false);
+  });
+
+  it("holds a wallet once a week whatever its case, apart from Farcaster accounts (decisions.md #135)", async () => {
+    const a = "0x5555555555555555555555555555555555555555";
+    expect(await holdGasDrip(84532, wallet(a))).toBe("ok");
+    expect(await holdGasDrip(84532, wallet(a.toUpperCase().replace("0X", "0x")))).toBe("taken");
+    expect(await holdGasDrip(84532, fid(5))).toBe("ok");
+    await releaseGasDrip(84532, wallet(a));
+    expect(await holdGasDrip(84532, wallet(a))).toBe("ok");
+  });
+
+  it("counts wallet drips on their own day's cap, so wallets can't use up Farcaster's (decisions.md #135)", async () => {
+    const w = (n: number) => wallet(`0x${n.toString(16).padStart(40, "0")}`);
+    for (let n = 1; n <= GAS_DRIP_WALLET_DAILY_CAP; n++) expect(await holdGasDrip(84532, w(n))).toBe("ok");
+    expect(await holdGasDrip(84532, w(999))).toBe("full");
+    expect(store.has(dripHoldKey(84532, w(999)))).toBe(false);
+    expect(await holdGasDrip(84532, fid(1))).toBe("ok");
   });
 
   it("refuses when Redis is unset: unknown is not no", async () => {
     redisOn = false;
-    expect(await holdGasDrip(84532, 7)).toBe("unavailable");
+    expect(await holdGasDrip(84532, fid(7))).toBe("unavailable");
     expect(await lockGasDrip(84532)).toBe("unavailable");
   });
 
@@ -198,12 +253,29 @@ describe("the weekly hold per Farcaster account", () => {
   });
 });
 
+describe("hasUsedBase (decisions.md #135)", () => {
+  it("counts a wallet that sent on Base mainnet, holds ETH there, or is a smart wallet deployed there", async () => {
+    expect(await hasUsedBase(TO)).toBe(false);
+    mainnetRpc.sent = 1;
+    expect(await hasUsedBase(TO)).toBe(true);
+    Object.assign(mainnetRpc, { sent: 0, balance: 1n });
+    expect(await hasUsedBase(TO)).toBe(true);
+    Object.assign(mainnetRpc, { balance: 0n, code: "0x6080" });
+    expect(await hasUsedBase(TO)).toBe(true);
+  });
+
+  it("throws when Base can't be read: unknown is not no", async () => {
+    mainnetRpc.fail = true;
+    await expect(hasUsedBase(TO)).rejects.toThrow();
+  });
+});
+
 describe("what the game says", () => {
   it("names each answer in the house style", () => {
     const answers = [
       { ok: true as const, status: "sent" },
       { ok: true as const, status: "pending" },
-      ...["has_gas", "used", "drip_cap", "drip_empty", "wallet_refuses", "unconfirmed", "farcaster_required", "not_signed_in", "rate_limited", "try_again"].map(
+      ...["has_gas", "used", "wallet_used", "no_base_history", "wrong_wallet", "sign_in_required", "drip_cap", "drip_empty", "wallet_refuses", "unconfirmed", "farcaster_required", "not_signed_in", "rate_limited", "try_again"].map(
         (error) => ({ ok: false as const, error }),
       ),
     ];

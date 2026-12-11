@@ -7479,6 +7479,22 @@ setter. All small, riding existing suite patterns.
       Farcaster sign-in whose wallet reads as out of gas; the public faucets stay linked beside it.
     - **Test network only:** the route answers 404 on mainnet, and the send refuses there too.
 
+135. **Test ETH for gas also goes to a wallet signed in on its own, if it has used Base.**
+     (starl3xx, 2026-12-11, "is it possible to get Sepolia ETH for testers on desktop as well? Like,
+     regular wallets", then "Wallets with Base history" of three choices: that, any wallet that
+     signs in, or Farcaster only.)
+    - **Why:** desktop testers with an ordinary wallet and no Farcaster account had only the public
+      faucets, which kept failing them. Desktop testers who sign in with Farcaster on the web
+      already had #134's drip.
+    - **What:** without a Farcaster sign-in, a wallet sign-in (the profile session; free, no
+      transaction) asks for a drip to that wallet only. It must have used Base mainnet: sent a
+      transaction there, hold ETH there, or be a smart wallet deployed there, since a new wallet
+      costs nothing and each of those costs real ETH. A failed read refuses.
+    - **Bounds:** one drip per wallet a week, at most 25 wallet drips a day, counted apart from
+      Farcaster's 50, and a wallet drip never takes the relayer below 0.02 ETH (the reveals' 0.01
+      reserve plus 0.01 kept for Farcaster testers). The weekly hold per wallet stops little on its
+      own; the history check and the day's cap are what bound this path.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

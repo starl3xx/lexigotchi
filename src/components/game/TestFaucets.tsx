@@ -7,9 +7,10 @@
  * the USDC button only while the Shop is on (SHOP_ENABLED) with MockUSDC in the registry. Test USDC
  * never shows as dollars.
  *
- * A player signed in with Farcaster whose wallet reads as out of gas can also get a little test
- * ETH from the game (decisions.md #134; `/api/faucet/gas`, once a week per Farcaster account): the
- * Farcaster app's wallet pays its own gas, and the public faucets kept failing testers.
+ * A player whose wallet reads as out of gas can also get a little test ETH from the game
+ * (`/api/faucet/gas`): signed in with Farcaster, once a week per account (decisions.md #134), or
+ * otherwise after one free wallet sign-in, once a week per wallet that has used Base mainnet (#135).
+ * The Farcaster app's wallet pays its own gas, and the public faucets kept failing testers.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,8 +26,12 @@ import { BASE_SEPOLIA_FAUCETS_URL } from "@/lib/site";
 import { shopEnabled, testUsdcFaucetOn } from "@/lib/shop/config";
 import { usdcLabel } from "@/lib/shop/rules";
 import { GAS_DRIP_LOW_WEI, gasDripLine } from "@/lib/onchain/gasDrip";
-import { authedPostJson } from "./campaignClient";
+import { maybeAuthedFetch } from "./campaignClient";
 import { useViewer } from "./useViewer";
+import { useProfile } from "./useProfile";
+
+/** The profile session's header (lib/profile/session.ts), the wallet sign-in. */
+const SESSION_HEADER = "x-lexigotchi-session";
 
 /** The connected wallet's test USDC, or undefined while unknown (null where there is none to read). */
 export function useTestUsdcBalance() {
@@ -57,15 +62,33 @@ export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
   const openUrl = useOpenUrl();
   const { address } = useAccount();
   const viewer = useViewer();
+  const profile = useProfile();
   const ethBal = useTestEthBalance();
-  const [dripping, setDripping] = useState(false);
-  // Offered only on a balance READ as low: unknown is not "out of gas".
-  const dripOffered = viewer.isAuthed && ethBal.data !== undefined && ethBal.data < GAS_DRIP_LOW_WEI;
+  const [dripping, setDripping] = useState<false | "signing" | "sending">(false);
+  // Offered only on a balance READ as low: unknown is not "out of gas". A Farcaster sign-in asks as
+  // it is; anyone else signs in with the wallet first (free, no transaction) where profiles are on.
+  const dripOffered = (viewer.isAuthed || profile.enabled) && ethBal.data !== undefined && ethBal.data < GAS_DRIP_LOW_WEI;
+  const needsSignIn = !viewer.isAuthed && !profile.sessionToken;
   const drip = async () => {
     if (!address || dripping) return;
-    setDripping(true);
+    // Busy before the sign-in, so a second tap can't open a second wallet prompt.
+    setDripping(needsSignIn ? "signing" : "sending");
     try {
-      const answer = await authedPostJson<{ status?: string }>("/api/faucet/gas", { wallet: address });
+      let token = profile.sessionToken;
+      if (!viewer.isAuthed && !token) {
+        token = await profile.ensureToken();
+        if (!token) return; // the sign-in was declined or failed: nothing more to say here
+        setDripping("sending");
+      }
+      // The Farcaster token rides along when there is one; the wallet's session always does.
+      const res = await maybeAuthedFetch("/api/faucet/gas", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(token ? { [SESSION_HEADER]: token } : {}) },
+        body: JSON.stringify({ wallet: address }),
+      });
+      const answer = (await res.json().catch(() => ({ ok: false, error: "request_failed" }))) as
+        | { ok: true; status?: string }
+        | { ok: false; error?: string };
       const { text, tone } = gasDripLine(answer, NETWORK.name);
       g.toast(text, tone);
       // A drip still pending lands in a block or two: read once now and once after it should be in.
@@ -73,6 +96,9 @@ export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
         void ethBal.refetch();
         setTimeout(() => void ethBal.refetch(), 6_000);
       }
+    } catch {
+      const { text, tone } = gasDripLine({ ok: false }, NETWORK.name);
+      g.toast(text, tone);
     } finally {
       setDripping(false);
     }
@@ -108,10 +134,10 @@ export function TestFaucets({ size = "lg" }: { size?: "md" | "lg" }) {
         little {NETWORK.name} ETH.{" "}
         {dripOffered ? (
           <>
-            <button onClick={() => void drip()} disabled={dripping} className="font-medium underline">
-              {dripping ? "Sending…" : "Get some from the game"}
+            <button onClick={() => void drip()} disabled={dripping !== false} className="font-medium underline">
+              {dripping === "signing" ? "Signing in…" : dripping === "sending" ? "Sending…" : "Get some from the game"}
             </button>
-            , or{" "}
+            {needsSignIn && " (one free sign-in with your wallet, no transaction)"}, or{" "}
             <button onClick={() => void openUrl(BASE_SEPOLIA_FAUCETS_URL)} className="font-medium underline">
               try a faucet
             </button>

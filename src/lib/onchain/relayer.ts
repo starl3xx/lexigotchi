@@ -557,13 +557,21 @@ async function sendLetterpressReveal(commitId: bigint, mintIndex: number, signat
  */
 export const GAS_DRIP_WEI = 100_000_000_000_000n; // 0.0001 ETH
 export const GAS_DRIP_RESERVE_WEI = 10_000_000_000_000_000n; // 0.01 ETH, kept for reveals
+/**
+ * A drip to a wallet signed in on its own stops here (decisions.md #135): the reveals' reserve plus
+ * 0.01 ETH more kept for Farcaster testers, so wallet drips can never use up theirs.
+ */
+export const GAS_DRIP_WALLET_FLOOR_WEI = 20_000_000_000_000_000n; // 0.02 ETH
 /** A transfer to a plain wallet is 21,000 gas plus the builder code's bytes; a smart wallet's receive costs more. */
 const GAS_DRIP_GAS_CEILING = 100_000n;
 
 export type GasDrip = { kind: "sent"; txHash: Hash } | Unmined;
 
-/** Send `GAS_DRIP_WEI` to `to` from the relayer key and wait for it. Test network only. */
-export async function relayGasDrip(to: `0x${string}`): Promise<GasDrip> {
+/**
+ * Send `GAS_DRIP_WEI` to `to` from the relayer key and wait for it. Test network only. `floor` is
+ * what the relayer must still hold after it (never less than `GAS_DRIP_RESERVE_WEI`).
+ */
+export async function relayGasDrip(to: `0x${string}`, floor: bigint = GAS_DRIP_RESERVE_WEI): Promise<GasDrip> {
   if (!NETWORK.isTestnet) return { kind: "unavailable", reason: "mainnet" };
   const pk = process.env.RELAYER_PRIVATE_KEY;
   if (!pk) return { kind: "unavailable", reason: "no_relayer" };
@@ -584,7 +592,8 @@ export async function relayGasDrip(to: `0x${string}`): Promise<GasDrip> {
   } catch {
     return { kind: "unavailable", reason: "send_failed" };
   }
-  if (left < GAS_DRIP_RESERVE_WEI + GAS_DRIP_WEI * BigInt(1 + pendingSends)) return { kind: "unavailable", reason: "drip_empty" };
+  const keep = floor > GAS_DRIP_RESERVE_WEI ? floor : GAS_DRIP_RESERVE_WEI;
+  if (left < keep + GAS_DRIP_WEI * BigInt(1 + pendingSends)) return { kind: "unavailable", reason: "drip_empty" };
   let gas: bigint;
   try {
     gas = await w.estimateGas({ account: w.account, to, value: GAS_DRIP_WEI, data: BUILDER_DATA_SUFFIX });
