@@ -6,7 +6,10 @@
  */
 import { describe, it, expect } from "vitest";
 import { LETTERS_BY_FREQUENCY } from "@/lib/economy";
+import { readFileSync } from "node:fs";
+import { SETTLE_GRACE_SECONDS } from "@/lib/db/freeClaims";
 import {
+  FREE_PACK_BACK_MINUTES,
   MAIL_PLACE,
   QUICK_AFTER,
   bagWithMail,
@@ -234,9 +237,17 @@ describe("a pack whose commit didn't show in the wait (2026-12-11)", () => {
     expect(note).toContain(MAIL_PLACE);
   });
 
+  it("the free pack's wait covers its voucher's life and the grace before it is settled (Bugbot on #609)", () => {
+    const route = readFileSync("src/app/api/mint/free-pack/route.ts", "utf8");
+    const ttl = Number(/const VOUCHER_TTL_SECONDS = (\d+);/.exec(route)?.[1]);
+    expect(ttl).toBeGreaterThan(0);
+    expect(FREE_PACK_BACK_MINUTES * 60).toBeGreaterThanOrEqual(ttl + SETTLE_GRACE_SECONDS);
+    expect(FREE_PACK_BACK_MINUTES * 60).toBeLessThan(ttl + SETTLE_GRACE_SECONDS + 300);
+  });
+
   it("a pack that never went through says nothing was spent, and a free one that it wasn't used", () => {
     expect(packGoneLine(false, false, "Base Sepolia")).toMatch(/nothing was spent/);
-    expect(packGoneLine(true, false, "Base Sepolia")).toMatch(/wasn’t used.*Mint offers it again in about ten minutes/);
+    expect(packGoneLine(true, false, "Base Sepolia")).toMatch(/wasn’t used.*Mint offers it again in about fifteen minutes/);
     expect(packGoneLine(false, true, "Base Sepolia")).toMatch(/another network.*Switch to Base Sepolia/);
   });
 });

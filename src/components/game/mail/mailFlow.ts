@@ -342,10 +342,19 @@ export const packLateNote = `The game can’t see your pack yet. If it went thro
 export const packUnsureNote = (network: string) =>
   `Your pack hasn’t reached ${network} yet. If your wallet sends it, it’ll be waiting in ${MAIL_PLACE}. Nothing is spent until then.`;
 
+/**
+ * How long until Mint offers a free pack again after its send failed: its voucher's life on the
+ * free-pack route (`VOUCHER_TTL_SECONDS`, 10 minutes) plus the grace before an unused grant is
+ * settled (`SETTLE_GRACE_SECONDS` in lib/db/freeClaims, 5 minutes). Both are server code, so the
+ * figure is written here and tests/mail-flow.test.ts holds it to them (Bugbot on #609).
+ */
+export const FREE_PACK_BACK_MINUTES = 15;
+const FREE_PACK_BACK_WORDS = "fifteen";
+
 /** What the game says when a pack's send is known to have failed: nothing was bought. */
 export function packGoneLine(free: boolean, otherChain: boolean, network: string): string {
   if (otherChain) return `Your wallet sent your pack to another network, so nothing was spent. Switch to ${network} and try again.`;
-  // A free pack's voucher holds it for ten minutes (`VOUCHER_TTL_SECONDS`), and Mint offers it again
-  // once that runs out (Bugbot on #609).
-  return free ? "Your free pack didn’t go through, and it wasn’t used. Mint offers it again in about ten minutes." : "Your pack didn’t go through, so nothing was spent. Try again.";
+  return free
+    ? `Your free pack didn’t go through, and it wasn’t used. Mint offers it again in about ${FREE_PACK_BACK_WORDS} minutes.`
+    : "Your pack didn’t go through, so nothing was spent. Try again.";
 }

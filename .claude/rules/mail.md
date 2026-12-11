@@ -88,7 +88,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   OWN result AFTER the wait (`traceNow`, one capped look, so a late landing is seen) and look once
   more (`packAfterWait`, then mailFlow's pure `packWaitPlan`): a send known to have failed with no
   commit there drops the envelope and says nothing was spent (a free pack: Mint offers it again
-  once its 10-minute voucher runs out); one that landed with no commit seen says the game can't
+  in about `FREE_PACK_BACK_MINUTES`, its voucher's life plus the settling grace); one that landed with no commit seen says the game can't
   see it yet (it may be the approval alone); one the chain hasn't seen says so ("Nothing is spent
   until then"). "Safe onchain" is said only of a commit the chain shows (all Bugbot on #609). Waiting mail is
   named by its place, `MAIL_PLACE` ("Your mail, at the top of the game"), never "on Today", which
