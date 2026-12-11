@@ -1696,6 +1696,14 @@ dialog.inbox-popover:popover-open {
    ribbon, a stamp, the band of light) is covered the same way. KEEP IT, and if a letter is ever
    seen to tick by a pixel as a card starts to move, look here first. */
 .sc-face { position: absolute; inset: 0; overflow: hidden; contain: paint; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #1b1714; transform: translateZ(0); }
+/* A card's front sits on paper (#fcf7ea), never the dark ink ground used behind the card back. */
+.sc-front { background: #fcf7ea; }
+/* WebKit never had Chromium's 1px lean jump (comment above), and pairing `contain: paint` with
+   `preserve-3d` + `backface-visibility: hidden` + `translateZ(0)` causes Safari to paint `.sc-face`
+   as a blank backing box on initial load until a later animation or scroll forces a repaint. */
+@supports (background: -webkit-named-image(i)) {
+  .sc-face { contain: none; }
+}
 /* Inside a framed turning card (.sc-face), the border takes 2px or 3px from all four edges of the
    16:9 .sc box, leaving an inner box slightly shorter than 16:9 of its inner width. Filling the
    face (matching .cb on the back and the <img> server back) keeps all four cream margins equal

@@ -262,7 +262,11 @@ export function CollabPage({
           disclaimer={illustrationOf(pitch)}
           backSrc={pitch.back}
           front={
-            <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} in front of a pinstriped wall, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}>
+            <div
+              role="img"
+              className="absolute inset-0 h-full w-full"
+              aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} in front of a pinstriped wall, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}
+            >
               {/* Stock (light), the face every word starts on: a collab word's is the collab stock (lib/cardArt/collabStock) */}
               <SceneFrame scene="stock" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />
             </div>
