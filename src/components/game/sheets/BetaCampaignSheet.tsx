@@ -66,7 +66,8 @@ export function BetaCampaignSheet() {
   const vouch = useFarcasterVouch();
   const fcUnverified = vouch.answer === "no";
   // Signed in with Farcaster, but this wallet has no profile session: one wallet sign-in counts it.
-  const fcNeedsSession = fcUnverified && !beta.hasSession && beta.canSignIn;
+  // While that sign-in and its read are out, the step keeps saying so (Bugbot on #604).
+  const fcNeedsSession = fcUnverified && (beta.signing || (!beta.hasSession && beta.canSignIn));
   const summary = beta.data?.summary ?? summarizeBetaProgress(EMPTY_BETA_PROGRESS);
   const progress = beta.data?.progress ?? EMPTY_BETA_PROGRESS;
 

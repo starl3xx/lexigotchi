@@ -38,52 +38,65 @@ export function useBetaCampaign() {
   const [actionNote, setActionNote] = useState<string | null>(null);
 
   // The wallet's profile session rides with every status read: with a Farcaster sign-in, it is what
-  // lets step 1 count that account for this profile (the free letters' rule; the owner, 2026-12-11).
+  // lets step 1 count that account for this profile (decisions.md #133). It is NOT in the query key:
+  // a new key would show an empty checklist while its first read is out (Bugbot on #604). A sign-in
+  // here reads again at once (`signInToCount`); one made elsewhere rides with the next read.
   const sessionToken = profile.sessionToken;
-  const statusInit = useMemo<RequestInit | undefined>(
-    () => (sessionToken ? { headers: { "x-lexigotchi-session": sessionToken } } : undefined),
-    [sessionToken],
+  const queryKey = useMemo(() => ["betaCampaign", addr, viewer.fid] as const, [addr, viewer.fid]);
+
+  /** One status read. A failed read THROWS, so the checklist on screen keeps the last good read. */
+  const readStatus = useCallback(
+    async (fresh: boolean, token: string | null): Promise<BetaStatusPayload> => {
+      const res = await maybeAuthedFetch(
+        `/api/beta/status?address=${encodeURIComponent(addr ?? "")}${fresh ? "&fresh=1" : ""}`,
+        token ? { headers: { "x-lexigotchi-session": token } } : undefined,
+      );
+      const body = res.ok ? ((await res.json().catch(() => null)) as BetaStatusPayload | null) : null;
+      if (!body?.ok) throw new Error(`beta status ${res.status}`);
+      return body;
+    },
+    [addr],
   );
-  const queryKey = useMemo(() => ["betaCampaign", addr, viewer.fid, Boolean(sessionToken)] as const, [addr, viewer.fid, sessionToken]);
 
   const query = useQuery<BetaStatusPayload | null>({
     queryKey,
     enabled: open && Boolean(addr),
     staleTime: 60_000,
-    queryFn: async () => {
-      if (!addr) return null;
-      const res = await maybeAuthedFetch(`/api/beta/status?address=${encodeURIComponent(addr)}`, statusInit);
-      if (!res.ok) return null;
-      const body = (await res.json().catch(() => null)) as BetaStatusPayload | null;
-      return body?.ok ? body : null;
-    },
+    retry: 1,
+    queryFn: () => (addr ? readStatus(false, sessionToken) : Promise.resolve(null)),
   });
 
-  const refresh = useCallback(async () => {
-    if (!addr || !open) return null;
-    const res = await maybeAuthedFetch(`/api/beta/status?address=${encodeURIComponent(addr)}&fresh=1`, statusInit);
-    if (!res.ok) return null;
-    const body = (await res.json().catch(() => null)) as BetaStatusPayload | null;
-    if (body?.ok) {
-      qc.setQueryData(queryKey, body);
-      return body;
-    }
-    return null;
-  }, [addr, open, qc, queryKey, statusInit]);
+  const refresh = useCallback(
+    async (token: string | null = sessionToken) => {
+      if (!addr || !open) return null;
+      try {
+        const body = await readStatus(true, token);
+        qc.setQueryData(queryKey, body);
+        return body;
+      } catch {
+        return null;
+      }
+    },
+    [addr, open, qc, queryKey, readStatus, sessionToken],
+  );
 
   /**
    * Signed in with Farcaster but without this wallet's profile session: one gasless wallet sign-in
-   * makes the session, and the status read that follows carries both, so step 1 counts.
+   * makes the session, and a fresh read with it follows at once, so step 1 counts. `signing` holds
+   * until that read is back, so the step never shows the other hint in between.
    */
   const [signing, setSigning] = useState(false);
   const signInToCount = useCallback(async (): Promise<boolean> => {
     setSigning(true);
     try {
-      return Boolean(await profile.ensureToken());
+      const tok = await profile.ensureToken();
+      if (!tok) return false;
+      await refresh(tok);
+      return true;
     } finally {
       setSigning(false);
     }
-  }, [profile]);
+  }, [profile, refresh]);
 
   const recordAction = useCallback(
     async (action: BetaActionKind): Promise<{ ok: boolean; verified?: boolean; error?: string }> => {
