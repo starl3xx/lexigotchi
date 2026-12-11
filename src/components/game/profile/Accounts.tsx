@@ -107,12 +107,14 @@ export function Accounts() {
           {/* Signed in is not yet this profile's: the account must have verified one of its wallets
               (useFarcasterVouch). Without this line the row read as done while the beta checklist
               didn't count it (2026-12-11). */}
-          {fcLinked && vouch === "no" && (
+          {fcLinked && vouch.answer === "no" && (
             <p className="text-xs leading-snug text-ink/70">
               {isBetaCampaignOpen()
                 ? "It hasn’t verified a wallet in this profile, so the beta checklist can’t count it yet."
                 : "It hasn’t verified a wallet in this profile, so this wallet’s letters won’t show in the Farcaster app."}{" "}
-              Verify this wallet in Farcaster (Settings, then Verified addresses), or link your Farcaster wallet under Wallets.
+              {vouch.canLink
+                ? "Verify this wallet in Farcaster (Settings, then Verified addresses), or link your Farcaster wallet under Wallets."
+                : "Verify this wallet in Farcaster (Settings, then Verified addresses)."}
             </p>
           )}
         </Row>

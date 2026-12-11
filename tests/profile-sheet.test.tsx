@@ -30,6 +30,7 @@ const env = vi.hoisted(() => ({
   pending: null as null | { code: string; account?: string; madeBy?: string },
   fcSignedIn: false,
   vouch: "signed-out" as "signed-out" | "unknown" | "yes" | "no",
+  canLink: true,
 }));
 
 vi.mock("wagmi", () => ({ useAccount: () => ({ address: env.address }), useDisconnect: () => ({ disconnect: () => void env.disconnects++ }) }));
@@ -57,7 +58,7 @@ vi.mock("@/components/game/useViewer", () => ({
     signOut: fn,
   }),
 }));
-vi.mock("@/components/game/useFarcasterVouch", () => ({ useFarcasterVouch: () => env.vouch }));
+vi.mock("@/components/game/useFarcasterVouch", () => ({ useFarcasterVouch: () => ({ answer: env.vouch, canLink: env.canLink }) }));
 vi.mock("@/components/game/useVerifiedWallet", () => ({ useVerifiedWallet: () => ({ verified: true, recheck: fn }) }));
 vi.mock("@/components/game/DailyUnlock", () => ({ useDailyEligibility: () => ({ eligible: true, checking: false }) }));
 vi.mock("@/components/game/useShare", () => ({ useOpenUrl: () => fn }));
@@ -109,6 +110,7 @@ function his(over: Partial<typeof env> = {}) {
     pending: null,
     fcSignedIn: false,
     vouch: "signed-out",
+    canLink: true,
     holdings: { [G]: { letters: 212, words: 21, staked: 0, word: 99_750_006 }, [F1]: empty, [F2]: { ...empty, letters: 5, word: 11_352_000 } },
     profile: {
       address: G,
@@ -200,6 +202,14 @@ describe("the Farcaster row, signed in on the web", () => {
     const line = accounts.getByText(unverified);
     expect(line.textContent).toMatch(/Verify this wallet in Farcaster \(Settings, then Verified addresses\)/);
     expect(line.textContent).toMatch(/link your Farcaster wallet under Wallets/);
+  });
+
+  it("never offers linking where wallets can't be linked (Bugbot on #603)", () => {
+    his({ fcSignedIn: true, vouch: "no", canLink: false });
+    draw();
+    const line = within(part("accounts")).getByText(unverified);
+    expect(line.textContent).toMatch(/Verify this wallet in Farcaster/);
+    expect(line.textContent).not.toMatch(/link your Farcaster wallet/);
   });
 
   it("says nothing more once it verified one, or while that is unknown", () => {

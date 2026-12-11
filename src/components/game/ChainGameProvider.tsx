@@ -246,7 +246,13 @@ type RoundReveal = (RollReveal & { commitId: string; error?: undefined }) | { co
  * effect never shows (`traceSend`).
  */
 /** `sponsored`: ask the paymaster to pay the gas (only calls the CDP policy allows: see sendCalls). */
-type RunOpts = { settles?: boolean; sponsored?: boolean; onSent?: (result: SendResult) => void };
+type RunOpts = {
+  settles?: boolean;
+  sponsored?: boolean;
+  onSent?: (result: SendResult) => void;
+  /** The send failed before the wallet accepted it; `cancelled` when the player said no. */
+  onRefused?: (cancelled: boolean) => void;
+};
 type RunFn = (label: string, build: () => Call[], opts?: RunOpts) => Promise<boolean>;
 /** What became of a Letters commit the game asked to have opened (`revealCommit` says each). */
 /**
@@ -899,8 +905,14 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         return true;
       } catch (err) {
         const msg = (err as Error).message ?? "";
+        const cancelled = /reject|denied|4001/i.test(msg);
+        try {
+          opts?.onRefused?.(cancelled);
+        } catch (e) {
+          console.warn("[send] onRefused threw", e);
+        }
         // A user rejection is not a failure worth alarming anyone about.
-        if (/reject|denied|4001/i.test(msg)) toast("Cancelled", "info");
+        if (cancelled) toast("Cancelled", "info");
         // The fee caps (decisions.md #118): the price moved above the one shown, and nothing was
         // charged. Say so, and read the prices again so the next tap shows the new one.
         else if (priceMoved(msg)) {
@@ -1778,13 +1790,19 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       // cached balance: a cache from before a spend set a target the mint could never reach.
       const before = await balanceOf().catch(() => undefined);
       let sent: SendResult | undefined;
-      const ok = await run("Faucet", f.calls, { settles: true, onSent: (r) => (sent = r) });
+      let failedToSend = false;
+      const ok = await run("Faucet", f.calls, {
+        settles: true,
+        onSent: (r) => (sent = r),
+        onRefused: (cancelled) => (failedToSend = !cancelled),
+      });
       if (!ok) {
-        // Refused before anything was sent. In the Farcaster app that is usually a wallet with no
-        // Base Sepolia ETH: it pays its own gas, and its own error (cut short in the "failed" toast)
-        // doesn't say so (testers, 2026-12-09 and 2026-12-11). Said only when the balance READS 0,
-        // and with "if", since a sponsored smart wallet holds none and needs none.
-        const eth = await withTimeout(client.getBalance({ address }).catch(() => null), READ_MS, null);
+        // The wallet failed to send (not the player cancelling: Bugbot on #603). In the Farcaster app
+        // that is usually a wallet with no Base Sepolia ETH: it pays its own gas, and its own error
+        // (cut short in the "failed" toast) doesn't say so (testers, 2026-12-09 and 2026-12-11).
+        // Said only when the balance READS 0, and with "if", since a sponsored smart wallet holds
+        // none and needs none.
+        const eth = failedToSend ? await withTimeout(client.getBalance({ address }).catch(() => null), READ_MS, null) : null;
         if (eth === 0n) {
           toast(`Your wallet has no ${NETWORK.name} ETH. If it pays its own gas, it needs a little: Your $WORD has a link to get some free.`, "info", 15_000);
         }

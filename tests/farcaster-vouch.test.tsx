@@ -46,7 +46,7 @@ function setup(over: Partial<Omit<typeof env, "pub">> & { pub?: Partial<typeof e
   Object.assign(env, { address: W, isAuthed: true, fidWallets: [F], opened: [] }, rest);
   env.pub = { profile: { wallets: [W] }, loading: false, configKnown: true, profilesEnabled: true, ...pub };
 }
-const vouch = () => renderHook(() => useFarcasterVouch()).result.current;
+const vouch = () => renderHook(() => useFarcasterVouch()).result.current.answer;
 
 afterEach(cleanup);
 
@@ -118,6 +118,14 @@ describe("Today's notice (WalletMismatch)", () => {
     expect(screen.queryByText(/hasn’t verified this wallet/)).toBeNull();
   });
 
+  it("offers only verifying where wallets can't be linked, with no Wallets button (Bugbot on #603)", () => {
+    setup({ pub: { profilesEnabled: false, profile: null } });
+    render(<WalletMismatch />);
+    expect(document.body.textContent).toMatch(/verify this wallet in Farcaster/);
+    expect(document.body.textContent).not.toMatch(/link your Farcaster wallet/);
+    expect(screen.queryByRole("button", { name: "Open Wallets" })).toBeNull();
+  });
+
   it("stays quiet while anything is unknown", () => {
     setup({ fidWallets: null });
     render(<WalletMismatch />);
@@ -133,5 +141,7 @@ describe("the beta checklist's first step", () => {
     expect(line).toMatch(/link your Farcaster wallet under Wallets/);
     expect(line).not.toMatch(/[—']/);
     expect(betaVerifyHint(null)).toMatch(/^You’re signed in with Farcaster, but/);
+    expect(betaVerifyHint("quillcasts", false)).not.toMatch(/link your Farcaster wallet/);
+    expect(betaVerifyHint("quillcasts", false)).toMatch(/Verified addresses\)\. It can take a few minutes/);
   });
 });

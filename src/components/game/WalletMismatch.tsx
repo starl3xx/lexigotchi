@@ -25,10 +25,10 @@ import { useFarcasterVouch } from "./useFarcasterVouch";
 
 export function WalletMismatch() {
   const { openSheet } = useGame();
-  const vouch = useFarcasterVouch();
+  const { answer, canLink } = useFarcasterVouch();
   const [dismissed, setDismissed] = useState(false);
 
-  if (dismissed || vouch !== "no") return null;
+  if (dismissed || answer !== "no") return null;
 
   return (
     <Card className="border-gold bg-gold/10">
@@ -38,14 +38,25 @@ export function WalletMismatch() {
           <span className="font-display text-sm font-extrabold text-ink">Your Farcaster account hasn’t verified this wallet.</span>
           <p className="mt-0.5">
             Letters go to the connected wallet, so this one’s won’t show in the Farcaster app
-            {isBetaCampaignOpen() ? ", and the beta checklist can’t count Farcaster for this profile" : ""}. Either fix works:{" "}
-            <strong>verify this wallet in Farcaster</strong> (Settings, then Verified addresses), or{" "}
-            <strong>link your Farcaster wallet</strong> to this profile under Wallets.
+            {isBetaCampaignOpen() ? ", and the beta checklist can’t count Farcaster for this profile" : ""}.{" "}
+            {canLink ? (
+              <>
+                Either fix works: <strong>verify this wallet in Farcaster</strong> (Settings, then Verified addresses), or{" "}
+                <strong>link your Farcaster wallet</strong> to this profile under Wallets.
+              </>
+            ) : (
+              <>
+                To fix it, <strong>verify this wallet in Farcaster</strong> (Settings, then Verified addresses), or connect a
+                wallet your account has already verified.
+              </>
+            )}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <Button size="sm" variant="ghost" onClick={() => openSheet({ kind: "profile", focus: "wallets" })}>
-              Open Wallets
-            </Button>
+            {canLink && (
+              <Button size="sm" variant="ghost" onClick={() => openSheet({ kind: "profile", focus: "wallets" })}>
+                Open Wallets
+              </Button>
+            )}
             <button onClick={() => setDismissed(true)} className="font-medium text-ink/70 underline">
               I know what I’m doing
             </button>
