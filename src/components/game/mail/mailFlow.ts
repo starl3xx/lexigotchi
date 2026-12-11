@@ -4,10 +4,12 @@
  * (tests/mail-flow.test.ts) apart from a chain, a wallet, and a screen.
  *
  * The one promise: each thing the envelope shows is tied to a state of the purchase, and nothing is
- * shown before it is true. The stamp means the price is spent. The postmark means the commit is on
+ * shown before it is true. The stamp means the wallet sent the purchase (not that it reached the
+ * chain: a wallet's "sent" can come to nothing, 2026-12-11). The postmark means the commit is on
  * chain and has its number. The envelope can be torn only once the letters exist.
  */
 import { LETTERS_BY_FREQUENCY } from "@/lib/economy";
+import type { SendTrace } from "@/lib/onchain/traceSend";
 import { article, distanceOf, finishingLetter } from "@/lib/wordNeed";
 
 export type MailPhase =
@@ -166,13 +168,14 @@ export function mailStatus(m: Pick<Mail, "phase" | "count" | "free" | "number" |
     case "wallet":
       return "Confirm in your wallet.";
     case "paid":
-      return m.free ? "It’s in the mail." : "Paid. It’s in the mail.";
+      // Sent, not "Paid": nothing is spent until the commit reaches the chain (2026-12-11).
+      return m.free ? "It’s in the mail." : "Sent. It’s in the mail.";
     case "found":
       return `${m.number ? mailNumberText(m.number) : "It"} is yours. Minting your ${one ? "letter" : "letters"}…`;
     case "ready":
       return one ? "It’s here. Tear along the top." : "They’re here. Tear along the top.";
     case "waiting":
-      return m.note ?? (m.free ? "Your pack is yours and safe onchain. It’ll be waiting for you on Today." : "Your pack is paid for and safe onchain. It’ll be waiting for you on Today.");
+      return m.note ?? packWaitingNote(m.free);
     case "finishing":
       return m.note ?? "Your pack is finishing onchain. It’ll show in a moment.";
   }
@@ -298,4 +301,44 @@ export function revealBeats(pulls: readonly Pull[], quick: boolean): { beats: Be
     beats.push(beat);
   });
   return { beats, done: t + 350 };
+}
+
+/**
+ * Where waiting mail is opened. Not "on Today": a tester read that as "later today" (2026-12-11).
+ * The mailbox at the top of the game lists it on every screen, as Today and Mint do.
+ */
+export const MAIL_PLACE = "Your mail, at the top of the game";
+
+/** A pack whose commit IS on chain but not opened yet: it waits as mail. */
+export const packWaitingNote = (free: boolean) =>
+  `Your pack is ${free ? "yours" : "paid for"} and safe onchain. It’ll be waiting in ${MAIL_PLACE}.`;
+
+/**
+ * A pack whose commit didn't show in the wait, decided by its send's OWN result
+ * (lib/onchain/traceSend) and one more look at the chain (`commitThere`: false when the look found
+ * none, null when it couldn't say). On 2026-12-11 a tester's Farcaster wallet said "sent", nothing
+ * reached Base Sepolia, and the game said "paid for and safe onchain".
+ * - `gone`: the send is KNOWN to have failed (reverted, the wallet says it failed, or it ran on
+ *   another chain) and no commit is there, so nothing was bought or spent.
+ * - `safe`: the send landed; the commit is only slow to show.
+ * - `unsure`: the chain hasn't seen it. It may still land (a wallet can send late, and Base's
+ *   mempool is private), and nothing is spent unless it does.
+ */
+export type PackWait = { do: "gone"; otherChain: boolean } | { do: "safe" } | { do: "unsure" };
+
+export function packWaitPlan(trace: SendTrace["kind"], commitThere: boolean | null): PackWait {
+  if (trace === "landed" || trace === "seen") return { do: "safe" };
+  const failed = trace === "reverted" || trace === "wallet_failed" || trace === "other_chain";
+  if (failed && commitThere === false) return { do: "gone", otherChain: trace === "other_chain" };
+  return { do: "unsure" };
+}
+
+/** What the envelope says for a pack the chain hasn't seen yet. `network` is the chain's name. */
+export const packUnsureNote = (network: string) =>
+  `Your pack hasn’t reached ${network} yet. If your wallet sends it, it’ll be waiting in ${MAIL_PLACE}. Nothing is spent until then.`;
+
+/** What the game says when a pack's send is known to have failed: nothing was bought. */
+export function packGoneLine(free: boolean, otherChain: boolean, network: string): string {
+  if (otherChain) return `Your wallet sent your pack to another network, so nothing was spent. Switch to ${network} and try again.`;
+  return free ? "Your free pack didn’t go through, and it wasn’t used." : "Your pack didn’t go through, so nothing was spent. Try again.";
 }

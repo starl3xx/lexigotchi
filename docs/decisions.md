@@ -2081,7 +2081,8 @@ setter. All small, riding existing suite patterns.
       its own waiting rule, and a predicted number must never be printed).
       - **The tap is answered by the envelope, and each mark on it is a true step.** The sheet
         opens when the wallet does. The stamp goes on when the commit is sent ("Paid. It's in the
-        mail."; a free pack is never "Paid"). The postmark and its number land when the commit is
+        mail."; a free pack is never "Paid"; since 2026-12-11 "Sent. It's in the mail.", because a
+        tester's wallet said sent and nothing reached the chain: see `.claude/rules/mail.md`). The postmark and its number land when the commit is
         on chain. The strip can be torn only when the chain says the pack is revealed, also when
         the wallet sent the reveal itself. If the wallet send fails, the envelope leaves.
       - **The number is the commit id plus one** (`mailNumber`): the contract counts packs, free
