@@ -7466,6 +7466,19 @@ setter. All small, riding existing suite patterns.
     - **Not changed:** "this wallet's letters won't show in the Farcaster app" stays true on Today
       and in the profile, because the Farcaster app shows only the account's own wallets.
 
+134. **The game sends a little test ETH for gas to Farcaster testers.** (starl3xx, 2026-12-11,
+     "2 yes!", to: should the server send a little Base Sepolia ETH to Farcaster-wallet testers,
+     limited per Farcaster account, until mainnet? He offered to top the relayer up if needed.)
+    - **Why:** the Farcaster app's wallet pays its own gas, the public faucets kept failing
+      testers (2026-12-09 and 2026-12-11), and a wallet with no ETH can't even take the free test
+      $WORD: its send is refused before it reaches the chain.
+    - **What:** `POST /api/faucet/gas` sends 0.0001 Base Sepolia ETH (well over fifty transactions)
+      from the relayer key, with the builder code. One drip per Farcaster account a week, at most
+      fifty a day, only to a wallet read as out of gas, and never below a reserve of 0.01 ETH that
+      keeps paying the relayed reveals. "Get some from the game" shows under the faucet for a
+      Farcaster sign-in whose wallet reads as out of gas; the public faucets stay linked beside it.
+    - **Test network only:** the route answers 404 on mainnet, and the send refuses there too.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

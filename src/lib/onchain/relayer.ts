@@ -38,6 +38,7 @@
 import { BaseError, ContractFunctionRevertedError, createWalletClient, decodeEventLog, encodeFunctionData, publicActions, type Hash, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { ACTIVE_CHAIN } from "./chain";
+import { NETWORK } from "./network";
 import { rpcTransport } from "./transport";
 import { BUILDER_DATA_SUFFIX } from "./builderCode";
 import { letterpressAbi, lettersAbi, prestigeAbi, rollsAbi, wordsAbi } from "./abis";
@@ -539,4 +540,91 @@ async function sendLetterpressReveal(commitId: bigint, mintIndex: number, signat
     }
   }
   return { kind: "pending", txHash: sent.txHash };
+}
+
+/**
+ * A little test ETH for gas, sent from the relayer key on the test network only (decisions.md
+ * #134; the owner, 2026-12-11: "yes!" to "should the server send a little Base Sepolia ETH to
+ * Farcaster-wallet testers?"). The Farcaster app's wallet pays its own gas, the public faucets keep
+ * failing testers, and a wallet with no ETH can't even take the free test $WORD. The route
+ * (`/api/faucet/gas`) decides who gets it; this only sends.
+ *
+ * The relayer's ETH also pays every relayed reveal, so a drip never takes it below
+ * `GAS_DRIP_RESERVE_WEI`. On Base Sepolia a faucet mint or a reveal costs about 0.0000003 to
+ * 0.000002 ETH (2026-12-11), so `GAS_DRIP_WEI` pays for well over fifty transactions. It carries the
+ * builder code like every other write; a recipient whose estimate fails (a contract that refuses
+ * the data) is never sent to. Never on mainnet: the route answers 404 there, and this refuses too.
+ */
+export const GAS_DRIP_WEI = 100_000_000_000_000n; // 0.0001 ETH
+export const GAS_DRIP_RESERVE_WEI = 10_000_000_000_000_000n; // 0.01 ETH, kept for reveals
+/** A transfer to a plain wallet is 21,000 gas plus the builder code's bytes; a smart wallet's receive costs more. */
+const GAS_DRIP_GAS_CEILING = 100_000n;
+
+export type GasDrip = { kind: "sent"; txHash: Hash } | Unmined;
+
+/** Send `GAS_DRIP_WEI` to `to` from the relayer key and wait for it. Test network only. */
+export async function relayGasDrip(to: `0x${string}`): Promise<GasDrip> {
+  if (!NETWORK.isTestnet) return { kind: "unavailable", reason: "mainnet" };
+  const pk = process.env.RELAYER_PRIVATE_KEY;
+  if (!pk) return { kind: "unavailable", reason: "no_relayer" };
+  const w = relayerClient(pk);
+  // The balance is the last block's, so a send still pending (a drip, or a reveal) isn't in it.
+  // Each pending send counts as a drip's worth against the reserve (Bugbot on #605): a reveal
+  // costs far less, so this only errs toward keeping more back.
+  let left: bigint;
+  let pendingSends: number;
+  try {
+    const [balance, mined, pending] = await Promise.all([
+      w.getBalance({ address: w.account.address }),
+      w.getTransactionCount({ address: w.account.address, blockTag: "latest" }),
+      w.getTransactionCount({ address: w.account.address, blockTag: "pending" }),
+    ]);
+    left = balance;
+    pendingSends = Math.max(0, pending - mined);
+  } catch {
+    return { kind: "unavailable", reason: "send_failed" };
+  }
+  if (left < GAS_DRIP_RESERVE_WEI + GAS_DRIP_WEI * BigInt(1 + pendingSends)) return { kind: "unavailable", reason: "drip_empty" };
+  let gas: bigint;
+  try {
+    gas = await w.estimateGas({ account: w.account, to, value: GAS_DRIP_WEI, data: BUILDER_DATA_SUFFIX });
+  } catch {
+    return { kind: "unavailable", reason: "wallet_refuses" };
+  }
+  if (gas > GAS_DRIP_GAS_CEILING) return { kind: "unavailable", reason: "gas_ceiling" };
+  // Its own send loop, not `broadcast`'s: a reveal sent twice reverts for a fraction of a cent, but
+  // ETH sent twice is paid twice. So only a nonce taken by ANOTHER send is retried (this one was
+  // refused); any other error may mean this transfer went out ("already known" is this very
+  // transfer, resent by the transport), so it is never sent again (Bugbot on #605).
+  let hash: Hash | undefined;
+  for (let attempt = 0; !hash; attempt++) {
+    try {
+      hash = await w.sendTransaction({
+        data: BUILDER_DATA_SUFFIX, // ERC-8021: the relayer's writes are app writes too
+        account: w.account,
+        chain: ACTIVE_CHAIN,
+        to,
+        value: GAS_DRIP_WEI,
+        gas: gasLimit(gas, GAS_DRIP_GAS_CEILING),
+      });
+    } catch (err) {
+      const msg = String((err as Error)?.message ?? err);
+      const refused = /nonce too low|nonce has already been used/i.test(msg);
+      if (refused && attempt < 2) {
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        continue;
+      }
+      // Never the raw error: it can quote the RPC URL, and that URL carries the provider key.
+      if (refused) return { kind: "unavailable", reason: "not_accepted" };
+      if (/insufficient funds/i.test(msg)) return { kind: "unavailable", reason: "drip_empty" };
+      return { kind: "unavailable", reason: "maybe_sent" };
+    }
+  }
+  let receipt;
+  try {
+    receipt = await w.waitForTransactionReceipt({ hash, timeout: RELAY_WAIT_MS });
+  } catch {
+    return { kind: "pending", txHash: hash };
+  }
+  return receipt.status === "success" ? { kind: "sent", txHash: hash } : { kind: "reverted", txHash: hash };
 }

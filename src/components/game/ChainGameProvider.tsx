@@ -1804,7 +1804,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         // none and needs none.
         const eth = failedToSend ? await withTimeout(client.getBalance({ address }).catch(() => null), READ_MS, null) : null;
         if (eth === 0n) {
-          toast(`Your wallet has no ${NETWORK.name} ETH. If it pays its own gas, it needs a little: Your $WORD has a link to get some free.`, "info", 15_000);
+          toast(`Your wallet has no ${NETWORK.name} ETH. If it pays its own gas, it needs a little: Your $WORD can get you some free.`, "info", 15_000);
         }
         return false;
       }
@@ -1855,7 +1855,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           const eth = await withTimeout(client.getBalance({ address }).catch(() => null), READ_MS, null);
           say(
             eth === 0n
-              ? `No ${f.what} yet. If your wallet pays its own gas, it needs ${here} ETH: Your $WORD has a link to get some free.`
+              ? `No ${f.what} yet. If your wallet pays its own gas, it needs ${here} ETH: Your $WORD can get you some free.`
               : `Your wallet accepted it, but no ${f.what} has arrived yet. Check your wallet’s activity.`,
             "info",
           );

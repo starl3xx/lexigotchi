@@ -32,6 +32,7 @@ export type RateKind =
   | "free-snack"
   | "free-snack-ip"
   | "usdc-faucet-ip"
+  | "gas-drip-ip"
   | "wardrobe-read"
   | "shop-record"
   | "market-read"
@@ -123,6 +124,10 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
     // this only bounds signing load.
     case "usdc-faucet-ip":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "10 m"), prefix: "rl:usdc-faucet:ip" });
+    // Test ETH for gas (Base Sepolia), keyed by IP. Only bounds load: the weekly hold per Farcaster
+    // account (lib/onchain/gasDripHold) is what limits drips, and it fails closed.
+    case "gas-drip-ip":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, "10 m"), prefix: "rl:gas-drip:ip" });
     // Wardrobe reads, keyed by IP: one per Shop open, and each may read the chain's new events.
     // The mailbox's notes (decisions.md #77, part 3), by IP: the game asks every few minutes.
     case "inbox-read":
