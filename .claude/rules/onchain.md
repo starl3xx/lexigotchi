@@ -173,13 +173,20 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   that give it back). **One drip at a time** (a Redis lock, `lockGasDrip`, kept while a drip is
   pending), so two can't pass the reserve check together: the lock holds its own token and only
   that token frees it (a compare-and-delete script), it lives twice the route's `maxDuration`, and
-  the reserve check counts each of the relayer's pending sends as a drip's worth (all Bugbot on #605). It needs a Farcaster sign-in, gives one drip per Farcaster account a
+  the reserve check counts each of the relayer's pending sends as a drip's worth (all Bugbot on #605). It needs a Farcaster sign-in, OR (decisions.md #135) a wallet sign-in
+  (the profile session) from a wallet that has used Base mainnet (`hasUsedBase` in `mainnet.ts`:
+  a transaction sent, ETH held, or a smart wallet deployed; a failed read refuses), sent only to
+  that wallet, held per wallet, with its own day's cap (`GAS_DRIP_WALLET_DAILY_CAP`, 25) and a
+  higher floor (`GAS_DRIP_WALLET_FLOOR_WEI`, 0.02 ETH) so wallets can never spend what is kept
+  for Farcaster; a Farcaster sign-in is used whenever there is one. It gives one drip per Farcaster account a
   week and at most `GAS_DRIP_DAILY_CAP` a day (`lib/onchain/gasDripHold`: SET NX in Upstash BEFORE
   the send, given back only when nothing was broadcast; no Redis refuses, since the rate limits
   fail open), sends only to a wallet READ as below `GAS_DRIP_LOW_WEI` (a failed read refuses), and
   never takes the relayer below `GAS_DRIP_RESERVE_WEI`, which keeps paying the reveals. It need not
   be a wallet the account verified (the Farcaster app's own wallet may not be). Test network only,
   twice: the route answers 404 on mainnet and `relayGasDrip` refuses there too. The game offers
-  "Get some from the game" in `TestFaucets` only to a Farcaster sign-in whose wallet reads as out
-  of gas (`lib/onchain/gasDrip`, shared with the route); the privacy policy names the hold and its
+  "Get some from the game" in `TestFaucets` to a Farcaster sign-in, or wherever profiles are on
+  (it asks for the wallet sign-in first, busy from the tap), whose wallet reads as out of gas;
+  each sign-in sends only its own credential (a Farcaster one through `authedPostJson`, which never
+  falls back to a plain request), and a wallet session the route refuses is forgotten (Bugbot on #608) (`lib/onchain/gasDrip`, shared with the route); the privacy policy names the hold and its
   period (`GAS_DRIP_HOLD_DAYS`). The relayer's address can be topped up by anyone with test ETH.

@@ -185,7 +185,7 @@ export default function PrivacyPage() {
           <li>
             <Lead>Upstash</Lead>holds the short-lived counters that limit how often a connection, a wallet, or an account can call the game,
             and, for {spelled(SNACK_HOLD_DAYS)} days, which profile woke a word for free that day under which linked account. On the
-            test network it also holds, for {spelled(GAS_DRIP_HOLD_DAYS)} days, which Farcaster accounts the game sent test ETH for gas.
+            test network it also holds, for {spelled(GAS_DRIP_HOLD_DAYS)} days, which Farcaster accounts and wallets the game sent test ETH for gas.
           </li>
           <li>
             <Lead>Neynar</Lead>looks up Farcaster accounts for wallets and FIDs, delivers Farcaster notifications, and keeps the
@@ -275,7 +275,7 @@ export default function PrivacyPage() {
             ["Sign-in sessions", `${SESSION_DAYS} days, on your device only`],
             ["Rate-limit counters", `Up to ${RATE_LIMIT_COUNTER_MINUTES} minutes`],
             ["Which profile woke a word for free each day, and under which linked account", `${SNACK_HOLD_DAYS} days`],
-            ["Which Farcaster accounts got test ETH for gas (test network only)", `${GAS_DRIP_HOLD_DAYS} days`],
+            ["Which Farcaster accounts and wallets got test ETH for gas (test network only)", `${GAS_DRIP_HOLD_DAYS} days`],
             ["Your profile, linked accounts, and linked wallets", "Until you unlink or remove them, or ask us to delete them"],
             ["Your email address", "Until you remove it or ask us to delete it. Unsubscribing stops the emails but keeps the address until then"],
             ["Browser reminder subscriptions", "Until you turn reminders off in that browser, or its push service tells us it is gone"],
