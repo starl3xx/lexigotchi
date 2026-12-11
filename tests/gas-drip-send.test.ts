@@ -16,6 +16,8 @@ const chain = {
   relayerBalance: 49_000_000_000_000_000n as bigint | Error,
   estimate: 21_500n as bigint | Error,
   receipt: { status: "success" } as { status: string },
+  /** Errors the next sends throw, in order. */
+  sendErrors: [] as Error[],
 };
 const client = {
   account: { address: "0x00000000000000000000000000000000000000aa" },
@@ -29,6 +31,8 @@ const client = {
   },
   sendTransaction: async (req: Send) => {
     sends.push(req);
+    const err = chain.sendErrors.shift();
+    if (err) throw err;
     return `0x${"ab".repeat(32)}`;
   },
   waitForTransactionReceipt: async () => ({ ...chain.receipt, blockNumber: 1n, logs: [] }),
@@ -62,7 +66,7 @@ vi.mock("@/lib/redis", () => ({ getRedis: () => (redisOn ? redis : null) }));
 
 const { relayGasDrip, GAS_DRIP_WEI, GAS_DRIP_RESERVE_WEI } = await import("@/lib/onchain/relayer");
 const { BUILDER_DATA_SUFFIX } = await import("@/lib/onchain/builderCode");
-const { holdGasDrip, releaseGasDrip, dripFidKey, GAS_DRIP_DAILY_CAP } = await import("@/lib/onchain/gasDripHold");
+const { holdGasDrip, releaseGasDrip, dripFidKey, GAS_DRIP_DAILY_CAP, lockGasDrip, unlockGasDrip } = await import("@/lib/onchain/gasDripHold");
 const { gasDripLine } = await import("@/lib/onchain/gasDrip");
 
 beforeEach(() => {
@@ -71,6 +75,7 @@ beforeEach(() => {
   chain.relayerBalance = 49_000_000_000_000_000n;
   chain.estimate = 21_500n;
   chain.receipt = { status: "success" };
+  chain.sendErrors = [];
   store.clear();
   redisOn = true;
 });
@@ -103,6 +108,28 @@ describe("relayGasDrip", () => {
   it("says a send that reverted was broadcast", async () => {
     chain.receipt = { status: "reverted" };
     expect((await relayGasDrip(TO)).kind).toBe("reverted");
+  });
+
+  it("never sends twice when the first may have gone out (Bugbot on #605)", async () => {
+    chain.sendErrors = [new Error("already known")];
+    expect(await relayGasDrip(TO)).toEqual({ kind: "unavailable", reason: "maybe_sent" });
+    expect(sends).toHaveLength(1);
+    sends.length = 0;
+    chain.sendErrors = [new Error("replacement transaction underpriced")];
+    expect(await relayGasDrip(TO)).toEqual({ kind: "unavailable", reason: "maybe_sent" });
+    expect(sends).toHaveLength(1);
+  });
+
+  it("retries only a nonce another send took, and says when it never got one", async () => {
+    chain.sendErrors = [new Error("nonce too low")];
+    expect((await relayGasDrip(TO)).kind).toBe("sent");
+    expect(sends).toHaveLength(2);
+    sends.length = 0;
+    chain.sendErrors = [new Error("nonce too low"), new Error("nonce too low"), new Error("nonce too low")];
+    expect(await relayGasDrip(TO)).toEqual({ kind: "unavailable", reason: "not_accepted" });
+    expect(sends).toHaveLength(3);
+    chain.sendErrors = [new Error("insufficient funds for gas * price + value")];
+    expect(await relayGasDrip(TO)).toEqual({ kind: "unavailable", reason: "drip_empty" });
   });
 
   it("never sends without the relayer key", async () => {
@@ -143,6 +170,14 @@ describe("the weekly hold per Farcaster account", () => {
   it("refuses when Redis is unset: unknown is not no", async () => {
     redisOn = false;
     expect(await holdGasDrip(84532, 7)).toBe("unavailable");
+    expect(await lockGasDrip(84532)).toBe("unavailable");
+  });
+
+  it("lets one drip run at a time (Bugbot on #605)", async () => {
+    expect(await lockGasDrip(84532)).toBe("ok");
+    expect(await lockGasDrip(84532)).toBe("busy");
+    await unlockGasDrip(84532);
+    expect(await lockGasDrip(84532)).toBe("ok");
   });
 });
 
@@ -151,7 +186,7 @@ describe("what the game says", () => {
     const answers = [
       { ok: true as const, status: "sent" },
       { ok: true as const, status: "pending" },
-      ...["has_gas", "used", "drip_cap", "drip_empty", "wallet_refuses", "farcaster_required", "not_signed_in", "rate_limited", "try_again"].map(
+      ...["has_gas", "used", "drip_cap", "drip_empty", "wallet_refuses", "unconfirmed", "farcaster_required", "not_signed_in", "rate_limited", "try_again"].map(
         (error) => ({ ok: false as const, error }),
       ),
     ];

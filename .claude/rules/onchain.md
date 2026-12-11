@@ -166,8 +166,12 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Farcaster app's wallet pays its own gas, and the public faucets kept failing testers, so a wallet
   with no Base Sepolia ETH couldn't even take the free test $WORD. `POST /api/faucet/gas
   {wallet}` sends `GAS_DRIP_WEI` (0.0001 ETH) from `RELAYER_PRIVATE_KEY` (`relayGasDrip` in
-  `relayer.ts`, through `broadcast`, with the builder code as its calldata; the suffix test counts
-  `sendTransaction({` too). It needs a Farcaster sign-in, gives one drip per Farcaster account a
+  `relayer.ts`, with the builder code as its calldata; the suffix test counts `sendTransaction({`
+  too). **Never through `broadcast`:** ETH sent twice is paid twice, so its own loop retries only a
+  nonce another send took, and any other send error ("already known" is this very transfer) may
+  have sent it: no second send, and the hold is kept (`GAS_DRIP_NOTHING_SENT` lists the refusals
+  that give it back). **One drip at a time** (a Redis lock, `lockGasDrip`, kept while a drip is
+  pending), so two can't pass the reserve check together (both Bugbot on #605). It needs a Farcaster sign-in, gives one drip per Farcaster account a
   week and at most `GAS_DRIP_DAILY_CAP` a day (`lib/onchain/gasDripHold`: SET NX in Upstash BEFORE
   the send, given back only when nothing was broadcast; no Redis refuses, since the rate limits
   fail open), sends only to a wallet READ as below `GAS_DRIP_LOW_WEI` (a failed read refuses), and

@@ -11,7 +11,8 @@
  *
  * Answers: `{ ok: true, status: "sent" | "pending", txHash }`, or `{ ok: false, error }` with
  * `farcaster_required` (401), `bad_wallet` (400), `has_gas` / `used` (409), `rate_limited` /
- * `drip_cap` (429), `drip_empty` / `try_again` / `wallet_refuses` (503).
+ * `drip_cap` (429), `drip_empty` / `try_again` / `wallet_refuses` / `unconfirmed` (503). One drip is
+ * sent at a time (a Redis lock), and a send that may have gone out is never repeated.
  */
 import { NextResponse } from "next/server";
 import { getAddress, isAddress } from "viem";
@@ -21,8 +22,8 @@ import { getAuthedFid } from "@/lib/auth/quickAuth";
 import { NETWORK } from "@/lib/onchain/network";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { relayerConfigured, relayGasDrip } from "@/lib/onchain/relayer";
-import { holdGasDrip, releaseGasDrip } from "@/lib/onchain/gasDripHold";
-import { GAS_DRIP_LOW_WEI } from "@/lib/onchain/gasDrip";
+import { holdGasDrip, lockGasDrip, releaseGasDrip, unlockGasDrip } from "@/lib/onchain/gasDripHold";
+import { GAS_DRIP_LOW_WEI, GAS_DRIP_NOTHING_SENT } from "@/lib/onchain/gasDrip";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -55,15 +56,30 @@ export async function POST(req: Request) {
   if (hold === "full") return json({ ok: false, error: "drip_cap" }, 429);
   if (hold === "unavailable") return json({ ok: false, error: "try_again" }, 503);
 
+  // One drip at a time, so the reserve check can't be passed twice at once (Bugbot on #605).
+  const lock = await lockGasDrip(NETWORK.id);
+  if (lock !== "ok") {
+    await releaseGasDrip(NETWORK.id, fid);
+    return json({ ok: false, error: "try_again" }, 503);
+  }
+
   const sent = await relayGasDrip(wallet);
+  if (sent.kind === "sent" || sent.kind === "reverted") await unlockGasDrip(NETWORK.id);
   if (sent.kind === "sent" || sent.kind === "pending") {
+    // A pending drip keeps the lock until it expires, so the next one reads a balance it is in.
     return json({ ok: true, status: sent.kind, txHash: sent.txHash });
   }
-  if (sent.kind === "unavailable") {
-    // Nothing was broadcast: give the hold back so the account can ask again.
-    await releaseGasDrip(NETWORK.id, fid);
+  if (sent.kind === "unavailable" && GAS_DRIP_NOTHING_SENT.has(sent.reason)) {
+    // Nothing went out: give the hold back so the account can ask again.
+    await Promise.all([releaseGasDrip(NETWORK.id, fid), unlockGasDrip(NETWORK.id)]);
     const error = sent.reason === "drip_empty" || sent.reason === "wallet_refuses" ? sent.reason : "try_again";
     return json({ ok: false, error }, 503);
+  }
+  if (sent.kind === "unavailable") {
+    // The send failed in a way that may still have sent the ETH: keep the hold and the lock, and
+    // never send again on this request.
+    console.error("[faucet/gas] the drip may have gone out:", sent.reason);
+    return json({ ok: false, error: "unconfirmed" }, 503);
   }
   // Broadcast and reverted: the ETH never moved, but the send was spent. Keep the hold, so a
   // recipient that refuses can't make the relayer pay again and again.

@@ -582,17 +582,39 @@ export async function relayGasDrip(to: `0x${string}`): Promise<GasDrip> {
     return { kind: "unavailable", reason: "wallet_refuses" };
   }
   if (gas > GAS_DRIP_GAS_CEILING) return { kind: "unavailable", reason: "gas_ceiling" };
-  const sent = await broadcast(w, () =>
-    w.sendTransaction({
-      data: BUILDER_DATA_SUFFIX, // ERC-8021: the relayer's writes are app writes too
-      account: w.account,
-      chain: ACTIVE_CHAIN,
-      to,
-      value: GAS_DRIP_WEI,
-      gas: gasLimit(gas, GAS_DRIP_GAS_CEILING),
-    }),
-  );
-  if (sent.kind === "landed") return { kind: "sent", txHash: sent.txHash };
-  if (sent.kind === "reverted") return { kind: "reverted", txHash: sent.txHash };
-  return sent;
+  // Its own send loop, not `broadcast`'s: a reveal sent twice reverts for a fraction of a cent, but
+  // ETH sent twice is paid twice. So only a nonce taken by ANOTHER send is retried (this one was
+  // refused); any other error may mean this transfer went out ("already known" is this very
+  // transfer, resent by the transport), so it is never sent again (Bugbot on #605).
+  let hash: Hash | undefined;
+  for (let attempt = 0; !hash; attempt++) {
+    try {
+      hash = await w.sendTransaction({
+        data: BUILDER_DATA_SUFFIX, // ERC-8021: the relayer's writes are app writes too
+        account: w.account,
+        chain: ACTIVE_CHAIN,
+        to,
+        value: GAS_DRIP_WEI,
+        gas: gasLimit(gas, GAS_DRIP_GAS_CEILING),
+      });
+    } catch (err) {
+      const msg = String((err as Error)?.message ?? err);
+      const refused = /nonce too low|nonce has already been used/i.test(msg);
+      if (refused && attempt < 2) {
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        continue;
+      }
+      // Never the raw error: it can quote the RPC URL, and that URL carries the provider key.
+      if (refused) return { kind: "unavailable", reason: "not_accepted" };
+      if (/insufficient funds/i.test(msg)) return { kind: "unavailable", reason: "drip_empty" };
+      return { kind: "unavailable", reason: "maybe_sent" };
+    }
+  }
+  let receipt;
+  try {
+    receipt = await w.waitForTransactionReceipt({ hash, timeout: RELAY_WAIT_MS });
+  } catch {
+    return { kind: "pending", txHash: hash };
+  }
+  return receipt.status === "success" ? { kind: "sent", txHash: hash } : { kind: "reverted", txHash: hash };
 }
