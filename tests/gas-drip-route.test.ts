@@ -18,9 +18,9 @@ const env = vi.hoisted(() => ({
   holds: [] as number[],
   releases: [] as number[],
   sends: [] as string[],
-  lock: "ok" as "ok" | "busy" | "unavailable",
+  lock: { token: "t1" } as { token: string } | "busy" | "unavailable",
   locks: 0,
-  unlocks: 0,
+  unlocks: [] as string[],
 }));
 
 vi.mock("@/lib/auth/quickAuth", () => ({ getAuthedFid: async () => env.fid }));
@@ -50,7 +50,7 @@ vi.mock("@/lib/onchain/gasDripHold", () => ({
     env.locks++;
     return env.lock;
   },
-  unlockGasDrip: async () => void env.unlocks++,
+  unlockGasDrip: async (_chain: number, token: string) => void env.unlocks.push(token),
 }));
 
 const { POST } = await import("@/app/api/faucet/gas/route");
@@ -69,9 +69,9 @@ beforeEach(() => {
     holds: [],
     releases: [],
     sends: [],
-    lock: "ok",
+    lock: { token: "t1" },
     locks: 0,
-    unlocks: 0,
+    unlocks: [],
   });
 });
 
@@ -82,7 +82,8 @@ describe("POST /api/faucet/gas", () => {
     expect(env.holds).toEqual([4242]);
     expect(env.sends).toEqual([WALLET]);
     expect(env.releases).toEqual([]);
-    expect([env.locks, env.unlocks]).toEqual([1, 1]);
+    expect(env.locks).toBe(1);
+    expect(env.unlocks).toEqual(["t1"]);
   });
 
   it("sends one drip at a time: a busy lock gives the hold back and sends nothing (Bugbot on #605)", async () => {
@@ -96,11 +97,11 @@ describe("POST /api/faucet/gas", () => {
     env.send = { kind: "unavailable", reason: "maybe_sent" };
     expect(await answer(await ask())).toMatchObject({ status: 503, body: { error: "unconfirmed" } });
     expect(env.releases).toEqual([]);
-    expect(env.unlocks).toBe(0);
+    expect(env.unlocks).toEqual([]);
     env.send = { kind: "pending", txHash: "0xfed" };
     expect(await answer(await ask())).toEqual({ status: 200, body: { ok: true, status: "pending", txHash: "0xfed" } });
     expect(env.releases).toEqual([]);
-    expect(env.unlocks).toBe(0);
+    expect(env.unlocks).toEqual([]);
   });
 
   it("needs a Farcaster sign-in", async () => {
@@ -134,7 +135,7 @@ describe("POST /api/faucet/gas", () => {
     env.send = { kind: "unavailable", reason: "drip_empty" };
     expect(await answer(await ask())).toMatchObject({ status: 503, body: { error: "drip_empty" } });
     expect(env.releases).toEqual([4242]);
-    expect(env.unlocks).toBe(1);
+    expect(env.unlocks).toEqual(["t1"]);
     env.releases = [];
     env.send = { kind: "reverted", txHash: "0xdef" };
     expect(await answer(await ask())).toMatchObject({ status: 503, body: { error: "wallet_refuses" } });

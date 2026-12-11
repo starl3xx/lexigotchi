@@ -18,6 +18,8 @@ const chain = {
   receipt: { status: "success" } as { status: string },
   /** Errors the next sends throw, in order. */
   sendErrors: [] as Error[],
+  /** The relayer's sends: mined, and mined plus pending. */
+  nonce: { latest: 10, pending: 10 },
 };
 const client = {
   account: { address: "0x00000000000000000000000000000000000000aa" },
@@ -25,6 +27,7 @@ const client = {
     if (chain.relayerBalance instanceof Error) throw chain.relayerBalance;
     return chain.relayerBalance;
   },
+  getTransactionCount: async ({ blockTag }: { blockTag: "latest" | "pending" }) => chain.nonce[blockTag],
   estimateGas: async () => {
     if (chain.estimate instanceof Error) throw chain.estimate;
     return chain.estimate;
@@ -43,22 +46,24 @@ vi.mock("viem", async (orig) => ({
 }));
 
 /** A Redis with just what the hold uses: SET NX with expiry, INCR, DECR, EXPIRE, DEL. */
-const store = new Map<string, number>();
+const store = new Map<string, number | string>();
 let redisOn = true;
 const redis = {
-  set: async (k: string, v: number, o: { nx?: boolean }) => {
+  set: async (k: string, v: number | string, o: { nx?: boolean }) => {
     if (o.nx && store.has(k)) return null;
     store.set(k, v);
     return "OK";
   },
   incr: async (k: string) => {
-    store.set(k, (store.get(k) ?? 0) + 1);
-    return store.get(k)!;
+    store.set(k, Number(store.get(k) ?? 0) + 1);
+    return Number(store.get(k));
   },
   decr: async (k: string) => {
-    store.set(k, (store.get(k) ?? 0) - 1);
-    return store.get(k)!;
+    store.set(k, Number(store.get(k) ?? 0) - 1);
+    return Number(store.get(k));
   },
+  /** Only the drip lock's compare-and-delete script is used. */
+  eval: async (_script: string, keys: string[], args: string[]) => (store.get(keys[0]) === args[0] ? Number(store.delete(keys[0])) : 0),
   expire: async () => 1,
   del: async (k: string) => Number(store.delete(k)),
 };
@@ -76,6 +81,7 @@ beforeEach(() => {
   chain.estimate = 21_500n;
   chain.receipt = { status: "success" };
   chain.sendErrors = [];
+  chain.nonce = { latest: 10, pending: 10 };
   store.clear();
   redisOn = true;
 });
@@ -95,6 +101,14 @@ describe("relayGasDrip", () => {
     chain.relayerBalance = new Error("rpc down");
     expect(await relayGasDrip(TO)).toEqual({ kind: "unavailable", reason: "send_failed" });
     expect(sends).toHaveLength(0);
+  });
+
+  it("counts the relayer's pending sends against the reserve (Bugbot on #605)", async () => {
+    chain.relayerBalance = GAS_DRIP_RESERVE_WEI + 2n * GAS_DRIP_WEI;
+    chain.nonce = { latest: 10, pending: 12 }; // two sends not yet mined
+    expect(await relayGasDrip(TO)).toEqual({ kind: "unavailable", reason: "drip_empty" });
+    chain.nonce = { latest: 10, pending: 11 };
+    expect((await relayGasDrip(TO)).kind).toBe("sent");
   });
 
   it("never sends to a wallet whose estimate fails, or that would cost too much", async () => {
@@ -173,11 +187,14 @@ describe("the weekly hold per Farcaster account", () => {
     expect(await lockGasDrip(84532)).toBe("unavailable");
   });
 
-  it("lets one drip run at a time (Bugbot on #605)", async () => {
-    expect(await lockGasDrip(84532)).toBe("ok");
+  it("lets one drip run at a time, and only the drip that took the lock frees it (Bugbot on #605)", async () => {
+    const first = await lockGasDrip(84532);
+    expect(first).toEqual({ token: expect.any(String) });
     expect(await lockGasDrip(84532)).toBe("busy");
-    await unlockGasDrip(84532);
-    expect(await lockGasDrip(84532)).toBe("ok");
+    await unlockGasDrip(84532, "another request's token");
+    expect(await lockGasDrip(84532)).toBe("busy");
+    await unlockGasDrip(84532, (first as { token: string }).token);
+    expect(await lockGasDrip(84532)).toEqual({ token: expect.any(String) });
   });
 });
 

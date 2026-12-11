@@ -19,8 +19,11 @@ export const GAS_DRIP_HOLD_DAYS = 7;
 export const GAS_DRIP_DAILY_CAP = 50;
 
 const HOLD_SECONDS = GAS_DRIP_HOLD_DAYS * 86_400;
-/** Longer than the route's wait for a receipt, so a drip still pending is mined before the next one reads the balance. */
-const LOCK_SECONDS = 60;
+/**
+ * Twice the route's `maxDuration` (60 s): the platform ends a request before its lock can expire,
+ * so a slow drip never runs without it (Bugbot on #605).
+ */
+export const GAS_DRIP_LOCK_SECONDS = 120;
 
 export type DripHold = "ok" | "taken" | "full" | "unavailable";
 
@@ -72,22 +75,28 @@ export async function releaseGasDrip(chainId: number, fid: number, now = new Dat
 /**
  * One drip at a time across every server (Bugbot on #605): the relayer's balance is read and the
  * reserve checked under this lock, so two drips at once can't both pass the check and take the
- * relayer below the reserve that pays the reveals. "busy" when another drip holds it.
+ * relayer below the reserve that pays the reveals. The lock holds a token of its own, and only that
+ * token releases it, so a request never frees a lock another request took. "busy" when another
+ * drip holds it.
  */
-export async function lockGasDrip(chainId: number): Promise<"ok" | "busy" | "unavailable"> {
+export async function lockGasDrip(chainId: number): Promise<{ token: string } | "busy" | "unavailable"> {
   const redis = getRedis();
   if (!redis) return "unavailable";
+  const token = crypto.randomUUID();
   try {
-    return (await redis.set(dripLockKey(chainId), 1, { nx: true, ex: LOCK_SECONDS })) === null ? "busy" : "ok";
+    return (await redis.set(dripLockKey(chainId), token, { nx: true, ex: GAS_DRIP_LOCK_SECONDS })) === null ? "busy" : { token };
   } catch (err) {
     console.error("[faucet/gas] couldn't take the drip lock:", String((err as Error)?.message ?? err).slice(0, 120));
     return "unavailable";
   }
 }
 
-/** Let the next drip go. Left to expire instead while a drip may still be landing. */
-export async function unlockGasDrip(chainId: number): Promise<void> {
+/** Delete the key only while it still holds this token, in one step on the Redis server. */
+const RELEASE_IF_MINE = 'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end';
+
+/** Let the next drip go, if this request still holds the lock. Left to expire instead while a drip may still be landing. */
+export async function unlockGasDrip(chainId: number, token: string): Promise<void> {
   const redis = getRedis();
   if (!redis) return;
-  await redis.del(dripLockKey(chainId)).catch(() => {});
+  await redis.eval(RELEASE_IF_MINE, [dripLockKey(chainId)], [token]).catch(() => {});
 }

@@ -171,7 +171,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   nonce another send took, and any other send error ("already known" is this very transfer) may
   have sent it: no second send, and the hold is kept (`GAS_DRIP_NOTHING_SENT` lists the refusals
   that give it back). **One drip at a time** (a Redis lock, `lockGasDrip`, kept while a drip is
-  pending), so two can't pass the reserve check together (both Bugbot on #605). It needs a Farcaster sign-in, gives one drip per Farcaster account a
+  pending), so two can't pass the reserve check together: the lock holds its own token and only
+  that token frees it (a compare-and-delete script), it lives twice the route's `maxDuration`, and
+  the reserve check counts each of the relayer's pending sends as a drip's worth (all Bugbot on #605). It needs a Farcaster sign-in, gives one drip per Farcaster account a
   week and at most `GAS_DRIP_DAILY_CAP` a day (`lib/onchain/gasDripHold`: SET NX in Upstash BEFORE
   the send, given back only when nothing was broadcast; no Redis refuses, since the rate limits
   fail open), sends only to a wallet READ as below `GAS_DRIP_LOW_WEI` (a failed read refuses), and

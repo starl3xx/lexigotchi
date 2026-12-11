@@ -568,13 +568,23 @@ export async function relayGasDrip(to: `0x${string}`): Promise<GasDrip> {
   const pk = process.env.RELAYER_PRIVATE_KEY;
   if (!pk) return { kind: "unavailable", reason: "no_relayer" };
   const w = relayerClient(pk);
+  // The balance is the last block's, so a send still pending (a drip, or a reveal) isn't in it.
+  // Each pending send counts as a drip's worth against the reserve (Bugbot on #605): a reveal
+  // costs far less, so this only errs toward keeping more back.
   let left: bigint;
+  let pendingSends: number;
   try {
-    left = await w.getBalance({ address: w.account.address });
+    const [balance, mined, pending] = await Promise.all([
+      w.getBalance({ address: w.account.address }),
+      w.getTransactionCount({ address: w.account.address, blockTag: "latest" }),
+      w.getTransactionCount({ address: w.account.address, blockTag: "pending" }),
+    ]);
+    left = balance;
+    pendingSends = Math.max(0, pending - mined);
   } catch {
     return { kind: "unavailable", reason: "send_failed" };
   }
-  if (left < GAS_DRIP_RESERVE_WEI + GAS_DRIP_WEI) return { kind: "unavailable", reason: "drip_empty" };
+  if (left < GAS_DRIP_RESERVE_WEI + GAS_DRIP_WEI * BigInt(1 + pendingSends)) return { kind: "unavailable", reason: "drip_empty" };
   let gas: bigint;
   try {
     gas = await w.estimateGas({ account: w.account, to, value: GAS_DRIP_WEI, data: BUILDER_DATA_SUFFIX });

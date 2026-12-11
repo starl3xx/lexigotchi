@@ -27,6 +27,8 @@ import { GAS_DRIP_LOW_WEI, GAS_DRIP_NOTHING_SENT } from "@/lib/onchain/gasDrip";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+/** Half the drip lock's life (GAS_DRIP_LOCK_SECONDS), so a request never outlives its lock. */
+export const maxDuration = 60;
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -58,20 +60,21 @@ export async function POST(req: Request) {
 
   // One drip at a time, so the reserve check can't be passed twice at once (Bugbot on #605).
   const lock = await lockGasDrip(NETWORK.id);
-  if (lock !== "ok") {
+  if (typeof lock === "string") {
     await releaseGasDrip(NETWORK.id, fid);
     return json({ ok: false, error: "try_again" }, 503);
   }
 
   const sent = await relayGasDrip(wallet);
-  if (sent.kind === "sent" || sent.kind === "reverted") await unlockGasDrip(NETWORK.id);
+  if (sent.kind === "sent" || sent.kind === "reverted") await unlockGasDrip(NETWORK.id, lock.token);
   if (sent.kind === "sent" || sent.kind === "pending") {
-    // A pending drip keeps the lock until it expires, so the next one reads a balance it is in.
+    // A pending drip keeps the lock until it expires; the next one also counts the relayer's
+    // pending sends against the reserve (relayGasDrip).
     return json({ ok: true, status: sent.kind, txHash: sent.txHash });
   }
   if (sent.kind === "unavailable" && GAS_DRIP_NOTHING_SENT.has(sent.reason)) {
     // Nothing went out: give the hold back so the account can ask again.
-    await Promise.all([releaseGasDrip(NETWORK.id, fid), unlockGasDrip(NETWORK.id)]);
+    await Promise.all([releaseGasDrip(NETWORK.id, fid), unlockGasDrip(NETWORK.id, lock.token)]);
     const error = sent.reason === "drip_empty" || sent.reason === "wallet_refuses" ? sent.reason : "try_again";
     return json({ ok: false, error }, 503);
   }
