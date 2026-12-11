@@ -198,6 +198,16 @@ export function summarizeBetaProgress(p: BetaProgressRecord): BetaSummary {
 }
 
 /**
+ * The checklist's first step for a player signed in with Farcaster on a wallet with no profile
+ * session yet: one gasless wallet sign-in lets the checklist count the account for this profile,
+ * as the free letters do (the owner, 2026-12-11).
+ */
+export function betaSignHint(username: string | null): string {
+  const who = username ? ` as @${username}` : "";
+  return `You’re signed in with Farcaster${who}. Sign in once with this wallet, and it counts for this profile. It’s free: no transaction.`;
+}
+
+/**
  * Step 1's line for a player signed in with Farcaster whose account hasn't verified a wallet in
  * this profile (lib/profile/farcasterVouch, `useFarcasterVouch` "no"). The checklist counts
  * Farcaster only then (`fidOwnsAnyWallet`), and the profile used to read "Linked" anyway (a

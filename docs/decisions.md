@@ -7452,6 +7452,20 @@ setter. All small, riding existing suite patterns.
     - **The token is `GITHUB_VIDEO_TOKEN`,** in Vercel Production only: a fine-grained token for
       this repository alone with Actions read and write. The runner holds no secret.
 
+133. **The beta checklist counts a Farcaster sign-in that comes with a wallet sign-in.** (starl3xx,
+     2026-12-11, "1 yes", to: should the checklist count a Farcaster sign-in plus the wallet's
+     profile session, as the free letters do, knowing one Farcaster account could then qualify
+     several profiles for the Holidays 2026 face?)
+    - **Why:** a tester signed in with Farcaster on the web, with a browser wallet that Farcaster
+      had not verified, could not finish step 1. #603 made the screens say so; this lets the
+      tester finish it with one free wallet sign-in.
+    - **The rule** (`evaluateBetaProfile`'s `sessionWallet`): step 1 counts the signed-in account
+      when it verified one of the profile's wallets, OR when the same request carries a profile
+      session from one of them. The status reads send the session; the step offers the sign-in
+      when that is all it lacks. Once counted, the step is kept.
+    - **Not changed:** "this wallet's letters won't show in the Farcaster app" stays true on Today
+      and in the profile, because the Farcaster app shows only the account's own wallets.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

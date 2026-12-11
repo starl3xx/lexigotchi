@@ -5,7 +5,7 @@
  * and posts share / Telegram group completions via `/api/beta/action` using either Farcaster
  * Quick Auth or the player's 30-day SIWE profile session.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isBetaCampaignOpen, type BetaProgressRecord, type BetaSummary } from "@/lib/betaCampaign";
@@ -37,7 +37,14 @@ export function useBetaCampaign() {
   const [acting, setActing] = useState<BetaActionKind | null>(null);
   const [actionNote, setActionNote] = useState<string | null>(null);
 
-  const queryKey = ["betaCampaign", addr, viewer.fid] as const;
+  // The wallet's profile session rides with every status read: with a Farcaster sign-in, it is what
+  // lets step 1 count that account for this profile (the free letters' rule; the owner, 2026-12-11).
+  const sessionToken = profile.sessionToken;
+  const statusInit = useMemo<RequestInit | undefined>(
+    () => (sessionToken ? { headers: { "x-lexigotchi-session": sessionToken } } : undefined),
+    [sessionToken],
+  );
+  const queryKey = useMemo(() => ["betaCampaign", addr, viewer.fid, Boolean(sessionToken)] as const, [addr, viewer.fid, sessionToken]);
 
   const query = useQuery<BetaStatusPayload | null>({
     queryKey,
@@ -45,7 +52,7 @@ export function useBetaCampaign() {
     staleTime: 60_000,
     queryFn: async () => {
       if (!addr) return null;
-      const res = await maybeAuthedFetch(`/api/beta/status?address=${encodeURIComponent(addr)}`);
+      const res = await maybeAuthedFetch(`/api/beta/status?address=${encodeURIComponent(addr)}`, statusInit);
       if (!res.ok) return null;
       const body = (await res.json().catch(() => null)) as BetaStatusPayload | null;
       return body?.ok ? body : null;
@@ -54,7 +61,7 @@ export function useBetaCampaign() {
 
   const refresh = useCallback(async () => {
     if (!addr || !open) return null;
-    const res = await maybeAuthedFetch(`/api/beta/status?address=${encodeURIComponent(addr)}&fresh=1`);
+    const res = await maybeAuthedFetch(`/api/beta/status?address=${encodeURIComponent(addr)}&fresh=1`, statusInit);
     if (!res.ok) return null;
     const body = (await res.json().catch(() => null)) as BetaStatusPayload | null;
     if (body?.ok) {
@@ -62,7 +69,21 @@ export function useBetaCampaign() {
       return body;
     }
     return null;
-  }, [addr, open, qc, queryKey]);
+  }, [addr, open, qc, queryKey, statusInit]);
+
+  /**
+   * Signed in with Farcaster but without this wallet's profile session: one gasless wallet sign-in
+   * makes the session, and the status read that follows carries both, so step 1 counts.
+   */
+  const [signing, setSigning] = useState(false);
+  const signInToCount = useCallback(async (): Promise<boolean> => {
+    setSigning(true);
+    try {
+      return Boolean(await profile.ensureToken());
+    } finally {
+      setSigning(false);
+    }
+  }, [profile]);
 
   const recordAction = useCallback(
     async (action: BetaActionKind): Promise<{ ok: boolean; verified?: boolean; error?: string }> => {
@@ -174,5 +195,11 @@ export function useBetaCampaign() {
     setActionNote,
     refresh,
     recordAction,
+    /** This wallet has a profile session (sent with every status read). */
+    hasSession: Boolean(sessionToken),
+    /** Profiles are switched on, so a wallet session can be made at all. */
+    canSignIn: profile.enabled,
+    signing,
+    signInToCount,
   };
 }

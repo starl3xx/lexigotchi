@@ -25,7 +25,7 @@ import { useFarcasterVouch } from "./useFarcasterVouch";
 
 export function WalletMismatch() {
   const { openSheet } = useGame();
-  const { answer, canLink } = useFarcasterVouch();
+  const { answer, canLink, checklistCounts } = useFarcasterVouch();
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed || answer !== "no") return null;
@@ -38,7 +38,7 @@ export function WalletMismatch() {
           <span className="font-display text-sm font-extrabold text-ink">Your Farcaster account hasn’t verified this wallet.</span>
           <p className="mt-0.5">
             Letters go to the connected wallet, so this one’s won’t show in the Farcaster app
-            {isBetaCampaignOpen() ? ", and the beta checklist can’t count Farcaster for this profile" : ""}.{" "}
+            {isBetaCampaignOpen() && !checklistCounts ? ", and the beta checklist can’t count Farcaster for this profile" : ""}.{" "}
             {canLink ? (
               <>
                 Either fix works: <strong>verify this wallet in Farcaster</strong> (Settings, then Verified addresses), or{" "}
