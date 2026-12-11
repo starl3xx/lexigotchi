@@ -81,6 +81,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   commit is sent, the postmark and its number (`mailNumber`: the commit id plus one, one series for
   packs, free packs, and daily letters) when the commit is on chain, and the strip tears only when
   the chain says the pack is revealed. Never show a mark early, and never print a predicted number.
+  **A wallet's "sent" is not "on chain"** (2026-12-11: a tester's Farcaster wallet said sent, nothing
+  reached Base Sepolia, and the envelope said "paid for and safe onchain"). So the stamp's line is
+  "Sent. It's in the mail.", never "Paid", and when a pack's commit doesn't show in the 60 s wait
+  (a read that fails there counts as not shown, never as "safe"), both pack flows ask the send's
+  OWN result AFTER the wait (`traceNow`, one capped look, so a late landing is seen) and look once
+  more (`packAfterWait`, then mailFlow's pure `packWaitPlan`): a send known to have failed with no
+  commit there drops the envelope and says nothing was spent (a free pack: Mint offers it again
+  in about `FREE_PACK_BACK_MINUTES`, its voucher's life plus the settling grace); one that landed with no commit seen says the game can't
+  see it yet (it may be the approval alone); one the chain hasn't seen says so ("Nothing is spent
+  until then"). "Safe onchain" is said only of a commit the chain shows (all Bugbot on #609). Waiting mail is
+  named by its place, `MAIL_PLACE` ("Your mail, at the top of the game"), never "on Today", which
+  a tester read as "later today".
   The best letter comes out last (`revealOrder`); the count names newly spellable words with
   `newlySpellableWith` (the bought-letters rule: nothing named until the bag shows every letter).
   **Unopened mail is two things** (`pendingReveals`, the "Your mail is waiting" card on Today and

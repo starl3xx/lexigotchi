@@ -71,6 +71,7 @@ import {
   readLetterCommitRevealed,
   readDayState,
   waitForNewCommit,
+  type PendingCommit,
   readOpenRollCommits,
   waitForNewRollCommit,
   readOpenPrestigeCommits,
@@ -140,7 +141,7 @@ import { guardedAction, NOT_STARTED } from "@/lib/onchain/guardedAction";
 import { PRICE_MOVED_LINE, priceMoved } from "@/lib/onchain/priceMoved";
 import { createActionGate, type Busy, type SetPhase } from "@/lib/onchain/actionGate";
 import type { Call, Eip1193Provider, SendResult } from "@/lib/onchain/sendCalls";
-import { orThrowAfter, settleSend, shortHash, withTimeout, type SendTrace } from "@/lib/onchain/traceSend";
+import { orThrowAfter, settleSend, shortHash, traceSend, withTimeout, type SendTrace } from "@/lib/onchain/traceSend";
 import { readUntil } from "@/lib/onchain/settle";
 import { knownPityAfter, overlayPity, pruneNotes, type PityNote } from "@/lib/onchain/pityOverlay";
 import {
@@ -158,7 +159,20 @@ import { failedAsk, openPacks, packRevealPlan, waitingCommits, type PackRevealAn
 import { DAILY_LOOK_MS, DAILY_STEP_MS, dailyPlan } from "@/lib/onchain/dailySend";
 import { dailySealed, parseDailySeen, withDailyLetter, withDailyMail, type DailySeen } from "@/lib/dailyNote";
 import { mailboxKey, readMailbox, withMail, withoutMail, writeMailbox, type UnopenedMail } from "@/lib/mailbox";
-import { caughtUp, hadWithOwed, mailNumber, owedAfter, type Mail } from "./mail/mailFlow";
+import {
+  MAIL_PLACE,
+  caughtUp,
+  hadWithOwed,
+  mailNumber,
+  owedAfter,
+  packGoneLine,
+  packLateNote,
+  packUnsureNote,
+  packWaitingNote,
+  packWaitPlan,
+  type Mail,
+  type PackWait,
+} from "./mail/mailFlow";
 import { authedPostJson, maybeAuthedFetch, maybeAuthedPostJson } from "./campaignClient";
 import type { DailyStatus } from "@/app/api/mint/daily-status/route";
 import type { FreeSnackStatus } from "@/app/api/care/free-snack/route";
@@ -1366,7 +1380,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const shown = mailShows(seq);
         patchMail(seq, { phase: o.got, note });
         if (!shown) toast(note, "info");
-        // The note promises it will be waiting on Today. The card reads the open commits, which are
+        // The note promises it will be waiting as mail. The card reads the open commits, which are
         // re-read only on focus or after a send: look again as the chain catches up.
         for (const delay of WAITING_REREAD_MS) setTimeout(() => void rereadOpenCommits.current(), delay);
         return { status: "stranded", note };
@@ -1730,46 +1744,68 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
    * status (whose "failed" beats a bundler receipt that succeeded). `changed` is only the fallback
    * for a send nobody can trace. Capped at 45 s; every read is capped too (the action gate waits).
    */
+  /** How to ask the game's chain (and, for a batch, the wallet) about a send; every read is capped. */
+  const sendTraceDeps = useCallback(() => {
+    const READ_MS = 5_000;
+    const client = getPublicClient();
+    // A read that FAILS must not pass for "not found": only viem's not-found errors mean that.
+    const notFound = (e: unknown, name: string) => {
+      if ((e as { name?: string })?.name === name) return null;
+      throw e;
+    };
+    return {
+      chainId: NETWORK.id,
+      walletTimeoutMs: READ_MS,
+      receipt: (hash: `0x${string}`) =>
+        orThrowAfter(client.getTransactionReceipt({ hash }), READ_MS).then(
+          (r) => ({ status: r.status }),
+          (e) => notFound(e, "TransactionReceiptNotFoundError"),
+        ),
+      known: (hash: `0x${string}`) =>
+        orThrowAfter(client.getTransaction({ hash }), READ_MS).then(
+          () => true,
+          (e) => notFound(e, "TransactionNotFoundError") ?? false,
+        ),
+      callsStatus: async (id: string) => {
+        const provider = (await connector?.getProvider?.()) as Eip1193Provider | undefined;
+        if (!provider) throw new Error("no provider");
+        return provider.request({ method: "wallet_getCallsStatus", params: [id] });
+      },
+    };
+  }, [connector]);
   const traceSent = useCallback(
     async (sent: SendResult | undefined, changed?: () => Promise<boolean>): Promise<SendTrace> => {
-      const READ_MS = 5_000;
-      const client = getPublicClient();
-      // A read that FAILS must not pass for "not found": only viem's not-found errors mean that.
-      const notFound = (e: unknown, name: string) => {
-        if ((e as { name?: string })?.name === name) return null;
-        throw e;
-      };
       const last: { trace: SendTrace } = { trace: { kind: "unknown" } };
-      const settled = await withTimeout(
-        settleSend(
-          sent,
-          {
-            chainId: NETWORK.id,
-            walletTimeoutMs: READ_MS,
-            receipt: (hash) =>
-              orThrowAfter(client.getTransactionReceipt({ hash }), READ_MS).then(
-                (r) => ({ status: r.status }),
-                (e) => notFound(e, "TransactionReceiptNotFoundError"),
-              ),
-            known: (hash) =>
-              orThrowAfter(client.getTransaction({ hash }), READ_MS).then(
-                () => true,
-                (e) => notFound(e, "TransactionNotFoundError") ?? false,
-              ),
-            callsStatus: async (id) => {
-              const provider = (await connector?.getProvider?.()) as Eip1193Provider | undefined;
-              if (!provider) throw new Error("no provider");
-              return provider.request({ method: "wallet_getCallsStatus", params: [id] });
-            },
-          },
-          { onTrace: (t) => (last.trace = t), changed },
-        ),
-        45_000,
-        null,
-      );
+      const settled = await withTimeout(settleSend(sent, sendTraceDeps(), { onTrace: (t) => (last.trace = t), changed }), 45_000, null);
       return settled ?? last.trace;
     },
-    [connector],
+    [sendTraceDeps],
+  );
+  /** What became of a send NOW: one look, capped, never thrown ("unknown" when nobody can say). */
+  const traceNow = useCallback(
+    (sent: SendResult | undefined): Promise<SendTrace> =>
+      withTimeout(traceSend(sent, sendTraceDeps()), 15_000, { kind: "unknown" } as SendTrace).catch((): SendTrace => ({ kind: "unknown" })),
+    [sendTraceDeps],
+  );
+  /**
+   * A pack's commit didn't show in the wait: ask what became of its send NOW (its OWN result, looked
+   * at after the wait, so a send that landed late is seen: Bugbot on #609), and look at the chain
+   * once more, so the envelope never says "safe onchain" for a pack that never got there (a
+   * tester's Farcaster wallet, 2026-12-11). Either the commit found late, or what to say (mailFlow
+   * `packWaitPlan`).
+   */
+  const packAfterWait = useCallback(
+    async (player: `0x${string}`, known: readonly bigint[], sent: SendResult | undefined): Promise<{ commit: PendingCommit } | PackWait> => {
+      const trace = await traceNow(sent);
+      const seen = new Set(known.map(String));
+      const now = await readPendingCommits(player).then(
+        (cs) => cs.find((c) => !seen.has(String(c.commitId))) ?? null,
+        () => undefined, // couldn't look: unknown, never "no commit"
+      );
+      if (now) return { commit: now };
+      return packWaitPlan(trace.kind, now === undefined ? null : false);
+    },
+    [traceNow],
   );
 
   const runFaucet = useCallback(
@@ -1953,7 +1989,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           const noteKey = dailySeenKeyNow.current;
           const myNote = () => dailySeenKeyNow.current === noteKey;
           // True whether it is found again as mail or not: a revealed letter is in the bag.
-          const waiting = "Your letter is yours and safe onchain. It’ll be in your collection, or waiting for you on Today.";
+          const waiting = `Your letter is yours and safe onchain. It’ll be in your collection, or waiting in ${MAIL_PLACE}.`;
           return mailGuard(seq, piece, waiting, async (markSent): Promise<ActionOutcome> => {
             // Every commit of this wallet's from before the send, opened or not: the daily's own is
             // revealed in its send, so it is never among the "pending" ones.
@@ -2090,7 +2126,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           // The envelope answers from here: there is a pack to send for. Nothing is promised yet.
           const piece: Piece = { count: 5, had: bagBefore(mineLower(state)), mine: true };
           const seq = beginMail({ free: true, phase: "wallet", number: null, ...piece });
-          const waiting = "Your pack is yours and safe onchain. It’ll be waiting for you on Today.";
+          const waiting = packWaitingNote(true);
           await mailGuard(seq, piece, waiting, async (markSent) => {
             // Snapshot what was already outstanding so the new commit can be told apart from a
             // previously stranded one.
@@ -2098,6 +2134,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
 
             const v = res.voucher;
             // `settles`: no "Pack sent" toast. The envelope takes its stamp, which says it.
+            let handed: SendResult | undefined;
             const sent = await run(
               "Pack",
               () =>
@@ -2107,17 +2144,25 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
                   deadline: BigInt(v.deadline),
                   signature: v.signature,
                 }),
-              { settles: true },
+              { settles: true, onSent: (r) => (handed = r) },
             );
             if (!sent) return void dropMail(seq);
             markSent(); // the commit is out: from here the envelope waits, whatever goes wrong
             patchMail(seq, { phase: "paid" });
 
-            // Logs are not queryable the instant a tx mines, so poll. A timeout here means UNKNOWN,
-            // never failed — the commit may well exist, and the pack is recoverable either way.
-            const commit = await waitForNewCommit(address, knownPacks(before));
+            // Logs are not queryable the instant a tx mines, so poll. A timeout, or a read that
+            // fails, means UNKNOWN, never failed and never "safe": the send's own result decides
+            // what is said (packAfterWait; Bugbot on #609).
+            let commit = await waitForNewCommit(address, knownPacks(before)).catch(() => null);
             void relatedDayQ.refetch(); // the pack is taken: the Mint card stops offering it
-            if (!commit) return void settleMail(seq, piece, 0n, { got: "waiting" }, waiting);
+            if (!commit) {
+              const after = await packAfterWait(address, knownPacks(before), handed);
+              if ("commit" in after) commit = after.commit;
+              else if (after.do === "gone") {
+                dropMail(seq);
+                return void toast(packGoneLine(true, after.otherChain, NETWORK.name), "info");
+              } else return void settleMail(seq, piece, 0n, { got: "waiting" }, after.do === "late" ? packLateNote : packUnsureNote(NETWORK.name));
+            }
             patchMail(seq, { phase: "found", number: mailNumber(commit.commitId) });
             // The server opens it, as it opens a paid pack (revealCommit): one confirmation in all.
             settleMail(seq, piece, commit.commitId, await revealCommit(commit.commitId, run), waiting);
@@ -2130,7 +2175,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
        * A PAID pack: approve + commitPack from the wallet, then the server sends the reveal
        * (decisions.md #49): one confirmation. Any wallet can buy one; the reveal route needs no
        * sign-in. Same money rule as the rolls: once the commit is sent, every later failure is
-       * "stranded" (paid, and recoverable from the mail that waits on Today), never "try again".
+       * "stranded" (paid, and recoverable from the mail that waits on Today), never "try again",
+       * unless the send's own result shows it never bought anything (`packAfterWait`).
        *
        * It comes by mail. The envelope opens with the tap and takes a mark at each true step: none
        * while the wallet is open, the stamp once the commit is sent, the postmark and its number
@@ -2145,23 +2191,36 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           if (soldOutFor(5)) return { status: "not-started" as const };
           const piece: Piece = { count: 5, had: bagBefore(mineLower(state)), mine: true };
           const seq = beginMail({ free: false, phase: "wallet", number: null, ...piece });
-          const waiting = "Your pack is paid for and safe onchain. It’ll be waiting for you on Today.";
+          const waiting = packWaitingNote(false);
           // A throw in here is said by the guard, which also sees to the envelope (it must not be
           // left mid-step) and answers with the outcome: stranded once the commit is sent.
           return mailGuard(seq, piece, waiting, async (markSent): Promise<ActionOutcome> => {
             const before = (await readPendingCommits(address)).map((c) => c.commitId);
             // `settles`: no "Pack sent" toast. The envelope takes its stamp, which says it.
-            if (!(await run("Pack", () => commitPackCalls(chain.params!, chain.player!), { settles: true }))) {
+            let handed: SendResult | undefined;
+            if (!(await run("Pack", () => commitPackCalls(chain.params!, chain.player!), { settles: true, onSent: (r) => (handed = r) }))) {
               dropMail(seq); // nothing was sent: the envelope leaves
               return { status: "not-started" };
             }
-            markPaid(); // the pack price is spent from here on
+            markPaid(); // the pack price may be spent from here on: a throw is "stranded"
             markSent();
             patchMail(seq, { phase: "paid" });
-            const commit = await waitForNewCommit(address, knownPacks(before));
-            // No commit seen in the wait: UNKNOWN, never failed. The envelope keeps its stamp and
-            // gets no number; the pack shows on Today once the chain has it.
-            if (!commit) return settleMail(seq, piece, 0n, { got: "waiting" }, waiting);
+            // A read that fails in the wait is UNKNOWN, never "safe" (Bugbot on #609).
+            let commit = await waitForNewCommit(address, knownPacks(before)).catch(() => null);
+            // No commit seen in the wait: the send's OWN result decides, looked at now. Known to
+            // have failed, with no commit there: nothing was bought. "Safe onchain" is said only of
+            // a commit the chain shows; a send that landed with none seen may be the approval
+            // alone, so it is "can't see it yet". Otherwise the chain hasn't seen it, and the
+            // envelope says so (it shows in the mail if it lands).
+            if (!commit) {
+              const after = await packAfterWait(address, knownPacks(before), handed);
+              if ("commit" in after) commit = after.commit;
+              else if (after.do === "gone") {
+                dropMail(seq);
+                toast(packGoneLine(false, after.otherChain, NETWORK.name), "info");
+                return { status: "not-started" };
+              } else return settleMail(seq, piece, 0n, { got: "waiting" }, after.do === "late" ? packLateNote : packUnsureNote(NETWORK.name));
+            }
             patchMail(seq, { phase: "found", number: mailNumber(commit.commitId) });
             return settleMail(seq, piece, commit.commitId, await revealCommit(commit.commitId, run), waiting);
           }, (sent): ActionOutcome => (sent ? { status: "stranded", note: waiting } : { status: "not-started" }));
@@ -3284,7 +3343,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const oldest = waitingPacks[0];
         if (!oldest) return;
         void track("Opening your mail", async (run) => {
-          const waiting = "It’s safe onchain, and still waiting for you on Today.";
+          const waiting = `It’s safe onchain, and still waiting in ${MAIL_PLACE}.`;
           // `pendingQ` spans the player's linked wallets, and letters mint to the BUYER: mail opened
           // for another wallet is "away", and the envelope must not say it can be spelled with.
           const mine = oldest.buyer.toLowerCase() === address?.toLowerCase();

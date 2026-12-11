@@ -6,7 +6,37 @@
  */
 import { describe, it, expect } from "vitest";
 import { LETTERS_BY_FREQUENCY } from "@/lib/economy";
-import { QUICK_AFTER, bagWithMail, bestLine, caughtUp, countHead, countSub, finishers, hadFor, hadWithOwed, isRarest, mailNumber, mailNumberText, mailStatus, owedAfter, nextTearIsQuick, resetSitting, revealBeats, revealOrder, tagOf, type Mail } from "@/components/game/mail/mailFlow";
+import { readFileSync } from "node:fs";
+import { SETTLE_GRACE_SECONDS } from "@/lib/db/freeClaims";
+import {
+  FREE_PACK_BACK_MINUTES,
+  MAIL_PLACE,
+  QUICK_AFTER,
+  bagWithMail,
+  bestLine,
+  caughtUp,
+  countHead,
+  countSub,
+  finishers,
+  hadFor,
+  hadWithOwed,
+  isRarest,
+  mailNumber,
+  mailNumberText,
+  mailStatus,
+  owedAfter,
+  nextTearIsQuick,
+  packGoneLine,
+  packLateNote,
+  packUnsureNote,
+  packWaitPlan,
+  resetSitting,
+  revealBeats,
+  revealOrder,
+  tagOf,
+  type Mail,
+} from "@/components/game/mail/mailFlow";
+import type { SendTrace } from "@/lib/onchain/traceSend";
 
 const idx = (ch: string) => ch.toLowerCase().charCodeAt(0) - 97;
 const bag = (letters: string) => {
@@ -156,7 +186,8 @@ describe("the line under the envelope", () => {
 
   it("says only what is true at each step", () => {
     expect(mailStatus(base)).toBe("Confirm in your wallet.");
-    expect(mailStatus({ ...base, phase: "paid" })).toBe("Paid. It’s in the mail.");
+    // Sent, never "Paid": a wallet's "sent" can come to nothing (2026-12-11).
+    expect(mailStatus({ ...base, phase: "paid" })).toBe("Sent. It’s in the mail.");
     expect(mailStatus({ ...base, phase: "found", number: 4512 })).toBe("No. 4,512 is yours. Minting your letters…");
     expect(mailStatus({ ...base, phase: "ready", number: 4512 })).toBe("They’re here. Tear along the top.");
   });
@@ -173,8 +204,51 @@ describe("the line under the envelope", () => {
 
   it("a pack that waits or is finishing says it is safe, and uses the note it was given", () => {
     expect(mailStatus({ ...base, phase: "waiting" })).toMatch(/paid for and safe onchain/);
+    // Where it waits, by name: a tester read "on Today" as "later today" (2026-12-11).
+    expect(mailStatus({ ...base, phase: "waiting" })).toContain(MAIL_PLACE);
+    expect(mailStatus({ ...base, phase: "waiting" })).not.toMatch(/on Today/);
     expect(mailStatus({ ...base, phase: "finishing" })).toMatch(/finishing onchain/);
     expect(mailStatus({ ...base, phase: "waiting", note: "A note." })).toBe("A note.");
+  });
+});
+
+describe("a pack whose commit didn't show in the wait (2026-12-11)", () => {
+  const kinds: SendTrace["kind"][] = ["seen", "landed", "reverted", "pending", "unseen", "other_chain", "wallet_failed", "wallet_pending", "unknown"];
+
+  it("says nothing was bought only when the send is KNOWN to have failed and no commit is there", () => {
+    expect(packWaitPlan("reverted", false)).toEqual({ do: "gone", otherChain: false });
+    expect(packWaitPlan("wallet_failed", false)).toEqual({ do: "gone", otherChain: false });
+    expect(packWaitPlan("other_chain", false)).toEqual({ do: "gone", otherChain: true });
+    // A look at the chain that couldn't say is not "no commit".
+    for (const k of kinds) expect(packWaitPlan(k, null).do).not.toBe("gone");
+  });
+
+  it("never calls a pack safe onchain without its commit: a send that landed with none seen may be the approval alone (Bugbot on #609)", () => {
+    for (const k of kinds) for (const there of [false, null]) expect(packWaitPlan(k, there).do === "late").toBe(k === "landed" || k === "seen");
+    expect(packLateNote).not.toMatch(/safe onchain|paid/i);
+    expect(packLateNote).toContain(MAIL_PLACE);
+  });
+
+  it("a send the chain hasn't seen is unsure, never “safe onchain”: a wallet's “sent” can come to nothing", () => {
+    for (const k of ["unseen", "pending", "unknown", "wallet_pending"] as const) expect(packWaitPlan(k, false)).toEqual({ do: "unsure" });
+    const note = packUnsureNote("Base Sepolia");
+    expect(note).not.toMatch(/safe onchain|paid/i);
+    expect(note).toContain("Base Sepolia");
+    expect(note).toContain(MAIL_PLACE);
+  });
+
+  it("the free pack's wait covers its voucher's life and the grace before it is settled (Bugbot on #609)", () => {
+    const route = readFileSync("src/app/api/mint/free-pack/route.ts", "utf8");
+    const ttl = Number(/const VOUCHER_TTL_SECONDS = (\d+);/.exec(route)?.[1]);
+    expect(ttl).toBeGreaterThan(0);
+    expect(FREE_PACK_BACK_MINUTES * 60).toBeGreaterThanOrEqual(ttl + SETTLE_GRACE_SECONDS);
+    expect(FREE_PACK_BACK_MINUTES * 60).toBeLessThan(ttl + SETTLE_GRACE_SECONDS + 300);
+  });
+
+  it("a pack that never went through says nothing was spent, and a free one that it wasn't used", () => {
+    expect(packGoneLine(false, false, "Base Sepolia")).toMatch(/nothing was spent/);
+    expect(packGoneLine(true, false, "Base Sepolia")).toMatch(/wasn’t used.*Mint offers it again in about fifteen minutes/);
+    expect(packGoneLine(false, true, "Base Sepolia")).toMatch(/another network.*Switch to Base Sepolia/);
   });
 });
 
