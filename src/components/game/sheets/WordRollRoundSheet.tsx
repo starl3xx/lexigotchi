@@ -12,8 +12,9 @@ import { useQuery } from "@tanstack/react-query";
 import { readPity } from "@/lib/onchain/reads";
 import { NETWORK } from "@/lib/onchain/network";
 import { TileCharacter } from "../TileCharacter";
+import { tileTierOf, useCollabLook } from "../collabLooksContext";
 import { Button, Sheet } from "../primitives";
-import { RollOddsPill, RollShortfall } from "./RollOddsPill";
+import { RollOddsPill, RollShortfall, rollRoundSlotClass } from "./RollOddsPill";
 import { charToIdx, fmtWord, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import {
@@ -46,6 +47,8 @@ export function WordRollRoundSheet({
   const { state } = g;
   const wordObj = state.words.find((w) => w.word === wordKey);
   const wordText = wordObj?.word ?? wordKey;
+  const collabLook = useCollabLook(wordText);
+  const tileTier = wordObj ? tileTierOf(wordObj.tier, collabLook) : undefined;
   const upperNow = wordObj?.upper ?? [true, true, true, true, true];
 
   // A caretaker rolls in the staker's name, so the odds come from the staker's pity.
@@ -309,10 +312,10 @@ export function WordRollRoundSheet({
           </>
         )}
 
-        {/* 60 px tiles so the character rig draws its full face (rolling, upgrade, shrug). */}
+        {/* Full character rigs (arms, legs, shoes, shadow) so multi-letter rolls match RollSheet's theater. */}
         {phase !== "pick" && (
-          <div className="char-stage flex min-h-[160px] w-full flex-wrap items-end justify-center gap-x-1 gap-y-3 py-4">
-            {picked.map((pos) => {
+          <div className="char-stage flex min-h-[168px] w-full flex-wrap items-end justify-center gap-x-0 gap-y-3 px-1.5 py-4 sm:gap-x-1 sm:px-3">
+            {picked.map((pos, idx) => {
               const ch = wordText[pos] ?? "?";
               const li = charToIdx(ch);
               const r = results.find((x) => x.pos === pos);
@@ -320,8 +323,8 @@ export function WordRollRoundSheet({
               const state_ =
                 phase === "rolling" || (phase === "done" && r?.success == null) ? "rolling" : win ? "upgrade" : shrug ? "peckish" : "idle";
               return (
-                <div key={pos} className="flex w-[60px] flex-col items-center gap-1">
-                  <TileCharacter char={ch} upper={win} state={state_} size={60} />
+                <div key={pos} className={`flex ${rollRoundSlotClass(picked.length)} flex-col items-center gap-1`}>
+                  <TileCharacter char={ch} upper={win} state={state_} size={88} detail="full" fluid tier={tileTier} index={idx} />
                   {phase === "done" && (
                     <span className="whitespace-nowrap text-xs text-ink/70">
                       {r?.success === true ? (

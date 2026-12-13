@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { TileCharacter } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
-import { RollOddsPill, RollShortfall } from "./RollOddsPill";
+import { RollOddsPill, RollShortfall, rollRoundSlotClass } from "./RollOddsPill";
 import { fmtWord, idxToChar, spendLower, useGame, wordUnit } from "../state";
 import { UsdLine } from "../UsdNote";
 import {
@@ -152,19 +152,17 @@ export function RollRoundSheet({ picked: start }: { picked?: number[] }) {
           </>
         )}
 
-        {/* Five results fit one row from 360 px wide: each result is its 60 px tile wide (the smallest
-            size that still draws the letter's face, where rolling, a raise, and a shrug show), and a
-            label no wider than its tile. */}
+        {/* Full character rigs (arms, legs, shoes, shadow) so multi-letter rolls match RollSheet's theater. */}
         {phase !== "pick" && (
-          <div className="char-stage flex min-h-[160px] w-full flex-wrap items-end justify-center gap-x-1 gap-y-3 py-4">
-            {picked.map((i) => {
+          <div className="char-stage flex min-h-[168px] w-full flex-wrap items-end justify-center gap-x-0 gap-y-3 px-1.5 py-4 sm:gap-x-1 sm:px-3">
+            {picked.map((i, idx) => {
               const r = results.find((x) => x.idx === i);
               const win = phase === "done" && r?.success === true;
               const state_ =
                 phase === "rolling" || (phase === "done" && r?.success == null) ? "rolling" : win ? "upgrade" : shrug ? "peckish" : "idle";
               return (
-                <div key={i} className="flex w-[60px] flex-col items-center gap-1">
-                  <TileCharacter char={idxToChar(i)} upper={win} state={state_} size={60} />
+                <div key={i} className={`flex ${rollRoundSlotClass(picked.length)} flex-col items-center gap-1`}>
+                  <TileCharacter char={idxToChar(i)} upper={win} state={state_} size={88} detail="full" fluid index={idx} />
                   {phase === "done" && (
                     <span className="whitespace-nowrap text-xs text-ink/70">
                       {r?.success === true ? (
