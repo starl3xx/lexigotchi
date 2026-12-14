@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { worldNow } from "@/lib/worldSnapshot";
 import { playerFaces } from "@/lib/profile/faces";
-import { profilesEnabled } from "@/lib/profile/session";
-import { searchProfileAddressesByUsername } from "@/lib/db/profiles";
 import type { PublicFace } from "@/lib/profile/rules";
 import {
   DEFAULT_LEADERBOARD_PAGE_SIZE,
@@ -22,7 +20,8 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 /** Cap per-snapshot extra face cache size so arbitrary deep paging never grows unboundedly. */
-const MAX_EXTRA_FACES = 1_000;
+const MAX_EXTRA_FACES = 2_000;
+const FULL_ETH_ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
 
 /**
  * GET /api/leaderboard — paginated, searchable slice of the shared world's full leaderboards
@@ -61,6 +60,7 @@ export async function GET(req: Request) {
           at: world.body.at,
           board,
           scope,
+          q,
           monthLabel: world.body.monthLabel,
           monthlyUnavailable: true,
           page: 1,
@@ -79,46 +79,27 @@ export async function GET(req: Request) {
     const fullRows = scope === "month" ? world.allMonthlyBoards![board] : world.allBoards[board];
 
     // Combine faces already resolved in this world snapshot with any extra pages cached during its TTL.
-    const knownProfiles: Record<string, PublicFace | null | undefined> = { ...(world.body.profiles ?? {}) };
+    // Also index linked-wallet owner faces onto their canonical account as a fallback so searching by
+    // a player's displayed handle still finds them even when only a secondary wallet owns a word.
+    const knownProfiles: Record<string, PublicFace | null | undefined> = {};
+    const linkedOwnerFallbacks: Record<string, PublicFace> = {};
+    for (const [addr, face] of Object.entries(world.body.profiles ?? {})) {
+      const lower = addr.toLowerCase();
+      knownProfiles[lower] = face;
+      const acct = world.accountOf(lower).toLowerCase();
+      if (acct !== lower && !linkedOwnerFallbacks[acct]) linkedOwnerFallbacks[acct] = face;
+    }
     for (const [addr, face] of world.extraFaces.entries()) {
       if (face) knownProfiles[addr] = face;
     }
 
-    // When searching by name, also query Postgres profiles for X usernames outside the cached faces.
-    let extraMatchedAccounts: Set<string> | undefined;
-    const nameNeedle = q.replace(/^@+/, "");
-    if (nameNeedle.length > 0 && profilesEnabled()) {
-      const dbAddrs = await searchProfileAddressesByUsername(nameNeedle, 100).catch(() => []);
-      if (dbAddrs.length > 0) {
-        extraMatchedAccounts = new Set<string>();
-        for (const addr of dbAddrs) {
-          extraMatchedAccounts.add(addr);
-          extraMatchedAccounts.add(world.accountOf(addr).toLowerCase());
-        }
+    const resolveMissingFaces = async (addresses: Iterable<string>) => {
+      const missing: string[] = [];
+      for (const raw of addresses) {
+        const addr = raw.toLowerCase();
+        if (!world.lookedUpFaces.has(addr) && !world.extraFaces.has(addr)) missing.push(addr);
       }
-    }
-
-    const sliced = sliceLeaderboardPage(fullRows, {
-      page,
-      limit,
-      meWallets,
-      q,
-      profiles: knownProfiles,
-      extraMatchedAccounts,
-      accountOf: world.accountOf,
-    });
-
-    // Resolve faces only for addresses on this page (+ `me`) that weren't already looked up for this snapshot.
-    const needed = new Set<string>();
-    for (const r of sliced.rows) needed.add(r.address.toLowerCase());
-    if (sliced.me) needed.add(sliced.me.row.address.toLowerCase());
-
-    const missing: string[] = [];
-    for (const addr of needed) {
-      if (!world.lookedUpFaces.has(addr) && !world.extraFaces.has(addr)) missing.push(addr);
-    }
-
-    if (missing.length > 0) {
+      if (missing.length === 0) return;
       try {
         const { profiles: fetched } = await playerFaces(missing);
         for (const addr of missing) {
@@ -129,11 +110,39 @@ export async function GET(req: Request) {
       } catch {
         // Do not negative-cache on transient lookup failures so the next request can retry.
       }
+    };
+
+    // For handle searches (anything other than a full 42-char 0x wallet address), warm faces for all
+    // ranked accounts on this board once per snapshot so both Farcaster and X handles beyond Top 25
+    // are searchable without arbitrary DB caps.
+    const nameNeedle = q.replace(/^@+/, "");
+    if (nameNeedle.length > 0 && !FULL_ETH_ADDRESS_RE.test(q)) {
+      await resolveMissingFaces(fullRows.map((r) => r.address));
     }
+
+    // Apply linked-owner face fallbacks only for accounts that still lack a direct face.
+    for (const [acct, face] of Object.entries(linkedOwnerFallbacks)) {
+      if (!knownProfiles[acct]) knownProfiles[acct] = face;
+    }
+
+    const sliced = sliceLeaderboardPage(fullRows, {
+      page,
+      limit,
+      meWallets,
+      q,
+      profiles: knownProfiles,
+      accountOf: world.accountOf,
+    });
+
+    // Resolve faces for any remaining addresses on the returned page (+ `me`).
+    const needed = new Set<string>();
+    for (const r of sliced.rows) needed.add(r.address.toLowerCase());
+    if (sliced.me) needed.add(sliced.me.row.address.toLowerCase());
+    await resolveMissingFaces(needed);
 
     const profiles: Record<string, PublicFace> = {};
     for (const addr of needed) {
-      const face = knownProfiles[addr];
+      const face = knownProfiles[addr] ?? linkedOwnerFallbacks[addr];
       if (face) profiles[addr] = face;
     }
 
@@ -144,6 +153,7 @@ export async function GET(req: Request) {
         at: world.body.at,
         board,
         scope,
+        q,
         monthLabel: world.body.monthLabel,
         page: sliced.page,
         limit: sliced.limit,

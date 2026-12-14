@@ -39,6 +39,8 @@ export interface LeaderboardPageResponse {
   at?: number;
   board?: BoardKey;
   scope?: BoardScope;
+  /** The normalized search query that produced this response (empty string when unfiltered). */
+  q?: string;
   monthLabel?: string;
   /** True when `scope === "month"` was requested but the monthly log scan was unavailable. */
   monthlyUnavailable?: boolean;
@@ -103,7 +105,6 @@ export interface SliceLeaderboardOptions {
   meWallets?: readonly string[];
   q?: string;
   profiles?: Record<string, PublicFace | null | undefined>;
-  extraMatchedAccounts?: ReadonlySet<string>;
   accountOf?: (address: string) => string;
 }
 
@@ -166,7 +167,6 @@ export function sliceLeaderboardPage(
           .replace(/^@+/, "")
           .toLowerCase();
         if (username && username.includes(nameNeedle)) return true;
-        if (opts.extraMatchedAccounts?.has(addr)) return true;
       }
       return false;
     });

@@ -1,7 +1,8 @@
 /**
  * Paginated leaderboard slicing (`src/lib/leaderboardPage.ts`) and `GET /api/leaderboard` route
  * (`src/app/api/leaderboard/route.ts`): 25/page pagination, "Your rank" lookup across linked
- * wallets, search preserving true board ranks, and on-demand face resolution without negative-caching errors.
+ * wallets, search preserving true board ranks (including off-page Farcaster/X handles and linked
+ * owner faces), and on-demand face resolution without negative-caching transient errors.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -19,7 +20,6 @@ const addr = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
 
 const routeState = vi.hoisted(() => ({
   deployed: true,
-  profilesOn: true,
   world: null as null | {
     body: {
       ok: true;
@@ -37,7 +37,6 @@ const routeState = vi.hoisted(() => ({
   faceCalls: [] as string[][],
   faceResults: {} as Record<string, PublicFace>,
   facesThrow: false,
-  dbSearchResults: [] as string[],
 }));
 
 vi.mock("@/lib/onchain/addresses", async (orig) => ({
@@ -63,12 +62,6 @@ vi.mock("@/lib/profile/faces", () => ({
     }
     return { accountFor: new Map(), profiles };
   },
-}));
-vi.mock("@/lib/profile/session", () => ({
-  profilesEnabled: () => routeState.profilesOn,
-}));
-vi.mock("@/lib/db/profiles", () => ({
-  searchProfileAddressesByUsername: async () => routeState.dbSearchResults,
 }));
 
 describe("leaderboard query parsers", () => {
@@ -142,7 +135,7 @@ describe("sliceLeaderboardPage", () => {
     expect(sliceLeaderboardPage(rows, { page: 1, limit: 25, meWallets: [addr(2)] }).me?.behindNext).toBe(0);
   });
 
-  it("filters by username, @handle, address, or extraMatchedAccounts while preserving true board ranks", () => {
+  it("filters by username, @handle, or address while preserving true board ranks", () => {
     const profiles: Record<string, PublicFace> = {
       [addr(47)]: { username: "AliceWords", pfpUrl: null, source: "farcaster" },
     };
@@ -150,14 +143,6 @@ describe("sliceLeaderboardPage", () => {
     expect(byName.total).toBe(1);
     expect(byName.boardTotal).toBe(60);
     expect(byName.rows[0].rank).toBe(47);
-
-    const byExtra = sliceLeaderboardPage(rows, {
-      page: 1,
-      limit: 25,
-      q: "bob",
-      extraMatchedAccounts: new Set([addr(55)]),
-    });
-    expect(byExtra.rows.map((r) => r.rank)).toEqual([55]);
 
     // Bare "@" should not match every username
     const bareAt = sliceLeaderboardPage(rows, { page: 1, limit: 25, q: "@", profiles });
@@ -167,28 +152,30 @@ describe("sliceLeaderboardPage", () => {
 
 describe("GET /api/leaderboard", () => {
   beforeEach(() => {
-    const allWords: BoardRow[] = Array.from({ length: 60 }, (_, i) => ({
+    const allWords: BoardRow[] = Array.from({ length: 140 }, (_, i) => ({
       address: addr(i + 1),
-      value: 100 - i,
+      value: 200 - i,
     }));
     const lookedUp = new Set(allWords.slice(0, 25).map((r) => r.address));
+    const secondaryWallet = addr(9999);
     const profiles: Record<string, PublicFace> = {
       [addr(1)]: { username: "leader", pfpUrl: null, source: "farcaster" },
+      // Secondary wallet owns a word, so world.body.profiles stored its face under secondaryWallet instead of account addr(40)
+      [secondaryWallet]: { username: "linkedowner", pfpUrl: null, source: "farcaster" },
     };
     routeState.deployed = true;
-    routeState.profilesOn = true;
     routeState.faceCalls = [];
     routeState.faceResults = {
       [addr(26)]: { username: "page2star", pfpUrl: null, source: "x" },
       [addr(47)]: { username: "midpack", pfpUrl: null, source: "farcaster" },
+      [addr(135)]: { username: "farcasterdeep", pfpUrl: null, source: "farcaster" },
     };
     routeState.facesThrow = false;
-    routeState.dbSearchResults = [];
     routeState.world = {
       body: { ok: true, live: true, at: 1_700_000_000_000, monthLabel: "December 2026", profiles },
       allBoards: { words: allWords, letters: [], raised: [], wins: [] },
       allMonthlyBoards: { words: allWords.slice(0, 5), letters: [], raised: [], wins: [] },
-      accountOf: (a) => a.toLowerCase(),
+      accountOf: (a) => (a.toLowerCase() === secondaryWallet ? addr(40) : a.toLowerCase()),
       lookedUpFaces: lookedUp,
       extraFaces: new Map(),
     };
@@ -207,8 +194,9 @@ describe("GET /api/leaderboard", () => {
     expect(res.headers.get("cache-control")).toBe("public, s-maxage=60, stale-while-revalidate=300");
     const body = await res.json();
     expect(body.rows).toHaveLength(25);
-    expect(body.boardTotal).toBe(60);
-    expect(body.totalPages).toBe(3);
+    expect(body.boardTotal).toBe(140);
+    expect(body.totalPages).toBe(6);
+    expect(body.q).toBe("");
     expect(body.profiles[addr(1)]?.username).toBe("leader");
     expect(routeState.faceCalls).toEqual([]);
   });
@@ -230,6 +218,25 @@ describe("GET /api/leaderboard", () => {
     // Second request for page 2 hits extraFaces cache: zero extra lookups
     const res2 = await GET(new Request(url));
     expect(res2.status).toBe(200);
+    expect(routeState.faceCalls).toHaveLength(1);
+  });
+
+  it("finds off-page Farcaster handles beyond rank 100 and linked-wallet owner faces, warming once per snapshot", async () => {
+    const { GET } = await import("@/app/api/leaderboard/route");
+    const res1 = await GET(new Request("http://localhost/api/leaderboard?board=words&q=farcasterdeep"));
+    expect(res1.status).toBe(200);
+    const body1 = await res1.json();
+    expect(body1.q).toBe("farcasterdeep");
+    expect(body1.rows.map((r: { rank: number }) => r.rank)).toEqual([135]);
+    expect(body1.profiles[addr(135)]?.username).toBe("farcasterdeep");
+    expect(routeState.faceCalls).toHaveLength(1);
+
+    // Subsequent search for a linked owner's face hits warm cache with zero extra lookups
+    const res2 = await GET(new Request("http://localhost/api/leaderboard?board=words&q=linkedowner"));
+    const body2 = await res2.json();
+    expect(body2.q).toBe("linkedowner");
+    expect(body2.rows.map((r: { rank: number }) => r.rank)).toEqual([40]);
+    expect(body2.profiles[addr(40)]?.username).toBe("linkedowner");
     expect(routeState.faceCalls).toHaveLength(1);
   });
 

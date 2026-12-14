@@ -83,6 +83,7 @@ export function LeaderboardScreen() {
   // mismatched units while switching tabs with `keepPreviousData` enabled).
   const lbMatches = Boolean(!lb.isError && lb.data?.live && lb.data.board === board && lb.data.scope === scope);
   const activeLb = lbMatches ? lb.data : undefined;
+  const queryMatches = Boolean(activeLb && (activeLb.q ?? "") === debouncedQ);
 
   // Instant page-1 fallback from `/api/world` (already cached by the app shell) so switching tabs
   // never flashes a loading spinner before `/api/leaderboard` answers.
@@ -107,9 +108,19 @@ export function LeaderboardScreen() {
   const boardTotal = activeLb?.boardTotal ?? fallbackBoardTotal;
   const total = activeLb?.total ?? fallbackBoardTotal;
   const totalPages = activeLb?.totalPages ?? Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const currentPage = activeLb?.page ?? page;
+  // Track the requested page independently from the placeholder's rendered page so rapid Prev/Next
+  // clicks advance immediately while the displayed range still reflects the visible rows.
+  const requestedPage = Math.max(1, Math.min(page, totalPages));
+  const shownPage = activeLb?.page ?? requestedPage;
   const pageLimit = activeLb?.limit ?? PAGE_SIZE;
   const me = activeLb?.me ?? null;
+
+  // Keep local `page` clamped if a live refresh returns fewer pages than previously selected.
+  useEffect(() => {
+    if (!lb.isPlaceholderData && activeLb && activeLb.page !== undefined && activeLb.page < page) {
+      setPage(activeLb.page);
+    }
+  }, [lb.isPlaceholderData, activeLb, page]);
 
   const meVisibleInRows = Boolean(me && rows.some((r) => r.address === me.row.address));
 
@@ -164,7 +175,7 @@ export function LeaderboardScreen() {
 
   const goToPage = (next: number) => {
     const clamped = Math.max(1, Math.min(totalPages, next));
-    if (clamped === currentPage) return;
+    if (clamped === requestedPage) return;
     setPage(clamped);
     setPendingScrollToMe(false);
     if (cardRef.current && cardRef.current.getBoundingClientRect().top < 0) {
@@ -182,7 +193,8 @@ export function LeaderboardScreen() {
 
   const showSearch = boardTotal > PAGE_SIZE || q.length > 0 || debouncedQ.length > 0;
   const showPinnedMe = Boolean(!isInitialLoading && !isError && !monthlyUnavailable && me && !meVisibleInRows);
-  const startRow = total > 0 ? (currentPage - 1) * pageLimit + 1 : 0;
+  const isQueryPending = Boolean(!queryMatches && lb.isFetching);
+  const startRow = total > 0 ? (shownPage - 1) * pageLimit + 1 : 0;
   const endRow = total > 0 ? Math.min(total, startRow + rows.length - 1) : 0;
   const pagingDim = lb.isPlaceholderData && lb.isFetching && lbMatches;
 
@@ -283,7 +295,11 @@ export function LeaderboardScreen() {
           ) : monthlyUnavailable ? (
             <p className="p-6 text-center text-sm text-ink/70">This month’s board couldn’t load. Try again in a minute.</p>
           ) : rows.length === 0 ? (
-            debouncedQ ? (
+            isQueryPending ? (
+              <p className="p-6 text-center text-sm text-ink/70">
+                {debouncedQ ? "Searching…" : "Loading the leaderboard…"}
+              </p>
+            ) : debouncedQ ? (
               <div className="space-y-2.5 p-6 text-center">
                 <p className="text-sm text-ink/70">No players match “{debouncedQ}”.</p>
                 <Button variant="ghost" size="sm" onClick={clearSearch}>
@@ -342,8 +358,8 @@ export function LeaderboardScreen() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        disabled={currentPage <= 1}
-                        onClick={() => goToPage(currentPage - 1)}
+                        disabled={requestedPage <= 1}
+                        onClick={() => goToPage(requestedPage - 1)}
                         aria-label="Previous page"
                       >
                         <CaretLeft size={14} weight="bold" aria-hidden />
@@ -352,13 +368,13 @@ export function LeaderboardScreen() {
                       <span className="tabular-nums text-center">
                         {startRow.toLocaleString("en-US")}–{endRow.toLocaleString("en-US")} of{" "}
                         {total.toLocaleString("en-US")}
-                        {" · "}Page {currentPage.toLocaleString("en-US")} / {totalPages.toLocaleString("en-US")}
+                        {" · "}Page {requestedPage.toLocaleString("en-US")} / {totalPages.toLocaleString("en-US")}
                       </span>
                       <Button
                         variant="ghost"
                         size="sm"
-                        disabled={currentPage >= totalPages}
-                        onClick={() => goToPage(currentPage + 1)}
+                        disabled={requestedPage >= totalPages}
+                        onClick={() => goToPage(requestedPage + 1)}
                         aria-label="Next page"
                       >
                         Next

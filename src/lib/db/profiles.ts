@@ -149,23 +149,6 @@ export async function publicProfileRows(addresses: readonly string[]): Promise<P
     .where(inArray(profiles.address, list));
 }
 
-/**
- * Find accounts whose linked X username contains `query` (case-insensitive substring), for
- * `/api/leaderboard` search beyond the top 25. Escapes LIKE wildcards so `%`, `_`, and `\` match
- * literally. Never returns emails.
- */
-export async function searchProfileAddressesByUsername(query: string, limit = 50): Promise<string[]> {
-  const clean = query.replace(/^@+/, "").trim();
-  if (!clean) return [];
-  const escaped = clean.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-  const rows = await getDb()
-    .select({ address: profiles.address })
-    .from(profiles)
-    .where(and(isNotNull(profiles.xUsername), sql`${profiles.xUsername} ILIKE ${`%${escaped}%`} ESCAPE '\\'`))
-    .limit(limit);
-  return rows.map((r) => r.address.toLowerCase());
-}
-
 /** Linked X user ids for these wallets (lowercase address → id), for the daily reminder. */
 export async function xUserIdsFor(addresses: readonly string[]): Promise<Map<string, string>> {
   const list = [...new Set(addresses.map((x) => x.toLowerCase()))];
