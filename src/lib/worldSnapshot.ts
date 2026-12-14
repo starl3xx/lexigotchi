@@ -34,8 +34,12 @@ export interface WorldResponse {
   /** UPPERCASE word → its beneficial owner (lowercase address). */
   owners?: Record<string, string>;
   boards?: Record<BoardKey, BoardRow[]>;
+  /** Total ranked players on each all-time board (may exceed `boards[k].length`, which caps at 25). */
+  boardTotals?: Record<BoardKey, number>;
   /** Current UTC calendar month's activity leaderboards. Absent when the monthly log scan failed. */
   monthlyBoards?: Record<BoardKey, BoardRow[]>;
+  /** Total ranked players on each monthly board. Absent when `monthlyBoards` is absent. */
+  monthlyBoardTotals?: Record<BoardKey, number>;
   /** Human label for the current UTC calendar month, e.g. "December 2026". */
   monthLabel?: string;
   profiles?: Record<string, PublicFace>;
@@ -64,6 +68,19 @@ export interface WorldNow {
   weights: Record<string, number>;
   /** How many of each word's letters are UPPERCASE (0 to 5): the chain's, where a link's casing is only what the link says. */
   raised: Record<string, number>;
+  /** Full ranked all-time leaderboards (uncapped), kept server-side for paginated `/api/leaderboard`. */
+  allBoards: Record<BoardKey, BoardRow[]>;
+  /** Full ranked monthly leaderboards (uncapped), absent when the monthly log scan failed. */
+  allMonthlyBoards?: Record<BoardKey, BoardRow[]>;
+  /** Maps any wallet address to its canonical account address (lowercase). */
+  accountOf: (address: string) => string;
+  /**
+   * Addresses whose public faces were already looked up during this snapshot's build, plus a bounded
+   * per-snapshot cache for extra pages resolved by `/api/leaderboard` so paging never re-queries
+   * Neynar or Postgres for the same page within the 60s snapshot TTL.
+   */
+  lookedUpFaces: Set<string>;
+  extraFaces: Map<string, PublicFace | null>;
 }
 
 const TTL_MS = 60_000;
@@ -88,8 +105,26 @@ async function build(): Promise<WorldNow> {
   const ownedNow = new Set(snap.words.map((w) => w.word.toUpperCase()));
   const { draws, drawn } = sealDraws(past?.draws, past?.drawn, book?.known ? book.sets : null, new Date(), (w) => ownedNow.has(w));
   // One row per player: linked wallets count toward their account (loadLinkMap never throws).
-  const boards = buildLeaderboards(snap, 25, links.accountOf);
-  const monthlyBoards = snap.monthly ? buildMonthlyLeaderboards(snap.monthly, 25, links.accountOf) : undefined;
+  // Keep full ranked boards server-side for `/api/leaderboard`, while `/api/world` stays capped at Top 25.
+  const WORLD_BOARD_CAP = 25;
+  const sliceBoards = (full: Record<BoardKey, BoardRow[]>): Record<BoardKey, BoardRow[]> => ({
+    words: (full.words ?? []).slice(0, WORLD_BOARD_CAP),
+    letters: (full.letters ?? []).slice(0, WORLD_BOARD_CAP),
+    raised: (full.raised ?? []).slice(0, WORLD_BOARD_CAP),
+    wins: (full.wins ?? []).slice(0, WORLD_BOARD_CAP),
+  });
+  const countBoards = (full: Record<BoardKey, BoardRow[]>): Record<BoardKey, number> => ({
+    words: (full.words ?? []).length,
+    letters: (full.letters ?? []).length,
+    raised: (full.raised ?? []).length,
+    wins: (full.wins ?? []).length,
+  });
+  const allBoards = buildLeaderboards(snap, Infinity, links.accountOf);
+  const allMonthlyBoards = snap.monthly ? buildMonthlyLeaderboards(snap.monthly, Infinity, links.accountOf) : undefined;
+  const boards = sliceBoards(allBoards);
+  const boardTotals = countBoards(allBoards);
+  const monthlyBoards = allMonthlyBoards ? sliceBoards(allMonthlyBoards) : undefined;
+  const monthlyBoardTotals = allMonthlyBoards ? countBoards(allMonthlyBoards) : undefined;
   const owners: Record<string, string> = {};
   const numbers: Record<string, number> = {};
   for (const w of snap.words) {
@@ -105,7 +140,10 @@ async function build(): Promise<WorldNow> {
   }
   // Every wallet wears its account's face (lib/profile/faces.ts): the profile's X or chosen name,
   // and the first wallet's Farcaster face when the wallet has none of its own.
-  const { profiles } = await playerFaces(shown);
+  // Only mark addresses whose merged face is authoritative (`resolved`: DB + required Farcaster reads
+  // succeeded) so partial outages never cache a non-preferred name or skip retrying failed chunks.
+  const { profiles, resolved } = await playerFaces(shown);
+  const lookedUpFaces = new Set([...(resolved ?? [])].map((a) => a.toLowerCase()));
   const yieldToday = pot === null ? undefined : { pot, weight: snap.yieldWeight };
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
   return {
@@ -115,7 +153,9 @@ async function build(): Promise<WorldNow> {
       at: Date.now(),
       owners,
       boards,
+      boardTotals,
       monthlyBoards,
+      monthlyBoardTotals,
       monthLabel: snap.monthLabel,
       profiles,
       yieldToday,
@@ -125,6 +165,11 @@ async function build(): Promise<WorldNow> {
     },
     weights: snap.weights,
     raised,
+    allBoards,
+    allMonthlyBoards,
+    accountOf: links.accountOf,
+    lookedUpFaces,
+    extraFaces: new Map(),
   };
 }
 

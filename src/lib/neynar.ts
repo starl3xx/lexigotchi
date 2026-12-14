@@ -176,10 +176,24 @@ const BULK_ADDRESSES = 350;
  * Partial failure drops that chunk, never the whole call.
  */
 export async function profilesByAddress(addresses: readonly string[]): Promise<Record<string, PublicProfile>> {
+  return (await profilesByAddressDetailed(addresses)).profiles;
+}
+
+/**
+ * Same lookup as `profilesByAddress`, also reporting which addresses answered cleanly:
+ * `answeredAddresses` contains every address from chunks that succeeded (HTTP 2xx or 404), and
+ * `answered` is true when every requested address answered cleanly.
+ */
+export async function profilesByAddressDetailed(
+  addresses: readonly string[],
+): Promise<{ profiles: Record<string, PublicProfile>; answered: boolean; answeredAddresses: Set<string> }> {
   const key = process.env.NEYNAR_API_KEY;
   const out: Record<string, PublicProfile> = {};
+  const answeredAddresses = new Set<string>();
   const unique = [...new Set(addresses.map((a) => a.toLowerCase()))];
-  if (!key || unique.length === 0) return out;
+  if (unique.length === 0) return { profiles: out, answered: true, answeredAddresses };
+  if (!key) return { profiles: out, answered: false, answeredAddresses };
+  let answered = true;
   for (let i = 0; i < unique.length; i += BULK_ADDRESSES) {
     const chunk = unique.slice(i, i + BULK_ADDRESSES);
     try {
@@ -189,19 +203,26 @@ export async function profilesByAddress(addresses: readonly string[]): Promise<R
       });
       // 404 is Neynar's answer when none of the addresses has an account.
       if (!res.ok) {
-        if (res.status !== 404) console.error("[neynar] bulk-by-address failed:", res.status, `(${chunk.length} addresses)`);
+        if (res.status !== 404) {
+          console.error("[neynar] bulk-by-address failed:", res.status, `(${chunk.length} addresses)`);
+          answered = false;
+          continue;
+        }
+        for (const a of chunk) answeredAddresses.add(a);
         continue;
       }
       const data = (await res.json()) as Record<string, { username?: string; pfp_url?: string }[]>;
+      for (const a of chunk) answeredAddresses.add(a);
       for (const [addr, users] of Object.entries(data ?? {})) {
         const u = Array.isArray(users) ? users[0] : undefined;
         if (u?.username) out[addr.toLowerCase()] = { username: u.username, pfpUrl: u.pfp_url ?? null };
       }
     } catch (err) {
       console.error("[neynar] bulk-by-address error:", err);
+      answered = false;
     }
   }
-  return out;
+  return { profiles: out, answered, answeredAddresses };
 }
 
 /**

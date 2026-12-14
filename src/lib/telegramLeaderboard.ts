@@ -37,7 +37,7 @@ import { getRedis } from "./redis";
 
 export type { ShownName };
 
-/** How many rows an answer shows (the world keeps 25). */
+/** How many rows an answer shows (the world keeps the full board for /api/leaderboard). */
 export const BOARD_TOP = 10;
 /** A person is pinged by a leaderboard at most once in this long. */
 export const TAG_QUIET_S = 10 * 60;
@@ -108,7 +108,14 @@ export function gameName(address: string, face?: { username?: string | null } | 
  * The answer's words, with the heading in bold and each tag at its place (UTF-16 offsets, as a JS
  * string counts and Telegram does). Pure.
  */
-export function boardText(p: { board: BoardKey; scope: BoardScope; monthLabel?: string; rows: readonly ShownRow[] }): {
+export function boardText(p: {
+  board: BoardKey;
+  scope: BoardScope;
+  monthLabel?: string;
+  rows: readonly ShownRow[];
+  /** Total ranked players on this board. When greater than `rows.length`, a compact footer count is shown. */
+  total?: number;
+}): {
   text: string;
   mentions: TgMention[];
   bold: { offset: number; length: number }[];
@@ -125,6 +132,9 @@ export function boardText(p: { board: BoardKey; scope: BoardScope; monthLabel?: 
     text += `${r.name.text}: ${r.value.toLocaleString("en-US")} ${info.unit(r.value)}`;
     if (p.board === "wins" && r.amount) text += ` (${fmtWord(r.amount)} $WORD)`;
   });
+  if (p.rows.length > 0 && p.total !== undefined && p.total > p.rows.length) {
+    text += `\n\nTop ${p.rows.length} of ${p.total.toLocaleString("en-US")} players.`;
+  }
   text += "\n\nMore: /leaderboard words, letters, uppercase, or wins, and add month for this month’s.";
   return { text, mentions, bold: [{ offset: 0, length: heading.length }] };
 }
@@ -207,16 +217,27 @@ export async function answerLeaderboard(
   if (!isChainBacked()) return { text: "The leaderboard opens when the game is onchain. This is practice mode." };
   // A kept world up to a quarter of an hour old comes at once (and a new one is started); with none
   // kept, the answer waits for a scan, but not past WORLD_WAIT_MS.
-  const body = (await worldSoon(WORLD_WAIT_MS).catch(() => null))?.body;
+  const world = await worldSoon(WORLD_WAIT_MS).catch(() => null);
+  const body = world?.body;
   if (!body?.boards) return { text: "I can’t read the leaderboard right now. Try again in a minute." };
   const rows = pick.scope === "month" ? body.monthlyBoards?.[pick.board] : body.boards[pick.board];
   if (!rows) return { text: "I can’t read this month’s board right now. Try again in a minute." };
+  const total =
+    pick.scope === "month"
+      ? (world?.allMonthlyBoards?.[pick.board]?.length ?? body.monthlyBoardTotals?.[pick.board] ?? rows.length)
+      : (world?.allBoards?.[pick.board]?.length ?? body.boardTotals?.[pick.board] ?? rows.length);
   const top = rows.slice(0, BOARD_TOP);
   const names = await namesFor(
     top.map((r) => r.address),
     body.profiles ?? {},
     where.inGroup,
   );
-  const reply = boardText({ board: pick.board, scope: pick.scope, monthLabel: body.monthLabel, rows: top.map((r, i) => ({ name: names[i], value: r.value, amount: r.amount })) });
+  const reply = boardText({
+    board: pick.board,
+    scope: pick.scope,
+    monthLabel: body.monthLabel,
+    rows: top.map((r, i) => ({ name: names[i], value: r.value, amount: r.amount })),
+    total,
+  });
   return reply.mentions.length ? reply : { text: reply.text, bold: reply.bold };
 }

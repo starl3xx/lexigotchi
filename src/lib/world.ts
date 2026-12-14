@@ -365,10 +365,10 @@ export interface BoardRow {
  * The leaderboards, most first, at most `top` rows each, one row per PLAYER: every wallet in an
  * account (Link another wallet, lib/db/walletLinks.ts) counts toward the account's row, summed
  * before the cut, so two wallets that each miss the top 25 can make it together.
- * - words: words owned (staked or held).
- * - letters: every letter a wallet has, loose or spelled into its words (5 per word).
- * - raised: UPPERCASE letters, loose or in words.
- * - wins: jackpot wins; ties broken by the $WORD won.
+ * - words: words owned (staked or held); ties broken by UPPERCASE letters, total letters, earliest word card #, then address.
+ * - letters: every letter a wallet has, loose or spelled into its words (5 per word); ties broken by UPPERCASE letters, words, then address.
+ * - raised: UPPERCASE letters, loose or in words; ties broken by words, total letters, then address.
+ * - wins: jackpot wins; ties broken by $WORD won, words owned, then address.
  */
 export function buildLeaderboards(
   s: WorldSnapshot,
@@ -378,6 +378,7 @@ export function buildLeaderboards(
   const words = new Map<string, number>();
   const letters = new Map<string, number>();
   const raised = new Map<string, number>();
+  const earliestWord = new Map<string, number>(); // account → smallest positive card # owned
   const contributors = new Map<string, Set<string>>(); // board:account → wallets with a nonzero part
   const add = (board: string, m: Map<string, number>, wallet: string, n: number) => {
     if (n <= 0) return;
@@ -389,9 +390,14 @@ export function buildLeaderboards(
     contributors.set(key, set);
   };
   for (const w of s.words) {
+    const a = accountOf(w.owner);
     add("words", words, w.owner, 1);
     add("letters", letters, w.owner, 5);
     add("raised", raised, w.owner, w.raised);
+    if (w.number !== undefined && w.number > 0) {
+      const prev = earliestWord.get(a);
+      if (prev === undefined || w.number < prev) earliestWord.set(a, w.number);
+    }
   }
   for (const [a, l] of Object.entries(s.letters)) {
     add("letters", letters, a, l.lower + l.upper);
@@ -412,26 +418,61 @@ export function buildLeaderboards(
     const n = contributors.get(`${board}:${address}`)?.size ?? 1;
     return n > 1 ? { wallets: n } : {};
   };
-  const rank = (board: string, m: Map<string, number>) =>
+  const earliestDiff = (x: string, y: string) => {
+    const nx = earliestWord.get(x);
+    const ny = earliestWord.get(y);
+    if (nx === ny) return 0;
+    if (nx === undefined) return 1;
+    if (ny === undefined) return -1;
+    return nx - ny;
+  };
+  const rank = (
+    board: string,
+    m: Map<string, number>,
+    tieBreak: (x: string, y: string) => number,
+  ) =>
     [...m.entries()]
       .filter(([, v]) => v > 0)
-      .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+      .sort((x, y) => y[1] - x[1] || tieBreak(x[0], y[0]) || x[0].localeCompare(y[0]))
       .slice(0, top)
       .map(([address, value]) => ({ address, value, ...many(board, address) }));
   const wins = [...winsBy.entries()]
-    .sort((x, y) => y[1].count - x[1].count || y[1].amount - x[1].amount || x[0].localeCompare(y[0]))
+    .sort(
+      (x, y) =>
+        y[1].count - x[1].count ||
+        y[1].amount - x[1].amount ||
+        (words.get(y[0]) ?? 0) - (words.get(x[0]) ?? 0) ||
+        x[0].localeCompare(y[0]),
+    )
     .slice(0, top)
     .map(([address, w]) => ({ address, value: w.count, amount: w.amount, ...many("wins", address) }));
-  return { words: rank("words", words), letters: rank("letters", letters), raised: rank("raised", raised), wins };
+  return {
+    words: rank(
+      "words",
+      words,
+      (x, y) => (raised.get(y) ?? 0) - (raised.get(x) ?? 0) || (letters.get(y) ?? 0) - (letters.get(x) ?? 0) || earliestDiff(x, y),
+    ),
+    letters: rank(
+      "letters",
+      letters,
+      (x, y) => (raised.get(y) ?? 0) - (raised.get(x) ?? 0) || (words.get(y) ?? 0) - (words.get(x) ?? 0),
+    ),
+    raised: rank(
+      "raised",
+      raised,
+      (x, y) => (words.get(y) ?? 0) - (words.get(x) ?? 0) || (letters.get(y) ?? 0) - (letters.get(x) ?? 0),
+    ),
+    wins,
+  };
 }
 
 /**
  * Resetting monthly leaderboards (current UTC calendar month), grouped per account just like
  * `buildLeaderboards` so linked wallets sum together before the top-N cut:
- * - words: words spelled this month.
- * - letters: letters opened this month.
- * - raised: letters raised to UPPERCASE this month.
- * - wins: daily jackpots won this month (ties broken by $WORD won).
+ * - words: words spelled this month; ties broken by monthly UPPERCASE letters, monthly letters, then address.
+ * - letters: letters opened this month; ties broken by monthly UPPERCASE letters, monthly words, then address.
+ * - raised: letters raised to UPPERCASE this month; ties broken by monthly words, monthly letters, then address.
+ * - wins: daily jackpots won this month; ties broken by $WORD won, monthly words, then address.
  */
 export function buildMonthlyLeaderboards(
   m: MonthlyActivity,
@@ -452,14 +493,21 @@ export function buildMonthlyLeaderboards(
     }
     return out;
   };
+  const words = sumCounts("words", m.words);
+  const letters = sumCounts("letters", m.letters);
+  const raised = sumCounts("raised", m.raised);
   const many = (board: string, address: string) => {
     const n = contributors.get(`${board}:${address}`)?.size ?? 1;
     return n > 1 ? { wallets: n } : {};
   };
-  const rank = (board: string, map: Map<string, number>) =>
+  const rank = (
+    board: string,
+    map: Map<string, number>,
+    tieBreak: (x: string, y: string) => number,
+  ) =>
     [...map.entries()]
       .filter(([, v]) => v > 0)
-      .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+      .sort((x, y) => y[1] - x[1] || tieBreak(x[0], y[0]) || x[0].localeCompare(y[0]))
       .slice(0, top)
       .map(([address, value]) => ({ address, value, ...many(board, address) }));
 
@@ -475,14 +523,32 @@ export function buildMonthlyLeaderboards(
     contributors.set(key, set);
   }
   const wins = [...winsBy.entries()]
-    .sort((x, y) => y[1].count - x[1].count || y[1].amount - x[1].amount || x[0].localeCompare(y[0]))
+    .sort(
+      (x, y) =>
+        y[1].count - x[1].count ||
+        y[1].amount - x[1].amount ||
+        (words.get(y[0]) ?? 0) - (words.get(x[0]) ?? 0) ||
+        x[0].localeCompare(y[0]),
+    )
     .slice(0, top)
     .map(([address, w]) => ({ address, value: w.count, amount: w.amount, ...many("wins", address) }));
 
   return {
-    words: rank("words", sumCounts("words", m.words)),
-    letters: rank("letters", sumCounts("letters", m.letters)),
-    raised: rank("raised", sumCounts("raised", m.raised)),
+    words: rank(
+      "words",
+      words,
+      (x, y) => (raised.get(y) ?? 0) - (raised.get(x) ?? 0) || (letters.get(y) ?? 0) - (letters.get(x) ?? 0),
+    ),
+    letters: rank(
+      "letters",
+      letters,
+      (x, y) => (raised.get(y) ?? 0) - (raised.get(x) ?? 0) || (words.get(y) ?? 0) - (words.get(x) ?? 0),
+    ),
+    raised: rank(
+      "raised",
+      raised,
+      (x, y) => (words.get(y) ?? 0) - (words.get(x) ?? 0) || (letters.get(y) ?? 0) - (letters.get(x) ?? 0),
+    ),
     wins,
   };
 }
