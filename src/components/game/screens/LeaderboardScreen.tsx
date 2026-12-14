@@ -194,6 +194,7 @@ export function LeaderboardScreen() {
   const showSearch = boardTotal > PAGE_SIZE || q.length > 0 || debouncedQ.length > 0;
   const showPinnedMe = Boolean(!isInitialLoading && !isError && !monthlyUnavailable && me && !meVisibleInRows);
   const isQueryPending = Boolean(!queryMatches && lb.isFetching);
+  const searchIncomplete = Boolean(debouncedQ && queryMatches && activeLb?.searchIncomplete);
   const startRow = total > 0 ? (shownPage - 1) * pageLimit + 1 : 0;
   const endRow = total > 0 ? Math.min(total, startRow + rows.length - 1) : 0;
   const pagingDim = lb.isPlaceholderData && lb.isFetching && lbMatches;
@@ -301,10 +302,21 @@ export function LeaderboardScreen() {
               </p>
             ) : debouncedQ ? (
               <div className="space-y-2.5 p-6 text-center">
-                <p className="text-sm text-ink/70">No players match “{debouncedQ}”.</p>
-                <Button variant="ghost" size="sm" onClick={clearSearch}>
-                  Clear search
-                </Button>
+                <p className="text-sm text-ink/70">
+                  {searchIncomplete
+                    ? `Some player names didn’t finish loading for “${debouncedQ}”. Try again or search by 0x address.`
+                    : `No players match “${debouncedQ}”.`}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {searchIncomplete && (
+                    <Button variant="ghost" size="sm" onClick={() => void lb.refetch()}>
+                      Try again
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" onClick={clearSearch}>
+                    Clear search
+                  </Button>
+                </div>
               </div>
             ) : (
               <p className="p-6 text-center text-sm text-ink/70">
@@ -352,9 +364,9 @@ export function LeaderboardScreen() {
               </ol>
 
               {(totalPages > 1 || debouncedQ.length > 0) && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-ink/15 px-3 py-2.5 text-xs text-ink/70">
+                <div className="space-y-2 border-t-2 border-dashed border-ink/15 px-3 py-2.5 text-xs text-ink/70">
                   {totalPages > 1 ? (
-                    <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -380,13 +392,25 @@ export function LeaderboardScreen() {
                         Next
                         <CaretRight size={14} weight="bold" aria-hidden />
                       </Button>
-                    </>
+                    </div>
                   ) : (
-                    <span className="w-full text-center tabular-nums">
+                    <div className="text-center tabular-nums">
                       {total.toLocaleString("en-US")} {total === 1 ? "match" : "matches"} of{" "}
                       {boardTotal.toLocaleString("en-US")} players
-                    </span>
+                    </div>
                   )}
+                  {searchIncomplete ? (
+                    <div className="text-center">
+                      Some player names are still loading.{" "}
+                      <button
+                        type="button"
+                        onClick={() => void lb.refetch()}
+                        className="font-medium text-ink underline underline-offset-2"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               )}
             </>

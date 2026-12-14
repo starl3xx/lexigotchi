@@ -249,19 +249,31 @@ describe("GET /api/leaderboard", () => {
     expect(res1.status).toBe(200);
     expect(routeState.world!.extraFaces.size).toBe(0);
 
-    // Partial outage (complete: false): response still includes resolved faces, but extraFaces stays clean for retry
+    // Partial outage (complete: false): resolved faces are retained so they aren't refetched,
+    // while unresolved addresses are NOT negative-cached as null so they can retry.
     routeState.facesThrow = false;
     routeState.facesComplete = false;
     const res2 = await GET(new Request("http://localhost/api/leaderboard?board=words&page=2"));
     const body2 = await res2.json();
     expect(body2.profiles[addr(26)]?.username).toBe("page2star");
-    expect(routeState.world!.extraFaces.size).toBe(0);
+    expect(routeState.world!.extraFaces.get(addr(26))?.username).toBe("page2star");
+    expect(routeState.world!.extraFaces.has(addr(27))).toBe(false);
 
-    // Full recovery (complete: true): results (including confirmed misses) are cached in extraFaces
+    // Full recovery (complete: true): unresolved addr(27) is retried and can now be negative-cached as null
     routeState.facesComplete = true;
     await GET(new Request("http://localhost/api/leaderboard?board=words&page=2"));
-    expect(routeState.world!.extraFaces.get(addr(26))?.username).toBe("page2star");
     expect(routeState.world!.extraFaces.get(addr(27))).toBeNull();
+  });
+
+  it("marks handle search as searchIncomplete with no-store cache when face warmup is incomplete", async () => {
+    const { GET } = await import("@/app/api/leaderboard/route");
+    routeState.facesComplete = false;
+    const res = await GET(new Request("http://localhost/api/leaderboard?board=words&q=notfoundyet"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = await res.json();
+    expect(body.searchIncomplete).toBe(true);
+    expect(body.rows).toEqual([]);
   });
 
   it("signals monthlyUnavailable when monthly boards could not be loaded", async () => {

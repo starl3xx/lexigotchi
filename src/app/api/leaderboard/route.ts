@@ -101,66 +101,81 @@ export async function GET(req: Request) {
     const resolveMissingFaces = async (
       addresses: Iterable<string>,
       opts: { maxAddresses?: number; timeoutMs?: number } = {},
-    ) => {
+    ): Promise<{ complete: boolean }> => {
       const missing: string[] = [];
       const seen = new Set<string>();
+      let truncated = false;
       for (const raw of addresses) {
         const addr = raw.toLowerCase();
         if (seen.has(addr)) continue;
         seen.add(addr);
         if (!world.lookedUpFaces.has(addr) && !world.extraFaces.has(addr)) {
+          if (opts.maxAddresses !== undefined && missing.length >= opts.maxAddresses) {
+            truncated = true;
+            break;
+          }
           missing.push(addr);
-          if (opts.maxAddresses !== undefined && missing.length >= opts.maxAddresses) break;
         }
       }
-      if (missing.length === 0) return;
+      if (missing.length === 0) return { complete: !truncated };
 
       const chunks: string[][] = [];
       for (let i = 0; i < missing.length; i += FACE_BATCH_SIZE) {
         chunks.push(missing.slice(i, i + FACE_BATCH_SIZE));
       }
 
+      let allChunksComplete = true;
       const work = Promise.all(
         chunks.map(async (chunk) => {
           try {
             const { profiles: fetched, complete } = await playerFaces(chunk);
+            if (!complete) allChunksComplete = false;
             for (const addr of chunk) {
               const face = fetched[addr] ?? null;
-              if (face) knownProfiles[addr] = face;
-              // Only cache into `extraFaces` when both Neynar and profile DB reads answered cleanly;
-              // on a partial outage, serve whatever resolved now without caching incomplete entries.
-              if (complete && world.extraFaces.size < MAX_EXTRA_FACES) {
-                world.extraFaces.set(addr, face);
+              // Always keep resolved faces so later pages/searches don't refetch them; only
+              // negative-cache `null` when both Neynar and profile DB reads answered cleanly.
+              if (face) {
+                knownProfiles[addr] = face;
+                if (world.extraFaces.size < MAX_EXTRA_FACES) world.extraFaces.set(addr, face);
+              } else if (complete && world.extraFaces.size < MAX_EXTRA_FACES) {
+                world.extraFaces.set(addr, null);
               }
             }
           } catch {
+            allChunksComplete = false;
             // Do not negative-cache on transient lookup failures so the next request can retry.
           }
         }),
-      );
+      ).then(() => true);
 
+      let finishedInTime = true;
       if (opts.timeoutMs !== undefined) {
         let timer: ReturnType<typeof setTimeout> | undefined;
-        await Promise.race([
+        finishedInTime = await Promise.race([
           work,
-          new Promise<void>((resolve) => {
-            timer = setTimeout(resolve, opts.timeoutMs);
+          new Promise<boolean>((resolve) => {
+            timer = setTimeout(() => resolve(false), opts.timeoutMs);
           }),
         ]).finally(() => clearTimeout(timer));
       } else {
         await work;
       }
+
+      return { complete: !truncated && finishedInTime && allChunksComplete };
     };
 
     // For handle searches (anything other than a full 42-char 0x wallet address), warm faces in
     // parallel batches up to a strict count & time budget so handle search stays fast and never
-    // risks exceeding `maxDuration`.
+    // risks exceeding `maxDuration`. When warmup is incomplete, mark the response so the UI never
+    // misrepresents a partial handle search as a complete miss.
     const nameNeedle = q.replace(/^@+/, "");
+    let searchIncomplete = false;
     if (nameNeedle.length > 0 && !FULL_ETH_ADDRESS_RE.test(q)) {
-      await resolveMissingFaces(
+      const warmup = await resolveMissingFaces(
         fullRows.map((r) => r.address),
         { maxAddresses: MAX_SEARCH_WARMUP_ADDRESSES, timeoutMs: SEARCH_WARMUP_TIMEOUT_MS },
       );
+      searchIncomplete = !warmup.complete;
     }
 
     // Apply linked-owner face fallbacks only for accounts that still lack a direct face.
@@ -189,6 +204,7 @@ export async function GET(req: Request) {
       if (face) profiles[addr] = face;
     }
 
+    const responseHeaders = searchIncomplete ? { "cache-control": "no-store" } : headers;
     return NextResponse.json(
       {
         ok: true,
@@ -198,6 +214,7 @@ export async function GET(req: Request) {
         scope,
         q,
         monthLabel: world.body.monthLabel,
+        ...(searchIncomplete ? { searchIncomplete: true } : {}),
         page: sliced.page,
         limit: sliced.limit,
         total: sliced.total,
@@ -207,7 +224,7 @@ export async function GET(req: Request) {
         me: sliced.me,
         profiles,
       } satisfies LeaderboardPageResponse,
-      { headers },
+      { headers: responseHeaders },
     );
   } catch {
     return NextResponse.json({ ok: false, error: "leaderboard_unavailable" }, { status: 503 });

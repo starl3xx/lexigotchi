@@ -44,6 +44,8 @@ export interface LeaderboardPageResponse {
   monthLabel?: string;
   /** True when `scope === "month"` was requested but the monthly log scan was unavailable. */
   monthlyUnavailable?: boolean;
+  /** True when a handle search could not resolve every ranked player's face in time (results may be partial). */
+  searchIncomplete?: boolean;
   page?: number;
   limit?: number;
   /** Total rows matching the active search (`q`), or `boardTotal` when no search is active. */

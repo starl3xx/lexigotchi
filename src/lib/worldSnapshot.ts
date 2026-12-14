@@ -143,7 +143,9 @@ async function build(): Promise<WorldNow> {
   // Only mark all `shown` addresses as looked up when both Farcaster and profile DB reads answered
   // completely; on a partial failure, only resolved faces count so `/api/leaderboard` can retry the rest.
   const { profiles, complete: facesComplete } = await playerFaces(shown);
-  const lookedUpFaces = facesComplete ? new Set([...shown].map((a) => a.toLowerCase())) : new Set<string>();
+  const lookedUpFaces = facesComplete
+    ? new Set([...shown].map((a) => a.toLowerCase()))
+    : new Set(Object.keys(profiles).map((a) => a.toLowerCase()));
   const yieldToday = pot === null ? undefined : { pot, weight: snap.yieldWeight };
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
   return {
