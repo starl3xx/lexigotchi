@@ -36,6 +36,7 @@ const routeState = vi.hoisted(() => ({
   },
   faceCalls: [] as string[][],
   faceResults: {} as Record<string, PublicFace>,
+  facesComplete: true,
   facesThrow: false,
 }));
 
@@ -60,7 +61,7 @@ vi.mock("@/lib/profile/faces", () => ({
       const f = routeState.faceResults[w.toLowerCase()];
       if (f) profiles[w.toLowerCase()] = f;
     }
-    return { accountFor: new Map(), profiles };
+    return { accountFor: new Map(), profiles, complete: routeState.facesComplete };
   },
 }));
 
@@ -170,6 +171,7 @@ describe("GET /api/leaderboard", () => {
       [addr(47)]: { username: "midpack", pfpUrl: null, source: "farcaster" },
       [addr(135)]: { username: "farcasterdeep", pfpUrl: null, source: "farcaster" },
     };
+    routeState.facesComplete = true;
     routeState.facesThrow = false;
     routeState.world = {
       body: { ok: true, live: true, at: 1_700_000_000_000, monthLabel: "December 2026", profiles },
@@ -240,18 +242,26 @@ describe("GET /api/leaderboard", () => {
     expect(routeState.faceCalls).toHaveLength(1);
   });
 
-  it("does not negative-cache extraFaces when playerFaces fails transiently", async () => {
+  it("does not negative-cache extraFaces when playerFaces fails transiently or returns partial results", async () => {
     const { GET } = await import("@/app/api/leaderboard/route");
     routeState.facesThrow = true;
     const res1 = await GET(new Request("http://localhost/api/leaderboard?board=words&page=2"));
     expect(res1.status).toBe(200);
     expect(routeState.world!.extraFaces.size).toBe(0);
 
+    // Partial outage (complete: false): response still includes resolved faces, but extraFaces stays clean for retry
     routeState.facesThrow = false;
+    routeState.facesComplete = false;
     const res2 = await GET(new Request("http://localhost/api/leaderboard?board=words&page=2"));
     const body2 = await res2.json();
     expect(body2.profiles[addr(26)]?.username).toBe("page2star");
-    expect(routeState.world!.extraFaces.has(addr(26))).toBe(true);
+    expect(routeState.world!.extraFaces.size).toBe(0);
+
+    // Full recovery (complete: true): results (including confirmed misses) are cached in extraFaces
+    routeState.facesComplete = true;
+    await GET(new Request("http://localhost/api/leaderboard?board=words&page=2"));
+    expect(routeState.world!.extraFaces.get(addr(26))?.username).toBe("page2star");
+    expect(routeState.world!.extraFaces.get(addr(27))).toBeNull();
   });
 
   it("signals monthlyUnavailable when monthly boards could not be loaded", async () => {

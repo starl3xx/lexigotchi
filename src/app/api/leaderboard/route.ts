@@ -21,6 +21,11 @@ export const maxDuration = 30;
 
 /** Cap per-snapshot extra face cache size so arbitrary deep paging never grows unboundedly. */
 const MAX_EXTRA_FACES = 2_000;
+/** Match Neynar's bulk-by-address batch size so warmup chunks run cleanly in parallel. */
+const FACE_BATCH_SIZE = 350;
+/** Cap per-request search warmup to 3 parallel batches (1,050 ranked accounts) within a tight budget. */
+const MAX_SEARCH_WARMUP_ADDRESSES = FACE_BATCH_SIZE * 3;
+const SEARCH_WARMUP_TIMEOUT_MS = 4_000;
 const FULL_ETH_ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
 
 /**
@@ -93,31 +98,69 @@ export async function GET(req: Request) {
       if (face) knownProfiles[addr] = face;
     }
 
-    const resolveMissingFaces = async (addresses: Iterable<string>) => {
+    const resolveMissingFaces = async (
+      addresses: Iterable<string>,
+      opts: { maxAddresses?: number; timeoutMs?: number } = {},
+    ) => {
       const missing: string[] = [];
+      const seen = new Set<string>();
       for (const raw of addresses) {
         const addr = raw.toLowerCase();
-        if (!world.lookedUpFaces.has(addr) && !world.extraFaces.has(addr)) missing.push(addr);
+        if (seen.has(addr)) continue;
+        seen.add(addr);
+        if (!world.lookedUpFaces.has(addr) && !world.extraFaces.has(addr)) {
+          missing.push(addr);
+          if (opts.maxAddresses !== undefined && missing.length >= opts.maxAddresses) break;
+        }
       }
       if (missing.length === 0) return;
-      try {
-        const { profiles: fetched } = await playerFaces(missing);
-        for (const addr of missing) {
-          const face = fetched[addr] ?? null;
-          if (world.extraFaces.size < MAX_EXTRA_FACES) world.extraFaces.set(addr, face);
-          if (face) knownProfiles[addr] = face;
-        }
-      } catch {
-        // Do not negative-cache on transient lookup failures so the next request can retry.
+
+      const chunks: string[][] = [];
+      for (let i = 0; i < missing.length; i += FACE_BATCH_SIZE) {
+        chunks.push(missing.slice(i, i + FACE_BATCH_SIZE));
+      }
+
+      const work = Promise.all(
+        chunks.map(async (chunk) => {
+          try {
+            const { profiles: fetched, complete } = await playerFaces(chunk);
+            for (const addr of chunk) {
+              const face = fetched[addr] ?? null;
+              if (face) knownProfiles[addr] = face;
+              // Only cache into `extraFaces` when both Neynar and profile DB reads answered cleanly;
+              // on a partial outage, serve whatever resolved now without caching incomplete entries.
+              if (complete && world.extraFaces.size < MAX_EXTRA_FACES) {
+                world.extraFaces.set(addr, face);
+              }
+            }
+          } catch {
+            // Do not negative-cache on transient lookup failures so the next request can retry.
+          }
+        }),
+      );
+
+      if (opts.timeoutMs !== undefined) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([
+          work,
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, opts.timeoutMs);
+          }),
+        ]).finally(() => clearTimeout(timer));
+      } else {
+        await work;
       }
     };
 
-    // For handle searches (anything other than a full 42-char 0x wallet address), warm faces for all
-    // ranked accounts on this board once per snapshot so both Farcaster and X handles beyond Top 25
-    // are searchable without arbitrary DB caps.
+    // For handle searches (anything other than a full 42-char 0x wallet address), warm faces in
+    // parallel batches up to a strict count & time budget so handle search stays fast and never
+    // risks exceeding `maxDuration`.
     const nameNeedle = q.replace(/^@+/, "");
     if (nameNeedle.length > 0 && !FULL_ETH_ADDRESS_RE.test(q)) {
-      await resolveMissingFaces(fullRows.map((r) => r.address));
+      await resolveMissingFaces(
+        fullRows.map((r) => r.address),
+        { maxAddresses: MAX_SEARCH_WARMUP_ADDRESSES, timeoutMs: SEARCH_WARMUP_TIMEOUT_MS },
+      );
     }
 
     // Apply linked-owner face fallbacks only for accounts that still lack a direct face.
@@ -138,7 +181,7 @@ export async function GET(req: Request) {
     const needed = new Set<string>();
     for (const r of sliced.rows) needed.add(r.address.toLowerCase());
     if (sliced.me) needed.add(sliced.me.row.address.toLowerCase());
-    await resolveMissingFaces(needed);
+    await resolveMissingFaces(needed, { timeoutMs: SEARCH_WARMUP_TIMEOUT_MS });
 
     const profiles: Record<string, PublicFace> = {};
     for (const addr of needed) {
