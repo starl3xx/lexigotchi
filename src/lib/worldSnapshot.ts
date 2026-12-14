@@ -140,12 +140,10 @@ async function build(): Promise<WorldNow> {
   }
   // Every wallet wears its account's face (lib/profile/faces.ts): the profile's X or chosen name,
   // and the first wallet's Farcaster face when the wallet has none of its own.
-  // Only mark all `shown` addresses as looked up when both Farcaster and profile DB reads answered
-  // completely; on a partial failure, only resolved faces count so `/api/leaderboard` can retry the rest.
-  const { profiles, complete: facesComplete } = await playerFaces(shown);
-  const lookedUpFaces = facesComplete
-    ? new Set([...shown].map((a) => a.toLowerCase()))
-    : new Set(Object.keys(profiles).map((a) => a.toLowerCase()));
+  // Only mark addresses whose merged face is authoritative (`resolved`: DB + required Farcaster reads
+  // succeeded) so partial outages never cache a non-preferred name or skip retrying failed chunks.
+  const { profiles, resolved } = await playerFaces(shown);
+  const lookedUpFaces = new Set([...(resolved ?? [])].map((a) => a.toLowerCase()));
   const yieldToday = pot === null ? undefined : { pot, weight: snap.yieldWeight };
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
   return {

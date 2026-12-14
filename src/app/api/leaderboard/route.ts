@@ -128,17 +128,18 @@ export async function GET(req: Request) {
       const work = Promise.all(
         chunks.map(async (chunk) => {
           try {
-            const { profiles: fetched, complete } = await playerFaces(chunk);
-            if (!complete) allChunksComplete = false;
+            const { profiles: fetched, resolved } = await playerFaces(chunk);
+            const authoritative = resolved ?? new Set<string>();
             for (const addr of chunk) {
               const face = fetched[addr] ?? null;
-              // Always keep resolved faces so later pages/searches don't refetch them; only
-              // negative-cache `null` when both Neynar and profile DB reads answered cleanly.
-              if (face) {
-                knownProfiles[addr] = face;
+              if (face) knownProfiles[addr] = face;
+              // Cache into `extraFaces` only for addresses whose merged face is authoritative
+              // (profile DB + required Farcaster chunks succeeded), so partial outages never lock
+              // in a non-preferred name or false miss while still retaining every completed chunk.
+              if (authoritative.has(addr)) {
                 if (world.extraFaces.size < MAX_EXTRA_FACES) world.extraFaces.set(addr, face);
-              } else if (complete && world.extraFaces.size < MAX_EXTRA_FACES) {
-                world.extraFaces.set(addr, null);
+              } else {
+                allChunksComplete = false;
               }
             }
           } catch {

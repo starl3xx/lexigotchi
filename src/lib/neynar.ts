@@ -180,18 +180,19 @@ export async function profilesByAddress(addresses: readonly string[]): Promise<R
 }
 
 /**
- * Same lookup as `profilesByAddress`, also reporting whether every chunk answered cleanly
- * (`answered: true` means absent addresses are confirmed to have no Farcaster face, whereas `false`
- * means a key was missing or a chunk failed and should not be negative-cached).
+ * Same lookup as `profilesByAddress`, also reporting which addresses answered cleanly:
+ * `answeredAddresses` contains every address from chunks that succeeded (HTTP 2xx or 404), and
+ * `answered` is true when every requested address answered cleanly.
  */
 export async function profilesByAddressDetailed(
   addresses: readonly string[],
-): Promise<{ profiles: Record<string, PublicProfile>; answered: boolean }> {
+): Promise<{ profiles: Record<string, PublicProfile>; answered: boolean; answeredAddresses: Set<string> }> {
   const key = process.env.NEYNAR_API_KEY;
   const out: Record<string, PublicProfile> = {};
+  const answeredAddresses = new Set<string>();
   const unique = [...new Set(addresses.map((a) => a.toLowerCase()))];
-  if (unique.length === 0) return { profiles: out, answered: true };
-  if (!key) return { profiles: out, answered: false };
+  if (unique.length === 0) return { profiles: out, answered: true, answeredAddresses };
+  if (!key) return { profiles: out, answered: false, answeredAddresses };
   let answered = true;
   for (let i = 0; i < unique.length; i += BULK_ADDRESSES) {
     const chunk = unique.slice(i, i + BULK_ADDRESSES);
@@ -205,10 +206,13 @@ export async function profilesByAddressDetailed(
         if (res.status !== 404) {
           console.error("[neynar] bulk-by-address failed:", res.status, `(${chunk.length} addresses)`);
           answered = false;
+          continue;
         }
+        for (const a of chunk) answeredAddresses.add(a);
         continue;
       }
       const data = (await res.json()) as Record<string, { username?: string; pfp_url?: string }[]>;
+      for (const a of chunk) answeredAddresses.add(a);
       for (const [addr, users] of Object.entries(data ?? {})) {
         const u = Array.isArray(users) ? users[0] : undefined;
         if (u?.username) out[addr.toLowerCase()] = { username: u.username, pfpUrl: u.pfp_url ?? null };
@@ -218,7 +222,7 @@ export async function profilesByAddressDetailed(
       answered = false;
     }
   }
-  return { profiles: out, answered };
+  return { profiles: out, answered, answeredAddresses };
 }
 
 /**

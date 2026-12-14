@@ -36,6 +36,8 @@ const routeState = vi.hoisted(() => ({
   },
   faceCalls: [] as string[][],
   faceResults: {} as Record<string, PublicFace>,
+  /** When set, overrides which addresses are marked authoritative (`resolved`); defaults to all when `facesComplete` is true. */
+  facesResolved: null as null | Set<string>,
   facesComplete: true,
   facesThrow: false,
 }));
@@ -53,15 +55,21 @@ vi.mock("@/lib/worldSnapshot", async (orig) => ({
 }));
 vi.mock("@/lib/profile/faces", () => ({
   playerFaces: async (wallets: Iterable<string>) => {
-    const list = [...wallets];
+    const list = [...wallets].map((w) => w.toLowerCase());
     routeState.faceCalls.push(list);
     if (routeState.facesThrow) throw new Error("neynar timeout");
     const profiles: Record<string, PublicFace> = {};
     for (const w of list) {
-      const f = routeState.faceResults[w.toLowerCase()];
-      if (f) profiles[w.toLowerCase()] = f;
+      const f = routeState.faceResults[w];
+      if (f) profiles[w] = f;
     }
-    return { accountFor: new Map(), profiles, complete: routeState.facesComplete };
+    const resolved =
+      routeState.facesResolved !== null
+        ? new Set(list.filter((w) => routeState.facesResolved!.has(w)))
+        : routeState.facesComplete
+          ? new Set(list)
+          : new Set<string>();
+    return { accountFor: new Map(), profiles, resolved, complete: resolved.size === list.length };
   },
 }));
 
@@ -171,6 +179,7 @@ describe("GET /api/leaderboard", () => {
       [addr(47)]: { username: "midpack", pfpUrl: null, source: "farcaster" },
       [addr(135)]: { username: "farcasterdeep", pfpUrl: null, source: "farcaster" },
     };
+    routeState.facesResolved = null;
     routeState.facesComplete = true;
     routeState.facesThrow = false;
     routeState.world = {
@@ -249,20 +258,25 @@ describe("GET /api/leaderboard", () => {
     expect(res1.status).toBe(200);
     expect(routeState.world!.extraFaces.size).toBe(0);
 
-    // Partial outage (complete: false): resolved faces are retained so they aren't refetched,
-    // while unresolved addresses are NOT negative-cached as null so they can retry.
+    // Partial outage (only addr(26) authoritative; addr(27) and addr(47) unresolved):
+    // authoritative addresses are cached, while non-authoritative faces are served now without caching.
     routeState.facesThrow = false;
     routeState.facesComplete = false;
+    routeState.facesResolved = new Set([addr(26)]);
     const res2 = await GET(new Request("http://localhost/api/leaderboard?board=words&page=2"));
     const body2 = await res2.json();
     expect(body2.profiles[addr(26)]?.username).toBe("page2star");
+    expect(body2.profiles[addr(47)]?.username).toBe("midpack");
     expect(routeState.world!.extraFaces.get(addr(26))?.username).toBe("page2star");
     expect(routeState.world!.extraFaces.has(addr(27))).toBe(false);
+    expect(routeState.world!.extraFaces.has(addr(47))).toBe(false);
 
-    // Full recovery (complete: true): unresolved addr(27) is retried and can now be negative-cached as null
+    // Full recovery (all authoritative): remaining addresses are retried and cached (including confirmed misses)
+    routeState.facesResolved = null;
     routeState.facesComplete = true;
     await GET(new Request("http://localhost/api/leaderboard?board=words&page=2"));
     expect(routeState.world!.extraFaces.get(addr(27))).toBeNull();
+    expect(routeState.world!.extraFaces.get(addr(47))?.username).toBe("midpack");
   });
 
   it("marks handle search as searchIncomplete with no-store cache when face warmup is incomplete", async () => {

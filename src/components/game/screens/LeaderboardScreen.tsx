@@ -18,6 +18,8 @@ import { BOARD_INFO as BOARDS, type BoardKey, type BoardScope } from "@/lib/boar
 import {
   DEFAULT_LEADERBOARD_PAGE_SIZE,
   MAX_ME_WALLETS,
+  MAX_SEARCH_LENGTH,
+  parseSearchQuery,
   type LeaderboardPageResponse,
   type RankedBoardRow,
 } from "@/lib/leaderboardPage";
@@ -47,12 +49,13 @@ export function LeaderboardScreen() {
   const meta = BOARDS.find((b) => b.key === board)!;
   const meParam = useMemo(() => [...mine].slice(0, MAX_ME_WALLETS).join(","), [mine]);
 
-  // Debounce search typing so we don't fire a request per keystroke.
+  // Debounce search typing using the same normalizer as `/api/leaderboard` so `debouncedQ` always
+  // matches `activeLb.q` (including control-char stripping and the 64-character cap).
   useEffect(() => {
-    const trimmed = q.trim();
-    if (trimmed === debouncedQ) return;
+    const normalized = parseSearchQuery(q);
+    if (normalized === debouncedQ) return;
     const id = window.setTimeout(() => {
-      setDebouncedQ(trimmed);
+      setDebouncedQ(normalized);
       setPage(1);
     }, 200);
     return () => window.clearTimeout(id);
@@ -238,6 +241,7 @@ export function LeaderboardScreen() {
           <input
             type="search"
             value={q}
+            maxLength={MAX_SEARCH_LENGTH}
             onChange={(e) => {
               setQ(e.target.value);
               setPendingScrollToMe(false);
