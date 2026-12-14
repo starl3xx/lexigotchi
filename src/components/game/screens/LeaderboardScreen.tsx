@@ -1,17 +1,35 @@
 "use client";
 /**
- * Leaderboard: the wallets with the most words, letters, UPPERCASE letters, and jackpot wins
- * (lib/world, served by /api/world). Farcaster names and pictures where a wallet has an account.
- * "You" marks the connected wallet and every wallet Farcaster links to you.
+ * Leaderboard: players ranked by words, letters, UPPERCASE letters, and jackpot wins
+ * (lib/world, served paginated by /api/leaderboard with instant page-1 fallback from /api/world).
+ * Shows 25 players per page with Prev/Next controls, inline search once a board passes 25 players,
+ * and a pinned "Your rank" strip with "Jump to me" whenever the player's rank is off-page.
  */
-import { useState } from "react";
-import { Card, EmptyState } from "../primitives";
-import { FilterChip } from "../controls";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Button, Card, EmptyState } from "../primitives";
+import { FilterChip, INPUT_CLS } from "../controls";
+import { CaretLeft, CaretRight, MagnifyingGlass, X } from "../ui/icons";
 import { fmtWord, useGame } from "../state";
 import { PlayerChip } from "../PlayerChip";
 import { useMyWallets, useWorld } from "../useWorld";
 // What each board counts is one wording, shared with the bot's /leaderboard (lib/telegramLeaderboard).
 import { BOARD_INFO as BOARDS, type BoardKey, type BoardScope } from "@/lib/boardInfo";
+import {
+  DEFAULT_LEADERBOARD_PAGE_SIZE,
+  MAX_ME_WALLETS,
+  type LeaderboardPageResponse,
+  type RankedBoardRow,
+} from "@/lib/leaderboardPage";
+
+const PAGE_SIZE = DEFAULT_LEADERBOARD_PAGE_SIZE;
+
+function behindCopy(rank: number, behindNext: number | null): string {
+  if (behindNext === null || rank <= 1) return "Leading the board";
+  const ahead = `#${(rank - 1).toLocaleString("en-US")}`;
+  if (behindNext === 0) return `Tied with ${ahead}`;
+  return `${behindNext.toLocaleString("en-US")} behind ${ahead}`;
+}
 
 export function LeaderboardScreen() {
   const { state } = useGame();
@@ -19,9 +37,94 @@ export function LeaderboardScreen() {
   const mine = useMyWallets();
   const [board, setBoard] = useState<BoardKey>("words");
   const [scope, setScope] = useState<BoardScope>("all");
-  const meta = BOARDS.find((b) => b.key === board)!;
+  const [page, setPage] = useState(1);
+  const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const [pendingScrollToMe, setPendingScrollToMe] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const myRowRef = useRef<HTMLLIElement>(null);
 
-  if (!state.chainBacked || world.data?.live === false) {
+  const meta = BOARDS.find((b) => b.key === board)!;
+  const meParam = useMemo(() => [...mine].slice(0, MAX_ME_WALLETS).join(","), [mine]);
+
+  // Debounce search typing so we don't fire a request per keystroke.
+  useEffect(() => {
+    const trimmed = q.trim();
+    if (trimmed === debouncedQ) return;
+    const id = window.setTimeout(() => {
+      setDebouncedQ(trimmed);
+      setPage(1);
+    }, 200);
+    return () => window.clearTimeout(id);
+  }, [q, debouncedQ]);
+
+  const lb = useQuery({
+    queryKey: ["leaderboard", board, scope, page, debouncedQ, meParam],
+    enabled: state.chainBacked && world.data?.live !== false,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+    queryFn: async (): Promise<LeaderboardPageResponse> => {
+      const params = new URLSearchParams({
+        board,
+        scope,
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      });
+      if (debouncedQ) params.set("q", debouncedQ);
+      if (meParam) params.set("me", meParam);
+      const res = await fetch(`/api/leaderboard?${params.toString()}`);
+      if (!res.ok) throw new Error(`leaderboard ${res.status}`);
+      return res.json();
+    },
+  });
+
+  // Only treat `lb.data` as matching the current view when its board & scope match (prevents flashing
+  // mismatched units while switching tabs with `keepPreviousData` enabled).
+  const lbMatches = Boolean(!lb.isError && lb.data?.live && lb.data.board === board && lb.data.scope === scope);
+  const activeLb = lbMatches ? lb.data : undefined;
+
+  // Instant page-1 fallback from `/api/world` (already cached by the app shell) so switching tabs
+  // never flashes a loading spinner before `/api/leaderboard` answers.
+  const canFallbackToWorld = !activeLb && !lb.isError && page === 1 && !debouncedQ && Boolean(world.data?.live);
+  const fallbackRawRows = canFallbackToWorld
+    ? scope === "month"
+      ? world.data?.monthlyBoards?.[board]
+      : world.data?.boards?.[board]
+    : undefined;
+  const fallbackRows: RankedBoardRow[] | undefined = useMemo(
+    () => fallbackRawRows?.map((r, i) => ({ ...r, rank: i + 1 })),
+    [fallbackRawRows],
+  );
+  const fallbackBoardTotal = canFallbackToWorld
+    ? scope === "month"
+      ? (world.data?.monthlyBoardTotals?.[board] ?? fallbackRawRows?.length ?? 0)
+      : (world.data?.boardTotals?.[board] ?? fallbackRawRows?.length ?? 0)
+    : 0;
+
+  const rows = activeLb?.rows ?? fallbackRows ?? [];
+  const profiles = activeLb?.profiles ?? (canFallbackToWorld ? world.data?.profiles : undefined) ?? {};
+  const boardTotal = activeLb?.boardTotal ?? fallbackBoardTotal;
+  const total = activeLb?.total ?? fallbackBoardTotal;
+  const totalPages = activeLb?.totalPages ?? Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = activeLb?.page ?? page;
+  const pageLimit = activeLb?.limit ?? PAGE_SIZE;
+  const me = activeLb?.me ?? null;
+
+  const meVisibleInRows = Boolean(me && rows.some((r) => r.address === me.row.address));
+
+  // Scroll the player's highlighted row into view once "Jump to me" finishes loading its page.
+  useEffect(() => {
+    if (!pendingScrollToMe || !activeLb || lb.isPlaceholderData) return;
+    if (me && rows.some((r) => r.address === me.row.address)) {
+      myRowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setPendingScrollToMe(false);
+    } else if (!lb.isFetching) {
+      setPendingScrollToMe(false);
+    }
+  }, [pendingScrollToMe, activeLb, lb.isPlaceholderData, lb.isFetching, me, rows]);
+
+  if (!state.chainBacked || world.data?.live === false || lb.data?.live === false) {
     return (
       <EmptyState
         icon="leaderboard"
@@ -31,10 +134,57 @@ export function LeaderboardScreen() {
     );
   }
 
-  const monthLabel = world.data?.monthLabel ?? "this month";
-  const monthlyUnavailable = scope === "month" && !world.isLoading && !world.isError && !world.data?.monthlyBoards;
-  const rows = (scope === "month" ? world.data?.monthlyBoards?.[board] : world.data?.boards?.[board]) ?? [];
-  const profiles = world.data?.profiles ?? {};
+  const monthLabel = activeLb?.monthLabel ?? world.data?.monthLabel ?? "this month";
+  const isInitialLoading = !activeLb && !canFallbackToWorld && (lb.isLoading || world.isLoading);
+  const isError = lb.isError || (!activeLb && world.isError);
+  const monthlyUnavailable =
+    scope === "month" &&
+    !isInitialLoading &&
+    !isError &&
+    (activeLb ? Boolean(activeLb.monthlyUnavailable) : Boolean(world.data?.live && !world.data.monthlyBoards));
+
+  const changeBoard = (next: BoardKey) => {
+    setBoard(next);
+    setPage(1);
+    setPendingScrollToMe(false);
+  };
+
+  const changeScope = (next: BoardScope) => {
+    setScope(next);
+    setPage(1);
+    setPendingScrollToMe(false);
+  };
+
+  const clearSearch = () => {
+    setQ("");
+    setDebouncedQ("");
+    setPage(1);
+    setPendingScrollToMe(false);
+  };
+
+  const goToPage = (next: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, next));
+    if (clamped === currentPage) return;
+    setPage(clamped);
+    setPendingScrollToMe(false);
+    if (cardRef.current && cardRef.current.getBoundingClientRect().top < 0) {
+      cardRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const jumpToMe = () => {
+    if (!me) return;
+    setQ("");
+    setDebouncedQ("");
+    setPage(me.page);
+    setPendingScrollToMe(true);
+  };
+
+  const showSearch = boardTotal > PAGE_SIZE || q.length > 0 || debouncedQ.length > 0;
+  const showPinnedMe = Boolean(!isInitialLoading && !isError && !monthlyUnavailable && me && !meVisibleInRows);
+  const startRow = total > 0 ? (currentPage - 1) * pageLimit + 1 : 0;
+  const endRow = total > 0 ? Math.min(total, startRow + rows.length - 1) : 0;
+  const pagingDim = lb.isPlaceholderData && lb.isFetching && lbMatches;
 
   return (
     <div className="space-y-3">
@@ -42,63 +192,191 @@ export function LeaderboardScreen() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Leaderboard category">
           {BOARDS.map((b) => (
-            <FilterChip key={b.key} active={board === b.key} onClick={() => setBoard(b.key)}>
+            <FilterChip key={b.key} active={board === b.key} onClick={() => changeBoard(b.key)}>
               {b.label}
             </FilterChip>
           ))}
         </div>
         <div className="flex gap-1.5" role="group" aria-label="Leaderboard timeframe">
-          <FilterChip active={scope === "all"} onClick={() => setScope("all")}>
+          <FilterChip active={scope === "all"} onClick={() => changeScope("all")}>
             All time
           </FilterChip>
-          <FilterChip active={scope === "month"} onClick={() => setScope("month")}>
+          <FilterChip active={scope === "month"} onClick={() => changeScope("month")}>
             This month
           </FilterChip>
         </div>
       </div>
+
       <p className="text-xs text-ink/70">
         {scope === "month"
           ? `${meta.blurbMonth(monthLabel)} Resets on the 1st (UTC). Updated every minute.`
           : `${meta.blurbAll} Updated every minute.`}
+        {boardTotal > 0 ? ` · ${boardTotal.toLocaleString("en-US")} ${boardTotal === 1 ? "player" : "players"}` : null}
       </p>
 
-      <Card className="p-0">
-        {world.isLoading ? (
-          <p className="p-6 text-center text-sm text-ink/70">Loading the leaderboard…</p>
-        ) : world.isError ? (
-          <p className="p-6 text-center text-sm text-ink/70">The leaderboard couldn’t load. Try again in a minute.</p>
-        ) : monthlyUnavailable ? (
-          <p className="p-6 text-center text-sm text-ink/70">This month’s board couldn’t load. Try again in a minute.</p>
-        ) : rows.length === 0 ? (
-          <p className="p-6 text-center text-sm text-ink/70">
-            {scope === "month" ? "Nobody’s on this month’s board yet. You could be first." : "Nobody’s on this board yet. You could be first."}
-          </p>
-        ) : (
-          <ol className="divide-y-2 divide-ink/10">
-            {rows.map((r, i) => {
-              const you = mine.has(r.address);
-              return (
-                <li key={r.address} className={`flex items-center gap-3 px-3 py-2.5 text-sm ${you ? "bg-teal/10" : ""}`}>
-                  <span className={`fig w-6 shrink-0 text-center ${i < 3 ? "text-gold-ink" : "text-ink/70"}`}>
-                    {i + 1}
+      {showSearch && (
+        <div className="relative flex items-center">
+          <MagnifyingGlass
+            size={16}
+            weight="bold"
+            aria-hidden
+            className="pointer-events-none absolute left-3 text-ink/55"
+          />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPendingScrollToMe(false);
+            }}
+            placeholder="Find a player by name or 0x…"
+            aria-label="Find a player on this leaderboard"
+            className={`${INPUT_CLS} w-full pl-9 ${q ? "pr-9" : "pr-3"}`}
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              aria-label="Clear search"
+              className="absolute right-2 inline-flex size-7 items-center justify-center rounded-lg text-ink/60 hover:text-ink"
+            >
+              <X size={15} weight="bold" aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+
+      <div ref={cardRef} className="scroll-mt-4">
+        <Card className="overflow-hidden p-0">
+          {showPinnedMe && me && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-teal/10 px-3 py-2.5 text-sm">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="fig min-w-9 shrink-0 text-center tabular-nums text-teal-ink">
+                  #{me.rank.toLocaleString("en-US")}
+                </span>
+                <div className="min-w-0">
+                  <PlayerChip address={me.row.address} profile={profiles[me.row.address]} you />
+                  <span className="mt-0.5 block text-xs text-ink/70">
+                    Your rank of {boardTotal.toLocaleString("en-US")} · {behindCopy(me.rank, me.behindNext)}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <PlayerChip address={r.address} profile={profiles[r.address]} you={you} />
-                    {r.wallets ? <span className="mt-0.5 block text-xs text-ink/70">{r.wallets} linked wallets</span> : null}
-                  </span>
-                  <span className="shrink-0 text-right tabular-nums">
-                    <span className="fig">{r.value.toLocaleString("en-US")}</span>{" "}
-                    <span className="text-xs text-ink/70">{meta.unit(r.value)}</span>
-                    {board === "wins" && r.amount ? (
-                      <span className="block text-xs text-ink/70">{fmtWord(r.amount)} $WORD</span>
-                    ) : null}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </Card>
+                </div>
+              </div>
+              <div className="ml-auto flex shrink-0 items-center gap-3">
+                <span className="text-right tabular-nums">
+                  <span className="fig">{me.row.value.toLocaleString("en-US")}</span>{" "}
+                  <span className="text-xs text-ink/70">{meta.unit(me.row.value)}</span>
+                  {board === "wins" && me.row.amount ? (
+                    <span className="block text-xs text-ink/70">{fmtWord(me.row.amount)} $WORD</span>
+                  ) : null}
+                </span>
+                <Button variant="ghost" size="sm" onClick={jumpToMe}>
+                  Jump to me
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {isInitialLoading ? (
+            <p className="p-6 text-center text-sm text-ink/70">Loading the leaderboard…</p>
+          ) : isError ? (
+            <p className="p-6 text-center text-sm text-ink/70">The leaderboard couldn’t load. Try again in a minute.</p>
+          ) : monthlyUnavailable ? (
+            <p className="p-6 text-center text-sm text-ink/70">This month’s board couldn’t load. Try again in a minute.</p>
+          ) : rows.length === 0 ? (
+            debouncedQ ? (
+              <div className="space-y-2.5 p-6 text-center">
+                <p className="text-sm text-ink/70">No players match “{debouncedQ}”.</p>
+                <Button variant="ghost" size="sm" onClick={clearSearch}>
+                  Clear search
+                </Button>
+              </div>
+            ) : (
+              <p className="p-6 text-center text-sm text-ink/70">
+                {scope === "month"
+                  ? "Nobody’s on this month’s board yet. You could be first."
+                  : "Nobody’s on this board yet. You could be first."}
+              </p>
+            )
+          ) : (
+            <>
+              <ol
+                start={startRow}
+                className={`divide-y-2 divide-ink/10 transition-opacity duration-150 ${pagingDim ? "opacity-60" : ""}`}
+              >
+                {rows.map((r) => {
+                  const isMeRow = me?.row.address === r.address;
+                  const you = mine.has(r.address) || isMeRow;
+                  return (
+                    <li
+                      key={r.address}
+                      ref={isMeRow ? myRowRef : undefined}
+                      className={`flex items-center gap-3 px-3 py-2.5 text-sm ${you ? "bg-teal/10" : ""}`}
+                    >
+                      <span
+                        className={`fig min-w-9 shrink-0 text-center tabular-nums ${
+                          r.rank <= 3 ? "text-gold-ink" : "text-ink/70"
+                        }`}
+                      >
+                        {r.rank.toLocaleString("en-US")}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <PlayerChip address={r.address} profile={profiles[r.address]} you={you} />
+                        {r.wallets ? <span className="mt-0.5 block text-xs text-ink/70">{r.wallets} linked wallets</span> : null}
+                      </span>
+                      <span className="shrink-0 text-right tabular-nums">
+                        <span className="fig">{r.value.toLocaleString("en-US")}</span>{" "}
+                        <span className="text-xs text-ink/70">{meta.unit(r.value)}</span>
+                        {board === "wins" && r.amount ? (
+                          <span className="block text-xs text-ink/70">{fmtWord(r.amount)} $WORD</span>
+                        ) : null}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {(totalPages > 1 || debouncedQ.length > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-ink/15 px-3 py-2.5 text-xs text-ink/70">
+                  {totalPages > 1 ? (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={currentPage <= 1}
+                        onClick={() => goToPage(currentPage - 1)}
+                        aria-label="Previous page"
+                      >
+                        <CaretLeft size={14} weight="bold" aria-hidden />
+                        Prev
+                      </Button>
+                      <span className="tabular-nums text-center">
+                        {startRow.toLocaleString("en-US")}–{endRow.toLocaleString("en-US")} of{" "}
+                        {total.toLocaleString("en-US")}
+                        {" · "}Page {currentPage.toLocaleString("en-US")} / {totalPages.toLocaleString("en-US")}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={currentPage >= totalPages}
+                        onClick={() => goToPage(currentPage + 1)}
+                        aria-label="Next page"
+                      >
+                        Next
+                        <CaretRight size={14} weight="bold" aria-hidden />
+                      </Button>
+                    </>
+                  ) : (
+                    <span className="w-full text-center tabular-nums">
+                      {total.toLocaleString("en-US")} {total === 1 ? "match" : "matches"} of{" "}
+                      {boardTotal.toLocaleString("en-US")} players
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

@@ -159,3 +159,82 @@ describe("UTC month helpers and buildMonthlyLeaderboards", () => {
     expect(buildMonthlyLeaderboards(monthly, 1, links.accountOf).words).toEqual([{ address: W1, value: 4, wallets: 2 }]);
   });
 });
+
+describe("meaningful leaderboard tie-breakers", () => {
+  const P1 = "0x0000000000000000000000000000000000000001"; // lowest hex — would wrongly win hex tie-break
+  const P2 = "0x0000000000000000000000000000000000000002";
+  const P3 = "0x0000000000000000000000000000000000000003";
+  const P4 = "0x0000000000000000000000000000000000000004";
+
+  it("breaks all-time words ties by UPPERCASE, then total letters, then earliest word card #, then address", () => {
+    const snap: WorldSnapshot = {
+      words: [
+        // All four players own 1 word each:
+        { word: "ALPHA", owner: P1, staked: false, raised: 0, number: 50 }, // 0 raised, 5 letters, #50
+        { word: "BRAVO", owner: P2, staked: false, raised: 0, number: 12 }, // 0 raised, 5 letters, #12 (beats P1 by earliest #)
+        { word: "CHARM", owner: P3, staked: false, raised: 0, number: 99 }, // 0 raised, 15 letters (beats P2 by letters)
+        { word: "DELTA", owner: P4, staked: false, raised: 2, number: 100 }, // 2 raised (beats everyone by UPPERCASE)
+      ],
+      letters: { [P3]: { lower: 10, upper: 0 } },
+      wins: {},
+      yieldWeight: 0,
+      weights: {},
+    };
+    const boards = buildLeaderboards(snap, Infinity);
+    expect(boards.words.map((r) => r.address)).toEqual([P4, P3, P2, P1]);
+  });
+
+  it("breaks all-time letters, raised, and wins ties by secondary game progression", () => {
+    const snap: WorldSnapshot = {
+      words: [
+        // P2 has 1 word (5 letters, 0 raised); P3 has 2 words (10 letters, 2 raised)
+        { word: "CRANE", owner: P2, staked: false, raised: 0, number: 10 },
+        { word: "SLATE", owner: P3, staked: false, raised: 1, number: 11 },
+        { word: "TRACE", owner: P3, staked: false, raised: 1, number: 12 },
+      ],
+      letters: {
+        // Everyone has 10 total letters:
+        // P1: 0 words, 10 loose (0 upper)
+        // P2: 1 word (5) + 5 loose (0 upper) = 10 letters, 1 word, 0 raised
+        // P3: 2 words (10) + 0 loose = 10 letters, 2 words, 2 raised
+        // P4: 0 words, 10 loose (2 upper) = 10 letters, 0 words, 2 raised
+        [P1]: { lower: 10, upper: 0 },
+        [P2]: { lower: 5, upper: 0 },
+        [P4]: { lower: 8, upper: 2 },
+      },
+      wins: {
+        // P1 and P3 tied on 1 win and 500 $WORD, but P3 owns 2 words vs P1's 0
+        [P1]: { count: 1, amount: 500 },
+        [P3]: { count: 1, amount: 500 },
+      },
+      yieldWeight: 0,
+      weights: {},
+    };
+    const boards = buildLeaderboards(snap, Infinity);
+    // letters (all 10): P3 (2 raised, 2 words) > P4 (2 raised, 0 words) > P2 (0 raised, 1 word) > P1 (0 raised, 0 words)
+    expect(boards.letters.map((r) => r.address)).toEqual([P3, P4, P2, P1]);
+    // raised (P3 & P4 both have 2): P3 (2 words) > P4 (0 words)
+    expect(boards.raised.map((r) => r.address)).toEqual([P3, P4]);
+    // wins (P1 & P3 tied on count & $WORD): P3 (2 words) > P1 (0 words)
+    expect(boards.wins.map((r) => r.address)).toEqual([P3, P1]);
+  });
+
+  it("breaks monthly ties by secondary monthly activity instead of wallet hex", () => {
+    const monthly: MonthlyActivity = {
+      words: { [P1]: 2, [P2]: 2, [P3]: 2 },
+      letters: { [P1]: 10, [P2]: 20, [P3]: 10 },
+      raised: { [P1]: 0, [P2]: 0, [P3]: 3 },
+      wins: {
+        [P1]: { count: 1, amount: 100 },
+        [P4]: { count: 1, amount: 100 },
+      },
+    };
+    const boards = buildMonthlyLeaderboards(monthly, Infinity);
+    // words (all 2): P3 (3 raised) > P2 (0 raised, 20 letters) > P1 (0 raised, 10 letters)
+    expect(boards.words.map((r) => r.address)).toEqual([P3, P2, P1]);
+    // letters (P1 & P3 tied at 10): P3 (3 raised) > P1 (0 raised)
+    expect(boards.letters.map((r) => r.address)).toEqual([P2, P3, P1]);
+    // wins (P1 & P4 tied on count & $WORD): P1 (2 monthly words) > P4 (0 monthly words)
+    expect(boards.wins.map((r) => r.address)).toEqual([P1, P4]);
+  });
+});
