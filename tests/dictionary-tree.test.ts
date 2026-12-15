@@ -12,8 +12,10 @@ import economy from "../contracts/config/economy.json";
  * The 2026-11-28 re-vendor (LHAW #338, decisions.md #104) moved it from 0xdd0d…862f, the root the
  * Sepolia Words of 2026-11-25 holds. That is why that PR merges only in the window between the
  * redeploy day's 00:05 UTC keeper run and the deploy itself, which replaces that Words with a tiered one.
+ * PAXOS (decisions.md #136) moved it again from 0x020a…defe. No live Words holds a word-only root
+ * since Sepolia's reset, and that PR merges in the mainnet deploy's window for the tiered root's sake.
  */
-const WORD_ONLY_ROOT = "0x020a3da53a59c522e3209cab2f5057176f7919876892d0c8d1ae8d19ac05defe";
+const WORD_ONLY_ROOT = "0x56653588dd46ca1942ac8f57fa3a316deb62069b9cebeebffda19ff4cdf8aeb9";
 
 /**
  * The tree is rebuilt in memory rather than read from contracts/config/dictionary-tree.json, because

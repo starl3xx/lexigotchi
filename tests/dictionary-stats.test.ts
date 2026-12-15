@@ -56,7 +56,7 @@ describe("economy.ts without the list answers as the list does", () => {
     const counts = Object.fromEntries(TIERS.map((t) => [t.name, 0])) as Record<Tier, number>;
     for (const r of ranked) counts[r.tier] += 1;
     expect(TIER_COUNTS).toEqual(counts);
-    expect(TIER_COUNTS).toEqual({ Common: 2189, Uncommon: 1314, Rare: 626, Legendary: 200, Mythic: 50 });
+    expect(TIER_COUNTS).toEqual({ Common: 2190, Uncommon: 1314, Rare: 626, Legendary: 200, Mythic: 50 });
   });
 
   it("every word's score is its score in the ranking, to the bit", () => {

@@ -62,7 +62,7 @@ const set = (id: number, name: string, status: WordSet["status"], words: string[
 });
 const collabLook = { type: "collab", partnerName: "Test partner", colorA: "#112233", colorB: "#aabbcc", stampAt: new Date(0) } as const;
 
-const CRANE_RANK = 3512; // CRANE's place in the derived ranking (lib/economy rarityRank): pinned, so a ranking change shows here (3738 of 4,584 before the 2026-11-28 re-vendor)
+const CRANE_RANK = 3510; // CRANE's place in the derived ranking (lib/economy rarityRank): pinned, so a ranking change shows here (3738 of 4,584 before the 2026-11-28 re-vendor; 3512 of 4,379 before PAXOS, decisions.md #136)
 
 describe("the metadata itself", () => {
   const base = { word: "CRANE", upper: [true, true, true, false, false], level: 0, number: 12, tier: "Common" as const, setName: null, collabPartner: null };
@@ -91,7 +91,7 @@ describe("the metadata itself", () => {
       { trait_type: "UPPERCASE letters", value: 3, display_type: "number", max_value: 5 },
       { trait_type: "Ascension", value: "Not ascended" },
       { trait_type: "Grail letters", value: 0, display_type: "number", max_value: 5 },
-      { trait_type: "Rarity rank", value: CRANE_RANK, display_type: "number", max_value: 4379 },
+      { trait_type: "Rarity rank", value: CRANE_RANK, display_type: "number", max_value: 4380 },
       { trait_type: "Number", value: 12, display_type: "number" },
       { trait_type: "Claimed", value: 1_795_000_000, display_type: "date" },
     ]);

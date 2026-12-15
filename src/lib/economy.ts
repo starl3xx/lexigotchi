@@ -5,9 +5,9 @@
  * Reproduces spec Appendix A (letter economy) and Appendix B (rarity tiers) exactly.
  * The derivation formulas were reverse-engineered and confirmed against the spec:
  *
- *   - Eligible set: the DEDUPED dictionary (4,379 words / 21,895 letter slots).
- *   - Mint odds:    a letter's share of the 21,895 slots.
- *   - Supply cap:   floor(slots × DEMAND_MULTIPLE), DEMAND_MULTIPLE = 3.0  → 65,685 total
+ *   - Eligible set: the DEDUPED dictionary (4,380 words / 21,900 letter slots).
+ *   - Mint odds:    a letter's share of the 21,900 slots.
+ *   - Supply cap:   floor(slots × DEMAND_MULTIPLE), DEMAND_MULTIPLE = 3.0  → 65,700 total
  *                   (2.5× and 57,294 until decisions.md #21; Sepolia's Letters kept those until 2026-12-02).
  *   - Rarity score: −Σ log₁₀(letterFrequency) over a word's 5 letters (higher = rarer).
  *   - Tiers:        rank words by score asc, ties broken alphabetically (stable, deterministic).
@@ -53,7 +53,7 @@ export const LETTER_SLOTS: Readonly<Record<string, number>> = Object.freeze(
   Object.fromEntries(ALPHABET.map((L) => [L, DICTIONARY_LETTER_SLOTS[L] ?? 0])),
 );
 
-/** Total letter slots across the dictionary (= 5 × word count = 21,895). */
+/** Total letter slots across the dictionary (= 5 × word count = 21,900). */
 export const TOTAL_SLOTS = Object.values(LETTER_SLOTS).reduce((a, b) => a + b, 0);
 
 /** Letter → mint probability (share of total slots). Publishable, provable, sums to 1. */
@@ -71,7 +71,7 @@ export const LETTER_SUPPLY_CAP: Readonly<Record<string, number>> = Object.freeze
   Object.fromEntries(ALPHABET.map((L) => [L, supplyCap(L)])),
 );
 
-/** Total minted-letter supply cap across all 26 ids (Σ floor(slots × 3.0) = 65,685). */
+/** Total minted-letter supply cap across all 26 ids (Σ floor(slots × 3.0) = 65,700). */
 export const TOTAL_SUPPLY_CAP = Object.values(LETTER_SUPPLY_CAP).reduce((a, b) => a + b, 0);
 
 /** Letters ordered most-common → rarest (S, E, A, … J, Q). */
@@ -389,7 +389,7 @@ const FROZEN_TIER_OF = ACTIVE_TIER_TABLE ? frozenTierOf(ACTIVE_TIER_TABLE) : und
  *
  * Derived, it is the highest tier whose lowest score the word reaches (`DERIVED_TIER_THRESHOLDS`),
  * which IS its tier in the ranking of the whole dictionary (`rankWords`): no cut falls between two
- * words of one score, and tests/dictionary-stats.test.ts checks all 4,379. A string that is no
+ * words of one score, and tests/dictionary-stats.test.ts checks all 4,380. A string that is no
  * dictionary word gets the tier its letters would earn; the game never asks for one, and the house
  * cards (`HOUSE_CARDS`) are Common, as they were when an unknown word was.
  */

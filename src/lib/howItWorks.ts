@@ -20,14 +20,14 @@ import { claimLadderLive } from "@/lib/claimFee";
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** A USD target from params, as the player reads it ($0.50). The live $WORD amount moves with the price. */
 export const usd = (x: number) => `$${x.toFixed(2)}`;
-/** A count as players read it: 4,379. */
+/** A count as players read it: 4,380. */
 export const count = (n: number) => n.toLocaleString("en-US");
 
 // ---------------------------------------------------------------------------
 // The facts the copy quotes, derived
 // ---------------------------------------------------------------------------
 
-/** The dictionary's size, formatted: "4,379". */
+/** The dictionary's size, formatted: "4,380". */
 export const WORDS = count(DICTIONARY_SIZE);
 /** The words claimable at launch, and the words held back then (lib/launchCounts; decisions.md #97). */
 export const CLAIMABLE = count(LAUNCH_CLAIMABLE);

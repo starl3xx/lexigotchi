@@ -7,11 +7,11 @@
  */
 
 /** How many words the dictionary holds. */
-export const DICTIONARY_SIZE = 4379;
+export const DICTIONARY_SIZE = 4380;
 
 /** Letter → how many times it appears across the dictionary's words (its "slots"). */
 export const DICTIONARY_LETTER_SLOTS: Readonly<Record<string, number>> = Object.freeze({
-  A: 1809,
+  A: 1810,
   B: 531,
   C: 759,
   D: 898,
@@ -25,16 +25,16 @@ export const DICTIONARY_LETTER_SLOTS: Readonly<Record<string, number>> = Object.
   L: 1241,
   M: 635,
   N: 1006,
-  O: 1461,
-  P: 716,
+  O: 1462,
+  P: 717,
   Q: 46,
   R: 1454,
-  S: 2281,
+  S: 2282,
   T: 1239,
   U: 794,
   V: 258,
   W: 364,
-  X: 99,
+  X: 100,
   Y: 607,
   Z: 107,
 });
@@ -45,9 +45,9 @@ export const DICTIONARY_LETTER_SLOTS: Readonly<Record<string, number>> = Object.
  * reaches (economy.ts `tierFromThresholds`).
  */
 export const DERIVED_TIER_THRESHOLDS: Readonly<Record<"Common" | "Uncommon" | "Rare" | "Legendary" | "Mythic", number>> = Object.freeze({
-  Common: 5.000059950730629,
-  Uncommon: 6.428689749636565,
-  Rare: 6.889543964112329,
-  Legendary: 7.398384091539926,
-  Mythic: 7.955492158997004,
+  Common: 4.999935059670032,
+  Uncommon: 6.4290121913303375,
+  Rare: 6.890081026523534,
+  Legendary: 7.395823749274105,
+  Mythic: 7.955987985556873,
 });

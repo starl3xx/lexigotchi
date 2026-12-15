@@ -19,7 +19,14 @@ import {
 } from "@/lib/answerChain";
 import { linkToReveal, loadAnswerSchedule } from "@/lib/keeper/answerSchedule";
 import { BANNED, WORDS, isWord } from "@/lib/dictionary";
-import { ANSWER_POOL_V1, ANSWER_POOL_V1_SHA256, ANSWER_POOL_V2, ANSWER_POOL_V2_SHA256 } from "@/lib/answerPool";
+import {
+  ANSWER_POOL_V1,
+  ANSWER_POOL_V1_SHA256,
+  ANSWER_POOL_V2,
+  ANSWER_POOL_V2_SHA256,
+  ANSWER_POOL_V3,
+  ANSWER_POOL_V3_SHA256,
+} from "@/lib/answerPool";
 import sepoliaRegistry from "../config/deployments.base-sepolia.json";
 import mainnetRegistry from "../config/deployments.json";
 import { createHash } from "node:crypto";
@@ -78,15 +85,43 @@ describe("seededSchedule", () => {
     expect(ANSWER_POOL_V2_SHA256).toBe("3a95fa018573c67e159a511165df7fd36f74317a40caab453698b7da2640fb3e");
     expect(ANSWER_POOL_V2).toHaveLength(4379);
     expect([...ANSWER_POOL_V2]).toEqual([...new Set(ANSWER_POOL_V2)].sort());
-    // Today it IS the full dictionary, set-held words included (a set holds words back from the
-    // root, never from the dictionary). If the dictionary changes later, v2 stays.
-    expect([...ANSWER_POOL_V2]).toEqual([...WORDS]);
+    // It was the full dictionary on 2026-11-28, set-held words included (a set holds words back from
+    // the root, never from the dictionary). The dictionary has since gained PAXOS (decisions.md #136),
+    // and v2 stays as it was.
+    expect(WORDS.filter((w) => !ANSWER_POOL_V2.includes(w))).toEqual(["PAXOS"]);
     expect(ANSWER_POOL_V2.every((w) => isWord(w))).toBe(true);
     expect(ANSWER_POOL_V2.filter((w) => BANNED.includes(w))).toEqual([]);
     const inV2 = new Set(ANSWER_POOL_V2);
     const inV1 = new Set(ANSWER_POOL_V1);
     expect(ANSWER_POOL_V1.filter((w) => !inV2.has(w))).toHaveLength(509); // removed
     expect(ANSWER_POOL_V2.filter((w) => !inV1.has(w))).toHaveLength(304); // added
+  });
+
+  it("freezes v3 as the dictionary with PAXOS: 4,380 words, v2 and one more", () => {
+    expect(createHash("sha256").update(ANSWER_POOL_V3.join("\n")).digest("hex")).toBe(ANSWER_POOL_V3_SHA256);
+    expect(ANSWER_POOL_V3_SHA256).toBe("3f170aad09b119eca4c1b95fbcfe03bce145411df05891d5e6fe0aaf86de8f75");
+    expect(ANSWER_POOL_V3).toHaveLength(4380);
+    expect([...ANSWER_POOL_V3]).toEqual([...new Set(ANSWER_POOL_V3)].sort());
+    // Today it IS the full dictionary, set-held words included. If the dictionary changes later, v3 stays.
+    expect([...ANSWER_POOL_V3]).toEqual([...WORDS]);
+    expect(ANSWER_POOL_V3.filter((w) => BANNED.includes(w))).toEqual([]);
+    const inV2 = new Set(ANSWER_POOL_V2);
+    expect(ANSWER_POOL_V3.filter((w) => !inV2.has(w))).toEqual(["PAXOS"]);
+    expect(ANSWER_POOL_V2.filter((w) => !ANSWER_POOL_V3.includes(w))).toEqual([]);
+  });
+
+  it("covers every v3 word exactly once in a full v3 schedule, PAXOS included", () => {
+    const all = seededSchedule(SEED_A, fullScheduleDays("v3"), "v3");
+    expect(all).toHaveLength(4380);
+    expect([...all.map((e) => e.word)].sort()).toEqual([...ANSWER_POOL_V3]);
+    expect(all.map((e) => e.word)).toContain("PAXOS");
+    expect(new Set(all.map((e) => e.salt)).size).toBe(4380);
+    expect(() => seededSchedule(SEED_A, 4381, "v3")).toThrow();
+    // The labels carry the version, so the same seed under v2 and v3 gives unrelated schedules.
+    expect(schemeOf("v3")).toBe("seeded-v3");
+    const v2Days = seededSchedule(SEED_A, 30, "v2").map((e) => e.salt);
+    const v3Days = seededSchedule(SEED_A, 30, "v3").map((e) => e.salt);
+    expect(v3Days.filter((s) => v2Days.includes(s))).toEqual([]);
   });
 
   it("covers every v2 word exactly once in a full v2 schedule", () => {
@@ -97,17 +132,20 @@ describe("seededSchedule", () => {
     expect(() => seededSchedule(SEED_A, 4380, "v2")).toThrow();
   });
 
-  it("makes v2 the pool of every new chain, and names each network's pool in its registry", () => {
-    expect(CURRENT_ANSWER_POOL).toBe("v2");
-    expect(FULL_SCHEDULE_DAYS).toBe(4379);
+  it("makes v3 the pool of every new chain, and names each network's pool in its registry", () => {
+    expect(CURRENT_ANSWER_POOL).toBe("v3");
+    expect(FULL_SCHEDULE_DAYS).toBe(4380);
     expect(fullScheduleDays("v1")).toBe(4584);
+    expect(fullScheduleDays("v2")).toBe(4379);
     expect(ANSWER_POOLS.v1).toBe(ANSWER_POOL_V1);
-    // Sepolia's chain of 2026-11-25 was committed from v1; the reset's registry PR writes "v2".
-    // Either is a real pool; mainnet's chain, not deployed yet, is new, so it is v2.
+    expect(ANSWER_POOLS.v2).toBe(ANSWER_POOL_V2);
+    expect(ANSWER_POOLS.v3).toBe(ANSWER_POOL_V3);
+    // Sepolia's chain of 2026-12-02 was committed from v2 and keeps it. Mainnet's chain, not
+    // deployed yet, is new, so it is v3 (decisions.md #136).
     expect(["v1", "v2"]).toContain(parseAnswerPool(sepoliaRegistry.answerPool));
-    expect(parseAnswerPool(mainnetRegistry.answerPool)).toBe("v2");
+    expect(parseAnswerPool(mainnetRegistry.answerPool)).toBe("v3");
     expect(() => parseAnswerPool(undefined)).toThrow();
-    expect(() => parseAnswerPool("v3")).toThrow();
+    expect(() => parseAnswerPool("v4")).toThrow();
   });
 
   it("rebuilds the identical chain from the seed, every time", () => {
