@@ -114,7 +114,8 @@ owner's notes, never here.
 ## The letters (with #365 and Letterpress / Forge hook)
 
 Every letter number in this file is for #365's 4,379-word dictionary, which merges in section 0,
-stage 2.
+stage 2. **Mainnet's numbers differ:** with PAXOS (decisions.md #136, the held PR in section 7) the
+caps sum to 65,700, the Letterpress grail caps to 877, and at most 66,577 letters can ever exist.
 
 - **Letter caps: 65,685 in all.** Each letter's cap is floor(3 × its slots in the dictionary), and
   4,379 words have 21,895 letter slots. `Letters.cap` holds the 26 caps; no letter is minted past

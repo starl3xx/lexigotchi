@@ -5,7 +5,7 @@
  *
  * The vendored file assembles `WORDS` as
  *   [...CORE_COMMON, ...BIG_PLACES, ...COMMON_NAMES, ...MORPHOLOGICAL, ...SLANG_ALLOWLIST,
- *    ...ROUND_36_ADDITIONS, ...ROUND_41_ADDITIONS]
+ *    ...ROUND_36_ADDITIONS, ...ROUND_41_ADDITIONS, ...ROUND_42_ADDITIONS]
  *     .filter(w => !BANNED_GUESSES.includes(w))
  *     .sort()
  * which evaluates to exactly 4,380 unique entries — the categories do not actually
@@ -28,6 +28,7 @@ import {
   SLANG_ALLOWLIST,
   ROUND_36_ADDITIONS,
   ROUND_41_ADDITIONS,
+  ROUND_42_ADDITIONS,
 } from "../../data/guess_words_clean";
 
 /** The raw assembled list straight from the vendored file (filtered, sorted, NOT deduped). */
@@ -62,4 +63,5 @@ export const CATEGORIES = Object.freeze({
   SLANG_ALLOWLIST,
   ROUND_36_ADDITIONS,
   ROUND_41_ADDITIONS,
+  ROUND_42_ADDITIONS,
 });
