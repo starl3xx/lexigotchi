@@ -41,6 +41,12 @@ paths:
   - "src/lib/xPosts.ts"
   - "src/app/api/cron/x-posts/**/*"
   - "tests/x-posts*"
+  - "src/lib/cardArt/cardComposite.ts"
+  - "scripts/composite-cards.ts"
+  - "src/app/api/admin/card-studio/render/route.tsx"
+  - "src/components/admin/tabs/CardStudioTab.tsx"
+  - "src/components/admin/tabs/studioComposite.ts"
+  - "tests/card-composite*"
 ---
 
 # Shares and link pictures: word shares, the earnings share, the X account, and the site's link card
@@ -139,6 +145,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   letter card at `/s/<letters>/card`), never just the generic game card. Cast text never says
   "@lexigotchi" (on Farcaster that's someone else). A share with no card of its own (a Market listing has none yet) stays
   Farcaster-only until it gets one.
+  **Every card in a Typefully, X, or Farcaster graphic MUST have rounded corners** (starl3xx,
+  2026-12-14): never paste raw square 90° bare card PNGs onto a canvas. Any multi-card social
+  graphic (2-up side-by-side or 2×2 four-card grid on `1920×1080`) MUST be built through
+  `scripts/composite-cards.ts` (`src/lib/cardArt/cardComposite.ts`), which clips every card to
+  `CARD_CORNER` (`26 / 1200`) and wraps it in the concentric `CARD_EDGE` border and `CARD_SHADOW`
+  offset shadow. Admin Card Studio's standalone `"Bare front"` export (`format: "front"`, both
+  server Satori and client `studioComposite.ts`) clips its corners concentrically with transparent
+  outer pixels by default (matching `"Card back"`); only the WebGL 3D video pipeline passes
+  `squareCorners: true` because `loopRenderer.ts` clips `LOOP_CORNER` in its fragment shader.
 
 - `src/lib/site.ts` → mini-app manifest + `fc:miniapp` embed (served at `/.well-known/farcaster.json`,
   `/embed-image`, `/icon-image`). Identity/keys via env (`NEXT_PUBLIC_NEYNAR_CLIENT_ID`, `NEYNAR_API_KEY`).

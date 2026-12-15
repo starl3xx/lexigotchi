@@ -194,5 +194,14 @@ describe("concentric card corners (decisions.md #99)", () => {
     expect(bareOuter).toContain(`width:${CARD_W}px;height:${CARD_H}px`);
     expect(bareOuter).not.toContain("border-radius:");
     expect(bareOuter).not.toContain("border:");
+
+    // bare mode with clipCorners (Card Studio standalone front) clips to concentric CARD_CORNER with no outer border
+    const clippedHtml = renderToStaticMarkup(
+      wordCard({ tiles, scene: "winterhill", cardW: CARD_W, collab: NO_LOOKS, bare: true, clipCorners: true }),
+    );
+    const clippedOuter = clippedHtml.slice(0, clippedHtml.indexOf(">"));
+    expect(clippedOuter).toContain(`width:${CARD_W}px;height:${CARD_H}px`);
+    expect(clippedOuter).toContain(`border-radius:${Math.round(CARD_CORNER * CARD_W)}px`);
+    expect(clippedOuter).not.toContain("border:");
   });
 });
