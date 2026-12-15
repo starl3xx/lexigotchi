@@ -173,8 +173,24 @@ export async function composeCustomMoodPng({
     }
 
     if (format === "front") {
+      let exportCanvas: HTMLCanvasElement = live.canvas;
+      if (!isCasedStage) {
+        // Match server `"Bare front"` exports: clip to Lexigotchi's exact concentric card corner
+        // (`CARD_CORNER = 26/1200`) with transparent outer corners so downloaded fronts never paste square.
+        const rounded = document.createElement("canvas");
+        rounded.width = live.canvas.width;
+        rounded.height = live.canvas.height;
+        const rctx = rounded.getContext("2d");
+        if (rctx) {
+          const r = Math.round(CARD_CORNER * rounded.width);
+          roundedRectPath(rctx, 0, 0, rounded.width, rounded.height, r);
+          rctx.clip();
+          rctx.drawImage(live.canvas, 0, 0);
+          exportCanvas = rounded;
+        }
+      }
       return await new Promise<Blob>((resolve, reject) => {
-        live.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode PNG"))), "image/png");
+        exportCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode PNG"))), "image/png");
       });
     }
 
