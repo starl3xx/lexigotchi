@@ -7498,7 +7498,8 @@ setter. All small, riding existing suite patterns.
 
 136. **PAXOS joins the Dictionary at the mainnet deploy, and mainnet's jackpot draws from a new
      pool, V3.** (starl3xx, 2026-12-14: "can you add PAXOS to both LHAW and Lexigotchi
-     dictionaries?", then, of the choices put to him, "Mainnet only" and "Build a V3 pool".)
+     dictionaries?", then, of the choices put to him, "Mainnet only" and "Build a V3 pool"; and
+     "open at launch is good".)
     - **Why:** Let's Have A Word adds PAXOS from its round 42 (`ROUND_42_ADDITIONS`), and the two
       games share one list, copied byte for byte.
     - **What moved:** 4,380 words and 21,900 letter slots; the caps sum to 65,700 (a, o, p, s, and
