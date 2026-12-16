@@ -914,10 +914,9 @@ for any file that names the redeploy and isn't here.
      import them into the set's built-in `allowlist` gate in `/admin` (zero contract/code change),
      or add optional Ethereum mainnet `balanceOf` support in `src/lib/sets/firstDay.ts` before
      reveal.
-  4. **Public surfaces once Founding Partner #2 approves public announcement:** keep its 5 words
-     private in Postgres (`/admin` dictionary plan + Sets tab, never in this repo); set
-     `foundingTaken: 2` in the dictionary plan so remaining `/collab/*` pitch pages show both free
-     slots filled ($2,500 USDC sponsor tier); remove the signed partner's pitch entry and assets
-     from `src/components/landing/collabPitches.ts` and `public/collab/`; and update
-     `LandingPage.tsx`'s Founding Partner section to feature both Founding Partners. Owner, then a
-     PR.
+  4. **Public surfaces & `/admin` pitch slots:** both Founding Partners (`Clanker` and `Doodles`) are
+     live on `LandingPage.tsx` and `/collab/doodles` has been removed; keep both five-word sets
+     private in Postgres (`/admin` dictionary plan + Sets tab, never in this repo), and set
+     `foundingTaken: 2` (`foundingPartners: ["Clanker", "Doodles"]`, `showFoundingPartners: true`)
+     in `/admin → Dictionary` so remaining `/collab/*` pitch pages show both free slots filled
+     ($2,500 USDC sponsor tier). Owner.
