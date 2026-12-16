@@ -898,3 +898,53 @@ for any file that names the redeploy and isn't here.
      already). `requiredChains: ["eip155:8453"]` can follow the network once mainnet is live, never
      before (today it would name Base Sepolia). New pictures in a public listing wait for the
      owner's word. Owner.
+
+- **Dec 22 Opening Night target and Road to Opening Night beta reward (`Holidays 2026`, #597):**
+  `MAINNET_LAUNCH_DATE` (`src/lib/betaCampaign.ts`) is **Tuesday 2026-12-22**, and the Base Sepolia
+  7-step beta checklist closes on **Monday 2026-12-21 at 23:59:59 UTC** (`BETA_SNAPSHOT_ISO`).
+  1. **Snapshot qualifying wallets:** right after `2026-12-21T23:59:59Z`, export every profile
+     wallet with `beta_campaign_progress.completed_at IS NOT NULL` on Base Sepolia (resolving each
+     profile's primary/active Base wallet) and save the list offline.
+  2. **Mint `Holidays 2026` on Base mainnet on Opening Night:** once mainnet's `Cosmetics` contract
+     is deployed and live in `config/deployments.json`, mint the gift-only `Holidays 2026` card face
+     (`Cosmetics` token ID `1001`, `GIFT_COSMETIC_ID_START`) to qualifying wallets via
+     `Cosmetics.mintGift` from the Ledger (never listed for sale in the Shop).
+  3. **Verify & update docs:** confirm the face appears in a qualifying wallet's picker and in
+     `/api/cosmetic/1001`, remove `Holidays 2026` from `NOT_OUT_YET` (`tests/faces-not-out-yet.test.ts`),
+     and document the gift-only face in the player docs. Owner, then a PR.
+
+- **Pre-mainnet dictionary additions (before contract deploy):** any new 5-letter words approved for
+  mainnet launch (including partner-requested words) **must** land in `data/guess_words_clean.ts`
+  before building the mainnet reserve root, `contracts/config/economy.json`, or V2 answer seed.
+  1. Add the new words to `data/guess_words_clean.ts` (never naming any partner or set in the
+     dictionary commit), run `npm run derive:contracts`, update the `Contracts fingerprint` in
+     section 2, and update any word-count / letter-cap tests and copy that pin exact totals.
+  2. Re-generate the mainnet V2 answer seed from that updated checkout so `ANSWER_CHAIN_DAYS`
+     matches the final dictionary length, and build the mainnet salted reserve root
+     (`npm run sets -- reserve`) after all themed and founding sets are imported in the mainnet
+     database. Owner, then a PR.
+
+- **Staggered Founding Partner collab rollout (two launch sets):** both free Founding Partner slots
+  (`FOUNDING_SETS = 2`) are committed. Stagger their releases so each partner gets its own headline
+  and the letter Market has liquidity for the second drop:
+  1. **Founding Partner #1 (launch week, 48h countdown):** reveal on **Opening Night
+     (Tue 2026-12-22)** with a **48-hour countdown** so players have two days to rip packs and trade
+     letters before the 24-hour Day-1 gate opens (**Thu 2026-12-24**), opening to all on
+     **Fri 2026-12-25**. Update `LandingPage.tsx` copy if needed so it matches the 48h reveal
+     window.
+  2. **Founding Partner #2 (~1 week after Founding Partner #1):** keep its slot locked in the
+     Dictionary on Opening Night; target **Tue–Wed Dec 29–30** or **early Jan (Jan 5–6)** based on
+     the partner's social calendar, with a ~48h reveal countdown ahead of its 24h Day-1 gate.
+  3. **Day-1 gate for non-Base collections:** live `token` gating (`src/lib/sets/firstDay.ts`) reads
+     `balanceOf` on **Base mainnet only**. If a partner wants Day-1 access gated to holders of an
+     Ethereum mainnet NFT collection, either snapshot holder addresses right before reveal and
+     import them into the set's built-in `allowlist` gate in `/admin` (zero contract/code change),
+     or add optional Ethereum mainnet `balanceOf` support in `src/lib/sets/firstDay.ts` before
+     reveal.
+  4. **Public surfaces once Founding Partner #2 approves public announcement:** keep its 5 words
+     private in Postgres (`/admin` dictionary plan + Sets tab, never in this repo); set
+     `foundingTaken: 2` in the dictionary plan so remaining `/collab/*` pitch pages show both free
+     slots filled ($2,500 USDC sponsor tier); remove the signed partner's pitch entry and assets
+     from `src/components/landing/collabPitches.ts` and `public/collab/`; and update
+     `LandingPage.tsx`'s Founding Partner section to feature both Founding Partners. Owner, then a
+     PR.

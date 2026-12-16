@@ -175,6 +175,7 @@ export async function POST(req: Request) {
     no: cardNo(p.number),
     gild: p.gild,
     bare: bare && !fit,
+    clipCorners: p.format === "front" && !fit && !p.squareCorners,
     cased: Boolean(fit),
     letters: p.format !== "stage",
     ground: edgeGround,

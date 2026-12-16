@@ -164,6 +164,7 @@ export function wordCard({
   no = null,
   gild = 0,
   bare = false,
+  clipCorners = false,
   letters = true,
   ground = "dark",
   cased = false,
@@ -182,6 +183,8 @@ export function wordCard({
   no?: string | null;
   gild?: number;
   bare?: boolean;
+  /** When `bare` is true, clip outer corners to `CARD_CORNER * cardW` with transparent corners (for standalone PNGs; leave false for WebGL video textures). */
+  clipCorners?: boolean;
   letters?: boolean;
   /** Table ground behind the framed card: picks the border and shadow ink (Daylight Linen vs Night Table). */
   ground?: Ground;
@@ -299,7 +302,9 @@ export function wordCard({
         overflow: "hidden",
         background: CARD_PAPER,
         ...(bare
-          ? {}
+          ? clipCorners
+            ? { borderRadius: Math.round(CARD_CORNER * cardW) }
+            : {}
           : {
               borderRadius: Math.round(CARD_CORNER * cardW) + bw,
               border: `${bw}px solid ${cased ? CASE_INK : CARD_EDGE[ground]}`,
