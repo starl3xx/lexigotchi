@@ -6,7 +6,7 @@
  * - Linked wallets collapse to one canonical vote both at write time (under a per-poll-account
  *   advisory lock) and at read time (via `loadLinkMap`).
  */
-import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { lookupProfile } from "@/lib/neynar";
 import { coinbaseVerifiedMany } from "@/lib/onchain/verifications";
 import { xOldEnough } from "@/lib/profile/rules";
@@ -27,7 +27,7 @@ import { fidOwnsAnyWallet } from "./betaCampaign";
 import { getDb, isCampaignConfigured } from "./client";
 import { isMissingTable } from "./profiles";
 import { playerPolls, playerPollVotes, profiles, walletLinks, type PlayerPollRow } from "./schema";
-import { accountWalletsStrict, loadLinkMap } from "./walletLinks";
+import { accountWalletsStrict, linkMapFrom, loadLinkMap, loadLinkMapStrict } from "./walletLinks";
 
 function rowToPollRecord(r: PlayerPollRow): PollRecord {
   const kind: PollKind = isPollKind(r.kind) ? r.kind : "game";
@@ -46,6 +46,68 @@ export interface AdminPollView extends PublicPoll {
   createdBy: string | null;
 }
 
+/**
+ * Deterministically resolve a Farcaster FID to a single canonical poll account and the full set of
+ * wallets associated with that FID (both `wallet_links` rows for this FID and Neynar verified
+ * addresses, plus any wallets linked to those accounts).
+ *
+ * Guarantees that both `GET /api/polls` (`myVote`) and `POST /api/polls/[id]/vote` map a Farcaster
+ * user to the exact same canonical account even across multiple unlinked wallets, preventing
+ * duplicate votes per FID and ensuring `myVote` always reflects the vote just cast.
+ */
+async function resolveFarcasterCanonical(
+  fid: number,
+): Promise<{ account: string; wallets: string[] } | null> {
+  if (!fid || fid <= 0) return null;
+
+  const linkRows = isCampaignConfigured()
+    ? await getDb()
+        .select({ address: walletLinks.address, account: walletLinks.account })
+        .from(walletLinks)
+        .where(eq(walletLinks.fid, fid))
+        .orderBy(asc(walletLinks.linkedAt), asc(walletLinks.account))
+        .catch((err) => {
+          if (isMissingTable(err)) return [];
+          throw err;
+        })
+    : [];
+
+  const fc = await lookupProfile(fid);
+  const rawWallets = new Set<string>();
+  for (const r of linkRows) {
+    rawWallets.add(r.address.toLowerCase());
+    rawWallets.add(r.account.toLowerCase());
+  }
+  for (const w of fc?.linkedWallets ?? []) {
+    rawWallets.add(w.toLowerCase());
+  }
+  if (rawWallets.size === 0) return null;
+
+  const linkMap = isCampaignConfigured()
+    ? await loadLinkMapStrict().catch((err) => {
+        if (isMissingTable(err)) return linkMapFrom([]);
+        throw err;
+      })
+    : linkMapFrom([]);
+
+  // Prefer the earliest `wallet_links` account for this FID; otherwise sort canonical accounts
+  // lexicographically so the anchor is 100% deterministic regardless of wallet order.
+  const canonicalAccounts = new Set<string>();
+  const allWallets = new Set<string>();
+  for (const w of rawWallets) {
+    const acct = linkMap.accountOf(w);
+    canonicalAccounts.add(acct);
+    allWallets.add(w);
+    allWallets.add(acct);
+    for (const linked of linkMap.walletsOf(acct)) allWallets.add(linked);
+  }
+
+  const preferred = linkRows[0]?.account ? linkMap.accountOf(linkRows[0].account) : null;
+  const account = preferred ?? [...canonicalAccounts].sort()[0];
+  if (!account) return null;
+  return { account, wallets: [...allWallets] };
+}
+
 /** Resolve the viewer's canonical account for read-only `myVote` lookup (never throws). */
 export async function resolvePollViewerAccount(opts: {
   sessionWallet?: string | null;
@@ -53,7 +115,27 @@ export async function resolvePollViewerAccount(opts: {
 }): Promise<string | null> {
   if (opts.sessionWallet) {
     try {
-      const { account } = await accountWalletsStrict(opts.sessionWallet);
+      const { account, wallets } = await accountWalletsStrict(opts.sessionWallet);
+      const walletSet = [...new Set([account, opts.sessionWallet.toLowerCase(), ...wallets.map((w) => w.toLowerCase())])];
+      if (isCampaignConfigured()) {
+        const fidRow = await getDb()
+          .select({ fid: walletLinks.fid })
+          .from(walletLinks)
+          .where(and(inArray(walletLinks.address, walletSet), isNotNull(walletLinks.fid)))
+          .orderBy(asc(walletLinks.linkedAt))
+          .limit(1)
+          .catch(() => []);
+        if (fidRow[0]?.fid) {
+          const fcCanon = await resolveFarcasterCanonical(fidRow[0].fid).catch(() => null);
+          if (fcCanon) return fcCanon.account;
+        }
+      }
+      if (opts.authedFid && opts.authedFid > 0) {
+        const fcCanon = await resolveFarcasterCanonical(opts.authedFid).catch(() => null);
+        if (fcCanon && walletSet.some((w) => fcCanon.wallets.includes(w))) {
+          return fcCanon.account;
+        }
+      }
       return account;
     } catch {
       return opts.sessionWallet.toLowerCase();
@@ -61,20 +143,8 @@ export async function resolvePollViewerAccount(opts: {
   }
   if (opts.authedFid && opts.authedFid > 0) {
     try {
-      if (isCampaignConfigured()) {
-        const rows = await getDb()
-          .select({ account: walletLinks.account })
-          .from(walletLinks)
-          .where(eq(walletLinks.fid, opts.authedFid))
-          .limit(1);
-        if (rows[0]?.account) return rows[0].account.toLowerCase();
-      }
-      const fc = await lookupProfile(opts.authedFid).catch(() => null);
-      const first = fc?.linkedWallets[0]?.toLowerCase();
-      if (first) {
-        const { account } = await accountWalletsStrict(first).catch(() => ({ account: first }));
-        return account;
-      }
+      const fcCanon = await resolveFarcasterCanonical(opts.authedFid);
+      return fcCanon?.account ?? null;
     } catch {
       return null;
     }
@@ -90,6 +160,9 @@ export type PollVoterCheck =
  * Verify that the caller controls a canonical profile AND holds at least one verified identity:
  * Farcaster (linked FID or Quick Auth owning one of the profile's wallets), X (> 90 days old),
  * or Coinbase Verified.
+ *
+ * Infrastructure failures (DB or Coinbase attestation RPC errors) return `"unavailable"` (503)
+ * rather than falsely refusing verified players with `"verification_required"`.
  */
 export async function verifyPollVoter(opts: {
   sessionWallet?: string | null;
@@ -98,7 +171,6 @@ export async function verifyPollVoter(opts: {
 }): Promise<PollVoterCheck> {
   const sessionWallet = opts.sessionWallet?.toLowerCase() ?? null;
   const authedFid = opts.authedFid && opts.authedFid > 0 ? opts.authedFid : null;
-  const requestedWallet = opts.wallet && /^0x[0-9a-fA-F]{40}$/.test(opts.wallet) ? opts.wallet.toLowerCase() : null;
 
   // Path 1: Authenticated wallet session (SIWE) — works on web and inside Farcaster.
   if (sessionWallet) {
@@ -113,38 +185,59 @@ export async function verifyPollVoter(opts: {
 
     // 1a. Linked Farcaster FID on any wallet in the profile
     if (isCampaignConfigured()) {
-      const linkRows = await getDb()
-        .select({ fid: walletLinks.fid })
-        .from(walletLinks)
-        .where(and(inArray(walletLinks.address, walletSet), isNotNull(walletLinks.fid)))
-        .limit(1)
-        .catch(() => []);
-      if (linkRows[0]?.fid) {
-        return { ok: true, account, wallets: walletSet, verifiedVia: "farcaster" };
+      try {
+        const linkRows = await getDb()
+          .select({ fid: walletLinks.fid })
+          .from(walletLinks)
+          .where(and(inArray(walletLinks.address, walletSet), isNotNull(walletLinks.fid)))
+          .orderBy(asc(walletLinks.linkedAt))
+          .limit(1);
+        if (linkRows[0]?.fid) {
+          const fcCanon = await resolveFarcasterCanonical(linkRows[0].fid).catch(() => null);
+          const mergedWallets = fcCanon ? [...new Set([...walletSet, ...fcCanon.wallets])] : walletSet;
+          return { ok: true, account: fcCanon?.account ?? account, wallets: mergedWallets, verifiedVia: "farcaster" };
+        }
+      } catch (err) {
+        if (!isMissingTable(err)) return { ok: false, reason: "unavailable" };
       }
     }
 
     // 1b. Quick Auth FID cryptographically owning any wallet in the profile
-    if (authedFid && (await fidOwnsAnyWallet(authedFid, walletSet))) {
-      return { ok: true, account, wallets: walletSet, verifiedVia: "farcaster" };
+    if (authedFid) {
+      try {
+        if (await fidOwnsAnyWallet(authedFid, walletSet)) {
+          const fcCanon = await resolveFarcasterCanonical(authedFid).catch(() => null);
+          const mergedWallets = fcCanon ? [...new Set([...walletSet, ...fcCanon.wallets])] : walletSet;
+          return { ok: true, account: fcCanon?.account ?? account, wallets: mergedWallets, verifiedVia: "farcaster" };
+        }
+      } catch {
+        return { ok: false, reason: "unavailable" };
+      }
     }
 
     // 1c. Linked X account older than 90 days
     if (isCampaignConfigured()) {
-      const profileRows = await getDb()
-        .select({ xUserId: profiles.xUserId, xCreatedAt: profiles.xCreatedAt })
-        .from(profiles)
-        .where(inArray(profiles.address, walletSet))
-        .catch(() => []);
-      if (profileRows.some((p) => p.xUserId && xOldEnough(p.xCreatedAt))) {
-        return { ok: true, account, wallets: walletSet, verifiedVia: "x" };
+      try {
+        const profileRows = await getDb()
+          .select({ xUserId: profiles.xUserId, xCreatedAt: profiles.xCreatedAt })
+          .from(profiles)
+          .where(inArray(profiles.address, walletSet));
+        if (profileRows.some((p) => p.xUserId && xOldEnough(p.xCreatedAt))) {
+          return { ok: true, account, wallets: walletSet, verifiedVia: "x" };
+        }
+      } catch (err) {
+        if (!isMissingTable(err)) return { ok: false, reason: "unavailable" };
       }
     }
 
-    // 1d. Coinbase Verified on any wallet in the profile
-    const cbMap = await coinbaseVerifiedMany(walletSet).catch(() => new Map<string, boolean>());
-    if (walletSet.some((w) => cbMap.get(w))) {
-      return { ok: true, account, wallets: walletSet, verifiedVia: "coinbase" };
+    // 1d. Coinbase Verified on any wallet in the profile (propagate RPC failure as `unavailable`, never false 403)
+    try {
+      const cbMap = await coinbaseVerifiedMany(walletSet);
+      if (walletSet.some((w) => cbMap.get(w))) {
+        return { ok: true, account, wallets: walletSet, verifiedVia: "coinbase" };
+      }
+    } catch {
+      return { ok: false, reason: "unavailable" };
     }
 
     return { ok: false, reason: "verification_required" };
@@ -152,31 +245,10 @@ export async function verifyPollVoter(opts: {
 
   // Path 2: Farcaster Quick Auth without a SIWE session (1-tap voting inside Farcaster Mini App).
   if (authedFid) {
-    const candidates = new Set<string>();
-    if (isCampaignConfigured()) {
-      const linkRows = await getDb()
-        .select({ address: walletLinks.address, account: walletLinks.account })
-        .from(walletLinks)
-        .where(eq(walletLinks.fid, authedFid))
-        .catch(() => []);
-      for (const r of linkRows) {
-        candidates.add(r.address.toLowerCase());
-        candidates.add(r.account.toLowerCase());
-      }
-    }
-    const fc = await lookupProfile(authedFid).catch(() => null);
-    for (const w of fc?.linkedWallets ?? []) candidates.add(w.toLowerCase());
-
-    const anchor =
-      requestedWallet && candidates.has(requestedWallet)
-        ? requestedWallet
-        : [...candidates][0] ?? null;
-
-    if (!anchor) return { ok: false, reason: "sign_in_required" };
     try {
-      const { account, wallets } = await accountWalletsStrict(anchor);
-      const walletSet = [...new Set([account, anchor, ...wallets.map((w) => w.toLowerCase())])];
-      return { ok: true, account, wallets: walletSet, verifiedVia: "farcaster" };
+      const fcCanon = await resolveFarcasterCanonical(authedFid);
+      if (!fcCanon) return { ok: false, reason: "sign_in_required" };
+      return { ok: true, account: fcCanon.account, wallets: fcCanon.wallets, verifiedVia: "farcaster" };
     } catch {
       return { ok: false, reason: "unavailable" };
     }
