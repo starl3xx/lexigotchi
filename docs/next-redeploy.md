@@ -915,11 +915,13 @@ for any file that names the redeploy and isn't here.
 
 - **Pre-mainnet dictionary additions (before contract deploy):** any new 5-letter words approved for
   mainnet launch (including partner-requested words) **must** land in `data/guess_words_clean.ts`
-  before building the mainnet reserve root, `contracts/config/economy.json`, or V2 answer seed.
+  before building the mainnet reserve root, `contracts/config/economy.json`, or the answer seed. The
+  held dictionary PR of decisions.md #136 (section 7) already re-vendors the list and rebuilds answer
+  pool V3, mainnet's pool: a word added before it merges goes into that PR, and V3 is rebuilt to match.
   1. Add the new words to `data/guess_words_clean.ts` (never naming any partner or set in the
      dictionary commit), run `npm run derive:contracts`, update the `Contracts fingerprint` in
      section 2, and update any word-count / letter-cap tests and copy that pin exact totals.
-  2. Re-generate the mainnet V2 answer seed from that updated checkout so `ANSWER_CHAIN_DAYS`
+  2. Re-generate the mainnet v3 answer seed from that updated checkout so `ANSWER_CHAIN_DAYS`
      matches the final dictionary length, and build the mainnet salted reserve root
      (`npm run sets -- reserve`) after all themed and founding sets are imported in the mainnet
      database. Owner, then a PR.
