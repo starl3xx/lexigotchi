@@ -41,6 +41,7 @@ import { TodaySets } from "../TodaySets";
 import { GameWalletNotice } from "../GameWalletNotice";
 import { BetaCampaignBanner } from "../BetaCampaignBanner";
 import { TelegramGroupBanner } from "../TelegramGroupBanner";
+import { WelcomeBackBanner } from "../WelcomeBackBanner";
 import { useWide } from "../useWide";
 
 export function HomeScreen() {
@@ -70,6 +71,10 @@ export function HomeScreen() {
       {/* dismissible invite to the players' Telegram group for connected wallets */}
       <div className="empty:hidden lg:col-span-2">
         <TelegramGroupBanner />
+      </div>
+      {/* calm catch-up and free daily wake for players returning after 3+ days away */}
+      <div className="empty:hidden lg:col-span-2">
+        <WelcomeBackBanner />
       </div>
     </>
   );

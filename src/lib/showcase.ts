@@ -20,6 +20,8 @@
 import { LINK_DEFAULT_SCENE, type SceneId } from "./scenes";
 import { SITE_URL, X_HANDLE } from "./site";
 import type { Ground } from "./cardArt/videoGround";
+import type { Tier } from "./economy";
+import { article } from "./wordNeed";
 
 import { HOUSE_CARDS } from "./houseCards";
 
@@ -359,6 +361,21 @@ export function showcasePostText(text: string): string {
  */
 export function showcaseXText(text: string): string {
   return `${text} ✨ spelled with letters I raised in @${X_HANDLE}`;
+}
+
+/**
+ * Active trade-request share (Forever Loops #4A): when a player is 1 letter short of spelling an
+ * unclaimed dictionary word, let them ask other players to list or swap that letter on the Market.
+ * Cast text never mentions "@lexigotchi" (on Farcaster that's someone else); X text always tags it.
+ */
+export function askLetterPostText(word: string, letter: string, tier: Tier): string {
+  const ch = letter.toLowerCase();
+  return `One ${ch} away from spelling ${word.toUpperCase()} (${tier}) in Lexigotchi. Anyone have ${article(ch)} ${ch} to list or swap on the Market?`;
+}
+
+export function askLetterXText(word: string, letter: string, tier: Tier): string {
+  const ch = letter.toLowerCase();
+  return `One ${ch} away from spelling ${word.toUpperCase()} (${tier}) on @${X_HANDLE}. Anyone have ${article(ch)} ${ch} to list or swap on the Market?`;
 }
 
 /**

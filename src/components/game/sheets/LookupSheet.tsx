@@ -58,6 +58,9 @@ import { useTierOf } from "../useRarity";
 import { useWishlist, useWordOrder } from "../useWishlist";
 import { WISH_LIMIT } from "@/lib/wishlist";
 import { MomentIcon } from "../MomentIcon";
+import { FarcasterArch, XLogo } from "../ui/icons";
+import { usePostToX, useShare } from "../useShare";
+import { askLetterPostText, askLetterXText, showcaseUrl } from "@/lib/showcase";
 import { tileTierOf, useCollabLook } from "../collabLooksContext";
 
 const LOWER = [false, false, false, false, false];
@@ -111,6 +114,8 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
   );
   // The wishlist (../useWishlist): the heart by the title, and what a tap says.
   const wishes = useWishlist();
+  const postToX = usePostToX();
+  const cast = useShare();
   const wishedHere = wishes.has(word);
   const toggleWish = () => {
     const r = wishes.toggle(word);
@@ -360,6 +365,36 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
             <Button full variant={allSoldOut ? "primary" : "ghost"} onClick={() => go("swap", the ? `letter:${the.letter}` : "letters")}>
               {the ? `Find ${article(the.letter)} ${the.letter} in the Market` : "Find letters in the Market"}
             </Button>
+          </Action>
+        )}
+        {counting && open && the && the.count === 1 && need.away.length === 0 && onSale.length === 0 && (
+          <Action hint={`Ask players to list or swap ${article(the.letter)} ${the.letter} on the Market.`}>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                className="flex-1"
+                onClick={() =>
+                  void postToX({
+                    text: askLetterXText(word, the.letter, tier),
+                    url: showcaseUrl(word, "stock"),
+                  })
+                }
+              >
+                <XLogo /> Ask on X
+              </Button>
+              <Button
+                variant="ghost"
+                className="flex-1"
+                onClick={() =>
+                  void cast({
+                    text: askLetterPostText(word, the.letter, tier),
+                    embed: showcaseUrl(word, "stock"),
+                  })
+                }
+              >
+                <FarcasterArch /> Cast
+              </Button>
+            </div>
           </Action>
         )}
         {counting && onSale.length > 0 && (
