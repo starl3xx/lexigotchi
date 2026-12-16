@@ -124,21 +124,24 @@ export async function resolvePollViewerAccount(opts: {
           .where(and(inArray(walletLinks.address, walletSet), isNotNull(walletLinks.fid)))
           .orderBy(asc(walletLinks.linkedAt))
           .limit(1)
-          .catch(() => []);
+          .catch((err) => {
+            if (isMissingTable(err)) return [];
+            throw err;
+          });
         if (fidRow[0]?.fid) {
-          const fcCanon = await resolveFarcasterCanonical(fidRow[0].fid).catch(() => null);
-          if (fcCanon) return fcCanon.account;
+          const fcCanon = await resolveFarcasterCanonical(fidRow[0].fid);
+          return fcCanon?.account ?? null;
         }
       }
       if (opts.authedFid && opts.authedFid > 0) {
-        const fcCanon = await resolveFarcasterCanonical(opts.authedFid).catch(() => null);
+        const fcCanon = await resolveFarcasterCanonical(opts.authedFid);
         if (fcCanon && walletSet.some((w) => fcCanon.wallets.includes(w))) {
           return fcCanon.account;
         }
       }
       return account;
     } catch {
-      return opts.sessionWallet.toLowerCase();
+      return null;
     }
   }
   if (opts.authedFid && opts.authedFid > 0) {
@@ -193,9 +196,10 @@ export async function verifyPollVoter(opts: {
           .orderBy(asc(walletLinks.linkedAt))
           .limit(1);
         if (linkRows[0]?.fid) {
-          const fcCanon = await resolveFarcasterCanonical(linkRows[0].fid).catch(() => null);
-          const mergedWallets = fcCanon ? [...new Set([...walletSet, ...fcCanon.wallets])] : walletSet;
-          return { ok: true, account: fcCanon?.account ?? account, wallets: mergedWallets, verifiedVia: "farcaster" };
+          const fcCanon = await resolveFarcasterCanonical(linkRows[0].fid);
+          if (!fcCanon) return { ok: false, reason: "unavailable" };
+          const mergedWallets = [...new Set([...walletSet, ...fcCanon.wallets])];
+          return { ok: true, account: fcCanon.account, wallets: mergedWallets, verifiedVia: "farcaster" };
         }
       } catch (err) {
         if (!isMissingTable(err)) return { ok: false, reason: "unavailable" };
@@ -206,9 +210,10 @@ export async function verifyPollVoter(opts: {
     if (authedFid) {
       try {
         if (await fidOwnsAnyWallet(authedFid, walletSet)) {
-          const fcCanon = await resolveFarcasterCanonical(authedFid).catch(() => null);
-          const mergedWallets = fcCanon ? [...new Set([...walletSet, ...fcCanon.wallets])] : walletSet;
-          return { ok: true, account: fcCanon?.account ?? account, wallets: mergedWallets, verifiedVia: "farcaster" };
+          const fcCanon = await resolveFarcasterCanonical(authedFid);
+          if (!fcCanon) return { ok: false, reason: "unavailable" };
+          const mergedWallets = [...new Set([...walletSet, ...fcCanon.wallets])];
+          return { ok: true, account: fcCanon.account, wallets: mergedWallets, verifiedVia: "farcaster" };
         }
       } catch {
         return { ok: false, reason: "unavailable" };

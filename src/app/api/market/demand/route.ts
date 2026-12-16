@@ -32,7 +32,7 @@ let cached: CachedDemand | null = null;
 /**
  * Filter `swap_orders` rows down to genuinely fillable orders on the active `Letters` contract:
  * unexpired, targeting `lettersContract`, and still uncancelled/unfilled on Seaport.
- * Throws if the onchain Seaport status check fails so spent orders are never miscounted.
+ * Throws if any Seaport RPC read fails (`allowFailure: false`) so partial failures never enter the cache.
  */
 async function readLiveSwapWants(lettersContract: string, nowSec: number): Promise<SwapWantRow[]> {
   const rows = await getDb()
@@ -49,18 +49,26 @@ async function readLiveSwapWants(lettersContract: string, nowSec: number): Promi
       throw err;
     });
 
-  const candidates: { maker: string; wantId: number; orderHash: `0x${string}`; order: SeaportOrder }[] = [];
+  const candidates: {
+    maker: `0x${string}`;
+    wantId: number;
+    orderHash: `0x${string}`;
+    orderCounter: bigint;
+  }[] = [];
   for (const row of rows) {
     try {
+      if (!/^0x[0-9a-fA-F]{40}$/.test(row.maker)) continue;
+      if (!/^0x[0-9a-fA-F]{64}$/.test(row.orderHash)) continue;
       const order = JSON.parse(row.orderJson) as SeaportOrder;
       if (Number(order.endTime) <= nowSec) continue;
       const targetToken = order.consideration?.[0]?.token?.toLowerCase();
       if (targetToken !== lettersContract) continue;
+      const orderCounter = BigInt(order.counter);
       candidates.push({
-        maker: row.maker.toLowerCase(),
+        maker: row.maker.toLowerCase() as `0x${string}`,
         wantId: row.wantId,
         orderHash: row.orderHash as `0x${string}`,
-        order,
+        orderCounter,
       });
     } catch {
       /* skip malformed rows */
@@ -73,7 +81,7 @@ async function readLiveSwapWants(lettersContract: string, nowSec: number): Promi
   const client = getPublicClient();
   const [statuses, counters] = await Promise.all([
     client.multicall({
-      allowFailure: true,
+      allowFailure: false,
       contracts: candidates.map((c) => ({
         address: SEAPORT,
         abi: seaportAbi,
@@ -82,32 +90,27 @@ async function readLiveSwapWants(lettersContract: string, nowSec: number): Promi
       })),
     }),
     client.multicall({
-      allowFailure: true,
+      allowFailure: false,
       contracts: uniqueMakers.map((m) => ({
         address: SEAPORT,
         abi: seaportAbi,
         functionName: "getCounter" as const,
-        args: [m as `0x${string}`] as const,
+        args: [m] as const,
       })),
     }),
   ]);
 
   const counterOf = new Map<string, bigint>();
   uniqueMakers.forEach((m, i) => {
-    if (counters[i]?.status === "success") {
-      counterOf.set(m, counters[i].result as bigint);
-    }
+    counterOf.set(m, counters[i] as bigint);
   });
 
   const live: SwapWantRow[] = [];
   for (let i = 0; i < candidates.length; i++) {
     const c = candidates[i];
-    const st = statuses[i];
+    const [, isCancelled, totalFilled] = statuses[i] as unknown as readonly [boolean, boolean, bigint, bigint];
     const counter = counterOf.get(c.maker);
-    // Require confirmed onchain status + maker counter so spent orders never count as demand.
-    if (st?.status !== "success" || counter === undefined) continue;
-    const [, isCancelled, totalFilled] = st.result as unknown as readonly [boolean, boolean, bigint, bigint];
-    if (isCancelled || totalFilled > 0n || counter !== BigInt(c.order.counter)) continue;
+    if (counter === undefined || isCancelled || totalFilled > 0n || counter !== c.orderCounter) continue;
     live.push({ maker: c.maker, wantId: c.wantId });
   }
   return live;
