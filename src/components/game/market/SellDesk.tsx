@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { costToMake } from "@/lib/wordCost";
 import { isUpperId, letterLabel, lowestOtherAsk } from "@/lib/market/deals";
+import { demandLabel } from "@/lib/market/demand";
 import { SceneFrame } from "../../scenes/SceneFrame";
 import type { Gild } from "../TileCharacter";
 import { Button, Pill, Segmented } from "../primitives";
@@ -24,6 +25,7 @@ import { byBest } from "../stagePick";
 import { ReminderToggle } from "../ReminderToggle";
 import { useCostPrices } from "./WordsBoard";
 import { useTierOf } from "../useRarity";
+import { useLetterDemand } from "../useLetterDemand";
 
 export type SellKind = "words" | "letters";
 
@@ -39,6 +41,7 @@ export function SellDesk({
   const g = useGame();
   const { state } = g;
   const prices = useCostPrices();
+  const demand = useLetterDemand();
   const [showStaked, setShowStaked] = useState(true);
 
   if (isSignedOut(state)) {
@@ -176,6 +179,7 @@ export function SellDesk({
                 <div className="flex flex-wrap gap-2">
                   {tray.map(({ id, c }) => {
                     const floor = lowestOtherAsk(g.market.letterBook, id, g.market.isMine);
+                    const looking = demandLabel(demand[id % 26]);
                     return (
                       <button
                         key={id}
@@ -193,6 +197,11 @@ export function SellDesk({
                             "No asks"
                           )}
                         </span>
+                        {looking && (
+                          <span className="rounded-full bg-teal/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-teal-ink">
+                            {looking}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
