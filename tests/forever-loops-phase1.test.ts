@@ -126,11 +126,39 @@ describe("Forever Loops Phase 1: Safe Return (#2)", () => {
       tierOf,
     });
     expect(res).not.toBeNull();
-    expect(res!.daysAway).toBe(5);
+    expect(res!.awayDays).toBe(5);
+    expect(res!.returnedAfterAbsence).toBe(true);
     expect(res!.drawsWhileAway).toBe(2);
     expect(res!.rolledWhileAway).toBe(1);
     expect(res!.leadWord).toBe("QUILL");
     expect(res!.asleepWords).toEqual(["QUILL", "CRANE"]);
+  });
+
+  it("does not claim absence when a player visited recently even if a word is asleep, and marks fresh browsers cleanly", () => {
+    const tierOf = (w: string) => tierWith(w, NO_COLLAB);
+    // Visited yesterday -> no welcome-back card even though a word is asleep
+    expect(
+      computeWelcomeBack({
+        lastSeenAt: now - 1 * DAY,
+        now,
+        hasActivity: true,
+        words: [{ word: "QUILL", mine: true, staked: true, daysUnfed: 5 }],
+        tierOf,
+      }),
+    ).toBeNull();
+
+    // Fresh browser (lastSeenAt null) with asleep words -> shows card without claiming absence days
+    const fresh = computeWelcomeBack({
+      lastSeenAt: null,
+      now,
+      hasActivity: true,
+      words: [{ word: "QUILL", mine: true, staked: true, daysUnfed: 5 }],
+      tierOf,
+    });
+    expect(fresh).not.toBeNull();
+    expect(fresh!.returnedAfterAbsence).toBe(false);
+    expect(fresh!.awayDays).toBe(0);
+    expect(fresh!.leadWord).toBe("QUILL");
   });
 
   it("never greets brand-new empty accounts", () => {

@@ -1,7 +1,7 @@
 /**
  * Safe-return re-entry logic (Forever Loops #2):
- * When a player returns after 3+ days away (or with staked words that fell asleep 3+ days ago),
- * summarize what happened while they were gone and highlight today's real free daily wake on their
+ * When a player returns after 3+ days away (or arrives on a fresh browser with staked words
+ * asleep 3+ days), summarize what happened and highlight today's real free daily wake on their
  * rarest asleep word so coming back feels welcoming instead of punitive.
  */
 import type { Tier } from "./economy";
@@ -22,7 +22,10 @@ export interface WelcomeBackWord {
 }
 
 export interface WelcomeBackSummary {
-  daysAway: number;
+  /** Whole days since the previous visit on this browser (0 when unknown on a fresh browser). */
+  awayDays: number;
+  /** True when the player's last recorded visit was 3+ days ago (not just a fresh browser with asleep words). */
+  returnedAfterAbsence: boolean;
   drawsWhileAway: number;
   rolledWhileAway: number;
   newSets: readonly string[];
@@ -56,23 +59,26 @@ export function computeWelcomeBack({
 }): WelcomeBackSummary | null {
   if (!hasActivity) return null;
 
-  const awayDaysByVisit =
-    lastSeenAt !== null && lastSeenAt > 0 && now > lastSeenAt
-      ? Math.floor((now - lastSeenAt) / DAY_MS)
-      : 0;
+  const hasVisitStamp = lastSeenAt !== null && lastSeenAt > 0 && now >= lastSeenAt;
+  const awayDays = hasVisitStamp ? Math.floor((now - lastSeenAt) / DAY_MS) : 0;
+  const returnedAfterAbsence = hasVisitStamp && awayDays >= WELCOME_BACK_DAYS;
 
   const asleep = words
     .filter((w) => w.mine && w.staked && !forSale?.has(w.word) && w.daysUnfed >= WELCOME_BACK_DAYS)
     .sort((a, b) => rarestFirstBy(tierOf)(a.word, b.word));
 
-  const oldestAsleepDays = asleep.reduce((max, w) => Math.max(max, Math.floor(w.daysUnfed)), 0);
+  // If this browser already has a recent visit (<3 days ago), don't show a "Welcome back" card
+  // even if some words are asleep — the Today stage already handles normal daily care.
+  if (hasVisitStamp && !returnedAfterAbsence) return null;
+  // On a fresh browser (no visit stamp yet), only greet if they have asleep words waiting.
+  if (!hasVisitStamp && asleep.length === 0) return null;
 
-  if (awayDaysByVisit < WELCOME_BACK_DAYS && asleep.length === 0) return null;
-
-  const daysAway = Math.max(WELCOME_BACK_DAYS, awayDaysByVisit, oldestAsleepDays);
-  const sinceMs = now - daysAway * DAY_MS;
+  const windowDays = returnedAfterAbsence
+    ? awayDays
+    : Math.max(WELCOME_BACK_DAYS, ...asleep.map((w) => Math.floor(w.daysUnfed)));
+  const sinceMs = now - windowDays * DAY_MS;
   const todayUtc = Math.floor(now / DAY_MS);
-  const sinceDay = todayUtc - daysAway;
+  const sinceDay = todayUtc - windowDays;
 
   let drawsWhileAway = 0;
   let rolledWhileAway = 0;
@@ -94,7 +100,8 @@ export function computeWelcomeBack({
   }
 
   return {
-    daysAway,
+    awayDays,
+    returnedAfterAbsence,
     drawsWhileAway,
     rolledWhileAway,
     newSets,

@@ -194,14 +194,19 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
     if (!letters || plain || checking) return [];
     return newlySpellableWith(lower, upper, added, taken, wordOrder, pool, listed);
   }, [letters, plain, added, checking, lower, upper, taken, wordOrder, pool, listed]);
-  // Near-miss bridge (Forever Loops #1): when this envelope didn't complete a full word, highlight
-  // the strongest unclaimed word that is now 1 letter away so the player sees their next move.
+  // Near-miss bridge (Forever Loops #1): when this envelope didn't complete a full word (checking
+  // against the post-mail bag so RPC catch-up lag never flashes a near-miss for a completed word),
+  // highlight the strongest unclaimed word that is now 1 letter away.
   const ownedWordsKey = state.words.map((w) => w.word).join(",");
   const nearMiss = useMemo(() => {
     if (!letters || plain || checking || fresh.length > 0) return null;
+    const postLower = bagWithMail(lower, mail.had, letters);
+    if (newlySpellableWith(postLower, upper, added, taken, wordOrder, pool, listed).length > 0) {
+      return null;
+    }
     const owned = new Set(ownedWordsKey ? ownedWordsKey.split(",") : []);
     const unclaimed = pool.filter((w) => !taken.has(w) && !owned.has(w));
-    const hereLower = lessForSale(bagWithMail(lower, mail.had, letters), listed?.lower);
+    const hereLower = lessForSale(postLower, listed?.lower);
     const hereUpper = lessForSale(upper, listed?.upper);
     const allLower = hereLower.map((v, i) => v + Math.max(0, (state.lower[i] ?? 0) - (lower[i] ?? 0)));
     const allUpper = hereUpper.map((v, i) => v + Math.max(0, (state.upper[i] ?? 0) - (upper[i] ?? 0)));
@@ -213,7 +218,7 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
       tierOf,
       wished: wishes.set,
     });
-  }, [letters, plain, checking, fresh.length, ownedWordsKey, pool, taken, lower, mail.had, listed, upper, state.lower, state.upper, tierOf, wishes.set]);
+  }, [letters, plain, checking, fresh.length, ownedWordsKey, pool, taken, lower, mail.had, listed, upper, added, wordOrder, state.lower, state.upper, tierOf, wishes.set]);
   const nearAsks = useMemo(() => {
     if (!nearMiss) return [];
     return [nearMiss.missingIdx, nearMiss.missingIdx + 26]

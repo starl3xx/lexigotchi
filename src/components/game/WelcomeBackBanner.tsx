@@ -1,12 +1,12 @@
 "use client";
 /**
  * Safe-return re-entry banner on Today (Forever Loops #2):
- * Greets players returning after 3+ days away (or with staked words asleep 3+ days) with a
- * calm catch-up summary and a 1-tap wake on their rarest asleep word (free when today's first
- * word is available), plus explicit $WORD + USD cost context for waking all sleepy words.
+ * Greets players returning after 3+ days away (or arriving on a fresh browser with staked words
+ * asleep 3+ days) with a calm catch-up summary and a 1-tap wake on their rarest asleep word,
+ * plus explicit $WORD + USD cost context for waking all sleepy words.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { computeWelcomeBack } from "@/lib/welcomeBack";
+import { useEffect, useMemo, useState } from "react";
+import { computeWelcomeBack, WELCOME_BACK_DAYS } from "@/lib/welcomeBack";
 import { Button } from "./primitives";
 import { GameIcon } from "./GameIcon";
 import { X } from "./ui/icons";
@@ -23,6 +23,7 @@ import { feedAllLabel, wordsToFeed } from "./feedAll";
 
 const LAST_SEEN_KEY = "lexigotchi:last-seen-at:v1";
 const DISMISSED_DAY_KEY = "lexigotchi:welcome-back-dismissed-day:v1";
+const DAY_MS = 86_400_000;
 
 export function WelcomeBackBanner() {
   const g = useGame();
@@ -38,24 +39,33 @@ export function WelcomeBackBanner() {
   const todayKey = String(utcDay(now));
   const [lastSeenAt, setLastSeenAt] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState(true);
-  const recordedRef = useRef(false);
 
   const ready = state.status === "ready" && !isSignedOut(state) && !state.wordsLoading && !state.wordsError;
 
   useEffect(() => {
-    if (!ready || recordedRef.current) return;
-    recordedRef.current = true;
+    if (!ready) return;
     try {
       const prevRaw = localStorage.getItem(LAST_SEEN_KEY);
       const prev = prevRaw ? Number(prevRaw) : null;
-      setLastSeenAt(prev && Number.isFinite(prev) ? prev : null);
-      setDismissed(localStorage.getItem(DISMISSED_DAY_KEY) === todayKey);
-      // Record this visit AFTER reading the previous timestamp so returning players see the card.
-      localStorage.setItem(LAST_SEEN_KEY, String(now));
+      const validPrev = prev && Number.isFinite(prev) ? prev : null;
+      const isDismissedToday = localStorage.getItem(DISMISSED_DAY_KEY) === todayKey;
+      setLastSeenAt(validPrev);
+      setDismissed(isDismissedToday);
+
+      // Keep a 3+ day return stamp intact across StrictMode remounts / reloads until the player
+      // actually dismisses or acts on the banner; advance immediately only for recent visits.
+      const awayDays = validPrev !== null && now >= validPrev ? Math.floor((now - validPrev) / DAY_MS) : 0;
+      if (isDismissedToday || (validPrev !== null && awayDays < WELCOME_BACK_DAYS)) {
+        localStorage.setItem(LAST_SEEN_KEY, String(now));
+      } else if (validPrev === null) {
+        // Fresh browser: record visit once the player has no asleep words (or when they dismiss).
+        const hasAsleep = state.words.some((w) => w.mine && w.staked && w.daysUnfed >= WELCOME_BACK_DAYS);
+        if (!hasAsleep) localStorage.setItem(LAST_SEEN_KEY, String(now));
+      }
     } catch {
       setDismissed(false);
     }
-  }, [ready, now, todayKey]);
+  }, [ready, now, todayKey, state.words]);
 
   const bagLetters = useMemo(
     () => state.lower.reduce((a, b) => a + b, 0) + state.upper.reduce((a, b) => a + b, 0),
@@ -92,6 +102,7 @@ export function WelcomeBackBanner() {
     setDismissed(true);
     try {
       localStorage.setItem(DISMISSED_DAY_KEY, todayKey);
+      localStorage.setItem(LAST_SEEN_KEY, String(now));
     } catch {
       /* ignore storage errors */
     }
@@ -99,6 +110,12 @@ export function WelcomeBackBanner() {
 
   const leadFree = Boolean(leadTarget && leadCost.freeState === "available");
   const canWakeAll = wakeTargets.length > 1 && allCost.ready;
+
+  const subtitle = summary.returnedAfterAbsence
+    ? summary.asleepWords.length > 0
+      ? `${summary.asleepWords.length === 1 ? `${summary.asleepWords[0]} fell asleep` : `${summary.asleepWords.length} of your words fell asleep`} while you were away (${summary.awayDays} days).`
+      : `You were away ${summary.awayDays} days. Here’s what moved while you were gone.`
+    : `${summary.asleepWords.length === 1 ? `${summary.asleepWords[0]} is asleep` : `${summary.asleepWords.length} of your words are asleep`}. Wake them to rejoin the jackpot.`;
 
   return (
     <div
@@ -116,11 +133,7 @@ export function WelcomeBackBanner() {
           </span>
           <div className="min-w-0">
             <p className="font-display text-sm font-extrabold leading-tight">Welcome back to the table</p>
-            <p className="mt-0.5 text-xs leading-snug text-ink/70">
-              {summary.asleepWords.length > 0
-                ? `${summary.asleepWords.length === 1 ? `${summary.asleepWords[0]} fell asleep` : `${summary.asleepWords.length} of your words fell asleep`} while you were away (${summary.daysAway} days).`
-                : `You were away ${summary.daysAway} days. Here’s what moved while you were gone.`}
-            </p>
+            <p className="mt-0.5 text-xs leading-snug text-ink/70">{subtitle}</p>
           </div>
         </div>
         <button

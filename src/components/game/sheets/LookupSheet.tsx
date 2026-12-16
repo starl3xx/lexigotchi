@@ -367,7 +367,7 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
             </Button>
           </Action>
         )}
-        {counting && open && the && (
+        {counting && open && the && the.count === 1 && need.away.length === 0 && onSale.length === 0 && (
           <Action hint={`Ask players to list or swap ${article(the.letter)} ${the.letter} on the Market.`}>
             <div className="flex gap-2">
               <Button
