@@ -6,7 +6,7 @@
  * plus explicit $WORD + USD cost context for waking all sleepy words.
  */
 import { useEffect, useMemo, useState } from "react";
-import { computeWelcomeBack, WELCOME_BACK_DAYS } from "@/lib/welcomeBack";
+import { computeWelcomeBack } from "@/lib/welcomeBack";
 import { Button } from "./primitives";
 import { GameIcon } from "./GameIcon";
 import { X } from "./ui/icons";
@@ -22,8 +22,8 @@ import { usePrefersReducedMotion } from "./motionPrefs";
 import { feedAllLabel, wordsToFeed } from "./feedAll";
 
 const LAST_SEEN_KEY = "lexigotchi:last-seen-at:v1";
+const SESSION_PREV_KEY = "lexigotchi:session-prev-seen:v1";
 const DISMISSED_DAY_KEY = "lexigotchi:welcome-back-dismissed-day:v1";
-const DAY_MS = 86_400_000;
 
 export function WelcomeBackBanner() {
   const g = useGame();
@@ -45,27 +45,22 @@ export function WelcomeBackBanner() {
   useEffect(() => {
     if (!ready) return;
     try {
-      const prevRaw = localStorage.getItem(LAST_SEEN_KEY);
-      const prev = prevRaw ? Number(prevRaw) : null;
-      const validPrev = prev && Number.isFinite(prev) ? prev : null;
-      const isDismissedToday = localStorage.getItem(DISMISSED_DAY_KEY) === todayKey;
-      setLastSeenAt(validPrev);
-      setDismissed(isDismissedToday);
-
-      // Keep a 3+ day return stamp intact across StrictMode remounts / reloads until the player
-      // actually dismisses or acts on the banner; advance immediately only for recent visits.
-      const awayDays = validPrev !== null && now >= validPrev ? Math.floor((now - validPrev) / DAY_MS) : 0;
-      if (isDismissedToday || (validPrev !== null && awayDays < WELCOME_BACK_DAYS)) {
+      // Snapshot the prior visit once per browser session into sessionStorage, then immediately
+      // advance localStorage so future sessions measure from today while StrictMode remounts,
+      // in-app tab switches, and reloads in this session keep the exact return timestamp.
+      let prevRaw = sessionStorage.getItem(SESSION_PREV_KEY);
+      if (prevRaw === null) {
+        prevRaw = localStorage.getItem(LAST_SEEN_KEY) ?? "";
+        sessionStorage.setItem(SESSION_PREV_KEY, prevRaw);
         localStorage.setItem(LAST_SEEN_KEY, String(now));
-      } else if (validPrev === null) {
-        // Fresh browser: record visit once the player has no asleep words (or when they dismiss).
-        const hasAsleep = state.words.some((w) => w.mine && w.staked && w.daysUnfed >= WELCOME_BACK_DAYS);
-        if (!hasAsleep) localStorage.setItem(LAST_SEEN_KEY, String(now));
       }
+      const prev = prevRaw ? Number(prevRaw) : null;
+      setLastSeenAt(prev && Number.isFinite(prev) ? prev : null);
+      setDismissed(localStorage.getItem(DISMISSED_DAY_KEY) === todayKey);
     } catch {
       setDismissed(false);
     }
-  }, [ready, now, todayKey, state.words]);
+  }, [ready, now, todayKey]);
 
   const bagLetters = useMemo(
     () => state.lower.reduce((a, b) => a + b, 0) + state.upper.reduce((a, b) => a + b, 0),
