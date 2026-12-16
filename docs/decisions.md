@@ -7500,8 +7500,7 @@ setter. All small, riding existing suite patterns.
      draws from a new pool, V3.** (starl3xx, 2026-12-14: "can you add PAXOS to both LHAW and
      Lexigotchi dictionaries?", then, of the choices put to him, "Mainnet only" and "Build a V3
      pool"; and "open at launch is good". Then, 2026-12-16, before the PR merged: "we also need to
-     add MELLO and DEYSI to the LHAW and Lexigotchi dictionaries", and, of the held counts, "Added on
-     top".)
+     add MELLO and DEYSI to the LHAW and Lexigotchi dictionaries".)
     - **Why:** Let's Have A Word adds the three from its round 42 (`ROUND_42_ADDITIONS`), and the two
       games share one list, copied byte for byte.
     - **What moved:** 4,382 words and 21,910 letter slots; the caps sum to 65,730 (a, d, i, m, p, x,
@@ -7512,11 +7511,10 @@ setter. All small, riding existing suite patterns.
       back where they were.) The Common cut, `floor(N × 0.5)`, grew by two and the Rare tier by one:
       2,191 / 1,314 / 627 / 200 / 50. The 50 Mythic and 200 Legendary words are the same 250 (QUALM
       moved below BHAJI and HIJAB inside the 50).
-    - **The launch counts:** the sponsor reserves grow from 28 to 30 words (the owner's "Added on
-      top"), so 310 words are held at launch (280 themed, 30 reserved) and 4,072 stay claimable.
-      `LAUNCH_HELD_BY_TIER` (`src/lib/launchCounts.ts`) is checked against the live list of words
-      on offer: Common 114, Uncommon 109, Rare 51, Legendary 30, Mythic 6. PAXOS is on offer at
-      launch.
+    - **The launch counts** (`src/lib/launchCounts.ts`, the owner, 2026-12-16): 310 words are held
+      at launch (280 themed, 30 reserved) and 4,072 are claimable. `LAUNCH_HELD_BY_TIER` was checked
+      against the live list of words on offer and the sets as the owner plans them: Common 114,
+      Uncommon 109, Rare 51, Legendary 30, Mythic 6. PAXOS is on offer at launch.
     - **When:** in the mainnet deploy's window only. A merge before it gives the beta's Words
       (Base Sepolia, deployed 2026-12-02 with the 4,379-word root) a dictionary it doesn't hold, and
       every claim there answers `dictionary_mismatch`. Sepolia's Letters caps stay as deployed.
