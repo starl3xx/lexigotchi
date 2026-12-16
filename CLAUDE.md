@@ -83,7 +83,7 @@ redeploy, its registry PR writes the history into `docs/web3-runtime-plan.md` an
 - `npm run answerchain:generate`: the jackpot's answer schedule. Its output is SECRET and can't be
   replaced (gitignored `*.secret.json`): back it up offline, and never print the seed (`keeper.md`).
   **The pool is versioned** (`v1` 4,584 words, `v2` 4,379 words for Sepolia's chain of 2026-12-02,
-  `v3` 4,380 words for new chains, mainnet first; `answerPool` in `config/deployments*.json`,
+  `v3` 4,382 words for new chains, mainnet first; `answerPool` in `config/deployments*.json`,
   decisions.md #107 and #136).
 - `npm run db:generate` → `npm run db:migrate` (needs `DATABASE_URL*` in `.env.local`; pull main
   first). **A new migration must be dated after the last one**, or `migrate` skips it and still
@@ -137,14 +137,14 @@ The area notes, each loaded when a session reads or edits a file it names:
   stored about a player, who receives it, a price, or an owner power changes them in the same PR.
 
 **Core files:** `data/guess_words_clean.ts` (the vendored dictionary: never edit it; re-vendor and
-rerun the tests), `src/lib/dictionary.ts` (the canonical **4,380** words), `src/lib/params.ts`
+rerun the tests), `src/lib/dictionary.ts` (the canonical **4,382** words), `src/lib/params.ts`
 (the **only** place to tune economics; the live $WORD price feeds a call-time peg cell, and the sim
 stays on the constant), `src/lib/rng.ts` (seeded, for determinism), `src/lib/sim/` (the 4-bucket
 solvency ledger and the agents), `contracts/` (`contracts/README.md` for the trust seams,
 `GAME_DOCUMENTATION.md` for every mechanic), and `docs-site/` (the player docs; `docs/` is internal).
 
 - `src/lib/economy.ts` → letter slots/odds/caps + rarity tiers. **Derived, never hardcoded.**
-  Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 65,700 for 4,380
+  Formulas: caps = `floor(slots × DEMAND_MULTIPLE)` (3.0 since decisions.md #21 → 65,730 for 4,382
   words; Sepolia's Letters of 2026-12-02 was deployed with 65,685, from 4,379); tiers rank by score with an alphabetical
   tiebreak: Common the least rare `floor(N × 0.5)`, Uncommon to `floor(N × 0.8)`, **the 50 rarest
   Mythic and the next 200 Legendary** (`MYTHIC_COUNT`, `LEGENDARY_COUNT`, decisions.md #105), Rare

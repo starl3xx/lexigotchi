@@ -23,33 +23,34 @@ import { MYTHICS, Q_WORDS, DOUBLED_ULTRA_RARES } from "@/lib/ranking";
 // The spec's Appendix A and B tables were published for the 4,438-word dictionary. Let's Have A Word
 // added 146 words in round 36 (LHAW #326, #327), the re-vendor on 2026-11-21 moved the canon to
 // 4,584, and its round-41 cleanup (LHAW #338: 509 words out, 304 in; re-vendored 2026-11-28) to
-// 4,379, and PAXOS (LHAW round 42, decisions.md #136) to 4,380. These are the same derivations, re-run
+// 4,379, and DEYSI, MELLO, and PAXOS (LHAW round 42, decisions.md #136) to 4,382. These are the same derivations, re-run
 // on that list: a CHANGE to any value here means the
 // dictionary or the formulas moved, which is exactly what this file exists to catch.
 
-// ---- Appendix A: letter economy (re-derived for 4,380 words: 4,379 and PAXOS, decisions.md #136) ----
+// ---- Appendix A: letter economy (re-derived for 4,382 words: 4,379 plus DEYSI, MELLO, and PAXOS, decisions.md #136) ----
 const SPEC_SLOTS: Record<string, number> = {
-  E: 2312, S: 2282, A: 1810, O: 1462, R: 1454, L: 1241, T: 1239, I: 1221,
-  N: 1006, D: 898, U: 794, C: 759, P: 717, M: 635, Y: 607, H: 600, B: 531,
+  E: 2314, S: 2283, A: 1810, O: 1463, R: 1454, L: 1243, T: 1239, I: 1222,
+  N: 1006, D: 899, U: 794, C: 759, P: 717, M: 636, Y: 608, H: 600, B: 531,
   G: 514, K: 457, F: 412, W: 364, V: 258, Z: 107, X: 100, J: 74, Q: 46,
 };
 const SPEC_CAPS: Record<string, number> = {
-  E: 6936, S: 6846, A: 5430, O: 4386, R: 4362, L: 3723, T: 3717, I: 3663,
-  N: 3018, D: 2694, U: 2382, C: 2277, P: 2151, M: 1905, Y: 1821, H: 1800,
+  E: 6942, S: 6849, A: 5430, O: 4389, R: 4362, L: 3729, T: 3717, I: 3666,
+  N: 3018, D: 2697, U: 2382, C: 2277, P: 2151, M: 1908, Y: 1824, H: 1800,
   B: 1593, G: 1542, K: 1371, F: 1236, W: 1092, V: 774, Z: 321, X: 300, J: 222, Q: 138,
 };
 
 // ---- Appendix B: the 50 Mythic words (rarest first; JAZZY is still the apex; the spec called this tier Legendary) ----
 // PAXOS (decisions.md #136) left the 50 the same and swapped five neighbours: a, o, p, s, and x each
-// gained a slot, so words with them read a touch less rare.
-const SPEC_MYTHICS = "JAZZY FUZZY BUZZY WHIZZ FIZZY DIZZY FRIZZ ABUZZ JIFFY TIZZY QUAFF QUICK JUMPY JUNKY PIZZA QUACK MEZZO KUDZU JUMBO QUBIT QUIRK WOJAK JAMMY JUICY JANKY AFFIX MEZZE BUXOM QUOTH ZIPPY ZINGY OXBOW DJING QUARK MIXUP DIVVY WHIFF GAUZY JIVED HUFFY XEROX WOOZY ZUMBA QUALM BHAJI HIJAB SQUIB NIQAB QUINT JUKED".split(" ");
+// gained a slot, so words with them read a touch less rare. DEYSI and MELLO (#136 too) kept the 50 again
+// and moved QUALM below BHAJI and HIJAB: L gained two slots and M one.
+const SPEC_MYTHICS = "JAZZY FUZZY BUZZY WHIZZ FIZZY DIZZY FRIZZ ABUZZ JIFFY TIZZY QUAFF QUICK JUMPY JUNKY PIZZA QUACK MEZZO KUDZU JUMBO QUBIT QUIRK WOJAK JAMMY JUICY JANKY AFFIX MEZZE BUXOM QUOTH ZIPPY ZINGY OXBOW DJING QUARK MIXUP DIVVY WHIFF GAUZY JIVED HUFFY XEROX WOOZY ZUMBA BHAJI HIJAB QUALM SQUIB NIQAB QUINT JUKED".split(" ");
 
 const SPEC_Q_WORDS = "EQUAL EQUIP IRAQI NIQAB PIQUE QUACK QUADS QUAFF QUAIL QUAKE QUALM QUANT QUARK QUART QUASH QUASI QUAYS QUBIT QUEEN QUEER QUELL QUERY QUESO QUEST QUEUE QUICK QUIET QUILL QUILT QUINT QUIPS QUIRK QUITE QUITO QUITS QUORA QUOTA QUOTE QUOTH QURAN SQUAD SQUAT SQUIB SQUID TOQUE TUQUE".split(" ");
 
 describe("canonical dictionary", () => {
-  it("resolves to exactly 4,380 eligible words (vendored export is already unique)", () => {
-    expect(WORD_COUNT).toBe(4380);
-    expect(RAW_WORD_LIST.length).toBe(4380); // file's filter+sort already yields a unique list
+  it("resolves to exactly 4,382 eligible words (vendored export is already unique)", () => {
+    expect(WORD_COUNT).toBe(4382);
+    expect(RAW_WORD_LIST.length).toBe(4382); // file's filter+sort already yields a unique list
     expect(RAW_WORD_LIST.length - WORD_COUNT).toBe(0); // our Set() is a defensive no-op here
   });
 
@@ -66,8 +67,8 @@ describe("canonical dictionary", () => {
 });
 
 describe("letter economy (Appendix A)", () => {
-  it("totals 21,900 letter slots", () => {
-    expect(TOTAL_SLOTS).toBe(21900);
+  it("totals 21,910 letter slots", () => {
+    expect(TOTAL_SLOTS).toBe(21910);
     expect(TOTAL_SLOTS).toBe(WORD_COUNT * 5);
   });
 
@@ -80,14 +81,14 @@ describe("letter economy (Appendix A)", () => {
     expect(sum).toBeCloseTo(1, 12);
   });
 
-  it("matches the supply cap (3.0× the slots) for every letter, totalling 65,700", () => {
+  it("matches the supply cap (3.0× the slots) for every letter, totalling 65,730", () => {
     for (const L of ALPHABET) expect(LETTER_SUPPLY_CAP[L]).toBe(SPEC_CAPS[L]);
     // decisions.md #21: 3.0×. Every slot count × 3 is a whole number, so the per-ID caps lose nothing
-    // to flooring and sum to exactly 3 × 21,900. (65,685 for 4,379 words, before PAXOS; 68,760 for
+    // to flooring and sum to exactly 3 × 21,910. (65,685 for 4,379 words, before DEYSI, MELLO, and PAXOS; 68,760 for
     // 4,584 words; at 2.5× they summed to 57,294; for 4,438 words at 2.5×: 55,475 and 55,467.)
     expect(DEMAND_MULTIPLE).toBe(3);
-    expect(TOTAL_SUPPLY_CAP).toBe(65700);
-    expect(TOTAL_SLOTS * 3).toBe(65700);
+    expect(TOTAL_SUPPLY_CAP).toBe(65730);
+    expect(TOTAL_SLOTS * 3).toBe(65730);
   });
 
   it("Q is the scarcest letter: 46 slots, 46 Q-words, so 138 q's ever (RAQQA, the one double, left in the cleanup)", () => {
@@ -100,16 +101,16 @@ describe("letter economy (Appendix A)", () => {
 
 describe("rarity tiers (Appendix B)", () => {
   it("tiers sum to the full dictionary: half Common, Uncommon to 80%, 50 Mythic, 200 Legendary", () => {
-    // decisions.md #105. Cuts at floor(4380 × .50) = 2190, floor(4380 × .80) = 3504, then the 250
-    // rarest: 4130 and 4330.
-    expect(tierCuts(4380)).toEqual([2190, 3504, 4130, 4330]);
-    expect(TIER_COUNTS.Common).toBe(2190);
+    // decisions.md #105. Cuts at floor(4382 × .50) = 2191, floor(4382 × .80) = 3505, then the 250
+    // rarest: 4132 and 4332.
+    expect(tierCuts(4382)).toEqual([2191, 3505, 4132, 4332]);
+    expect(TIER_COUNTS.Common).toBe(2191);
     expect(TIER_COUNTS.Uncommon).toBe(1314);
-    expect(TIER_COUNTS.Rare).toBe(626);
+    expect(TIER_COUNTS.Rare).toBe(627);
     expect(TIER_COUNTS.Legendary).toBe(200);
     expect(TIER_COUNTS.Mythic).toBe(50);
     const total = Object.values(TIER_COUNTS).reduce((a, b) => a + b, 0);
-    expect(total).toBe(4380);
+    expect(total).toBe(4382);
   });
 
   it("reproduces the exact 50-Mythic list, rarest first", () => {

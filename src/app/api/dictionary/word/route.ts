@@ -27,7 +27,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * What the browser can't tell without the whole word list, which it no longer has (decisions.md
  * #111): whether five typed letters are a word at all, or a word held back for a set ("X joins the
  * game in an upcoming themed set."), and a word's rank across the whole dictionary (the word view's
- * "the Nth rarest of 4,380"; 1 is the rarest, lib/ranking `rarityRank`). The game asks only of a
+ * "the Nth rarest of 4,382"; 1 is the rarest, lib/ranking `rarityRank`). The game asks only of a
  * word it doesn't find among the words on offer, or for a rank.
  *
  * Says nothing more of a held word: not its set, not when it comes, and no rank unless its set's reveal

@@ -14,7 +14,7 @@
  * `tokenId = keccak256(bytes(word))`, no repeats. The file records the pool, and the network's
  * registry must name the same one (`answerPool`): the keeper derives from the registry's.
  *
- *   npm run answerchain:generate                     # every word of v3 once (4,380 days) → contracts/answer-chain.secret.json
+ *   npm run answerchain:generate                     # every word of v3 once (4,382 days) → contracts/answer-chain.secret.json
  *   npm run answerchain:generate -- --days 365
  *   npm run answerchain:generate -- --words my-schedule.txt --out other.secret.json --force
  *   npm run answerchain:generate -- --new-seed       # seeded: a 64-hex secret re-derives it all

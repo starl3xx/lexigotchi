@@ -5,7 +5,7 @@
  *
  *   v1: 4,584 words, the Base Sepolia chain committed on 2026-11-25.
  *   v2: 4,379 words, after the 2026-11-28 dictionary cleanup: the Base Sepolia chain of 2026-12-02.
- *   v3: 4,380 words, V2 and PAXOS (decisions.md #136): every new chain, mainnet first.
+ *   v3: 4,382 words, V2 plus DEYSI, MELLO, and PAXOS (decisions.md #136): every new chain, mainnet first.
  */
 export type AnswerPoolVersion = "v1" | "v2" | "v3";
 

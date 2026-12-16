@@ -86,9 +86,9 @@ describe("seededSchedule", () => {
     expect(ANSWER_POOL_V2).toHaveLength(4379);
     expect([...ANSWER_POOL_V2]).toEqual([...new Set(ANSWER_POOL_V2)].sort());
     // It was the full dictionary on 2026-11-28, set-held words included (a set holds words back from
-    // the root, never from the dictionary). The dictionary has since gained PAXOS (decisions.md #136),
-    // and v2 stays as it was.
-    expect(WORDS.filter((w) => !ANSWER_POOL_V2.includes(w))).toEqual(["PAXOS"]);
+    // the root, never from the dictionary). The dictionary has since gained DEYSI, MELLO, and PAXOS
+    // (decisions.md #136), and v2 stays as it was.
+    expect(WORDS.filter((w) => !ANSWER_POOL_V2.includes(w))).toEqual(["DEYSI", "MELLO", "PAXOS"]);
     expect(ANSWER_POOL_V2.every((w) => isWord(w))).toBe(true);
     expect(ANSWER_POOL_V2.filter((w) => BANNED.includes(w))).toEqual([]);
     const inV2 = new Set(ANSWER_POOL_V2);
@@ -97,26 +97,26 @@ describe("seededSchedule", () => {
     expect(ANSWER_POOL_V2.filter((w) => !inV1.has(w))).toHaveLength(304); // added
   });
 
-  it("freezes v3 as the dictionary with PAXOS: 4,380 words, v2 and one more", () => {
+  it("freezes v3 as the dictionary with DEYSI, MELLO, and PAXOS: 4,382 words, v2 and three more", () => {
     expect(createHash("sha256").update(ANSWER_POOL_V3.join("\n")).digest("hex")).toBe(ANSWER_POOL_V3_SHA256);
-    expect(ANSWER_POOL_V3_SHA256).toBe("3f170aad09b119eca4c1b95fbcfe03bce145411df05891d5e6fe0aaf86de8f75");
-    expect(ANSWER_POOL_V3).toHaveLength(4380);
+    expect(ANSWER_POOL_V3_SHA256).toBe("03ef05098a62880547c15d408fd6b2ef31afe603738dccc0ee3c727174692abc");
+    expect(ANSWER_POOL_V3).toHaveLength(4382);
     expect([...ANSWER_POOL_V3]).toEqual([...new Set(ANSWER_POOL_V3)].sort());
     // Today it IS the full dictionary, set-held words included. If the dictionary changes later, v3 stays.
     expect([...ANSWER_POOL_V3]).toEqual([...WORDS]);
     expect(ANSWER_POOL_V3.filter((w) => BANNED.includes(w))).toEqual([]);
     const inV2 = new Set(ANSWER_POOL_V2);
-    expect(ANSWER_POOL_V3.filter((w) => !inV2.has(w))).toEqual(["PAXOS"]);
+    expect(ANSWER_POOL_V3.filter((w) => !inV2.has(w))).toEqual(["DEYSI", "MELLO", "PAXOS"]);
     expect(ANSWER_POOL_V2.filter((w) => !ANSWER_POOL_V3.includes(w))).toEqual([]);
   });
 
-  it("covers every v3 word exactly once in a full v3 schedule, PAXOS included", () => {
+  it("covers every v3 word exactly once in a full v3 schedule, the three new words included", () => {
     const all = seededSchedule(SEED_A, fullScheduleDays("v3"), "v3");
-    expect(all).toHaveLength(4380);
+    expect(all).toHaveLength(4382);
     expect([...all.map((e) => e.word)].sort()).toEqual([...ANSWER_POOL_V3]);
-    expect(all.map((e) => e.word)).toContain("PAXOS");
-    expect(new Set(all.map((e) => e.salt)).size).toBe(4380);
-    expect(() => seededSchedule(SEED_A, 4381, "v3")).toThrow();
+    for (const w of ["DEYSI", "MELLO", "PAXOS"]) expect(all.map((e) => e.word)).toContain(w);
+    expect(new Set(all.map((e) => e.salt)).size).toBe(4382);
+    expect(() => seededSchedule(SEED_A, 4383, "v3")).toThrow();
     // The labels carry the version, so the same seed under v2 and v3 gives unrelated schedules.
     expect(schemeOf("v3")).toBe("seeded-v3");
     const v2Days = seededSchedule(SEED_A, 30, "v2").map((e) => e.salt);
@@ -134,7 +134,7 @@ describe("seededSchedule", () => {
 
   it("makes v3 the pool of every new chain, and names each network's pool in its registry", () => {
     expect(CURRENT_ANSWER_POOL).toBe("v3");
-    expect(FULL_SCHEDULE_DAYS).toBe(4380);
+    expect(FULL_SCHEDULE_DAYS).toBe(4382);
     expect(fullScheduleDays("v1")).toBe(4584);
     expect(fullScheduleDays("v2")).toBe(4379);
     expect(ANSWER_POOLS.v1).toBe(ANSWER_POOL_V1);

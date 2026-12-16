@@ -114,8 +114,9 @@ owner's notes, never here.
 ## The letters (with #365 and Letterpress / Forge hook)
 
 Every letter number in this file is for #365's 4,379-word dictionary, which merges in section 0,
-stage 2. **Mainnet's numbers differ:** with PAXOS (decisions.md #136, the held PR in section 7) the
-caps sum to 65,700, the Letterpress grail caps to 877, and at most 66,577 letters can ever exist.
+stage 2. **Mainnet's numbers differ:** with DEYSI, MELLO, and PAXOS (decisions.md #136, the held PR in
+section 7) the caps sum to 65,730, the Letterpress grail caps to 877, and at most 66,607 letters can
+ever exist.
 
 - **Letter caps: 65,685 in all.** Each letter's cap is floor(3 × its slots in the dictionary), and
   4,379 words have 21,895 letter slots. `Letters.cap` holds the 26 caps; no letter is minted past
@@ -222,7 +223,7 @@ were deployed on their own since then, and are redeployed now only because the s
 | The claim fee by rarity: (word, tier) leaves, `tierMultiplierBps`, `ClaimFeePaid` | Words | #60, #326 | `tierMultiplierBps(0…4)` reads 10000, 20000, 30000, 50000, 80000; `claimFee(4)` is 8 × `claimPrice` |
 | Letter caps at 3.0× (constructor arguments from `economy.json`) | Letters | #21, #198 | the 26 caps sum to 65,685 (4,379 words, #365; section "The letters") |
 | The 4,379-word dictionary and its tiers (50 Mythic, 200 Legendary): the leaves of the salted root `npm run sets -- reserve` builds from it (decisions.md #108; `economy.json`'s root is the unsalted reference, never deployed) | Words | #365 | `dictionaryRoot()` is the reserve root built from it (section 4, step 1) |
-| **Mainnet only:** the 4,380-word dictionary with PAXOS (`economy.json`: `wordCount` 4380, `caps` 65,700, `forgeCaps` 877; PAXOS Rare, LAWNS and HOVEL one tier down) and answer pool V3 (`"answerPool": "v3"`). Held PR, merged in the mainnet deploy's window; Sepolia gets none of it (section 7) | Letters, Words, AnswerChain | #136, held PR | `Letters.cap` sums to 65,700; the reserve root is built from a checkout with it; the seed file says `"pool": "v3"` and 4,380 days |
+| **Mainnet only:** the 4,382-word dictionary with DEYSI, MELLO, and PAXOS (`economy.json`: `wordCount` 4382, `caps` 65,730, `forgeCaps` 877; PAXOS Rare, DEYSI and MELLO Common, MODAL one tier down, SCARF one tier up) and answer pool V3 (`"answerPool": "v3"`). Held PR, merged in the mainnet deploy's window; Sepolia gets none of it (section 7) | Letters, Words, AnswerChain | #136, held PR | `Letters.cap` sums to 65,730; the reserve root is built from a checkout with it; the seed file says `"pool": "v3"` and 4,382 days |
 | No answer revealed twice (`wasRevealed`, `AlreadyRevealed`) | AnswerChain | #20, #197 | `wasRevealed` is in the deployed ABI |
 | Collection names: Words is "Lexigotchi Words" (LEXIWORD, was "Lexigotchi Word" / WORD-NFT); Letters gets `name` "Lexigotchi Letters" and `symbol` LEXILETTER | Words, Letters | #73 | `name()` and `symbol()` on each |
 | ERC-7572 collection metadata: `contractURI()`, `setContractURI` (owner), `ContractURIUpdated()` | Words, Letters | #73 | `contractURI()` on each reads what the deploy set (or empty) |
@@ -243,7 +244,7 @@ were deployed on their own since then, and are redeployed now only because the s
 The earning weights (1 / 1.25 / 1.75 / 2.5 / 4, decisions.md #67) are applied off chain by the
 keeper. They have been live since 2026-11-28 and are not part of the deploy.
 
-Contracts fingerprint: `2905fcda6bd6db72`
+Contracts fingerprint: `758bf532327ee23c`
 
 ## 3. Before the day
 
@@ -823,27 +824,31 @@ for any file that names the redeploy and isn't here.
   registry names a `letterpress` address, and Coming soon only where it names none), and the
   registry PR that added the address wrote the docs (the Letterpress section in `letters.mdx`, the
   66,560 in `letters.mdx` and `faq.mdx`). On mainnet, the same rule holds: the docs' 66,560 is
-  true only once mainnet's Letters names its Letterpress. With PAXOS (decisions.md #136, the item
-  below) the docs say 65,700 and 66,577, the same rule applying.
+  true only once mainnet's Letters names its Letterpress. With DEYSI, MELLO, and PAXOS (decisions.md
+  #136, the item below) the docs say 65,730 and 66,607, the same rule applying.
 
-- **PAXOS joins the Dictionary at the mainnet deploy, with answer pool V3** (decisions.md #136; the
-  owner, 2026-12-14: "Mainnet only" and "Build a V3 pool"). Its PR is HELD: never merge it before
+- **DEYSI, MELLO, and PAXOS join the Dictionary at the mainnet deploy, with answer pool V3**
+  (decisions.md #136; the owner, 2026-12-14: "Mainnet only" and "Build a V3 pool"; DEYSI and MELLO
+  added to the same PR on 2026-12-16). Its PR is HELD: never merge it before
   the mainnet deploy's window, because the beta's Words on Base Sepolia holds the 4,379-word root and
   would answer every claim with `dictionary_mismatch`. Its Let's Have A Word half merges between that
   game's rounds 41 and 42, and LHAW's docs say the two games share the list, so the two disagree on
-  one word between that merge and this one. On the day, in this order:
+  three words between that merge and this one. On the day, in this order:
   1. Merge the PR first in the mainnet window, after rebasing it on main. If decisions.md #136 was
      taken meanwhile, renumber it and every "#136" the PR writes. Re-run `npm run derive:stats`,
      `npm run derive`, and `npm run derive:contracts`, then the full suite.
-  2. Check `contracts/config/economy.json`: `wordCount` 4380, `caps` sum 65,700, `forgeCaps` sum 877.
+  2. Check `contracts/config/economy.json`: `wordCount` 4382, `caps` sum 65,730, `forgeCaps` sum 877.
+     The launch counts are 310 held (280 themed, 30 in the 2 sponsor reserves; `src/lib/launchCounts.ts`,
+     the owner, 2026-12-16), so the Sets tab's summary must show 30 reserved words, by tier as
+     `LAUNCH_HELD_BY_TIER` says, before `npm run sets -- reserve`. Sepolia's database still shows 28.
   3. Every later step that reads the dictionary runs from a checkout with it: the mainnet answer seed
-     (`npm run answerchain:generate -- --new-seed`, which must print `answerPool: "v3"` and 4,380
+     (`npm run answerchain:generate -- --new-seed`, which must print `answerPool: "v3"` and 4,382
      days; a seed made before it is v2 and must not be used), the tier freeze
      (`npm run tiers:freeze -- --network base`), the reserve root (`npm run sets -- reserve`), and
-     `Deploy.s.sol` (the caps). Vercel's `ANSWER_CHAIN_DAYS` is 4380 or empty.
+     `Deploy.s.sol` (the caps). Vercel's `ANSWER_CHAIN_DAYS` is 4382 or empty.
   4. The mainnet run sheet (PR #599, open on 2026-12-14) expects the old numbers: `65685`, `875`,
      and `4379` in `economy.json`, and a seed that prints `answerPool: "v2"` and 4,379 days. Whichever
-     of the two merges second moves the run sheet to 65,700, 877, 4,380, and `"v3"`.
+     of the two merges second moves the run sheet to 65,730, 877, 4,382, and `"v3"`.
 
 - **The Farcaster mini app on mainnet** (its audit, 2026-12-07). What already holds, checked
   against the live site: the manifest (`/.well-known/farcaster.json`) and the `fc:miniapp` and

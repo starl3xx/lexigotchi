@@ -38,13 +38,13 @@ Two renewable late-game loops sit on top: a **weekly theme bounty** (broad, casu
   appear via a successful roll, which **burns the lowercase and mints the uppercase**, conserving
   total per-letter supply.
 - **Mint odds are demand-mirrored** (spec Appendix A): a letter's probability of being pulled equals
-  its share of all letter slots in the dictionary. The dictionary has **21,900 slots** (= 5 × 4,380
+  its share of all letter slots in the dictionary. The dictionary has **21,910 slots** (= 5 × 4,382
   words). Common letters (S, E, A, …) are frequent; **Q, Z, X, J** are the grails. A letter that has
   sold out leaves the draw, and the others rise. The Mint tab lists every letter's odds, A to Z, from
   the weights the draw itself uses (`src/lib/letterOdds.ts`, decisions.md #33).
 - **Per-letter supply caps** = `floor(slots × 3.0)` (the demand multiple, 3.0 since decisions.md #21;
-  on Sepolia too since its reset of 2026-12-02). They sum to a global cap of **65,700 letters** (Sepolia's
-  Letters, deployed before PAXOS joined, has 65,685). The sim
+  on Sepolia too since its reset of 2026-12-02). They sum to a global cap of **65,730 letters** (Sepolia's
+  Letters, deployed before DEYSI, MELLO, and PAXOS joined, has 65,685). The sim
   (1,500 players, a year) shows 99% of the dictionary claimed around day 50 and all letters minted
   out around day 59; after that the durable economy runs on rolls + snacks, not minting.
 
@@ -140,9 +140,10 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
 - **Dissolution:** burn the Word, recover its 5 escrowed letters (in their current case), and free the
   name for re-claim. Trophy history persists by word. The only liquidity escape hatch for a claim you
   regret — so people claim boldly.
-- The canonical claimable set is **4,380 words** (deduped): Let’s Have A Word’s list, re-vendored
+- The canonical claimable set is **4,382 words** (deduped): Let’s Have A Word’s list, re-vendored
   2026-11-28 after its round-41 cleanup (LHAW #338: 509 words out, 66 of them now banned, and 304 in;
-  decisions.md #104), then again for PAXOS, which LHAW adds from its round 42 (decisions.md #136).
+  decisions.md #104), then again for DEYSI, MELLO, and PAXOS, which LHAW adds from its round 42
+  (decisions.md #136).
   It was 4,584 after LHAW's round-36 additions.
 - **Reserved word sets** (decisions.md #51): some of those words are held back at launch in themed
   **sets** and released later. A held-back word is one the published root leaves out, so it can’t
@@ -209,9 +210,9 @@ however the dictionary changes; Rare is everything between.
 
 | Tier | Cut | Count | Stake weight | Claim fee |
 |---|---|---|---|---|
-| Common | the least rare `floor(N × 0.5)` | 2,190 | 1 | 1× |
+| Common | the least rare `floor(N × 0.5)` | 2,191 | 1 | 1× |
 | Uncommon | up to `floor(N × 0.8)` | 1,314 | 1.25 | 2× |
-| Rare | everything between | 626 | 1.75 | 3× |
+| Rare | everything between | 627 | 1.75 | 3× |
 | Legendary | the 200 below the Mythics | 200 | 2.5 | 5× |
 | Mythic | the 50 rarest words | 50 | 4 | 8× |
 
@@ -219,7 +220,7 @@ The stake weight (a word's share of the daily yield and the weekly bounty) and t
 multiple of the base are two ladders, set apart by decisions.md #67: the weights were 1/2/3/5/8,
 the same numbers as the fee, until then.
 
-(Each count is exact for 4,380 words, and `npm test` pins all five; 4,379 words had one Common fewer. Percentile cuts at 50/80/95/99%
+(Each count is exact for 4,382 words, and `npm test` pins all five; 4,379 words had two Commons and one Rare fewer. Percentile cuts at 50/80/95/99%
 gave 2,292/1,375/687/184/46 for 4,584 words until #105; the spec's Appendix B was written for 4,438
 words.) **Mainnet freezes its tiers at its deploy** (decisions.md #106, `npm run tiers:freeze`): from
 then on a word's tier never changes, and a word added later takes its tier from the frozen score
@@ -290,7 +291,7 @@ A staked word's care state is a function of days since last fed:
   This is **decoupled from LHAW** (which runs on irregular rounds, not days), removing the old Phase-3
   dependency: the game runs the jackpot on its own clock.
 - **A word is drawn at most once, ever** (decisions.md #20): the committed list holds every word in
-  the frozen pool once (4,380 days for the v3 pool every new chain uses, mainnet first; the Sepolia
+  the frozen pool once (4,382 days for the v3 pool every new chain uses, mainnet first; the Sepolia
   chain of 2026-12-02 commits to v2's 4,379, and that of 2026-11-25 to v1's 4,584, decisions.md #107
   and #136), and `AnswerChain` refuses to reveal a word it has revealed
   before (`wasRevealed`), even in a list rotated in later.
@@ -488,7 +489,7 @@ roll:     baseSuccess 0.40 · pityStep +0.15 · pityCap 0.85
 staking:  dailyDistributionRate 0.01 · yieldRequiresUppercase true
 care:     peckishAfterDays 1 · hungryAfterDays 3 · peckishYieldFactor 0.5 · freeDailySnack true
 jackpot:  eligibilityRequiresNotHungry true
-supply:   demandMultiple 3.0  (→ 65,700 total cap; Sepolia’s Letters of 2026-12-02 has 65,685)
+supply:   demandMultiple 3.0  (→ 65,730 total cap; Sepolia’s Letters of 2026-12-02 has 65,685)
 prestige: levels 5 · commitFee $0.50 × stage · baseByLevel 0.40/0.35/0.30/0.25/0.20 / +0.10 / cap 0.85 · 1.10× per stage  (sim lever OFF; game ON)
 bounty:   periodDays 7 · carveFraction 0.15 · chaseProbability 0.5 · rarityWeight 1.0  (default OFF)
 ```

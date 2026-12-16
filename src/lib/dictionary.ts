@@ -8,9 +8,9 @@
  *    ...ROUND_36_ADDITIONS, ...ROUND_41_ADDITIONS, ...ROUND_42_ADDITIONS]
  *     .filter(w => !BANNED_GUESSES.includes(w))
  *     .sort()
- * which evaluates to exactly 4,380 unique entries — the categories do not actually
- * overlap, so the `.filter().sort()` already yields a duplicate-free list: 4,380 eligible
- * words / 21,900 letter slots. (The original spec was written for 4,438 words; Let's Have A Word
+ * which evaluates to exactly 4,382 unique entries — the categories do not actually
+ * overlap, so the `.filter().sort()` already yields a duplicate-free list: 4,382 eligible
+ * words / 21,910 letter slots. (The original spec was written for 4,438 words; Let's Have A Word
  * added 146 in round 36 (re-vendored 2026-11-21: 4,584), then its round-41 cleanup removed 509 and
  * added 304, 11 of them slang (re-vendored 2026-11-28, decisions.md #104).)
  *

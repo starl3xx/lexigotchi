@@ -21,7 +21,7 @@
  * never the live dictionary: re-vendoring the dictionary later must not move a single future answer.
  * The pool is VERSIONED, and a chain names its own (decisions.md #107): `v1` (4,584 words, the
  * Sepolia chain committed on 2026-11-25), `v2` (4,379 words, after the 2026-11-28 cleanup, the
- * Sepolia chain of 2026-12-02), and `v3` (4,380 words, V2 and PAXOS, decisions.md #136, for every
+ * Sepolia chain of 2026-12-02), and `v3` (4,382 words, V2 plus DEYSI, MELLO, and PAXOS, decisions.md #136, for every
  * new chain: mainnet first). Each deployment registry says which one its AnswerChain uses (`answerPool`). The
  * keeper still checks every derived link against the onchain `currentCommit` before revealing, so a
  * wrong seed, day count, or pool stops the run instead of submitting a reveal that can't verify.
@@ -69,7 +69,7 @@ export function schemeOf(pool: AnswerPoolVersion): `seeded-${AnswerPoolVersion}`
 
 /**
  * A full schedule for a pool: every word in it, each drawn exactly once (v1: 4,584 days; v2: 4,379,
- * about 12 years; v3: 4,380). The default everywhere (starl3xx, 2026-11-25: "drawn words should be guaranteed
+ * about 12 years; v3: 4,382). The default everywhere (starl3xx, 2026-11-25: "drawn words should be guaranteed
  * not to be drawn again"). A shorter chain would run out and need a NEW chain, which could draw an
  * old answer again unless it left every revealed word out. Asking for fewer days is still possible.
  */
@@ -77,7 +77,7 @@ export function fullScheduleDays(pool: AnswerPoolVersion): number {
   return ANSWER_POOLS[pool].length;
 }
 
-/** A full schedule for a NEW chain (the current pool, v3): 4,380 days. */
+/** A full schedule for a NEW chain (the current pool, v3): 4,382 days. */
 export const FULL_SCHEDULE_DAYS = fullScheduleDays(CURRENT_ANSWER_POOL);
 
 /** Is `word` in a pool? The answer check for a seeded chain, which must not depend on the live dictionary. */

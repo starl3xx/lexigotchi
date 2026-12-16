@@ -31,8 +31,8 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
   there, and `docs.json`'s `styling.eyebrows` has no off value, so `docs-site/style.css` hides
   `#header .eyebrow` (`tests/no-eyebrows.test.ts` holds the rule).
 - **The launch counts** (decisions.md #97): the docs and the landing page say "Lexigotchi launches
-  with 4,072 claimable words" and, where the whole dictionary matters, "a 4,380-word dictionary, with
-  308 words held back for themed sets and partner collabs". Those numbers come from
+  with 4,072 claimable words" and, where the whole dictionary matters, "a 4,382-word dictionary, with
+  310 words held back for themed sets and partner collabs". Those numbers come from
   `src/lib/launchCounts.ts` (counts only, never a word: the held lists live in the database), and
   `tests/launch-counts.test.ts` holds every "N claimable words" and "N held back for themed sets" in
   `docs-site/` to it, with words.mdx's "Claimable at launch" column. The game counts live instead
