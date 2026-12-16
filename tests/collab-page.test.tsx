@@ -358,13 +358,15 @@ describe("every company has a page of its own", () => {
     expect(PITCH_SLUGS).toContain("bankr");
     expect(PITCH_SLUGS).toContain("base");
     expect(PITCH_SLUGS).not.toContain("clanker");
+    expect(PITCH_SLUGS).not.toContain("doodles");
     expect(PITCHES.base.words).toEqual(["BASED", "DENIM", "BUILD", "COINS", "CHAIN"]);
     for (const slug of PITCH_SLUGS) expect(slug).toMatch(/^[a-z][a-z0-9-]*$/);
     expect(pitchOf("bankr")).toBe(PITCHES.bankr);
-    for (const no of ["", "nobody", "clanker", "BANKR", "__proto__", "constructor", "toString"]) {
+    for (const no of ["", "nobody", "clanker", "doodles", "BANKR", "__proto__", "constructor", "toString"]) {
       expect(pitchOf(no), no).toBeNull();
     }
     await expect(PitchRoute({ params: Promise.resolve({ partner: "clanker" }) })).rejects.toThrow();
+    await expect(PitchRoute({ params: Promise.resolve({ partner: "doodles" }) })).rejects.toThrow();
   });
 
   it("a page shows its own company's card and names no other", async () => {
