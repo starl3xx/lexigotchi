@@ -154,6 +154,19 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   server Satori and client `studioComposite.ts`) clips its corners concentrically with transparent
   outer pixels by default (matching `"Card back"`); only the WebGL 3D video pipeline passes
   `squareCorners: true` because `loopRenderer.ts` clips `LOOP_CORNER` in its fragment shader.
+  **Visually verify every Typefully / X / Farcaster attachment against its copy before scheduling
+  or publishing** (starl3xx, 2026-12-16): never trust a filename, `alt_text`, or recycled
+  `media_id` without opening and inspecting the actual rendered pixels. Every visual claim in the
+  post copy MUST appear in the attached media: (1) **ascension & finish** — a Holographic post
+  MUST show a `gild = 5` card (iridescent rainbow rings, 5 diamonds, laurel crowns), never a
+  `gild = 0` card, and Gilded 1–4 posts must match their exact stage; (2) **named faces &
+  comparisons** — if copy names two card faces (e.g., Night Rooftop + Synthwave) or a contrast
+  (lowercase vs. UPPERCASE, front vs. back), compose both via `scripts/composite-cards.ts`, and
+  if copy celebrates a specific face (e.g., Holidays 2026), show that face; (3) **network & copy
+  hygiene** — never attach a Base Sepolia testnet screenshot to a mainnet draft (leave
+  `media_ids: []` until a live mainnet screenshot is ready), and avoid screenshots containing
+  banned house copy (`NFT`, `yield`, `fed`, `scene`); (4) **concentric rounded corners** on every
+  card.
 
 - `src/lib/site.ts` → mini-app manifest + `fc:miniapp` embed (served at `/.well-known/farcaster.json`,
   `/embed-image`, `/icon-image`). Identity/keys via env (`NEXT_PUBLIC_NEYNAR_CLIENT_ID`, `NEYNAR_API_KEY`).
