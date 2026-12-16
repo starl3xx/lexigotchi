@@ -22,8 +22,14 @@ import { usePrefersReducedMotion } from "./motionPrefs";
 import { feedAllLabel, wordsToFeed } from "./feedAll";
 
 const LAST_SEEN_KEY = "lexigotchi:last-seen-at:v1";
-const SESSION_PREV_KEY = "lexigotchi:session-prev-seen:v1";
+const SESSION_VISIT_KEY = "lexigotchi:session-visit:v1";
 const DISMISSED_DAY_KEY = "lexigotchi:welcome-back-dismissed-day:v1";
+
+interface SessionVisit {
+  prev: number | null;
+  arrivedAt: number;
+  day: string;
+}
 
 export function WelcomeBackBanner() {
   const g = useGame();
@@ -37,7 +43,7 @@ export function WelcomeBackBanner() {
 
   const [now] = useState(() => Date.now());
   const todayKey = String(utcDay(now));
-  const [lastSeenAt, setLastSeenAt] = useState<number | null>(null);
+  const [visit, setVisit] = useState<SessionVisit | null>(null);
   const [dismissed, setDismissed] = useState(true);
 
   const ready = state.status === "ready" && !isSignedOut(state) && !state.wordsLoading && !state.wordsError;
@@ -45,19 +51,37 @@ export function WelcomeBackBanner() {
   useEffect(() => {
     if (!ready) return;
     try {
-      // Snapshot the prior visit once per browser session into sessionStorage, then immediately
-      // advance localStorage so future sessions measure from today while StrictMode remounts,
-      // in-app tab switches, and reloads in this session keep the exact return timestamp.
-      let prevRaw = sessionStorage.getItem(SESSION_PREV_KEY);
-      if (prevRaw === null) {
-        prevRaw = localStorage.getItem(LAST_SEEN_KEY) ?? "";
-        sessionStorage.setItem(SESSION_PREV_KEY, prevRaw);
+      // Snapshot `{ prev, arrivedAt, day }` once per UTC day in sessionStorage and immediately
+      // advance localStorage. Using the frozen `arrivedAt` prevents a <3 day visit from drifting
+      // past 3 days during an open tab, and refreshing on UTC day rollover prevents stale replays.
+      const rawSession = sessionStorage.getItem(SESSION_VISIT_KEY);
+      let current: SessionVisit | null = null;
+      if (rawSession) {
+        try {
+          const parsed = JSON.parse(rawSession) as Partial<SessionVisit>;
+          if (parsed && parsed.day === todayKey && typeof parsed.arrivedAt === "number") {
+            current = {
+              prev: typeof parsed.prev === "number" && Number.isFinite(parsed.prev) ? parsed.prev : null,
+              arrivedAt: parsed.arrivedAt,
+              day: parsed.day,
+            };
+          }
+        } catch {
+          current = null;
+        }
+      }
+      if (!current) {
+        const storedRaw = localStorage.getItem(LAST_SEEN_KEY);
+        const storedNum = storedRaw ? Number(storedRaw) : null;
+        const prev = storedNum && Number.isFinite(storedNum) ? storedNum : null;
+        current = { prev, arrivedAt: now, day: todayKey };
+        sessionStorage.setItem(SESSION_VISIT_KEY, JSON.stringify(current));
         localStorage.setItem(LAST_SEEN_KEY, String(now));
       }
-      const prev = prevRaw ? Number(prevRaw) : null;
-      setLastSeenAt(prev && Number.isFinite(prev) ? prev : null);
+      setVisit(current);
       setDismissed(localStorage.getItem(DISMISSED_DAY_KEY) === todayKey);
     } catch {
+      setVisit({ prev: null, arrivedAt: now, day: todayKey });
       setDismissed(false);
     }
   }, [ready, now, todayKey]);
@@ -70,10 +94,10 @@ export function WelcomeBackBanner() {
   const forSaleSet = useMemo(() => new Set(forSale.keys()), [forSale]);
 
   const summary = useMemo(() => {
-    if (!ready || dismissed) return null;
+    if (!ready || dismissed || !visit) return null;
     return computeWelcomeBack({
-      lastSeenAt,
-      now,
+      lastSeenAt: visit.prev,
+      now: visit.arrivedAt,
       hasActivity,
       words: state.words,
       forSale: forSaleSet,
@@ -81,7 +105,7 @@ export function WelcomeBackBanner() {
       sets,
       tierOf,
     });
-  }, [ready, dismissed, lastSeenAt, now, hasActivity, state.words, forSaleSet, days, sets, tierOf]);
+  }, [ready, dismissed, visit, hasActivity, state.words, forSaleSet, days, sets, tierOf]);
 
   const wakeTargets = useMemo(() => wordsToFeed(state.words), [state.words]);
   const leadTarget = useMemo(
@@ -96,6 +120,9 @@ export function WelcomeBackBanner() {
   const dismiss = () => {
     setDismissed(true);
     try {
+      const cleared: SessionVisit = { prev: now, arrivedAt: now, day: todayKey };
+      setVisit(cleared);
+      sessionStorage.setItem(SESSION_VISIT_KEY, JSON.stringify(cleared));
       localStorage.setItem(DISMISSED_DAY_KEY, todayKey);
       localStorage.setItem(LAST_SEEN_KEY, String(now));
     } catch {
