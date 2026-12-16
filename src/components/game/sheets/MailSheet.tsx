@@ -26,11 +26,12 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
 import { fmtOdds, letterOdds, packsPer } from "@/lib/letterOdds";
 import { CONTENTS, ENV, EYES, POSTMARK, SPARKLES, STAMP, STAMP_PLACE, STRIP, envBack, envFront, envStrip, envWindow, eyesArt, mailUri, postmarkArt, sparklesArt, stampArt, type Gaze } from "@/lib/cardArt/mail";
-import { bagTotals } from "@/lib/wordNeed";
+import { article, bagTotals } from "@/lib/wordNeed";
+import { pickPackNearMiss } from "@/lib/nearMiss";
 import { TileCharacter, usePrefersReducedMotion, useWordLife, type TileState } from "../TileCharacter";
 import { Button, Sheet, TierBadge } from "../primitives";
 import { WordTiles } from "../LetterTile";
-import { fmtWord, listedBag, mineLower, mineUpper, useGame, wordUnit } from "../state";
+import { fmtWord, listedBag, mineLower, mineUpper, useGame, wordAndUsd, wordUnit } from "../state";
 import { lessForSale } from "@/lib/market/forSale";
 import { UsdLine } from "../UsdNote";
 import { useTakenWords, useWordPool } from "../useTodayPlan";
@@ -42,7 +43,7 @@ import { useMailCues } from "../useSound";
 import { SoundToggle } from "../SoundToggle";
 import { bagWithMail, bestLine, countHead, countSub, finishers, hadFor, mailNumberText, mailStatus, nextTearIsQuick, revealBeats, revealOrder, tagOf, type Mail, type Pull } from "../mail/mailFlow";
 import { useTierOf } from "../useRarity";
-import { useWordOrder } from "../useWishlist";
+import { useWishlist, useWordOrder } from "../useWishlist";
 import { LookupSheet } from "./LookupSheet";
 import { claimAction } from "@/lib/claimFee";
 
@@ -136,10 +137,11 @@ const WindowEyes = memo(function WindowEyes({ count, look, asleep, gone, still }
 type Pos = "in" | "peek" | "out";
 
 /** One envelope, from wherever its purchase stands to the count. Keyed by the mail's `seq`. */
-function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases: boolean[]) => void }) {
+function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?: boolean[]) => void }) {
   const tierOf = useTierOf();
   // wished first, then rarest: the word a letter newly finishes is the one the player wants (./useWishlist)
   const wordOrder = useWordOrder();
+  const wishes = useWishlist();
   const g = useGame();
   const { state } = g;
   const reduced = usePrefersReducedMotion();
@@ -192,6 +194,34 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
     if (!letters || plain || checking) return [];
     return newlySpellableWith(lower, upper, added, taken, wordOrder, pool, listed);
   }, [letters, plain, added, checking, lower, upper, taken, wordOrder, pool, listed]);
+  // Near-miss bridge (Forever Loops #1): when this envelope didn't complete a full word, highlight
+  // the strongest unclaimed word that is now 1 letter away so the player sees their next move.
+  const ownedWordsKey = state.words.map((w) => w.word).join(",");
+  const nearMiss = useMemo(() => {
+    if (!letters || plain || checking || fresh.length > 0) return null;
+    const owned = new Set(ownedWordsKey ? ownedWordsKey.split(",") : []);
+    const unclaimed = pool.filter((w) => !taken.has(w) && !owned.has(w));
+    const hereLower = lessForSale(bagWithMail(lower, mail.had, letters), listed?.lower);
+    const hereUpper = lessForSale(upper, listed?.upper);
+    const allLower = hereLower.map((v, i) => v + Math.max(0, (state.lower[i] ?? 0) - (lower[i] ?? 0)));
+    const allUpper = hereUpper.map((v, i) => v + Math.max(0, (state.upper[i] ?? 0) - (upper[i] ?? 0)));
+    return pickPackNearMiss({
+      here: { lower: hereLower, upper: hereUpper },
+      all: { lower: allLower, upper: allUpper },
+      unclaimed,
+      pulledLetters: letters,
+      tierOf,
+      wished: wishes.set,
+    });
+  }, [letters, plain, checking, fresh.length, ownedWordsKey, pool, taken, lower, mail.had, listed, upper, state.lower, state.upper, tierOf, wishes.set]);
+  const nearAsks = useMemo(() => {
+    if (!nearMiss) return [];
+    return [nearMiss.missingIdx, nearMiss.missingIdx + 26]
+      .flatMap((id) => g.market.letterBook[id]?.asks ?? [])
+      .filter((a) => a.available > 0 && !g.market.isMine(a.maker));
+  }, [nearMiss, g.market]);
+  const nearForSale = nearAsks.reduce((sum, a) => sum + a.available, 0);
+  const nearLeast = nearAsks.reduce((min, a) => Math.min(min, a.unitPrice), Infinity);
   // The letters' standing is fixed at the tear, so a word list that lands a moment later can't
   // reorder letters that are already climbing out.
   const [pulls, setPulls] = useState<Pull[] | null>(null);
@@ -597,15 +627,58 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases:
                   Checking what you can spell now…
                 </p>
               )}
-              <div className="mt-4 flex w-full gap-2">
-                <Button variant="ghost" className="shrink-0 px-5" onClick={() => g.nav("claim")}>
-                  Spell
-                </Button>
-                <Button variant="primary" className="flex-1" onClick={again}>
-                  {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
-                </Button>
-              </div>
-              <UsdLine word={packPrice} className="mt-1.5 text-center" />
+              {nearMiss && (
+                <div className="mt-3 w-full border-t-2 border-dashed border-ink/25 pt-3">
+                  <p className="text-sm text-ink/70">
+                    One <strong className="font-display text-ink">{nearMiss.missingLetter}</strong> away from
+                  </p>
+                  <div className="mt-1.5 flex flex-col items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onPeek(nearMiss.word)}
+                      title={`See rarity and Market listings for ${nearMiss.word}`}
+                      className="inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2.5 py-1 hover:bg-ink/5"
+                    >
+                      <span className="font-display text-lg font-extrabold tracking-wider text-ink">{nearMiss.word}</span>
+                      <TierBadge tier={nearMiss.tier} />
+                    </button>
+                    <p className="text-xs text-ink/70">
+                      {nearForSale > 0
+                        ? `${nearForSale === 1 ? `1 ${nearMiss.missingLetter}` : `${nearForSale.toLocaleString("en-US")} ${nearMiss.missingLetter}’s`} in the Market, from ${wordAndUsd(state, nearLeast)}.`
+                        : `Check the Market for ${article(nearMiss.missingLetter)} ${nearMiss.missingLetter}.`}
+                    </p>
+                  </div>
+                  <div className="mt-3 flex w-full gap-2">
+                    <Button
+                      variant="ghost"
+                      className="flex-1"
+                      onClick={() => {
+                        g.closeSheet();
+                        g.nav("swap", `letter:${nearMiss.missingLetter}`);
+                      }}
+                    >
+                      Find {article(nearMiss.missingLetter)} {nearMiss.missingLetter}
+                    </Button>
+                    <Button variant="primary" className="flex-1" onClick={again}>
+                      {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
+                    </Button>
+                  </div>
+                  <UsdLine word={packPrice} className="mt-1.5 text-center" />
+                </div>
+              )}
+              {!nearMiss && (
+                <>
+                  <div className="mt-4 flex w-full gap-2">
+                    <Button variant="ghost" className="shrink-0 px-5" onClick={() => g.nav("claim")}>
+                      Spell
+                    </Button>
+                    <Button variant="primary" className="flex-1" onClick={again}>
+                      {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
+                    </Button>
+                  </div>
+                  <UsdLine word={packPrice} className="mt-1.5 text-center" />
+                </>
+              )}
             </>
           )}
         </div>
@@ -638,7 +711,7 @@ function useRarity(pulls: readonly Pull[] | null): { odds: string; packs: number
 export function MailSheet() {
   const g = useGame();
   const mail = g.mail;
-  const [peek, setPeek] = useState<{ seq: number; word: string; cases: boolean[] } | null>(null);
+  const [peek, setPeek] = useState<{ seq: number; word: string; cases?: boolean[] } | null>(null);
   const activePeek = peek && mail && peek.seq === mail.seq ? peek : null;
   const title = !mail ? "Mail" : mail.count === 1 ? "Your letter" : mail.free ? "Your free pack" : "Pack of 5";
   return (

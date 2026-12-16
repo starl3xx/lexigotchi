@@ -16,6 +16,7 @@ import { useTierOf } from "./useRarity";
 import { useWishlist } from "./useWishlist";
 import { useOpenWord } from "./useDictionary";
 import { claimAction } from "@/lib/claimFee";
+import { nextFaceMilestoneNudge, nextHoloMilestoneNudge } from "@/lib/nearMiss";
 
 /** Rows shown before "Show more": a list of five read as a to-do list, not a nudge. */
 const SHOWN = 3;
@@ -53,7 +54,9 @@ export function NextSteps() {
     forSale: forSaleSet,
     wished: wishes.set,
   }).filter((s) => !(s.kind === "stake" && s.word === stagedStake) && s.kind !== "start");
-  if (steps.length === 0) return null;
+  const faceNudge = nextFaceMilestoneNudge(state.wordsSpelled);
+  const holoNudge = faceNudge ? null : nextHoloMilestoneNudge(state.words, tierOf, forSaleSet);
+  if (steps.length === 0 && !faceNudge && !holoNudge) return null;
   const visible = all ? steps : steps.slice(0, SHOWN);
   const hidden = steps.length - visible.length;
 
@@ -63,6 +66,7 @@ export function NextSteps() {
   return (
     <Card>
       <SectionTitle>Your next steps</SectionTitle>
+      {visible.length > 0 && (
       <ul className="divide-y-2 divide-ink/10">
         {visible.map((s, i) => (
           <Row key={keyOf(s)} step={s} openWord={openWord} reveal={i >= SHOWN ? i - SHOWN : undefined}>
@@ -106,6 +110,7 @@ export function NextSteps() {
           </Row>
         ))}
       </ul>
+      )}
       {hidden > 0 && (
         <button onClick={() => setAll(true)} className="mt-2 w-full border-t-2 border-ink/10 pt-2 text-left text-xs font-medium text-ink/70 underline">
           Show {hidden} more {hidden === 1 ? "step" : "steps"}
@@ -113,6 +118,27 @@ export function NextSteps() {
       )}
       {visible.some((s) => s.kind === "roll") && (
         <p className="mt-2 text-xs text-ink/70">A word earns $WORD once all 5 of its letters are UPPERCASE.</p>
+      )}
+      {faceNudge && (
+        <div className={`${visible.length > 0 ? "mt-2.5 border-t-2 border-ink/10 pt-2.5" : "pt-1"} flex items-center justify-between gap-3 text-xs`}>
+          <p className="min-w-0 leading-snug text-ink/80">
+            <strong className="font-display text-ink">{faceNudge.current} of {faceNudge.target} words spelled.</strong>{" "}
+            Spell 1 more to unlock {faceNudge.faceList}.
+          </p>
+          <Button size="sm" variant="ghost" onClick={() => g.nav("claim")}>
+            Spell
+          </Button>
+        </div>
+      )}
+      {holoNudge && (
+        <div className={`${visible.length > 0 ? "mt-2.5 border-t-2 border-ink/10 pt-2.5" : "pt-1"} flex items-center justify-between gap-3 text-xs`}>
+          <p className="min-w-0 leading-snug text-ink/80">
+            <strong className="font-display text-ink">{holoNudge.word}</strong> is at Gilded 4: one step from Holographic.
+          </p>
+          <Button size="sm" variant="ghost" onClick={() => openWord(holoNudge.word)}>
+            Open
+          </Button>
+        </div>
       )}
     </Card>
   );
