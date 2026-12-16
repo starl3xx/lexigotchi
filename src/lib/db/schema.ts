@@ -981,8 +981,9 @@ export const setVouchers = pgTable(
  * remembered price this way, as its send-once claim, before it posts.
  *
  * Names in use: `telegram.word.settings` (the console's $WORD alert settings), `telegram.word.watch`
- * (the alert's remembered price), `telegram.word.buys` (big-buy alert cursor), and
- * `admin.dictionary.plan` (private operator launch holds and collab pitch founding-slot config).
+ * (the alert's remembered price), `telegram.word.buys` (big-buy alert cursor),
+ * `admin.dictionary.plan` (private operator launch holds and collab pitch founding-slot config), and
+ * `table.milestone:<chainId>` (community Table Milestone goal & reward progress card).
  */
 export const appValues = pgTable("app_values", {
   key: text("key").primaryKey(),
@@ -1029,3 +1030,56 @@ export const betaCampaignProgress = pgTable(
 );
 
 export type BetaCampaignRow = typeof betaCampaignProgress.$inferSelect;
+
+/**
+ * In-app player polls (migration 0029): OSRS-style community votes on upcoming bounty themes,
+ * future themed word sets, seasonal card faces, and game rules. Scoped per `chainId`.
+ * Open polls appear on Today; closed polls remain visible for 48 hours with final results.
+ */
+export const playerPolls = pgTable(
+  "player_polls",
+  {
+    id: serial("id").primaryKey(),
+    chainId: integer("chain_id").notNull(),
+    title: text("title").notNull(),
+    /** "bounty" | "set" | "face" | "game" */
+    kind: text("kind").notNull(),
+    /** 2 to 4 option labels, in display order. */
+    options: jsonb("options").$type<string[]>().notNull(),
+    closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+    /** Set when an operator closes the poll early; null while scheduled or closed naturally. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Admin who created it (wallet or FID), or null. */
+    createdBy: text("created_by"),
+  },
+  (t) => [index("player_polls_chain_closes_idx").on(t.chainId, t.closesAt)],
+);
+
+/**
+ * Player poll votes (migration 0029): 1 vote per canonical verified profile per poll.
+ * Voters can change their choice until the poll closes. Verification requires a linked Farcaster
+ * account, an X account older than 90 days, or Coinbase Verified.
+ */
+export const playerPollVotes = pgTable(
+  "player_poll_votes",
+  {
+    pollId: integer("poll_id")
+      .notNull()
+      .references(() => playerPolls.id, { onDelete: "cascade" }),
+    /** Canonical profile account (first wallet in wallet_links), lowercase. */
+    account: text("account").notNull(),
+    /** 0-based index into `player_polls.options`. */
+    optionIdx: integer("option_idx").notNull(),
+    /** "farcaster" | "x" | "coinbase" */
+    verifiedVia: text("verified_via").notNull(),
+    votedAt: timestamp("voted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.pollId, t.account] }),
+    index("player_poll_votes_poll_idx").on(t.pollId),
+  ],
+);
+
+export type PlayerPollRow = typeof playerPolls.$inferSelect;
+export type PlayerPollVoteRow = typeof playerPollVotes.$inferSelect;
