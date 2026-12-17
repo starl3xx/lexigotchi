@@ -53,7 +53,8 @@ type Registry = {
   claimTiers?: boolean;
   /**
    * Which frozen answer pool this network's AnswerChain was committed from (decisions.md #107): "v1"
-   * for the Sepolia chain of 2026-11-25, "v2" for every chain since. A fact about the deployment,
+   * for the Sepolia chain of 2026-11-25, "v2" for the Sepolia chain of 2026-12-02, "v3" for every chain
+   * since (mainnet; decisions.md #136). A fact about the deployment,
    * written with the addresses by the PR that records a redeploy. Required, never defaulted: the
    * keeper derives the schedule from it, and a wrong pool can only fail the onchain check.
    */

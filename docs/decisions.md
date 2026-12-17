@@ -7496,6 +7496,37 @@ setter. All small, riding existing suite patterns.
       reserve plus 0.01 kept for Farcaster testers). The weekly hold per wallet stops little on its
       own; the history check and the day's cap are what bound this path.
 
+136. **DEYSI, MELLO, and PAXOS join the Dictionary at the mainnet deploy, and mainnet's jackpot
+     draws from a new pool, V3.** (starl3xx, 2026-12-14: "can you add PAXOS to both LHAW and
+     Lexigotchi dictionaries?", then, of the choices put to him, "Mainnet only" and "Build a V3
+     pool"; and "open at launch is good". Then, 2026-12-16, before the PR merged: "we also need to
+     add MELLO and DEYSI to the LHAW and Lexigotchi dictionaries".)
+    - **Why:** Let's Have A Word adds the three from its round 42 (`ROUND_42_ADDITIONS`), and the two
+      games share one list, copied byte for byte.
+    - **What moved:** 4,382 words and 21,910 letter slots; the caps sum to 65,730 (a, d, i, m, p, x,
+      and y gain one slot and 3 of cap each; e, l, o, and s two slots and 6 each; x to 300) and the Letterpress grail caps
+      to 877 (x's 1.5× grows by 2). PAXOS is Rare; DEYSI and MELLO are Common. Against the beta's
+      4,379-word dictionary, two words move one tier: MODAL (Uncommon to Common) and SCARF (Common
+      to Uncommon). (PAXOS alone had moved LAWNS and HOVEL one tier down; with all three they are
+      back where they were.) The Common cut, `floor(N × 0.5)`, grew by two and the Rare tier by one:
+      2,191 / 1,314 / 627 / 200 / 50. The 50 Mythic and 200 Legendary words are the same 250 (QUALM
+      moved below BHAJI and HIJAB inside the 50).
+    - **The launch counts** (`src/lib/launchCounts.ts`, the owner, 2026-12-16): 310 words are held
+      at launch (280 themed, 30 reserved) and 4,072 are claimable. `LAUNCH_HELD_BY_TIER` was checked
+      against the live list of words on offer and the sets as the owner plans them: Common 114,
+      Uncommon 109, Rare 51, Legendary 30, Mythic 6. PAXOS is on offer at launch.
+    - **When:** in the mainnet deploy's window only. A merge before it gives the beta's Words
+      (Base Sepolia, deployed 2026-12-02 with the 4,379-word root) a dictionary it doesn't hold, and
+      every claim there answers `dictionary_mismatch`. Sepolia's Letters caps stay as deployed.
+    - **The pool (V3):** a frozen snapshot of the 4,382-word dictionary (`ANSWER_POOL_V3`,
+      `src/lib/answerPool.ts`, sha256 `03ef0509…2abc`; the PAXOS-only draft's `3f170aad…8f75` was
+      never seeded). V2 could not stay mainnet's pool: a word missing from the pool can be claimed
+      but is never the day's word, so none of the three could ever be drawn. `CURRENT_ANSWER_POOL`
+      is `v3`, mainnet's registry says `"answerPool": "v3"`, and Sepolia's stays `v2`, the pool its
+      chain commits to. The labels carry the version, so the same seed under v3 gives a schedule
+      unrelated to v2's. Mainnet's seed must come from a checkout with this change: it prints
+      `answerPool: "v3"` and 4,382 days.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

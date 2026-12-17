@@ -5,7 +5,7 @@
  *
  * It counts the dictionary words in each file the browser is sent: every script chunk, every
  * prerendered page and its RSC payload, and every text file in `public/`. A word counts in any case, quoted or not, and a list joined
- * into one string counts too, with separators or without. Copy and code name a few hundred ordinary words at most; the list is 4,379,
+ * into one string counts too, with separators or without. Copy and code name a few hundred ordinary words at most; the list is 4,382,
  * so a file over `LIMIT` fails. `tests/browser-word-list.test.ts` holds the import graph that keeps
  * the list out in the first place.
  *

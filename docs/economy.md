@@ -5,44 +5,44 @@ Derived from the canonical dictionary (`data/guess_words_clean.ts`, deduped) —
 source of truth. These figures are asserted against spec Appendices A & B in
 `tests/economy.test.ts`.
 
-- **Eligible words:** 4,379
-- **Total letter slots:** 21,895 (= 4379 × 5)
-- **Total minted-letter supply cap:** 65,685 (Σ floor(slots × 3))
-  - Note: the idealized headline is **65,685** = 3 × 21,895 *before* per-letter
-    flooring. The deployable per-ID caps sum to **65,685**. (The multiple is 3.0 since
+- **Eligible words:** 4,382
+- **Total letter slots:** 21,910 (= 4382 × 5)
+- **Total minted-letter supply cap:** 65,730 (Σ floor(slots × 3))
+  - Note: the idealized headline is **65,730** = 3 × 21,910 *before* per-letter
+    flooring. The deployable per-ID caps sum to **65,730**. (The multiple is 3.0 since
     decisions.md #21; at 2.5× the caps summed to 57,294. The original spec's figures were for the
     4,438-word dictionary at 2.5×: 55,475 and 55,467.)
 
 ## Appendix A — Letter economy
 
-Mint odds = a letter's share of the 21,895 slots. Supply cap = floor(slots × 3).
+Mint odds = a letter's share of the 21,910 slots. Supply cap = floor(slots × 3).
 
 | Letter | Slots | Mint odds | Supply cap (3×) |
 |---|---:|---:|---:|
-| E | 2,312 | 10.56% | 6,936 |
-| S | 2,281 | 10.42% | 6,843 |
-| A | 1,809 | 8.26% | 5,427 |
-| O | 1,461 | 6.67% | 4,383 |
+| E | 2,314 | 10.56% | 6,942 |
+| S | 2,283 | 10.42% | 6,849 |
+| A | 1,810 | 8.26% | 5,430 |
+| O | 1,463 | 6.68% | 4,389 |
 | R | 1,454 | 6.64% | 4,362 |
-| L | 1,241 | 5.67% | 3,723 |
-| T | 1,239 | 5.66% | 3,717 |
-| I | 1,221 | 5.58% | 3,663 |
+| L | 1,243 | 5.67% | 3,729 |
+| T | 1,239 | 5.65% | 3,717 |
+| I | 1,222 | 5.58% | 3,666 |
 | N | 1,006 | 4.59% | 3,018 |
-| D | 898 | 4.10% | 2,694 |
-| U | 794 | 3.63% | 2,382 |
-| C | 759 | 3.47% | 2,277 |
-| P | 716 | 3.27% | 2,148 |
-| M | 635 | 2.90% | 1,905 |
-| Y | 607 | 2.77% | 1,821 |
+| D | 899 | 4.10% | 2,697 |
+| U | 794 | 3.62% | 2,382 |
+| C | 759 | 3.46% | 2,277 |
+| P | 717 | 3.27% | 2,151 |
+| M | 636 | 2.90% | 1,908 |
+| Y | 608 | 2.77% | 1,824 |
 | H | 600 | 2.74% | 1,800 |
-| B | 531 | 2.43% | 1,593 |
+| B | 531 | 2.42% | 1,593 |
 | G | 514 | 2.35% | 1,542 |
 | K | 457 | 2.09% | 1,371 |
 | F | 412 | 1.88% | 1,236 |
 | W | 364 | 1.66% | 1,092 |
 | V | 258 | 1.18% | 774 |
 | Z | 107 | 0.49% | 321 |
-| X | 99 | 0.45% | 297 |
+| X | 100 | 0.46% | 300 |
 | J | 74 | 0.34% | 222 |
 | Q | 46 | 0.21% | 138 |
 
@@ -59,24 +59,24 @@ tiebreak. Common is the least rare 50% (a floor cut), Uncommon runs to 80%, the
 
 | Tier | Words | Share | Stake weight | Claim fee | All its words, claimed once |
 |---|---:|---:|---:|---:|---:|
-| Common | 2,189 | 49.99% | 1 | $0.50 (1×) | $1,094.50 |
-| Uncommon | 1,314 | 30.01% | 1.25 | $1.00 (2×) | $1,314.00 |
-| Rare | 626 | 14.30% | 1.75 | $1.50 (3×) | $939.00 |
-| Legendary | 200 | 4.57% | 2.5 | $2.50 (5×) | $500.00 |
+| Common | 2,191 | 50.00% | 1 | $0.50 (1×) | $1,095.50 |
+| Uncommon | 1,314 | 29.99% | 1.25 | $1.00 (2×) | $1,314.00 |
+| Rare | 627 | 14.31% | 1.75 | $1.50 (3×) | $940.50 |
+| Legendary | 200 | 4.56% | 2.5 | $2.50 (5×) | $500.00 |
 | Mythic | 50 | 1.14% | 4 | $4.00 (8×) | $200.00 |
 
 > The stake weight is a word's share of the daily yield and the weekly bounty against a Common
 > word's (decisions.md #67). The claim fee is the base ($0.50, a Common word's) times the
 > tier's claim multiple, a ladder of its own (decisions.md #60): the two columns are independent.
-> Claiming the whole dictionary once: $4,047.50, against
-> $2,189.50 at the old flat fee.
+> Claiming the whole dictionary once: $4,050.00, against
+> $2,191.00 at the old flat fee.
 
 > Note: the cuts fall at floor(N × .50/.80/.95/.99), so each count is exact, and `npm test` pins all five.
 > (The spec's Appendix B was written for 4,438 words: 2,219 / 1,330 / 667 / 177 / 45.)
 
 ### The 50 Mythic words (rarest first)
 
-JAZZY, FUZZY, BUZZY, WHIZZ, FIZZY, DIZZY, FRIZZ, ABUZZ, JIFFY, TIZZY, QUAFF, QUICK, JUMPY, JUNKY, PIZZA, QUACK, MEZZO, KUDZU, JUMBO, QUBIT, QUIRK, WOJAK, JAMMY, JUICY, AFFIX, JANKY, BUXOM, MEZZE, QUOTH, ZIPPY, OXBOW, ZINGY, DJING, MIXUP, QUARK, DIVVY, WHIFF, GAUZY, XEROX, JIVED, HUFFY, WOOZY, ZUMBA, QUALM, BHAJI, HIJAB, SQUIB, NIQAB, QUINT, JUKED.
+JAZZY, FUZZY, BUZZY, WHIZZ, FIZZY, DIZZY, FRIZZ, ABUZZ, JIFFY, TIZZY, QUAFF, QUICK, JUMPY, JUNKY, PIZZA, QUACK, MEZZO, KUDZU, JUMBO, QUBIT, QUIRK, WOJAK, JAMMY, JUICY, JANKY, AFFIX, MEZZE, BUXOM, QUOTH, ZIPPY, ZINGY, OXBOW, DJING, QUARK, MIXUP, DIVVY, WHIFF, GAUZY, JIVED, HUFFY, XEROX, WOOZY, ZUMBA, BHAJI, HIJAB, QUALM, SQUIB, NIQAB, QUINT, JUKED.
 
 ### All 46 Q-words
 
@@ -84,4 +84,4 @@ EQUAL, EQUIP, IRAQI, NIQAB, PIQUE, QUACK, QUADS, QUAFF, QUAIL, QUAKE, QUALM, QUA
 
 ### Cheapest starter words (most common letters)
 
-EASES, SEERS, ERASE, SAREE, OASES, SEARS, SENSE, LEASE, EASEL, TEASE, SEALS, SALES … (Common tier, 2,189 words)
+EASES, SEERS, SAREE, ERASE, OASES, SEARS, SENSE, LEASE, EASEL, TEASE, SEALS, SALES … (Common tier, 2,191 words)

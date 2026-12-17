@@ -214,7 +214,7 @@ export const OFFER_UNREAD = "I can’t read the game’s words right now. Try ag
 
 /**
  * Its rarity, counted among the words the game OFFERS (decisions.md #111: a held word is never
- * counted where a player reads it): "CRANE is one of 2,076 Common words." `offered` null (couldn't
+ * counted where a player reads it): "CRANE is one of 2,077 Common words." `offered` null (couldn't
  * be read): no number, never the whole dictionary's. A word somebody holds that is held back in a
  * set (it was theirs before the set) counts itself in.
  */

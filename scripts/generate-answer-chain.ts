@@ -9,12 +9,12 @@
  * only once `currentCommit == 0`, i.e. after the chain is exhausted — any other terminal would brick
  * rotation.
  *
- * Words are drawn from a FROZEN answer pool (src/lib/answerPool.ts; `--pool`, default v2, the pool of
- * every new chain since decisions.md #107), UPPERCASE, matching `Words.claim` / the on-chain
+ * Words are drawn from a FROZEN answer pool (src/lib/answerPool.ts; `--pool`, default v3, the pool of
+ * every new chain since decisions.md #136; v2 since #107 before it), UPPERCASE, matching `Words.claim` / the on-chain
  * `tokenId = keccak256(bytes(word))`, no repeats. The file records the pool, and the network's
  * registry must name the same one (`answerPool`): the keeper derives from the registry's.
  *
- *   npm run answerchain:generate                     # every word of v2 once (4,379 days) → contracts/answer-chain.secret.json
+ *   npm run answerchain:generate                     # every word of v3 once (4,382 days) → contracts/answer-chain.secret.json
  *   npm run answerchain:generate -- --days 365
  *   npm run answerchain:generate -- --words my-schedule.txt --out other.secret.json --force
  *   npm run answerchain:generate -- --new-seed       # seeded: a 64-hex secret re-derives it all

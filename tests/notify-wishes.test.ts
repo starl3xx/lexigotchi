@@ -100,10 +100,11 @@ describe("what it tells of", () => {
   it("the deal alert names the wished word for a letter too, so the two agree", () => {
     const wallets = [{ wallet: A, letters: bag("niht") }];
     const g = book(ask(id("g"), 1e6));
-    // A g finishes NIGHT and THING; unwished, NIGHT ranks first (both Rare, decisions.md #105)
+    // A g finishes NIGHT and THING; unwished, THING ranks first (both Rare anagrams, ordered by a
+    // rounding difference in their scores since PAXOS joined, decisions.md #105 and #136)
     const plain = rankedDeals(wallets, WORDS, g, notMine);
-    expect(plain.find((p) => p.letter === "g")?.word).not.toBe("THING");
-    expect(rankedDeals(wallets, WORDS, g, notMine, undefined, new Set(["THING"]))[0]).toMatchObject({ letter: "g", word: "THING" });
+    expect(plain.find((p) => p.letter === "g")?.word).not.toBe("NIGHT");
+    expect(rankedDeals(wallets, WORDS, g, notMine, undefined, new Set(["NIGHT"]))[0]).toMatchObject({ letter: "g", word: "NIGHT" });
   });
 });
 

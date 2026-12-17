@@ -225,6 +225,7 @@ export function wordCategoryMap(): ReadonlyMap<string, WordCategory> {
     [CATEGORIES.SLANG_ALLOWLIST, "Slang"],
     [CATEGORIES.ROUND_36_ADDITIONS, "Round 36"],
     [CATEGORIES.ROUND_41_ADDITIONS, "Round 41"],
+    [CATEGORIES.ROUND_42_ADDITIONS, "Round 42"],
   ];
   for (const [list, label] of entries) {
     for (const w of list) {
