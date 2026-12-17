@@ -4,6 +4,7 @@
  * Create a poll (2-4 options, category, duration) and monitor or close live polls early.
  */
 import { useState } from "react";
+import type { AdminBountyThemesState } from "@/app/api/admin/bounty-themes/route";
 import type { AdminPollsState } from "@/app/api/admin/polls/route";
 import {
   POLL_KINDS,
@@ -15,7 +16,17 @@ import {
   formatPollTimeLeft,
   type PollKind,
 } from "@/lib/polls";
-import { BOUNTY_POLL_SLATES } from "@/lib/bountyThemes";
+import {
+  BOUNTY_POLL_SLATES,
+  BOUNTY_THEME_COOLDOWN_WEEKS,
+  bountyPollTargetPeriod,
+  checkBountyThemeCooldown,
+  formatThemeCooldownShort,
+  getBountyThemeCooldowns,
+  periodDateRange,
+  suggestBountyPollSlate,
+  validateBountyPollOptions,
+} from "@/lib/bountyThemes";
 import { THEMES } from "@/lib/themes";
 import { useAdminApi } from "../useAdminApi";
 import { GatedState } from "../GatedState";
@@ -32,10 +43,12 @@ const DURATIONS = [
 
 export function TablePollsAdmin() {
   const api = useAdminApi<AdminPollsState>("/api/admin/polls");
+  const bountyApi = useAdminApi<AdminBountyThemesState>("/api/admin/bounty-themes");
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<PollKind>("bounty");
   const [options, setOptions] = useState<string[]>(["", ""]);
   const [durationHours, setDurationHours] = useState<number>(72);
+  const [slateSeed, setSlateSeed] = useState(0);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ tone: Tone; text: string } | null>(null);
 
@@ -65,16 +78,33 @@ export function TablePollsAdmin() {
     );
   }
 
+  const bountyData = bountyApi.data?.ready === true ? bountyApi.data : null;
+  const bountyOverrides = bountyData ? bountyData.overrides : {};
+  const bountyTargetPeriod = bountyData
+    ? Math.max(bountyData.currentPeriod + 1, bountyPollTargetPeriod(Date.now() + durationHours * 3_600_000))
+    : null;
+  const bountyCooldowns =
+    bountyTargetPeriod !== null ? getBountyThemeCooldowns(bountyTargetPeriod, bountyOverrides) : null;
+  const eligibleThemeCount =
+    bountyTargetPeriod !== null
+      ? THEMES.filter((_, idx) => checkBountyThemeCooldown(bountyTargetPeriod, idx, bountyOverrides).ok).length
+      : null;
+
   const cleanTitle = title.trim();
   const cleanOpts = options.map((o) => o.trim()).filter(Boolean);
   const distinctCount = new Set(cleanOpts.map((o) => o.toLowerCase())).size;
+  const bountyCheck =
+    kind === "bounty" && bountyTargetPeriod !== null
+      ? validateBountyPollOptions(cleanOpts, bountyTargetPeriod, bountyOverrides)
+      : null;
   const ready =
     cleanTitle.length >= 4 &&
     cleanTitle.length <= POLL_TITLE_MAX &&
     cleanOpts.length >= POLL_MIN_OPTIONS &&
     cleanOpts.length <= POLL_MAX_OPTIONS &&
     distinctCount === cleanOpts.length &&
-    cleanOpts.every((o) => o.length <= POLL_OPTION_MAX);
+    cleanOpts.every((o) => o.length <= POLL_OPTION_MAX) &&
+    (!bountyCheck || bountyCheck.ok);
 
   const updateOption = (idx: number, val: string) => {
     setOptions((prev) => prev.map((item, i) => (i === idx ? val : item)));
@@ -185,21 +215,58 @@ export function TablePollsAdmin() {
             )}
           </div>
           {kind === "bounty" && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-ink/60">Quick slates:</span>
-              {BOUNTY_POLL_SLATES.map((slate) => (
-                <button
-                  key={slate.label}
-                  type="button"
-                  onClick={() => {
-                    if (!title.trim()) setTitle("Which bounty theme should run next week?");
-                    setOptions(slate.indices.map((idx) => THEMES[idx].name));
-                  }}
-                  className="rounded-lg border-2 border-ink/25 bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-ink"
-                >
-                  {slate.label}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              {bountyTargetPeriod !== null && eligibleThemeCount !== null && (
+                <div className="text-[11px] font-medium text-ink/65">
+                  {BOUNTY_THEME_COOLDOWN_WEEKS}-week cooldown for{" "}
+                  <strong className="text-ink">{periodDateRange(bountyTargetPeriod).label}</strong>:{" "}
+                  {eligibleThemeCount} of {THEMES.length} themes eligible.
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-ink/60">Quick slates:</span>
+                {bountyTargetPeriod !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!title.trim()) setTitle("Which bounty theme should run next week?");
+                      const picked = suggestBountyPollSlate(bountyTargetPeriod, bountyOverrides, 4, slateSeed);
+                      setOptions(picked.map((idx) => THEMES[idx].name));
+                      setSlateSeed((s) => s + 1);
+                    }}
+                    className="rounded-lg border-2 border-ink bg-teal/25 px-2 py-1 text-[11px] font-extrabold text-ink hover:bg-teal/40"
+                  >
+                    Suggest 4 eligible
+                  </button>
+                )}
+                {BOUNTY_POLL_SLATES.map((slate) => {
+                  const blockedTheme =
+                    bountyTargetPeriod !== null
+                      ? slate.indices.find((idx) => !checkBountyThemeCooldown(bountyTargetPeriod, idx, bountyOverrides).ok)
+                      : undefined;
+                  const disabled = blockedTheme !== undefined;
+                  const cdInfo = blockedTheme !== undefined ? bountyCooldowns?.get(blockedTheme) : undefined;
+                  return (
+                    <button
+                      key={slate.label}
+                      type="button"
+                      disabled={disabled}
+                      title={
+                        disabled
+                          ? `${THEMES[blockedTheme].name}${cdInfo ? ` (${formatThemeCooldownShort(cdInfo)})` : " is on cooldown"}`
+                          : undefined
+                      }
+                      onClick={() => {
+                        if (!title.trim()) setTitle("Which bounty theme should run next week?");
+                        setOptions(slate.indices.map((idx) => THEMES[idx].name));
+                      }}
+                      className="rounded-lg border-2 border-ink/25 bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {slate.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
           {options.map((opt, i) => (
@@ -211,14 +278,28 @@ export function TablePollsAdmin() {
                   onChange={(e) => {
                     if (e.target.value) updateOption(i, e.target.value);
                   }}
-                  className="max-w-[14rem] rounded-xl border-2 border-ink/30 bg-card px-2 py-2 text-xs font-medium outline-none"
+                  className="max-w-[16rem] rounded-xl border-2 border-ink/30 bg-card px-2 py-2 text-xs font-medium outline-none"
                 >
                   <option value="">Pick theme…</option>
-                  {THEMES.map((t) => (
-                    <option key={t.name} value={t.name}>
-                      {t.name}
-                    </option>
-                  ))}
+                  {THEMES.map((t, idx) => {
+                    const check =
+                      bountyTargetPeriod !== null
+                        ? checkBountyThemeCooldown(bountyTargetPeriod, idx, bountyOverrides)
+                        : { ok: true as const };
+                    const cd = bountyCooldowns?.get(idx);
+                    const isCurrent = t.name === opt;
+                    const suffix = !check.ok
+                      ? cd
+                        ? ` (${formatThemeCooldownShort(cd)})`
+                        : " (cooldown conflict)"
+                      : "";
+                    return (
+                      <option key={t.name} value={t.name} disabled={!check.ok && !isCurrent}>
+                        {t.name}
+                        {suffix}
+                      </option>
+                    );
+                  })}
                 </select>
               )}
               <div className="min-w-[10rem] flex-1">
@@ -241,6 +322,12 @@ export function TablePollsAdmin() {
             </div>
           ))}
         </div>
+
+        {bountyCheck && !bountyCheck.ok && (
+          <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
+            <span className="text-xs">{bountyCheck.error}</span>
+          </Banner>
+        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <ConfirmButton phrase="poll" disabled={busy || !ready} onConfirm={() => void submitCreate()}>

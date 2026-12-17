@@ -13,9 +13,14 @@ import { useMemo, useState } from "react";
 import type { AdminBountyThemesState } from "@/app/api/admin/bounty-themes/route";
 import type { AdminPollsState } from "@/app/api/admin/polls/route";
 import {
+  BOUNTY_THEME_COOLDOWN_WEEKS,
+  checkBountyThemeCooldown,
+  formatThemeCooldownShort,
+  getBountyThemeCooldowns,
   matchThemeByLabel,
   periodDateRange,
   resolveThemeForPeriod,
+  wasDefaultThemeShifted,
 } from "@/lib/bountyThemes";
 import { isPollVisible } from "@/lib/polls";
 import { THEMES, themeForPeriod } from "@/lib/themes";
@@ -95,12 +100,16 @@ export function BountyThemeScheduleAdmin() {
       return next;
     });
     const range = periodDateRange(period).label;
+    const resolvedAfterReset =
+      themeIdx === null
+        ? THEMES[resolveThemeForPeriod(period, res.overrides)].name
+        : THEMES[themeIdx].name;
     setSaid({
       tone: "accent",
       text:
         themeIdx === null
-          ? `Reset ${range} back to default rotation (${THEMES[themeForPeriod(period)].name}).`
-          : `Locked ${range} to “${THEMES[themeIdx].name}”.`,
+          ? `Reset ${range} back to ${resolvedAfterReset}.`
+          : `Locked ${range} to “${resolvedAfterReset}”.`,
     });
     api.reload();
   };
@@ -111,13 +120,17 @@ export function BountyThemeScheduleAdmin() {
     recentWinner !== null &&
     resolveThemeForPeriod(nextPeriod, overrides) === recentWinner.themeIdx &&
     overrides[String(nextPeriod)] === recentWinner.themeIdx;
+  const recentWinnerCooldown =
+    nextPeriod !== null && recentWinner !== null
+      ? checkBountyThemeCooldown(nextPeriod, recentWinner.themeIdx, overrides)
+      : null;
 
   return (
     <AdminCard title={head}>
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
-          Bounty weeks run Thursday 00:00 UTC to Wednesday 23:59 UTC. The active week is locked so nobody&apos;s staked words change mid-week;
-          upcoming weeks can be locked to the winning poll option below.
+          Bounty weeks run Thursday 00:00 UTC to Wednesday 23:59 UTC. The active week is locked so nobody&apos;s staked words change mid-week,
+          and every theme carries a {BOUNTY_THEME_COOLDOWN_WEEKS}-week cooldown so themes cannot repeat back-to-back or close together.
         </span>
       </Banner>
 
@@ -133,10 +146,13 @@ export function BountyThemeScheduleAdmin() {
                   “{recentWinner.themeName}” won “{recentWinner.pollTitle}” ({recentWinner.votes}{" "}
                   {recentWinner.votes === 1 ? "vote" : "votes"}).
                 </div>
+                {recentWinnerCooldown && !recentWinnerCooldown.ok && (
+                  <div className="mt-1 font-bold text-candy">{recentWinnerCooldown.error}</div>
+                )}
               </div>
               <button
                 type="button"
-                disabled={busyPeriod !== null}
+                disabled={busyPeriod !== null || (recentWinnerCooldown !== null && !recentWinnerCooldown.ok)}
                 onClick={() => void applyTheme(nextPeriod, recentWinner.themeIdx)}
                 className="rounded-lg border-2 border-ink bg-teal px-3 py-1.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#1b1714] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-40"
               >
@@ -153,7 +169,11 @@ export function BountyThemeScheduleAdmin() {
                   {periodDateRange(currentPeriod).label} · Period {currentPeriod}
                 </span>
                 <span className="text-xs font-bold text-ink/60">
-                  {overrides[String(currentPeriod)] !== undefined ? "Voted override" : "Default rotation"}
+                  {overrides[String(currentPeriod)] !== undefined
+                    ? "Voted override"
+                    : wasDefaultThemeShifted(currentPeriod, overrides)
+                      ? `Auto-shifted (${BOUNTY_THEME_COOLDOWN_WEEKS}w cooldown)`
+                      : "Default rotation"}
                 </span>
               </div>
               <div className="mt-0.5 text-xs text-ink/80">
@@ -168,10 +188,14 @@ export function BountyThemeScheduleAdmin() {
               const defIdx = themeForPeriod(period);
               const savedOverride = overrides[String(period)];
               const activeIdx = resolveThemeForPeriod(period, overrides);
+              const shifted = wasDefaultThemeShifted(period, overrides);
               const chosenIdx = drafts[period] ?? activeIdx;
               const dirty = chosenIdx !== activeIdx;
               const isOverridden = savedOverride !== undefined;
               const range = periodDateRange(period);
+              const cooldowns = getBountyThemeCooldowns(period, overrides);
+              const chosenCheck = dirty ? checkBountyThemeCooldown(period, chosenIdx, overrides) : { ok: true as const };
+              const resetCheck = isOverridden ? checkBountyThemeCooldown(period, null, overrides) : { ok: true as const };
 
               return (
                 <div key={period} className="rounded-xl border-2 border-ink/15 bg-paper px-3 py-2.5">
@@ -180,7 +204,11 @@ export function BountyThemeScheduleAdmin() {
                       {range.label} · Period {period}
                     </span>
                     <span className={`font-bold ${isOverridden ? "text-teal-ink" : "text-ink/55"}`}>
-                      {isOverridden ? "Override active" : "Default rotation"}
+                      {isOverridden
+                        ? "Override active"
+                        : shifted
+                          ? `Auto-shifted (${BOUNTY_THEME_COOLDOWN_WEEKS}w cooldown)`
+                          : "Default rotation"}
                     </span>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -190,16 +218,27 @@ export function BountyThemeScheduleAdmin() {
                       onChange={(e) => setDrafts((prev) => ({ ...prev, [period]: Number(e.target.value) }))}
                       className="min-w-0 flex-1 rounded-xl border-2 border-ink bg-card px-2.5 py-1.5 text-xs font-medium outline-none"
                     >
-                      {THEMES.map((t, i) => (
-                        <option key={i} value={i}>
-                          {t.name}
-                          {i === defIdx ? " (default)" : ""}
-                        </option>
-                      ))}
+                      {THEMES.map((t, i) => {
+                        const check = checkBountyThemeCooldown(period, i, overrides);
+                        const cd = cooldowns.get(i);
+                        const suffix = !check.ok
+                          ? cd
+                            ? ` (${formatThemeCooldownShort(cd)})`
+                            : " (cooldown conflict)"
+                          : i === defIdx
+                            ? " (default)"
+                            : "";
+                        return (
+                          <option key={i} value={i} disabled={!check.ok && i !== activeIdx}>
+                            {t.name}
+                            {suffix}
+                          </option>
+                        );
+                      })}
                     </select>
                     <button
                       type="button"
-                      disabled={busyPeriod !== null || !dirty}
+                      disabled={busyPeriod !== null || !dirty || !chosenCheck.ok}
                       onClick={() => void applyTheme(period, chosenIdx)}
                       className="rounded-lg border-2 border-ink bg-teal px-3 py-1.5 text-xs font-extrabold text-ink disabled:opacity-40"
                     >
@@ -208,7 +247,8 @@ export function BountyThemeScheduleAdmin() {
                     {isOverridden && (
                       <button
                         type="button"
-                        disabled={busyPeriod !== null}
+                        disabled={busyPeriod !== null || !resetCheck.ok}
+                        title={!resetCheck.ok ? resetCheck.error : undefined}
                         onClick={() => void applyTheme(period, null)}
                         className="rounded-lg border-2 border-ink/25 bg-card px-2.5 py-1.5 text-xs font-bold text-ink/70 hover:border-ink hover:text-ink disabled:opacity-40"
                       >
@@ -216,6 +256,12 @@ export function BountyThemeScheduleAdmin() {
                       </button>
                     )}
                   </div>
+                  {!chosenCheck.ok && (
+                    <div className="mt-1.5 text-[11px] font-bold text-candy">{chosenCheck.error}</div>
+                  )}
+                  {isOverridden && !resetCheck.ok && (
+                    <div className="mt-1.5 text-[11px] text-ink/65">{resetCheck.error}</div>
+                  )}
                 </div>
               );
             })}

@@ -8,6 +8,7 @@
  */
 import {
   bountyThemeOverridesKey,
+  checkBountyThemeCooldown,
   parseBountyThemeOverrides,
   type BountyThemeOverrides,
 } from "@/lib/bountyThemes";
@@ -71,7 +72,12 @@ export async function setBountyThemeOverride(
         status: 503,
       };
     }
-    const next: BountyThemeOverrides = { ...parseBountyThemeOverrides(cur.value) };
+    const current = parseBountyThemeOverrides(cur.value);
+    const cooldownCheck = checkBountyThemeCooldown(period, themeIdx, current);
+    if (!cooldownCheck.ok) {
+      return { ok: false, error: cooldownCheck.error, status: 400 };
+    }
+    const next: BountyThemeOverrides = { ...current };
     if (themeIdx === null) {
       delete next[String(period)];
     } else {

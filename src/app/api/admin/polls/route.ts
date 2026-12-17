@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkAdmin, refusalBody } from "@/lib/admin/serverAuth";
+import { bountyPollTargetPeriod, validateBountyPollOptions } from "@/lib/bountyThemes";
+import { readBountyThemeOverridesStrict } from "@/lib/db/bountyThemes";
 import { closePoll, createPoll, listAdminPolls, type AdminPollView } from "@/lib/db/polls";
 import { NETWORK } from "@/lib/onchain/network";
 import { validatePollInput } from "@/lib/polls";
@@ -57,6 +59,18 @@ export async function POST(req: Request) {
 
   const checked = validatePollInput(body);
   if (!checked.ok) return refuse(checked.error);
+  if (checked.value.kind === "bounty") {
+    let overrides;
+    try {
+      overrides = await readBountyThemeOverridesStrict(NETWORK.id);
+    } catch (err) {
+      console.error("[admin/polls] bounty cooldown read failed:", String((err as Error)?.message ?? err).slice(0, 160));
+      return refuse("Could not verify bounty theme cooldowns right now. Try again.", 503);
+    }
+    const targetPeriod = bountyPollTargetPeriod(checked.value.closesAt.getTime());
+    const cooldownCheck = validateBountyPollOptions(checked.value.options, targetPeriod, overrides);
+    if (!cooldownCheck.ok) return refuse(cooldownCheck.error, 400);
+  }
   try {
     const res = await createPoll(NETWORK.id, checked.value, gate.who);
     if (!res.ok) return refuse(res.error, res.error.includes("0029") ? 503 : 500);
