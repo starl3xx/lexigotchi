@@ -53,7 +53,7 @@ import { GameIcon } from "@/components/game/GameIcon";
 import { LhawMark } from "@/components/brand/LhawMark";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
-import { EMPTY_PITCH_AVAILABILITY, FOUNDING_SETS, type PitchAvailability } from "@/lib/admin/dictionaryPlan";
+import { EMPTY_PITCH_AVAILABILITY, FOUNDING_SETS, joinPartnerNames, type PitchAvailability } from "@/lib/admin/dictionaryPlan";
 import { illustrationOf, type Pitch } from "./collabPitches";
 import { CollabHeroCard } from "./CollabHeroCard";
 import { CollabWordsExplorer } from "./CollabWordsExplorer";
@@ -84,14 +84,6 @@ const CONTACT = `Message @${X_HANDLE} on X`;
 const LHAW_URL = "https://letshaveaword.fun";
 const spelled = (n: number) => ["no", "one", "two", "three", "four", "five"][n] ?? String(n);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const joinNames = (names: readonly string[]): string | null =>
-  names.length === 0
-    ? null
-    : names.length === 1
-      ? names[0]
-      : names.length === 2
-        ? `${names[0]} and ${names[1]}`
-        : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
 
 function ContactButton({ size = "md", tone = "candy", className = "" }: { size?: "md" | "lg"; tone?: "candy" | "gold"; className?: string }) {
   const pad = size === "lg" ? "px-6 py-3.5 text-lg" : "px-4 py-2 text-sm";
@@ -164,7 +156,7 @@ export function CollabPage({
   const sponsorPrice = `$${TERMS.sponsorUsd.toLocaleString("en-US")}`;
   const foundingTaken = Math.max(0, Math.min(TERMS.foundingSets, availability.foundingTaken));
   const foundingRemaining = Math.max(0, TERMS.foundingSets - foundingTaken);
-  const foundingNamed = joinNames(availability.foundingPartners);
+  const foundingNamed = joinPartnerNames(availability.foundingPartners);
 
   const termsHeading =
     foundingTaken === 0
