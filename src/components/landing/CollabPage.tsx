@@ -53,14 +53,14 @@ import { GameIcon } from "@/components/game/GameIcon";
 import { LhawMark } from "@/components/brand/LhawMark";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
-import { EMPTY_PITCH_AVAILABILITY, FOUNDING_SETS, type PitchAvailability } from "@/lib/admin/dictionaryPlan";
+import { EMPTY_PITCH_AVAILABILITY, FOUNDING_SETS, joinPartnerNames, type PitchAvailability } from "@/lib/admin/dictionaryPlan";
 import { illustrationOf, type Pitch } from "./collabPitches";
 import { CollabHeroCard } from "./CollabHeroCard";
 import { CollabWordsExplorer } from "./CollabWordsExplorer";
 
 /** What the owner decides (starl3xx, 2026-11-28), as he gave it. */
 export const TERMS = {
-  /** "2 founding partner Sets will be free" */
+  /** "3 founding partner Sets will be free" (expanded from 2 to 3 to hold a launch slot for a third founding partner) */
   foundingSets: FOUNDING_SETS,
   /** "After launch, Sponsor set will cost $2500 in USDC" */
   sponsorUsd: 2500,
@@ -156,7 +156,7 @@ export function CollabPage({
   const sponsorPrice = `$${TERMS.sponsorUsd.toLocaleString("en-US")}`;
   const foundingTaken = Math.max(0, Math.min(TERMS.foundingSets, availability.foundingTaken));
   const foundingRemaining = Math.max(0, TERMS.foundingSets - foundingTaken);
-  const foundingNamed = availability.foundingPartners.length > 0 ? availability.foundingPartners.join(", ") : null;
+  const foundingNamed = joinPartnerNames(availability.foundingPartners);
 
   const termsHeading =
     foundingTaken === 0
@@ -176,7 +176,7 @@ export function CollabPage({
     foundingTaken === 0
       ? `${capital(spelled(TERMS.foundingSets))} sets only. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
       : foundingRemaining > 0
-        ? `${capital(spelled(TERMS.foundingSets))} launch sets total: ${spelled(foundingTaken)} ${foundingTaken === 1 ? "is" : "are"} locked${foundingNamed ? ` with ${foundingNamed}` : ""}, and ${spelled(foundingRemaining)} remains. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
+        ? `${capital(spelled(TERMS.foundingSets))} launch sets total: ${spelled(foundingTaken)} ${foundingTaken === 1 ? "is" : "are"} locked${foundingNamed ? ` with ${foundingNamed}` : ""}, and ${spelled(foundingRemaining)} ${foundingRemaining === 1 ? "remains" : "remain"}. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
         : `All ${spelled(TERMS.foundingSets)} free launch slots are filled${foundingNamed ? ` (${foundingNamed})` : ""}. Future collab sets use the sponsor rate.`;
 
   const closingLine =

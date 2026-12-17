@@ -21,6 +21,7 @@ import { usePrefersReducedMotion } from "../motionPrefs";
 import { useWake } from "../wake/wakeRun";
 import { forSaleLower, forSaleUpper, hunger, idxToChar, useGame, mineLower, mineUpper, spendLower, type OwnedWord } from "../state";
 import { letterNames, onSaleIds } from "@/lib/market/forSale";
+import { demandLabel } from "@/lib/market/demand";
 import { GameWalletNotice } from "../GameWalletNotice";
 import { WordsPending, wordsUnknown } from "../WordsPending";
 import { EarningsLine } from "../EarningsLine";
@@ -44,6 +45,7 @@ import { useForSale } from "../useForSale";
 import { useWordCases } from "../useShop";
 import { useWordSceneLookup } from "../../scenes/useWordScene";
 import { useStoredChoice } from "../useStoredChoice";
+import { useLetterDemand } from "../useLetterDemand";
 
 const BAG_PAGE = 24;
 
@@ -61,6 +63,7 @@ export function BagScreen() {
   const forSale = useForSale();
   const cases = useWordCases();
   const sceneOf = useWordSceneLookup();
+  const demand = useLetterDemand();
   const ctx = useMemo(
     () => ({
       hungerOf: (w: OwnedWord) => hunger(w),
@@ -213,6 +216,7 @@ export function BagScreen() {
                     key={i}
                     char={idxToChar(i)}
                     count={c}
+                    looking={demand[i]}
                     title={`Raise ${idxToChar(i).toLowerCase()} → ${idxToChar(i)}`}
                     onClick={() => g.openSheet({ kind: "roll", target: { kind: "loose", idx: i } })}
                   />
@@ -232,6 +236,7 @@ export function BagScreen() {
                       char={idxToChar(i)}
                       upper
                       count={c}
+                      looking={demand[i]}
                       title={canSellHere ? `${idxToChar(i)} (raised): tap to list on the Market` : `${idxToChar(i)} (raised)`}
                       onClick={canSellHere ? () => g.openSheet({ kind: "sellLetter", letterId: i + 26 }) : undefined}
                     />
@@ -370,15 +375,22 @@ export function BagScreen() {
  *  fill the wider column instead of a thin row of small squares across an empty page. */
 const LETTER_GRID = "grid grid-cols-6 gap-2.5 md:grid-cols-[repeat(auto-fill,76px)] md:gap-3";
 
-function BagLetter(props: { char: string; upper?: boolean; count: number; title: string; onClick?: () => void }) {
+function BagLetter(props: { char: string; upper?: boolean; count: number; looking?: number; title: string; onClick?: () => void }) {
+  const { looking, ...tileProps } = props;
+  const label = demandLabel(looking);
   return (
-    <>
+    <div className="flex flex-col items-center">
       <div className="md:hidden">
-        <LetterTile {...props} />
+        <LetterTile {...tileProps} />
       </div>
       <div className="hidden md:block">
-        <LetterTile {...props} size={68} />
+        <LetterTile {...tileProps} size={68} />
       </div>
-    </>
+      {label && (
+        <span className="mt-1 whitespace-nowrap text-center text-[10px] font-bold leading-none text-teal-ink">
+          {label}
+        </span>
+      )}
+    </div>
   );
 }

@@ -69,12 +69,15 @@ describe("landing page", () => {
     expect(src).toContain("<OnchainSpecs");
   });
 
-  it("shows Clanker as Founding Partner linking to clanker.world without revealing any reserved set words", () => {
+  it("shows Clanker and Doodles as Founding Partners without revealing any reserved set words", () => {
     const src = readFileSync(resolve(ROOT, "src/components/landing/LandingPage.tsx"), "utf8");
     expect(src).toContain("Founding Partner");
     expect(src).toContain("https://clanker.world");
     expect(src).toContain("/partners/clanker-mark.png");
     expect(readFileSync(resolve(ROOT, "public/partners/clanker-mark.png")).length).toBeGreaterThan(100);
+    expect(src).toContain("https://doodles.app");
+    expect(src).toContain("/partners/doodles-mark.png");
+    expect(readFileSync(resolve(ROOT, "public/partners/doodles-mark.png")).length).toBeGreaterThan(100);
   });
 
   it("keeps the mini-app launch card on shared root links, launching the game at /play", () => {

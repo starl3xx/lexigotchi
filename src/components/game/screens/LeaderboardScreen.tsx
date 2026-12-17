@@ -12,6 +12,7 @@ import { FilterChip, INPUT_CLS } from "../controls";
 import { CaretLeft, CaretRight, MagnifyingGlass, X } from "../ui/icons";
 import { fmtWord, useGame } from "../state";
 import { PlayerChip } from "../PlayerChip";
+import { TableMilestoneCard } from "../TableMilestoneCard";
 import { useMyWallets, useWorld } from "../useWorld";
 // What each board counts is one wording, shared with the bot's /leaderboard (lib/telegramLeaderboard).
 import { BOARD_INFO as BOARDS, type BoardKey, type BoardScope } from "@/lib/boardInfo";
@@ -205,6 +206,9 @@ export function LeaderboardScreen() {
   return (
     <div className="space-y-3">
       <h1 className="font-display text-2xl font-extrabold md:hidden">Leaderboard</h1>
+      <div className="empty:hidden">
+        <TableMilestoneCard />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Leaderboard category">
           {BOARDS.map((b) => (

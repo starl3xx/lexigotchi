@@ -233,9 +233,9 @@ describe("what the page says", () => {
 
   it("gives the owner's terms as he gave them", () => {
     render(<CollabPage pitch={MOCK} />);
-    expect(TERMS.foundingSets).toBe(2);
+    expect(TERMS.foundingSets).toBe(3);
     expect(TERMS.sponsorUsd).toBe(2500);
-    expect(screen.getByRole("heading", { name: "The first two sets are free." })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "The first three sets are free." })).toBeTruthy();
     expect(screen.getByText("$2,500").className).toContain("fig");
     expect(screen.getByText("$0").className).toContain("fig");
     expect(screen.getByText("For each set after launch, paid in USDC.")).toBeTruthy();
@@ -358,13 +358,15 @@ describe("every company has a page of its own", () => {
     expect(PITCH_SLUGS).toContain("bankr");
     expect(PITCH_SLUGS).toContain("base");
     expect(PITCH_SLUGS).not.toContain("clanker");
+    expect(PITCH_SLUGS).not.toContain("doodles");
     expect(PITCHES.base.words).toEqual(["BASED", "DENIM", "BUILD", "COINS", "CHAIN"]);
     for (const slug of PITCH_SLUGS) expect(slug).toMatch(/^[a-z][a-z0-9-]*$/);
     expect(pitchOf("bankr")).toBe(PITCHES.bankr);
-    for (const no of ["", "nobody", "clanker", "BANKR", "__proto__", "constructor", "toString"]) {
+    for (const no of ["", "nobody", "clanker", "doodles", "BANKR", "__proto__", "constructor", "toString"]) {
       expect(pitchOf(no), no).toBeNull();
     }
     await expect(PitchRoute({ params: Promise.resolve({ partner: "clanker" }) })).rejects.toThrow();
+    await expect(PitchRoute({ params: Promise.resolve({ partner: "doodles" }) })).rejects.toThrow();
   });
 
   it("a page shows its own company's card and names no other", async () => {
@@ -554,12 +556,12 @@ describe("every company has a page of its own", () => {
     const { container, unmount } = render(
       <CollabPage
         pitch={MOCK}
-        availability={{ foundingTaken: 1, foundingPartners: ["Acme"] }}
+        availability={{ foundingTaken: 2, foundingPartners: ["Acme", "Beta"] }}
       />,
     );
-    expect(container.textContent).toContain("1 of 2 free launch sets remains, alongside Acme");
+    expect(container.textContent).toContain("1 of 3 free launch sets remains, alongside Acme and Beta");
     expect(container.textContent).toContain("One free founding set left.");
-    expect(container.textContent).toContain("1 of 2 slots left");
+    expect(container.textContent).toContain("1 of 3 slots left");
 
     // The search says only whether a word is in the dictionary: the page knows of no held word.
     const wordsSection = container.querySelector<HTMLElement>("#words")!;
@@ -579,7 +581,8 @@ describe("every company has a page of its own", () => {
         availability={{ foundingTaken: 1, foundingPartners: [] }}
       />,
     );
-    expect(quiet.textContent).toContain("1 of 2 free launch sets remains");
+    expect(quiet.textContent).toContain("2 of 3 free launch sets remain");
+    expect(quiet.textContent).toContain("Two free founding sets left.");
     expect(quiet.textContent).not.toContain("alongside Acme");
     expect(quiet.textContent).not.toContain("(alongside");
     unmountQuiet();

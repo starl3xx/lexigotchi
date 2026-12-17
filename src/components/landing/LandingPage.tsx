@@ -60,6 +60,7 @@ const LINKS = {
   word: `https://basescan.org/token/${WORD_TOKEN}`,
   lhaw: "https://letshaveaword.fun",
   clanker: "https://clanker.world",
+  doodles: "https://doodles.app",
   docs: "/docs", // the player docs (Mintlify, proxied by vercel.json)
   source: "https://github.com/starl3xx/lexigotchi",
   x: "https://x.com/lexigotchi",
@@ -480,45 +481,89 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Founding Partner: Clanker (publicly confirmed ahead of mainnet; five-word set stays unrevealed until launch) */}
-      <section aria-label="Founding Partner" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
-        <a
-          href={LINKS.clanker}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group cel press flex flex-col justify-between gap-4 rounded-2xl bg-card px-5 py-4 text-left sm:flex-row sm:items-center sm:px-6"
-        >
-          <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-[3px] border-ink bg-[#faf7ef] p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- official Clanker Brand Logo Mark (#8A63D2), only scaled */}
-              <img
-                src="/partners/clanker-mark.png"
-                alt="Clanker"
-                width={32}
-                height={32}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-contain"
-                draggable={false}
-              />
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2.5 py-0.5 text-xs font-medium text-gold-ink">
-                  Founding Partner
-                </span>
-                <span className="font-display text-xl font-extrabold leading-tight text-ink">Clanker</span>
+      {/* Founding Partners: Clanker & Doodles (publicly confirmed ahead of mainnet; five-word sets stay unrevealed until their reveals) */}
+      <section aria-label="Founding Partners" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
+        <div className="grid gap-4 md:grid-cols-2">
+          <a
+            href={LINKS.clanker}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group cel press flex h-full flex-col justify-between gap-3 rounded-2xl bg-card px-5 py-4 text-left sm:px-6"
+          >
+            <div className="flex items-start gap-4">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-[3px] border-ink bg-[#faf7ef] p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- official Clanker Brand Logo Mark (#8A63D2), only scaled */}
+                <img
+                  src="/partners/clanker-mark.png"
+                  alt="Clanker"
+                  width={32}
+                  height={32}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-contain"
+                  draggable={false}
+                />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2.5 py-0.5 text-xs font-medium text-gold-ink">
+                      Founding Partner
+                    </span>
+                    <span className="font-display text-xl font-extrabold leading-tight text-ink">Clanker</span>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink/70 transition-colors group-hover:text-candy">
+                    clanker.world
+                    <ArrowRight weight="bold" size={16} aria-hidden />
+                  </span>
+                </div>
+                <p className="mt-1.5 text-sm leading-snug text-ink/70">
+                  A five-word collab set in Clanker’s colors reveals at mainnet launch.
+                </p>
               </div>
-              <p className="mt-1 text-sm leading-snug text-ink/70">
-                A five-word collab set in Clanker’s colors arrives at mainnet launch.
-              </p>
             </div>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink/70 transition-colors group-hover:text-candy">
-            clanker.world
-            <ArrowRight weight="bold" size={16} aria-hidden />
-          </span>
-        </a>
+          </a>
+
+          <a
+            href={LINKS.doodles}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group cel press flex h-full flex-col justify-between gap-3 rounded-2xl bg-card px-5 py-4 text-left sm:px-6"
+          >
+            <div className="flex items-start gap-4">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-[3px] border-ink bg-[#faf7ef] p-1.5">
+                {/* eslint-disable-next-line @next/next/no-img-element -- official Doodles circular mark, only scaled */}
+                <img
+                  src="/partners/doodles-mark.png"
+                  alt="Doodles"
+                  width={36}
+                  height={36}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full rounded-full object-contain"
+                  draggable={false}
+                />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2.5 py-0.5 text-xs font-medium text-gold-ink">
+                      Founding Partner
+                    </span>
+                    <span className="font-display text-xl font-extrabold leading-tight text-ink">Doodles</span>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink/70 transition-colors group-hover:text-candy">
+                    doodles.app
+                    <ArrowRight weight="bold" size={16} aria-hidden />
+                  </span>
+                </div>
+                <p className="mt-1.5 text-sm leading-snug text-ink/70">
+                  A five-word collab set in Doodles’ colors joins right after mainnet launch.
+                </p>
+              </div>
+            </div>
+          </a>
+        </div>
       </section>
 
       {/* Social proof: what beta players are saying on X */}

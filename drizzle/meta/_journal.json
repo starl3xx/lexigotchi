@@ -204,6 +204,13 @@
       "when": 1796684583167,
       "tag": "0028_beta_campaign",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797463894478,
+      "tag": "0029_player_polls",
+      "breakpoints": true
     }
   ]
 }

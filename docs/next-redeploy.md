@@ -934,8 +934,8 @@ for any file that names the redeploy and isn't here.
      (`npm run sets -- reserve`) after all themed and founding sets are imported in the mainnet
      database. Owner, then a PR.
 
-- **Staggered Founding Partner collab rollout (two launch sets):** both free Founding Partner slots
-  (`FOUNDING_SETS = 2`) are committed. Stagger their releases so each partner gets its own headline
+- **Staggered Founding Partner collab rollout (up to three launch sets):** `FOUNDING_SETS = 3`
+  (two committed, one free founding slot open). Stagger releases so each partner gets its own headline
   and the letter Market has liquidity for the second drop:
   1. **Founding Partner #1 (launch week, 48h countdown):** reveal on **Opening Night
      (Tue 2026-12-22)** with a **48-hour countdown** so players have two days to rip packs and trade
@@ -951,10 +951,9 @@ for any file that names the redeploy and isn't here.
      import them into the set's built-in `allowlist` gate in `/admin` (zero contract/code change),
      or add optional Ethereum mainnet `balanceOf` support in `src/lib/sets/firstDay.ts` before
      reveal.
-  4. **Public surfaces once Founding Partner #2 approves public announcement:** keep its 5 words
-     private in Postgres (`/admin` dictionary plan + Sets tab, never in this repo); set
-     `foundingTaken: 2` in the dictionary plan so remaining `/collab/*` pitch pages show both free
-     slots filled ($2,500 USDC sponsor tier); remove the signed partner's pitch entry and assets
-     from `src/components/landing/collabPitches.ts` and `public/collab/`; and update
-     `LandingPage.tsx`'s Founding Partner section to feature both Founding Partners. Owner, then a
-     PR.
+  4. **Public surfaces & `/admin` pitch slots:** Clanker and Doodles are live on `LandingPage.tsx`
+     and `/collab/doodles` has been removed; `/admin → Dictionary` holds `foundingTaken: 2`
+     (`foundingPartners: ["Clanker", "Doodles"]`, `showFoundingPartners: true`) so remaining
+     `/collab/*` pitch pages show 1 of 3 free founding slots left alongside Clanker and Doodles.
+     Keep all reserved five-word sets private in Postgres (`/admin` dictionary plan + Sets tab,
+     never in this repo). Owner.

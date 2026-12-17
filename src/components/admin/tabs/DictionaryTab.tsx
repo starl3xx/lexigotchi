@@ -19,6 +19,7 @@ import { NO_COLLAB, tierWith } from "@/lib/rarity";
 import { COLLAB_WORDS, cleanWord } from "@/lib/sets/rules";
 import {
   FOUNDING_SETS,
+  joinPartnerNames,
   checkCandidateWords,
   exportPlanAsSetsFile,
   type ActiveSetRef,
@@ -98,7 +99,7 @@ function parseWordTokens(text: string): string[] {
 function pitchPreviewText(taken: number, partners: readonly string[], showNames: boolean): string {
   const total = FOUNDING_SETS;
   const remaining = Math.max(0, total - taken);
-  const named = showNames && partners.length > 0 ? partners.join(", ") : null;
+  const named = showNames ? joinPartnerNames(partners) : null;
   // spelled where the page spells it (its first and last lines), digits where it uses digits
   const spelled = ["no", "one", "two", "three", "four", "five"][total] ?? String(total);
   if (taken <= 0) return `First ${spelled} launch sets are $0`;
