@@ -31,7 +31,10 @@ import { fmtWord } from "@/lib/wordAmount";
 import { THEMES } from "@/lib/themes";
 import { resolveThemeForPeriod, type BountyThemeOverrides } from "@/lib/bountyThemes";
 import { readBountyThemeOverridesStrict } from "@/lib/db/bountyThemes";
+import { merkleEpochsAbi } from "@/lib/onchain/abis";
+import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
+import { getPublicClient } from "@/lib/onchain/reads";
 import { bountyPaid, earningsPaid } from "./templates";
 import { notifyPlayers, type PlayerNote, type TellResult } from "./players";
 
@@ -127,7 +130,44 @@ export function paydayNotes(shares: readonly ToldShare[], accountOf: (address: s
   });
 }
 
-/** The bounty notes: per account and week, its words' share, with the week's theme. */
+/**
+ * Read the actual onchain `meta` (theme index) stored in `Bounty.epochs(period)` for paid periods.
+ * Used as a fallback if the DB overrides read fails so bounty payout notes are never dropped and
+ * still report the exact theme the keeper paid.
+ */
+async function readOnchainBountyThemes(periods: readonly number[]): Promise<BountyThemeOverrides | null> {
+  if (!isSuiteDeployed() || periods.length === 0) return null;
+  try {
+    const bounty = addressOf("bounty");
+    const client = getPublicClient();
+    const res = await client.multicall({
+      allowFailure: false,
+      contracts: periods.map((p) => ({
+        address: bounty,
+        abi: merkleEpochsAbi,
+        functionName: "epochs" as const,
+        args: [BigInt(p)] as const,
+      })),
+    });
+    const out: BountyThemeOverrides = {};
+    periods.forEach((p, i) => {
+      const ep = res[i] as unknown as readonly [string, bigint, bigint, bigint, boolean];
+      const idx = Number(ep[3]);
+      if (ep[4] && Number.isInteger(idx) && idx >= 0 && idx < THEMES.length) {
+        out[String(p)] = idx;
+      }
+    });
+    return Object.keys(out).length === periods.length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The bounty notes: per account and week, its words' share, with the week's theme.
+ * When `overrides` is `null` (neither DB nor chain could confirm the theme), still sends the
+ * payout note without naming a guessed theme so players never miss a payout receipt.
+ */
 export function bountyNotes(
   shares: readonly ToldShare[],
   accountOf: (address: string) => string,
@@ -146,9 +186,11 @@ export function bountyNotes(
   return [...by.values()].flatMap((g) => {
     const whole = Number(g.wei / WEI);
     if (whole < 1) return [];
-    const theme = THEMES[resolveThemeForPeriod(g.period, overrides)];
-    const facts: [string, string][] = [["Theme", theme.name], ["Your words’ share", words(whole)]];
-    return [{ account: g.account, wallet: g.wallet, note: bountyPaid(words(whole), theme.short, g.period, undefined, g.waits), facts }];
+    const theme = overrides === null ? null : THEMES[resolveThemeForPeriod(g.period, overrides)];
+    const facts: [string, string][] = theme
+      ? [["Theme", theme.name], ["Your words’ share", words(whole)]]
+      : [["Your words’ share", words(whole)]];
+    return [{ account: g.account, wallet: g.wallet, note: bountyPaid(words(whole), theme ? theme.short : null, g.period, undefined, g.waits), facts }];
   });
 }
 
@@ -165,19 +207,26 @@ export async function notifyPaid(
   if (landed.length === 0 && !epoch.some((s) => s.paidNow)) return { payday: null, bounty: null };
   // One after the other: a bounty week and a payday can be for the same player, and each is its own message.
   const payday = await notifyPlayers("payday", (accountOf) => paydayNotes(toldShares(epoch, landed, accountOf), accountOf), opts);
-  const hasBounty = landed.some((s) => s.stream === "bounty") || epoch.some((s) => s.stream === "bounty" && s.paidNow);
+  const bountyPeriods = [
+    ...new Set([
+      ...landed.filter((s) => s.stream === "bounty").map((s) => s.epochId),
+      ...epoch.filter((s) => s.stream === "bounty" && s.paidNow).map((s) => s.epochId),
+    ]),
+  ];
   let bounty: TellResult | null = null;
-  if (hasBounty) {
+  if (bountyPeriods.length > 0) {
+    let overrides: BountyThemeOverrides | null = null;
     try {
-      const overrides = await readBountyThemeOverridesStrict(NETWORK.id);
-      bounty = await notifyPlayers(
-        "bounty",
-        (accountOf) => bountyNotes(toldShares(epoch, landed, accountOf), accountOf, overrides),
-        opts,
-      );
-    } catch (err) {
-      opts.log?.(`[notify/paid] skipped bounty notes: ${String((err as Error)?.message ?? err).slice(0, 120)}`);
+      overrides = await readBountyThemeOverridesStrict(NETWORK.id);
+    } catch {
+      // Fall back to the onchain Bounty epoch metadata, or send theme-agnostic receipt (never drop the payout note).
+      overrides = await readOnchainBountyThemes(bountyPeriods);
     }
+    bounty = await notifyPlayers(
+      "bounty",
+      (accountOf) => bountyNotes(toldShares(epoch, landed, accountOf), accountOf, overrides),
+      opts,
+    );
   }
   return { payday, bounty };
 }

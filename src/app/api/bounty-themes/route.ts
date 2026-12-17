@@ -9,7 +9,7 @@ import type { BountyThemeOverrides } from "@/lib/bountyThemes";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const PUBLIC_HEADERS = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+const PUBLIC_HEADERS = { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" };
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export interface BountyThemesResponse {

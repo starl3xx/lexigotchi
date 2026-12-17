@@ -106,6 +106,24 @@ describe("bounty theme overrides (lib/bountyThemes)", () => {
     expect(notes).toHaveLength(1);
     expect(notes[0].facts?.[0]).toEqual(["Theme", THEMES[9].name]);
 
+    // When neither DB nor onchain metadata answered (`null`), still send the payout receipt without guessing a theme.
+    const fallbackNotes = bountyNotes(
+      [
+        {
+          stream: "bounty",
+          epochId: 2973,
+          tokenId: "1",
+          account: "0x0000000000000000000000000000000000000001",
+          amount: 10n * 10n ** 18n,
+        },
+      ],
+      (a) => a.toLowerCase(),
+      null,
+    );
+    expect(fallbackNotes).toHaveLength(1);
+    expect(fallbackNotes[0].facts).toHaveLength(1);
+    expect(fallbackNotes[0].note.body).toContain("week’s bounty theme");
+
     const dec24Day = 2973 * 7;
     expect(newThemeOn(dec24Day, 7, overrides)).toBe(THEMES[9].name);
     expect(newThemeOn(dec24Day, 7, null)).toBeNull();

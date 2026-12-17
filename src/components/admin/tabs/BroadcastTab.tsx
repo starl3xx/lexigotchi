@@ -12,6 +12,7 @@ import { useState } from "react";
 import type { LivePayload } from "@/app/api/admin/live/route";
 import { SITE_URL } from "@/lib/site";
 import { THEMES } from "@/lib/themes";
+import { currentBountyPeriod, resolveThemeForPeriod } from "@/lib/bountyThemes";
 import { fmtPct, fmtWordCompact } from "@/lib/admin/format";
 import { AdminCard, Banner, CopyButton, SectionLabel, useFetch } from "../ui";
 import { Info, Megaphone, ShareNetwork } from "../icons";
@@ -28,7 +29,10 @@ export function BroadcastTab() {
   const { data } = useFetch<LivePayload>("/api/admin/live");
   const live = data?.live ? data : null;
   const coin = live?.network?.isTestnet ? "test $WORD" : "$WORD";
-  const theme = live?.bountyTheme != null ? (THEMES[live.bountyTheme] ?? null) : null;
+  const theme =
+    live?.bountyThemeOverrides != null
+      ? (THEMES[resolveThemeForPeriod(currentBountyPeriod(), live.bountyThemeOverrides)] ?? null)
+      : null;
   const [text, setText] = useState("");
 
   // A template is offered only when the numbers it quotes were read: a post never carries a "–" or

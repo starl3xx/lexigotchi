@@ -9,7 +9,7 @@ import { releasedWords } from "@/lib/sets/server";
 import { freeLetterTotals } from "@/lib/db/freeClaims";
 import { freeLetterBudget } from "@/lib/freeLetters";
 import { DEFAULT_PARAMS } from "@/lib/params";
-import { currentBountyPeriod, resolveThemeForPeriod } from "@/lib/bountyThemes";
+import { currentBountyPeriod, type BountyThemeOverrides } from "@/lib/bountyThemes";
 import { readBountyThemeOverridesStrict } from "@/lib/db/bountyThemes";
 import { readClaimRevenue, type ClaimRevenue } from "@/lib/onchain/claimRevenue";
 
@@ -60,8 +60,8 @@ export interface LivePayload {
    * deploy). Null on a Words without the claim fee by rarity, or when the events can't be read.
    */
   claimRevenue?: ClaimRevenue | null;
-  /** Active week's effective `THEMES` index (including any voted override), or null when unread. */
-  bountyTheme?: number | null;
+  /** Per-period bounty theme overrides (including voted themes), or null when unread. */
+  bountyThemeOverrides?: BountyThemeOverrides | null;
 }
 
 const TTL_MS = 60_000;
@@ -111,14 +111,16 @@ async function build(): Promise<LivePayload> {
         }
       : null,
     claimRevenue,
-    bountyTheme: themeOverrides === null ? null : resolveThemeForPeriod(currentBountyPeriod(), themeOverrides),
+    bountyThemeOverrides: themeOverrides,
   };
 }
 
 export async function GET() {
   if (!isSuiteDeployed()) return NextResponse.json({ ok: true, live: false } satisfies LivePayload);
   const headers = { "cache-control": "public, s-maxage=60, stale-while-revalidate=300" };
-  if (cached && Date.now() - cached.at < TTL_MS) return NextResponse.json(cached.body, { headers });
+  const now = Date.now();
+  const samePeriod = cached ? currentBountyPeriod(cached.at) === currentBountyPeriod(now) : false;
+  if (cached && samePeriod && now - cached.at < TTL_MS) return NextResponse.json(cached.body, { headers });
   try {
     inflight ??= build().finally(() => {
       inflight = null;
@@ -128,7 +130,10 @@ export async function GET() {
     return NextResponse.json(body, { headers });
   } catch (err) {
     console.error("[admin/live] failed:", (err as Error).message?.slice(0, 200));
-    if (cached) return NextResponse.json(cached.body, { headers });
+    if (cached) {
+      const stale = samePeriod ? cached.body : { ...cached.body, bountyThemeOverrides: null };
+      return NextResponse.json(stale, { headers: samePeriod ? headers : { "cache-control": "no-store" } });
+    }
     return NextResponse.json({ ok: false, error: "unavailable" }, { status: 503 });
   }
 }

@@ -36,16 +36,15 @@ export function BountyThemeScheduleAdmin() {
 
   const recentWinner = useMemo(() => {
     const polls = pollsApi.data?.polls ?? [];
-    for (const p of polls) {
-      if (p.kind !== "bounty" || p.open || !isPollVisible(p) || p.winnerIndices.length !== 1) continue;
-      const winOpt = p.options[p.winnerIndices[0]];
-      if (!winOpt) continue;
-      const themeIdx = matchThemeByLabel(winOpt.label);
-      if (themeIdx !== null) {
-        return { pollTitle: p.title, themeIdx, themeName: THEMES[themeIdx].name, votes: p.totalVotes };
-      }
-    }
-    return null;
+    // Only inspect the single newest closed visible bounty poll; never fall through to an older poll
+    // if the newest one ended in a tie, had zero votes, or used a custom label.
+    const latest = polls.find((p) => p.kind === "bounty" && !p.open && isPollVisible(p));
+    if (!latest || latest.winnerIndices.length !== 1) return null;
+    const winOpt = latest.options[latest.winnerIndices[0]];
+    if (!winOpt) return null;
+    const themeIdx = matchThemeByLabel(winOpt.label);
+    if (themeIdx === null) return null;
+    return { pollTitle: latest.title, themeIdx, themeName: THEMES[themeIdx].name, votes: latest.totalVotes };
   }, [pollsApi.data]);
 
   if (api.refusal) {
