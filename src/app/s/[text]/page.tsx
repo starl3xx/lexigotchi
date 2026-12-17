@@ -18,6 +18,7 @@ import type { Gild } from "@/components/game/TileCharacter";
 import { parseLinkScene, sceneMeta } from "@/lib/scenes";
 import { cardNumberSoon } from "@/lib/onchain/cardNumbers";
 import { BASE_APP_ID, embedsWithImage } from "@/lib/site";
+import { wordShareDescription } from "@/lib/seo";
 import { caseSoon } from "@/lib/shop/caseSoon";
 import { hiddenFromPages } from "@/lib/sets/pageHidden";
 import { heldLine } from "@/lib/sets/copy";
@@ -39,17 +40,22 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (await hiddenFromPages(tiles.map((t) => t.char).join(""))) return { robots: { index: false, follow: true } };
   const scene = parseLinkScene((await searchParams).scene);
   const text = showcaseText(tiles);
+  const plain = tiles.map((t) => t.char).join("");
+  const dictWord = isWord(plain);
   const title = showcaseTitle(text, isWord(tiles.map((t) => t.char).join("")));
-  const description = "Lexigotchi is a word-pet game on Base. Collect letters, raise them, and spell words only you can own.";
   // The pictures' addresses name the word's stage (read from the chain, never from this link), so a
   // word shared again after an ascension gets pictures at new addresses (lib/showcase, stageQuery).
-  const plain = tiles.map((t) => t.char).join("");
   // And its collab look, read from the sets (lib/showcase, markQuery): a word shared again after
   // its set's reveal gets pictures at new addresses too. And its case, the server's answer
   // (decisions.md #110; never this link's `k`): a word in its case is pictured in it, at an
   // address that names the day it went in. A read that fails names none: the picture then reads
   // the case itself, and is kept for minutes.
-  const [stage, collab, cased] = await Promise.all([stageOf(plain, parseLinkStage((await searchParams).g)), collabSoon(), isWord(plain) ? caseSoon(plain) : null]);
+  const [stage, collab, cased, cardNumber] = await Promise.all([
+    stageOf(plain, parseLinkStage((await searchParams).g)),
+    collabSoon(),
+    dictWord ? caseSoon(plain) : null,
+    dictWord ? cardNumberSoon(plain) : null,
+  ]);
   const mark = collab.get(plain.toUpperCase())?.mark;
   const caseDay = cased?.day ?? null;
   const card = { url: showcaseCardUrl(text, "x", scene, false, stage, mark, caseDay), width: 1200, height: 630, alt: `${text} in Lexigotchi tiles, ${sceneMeta(scene).name}${caseDay ? ", in its Collector’s case" : ""}` };
@@ -57,13 +63,19 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // Search engines index a claimed word's page only (decisions.md #97). A word nobody holds may be
   // held back in a set, and every unclaimed word gets the same answer, so this says nothing about
   // which; a number that can't be read in time is "unclaimed" here, never the other way.
-  const unclaimed = isWord(plain) && (await cardNumberSoon(plain)) === null;
+  const unclaimed = dictWord && cardNumber === null;
+  const description = wordShareDescription({
+    word: plain.toUpperCase(),
+    isDictWord: dictWord,
+    cardNumber,
+    tier: cardNumber !== null ? tierWith(plain, collab) : null,
+  });
   return {
     ...(unclaimed ? { robots: { index: false, follow: true } } : {}),
     title,
     description,
     alternates: { canonical: showcaseUrl(text, scene) },
-    openGraph: { title, description, url: showcaseUrl(text, scene), images: [card] },
+    openGraph: { title, description, url: showcaseUrl(text, scene), siteName: "Lexigotchi", images: [card] },
     twitter: { card: "summary_large_image", site: "@lexigotchi", title, description, images: [card] },
     other: {
       "fc:miniapp": JSON.stringify(embeds.miniapp),
