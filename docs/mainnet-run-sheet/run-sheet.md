@@ -213,10 +213,11 @@ No contract names the relayer, so its address goes nowhere but its key in Vercel
 - who: you
 - status: draft
 - source: `docs/web3-runtime-plan.md` section 2 (“Fund it with a little ETH”); `docs/next-redeploy.md` “The wallets” (balances read on chain before the Sepolia day)
-Send Base ETH to the deployer, the Ledger, the keeper, the price keeper, and the relayer. The signer and revenue wallets never send. Then read the balances.
+Send Base ETH to the deployer, the Ledger, the keeper, the price keeper, and the relayer. The signer and revenue wallets never send. Then read the balances. This runs before the day, so the block loads the RPC itself, as step 3.1 does.
 
-```sh label="Read the balances" needs="RPC DEPLOYER LEDGER KEEPER_ADDR PRICE_KEEPER_ADDR"
-for a in "$DEPLOYER" "$LEDGER" "$KEEPER_ADDR" "$PRICE_KEEPER_ADDR"; do printf '%s ' "$a"; cast balance --ether "$a" --rpc-url "$RPC"; done
+```sh label="Read the balances" needs="DEPLOYER LEDGER KEEPER_ADDR PRICE_KEEPER_ADDR"
+export BASE_MAINNET_RPC_URL="$(grep '^BASE_MAINNET_RPC_URL=' ~/.paradev/projects/lexigotchi/.env.local | cut -d= -f2-)"
+for a in "$DEPLOYER" "$LEDGER" "$KEEPER_ADDR" "$PRICE_KEEPER_ADDR"; do printf '%s ' "$a"; cast balance --ether "$a" --rpc-url "$BASE_MAINNET_RPC_URL"; done
 ```
 
 ## 2. Before the day {#prep}
@@ -257,7 +258,7 @@ Mainnet uses the same production database: its tables keep each network’s rows
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”: the root refuses until `config/deployments.json` says `"claimTiers": true`)
 
-Claude makes the registry PR’s branch at `~/.paradev/worktrees/lexigotchi/registry-mainnet`, from main once the dictionary PR and the tier freeze are in (step 3.4), sets `"claimTiers": true` in `config/deployments.json` with no addresses yet, and links `.env.local` into it. The reserve root takes its leaf format from that file.
+Claude makes the registry PR’s branch at `~/.paradev/worktrees/lexigotchi/registry-mainnet`, from main once the dictionary PR and the tier freeze are in (step 3.4), sets `"claimTiers": true` in `config/deployments.json` with no addresses yet, and links `.env.local` and the main checkout’s `node_modules` into it, so `npm run sets` runs there (step 4.4). Never run `npm ci` in it: through the link, npm would empty the main checkout’s `node_modules`. The reserve root takes its leaf format from that file.
 
 ### Prepare the switch PR {#switch-pr}
 - who: claude
@@ -418,6 +419,7 @@ From the registry branch (step 2.5), whose `config/deployments.json` says `"clai
 
 ```sh label="Run" needs=""
 cd ~/.paradev/worktrees/lexigotchi/registry-mainnet
+[ -e node_modules ] || ln -s ~/.paradev/projects/lexigotchi/node_modules node_modules
 NEXT_PUBLIC_CHAIN_ID=8453 npm run sets -- status
 NEXT_PUBLIC_CHAIN_ID=8453 npm run sets -- reserve
 ```

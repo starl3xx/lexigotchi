@@ -414,21 +414,41 @@ tickClock(); setInterval(tickClock, 20000);
 /* ---------- saving: the artifact's db, with this browser as a fallback ---------- */
 const LS = RUN.meta.storage || "lexi-run-sheet";
 const saveEl = document.getElementById("save");
-let ref = null, dirty = 0, chain = Promise.resolve(), timer = null, gotSnap = false;
+let ref = null, chain = Promise.resolve(), timer = null, gotSnap = false;
 /* The store hands back read-only objects: copy them, or every later edit is silently lost. */
 function norm(s){ const o = (x) => (x && typeof x === "object" ? JSON.parse(JSON.stringify(x)) : {}); return {done: o(s.done), v: o(s.v), choice: o(s.choice)}; }
+const SECS = ["done", "v", "choice"], EMPTY = () => ({done: {}, v: {}, choice: {}});
+/* `base` is the store's state as this browser last saw it, kept beside the browser's own copy. A key
+   whose value differs from `base` is this browser's edit that the store may not have yet, so a
+   snapshot never overwrites it: a tick made before the store loads, or after a failed save, merges
+   in and saves, instead of being lost or writing a stale copy over progress saved elsewhere. */
+let base = EMPTY();
 try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s && typeof s === "object") state = norm(s); } catch (e) {}
-function changed(){
-  refresh();
-  try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {}
-  if (!ref) return;
-  dirty++; saveEl.textContent = "Saving…";
+try { const b = JSON.parse(localStorage.getItem(LS + ":base") || "null"); base = b && typeof b === "object" ? norm(b) : norm(state); } catch (e) { base = norm(state); }
+function merge(b, mine, theirs){
+  const out = EMPTY();
+  for (const sec of SECS) for (const k of new Set([...Object.keys(b[sec]), ...Object.keys(mine[sec]), ...Object.keys(theirs[sec])])) {
+    const val = mine[sec][k] !== b[sec][k] ? mine[sec][k] : theirs[sec][k];
+    if (val !== undefined) out[sec][k] = val;
+  }
+  return out;
+}
+function same(a, b){ return SECS.every((sec) => { const ka = Object.keys(a[sec]); return ka.length === Object.keys(b[sec]).length && ka.every((k) => a[sec][k] === b[sec][k]); }); }
+function keep(){ try { localStorage.setItem(LS, JSON.stringify(state)); localStorage.setItem(LS + ":base", JSON.stringify(base)); } catch (e) {} }
+function save(){
+  if (!ref || !gotSnap) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
-    const snap = JSON.parse(JSON.stringify(state)), mine = dirty;
-    chain = chain.then(() => ref.set(snap)).then(() => { if (dirty === mine) { dirty = 0; saveEl.textContent = "Saved on this page. Claude can read it."; } })
-      .catch((e) => { saveEl.textContent = "Couldn’t save to the page (" + ((e && e.code) || "error") + "). Kept in this browser."; dirty = 0; });
+    const snap = JSON.parse(JSON.stringify(state));
+    chain = chain.then(() => ref.set(snap)).then(() => { saveEl.textContent = "Saved on this page. Claude can read it."; })
+      .catch((e) => { saveEl.textContent = "Couldn’t save to the page (" + ((e && e.code) || "error") + "). Kept in this browser; trying again."; timer = setTimeout(save, 5000); });
   }, 500);
+}
+function changed(){
+  refresh(); keep();
+  if (!ref) return;
+  if (!gotSnap) { saveEl.textContent = "Kept in this browser. It saves here once the saved progress loads."; return; }
+  saveEl.textContent = "Saving…"; save();
 }
 refresh();
 (async () => {
@@ -438,10 +458,13 @@ refresh();
   ref = db.doc("run/state");
   const slow = setTimeout(() => { if (!gotSnap) saveEl.textContent = "Can’t reach the saved progress yet. Showing this browser’s copy."; }, 10000);
   ref.onSnapshot((snap) => {
-    if (!snap.metadata.fromCache) { gotSnap = true; clearTimeout(slow); }
-    if (dirty) return;
-    if (snap.exists) { state = norm(snap.data() || {}); try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} refresh(); }
-    if (!snap.metadata.fromCache) saveEl.textContent = snap.exists ? "Saved on this page. Claude can read it." : "Nothing saved yet. Your first tick saves here.";
+    const server = !snap.metadata.fromCache;
+    if (server) { gotSnap = true; clearTimeout(slow); }
+    const theirs = snap.exists ? norm(snap.data() || {}) : EMPTY();
+    state = merge(base, state, theirs); base = theirs; keep(); refresh();
+    if (!server) return;
+    if (!same(state, theirs)) { saveEl.textContent = "Saving…"; save(); }
+    else saveEl.textContent = snap.exists ? "Saved on this page. Claude can read it." : "Nothing saved yet. Your first tick saves here.";
   }, (e) => { clearTimeout(slow); saveEl.textContent = "Saved in this browser only (" + ((e && e.code) || "error") + ")."; ref = null; });
 })();
 }
