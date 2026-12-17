@@ -33,7 +33,7 @@ import {
 
 export const DICTIONARY_PLAN_KEY = "admin.dictionary.plan";
 /** Total free founding partner launch sets (mirrors TERMS.foundingSets in CollabPage). */
-export const FOUNDING_SETS = 2;
+export const FOUNDING_SETS = 3;
 
 export const HOLD_KINDS = ["sponsor", "themed"] as const;
 export type HoldKind = (typeof HOLD_KINDS)[number];

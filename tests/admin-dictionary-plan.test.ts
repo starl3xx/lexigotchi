@@ -65,16 +65,16 @@ describe("dictionaryPlanOf and checkDictionaryPlan", () => {
       pitch: { foundingTaken: 7, foundingPartners: ["Acme"], showFoundingPartners: false },
       buckets: [],
     });
-    expect(clamped.pitch.foundingTaken).toBe(2);
+    expect(clamped.pitch.foundingTaken).toBe(3);
 
     const rejected = checkDictionaryPlan({
       v: 1,
-      pitch: { foundingTaken: 3, foundingPartners: [], showFoundingPartners: false },
+      pitch: { foundingTaken: 4, foundingPartners: [], showFoundingPartners: false },
       buckets: [],
     });
     expect(rejected.ok).toBe(false);
     if (!rejected.ok) {
-      expect(rejected.errors.join("\n")).toContain("foundingTaken must be a whole number from 0 to 2");
+      expect(rejected.errors.join("\n")).toContain("foundingTaken must be a whole number from 0 to 3");
     }
   });
 });
