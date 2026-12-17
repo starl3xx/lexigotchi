@@ -170,7 +170,7 @@ export function featureSwitches(): Switch[] {
       key: "telegram",
       label: "Beta group bot",
       on: telegramConfigured(),
-      detail: "@lexigotchi_bot welcomes new members, answers commands, files /bug reports, and posts the daily recap and Mythic-word alerts. Release posts and polls come from the GitHub workflows’ own secrets.",
+      detail: "@lexigotchi_bot welcomes new members, answers commands, files /bug reports, and posts the daily recap, Mythic-word alerts, $WORD moves and big buys, and Market sales. Release posts and polls come from the GitHub workflows’ own secrets.",
       missing: need([
         [set("TELEGRAM_BOT_TOKEN"), "TELEGRAM_BOT_TOKEN"],
         [set("TELEGRAM_CHAT_ID"), "TELEGRAM_CHAT_ID"],

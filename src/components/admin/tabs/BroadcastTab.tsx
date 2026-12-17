@@ -18,6 +18,7 @@ import { AdminCard, Banner, CopyButton, SectionLabel, useFetch } from "../ui";
 import { Info, Megaphone, ShareNetwork } from "../icons";
 import { TelegramBroadcast } from "./TelegramBroadcast";
 import { TelegramWordAlerts } from "./TelegramWordAlerts";
+import { TelegramSaleAlerts } from "./TelegramSaleAlerts";
 import { MailboxBroadcast } from "./MailboxBroadcast";
 import { TablePollsAdmin } from "./TablePollsAdmin";
 import { BountyThemeScheduleAdmin } from "./BountyThemeScheduleAdmin";
@@ -140,6 +141,8 @@ export function BroadcastTab() {
       <TelegramBroadcast text={text} />
 
       <TelegramWordAlerts />
+
+      <TelegramSaleAlerts />
 
       <MailboxBroadcast />
 

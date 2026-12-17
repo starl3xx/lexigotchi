@@ -14,6 +14,7 @@ import { boardText } from "@/lib/telegramLeaderboard";
 import { EMOJI, fileOf } from "@/lib/telegramPacks";
 import { recapPost } from "@/lib/telegramRecap";
 import { PLAIN, SIGN_ICONS, signOf } from "@/lib/telegramSigns";
+import { salePost } from "@/lib/telegramSales";
 import { buyPost, movePost } from "@/lib/telegramWord";
 
 // The sends below lay a stand-in id, so they don't wait on the pack's upload; the pack's own ids
@@ -35,6 +36,7 @@ const HEADINGS: Record<string, string> = {
   "word up": movePost({ change: 0.12, since: 86400, packNow: 1, packThen: 2, testnet: true }).text,
   "word down": movePost({ change: -0.12, since: 86400, packNow: 2, packThen: 1, testnet: true }).text,
   "big buy": buyPost({ word: 1_000_000, eth: 0.02 }).text,
+  "market sale": salePost({ words: [{ word: "CRANE", amount: 1 }], letters: [] }, { tierOf: null, testnet: true }).text,
   leaderboard: boardText({ board: "words", scope: "all", rows: [{ name: { text: "ann" }, value: 1 }] }).text,
 };
 

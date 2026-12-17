@@ -10,6 +10,8 @@ paths:
   - "src/lib/telegramReports.ts"
   - "src/lib/telegramWord.ts"
   - "src/lib/telegramWordSettings.ts"
+  - "src/lib/telegramSales.ts"
+  - "src/lib/telegramSaleSettings.ts"
   - "src/lib/telegramPacks.ts"
   - "src/lib/telegramSigns.ts"
   - "config/telegram-emoji.json"
@@ -26,12 +28,14 @@ paths:
   - "src/app/api/cron/telegram-alerts/**/*"
   - "src/app/api/cron/telegram-recap/**/*"
   - "src/app/api/cron/telegram-word/**/*"
+  - "src/app/api/cron/telegram-sales/**/*"
   - "src/app/api/admin/telegram/**/*"
   - "src/app/api/admin/reports/**/*"
   - "src/app/api/profile/telegram/**/*"
   - "src/components/admin/tabs/TelegramBroadcast.tsx"
   - "src/components/admin/tabs/ReportsTab.tsx"
   - "src/components/admin/tabs/TelegramWordAlerts.tsx"
+  - "src/components/admin/tabs/TelegramSaleAlerts.tsx"
   - "src/components/game/TelegramRow.tsx"
   - "src/lib/admin/reportRows.ts"
   - "config/telegram-commands.json"
@@ -189,6 +193,24 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   nothing is posted late; each buy's send-once mark is its transaction (`reminder_marks`, kind
   "word-buy"), and a send Telegram clearly refuses, or a mark that can't be kept, leaves the
   cursor before that buy, so the next run tries it again.
+  **And when something sells on the Market** (decisions.md #137; starl3xx, 2026-12-17, "a cap on
+  letter sales... so it's not spammy"; `lib/telegramSales.ts`, `/api/cron/telegram-sales` every
+  five minutes): one post per purchase TRANSACTION (`saleTxs`), its words on one line and its
+  letters on the next, "Someone just bought CRANE, a Common word, for 10.00M test $WORD." It names
+  NOBODY and gives no dollar figure, as the big-buy post. Each kind has a floor in US dollars on
+  the transaction's TOTAL for that kind at `readOnchainWordPrice` now (`saleCall`): words 0 (every
+  sale), letters $5, at most 12 posts a day, all in the console (`lib/telegramSaleSettings.ts`,
+  `/api/admin/telegram/sales`, `tabs/TelegramSaleAlerts.tsx`; `telegram.sales.settings`, the day's
+  posts in `telegram.sales.posts`). A floor that can't be measured HOLDS the whole transaction
+  unmarked (its mark is one per transaction, so a part posted alone could never follow); a floor of
+  0 needs no value. It reads `market_sales` (`salesSince`, by `sold_at`, the last half hour,
+  `SALE_WINDOW_S`), never the chain: the buyer's browser records a sale seconds after it, and the
+  recorder must tell the seller as it records (lib/notify/sold.ts). So a sale only the keeper's
+  daily pass records is never posted. A sale between two wallets of one account is skipped. The
+  rarity is `tierWith` with the collab sets, left out when they can't be read. Guards as the
+  big-buy post: production only, nothing without readable settings, a `reminder_marks` claim per
+  transaction (kind "market-sale") before the send, given back only on Telegram's clear refusal,
+  and no post when the day's count can't be read.
   **`/leaderboard` gives the game's own boards, top 10, and tags linked players in the group**
   (starl3xx, 2026-11-30: "a /leaderboard command into the bot that tags the people in TG (if it's
   connected) and uses their player usernames if not"; decisions.md #91; `lib/telegramLeaderboard.ts`).

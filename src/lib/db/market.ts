@@ -199,6 +199,22 @@ export function recentSales(chainId: number, limit: number, word?: string): Prom
   );
 }
 
+/**
+ * The sales made since a moment, oldest first (the beta group's sale posts: lib/telegramSales.ts).
+ * By `sold_at`, when the fill was made onchain, never when it was recorded: a sale recorded a day
+ * late is a day old. Before migration 0017, none; a failed read throws.
+ */
+export function salesSince(chainId: number, since: Date): Promise<SaleRow[]> {
+  return orEmpty(() =>
+    getDb()
+      .select()
+      .from(marketSales)
+      // An ISO string, never a JS Date: a Date parameter in raw SQL shifts by the server's offset.
+      .where(and(eq(marketSales.chainId, chainId), sinceDeploy(), gte(marketSales.soldAt, sql`${since.toISOString()}::timestamptz`)))
+      .orderBy(marketSales.soldAt, marketSales.logIndex),
+  );
+}
+
 /** What these sellers sold between two moments (the weekly digest: lib/notify/digest.ts). */
 export function salesBySellers(chainId: number, sellers: readonly string[], since: Date, until: Date): Promise<Pick<SaleRow, "seller" | "buyer" | "kind" | "qty" | "priceWei" | "feeWei" | "soldAt">[]> {
   if (sellers.length === 0) return Promise.resolve([]);
