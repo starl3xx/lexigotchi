@@ -518,7 +518,7 @@ export function LandingPage({
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-ink/70">
-                  A five-word collab set in Clanker’s colors reveals at mainnet launch.
+                  A five-word collab set in Clanker’s colors reveals shortly after launch.
                 </p>
               </div>
             </div>
