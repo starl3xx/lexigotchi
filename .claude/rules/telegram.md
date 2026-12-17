@@ -207,8 +207,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `SALE_WINDOW_S`), never the chain: the buyer's browser records a sale seconds after it, and the
   recorder must tell the seller as it records (lib/notify/sold.ts). So a sale only the keeper's
   daily pass records is never posted. A sale between two wallets of one account is skipped, by the
-  links read strictly (`loadLinkMapStrict`: unread, nothing posts). At most `SALES_PER_RUN` (8) a
-  run, enough that one window's six runs can post `perDay`'s max (48), so none ages out waiting. The
+  links read strictly (`loadLinkMapStrict`: unread, nothing posts). At most `SALES_PER_RUN` (12) a
+  run, enough that the 4 runs a sale is sure of (of a window's 6) post `perDay`'s max (48). The
   rarity is `tierWith` with the collab sets, left out when they can't be read. Guards as the
   big-buy post: production only, nothing without readable settings, a `reminder_marks` claim per
   transaction (kind "market-sale") before the send, given back only on Telegram's clear refusal,

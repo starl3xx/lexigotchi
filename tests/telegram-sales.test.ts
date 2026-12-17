@@ -413,32 +413,34 @@ describe("the route", () => {
     expect((await run()).sent[0].split("\n")[2]).toBe("Someone just bought CRANE, a Legendary word, for 1.00M test $WORD.");
   });
 
-  it("posts at most eight a run, oldest first, and the rest at the next", async () => {
+  it("posts at most twelve a run, oldest first, and the rest at the next", async () => {
     store.rows.set(SETTINGS, { value: { ...ALL, perDay: 48 }, rev: 1 });
-    const txs = Array.from({ length: 10 }, (_, i) => `0x${i}`);
+    const txs = Array.from({ length: 14 }, (_, i) => `0x${i}`);
     sales.rows = txs.map((tx, i) => fill({ tx, ago: 20 - i, kind: "word", word: "CRANE", paid: 1_000_000 }));
     const first = await run();
-    expect(first.sent).toHaveLength(8);
-    expect(first.body).toMatchObject({ posted: 8, later: 2 });
-    expect(marks.log).toEqual(txs.slice(0, 8).map((t) => `claim ${t}`));
+    expect(first.sent).toHaveLength(12);
+    expect(first.body).toMatchObject({ posted: 12, later: 2 });
+    expect(marks.log).toEqual(txs.slice(0, 12).map((t) => `claim ${t}`));
     const next = await run();
     expect(next.sent).toHaveLength(2);
-    expect(next.body).toMatchObject({ posted: 2, told: 8 });
-    expect(posts()).toHaveLength(10);
+    expect(next.body).toMatchObject({ posted: 2, told: 12 });
+    expect(posts()).toHaveLength(14);
   });
 
   it("can post the most a day holds inside one window, so no sale ages out waiting its turn", async () => {
     const { SALES_PER_RUN, SALE_WINDOW_S } = await import("@/lib/telegramSales");
     const { SALE_ALERT_LIMITS } = await import("@/lib/telegramSaleSettings");
-    // vercel.json runs it every five minutes.
-    const runs = SALE_WINDOW_S / (5 * 60);
-    expect(SALES_PER_RUN * runs).toBeGreaterThanOrEqual(SALE_ALERT_LIMITS.perDay.max);
+    // vercel.json runs it every five minutes: six runs a window, but a sale recorded just after a
+    // run's read misses that one, and the cron can start late, so count only the four it is sure of.
+    const sure = SALE_WINDOW_S / (5 * 60) - 2;
+    expect(sure).toBe(4);
+    expect(SALES_PER_RUN * sure).toBeGreaterThanOrEqual(SALE_ALERT_LIMITS.perDay.max);
   });
 
   it("starts no post its time limit can't finish", async () => {
     const { SALE_RUN_BUDGET_MS, SALES_PER_RUN } = await import("@/lib/telegramSales");
     const { maxDuration } = await import("@/app/api/cron/telegram-sales/route");
-    expect(SALES_PER_RUN).toBe(8);
+    expect(SALES_PER_RUN).toBe(12);
     // The last post started, at its worst: its mark (5 s, generously) and a send refused with the
     // icon and tried once more, each try up to lib/telegram's 10 s, then the day's count saved (5 s).
     expect(maxDuration * 1000).toBeGreaterThanOrEqual(SALE_RUN_BUDGET_MS + 5_000 + 2 * 10_000 + 5_000);

@@ -55,11 +55,14 @@ export const SALE_WINDOW_S = 30 * 60;
 
 /**
  * The most sale posts one run sends; the rest are still fresh at the next run, five minutes on.
- * High enough that the six runs of one window can post the most a day may hold
+ * High enough that the runs every sale is SURE to get can post the most a day may hold
  * (`SALE_ALERT_LIMITS.perDay.max`), so a sale the day's limit has room for never ages out of the
- * window waiting its turn (Bugbot on #623). The day's limit is what keeps the group quiet.
+ * window waiting its turn (Bugbot on #623, twice). A window of half an hour holds six runs, but
+ * count four: a sale recorded just after a run's read misses that run, and Vercel's cron starts
+ * late at times. Telegram takes about 20 messages a minute in a group, so 12 at once is safe. The
+ * day's limit is what keeps the group quiet.
  */
-export const SALES_PER_RUN = 8;
+export const SALES_PER_RUN = 12;
 
 /**
  * No new post is started this long after a run began (counted from the route's first line, so the
