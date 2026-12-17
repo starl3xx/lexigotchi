@@ -14,6 +14,7 @@ import type { AdminBountyThemesState } from "@/app/api/admin/bounty-themes/route
 import type { AdminPollsState } from "@/app/api/admin/polls/route";
 import {
   BOUNTY_THEME_COOLDOWN_WEEKS,
+  bountyPollTargetPeriod,
   checkBountyThemeCooldown,
   formatThemeCooldownShort,
   getBountyThemeCooldowns,
@@ -49,7 +50,15 @@ export function BountyThemeScheduleAdmin() {
     if (!winOpt) return null;
     const themeIdx = matchThemeByLabel(winOpt.label);
     if (themeIdx === null) return null;
-    return { pollTitle: latest.title, themeIdx, themeName: THEMES[themeIdx].name, votes: latest.totalVotes };
+    const closesMs = Date.parse(latest.closesAt);
+    const validatedTargetPeriod = Number.isFinite(closesMs) ? bountyPollTargetPeriod(closesMs) : null;
+    return {
+      pollTitle: latest.title,
+      themeIdx,
+      themeName: THEMES[themeIdx].name,
+      votes: latest.totalVotes,
+      validatedTargetPeriod,
+    };
   }, [pollsApi.data]);
 
   if (api.refusal) {
@@ -115,14 +124,22 @@ export function BountyThemeScheduleAdmin() {
   };
 
   const nextPeriod = upcoming[0] ?? null;
-  const nextAlreadyMatches =
-    nextPeriod !== null &&
+  // Lock an early-closed poll to the exact future week its scheduled `closesAt` was validated for,
+  // never an earlier week whose cooldown window differs.
+  const winnerTargetPeriod =
+    nextPeriod === null || recentWinner === null
+      ? null
+      : recentWinner.validatedTargetPeriod !== null
+        ? Math.max(nextPeriod, recentWinner.validatedTargetPeriod)
+        : nextPeriod;
+  const winnerAlreadyMatches =
+    winnerTargetPeriod !== null &&
     recentWinner !== null &&
-    resolveThemeForPeriod(nextPeriod, overrides) === recentWinner.themeIdx &&
-    overrides[String(nextPeriod)] === recentWinner.themeIdx;
+    resolveThemeForPeriod(winnerTargetPeriod, overrides) === recentWinner.themeIdx &&
+    overrides[String(winnerTargetPeriod)] === recentWinner.themeIdx;
   const recentWinnerCooldown =
-    nextPeriod !== null && recentWinner !== null
-      ? checkBountyThemeCooldown(nextPeriod, recentWinner.themeIdx, overrides)
+    winnerTargetPeriod !== null && recentWinner !== null
+      ? checkBountyThemeCooldown(winnerTargetPeriod, recentWinner.themeIdx, overrides)
       : null;
 
   return (
@@ -138,7 +155,7 @@ export function BountyThemeScheduleAdmin() {
         <p className="mt-4 text-xs text-ink/50">Loading…</p>
       ) : (
         <div className="mt-4 space-y-4">
-          {recentWinner && nextPeriod !== null && !nextAlreadyMatches && (
+          {recentWinner && winnerTargetPeriod !== null && !winnerAlreadyMatches && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-teal-ink bg-teal/15 px-3 py-2.5 text-xs">
               <div>
                 <div className="font-bold text-ink">Closed bounty poll winner ready</div>
@@ -153,10 +170,10 @@ export function BountyThemeScheduleAdmin() {
               <button
                 type="button"
                 disabled={busyPeriod !== null || (recentWinnerCooldown !== null && !recentWinnerCooldown.ok)}
-                onClick={() => void applyTheme(nextPeriod, recentWinner.themeIdx)}
+                onClick={() => void applyTheme(winnerTargetPeriod, recentWinner.themeIdx)}
                 className="rounded-lg border-2 border-ink bg-teal px-3 py-1.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#1b1714] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-40"
               >
-                Lock for {periodDateRange(nextPeriod).label}
+                Lock for {periodDateRange(winnerTargetPeriod).label}
               </button>
             </div>
           )}

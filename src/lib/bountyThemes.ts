@@ -265,22 +265,26 @@ export function checkBountyThemeCooldown(
   themeIdx: number | null,
   overrides?: Readonly<BountyThemeOverrides> | null,
 ): { ok: true } | { ok: false; info?: ThemeCooldownInfo; error: string } {
-  const baseOverrides: BountyThemeOverrides = { ...(overrides ?? {}) };
+  const beforeOverrides: BountyThemeOverrides = { ...(overrides ?? {}) };
+  const baseOverrides: BountyThemeOverrides = { ...beforeOverrides };
 
   if (themeIdx === null) {
     // Clearing an override exposes the default (or shifted default) for `targetPeriod`; ensure that
-    // doesn't collide directly or via shift with an already-locked future override.
+    // doesn't newly introduce a direct or shifted collision with an already-locked future override.
+    const prevResolved = resolveThemeForPeriod(targetPeriod, beforeOverrides);
     delete baseOverrides[String(targetPeriod)];
     const fallbackIdx = resolveThemeForPeriod(targetPeriod, baseOverrides);
-    for (let d = 1; d <= BOUNTY_THEME_COOLDOWN_WEEKS; d++) {
-      const p = targetPeriod + d;
-      const ov = baseOverrides[String(p)];
-      if (validThemeIdx(ov) && ov === fallbackIdx) {
-        const range = periodDateRange(p).label;
-        return {
-          ok: false,
-          error: `Resetting ${periodDateRange(targetPeriod).label} would revert it to “${THEMES[fallbackIdx].name}”, which is already locked for ${range} (${BOUNTY_THEME_COOLDOWN_WEEKS}-week cooldown). Clear or change that week first.`,
-        };
+    if (fallbackIdx !== prevResolved) {
+      for (let d = 1; d <= BOUNTY_THEME_COOLDOWN_WEEKS; d++) {
+        const p = targetPeriod + d;
+        const ov = baseOverrides[String(p)];
+        if (validThemeIdx(ov) && ov === fallbackIdx) {
+          const range = periodDateRange(p).label;
+          return {
+            ok: false,
+            error: `Resetting ${periodDateRange(targetPeriod).label} would revert it to “${THEMES[fallbackIdx].name}”, which is already locked for ${range} (${BOUNTY_THEME_COOLDOWN_WEEKS}-week cooldown). Clear or change that week first.`,
+          };
+        }
       }
     }
     for (let d = 1; d <= BOUNTY_THEME_COOLDOWN_WEEKS * 2; d++) {
@@ -289,7 +293,10 @@ export function checkBountyThemeCooldown(
       if (!validThemeIdx(lockedIdx)) continue;
       const minCheck = Math.max(0, lockedPeriod - BOUNTY_THEME_COOLDOWN_WEEKS);
       for (let p = lockedPeriod - 1; p >= minCheck; p--) {
-        if (resolveThemeForPeriod(p, baseOverrides) === lockedIdx) {
+        if (
+          resolveThemeForPeriod(p, baseOverrides) === lockedIdx &&
+          resolveThemeForPeriod(p, beforeOverrides) !== lockedIdx
+        ) {
           return {
             ok: false,
             error: `Resetting ${periodDateRange(targetPeriod).label} shifts ${periodDateRange(p).label} onto “${THEMES[lockedIdx].name}”, which is already locked for ${periodDateRange(lockedPeriod).label}.`,
@@ -322,7 +329,7 @@ export function checkBountyThemeCooldown(
     };
   }
 
-  // Also guard the rare out-of-order case where locking `targetPeriod` causes an un-overridden
+  // Also guard the rare out-of-order case where locking `targetPeriod` newly causes an un-overridden
   // week in `[targetPeriod + 1 .. targetPeriod + 6]` to auto-shift onto an already-locked future override.
   const simulated: BountyThemeOverrides = { ...baseOverrides, [String(targetPeriod)]: themeIdx };
   for (let d = 1; d <= BOUNTY_THEME_COOLDOWN_WEEKS * 2; d++) {
@@ -331,7 +338,10 @@ export function checkBountyThemeCooldown(
     if (!validThemeIdx(lockedIdx)) continue;
     const minCheck = Math.max(0, lockedPeriod - BOUNTY_THEME_COOLDOWN_WEEKS);
     for (let p = lockedPeriod - 1; p >= minCheck; p--) {
-      if (resolveThemeForPeriod(p, simulated) === lockedIdx) {
+      if (
+        resolveThemeForPeriod(p, simulated) === lockedIdx &&
+        resolveThemeForPeriod(p, beforeOverrides) !== lockedIdx
+      ) {
         return {
           ok: false,
           error: `Locking “${THEMES[themeIdx].name}” shifts ${periodDateRange(p).label} onto “${THEMES[lockedIdx].name}”, which is already locked for ${periodDateRange(lockedPeriod).label}.`,
@@ -425,31 +435,35 @@ export function suggestBountyPollSlate(
   for (let i = 0; i < THEMES.length; i++) {
     if (checkBountyThemeCooldown(targetPeriod, i, overrides).ok) eligible.push(i);
   }
-  if (eligible.length <= count) return eligible;
-
-  // Prefer themes that won't even trigger a shift on `targetPeriod + 1`, keeping `nextDefault` as fallback.
-  const preferred = eligible.filter((i) => i !== nextDefault);
-  const pool = preferred.length >= count ? preferred : eligible;
-  const start = (((targetPeriod * 3 + seed * 5) % pool.length) + pool.length) % pool.length;
-  const rotated = [...pool.slice(start), ...pool.slice(0, start)];
+  if (eligible.length <= 1 || count <= 0) return eligible.slice(0, Math.max(0, count));
 
   const conflictsPair = (picked: readonly number[], candidate: number) =>
     SIMILAR_THEME_PAIRS.some(
       ([a, b]) => (candidate === a && picked.includes(b)) || (candidate === b && picked.includes(a)),
     );
 
+  // Prefer themes that won't trigger a shift on `targetPeriod + 1`, keeping `nextDefault` as fallback
+  // if excluding it would leave too few non-conflicting candidates.
+  const preferred = eligible.filter((i) => i !== nextDefault);
+  const pool = preferred.length >= count ? preferred : eligible;
+  const start = (((targetPeriod * 3 + seed * 5) % pool.length) + pool.length) % pool.length;
+  const rotated = [...pool.slice(start), ...pool.slice(0, start)];
+
   const chosen: number[] = [];
   const step = Math.max(1, Math.floor(rotated.length / count));
-  // First pass: spread evenly around the theme list while avoiding near-duplicate pairs.
+  // Pass 1: spread evenly around the theme list while avoiding near-duplicate pairs.
   for (let pass = 0; pass < rotated.length && chosen.length < count; pass++) {
     const idx = rotated[(pass * step) % rotated.length];
     if (chosen.includes(idx) || conflictsPair(chosen, idx)) continue;
     chosen.push(idx);
   }
-  // Fallback pass if pool was tight.
-  for (const idx of rotated) {
+  // Pass 2: linear scan across all remaining eligible themes (including `nextDefault` if needed)
+  // while still strictly honoring the near-duplicate pair rule.
+  const allCandidates = [...rotated, ...eligible.filter((i) => !rotated.includes(i))];
+  for (const idx of allCandidates) {
     if (chosen.length >= count) break;
-    if (!chosen.includes(idx)) chosen.push(idx);
+    if (chosen.includes(idx) || conflictsPair(chosen, idx)) continue;
+    chosen.push(idx);
   }
   return chosen;
 }

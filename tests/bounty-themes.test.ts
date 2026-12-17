@@ -148,6 +148,10 @@ describe("bounty theme overrides (lib/bountyThemes)", () => {
 
     // Out-of-order guard: if 2975 is already locked to 1, locking 2973 to 14 would shift 2974 onto 1.
     expect(checkBountyThemeCooldown(2973, 14, { "2975": 1 }).ok).toBe(false);
+
+    // Pre-existing legacy conflict at 2975 (default 2974 is already 14) must not block unrelated edits on 2973.
+    expect(checkBountyThemeCooldown(2973, 2, { "2975": 14 }).ok).toBe(true);
+    expect(checkBountyThemeCooldown(2973, null, { "2973": 2, "2975": 14 }).ok).toBe(true);
   });
 
   it("validates bounty poll options against the 6-week cooldown and suggests eligible slates", () => {
@@ -170,18 +174,30 @@ describe("bounty theme overrides (lib/bountyThemes)", () => {
       true,
     );
 
-    // Suggested slate returns 4 distinct eligible themes with no near-duplicate pairs.
+    // Suggested slates across all 20 rotation offsets & tight pools never include near-duplicate pairs.
     const slateA = suggestBountyPollSlate(2973, { "2972": 0 }, 4, 0);
     const slateB = suggestBountyPollSlate(2973, { "2972": 0 }, 4, 1);
     expect(slateA).toHaveLength(4);
     expect(new Set(slateA).size).toBe(4);
-    for (const idx of slateA) {
-      expect(checkBountyThemeCooldown(2973, idx, { "2972": 0 }).ok).toBe(true);
-    }
-    expect(slateA.includes(1) && slateA.includes(5)).toBe(false);
-    expect(slateA.includes(3) && slateA.includes(12)).toBe(false);
-    expect(slateA.includes(6) && slateA.includes(13)).toBe(false);
     expect(slateA).not.toEqual(slateB);
+    for (let p = 2973; p < 2993; p++) {
+      for (let seed = 0; seed < 4; seed++) {
+        const slate = suggestBountyPollSlate(p, {}, 4, seed);
+        expect(slate).toHaveLength(4);
+        expect(new Set(slate).size).toBe(4);
+        for (const idx of slate) {
+          expect(checkBountyThemeCooldown(p, idx, {}).ok).toBe(true);
+        }
+        expect(slate.includes(1) && slate.includes(5)).toBe(false);
+        expect(slate.includes(3) && slate.includes(12)).toBe(false);
+        expect(slate.includes(6) && slate.includes(13)).toBe(false);
+      }
+    }
+    // Even asking for a large slate never pairs two near-duplicate themes together.
+    const largeSlate = suggestBountyPollSlate(2973, {}, 18, 0);
+    expect(largeSlate.includes(1) && largeSlate.includes(5)).toBe(false);
+    expect(largeSlate.includes(3) && largeSlate.includes(12)).toBe(false);
+    expect(largeSlate.includes(6) && largeSlate.includes(13)).toBe(false);
   });
 
   it("ships 4 curated non-overlapping 4-theme opening-month slates", () => {
