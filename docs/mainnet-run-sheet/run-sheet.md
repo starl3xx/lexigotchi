@@ -3,7 +3,7 @@ title: Lexigotchi mainnet run sheet
 lede: The whole suite on Base mainnet, with real $WORD, then handed to the owner’s Ledger, and the game switched from the test build to the real one. Decide first, then go down the list in order, and tick each step when its check passes.
 deadline: 2026-12-22T00:00:00Z
 deadline-label: until Tuesday, December 22 begins (00:00 UTC), the launch day the game already shows (src/lib/betaCampaign.ts). The launch hour is not chosen yet (step 0.1).
-updated: 2026-12-07
+updated: 2026-12-17
 storage: lexi-mainnet-run-sheet
 ---
 
@@ -69,7 +69,7 @@ What the owner settles before anything is built for the day. Each one changes la
 - who: you
 - status: open
 - source: `src/lib/betaCampaign.ts` (MAINNET_LAUNCH_DATE, BETA_SNAPSHOT_ISO); `docs/next-redeploy.md` section 0 (the Sepolia day waited for the 00:05 UTC keeper run)
-The game tells testers “Base mainnet opens December 22”, and the beta snapshot closes December 21 at 23:59 UTC. Choose the hour the deploy starts and the hour the game switches. Two things fix the order. The gift list must be saved after the snapshot closes and before the switch (step 10.1), because after it the snapshot reads mainnet and finds nobody. And the keeper runs at 00:05 UTC, so the first mainnet run after the switch starts the jackpot’s chain. Tell Claude the hour; it sets this page’s clock to it.
+The game tells testers “Base mainnet opens December 22”, and the beta snapshot closes December 21 at 23:59 UTC. Choose the hour the deploy starts and the hour the game switches. Two things fix the order. The gift list must be saved after the snapshot closes and before the switch (step 10.1), because after it the snapshot reads mainnet and finds nobody. And the keeper runs at 00:05 UTC, so the first mainnet run after the switch starts the jackpot’s chain. The dictionary PR merges first in the window (step 3.4), and Let’s Have A Word’s round 42 starts by hand the same day (step 10.5). Tell Claude the hour; it sets this page’s clock to it.
 
 ### Wallets for mainnet: new hot keys, the same Ledger? {#wallets}
 - who: you
@@ -97,8 +97,8 @@ Mainnet has no faucet and no open mint: the seed is real $WORD. `params.ts` plan
 ### Which sets are held back at launch {#sets}
 - who: you
 - status: open
-- source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); `docs/web3-runtime-plan.md` “Reserved word sets”; `contracts/README.md` (Words deploys with the reserve root if any word is held back)
-Words can never change after the deploy. A word left out of the reserve root is claimable from the first block. Choose the sets in the console’s Sets tab on the mainnet build; their names stay there and in your notes, never here.
+- source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”, “Pre-mainnet dictionary additions”, and “Staggered Founding Partner collab rollout”); `docs/web3-runtime-plan.md` “Reserved word sets”; `contracts/README.md` (Words deploys with the reserve root if any word is held back); `src/lib/launchCounts.ts`; `src/lib/admin/dictionaryPlan.ts` (`FOUNDING_SETS`)
+Words can never change after the deploy. A word left out of the reserve root is claimable from the first block, and a word not in the dictionary can never be claimed. Choose the sets in the console’s Sets tab on the mainnet build; their names stay there and in your notes, never here. With the dictionary PR (step 2.10), 310 words are held at launch, 30 of them in the sponsor reserves (`src/lib/launchCounts.ts`). There are three Founding Partner slots, and two are taken: a third partner’s words must be in the dictionary before the day (step 0.15).
 
 ### The price keeper’s price: spot, or averaged {#twap}
 - who: you
@@ -109,11 +109,11 @@ The price keeper reads $WORD’s spot price. In a pool about $20K deep, about $1
 ### A mainnet Shop on the day, for the Holidays 2026 gift {#shop}
 - who: you
 - status: open
-- source: `src/lib/betaCampaign.ts` (the gift is `Cosmetics` id 1001 on mainnet); `docs/web3-runtime-plan.md` “The Shop” item 4; `src/lib/shop/rules.ts`; `contracts/script/DeployShop.s.sol`
+- source: `src/lib/betaCampaign.ts` (the gift is `Cosmetics` id 1001 on mainnet); `docs/next-redeploy.md` section 7 (“Dec 22 Opening Night target”: the gift is minted on Opening Night); `docs/web3-runtime-plan.md` “The Shop” item 4; `src/lib/shop/rules.ts`; `contracts/script/DeployShop.s.sol`
 - choice: shop
   - day: Deploy the Shop and Cosmetics on the day — The Shop screen stays off; the gift can go out once the snapshot’s list is saved.
   - later: Later — Testers wait for the gift until the Shop deploys. Tell them before the day.
-Testers who finish the beta checklist were promised the Holidays 2026 face on mainnet. The face is a `Cosmetics` token, and Cosmetics comes with the Shop’s deploy. The runbook asks four things before a mainnet Shop: your go-ahead for its deploy script, a re-scan of the Shop’s audit fixes, a sales-tax check with an accountant, and a change to `shopOn`, which keeps mainnet’s Shop off on purpose. Only the Shop’s deploy script deploys Cosmetics, so the gift needs the Shop’s deploy. The game keeps the Shop screen off on mainnet either way, until `shopOn` changes.
+Testers who finish the beta checklist were promised the Holidays 2026 face on mainnet. The face is a `Cosmetics` token, and Cosmetics comes with the Shop’s deploy. The runbook asks four things before a mainnet Shop: your go-ahead for its deploy script, a re-scan of the Shop’s audit fixes, a sales-tax check with an accountant, and a change to `shopOn`, which keeps mainnet’s Shop off on purpose. Only the Shop’s deploy script deploys Cosmetics, so the gift needs the Shop’s deploy. The game keeps the Shop screen off on mainnet either way, until `shopOn` changes. The one list plans the gift’s mint for Opening Night itself, which only “on the day” allows. The go-ahead, the audit re-scan, and the tax check take days, so this decision has the longest lead time of all.
 
 ### Letterpress at launch, or later {#letterpress}
 - who: you
@@ -121,7 +121,7 @@ Testers who finish the beta checklist were promised the Holidays 2026 face on ma
 - source: `docs/next-redeploy.md` “The letters” and section 7 (“Letterpress launch”)
 - choice: letterpress
   - day: On the day, after the suite — Deploy it, make it a FeeRouter collector, and name it with `Letters.setForger` (one time only), before the registry names it.
-  - later: Later — The game shows Letterpress as Coming soon until the registry names one, and the docs say 65,685 letters until then.
+  - later: Later — The game shows Letterpress as Coming soon until the registry names one, and the docs say 65,730 letters until then.
 ### The Collector’s case at launch, or later {#case}
 - who: you
 - status: open
@@ -138,11 +138,11 @@ After `Words.lockRaisers()` and `Rolls.lockStaking()`, a bug in Rolls or Prestig
 ### Gas sponsorship on mainnet {#paymaster}
 - who: you
 - status: open
-- source: `docs/next-redeploy.md` section 5, step 1 (the Sepolia paymaster); `docs/web3-runtime-plan.md` section 1, item 1
+- source: `docs/next-redeploy.md` section 5, step 1 (the Sepolia paymaster), and section 7 (“The Farcaster mini app on mainnet”, item 2); `docs/web3-runtime-plan.md` section 1, item 1
 - choice: sponsor
   - yes: Sponsor “Move here” on mainnet — Only that action asks for sponsorship; each one costs real gas from the CDP account.
   - no: No sponsorship on mainnet — Players pay their own gas for “Move here”, as for everything else.
-On Sepolia, sponsorship cost nothing. On mainnet it is real money from the CDP account. Choose whether “Move here” is sponsored on mainnet, and whether “Coinbase verified user” stays on (it makes Coinbase Wallet fail the whole send for an unverified wallet).
+On Sepolia, sponsorship cost nothing. On mainnet it is real money from the CDP account. Choose whether “Move here” is sponsored on mainnet, and whether “Coinbase verified user” stays on (it makes Coinbase Wallet fail the whole send for an unverified wallet). Production’s paymaster settings follow this choice at the switch (step 10.2). Left as they are, “Move here” asks the test network’s paymaster to pay for a mainnet call, and Coinbase Wallet fails the whole send.
 
 ### The Terms and the Privacy Policy for mainnet {#legal}
 - who: you
@@ -162,6 +162,12 @@ The daily reveal and Mythic word posts go out on their own today, on your word t
 - source: `docs/web3-runtime-plan.md` section 2 (`SIGNER_DRAW_SECRET`: “Random and permanent”); `docs/next-redeploy.md` section 0, stage 2b (`DICTIONARY_SALT_SECRET`)
 
 Two secrets the server keeps: `SIGNER_DRAW_SECRET` (it decides letter draws) and `DICTIONARY_SALT_SECRET` (it hides which words are held back). Production’s values have served the test build. Decide whether mainnet gets new ones. A new salt must be in `.env.local` before the root (step 4.4) and in Vercel at the switch, never earlier, since the test build still needs the old one.
+
+### A third Founding Partner before the deploy {#third-partner}
+- who: you
+- status: open
+- source: `src/lib/admin/dictionaryPlan.ts` (`FOUNDING_SETS = 3`); `docs/next-redeploy.md` section 7 (“Staggered Founding Partner collab rollout” and “Pre-mainnet dictionary additions”)
+There are three founding slots, and two are taken. Its name stays in the console and your notes, never here. A set whose words are all in the dictionary already needs only the Sets tab (step 4.3). A new word is different: Words can never take one after the deploy, so it must be in Let’s Have A Word’s list first (Lexigotchi copies that list byte for byte), then in both list PRs (step 2.10), before the seed and the root. That moves the word count, the letter caps, the answer pool, the held counts, and the contracts fingerprint, so settle it well before the day.
 
 ## 1. Wallets {#wallets-list}
 
@@ -222,7 +228,7 @@ Code and checks that land by PR before the deploy. Claude does them; the owner m
 - status: draft
 - source: `scripts/freeze-tiers.ts`; `CLAUDE.md` (“Mainnet freezes its tiers at its deploy”, decisions.md #106); `docs/next-redeploy.md` (the contracts fingerprint)
 
-`npm run tiers:freeze -- --network base`, then `npm run derive:contracts`, in a PR. It runs once, before the root is built: the root’s leaves are (word, tier). The PR moves the contracts fingerprint in `docs/next-redeploy.md`.
+`npm run tiers:freeze -- --network base`, then `npm run derive:contracts`, in a PR on top of the dictionary PR (step 2.10): the frozen table must hold the final 4,382 words. It is prepared before the day and merges on the day right after the dictionary PR (step 3.4), never before it. It runs once, before the root is built: the root’s leaves are (word, tier). The PR moves the contracts fingerprint in `docs/next-redeploy.md`.
 
 ### Run the fork checks against the final contracts {#fork-checks}
 - who: claude
@@ -251,14 +257,14 @@ Mainnet uses the same production database: its tables keep each network’s rows
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”: the root refuses until `config/deployments.json` says `"claimTiers": true`)
 
-Claude makes the registry PR’s branch from main at `~/.paradev/worktrees/lexigotchi/registry-mainnet`, sets `"claimTiers": true` in `config/deployments.json` with no addresses yet, and links `.env.local` into it. The reserve root takes its leaf format from that file.
+Claude makes the registry PR’s branch at `~/.paradev/worktrees/lexigotchi/registry-mainnet`, from main once the dictionary PR and the tier freeze are in (step 3.4), sets `"claimTiers": true` in `config/deployments.json` with no addresses yet, and links `.env.local` into it. The reserve root takes its leaf format from that file.
 
 ### Prepare the switch PR {#switch-pr}
 - who: claude
 - status: draft
 - source: `docs/web3-runtime-plan.md` section 6 and “Player docs at launch”; `docs/next-redeploy.md` section 7 (“The three guards”, item 4)
 
-A draft PR with everything that changes at the switch except the addresses. Six player-docs pages describe the test build and do not switch by themselves: `docs-site/index.mdx`, `docs-site/faq.mdx`, `docs-site/contracts.mdx` (its Base Sepolia table becomes the mainnet one, and its Words section gains both claim forms with `maxFee` and the 25% band), `docs-site/shop.mdx`, `docs-site/quickstart.mdx`, and `docs-site/showcase-and-swap.mdx`. `tests/next-redeploy.test.ts` checks only Sepolia explorer links in `contracts.mdx`, so the PR teaches it the mainnet ones. If Letterpress launches on the day, the docs’ letter total says 66,560 (`docs-site/letters.mdx`, `docs-site/faq.mdx`); if not, 65,685.
+A draft PR with everything that changes at the switch except the addresses. Six player-docs pages describe the test build and do not switch by themselves: `docs-site/index.mdx`, `docs-site/faq.mdx`, `docs-site/contracts.mdx` (its Base Sepolia table becomes the mainnet one, and its Words section gains both claim forms with `maxFee` and the 25% band), `docs-site/shop.mdx`, `docs-site/quickstart.mdx`, and `docs-site/showcase-and-swap.mdx`. `tests/next-redeploy.test.ts` checks only Sepolia explorer links in `contracts.mdx`, so the PR teaches it the mainnet ones. If Letterpress launches on the day, the docs’ letter total says 66,607 (`docs-site/letters.mdx`, `docs-site/faq.mdx`); if not, 65,730. Both are the dictionary PR’s numbers (step 2.10).
 
 ### The achievements route reads mainnet {#achievements}
 - who: claude
@@ -279,7 +285,27 @@ Read from the code on 2026-12-07, and wrong in the docs: the deploy sends 41 tra
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“A run sheet before the mainnet deploy”: “Rehearse every command on a fork of the network before handing it over”)
 
-Every command block on this page runs against `anvil --fork-url <Base mainnet RPC> --auto-impersonate`, with unlocked senders in place of keys and throwaway values for the head and the root (the real seed and the real root are made only on the day: `npm run sets -- reserve` writes to the production database). Each step that passes moves to “Rehearsed on a fork” in this file, by PR. The harness from the Sepolia run sheet comes into this folder with the first rehearsal.
+Every command block on this page runs against `anvil --fork-url <Base mainnet RPC> --auto-impersonate`, with unlocked senders in place of keys and throwaway values for the head and the root (the real seed and the real root are made only on the day: `npm run sets -- reserve` writes to the production database). It runs from the dictionary PR’s branch with the tier freeze on top (steps 2.10 and 2.1), so the rehearsal reads the dictionary the day uses. Each step that passes moves to “Rehearsed on a fork” in this file, by PR. The harness from the Sepolia run sheet comes into this folder with the first rehearsal.
+
+### The two list PRs are ready {#dict-ready}
+- who: claude
+- status: checked
+- source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); `data/guess_words_clean.ts`; `contracts/config/economy.json`; `src/lib/launchCounts.ts`
+- expect: Each says `CLEAN` (`gh pr view <n> --json mergeStateStatus`), and the full suite fails only as main does.
+Two held PRs add DEYSI, MELLO, and PAXOS (4,379 → 4,382 words). This repository’s dictionary PR (#613) vendors the list and moves the numbers: answer pool V3, 65,730 letter caps, 877 Letterpress caps, and 310 words held at launch. Let’s Have A Word’s list PR (starl3xx/lets-have-a-word#343) adds the same three words there. Neither merges before the day. Base Sepolia’s Words holds the 4,379-word root, and Let’s Have A Word has no gate for new words in a live round. Claude keeps both up to date with main and checks them again on the morning of the day.
+
+### The builder code from the Farcaster wallet, proved on the test build {#fc-builder}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“The Farcaster mini app on mainnet”, item 1); `src/lib/onchain/builderCode.ts`
+- expect: Its input data on Base Sepolia’s explorer ends with `…0b0080218021…8021`.
+The Farcaster wallet drops the optional builder-code capability, so every call carries the code in its calldata too. Before the day, send one free daily letter or one pack from the Farcaster app on your phone and tell Claude, who reads it on the explorer.
+
+### The first Founding Partner’s reveal is ready {#fp1-prep}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“Staggered Founding Partner collab rollout”, items 1 to 3); `src/lib/sets/firstDay.ts`; `src/components/landing/LandingPage.tsx`
+Founding Partner #1 is revealed on Opening Night with a 48-hour countdown (step 11.12). Its 24-hour Day-1 gate opens on Thursday, December 24, and the set opens to all on Friday, December 25. Founding Partner #2 stays locked in the Dictionary on Opening Night and follows about a week later. Before the day, the landing page’s copy matches the 48-hour window, and the set’s first-day gate is chosen. A `token` gate reads `balanceOf` on Base mainnet only, so a collection on Ethereum needs its holders snapshotted into the set’s `allowlist` gate right before the reveal, or Ethereum support in `firstDay.ts` first.
 
 ## 3. Get ready {#ready}
 
@@ -330,11 +356,19 @@ Unlock it, open the Ethereum app, and turn on “Blind signing” in the app’s
 cast wallet address --ledger
 ```
 
+### Merge the dictionary PR, then the tier freeze {#dict-merge}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); this sheet, steps 2.1 and 2.10
+- expect: Both merge, and main’s `contracts/config/economy.json` says 4,382 words.
+- warn: Only after the beta snapshot closes (December 21, 23:59 UTC). From this merge until the switch, the test build answers every claim with `dictionary_mismatch`, because its Words holds the 4,379-word root.
+On the owner’s word on the day, Claude merges the dictionary PR (#613), then the tier freeze PR (step 2.1). Each merge redeploys production, which still runs the test build. Let’s Have A Word’s list PR waits for its own step (10.5).
+
 ### Pull main {#pull}
 - who: you
 - status: checked
-- source: `contracts/config/economy.json` (read 2026-12-07: 65,685 letter caps, 875 Letterpress caps, 4,379 words)
-- expect: The last commits include the tier freeze (step 2.1), then `65685`, `875`, and `4379`. Another session may have left this checkout on its own branch: the command stops if it isn’t on main.
+- source: `contracts/config/economy.json` (read on the dictionary PR’s branch 2026-12-17: 65,730 letter caps, 877 Letterpress caps, 4,382 words)
+- expect: The last commits include the dictionary PR and the tier freeze (step 3.4), then `65730`, `877`, and `4382`. If it prints `4379`, the dictionary PR is not in: stop. Another session may have left this checkout on its own branch: the command stops if it isn’t on main.
 
 ```sh label="Run" needs=""
 cd ~/.paradev/projects/lexigotchi && if [ "$(git branch --show-current)" = main ]; then git pull --ff-only && git log --oneline -4 && jq '([.caps[]]|add), ([.forgeCaps[]]|add), .wordCount' contracts/config/economy.json; else echo "Stop: this checkout is on $(git branch --show-current), not main. Switch it to main first."; fi
@@ -348,14 +382,14 @@ The two values the deploy takes and can never change: the answer chain’s head 
 - who: you
 - status: draft
 - source: `docs/web3-runtime-plan.md` section 2 (“Answer seed”); `scripts/generate-answer-chain.ts`; `CLAUDE.md` (“never print the seed”)
-- expect: It prints `answerPool: "v2"` and 4,379 days. If it says 4584, stop.
+- expect: It prints `answerPool: "v3"` and 4,382 days. If it says `v2` or 4,379, the dictionary PR is not in: stop.
 - input: V2_HEAD | Paste the head (the 0x… after ANSWERCHAIN_HEAD=). It’s public.
 
 A new file name: never `--force` over a seed file. Whoever holds the seed wins every future jackpot, and losing it ends the jackpot.
 
 ```sh label="Run" needs=""
 cd ~/.paradev/projects/lexigotchi
-npm run answerchain:generate -- --new-seed --out contracts/answer-chain.base-v2-seed.secret.json
+npm run answerchain:generate -- --new-seed --out contracts/answer-chain.base-v3-seed.secret.json
 ```
 
 ### Back up the seed file offline {#backup}
@@ -363,14 +397,14 @@ npm run answerchain:generate -- --new-seed --out contracts/answer-chain.base-v2-
 - status: draft
 - source: `docs/web3-runtime-plan.md` section 2 (“Back up the file offline and the seed on paper”)
 
-`contracts/answer-chain.base-v2-seed.secret.json` is the only copy of the schedule. Copy it to offline storage and the seed to paper now. Never paste the seed in chat.
+`contracts/answer-chain.base-v3-seed.secret.json` is the only copy of the schedule. Copy it to offline storage and the seed to paper now. Never paste the seed in chat.
 
 ### Import the held sets on the mainnet build {#import}
 - who: you
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); this sheet, step 0.5
 
-Only for the sets step 0.5 holds back. Production still runs the test build, so open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`) and import them there. The rehearsal checks this path first.
+Only for the sets step 0.5 holds back. Production still runs the test build, so open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`) and import them there. The rehearsal checks this path first. Before the root, the Sets tab’s summary must show 310 held words, 30 of them in the sponsor reserves, by tier as `LAUNCH_HELD_BY_TIER` says (`src/lib/launchCounts.ts`). Sepolia’s database shows 28 reserved: any other count means a reserve is missing a word or holds one too many, so stop.
 
 ### Build the reserve root {#root}
 - who: you
@@ -592,7 +626,7 @@ Production moves from the test build to mainnet in one build. Nothing else merge
 ### Save the gift list while production still runs the test build {#gift-list}
 - who: you
 - status: draft
-- source: `src/lib/db/betaCampaign.ts` (the snapshot reads rows for the network production runs); `src/components/admin/tabs/BetaSnapshotCard.tsx`
+- source: `src/lib/db/betaCampaign.ts` (the snapshot reads rows for the network production runs); `src/components/admin/tabs/BetaSnapshotCard.tsx`; `docs/next-redeploy.md` section 7 (“Dec 22 Opening Night target”, item 1)
 - warn: After the switch, the snapshot reads mainnet and finds nobody. Save the list first, after the snapshot closes (December 21, 23:59 UTC).
 
 In the console’s Players tab, the beta snapshot builds the `Cosmetics.mintGift(address[], 1001)` batches. Copy them into your own notes: they are players’ wallets, never for this repository or a public place.
@@ -603,7 +637,7 @@ In the console’s Players tab, the beta snapshot builds the `Cosmetics.mintGift
 - source: `docs/web3-runtime-plan.md` section 2 (the keys and secrets) and section 5; `CLAUDE.md` (Vercel: a setting reaches only the next build; add a value on standard input, Production only); `src/lib/onchain/network.ts`
 - warn: A Vercel setting reaches only the next build. If anything merges after this step and before the registry PR, the live test game runs with mainnet keys and every reveal fails.
 
-For each: remove the old value (`npx vercel env rm NAME production`), then add the new one with `printf %s "$v" | npx vercel env add NAME production`. The keys: `SIGNER_PRIVATE_KEY`, `KEEPER_PRIVATE_KEY`, `PRICE_KEEPER_PRIVATE_KEY`, and `RELAYER_PRIVATE_KEY`. The answer chain: `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4379`. The network: `NEXT_PUBLIC_CHAIN_ID=8453` (or remove it: unset means mainnet) and `NEXT_PUBLIC_RPC_URL`, the Base mainnet RPC (it serves whichever chain is active, and nothing checks that they match). The console: the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. Then the two secrets step 0.14 decides.
+For each: remove the old value (`npx vercel env rm NAME production`), then add the new one with `printf %s "$v" | npx vercel env add NAME production`. The keys: `SIGNER_PRIVATE_KEY`, `KEEPER_PRIVATE_KEY`, `PRICE_KEEPER_PRIVATE_KEY`, and `RELAYER_PRIVATE_KEY`. The answer chain: `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4382`. The network: `NEXT_PUBLIC_CHAIN_ID=8453` (or remove it: unset means mainnet) and `NEXT_PUBLIC_RPC_URL`, the Base mainnet RPC (it serves whichever chain is active, and nothing checks that they match). The console: the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. The paymaster, as step 0.11 chose: `PAYMASTER_URL` set to the Base mainnet endpoint, or `NEXT_PUBLIC_PAYMASTER_ENABLED` removed. Then the two secrets step 0.14 decides.
 
 ### Merge the registry PR {#registry-pr}
 - who: claude
@@ -620,6 +654,14 @@ Right after the Vercel step: the registry PR (`config/deployments.json` with the
 - expect: `/play` shows no Testnet badge and reads the new suite. A wallet on Base mainnet sees its real $WORD balance.
 
 Claude opens lexigotchi.fun, `/play`, and the docs, and reads the first price keeper run (step 11.1).
+
+### Let’s Have A Word’s round 42 {#lhaw-42}
+- who: you
+- status: decided
+- decided: The owner, 2026-12-17: “Round 42 in LHAW shouldn’t start until we manually start it so that it can launch alongside Lexigotchi.” Dead day mode holds it from that day.
+- source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); starl3xx/lets-have-a-word#343’s description
+- expect: Its `/api/wheel` says 4,382 words before round 42 starts, then round 42 is live.
+Round 41 finishes normally, and dead day mode holds round 42 until it is started by hand. Claude merges Let’s Have A Word’s list PR (#343) and waits until its `/api/wheel` says 4,382 words: round 42 draws its answer from the list when it starts, so the list must be live first. Then, in its admin dashboard under Operations, press Start New Round, then Disable Dead Day. If dead day stays on, round 43 never starts by itself. If round 41 is still live on the day, this whole step waits until it ends.
 
 ## 11. The first hours {#first-hours}
 
@@ -678,16 +720,37 @@ Fill the mainnet addresses into the drafts in `contracts/erc7730/` and submit th
 - only-if: case=day
 In this order, so nobody can buy a case they can’t use: ItemFees from the FeeRouter’s owner, the case item switched off and its `shop_items` row, `ItemFees.setFee(<id>, 1000000, 0, true)`, the registry PR naming `itemFees`, then `setActive(<id>, true)` last.
 
-## 12. Later {#later}
-- later: yes
+### One pass inside a Farcaster client {#fc-pass}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“The Farcaster mini app on mainnet”, item 3)
+- expect: Each works, and one of the session’s sends on Basescan ends with the builder code.
+With the owner, in the Farcaster app on a phone, once the registry PR is live: a cast with a `/play` link shows its card and the button opens the game; the wallet connects by itself on Base; the free daily letter; one paid pack (the approval and the commit in one confirmation); save the app, turn on notifications, and see one arrive; a word’s Cast opens the composer with its card; Buy $WORD opens the host’s swap. With a Farcaster wallet that holds no ETH on Base, note what the player is told.
 
-Not on the day. Each waits for an earlier step or for the owner.
+### Coinbase Wallet opens the game as a web page {#cbw-pass}
+- who: claude
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“The Farcaster mini app on mainnet”, item 4)
+- expect: It connects, a pack goes through, and “Move here” behaves as step 0.11 chose.
+With the owner: open `/play` in Coinbase Wallet (the former Base App) on a phone. It opens any web app in its own browser, so the game runs as the web there, with Coinbase Wallet’s own connector.
 
 ### Send the Holidays 2026 gift to the testers who finished {#gift}
 - who: ledger
 - status: draft
-- source: `src/lib/betaCampaign.ts`; `src/components/admin/tabs/BetaSnapshotCard.tsx`; `src/app/api/admin/beta-snapshot/route.ts`; `contracts/src/Cosmetics.sol` (`mintGift`)
-From the batches saved in step 10.1, once mainnet’s Cosmetics is owned by the Ledger. The Ledger sends each `Cosmetics.mintGift(address[], 1001)` batch of 100. Two traps, read from `contracts/src/Cosmetics.sol`: `mintGift` has no duplicate check, so read one address of a batch first (`balanceOf(address,1001)`) and never send a batch twice; and a contract wallet that does not accept ERC-1155 tokens reverts its whole batch, so simulate each batch with `cast call` from the Ledger’s address before sending it, and leave out any wallet that fails.
+- source: `src/lib/betaCampaign.ts`; `src/components/admin/tabs/BetaSnapshotCard.tsx`; `src/app/api/admin/beta-snapshot/route.ts`; `contracts/src/Cosmetics.sol` (`mintGift`); `docs/next-redeploy.md` section 7 (“Dec 22 Opening Night target”, items 2 and 3); `tests/faces-not-out-yet.test.ts`
+- only-if: shop=day
+On Opening Night, from the batches saved in step 10.1: Cosmetics deploys owned by the Ledger (step 6.2), and the Ledger sends each `Cosmetics.mintGift(address[], 1001)` batch of 100. Two traps, read from `contracts/src/Cosmetics.sol`: `mintGift` has no duplicate check, so read one address of a batch first (`balanceOf(address,1001)`) and never send a batch twice; and a contract wallet that does not accept ERC-1155 tokens reverts its whole batch, so simulate each batch with `cast call` from the Ledger’s address before sending it, and leave out any wallet that fails. Then check that the face shows in a qualifying wallet’s picker and at `/api/cosmetic/1001`; a PR takes Holidays 2026 out of `NOT_OUT_YET` and adds the gift-only face to the player docs.
+
+### Reveal the first Founding Partner {#fp1-reveal}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“Staggered Founding Partner collab rollout”, item 1)
+On Opening Night, reveal Founding Partner #1 in the Sets tab with its 48-hour countdown (step 2.12). Its Day-1 gate opens on Thursday, December 24, and the set opens to all on Friday, December 25.
+
+## 12. Later {#later}
+- later: yes
+
+Not on the day. Each waits for an earlier step or for the owner.
 
 ### Lock Words’ raisers and Rolls’ Staking {#lock}
 - who: ledger
@@ -700,3 +763,15 @@ From the batches saved in step 10.1, once mainnet’s Cosmetics is owned by the 
 - status: draft
 - source: `contracts/README.md` “Pre-mainnet checklist” (independent verification)
 Both are public onchain from the deploy. A short page or post lets anyone check them.
+
+### Reveal the second Founding Partner {#fp2-reveal}
+- who: you
+- status: draft
+- source: `docs/next-redeploy.md` section 7 (“Staggered Founding Partner collab rollout”, item 2)
+About a week after the first: Tuesday or Wednesday, December 29 or 30, or January 5 or 6, as the partner’s calendar allows, with a 48-hour countdown before its 24-hour Day-1 gate.
+
+### The mini app listing’s own fields {#fc-listing}
+- who: you
+- status: open
+- source: `docs/next-redeploy.md` section 7 (“The Farcaster mini app on mainnet”, item 5)
+Not needed to launch. The manifest has no screenshots, hero image, tagline, or `og` fields, which a Farcaster client’s page for the app can show; new pictures in a public listing wait for your word. `requiredChains: ["eip155:8453"]` can be added once mainnet is live, never before.
