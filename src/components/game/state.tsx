@@ -418,6 +418,8 @@ export interface GameState {
   pricesKnown: boolean;
   jackpotRevealed: boolean;
   bountyTheme: number; // index into THEMES
+  /** False onchain until `/api/bounty-themes` has answered: screens never match against a guessed theme. */
+  bountyThemeKnown?: boolean;
   view: View;
   /** Where on `view` the last link pointed; unset means the top. */
   section?: ViewSection;
@@ -636,6 +638,7 @@ export function seedState(): GameState {
     pricesKnown: true,
     jackpotRevealed: false,
     bountyTheme: 1, // "has a repeated letter"
+    bountyThemeKnown: true,
     market: seedPracticeMarket(Date.now()),
     view: "home",
     navSeq: 0,

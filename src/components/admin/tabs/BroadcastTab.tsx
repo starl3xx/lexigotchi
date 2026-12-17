@@ -11,9 +11,8 @@
 import { useState } from "react";
 import type { LivePayload } from "@/app/api/admin/live/route";
 import { SITE_URL } from "@/lib/site";
-import { THEMES, themeForPeriod } from "@/lib/themes";
-import { DEFAULT_PARAMS } from "@/lib/params";
-import { utcDay } from "@/lib/sightings";
+import { THEMES } from "@/lib/themes";
+import { currentBountyPeriod, resolveThemeForPeriod } from "@/lib/bountyThemes";
 import { fmtPct, fmtWordCompact } from "@/lib/admin/format";
 import { AdminCard, Banner, CopyButton, SectionLabel, useFetch } from "../ui";
 import { Info, Megaphone, ShareNetwork } from "../icons";
@@ -21,6 +20,7 @@ import { TelegramBroadcast } from "./TelegramBroadcast";
 import { TelegramWordAlerts } from "./TelegramWordAlerts";
 import { MailboxBroadcast } from "./MailboxBroadcast";
 import { TablePollsAdmin } from "./TablePollsAdmin";
+import { BountyThemeScheduleAdmin } from "./BountyThemeScheduleAdmin";
 import { TableMilestoneAdmin } from "./TableMilestoneAdmin";
 
 const LIMIT = 320; // Farcaster cast character limit
@@ -29,7 +29,10 @@ export function BroadcastTab() {
   const { data } = useFetch<LivePayload>("/api/admin/live");
   const live = data?.live ? data : null;
   const coin = live?.network?.isTestnet ? "test $WORD" : "$WORD";
-  const theme = THEMES[themeForPeriod(Math.floor(utcDay() / DEFAULT_PARAMS.bounty.periodDays))];
+  const theme =
+    live?.bountyThemeOverrides != null
+      ? (THEMES[resolveThemeForPeriod(currentBountyPeriod(), live.bountyThemeOverrides)] ?? null)
+      : null;
   const [text, setText] = useState("");
 
   // A template is offered only when the numbers it quotes were read: a post never carries a "–" or
@@ -47,8 +50,11 @@ export function BroadcastTab() {
     },
     {
       label: "New bounty theme",
-      build: () =>
-        `🎯 This week's Lexigotchi bounty theme: ${theme.name}.\n\nHold a match, staked and awake, and you share the bounty pool when the period ends. Go claim one. ↓`,
+      waits: "this week’s bounty theme",
+      build: theme
+        ? () =>
+            `🎯 This week's Lexigotchi bounty theme: ${theme.name}.\n\nHold a match, staked and awake, and you share the bounty pool when the period ends. Go claim one. ↓`
+        : null,
     },
     {
       label: "Collection milestone",
@@ -138,6 +144,8 @@ export function BroadcastTab() {
       <MailboxBroadcast />
 
       <TablePollsAdmin />
+
+      <BountyThemeScheduleAdmin />
 
       <TableMilestoneAdmin />
     </div>
