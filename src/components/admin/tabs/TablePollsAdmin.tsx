@@ -15,6 +15,8 @@ import {
   formatPollTimeLeft,
   type PollKind,
 } from "@/lib/polls";
+import { BOUNTY_POLL_SLATES } from "@/lib/bountyThemes";
+import { THEMES } from "@/lib/themes";
 import { useAdminApi } from "../useAdminApi";
 import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ConfirmButton, Field, SectionLabel, TextField, type Tone } from "../ui";
@@ -182,9 +184,44 @@ export function TablePollsAdmin() {
               </button>
             )}
           </div>
+          {kind === "bounty" && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-ink/60">Quick slates:</span>
+              {BOUNTY_POLL_SLATES.map((slate) => (
+                <button
+                  key={slate.label}
+                  type="button"
+                  onClick={() => {
+                    if (!title.trim()) setTitle("Which bounty theme should run next week?");
+                    setOptions(slate.indices.map((idx) => THEMES[idx].name));
+                  }}
+                  className="rounded-lg border-2 border-ink/25 bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-ink"
+                >
+                  {slate.label}
+                </button>
+              ))}
+            </div>
+          )}
           {options.map((opt, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <div className="flex-1">
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              {kind === "bounty" && (
+                <select
+                  aria-label={`Pick bounty theme for option ${i + 1}`}
+                  value={THEMES.some((t) => t.name === opt) ? opt : ""}
+                  onChange={(e) => {
+                    if (e.target.value) updateOption(i, e.target.value);
+                  }}
+                  className="max-w-[14rem] rounded-xl border-2 border-ink/30 bg-card px-2 py-2 text-xs font-medium outline-none"
+                >
+                  <option value="">Pick theme…</option>
+                  {THEMES.map((t) => (
+                    <option key={t.name} value={t.name}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="min-w-[10rem] flex-1">
                 <TextField
                   value={opt}
                   onChange={(e) => updateOption(i, e.target.value)}

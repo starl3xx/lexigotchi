@@ -28,7 +28,10 @@
  * are grouped by account), and the amounts are whole $WORD rounded DOWN.
  */
 import { fmtWord } from "@/lib/wordAmount";
-import { THEMES, themeForPeriod } from "@/lib/themes";
+import { THEMES } from "@/lib/themes";
+import { resolveThemeForPeriod, type BountyThemeOverrides } from "@/lib/bountyThemes";
+import { readBountyThemeOverridesStrict } from "@/lib/db/bountyThemes";
+import { NETWORK } from "@/lib/onchain/network";
 import { bountyPaid, earningsPaid } from "./templates";
 import { notifyPlayers, type PlayerNote, type TellResult } from "./players";
 
@@ -125,7 +128,11 @@ export function paydayNotes(shares: readonly ToldShare[], accountOf: (address: s
 }
 
 /** The bounty notes: per account and week, its words' share, with the week's theme. */
-export function bountyNotes(shares: readonly ToldShare[], accountOf: (address: string) => string): PlayerNote[] {
+export function bountyNotes(
+  shares: readonly ToldShare[],
+  accountOf: (address: string) => string,
+  overrides?: Readonly<BountyThemeOverrides> | null,
+): PlayerNote[] {
   const by = new Map<string, { account: string; wallet: string; wei: bigint; period: number; waits: boolean }>();
   for (const s of shares) {
     if (s.stream !== "bounty") continue;
@@ -139,7 +146,7 @@ export function bountyNotes(shares: readonly ToldShare[], accountOf: (address: s
   return [...by.values()].flatMap((g) => {
     const whole = Number(g.wei / WEI);
     if (whole < 1) return [];
-    const theme = THEMES[themeForPeriod(g.period)];
+    const theme = THEMES[resolveThemeForPeriod(g.period, overrides)];
     const facts: [string, string][] = [["Theme", theme.name], ["Your words’ share", words(whole)]];
     return [{ account: g.account, wallet: g.wallet, note: bountyPaid(words(whole), theme.short, g.period, undefined, g.waits), facts }];
   });
@@ -158,6 +165,19 @@ export async function notifyPaid(
   if (landed.length === 0 && !epoch.some((s) => s.paidNow)) return { payday: null, bounty: null };
   // One after the other: a bounty week and a payday can be for the same player, and each is its own message.
   const payday = await notifyPlayers("payday", (accountOf) => paydayNotes(toldShares(epoch, landed, accountOf), accountOf), opts);
-  const bounty = await notifyPlayers("bounty", (accountOf) => bountyNotes(toldShares(epoch, landed, accountOf), accountOf), opts);
+  const hasBounty = landed.some((s) => s.stream === "bounty") || epoch.some((s) => s.stream === "bounty" && s.paidNow);
+  let bounty: TellResult | null = null;
+  if (hasBounty) {
+    try {
+      const overrides = await readBountyThemeOverridesStrict(NETWORK.id);
+      bounty = await notifyPlayers(
+        "bounty",
+        (accountOf) => bountyNotes(toldShares(epoch, landed, accountOf), accountOf, overrides),
+        opts,
+      );
+    } catch (err) {
+      opts.log?.(`[notify/paid] skipped bounty notes: ${String((err as Error)?.message ?? err).slice(0, 120)}`);
+    }
+  }
   return { payday, bounty };
 }

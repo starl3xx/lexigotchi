@@ -100,7 +100,8 @@ import { CASE_FEE_LABEL } from "@/lib/shop/cases";
 import { SHOP_BUY_LABEL, approveCall, buyCall, buyRoute, buyWithPermitCall, isUnsupported, permitTypedDataJson, type BuyRoute } from "@/lib/shop/buy";
 import { recordBoughtItemInCache } from "./useShop";
 import { TEST_USDC_FAUCET, fmtUsdc } from "@/lib/shop/rules";
-import { THEMES, themeForPeriod } from "@/lib/themes";
+import { THEMES } from "@/lib/themes";
+import { resolveThemeForPeriod, type BountyThemeOverrides } from "@/lib/bountyThemes";
 import { useViewer } from "./useViewer";
 import {
   commitFreePackCalls,
@@ -506,6 +507,20 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     [voucherKey, walletDailyKeys.map(String).join(",")],
   );
 
+  const bountyThemesQ = useQuery({
+    queryKey: ["bountyThemes", NETWORK.id],
+    enabled: chain.deployed,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    queryFn: async (): Promise<BountyThemeOverrides> => {
+      const res = await fetch("/api/bounty-themes");
+      if (!res.ok) throw new Error(`bounty-themes ${res.status}`);
+      const d = (await res.json()) as { ok?: boolean; overrides?: BountyThemeOverrides };
+      if (!d.ok || !d.overrides) throw new Error("bounty-themes invalid");
+      return d.overrides;
+    },
+  });
+
   const dayQ = useQuery({
     queryKey: ["dayState", NETWORK.id, dailyKeys.map(String).join(",")],
     queryFn: () => readDayState(dailyKeys),
@@ -882,7 +897,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       // The chain's day when it's been read, else the clock's (chainDayNow): the daily read runs only for
       // a wallet with a daily key, and without this a visitor or an unverified wallet saw theme 0
       // ("contains a rare letter") whatever the week was.
-      bountyTheme: themeForPeriod(Math.floor(chainDayNow / 7)),
+      bountyTheme: resolveThemeForPeriod(Math.floor(chainDayNow / 7), bountyThemesQ.data),
       mintCount: 0,
       freeSnackUsed,
       freeSnackState,
@@ -891,7 +906,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     };
   },
     // careFor: the caretaker read lands after the words; `care` must follow it (Bugbot on #173).
-    [ui, status, chain.error, chain.params, chain.player, othersLettersQ.data, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState],
+    [ui, status, chain.error, chain.params, chain.player, othersLettersQ.data, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, bountyThemesQ.data, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState],
   );
 
   /** Run a batch, surfacing the two outcomes that matter: rejected, and "sent but unconfirmed". */
