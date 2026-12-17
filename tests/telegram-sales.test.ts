@@ -253,8 +253,12 @@ vi.mock("@/lib/db/market", () => ({
   },
 }));
 
+const links = vi.hoisted(() => ({ down: false }));
 vi.mock("@/lib/db/walletLinks", () => ({
-  accountsOf: async (addresses: readonly string[]) => new Map(addresses.map((a) => [a.toLowerCase(), a.toLowerCase() === "0xalt" ? "0xseller" : a.toLowerCase()])),
+  loadLinkMapStrict: async () => {
+    if (links.down) throw new Error("db down");
+    return { accountOf: (a: string) => (a.toLowerCase() === "0xalt" ? "0xseller" : a.toLowerCase()), walletsOf: (a: string) => [a] };
+  },
 }));
 
 const reads = vi.hoisted(() => ({ usd: 0.000001 as number | null, asked: 0, collabKnown: true, collab: new Map<string, { mark: string }>() }));
@@ -332,6 +336,7 @@ describe("the route", () => {
     reads.asked = 0;
     reads.collabKnown = true;
     reads.collab = new Map();
+    links.down = false;
   });
 
   it("posts every word sale and the letters over $5, once per transaction, and names nobody", async () => {
@@ -408,22 +413,32 @@ describe("the route", () => {
     expect((await run()).sent[0].split("\n")[2]).toBe("Someone just bought CRANE, a Legendary word, for 1.00M test $WORD.");
   });
 
-  it("posts at most three a run, and the rest at the next", async () => {
-    sales.rows = ["0x1", "0x2", "0x3", "0x4", "0x5"].map((tx, i) => fill({ tx, ago: 10 - i, kind: "word", word: "CRANE", paid: 1_000_000 }));
+  it("posts at most eight a run, oldest first, and the rest at the next", async () => {
+    store.rows.set(SETTINGS, { value: { ...ALL, perDay: 48 }, rev: 1 });
+    const txs = Array.from({ length: 10 }, (_, i) => `0x${i}`);
+    sales.rows = txs.map((tx, i) => fill({ tx, ago: 20 - i, kind: "word", word: "CRANE", paid: 1_000_000 }));
     const first = await run();
-    expect(first.sent).toHaveLength(3);
-    expect(first.body).toMatchObject({ posted: 3, later: 2 });
-    expect(marks.log).toEqual(["claim 0x1", "claim 0x2", "claim 0x3"]);
+    expect(first.sent).toHaveLength(8);
+    expect(first.body).toMatchObject({ posted: 8, later: 2 });
+    expect(marks.log).toEqual(txs.slice(0, 8).map((t) => `claim ${t}`));
     const next = await run();
     expect(next.sent).toHaveLength(2);
-    expect(next.body).toMatchObject({ posted: 2, told: 3 });
-    expect(posts()).toHaveLength(5);
+    expect(next.body).toMatchObject({ posted: 2, told: 8 });
+    expect(posts()).toHaveLength(10);
+  });
+
+  it("can post the most a day holds inside one window, so no sale ages out waiting its turn", async () => {
+    const { SALES_PER_RUN, SALE_WINDOW_S } = await import("@/lib/telegramSales");
+    const { SALE_ALERT_LIMITS } = await import("@/lib/telegramSaleSettings");
+    // vercel.json runs it every five minutes.
+    const runs = SALE_WINDOW_S / (5 * 60);
+    expect(SALES_PER_RUN * runs).toBeGreaterThanOrEqual(SALE_ALERT_LIMITS.perDay.max);
   });
 
   it("starts no post its time limit can't finish", async () => {
     const { SALE_RUN_BUDGET_MS, SALES_PER_RUN } = await import("@/lib/telegramSales");
     const { maxDuration } = await import("@/app/api/cron/telegram-sales/route");
-    expect(SALES_PER_RUN).toBe(3);
+    expect(SALES_PER_RUN).toBe(8);
     // The last post started, at its worst: its mark (5 s, generously) and a send refused with the
     // icon and tried once more, each try up to lib/telegram's 10 s, then the day's count saved (5 s).
     expect(maxDuration * 1000).toBeGreaterThanOrEqual(SALE_RUN_BUDGET_MS + 5_000 + 2 * 10_000 + 5_000);
@@ -433,6 +448,16 @@ describe("the route", () => {
     reads.collabKnown = false;
     const { sent } = await run();
     expect(sent[0].split("\n")[2]).toBe("Someone just bought CRANE for 10.00M test $WORD.");
+  });
+
+  it("posts nothing while the wallet links can't be read, and the sales wait", async () => {
+    links.down = true;
+    const down = await run();
+    expect(down.status).toBe(503);
+    expect(down.sent).toEqual([]);
+    expect(marks.log).toEqual([]);
+    links.down = false;
+    expect((await run()).sent).toHaveLength(2);
   });
 
   it("never posts a player selling to their own other wallet", async () => {

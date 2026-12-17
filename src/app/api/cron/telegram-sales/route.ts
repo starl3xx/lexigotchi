@@ -5,7 +5,7 @@ import { mayPostUnasked, sendMessage, telegramConfigured } from "@/lib/telegram"
 import { readValue, swapValue } from "@/lib/db/appValues";
 import { claimMark, releaseMark } from "@/lib/db/reminderMarks";
 import { salesSince } from "@/lib/db/market";
-import { accountsOf } from "@/lib/db/walletLinks";
+import { loadLinkMapStrict } from "@/lib/db/walletLinks";
 import { collabSoonRead } from "@/lib/raritySoon";
 import { tierWith } from "@/lib/rarity";
 import { saleAlertSettingsOf } from "@/lib/telegramSaleSettings";
@@ -85,8 +85,16 @@ export async function GET(req: Request) {
   }
   if (rows.length === 0) return NextResponse.json({ ok: true, posted: 0, sales: 0 });
 
-  const accounts = await accountsOf(rows.flatMap((r) => [r.seller, r.buyer]));
-  const txs = saleTxs(rows, (a) => accounts.get(a.toLowerCase()) ?? a.toLowerCase());
+  // Which wallets are one player's, strictly: read as "no links", a sale between two wallets of one
+  // player would post as a sale (Bugbot on #623). Unread, nothing is posted; the sales stay fresh.
+  let links;
+  try {
+    links = await loadLinkMapStrict();
+  } catch (err) {
+    console.error("[cron/telegram-sales] the wallet links couldn’t be read: nothing is posted", String((err as Error)?.message ?? err).slice(0, 160));
+    return NextResponse.json({ ok: false, error: "links_unread" }, { status: 503 });
+  }
+  const txs = saleTxs(rows, links.accountOf);
 
   const kept = await readValue(POSTS_KEY);
   if (!kept.ok) {
@@ -95,10 +103,12 @@ export async function GET(req: Request) {
   }
   const recent = postsInDay(kept.value, nowS);
 
-  // $WORD's value only when a floor needs it, and the collab sets only when a word is posted: each
-  // read once a run.
+  // $WORD's value only when a floor needs it, and the collab sets only when a word may be posted:
+  // each read once, BEFORE the posts, so no read sits between a post's time check and its mark
+  // (Bugbot on #623).
   const wordUsd = txs.some((t) => needsValue(t, settings)) ? ((await readWordNow(nowS))?.usd ?? null) : null;
-  let collab: Awaited<ReturnType<typeof collabSoonRead>> | null = null;
+  const collab = settings.words && txs.some((t) => t.words.length > 0) ? await collabSoonRead() : null;
+  const known = collab?.known ? collab.looks : null;
 
   const chatId = process.env.TELEGRAM_CHAT_ID!;
   const posted: number[] = [];
@@ -119,8 +129,6 @@ export async function GET(req: Request) {
       tally.later++;
       continue;
     }
-    if (call.words.length > 0 && !collab) collab = await collabSoonRead();
-    const known = collab?.known ? collab.looks : null;
     const post = salePost(call, { tierOf: known ? (w) => tierWith(w, known) : null, testnet: testnetGame() });
 
     const mark = await claimMark(SALE_MARK.account, SALE_MARK.kind, tx.txHash);

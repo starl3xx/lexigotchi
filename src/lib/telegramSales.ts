@@ -54,10 +54,12 @@ export const SALE_MARK = { account: "telegram:group", kind: "market-sale" } as c
 export const SALE_WINDOW_S = 30 * 60;
 
 /**
- * The most sale posts one run sends. The rest are still fresh at the next run, five minutes on, so
- * nothing is lost, and the group never gets a burst (the owner's "so it's not spammy").
+ * The most sale posts one run sends; the rest are still fresh at the next run, five minutes on.
+ * High enough that the six runs of one window can post the most a day may hold
+ * (`SALE_ALERT_LIMITS.perDay.max`), so a sale the day's limit has room for never ages out of the
+ * window waiting its turn (Bugbot on #623). The day's limit is what keeps the group quiet.
  */
-export const SALES_PER_RUN = 3;
+export const SALES_PER_RUN = 8;
 
 /**
  * No new post is started this long after a run began (counted from the route's first line, so the
