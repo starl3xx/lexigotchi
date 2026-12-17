@@ -414,41 +414,53 @@ tickClock(); setInterval(tickClock, 20000);
 /* ---------- saving: the artifact's db, with this browser as a fallback ---------- */
 const LS = RUN.meta.storage || "lexi-run-sheet";
 const saveEl = document.getElementById("save");
-let ref = null, chain = Promise.resolve(), timer = null, gotSnap = false;
-/* The store hands back read-only objects: copy them, or every later edit is silently lost. */
-function norm(s){ const o = (x) => (x && typeof x === "object" ? JSON.parse(JSON.stringify(x)) : {}); return {done: o(s.done), v: o(s.v), choice: o(s.choice)}; }
 const SECS = ["done", "v", "choice"], EMPTY = () => ({done: {}, v: {}, choice: {}});
-/* `base` is the store's state as this browser last saw it, kept beside the browser's own copy. A key
-   whose value differs from `base` is this browser's edit that the store may not have yet, so a
-   snapshot never overwrites it: a tick made before the store loads, or after a failed save, merges
-   in and saves, instead of being lost or writing a stale copy over progress saved elsewhere. */
-let base = EMPTY();
+/* The store hands back read-only objects: copy them, or every later edit is silently lost. A null
+   field is a cleared one (the store's update has no delete), so it is left out here. */
+function norm(s){ const o = EMPTY(); for (const sec of SECS) { const x = s && s[sec]; if (x && typeof x === "object") for (const k of Object.keys(x)) if (x[k] !== null && x[k] !== undefined) o[sec][k] = x[k]; } return o; }
+function raw(u){ const o = EMPTY(); for (const sec of SECS) if (u && u[sec] && typeof u[sec] === "object") Object.assign(o[sec], u[sec]); return o; }
+/* `unsaved` holds this browser's edits the store has not confirmed, key by key (null clears a key).
+   Every snapshot is laid under them, so an edit made before the store loads, while a save is in
+   flight, or after a failed save is never lost; and a save writes only those keys, so it never
+   undoes a change saved elsewhere in the meantime. It is kept in this browser across reloads. */
+let ref = null, gotSnap = false, exists = false, writing = false, timer = null, tries = 0, stopped = false;
+let unsaved = EMPTY(), legacy = null;
 try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s && typeof s === "object") state = norm(s); } catch (e) {}
-try { const b = JSON.parse(localStorage.getItem(LS + ":base") || "null"); base = b && typeof b === "object" ? norm(b) : norm(state); } catch (e) { base = norm(state); }
-function merge(b, mine, theirs){
-  const out = EMPTY();
-  for (const sec of SECS) for (const k of new Set([...Object.keys(b[sec]), ...Object.keys(mine[sec]), ...Object.keys(theirs[sec])])) {
-    const val = mine[sec][k] !== b[sec][k] ? mine[sec][k] : theirs[sec][k];
-    if (val !== undefined) out[sec][k] = val;
-  }
-  return out;
-}
-function same(a, b){ return SECS.every((sec) => { const ka = Object.keys(a[sec]); return ka.length === Object.keys(b[sec]).length && ka.every((k) => a[sec][k] === b[sec][k]); }); }
-function keep(){ try { localStorage.setItem(LS, JSON.stringify(state)); localStorage.setItem(LS + ":base", JSON.stringify(base)); } catch (e) {} }
-function save(){
-  if (!ref || !gotSnap) return;
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    const snap = JSON.parse(JSON.stringify(state));
-    chain = chain.then(() => ref.set(snap)).then(() => { saveEl.textContent = "Saved on this page. Claude can read it."; })
-      .catch((e) => { saveEl.textContent = "Couldn’t save to the page (" + ((e && e.code) || "error") + "). Kept in this browser; trying again."; timer = setTimeout(save, 5000); });
-  }, 500);
+try { const u = localStorage.getItem(LS + ":unsaved"); if (u === null) legacy = norm(state); else unsaved = raw(JSON.parse(u)); } catch (e) {}
+let shown = norm(state);
+const pending = () => SECS.some((sec) => Object.keys(unsaved[sec]).length > 0);
+function overlay(base){ const s = norm(base); for (const sec of SECS) for (const k of Object.keys(unsaved[sec])) { if (unsaved[sec][k] === null) delete s[sec][k]; else s[sec][k] = unsaved[sec][k]; } return s; }
+function keep(){ try { localStorage.setItem(LS, JSON.stringify(state)); localStorage.setItem(LS + ":unsaved", JSON.stringify(unsaved)); } catch (e) {} }
+function flush(ms){ clearTimeout(timer); timer = setTimeout(write, ms); }
+async function write(){
+  if (!ref || !gotSnap || stopped || !pending()) return;
+  if (writing) { flush(500); return; }
+  const patch = {};
+  for (const sec of SECS) if (Object.keys(unsaved[sec]).length) patch[sec] = Object.assign({}, unsaved[sec]);
+  const body = norm(state);
+  writing = true;
+  try {
+    try { if (exists) await ref.update(patch); else await ref.set(body); }
+    catch (e) { if (exists && e && e.code === "invalid_argument") { exists = false; await ref.set(body); } else throw e; }
+    exists = true; tries = 0;
+    for (const sec of Object.keys(patch)) for (const k of Object.keys(patch[sec])) if (unsaved[sec][k] === patch[sec][k]) delete unsaved[sec][k];
+    keep();
+    if (pending()) flush(500); else saveEl.textContent = "Saved on this page. Claude can read it.";
+  } catch (e) {
+    const code = (e && e.code) || "error";
+    if (["invalid_argument", "quota_exceeded", "revoked", "not_granted"].includes(code)) stopped = true;
+    else if (++tries < 4) flush(code === "resource_exhausted" ? 30000 : 5000 * tries);
+    saveEl.textContent = "Couldn’t save to the page (" + code + "). Kept in this browser" + (stopped || tries >= 4 ? "; it saves on your next change or visit." : "; trying again.");
+  } finally { writing = false; }
 }
 function changed(){
+  for (const sec of SECS) for (const k of new Set([...Object.keys(shown[sec]), ...Object.keys(state[sec])]))
+    if (shown[sec][k] !== state[sec][k]) unsaved[sec][k] = state[sec][k] === undefined ? null : state[sec][k];
+  shown = norm(state); tries = 0; stopped = false;
   refresh(); keep();
   if (!ref) return;
   if (!gotSnap) { saveEl.textContent = "Kept in this browser. It saves here once the saved progress loads."; return; }
-  saveEl.textContent = "Saving…"; save();
+  saveEl.textContent = "Saving…"; flush(500);
 }
 refresh();
 (async () => {
@@ -459,12 +471,17 @@ refresh();
   const slow = setTimeout(() => { if (!gotSnap) saveEl.textContent = "Can’t reach the saved progress yet. Showing this browser’s copy."; }, 10000);
   ref.onSnapshot((snap) => {
     const server = !snap.metadata.fromCache;
-    if (server) { gotSnap = true; clearTimeout(slow); }
-    const theirs = snap.exists ? norm(snap.data() || {}) : EMPTY();
-    state = merge(base, state, theirs); base = theirs; keep(); refresh();
+    /* An unconfirmed “nothing saved” says nothing: keep this browser’s copy until the store answers. */
+    if (!server && !snap.exists) return;
+    if (server) {
+      gotSnap = true; clearTimeout(slow); exists = snap.exists;
+      /* Ticks kept by an older copy of this page: the store wins if it has a document, else they are saved. */
+      if (legacy) { if (!snap.exists) for (const sec of SECS) for (const k of Object.keys(legacy[sec])) if (!(k in unsaved[sec])) unsaved[sec][k] = legacy[sec][k]; legacy = null; }
+    }
+    state = overlay(snap.exists ? snap.data() : {}); shown = norm(state); keep(); refresh();
     if (!server) return;
-    if (!same(state, theirs)) { saveEl.textContent = "Saving…"; save(); }
-    else saveEl.textContent = snap.exists ? "Saved on this page. Claude can read it." : "Nothing saved yet. Your first tick saves here.";
+    if (pending()) { saveEl.textContent = "Saving…"; flush(500); }
+    else if (!writing) saveEl.textContent = snap.exists ? "Saved on this page. Claude can read it." : "Nothing saved yet. Your first tick saves here.";
   }, (e) => { clearTimeout(slow); saveEl.textContent = "Saved in this browser only (" + ((e && e.code) || "error") + ")."; ref = null; });
 })();
 }

@@ -418,9 +418,9 @@ Only for the sets step 0.5 holds back. Production still runs the test build, so 
 From the registry branch (step 2.5), whose `config/deployments.json` says `"claimTiers": true`: the root takes its leaf format from that file. The tiers must be frozen first (step 2.1).
 
 ```sh label="Run" needs=""
-cd ~/.paradev/worktrees/lexigotchi/registry-mainnet
-[ -e node_modules ] || ln -s ~/.paradev/projects/lexigotchi/node_modules node_modules
-NEXT_PUBLIC_CHAIN_ID=8453 npm run sets -- status
+cd ~/.paradev/worktrees/lexigotchi/registry-mainnet &&
+{ [ -e node_modules ] || ln -s ~/.paradev/projects/lexigotchi/node_modules node_modules; } &&
+NEXT_PUBLIC_CHAIN_ID=8453 npm run sets -- status &&
 NEXT_PUBLIC_CHAIN_ID=8453 npm run sets -- reserve
 ```
 
