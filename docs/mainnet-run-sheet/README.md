@@ -35,6 +35,8 @@ item it comes from (`- source:`), so when an item there changes, the step change
 2. **Progress on the day** (ticks, choices, pasted addresses and hashes) lives on the page, in its
    store, as the document `run/state`:
    `{ "done": { "<step id>": true }, "v": { "<VALUE KEY>": "0x…" }, "choice": { "<choice key>": "<option id>" } }`.
+   A `null` is a cleared key (an untick or an emptied box): the page saves only the keys it
+   changed, with `update`, which cannot delete a field. Count only `true` as done.
    A Claude Code session on the owner's account reads it with the `ArtifactData` tool (`get`, path
    `run/state`). An agent without that tool asks the owner which step is next.
 

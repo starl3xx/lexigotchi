@@ -363,7 +363,7 @@ cast wallet address --ledger
 - source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); this sheet, steps 2.1 and 2.10
 - expect: Both merge, and main’s `contracts/config/economy.json` says 4,382 words.
 - warn: Only after the beta snapshot closes (December 21, 23:59 UTC). From this merge until the switch, the test build answers every claim with `dictionary_mismatch`, because its Words holds the 4,379-word root.
-On the owner’s word on the day, Claude merges the dictionary PR (#613), then the tier freeze PR (step 2.1). Each merge redeploys production, which still runs the test build. Let’s Have A Word’s list PR waits for its own step (10.5).
+On the owner’s word on the day, Claude merges the dictionary PR (#613), then the tier freeze PR (step 2.1). Each is a squash merge with a message written by hand, never GitHub’s default, which pastes in every commit message on the branch (the tier freeze PR’s branch carries the dictionary PR’s commits too). Each merge redeploys production, which still runs the test build. Let’s Have A Word’s list PR waits for its own step (10.5).
 
 ### Pull main {#pull}
 - who: you
