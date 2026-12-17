@@ -23,6 +23,8 @@ import {
   usd,
 } from "@/lib/howItWorks";
 import { DOCS_URL, PRIVACY_URL, SITE_CARD_URL, SITE_URL, TERMS_URL, X_URL } from "@/lib/site";
+import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
+import { NETWORK } from "@/lib/onchain/network";
 
 export const WORD_TOKEN_ADDRESS = "0x304e649e69979298bd1aee63e175adf07885fb4b";
 export const GITHUB_URL = "https://github.com/starl3xx/lexigotchi";
@@ -151,16 +153,17 @@ export function safeJsonLd(value: unknown): string {
 
 /**
  * Word-specific meta description for `/s/[text]` share pages.
- * Only adds rarity and card number for publicly claimed dictionary words (never leaks info about
- * unclaimed or held-back words).
+ * Only adds rarity and card number when the dictionary word is CURRENTLY owned onchain
+ * (never leaks info about unclaimed, dissolved, or held-back words).
  */
 export function wordShareDescription(opts: {
   word: string;
   isDictWord: boolean;
+  claimed: boolean;
   cardNumber: number | null;
   tier: string | null;
 }): string {
-  if (opts.isDictWord && opts.cardNumber !== null && opts.tier) {
+  if (opts.isDictWord && opts.claimed && opts.cardNumber !== null && opts.tier) {
     return `${opts.word} is one-of-one ${opts.tier} word card #${opts.cardNumber.toLocaleString("en-US")} in Lexigotchi, a word-pet game on Base.`;
   }
   return "Lexigotchi is a word-pet game on Base. Collect letters, raise them, and spell words only you can own.";
@@ -168,7 +171,8 @@ export function wordShareDescription(opts: {
 
 /**
  * Root `/llms.txt` manifest (https://llmstxt.org) for AI answer engines and coding/research agents.
- * Every number is derived from live game parameters so it stays accurate automatically.
+ * Every number and network/economy state is derived from live game parameters so it reflects the
+ * active deployment (Base Sepolia beta vs Base mainnet) automatically.
  */
 export function buildLlmsTxt(): string {
   const p = DEFAULT_PARAMS;
@@ -179,6 +183,18 @@ export function buildLlmsTxt(): string {
   const dailySharePct = pct(p.staking.dailyDistributionRate);
   const marketSellerPct = pct(1 - p.market.wordSaleFee);
   const marketPoolPct = pct(p.market.wordSaleFee);
+  const realEconomy = isRealEconomy();
+  const chainBacked = isChainBacked();
+
+  const networkLine = realEconomy
+    ? `- **Network:** Base (ERC-1155 Letters, ERC-721 one-of-one Words, Seaport 1.6 Market)`
+    : chainBacked
+      ? `- **Network:** Currently in open beta on ${NETWORK.name} (testnet) ahead of Base mainnet launch (ERC-1155 Letters, ERC-721 one-of-one Words, Seaport 1.6 Market).`
+      : `- **Network:** Practice mode (Base contracts not deployed on this environment).`;
+
+  const tokenLine = realEconomy
+    ? `- **Token:** $WORD on Base (\`${WORD_TOKEN_ADDRESS}\`), shared with sister game Let’s Have A Word! (${LHAW_URL})`
+    : `- **Token:** During the ${NETWORK.name} beta, gameplay uses free test $WORD from the in-game faucet (no real value), priced against live $WORD on Base (\`${WORD_TOKEN_ADDRESS}\`, shared with Let’s Have A Word! at ${LHAW_URL}). Mainnet gameplay uses real $WORD on Base.`;
 
   const lines = [
     "# Lexigotchi",
@@ -190,11 +206,11 @@ export function buildLlmsTxt(): string {
     `- **Canonical URL:** ${SITE_URL}`,
     `- **Play app:** ${SITE_URL}/play`,
     `- **Documentation:** ${DOCS_URL} (full docs index: ${DOCS_URL}/llms.txt)`,
-    `- **Network:** Base (ERC-1155 Letters, ERC-721 one-of-one Words, Seaport 1.6 Market)`,
-    `- **Token:** $WORD on Base (\`${WORD_TOKEN_ADDRESS}\`), shared with sister game Let’s Have A Word! (${LHAW_URL})`,
+    networkLine,
+    tokenLine,
     `- **Dictionary:** ${WORDS} five-letter words total (${CLAIMABLE} claimable at launch; ${HELD} held back for themed sets and partner collabs). Every claimed word has exactly one owner onchain.`,
     `- **Free starter letters:** Verified players (linked Farcaster, X account older than 90 days, or Coinbase Verified wallet) receive a free pack of ${FREE_PACK} letters plus ${FREE_DAILIES} free daily letters, plus 1 free daily wake.`,
-    `- **Pricing (USD targets paid in $WORD):** Pack of 5 letters ${packUsd}; letter roll ${rollUsd} (odds start at ${pct(p.roll.baseSuccess)} and climb on every miss, never burning or downgrading a letter); word claim from ${CLAIM_FROM} (Common) up to ${CLAIM_TOP} (Mythic); waking a word ${wakeUsd} (first one free daily with a verified profile); ascension (${LADDER}) from ${ascendFromUsd}.`,
+    `- **Pricing (USD targets paid in ${realEconomy ? "$WORD" : "test $WORD during beta, real $WORD on mainnet"}):** Pack of 5 letters ${packUsd}; letter roll ${rollUsd} (odds start at ${pct(p.roll.baseSuccess)} and climb on every miss, never burning or downgrading a letter); word claim from ${CLAIM_FROM} (Common) up to ${CLAIM_TOP} (Mythic); waking a word ${wakeUsd} (first one free daily with a verified profile); ascension (${LADDER}) from ${ascendFromUsd}.`,
     `- **Staking, care & rewards:** Wake staked words daily. After ${days(p.care.peckishAfterDays)} without waking, a word gets sleepy and earns ${fraction(p.care.peckishYieldFactor)}. After ${days(p.care.hungryAfterDays)}, it falls asleep and sits out the jackpot and daily earnings until woken. All-UPPERCASE awake words share ${dailySharePct} of the Rewards Pool every day (paid automatically at 00:05 UTC). Every awake staked word (any case) is eligible for the daily jackpot and weekly bounty theme.`,
     `- **Fairness:** Rolls use commit-reveal, and the daily jackpot word schedule is committed onchain before launch.`,
     `- **Market:** Built-in Seaport 1.6 marketplace for words and loose letters (${marketSellerPct} to seller, ${marketPoolPct} to the Rewards Pool).`,

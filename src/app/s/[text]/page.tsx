@@ -13,7 +13,10 @@ import { isWord } from "@/lib/dictionary";
 import { parseLinkStage, showcaseBackPath, showcaseCardUrl, showcaseText, showcaseTitle, showcaseUrl } from "@/lib/showcase";
 import { parseShowcase } from "@/lib/showcaseServer";
 import { cardLevelSoon } from "@/lib/onchain/cardLevel";
-import { isSuiteDeployed } from "@/lib/onchain/addresses";
+import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
+import { wordsAbi } from "@/lib/onchain/abis";
+import { getPublicClient } from "@/lib/onchain/reads";
+import { tokenIdOf } from "@/lib/onchain/tokenId";
 import type { Gild } from "@/components/game/TileCharacter";
 import { parseLinkScene, sceneMeta } from "@/lib/scenes";
 import { cardNumberSoon } from "@/lib/onchain/cardNumbers";
@@ -50,25 +53,27 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // (decisions.md #110; never this link's `k`): a word in its case is pictured in it, at an
   // address that names the day it went in. A read that fails names none: the picture then reads
   // the case itself, and is kept for minutes.
-  const [stage, collab, cased, cardNumber] = await Promise.all([
+  const [stage, collab, cased, cardNumber, claimedNow] = await Promise.all([
     stageOf(plain, parseLinkStage((await searchParams).g)),
     collabSoon(),
     dictWord ? caseSoon(plain) : null,
     dictWord ? cardNumberSoon(plain) : null,
+    dictWord ? isWordClaimedSoon(plain) : false,
   ]);
   const mark = collab.get(plain.toUpperCase())?.mark;
   const caseDay = cased?.day ?? null;
   const card = { url: showcaseCardUrl(text, "x", scene, false, stage, mark, caseDay), width: 1200, height: 630, alt: `${text} in Lexigotchi tiles, ${sceneMeta(scene).name}${caseDay ? ", in its Collector’s case" : ""}` };
   const embeds = embedsWithImage(showcaseCardUrl(text, "fc", scene, false, stage, mark, caseDay));
-  // Search engines index a claimed word's page only (decisions.md #97). A word nobody holds may be
-  // held back in a set, and every unclaimed word gets the same answer, so this says nothing about
-  // which; a number that can't be read in time is "unclaimed" here, never the other way.
-  const unclaimed = dictWord && cardNumber === null;
+  // Search engines index a currently owned word's page only (decisions.md #97). A dissolved word
+  // still keeps its historical card number, so check live `Words.ownerOf` instead of `cardNumber`
+  // alone; a read that can't finish in time treats the word as unclaimed (noindex), never the reverse.
+  const unclaimed = dictWord && !claimedNow;
   const description = wordShareDescription({
     word: plain.toUpperCase(),
     isDictWord: dictWord,
+    claimed: claimedNow,
     cardNumber,
-    tier: cardNumber !== null ? tierWith(plain, collab) : null,
+    tier: claimedNow ? tierWith(plain, collab) : null,
   });
   return {
     ...(unclaimed ? { robots: { index: false, follow: true } } : {}),
@@ -92,6 +97,27 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
  */
 async function stageOf(word: string, hint: number | null): Promise<number | null> {
   return isWord(word) && isSuiteDeployed() ? cardLevelSoon(word, hint) : null;
+}
+
+const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
+
+/** Live ownership check via `Words.ownerOf`, bounded to 1.5s so dissolved words stay `noindex`. */
+async function isWordClaimedSoon(word: string, ms = 1500): Promise<boolean> {
+  if (!isSuiteDeployed()) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  const read = getPublicClient()
+    .readContract({
+      address: addressOf("words"),
+      abi: wordsAbi,
+      functionName: "ownerOf",
+      args: [tokenIdOf(word.toUpperCase())],
+    })
+    .then((owner) => typeof owner === "string" && owner.toLowerCase() !== ZERO_ADDR)
+    .catch(() => false);
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
 }
 
 export default async function ShowcasePage({ params, searchParams }: Props) {

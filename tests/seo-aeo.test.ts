@@ -59,14 +59,18 @@ describe("SEO & AEO foundation", () => {
     expect(escaped).toContain("\\u003c/script\\u003e");
   });
 
-  it("builds word-specific descriptions only for claimed dictionary words", () => {
-    expect(wordShareDescription({ word: "CRANE", isDictWord: true, cardNumber: 12, tier: "Common" })).toBe(
+  it("builds word-specific descriptions only for currently claimed dictionary words", () => {
+    expect(wordShareDescription({ word: "CRANE", isDictWord: true, claimed: true, cardNumber: 12, tier: "Common" })).toBe(
       "CRANE is one-of-one Common word card #12 in Lexigotchi, a word-pet game on Base.",
     );
-    expect(wordShareDescription({ word: "CRANE", isDictWord: true, cardNumber: null, tier: "Common" })).toBe(
+    // Dissolved word still has a historical cardNumber, but claimed=false must keep the generic copy.
+    expect(wordShareDescription({ word: "CRANE", isDictWord: true, claimed: false, cardNumber: 12, tier: "Common" })).toBe(
       "Lexigotchi is a word-pet game on Base. Collect letters, raise them, and spell words only you can own.",
     );
-    expect(wordShareDescription({ word: "HEYOO", isDictWord: false, cardNumber: null, tier: null })).toBe(
+    expect(wordShareDescription({ word: "CRANE", isDictWord: true, claimed: false, cardNumber: null, tier: "Common" })).toBe(
+      "Lexigotchi is a word-pet game on Base. Collect letters, raise them, and spell words only you can own.",
+    );
+    expect(wordShareDescription({ word: "HEYOO", isDictWord: false, claimed: false, cardNumber: null, tier: null })).toBe(
       "Lexigotchi is a word-pet game on Base. Collect letters, raise them, and spell words only you can own.",
     );
   });
