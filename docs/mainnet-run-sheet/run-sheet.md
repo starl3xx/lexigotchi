@@ -293,7 +293,7 @@ Every command block on this page runs against `anvil --fork-url <Base mainnet RP
 - status: checked
 - source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); `data/guess_words_clean.ts`; `contracts/config/economy.json`; `src/lib/launchCounts.ts`
 - expect: Each says `CLEAN` (`gh pr view <n> --json mergeStateStatus`), and the full suite fails only as main does.
-Two held PRs add DEYSI, MELLO, and PAXOS (4,379 → 4,382 words). This repository’s dictionary PR (#613) vendors the list and moves the numbers: answer pool V3, 65,730 letter caps, 877 Letterpress caps, and 310 words held at launch. Let’s Have A Word’s list PR (starl3xx/lets-have-a-word#343) adds the same three words there. Neither merges before the day. Base Sepolia’s Words holds the 4,379-word root, and Let’s Have A Word has no gate for new words in a live round. Claude keeps both up to date with main and checks them again on the morning of the day.
+Two held PRs add three words to the Dictionary (4,379 → 4,382). This repository’s dictionary PR (#613) vendors the list and moves the numbers: answer pool V3, 65,730 letter caps, 877 Letterpress caps, and 310 words held at launch. Let’s Have A Word’s list PR (starl3xx/lets-have-a-word#343) adds the same three words there. Neither merges before the day. Base Sepolia’s Words holds the 4,379-word root, and Let’s Have A Word has no gate for new words in a live round. Claude keeps both up to date with main and checks them again on the morning of the day.
 
 ### The builder code from the Farcaster wallet, proved on the test build {#fc-builder}
 - who: you
@@ -405,7 +405,7 @@ npm run answerchain:generate -- --new-seed --out contracts/answer-chain.base-v3-
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); this sheet, step 0.5
 
-Only for the sets step 0.5 holds back. Production still runs the test build, so open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`) and import them there. The rehearsal checks this path first. Before the root, the Sets tab’s summary must show 310 held words, 30 of them in the sponsor reserves, by tier as `LAUNCH_HELD_BY_TIER` says (`src/lib/launchCounts.ts`). Sepolia’s database shows 28 reserved: any other count means a reserve is missing a word or holds one too many, so stop.
+Only for the sets step 0.5 holds back. Production still runs the test build, so open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`) and import them there. The rehearsal checks this path first. Before the root, the Sets tab’s summary must show 310 held words, 30 of them in the sponsor reserves, by tier as `LAUNCH_HELD_BY_TIER` says (`src/lib/launchCounts.ts`). Any other count means a reserve is missing a word or holds one too many, so stop.
 
 ### Build the reserve root {#root}
 - who: you
