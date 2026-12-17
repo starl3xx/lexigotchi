@@ -831,9 +831,11 @@ for any file that names the redeploy and isn't here.
   (decisions.md #136; the owner, 2026-12-14: "Mainnet only" and "Build a V3 pool"; DEYSI and MELLO
   added to the same PR on 2026-12-16). Its PR is HELD: never merge it before
   the mainnet deploy's window, because the beta's Words on Base Sepolia holds the 4,379-word root and
-  would answer every claim with `dictionary_mismatch`. Its Let's Have A Word half merges between that
-  game's rounds 41 and 42, and LHAW's docs say the two games share the list, so the two disagree on
-  three words between that merge and this one. On the day, in this order:
+  would answer every claim with `dictionary_mismatch`. Its Let's Have A Word half
+  (starl3xx/lets-have-a-word#343) merges the same day: that game's round 42 waits in dead day mode
+  for a manual start on launch day (the owner, 2026-12-17), so both games gain the three words
+  together and LHAW's docs, which say the two games share the list, stay true. On the day, in this
+  order:
   1. Merge the PR first in the mainnet window, after rebasing it on main. If decisions.md #136 was
      taken meanwhile, renumber it and every "#136" the PR writes. Re-run `npm run derive:stats`,
      `npm run derive`, and `npm run derive:contracts`, then the full suite.
@@ -849,6 +851,12 @@ for any file that names the redeploy and isn't here.
   4. The mainnet run sheet (PR #599, open on 2026-12-14) expects the old numbers: `65685`, `875`,
      and `4379` in `economy.json`, and a seed that prints `answerPool: "v2"` and 4,379 days. Whichever
      of the two merges second moves the run sheet to 65,730, 877, 4,382, and `"v3"`.
+  5. Let's Have A Word (#343's description has the same steps): date its README changelog heading,
+     merge #343, and wait until its `/api/wheel` says 4,382 words. Round 42 draws its answer, bonus,
+     and burn words from the list when it starts, so the list must be live first. Then, in its admin
+     dashboard under Operations, press Start New Round, then Disable Dead Day: Start New Round skips
+     the dead day check, and a dead day left on stops round 43 from starting by itself. If round 41
+     is still live on the day, all of this waits until it ends, because #343 has no round gate.
 
 - **The Farcaster mini app on mainnet** (its audit, 2026-12-07). What already holds, checked
   against the live site: the manifest (`/.well-known/farcaster.json`) and the `fc:miniapp` and
