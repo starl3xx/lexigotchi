@@ -54,6 +54,7 @@ import { FannedDeck } from "./FannedDeck";
 import { WakeDemo } from "./WakeDemo";
 import { OnchainSpecs } from "./OnchainSpecs";
 import { PauseOffscreen } from "./PauseOffscreen";
+import { landingJsonLd, safeJsonLd } from "@/lib/seo";
 
 const WORD_TOKEN = "0x304e649e69979298bd1aee63e175adf07885fb4b"; // $WORD on Base (the LHAW token)
 const LINKS = {
@@ -371,6 +372,10 @@ export function LandingPage({
 
   return (
     <div className="overflow-x-clip">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(landingJsonLd({ xOn })) }}
+      />
       {/* Sticky Header */}
       <header className="sticky top-0 z-30 border-b-2 border-ink/15 bg-paper">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
@@ -402,6 +407,7 @@ export function LandingPage({
         </div>
       </header>
 
+      <main>
       {/* Hero */}
       <section className="mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-4 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
         <div>
@@ -809,6 +815,7 @@ export function LandingPage({
           <PlayButton size="lg" tone="gold" />
         </PauseOffscreen>
       </section>
+      </main>
 
       {/* Footer */}
       <footer className="border-t-[3px] border-ink">
