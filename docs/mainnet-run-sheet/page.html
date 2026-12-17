@@ -432,6 +432,16 @@ const pending = () => SECS.some((sec) => Object.keys(unsaved[sec]).length > 0);
 function overlay(base){ const s = norm(base); for (const sec of SECS) for (const k of Object.keys(unsaved[sec])) { if (unsaved[sec][k] === null) delete s[sec][k]; else s[sec][k] = unsaved[sec][k]; } return s; }
 function keep(){ try { localStorage.setItem(LS, JSON.stringify(state)); localStorage.setItem(LS + ":unsaved", JSON.stringify(unsaved)); } catch (e) {} }
 function flush(ms){ clearTimeout(timer); timer = setTimeout(write, ms); }
+/* `set` replaces the whole document, so it is only for creating one: read first, because another
+   tab or device may have created it since the last snapshot, and then only this browser's keys go in. */
+async function put(patch, body){
+  if (!exists) exists = (await ref.get()).exists;
+  if (exists) {
+    try { await ref.update(patch); return; }
+    catch (e) { if (!(e && e.code === "invalid_argument") || (await ref.get()).exists) throw e; }
+  }
+  await ref.set(body);
+}
 async function write(){
   if (!ref || !gotSnap || stopped || !pending()) return;
   if (writing) { flush(500); return; }
@@ -440,8 +450,7 @@ async function write(){
   const body = norm(state);
   writing = true;
   try {
-    try { if (exists) await ref.update(patch); else await ref.set(body); }
-    catch (e) { if (exists && e && e.code === "invalid_argument") { exists = false; await ref.set(body); } else throw e; }
+    await put(patch, body);
     exists = true; tries = 0;
     for (const sec of Object.keys(patch)) for (const k of Object.keys(patch[sec])) if (unsaved[sec][k] === patch[sec][k]) delete unsaved[sec][k];
     keep();
