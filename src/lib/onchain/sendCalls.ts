@@ -2,7 +2,8 @@
 /**
  * The on-chain WRITE chokepoint. Every contract write the app sends MUST route through here so it
  * carries our ERC-8021 Base builder-code attribution (see ./builderCode). It prefers ERC-5792
- * `wallet_sendCalls` (atomic batch + the `dataSuffix` capability) and falls back to per-call
+ * `wallet_sendCalls` (a batch, the suffix appended to each call's calldata AND asked for with the
+ * `dataSuffix` capability, which some wallets drop) and falls back to per-call
  * `eth_sendTransaction` with the suffix appended to calldata for wallets without 5792.
  *
  * Provider-level by design, so it works with ANY EIP-1193 provider — the Farcaster / Base mini-app
@@ -144,7 +145,23 @@ export async function sendCallsAttributed(
           from,
           chainId: `0x${net.id.toString(16)}`,
           atomicRequired: false,
-          calls: calls.map((c) => ({ to: c.to, data: c.data ?? "0x", value: c.value })),
+          // Each call carries the suffix in its own calldata as well as in the capability, because
+          // the capability is optional and a wallet may drop it. The Farcaster wallet does: on Base
+          // Sepolia, 149 game transactions from 7 wallets seen inside a Farcaster host carried no
+          // builder code, while the web wallets' did (2026-12-07). For a plain wallet each call is
+          // its own transaction, so the suffix is where Base reads it: the end of the calldata.
+          // Contracts ignore the extra bytes (Seaport's fills and cancels ended with it on Base
+          // Sepolia and succeeded). A plain wallet that also honours the capability appends a
+          // second copy; the last one is read, and it is ours. The capability stays for smart
+          // accounts, whose code is read from the end of the UserOperation's callData, which only
+          // the wallet writes. The fallback below appends to the ORIGINAL calls, never twice. A bare
+          // value transfer (no calldata) keeps "0x", as before: with data, a contract that has only
+          // a receive() function would refuse it. Every call the app builds today has calldata.
+          calls: calls.map((c) => ({
+            to: c.to,
+            data: c.data && c.data !== "0x" ? appendBuilderSuffix(c.data) : "0x",
+            value: c.value,
+          })),
           capabilities: builderCapabilities(opts.sponsored === true ? paymasterCapability() : {}),
         },
       ],

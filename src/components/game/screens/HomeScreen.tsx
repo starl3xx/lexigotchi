@@ -41,6 +41,9 @@ import { TodaySets } from "../TodaySets";
 import { GameWalletNotice } from "../GameWalletNotice";
 import { BetaCampaignBanner } from "../BetaCampaignBanner";
 import { TelegramGroupBanner } from "../TelegramGroupBanner";
+import { WelcomeBackBanner } from "../WelcomeBackBanner";
+import { TablePollCard } from "../TablePollCard";
+import { TableMilestoneCard } from "../TableMilestoneCard";
 import { useWide } from "../useWide";
 
 export function HomeScreen() {
@@ -71,6 +74,20 @@ export function HomeScreen() {
       <div className="empty:hidden lg:col-span-2">
         <TelegramGroupBanner />
       </div>
+      {/* calm catch-up and free daily wake for players returning after 3+ days away */}
+      <div className="empty:hidden lg:col-span-2">
+        <WelcomeBackBanner />
+      </div>
+    </>
+  );
+  const community = (
+    <>
+      <div className="empty:hidden lg:col-span-2">
+        <TableMilestoneCard />
+      </div>
+      <div className="empty:hidden lg:col-span-2">
+        <TablePollCard />
+      </div>
     </>
   );
   const quick = (
@@ -88,6 +105,7 @@ export function HomeScreen() {
         <TodayLetters />
         <NextSteps />
         <TodayPots />
+        {community}
         {quick}
       </div>
     );
@@ -105,6 +123,7 @@ export function HomeScreen() {
         <NextSteps />
       </div>
       <TodayPots />
+      {community}
       {quick}
     </div>
   );

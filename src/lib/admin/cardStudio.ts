@@ -61,6 +61,8 @@ export interface CardStudioRenderPayload {
   caseDate: string | null;
   /** Whether to bake plastic gloss onto a cased `front` PNG (false when used as a WebGL video texture). */
   gloss?: boolean;
+  /** Keep square 90° corners on bare `front` PNGs (true only for WebGL video textures, where the shader clips `LOOP_CORNER`). */
+  squareCorners?: boolean;
   format: CardStudioFormat;
   ground: CardStudioGround;
   watermark: boolean;
@@ -237,6 +239,7 @@ export function parseCardStudioRenderPayload(
 
   const watermark = r.watermark === undefined ? true : Boolean(r.watermark);
   const gloss = r.gloss === undefined ? true : Boolean(r.gloss);
+  const squareCorners = Boolean(r.squareCorners);
 
   const backRaw = r.back && typeof r.back === "object" ? (r.back as Record<string, unknown>) : {};
   const back: StudioBackConfig = {
@@ -259,6 +262,7 @@ export function parseCardStudioRenderPayload(
       cased,
       caseDate,
       gloss,
+      squareCorners,
       format,
       ground,
       watermark,

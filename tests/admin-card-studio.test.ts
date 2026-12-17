@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { describe, it, expect, afterEach } from "vitest";
 import {
   applyCasePreset,
@@ -269,5 +270,54 @@ describe("POST /api/admin/card-studio/render", () => {
     expect(casedBack.headers.get(NUMBERED_HEADER)).toBe("1");
     const backBuf = Buffer.from(await casedBack.arrayBuffer());
     expect(Array.from(backBuf.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  }, 30_000);
+
+  it("clips standalone bare front corners by default and keeps square corners only when squareCorners is true", async () => {
+    delete process.env.NEXT_PUBLIC_ADMIN_WALLETS;
+    delete process.env.NEXT_PUBLIC_ADMIN_FIDS;
+
+    const basePayload = {
+      word: "MAGIC",
+      upper: [true, true, true, true, true],
+      scene: "rooftop",
+      tier: "Rare",
+      gild: 0,
+      mood: "idle",
+      number: 31,
+      collab: null,
+      format: "front",
+      ground: "dark",
+      watermark: false,
+      back: {},
+    };
+
+    const roundedRes = await renderPost(
+      new Request("http://localhost/api/admin/card-studio/render", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(basePayload),
+      }),
+    );
+    expect(roundedRes.status).toBe(200);
+    const roundedBuf = Buffer.from(await roundedRes.arrayBuffer());
+    const roundedRaw = await sharp(roundedBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect([roundedRaw.info.width, roundedRaw.info.height]).toEqual([1920, 1080]);
+    // Outer (0, 0) corner is transparent (rounded card face) while interior is opaque
+    expect(roundedRaw.data[3]).toBe(0);
+    expect(roundedRaw.data[(80 * roundedRaw.info.width + 80) * 4 + 3]).toBe(255);
+
+    const squareRes = await renderPost(
+      new Request("http://localhost/api/admin/card-studio/render", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...basePayload, squareCorners: true }),
+      }),
+    );
+    expect(squareRes.status).toBe(200);
+    const squareBuf = Buffer.from(await squareRes.arrayBuffer());
+    const squareRaw = await sharp(squareBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect([squareRaw.info.width, squareRaw.info.height]).toEqual([1920, 1080]);
+    // WebGL video front texture keeps opaque square corners for in-shader clipping
+    expect(squareRaw.data[3]).toBe(255);
   }, 30_000);
 });

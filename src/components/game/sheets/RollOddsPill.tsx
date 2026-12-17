@@ -55,3 +55,16 @@ export function RollShortfall({ amount, count }: { amount: number; count: number
     </p>
   );
 }
+
+/**
+ * Responsive slot width for full-character (`detail="full"`, 240:340 viewBox) tiles on the
+ * multi-roll stage (`WordRollRoundSheet`, `RollRoundSheet`). Keeps up to 5 full characters on one
+ * row from 360 px phones (60 px × 5 = 300 px) while scaling up generously on wider screens and
+ * smaller rounds.
+ */
+export function rollRoundSlotClass(count: number): string {
+  if (count <= 2) return "w-[100px] sm:w-[116px]";
+  if (count === 3) return "w-[84px] sm:w-[100px]";
+  if (count === 4) return "w-[72px] sm:w-[92px]";
+  return "w-[60px] sm:w-[88px]";
+}

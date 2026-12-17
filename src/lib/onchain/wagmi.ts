@@ -31,9 +31,9 @@
  * same. It is one choice among many — no player needs one. It is
  * listed because it needs no extension (it runs in a popup) and because Base documents support for
  * both capabilities sendCallsAttributed asks for (ERC-8021 `dataSuffix`, ERC-7677 paymaster).
- * Whether the other wallets honour those optional capabilities is UNVERIFIED — see the PR that
- * added this file's modal. Its @coinbase/cdp-sdk → @x402/* imports are aliased to false in
- * next.config.
+ * Other wallets may drop those optional capabilities, and the Farcaster wallet drops `dataSuffix`,
+ * so sendCallsAttributed also appends the builder code to each call's calldata. Its
+ * @coinbase/cdp-sdk → @x402/* imports are aliased to false in next.config.
  *
  * WRITES DO NOT GO THROUGH WAGMI'S `useWriteContract`. Every write must carry the ERC-8021 builder
  * code, which means routing through `sendCallsAttributed` (./sendCalls) with the connector's raw

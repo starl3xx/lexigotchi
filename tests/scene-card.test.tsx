@@ -114,6 +114,11 @@ describe("the letters stay put when the card leans", () => {
     // the back is a face too
     const { container } = render(<SceneCard word={word("CRANE")} front={<p>scene</p>} />);
     expect(container.querySelector(".sc-front")!.className).toContain("sc-face");
+    // the front sits on card paper rather than the dark back ground, and WebKit drops paint
+    // containment on .sc-face (WebKit never jumped on lean, and contain: paint inside preserve-3d
+    // makes Safari paint an empty backing box on initial load until a later repaint).
+    expect(css).toMatch(/\n\.sc-front \{[^}]*background: #fcf7ea;/);
+    expect(css).toMatch(/@supports \(background: -webkit-named-image\(i\)\) \{\s*\.sc-face \{ contain: none; \}\s*\}/);
   });
 });
 

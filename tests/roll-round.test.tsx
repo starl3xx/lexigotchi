@@ -206,12 +206,11 @@ describe("the sheet", () => {
     expect(screen.getByRole("button", { name: /^Roll it again/ })).toBeTruthy();
   });
 
-  it("result tiles are drawn large enough to show the letter's face (rolling, a raise, a shrug)", () => {
-    // The rig draws a face from 60 px (TileCharacter's auto detail); under it, only the glyph.
+  it("result tiles render full character rigs (arms, legs, shoes, shadow) on the roll stage", () => {
     const src = readFileSync(resolve(__dirname, "../src/components/game/sheets/RollRoundSheet.tsx"), "utf8");
-    const sizes = [...src.matchAll(/upper=\{win\} state=\{state_\} size=\{(\d+)\}/g)].map((m) => Number(m[1]));
-    expect(sizes.length).toBe(1);
-    expect(sizes[0]).toBeGreaterThanOrEqual(60);
+    const matches = [...src.matchAll(/upper=\{win\} state=\{state_\} size=\{(\d+)\} detail="full" fluid/g)].map((m) => Number(m[1]));
+    expect(matches.length).toBe(1);
+    expect(matches[0]).toBeGreaterThanOrEqual(60);
   });
 
   it("nothing spent (cancelled): back to the pick, the same letters still picked", async () => {
@@ -360,11 +359,15 @@ describe("word rounds (inline multi-roll on word cards)", () => {
     expect(rollWordMany).toHaveBeenCalledTimes(2);
     expect(rollWordMany).toHaveBeenLastCalledWith("APPLE", [2]);
 
-    // Source check: result tiles use 60px so the full character face rig renders
+    // Rendered check: full character rig viewBox (240x340 with legs/arms/shoes) is drawn for every rolled tile
+    const fullSvgs = document.querySelectorAll('.char-stage svg[viewBox="0 0 240 340"]');
+    expect(fullSvgs.length).toBeGreaterThanOrEqual(4);
+
+    // Source check: result tiles explicitly request full character rigs
     const src = readFileSync(resolve(__dirname, "../src/components/game/sheets/WordRollRoundSheet.tsx"), "utf8");
-    const sizes = [...src.matchAll(/upper=\{win\} state=\{state_\} size=\{(\d+)\}/g)].map((m) => Number(m[1]));
-    expect(sizes.length).toBe(1);
-    expect(sizes[0]).toBeGreaterThanOrEqual(60);
+    const matches = [...src.matchAll(/upper=\{win\} state=\{state_\} size=\{(\d+)\} detail="full" fluid/g)].map((m) => Number(m[1]));
+    expect(matches.length).toBe(1);
+    expect(matches[0]).toBeGreaterThanOrEqual(60);
   });
 
   it("WordRollRoundSheet keeps all rolled positions when a synchronous practice launch already raised them", () => {

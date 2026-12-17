@@ -20,6 +20,8 @@ import { Info, Megaphone, ShareNetwork } from "../icons";
 import { TelegramBroadcast } from "./TelegramBroadcast";
 import { TelegramWordAlerts } from "./TelegramWordAlerts";
 import { MailboxBroadcast } from "./MailboxBroadcast";
+import { TablePollsAdmin } from "./TablePollsAdmin";
+import { TableMilestoneAdmin } from "./TableMilestoneAdmin";
 
 const LIMIT = 320; // Farcaster cast character limit
 
@@ -134,6 +136,10 @@ export function BroadcastTab() {
       <TelegramWordAlerts />
 
       <MailboxBroadcast />
+
+      <TablePollsAdmin />
+
+      <TableMilestoneAdmin />
     </div>
   );
 }

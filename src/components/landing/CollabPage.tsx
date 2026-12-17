@@ -53,14 +53,14 @@ import { GameIcon } from "@/components/game/GameIcon";
 import { LhawMark } from "@/components/brand/LhawMark";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { A, BTN, SectionHead, Stat, Wordmark } from "./LandingPage";
-import { EMPTY_PITCH_AVAILABILITY, FOUNDING_SETS, type PitchAvailability } from "@/lib/admin/dictionaryPlan";
+import { EMPTY_PITCH_AVAILABILITY, FOUNDING_SETS, joinPartnerNames, type PitchAvailability } from "@/lib/admin/dictionaryPlan";
 import { illustrationOf, type Pitch } from "./collabPitches";
 import { CollabHeroCard } from "./CollabHeroCard";
 import { CollabWordsExplorer } from "./CollabWordsExplorer";
 
 /** What the owner decides (starl3xx, 2026-11-28), as he gave it. */
 export const TERMS = {
-  /** "2 founding partner Sets will be free" */
+  /** "3 founding partner Sets will be free" (expanded from 2 to 3 to hold a launch slot for a third founding partner) */
   foundingSets: FOUNDING_SETS,
   /** "After launch, Sponsor set will cost $2500 in USDC" */
   sponsorUsd: 2500,
@@ -156,7 +156,7 @@ export function CollabPage({
   const sponsorPrice = `$${TERMS.sponsorUsd.toLocaleString("en-US")}`;
   const foundingTaken = Math.max(0, Math.min(TERMS.foundingSets, availability.foundingTaken));
   const foundingRemaining = Math.max(0, TERMS.foundingSets - foundingTaken);
-  const foundingNamed = availability.foundingPartners.length > 0 ? availability.foundingPartners.join(", ") : null;
+  const foundingNamed = joinPartnerNames(availability.foundingPartners);
 
   const termsHeading =
     foundingTaken === 0
@@ -176,7 +176,7 @@ export function CollabPage({
     foundingTaken === 0
       ? `${capital(spelled(TERMS.foundingSets))} sets only. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
       : foundingRemaining > 0
-        ? `${capital(spelled(TERMS.foundingSets))} launch sets total: ${spelled(foundingTaken)} ${foundingTaken === 1 ? "is" : "are"} locked${foundingNamed ? ` with ${foundingNamed}` : ""}, and ${spelled(foundingRemaining)} remains. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
+        ? `${capital(spelled(TERMS.foundingSets))} launch sets total: ${spelled(foundingTaken)} ${foundingTaken === 1 ? "is" : "are"} locked${foundingNamed ? ` with ${foundingNamed}` : ""}, and ${spelled(foundingRemaining)} ${foundingRemaining === 1 ? "remains" : "remain"}. Full set, reveal, and first-day gate, free for launch partners who co-announce on reveal day.`
         : `All ${spelled(TERMS.foundingSets)} free launch slots are filled${foundingNamed ? ` (${foundingNamed})` : ""}. Future collab sets use the sponsor rate.`;
 
   const closingLine =
@@ -249,8 +249,8 @@ export function CollabPage({
             )}
           </p>
           {practice && (
-            <p className="mt-3 text-sm text-ink/70">
-              <span className="mr-1.5 rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
+            <p className="mt-3 text-sm leading-6 text-ink/70">
+              <span className="mr-1.5 inline-block rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
               {testnet
                 ? "Live on Base Sepolia with test $WORD ahead of launch on Base."
                 : "Balances are for practice until the contracts launch on Base."}
@@ -262,7 +262,11 @@ export function CollabPage({
           disclaimer={illustrationOf(pitch)}
           backSrc={pitch.back}
           front={
-            <div role="img" aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} in front of a pinstriped wall, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}>
+            <div
+              role="img"
+              className="absolute inset-0 h-full w-full"
+              aria-label={`Illustration only, not a real set. The front of a collab card: the word ${hero} in front of a pinstriped wall, in ${pitch.partner}’s colors, with ${pitch.partner}’s logo in its seal.`}
+            >
               {/* Stock (light), the face every word starts on: a collab word's is the collab stock (lib/cardArt/collabStock) */}
               <SceneFrame scene="stock" word={hero} upper={RAISED} tier={COLLAB_TIER} collab={look} watch />
             </div>

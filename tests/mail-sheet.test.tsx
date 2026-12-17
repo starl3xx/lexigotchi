@@ -81,7 +81,7 @@ describe("the envelope answers the tap, and takes each mark when it is true", ()
     play();
     buy();
     expect(g.state.sheet).toEqual({ kind: "mail" });
-    expect(said()).toContain("Paid. It’s in the mail.");
+    expect(said()).toContain("Sent. It’s in the mail.");
     expect(said()).toContain("For you");
     expect(said()).toContain("from the Lexigotchi Mint");
     expect(said()).toContain("Contents:");

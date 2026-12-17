@@ -2081,7 +2081,8 @@ setter. All small, riding existing suite patterns.
       its own waiting rule, and a predicted number must never be printed).
       - **The tap is answered by the envelope, and each mark on it is a true step.** The sheet
         opens when the wallet does. The stamp goes on when the commit is sent ("Paid. It's in the
-        mail."; a free pack is never "Paid"). The postmark and its number land when the commit is
+        mail."; a free pack is never "Paid"; since 2026-12-11 "Sent. It's in the mail.", because a
+        tester's wallet said sent and nothing reached the chain: see `.claude/rules/mail.md`). The postmark and its number land when the commit is
         on chain. The strip can be torn only when the chain says the pack is revealed, also when
         the wallet sent the reveal itself. If the wallet send fails, the envelope leaves.
       - **The number is the commit id plus one** (`mailNumber`): the contract counts packs, free
@@ -7451,6 +7452,49 @@ setter. All small, riding existing suite patterns.
       are public: that day posts its face-down picture, and no run starts.
     - **The token is `GITHUB_VIDEO_TOKEN`,** in Vercel Production only: a fine-grained token for
       this repository alone with Actions read and write. The runner holds no secret.
+
+133. **The beta checklist counts a Farcaster sign-in that comes with a wallet sign-in.** (starl3xx,
+     2026-12-11, "1 yes", to: should the checklist count a Farcaster sign-in plus the wallet's
+     profile session, as the free letters do, knowing one Farcaster account could then qualify
+     several profiles for the Holidays 2026 face?)
+    - **Why:** a tester signed in with Farcaster on the web, with a browser wallet that Farcaster
+      had not verified, could not finish step 1. #603 made the screens say so; this lets the
+      tester finish it with one free wallet sign-in.
+    - **The rule** (`evaluateBetaProfile`'s `sessionWallet`): step 1 counts the signed-in account
+      when it verified one of the profile's wallets, OR when the same request carries a profile
+      session from one of them. The status reads send the session; the step offers the sign-in
+      when that is all it lacks. Once counted, the step is kept.
+    - **Not changed:** "this wallet's letters won't show in the Farcaster app" stays true on Today
+      and in the profile, because the Farcaster app shows only the account's own wallets.
+
+134. **The game sends a little test ETH for gas to Farcaster testers.** (starl3xx, 2026-12-11,
+     "2 yes!", to: should the server send a little Base Sepolia ETH to Farcaster-wallet testers,
+     limited per Farcaster account, until mainnet? He offered to top the relayer up if needed.)
+    - **Why:** the Farcaster app's wallet pays its own gas, the public faucets kept failing
+      testers (2026-12-09 and 2026-12-11), and a wallet with no ETH can't even take the free test
+      $WORD: its send is refused before it reaches the chain.
+    - **What:** `POST /api/faucet/gas` sends 0.0001 Base Sepolia ETH (well over fifty transactions)
+      from the relayer key, with the builder code. One drip per Farcaster account a week, at most
+      fifty a day, only to a wallet read as out of gas, and never below a reserve of 0.01 ETH that
+      keeps paying the relayed reveals. "Get some from the game" shows under the faucet for a
+      Farcaster sign-in whose wallet reads as out of gas; the public faucets stay linked beside it.
+    - **Test network only:** the route answers 404 on mainnet, and the send refuses there too.
+
+135. **Test ETH for gas also goes to a wallet signed in on its own, if it has used Base.**
+     (starl3xx, 2026-12-11, "is it possible to get Sepolia ETH for testers on desktop as well? Like,
+     regular wallets", then "Wallets with Base history" of three choices: that, any wallet that
+     signs in, or Farcaster only.)
+    - **Why:** desktop testers with an ordinary wallet and no Farcaster account had only the public
+      faucets, which kept failing them. Desktop testers who sign in with Farcaster on the web
+      already had #134's drip.
+    - **What:** without a Farcaster sign-in, a wallet sign-in (the profile session; free, no
+      transaction) asks for a drip to that wallet only. It must have used Base mainnet: sent a
+      transaction there, hold ETH there, or be a smart wallet deployed there, since a new wallet
+      costs nothing and each of those costs real ETH. A failed read refuses.
+    - **Bounds:** one drip per wallet a week, at most 25 wallet drips a day, counted apart from
+      Farcaster's 50, and a wallet drip never takes the relayer below 0.02 ETH (the reveals' 0.01
+      reserve plus 0.01 kept for Farcaster testers). The weekly hold per wallet stops little on its
+      own; the history check and the day's cap are what bound this path.
 
 ## Pricing & launch economics (decided June 2026)
 

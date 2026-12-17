@@ -19,3 +19,19 @@ let mainnet: ReturnType<typeof makeMainnetClient> | undefined;
 export function getMainnetClient() {
   return (mainnet ??= makeMainnetClient());
 }
+
+/**
+ * Whether `address` has used Base mainnet: it sent a transaction there, holds ETH there, or is a
+ * smart wallet deployed there. The test-ETH drip asks it of a wallet signed in on its own
+ * (decisions.md #135): wallets cost nothing to make, but each of these costs real ETH. Throws when
+ * the chain can't be read: unknown is not "no".
+ */
+export async function hasUsedBase(address: `0x${string}`): Promise<boolean> {
+  const c = getMainnetClient();
+  const [sent, balance, code] = await Promise.all([
+    c.getTransactionCount({ address }),
+    c.getBalance({ address }),
+    c.getCode({ address }),
+  ]);
+  return sent > 0 || balance > 0n || (code !== undefined && code !== "0x");
+}

@@ -43,8 +43,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 - `src/lib/onchain/builderCode.ts` → **Base Builder Code attribution (ERC-8021)**. Our code
   `bc_bu1cyzms` (base.dev) → `Attribution.toDataSuffix` (the `ox` lib) → a calldata suffix that credits
   our txs on Base. **Every on-chain write the app originates MUST carry it**: ERC-5792 wallets via
-  `builderCapabilities()` on `wallet_sendCalls` (wagmi `useSendCalls` or the mini-app EIP-1193
-  provider), raw `eth_sendTransaction` via `appendBuilderSuffix(data)`. The single write chokepoint that
+  `builderCapabilities()` on `wallet_sendCalls` AND `appendBuilderSuffix` on each call's calldata,
+  raw `eth_sendTransaction` via `appendBuilderSuffix(data)`. **Never trust the capability alone:**
+  it is optional, and the Farcaster wallet drops it (149 of its Base Sepolia transactions, from 7
+  wallets seen in a Farcaster host, carried no code; 2026-12-07). A plain wallet that honours it too
+  appends a second copy, and the last one, ours, is what Base reads. A smart account's code can only
+  come from the capability (it is read from the end of the UserOperation's callData). To check a
+  real send, its calldata (or a UserOperation's callData) ends with `…0b0080218021…8021`, or use
+  Base's checker at builder-code-checker.vercel.app. The single write chokepoint that
   injects it is `src/lib/onchain/sendCalls.ts` (`sendCallsAttributed`) — every contract write routes
   through it. **Every player action also runs through the action gate**
   (`src/lib/onchain/actionGate.ts`, `track()` in `ChainGameProvider`): the BusyPill shows it from the
@@ -156,3 +162,31 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   mainnet addresses; `NEXT_PUBLIC_CHAIN_GAME=0` is the emergency brake back to practice. In the
   chain game the prototype buttons are gone (no skip-a-day; the faucet only on testnet), and
   ascension hides while `Prestige.maxLevel` is 0. **`docs/web3-runtime-plan.md`** is the launch runbook.
+- **Test ETH for gas from the game** (decisions.md #134; the owner, 2026-12-11, "yes!"). The
+  Farcaster app's wallet pays its own gas, and the public faucets kept failing testers, so a wallet
+  with no Base Sepolia ETH couldn't even take the free test $WORD. `POST /api/faucet/gas
+  {wallet}` sends `GAS_DRIP_WEI` (0.0001 ETH) from `RELAYER_PRIVATE_KEY` (`relayGasDrip` in
+  `relayer.ts`, with the builder code as its calldata; the suffix test counts `sendTransaction({`
+  too). **Never through `broadcast`:** ETH sent twice is paid twice, so its own loop retries only a
+  nonce another send took, and any other send error ("already known" is this very transfer) may
+  have sent it: no second send, and the hold is kept (`GAS_DRIP_NOTHING_SENT` lists the refusals
+  that give it back). **One drip at a time** (a Redis lock, `lockGasDrip`, kept while a drip is
+  pending), so two can't pass the reserve check together: the lock holds its own token and only
+  that token frees it (a compare-and-delete script), it lives twice the route's `maxDuration`, and
+  the reserve check counts each of the relayer's pending sends as a drip's worth (all Bugbot on #605). It needs a Farcaster sign-in, OR (decisions.md #135) a wallet sign-in
+  (the profile session) from a wallet that has used Base mainnet (`hasUsedBase` in `mainnet.ts`:
+  a transaction sent, ETH held, or a smart wallet deployed; a failed read refuses), sent only to
+  that wallet, held per wallet, with its own day's cap (`GAS_DRIP_WALLET_DAILY_CAP`, 25) and a
+  higher floor (`GAS_DRIP_WALLET_FLOOR_WEI`, 0.02 ETH) so wallets can never spend what is kept
+  for Farcaster; a Farcaster sign-in is used whenever there is one. It gives one drip per Farcaster account a
+  week and at most `GAS_DRIP_DAILY_CAP` a day (`lib/onchain/gasDripHold`: SET NX in Upstash BEFORE
+  the send, given back only when nothing was broadcast; no Redis refuses, since the rate limits
+  fail open), sends only to a wallet READ as below `GAS_DRIP_LOW_WEI` (a failed read refuses), and
+  never takes the relayer below `GAS_DRIP_RESERVE_WEI`, which keeps paying the reveals. It need not
+  be a wallet the account verified (the Farcaster app's own wallet may not be). Test network only,
+  twice: the route answers 404 on mainnet and `relayGasDrip` refuses there too. The game offers
+  "Get some from the game" in `TestFaucets` to a Farcaster sign-in, or wherever profiles are on
+  (it asks for the wallet sign-in first, busy from the tap), whose wallet reads as out of gas;
+  each sign-in sends only its own credential (a Farcaster one through `authedPostJson`, which never
+  falls back to a plain request), and a wallet session the route refuses is forgotten (Bugbot on #608) (`lib/onchain/gasDrip`, shared with the route); the privacy policy names the hold and its
+  period (`GAS_DRIP_HOLD_DAYS`). The relayer's address can be topped up by anyone with test ETH.

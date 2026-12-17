@@ -27,7 +27,8 @@ const ALLOWED = new Set([
   // The price keeper's run (decisions.md #78), from its own server key, for the same reason.
   "src/lib/keeper/repegRun.ts",
   // The roll relayer (decisions.md #14) sends Rolls.reveal from its own server key, for the same
-  // reason; the test below holds its writes to the builder suffix too.
+  // reason, and on the test network a little test ETH for gas (decisions.md #134); the test below
+  // holds its writes and its sends to the builder suffix too.
   "src/lib/onchain/relayer.ts",
 ]);
 
@@ -94,5 +95,9 @@ describe("no on-chain write bypasses the attributed chokepoint", () => {
     const suffixed = src.match(/writeContract\(\{\s*dataSuffix: BUILDER_DATA_SUFFIX/g)?.length ?? 0;
     expect(writes).toBeGreaterThan(0);
     expect(suffixed).toBe(writes);
+    // A plain send (the relayer's test-ETH drip) carries the code as its whole calldata.
+    const sends = src.match(/sendTransaction\(\{/g)?.length ?? 0;
+    const sendsSuffixed = src.match(/sendTransaction\(\{\s*data: BUILDER_DATA_SUFFIX/g)?.length ?? 0;
+    expect(sendsSuffixed).toBe(sends);
   });
 });

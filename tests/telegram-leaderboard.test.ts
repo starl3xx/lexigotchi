@@ -325,11 +325,34 @@ describe("what the answer says when it can't give a board", () => {
     expect((await ask("words")).text).toBe("The leaderboard opens when the game is onchain. This is practice mode.");
   });
 
-  it("shows ten rows at most", async () => {
-    state.world = worldWith(Array.from({ length: 25 }, (_, i) => ({ address: `0x${String(i).padStart(40, "0")}`, value: 100 - i })));
+  it("shows ten rows at most and a compact total count footer when more than ten players are ranked", async () => {
+    state.world = worldWith(
+      Array.from({ length: 25 }, (_, i) => ({ address: `0x${String(i).padStart(40, "0")}`, value: 100 - i })),
+      { boardTotals: { words: 128, letters: 0, raised: 0, wins: 0 } },
+    );
     const { text } = await ask("words");
     expect(text).toContain("\n10. ");
     expect(text).not.toContain("\n11. ");
+    expect(text).toContain("\n\nTop 10 of 128 players.\n\nMore: /leaderboard");
+  });
+
+  it("omits the total count footer when every ranked player fits in the shown rows", async () => {
+    const { boardText } = await import("@/lib/telegramLeaderboard");
+    const r = boardText({
+      board: "words",
+      scope: "all",
+      rows: [{ name: { text: "wordsmith" }, value: 42 }],
+      total: 1,
+    });
+    expect(r.text).not.toContain("Top 1 of");
+    const withMore = boardText({
+      board: "words",
+      scope: "all",
+      rows: Array.from({ length: 10 }, (_, i) => ({ name: { text: `p${i + 1}` }, value: 20 - i })),
+      total: 128,
+    });
+    expect(withMore.text).toContain("\n\nTop 10 of 128 players.\n\nMore:");
+    expect(withMore.text).not.toMatch(/[—']/);
   });
 });
 

@@ -33,7 +33,15 @@ import {
 
 export const DICTIONARY_PLAN_KEY = "admin.dictionary.plan";
 /** Total free founding partner launch sets (mirrors TERMS.foundingSets in CollabPage). */
-export const FOUNDING_SETS = 2;
+export const FOUNDING_SETS = 3;
+
+/** Format confirmed founding partner names for prose ("A", "A and B", "A, B, and C"), or null when empty. */
+export function joinPartnerNames(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+}
 
 export const HOLD_KINDS = ["sponsor", "themed"] as const;
 export type HoldKind = (typeof HOLD_KINDS)[number];

@@ -27,7 +27,7 @@ export const MIN_AGE = 18;
 
 /** Shown at the top of each page. Change it with any change to that page's meaning. */
 export const TERMS_UPDATED = "3 December 2026";
-export const PRIVACY_UPDATED = "3 December 2026";
+export const PRIVACY_UPDATED = "11 December 2026";
 
 /** How many days we take to answer a request about personal data. */
 export const REQUEST_DAYS = 30;

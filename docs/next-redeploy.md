@@ -826,3 +826,101 @@ for any file that names the redeploy and isn't here.
   registry PR that added the address wrote the docs (the Letterpress section in `letters.mdx`, the
   66,560 in `letters.mdx` and `faq.mdx`). On mainnet, the same rule holds: the docs' 66,560 is
   true only once mainnet's Letters names its Letterpress.
+
+- **The Farcaster mini app on mainnet** (its audit, 2026-12-07). What already holds, checked
+  against the live site: the manifest (`/.well-known/farcaster.json`) and the `fc:miniapp` and
+  `fc:frame` tags on `/`, `/play`, `/s/…`, and `/e/…` pass the SDK's own schemas
+  (`@farcaster/miniapp-core`'s `domainManifestSchema` and `miniAppEmbedNextSchema`); the domain
+  proof is signed for lexigotchi.fun; the icon is a 1024 px square PNG with no transparency, and the
+  link picture 1200 by 800 (3:2). Neither the manifest nor a tag names a chain, so neither changes at
+  the switch. Quick Auth checks a token against `NEXT_PUBLIC_URL`'s host, notifications go through
+  Neynar by FID (no chain in them), and the host's Buy (`swapToken`) names the real $WORD on Base
+  whatever the network is. `NEXT_PUBLIC_PRELAUNCH` is not set in Production, so `/play` is the game.
+  Still to do:
+  1. **The builder code from the Farcaster wallet** (#600). The Farcaster wallet drops the optional
+     `dataSuffix` capability: 149 game transactions on Base Sepolia from 7 wallets seen inside a
+     Farcaster host carried no builder code. Since #600 every call's calldata carries the code too.
+     Prove it on the test build, before the day: one free daily letter or pack sent from the
+     Farcaster app, then its calldata on Base Sepolia's explorer ends with `…0b0080218021…8021`.
+     The owner sends it; Claude reads it.
+  2. **The paymaster settings follow the network.** Production has `NEXT_PUBLIC_PAYMASTER_ENABLED`
+     and `PAYMASTER_URL`, and a CDP paymaster endpoint serves one network: today's is the test
+     build's for as long as sponsored moves work there. At the switch (the run sheet's Vercel step),
+     either set `PAYMASTER_URL` to the Base mainnet endpoint, with the mainnet allowlist ready
+     (sponsor = yes), or remove `NEXT_PUBLIC_PAYMASTER_ENABLED` (sponsor = no). Left as it is,
+     "Move here" asks the test network's paymaster to pay for a mainnet call, and Coinbase Wallet
+     fails the whole send when a paymaster refuses (section 5, step 1). The Farcaster wallet is a
+     plain wallet and pays its own gas either way. Owner.
+  3. **One pass inside a Farcaster client, after the registry PR is live.** The run sheet's smoke
+     test is from a web wallet only. In the Farcaster app on a phone: a cast with a `/play` link
+     shows the card and its button launches the game, and the splash screen drops; the wallet
+     connects by itself on Base; the free daily letter (the FID gate, through Quick Auth); one paid
+     pack (the approval and the commit in one confirmation); save the app, turn on notifications,
+     and see one arrive; a word's Cast opens the composer with its card, and that card launches the
+     game; Buy $WORD opens the host's swap. With a Farcaster wallet that holds no ETH on Base, see
+     what the player is told: the game shows the wallet's own error, cut to 80 characters, and a
+     plainer line may be owed. Then one of the session's sends on Basescan ends with the builder
+     code. Claude, with the owner.
+  4. **Coinbase Wallet, the former Base App, opens `/play` as a web page.** Base retired its mini
+     apps (docs.base.org, "Migrated and Deprecated Products": "Status: Sunset"): the Base App is now
+     Coinbase Wallet, which opens any web app in its own browser and lists the apps registered on
+     the Base Dashboard (`base:app_id` in `/play`'s head, `BASE_APP_ID` in `lib/site.ts`). So there
+     the game plays as the web, with Coinbase Wallet's own connector. Open `/play` in Coinbase
+     Wallet on a phone on the day: it connects, a pack goes through, and "Move here" follows item 2.
+     Claude, with the owner.
+  5. **The listing's own fields (the owner's choice; not needed to launch).** The manifest has no
+     `screenshotUrls` (at most 3), `heroImageUrl`, `tagline`, `ogTitle`, `ogDescription`, or
+     `ogImageUrl`, which a Farcaster client's page for the app can show, and the SDK marks the
+     manifest's `imageUrl` and `buttonTitle` deprecated (each page's `fc:miniapp` tag carries them
+     already). `requiredChains: ["eip155:8453"]` can follow the network once mainnet is live, never
+     before (today it would name Base Sepolia). New pictures in a public listing wait for the
+     owner's word. Owner.
+
+- **Dec 22 Opening Night target and Road to Opening Night beta reward (`Holidays 2026`, #597):**
+  `MAINNET_LAUNCH_DATE` (`src/lib/betaCampaign.ts`) is **Tuesday 2026-12-22**, and the Base Sepolia
+  7-step beta checklist closes on **Monday 2026-12-21 at 23:59:59 UTC** (`BETA_SNAPSHOT_ISO`).
+  1. **Snapshot qualifying wallets:** right after `2026-12-21T23:59:59Z`, export every profile
+     wallet with `beta_campaign_progress.completed_at IS NOT NULL` on Base Sepolia (resolving each
+     profile's primary/active Base wallet) and save the list offline.
+  2. **Mint `Holidays 2026` on Base mainnet on Opening Night:** once mainnet's `Cosmetics` contract
+     is deployed and live in `config/deployments.json`, mint the gift-only `Holidays 2026` card face
+     (`Cosmetics` token ID `1001`, `GIFT_COSMETIC_ID_START`) to qualifying wallets via
+     `Cosmetics.mintGift` from the Ledger (never listed for sale in the Shop).
+  3. **Verify & update docs:** confirm the face appears in a qualifying wallet's picker and in
+     `/api/cosmetic/1001`, remove `Holidays 2026` from `NOT_OUT_YET` (`tests/faces-not-out-yet.test.ts`),
+     and document the gift-only face in the player docs. Owner, then a PR.
+
+- **Pre-mainnet dictionary additions (before contract deploy):** any new 5-letter words approved for
+  mainnet launch (including partner-requested words) **must** land in `data/guess_words_clean.ts`
+  before building the mainnet reserve root, `contracts/config/economy.json`, or V2 answer seed.
+  1. Add the new words to `data/guess_words_clean.ts` (never naming any partner or set in the
+     dictionary commit), run `npm run derive:contracts`, update the `Contracts fingerprint` in
+     section 2, and update any word-count / letter-cap tests and copy that pin exact totals.
+  2. Re-generate the mainnet V2 answer seed from that updated checkout so `ANSWER_CHAIN_DAYS`
+     matches the final dictionary length, and build the mainnet salted reserve root
+     (`npm run sets -- reserve`) after all themed and founding sets are imported in the mainnet
+     database. Owner, then a PR.
+
+- **Staggered Founding Partner collab rollout (up to three launch sets):** `FOUNDING_SETS = 3`
+  (two committed, one free founding slot open). Stagger releases so each partner gets its own headline
+  and the letter Market has liquidity for the second drop:
+  1. **Founding Partner #1 (launch week, 48h countdown):** reveal on **Opening Night
+     (Tue 2026-12-22)** with a **48-hour countdown** so players have two days to rip packs and trade
+     letters before the 24-hour Day-1 gate opens (**Thu 2026-12-24**), opening to all on
+     **Fri 2026-12-25**. Update `LandingPage.tsx` copy if needed so it matches the 48h reveal
+     window.
+  2. **Founding Partner #2 (~1 week after Founding Partner #1):** keep its slot locked in the
+     Dictionary on Opening Night; target **Tue–Wed Dec 29–30** or **early Jan (Jan 5–6)** based on
+     the partner's social calendar, with a ~48h reveal countdown ahead of its 24h Day-1 gate.
+  3. **Day-1 gate for non-Base collections:** live `token` gating (`src/lib/sets/firstDay.ts`) reads
+     `balanceOf` on **Base mainnet only**. If a partner wants Day-1 access gated to holders of an
+     Ethereum mainnet NFT collection, either snapshot holder addresses right before reveal and
+     import them into the set's built-in `allowlist` gate in `/admin` (zero contract/code change),
+     or add optional Ethereum mainnet `balanceOf` support in `src/lib/sets/firstDay.ts` before
+     reveal.
+  4. **Public surfaces & `/admin` pitch slots:** Clanker and Doodles are live on `LandingPage.tsx`
+     and `/collab/doodles` has been removed; `/admin → Dictionary` holds `foundingTaken: 2`
+     (`foundingPartners: ["Clanker", "Doodles"]`, `showFoundingPartners: true`) so remaining
+     `/collab/*` pitch pages show 1 of 3 free founding slots left alongside Clanker and Doodles.
+     Keep all reserved five-word sets private in Postgres (`/admin` dictionary plan + Sets tab,
+     never in this repo). Owner.

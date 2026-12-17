@@ -195,8 +195,12 @@ describe("Execute in wallet", () => {
     const batch = (sent.params as { from: string; chainId: string; calls: { to: string; data: string }[]; capabilities: object }[])[0];
     expect(batch.from).toBe(OWNER);
     expect(batch.chainId).toBe(NETWORK.idHex);
+    // The builder code rides in the calldata too (a wallet may drop the optional capability).
     expect(batch.calls).toEqual([
-      expect.objectContaining({ to: LETTERS, data: encodeFunctionData({ abi: lettersAbi, functionName: "setPriceKeeper", args: [KEEPER] }) }),
+      expect.objectContaining({
+        to: LETTERS,
+        data: encodeFunctionData({ abi: lettersAbi, functionName: "setPriceKeeper", args: [KEEPER] }) + BUILDER_DATA_SUFFIX.slice(2),
+      }),
     ]);
     expect(JSON.stringify(batch.capabilities)).toContain(BUILDER_DATA_SUFFIX.slice(2));
     expect(screen.getByRole("link", { name: /abababab/ }).getAttribute("href")).toBe(`${NETWORK.explorer}/tx/${HASH}`);

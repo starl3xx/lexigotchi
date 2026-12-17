@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { costToMake } from "@/lib/wordCost";
 import { isUpperId, letterLabel, lowestOtherAsk } from "@/lib/market/deals";
+import { demandLabel } from "@/lib/market/demand";
 import { SceneFrame } from "../../scenes/SceneFrame";
 import type { Gild } from "../TileCharacter";
 import { Button, Pill, Segmented } from "../primitives";
@@ -24,6 +25,7 @@ import { byBest } from "../stagePick";
 import { ReminderToggle } from "../ReminderToggle";
 import { useCostPrices } from "./WordsBoard";
 import { useTierOf } from "../useRarity";
+import { useLetterDemand } from "../useLetterDemand";
 
 export type SellKind = "words" | "letters";
 
@@ -39,6 +41,7 @@ export function SellDesk({
   const g = useGame();
   const { state } = g;
   const prices = useCostPrices();
+  const demand = useLetterDemand();
   const [showStaked, setShowStaked] = useState(true);
 
   if (isSignedOut(state)) {
@@ -176,6 +179,7 @@ export function SellDesk({
                 <div className="flex flex-wrap gap-2">
                   {tray.map(({ id, c }) => {
                     const floor = lowestOtherAsk(g.market.letterBook, id, g.market.isMine);
+                    const looking = demandLabel(demand[id % 26]);
                     return (
                       <button
                         key={id}
@@ -193,6 +197,11 @@ export function SellDesk({
                             "No asks"
                           )}
                         </span>
+                        {looking && (
+                          <span className="rounded-full bg-teal/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-teal-ink">
+                            {looking}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -215,16 +224,20 @@ export function SellDesk({
 
       {/* Right: Your Active Listings */}
       <section className="rounded-2xl border-2 border-ink bg-card p-3.5 shadow-[0_3px_0_var(--shadow-ink)]">
-        <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-dashed border-ink/15 pb-2.5">
-          <div>
+        <div className="mb-3 border-b-2 border-dashed border-ink/15 pb-2.5">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-extrabold text-ink">For sale by you</h2>
-            <p className="text-xs text-ink/70">90% to you · 10% Rewards Pool · instant sale</p>
-            {/* Letters on sale are out of play (decisions.md #115). */}
-            {g.market.myLetters.length > 0 && (
-              <p className="mt-0.5 text-xs text-ink/70">Letters for sale stay in your Collection, but you can’t spell or roll with them until you take them off sale.</p>
+            {liveCount > 0 && (
+              <Pill tone="gold" className="whitespace-nowrap">
+                {liveCount} live
+              </Pill>
             )}
           </div>
-          {liveCount > 0 && <Pill tone="gold">{liveCount} live</Pill>}
+          <p className="text-xs text-ink/70">90% to you · 10% Rewards Pool · instant sale</p>
+          {/* Letters on sale are out of play (decisions.md #115). */}
+          {g.market.myLetters.length > 0 && (
+            <p className="mt-0.5 text-xs text-ink/70">Letters for sale stay in your Collection, but you can’t spell or roll with them until you take them off sale.</p>
+          )}
         </div>
 
         {nothingListed ? (

@@ -162,9 +162,10 @@ describe("card pixel-perfection audit (decisions.md #100)", () => {
     expect(read("src/components/scenes/SceneFrame.tsx")).toContain("svgDoc(make(), CARD_W, CARD_H, true)");
     expect(read("src/components/cards/CardBack.tsx")).toContain("svgDoc(make(), CARD_W, CARD_H, true)");
     expect(read("src/components/cards/FaceDownCard.tsx")).toContain('svgDoc(materialPlate("common"), CARD_W, CARD_H, true)');
-    // 2. Both .sc-face and .cc-card fill .cf edge-to-edge without bottom clipping
+    // 2. Both .sc-face and .cc-card fill .cf edge-to-edge without bottom clipping, and front wells use paper ground
     expect(css).toContain(".sc-face .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }");
     expect(css).toContain(".cc-card .cf { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }");
+    expect(css).toContain(".cc-frontface .cc-card { background: #fcf7ea; }");
     // 3. .cc-card draws its border on .cc-card itself, never via ::after eating the cream margin
     expect(css).not.toContain(".cc-card::after");
     // 4. Server PNGs, Words collection banner, and WebGL share video all draw ink borders OUTSIDE the card face
