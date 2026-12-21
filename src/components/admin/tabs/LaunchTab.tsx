@@ -26,6 +26,8 @@ import {
 } from "@/lib/admin/deployments";
 import { DEFAULT_PARAMS, liveWordPrice } from "@/lib/params";
 import { NETWORK } from "@/lib/onchain/network";
+import { CURRENT_ANSWER_POOL } from "@/lib/answerPoolVersion";
+import { frozenTierTableFor } from "@/lib/tierTables";
 import { rpcFlag } from "@/lib/admin/castSigner";
 import {
   fmtUsd,
@@ -82,7 +84,7 @@ const ENV: EnvField[] = [
   { key: "TREASURY", label: "Treasury", group: G.roles, required: true, type: "address", default: R.treasury ?? undefined, help: "receives treasury splits + royalty signal (the owner's hardware wallet)" },
   { key: "SIGNER", label: "Signer", group: G.roles, required: true, type: "address", default: R.signer ?? undefined, help: "backend key: draws, rolls, ascension, and Words' first-day vouchers" },
   { key: "KEEPER", label: "Keeper", group: G.roles, required: true, type: "address", default: R.keeper ?? undefined, help: "operator key (resolve / epochs)" },
-  { key: "ANSWERCHAIN_HEAD", label: "AnswerChain head", group: G.roles, required: true, type: "bytes32", help: "from npm run answerchain:generate -- --new-seed (answer pool v2)" },
+  { key: "ANSWERCHAIN_HEAD", label: "AnswerChain head", group: G.roles, required: true, type: "bytes32", help: `from npm run answerchain:generate -- --new-seed (answer pool ${CURRENT_ANSWER_POOL})` },
   // The registry's token for THIS network: mainnet's $WORD, or the test $WORD on Sepolia. The
   // script's own fallback is mainnet's, which would point a Sepolia suite at the wrong token for good.
   { key: "WORD_TOKEN", label: "$WORD token", group: G.roles, required: true, type: "address", default: BASE_DEPLOYMENTS.wordToken },
@@ -230,8 +232,10 @@ export function LaunchTab() {
 
   const command = [
     "# 0 · pre-flight (repo root), in this order (docs/web3-runtime-plan.md, \"Mainnet must include\")",
-    "npm run answerchain:generate -- --new-seed   # ONE TIME, answer pool v2: secret + irreplaceable, back it up offline",
-    ...(NETWORK.isTestnet ? [] : ["npm run tiers:freeze -- --network base       # freeze the tiers (decisions.md #106), then derive"]),
+    `npm run answerchain:generate -- --new-seed   # ONE TIME, answer pool ${CURRENT_ANSWER_POOL}: secret + irreplaceable, back it up offline`,
+    // The freeze runs once per network and refuses to overwrite a table: once it is committed, the
+    // line goes (derive:contracts below reads the frozen tiers).
+    ...(NETWORK.isTestnet || frozenTierTableFor(String(NETWORK.id)) ? [] : ["npm run tiers:freeze -- --network base       # freeze the tiers (decisions.md #106), then derive"]),
     "npm run derive:contracts                     # caps, Letterpress caps, tier multipliers → config/economy.json",
     "npm run sets -- reserve                      # the salted reserve root → DICTIONARY_ROOT (needs DICTIONARY_SALT_SECRET,",
     "                                             #   and \"claimTiers\": true in the registry first)",

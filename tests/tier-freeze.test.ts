@@ -1,7 +1,8 @@
 /**
- * The mainnet tier freeze (decisions.md #106), built and NOT switched on: no network is frozen in this
- * PR. A frozen table keeps every frozen word's tier through any later re-vendor; a word added later
- * takes its tier from the table's thresholds, scored with the table's own letter frequencies.
+ * The mainnet tier freeze (decisions.md #106): Base mainnet's table (`base.v1`, 2026-12-21) is frozen,
+ * and Base Sepolia derives its tiers. A frozen table keeps every frozen word's tier through any later
+ * re-vendor; a word added later takes its tier from the table's thresholds, scored with the table's
+ * own letter frequencies.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -25,6 +26,8 @@ import {
 } from "@/lib/economy";
 import { FROZEN_TIER_TABLES, frozenTierTableFor } from "@/lib/tierTables";
 import { FROZEN_TIER_WORDS } from "@/lib/tierTables/words";
+import { TIER_TABLE_V1 } from "@/lib/tierTables/base.v1";
+import { TIER_WORDS_V1 } from "@/lib/tierTables/base.v1.words";
 import { renderTierIndex, renderTierTable, renderTierWords, renderTierWordsIndex } from "../scripts/freeze-tiers";
 
 const freeze = (words: readonly string[]): TierTable =>
@@ -136,16 +139,27 @@ describe("a frozen tier table", () => {
   });
 });
 
-describe("nothing is frozen in this PR", () => {
-  it("registers no table, so every network still derives its tiers", () => {
-    expect(Object.keys(FROZEN_TIER_TABLES)).toEqual([]);
-    expect(frozenTierTableFor(undefined)).toBeUndefined();
-    expect(frozenTierTableFor("8453")).toBeUndefined();
+describe("Base mainnet is frozen, and only Base mainnet", () => {
+  it("registers mainnet's table, so a mainnet build answers from it and Sepolia derives", () => {
+    expect(Object.keys(FROZEN_TIER_TABLES)).toEqual(["8453"]);
+    expect(Object.keys(FROZEN_TIER_WORDS)).toEqual(["8453"]);
+    expect(frozenTierTableFor(undefined)).toBe(TIER_TABLE_V1);
+    expect(frozenTierTableFor("8453")).toBe(TIER_TABLE_V1);
     expect(frozenTierTableFor("84532")).toBeUndefined();
-    expect(ACTIVE_TIER_TABLE).toBeUndefined();
-    // The committed indexes are exactly what the script writes for no tables.
-    expect(readFileSync("src/lib/tierTables/index.ts", "utf8")).toBe(renderTierIndex([]));
-    expect(readFileSync("src/lib/tierTables/words.ts", "utf8")).toBe(renderTierWordsIndex([]));
-    expect(Object.keys(FROZEN_TIER_WORDS)).toEqual([]);
+    expect(ACTIVE_TIER_TABLE).toBe(frozenTierTableFor(process.env.NEXT_PUBLIC_CHAIN_ID));
+    // The committed indexes are exactly what the script writes for this one table.
+    expect(readFileSync("src/lib/tierTables/index.ts", "utf8")).toBe(renderTierIndex(["base.v1.ts"]));
+    expect(readFileSync("src/lib/tierTables/words.ts", "utf8")).toBe(renderTierWordsIndex(["base.v1.ts"]));
+  });
+
+  it("holds the 4,382-word dictionary of decisions.md #136, with the fixed top tiers", () => {
+    expect(TIER_TABLE_V1).toMatchObject({ version: 1, chainId: 8453, network: "base", frozenAt: "2026-12-21", dictionarySize: 4382 });
+    expect(TIER_TABLE_V1.counts).toEqual({ Common: 2191, Uncommon: 1314, Rare: 627, Legendary: 200, Mythic: MYTHIC_COUNT });
+    // The words file is the same table: each tier's words, once each, summing to the dictionary.
+    const all = TIERS.flatMap((t) => TIER_WORDS_V1[t.name]);
+    for (const t of TIERS) expect(TIER_WORDS_V1[t.name].length).toBe(TIER_TABLE_V1.counts[t.name]);
+    expect(new Set(all).size).toBe(4382);
+    // The browser has the thresholds only: they give every frozen word its frozen tier.
+    expect(tierTableDisagreements({ ...TIER_TABLE_V1, words: TIER_WORDS_V1 })).toBe(0);
   });
 });
