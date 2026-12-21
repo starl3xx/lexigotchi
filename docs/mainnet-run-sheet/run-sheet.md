@@ -3,7 +3,7 @@ title: Lexigotchi mainnet run sheet
 lede: The whole suite on Base mainnet, with real $WORD, then handed to the owner’s Ledger, and the game switched from the test build to the real one. Decide first, then go down the list in order, and tick each step when its check passes.
 deadline: 2026-12-22T00:00:00Z
 deadline-label: until Tuesday, December 22 begins (00:00 UTC), the launch day the game already shows (src/lib/betaCampaign.ts). The launch hour is not chosen yet (step 0.1).
-updated: 2026-12-17
+updated: 2026-12-21
 storage: lexi-mainnet-run-sheet
 ---
 
@@ -306,7 +306,7 @@ The Farcaster wallet drops the optional builder-code capability, so every call c
 - who: you
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“Staggered Founding Partner collab rollout”, items 1 to 3); `src/lib/sets/firstDay.ts`; `src/components/landing/LandingPage.tsx`
-Founding Partner #1 is revealed on Opening Night with a 48-hour countdown (step 11.12). Its 24-hour Day-1 gate opens on Thursday, December 24, and the set opens to all on Friday, December 25. Founding Partner #2 stays locked in the Dictionary on Opening Night and follows about a week later. Before the day, the landing page’s copy matches the 48-hour window, and the set’s first-day gate is chosen. A `token` gate reads `balanceOf` on Base mainnet only, so a collection on Ethereum needs its holders snapshotted into the set’s `allowlist` gate right before the reveal, or Ethereum support in `firstDay.ts` first.
+Founding Partner #1 is revealed shortly after Opening Night, not at it, with a 48-hour countdown (step 11.12), so players have two days to open packs and trade letters first. Its 24-hour Day-1 gate opens when the countdown ends, and the set opens to all 24 hours after that. Founding Partner #2 stays locked in the Dictionary on Opening Night and follows about a week later. The landing page already says the set reveals “shortly after launch” (#622). Before the day, the set’s first-day gate is chosen. A `token` gate reads `balanceOf` on Base mainnet only, so a collection on Ethereum needs its holders snapshotted into the set’s `allowlist` gate right before the reveal, or Ethereum support in `firstDay.ts` first.
 
 ## 3. Get ready {#ready}
 
@@ -747,7 +747,7 @@ On Opening Night, from the batches saved in step 10.1: Cosmetics deploys owned b
 - who: you
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“Staggered Founding Partner collab rollout”, item 1)
-On Opening Night, reveal Founding Partner #1 in the Sets tab with its 48-hour countdown (step 2.12). Its Day-1 gate opens on Thursday, December 24, and the set opens to all on Friday, December 25.
+Shortly after Opening Night, reveal Founding Partner #1 in the Sets tab with its 48-hour countdown (step 2.12). You choose the hour: the landing page says only “shortly after launch”. Its Day-1 gate opens when the countdown ends, and the set opens to all 24 hours later.
 
 ## 12. Later {#later}
 - later: yes
