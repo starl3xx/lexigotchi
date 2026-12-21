@@ -2,9 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "@/styles/icon-motion.css";
 import { SITE_CARD_IMAGE } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/themeInit";
-
-const SITE_URL = process.env.NEXT_PUBLIC_URL ?? "https://lexigotchi.vercel.app";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -23,6 +22,8 @@ export const metadata: Metadata = {
   // iPhone/iPad: a Home Screen launch opens full-screen, which is where iOS allows browser push.
   appleWebApp: { capable: true, title: "Lexigotchi", statusBarStyle: "default" },
   openGraph: {
+    type: "website",
+    locale: "en_US",
     title: "Lexigotchi: a word-pet game on Base",
     description: "Collect letters, raise them, and spell words only you can own.",
     url: SITE_URL,
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     // 1200×800 PNG the mini-app embed uses too (og:image must be PNG/JPG).
     images: [SITE_CARD_IMAGE],
   },
-  twitter: { card: "summary_large_image", site: "@lexigotchi" },
+  twitter: { card: "summary_large_image", site: "@lexigotchi", creator: "@lexigotchi" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

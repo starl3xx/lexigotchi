@@ -153,10 +153,11 @@ export function earningsPaid(amount: string, day = epochDay(), rest = false): No
 // THEIR share, never "the bounty is yours". One per week (the period is the event).
 const BOUNTY_TITLES = ["A share of the bounty is yours", "Your words fit the theme", "Bounty day for your words"] as const;
 
-export function bountyPaid(amount: string, theme: string, period: number, day = epochDay(), rest = false): Notification {
+export function bountyPaid(amount: string, theme: string | null, period: number, day = epochDay(), rest = false): Notification {
+  const lead = theme ? `Your words fit the week’s theme, ${theme}.` : "Your words fit the week’s bounty theme.";
   return {
     title: rotate(BOUNTY_TITLES, day),
-    body: `Your words fit the week’s theme, ${theme}. Their share of the bounty is ${amount}${rest ? ": part is paid, the rest follows." : ", and it’s in your wallet."}`,
+    body: `${lead} Their share of the bounty is ${amount}${rest ? ": part is paid, the rest follows." : ", and it’s in your wallet."}`,
     notificationId: `bounty-${period}`,
   };
 }

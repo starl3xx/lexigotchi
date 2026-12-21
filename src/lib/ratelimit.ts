@@ -49,7 +49,8 @@ export type RateKind =
   | "polls-read"
   | "polls-vote"
   | "market-demand"
-  | "table-milestone";
+  | "table-milestone"
+  | "bounty-themes";
 
 // Limits are generous: the splash retries verify-cast a few times per share, and players re-tap.
 // `verify-cast` is the Neynar-bound one, so it gets a wider window; the rest just deter abuse.
@@ -178,6 +179,8 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "1 m"), prefix: "rl:market:demand" });
     case "table-milestone":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "1 m"), prefix: "rl:table:milestone" });
+    case "bounty-themes":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "1 m"), prefix: "rl:bounty:themes" });
   }
 }
 

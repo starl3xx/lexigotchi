@@ -54,6 +54,8 @@ import { FannedDeck } from "./FannedDeck";
 import { WakeDemo } from "./WakeDemo";
 import { OnchainSpecs } from "./OnchainSpecs";
 import { PauseOffscreen } from "./PauseOffscreen";
+import { LandingXPopup } from "./LandingXPopup";
+import { landingJsonLd, safeJsonLd } from "@/lib/seo";
 
 const WORD_TOKEN = "0x304e649e69979298bd1aee63e175adf07885fb4b"; // $WORD on Base (the LHAW token)
 const LINKS = {
@@ -371,6 +373,10 @@ export function LandingPage({
 
   return (
     <div className="overflow-x-clip">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(landingJsonLd({ xOn })) }}
+      />
       {/* Sticky Header */}
       <header className="sticky top-0 z-30 border-b-2 border-ink/15 bg-paper">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
@@ -402,8 +408,9 @@ export function LandingPage({
         </div>
       </header>
 
+      <main>
       {/* Hero */}
-      <section className="mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-4 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
+      <section data-landing-hero className="mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-4 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-xs font-medium sm:text-sm">
             <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />A word-pet game on Base
@@ -518,7 +525,7 @@ export function LandingPage({
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-ink/70">
-                  A five-word collab set in Clanker’s colors reveals at mainnet launch.
+                  A five-word collab set in Clanker’s colors reveals shortly after launch.
                 </p>
               </div>
             </div>
@@ -809,6 +816,7 @@ export function LandingPage({
           <PlayButton size="lg" tone="gold" />
         </PauseOffscreen>
       </section>
+      </main>
 
       {/* Footer */}
       <footer className="border-t-[3px] border-ink">
@@ -847,6 +855,7 @@ export function LandingPage({
           </nav>
         </div>
       </footer>
+      <LandingXPopup />
     </div>
   );
 }

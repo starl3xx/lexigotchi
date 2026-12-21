@@ -32,7 +32,9 @@ import { cardNumber } from "./cardFacts";
 import { stageName } from "./ascension";
 import { fmtWord } from "./wordAmount";
 import { DEFAULT_PARAMS } from "./params";
-import { THEMES, themeForPeriod } from "./themes";
+import { THEMES } from "./themes";
+import { resolveThemeForPeriod, type BountyThemeOverrides } from "./bountyThemes";
+import { readBountyThemeOverridesStrict } from "./db/bountyThemes";
 import { showcaseCardUrl, showcaseWordText } from "./showcase";
 import { NETWORK } from "./onchain/network";
 import { isChainBacked } from "./onchain/gameMode";
@@ -172,11 +174,19 @@ export function jackpotText(f: JackpotFacts, nowSeconds: number): string {
 
 // ── /bounty ──────────────────────────────────────────────────────────────────────────────────────
 
-export function bountyText(pot: number | null, nowSeconds: number): string {
+export function bountyText(
+  pot: number | null,
+  nowSeconds: number,
+  overrides?: Readonly<BountyThemeOverrides> | null,
+): string {
   const periodDays = DEFAULT_PARAMS.bounty.periodDays;
   const period = Math.floor(Math.floor(nowSeconds / DAY) / periodDays);
   const ends = (period + 1) * periodDays * DAY;
-  const lines = [`This week’s bounty theme: ${THEMES[themeForPeriod(period)].name}.`];
+  const lines = [
+    overrides === null
+      ? "This week’s bounty theme couldn’t be read right now."
+      : `This week’s bounty theme: ${THEMES[resolveThemeForPeriod(period, overrides)].name}.`,
+  ];
   if (pot !== null) lines.push(`The pool is ${fmtWord(pot)} $WORD.`);
   lines.push(`The week ends in ${spanText(ends - nowSeconds)}. Every matching word that is staked and not asleep then shares the pool.`);
   return lines.join("\n");
@@ -426,8 +436,13 @@ export async function answer(cmd: { name: string; args: string }, where: { priva
       const jackpot = await readJackpot();
       return { text: jackpotText(jackpot.facts, jackpot.now) };
     }
-    case "bounty":
-      return { text: bountyText(isChainBacked() ? ((await soon(readFeeBuckets()))?.bounty ?? null) : null, now) };
+    case "bounty": {
+      const [buckets, overrides] = await Promise.all([
+        isChainBacked() ? soon(readFeeBuckets()) : Promise.resolve(null),
+        isChainBacked() ? soon(readBountyThemeOverridesStrict(NETWORK.id)) : Promise.resolve(undefined),
+      ]);
+      return { text: bountyText(buckets?.bounty ?? null, now, overrides) };
+    }
     case "word":
       return answerWord(cmd.args);
     case "leaderboard":

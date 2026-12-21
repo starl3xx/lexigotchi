@@ -42,6 +42,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/cron/telegram-sales",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/cleanup",
       "schedule": "40 3 * * *"
     }

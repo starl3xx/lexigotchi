@@ -34,7 +34,9 @@ import { releasedWordCount, releasedWords } from "@/lib/sets/server";
 import { encodeAbiParameters, parseEventLogs } from "viem";
 import { buildEpochFile, verifyEntry } from "@/lib/keeper/tree";
 import { DEFAULT_PARAMS } from "@/lib/params";
-import { THEMES, themeForPeriod } from "@/lib/themes";
+import { THEMES } from "@/lib/themes";
+import { resolveThemeForPeriod } from "@/lib/bountyThemes";
+import { readBountyThemeOverridesStrict } from "@/lib/db/bountyThemes";
 import { notifiableFids } from "@/lib/db/queries";
 import { lookupProfiles } from "@/lib/neynar";
 import {
@@ -271,7 +273,8 @@ export function createKeeper(opts: { dry: boolean }) {
       const pot = (bucket * BigInt(Math.round(DEFAULT_PARAMS.staking.dailyDistributionRate * 1e6))) / 1_000_000n;
       leaves = yieldLeaves(words, pot, tier);
     } else {
-      const themeIdx = themeForPeriod(Number(epochId));
+      const overrides = await readBountyThemeOverridesStrict(NETWORK.id);
+      const themeIdx = resolveThemeForPeriod(Number(epochId), overrides);
       meta = BigInt(themeIdx);
       leaves = bountyLeaves(words, bucket, THEMES[themeIdx].test, tier);
       console.log(`bounty: period ${epochId}, theme "${THEMES[themeIdx].name}"`);

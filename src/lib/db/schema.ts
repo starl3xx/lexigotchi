@@ -982,8 +982,9 @@ export const setVouchers = pgTable(
  *
  * Names in use: `telegram.word.settings` (the console's $WORD alert settings), `telegram.word.watch`
  * (the alert's remembered price), `telegram.word.buys` (big-buy alert cursor),
- * `admin.dictionary.plan` (private operator launch holds and collab pitch founding-slot config), and
- * `table.milestone:<chainId>` (community Table Milestone goal & reward progress card).
+ * `admin.dictionary.plan` (private operator launch holds and collab pitch founding-slot config),
+ * `table.milestone:<chainId>` (community Table Milestone goal & reward progress card), and
+ * `bounty.theme.overrides:<chainId>` (player-voted / operator-scheduled weekly bounty theme overrides).
  */
 export const appValues = pgTable("app_values", {
   key: text("key").primaryKey(),

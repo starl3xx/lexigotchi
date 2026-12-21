@@ -189,15 +189,16 @@ export function ClaimScreen() {
   // like the other chips, before the search and the rarity. The Jackpot page's bounty half links
   // here with it on (`nav("claim", "bounty")`): an effect as well as the first state, since the link
   // can arrive while Spell is showing, keyed on the navigation so the same link lands twice.
+  const themeKnown = state.bountyThemeKnown !== false;
   const theme = THEMES[state.bountyTheme];
   const { section, navSeq } = state;
   const [bountyOn, setBountyOn] = useState(section === "bounty");
   useEffect(() => {
     if (section === "bounty") setBountyOn(true);
   }, [section, navSeq]);
-  const bountyCount = useMemo(() => spellable.filter(theme.test).length, [spellable, theme]);
+  const bountyCount = useMemo(() => (themeKnown ? spellable.filter(theme.test).length : 0), [spellable, theme, themeKnown]);
   // with none left (its last match claimed, or the case switched) it shows every word, as the rarity does
-  const activeBounty = bountyOn && bountyCount > 0;
+  const activeBounty = themeKnown && bountyOn && bountyCount > 0;
   // The search: the box answers each key at once and the list a moment later, so a slow phone
   // never lags behind the keys (the list draws each word's letters).
   const [q, setQ] = useState("");
@@ -326,7 +327,7 @@ export function ClaimScreen() {
                     <div key={w} className="space-y-2">
                       <div className="flex flex-wrap items-center justify-center gap-1.5">
                         <TierBadge tier={tierOf(w)} />
-                        {theme.test(w) && <Pill tone="teal">Bounty match</Pill>}
+                        {themeKnown && theme.test(w) && <Pill tone="teal">Bounty match</Pill>}
                         {wishes.set.has(w) && <Pill tone="candy">Wished</Pill>}
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-2">
@@ -519,7 +520,7 @@ export function ClaimScreen() {
                 </FilterChip>
               ))}
             </div>
-            {bountyCount > 0 && (
+            {themeKnown && bountyCount > 0 && (
               <>
                 <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-ink/15 sm:inline-block" />
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="This week’s bounty">

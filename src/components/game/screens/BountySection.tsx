@@ -125,8 +125,8 @@ const LEADERBOARD = [
 export function BountySection() {
   const g = useGame();
   const { state } = g;
-  const theme = THEMES[state.bountyTheme];
-  const matching = useMemo(() => state.words.filter((w) => theme.test(w.word)), [state.words, theme]);
+  const theme = state.bountyThemeKnown === false ? null : THEMES[state.bountyTheme];
+  const matching = useMemo(() => (theme ? state.words.filter((w) => theme.test(w.word)) : []), [state.words, theme]);
   // the jackpot's rule: staked, and not asleep (the keeper's bounty leaves count the same words)
   const eligible = matching.filter(jackpotEligible);
 
@@ -146,11 +146,13 @@ export function BountySection() {
       <Card tint="teal">
         <div className="flex items-start justify-between">
           <div>
-            <h3 className="font-display text-xl font-extrabold">This week’s bounty: {theme.name}</h3>
+            <h3 className="font-display text-xl font-extrabold">This week’s bounty: {theme ? theme.name : "–"}</h3>
             {/* every word that fits, in the Dictionary, with its bounty chip on (starl3xx, 2026-11-30) */}
-            <button onClick={() => g.nav("dictionary", "bounty")} className="mt-0.5 text-xs font-medium text-ink/70 underline">
-              See every word that fits
-            </button>
+            {theme && (
+              <button onClick={() => g.nav("dictionary", "bounty")} className="mt-0.5 text-xs font-medium text-ink/70 underline">
+                See every word that fits
+              </button>
+            )}
           </div>
           {/* B5: the rosette swings when the bounty pot grows while the page is open. */}
           <MomentIcon name="bounty" size={40} place="picture" playOn={bountyRise} />
@@ -189,21 +191,27 @@ export function BountySection() {
         </Card>
       )}
 
-      <RunningWords
-        words={matching}
-        heading={(n) => (n === null || n === 0 ? "Your matching words" : n === 1 ? "Your word in the bounty" : `Your ${n} words in the bounty`)}
-        intro={
-          <>
-            Pays when the week ends, {paysIn(Date.now())}, to every matching word that is staked and not asleep then. Rarer
-            words take a bigger slice.
-          </>
-        }
-        sitsOut="this week’s bounty"
-        putIn="in the bounty"
-        empty={<p className="text-sm text-ink/70">None of your words fits this week’s theme yet.</p>}
-      >
-        <ToSpell test={theme.test} />
-      </RunningWords>
+      {theme ? (
+        <RunningWords
+          words={matching}
+          heading={(n) => (n === null || n === 0 ? "Your matching words" : n === 1 ? "Your word in the bounty" : `Your ${n} words in the bounty`)}
+          intro={
+            <>
+              Pays when the week ends, {paysIn(Date.now())}, to every matching word that is staked and not asleep then. Rarer
+              words take a bigger slice.
+            </>
+          }
+          sitsOut="this week’s bounty"
+          putIn="in the bounty"
+          empty={<p className="text-sm text-ink/70">None of your words fits this week’s theme yet.</p>}
+        >
+          <ToSpell test={theme.test} />
+        </RunningWords>
+      ) : (
+        <Card>
+          <p className="text-sm text-ink/70">Loading this week’s bounty theme…</p>
+        </Card>
+      )}
 
       {!state.chainBacked && (
       <Card>
