@@ -205,12 +205,8 @@ async function loadCache(f: Fetch = fetch, force = false): Promise<FeedCache> {
     inFlight = fetchPublishedXFeed(f)
       .then((res) => {
         const doneAt = Date.now();
-        // When a partial Typefully failure drops posts/thumbnails, prefer a warm stale cache over a degraded one
-        // without extending `fetchedAt`, and retry soon instead of locking a degraded result for 10 minutes.
-        if (res.partialFailure && cache && doneAt - cache.fetchedAt < CACHE_STALE_MS && cache.posts.length >= res.posts.length) {
-          cache = { ...cache, expiresAt: doneAt + CACHE_PARTIAL_MS };
-          return cache;
-        }
+        // Always replace the cache with the latest verified feed so excluded or unpublished posts
+        // never reappear; on a partial transient error, shorten the TTL so we retry quickly.
         const next: FeedCache = {
           posts: res.posts,
           media: res.media,

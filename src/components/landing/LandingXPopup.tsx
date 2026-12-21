@@ -62,6 +62,7 @@ export function LandingXPopup({
   const paused = hovered || focused;
 
   const trackRef = useRef<HTMLDivElement>(null);
+  const lastTrackWidthRef = useRef(0);
   const pendingTargetRef = useRef<number | null>(null);
   const suppressScrollRef = useRef(false);
   const settledIndexRef = useRef(0);
@@ -90,25 +91,32 @@ export function LandingXPopup({
     return () => ctrl.abort();
   }, [initialPosts]);
 
-  // Track prefers-reduced-motion, viewport width, and keep active slide aligned across resizes.
+  // Track prefers-reduced-motion, viewport width, and re-align only when the track's width actually changes.
   useEffect(() => {
     const syncWidth = () => {
       setWide(window.innerWidth >= WIDE_BREAKPOINT_PX);
       const track = trackRef.current;
-      if (track && track.clientWidth > 0) {
-        const targetLeft = settledIndexRef.current * track.clientWidth;
-        if (Math.abs(track.scrollLeft - targetLeft) > 1) {
-          pendingTargetRef.current = null;
-          suppressScrollRef.current = true;
-          if (typeof track.scrollTo === "function") {
-            track.scrollTo({ left: targetLeft, behavior: "auto" });
-          } else {
-            track.scrollLeft = targetLeft;
-          }
-          window.requestAnimationFrame(() => {
-            suppressScrollRef.current = false;
-          });
+      if (!track || track.clientWidth <= 0) return;
+      const prevWidth = lastTrackWidthRef.current;
+      lastTrackWidthRef.current = track.clientWidth;
+      // Ignore height-only resizes (e.g. mobile URL bar collapse) so in-progress swipes/scrolls stay intact.
+      if (prevWidth === 0 || prevWidth === track.clientWidth) return;
+
+      const targetIdx = pendingTargetRef.current ?? settledIndexRef.current;
+      const targetLeft = targetIdx * track.clientWidth;
+      pendingTargetRef.current = null;
+      settledIndexRef.current = targetIdx;
+      setActiveIndex(targetIdx);
+      if (Math.abs(track.scrollLeft - targetLeft) > 1) {
+        suppressScrollRef.current = true;
+        if (typeof track.scrollTo === "function") {
+          track.scrollTo({ left: targetLeft, behavior: "auto" });
+        } else {
+          track.scrollLeft = targetLeft;
         }
+        window.requestAnimationFrame(() => {
+          suppressScrollRef.current = false;
+        });
       }
     };
     syncWidth();
@@ -221,7 +229,11 @@ export function LandingXPopup({
   // Sync active marker with manual horizontal scroll + announce settled changes (Modern Web Guidance).
   useEffect(() => {
     const track = trackRef.current;
-    if (!track || posts.length <= 1) return;
+    if (!track) return;
+    if (track.clientWidth > 0) {
+      lastTrackWidthRef.current = track.clientWidth;
+    }
+    if (posts.length <= 1) return;
 
     const nearestIndex = () => {
       const width = track.clientWidth;
