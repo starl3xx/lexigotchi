@@ -77,11 +77,13 @@ describe("the mainnet run sheet", () => {
     expect(hashes).toEqual([]);
   });
 
-  it("sends only what a dry run simulated: each --broadcast block is a dry-run block plus --broadcast", () => {
+  it("sends only what a dry run simulated: each --broadcast block is a dry-run block plus --broadcast --slow", () => {
     // A send that leans on an earlier terminal's exports would fall back to the script's defaults
-    // (DeployLetterpress: WIRE=false, owner = sender) in a new terminal, with no error.
+    // (DeployLetterpress: WIRE=false, owner = sender) in a new terminal, with no error. And a send
+    // without --slow goes on past a rejected transaction (LaunchTab.tsx), so a block that drops it
+    // matches no dry run here and fails.
     const all = steps.flatMap((st) => st.blocks);
-    const strip = (b: Block) => ({ needs: b.needs.join(" "), code: b.code.replace(" --broadcast", "") });
+    const strip = (b: Block) => ({ needs: b.needs.join(" "), code: b.code.replace(" --broadcast --slow", "") });
     const orphans = all
       .filter((b) => b.code.includes("--broadcast"))
       .filter((b) => !all.some((d) => !d.code.includes("--broadcast") && JSON.stringify(strip(d)) === JSON.stringify(strip(b))))

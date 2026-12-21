@@ -349,12 +349,13 @@ cast wallet address "${DEP[@]}"
 - who: you
 - status: draft
 - source: `docs/next-redeploy.md` “The wallets” (“After step 4b, every Owner call signs with the Ledger”)
-- expect: The Ledger’s address from step 1.1. If it prints another, it is Ledger Live account n: add `--mnemonic-derivation-path "m/44'/60'/n'/0/0"` to every `--ledger` command.
+- expect: The Ledger’s address from step 1.1. If it prints another, it is Ledger Live account n: run `LEDGER_ARGS=(--ledger --mnemonic-derivation-path "m/44'/60'/n'/0/0")` with your n, and this block again. Every later Ledger command reads `LEDGER_ARGS`. If the Ledger sends everything (step 0.3), also run `DEP=("${LEDGER_ARGS[@]}")`.
 
 Unlock it, open the Ethereum app, and turn on “Blind signing” in the app’s settings.
 
 ```sh label="Check" needs=""
-cast wallet address --ledger
+[ -n "${LEDGER_ARGS[*]}" ] || LEDGER_ARGS=(--ledger)
+cast wallet address "${LEDGER_ARGS[@]}"
 ```
 
 ### Merge the dictionary PR, then the tier freeze {#dict-merge}
@@ -411,9 +412,9 @@ Only for the sets step 0.5 holds back. Production still runs the test build, so 
 - who: you
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); `scripts/sets.ts`
-- expect: `status` lists the sets held for chain 8453; `reserve` prints `new root 0x…`.
+- expect: `status` lists the sets held for chain 8453. With no suite on mainnet yet, `reserve` says `no suite on this network yet`, prints `DICTIONARY_ROOT=0x…`, and says it holds back 310 words in all (step 4.3’s count).
 - warn: It writes the root’s row to the production database: that is expected, and it is why the rehearsal never runs it.
-- input: ROOT | Paste the new root (the 0x… after “new root”).
+- input: ROOT | Paste the root (the 0x… after “DICTIONARY_ROOT=”).
 
 From the registry branch (step 2.5), whose `config/deployments.json` says `"claimTiers": true`: the root takes its leaf format from that file. The tiers must be frozen first (step 2.1).
 
@@ -463,7 +464,7 @@ if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$
 - paste: suite
 - expect: `== Logs ==` then the 11 addresses, from FeeRouter to SaleFees. Paste the log below: the addresses fill the values panel.
 
-The dry run’s settings and command, with `--broadcast`. The block repeats every setting, so a new terminal sends exactly what the dry run simulated.
+The dry run’s settings and command, with `--broadcast --slow`. The block repeats every setting, so a new terminal sends exactly what the dry run simulated. `--slow` is not optional (the console’s Launch tab): it sends one transaction at a time and waits for each receipt. Without it, `forge` goes on past a rejected transaction, and on the Sepolia rehearsal the rest deployed against a FeeRouter that never existed. The Shop and Letterpress blocks carry it too.
 
 ```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR KEEPER_ADDR PRICE_KEEPER_ADDR WORD_TOKEN_ADDR V2_HEAD ROOT PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE"
 cd ~/.paradev/projects/lexigotchi/contracts
@@ -472,7 +473,7 @@ export ANSWERCHAIN_HEAD="$V2_HEAD" DICTIONARY_ROOT="$ROOT" PRESTIGE_MAX_LEVEL=5 
 export PACK_PRICE ROLL_PRICE CLAIM_PRICE SNACK_PRICE PRESTIGE_FEE
 export WORDS_URI='https://lexigotchi.fun/api/word/' LETTERS_URI='https://lexigotchi.fun/api/letter/{id}'
 export WORDS_CONTRACT_URI='https://lexigotchi.fun/api/collection/words' LETTERS_CONTRACT_URI='https://lexigotchi.fun/api/collection/letters'
-if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+if [ -n "${DEP[*]}" ]; then forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast --slow; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
 ```
 
 ### Verify the contracts on Basescan {#verify}
@@ -514,7 +515,7 @@ if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rp
 cd ~/.paradev/projects/lexigotchi/contracts
 export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" REVENUE_WALLET="$REVENUE_ADDR" SHOP_OWNER="$LEDGER" REGISTER=true
 export COSMETICS_URI='https://lexigotchi.fun/api/cosmetic/{id}' COSMETICS_CONTRACT_URI='https://lexigotchi.fun/api/collection/cosmetics'
-if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+if [ -n "${DEP[*]}" ]; then forge script script/DeployShop.s.sol:DeployShop --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast --slow; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
 ```
 
 ### Dry run Letterpress {#press-dry}
@@ -543,7 +544,7 @@ if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLe
 ```sh label="Run" needs="RPC DEPLOYER LEDGER SIGNER_ADDR FEE_ROUTER_ADDR LETTERS_ADDR"
 cd ~/.paradev/projects/lexigotchi/contracts
 export FEE_ROUTER="$FEE_ROUTER_ADDR" LETTERS="$LETTERS_ADDR" SIGNER="$SIGNER_ADDR" LETTERPRESS_OWNER="$LEDGER" WIRE=true
-if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLetterpress --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
+if [ -n "${DEP[*]}" ]; then forge script script/DeployLetterpress.s.sol:DeployLetterpress --rpc-url "$RPC" --sender "$DEPLOYER" "${DEP[@]}" --broadcast --slow; else echo "Stop: DEP is not set in this terminal. Run step 3.2 here first, then this again."; fi
 ```
 
 ## 7. Seed the Rewards Pool {#seed-pool}
@@ -597,7 +598,7 @@ if [ -z "${DEP[*]}" ]; then echo "Stop: DEP is not set in this terminal. Run ste
 The console’s `/admin/access` builds the same calls for “Execute in wallet”, if you prefer the browser.
 
 ```sh label="Run" needs="RPC LEDGER FEE_ROUTER_ADDR LETTERS_ADDR WORDS_ADDR ROLLS_ADDR STAKING_ADDR PRESTIGE_ADDR ANSWER_CHAIN_ADDR JACKPOT_ADDR YIELD_ADDR BOUNTY_ADDR"
-for a in "$FEE_ROUTER_ADDR" "$LETTERS_ADDR" "$WORDS_ADDR" "$ROLLS_ADDR" "$STAKING_ADDR" "$PRESTIGE_ADDR" "$ANSWER_CHAIN_ADDR" "$JACKPOT_ADDR" "$YIELD_ADDR" "$BOUNTY_ADDR"; do p=$(cast call "$a" 'pendingOwner()(address)' --rpc-url "$RPC"); if [ "$(printf %s "$p" | tr A-F a-f)" = "$(printf %s "$LEDGER" | tr A-F a-f)" ]; then cast send "$a" 'acceptOwnership()' --ledger --rpc-url "$RPC" || break; else echo "$a has nothing to accept"; fi; done
+if [ -n "${LEDGER_ARGS[*]}" ]; then for a in "$FEE_ROUTER_ADDR" "$LETTERS_ADDR" "$WORDS_ADDR" "$ROLLS_ADDR" "$STAKING_ADDR" "$PRESTIGE_ADDR" "$ANSWER_CHAIN_ADDR" "$JACKPOT_ADDR" "$YIELD_ADDR" "$BOUNTY_ADDR"; do p=$(cast call "$a" 'pendingOwner()(address)' --rpc-url "$RPC"); if [ "$(printf %s "$p" | tr A-F a-f)" = "$(printf %s "$LEDGER" | tr A-F a-f)" ]; then cast send "$a" 'acceptOwnership()' "${LEDGER_ARGS[@]}" --rpc-url "$RPC" || break; else echo "$a has nothing to accept"; fi; done; else echo "Stop: LEDGER_ARGS is not set in this terminal. Run step 3.3 here first, then this again."; fi
 ```
 
 ## 9. Check everything onchain {#check}
@@ -647,7 +648,7 @@ For each: remove the old value (`npx vercel env rm NAME production`), then add t
 - source: `docs/web3-runtime-plan.md` section 6 (“Cutover”) and “Player docs at launch”; `config/deployments.json`; `src/lib/onchain/gameMode.ts`
 - expect: The deploy goes live within minutes. lexigotchi.fun loses its Testnet badge and the landing page’s test note.
 
-Right after the Vercel step: the registry PR (`config/deployments.json` with the 11 addresses, `deployBlock`, `deployedAt`, all six flags true, the roles with `priceKeeper`, the `shop` block if the Shop deployed, and the `letterpress` block if Letterpress did) together with the switch PR’s copy (step 2.6). `registry:check` passes first. The game becomes the real one only when the network and the registry change in the same build.
+Right after the Vercel step: the registry PR (`config/deployments.json` with the 11 addresses, `deployBlock`, `deployedAt`, all six flags true, the roles with `priceKeeper`, the `shop` block if the Shop deployed, and the `letterpress` block if Letterpress did) together with the switch PR’s copy (step 2.6). `answerPool` stays `"v3"`, as the dictionary PR set it and the seed printed (step 4.1): the keeper draws each day’s word from the registry’s pool, so a `"v2"` registry over the v3 chain would stop the first resolve. `registry:check` passes first. The game becomes the real one only when the network and the registry change in the same build.
 
 ### The live game is mainnet {#live}
 - who: claude
