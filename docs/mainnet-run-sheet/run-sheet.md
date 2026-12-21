@@ -308,6 +308,15 @@ The Farcaster wallet drops the optional builder-code capability, so every call c
 - source: `docs/next-redeploy.md` section 7 (“Staggered Founding Partner collab rollout”, items 1 to 3); `src/lib/sets/firstDay.ts`; `src/components/landing/LandingPage.tsx`
 Founding Partner #1 is revealed shortly after Opening Night, not at it, with a 48-hour countdown (step 11.12), so players have two days to open packs and trade letters first. Its 24-hour Day-1 gate opens when the countdown ends, and the set opens to all 24 hours after that. Founding Partner #2 stays locked in the Dictionary on Opening Night and follows about a week later. The landing page already says the set reveals “shortly after launch” (#622). Before the day, the set’s first-day gate is chosen. A `token` gate reads `balanceOf` on Base mainnet only, so a collection on Ethereum needs its holders snapshotted into the set’s `allowlist` gate right before the reveal, or Ethereum support in `firstDay.ts` first.
 
+### Credit late play before the beta snapshot closes {#beta-backfill}
+- who: you
+- status: checked
+- source: `src/lib/db/betaCampaign.ts` (`evaluateBetaProfile` credits a step only when it runs, and credits nothing after the cutoff); `src/app/api/admin/beta-snapshot/route.ts` (the backfill refuses after the cutoff with `campaign_closed`); `src/components/admin/tabs/BetaSnapshotCard.tsx`
+- warn: After December 21, 23:59:59 UTC, nothing credits a step, and the backfill refuses.
+- expect: “Scanned N profiles. M qualified so far.” If it says “Backfill failed”, press it again: each profile it finished is saved.
+
+A tester’s steps count only when their checklist is evaluated: when they open it in the game, or when this backfill runs. No scheduled job does it. In the console’s Players tab, press “Backfill Sepolia players” once early and again shortly before the cutoff (23:30 UTC, say), so a tester who finished without opening the checklist again still gets the Holidays 2026 face. The request has a 60-second limit. Step 10.1 saves the list after the cutoff.
+
 ## 3. Get ready {#ready}
 
 On the day, in your own Terminal window. Run every later step in that same window, not through Claude Code’s `!` (each `!` starts a fresh shell and loses what this section sets).
@@ -630,7 +639,7 @@ Production moves from the test build to mainnet in one build. Nothing else merge
 - who: you
 - status: draft
 - source: `src/lib/db/betaCampaign.ts` (the snapshot reads rows for the network production runs); `src/components/admin/tabs/BetaSnapshotCard.tsx`; `docs/next-redeploy.md` section 7 (“Dec 22 Opening Night target”, item 1)
-- warn: After the switch, the snapshot reads mainnet and finds nobody. Save the list first, after the snapshot closes (December 21, 23:59 UTC).
+- warn: After the switch, the snapshot reads mainnet and finds nobody. Save the list first, after the snapshot closes (December 21, 23:59 UTC). The backfill (step 2.13) must have run before it closed.
 
 In the console’s Players tab, the beta snapshot builds the `Cosmetics.mintGift(address[], 1001)` batches. Copy them into your own notes: they are players’ wallets, never for this repository or a public place.
 
