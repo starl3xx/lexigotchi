@@ -30,8 +30,10 @@ export async function GET(req: Request) {
 
   const schema = achievementsSchema();
   const keeper = roleAddresses().keeper;
+  // A known state, not a fault (mainnet until its schema is registered), so 200: a steady 5xx on
+  // every profile open would read as an outage in the logs. The client shows badges only on ok.
   if (!schema || !keeper) {
-    return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "not_configured" });
   }
   // The keeper attests from a viem account, so easscan holds the attester CHECKSUMMED.
   const attester = getAddress(keeper);

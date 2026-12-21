@@ -84,7 +84,7 @@ describe("/api/achievements follows the network", () => {
     indexerAnswers({ data: { attestations: [] } });
     for (const registry of [{ schema: null, keeper: MAINNET_KEEPER }, { schema: MAINNET_SCHEMA }]) {
       const res = await get(await routeOn("8453", registry));
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ ok: false, error: "not_configured" });
     }
     expect(fetchMock).not.toHaveBeenCalled();
