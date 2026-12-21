@@ -733,6 +733,10 @@ for any file that names the redeploy and isn't here.
   should print, and one script for every on-chain check. Rehearse every command on a fork of the
   network before handing it over. Never put where a key is kept in it. Two of its checks exist
   already: the word-round fork test and `npm run registry:check` (the word multi-roll item below).
+  **Started 2026-12-07 in `docs/mainnet-run-sheet/`:** `run-sheet.md` holds the steps (each cites
+  the item here it comes from, and says how ready it is: open, decided, draft, checked, or
+  rehearsed), and its README says how any agent finds the owner's page, reads the owner's
+  ticks, and updates it. When an item here changes, the step that cites it changes in the same PR.
 
 - **Lock Words' raisers and Rolls' Staking** (section 1, decision 4): once Rolls, Prestige, and
   Staking are final, the owner calls `Words.lockRaisers()` and `Rolls.lockStaking()` (the console's
