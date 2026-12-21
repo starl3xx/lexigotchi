@@ -226,10 +226,10 @@ Code and checks that land by PR before the deploy. Claude does them; the owner m
 
 ### Freeze mainnet’s word tiers {#freeze}
 - who: claude
-- status: draft
-- source: `scripts/freeze-tiers.ts`; `CLAUDE.md` (“Mainnet freezes its tiers at its deploy”, decisions.md #106); `docs/next-redeploy.md` (the contracts fingerprint)
+- status: checked
+- source: `scripts/freeze-tiers.ts`; `CLAUDE.md` (“Mainnet freezes its tiers at its deploy”, decisions.md #106); PR #629
 
-`npm run tiers:freeze -- --network base`, then `npm run derive:contracts`, in a PR on top of the dictionary PR (step 2.10): the frozen table must hold the final 4,382 words. It is prepared before the day and merges on the day right after the dictionary PR (step 3.4), never before it. It runs once, before the root is built: the root’s leaves are (word, tier). The PR moves the contracts fingerprint in `docs/next-redeploy.md`.
+Done in PR #629 (draft, stacked on the dictionary PR, step 2.10): `npm run tiers:freeze -- --network base` on the final 4,382 words, on 2026-12-21. The table holds Common 2,191, Uncommon 1,314, Rare 627, Legendary 200, and Mythic 50. It merges on the day right after the dictionary PR (step 3.4), never before it. It ran once, before the root is built: the root’s leaves are (word, tier). The frozen tiers are today’s derived tiers, so `npm run derive:contracts` leaves `economy.json` and the root unchanged, and the contracts fingerprint in `docs/next-redeploy.md` does not move. Never run the freeze again: it refuses to overwrite a table.
 
 ### Run the fork checks against the final contracts {#fork-checks}
 - who: claude
@@ -269,10 +269,10 @@ A draft PR with everything that changes at the switch except the addresses. Six 
 
 ### The achievements route reads mainnet {#achievements}
 - who: claude
-- status: draft
-- source: `src/app/api/achievements/route.ts` (it names the Base Sepolia indexer and registry outright)
+- status: checked
+- source: `src/app/api/achievements/route.ts`; `src/lib/onchain/network.ts` (`easIndexer`); PR #627
 
-It would show Sepolia’s achievements on mainnet. A PR makes it follow the network, like the rest of the app.
+It named the Base Sepolia indexer and registry outright, so it would show Sepolia’s badges on mainnet. PR #627 makes it follow the network, like the rest of the app, and it can merge before the day: nothing changes on the test build. On mainnet, badges stay hidden until the achievements schema is registered there and its id is in `config/deployments.json` (optional): until then the route answers “not configured”, never “no badges”.
 
 ### Correct the facts the docs have wrong {#stale-docs}
 - who: claude
@@ -373,7 +373,7 @@ cast wallet address "${LEDGER_ARGS[@]}"
 - source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); this sheet, steps 2.1 and 2.10
 - expect: Both merge, and main’s `contracts/config/economy.json` says 4,382 words.
 - warn: Only after the beta snapshot closes (December 21, 23:59 UTC). From this merge until the switch, the test build answers every claim with `dictionary_mismatch`, because its Words holds the 4,379-word root.
-On the owner’s word on the day, Claude merges the dictionary PR (#613), then the tier freeze PR (step 2.1). Each is a squash merge with a message written by hand, never GitHub’s default, which pastes in every commit message on the branch (the tier freeze PR’s branch carries the dictionary PR’s commits too). Each merge redeploys production, which still runs the test build. Let’s Have A Word’s list PR waits for its own step (10.5).
+On the owner’s word on the day, Claude merges the dictionary PR (#613), then the tier freeze PR (#629, step 2.1). This repository does not delete a merged branch, so #629’s base stays the dictionary PR’s branch: before merging it, Claude runs `gh pr edit 629 --base main` and waits until `gh pr view 629 --json mergeStateStatus` says `CLEAN` (a simulated squash merge of #613, then #629, was clean on 2026-12-21). Each is a squash merge with a message written by hand, never GitHub’s default, which pastes in every commit message on the branch (the tier freeze PR’s branch carries the dictionary PR’s commits too). Each merge redeploys production, which still runs the test build. Let’s Have A Word’s list PR waits for its own step (10.5).
 
 ### Pull main {#pull}
 - who: you
