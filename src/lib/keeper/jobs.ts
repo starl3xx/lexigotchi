@@ -481,7 +481,7 @@ export function createKeeper(opts: { dry: boolean }) {
     return uid;
   }
   /** The EAS indexer for the active network (the dedupe source). */
-  const EAS_GRAPHQL = NETWORK.isTestnet ? "https://base-sepolia.easscan.org/graphql" : "https://base.easscan.org/graphql";
+  const EAS_GRAPHQL = NETWORK.easIndexer;
 
   /** Attestations we've already issued, from the EAS indexer — the dedupe set. */
   async function alreadyAttested(attester: string): Promise<Set<string>> {
