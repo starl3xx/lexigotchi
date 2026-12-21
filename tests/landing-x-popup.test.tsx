@@ -76,6 +76,16 @@ describe("LandingXPopup", () => {
       vi.advanceTimersByTime(7000);
     });
     expect(screen.getByText("Dec 21")).toBeTruthy();
+
+    // Pointer leave does not cancel focus pause while focus remains inside the popup
+    const followLink = screen.getByRole("link", { name: "Follow on X" });
+    fireEvent.focus(followLink);
+    fireEvent.pointerEnter(aside);
+    fireEvent.pointerLeave(aside);
+    act(() => {
+      vi.advanceTimersByTime(7500);
+    });
+    expect(screen.getByText("Dec 21")).toBeTruthy();
   });
 
   it("persists dismissal in sessionStorage and skips fetching /api/x-feed in a dismissed session", () => {

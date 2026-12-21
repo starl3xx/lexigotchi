@@ -28,6 +28,7 @@ interface FeedCache {
   posts: PublishedXPost[];
   media: Map<string, InternalMediaEntry>;
   fetchedAt: number;
+  expiresAt: number;
 }
 
 /** Maximum posts rotated in the floating popup. */
@@ -35,6 +36,7 @@ export const MAX_FEED_POSTS = 5;
 /** Fetch extra published items from Typefully in case a couple lack X URLs or are video/empty. */
 const LIST_LIMIT = 12;
 const CACHE_FRESH_MS = 10 * 60_000;
+const CACHE_PARTIAL_MS = 60_000;
 const CACHE_STALE_MS = 60 * 60_000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -114,9 +116,11 @@ function pickImageFromMedia(m: TypefullyMedia): InternalMediaEntry | null {
 type Fetch = typeof fetch;
 
 /** Fetches fresh published X posts directly from Typefully (uncached). */
-export async function fetchPublishedXFeed(f: Fetch = fetch): Promise<{ posts: PublishedXPost[]; media: Map<string, InternalMediaEntry> }> {
+export async function fetchPublishedXFeed(
+  f: Fetch = fetch,
+): Promise<{ posts: PublishedXPost[]; media: Map<string, InternalMediaEntry>; partialFailure: boolean }> {
   const media = new Map<string, InternalMediaEntry>();
-  if (!typefullyConfigured()) return { posts: [], media };
+  if (!typefullyConfigured()) return { posts: [], media, partialFailure: false };
 
   const listed = await listPublishedXDrafts(LIST_LIMIT, f);
   const candidates = listed
@@ -126,14 +130,18 @@ export async function fetchPublishedXFeed(f: Fetch = fetch): Promise<{ posts: Pu
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
     .slice(0, MAX_FEED_POSTS + 3);
 
-  if (candidates.length === 0) return { posts: [], media };
+  if (candidates.length === 0) return { posts: [], media, partialFailure: false };
 
   const details = await Promise.allSettled(candidates.map((c) => getDraftDetail(c.draft.id, f)));
 
+  let partialFailure = false;
   const built: { post: PublishedXPost; firstMediaId: string | null }[] = [];
   for (let i = 0; i < candidates.length && built.length < MAX_FEED_POSTS; i++) {
     const res = details[i];
-    if (res.status !== "fulfilled") continue;
+    if (res.status !== "fulfilled") {
+      partialFailure = true;
+      continue;
+    }
     const detail = res.value;
     if (detail.status !== "published" || detail.platforms?.x?.enabled !== true) continue;
     if (!isPublishedXStatusUrl(detail.x_published_url ?? candidates[i].draft.x_published_url)) continue;
@@ -158,6 +166,11 @@ export async function fetchPublishedXFeed(f: Fetch = fetch): Promise<{ posts: Pu
     });
   }
 
+  // If every candidate detail call failed transiently, let the caller keep stale cache instead of caching [].
+  if (built.length === 0 && partialFailure) {
+    throw new Error("Typefully draft detail calls failed");
+  }
+
   // Resolve thumbnails in parallel for any posts with a UUID media attachment.
   const mediaIds = built.map((b) => b.firstMediaId);
   const mediaChecks = await Promise.allSettled(
@@ -167,7 +180,12 @@ export async function fetchPublishedXFeed(f: Fetch = fetch): Promise<{ posts: Pu
   for (let i = 0; i < built.length; i++) {
     const id = mediaIds[i];
     const check = mediaChecks[i];
-    if (!id || check.status !== "fulfilled" || !check.value) continue;
+    if (!id) continue;
+    if (check.status !== "fulfilled") {
+      partialFailure = true;
+      continue;
+    }
+    if (!check.value) continue;
     const resolved = pickImageFromMedia(check.value);
     if (!resolved) continue;
     media.set(id, resolved);
@@ -175,25 +193,41 @@ export async function fetchPublishedXFeed(f: Fetch = fetch): Promise<{ posts: Pu
     built[i].post.imageAlt = cleanPostText(check.value.alt_text ?? "") || "Image from @lexigotchi on X";
   }
 
-  return { posts: built.map((b) => b.post), media };
+  return { posts: built.map((b) => b.post), media, partialFailure };
 }
 
 async function loadCache(f: Fetch = fetch, force = false): Promise<FeedCache> {
   const now = Date.now();
-  if (!force && cache && now - cache.fetchedAt < CACHE_FRESH_MS) return cache;
-  if (!typefullyConfigured()) return { posts: [], media: new Map(), fetchedAt: now };
+  if (!force && cache && now < cache.expiresAt) return cache;
+  if (!typefullyConfigured()) return { posts: [], media: new Map(), fetchedAt: now, expiresAt: now + CACHE_PARTIAL_MS };
 
   if (!inFlight) {
     inFlight = fetchPublishedXFeed(f)
       .then((res) => {
-        const next: FeedCache = { ...res, fetchedAt: Date.now() };
+        const doneAt = Date.now();
+        // When a partial Typefully failure drops posts/thumbnails, prefer a warm stale cache over a degraded one
+        // without extending `fetchedAt`, and retry soon instead of locking a degraded result for 10 minutes.
+        if (res.partialFailure && cache && doneAt - cache.fetchedAt < CACHE_STALE_MS && cache.posts.length >= res.posts.length) {
+          cache = { ...cache, expiresAt: doneAt + CACHE_PARTIAL_MS };
+          return cache;
+        }
+        const next: FeedCache = {
+          posts: res.posts,
+          media: res.media,
+          fetchedAt: doneAt,
+          expiresAt: doneAt + (res.partialFailure ? CACHE_PARTIAL_MS : CACHE_FRESH_MS),
+        };
         cache = next;
         return next;
       })
       .catch((err) => {
-        if (cache && Date.now() - cache.fetchedAt < CACHE_STALE_MS) return cache;
+        const doneAt = Date.now();
+        if (cache && doneAt - cache.fetchedAt < CACHE_STALE_MS) {
+          cache = { ...cache, expiresAt: doneAt + CACHE_PARTIAL_MS };
+          return cache;
+        }
         console.warn("[x-feed] Typefully fetch failed:", err instanceof Error ? err.message : String(err));
-        return { posts: [], media: new Map(), fetchedAt: Date.now() };
+        return { posts: [], media: new Map(), fetchedAt: doneAt, expiresAt: doneAt + CACHE_PARTIAL_MS };
       })
       .finally(() => {
         inFlight = null;

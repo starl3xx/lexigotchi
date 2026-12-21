@@ -53,13 +53,17 @@ export function LandingXPopup({
   const [inFooter, setInFooter] = useState(false);
   const [wide, setWide] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
 
+  const paused = hovered || focused;
+
   const trackRef = useRef<HTMLDivElement>(null);
   const pendingTargetRef = useRef<number | null>(null);
+  const suppressScrollRef = useRef(false);
   const settledIndexRef = useRef(0);
   const announceOnSettleRef = useRef(false);
   const rafRef = useRef<number | null>(null);
@@ -86,9 +90,27 @@ export function LandingXPopup({
     return () => ctrl.abort();
   }, [initialPosts]);
 
-  // Track prefers-reduced-motion and viewport width.
+  // Track prefers-reduced-motion, viewport width, and keep active slide aligned across resizes.
   useEffect(() => {
-    const syncWidth = () => setWide(window.innerWidth >= WIDE_BREAKPOINT_PX);
+    const syncWidth = () => {
+      setWide(window.innerWidth >= WIDE_BREAKPOINT_PX);
+      const track = trackRef.current;
+      if (track && track.clientWidth > 0) {
+        const targetLeft = settledIndexRef.current * track.clientWidth;
+        if (Math.abs(track.scrollLeft - targetLeft) > 1) {
+          pendingTargetRef.current = null;
+          suppressScrollRef.current = true;
+          if (typeof track.scrollTo === "function") {
+            track.scrollTo({ left: targetLeft, behavior: "auto" });
+          } else {
+            track.scrollLeft = targetLeft;
+          }
+          window.requestAnimationFrame(() => {
+            suppressScrollRef.current = false;
+          });
+        }
+      }
+    };
     syncWidth();
     window.addEventListener("resize", syncWidth, { passive: true });
 
@@ -127,6 +149,7 @@ export function LandingXPopup({
 
       if (typeof IntersectionObserver === "undefined" || (!heroEl && !footerEl)) return;
 
+      // threshold: 0 matches the synchronous overlap check so any hero/footer edge updates immediately.
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
@@ -134,7 +157,7 @@ export function LandingXPopup({
             if (entry.target === footerEl) setInFooter(entry.isIntersecting);
           }
         },
-        { threshold: 0.05 },
+        { threshold: 0 },
       );
       if (heroEl) observer.observe(heroEl);
       if (footerEl) observer.observe(footerEl);
@@ -166,8 +189,18 @@ export function LandingXPopup({
         }
         return;
       }
-      pendingTargetRef.current = target;
       const left = target * track.clientWidth;
+      // Already at the destination: settle immediately because no scroll/scrollend event will fire.
+      if (Math.abs(track.scrollLeft - left) < 1) {
+        pendingTargetRef.current = null;
+        settledIndexRef.current = target;
+        if (opts.userInitiated) {
+          setAnnouncement(`Post ${target + 1} of ${posts.length}`);
+          announceOnSettleRef.current = false;
+        }
+        return;
+      }
+      pendingTargetRef.current = target;
       if (typeof track.scrollTo === "function") {
         track.scrollTo({ left, behavior: reducedMotion ? "auto" : "smooth" });
       } else {
@@ -180,18 +213,6 @@ export function LandingXPopup({
           setAnnouncement(`Post ${target + 1} of ${posts.length}`);
           announceOnSettleRef.current = false;
         }
-      } else {
-        if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
-        settleTimerRef.current = window.setTimeout(() => {
-          if (pendingTargetRef.current === target) {
-            pendingTargetRef.current = null;
-            settledIndexRef.current = target;
-            if (announceOnSettleRef.current) {
-              setAnnouncement(`Post ${target + 1} of ${posts.length}`);
-              announceOnSettleRef.current = false;
-            }
-          }
-        }, 600);
       }
     },
     [posts.length, reducedMotion, activeIndex],
@@ -209,7 +230,8 @@ export function LandingXPopup({
     };
 
     const handleSettle = () => {
-      const idx = pendingTargetRef.current ?? nearestIndex();
+      // Always trust the track's actual settled position (not a stale pending target if interrupted).
+      const idx = nearestIndex();
       pendingTargetRef.current = null;
       const changed = idx !== settledIndexRef.current;
       settledIndexRef.current = idx;
@@ -220,9 +242,16 @@ export function LandingXPopup({
       announceOnSettleRef.current = false;
     };
 
+    const onUserInterrupt = () => {
+      if (pendingTargetRef.current !== null) {
+        pendingTargetRef.current = null;
+      }
+    };
+
     const supportsScrollEnd = "onscrollend" in window;
 
     const onScroll = () => {
+      if (suppressScrollRef.current) return;
       if (pendingTargetRef.current === null) {
         announceOnSettleRef.current = true;
         if (rafRef.current === null) {
@@ -240,12 +269,18 @@ export function LandingXPopup({
     };
 
     track.addEventListener("scroll", onScroll, { passive: true });
+    track.addEventListener("pointerdown", onUserInterrupt, { passive: true });
+    track.addEventListener("touchstart", onUserInterrupt, { passive: true });
+    track.addEventListener("wheel", onUserInterrupt, { passive: true });
     if (supportsScrollEnd) {
       track.addEventListener("scrollend", handleSettle);
     }
 
     return () => {
       track.removeEventListener("scroll", onScroll);
+      track.removeEventListener("pointerdown", onUserInterrupt);
+      track.removeEventListener("touchstart", onUserInterrupt);
+      track.removeEventListener("wheel", onUserInterrupt);
       if (supportsScrollEnd) {
         track.removeEventListener("scrollend", handleSettle);
       }
@@ -286,12 +321,12 @@ export function LandingXPopup({
       aria-label={`Latest from @${X_HANDLE} on X`}
       data-testid="landing-x-popup"
       className={`x-popup cel rounded-2xl bg-card py-4 text-ink${visible ? " is-visible" : ""}`}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-          setPaused(false);
+          setFocused(false);
         }
       }}
     >
