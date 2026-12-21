@@ -124,12 +124,13 @@ forge script script/Deploy.s.sol:Deploy --rpc-url $BASE_RPC --broadcast --verify
 ```
 
 Required env: `WORD_TOKEN` (defaults to the live $WORD), `TREASURY` (the owner wallet), `SIGNER`,
-`KEEPER`, `ANSWERCHAIN_HEAD` (the precomputed reverse-hash-chain head — see below). Optional:
+`KEEPER`, `ANSWERCHAIN_HEAD` (the precomputed reverse-hash-chain head: see below), and
+`DICTIONARY_ROOT` (the salted root `npm run sets -- reserve` prints, decisions.md #108: the script
+stops without it, and `economy.json`'s root is the unsalted reference, which would refuse every
+claim, so it is never a fallback; with no sets the reserve root holds nothing back). Optional:
 `SWAP_ROUTER`, the `*_PRICE` / `*_FEE` overrides (in $WORD wei, set per the current USD peg),
 `PECKISH_AFTER`/`HUNGRY_AFTER`, `PRESTIGE_MAX_LEVEL`, `BOUNTY_CARVE_BPS`, `LETTERS_URI`, `WORDS_URI`,
-`DICTIONARY_ROOT` (the RESERVE root from `npm run sets -- reserve`, when words are held back in sets
-at launch: Words must never be deployed with the full dictionary's root then; unset = the full
-root from `economy.json`),
+`WORDS_CONTRACT_URI`, `LETTERS_CONTRACT_URI`,
 `ROYALTY_BPS` (the EIP-2981 signal, default 250 = 2.5% → treasury; 0 = skip), `PRICE_KEEPER` (the
 repeg hot key; omit = repeg disabled), `MAX_MOVE_BPS` (the repeg band, default 2000 = ±20%). The
 script seeds the v0.2 fee-split table and wires every collector/payer. After deploy, transfer
