@@ -237,7 +237,7 @@ Done in PR #629 (draft, stacked on the dictionary PR, step 2.10): `npm run tiers
 - source: `docs/next-redeploy.md` section 7 (word multi-roll, item 1; “The three guards”, item 1); `scripts/word-round-relay-fork-check.ts`; `scripts/round-relay-fork-check.ts`; `scripts/repeg-fork-check.ts`
 - expect: Each ends “all N passed”. The word-round check had 34 checks on 2026-12-02 (33 on a run where no letter is raised).
 
-With the final `Rolls.sol` built (`npm run contracts:build`), each script’s header has its commands. They run on a fork of **Base Sepolia**: the two round checks swap the new Rolls code in at Sepolia’s address. `repeg-fork-check.ts` swaps no code, so it never sees the daily band; on mainnet’s contracts, only this sheet’s rehearsal (step 2.9) tests it.
+With the final `Rolls.sol` built (`npm run contracts:build`), each script’s header has its commands. They run on a fork of **Base Sepolia**: the two round checks swap the new Rolls code in at Sepolia’s address. `repeg-fork-check.ts` swaps no code, so it never sees the daily band; on mainnet’s contracts, only this sheet’s rehearsal (step 2.9) tests it. In the word-round check, “the deployed Rolls had no commitWordRolls before the swap” looks for the two-argument selector, which no Rolls has had since `maxPrice` (decisions.md #118), so it passes whatever the code: the checks after the swap are the ones that prove it.
 
 ### The price keeper’s averaged price {#twap-build}
 - who: claude
@@ -276,10 +276,10 @@ It named the Base Sepolia indexer and registry outright, so it would show Sepoli
 
 ### Correct the facts the docs have wrong {#stale-docs}
 - who: claude
-- status: draft
-- source: `docs/web3-runtime-plan.md` sections 4, 5, and “Player docs at launch”; `docs/next-redeploy.md` section 7; `contracts/script/Deploy.s.sol`; `contracts/src/Rolls.sol`
+- status: checked
+- source: `docs/web3-runtime-plan.md` sections 4, 5, and “Player docs at launch”; `docs/next-redeploy.md` sections 2 and 7; `contracts/script/Deploy.s.sol`; `contracts/src/Rolls.sol`; PRs #628 and #630
 
-Read from the code on 2026-12-07, and wrong in the docs: the deploy sends 41 transactions at its defaults and 50 with the runbook’s settings (not 38); mainnet has up to 14 owned contracts (not ten); the price keeper has its own five-minute cron and is not a keeper job; seven player-docs pages name Base Sepolia (not two); the Words collection is “Lexigotchi Words” (`LEXIWORD`); `commitWordRolls` takes a third argument, `maxPrice`; and `repeg-fork-check.ts` refuses any chain but Base Sepolia. One PR corrects them.
+Read from the code on 2026-12-07, and wrong in the docs. PR #628 corrects them, each checked against the code on 2026-12-21: the deploy sends 41 transactions at its defaults and 50 with the runbook’s settings (counted, then run on a local chain: 21.35M and 21.86M gas), not 38 and 17.2M; mainnet has up to 14 owned contracts (not ten); the price keeper has its own five-minute cron and key and is not a keeper job, so a price set by hand holds only once that contract’s `setPriceKeeper(address(0))` is sent; seven player-docs pages speak of the test network (five name Base Sepolia); `commitWordRolls` takes a third argument, `maxPrice`; and `repeg-fork-check.ts` refuses any chain but Base Sepolia, so no fork check runs the price keeper against mainnet’s day band. It also says `Deploy.s.sol` requires `DICTIONARY_ROOT`. PR #630 corrects the one player page that names the Words collection wrongly: it is “Lexigotchi Words” (`LEXIWORD`). Both can merge before the day.
 
 ### Rehearse this sheet on a fork of Base mainnet {#rehearse}
 - who: claude
