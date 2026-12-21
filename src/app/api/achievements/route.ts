@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { readFileSync } from "node:fs";
 import { isAddress, getAddress } from "viem";
 import { allow } from "@/lib/ratelimit";
 import { clientIp } from "@/lib/auth/clientIp";
+import { NETWORK } from "@/lib/onchain/network";
+import { achievementsSchema, roleAddresses } from "@/lib/onchain/addresses";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,14 +14,12 @@ export const runtime = "nodejs";
  * Attestations are public composable state; this route just aggregates the bag's wallets and
  * dedupes to the best value per achievement. Only OUR schema and OUR attester count — anyone can
  * attest anything on EAS, so both filters are load-bearing.
+ *
+ * Both come from the ACTIVE network's registry, and the indexer is the active network's (the same
+ * one the keeper's achievements job writes against), so a mainnet build reads mainnet badges.
+ * Unknown is not "none": with no schema or keeper in the registry, or an indexer that fails or
+ * answers with errors, the route says so (`ok: false`) instead of an empty list.
  */
-const INDEXER = "https://base-sepolia.easscan.org/graphql";
-
-function registry(): { schema: string; attester: string } {
-  const cfg = JSON.parse(readFileSync("config/deployments.base-sepolia.json", "utf8"));
-  return { schema: cfg.easAchievementsSchema, attester: cfg.roles.keeper };
-}
-
 export async function GET(req: Request) {
   if (!(await allow("status", clientIp(req)))) {
     return NextResponse.json({ ok: false, error: "rate_limited" }, { status: 429 });
@@ -29,11 +28,16 @@ export async function GET(req: Request) {
   const wallets = raw.split(",").map((w) => w.trim().toLowerCase()).filter((w) => isAddress(w, { strict: false }));
   if (wallets.length === 0) return NextResponse.json({ ok: false, error: "bad_wallets" }, { status: 400 });
 
-  const { schema, attester } = registry();
-  if (!schema) return NextResponse.json({ ok: true, achievements: [] });
+  const schema = achievementsSchema();
+  const keeper = roleAddresses().keeper;
+  if (!schema || !keeper) {
+    return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
+  }
+  // The keeper attests from a viem account, so easscan holds the attester CHECKSUMMED.
+  const attester = getAddress(keeper);
 
   try {
-    const res = await fetch(INDEXER, {
+    const res = await fetch(NETWORK.easIndexer, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -43,9 +47,14 @@ export async function GET(req: Request) {
       }),
       signal: AbortSignal.timeout(10_000),
     });
+    if (!res.ok) throw new Error(`indexer answered ${res.status}`);
     const data = await res.json();
+    const attestations = data?.data?.attestations;
+    if (data?.errors?.length || !Array.isArray(attestations)) {
+      throw new Error(`indexer gave no attestations: ${JSON.stringify(data?.errors ?? null).slice(0, 300)}`);
+    }
     const best = new Map<number, number>();
-    for (const a of data?.data?.attestations ?? []) {
+    for (const a of attestations) {
       try {
         const fields = JSON.parse(a.decodedDataJson);
         const ach = Number(fields.find((f: { name: string }) => f.name === "achievement")?.value?.value ?? 0);

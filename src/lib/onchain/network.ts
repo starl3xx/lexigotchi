@@ -28,6 +28,8 @@ export interface NetworkDef {
    * belong in someone's wallet config.
    */
   publicRpc: string;
+  /** The EAS indexer's GraphQL endpoint: where the keeper and the badges route read attestations. */
+  easIndexer: string;
   isTestnet: boolean;
 }
 
@@ -38,6 +40,7 @@ export const BASE: NetworkDef = {
   name: "Base",
   explorer: "https://basescan.org",
   publicRpc: "https://mainnet.base.org",
+  easIndexer: "https://base.easscan.org/graphql",
   isTestnet: false,
 };
 
@@ -48,6 +51,7 @@ export const BASE_SEPOLIA: NetworkDef = {
   name: "Base Sepolia",
   explorer: "https://sepolia.basescan.org",
   publicRpc: "https://sepolia.base.org",
+  easIndexer: "https://base-sepolia.easscan.org/graphql",
   isTestnet: true,
 };
 
