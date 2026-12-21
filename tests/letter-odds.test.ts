@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
-import { ALPHABET, LETTER_ODDS, LETTER_SUPPLY_CAP } from "@/lib/economy";
+import { ALPHABET, GRAILS, LETTER_FORGE_CAP, LETTER_ODDS, LETTER_SUPPLY_CAP, TOTAL_FORGE_CAP } from "@/lib/economy";
 import { LOW_SHARE, PACK_DRAWS, fmtOdds, isLow, letterOdds, letterWeights, packOdds, packsPer } from "@/lib/letterOdds";
 
 const idx = (ch: string) => ch.toUpperCase().charCodeAt(0) - 65;
@@ -118,5 +118,14 @@ describe("the player docs’ odds table (docs-site/letters.mdx)", () => {
   });
   it("says how often a pack has a q, as computed", () => {
     expect(page).toContain(`about 1 pack in ${Math.round(packsPer(LETTER_ODDS.Q))} has a q`);
+  });
+  it("names the Letterpress reserve the code derives, here and in the FAQ", () => {
+    // A typed 875 outlived the dictionary's growth to 877 once; these two lines follow the code.
+    const parts = [...GRAILS]
+      .sort((a, b) => LETTER_FORGE_CAP[b] - LETTER_FORGE_CAP[a])
+      .map((g) => `${LETTER_FORGE_CAP[g]} ${g.toLowerCase()}`);
+    const list = `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+    expect(page).toContain(`its own reserve of ${TOTAL_FORGE_CAP.toLocaleString("en-US")} grails (${list})`);
+    expect(readFileSync("docs-site/faq.mdx", "utf8")).toContain(`its own reserve of ${TOTAL_FORGE_CAP.toLocaleString("en-US")} grails.`);
   });
 });
