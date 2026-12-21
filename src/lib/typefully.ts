@@ -97,11 +97,71 @@ export class TypefullyPostFailed extends Error {
   }
 }
 
-interface Draft {
+export interface DraftListItem {
   id: number;
   status: "draft" | "scheduled" | "published" | "publishing" | "error" | "planned";
-  publish_state?: "in_progress" | "finished" | null;
+  preview?: string | null;
+  published_at?: string | null;
+  x_post_published_at?: string | null;
+  x_post_enabled?: boolean;
   x_published_url?: string | null;
+}
+
+export interface PagedDraftList {
+  results: DraftListItem[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface TypefullyXPostItem {
+  text: string;
+  media_ids?: string[];
+  subscribers_only?: boolean;
+}
+
+export interface DraftDetail extends DraftListItem {
+  publish_state?: "in_progress" | "finished" | null;
+  platforms?: {
+    x?: {
+      enabled?: boolean;
+      posts?: TypefullyXPostItem[];
+    } | null;
+  } | null;
+}
+
+export interface TypefullyMedia {
+  media_id: string;
+  file_name: string;
+  mime?: string | null;
+  status: "processing" | "ready" | "failed";
+  error_reason?: string | null;
+  alt_text?: string | null;
+  media_urls?: Record<string, string> | null;
+}
+
+/** Lists drafts already published on this social set, newest published first. */
+export async function listPublishedXDrafts(limit = 10, f: Fetch = fetch): Promise<DraftListItem[]> {
+  const set = TYPEFULLY_SOCIAL_SET;
+  const clamped = Math.max(1, Math.min(50, Math.floor(limit)));
+  const page = await call<PagedDraftList>(
+    `/social-sets/${set}/drafts?status=published&order_by=-published_at&limit=${clamped}`,
+    { method: "GET" },
+    f,
+  );
+  return Array.isArray(page.results) ? page.results : [];
+}
+
+/** Fetches one draft's full platform posts without internal comment markers. */
+export async function getDraftDetail(draftId: number, f: Fetch = fetch): Promise<DraftDetail> {
+  const set = TYPEFULLY_SOCIAL_SET;
+  return call<DraftDetail>(`/social-sets/${set}/drafts/${draftId}?exclude_comment_markers=true`, { method: "GET" }, f);
+}
+
+/** Fetches one uploaded media item's status, MIME type, alt text, and resized URLs. */
+export async function getMediaStatus(mediaId: string, f: Fetch = fetch): Promise<TypefullyMedia> {
+  const set = TYPEFULLY_SOCIAL_SET;
+  return call<TypefullyMedia>(`/social-sets/${set}/media/${mediaId}`, { method: "GET" }, f);
 }
 
 /**
@@ -114,13 +174,13 @@ export async function publishPost(text: string, mediaIds: readonly string[] = []
   const set = TYPEFULLY_SOCIAL_SET;
   const post = { text, ...(mediaIds.length ? { media_ids: [...mediaIds] } : {}) };
   // Only this call may say "refused": once it answers, the post exists and is set to go out now.
-  let d = await call<Draft>(`/social-sets/${set}/drafts`, { method: "POST", body: { platforms: { x: { enabled: true, posts: [post] } }, publish_at: "now" } }, f);
+  let d = await call<DraftDetail>(`/social-sets/${set}/drafts`, { method: "POST", body: { platforms: { x: { enabled: true, posts: [post] } }, publish_at: "now" } }, f);
   const until = Date.now() + waitMs;
   while (d.publish_state !== "finished") {
     if (Date.now() > until) return { id: d.id, url: null };
     await sleep(READY_EVERY_MS);
     try {
-      d = await call<Draft>(`/social-sets/${set}/drafts/${d.id}`, { method: "GET" }, f);
+      d = await call<DraftDetail>(`/social-sets/${set}/drafts/${d.id}`, { method: "GET" }, f);
     } catch {
       // A failed ASK is not a failed post (Bugbot on #586): even a 4xx here comes after the post
       // was made, so it may be out. Say we don't know, and the caller keeps its mark.
