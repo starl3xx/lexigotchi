@@ -21,7 +21,10 @@
  */
 import { fmtWord } from "./wordAmount";
 import { DEFAULT_PARAMS } from "./params";
-import { THEMES, themeForPeriod } from "./themes";
+import { THEMES } from "./themes";
+import { resolveThemeForPeriod, type BountyThemeOverrides } from "./bountyThemes";
+import { readBountyThemeOverridesStrict } from "./db/bountyThemes";
+import { NETWORK } from "./onchain/network";
 import { readClaimsBetween } from "./onchain/claims";
 import { drawState, readJackpot, type LastDraw } from "./telegramCommands";
 
@@ -87,8 +90,14 @@ export function recapPost(f: RecapFacts): { text: string; bold: { offset: number
 }
 
 /** The new week's theme when `day` (UTC days since the epoch) opens a bounty week, else null. */
-export function newThemeOn(day: number, periodDays: number = DEFAULT_PARAMS.bounty.periodDays): string | null {
-  return day % periodDays === 0 ? THEMES[themeForPeriod(day / periodDays)].name : null;
+export function newThemeOn(
+  day: number,
+  periodDays: number = DEFAULT_PARAMS.bounty.periodDays,
+  overrides?: Readonly<BountyThemeOverrides> | null,
+): string | null {
+  if (day % periodDays !== 0) return null;
+  if (overrides === null) return null;
+  return THEMES[resolveThemeForPeriod(day / periodDays, overrides)].name;
 }
 
 /** The words made between `from` (inclusive) and `to` (exclusive), in chain seconds, oldest first, each once. Throws when unread. */
@@ -105,6 +114,10 @@ export async function readRecap(): Promise<{ ok: true; day: number; facts: Recap
   if (jackpot.lastDrawDay === null || jackpot.last === undefined) return { ok: false, why: "draw_unread" };
   if (!jackpot.last || drawState(now, jackpot.lastDrawDay).state !== "done") return { ok: false, why: "draw_not_done" };
   const day = Math.floor(now / DAY);
-  const made = await readWordsMade((day - 1) * DAY, day * DAY).catch(() => null);
-  return { ok: true, day, facts: { draw: jackpot.last, pot: jackpot.pot, made, newTheme: newThemeOn(day) } };
+  const periodDays = DEFAULT_PARAMS.bounty.periodDays;
+  const [made, overrides] = await Promise.all([
+    readWordsMade((day - 1) * DAY, day * DAY).catch(() => null),
+    day % periodDays === 0 ? readBountyThemeOverridesStrict(NETWORK.id).catch(() => null) : Promise.resolve(undefined),
+  ]);
+  return { ok: true, day, facts: { draw: jackpot.last, pot: jackpot.pot, made, newTheme: newThemeOn(day, periodDays, overrides) } };
 }

@@ -158,7 +158,7 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
   const today = world.data?.live ? world.data.yieldToday : undefined;
   const earns = today ? dailyEarnEstimate({ word, upper: ALL_UPPER, prestigeLevel: 0 }, today, tierOf) : null;
   const drawn = !state.chainBacked ? "never" : world.data?.live && world.data.drawn ? (world.data.drawn[word] ?? "never") : null;
-  const theme = THEMES[state.bountyTheme];
+  const theme = state.bountyThemeKnown === false ? null : THEMES[state.bountyTheme];
   const number = d.numbers?.[word];
   // "the Nth rarest" (1 = the rarest word): the server's rank, asked once a word (decisions.md #111:
   // the browser has no word list). Not asked for a held word of a set nobody has seen.
@@ -465,7 +465,7 @@ export function LookupSheet({ word, cases, onClose }: { word: string; cases?: bo
         {open && drawn !== null && <Fact label="The daily word" fact>{drawn === "never" ? "Not drawn yet" : `Drawn already (draw ${drawn})`}</Fact>}
         {open && cost && <Fact label="Cost to make" fact>~{fmtWord(cost.total)} {wordUnit(g.state)}</Fact>}
         {open && earns ? <Fact label="Earns staked" fact>~{fmtWord(earns)} $WORD a day, once all UPPERCASE</Fact> : null}
-        {open && theme.test(word) && <Fact label="Fits this week’s bounty">{theme.name}</Fact>}
+        {open && theme && theme.test(word) && <Fact label="Fits this week’s bounty">{theme.name}</Fact>}
         {status === "taken" && <Fact label="In the Market" fact>Not for sale</Fact>}
         {status === "sale" && listing && (
           <Fact label="In the Market" fact>

@@ -9,6 +9,8 @@ import { releasedWords } from "@/lib/sets/server";
 import { freeLetterTotals } from "@/lib/db/freeClaims";
 import { freeLetterBudget } from "@/lib/freeLetters";
 import { DEFAULT_PARAMS } from "@/lib/params";
+import { currentBountyPeriod, type BountyThemeOverrides } from "@/lib/bountyThemes";
+import { readBountyThemeOverridesStrict } from "@/lib/db/bountyThemes";
 import { readClaimRevenue, type ClaimRevenue } from "@/lib/onchain/claimRevenue";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +60,8 @@ export interface LivePayload {
    * deploy). Null on a Words without the claim fee by rarity, or when the events can't be read.
    */
   claimRevenue?: ClaimRevenue | null;
+  /** Per-period bounty theme overrides (including voted themes), or null when unread. */
+  bountyThemeOverrides?: BountyThemeOverrides | null;
 }
 
 const TTL_MS = 60_000;
@@ -67,7 +71,7 @@ let inflight: Promise<LivePayload> | null = null;
 async function build(): Promise<LivePayload> {
   const treasury = roleAddresses().treasury ?? null;
   const client = getPublicClient();
-  const [buckets, supply, world, treasuryWei, ledger, released, claimRevenue] = await Promise.all([
+  const [buckets, supply, world, treasuryWei, ledger, released, claimRevenue, themeOverrides] = await Promise.all([
     readFeeBuckets(),
     readLetterSupply(),
     scanWorld(),
@@ -77,6 +81,7 @@ async function build(): Promise<LivePayload> {
     freeLetterTotals(NETWORK.id).catch(() => null),
     releasedWords().then((w) => w?.length ?? null).catch(() => null),
     readClaimRevenue().catch(() => null),
+    readBountyThemeOverridesStrict(NETWORK.id).catch(() => null),
   ]);
   const budget = freeLetterBudget();
   const holders = new Set<string>([...Object.keys(world.letters), ...world.words.map((w) => w.owner)]);
@@ -106,13 +111,16 @@ async function build(): Promise<LivePayload> {
         }
       : null,
     claimRevenue,
+    bountyThemeOverrides: themeOverrides,
   };
 }
 
 export async function GET() {
   if (!isSuiteDeployed()) return NextResponse.json({ ok: true, live: false } satisfies LivePayload);
   const headers = { "cache-control": "public, s-maxage=60, stale-while-revalidate=300" };
-  if (cached && Date.now() - cached.at < TTL_MS) return NextResponse.json(cached.body, { headers });
+  const now = Date.now();
+  const samePeriod = cached ? currentBountyPeriod(cached.at) === currentBountyPeriod(now) : false;
+  if (cached && samePeriod && now - cached.at < TTL_MS) return NextResponse.json(cached.body, { headers });
   try {
     inflight ??= build().finally(() => {
       inflight = null;
@@ -122,7 +130,10 @@ export async function GET() {
     return NextResponse.json(body, { headers });
   } catch (err) {
     console.error("[admin/live] failed:", (err as Error).message?.slice(0, 200));
-    if (cached) return NextResponse.json(cached.body, { headers });
+    if (cached) {
+      const stale = samePeriod ? cached.body : { ...cached.body, bountyThemeOverrides: null };
+      return NextResponse.json(stale, { headers: samePeriod ? headers : { "cache-control": "no-store" } });
+    }
     return NextResponse.json({ ok: false, error: "unavailable" }, { status: 503 });
   }
 }

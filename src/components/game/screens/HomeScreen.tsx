@@ -139,7 +139,7 @@ const STANDING_TONE = { gold: "font-medium text-gold-ink", candy: "font-medium t
 export function TodayPots() {
   const g = useGame();
   const { state } = g;
-  const theme = THEMES[state.bountyTheme];
+  const theme = state.bountyThemeKnown === false ? null : THEMES[state.bountyTheme];
   // A pot's icon plays when its amount rises on a phone (a mouse plays it on hover); the first
   // amount read is not a rise.
   const jackpotRise = useRise(state.potsKnown ? state.jackpotPot : undefined);
@@ -200,7 +200,7 @@ export function TodayPots() {
         {standing?.note && <span className="mt-0.5 block text-ink/70">{standing.note}</span>}
       </PotTile>
       <PotTile label="Bounty" word={state.bountyPool} tone="teal" icon={<MomentIcon name="bounty" size={24} place="tile" touchPlayOn={bountyRise} />} onClick={() => g.nav("jackpot", "bounty")}>
-        <span className="block font-display text-sm font-extrabold leading-tight text-ink">{theme.name}</span>
+        <span className="block font-display text-sm font-extrabold leading-tight text-ink">{theme ? theme.name : "–"}</span>
       </PotTile>
       <PotTile label="Rewards Pool" word={state.rewardsPool} tone="teal" icon={<MomentIcon name="wordCoin" size={24} place="tile" touchPlayOn={poolRise} />} onClick={() => g.openSheet({ kind: "earnings" })}>
         <span className="block">{POOL_DAILY_SHARE} shared every day</span>

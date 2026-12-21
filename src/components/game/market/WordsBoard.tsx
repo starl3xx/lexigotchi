@@ -91,7 +91,7 @@ export function WordsBoard({
   const world = useWorld().data;
   const numbers = world?.live ? world.numbers : undefined;
   const yieldToday = world?.yieldToday;
-  const theme = THEMES[g.state.bountyTheme];
+  const theme = g.state.bountyThemeKnown === false ? null : THEMES[g.state.bountyTheme];
 
   const [q, setQ] = useState("");
   const [tier, setTier] = useState<Tier | "all">("all");
@@ -165,7 +165,7 @@ export function WordsBoard({
       if (wishes.set.has(l.word)) wish++;
       const c = makeCost(l);
       if (c !== null && l.price < c) under++;
-      if (theme.test(l.word)) bounty++;
+      if (theme?.test(l.word)) bounty++;
       if (l.price <= g.state.balance) afford++;
     }
     return { byTier, wish, under, bounty, afford };
@@ -184,7 +184,7 @@ export function WordsBoard({
       wished: wishOnly ? wishes.set : null,
       underMake,
       makeCost,
-      bounty: bountyOn ? theme.test : null,
+      bounty: bountyOn && theme ? theme.test : null,
       ascension,
       setWords: pickedSetWords,
       hideMine: activeHideMine,
@@ -580,7 +580,7 @@ export function WordsBoard({
                           {t}
                         </span>
                         {l.prestigeLevel > 0 && <Pill tone="gold">★{l.prestigeLevel}</Pill>}
-                        {theme.test(l.word) && <Pill tone="gold">Bounty</Pill>}
+                        {theme?.test(l.word) && <Pill tone="gold">Bounty</Pill>}
                         {l.upper.every(Boolean) && <Pill tone="teal">All UPPER</Pill>}
                       </div>
                     </td>
@@ -630,7 +630,7 @@ export function WordsBoard({
               cost={makeCost(l)}
               yieldDay={yieldOf(l)}
               number={numbers?.[l.word]}
-              isBounty={theme.test(l.word)}
+              isBounty={Boolean(theme?.test(l.word))}
               wished={wishes.set.has(l.word)}
               onToggleWish={() => wishes.toggle(l.word)}
             />

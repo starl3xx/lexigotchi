@@ -7527,6 +7527,24 @@ setter. All small, riding existing suite patterns.
       unrelated to v2's. Mainnet's seed must come from a checkout with this change: it prints
       `answerPool: "v3"` and 4,382 days.
 
+137. **The bot posts Market sales in the beta group: every word sale, and letters from $5.**
+     (starl3xx, 2026-12-17: "is the Telegram bot set up for word and letter sales in the market?
+     there should probably be a cap on letter sales (like only sales over a certain USD amount) so
+     it's not spammy"; then, of the choices offered: "Nobody", "$5", and "Post every word sale".)
+    - **Before:** a sale told only its seller, privately (lib/notify/sold.ts); the group heard
+      nothing.
+    - **What:** `lib/telegramSales.ts`, `/api/cron/telegram-sales` every five minutes: one post per
+      purchase transaction, "Someone just bought CRANE, a Common word, for 10.00M test $WORD." and
+      "Someone just bought 4 × Q for 8.00M test $WORD." It names nobody (as the big-buy post,
+      #85), gives (test) $WORD and never a dollar figure, and posts only a sale under half an hour
+      old. A sale between two wallets of one account is not posted.
+    - **The floors:** each kind has its own floor in US dollars, measured on the transaction's
+      total for that kind at $WORD's value now (test $WORD at real $WORD's value, as #80's figures).
+      Words start at 0 (each is one of a kind, so every sale is news), letters at $5. A floor that
+      can't be measured holds the sale and tries again; it is never read as "under". At most 12
+      posts a day. All of it is in the console's Broadcast tab (`telegram.sales.settings` in
+      `app_values`), so no migration and no redeploy.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

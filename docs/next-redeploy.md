@@ -937,11 +937,10 @@ for any file that names the redeploy and isn't here.
 - **Staggered Founding Partner collab rollout (up to three launch sets):** `FOUNDING_SETS = 3`
   (two committed, one free founding slot open). Stagger releases so each partner gets its own headline
   and the letter Market has liquidity for the second drop:
-  1. **Founding Partner #1 (launch week, 48h countdown):** reveal on **Opening Night
-     (Tue 2026-12-22)** with a **48-hour countdown** so players have two days to rip packs and trade
-     letters before the 24-hour Day-1 gate opens (**Thu 2026-12-24**), opening to all on
-     **Fri 2026-12-25**. Update `LandingPage.tsx` copy if needed so it matches the 48h reveal
-     window.
+  1. **Founding Partner #1 (shortly after launch, 48h countdown):** reveal shortly after
+     **Opening Night (Tue 2026-12-22)** with a **48-hour countdown** so players have two days to
+     rip packs and trade letters before the 24-hour Day-1 gate opens, then opening to all 24 hours
+     later.
   2. **Founding Partner #2 (~1 week after Founding Partner #1):** keep its slot locked in the
      Dictionary on Opening Night; target **Tue–Wed Dec 29–30** or **early Jan (Jan 5–6)** based on
      the partner's social calendar, with a ~48h reveal countdown ahead of its 24h Day-1 gate.

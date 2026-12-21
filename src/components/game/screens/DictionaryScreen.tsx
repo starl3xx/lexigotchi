@@ -84,6 +84,7 @@ export function DictionaryScreen() {
   const [dictTab, setDictTab] = useState<"words" | "sets">(() => (g.state.section === "sets" ? "sets" : "words"));
   const [upcomingOpen, setUpcomingOpen] = useState(false);
   // This week's bounty: on or off, under every other filter. The Jackpot page's link turns it on.
+  const themeKnown = g.state.bountyThemeKnown !== false;
   const theme = THEMES[g.state.bountyTheme];
   const [bountyOn, setBountyOn] = useState(g.state.section === "bounty");
   useEffect(() => {
@@ -142,7 +143,7 @@ export function DictionaryScreen() {
   const openReminders = () => g.openSheet({ kind: "profile", focus: "reminders" });
   const picked = chosenSet(offered, setId);
   const pick = useMemo(() => (picked ? setPick(picked) : null), [picked]);
-  const bounty = bountyOn ? theme.test : null;
+  const bounty = themeKnown && bountyOn ? theme.test : null;
   const isSetsTab = activeTab === "sets";
   const emptyList = useMemo(
     () => ({ words: [] as string[], counts: { can: 0, one: 0, two: 0, letter: 0 }, totals: { all: 0, unclaimed: 0, claimed: 0, wished: 0 } }),
@@ -173,7 +174,9 @@ export function DictionaryScreen() {
         ? 0
         : bountyOn
           ? list.words.length
-          : listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: pick, bounty: theme.test, wished }, d.statusOf, distances, tierOf, d.words).words.length,
+          : !themeKnown
+            ? 0
+            : listDictionary({ query, tier, filter: activeFilter, sort: "az", letter, set: pick, bounty: theme.test, wished }, d.statusOf, distances, tierOf, d.words).words.length,
     [isSetsTab, bountyOn, list, query, tier, activeFilter, letter, pick, theme, wished, d.statusOf, distances, tierOf, d.words],
   );
   // Each rarity's chip counts the same way too (starl3xx, 2026-11-30: "Follow filters, add all"):
@@ -408,14 +411,16 @@ export function DictionaryScreen() {
           </ChipRow>
 
           {/* the bounty's link lands here (GameApp scrolls to a link's `data-section`) */}
-          <ChipRow label="Bounty" name="This week’s bounty" labelClassName={LABEL} data-section="bounty">
-            {/* a chosen chip is never disabled, so the bounty can always be let go of (as a set can) */}
-            <FilterChip active={bountyOn} onClick={() => setBountyOn((on) => !on)} disabled={!bountyOn && bountyCount === 0} title={`This week’s bounty: ${theme.name}`}>
-              <GameIcon name="bounty" size={14} surface={bountyOn ? "dark" : "light"} />
-              {themePill(theme.short)}
-              <ChipCount n={bountyCount} active={bountyOn} />
-            </FilterChip>
-          </ChipRow>
+          {themeKnown && (
+            <ChipRow label="Bounty" name="This week’s bounty" labelClassName={LABEL} data-section="bounty">
+              {/* a chosen chip is never disabled, so the bounty can always be let go of (as a set can) */}
+              <FilterChip active={bountyOn} onClick={() => setBountyOn((on) => !on)} disabled={!bountyOn && bountyCount === 0} title={`This week’s bounty: ${theme.name}`}>
+                <GameIcon name="bounty" size={14} surface={bountyOn ? "dark" : "light"} />
+                {themePill(theme.short)}
+                <ChipCount n={bountyCount} active={bountyOn} />
+              </FilterChip>
+            </ChipRow>
+          )}
 
           <SetChips sets={offered} counts={setCounts} chosen={picked?.id ?? null} onChoose={setSetId} scroll labelClassName={LABEL} />
 
