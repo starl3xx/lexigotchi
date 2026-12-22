@@ -802,11 +802,10 @@ for any file that names the redeploy and isn't here.
      `scripts/word-round-relay-fork-check.ts` against the final `Rolls.sol` (each swaps the new code
      in at Sepolia's Rolls through `scripts/fork-rolls-swap.ts`, which moves the storage the band
      shifted; each now also checks that a cap one wei under the price reverts `PriceAboveMax`).
-     `scripts/repeg-fork-check.ts` can't run on a fork of the new suite: it refuses any chain but
-     Base Sepolia (it requires `NEXT_PUBLIC_CHAIN_ID=84532` and uses viem's `baseSepolia`), so it
-     proves the price keeper only against Sepolia's suite, which has no day band
-     (`"repegDayCaps"` false). The band itself has unit tests (`contracts/test/Lexigotchi.t.sol`,
-     `tests/repeg-band.test.ts`), but no fork check yet runs the price keeper against it.
+     `scripts/repeg-fork-check.ts` runs the price keeper on either network's fork. On 2026-12-22 it
+     ran against the new suite on a fork of Base mainnet (the run sheet's rehearsal,
+     `docs/mainnet-run-sheet/rehearse.mjs --keep`) and held the day band: with $WORD 30% down at
+     once, the pack stopped at exactly 25% over the day's start.
   2. **The registry PR:** `"feeCaps": true` and `"repegDayCaps": true`, then `npm run registry:check
      -- --network base --rpc <a Base mainnet RPC>` must print "all passed" (it reads all five priced
      contracts for both flags).

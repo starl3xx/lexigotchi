@@ -115,7 +115,9 @@ and 50 transactions, which used 21.35M and 21.86M gas. Forge prints a higher "es
    pool's cut funds it). The Launch tab fills both by default. The keeper settles each week's bounty
    on the first day of the next week.
 2. `cd contracts && forge script script/Deploy.s.sol:Deploy --rpc-url $BASE_RPC --broadcast --verify`.
-   `$BASE_RPC` is Lexigotchi's own Alchemy app (`BASE_MAINNET_RPC_URL` in `.env.local`).
+   `$BASE_RPC` is a key with no origin allowlist (`BASE_DEPLOY_RPC_URL` in `.env.local`; the run sheet,
+   step 2.14). The app's own key (`BASE_MAINNET_RPC_URL`) answers only our site's origin, which the
+   server sends and `forge` can't, so it refuses the deploy with a 403.
    `--verify` uses the Etherscan key in LHAW's `contracts/.env` (`BASESCAN_API_KEY`). Etherscan's
    free plan refuses raw RPC calls on Base, but its contract endpoints (verification) answer it.
 3. Move ownership of every owned contract to the hardware wallet: `transferOwnership` from the

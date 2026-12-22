@@ -16,6 +16,7 @@ item it comes from (`- source:`), so when an item there changes, the step change
 | --- | --- |
 | `run-sheet.md` | **The steps.** The only file to change for content. |
 | `check.sh` | The onchain checks after the deploy. One block on the page includes it. |
+| `rehearse.mjs` | Runs the sheet's command blocks, in order, against a local fork of Base mainnet. It sends nothing to the real chain. Run it again when a contract, a deploy script, or a block changes. |
 | `page.html` | The page itself, with no steps in it. Change it only to change how the page works. |
 | `build.mjs`, `parse.mjs` | Read `run-sheet.md` and write the page. |
 | `tests/mainnet-run-sheet.test.ts` | Holds the format, the cited files, the public-folder rules, and `bash -n` on every block. |
@@ -30,7 +31,7 @@ item it comes from (`- source:`), so when an item there changes, the step change
    - `draft`: written from the docs. Its names and values are not yet checked against the code.
    - `checked`: every name, signature, address, and count in it was read from the current code.
    - `rehearsed`: every command block ran on a fork of Base mainnet and printed what `- expect:`
-     says. **Nothing short of this runs on the day.** The page marks every other block "Not
+     says. `rehearse.mjs` does it. **Nothing short of this runs on the day.** The page marks every other block "Not
      rehearsed yet".
 2. **Progress on the day** (ticks, choices, pasted addresses and hashes) lives on the page, in its
    store, as the document `run/state`:
