@@ -21,6 +21,7 @@ USDC_ADDR | fixed | 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 | USDC on Base (t
 LEDGER | fixed | 0x4DDEAFa84a536b8518e2af462Af09c4dB428352e | Owner and treasury (Ledger) |
 DEPLOYER | addr | w-deployer | The wallet that sends the deploy |
 SIGNER_ADDR | fixed | 0xc9cb11BFD8252d1B8FBdFaB67943d5D95473BCf4 | Signer |
+RELAYER_ADDR | fixed | 0x00e145A1D3Fd538266Fdc8bd0162446FE76e1238 | Relayer |
 KEEPER_ADDR | fixed | 0xfbA6289cF19CB836fdC42C08017d88859465E4D7 | Keeper |
 PRICE_KEEPER_ADDR | fixed | 0xF2f49296651756EaB9d6F99c8308125F2a7a1043 | Price keeper |
 REVENUE_ADDR | fixed | 0xf606145AF72DDb5D2cad146aC0a9c05D32367F1a | Revenue |
@@ -69,7 +70,7 @@ What the owner settles before anything is built for the day. Each one changes la
 - who: you
 - status: open
 - source: `src/lib/betaCampaign.ts` (MAINNET_LAUNCH_DATE, BETA_SNAPSHOT_ISO); `docs/next-redeploy.md` section 0 (the Sepolia day waited for the 00:05 UTC keeper run)
-The game tells testers “Base mainnet opens December 22”, and the beta snapshot closes December 21 at 23:59 UTC. The beta is closed since December 22, and `/play` and the homepage say “Coming soon” with no date, so the hour is free to move. Choose the hour the deploy starts and the hour the game switches. Two things fix the order. The gift list must be saved after the snapshot closes and before the switch (step 10.1), because after it the snapshot reads mainnet and finds nobody. And the keeper runs at 00:05 UTC, so the first mainnet run after the switch starts the jackpot’s chain. The dictionary PR merges first in the window (step 3.4), and Let’s Have A Word’s round 42 starts by hand the same day (step 10.6). Tell Claude the hour; it sets this page’s clock to it.
+The game tells testers “Base mainnet opens December 22”, and the beta snapshot closes December 21 at 23:59 UTC. The beta is closed since December 22, and `/play` and the homepage say “Coming soon” with no date, so the hour is free to move. The owner, 2026-12-22: the hour is set later, once it is clear how long the work takes. Then choose the hour the deploy starts and the hour the game switches. Two things fix the order. The gift list must be saved after the snapshot closes and before the switch (step 10.1), because after it the snapshot reads mainnet and finds nobody. And the keeper runs at 00:05 UTC, so the first mainnet run after the switch starts the jackpot’s chain. The dictionary PR merges first in the window (step 3.4), and Let’s Have A Word’s round 42 starts by hand the same day (step 10.6). Tell Claude the hour; it sets this page’s clock to it.
 
 ### Wallets for mainnet: new hot keys, the same Ledger? {#wallets}
 - who: you
@@ -97,9 +98,10 @@ Mainnet has no faucet and no open mint: the seed is real $WORD. `params.ts` plan
 
 ### Which sets are held back at launch {#sets}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: the test game’s sets, copied to mainnet, with the words of two more sponsor reserves. The database holds them for mainnet since that day (step 4.3).
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”, “Pre-mainnet dictionary additions”, and “Staggered Founding Partner collab rollout”); `docs/web3-runtime-plan.md` “Reserved word sets”; `contracts/README.md` (Words deploys with the reserve root if any word is held back); `src/lib/launchCounts.ts`; `src/lib/admin/dictionaryPlan.ts` (`FOUNDING_SETS`)
-Words can never change after the deploy. A word left out of the reserve root is claimable from the first block, and a word not in the dictionary can never be claimed. Choose the sets in the console’s Sets tab on the mainnet build; their names stay there and in your notes, never here. With the dictionary PR (step 2.10), 319 words are held at launch, 40 of them in the sponsor reserves (`src/lib/launchCounts.ts`). All three Founding Partner slots are taken (step 0.15). The Sets tab must show those words held before the root: some move there from other sets.
+Words can never change after the deploy. A word left out of the reserve root is claimable from the first block, and a word not in the dictionary can never be claimed. Choose the sets in the console’s Sets tab on the mainnet build; their names stay there and in your notes, never here. With the dictionary PR (step 2.10), 322 words are held at launch, 42 of them in the sponsor reserves (`src/lib/launchCounts.ts`). All three Founding Partner slots are taken (step 0.15). The Sets tab must show those words held before the root.
 
 ### The price keeper’s price: spot, or averaged {#twap}
 - who: you
@@ -115,7 +117,7 @@ The price keeper reads $WORD’s spot price. In a pool about $20K deep, about $1
 - choice: shop
   - day*: Deploy the Shop and Cosmetics on the day — The Shop opens with the game, and the Holidays 2026 gift can go out.
   - later: Later — Testers wait for the gift until the Shop deploys. Tell them before the day.
-Testers who finish the beta checklist were promised the Holidays 2026 face on mainnet. The face is a `Cosmetics` token, and Cosmetics comes with the Shop’s deploy. The runbook asked four things before a mainnet Shop. Your go-ahead is given. The re-scan of the contract ran on 2026-12-22, and what it found is fixed (`contracts/AUDIT.md`, fifteenth pass). `shopOn` now lets the Shop open wherever the registry names one (decisions.md #139). **Still yours: a sales-tax check with an accountant**, and your word on what is for sale at which price (step 10.2).
+Testers who finish the beta checklist were promised the Holidays 2026 face on mainnet. The face is a `Cosmetics` token, and Cosmetics comes with the Shop’s deploy. The runbook asked four things before a mainnet Shop. Your go-ahead is given. The re-scan of the contract ran on 2026-12-22, and what it found is fixed (`contracts/AUDIT.md`, fifteenth pass). `shopOn` now lets the Shop open wherever the registry names one (decisions.md #139). **Still yours: a sales-tax check with an accountant**, before it takes real money. What is for sale is decided (step 10.2).
 
 ### Letterpress at launch, or later {#letterpress}
 - who: you
@@ -232,11 +234,11 @@ No contract names the relayer, and its key is in Vercel already. Fund it like th
 - who: you
 - status: rehearsed
 - source: `docs/web3-runtime-plan.md` section 2 (“Fund it with a little ETH”); `docs/next-redeploy.md` “The wallets” (balances read on chain before the Sepolia day)
-Send Base ETH to the deployer, the Ledger, the keeper, the price keeper, and the relayer. The signer and revenue wallets never send. All of them hold nothing on Base today (read on 2026-12-22). In the rehearsal, the suite’s deploy used 21.9M gas, the Shop’s 5.5M, and Letterpress’s 3.1M: well under 0.001 ETH in all at that day’s gas price, so 0.02 ETH in each is a wide margin. Then read the balances. This runs before the day, so the block loads the RPC itself, as step 3.1 does (it needs the key of step 2.14).
+**The Ledger, the keeper, the price keeper, and the relayer are all empty on Base** (read on 2026-12-22), so nothing can be sent until this is done. Send Base ETH to five wallets: the deployer, the Ledger, the keeper, the price keeper, and the relayer. Send the pool’s $WORD (step 0.4) to the wallet that seeds it: the deployer. The signer and revenue wallets never send, so they need nothing. In the rehearsal, the suite’s deploy used 21.9M gas, the Shop’s 5.5M, and Letterpress’s 3.1M: well under 0.001 ETH in all at that day’s gas price, so 0.02 ETH in each is a wide margin. Then read the balances. This runs before the day, so the block loads the RPC itself, as step 3.1 does (it needs the key of step 2.14).
 
-```sh label="Read the balances" needs="DEPLOYER LEDGER KEEPER_ADDR PRICE_KEEPER_ADDR"
+```sh label="Read the balances" needs="DEPLOYER LEDGER KEEPER_ADDR PRICE_KEEPER_ADDR RELAYER_ADDR"
 export BASE_DEPLOY_RPC_URL="$(grep '^BASE_DEPLOY_RPC_URL=' ~/.paradev/projects/lexigotchi/.env.local | cut -d= -f2-)"
-for a in "$DEPLOYER" "$LEDGER" "$KEEPER_ADDR" "$PRICE_KEEPER_ADDR"; do printf '%s ' "$a"; cast balance --ether "$a" --rpc-url "$BASE_DEPLOY_RPC_URL"; done
+for a in "$DEPLOYER" "$LEDGER" "$KEEPER_ADDR" "$PRICE_KEEPER_ADDR" "$RELAYER_ADDR"; do printf '%s ' "$a"; cast balance --ether "$a" --rpc-url "$BASE_DEPLOY_RPC_URL"; done
 ```
 
 ## 2. Before the day {#prep}
@@ -277,7 +279,7 @@ Mainnet uses the same production database: its tables keep each network’s rows
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”: the root refuses until `config/deployments.json` says `"claimTiers": true`)
 
-Claude makes the registry PR’s branch at `~/.paradev/worktrees/lexigotchi/registry-mainnet`, from main once the dictionary PR and the tier freeze are in (step 3.4), sets `"claimTiers": true` in `config/deployments.json` with no addresses yet, and links `.env.local` and the main checkout’s `node_modules` into it, so `npm run sets` runs there (step 4.4). Never run `npm ci` in it: through the link, npm would empty the main checkout’s `node_modules`. The reserve root takes its leaf format from that file.
+Claude makes the registry PR’s branch at `~/.paradev/worktrees/lexigotchi/registry-mainnet`, from main once the dictionary PR and the tier freeze are in (step 3.5), sets `"claimTiers": true` in `config/deployments.json` with no addresses yet, and links `.env.local` and the main checkout’s `node_modules` into it, so `npm run sets` runs there (step 4.4). Never run `npm ci` in it: through the link, npm would empty the main checkout’s `node_modules`. The reserve root takes its leaf format from that file.
 
 ### Prepare the switch PR {#switch-pr}
 - who: claude
@@ -321,7 +323,7 @@ What a fork can’t show: the Ledger’s own screen, the console (the price line
 - status: checked
 - source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); `data/guess_words_clean.ts`; `contracts/config/economy.json`; `src/lib/launchCounts.ts`
 - expect: Each says `CLEAN` (`gh pr view <n> --json mergeStateStatus`), and the full suite fails only as main does.
-Two held PRs add three words to the Dictionary (4,379 → 4,382). This repository’s dictionary PR (#613) vendors the list and moves the numbers: answer pool V3, 65,730 letter caps, 877 Letterpress caps, and 319 words held at launch. Let’s Have A Word’s list PR (starl3xx/lets-have-a-word#343) adds the same three words there. Neither merges before the day. Base Sepolia’s Words holds the 4,379-word root, and Let’s Have A Word has no gate for new words in a live round. Claude keeps both up to date with main and checks them again on the morning of the day.
+Two held PRs add three words to the Dictionary (4,379 → 4,382). This repository’s dictionary PR (#613) vendors the list and moves the numbers: answer pool V3, 65,730 letter caps, 877 Letterpress caps, and 322 words held at launch. Let’s Have A Word’s list PR (starl3xx/lets-have-a-word#343) adds the same three words there. Neither merges before the day. Base Sepolia’s Words holds the 4,379-word root, and Let’s Have A Word has no gate for new words in a live round. Claude keeps both up to date with main and checks them again on the morning of the day.
 
 ### The builder code from the Farcaster wallet, proved on the test build {#fc-builder}
 - who: you
@@ -408,6 +410,21 @@ Unlock it, open the Ethereum app, and turn on “Blind signing” in the app’s
 cast wallet address "${LEDGER_ARGS[@]}"
 ```
 
+### Stop here if any of these is still open {#gate}
+- who: read
+- status: rehearsed
+- source: this sheet, steps 0.4, 1.8, 2.14, and 4.3 (the three things the rehearsal of 2026-12-22 found)
+- expect: Seven lines, each with ✓. A ✗ means the deploy would stop partway: fix that line first.
+
+The rehearsal found three things that would have stopped the day: an RPC key that refuses a terminal (step 2.14), empty wallets (step 1.8), and no held words for mainnet (step 4.3). This reads the first two. The third has its own stop, at the root: step 4.4 must say 322 words.
+
+```sh label="Check" needs="RPC DEPLOYER LEDGER KEEPER_ADDR PRICE_KEEPER_ADDR RELAYER_ADDR WORD_TOKEN_ADDR POOL_SEED_WEI"
+enough() { if [ -n "$2" ] && [ "$(echo "$2 >= $3" | bc)" = 1 ]; then echo "✓ $1"; else echo "✗ $1: has ${2:-an unread balance}, needs $3"; fi; }
+if [ "$(cast chain-id --rpc-url "$RPC" 2>/dev/null)" = 8453 ]; then echo "✓ The RPC answers this terminal"; else echo "✗ The RPC refuses this terminal, or is not Base mainnet: step 2.14"; fi
+for w in "Deployer:$DEPLOYER" "Ledger:$LEDGER" "Keeper:$KEEPER_ADDR" "Price keeper:$PRICE_KEEPER_ADDR" "Relayer:$RELAYER_ADDR"; do enough "${w%%:*} has at least 0.005 ETH (in wei)" "$(cast balance "${w#*:}" --rpc-url "$RPC" 2>/dev/null)" 5000000000000000; done
+enough "The deployer holds the pool’s \$WORD" "$(cast call "$WORD_TOKEN_ADDR" 'balanceOf(address)(uint256)' "$DEPLOYER" --rpc-url "$RPC" 2>/dev/null | awk '{print $1}')" "$POOL_SEED_WEI"
+```
+
 ### Merge the dictionary PR, then the tier freeze {#dict-merge}
 - who: claude
 - status: draft
@@ -424,7 +441,7 @@ npx tsx -e 'import { createHash } from "node:crypto"; import { WORDS } from "./s
 - who: you
 - status: checked
 - source: `contracts/config/economy.json` (read on the dictionary PR’s branch 2026-12-17: 65,730 letter caps, 877 Letterpress caps, 4,382 words)
-- expect: The last commits include the dictionary PR and the tier freeze (step 3.4), then `65730`, `877`, and `4382`. If it prints `4379`, the dictionary PR is not in: stop. Another session may have left this checkout on its own branch: the command stops if it isn’t on main.
+- expect: The last commits include the dictionary PR and the tier freeze (step 3.5), then `65730`, `877`, and `4382`. If it prints `4379`, the dictionary PR is not in: stop. Another session may have left this checkout on its own branch: the command stops if it isn’t on main.
 
 ```sh label="Run" needs=""
 cd ~/.paradev/projects/lexigotchi && if [ "$(git branch --show-current)" = main ]; then git pull --ff-only && git log --oneline -4 && jq '([.caps[]]|add), ([.forgeCaps[]]|add), .wordCount' contracts/config/economy.json; else echo "Stop: this checkout is on $(git branch --show-current), not main. Switch it to main first."; fi
@@ -455,18 +472,20 @@ npm run answerchain:generate -- --new-seed --out contracts/answer-chain.base-v3-
 
 `contracts/answer-chain.base-v3-seed.secret.json` is the only copy of the schedule. Copy it to offline storage and the seed to paper now. Never paste the seed in chat.
 
-### Import the held sets on the mainnet build {#import}
-- who: you
-- status: draft
-- source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); this sheet, step 0.5
+### The held sets are in the database for mainnet {#import}
+- who: claude
+- status: checked
+- source: `src/lib/db/sets.ts` (`replaceDrafts`); `src/lib/launchCounts.ts`; `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); this sheet, step 0.5
+- expect: 18 sets for chain 8453: 14 themed sets with 280 words and 4 sponsor reserves with 42, so 322 held words, by tier as `LAUNCH_HELD_BY_TIER` says.
+- warn: A root built while the database holds no set for mainnet holds back nothing, and every held word could be claimed from the first block. That was the state until this step ran.
 
-Only for the sets step 0.5 holds back. Production still runs the test build, so open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`) and import them there. **The database holds no set at all for mainnet** (read on 2026-12-22): the sets made so far belong to the test build’s network, so every one is imported here, not only the newest. A root built before that would hold back nothing. Before the root, the Sets tab’s summary must show 319 held words, 40 of them in the sponsor reserves, by tier as `LAUNCH_HELD_BY_TIER` says (`src/lib/launchCounts.ts`). Any other count means a reserve is missing a word or holds one too many, so stop.
+Done on 2026-12-22, on the owner’s word, through the app’s own import: the test game’s 16 sets were copied from Base Sepolia’s rows to mainnet’s, with two reserves added. Sepolia’s sets are unchanged. Tick this once Claude has read the counts again on the day, right before the root. To change a set before then, open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`), and tell Claude: the counts on this page, in the docs, and on the landing page move with it.
 
 ### Build the reserve root {#root}
 - who: you
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); `scripts/sets.ts`
-- expect: `status` lists the sets held for chain 8453. With no suite on mainnet yet, `reserve` says `no suite on this network yet`, prints `DICTIONARY_ROOT=0x…`, and says it holds back 319 words in all (step 4.3’s count).
+- expect: `status` lists the sets held for chain 8453. With no suite on mainnet yet, `reserve` says `no suite on this network yet`, prints `DICTIONARY_ROOT=0x…`, and says it holds back 322 words in all (step 4.3’s count). **Any other number: stop**, and deploy nothing with that root.
 - warn: It writes the root’s row to the production database: that is expected, and it is why the rehearsal never runs it.
 - input: ROOT | Paste the root (the 0x… after “DICTIONARY_ROOT=”).
 
@@ -694,7 +713,8 @@ In the console’s Players tab, the beta snapshot builds the `Cosmetics.mintGift
 - status: rehearsed
 - source: `docs/next-redeploy.md` section 7 (“The Shop opens with the game”); `contracts/src/Shop.sol` (`addItem`); `src/lib/db/schema.ts` (`shopItems`); `src/lib/scenes.ts` (`SHOP_SCENES`)
 - only-if: shop=day
-- warn: Your word first on what is for sale. The plan below is the test build’s: five faces, 5 USDC each, no limit.
+- decided: The owner, 2026-12-22: yes to these five faces, 5 USDC each, no limit.
+- warn: Another face, price, or limit needs the owner’s word again.
 - expect: `itemCount` prints 5. Nobody sees the Shop until the registry PR (step 10.4).
 
 First Claude writes the five `shop_items` rows for the new Shop’s address on chain 8453 (with your go-ahead: it is the production database): 1 Outer Space, 2 Sea Floor, 3 Night Rooftop, 4 Zen Garden, 5 Synthwave. Then the Ledger adds the five items in that order, already on sale. An item with no row never shows on mainnet, but anyone could buy it onchain, so the rows come first. The block sends nothing if the Shop already has an item. The Gondola stays out until you say otherwise, and the case has its own step (11.8).

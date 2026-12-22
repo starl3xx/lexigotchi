@@ -5,7 +5,8 @@
 //
 // `--checkout` is a throwaway worktree of the code the day deploys (the dictionary PR with the tier
 // freeze on top), with contracts/lib vendored and node_modules linked. Never the main checkout: the
-// blocks write a seed file and forge's broadcast record there. The fork's RPC is BASE_MAINNET_RPC_URL,
+// blocks write a seed file and forge's broadcast record there, and this writes the fork's addresses over
+// its config/deployments.json. The fork's RPC is BASE_MAINNET_RPC_URL,
 // the app's own key: it answers only our site's origin, so anvil sends that. (forge can't, which is why
 // the day itself uses a key of its own: step 2.14.)
 //
@@ -93,6 +94,7 @@ const read = (to, sig, ...args) => spawnSync("cast", ["call", to, sig, ...args, 
 const anvil = spawn("anvil", ["--fork-url", FORK, "--fork-header", "Origin: https://lexigotchi.fun", "--auto-impersonate", "--port", String(PORT), "--silent"], { stdio: "ignore" });
 const stop = () => anvil.kill();
 process.on("exit", stop);
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(1)); // or the fork outlives this
 const seedFile = join(CHECKOUT, "contracts/answer-chain.base-v3-seed.secret.json");
 
 try {
@@ -103,7 +105,7 @@ try {
   }
   if (Number(await rpc("eth_chainId")) !== 8453) throw new Error("the fork is not Base mainnet");
   console.log(`fork of Base mainnet at block ${Number(await rpc("eth_blockNumber"))}, Letterpress ${LETTERPRESS}`);
-  for (const a of [deployer, vals.LEDGER, vals.KEEPER_ADDR, vals.PRICE_KEEPER_ADDR]) await rpc("anvil_setBalance", [a, hex(10n ** 18n)]);
+  for (const a of [deployer, vals.LEDGER, vals.KEEPER_ADDR, vals.PRICE_KEEPER_ADDR, vals.RELAYER_ADDR]) await rpc("anvil_setBalance", [a, hex(10n ** 18n)]);
 
   // Sections 1 to 3. The checkout gets a .env.local that holds only the fork's address.
   const envFile = join(CHECKOUT, ".env.local");
@@ -111,7 +113,7 @@ try {
   writeFileSync(envFile, `BASE_DEPLOY_RPC_URL=${LOCAL}\n`);
   run("deploy-rpc", (o) => [o.trim() === "8453", "chain 8453"]);
   run("rpc", (o) => [o.trim() === "8453", "chain 8453"]);
-  run("w-fund", (o, c) => [c === 0 && o.trim().split("\n").length === 4 && !/error/i.test(o), "four balances read"]);
+  run("w-fund", (o, c) => [c === 0 && o.trim().split("\n").length === 5 && !/error/i.test(o), "five balances read"]);
   run("key", (o) => [o.trim() === deployer, "the deployer's address prints"], 2);
 
   // Section 4: a throwaway seed, and economy.json's own root in place of the salted one.
@@ -138,6 +140,13 @@ try {
   if (!vals.POOL_SEED_WEI) vals.POOL_SEED_WEI = SEED;
   note("prices", true, `the ladder at $${usd.toExponential(3)}: a pack is ${BigInt(prices.PACK_PRICE) / 10n ** 18n} $WORD`);
 
+  // Step 3.4, the stop: first with nothing in the relayer and no $WORD, then funded (on the fork only).
+  await rpc("anvil_setBalance", [vals.RELAYER_ADDR, "0x0"]);
+  run("gate", (o) => [(o.match(/✓/g) || []).length === 5 && (o.match(/✗/g) || []).length === 2, "an empty relayer and a missing seed both show ✗"]);
+  await rpc("anvil_setBalance", [vals.RELAYER_ADDR, hex(10n ** 18n)]);
+  await rpc("anvil_dealERC20", [deployer, vals.WORD_TOKEN_ADDR, hex(vals.POOL_SEED_WEI)]);
+  run("gate", (o) => [(o.match(/✓/g) || []).length === 7 && !/✗/.test(o), "7 of 7"]);
+
   const clean = (o, c) => c === 0 && !/\bError\b|reverted/i.test(o);
   run("dry", (o, c) => [clean(o, c) && /SIMULATION COMPLETE/.test(o), "the simulation completes"]);
   const nonce = async (a) => Number(await rpc("eth_getTransactionCount", [a, "latest"]));
@@ -160,8 +169,7 @@ try {
     run("press-go", (o, c) => [clean(o, c) && !!vals.LETTERPRESS_ADDR, "the address read from the log"]);
   }
 
-  // Section 7: the deployer gets the seed on the fork only.
-  await rpc("anvil_dealERC20", [deployer, vals.WORD_TOKEN_ADDR, hex(vals.POOL_SEED_WEI)]);
+  // Section 7.
   run("pool-read", (o, c) => { const l = o.trim().split("\n").map((x) => x.split(" ")[0]); return [c === 0 && l[0] === "0" && BigInt(l[1]) >= BigInt(vals.POOL_SEED_WEI), "the pool is empty and the deployer holds the seed"]; });
   run("pool-go", (o, c) => [c === 0 && read(vals.FEE_ROUTER_ADDR, "poolBalance()(uint256)") === vals.POOL_SEED_WEI, "the pool holds the seed exactly"]);
   run("pool-go", (o) => [/Stop: the pool already holds/.test(o), "a second run sends nothing"]);
@@ -181,9 +189,11 @@ try {
     feeRouter: vals.FEE_ROUTER_ADDR, letters: vals.LETTERS_ADDR, words: vals.WORDS_ADDR, rolls: vals.ROLLS_ADDR, staking: vals.STAKING_ADDR, prestige: vals.PRESTIGE_ADDR,
     answerChain: vals.ANSWER_CHAIN_ADDR, jackpot: vals.JACKPOT_ADDR, yieldDistributor: vals.YIELD_ADDR, bounty: vals.BOUNTY_ADDR, saleFees: vals.SALE_FEES_ADDR,
   });
-  const regFile = join(CHECKOUT, "contracts/rehearsal-registry.secret.json");
-  writeFileSync(regFile, JSON.stringify(reg, null, 2));
-  const rc = spawnSync("npm", ["run", "-s", "registry:check", "--", "--network", "base", "--rpc", LOCAL, "--registry", regFile], { cwd: CHECKOUT, encoding: "utf8" });
+  // Written over the throwaway checkout's own registry, so the app's code there finds the rehearsed
+  // contracts (scripts/repeg-fork-check.ts, the keeper).
+  if (vals.SHOP_ADDR) reg.shop = { ...reg.shop, shop: vals.SHOP_ADDR, cosmetics: vals.COSMETICS_ADDR, usdc: vals.USDC_ADDR };
+  writeFileSync(join(CHECKOUT, "config/deployments.json"), JSON.stringify(reg, null, 2) + "\n");
+  const rc = spawnSync("npm", ["run", "-s", "registry:check", "--", "--network", "base", "--rpc", LOCAL], { cwd: CHECKOUT, encoding: "utf8" });
   note("registry-check", rc.status === 0 && /all passed/.test(rc.stdout), `${(rc.stdout.match(/^PASS/gm) || []).length} passed, ${(rc.stdout.match(/^FAIL/gm) || []).length} failed`);
   if (rc.status !== 0) throw new Error(rc.stdout + rc.stderr);
 
@@ -195,7 +205,7 @@ try {
 
   // What the later checks need: the fork stays up with --keep, and the values go to a file.
   const out = arg("values");
-  if (out) writeFileSync(out, JSON.stringify({ rpc: LOCAL, vals, registry: regFile, seedFile }, null, 2));
+  if (out) writeFileSync(out, JSON.stringify({ rpc: LOCAL, vals, seedFile }, null, 2));
   const bad = results.filter((r) => !r[1]).length;
   console.log(`\n${results.length - bad} passed, ${bad} failed`);
   console.log("Not rehearsed here: the Ledger's own screen, the console (the price lines, the held sets), the real root, Vercel, and Basescan.");

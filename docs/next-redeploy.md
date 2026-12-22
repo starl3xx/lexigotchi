@@ -908,9 +908,8 @@ for any file that names the redeploy and isn't here.
 - **The Shop opens with the game** (decisions.md #139; the owner, 2026-12-22): deployed after the suite
   and before the handover, its faces listed by the Ledger before the registry PR names it (the run
   sheet, `docs/mainnet-run-sheet/`, "List the Shop's faces"). Each needs its `shop_items` row first.
-  The faces, prices, and limits need the owner's word: the plan is the five on sale in the test build
-  (Outer Space, the Sea Floor, Night Rooftop, the Zen Garden, Synthwave), 5 USDC each, no limit, and
-  the Gondola held back. The sales-tax check with an accountant is the owner's.
+  The faces, on the owner's word (2026-12-22): the five on sale in the test build (Outer Space, the
+  Sea Floor, Night Rooftop, the Zen Garden, Synthwave), 5 USDC each, no limit. The Gondola is held back. The sales-tax check with an accountant is the owner's.
 
 - **Pre-mainnet dictionary additions (before contract deploy):** any new 5-letter words approved for
   mainnet launch (including partner-requested words) **must** land in `data/guess_words_clean.ts`

@@ -7548,6 +7548,8 @@ setter. All small, riding existing suite patterns.
       as owner and treasury. The runbook had said never to reuse Sepolia's signer; the owner chose to.
       A signature made for the test build can't be used on mainnet: every voucher names its chain and
       its contract.
+    - **What it sells first** (the owner, the same day): Outer Space, the Sea Floor, Night Rooftop, the
+      Zen Garden, and Synthwave, 5 USDC each, no limit. The Gondola is held back.
     - **Still owed:** a sales-tax check with an accountant (#22), the owner's.
 
 ## Pricing & launch economics (decided June 2026)

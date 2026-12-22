@@ -7,8 +7,9 @@
  *   NEXT_PUBLIC_CHAIN_ID=84532 NEXT_PUBLIC_RPC_URL=http://127.0.0.1:8612 npx tsx scripts/repeg-fork-check.ts
  *
  * Base Sepolia's suite is the one deployed today. For mainnet's (whose contracts also hold the daily
- * band, decisions.md #118), use NEXT_PUBLIC_CHAIN_ID=8453 against the fork the run sheet's rehearsal
- * leaves up (docs/mainnet-run-sheet/rehearse.mjs --keep), with that rehearsal's registry.
+ * band, decisions.md #118), run it with NEXT_PUBLIC_CHAIN_ID=8453 IN THE CHECKOUT of the run sheet's
+ * rehearsal, against the fork it leaves up (docs/mainnet-run-sheet/rehearse.mjs --keep): the rehearsal
+ * writes its contracts into that checkout's config/deployments.json, which this reads.
  *
  * Nothing reaches the real chain and no real key is used: the price keeper is Anvil's public test
  * account, wired on the fork by the contracts' owner, impersonated. The first run uses the REAL
