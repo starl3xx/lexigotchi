@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
+import { CountPage } from "@/components/CountPage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
@@ -145,6 +146,7 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
 
   return (
     <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
+      <CountPage page="/s" />
       <div className="absolute right-4 top-4">
         <ParlorLampButton size="sm" />
       </div>
@@ -198,6 +200,7 @@ export default async function ShowcasePage({ params, searchParams }: Props) {
 function HeldWordPage({ word }: { word: string }) {
   return (
     <main className="tabletop-surface relative flex min-h-[100dvh] flex-col items-center justify-center gap-8 px-4 py-12 text-ink">
+      <CountPage page="/s" />
       <Link href="/" aria-label="Lexigotchi: how it works">
         <Lockup alive height={40} />
       </Link>

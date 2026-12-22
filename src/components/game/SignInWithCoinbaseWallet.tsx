@@ -28,6 +28,7 @@
  */
 import { useEffect } from "react";
 import { useConnect } from "wagmi";
+import { countStep } from "@/lib/analytics";
 import { CircleNotch } from "./ui/icons";
 
 /** The id wagmi gives RainbowKit's Base Account wallet's connector (lib/onchain/wagmi). */
@@ -50,7 +51,10 @@ export function SignInWithCoinbaseWallet() {
   const waiting = isPending && variables?.connector === wallet;
   return (
     <button
-      onClick={() => connect({ connector: wallet })}
+      onClick={() => {
+        connect({ connector: wallet });
+        countStep("connectOpened", { via: "coinbase" });
+      }}
       disabled={waiting}
       style={{ backgroundColor: COINBASE_BLUE }}
       className="cel flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-display text-base font-extrabold text-white press disabled:opacity-80"

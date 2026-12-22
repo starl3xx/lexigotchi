@@ -184,6 +184,7 @@ import { heldLine } from "@/lib/sets/copy";
 import { wordsToFeed } from "./feedAll";
 import { snackRefusalLine } from "./snackRefusal";
 import type { WakeOutcome } from "./wake/wakeFlow";
+import { countStep } from "@/lib/analytics";
 
 /** A claim or a roll waits when the player's letters for sale can't be read (decisions.md #115: unknown is not "none"). */
 const LISTINGS_UNKNOWN = "Couldn’t check your letters for sale just now. Try again in a moment.";
@@ -2142,6 +2143,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           // The envelope answers from here: there is a pack to send for. Nothing is promised yet.
           const piece: Piece = { count: 5, had: bagBefore(mineLower(state)), mine: true };
           const seq = beginMail({ free: true, phase: "wallet", number: null, ...piece });
+          countStep("packStarted", { pack: "free" });
           const waiting = packWaitingNote(true);
           await mailGuard(seq, piece, waiting, async (markSent) => {
             // Snapshot what was already outstanding so the new commit can be told apart from a
@@ -2180,6 +2182,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               } else return void settleMail(seq, piece, 0n, { got: "waiting" }, after.do === "late" ? packLateNote : packUnsureNote(NETWORK.name));
             }
             patchMail(seq, { phase: "found", number: mailNumber(commit.commitId) });
+            countStep("packBought", { pack: "free" });
             // The server opens it, as it opens a paid pack (revealCommit): one confirmation in all.
             settleMail(seq, piece, commit.commitId, await revealCommit(commit.commitId, run), waiting);
           }, () => undefined);
@@ -2207,6 +2210,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
           if (soldOutFor(5)) return { status: "not-started" as const };
           const piece: Piece = { count: 5, had: bagBefore(mineLower(state)), mine: true };
           const seq = beginMail({ free: false, phase: "wallet", number: null, ...piece });
+          countStep("packStarted", { pack: "paid" });
           const waiting = packWaitingNote(false);
           // A throw in here is said by the guard, which also sees to the envelope (it must not be
           // left mid-step) and answers with the outcome: stranded once the commit is sent.
@@ -2238,6 +2242,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               } else return settleMail(seq, piece, 0n, { got: "waiting" }, after.do === "late" ? packLateNote : packUnsureNote(NETWORK.name));
             }
             patchMail(seq, { phase: "found", number: mailNumber(commit.commitId) });
+            countStep("packBought", { pack: "paid" });
             return settleMail(seq, piece, commit.commitId, await revealCommit(commit.commitId, run), waiting);
           }, (sent): ActionOutcome => (sent ? { status: "stranded", note: waiting } : { status: "not-started" }));
         }), NOT_STARTED),
