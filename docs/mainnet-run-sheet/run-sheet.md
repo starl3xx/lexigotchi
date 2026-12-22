@@ -438,7 +438,7 @@ npm run answerchain:generate -- --new-seed --out contracts/answer-chain.base-v3-
 - status: draft
 - source: `docs/next-redeploy.md` section 7 (“The operator console on mainnet”); this sheet, step 0.5
 
-Only for the sets step 0.5 holds back. Production still runs the test build, so open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`) and import them there. The rehearsal checks this path first. Before the root, the Sets tab’s summary must show 310 held words, 30 of them in the sponsor reserves, by tier as `LAUNCH_HELD_BY_TIER` says (`src/lib/launchCounts.ts`). Any other count means a reserve is missing a word or holds one too many, so stop.
+Only for the sets step 0.5 holds back. Production still runs the test build, so open the console as the mainnet build on your own computer (`NEXT_PUBLIC_CHAIN_ID=8453 npm run dev`, then `/admin/sets`) and import them there. The rehearsal checks this path first. Before the root, the Sets tab’s summary must show 319 held words, 40 of them in the sponsor reserves, by tier as `LAUNCH_HELD_BY_TIER` says (`src/lib/launchCounts.ts`). Any other count means a reserve is missing a word or holds one too many, so stop.
 
 ### Build the reserve root {#root}
 - who: you
