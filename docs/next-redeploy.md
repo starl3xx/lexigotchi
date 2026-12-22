@@ -859,9 +859,10 @@ for any file that names the redeploy and isn't here.
      taken meanwhile, renumber it and every "#136" the PR writes. Re-run `npm run derive:stats`,
      `npm run derive`, and `npm run derive:contracts`, then the full suite.
   2. Check `contracts/config/economy.json`: `wordCount` 4382, `caps` sum 65,730, `forgeCaps` sum 877.
-     The launch counts are 319 held (279 themed, 40 in the 3 sponsor reserves; `src/lib/launchCounts.ts`,
-     the owner, 2026-12-22), so the Sets tab's summary must show 40 reserved words, by tier as
-     `LAUNCH_HELD_BY_TIER` says, before `npm run sets -- reserve`. Sepolia's database still shows 28.
+     The launch counts are 322 held (280 themed, 42 in the 4 sponsor reserves; `src/lib/launchCounts.ts`,
+     the owner, 2026-12-22), so the Sets tab's summary must show 42 reserved words, by tier as
+     `LAUNCH_HELD_BY_TIER` says, before `npm run sets -- reserve`. The database has held them for mainnet
+     since 2026-12-22 (18 sets); Sepolia's 16 sets still show 28.
   3. Every later step that reads the dictionary runs from a checkout with it: the mainnet answer seed
      (`npm run answerchain:generate -- --new-seed`, which must print `answerPool: "v3"` and 4,382
      days; a seed made before it is v2 and must not be used), the tier freeze
