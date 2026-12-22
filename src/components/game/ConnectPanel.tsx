@@ -32,6 +32,7 @@ import { useEffect, useRef, useState } from "react";
 import { useConnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
+import { countStep } from "@/lib/analytics";
 import { NETWORK } from "@/lib/onchain/network";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/site";
 import { useAppTheme } from "@/lib/theme";
@@ -150,7 +151,10 @@ export function ConnectPanel() {
           ) : (
             <>
               <button
-                onClick={connectHostWallet}
+                onClick={() => {
+                  connectHostWallet();
+                  countStep("connectOpened", { via: "farcaster" });
+                }}
                 data-connect-primary="true"
                 disabled={!farcasterWallet || hostPending || hostChains === undefined}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-[#855DCD] px-4 py-3 font-display text-base font-extrabold text-white press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] disabled:cursor-not-allowed disabled:border-ink/25 disabled:bg-paper-dark disabled:text-ink/40 disabled:shadow-none"

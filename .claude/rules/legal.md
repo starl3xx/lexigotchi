@@ -4,6 +4,7 @@ paths:
   - "src/app/privacy/**/*"
   - "src/components/legal/**/*"
   - "src/lib/legal.ts"
+  - "src/lib/analytics.ts"
   - "src/lib/db/schema.ts"
   - "src/lib/db/cleanup.ts"
   - "contracts/src/*.sol"
@@ -55,6 +56,11 @@ contracts' owner powers). **Add new notes about this area here, not to the root.
   Starl3xx Labs, which runs Let's Have A Word and holds the team's $WORD; Neynar's analytics inside
   hosts (`analyticsEnabled`, Amplitude) stay on and are named; disputes as walletlink's (Wyoming
   courts, no arbitration, class waiver, 30 days first); players 18 or over.
+- **Visit counts** (`lib/analytics.ts`, decisions.md #140): TelemetryDeck, by our own request and
+  never its script. /privacy lists every page kind, step, and field, so a new one changes the page in
+  the same PR (`tests/analytics.test.tsx` holds the exact fields). Never send a wallet, an FID, a name,
+  a word, or a collab page's name. A step is counted with `countStep`, which never throws and is never
+  awaited. Only lexigotchi.fun sends: a preview, a local server, and a test send nothing.
 - **Vocabulary:** a legal page must say "not an investment", so `tests/copy-rules.test.ts` allows
   "invest" on `src/app/terms/page.tsx` (its `VOCAB_ALLOW`), and nothing else. Say "token
   (ERC-721)" rather than "NFT", and "a game with a prize that depends on chance" rather than the
