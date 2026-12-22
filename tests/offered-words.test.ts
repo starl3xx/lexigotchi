@@ -91,8 +91,8 @@ describe("the example words the pages outside the game show", () => {
 describe("the game asks for the words on offer again at a release", () => {
   it("asks by the count, so a release is a new address and no copy from before it comes back", () => {
     expect(offeredPath(null)).toBe("/api/dictionary/words");
-    expect(offeredPath(4072)).toBe("/api/dictionary/words?n=4072");
-    expect(offeredPath(4092)).not.toBe(offeredPath(4072));
+    expect(offeredPath(4063)).toBe("/api/dictionary/words?n=4063");
+    expect(offeredPath(4083)).not.toBe(offeredPath(4063));
   });
 
   it("asks again soon while the list disagrees with the count, and every five minutes once it agrees", () => {

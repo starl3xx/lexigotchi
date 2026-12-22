@@ -7511,10 +7511,12 @@ setter. All small, riding existing suite patterns.
       back where they were.) The Common cut, `floor(N × 0.5)`, grew by two and the Rare tier by one:
       2,191 / 1,314 / 627 / 200 / 50. The 50 Mythic and 200 Legendary words are the same 250 (QUALM
       moved below BHAJI and HIJAB inside the 50).
-    - **The launch counts** (`src/lib/launchCounts.ts`, the owner, 2026-12-16): 310 words are held
-      at launch (280 themed, 30 reserved) and 4,072 are claimable. `LAUNCH_HELD_BY_TIER` was checked
-      against the live list of words on offer and the sets as the owner plans them: Common 114,
-      Uncommon 109, Rare 51, Legendary 30, Mythic 6. PAXOS is on offer at launch.
+    - **The launch counts** (`src/lib/launchCounts.ts`): 319 words are held at launch (279 themed, 40 in
+      three partner reserves) and 4,063 are claimable. By tier: Common 119, Uncommon 112, Rare 52,
+      Legendary 30, Mythic 6. PAXOS is on offer at launch. The count was 310 (280 themed, 30
+      reserved) on 2026-12-16. On launch day (2026-12-22) the owner chose the third reserve's 15
+      words. Five were in a reserve already and one was in a themed set, so nine more are held:
+      five Common, three Uncommon, and one Rare. The words themselves are never written here.
     - **When:** in the mainnet deploy's window only. A merge before it gives the beta's Words
       (Base Sepolia, deployed 2026-12-02 with the 4,379-word root) a dictionary it doesn't hold, and
       every claim there answers `dictionary_mismatch`. Sepolia's Letters caps stay as deployed.
