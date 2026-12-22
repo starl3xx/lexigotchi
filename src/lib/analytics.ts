@@ -21,6 +21,7 @@
  * /privacy says all of this. A new event or a new field changes that page in the same PR
  * (.claude/rules/legal.md).
  */
+import { hostAnswered } from "./miniAppHost";
 
 /** Public, as every web app's ID is: it is in each request the browser sends. */
 export const TELEMETRYDECK_APP_ID = "6B86C962-8CA7-4D5C-85EB-49A1066FE616";
@@ -30,9 +31,6 @@ export const COUNTED_HOST = "lexigotchi.fun";
 
 /** The kinds of page that are counted: the landing page, the game, and a shared word's page. */
 export type CountedPage = "/" | "/play" | "/s";
-
-/** Where the game runs. Farcaster includes Base App, as in `useViewer`. */
-export type CountedHost = "web" | "farcaster";
 
 /** The steps to a first pack, and the only things that can be said about each. */
 export interface CountedSteps {
@@ -75,6 +73,18 @@ export function countedReferrer(referrer: string): string {
   }
 }
 
+/**
+ * Our own fields, under our own scope. TelemetryDeck fills in plain names itself and its value wins:
+ * `host` is the site's name there, so a `host` of ours would be lost (Bugbot on #636).
+ *
+ * `surface` is asked as each count is sent, because a slow host can answer after the game has
+ * started as the web (lib/miniAppHost). Farcaster includes Base App, as in `useViewer`.
+ */
+function ours(about: Record<string, string> = {}): Record<string, string> {
+  const fields = { surface: hostAnswered() ? "farcaster" : "web", ...about };
+  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [`Lexigotchi.${k}`, v]));
+}
+
 function send(event: Record<string, string>) {
   try {
     if (typeof window === "undefined" || window.location.hostname !== COUNTED_HOST) return;
@@ -93,11 +103,9 @@ function send(event: Record<string, string>) {
 }
 
 const seen = new Set<CountedPage>();
-let host: CountedHost = "web";
 
-/** Count a page once for each time the site is loaded. `in` says where the game runs. */
-export function countPage(page: CountedPage, inHost: CountedHost = "web") {
-  if (page === "/play") host = inHost;
+/** Count a page once for each time the site is loaded. */
+export function countPage(page: CountedPage) {
   if (seen.has(page)) return;
   seen.add(page);
   if (typeof window === "undefined") return;
@@ -105,11 +113,11 @@ export function countPage(page: CountedPage, inHost: CountedHost = "web") {
     url: countedUrl(page, window.location.search),
     referrer: countedReferrer(document.referrer),
     locale: navigator.language,
-    host: inHost,
+    ...ours(),
   });
 }
 
 /** Count one step in the game. Safe to call anywhere: it returns at once and never throws. */
 export function countStep<S extends keyof CountedSteps>(step: S, about: CountedSteps[S]) {
-  send({ type: `Lexigotchi.${step}`, url: countedUrl("/play", ""), host, ...about });
+  send({ type: `Lexigotchi.${step}`, url: countedUrl("/play", ""), ...ours(about) });
 }

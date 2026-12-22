@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 import { COUNTED_HOST, countedReferrer, countedUrl, TELEMETRYDECK_ENDPOINT } from "@/lib/analytics";
 
 const WALLET = "0x00000000000000000000000000000000000000aA";
+/** Has a Farcaster host answered? It can happen after the first count. */
+const inHost = { now: false };
 const src = (p: string) => readFileSync(p, "utf8");
 
 /** A fresh copy of the module (it remembers which pages it counted), on a site of our choosing. */
@@ -15,11 +17,13 @@ async function on(host: string, search = "", referrer = "") {
   vi.resetModules();
   vi.stubGlobal("location", { hostname: host, search });
   vi.spyOn(document, "referrer", "get").mockReturnValue(referrer);
+  vi.doMock("@/lib/miniAppHost", () => ({ hostAnswered: () => inHost.now }));
   return import("@/lib/analytics");
 }
 
 let posted: Array<{ url: string; init: RequestInit; body: Record<string, unknown> }>;
 beforeEach(() => {
+  inHost.now = false;
   posted = [];
   vi.stubGlobal(
     "fetch",
@@ -46,7 +50,7 @@ describe("what a visit says", () => {
       url: "https://lexigotchi.fun/s?utm_source=x",
       referrer: "https://t.co/",
       locale: navigator.language,
-      host: "web",
+      "Lexigotchi.surface": "web",
     });
     expect(posted[0].init).toMatchObject({ credentials: "omit", referrerPolicy: "no-referrer" });
   });
@@ -67,14 +71,15 @@ describe("what a visit says", () => {
 describe("what a step says", () => {
   it("sends the step, its one fixed value, and where the game runs", async () => {
     const a = await on(COUNTED_HOST);
-    a.countPage("/play", "farcaster");
+    a.countPage("/play");
+    inHost.now = true; // a slow host, after the first count
     a.countStep("packBought", { pack: "paid" });
     expect(posted[1].body).toEqual({
       appID: a.TELEMETRYDECK_APP_ID,
       type: "Lexigotchi.packBought",
       url: "https://lexigotchi.fun/play",
-      host: "farcaster",
-      pack: "paid",
+      "Lexigotchi.surface": "farcaster",
+      "Lexigotchi.pack": "paid",
     });
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The game's counted steps before a pack (useVisitCounts): once each, and never the wallet. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { sightingStorageKey } from "@/lib/sightings";
 
 const WALLET = "0x00000000000000000000000000000000000000aA";
@@ -9,31 +9,42 @@ const now = vi.hoisted(() => ({
   address: undefined as string | undefined,
   open: false,
   environment: "loading" as string,
+  hostable: false,
   page: vi.fn(),
   step: vi.fn(),
 }));
 vi.mock("wagmi", () => ({ useAccount: () => ({ address: now.address }) }));
 vi.mock("@rainbow-me/rainbowkit", () => ({ useConnectModal: () => ({ connectModalOpen: now.open }) }));
 vi.mock("@/components/game/useViewer", () => ({ useViewer: () => ({ environment: now.environment }) }));
+vi.mock("@/lib/miniAppHost", () => ({ hostable: () => now.hostable }));
 vi.mock("@/lib/analytics", () => ({ countPage: now.page, countStep: now.step }));
 
-import { useVisitCounts } from "@/components/game/useVisitCounts";
+/** A fresh visit: the hook keeps what it counted outside the component. */
+async function visit() {
+  vi.resetModules();
+  return import("@/components/game/useVisitCounts");
+}
 
 beforeEach(() => {
-  Object.assign(now, { address: undefined, open: false, environment: "loading" });
+  vi.useFakeTimers();
+  Object.assign(now, { address: undefined, open: false, environment: "loading", hostable: false });
   now.page.mockClear();
   now.step.mockClear();
   localStorage.clear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("useVisitCounts", () => {
-  it("waits to know where the game runs, then counts the visit, the wallets list, and the wallet", () => {
+  it("waits to know where the game runs, then counts the visit, the wallets list, and the wallet", async () => {
+    const { useVisitCounts } = await visit();
     const h = renderHook(() => useVisitCounts());
     expect(now.page).not.toHaveBeenCalled();
     now.environment = "web";
     h.rerender();
-    expect(now.page).toHaveBeenCalledWith("/play", "web");
+    expect(now.page.mock.calls).toEqual([["/play"]]);
     now.open = true;
     h.rerender();
     now.open = false;
@@ -48,11 +59,34 @@ describe("useVisitCounts", () => {
     ]);
   });
 
-  it("tells a returning player by the day the browser already keeps", () => {
+  it("tells a returning player by the day the browser already keeps", async () => {
     localStorage.setItem(sightingStorageKey(WALLET), "20000");
     Object.assign(now, { address: WALLET, environment: "farcaster" });
+    const { useVisitCounts } = await visit();
     renderHook(() => useVisitCounts());
     expect(now.step.mock.calls).toEqual([["walletConnected", { before: "yes" }]]);
-    expect(JSON.stringify(now.step.mock.calls)).not.toContain("0x");
+  });
+
+  it("counts a slow host's visit once, when the host answers and the game mounts again", async () => {
+    Object.assign(now, { address: WALLET, environment: "web", hostable: true });
+    const { useVisitCounts, LATE_HOST_MS } = await visit();
+    const asWeb = renderHook(() => useVisitCounts());
+    act(() => void vi.advanceTimersByTime(LATE_HOST_MS - 1));
+    localStorage.setItem(sightingStorageKey(WALLET), "20000"); // useWalletSighting, meanwhile
+    expect(now.page).not.toHaveBeenCalled();
+    asWeb.unmount();
+    now.environment = "farcaster";
+    renderHook(() => useVisitCounts()).unmount();
+    renderHook(() => useVisitCounts());
+    act(() => void vi.advanceTimersByTime(LATE_HOST_MS));
+    expect(now.step.mock.calls).toEqual([["walletConnected", { before: "no" }]]);
+  });
+
+  it("counts a wallet's browser, where no host ever answers, after the wait", async () => {
+    Object.assign(now, { environment: "web", hostable: true });
+    const { useVisitCounts, LATE_HOST_MS } = await visit();
+    renderHook(() => useVisitCounts());
+    act(() => void vi.advanceTimersByTime(LATE_HOST_MS));
+    expect(now.page.mock.calls).toEqual([["/play"]]);
   });
 });
