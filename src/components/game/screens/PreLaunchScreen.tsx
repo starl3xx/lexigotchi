@@ -28,7 +28,6 @@ import { Button } from "../primitives";
 import { Lockup } from "../../brand/Lockup";
 import { Check, CircleNotch, Plus, ShareNetwork } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
-import { EngravedMark } from "../EngravedMark";
 
 /** What the player posts. Embeds the /play link so the cast renders a launchable Lexigotchi card. */
 const SHARE_TEXT =
@@ -127,21 +126,16 @@ export function PreLaunchScreen() {
     }
   }, [inFarcaster, fid]);
 
-  const heroTitle = done ? "You’re on the list!" : "Get in before the doors open";
   const heroSub = done
-    ? "You were here before the doors opened. We’ll raise the curtain soon. See you on opening night."
-    : "Lexigotchi opens soon. Add the app and share a cast now to be there for opening night.";
+    ? "You’re on the list. You were here before the doors opened. See you on opening night."
+    : "The beta is closed, and Lexigotchi opens on Base soon. Add the app and share a cast now to be there for opening night.";
 
   return (
     <div className="tabletop-surface fixed inset-0 z-50 flex justify-center">
       <div className="tabletop-surface relative flex h-full w-full max-w-[560px] flex-col overflow-hidden">
-        {/* header — brand + "coming soon" badge */}
+        {/* header: the brand */}
         <header className="relative z-10 flex items-center justify-between border-b-[3px] border-ink bg-paper-dark/70 px-4 py-2.5">
           <Lockup alive height={28} />
-          <span className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-gold px-2 py-0.5 text-xs font-medium text-ink">
-            {/* on a gold chip a gold mark is lost: this one is filled with the twinkle's own cream */}
-            <EngravedMark kind="twinkle" size={13} fill="#fff6dd" /> Coming soon
-          </span>
         </header>
 
         <main className="relative flex-1 overflow-y-auto px-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-6">
@@ -151,7 +145,7 @@ export function PreLaunchScreen() {
               <TileCharacter char="L" detail="full" state={done ? "celebrate" : "idle"} size={132} />
             </div>
             <div>
-              <h1 className="font-display text-2xl font-extrabold leading-tight">{heroTitle}</h1>
+              <h1 className="font-display text-4xl font-extrabold leading-tight">Coming soon</h1>
               <p className="mx-auto mt-1.5 max-w-[22rem] text-sm leading-relaxed text-ink/70">{heroSub}</p>
             </div>
           </div>

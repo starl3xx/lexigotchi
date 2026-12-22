@@ -17,6 +17,7 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { profileSecret, profilesEnabled } from "@/lib/profile/session";
 import { EMAIL_MARK } from "@/lib/cardArt/logo";
 import { ownLink } from "@/lib/gameLinks";
+import { isPrelaunch } from "@/lib/site";
 
 const RESEND = "https://api.resend.com";
 const SITE = "https://lexigotchi.fun";
@@ -221,7 +222,8 @@ export async function sendEmails(
   messages: readonly EmailMessage[],
   opts: { idempotency?: string; onSent?: (batch: readonly EmailMessage[]) => Promise<void> } = {},
 ): Promise<{ sent: number; failed: number }> {
-  if (!emailEnabled() || messages.length === 0) return { sent: 0, failed: 0 };
+  // While the game is closed (lib/site), no reminder goes out; a confirmation code (sendEmail) still does.
+  if (!emailEnabled() || isPrelaunch() || messages.length === 0) return { sent: 0, failed: 0 };
   let sent = 0, failed = 0;
   const ordered = [...messages].sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
   for (let i = 0; i < ordered.length; i += 100) {

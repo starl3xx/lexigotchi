@@ -681,6 +681,15 @@ chain_id = 84532;`. Owner, only if he chooses it.
 
 ## 6. Copy and notes that change on the day
 
+**The game is closed until launch (2026-12-22, decisions.md #138).** To open it:
+1. Remove `NEXT_PUBLIC_PRELAUNCH` from Vercel Production just before the build that opens the game
+   (the run sheet's Vercel step). That one setting reopens `/play`, puts every play link back, and
+   starts the automatic posts and reminders again.
+2. In the same PR, take the "The beta is closed" warning out of `docs-site/index.mdx` and
+   `docs-site/quickstart.mdx`: the docs can't read the setting.
+3. The three "How It Works" posts on X (4, 5, and 6 of 6) were taken off the schedule and wait as
+   drafts in Typefully. The owner gives them new dates.
+
 **Done 2026-12-02 in the registry PR:** every file below now says what is true of the new suite.
 Only the heading of the standing rule in `CLAUDE.md` ("The next redeploy has one list") still names
 a redeploy, and it means mainnet's. This list moves into the redeploy's history with sections 1 to 5.
@@ -840,7 +849,8 @@ for any file that names the redeploy and isn't here.
   link picture 1200 by 800 (3:2). Neither the manifest nor a tag names a chain, so neither changes at
   the switch. Quick Auth checks a token against `NEXT_PUBLIC_URL`'s host, notifications go through
   Neynar by FID (no chain in them), and the host's Buy (`swapToken`) names the real $WORD on Base
-  whatever the network is. `NEXT_PUBLIC_PRELAUNCH` is not set in Production, so `/play` is the game.
+  whatever the network is. The game is closed since 2026-12-22 (decisions.md #138): `NEXT_PUBLIC_PRELAUNCH` is `1`
+  in Production, so `/play` says "Coming soon" until it is removed (section 6).
   Still to do:
   1. **The builder code from the Farcaster wallet** (#600). The Farcaster wallet drops the optional
      `dataSuffix` capability: 149 game transactions on Base Sepolia from 7 wallets seen inside a

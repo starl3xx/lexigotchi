@@ -29,12 +29,21 @@ export const PRIVACY_URL = "https://lexigotchi.fun/privacy";
 export const BASE_SEPOLIA_FAUCETS_URL = "https://docs.base.org/base-chain/network-information/network-faucets";
 
 /**
- * Pre-launch campaign gate. When `NEXT_PUBLIC_PRELAUNCH === "1"`, `/play` shows the
- * `PreLaunchScreen` (add-the-app + share-a-cast → free pack at launch) INSTEAD of the game.
- * Unset/empty (or anything other than "1") = game is live — the safe, failure-open default.
- * The `/admin` console is unaffected. Flip to "1" to run the campaign; remove it the day you launch.
+ * The game is closed, and says "Coming soon" (`NEXT_PUBLIC_PRELAUNCH === "1"`):
+ * - `/play` shows the `PreLaunchScreen` (add the app, share a cast) INSTEAD of the game.
+ * - The landing page and every other page's play link say "Coming soon", and name no date.
+ * - Nothing goes out by itself: no X post, no Telegram group post, and no player reminder on any
+ *   channel (`isPrelaunch` in the senders). A reminder would send a player to a closed game.
+ * Unset/empty (or anything other than "1") = the game is open, the failure-open default. `/admin`,
+ * the keeper's chain jobs, and the contracts are unaffected. It is read at build time, so a change
+ * takes effect in the next build. Remove it to open the game.
  */
 export const PRELAUNCH = process.env.NEXT_PUBLIC_PRELAUNCH === "1";
+
+/** The same switch, asked at call time: for the server's senders (and so a test can set it). */
+export function isPrelaunch(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NEXT_PUBLIC_PRELAUNCH === "1";
+}
 
 /**
  * Base App mini-app identifier, emitted as `<meta name="base:app_id">` in the `/play` head so the

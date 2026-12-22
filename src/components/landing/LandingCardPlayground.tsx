@@ -23,6 +23,7 @@ import { showcaseBackPath, showcaseWordText } from "@/lib/showcase";
 import { cleanQuery, searchWords } from "./WordSearch";
 import { useOfferedWords } from "./useOfferedWords";
 import { heldLine } from "@/lib/sets/copy";
+import { PRELAUNCH } from "@/lib/site";
 
 const PLAYGROUND_FACES: readonly { id: SceneId; name: string }[] = [
   { id: "marquee", name: "Marquee" },
@@ -352,14 +353,16 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink/15 pt-4">
           <span className="text-xs text-ink/70">Like how {word} looks?</span>
-          <Link
-            href="/play"
-            prefetch={false}
-            className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-4 py-2 font-display text-sm font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714]"
-          >
-            Get your free letters
-            <ArrowRight weight="bold" size={16} aria-hidden />
-          </Link>
+          {!PRELAUNCH && (
+            <Link
+              href="/play"
+              prefetch={false}
+              className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-4 py-2 font-display text-sm font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714]"
+            >
+              Get your free letters
+              <ArrowRight weight="bold" size={16} aria-hidden />
+            </Link>
+          )}
         </div>
       </div>
     </div>

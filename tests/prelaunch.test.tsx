@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+
+/**
+ * The closed game (decisions.md #138): one setting, `NEXT_PUBLIC_PRELAUNCH=1`, says "Coming soon" on
+ * every page and stops everything the game sends by itself. The two halves must move together: a
+ * reminder that goes out while the game is closed sends its player to a page that can't be played.
+ */
+const read = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
+
+const live = {
+  NODE_ENV: "production",
+  VERCEL_ENV: "production",
+  NOTIFICATIONS_ENABLED: "true",
+  NEYNAR_API_KEY: "test",
+  WEB_PUSH_ENABLED: "true",
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: "test",
+  VAPID_PRIVATE_KEY: "test",
+  EMAIL_ENABLED: "true",
+  RESEND_API_KEY: "test",
+  EMAIL_FROM: "test@example.com",
+  PROFILES_ENABLED: "true",
+  PROFILE_SESSION_SECRET: "x".repeat(40),
+  DATABASE_URL: "postgres://test",
+  TELEGRAM_BOT_TOKEN: "test",
+};
+
+beforeEach(() => {
+  vi.resetModules();
+  for (const [k, v] of Object.entries(live)) vi.stubEnv(k, v);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("while the game is closed, nothing goes out by itself", () => {
+  const note = { title: "Your free daily letter is ready", body: "Tear it open.", notificationId: "t-1" };
+
+  it("sends no Farcaster, browser, or email reminder, and arms no Telegram", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRELAUNCH", "1");
+    const net = vi.fn();
+    vi.stubGlobal("fetch", net);
+    const { sendNotification } = await import("@/lib/notify/send");
+    const { sendWebPush } = await import("@/lib/notify/webPush");
+    const { sendEmails } = await import("@/lib/notify/email");
+    const { telegramRemindersOn } = await import("@/lib/notify/telegram");
+    const { mayPostUnasked } = await import("@/lib/telegram");
+    const push = vi.fn();
+
+    expect(await sendNotification({ ...note, targetFids: [1] })).toEqual({ ok: false, skipped: "muted" });
+    expect(await sendWebPush([{ endpoint: "https://fcm.googleapis.com/x", p256dh: "a", auth: "b" }], note, { send: push })).toEqual({ ok: false, skipped: "muted" });
+    expect(await sendEmails([{ to: "a@example.com", subject: "s", html: "h", text: "t" }])).toEqual({ sent: 0, failed: 0 });
+    expect(telegramRemindersOn()).toBe(false);
+    expect(mayPostUnasked()).toBe(false);
+    expect(net).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("is the closed game that stops them: open, the same settings send", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRELAUNCH", "");
+    const net = vi.fn(async () => new Response(JSON.stringify({ notification_deliveries: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", net);
+    const { sendNotification } = await import("@/lib/notify/send");
+    const { sendEmails } = await import("@/lib/notify/email");
+    const { telegramRemindersOn } = await import("@/lib/notify/telegram");
+    const { mayPostUnasked } = await import("@/lib/telegram");
+    await sendNotification({ ...note, targetFids: [1] });
+    expect(net).toHaveBeenCalledTimes(1);
+    expect(await sendEmails([{ to: "a@example.com", subject: "s", html: "h", text: "t" }])).toEqual({ sent: 1, failed: 0 });
+    expect(telegramRemindersOn()).toBe(true);
+    expect(mayPostUnasked()).toBe(true);
+  });
+
+  it("has every cron that posts to X or the group ask the shared guard", () => {
+    for (const cron of ["x-posts", "telegram-alerts", "telegram-recap", "telegram-sales", "telegram-word", "reveal-ping"]) {
+      expect(read(`src/app/api/cron/${cron}/route.ts`), cron).toContain("if (!mayPostUnasked()) return skip(");
+    }
+  });
+});
+
+describe("while the game is closed, the landing page says so", () => {
+  const landing = async () => {
+    const { LandingPage } = await import("@/components/landing/LandingPage");
+    return renderToStaticMarkup(<LandingPage />);
+  };
+
+  it("says Coming soon, names no date, and offers no game to play", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRELAUNCH", "1");
+    const html = await landing();
+    expect(html).toContain("Coming soon");
+    expect(html).toContain("The beta is closed");
+    expect(html).not.toMatch(/December 22|Dec 21|Play now|Get your free letters|Open Lexigotchi|Testnet beta/);
+  });
+
+  it("offers the game again once the setting is gone", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRELAUNCH", "");
+    const html = await landing();
+    expect(html).toContain("Play now");
+    expect(html).toContain("Get your free letters");
+    expect(html).not.toContain("Coming soon");
+  });
+});
