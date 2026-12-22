@@ -10,6 +10,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { StaticLockup } from "@/components/brand/StaticLockup";
 import { HELP_EMAIL, LEGAL_ENTITY, LEGAL_STATE } from "@/lib/legal";
+import { PRELAUNCH } from "@/lib/site";
 
 /** A link inside the text. */
 export const LINK = "font-medium underline decoration-2 underline-offset-2 hover:text-candy";
@@ -80,7 +81,7 @@ export function LegalPage({ title, updated, intro, children }: { title: string; 
               Docs
             </a>
             <Link href="/play" prefetch={false} className="hover:text-candy">
-              Play
+              {PRELAUNCH ? "Coming soon" : "Play"}
             </Link>
           </nav>
         </div>

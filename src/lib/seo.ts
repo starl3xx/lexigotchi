@@ -22,7 +22,7 @@ import {
   pct,
   usd,
 } from "@/lib/howItWorks";
-import { DOCS_URL, PRIVACY_URL, SITE_CARD_URL, SITE_URL, TERMS_URL, X_URL } from "@/lib/site";
+import { DOCS_URL, PRELAUNCH, PRIVACY_URL, SITE_CARD_URL, SITE_URL, TERMS_URL, X_URL } from "@/lib/site";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
 import { NETWORK } from "@/lib/onchain/network";
 
@@ -120,7 +120,7 @@ export function landingJsonLd(opts: { xOn: boolean }) {
           "@type": "Offer",
           price: "0",
           priceCurrency: "USD",
-          availability: "https://schema.org/InStock",
+          availability: PRELAUNCH ? "https://schema.org/PreOrder" : "https://schema.org/InStock",
         },
         publisher: { "@id": orgId },
         sameAs: [X_URL, GITHUB_URL, DOCS_URL],
@@ -186,7 +186,9 @@ export function buildLlmsTxt(): string {
   const realEconomy = isRealEconomy();
   const chainBacked = isChainBacked();
 
-  const networkLine = realEconomy
+  const networkLine = PRELAUNCH
+    ? `- **Network:** Coming soon to Base (ERC-1155 Letters, ERC-721 one-of-one Words, Seaport 1.6 Market). The beta is closed and the game is not open to play right now.`
+    : realEconomy
     ? `- **Network:** Base (ERC-1155 Letters, ERC-721 one-of-one Words, Seaport 1.6 Market)`
     : chainBacked
       ? `- **Network:** Currently in open beta on ${NETWORK.name} (testnet) ahead of Base mainnet launch (ERC-1155 Letters, ERC-721 one-of-one Words, Seaport 1.6 Market).`
@@ -224,7 +226,7 @@ export function buildLlmsTxt(): string {
     "## Key pages",
     "",
     `- [Home](${SITE_URL}/): Overview, interactive card preview, live stats, and FAQ`,
-    `- [Play Lexigotchi](${SITE_URL}/play): Launch the game on the web`,
+    PRELAUNCH ? `- [Lexigotchi](${SITE_URL}/play): Coming soon` : `- [Play Lexigotchi](${SITE_URL}/play): Launch the game on the web`,
     `- [Player Documentation](${DOCS_URL}): Complete guide to letters, rolls, words, care, jackpot, bounty, $WORD, and fairness`,
     `- [Docs LLMs Index](${DOCS_URL}/llms.txt): Full machine-readable documentation index`,
     `- [Quickstart](${DOCS_URL}/quickstart): Connect a wallet and collect your first letters`,

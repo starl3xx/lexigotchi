@@ -66,6 +66,9 @@ contract change and the new fingerprint, a registry flag, copy that changes on t
 a step agreed with the owner in chat, and anything the reset leaves behind.
 `tests/next-redeploy.test.ts` checks what a test can see; the rest rests on this rule. After a
 redeploy, its registry PR writes the history into `docs/web3-runtime-plan.md` and empties the list.
+**The mainnet day itself** is the run sheet in `docs/mainnet-run-sheet/`: the order, who signs, and
+the commands, each step citing this list. Its README says how to find the owner's page, read the
+owner's ticks, and update it.
 
 ## Commands
 

@@ -97,7 +97,16 @@ wallet), `0011` (saved word scenes), and `0012` (wallet sightings, for the conso
 yield epoch, so the bucket rolls over and nothing is lost. The console's System tab lists which
 migrations production has applied.
 
-## 4. Deploy (owner approves: about 17.2M gas over 38 transactions)
+## 4. Deploy (owner approves: about 21.9M gas over 50 transactions)
+
+`Deploy.s.sol` sends 41 transactions at its own defaults: 11 contracts and 30 wiring calls. Step
+1's values add 9 calls, for 50: `PRICE_KEEPER` adds five (`setPriceKeeper` on each of the five
+price contracts), `BOUNTY_CARVE_BPS` adds one, and the Launch tab's default `WORDS_URI`,
+`WORDS_CONTRACT_URI`, and `LETTERS_CONTRACT_URI` add one each. `LETTERS_URI` goes into Letters'
+constructor and adds none; a `SWAP_ROUTER` (blank by default) would add one. Counted from the
+script and checked on 2026-12-21 with a dry run and a broadcast of it to a local Anvil chain: 41
+and 50 transactions, which used 21.35M and 21.86M gas. Forge prints a higher "estimated total gas"
+(about 28.7M) because it pads each transaction's gas limit.
 
 1. `npm run derive:contracts`. Then fill the deploy environment from the admin console's **Launch**
    tab, which converts the USD price ladder to $WORD at the live price. Set `TREASURY`, `SIGNER`,
@@ -109,12 +118,19 @@ migrations production has applied.
    `$BASE_RPC` is Lexigotchi's own Alchemy app (`BASE_MAINNET_RPC_URL` in `.env.local`).
    `--verify` uses the Etherscan key in LHAW's `contracts/.env` (`BASESCAN_API_KEY`). Etherscan's
    free plan refuses raw RPC calls on Base, but its contract endpoints (verification) answer it.
-3. Move ownership of all ten owned contracts to the hardware wallet: `transferOwnership` from the
+3. Move ownership of every owned contract to the hardware wallet: `transferOwnership` from the
    deployer, then `acceptOwnership` from the hardware wallet (the console's `/admin/access` reads
-   each contract's owner and builds both steps, for the Shop's contracts too). Rolls and Prestige included: like
-   every contract, they start owned by the deployer. The eleventh, `SaleFees` (the word-sale fee),
-   has no owner. Check that the FeeRouter lists it (`isCollector(saleFees)` is true) and that
-   `splits(6)` (ROYALTY) is 100% pool before the first word sells (decisions.md #18).
+   each contract's owner and builds both steps, for the Shop's contracts too). Mainnet has up to 14
+   owned contracts: the ten `Deploy.s.sol` makes (FeeRouter, Letters, Words, Rolls, Staking,
+   Prestige, AnswerChain, Jackpot, YieldDistributor, and Bounty), the Shop and Cosmetics
+   (`DeployShop.s.sol`), ItemFees (`DeployItemFees.s.sol`), and Letterpress
+   (`DeployLetterpress.s.sol`), each counted once its script has run. Each starts owned by the
+   account that sent its script, Rolls and Prestige included (they take no owner argument). A
+   script given the hardware wallet as `SHOP_OWNER`, `ITEM_FEES_OWNER`, or `LETTERPRESS_OWNER`
+   starts its contracts there instead, and those need no transfer. Two contracts have no owner: `SaleFees` (the word-sale fee) and the
+   Shop's swap adapter (`UniV4UsdcWordAdapter`). Check that the FeeRouter lists SaleFees
+   (`isCollector(saleFees)` is true) and that `splits(6)` (ROYALTY) is 100% pool before the first
+   word sells (decisions.md #18).
 4. Optional: register the EAS achievements schema on mainnet and add it to the registry. The
    `achievements` keeper job is opt-in.
 
@@ -129,12 +145,18 @@ this list.
   preview domains aren't allowlisted, so WalletConnect would answer 403 there.
 - Optional: the paymaster (gas sponsorship) and the VAPID pair (browser push).
 
-`CRON_SECRET` is already used by the other crons. The keeper cron runs at 00:05 UTC.
+`CRON_SECRET` is already used by the other crons. The keeper cron runs at 00:05 UTC; the price
+keeper's cron runs every five minutes.
 
-**The price keeper follows `params.ts`.** Each day it moves every onchain price back toward the USD
-ladder in `src/lib/params.ts`. To change a price for good, change `params.ts` in a PR. A manual
-`setPrices` from the owner wallet gets pulled back by the next run, unless `repeg` is left out of
-`KEEPER_JOBS` while the owner's price stands.
+**The price keeper follows `params.ts`.** Every five minutes, on its own cron (`/api/cron/repeg` in
+`vercel.json`) and with its own key (`PRICE_KEEPER_PRIVATE_KEY`), it moves every onchain price back
+toward the USD ladder in `src/lib/params.ts` (decisions.md #78). It is not one of the daily
+keeper's jobs: `KEEPER_JOBS` leaves `repeg` out by default (`src/lib/keeper/jobList.ts`), and
+`npm run keeper -- --repeg` runs it once by hand. To change a price for good, change `params.ts`
+in a PR. A price the owner wallet sets by hand (`setPrices` and the other price setters) gets
+pulled back by the next runs. To hold it, take the price keeper off that contract first: the
+owner's `setPriceKeeper(address(0))` on it makes each run skip it. Removing
+`PRICE_KEEPER_PRIVATE_KEY` from Vercel stops every run, from the next build.
 
 ## 6. Cutover (by PR)
 
@@ -335,13 +357,36 @@ Live on Base Sepolia since 2026-11-25 (`config/deployments.base-sepolia.json` `s
 ## Player docs at launch
 
 The player docs live in `docs-site/` (Mintlify, served at lexigotchi.fun/docs through the
-`vercel.json` rewrites). Two pages say the game runs on Base Sepolia with test $WORD (production
-has run the testnet game since 2026-11-24, `NEXT_PUBLIC_CHAIN_ID=84532`, at starl3xx's request,
-so he can test everything on the live site): the note on `docs-site/index.mdx` and "Is the game
-live?" in `docs-site/faq.mdx`. The game header shows a "Testnet" badge and the landing page a
-"Testnet" note while `NETWORK.isTestnet`, so those follow the setting by themselves. In the same PR
-that commits the mainnet addresses (and sets `NEXT_PUBLIC_CHAIN_ID` back to 8453 or unsets it),
-remove both docs notes, and replace the Base Sepolia table in `docs-site/contracts.mdx` with the mainnet addresses (and its "Right now the game runs on Base Sepolia" paragraph). The Words and Letters pages' token facts (ERC-721 "Lexigotchi Word"/`WORD-NFT`, ERC-1155 ids 0–51, the 2.5% ERC-2981 signal) come from the contracts: change them with the contracts.
+`vercel.json` rewrites). Production has run the testnet game since 2026-11-24
+(`NEXT_PUBLIC_CHAIN_ID=84532`, at starl3xx's request, so he can test everything on the live site),
+and seven pages say so (a grep of `docs-site/*.mdx` on 2026-12-21). Five name Base Sepolia:
+
+- `index.mdx`: the testnet note at the top.
+- `faq.mdx`: "I linked Farcaster. Do I still need a wallet?", "My wallet is on another network.
+  What do I do?", and "Is the game live?".
+- `contracts.mdx`: the "Right now the game runs on Base Sepolia" paragraph, the $WORD row's "The
+  testnet game uses test $WORD", and the "Contracts on Base Sepolia" table (its test $WORD and test
+  USDC rows, and "test network only for now" on the Shop, Cosmetics, and Letterpress rows).
+- `quickstart.mdx`: the "Connect a wallet" step.
+- `shop.mdx`: the note that the Shop takes test USDC. Its "testnet beta checklist" line about
+  Holidays 2026 stays true after launch.
+
+Two more speak of the test network without naming it:
+
+- `showcase-and-swap.mdx`: "While the game runs on the test network, the Shop takes test USDC".
+- `earning.mdx`: the line about the earnings picture, "On the test game it says **test $WORD**".
+
+The game header shows a "Testnet" badge and the landing page a "Testnet" note while
+`NETWORK.isTestnet`, so those follow the setting by themselves. In the same PR that commits the
+mainnet addresses (and sets `NEXT_PUBLIC_CHAIN_ID` back to 8453 or unsets it), change all seven
+pages: change or remove each spot listed above, and replace the Base Sepolia table in
+`contracts.mdx` with the mainnet addresses. The Words and Letters pages' token facts come from the contracts:
+change them with the contracts. Today they are ERC-721 "Lexigotchi Words" / `LEXIWORD`
+(`Words.sol`), ERC-1155 ids 0–51 (`Letters.sol`), and the 2.5% ERC-2981 signal.
+`docs-site/words.mdx` still names the collection "Lexigotchi Word" (symbol `WORD-NFT`), its name
+before decisions.md #73. Base Sepolia's Words has read "Lexigotchi Words" / `LEXIWORD` since
+rehearsal #5 (2026-12-02), and mainnet's will too, so that line is wrong already and needs its own
+player-docs PR.
 
 Two more notes come out when a switch flips, not with the launch PR:
 

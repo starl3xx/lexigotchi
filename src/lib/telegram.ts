@@ -14,6 +14,7 @@
  * registered by the "Telegram webhook" GitHub workflow.
  */
 import { timingSafeEqual } from "node:crypto";
+import { isPrelaunch } from "./site";
 import { signOf } from "./telegramSigns";
 
 export interface TgUser {
@@ -77,13 +78,14 @@ export function commandOf(m: TgMessage | undefined, bot = botUsername()): { name
 }
 
 /**
- * True only where the bot may post to the group UNASKED (the daily recap, the Mythic-word alert):
- * the production deployment, and nowhere else. A local server and a test are not production; and on
+ * True only where the game may post UNASKED (the group's daily recap and alerts, the game's own X
+ * posts, the reveal ping): the production deployment, and nowhere else, and never while the game is
+ * closed (lib/site `isPrelaunch`). A local server and a test are not production; and on
  * Vercel a PREVIEW build also runs with NODE_ENV "production" and may hold the same secrets, so
  * where VERCEL_ENV is set it must say "production" too.
  */
 export function mayPostUnasked(): boolean {
-  return process.env.NODE_ENV === "production" && (process.env.VERCEL_ENV || "production") === "production";
+  return process.env.NODE_ENV === "production" && (process.env.VERCEL_ENV || "production") === "production" && !isPrelaunch();
 }
 
 export function telegramConfigured(): boolean {
@@ -164,7 +166,9 @@ export function welcomeFor(update: TgUpdate, chatId: string): { caption: string;
     caption += n.text;
   });
   if (names.length === 0) caption += "there";
-  caption += "! 👋 Welcome to the Lexigotchi beta. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.";
+  caption += isPrelaunch()
+    ? "! 👋 Welcome to Lexigotchi. The beta is closed, and the game opens on Base soon. We’ll say when, right here."
+    : "! 👋 Welcome to the Lexigotchi beta. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.";
   return { caption, mentions };
 }
 
