@@ -103,3 +103,22 @@ describe("while the game is closed, the landing page says so", () => {
     expect(html).not.toContain("Coming soon");
   });
 });
+
+describe("while the game is closed, a shared link says so", () => {
+  const titles = async () => {
+    const site = await import("@/lib/site");
+    const { metadata } = await import("@/app/play/layout");
+    const { miniapp, frame } = site.embedsWithImage("https://lexigotchi.fun/x.png");
+    return [miniapp.button.title, frame.button.title, site.farcasterManifest().miniapp.buttonTitle, metadata.title, metadata.openGraph?.title].map(String);
+  };
+
+  it("in the embed's button, the manifest, and the game page's title", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRELAUNCH", "1");
+    for (const t of await titles()) expect(t).toContain("Coming soon");
+  });
+
+  it("and offers the game again once the setting is gone", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PRELAUNCH", "");
+    for (const t of await titles()) expect(t).toBe("Play Lexigotchi");
+  });
+});

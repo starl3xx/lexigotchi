@@ -79,6 +79,9 @@ export const SITE_CARD_URL = `${SITE_URL}${SITE_CARD_PATH}`;
 /** The picture as a page's `openGraph.images` entry (X's picture is taken from it too). */
 export const SITE_CARD_IMAGE = { url: SITE_CARD_PATH, width: 1200, height: 800, alt: "Lexigotchi" } as const;
 
+/** The button under a shared link in a Farcaster client. A client keeps a cast's card, so a link shared while the game is closed may go on saying so. */
+const LAUNCH_BUTTON = PRELAUNCH ? "Coming soon" : "Play Lexigotchi";
+
 const launchAction = (type: "launch_miniapp" | "launch_frame") => ({
   type,
   name: "Lexigotchi",
@@ -91,12 +94,12 @@ const launchAction = (type: "launch_miniapp" | "launch_frame") => ({
 export const miniAppEmbed = {
   version: "1",
   imageUrl: SITE_CARD_URL,
-  button: { title: "Play Lexigotchi", action: launchAction("launch_miniapp") },
+  button: { title: LAUNCH_BUTTON, action: launchAction("launch_miniapp") },
 };
 export const frameEmbed = {
   version: "1",
   imageUrl: SITE_CARD_URL,
-  button: { title: "Play Lexigotchi", action: launchAction("launch_frame") },
+  button: { title: LAUNCH_BUTTON, action: launchAction("launch_frame") },
 };
 
 /** The same launch card with another picture: a Showcase share's word in its scene (lib/showcase). */
@@ -129,7 +132,7 @@ const miniappConfig = {
   homeUrl: `${SITE_URL}/play`,
   webhookUrl: NOTIFICATION_WEBHOOK_URL,
   imageUrl: SITE_CARD_URL,
-  buttonTitle: "Play Lexigotchi",
+  buttonTitle: LAUNCH_BUTTON,
   splashImageUrl: `${SITE_URL}/icon-image`,
   splashBackgroundColor: SPLASH_BG,
   subtitle: "Raise letters. Own words.",

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { miniAppEmbed, frameEmbed, BASE_APP_ID, SITE_CARD_IMAGE } from "@/lib/site";
+import { miniAppEmbed, frameEmbed, BASE_APP_ID, PRELAUNCH, SITE_CARD_IMAGE } from "@/lib/site";
 
-const TITLE = "Play Lexigotchi";
+const TITLE = PRELAUNCH ? "Lexigotchi · Coming soon" : "Play Lexigotchi";
 const DESCRIPTION = "A word-pet game on Base. Collect letters, raise them, and spell words only you can own.";
 
 /** The mini-app entry. Carries the `fc:miniapp` (+ legacy `fc:frame`) embed so a shared /play link
