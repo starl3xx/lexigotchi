@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CountPage } from "@/components/CountPage";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { miniAppEmbed, frameEmbed, BASE_APP_ID } from "@/lib/site";
 import { xEnabled } from "@/lib/profile/x";
@@ -36,5 +37,10 @@ export default async function Home() {
   // Read on the server, so the page offers X and email only while the game can use them, and live
   // onchain activity numbers stay fresh on the same 60-second cadence without shipping wallet code.
   const [examples, stats] = await Promise.all([landingExamples(), landingStats().catch(() => null)]);
-  return <LandingPage xOn={xEnabled()} emailOn={emailEnabled()} examples={examples} stats={stats} />;
+  return (
+    <>
+      <CountPage page="/" />
+      <LandingPage xOn={xEnabled()} emailOn={emailEnabled()} examples={examples} stats={stats} />
+    </>
+  );
 }

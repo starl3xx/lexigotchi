@@ -58,6 +58,7 @@ import type { GameIconName } from "@/lib/gameIcons";
 import { useAppTheme } from "@/lib/theme";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
 import { useWalletSighting } from "./useWalletSighting";
+import { useVisitCounts } from "./useVisitCounts";
 import { WordStripLive } from "@/components/WordStrip";
 import { CollabLooksProvider } from "./collabLooks";
 
@@ -139,6 +140,8 @@ export function GameApp() {
   // Live $WORD peg — mounted HERE, above every screen, so the re-render on oracle arrival repaints
   // all USD numbers at once (a lower mount could show two peg readings side by side).
   useWordPrice();
+  // Before useWalletSighting, which marks this browser as having seen the wallet.
+  useVisitCounts();
   // Counts this wallet in the operator console's Players tab, once a day (useWalletSighting).
   useWalletSighting();
   useSoundGestures(); // while sound is on, a tap wakes the browser's sound (lib/sound)

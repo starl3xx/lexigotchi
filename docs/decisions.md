@@ -7557,6 +7557,21 @@ setter. All small, riding existing suite patterns.
       Zen Garden, and Synthwave, 5 USDC each, no limit. The Gondola is held back.
     - **Still owed:** a sales-tax check with an accountant (#22), the owner's.
 
+140. **TelemetryDeck counts visits, by our own request.** (starl3xx, 2026-12-22, who made the
+     TelemetryDeck app and asked for the privacy page to say so.)
+    - **Why:** the chain and the database know a player from the moment a wallet connects. Nothing knew
+      how many people came, where from, or how many left at the wallet step. Launch traffic comes once.
+    - **What:** a visit to `/`, `/play`, and a shared word's page (by kind, never which word), with the
+      linking site, the campaign tags, the language, and web or Farcaster; and four steps in the game:
+      the wallets list opened, a wallet connected, a pack started, a pack on the chain. No wallet, FID,
+      name, email, or word. Retention stays the database's: TelemetryDeck's web counts know a visitor
+      for one day.
+    - **Not their script:** it loads from their server at no fixed version, on a page where people sign,
+      and it sends the page's whole address. `lib/analytics.ts` sends one small request to the same
+      service, with no package, cookie, or browser storage.
+    - **Surfaces:** `/privacy` and its date. `/terms` says nothing about data beyond its link to the
+      policy, so it stays. The player docs are Mintlify's and are not counted.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
