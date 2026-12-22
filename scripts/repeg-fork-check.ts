@@ -1,10 +1,15 @@
 /**
- * The price keeper, end to end, against the DEPLOYED Base Sepolia contracts on a local fork
+ * The price keeper, end to end, against the contracts this network's registry names, on a local fork
  * (decisions.md #78). Unit tests can't show the contracts' cooldown, the nonce, or what a move
  * costs: this does.
  *
  *   anvil --fork-url https://sepolia.base.org --port 8612
  *   NEXT_PUBLIC_CHAIN_ID=84532 NEXT_PUBLIC_RPC_URL=http://127.0.0.1:8612 npx tsx scripts/repeg-fork-check.ts
+ *
+ * Base Sepolia's suite is the one deployed today. For mainnet's (whose contracts also hold the daily
+ * band, decisions.md #118), run it with NEXT_PUBLIC_CHAIN_ID=8453 IN THE CHECKOUT of the run sheet's
+ * rehearsal, against the fork it leaves up (docs/mainnet-run-sheet/rehearse.mjs --keep): the rehearsal
+ * writes its contracts into that checkout's config/deployments.json, which this reads.
  *
  * Nothing reaches the real chain and no real key is used: the price keeper is Anvil's public test
  * account, wired on the fork by the contracts' owner, impersonated. The first run uses the REAL
@@ -12,21 +17,24 @@
  * It refuses an RPC that isn't on this machine.
  */
 import { createPublicClient, createTestClient, createWalletClient, http, parseEther } from "viem";
-import { baseSepolia } from "viem/chains";
+import { base, baseSepolia } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 
 const local = (url: string | undefined) => !!url && /^[a-z]+:\/\/(localhost|127\.0\.0\.1)([:/]|$)/.test(url);
 if (!local(process.env.NEXT_PUBLIC_RPC_URL)) throw new Error("NEXT_PUBLIC_RPC_URL must be a fork on this machine: this check changes the contracts' price keeper.");
-if (process.env.NEXT_PUBLIC_CHAIN_ID !== "84532") throw new Error("Set NEXT_PUBLIC_CHAIN_ID=84532 (the fork is Base Sepolia).");
+const chain = [base, baseSepolia].find((c) => String(c.id) === process.env.NEXT_PUBLIC_CHAIN_ID);
+if (!chain) throw new Error("Set NEXT_PUBLIC_CHAIN_ID to the forked network: 84532 (Base Sepolia) or 8453 (Base).");
 
 // Anvil's well-known test key: public, worthless, and only ever used against a local fork.
 const KEEPER_KEY = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
 const keeper = privateKeyToAccount(KEEPER_KEY);
 const transport = http(process.env.NEXT_PUBLIC_RPC_URL);
-const pub = createPublicClient({ chain: baseSepolia, transport });
-const anvil = createTestClient({ chain: baseSepolia, transport, mode: "anvil" });
+const pub = createPublicClient({ chain, transport });
+const anvil = createTestClient({ chain, transport, mode: "anvil" });
 
 async function main() {
+  const forked = await pub.getChainId();
+  if (forked !== chain!.id) throw new Error(`The fork is chain ${forked}, not ${chain!.id}.`);
   const { addressOf } = await import("../src/lib/onchain/addresses");
   const { lettersAbi } = await import("../src/lib/onchain/abis");
   const { runRepeg } = await import("../src/lib/keeper/repegRun");
@@ -41,7 +49,7 @@ async function main() {
     const owner = (await pub.readContract({ address, abi: lettersAbi, functionName: "owner" })) as `0x${string}`;
     await anvil.impersonateAccount({ address: owner });
     await anvil.setBalance({ address: owner, value: parseEther("1") });
-    const ow = createWalletClient({ account: owner, chain: baseSepolia, transport });
+    const ow = createWalletClient({ account: owner, chain, transport });
     await ow.writeContract({ address, abi: lettersAbi, functionName: "setPriceKeeper", args: [keeper.address] });
     await anvil.stopImpersonatingAccount({ address: owner });
   }

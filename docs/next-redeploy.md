@@ -805,11 +805,10 @@ for any file that names the redeploy and isn't here.
      `scripts/word-round-relay-fork-check.ts` against the final `Rolls.sol` (each swaps the new code
      in at Sepolia's Rolls through `scripts/fork-rolls-swap.ts`, which moves the storage the band
      shifted; each now also checks that a cap one wei under the price reverts `PriceAboveMax`).
-     `scripts/repeg-fork-check.ts` can't run on a fork of the new suite: it refuses any chain but
-     Base Sepolia (it requires `NEXT_PUBLIC_CHAIN_ID=84532` and uses viem's `baseSepolia`), so it
-     proves the price keeper only against Sepolia's suite, which has no day band
-     (`"repegDayCaps"` false). The band itself has unit tests (`contracts/test/Lexigotchi.t.sol`,
-     `tests/repeg-band.test.ts`), but no fork check yet runs the price keeper against it.
+     `scripts/repeg-fork-check.ts` runs the price keeper on either network's fork. On 2026-12-22 it
+     ran against the new suite on a fork of Base mainnet (the run sheet's rehearsal,
+     `docs/mainnet-run-sheet/rehearse.mjs --keep`) and held the day band: with $WORD 30% down at
+     once, the pack stopped at exactly 25% over the day's start.
   2. **The registry PR:** `"feeCaps": true` and `"repegDayCaps": true`, then `npm run registry:check
      -- --network base --rpc <a Base mainnet RPC>` must print "all passed" (it reads all five priced
      contracts for both flags).
@@ -945,9 +944,8 @@ for any file that names the redeploy and isn't here.
 - **The Shop opens with the game** (decisions.md #139; the owner, 2026-12-22): deployed after the suite
   and before the handover, its faces listed by the Ledger before the registry PR names it (the run
   sheet, `docs/mainnet-run-sheet/`, "List the Shop's faces"). Each needs its `shop_items` row first.
-  The faces, prices, and limits need the owner's word: the plan is the five on sale in the test build
-  (Outer Space, the Sea Floor, Night Rooftop, the Zen Garden, Synthwave), 5 USDC each, no limit, and
-  the Gondola held back. The sales-tax check with an accountant is the owner's.
+  The faces, on the owner's word (2026-12-22): the five on sale in the test build (Outer Space, the
+  Sea Floor, Night Rooftop, the Zen Garden, Synthwave), 5 USDC each, no limit. The Gondola is held back. The sales-tax check with an accountant is the owner's.
 
 - **Pre-mainnet dictionary additions (before contract deploy):** any new 5-letter words approved for
   mainnet launch (including partner-requested words) **must** land in `data/guess_words_clean.ts`

@@ -122,3 +122,39 @@ describe("while the game is closed, a shared link says so", () => {
     for (const t of await titles()) expect(t).toBe("Play Lexigotchi");
   });
 });
+
+describe("while the game is closed, /play is a page for everyone", () => {
+  const play = async (environment: "web" | "farcaster" | "loading") => {
+    vi.stubEnv("NEXT_PUBLIC_PRELAUNCH", "1");
+    vi.doMock("@/components/game/useViewer", () => ({ useViewer: () => ({ environment, fid: null }) }));
+    const { PreLaunchScreen } = await import("@/components/game/screens/PreLaunchScreen");
+    return renderToStaticMarkup(<PreLaunchScreen />);
+  };
+  afterEach(() => vi.doUnmock("@/components/game/useViewer"));
+
+  it("on the web asks for nothing that needs Farcaster, and has nothing a visitor can't press", async () => {
+    const html = await play("web");
+    expect(html).toContain("Coming soon");
+    expect(html).toContain("any wallet can play");
+    expect(html).toContain("x.com/intent/follow");
+    expect(html).toContain("x.com/intent/post");
+    expect(html).not.toMatch(/Add Lexigotchi|Farcaster account|Open Lexigotchi inside|disabled/);
+  });
+
+  it("inside Farcaster keeps the checklist", async () => {
+    const html = await play("farcaster");
+    expect(html).toContain("Coming soon");
+    expect(html).toContain("Add Lexigotchi");
+    expect(html).toContain("Share a cast");
+  });
+
+  it("shows neither while the host is still being asked", async () => {
+    expect(await play("loading")).not.toMatch(/Coming soon|Add Lexigotchi/);
+  });
+
+  it("shares a post that never leads with the jackpot", async () => {
+    const { SHARE_TEXT } = await import("@/components/game/screens/prelaunchShare");
+    expect(SHARE_TEXT).not.toMatch(/jackpot|\$WORD|—/);
+    expect(SHARE_TEXT.length).toBeLessThan(230); // room for the link and the handle in one post on X
+  });
+});
