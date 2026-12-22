@@ -81,7 +81,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   passes a past block and THAT block's time to `readOnchainWordPrice`; the keeper passes neither,
   and its call is held unchanged by `tests/telegram-word.test.ts`.
   A no-op until its key is each contract's `priceKeeper`. `scripts/repeg-fork-check.ts` proves it
-  on an Anvil fork (rerun it after touching the run or the rules). The game re-reads the prices
+  on an Anvil fork of either network (rerun it after touching the run or the rules). The game re-reads the prices
   every minute (`useOnchain`), and the dollar figures' live price every minute (`useWordPrice`). Loads `.env.local` itself (`--env-file-if-exists`); without it the chain
   defaults to mainnet and dies on a missing deployment. `--notify` sends the hunger warning (Farcaster,
   then browser push for wallets Farcaster can't reach) and rides the same world scan as
