@@ -7532,6 +7532,24 @@ setter. All small, riding existing suite patterns.
     - **To open:** remove the setting before the build that opens the game (`docs/next-redeploy.md`
       section 6).
 
+139. **The Shop opens on mainnet with the game, and mainnet keeps the wallets the test build used.**
+     (starl3xx, 2026-12-22: "I'll reuse the same ones, it's fine" of the role wallets, and "yes the
+     Shop should be open immediately".)
+    - **The switch:** `shopOn` no longer asks for a test network. `NEXT_PUBLIC_SHOP_ENABLED` is on in
+      production already, so the Shop opens with the registry PR that names it, and shows only the
+      items that have a `shop_items` row.
+    - **The re-scan #22 owed found one fault that every buyer would have met:** a wallet's own gas
+      estimate was enough for the sale and too little for the swap inside it, so the Rewards Pool's
+      20% stayed in the Shop. A purchase now needs the swap's gas (`MIN_SWAP_GAS`), or it doesn't go
+      through. A sweep of waiting USDC swaps at most $100, and at most once an hour (it was up to
+      $1,000, once a block), because one push of the price could meet several sweeps.
+      `contracts/AUDIT.md`, fifteenth pass, has the measurements and what stays as it was.
+    - **The wallets:** the signer, keeper, price keeper, relayer, and revenue wallets, and the Ledger
+      as owner and treasury. The runbook had said never to reuse Sepolia's signer; the owner chose to.
+      A signature made for the test build can't be used on mainnet: every voucher names its chain and
+      its contract.
+    - **Still owed:** a sales-tax check with an accountant (#22), the owner's.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

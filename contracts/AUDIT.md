@@ -196,10 +196,10 @@ found no error, and the Base fork test runs the real route (`test/ShopFork.t.sol
   delay moot (an owner could set a near-zero floor, then sandwich). The peg now moves only with the
   route: `proposeRoute(adapter, pegSource, pegPackUsdc)` → `acceptRoute` after `ROUTE_DELAY` (2 days),
   in public (`test_pegChangeWaitsTheDelayToo`).
-- **Before a mainnet Shop: re-scan the fixes.** The route delay (`proposeRoute`/`acceptRoute`) and the
+- **Before a mainnet Shop: re-scan the fixes (done: the fifteenth pass).** The route delay (`proposeRoute`/`acceptRoute`) and the
   sweep cap were written after this pass's scan, from its findings; they are tested but have not been
   scanned themselves. Run the skill again on `Shop.sol` before the mainnet deploy.
-- **Before a mainnet Shop: measure the sweep-sandwich claim on a fork.** That a $100 sweep is not worth
+- **Before a mainnet Shop: measure the sweep-sandwich claim on a fork (done: the fifteenth pass).** That a $100 sweep is not worth
   sandwiching (the attacker's own pool fees outweigh the gap to the floor) is argued from the pool's
   depth (~$19K) and the hook's fees, not measured. Measure it on a Base fork against the live pool
   (push the price, sweep $100, unwind) and set `maxSweepUsdc` from the result before mainnet.
@@ -627,6 +627,48 @@ The report and the run files are in `.solidity-auditor/` (gitignored); its ledge
   Sepolia (fresh Anvil forks): the round relay "all passed" (a round capped one wei under the price
   is refused `PriceAboveMax`), the word round relay "all 34 passed", the pack relay "all passed",
   and the repeg check (moves, waits out its cooldown, holds the day cap; 38,809 gas on average).
+
+### Fifteenth internal pass (2026-12-22): the Shop before mainnet (decisions.md #139)
+
+The re-scan and the fork measurement the fourth pass asked for. The `solidity-auditor` skill (4.3),
+one pass of 12 agents, on `Shop.sol`, `Cosmetics.sol`, `ItemFees.sol`,
+`adapters/UniV4UsdcWordAdapter.sol`, and `DeployShop.s.sol`. No agent found a way for an outside
+caller to take a player's cosmetics or the money held. The code after the fixes below is covered by
+tests and a fork run, not by another scan.
+
+- **Fixed: an ordinary gas estimate deferred every purchase's swap** (`gas-estimate-forces-deferral`;
+  two agents, and measured again here). The swap runs in a try/catch, so a purchase that runs out of
+  gas inside the swap still succeeds, and `eth_estimateGas` looks for the least gas that succeeds. On
+  a Base fork with the real route, the second and third purchases of a $5 item were estimated at about
+  550,000 gas, went through, and left their whole $1 share unswapped. Now `MIN_SWAP_GAS` (1.5M) must
+  be left before the swap, or the purchase reverts, so the estimate holds the swap: the same three
+  purchases were estimated at 1.60M, used 0.90M to 1.00M, and left nothing waiting. The Shop on Base
+  Sepolia predates the fix.
+- **Fixed: one push of the price could meet many sweeps** (`multi-block-sandwich`, eight agents; the
+  live pools on a fork, with no other trader). One $100 sweep pays a sandwich about nothing ($0.006 at
+  best before gas, and no more with a floor near zero). But the rule was one sweep a block, and Base
+  makes about five blocks a second: with the peg at the market, a $300 backlog paid about $1 and $1,000
+  with the peg 20% low paid $45. A sweep now swaps at most once an hour (`SWEEP_INTERVAL`), so the
+  pushed price must stand that long for each chunk. An attacker who holds it against every other trader
+  can still take part of a backlog, and with the gas fix a backlog needs swaps that really failed.
+- **Fixed: the sweep's size could be raised to where one sweep pays** (`sweep-cap-too-high`). From $200
+  a single sandwich earns ($0.5 at $200, $7 to $15 at $1,000). `MAX_SWEEP_USDC` is now $100, down from
+  $1,000. This also takes the profit from the next item.
+- **Accepted: the owner can still move the floor at once** through `Letters.setPrices`, which the
+  route's 2-day delay doesn't cover (`peg-delay-bypass`), and can point the SHOP split at the treasury
+  through `FeeRouter.setSplit` (`split-cap-bypass`; the Shop refuses only a jackpot share). Both need
+  the Ledger, and at $100 a sweep the first pays nobody.
+- **Fixed: a unit of USDC sent to an empty Shop made `sweep` revert**, which held back any $WORD sent
+  there (`dust-dos`). Under `MIN_SWAP_USDC` (1,000 units) the swap is skipped.
+- **Fixed in the deploy script:** it refuses a `LETTERS` with no pack price and a slippage over the
+  Shop's cap (before the cast could cut it down).
+- **Fixed in the comments:** the safe order of a route change and a pack retune depends on the
+  direction (`proposeRoute`).
+- **Known, not fixed:** `buy` has no maximum price (the fourth pass's note stands: the app approves the
+  exact price); a proposed route never expires. **A second Shop on the same Cosmetics would number its
+  items from 1 again** and mint the old items' ids (`token-id-collision`): before one is ever deployed,
+  give it a first item id, or add switched-off items up to the old count. `mintGift` reverts a whole
+  batch if one wallet refuses the token, so simulate each batch (the run sheet's gift step says so).
 
 ## Suggested external focus
 

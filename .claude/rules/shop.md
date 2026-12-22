@@ -33,12 +33,14 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Base, `contracts/src/Shop.sol` (registry EMPTY at deploy; a sale sends 80% straight to the revenue
   wallet and swaps the rest to $WORD through `adapters/UniV4UsdcWordAdapter` into ROYALTY, in the same
   transaction; a failed swap waits in the Shop for `sweep`, which the keeper's `fees` job runs; the
-  floor reads Letters' `packPrice` peg; the adapter and the peg change only through `proposeRoute` →
+  floor reads Letters' `packPrice` peg; a purchase must hold `MIN_SWAP_GAS` for its swap, or a wallet's
+  own estimate would defer every one, and a sweep swaps at most $100 an hour (#139; the Shop on Base
+  Sepolia predates both); the adapter and the peg change only through `proposeRoute` →
   `acceptRoute` after 2 days; no withdraw path, pinned by `tests/shop-abi.test.ts`). Registry: the
   `shop` block of `config/deployments*.json` (`shopAddress`/`usdcAddress`), NOT in `contracts`, so
   `isSuiteDeployed` never waits on it; the admin keeps `SUITE_KEYS` apart from `CONTRACT_KEYS` the
-  same way. App: **SHOP_ENABLED** = `NEXT_PUBLIC_SHOP_ENABLED=true` AND a test network AND the Shop
-  deployed (`lib/shop/rules.ts` `shopOn`; mainnet is off whatever the setting says); `/api/shop` (the
+  same way. App: **SHOP_ENABLED** = `NEXT_PUBLIC_SHOP_ENABLED=true` AND the Shop
+  deployed (`lib/shop/rules.ts` `shopOn`; on mainnet it opens with the registry PR that names it, decisions.md #139); `/api/shop` (the
   registry + `shop_items` metadata), `screens/ShopScreen` (the `shop` view: a screen of its own since
   decisions.md #55, in the rail's Collect group and under More on a phone, no entry while off; one of
   the `PUBLIC_VIEWS`, so anyone can look), `buyShopItem` (batched approve + buy where `wallet_getCapabilities` answers, else a USDC

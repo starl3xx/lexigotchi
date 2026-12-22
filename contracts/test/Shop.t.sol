@@ -535,7 +535,7 @@ contract ShopTest is Test {
         assertEq(feeRouter.poolBalance(), pool);
     }
 
-    function test_sweep_swapsAtMostTheCapEachBlock() public {
+    function test_sweep_swapsAtMostTheCapEachHour() public {
         uint256 id = _item(100e6); // $100: $20 of each sale waits when the swap fails
         usdc.mint(alice, 1_000e6);
         adapter.setBroken(true);
@@ -547,11 +547,16 @@ contract ShopTest is Test {
 
         (uint256 first,) = shop.sweep(0);
         assertEq(first, 100e6, "one chunk of maxSweepUsdc");
-        vm.expectRevert(Shop.SweptThisBlock.selector);
+        uint256 next = block.timestamp + 1 hours;
+        vm.expectRevert(abi.encodeWithSelector(Shop.SweptTooSoon.selector, next));
         shop.sweep(0); // a second in the same block (or transaction) can't run
-        vm.roll(block.number + 1);
+        vm.roll(block.number + 100);
+        vm.warp(next - 1);
+        vm.expectRevert(abi.encodeWithSelector(Shop.SweptTooSoon.selector, next));
+        shop.sweep(0); // nor in a later block within the hour, so one push can't meet two sweeps
+        vm.warp(next);
         (uint256 second,) = shop.sweep(0);
-        assertEq(second, 20e6, "the rest, next block");
+        assertEq(second, 20e6, "the rest, an hour later");
         assertEq(shop.pendingUsdc(), 0);
     }
 
@@ -566,8 +571,8 @@ contract ShopTest is Test {
         this.sweepAll(s, 120e6);
         s.setMaxSweepUsdc(50e6);
         for (uint256 i = 0; i < 3; i++) {
-            vm.roll(block.number + 1);
             s.sweep(0);
+            vm.warp(block.timestamp + 1 hours);
         }
         assertEq(s.pendingUsdc(), 0, "chunks the floor accepts drain it");
     }
@@ -582,9 +587,9 @@ contract ShopTest is Test {
         vm.expectRevert(Shop.SweepCapOutOfRange.selector);
         shop.setMaxSweepUsdc(999_999);
         vm.expectRevert(Shop.SweepCapOutOfRange.selector);
-        shop.setMaxSweepUsdc(1_000e6 + 1);
-        shop.setMaxSweepUsdc(1_000e6);
-        assertEq(shop.maxSweepUsdc(), 1_000e6);
+        shop.setMaxSweepUsdc(100e6 + 1);
+        shop.setMaxSweepUsdc(1e6);
+        assertEq(shop.maxSweepUsdc(), 1e6);
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
         shop.setMaxSweepUsdc(5e6);
@@ -596,6 +601,30 @@ contract ShopTest is Test {
         assertEq(wordOut, 0);
     }
 
+    function test_sweep_dustNeverBlocksStrayWordOrStartsTheHour() public {
+        word.mint(address(shop), 7 ether);
+        usdc.mint(address(shop), 999); // under MIN_SWAP_USDC
+        (uint256 usdcIn,) = shop.sweep(0);
+        assertEq(usdcIn, 0);
+        assertEq(word.balanceOf(address(shop)), 0, "the $WORD still routes");
+        assertEq(shop.lastSweepAt(), 0);
+        usdc.mint(address(shop), 1);
+        (usdcIn,) = shop.sweep(0);
+        assertEq(usdcIn, 1_000, "the smallest share a purchase leaves does swap");
+    }
+
+    function test_buy_needsTheSwapsGas() public {
+        uint256 id = _item(1e6);
+        vm.prank(alice);
+        vm.expectRevert(Shop.NotEnoughGas.selector);
+        shop.buy{gas: 1_400_000}(id, alice, 0); // enough for the sale alone: it must not defer quietly
+        assertEq(shop.pendingUsdc(), 0);
+        vm.prank(alice);
+        shop.buy{gas: 1_700_000}(id, alice, 0);
+        assertEq(shop.pendingUsdc(), 0, "the swap ran");
+        assertEq(shop.item(id).sold, 1);
+    }
+
     function test_sweep_revertsWhenTheSwapFails() public {
         uint256 id = _item(1e6);
         adapter.setBroken(true);
@@ -604,6 +633,7 @@ contract ShopTest is Test {
         vm.expectRevert(MockUsdcWordAdapter.Broken.selector);
         shop.sweep(0);
         assertEq(shop.pendingUsdc(), 200_000);
+        assertEq(shop.lastSweepAt(), 0, "a failed sweep doesn't start the hour");
     }
 
     function test_sweep_usesTheFloor() public {

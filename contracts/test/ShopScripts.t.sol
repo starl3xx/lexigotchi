@@ -81,6 +81,14 @@ contract ShopScriptsTest is Test {
         script.deploy(c);
     }
 
+    function test_mainnetScript_refusesAPegThatReadsNothing() public {
+        DeployShop script = new DeployShop();
+        DeployShop.Config memory c = _mainnetConfig();
+        vm.mockCall(address(peg), abi.encodeWithSignature("packPrice()"), abi.encode(uint256(0)));
+        vm.expectRevert(bytes("no peg: LETTERS has no pack price"));
+        script.deploy(c);
+    }
+
     function test_scripts_refuseAJackpotShare() public {
         feeRouter.setSplit(FeeSource.SHOP, FeeRouter.Split(9_000, 1_000, 0, 0));
         DeployShop script = new DeployShop();
