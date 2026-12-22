@@ -82,6 +82,17 @@ describe("useVisitCounts", () => {
     expect(now.step.mock.calls).toEqual([["walletConnected", { before: "no" }]]);
   });
 
+  it("asks about the wallet it counts, when a slow host brings another one", async () => {
+    const HOSTS = "0x00000000000000000000000000000000000000bB";
+    localStorage.setItem(sightingStorageKey(HOSTS), "20000");
+    Object.assign(now, { address: WALLET, environment: "web", hostable: true });
+    const { useVisitCounts } = await visit();
+    renderHook(() => useVisitCounts()).unmount();
+    Object.assign(now, { address: HOSTS, environment: "farcaster" });
+    renderHook(() => useVisitCounts());
+    expect(now.step.mock.calls).toEqual([["walletConnected", { before: "yes" }]]);
+  });
+
   it("counts a wallet's browser, where no host ever answers, after the wait", async () => {
     Object.assign(now, { environment: "web", hostable: true });
     const { useVisitCounts, LATE_HOST_MS } = await visit();

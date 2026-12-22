@@ -21,8 +21,11 @@ import { useViewer } from "./useViewer";
 /** How much longer a count waits for a host, in a window that could have one (a wallet's browser). */
 export const LATE_HOST_MS = 4_000;
 
-/** This visit's wallet: whether the browser knew it at first, and whether it has been counted. */
-const visit: { before: "yes" | "no" | null; counted: boolean } = { before: null, counted: false };
+/**
+ * This visit: whether the browser knew each wallet as it arrived (a late host can bring a different
+ * one), and whether a wallet has been counted.
+ */
+const visit = { before: new Map<string, "yes" | "no">(), counted: false };
 
 /** True once "web" or "farcaster" can be believed. */
 function useSurfaceKnown(): boolean {
@@ -56,16 +59,18 @@ export function useVisitCounts() {
   // It is read as the wallet arrives, before that hook marks it. The wallet itself is never sent.
   useEffect(() => {
     if (!address) return;
-    if (visit.before === null) {
-      visit.before = "no";
+    let before = visit.before.get(address);
+    if (!before) {
+      before = "no";
       try {
-        if (localStorage.getItem(sightingStorageKey(address)) !== null) visit.before = "yes";
+        if (localStorage.getItem(sightingStorageKey(address)) !== null) before = "yes";
       } catch {
         /* storage blocked: it reads as new */
       }
+      visit.before.set(address, before);
     }
     if (!known || visit.counted) return;
     visit.counted = true;
-    countStep("walletConnected", { before: visit.before });
+    countStep("walletConnected", { before });
   }, [address, known]);
 }
