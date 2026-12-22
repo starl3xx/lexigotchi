@@ -53,7 +53,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   A missing table and a failed read are told apart, and neither is "no value". Add a new setting
   here rather than a new table.
 - **The game can be closed** (decisions.md #138): `NEXT_PUBLIC_PRELAUNCH=1` shows
-  `PreLaunchScreen` ("Coming soon") at `/play`, turns every play link on the web pages into "Coming
+  `PreLaunchScreen` ("Coming soon") at `/play` (`PreLaunchWeb`, which asks for no Farcaster, for
+  everyone on the web; the add-and-share checklist only inside Farcaster), turns every play link on the web pages into "Coming
   soon", hides the landing page's X corner, and stops everything the game sends by itself. Pages read
   `PRELAUNCH` (built in); senders ask `isPrelaunch()`, inside the four senders (`sendNotification`,
   `sendWebPush`, `sendEmails`, `telegramRemindersOn`) and `mayPostUnasked`, so a new cron is quiet

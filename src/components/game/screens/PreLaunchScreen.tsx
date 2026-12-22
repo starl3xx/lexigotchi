@@ -1,8 +1,9 @@
 "use client";
 /**
  * PreLaunchScreen — the pre-launch campaign splash, shown in place of the ENTIRE game when
- * `NEXT_PUBLIC_PRELAUNCH === "1"` (see the gate in GameApp). A two-step checklist (add the mini app,
- * share a cast) in Lexigotchi's cel / vaudeville aesthetic. The free pack is no longer this campaign's
+ * `NEXT_PUBLIC_PRELAUNCH === "1"` (see the gate in GameApp). Outside Farcaster it is `PreLaunchWeb`, the
+ * page for everyone. Inside, a two-step checklist (add the mini app, share a cast): only a Farcaster
+ * client can do either. The free pack is no longer this campaign's
  * reward: every verified player gets a pack of 5 plus 10 daily letters at launch (decisions.md #21),
  * so nothing here promises it. The adds and verified shares are still recorded: they'll mark the
  * players who were there before opening night (a future "Opening Night" Wordmark, parked).
@@ -19,6 +20,7 @@
  * loads it) sits above GameApp in `play/page.tsx`.
  */
 import { useCallback, useEffect, useState } from "react";
+import { FREE_DAILIES, FREE_PACK, FREE_TO_START } from "@/lib/howItWorks";
 import { SITE_URL } from "@/lib/site";
 import { useViewer } from "../useViewer";
 import { useAddMiniApp } from "../useAddMiniApp";
@@ -28,11 +30,8 @@ import { Button } from "../primitives";
 import { Lockup } from "../../brand/Lockup";
 import { Check, CircleNotch, Plus, ShareNetwork } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
-
-/** What the player posts. Embeds the /play link so the cast renders a launchable Lexigotchi card. */
-const SHARE_TEXT =
-  "Lexigotchi opens soon: raise letters, own words, and chase the daily $WORD jackpot. 🎩\n\n" +
-  "Every verified player starts with a free pack of 5 plus 10 free daily letters.";
+import { PreLaunchWeb } from "./PreLaunchWeb";
+import { SHARE_TEXT } from "./prelaunchShare";
 
 type Step = "added" | "shared";
 
@@ -55,10 +54,16 @@ function writeFlag(step: Step, fid: number | null) {
 }
 
 export function PreLaunchScreen() {
+  const { environment } = useViewer();
+  // Still asking the host who this is: the table alone, so neither page flashes before the other.
+  if (environment === "loading") return <div className="tabletop-surface fixed inset-0 z-50" />;
+  return environment === "farcaster" ? <FarcasterChecklist /> : <PreLaunchWeb />;
+}
+
+function FarcasterChecklist() {
   const viewer = useViewer();
-  const { add, adding, added: addedRemote, inFarcaster, ready } = useAddMiniApp();
+  const { add, adding, added: addedRemote } = useAddMiniApp();
   const fid = viewer.fid;
-  const loading = !ready;
 
   const [addedLocal, setAddedLocal] = useState(false);
   const [sharedLocal, setSharedLocal] = useState(false);
@@ -72,7 +77,6 @@ export function PreLaunchScreen() {
 
   // Server is the source of truth: promote to confirmed once the DB says added/shared (never demote).
   useEffect(() => {
-    if (!inFarcaster) return;
     let alive = true;
     fetchCampaignStatus().then((s) => {
       if (!alive || !s) return;
@@ -82,7 +86,7 @@ export function PreLaunchScreen() {
     return () => {
       alive = false;
     };
-  }, [inFarcaster]);
+  }, []);
 
   const added = addedRemote || addedLocal;
   const shared = sharedLocal;
@@ -101,30 +105,22 @@ export function PreLaunchScreen() {
 
   const handleShare = useCallback(async () => {
     setNote(null);
-    const embeds = [`${SITE_URL}/play`] as [string];
     try {
-      if (inFarcaster) {
-        const sdk = (await import("@farcaster/miniapp-sdk")).default;
-        // composeCast resolves with { cast: null } if the user closes the composer without posting.
-        const result = await sdk.actions.composeCast({ text: SHARE_TEXT, embeds });
-        if (!result?.cast) {
-          setNote("Cast not shared yet. Tap Share to post it.");
-          return;
-        }
-      } else {
-        // Web fallback: open the Warpcast composer in a new tab (can't confirm the post here).
-        const url = new URL("https://warpcast.com/~/compose");
-        url.searchParams.set("text", SHARE_TEXT);
-        embeds.forEach((e) => url.searchParams.append("embeds[]", e));
-        window.open(url.toString(), "_blank", "noopener,noreferrer");
+      const sdk = (await import("@farcaster/miniapp-sdk")).default;
+      // composeCast resolves with { cast: null } if the user closes the composer without posting.
+      // The /play embed renders a launchable Lexigotchi card.
+      const result = await sdk.actions.composeCast({ text: SHARE_TEXT, embeds: [`${SITE_URL}/play`] });
+      if (!result?.cast) {
+        setNote("Cast not shared yet. Tap Share to post it.");
+        return;
       }
       setSharedLocal(true);
       writeFlag("shared", fid);
-      if (inFarcaster) void confirmShareCast(); // server-verify the cast (Neynar) → records the proof
+      void confirmShareCast(); // server-verify the cast (Neynar) → records the proof
     } catch {
       setNote("Couldn’t open the composer. Give it another go.");
     }
-  }, [inFarcaster, fid]);
+  }, [fid]);
 
   const heroSub = done
     ? "You’re on the list. You were here before the doors opened. See you on opening night."
@@ -159,17 +155,10 @@ export function PreLaunchScreen() {
               <TileWord word="early" upper={[false, false, false, false, false]} detail="bust" size={48} />
             </div>
             <p className="mt-2 text-center text-xs leading-relaxed text-ink/70">
-              Every verified player gets a <strong>free pack of 5</strong> plus <strong>10 free daily letters</strong>: prove you’re one person
-              when the game opens.
+              Your first {FREE_TO_START} letters are free: a <strong>pack of {FREE_PACK}</strong> plus{" "}
+              <strong>{FREE_DAILIES} free daily letters</strong>, yours to collect when the game opens.
             </p>
           </div>
-
-          {/* web heads-up — adding requires a Farcaster client */}
-          {!inFarcaster && !loading && (
-            <div className="mt-4 rounded-xl border-2 border-gold/50 bg-gold/10 px-3 py-2 text-xs leading-relaxed text-ink/70">
-              You’re on the web. Open Lexigotchi inside Farcaster to add the app. You can still share from here.
-            </div>
-          )}
 
           {/* the two steps */}
           <div className="cel mt-5 rounded-2xl bg-card p-4">
@@ -181,7 +170,7 @@ export function PreLaunchScreen() {
                 {added ? (
                   <DoneTag>Added</DoneTag>
                 ) : (
-                  <Button size="sm" onClick={handleAdd} disabled={adding || loading || !inFarcaster}>
+                  <Button size="sm" onClick={handleAdd} disabled={adding}>
                     {adding ? <CircleNotch weight="bold" size={15} className="animate-spin" /> : <Plus weight="bold" size={15} />}
                     Add
                   </Button>
@@ -192,7 +181,7 @@ export function PreLaunchScreen() {
                 {shared ? (
                   <DoneTag>Shared</DoneTag>
                 ) : (
-                  <Button size="sm" variant="teal" onClick={handleShare} disabled={loading}>
+                  <Button size="sm" variant="teal" onClick={handleShare}>
                     <ShareNetwork size={15} /> Share
                   </Button>
                 )}
