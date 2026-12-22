@@ -1,6 +1,6 @@
 /**
  * GET /api/shop: the Shop's registry and what each item is (decisions.md #22). Public chain data and
- * public metadata; nothing about any player. 404 while SHOP_ENABLED is off (and always on mainnet),
+ * public metadata; nothing about any player. 404 while SHOP_ENABLED is off or no Shop is deployed,
  * so a client can't run ahead of the switch. The client turns this into cards with lib/shop/rules.ts.
  *
  * `metaKnown` is false when the database couldn't say what the items are: every `meta` is null

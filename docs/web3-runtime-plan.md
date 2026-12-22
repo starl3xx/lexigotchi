@@ -77,7 +77,7 @@ Still to do on Sepolia:
 | What | Where it lives | Notes |
 |---|---|---|
 | Owner and treasury | A hardware wallet | Used rarely: ownership, `setPriceKeeper`, parameter ceilings |
-| Signer key | Vercel `SIGNER_PRIVATE_KEY` | The mint authority: it can sign free packs. Never reuse Sepolia's. |
+| Signer key | Vercel `SIGNER_PRIVATE_KEY` | The mint authority: it can sign free packs. Mainnet reuses Sepolia's (the owner, 2026-12-22, decisions.md #139). |
 | Draw secret | Vercel `SIGNER_DRAW_SECRET` | Random and permanent. Changing it re-rolls every unrevealed commit. |
 | Keeper key | Vercel `KEEPER_PRIVATE_KEY` | Fund it with a little ETH for gas |
 | Price-keeper key | Vercel `PRICE_KEEPER_PRIVATE_KEY` | A third key, its own (never the keeper's: its cron runs every five minutes and would race the keeper's nonce). Production only. Fund it with a little ETH, and make its address each contract's `priceKeeper` (`PRICE_KEEPER` at deploy). decisions.md #78. |
@@ -331,16 +331,17 @@ Live on Base Sepolia since 2026-11-25 (`config/deployments.base-sepolia.json` `s
    `shop_items`, `shop_index`, and `word_picks` (it copies `word_scenes` in). Until it runs, scene
    picks keep working from `word_scenes`, and purchases aren't recorded in the wardrobe.
 2. **Switch it on for the test build:** `NEXT_PUBLIC_SHOP_ENABLED=true` in Vercel Production (inlined
-   at build, so a merge redeploys it). Mainnet ignores it.
+   at build, so a merge redeploys it). Mainnet reads it too since decisions.md #139: the Shop opens
+   there with the registry PR that names it.
 3. **Sponsored buys (optional):** add the Shop's `buy`/`buyWithPermit` and MockUSDC's `approve`/`faucet`
    to the CDP paymaster policy first, then let those calls ask for sponsorship. Until then they pay
    their own gas.
-4. **Before a mainnet Shop:** your go-ahead for `contracts/script/DeployShop.s.sol` (it creates no
-   items and refuses a pool key that doesn't hash to $WORD's pool id); a re-scan of the Shop's audit
-   fixes and a fork measurement of the sweep-sandwich economics (`contracts/AUDIT.md`, fourth pass); `PRICE_KEEPER_PRIVATE_KEY` set,
-   or the floor's peg goes stale; a sales-tax check with an accountant (the spec: Iowa taxes some
-   digital products); each real item's `shop_items` row BEFORE its `addItem`; and a change to
-   `lib/shop/rules.ts` `shopOn`, which keeps mainnet off on purpose.
+4. **Before a mainnet Shop:** done on 2026-12-22 (decisions.md #139): the owner's go-ahead for
+   `contracts/script/DeployShop.s.sol` (it creates no items and refuses a pool key that doesn't hash
+   to $WORD's pool id), the re-scan and the fork measurement of the sweep (`contracts/AUDIT.md`,
+   fifteenth pass), and `shopOn`. Still owed: `PRICE_KEEPER_PRIVATE_KEY` set, or the floor's peg goes
+   stale; a sales-tax check with an accountant (the spec: Iowa taxes some digital products; the
+   owner's); and each real item's `shop_items` row BEFORE its `addItem`.
 
 ## Known follow-ups (not blockers)
 
