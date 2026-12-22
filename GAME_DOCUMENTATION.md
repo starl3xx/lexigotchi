@@ -222,8 +222,8 @@ the same numbers as the fee, until then.
 
 (Each count is exact for 4,382 words, and `npm test` pins all five; 4,379 words had two Commons and one Rare fewer. Percentile cuts at 50/80/95/99%
 gave 2,292/1,375/687/184/46 for 4,584 words until #105; the spec's Appendix B was written for 4,438
-words.) **Mainnet freezes its tiers at its deploy** (decisions.md #106, `npm run tiers:freeze`): from
-then on a word's tier never changes, and a word added later takes its tier from the frozen score
+words.) **Mainnet's tiers are frozen** (decisions.md #106, `npm run tiers:freeze`; `base.v1`, the
+4,382-word dictionary, 2026-12-21): a word's tier never changes, and a word added later takes its tier from the frozen score
 thresholds, so the counts may drift above 50 and 200. Base Sepolia derives them. **JAZZY** is
 the apex crown — the only word combining two distinct ultra-rares with a double letter.
 

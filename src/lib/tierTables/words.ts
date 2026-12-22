@@ -5,5 +5,8 @@
  * table where they don't). Written by `npm run tiers:freeze`, never by hand.
  */
 import type { Tier, TierTable } from "../economy";
+import { TIER_WORDS_V1 as baseV1 } from "./base.v1.words";
 
-export const FROZEN_TIER_WORDS: Readonly<Partial<Record<TierTable["chainId"], Readonly<Record<Tier, readonly string[]>>>>> = Object.freeze({});
+export const FROZEN_TIER_WORDS: Readonly<Partial<Record<TierTable["chainId"], Readonly<Record<Tier, readonly string[]>>>>> = Object.freeze({
+  8453: baseV1,
+});

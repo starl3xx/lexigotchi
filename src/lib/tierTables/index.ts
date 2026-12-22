@@ -7,11 +7,14 @@
  * never edited) and `base.v1.words.ts`, and rewrites this file and `words.ts` to register them. A
  * network with no entry derives its tiers.
  *
- * NONE IS FROZEN YET: every network derives its tiers. Base mainnet is frozen at its own deploy.
+ * FROZEN: base (8453). Every other network derives its tiers.
  */
 import type { FrozenTiers } from "../economy";
+import { TIER_TABLE_V1 as baseV1 } from "./base.v1";
 
-export const FROZEN_TIER_TABLES: Readonly<Partial<Record<FrozenTiers["chainId"], FrozenTiers>>> = Object.freeze({});
+export const FROZEN_TIER_TABLES: Readonly<Partial<Record<FrozenTiers["chainId"], FrozenTiers>>> = Object.freeze({
+  8453: baseV1,
+});
 
 /** The frozen table for a NEXT_PUBLIC_CHAIN_ID value (Base mainnet, 8453, when unset), or undefined. */
 export function frozenTierTableFor(chainId: string | undefined): FrozenTiers | undefined {

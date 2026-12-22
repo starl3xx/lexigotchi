@@ -982,3 +982,11 @@ for any file that names the redeploy and isn't here.
      `/collab/*` pitch pages show 1 of 3 free founding slots left alongside Clanker and Doodles.
      Keep all reserved five-word sets private in Postgres (`/admin` dictionary plan + Sets tab,
      never in this repo). Owner.
+
+- **Mainnet's word tiers are frozen** (decisions.md #106): `src/lib/tierTables/base.v1.ts` and
+  `base.v1.words.ts`, written on 2026-12-21 from the 4,382-word dictionary (Common 2,191, Uncommon
+  1,314, Rare 627, Legendary 200, Mythic 50). Its PR is stacked on the dictionary PR and HELD with
+  it: it merges right after it on the day (the run sheet's step 3.4), never before. It switches on
+  for mainnet builds only (chain 8453); Base Sepolia derives its tiers. The frozen tiers are today's
+  derived tiers, so `economy.json`, the dictionary root, and the contracts fingerprint do not move.
+  Never run the freeze again: it refuses to overwrite a table, and a new table is a new version.

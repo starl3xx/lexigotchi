@@ -19,7 +19,8 @@
  *                   words; the spec's 4,438-word figures were 2219/1330/667/177/45.)
  *   - Frozen tiers: once a network's tiers are frozen (`npm run tiers:freeze`, src/lib/tierTables/,
  *                   decisions.md #106), `wordTier` answers from that table, and a word added later
- *                   takes its tier from the table's score thresholds. None is frozen yet.
+ *                   takes its tier from the table's score thresholds. Base mainnet's is frozen
+ *                   (`base.v1`, 4,382 words, 2026-12-21); Base Sepolia derives its tiers.
  *
  * NO WORD LIST HERE (decisions.md #111): the browser loads this module, and the browser gets only the
  * words the game offers. What the derivation needs from the dictionary (its size, the 26 letters'

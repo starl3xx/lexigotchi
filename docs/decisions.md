@@ -6642,6 +6642,11 @@ setter. All small, riding existing suite patterns.
       browser's `wordTier` answers from the thresholds alone, so the freeze refuses a table in which
       any word's tier differs from the one its score earns against them (a cut between two words of
       one score; `tierTableDisagreements`). Today's dictionary has none. Commit all four files.
+    - **Frozen for mainnet on 2026-12-21** (`base.v1`, from the 4,382-word dictionary of #136):
+      Common 2,191, Uncommon 1,314, Rare 627, Legendary 200, Mythic 50. Its PR is stacked on the
+      dictionary PR (#613) and merges right after it on the day. The frozen tiers are today's
+      derived tiers, so the dictionary root and `economy.json` are unchanged. Base Sepolia still
+      derives its tiers.
 
 107. **A new jackpot answer pool, V2, for every new chain. V1 stays for the chain it is in.**
     (starl3xx, 2026-11-28: "If V1 stays the pool, about one day in nine would reveal a word nobody
