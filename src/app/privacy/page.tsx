@@ -7,9 +7,10 @@
  * a period, the owner's "cleanup first"), the session from `profile/session.ts`. Where nothing
  * deletes a thing on a schedule, the page says "until you ask us", never a period.
  *
- * Processors are named. Two that a reader would not guess are named on purpose: Neynar's analytics
+ * Processors are named. Three that a reader would not guess are named on purpose: Neynar's analytics
  * inside Farcaster and Base App (Amplitude, `analyticsEnabled` in MiniAppHost; the owner chose to
- * keep it and say so), and the blockchain node providers every wallet read goes through.
+ * keep it and say so), the blockchain node providers every wallet read goes through, and TelemetryDeck,
+ * which counts visits (`lib/analytics.ts` lists every field it is sent; decisions.md #140).
  *
  * A change to what is stored, how long, or who receives it changes this page in the same PR
  * (.claude/rules/legal.md).
@@ -139,8 +140,16 @@ export default function PrivacyPage() {
           shows, and anyone who knows your wallet address can read them.
         </p>
         <p>
+          <Lead>Visits.</Lead>
+          We count visits to the landing page, the game, and shared word pages, so we can see whether people find the game and where they
+          get stuck. For each visit we count the kind of page, the site and the campaign that sent you, your browser’s language, and
+          whether you are on the web or in Farcaster. In the game we also count four steps: opening the list of wallets, connecting a
+          wallet (and whether this browser has connected it before), starting a pack, and getting one. A count never includes your wallet
+          address, your Farcaster ID, your name, or your email. TelemetryDeck keeps the counts for us.
+        </p>
+        <p>
           <Lead>Technical data.</Lead>
-          Your IP address is used only to limit how often one connection can call the game, as a counter that expires within{" "}
+          We use your IP address only to limit how often one connection can call the game, as a counter that expires within{" "}
           {RATE_LIMIT_COUNTER_MINUTES} minutes. We do not store it in our database. Our host keeps its own request logs for a limited
           time, and these can include a wallet address that is part of a web address. Messages our code writes to those logs shorten
           wallet addresses in most places, but not in all of them.
@@ -192,6 +201,11 @@ export default function PrivacyPage() {
             notification tokens Farcaster sends when you add the app. Inside Farcaster and Base App, Neynar’s analytics also record your
             FID, your Farcaster username, and events such as opening or adding the app and turning notifications on or off, in Neynar’s
             account with Amplitude.
+          </li>
+          <li>
+            <Lead>TelemetryDeck</Lead>counts visits. Your browser sends it the counts directly, so it sees your IP address and which
+            browser and device you use. It says it never stores the IP address: it mixes it with your browser’s details into a scrambled
+            code that changes every day, so it can tell two visitors apart on one day and cannot follow you to the next.
           </li>
           <li>
             <Lead>Farcaster</Lead>checks your Farcaster sign-in.
@@ -252,7 +266,7 @@ export default function PrivacyPage() {
         <p>
           We use your wallet, your profile, your choices in the game, and your Market orders because you asked to play, and the game
           cannot work without them. We use your email, your browser reminders, and your Telegram link because you turned them on, and
-          you can turn each one off at any time. We keep visit counts, rate-limit counters, and bug reports because we have a legitimate
+          you can turn each one off at any time. We count visits, and keep rate-limit counters and bug reports, because we have a legitimate
           interest in keeping the game working and fair. We keep the free-letter records and the earnings records because they are how
           the game keeps its promises: one free letter per person, and every share paid to the right wallet.
         </p>
@@ -281,7 +295,8 @@ export default function PrivacyPage() {
             ["Browser reminder subscriptions", "Until you turn reminders off in that browser, or its push service tells us it is gone"],
             ["Your Telegram link", "Until you unlink it, send the bot /unlink, or block the bot"],
             ["Your choices in the game, picks, and wishlist", "Until you change them or ask us to delete them"],
-            ["Visit counts", "Until you ask us to delete them"],
+            ["The days your wallet opened the game", "Until you ask us to delete them"],
+            ["Visit counts at TelemetryDeck", "Under TelemetryDeck’s own terms. They name nobody, so we cannot find yours to delete them"],
             ["Bug reports", "Until you ask us to delete them"],
             [`Email you send to ${HELP_EMAIL}`, "Until you ask us to delete it, unless the law needs us to keep it"],
             ["Market orders", "Until the order is sold, cancelled, or expired"],
