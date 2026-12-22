@@ -990,3 +990,16 @@ for any file that names the redeploy and isn't here.
   for mainnet builds only (chain 8453); Base Sepolia derives its tiers. The frozen tiers are today's
   derived tiers, so `economy.json`, the dictionary root, and the contracts fingerprint do not move.
   Never run the freeze again: it refuses to overwrite a table, and a new table is a new version.
+
+- **HOLD: the mainnet switch PR (branch `chore/mainnet-switch`), merged with the registry PR.** It
+  moves the player docs from the test build to mainnet: `index.mdx`, `quickstart.mdx`, `faq.mdx`,
+  `contracts.mdx`, `shop.mdx`, `showcase-and-swap.mdx`, `earning.mdx`, and `sets.mdx`. The closed-beta
+  and test-network notes go, and Words' two claim forms gain `maxFee` and the 25% daily band. Before
+  it merges:
+  1. Replace each `TODO_<key>` in `contracts.mdx` with the registry's address, and delete the row of a
+     contract that did not deploy. `tests/next-redeploy.test.ts` fails until the table and
+     `config/deployments.json` name the same contracts, so the PR can't pass with a placeholder.
+  2. If the Collector's case waits (run sheet step 0.9), take it out of `shop.mdx`. If Letterpress
+     waits (step 0.8), the letter totals lose its 877 (`letters.mdx`, `faq.mdx`).
+  3. If "Move here" is not sponsored (step 0.11), take "With Coinbase Wallet the move is free" out of
+     `profile.mdx`. The game's own line follows the setting (`Wallets.tsx`); the docs do not.

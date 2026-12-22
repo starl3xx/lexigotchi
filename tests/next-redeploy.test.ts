@@ -92,12 +92,24 @@ describe("docs/next-redeploy.md holds what the next redeploy changes", () => {
     expect(NAMES_THE_REDEPLOY.test(asOneLine("Sepolia\nkeeps 2.5×"))).toBe(true);
   });
 
-  it("docs-site/contracts.mdx shows only addresses the registry holds", () => {
-    const registry = readFileSync(join(ROOT, "config/deployments.base-sepolia.json"), "utf8").toLowerCase();
-    const shown = [...readFileSync(join(ROOT, "docs-site/contracts.mdx"), "utf8").matchAll(/sepolia\.basescan\.org\/address\/(0x[0-9a-fA-F]{40})/g)].map((m) => m[1]);
+  it("docs-site/contracts.mdx shows exactly the contracts the mainnet registry holds", () => {
+    // The switch PR ships this table with TODO_<key> links, so it fails here until the registry PR's
+    // addresses are filled in: the docs never go live with a missing, extra, or Sepolia address.
+    const registry = JSON.parse(readFileSync(join(ROOT, "config/deployments.json"), "utf8"));
+    const held: Record<string, string | null | undefined> = {
+      ...registry.contracts,
+      shop: registry.shop?.shop,
+      cosmetics: registry.shop?.cosmetics,
+      itemFees: registry.shop?.itemFees,
+      letterpress: registry.letterpress?.address,
+    };
+    const page = readFileSync(join(ROOT, "docs-site/contracts.mdx"), "utf8");
+    expect(page).not.toContain("sepolia.basescan.org");
+    const table = page.slice(page.indexOf("## Contracts on Base"), page.indexOf("## Claiming a word"));
+    const shown = [...table.matchAll(/basescan\.org\/address\/(\w+)\)/g)].map((m) => m[1].toLowerCase());
+    const want = Object.values(held).flatMap((a) => (a ? [a.toLowerCase()] : []));
     expect(shown.length).toBeGreaterThan(0);
-    const unknown = shown.filter((a) => !registry.includes(a.toLowerCase()));
-    expect(unknown, "docs-site/contracts.mdx shows an address the Sepolia registry doesn't have: update its table to the registry.").toEqual([]);
+    expect(shown.sort(), "docs-site/contracts.mdx and config/deployments.json name different contracts: update the table to the registry.").toEqual(want.sort());
   });
 
   it("scans real files (a moved folder would make the phrase check pass on nothing)", () => {
