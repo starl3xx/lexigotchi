@@ -8,7 +8,7 @@ import { parseShowcase } from "@/lib/showcaseServer";
 import { parseLinkScene } from "@/lib/scenes";
 import { earningsCardPath, earningsCardUrl, earningsShareUrl, parseTz, type EarningsShareLook } from "@/lib/earningsShare";
 import { readEarningsShare } from "@/lib/earningsShareToken";
-import { BASE_APP_ID, embedsWithImage } from "@/lib/site";
+import { BASE_APP_ID, PRELAUNCH, embedsWithImage } from "@/lib/site";
 
 /**
  * A shared "Your earnings" (lib/earningsShare.ts): the page an X or Farcaster link opens. Its
@@ -86,7 +86,7 @@ export default async function EarningsSharePage({ params, searchParams }: Props)
           prefetch={false}
           className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-6 py-3.5 font-display text-lg font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep"
         >
-          Play Lexigotchi
+          {PRELAUNCH ? "Coming soon" : "Play Lexigotchi"}
         </Link>
         <Link href="/" className="font-medium text-ink/70 underline hover:text-candy">
           How it works

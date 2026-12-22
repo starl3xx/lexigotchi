@@ -29,6 +29,7 @@
     "contracts:build": "cd contracts && forge build",
     "contracts:test": "cd contracts && forge test",
     "registry:check": "tsx scripts/registry-flag-check.ts",
+    "run-sheet:build": "node docs/mainnet-run-sheet/build.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",

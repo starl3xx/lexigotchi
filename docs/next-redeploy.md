@@ -234,7 +234,7 @@ were deployed on their own since then, and are redeployed now only because the s
 | **New, and not deployed by the day's scripts:** `ItemFees`, a Shop item's one-time $WORD fee (the case's $1 a word), set in dollars and paid at Letters' peg, split through the FeeRouter by a source the owner sets per item, recorded per (item, target, payer) for good; its router and peg are owner-set, so the record outlives a redeploy. Deployed after the day by `DeployItemFees.s.sol` (section 5, step 13) | ItemFees | #90 | `ItemFees.feeRouter()` is the new FeeRouter, `FeeRouter.isCollector(ItemFees)` is true, `ItemFees.quote(<case item id>)` equals `Letters.packPrice()` |
 | **New, and not deployed by the day's scripts:** `Letterpress`, the weekend press (decisions.md #121, PR #569). A commit takes a signer voucher per profile (at most `maxPerProfile`, 2, presses a window, shared across linked wallets), a fee of 2× `Letters.packPrice()` (`priceMultipleBps` 20000) routed as `FeeSource.FORGE` (8), and 5 lowercase letters into escrow; one open commit a wallet (`pendingCommitOf`, `PendingCommitExists`). The server's signed reveal burns the 5 and mints one grail through `Letters.forge`, drawn by what is left of each grail's `forgeCap`; after 1 hour `recoverUnrevealed` returns the letters, not the fee. The window recurs from Saturday 00:00 UTC for 48 hours (`WEEKEND_EPOCH`, `setSchedule`), the owner can add one with `setOverrideWindow`, and `pause` stops new commits (reveals still land). Deployed beside the suite by `DeployLetterpress.s.sol` from the Ledger (`LETTERPRESS_OWNER` the Ledger, `WIRE=false`), then from the Ledger `FeeRouter.setCollector(<letterpress>, true)` and `Letters.setForger(<letterpress>)`, which names a forger once only | Letterpress | #121, #569 | `Letterpress.owner()` is the Ledger, `Letterpress.signer()` is the registry's signer, `Letters.forger()` is the Letterpress, `FeeRouter.isCollector(<letterpress>)` is true, `Letterpress.remainingPool()` is 875 less the letters pressed |
 | Several letters rolled in one transaction (a "round"): `commitLooseRolls(uint8[])` is one ordinary roll per letter, each paying the full `rollPrice` (one transfer, routed as ROLL), with its own commit id, its own pity snapshot, and its own reveal, so no odds change; a repeated letter or one with an open roll reverts `RollOpen`, an empty list `NoRolls`. Rounds are finished by the relayer through Multicall3, which needs no contract. The game offers a round only when the registry says `"rollRounds": true` (section 4, step 7) | Rolls | #94 (the owner, 2026-11-30: "make it part of tomorrow's redeploy") | `commitLooseRolls` is in the deployed ABI |
-| Several letters inside one Word rolled in one transaction: `commitWordRolls(uint256 tokenId, uint8[] positions)` is one ordinary `commitWordRoll` per position (including caretaker support on staked words), one ERC-20 transfer of `rollPrice * n`, consecutive commit ids, individual pity snapshots, and independent reveals (`AlreadyRaised` on uppercase slots, `RollOpen` on repeated positions or two slots holding the same letter). Gated by `"wordRollRounds": true` in the registry; before then the app batches `commitWordRoll` calls through `sendCallsAttributed` | Rolls | #94 (the owner, 2026-12-02: "Both: batch commitWordRoll now on Sepolia AND add native commitWordRolls to Rolls.sol for mainnet") | `commitWordRolls` is in the deployed ABI; set `"wordRollRounds": true` in the mainnet registry |
+| Several letters inside one Word rolled in one transaction: `commitWordRolls(uint256 tokenId, uint8[] positions, uint256 maxPrice)` (the `maxPrice` came with decisions.md #118) is one ordinary `commitWordRoll` per position (including caretaker support on staked words), one ERC-20 transfer of `rollPrice * n`, consecutive commit ids, individual pity snapshots, and independent reveals (`AlreadyRaised` on uppercase slots, `RollOpen` on repeated positions or two slots holding the same letter). Gated by `"wordRollRounds": true` in the registry; before then the app batches `commitWordRoll` calls through `sendCallsAttributed` | Rolls | #94 (the owner, 2026-12-02: "Both: batch commitWordRoll now on Sepolia AND add native commitWordRolls to Rolls.sol for mainnet") | `commitWordRolls` is in the deployed ABI; set `"wordRollRounds": true` in the mainnet registry |
 | **Salted dictionary leaves**: a leaf is (word, tier, salt) and both `claim` overloads take `bytes32 salt` after `tier` (selectors `0x1128fa09` and `0x4d4ac725`). Every claim's proof is public calldata, and unsalted, its neighbouring hashes told which dictionary words the root leaves out (a simulation found 162 of a 307-word held set from 60 proofs). The salt is an HMAC of the word under `DICTIONARY_SALT_SECRET` (`lib/onchain/dictionarySalt`); the proof route hands it out with the proof. The voucher check moves to `_checkVoucher` (stack depth; same checks, same order). `Deploy.s.sol` now REQUIRES `DICTIONARY_ROOT`: `economy.json`'s root is unsalted and would refuse every claim | Words, Deploy | #108 (the owner, 2026-12-01: "salted sounds good... can we do for redeploy on Sepolia?") | a claim through the game succeeds (its salt came from the proof route); `Words.dictionaryRoot()` is the root `npm run sets -- reserve` printed |
 | **The owner key can't name itself to the pots or the letter roles, and the keeper is capped** (the owner, 2026-12-01: "we should make it so the owner key can't set itself as those things... esp. before today's redeploy"; "contracts only, set once"; "cap it"). `FeeRouter.setPayers` works ONCE, and each payer must be a deployed contract that isn't the owner (`PayersAlreadySet`, `PayerNotAContract`). `Letters.setUpgrader` adds only a contract that isn't the owner and only until `lockUpgraders()`, which `Deploy.s.sol` calls after Rolls and Words; removing always works (`RoleLocked`, `RoleNotAContract`, `upgradersLocked`, `UpgradersLocked`). `Letters.setForger` names a Forge once (a contract, not the owner), then takes only `address(0)` (`forgerNamed`). `MerkleEpochs.openEpoch` asks each stream's `_checkOpen`: `YieldDistributor` opens only TODAY's UTC day, for at most 1% of the pool (`DAILY_CAP_BPS` = 100, `NotToday`, `OverDailyCap`); `Bounty` opens only the week that just ended (`PERIOD_DAYS` = 7, `NotLastWeek`). The keeper already numbers and sizes epochs this way (`tests/owner-key-limits.test.ts`) | FeeRouter, Letters, MerkleEpochs, YieldDistributor, Bounty, Deploy | #95 | `Letters.upgradersLocked()` is true; `Letters.isUpgrader(Rolls)` and `(Words)` are true; `FeeRouter.poolPayer()`, `jackpotPayer()`, `bountyPayer()` are the new YieldDistributor, Jackpot, Bounty; `YieldDistributor.DAILY_CAP_BPS()` is 100; `Bounty.PERIOD_DAYS()` is 7; after the next 00:05 UTC run, the keeper's log shows `yield: openEpoch success` |
 | **Words' raisers and Rolls' Staking take contracts only, and lock when the owner says** (the owner, 2026-12-01: "Add a lock, use it later"; found by Bugbot on #482). `Words.setRolls` / `setPrestige` and `Rolls.setStaking` take only an address with code that isn't the owner (`RoleNotAContract`; `setStaking` may also unset), and revert `RoleLocked` after the owner's one-way `Words.lockRaisers()` (both must be set; `raisersLocked`, `RaisersLocked`) or `Rolls.lockStaking()` (`stakingLocked`, `StakingLocked`). `Deploy.s.sol` names each once and locks NEITHER (`tests/owner-key-limits.test.ts`); the console has both locks (Wiring) | Words, Rolls, Deploy | #95 (section 1, decision 4) | `Words.rolls()` is the new Rolls, `Words.prestige()` the new Prestige, `Rolls.staking()` the new Staking; `Words.raisersLocked()` and `Rolls.stakingLocked()` are false |
@@ -684,6 +684,15 @@ chain_id = 84532;`. Owner, only if he chooses it.
 
 ## 6. Copy and notes that change on the day
 
+**The game is closed until launch (2026-12-22, decisions.md #138).** To open it:
+1. Remove `NEXT_PUBLIC_PRELAUNCH` from Vercel Production just before the build that opens the game
+   (the run sheet's Vercel step). That one setting reopens `/play`, puts every play link back, and
+   starts the automatic posts and reminders again.
+2. In the same PR, take the "The beta is closed" warning out of `docs-site/index.mdx` and
+   `docs-site/quickstart.mdx`: the docs can't read the setting.
+3. The three "How It Works" posts on X (4, 5, and 6 of 6) were taken off the schedule and wait as
+   drafts in Typefully. The owner gives them new dates.
+
 **Done 2026-12-02 in the registry PR:** every file below now says what is true of the new suite.
 Only the heading of the standing rule in `CLAUDE.md` ("The next redeploy has one list") still names
 a redeploy, and it means mainnet's. This list moves into the redeploy's history with sections 1 to 5.
@@ -736,6 +745,10 @@ for any file that names the redeploy and isn't here.
   should print, and one script for every on-chain check. Rehearse every command on a fork of the
   network before handing it over. Never put where a key is kept in it. Two of its checks exist
   already: the word-round fork test and `npm run registry:check` (the word multi-roll item below).
+  **Started 2026-12-07 in `docs/mainnet-run-sheet/`:** `run-sheet.md` holds the steps (each cites
+  the item here it comes from, and says how ready it is: open, decided, draft, checked, or
+  rehearsed), and its README says how any agent finds the owner's page, reads the owner's
+  ticks, and updates it. When an item here changes, the step that cites it changes in the same PR.
 
 - **Lock Words' raisers and Rolls' Staking** (section 1, decision 4): once Rolls, Prestige, and
   Staking are final, the owner calls `Words.lockRaisers()` and `Rolls.lockStaking()` (the console's
@@ -746,8 +759,9 @@ for any file that names the redeploy and isn't here.
 - **Word multi-roll (`Rolls.commitWordRolls` + `"wordRollRounds": true`, #524):** Inline multi-roll
   inside a word card is already live on Base Sepolia by batching individual `commitWordRoll` calls
   (`"wordRollRounds": false` in `config/deployments.base-sepolia.json`). Mainnet deploys the updated
-  `Rolls.sol` with native `commitWordRolls(uint256 tokenId, uint8[] positions)` (one transaction and
-  one ERC-20 transfer on every wallet, including legacy EOAs). Base Sepolia's Rolls can't be
+  `Rolls.sol` with native `commitWordRolls(uint256 tokenId, uint8[] positions, uint256 maxPrice)`
+  (one transaction and one ERC-20 transfer on every wallet, including legacy EOAs; `maxPrice` is
+  the most-you'll-pay of decisions.md #118). Base Sepolia's Rolls can't be
   replaced in place (its Letters has locked its upgraders, so a new Rolls could never raise a loose
   letter there), so the fork test below is where it runs before mainnet. Reviewed in `contracts/AUDIT.md`, thirteenth pass (2026-12-02): nothing at
   its threshold, and three findings below it, which the owner decided the same day (decisions.md
@@ -789,8 +803,12 @@ for any file that names the redeploy and isn't here.
   1. **Before the deploy:** rerun `scripts/round-relay-fork-check.ts` and
      `scripts/word-round-relay-fork-check.ts` against the final `Rolls.sol` (each swaps the new code
      in at Sepolia's Rolls through `scripts/fork-rolls-swap.ts`, which moves the storage the band
-     shifted; each now also checks that a cap one wei under the price reverts `PriceAboveMax`), and
-     `scripts/repeg-fork-check.ts` on a fork of the new suite.
+     shifted; each now also checks that a cap one wei under the price reverts `PriceAboveMax`).
+     `scripts/repeg-fork-check.ts` can't run on a fork of the new suite: it refuses any chain but
+     Base Sepolia (it requires `NEXT_PUBLIC_CHAIN_ID=84532` and uses viem's `baseSepolia`), so it
+     proves the price keeper only against Sepolia's suite, which has no day band
+     (`"repegDayCaps"` false). The band itself has unit tests (`contracts/test/Lexigotchi.t.sol`,
+     `tests/repeg-band.test.ts`), but no fork check yet runs the price keeper against it.
   2. **The registry PR:** `"feeCaps": true` and `"repegDayCaps": true`, then `npm run registry:check
      -- --network base --rpc <a Base mainnet RPC>` must print "all passed" (it reads all five priced
      contracts for both flags).
@@ -840,8 +858,8 @@ for any file that names the redeploy and isn't here.
      taken meanwhile, renumber it and every "#136" the PR writes. Re-run `npm run derive:stats`,
      `npm run derive`, and `npm run derive:contracts`, then the full suite.
   2. Check `contracts/config/economy.json`: `wordCount` 4382, `caps` sum 65,730, `forgeCaps` sum 877.
-     The launch counts are 310 held (280 themed, 30 in the 2 sponsor reserves; `src/lib/launchCounts.ts`,
-     the owner, 2026-12-16), so the Sets tab's summary must show 30 reserved words, by tier as
+     The launch counts are 319 held (279 themed, 40 in the 3 sponsor reserves; `src/lib/launchCounts.ts`,
+     the owner, 2026-12-22), so the Sets tab's summary must show 40 reserved words, by tier as
      `LAUNCH_HELD_BY_TIER` says, before `npm run sets -- reserve`. Sepolia's database still shows 28.
   3. Every later step that reads the dictionary runs from a checkout with it: the mainnet answer seed
      (`npm run answerchain:generate -- --new-seed`, which must print `answerPool: "v3"` and 4,382
@@ -866,7 +884,8 @@ for any file that names the redeploy and isn't here.
   link picture 1200 by 800 (3:2). Neither the manifest nor a tag names a chain, so neither changes at
   the switch. Quick Auth checks a token against `NEXT_PUBLIC_URL`'s host, notifications go through
   Neynar by FID (no chain in them), and the host's Buy (`swapToken`) names the real $WORD on Base
-  whatever the network is. `NEXT_PUBLIC_PRELAUNCH` is not set in Production, so `/play` is the game.
+  whatever the network is. The game is closed since 2026-12-22 (decisions.md #138): `NEXT_PUBLIC_PRELAUNCH` is `1`
+  in Production, so `/play` says "Coming soon" until it is removed (section 6).
   Still to do:
   1. **The builder code from the Farcaster wallet** (#600). The Farcaster wallet drops the optional
      `dataSuffix` capability: 149 game transactions on Base Sepolia from 7 wallets seen inside a

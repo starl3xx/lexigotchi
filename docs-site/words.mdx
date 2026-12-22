@@ -25,7 +25,7 @@ A word earns only once it’s staked, awake, and all UPPERCASE, and raising its 
 
 Half the dictionary is Common, and a Common word costs \$0.50. A word in a [collab set](/sets#collab-sets) counts as Legendary, so it costs \$2.50 (or \$4.00 if it was already Mythic). The fees are set in dollars and paid in \$WORD. As \$WORD moves, the game updates the amounts, and each tier’s fee stays the same multiple of the Common fee. The game shows the exact amount before you claim. A claim fee splits like a pack’s: see [where fees go](/fees).
 
-The dictionary is the same 4,382 five-letter words as [Let’s Have A Word!](/lets-have-a-word), with 310 held back for [themed sets](/sets) and partner collabs. Lexigotchi launches with **4,072 claimable words**, and themed sets add new words over time. The **Dictionary** tab shows every word you can claim now, who owns it, and how close you are to spelling it. A word held back for a set isn’t listed until its set unlocks.
+The dictionary is the same 4,382 five-letter words as [Let’s Have A Word!](/lets-have-a-word), with 319 held back for [themed sets](/sets) and partner collabs. Lexigotchi launches with **4,063 claimable words**, and themed sets add new words over time. The **Dictionary** tab shows every word you can claim now, who owns it, and how close you are to spelling it. A word held back for a set isn’t listed until its set unlocks.
 
 - **Each word shows the letters you hold.** A letter you don’t hold is an empty dashed tile, and the line under the word says where you stand: **You can spell it**, **Needs a q**, or **Needs one more o** when you hold one o and the word has two. Only the letters in the wallet you’re connected with count, as on Spell. A letter in one of your [linked wallets](/profile#linked-wallets) shows a dashed teal edge: [move it here](/profile#move-letters-between-wallets) to use it. A letter you have [for sale](/showcase-and-swap#sell-letters) doesn’t count: the word says so, with a link to your letters for sale.
 - **Tap a word to open it.** If it’s unclaimed, you see what you need and how to get it: mint a pack, or [buy the letter](/showcase-and-swap#buy-letters) in the Market. **Find a q in the Market** opens the Market on that letter’s sellers. You also see its rarity and its rank among all the words, its points, about what it costs to make, and whether it has been the daily word. If you can spell it, **Claim** claims it right there, with what it costs on the button.
@@ -62,9 +62,9 @@ Every word is scored by how rare its letters are and given one of five tiers. Th
 
 | Tier | Words | Weight | Claimable at launch |
 | --- | --- | --- | --- |
-| Common | 2,191 | 1 | 2,077 |
-| Uncommon | 1,314 | 1.25 | 1,205 |
-| Rare | 627 | 1.75 | 576 |
+| Common | 2,191 | 1 | 2,072 |
+| Uncommon | 1,314 | 1.25 | 1,202 |
+| Rare | 627 | 1.75 | 575 |
 | Legendary | 200 | 2.5 | 170 |
 | Mythic | 50 | 4 | 44 |
 
@@ -111,7 +111,7 @@ Changed your mind? **Dissolve** a word to unmake it and get its five letters bac
 
 ## Your word, onchain
 
-Each claimed word lives onchain on Base, under the [ERC-721](https://eips.ethereum.org/EIPS/eip-721) standard for one-of-a-kind items. The collection is called **Lexigotchi Word** (symbol `WORD-NFT`).
+Each claimed word lives onchain on Base, under the [ERC-721](https://eips.ethereum.org/EIPS/eip-721) standard for one-of-a-kind items. The collection is called **Lexigotchi Words** (symbol `LEXIWORD`).
 
 - **One word, one ID, for good.** A word’s ID is the keccak256 hash of the word in capitals, so CRANE always has the same ID and can only ever exist once.
 - **It holds its letters.** Your five letters move into the Words contract when you claim, and they stay there while the word exists. Raising a letter in a word swaps it for its UPPERCASE version inside the contract. The word’s case is read from those five letters, never stored on its own.

@@ -7516,10 +7516,12 @@ setter. All small, riding existing suite patterns.
       back where they were.) The Common cut, `floor(N × 0.5)`, grew by two and the Rare tier by one:
       2,191 / 1,314 / 627 / 200 / 50. The 50 Mythic and 200 Legendary words are the same 250 (QUALM
       moved below BHAJI and HIJAB inside the 50).
-    - **The launch counts** (`src/lib/launchCounts.ts`, the owner, 2026-12-16): 310 words are held
-      at launch (280 themed, 30 reserved) and 4,072 are claimable. `LAUNCH_HELD_BY_TIER` was checked
-      against the live list of words on offer and the sets as the owner plans them: Common 114,
-      Uncommon 109, Rare 51, Legendary 30, Mythic 6. PAXOS is on offer at launch.
+    - **The launch counts** (`src/lib/launchCounts.ts`): 319 words are held at launch (279 themed, 40 in
+      three partner reserves) and 4,063 are claimable. By tier: Common 119, Uncommon 112, Rare 52,
+      Legendary 30, Mythic 6. PAXOS is on offer at launch. The count was 310 (280 themed, 30
+      reserved) on 2026-12-16. On launch day (2026-12-22) the owner chose the third reserve's 15
+      words. Five were in a reserve already and one was in a themed set, so nine more are held:
+      five Common, three Uncommon, and one Rare. The words themselves are never written here.
     - **When:** in the mainnet deploy's window only. A merge before it gives the beta's Words
       (Base Sepolia, deployed 2026-12-02 with the 4,379-word root) a dictionary it doesn't hold, and
       every claim there answers `dictionary_mismatch`. Sepolia's Letters caps stay as deployed.
@@ -7549,6 +7551,24 @@ setter. All small, riding existing suite patterns.
       can't be measured holds the sale and tries again; it is never read as "under". At most 12
       posts a day. All of it is in the console's Broadcast tab (`telegram.sales.settings` in
       `app_values`), so no migration and no redeploy.
+
+138. **The game is closed until launch: "Coming soon" on `/play` and the homepage, and nothing goes
+     out by itself.** (starl3xx, 2026-12-22: "make it so the beta game isn't playable (that there's
+     "Coming Soon" on the /play page and on the Lexigotchi homepage). I want to make sure that we
+     don't have any tweets or anything queued up because I'm not sure 100% when we'll actually go
+     live today".)
+    - **One switch, the one we had:** `NEXT_PUBLIC_PRELAUNCH=1` (lib/site). It closed `/play` only.
+      Now every play link on the web pages says "Coming soon" too, the landing page names no launch
+      date, and its corner of X posts is hidden (the newest ones say "opens tomorrow").
+    - **What stops:** the daily reveal and Mythic posts on X, every Telegram group post the bot makes
+      unasked, the reveal ping, and every player reminder (Farcaster, browser, email, Telegram).
+      The senders ask the switch, not each cron, so no cron can be forgotten. A post the owner makes
+      by hand from the console still goes out.
+    - **What goes on:** the keeper's chain jobs (the daily word, earnings, bounty), a sent confirmation
+      code, the bot's answers to a command, and `/admin`. The contracts on Base Sepolia are open to
+      anyone who calls them: this closes the app.
+    - **To open:** remove the setting before the build that opens the game (`docs/next-redeploy.md`
+      section 6).
 
 ## Pricing & launch economics (decided June 2026)
 

@@ -44,7 +44,7 @@ import { collabCardLook, type CollabLook } from "@/lib/collabLook";
 import { SEAL_AT, collabSealUri } from "@/lib/cardArt/collabSeal";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
 import { NETWORK } from "@/lib/onchain/network";
-import { X_HANDLE, X_URL } from "@/lib/site";
+import { PRELAUNCH, X_HANDLE, X_URL } from "@/lib/site";
 import { TileWord } from "@/components/game/TileCharacter";
 import { TierMark } from "@/components/game/TierMark";
 import { SceneFrame } from "@/components/scenes/SceneFrame";
@@ -252,7 +252,9 @@ export function CollabPage({
             <p className="mt-3 text-sm leading-6 text-ink/70">
               <span className="mr-1.5 inline-block rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-px text-xs font-medium text-ink/70">{testnet ? "Testnet" : "Preview"}</span>
               {testnet
-                ? "Live on Base Sepolia with test $WORD ahead of launch on Base."
+                ? PRELAUNCH
+                  ? "The beta on Base Sepolia is closed. Coming soon to Base."
+                  : "Live on Base Sepolia with test $WORD ahead of launch on Base."
                 : "Balances are for practice until the contracts launch on Base."}
             </p>
           )}
@@ -477,8 +479,8 @@ export function CollabPage({
                   Built in the $WORD universe, alongside <A href={LHAW_URL}>Let’s Have A Word!</A>
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-ink/70">
-                  Same dictionary and same $WORD token on Base and Farcaster, with a live community of daily word-game players and an active
-                  beta running ahead of launch.
+                  Same dictionary and same $WORD token on Base and Farcaster, with a live community of daily word-game players{" "}
+                  {PRELAUNCH ? "and a finished beta. Coming soon to Base." : "and an active beta running ahead of launch."}
                 </p>
               </div>
             </div>
@@ -487,7 +489,7 @@ export function CollabPage({
                 See the game
               </Link>
               <Link href="/play" prefetch={false} className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
-                Play it
+                {PRELAUNCH ? "Coming soon" : "Play it"}
               </Link>
               <a href="/docs" className={`${BTN} bg-paper px-4 py-2 text-sm text-ink`}>
                 Read the docs
@@ -588,7 +590,7 @@ export function CollabPage({
               The game
             </Link>
             <Link href="/play" prefetch={false} className="hover:text-candy">
-              Play
+              {PRELAUNCH ? "Coming soon" : "Play"}
             </Link>
             <a href="/docs" className="hover:text-candy">
               Docs

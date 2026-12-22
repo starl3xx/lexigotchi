@@ -149,10 +149,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   new boolean flag goes in `FLAG_CHECKS` with the functions it promises (`tests/registry-flags.test.ts`
   fails until it does, and when a named function is renamed).
 
-- `src/lib/onchain/network.ts` → **the chain single-source-of-truth** (id / hex / explorer / CAIP-2),
+- `src/lib/onchain/network.ts` → **the chain single-source-of-truth** (id / hex / explorer / EAS indexer / CAIP-2),
   selected by `NEXT_PUBLIC_CHAIN_ID`: Base mainnet (8453) when unset, Base Sepolia (84532) opt-in. An
   unrecognised id **throws at boot** rather than falling back — a silent fallback would point a signed
-  tx at a chain nobody chose. Nothing may hardcode a chain id or explorer again. The deployment
+  tx at a chain nobody chose. Nothing may hardcode a chain id, explorer, or indexer again. The deployment
   registry follows it (`config/deployments.json` / `config/deployments.base-sepolia.json`) and the
   admin's localStorage overrides are namespaced per chain. Deliberate exception: `BalanceSheet.tsx`
   stays pinned to mainnet — it's the buy funnel for the real $WORD token.
