@@ -52,12 +52,13 @@ export const TEST_USDC_FAUCET = 25_000_000n;
 export const PLACEHOLDER_NAME = "Test item";
 
 /**
- * Whether the Shop shows at all: the switch is on, the network is a test network, and the Shop and
- * USDC are both in this network's registry. Mainnet stays off whatever the switch says, until real
- * items exist and this rule is changed on purpose.
+ * Whether the Shop shows at all: the switch is on, and the Shop and USDC are both in this network's
+ * registry. The same on mainnet since decisions.md #139 (it was off there by rule until then), so on
+ * mainnet the Shop opens with the registry PR that names it. An item with no metadata stays hidden
+ * there (`cardFor`), so an item shows only once it is described.
  */
-export function shopOn(a: { flag: string | undefined; isTestnet: boolean; shop: string | null; usdc: string | null }): boolean {
-  return a.flag === "true" && a.isTestnet && !!a.shop && !!a.usdc;
+export function shopOn(a: { flag: string | undefined; shop: string | null; usdc: string | null }): boolean {
+  return a.flag === "true" && !!a.shop && !!a.usdc;
 }
 
 /** The card an item gets, or null when it isn't shown (no metadata on mainnet, or switched off). */
