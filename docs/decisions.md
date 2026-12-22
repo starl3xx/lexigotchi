@@ -7529,6 +7529,11 @@ setter. All small, riding existing suite patterns.
     - **What goes on:** the keeper's chain jobs (the daily word, earnings, bounty), a sent confirmation
       code, the bot's answers to a command, and `/admin`. The contracts on Base Sepolia are open to
       anyone who calls them: this closes the app.
+    - **`/play` is for everyone** (starl3xx, the same day: "Looks like this at /play is only designed
+      for Farcaster, not for everyone"). On the web it asks for nothing from Farcaster: follow on X,
+      try a word, the free letters, how it works, and a post to share on X or Farcaster, laid out for
+      a desktop as well as a phone. The checklist (add the app, share a cast) shows only inside
+      Farcaster. The post no longer leads with the jackpot (`docs/messaging.md`).
     - **To open:** remove the setting before the build that opens the game (`docs/next-redeploy.md`
       section 6).
 

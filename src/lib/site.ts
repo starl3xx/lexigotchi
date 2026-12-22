@@ -30,7 +30,8 @@ export const BASE_SEPOLIA_FAUCETS_URL = "https://docs.base.org/base-chain/networ
 
 /**
  * The game is closed, and says "Coming soon" (`NEXT_PUBLIC_PRELAUNCH === "1"`):
- * - `/play` shows the `PreLaunchScreen` (add the app, share a cast) INSTEAD of the game.
+ * - `/play` shows the `PreLaunchScreen` INSTEAD of the game: a page for everyone on the web, and a
+ *   checklist (add the app, share a cast) inside Farcaster.
  * - The landing page and every other page's play link say "Coming soon", and name no date.
  * - Nothing goes out by itself: no X post, no Telegram group post, and no player reminder on any
  *   channel (`isPrelaunch` in the senders). A reminder would send a player to a closed game.
