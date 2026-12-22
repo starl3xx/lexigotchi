@@ -15,7 +15,7 @@
  * counted and left alone; a push service having a bad minute is not a reason to forget a player.
  */
 import webpush from "web-push";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, isPrelaunch } from "@/lib/site";
 import { LIMITS, clamp } from "./limits";
 import type { Notification } from "./templates";
 import { deleteWebPushEndpoints } from "@/lib/db/webPush";
@@ -87,7 +87,8 @@ export async function sendWebPush(
   deps: { send?: Sender; onGone?: (endpoints: string[]) => Promise<void> } = {},
 ): Promise<WebPushResult> {
   if (process.env.NODE_ENV !== "production") return { ok: false, skipped: "dev" };
-  if (process.env.WEB_PUSH_ENABLED !== "true") return { ok: false, skipped: "muted" };
+  // While the game is closed (lib/site), a reminder would send its player to a "Coming soon" page.
+  if (process.env.WEB_PUSH_ENABLED !== "true" || isPrelaunch()) return { ok: false, skipped: "muted" };
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return { ok: false, skipped: "unconfigured" };

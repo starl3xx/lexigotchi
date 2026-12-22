@@ -30,7 +30,7 @@
  */
 import type { ReminderKind } from "./kinds";
 import type { Notification } from "./templates";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, isPrelaunch } from "@/lib/site";
 
 /** One message for one player. `mark` names the EVENT (a day, a sale's fill), so it is sent once. */
 export interface TelegramNote {
@@ -66,10 +66,10 @@ export interface TelegramDeps {
   onReached?: (account: string) => void;
 }
 
-/** Is the channel armed? The production deployment, with the bot's token, and not muted. */
+/** Is the channel armed? The production deployment, with the bot's token, not muted, and the game open. */
 export function telegramRemindersOn(env: NodeJS.ProcessEnv = process.env): boolean {
   const production = env.NODE_ENV === "production" && (env.VERCEL_ENV || "production") === "production";
-  return production && Boolean(env.TELEGRAM_BOT_TOKEN) && env.TELEGRAM_REMINDERS !== "off";
+  return production && Boolean(env.TELEGRAM_BOT_TOKEN) && env.TELEGRAM_REMINDERS !== "off" && !isPrelaunch(env);
 }
 
 /**

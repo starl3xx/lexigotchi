@@ -23,7 +23,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, isPrelaunch } from "@/lib/site";
 import { LIMITS, clamp } from "./limits";
 
 // Re-exported so existing importers keep working; the definitions live in the side-effect-free
@@ -153,7 +153,8 @@ export async function sendNotification(input: NotifyInput): Promise<NotifyResult
   if (process.env.NODE_ENV !== "production") {
     return { ok: false, skipped: "dev" };
   }
-  if (process.env.NOTIFICATIONS_ENABLED !== "true") {
+  // While the game is closed (lib/site), a reminder would send its player to a "Coming soon" page.
+  if (process.env.NOTIFICATIONS_ENABLED !== "true" || isPrelaunch()) {
     return { ok: false, skipped: "muted" };
   }
   const apiKey = process.env.NEYNAR_API_KEY;

@@ -56,6 +56,7 @@ import { OnchainSpecs } from "./OnchainSpecs";
 import { PauseOffscreen } from "./PauseOffscreen";
 import { LandingXPopup } from "./LandingXPopup";
 import { landingJsonLd, safeJsonLd } from "@/lib/seo";
+import { PRELAUNCH } from "@/lib/site";
 
 const WORD_TOKEN = "0x304e649e69979298bd1aee63e175adf07885fb4b"; // $WORD on Base (the LHAW token)
 const LINKS = {
@@ -84,6 +85,7 @@ export const BTN =
   "press [--sh:3px] [box-shadow:3px_3px_0_#1b1714] " +
   "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-candy-deep";
 
+/** The way into the game. While it is closed (lib/site `PRELAUNCH`) it says so, whatever its label. */
 function PlayButton({
   size = "md",
   tone = "candy",
@@ -97,8 +99,8 @@ function PlayButton({
   const color = tone === "gold" ? "bg-gold text-ink" : "bg-candy-deep text-paper";
   return (
     <Link href="/play" prefetch={false} className={`${BTN} ${pad} ${color}`}>
-      {label}
-      <ArrowRight weight="bold" size={size === "lg" ? 20 : 16} aria-hidden />
+      {PRELAUNCH ? "Coming soon" : label}
+      {!PRELAUNCH && <ArrowRight weight="bold" size={size === "lg" ? 20 : 16} aria-hidden />}
     </Link>
   );
 }
@@ -434,7 +436,13 @@ export function LandingPage({
             </a>
           </div>
           <p className="mt-5 text-sm leading-6 text-ink/70">Any wallet works. It also plays inside Farcaster and the Base App.</p>
-          {practice && (
+          {/* While the game is closed, that and nothing else: no date, and no beta to play. */}
+          {PRELAUNCH && (
+            <p className="mt-2 text-sm leading-6 text-ink/70">
+              The beta is closed, and Lexigotchi opens on Base soon. Follow <A href={LINKS.x}>@lexigotchi on X</A> to hear when.
+            </p>
+          )}
+          {practice && !PRELAUNCH && (
             <div className="mt-2 space-y-2 text-sm leading-6 text-ink/70">
               {testnet && isPreLaunchCountdownOpen() && (
                 <p>
@@ -696,9 +704,11 @@ export function LandingPage({
                 and awake, and you share the pool. Rarer words take a bigger share.
               </p>
             </div>
-            <div className="mt-8">
-              <PlayButton size="md" tone="gold" label="Get your free letters" />
-            </div>
+            {!PRELAUNCH && (
+              <div className="mt-8">
+                <PlayButton size="md" tone="gold" label="Get your free letters" />
+              </div>
+            )}
           </div>
           <PauseOffscreen className="relative flex min-h-[300px] items-center justify-center">
             {/* the light behind the letter, engraved (lib/cardArt/glory): it is around the letter, so it
@@ -739,7 +749,7 @@ export function LandingPage({
               ? "No sign-up. Your wallet is your Lexigotchi account, and your letters and words live in it. An email is optional, for reminders."
               : "No sign-up and no email. Your wallet is your Lexigotchi account, and your letters and words live in it."}
           </SectionHead>
-          <PlayButton size="md" label="Open Lexigotchi" />
+          {!PRELAUNCH && <PlayButton size="md" label="Open Lexigotchi" />}
         </div>
         <div className={`mt-12 grid gap-6 ${xOn ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
           <Door icon={<Wallet weight="fill" size={24} aria-hidden />} name="Your wallet" tag="Needed">
@@ -832,7 +842,7 @@ export function LandingPage({
           </div>
           <nav className="flex flex-wrap gap-x-6 gap-y-2 font-medium text-ink/70">
             <Link href="/play" prefetch={false} className="hover:text-candy">
-              Play
+              {PRELAUNCH ? "Coming soon" : "Play"}
             </Link>
             <a href={LINKS.word} target="_blank" rel="noopener noreferrer" className="hover:text-candy">
               $WORD on Base
@@ -855,7 +865,8 @@ export function LandingPage({
           </nav>
         </div>
       </footer>
-      <LandingXPopup />
+      {/* Closed, the corner stays empty: our newest posts name the beta and a launch date (2026-12-22). */}
+      {!PRELAUNCH && <LandingXPopup />}
     </div>
   );
 }
