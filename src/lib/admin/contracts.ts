@@ -1366,7 +1366,7 @@ export const CONTRACTS: ContractDef[] = [
         fn: "setLimits",
         signature: "setLimits(uint8,uint32)",
         title: "Set per-profile and global window caps",
-        desc: "Set max presses per profile per window (default 2) and optional global batch cap per window (0 = unlimited against the 875 reserve).",
+        desc: "Set max presses per profile per window (default 2) and optional global batch cap per window (0 = unlimited, up to the grail reserve).",
         kind: "owner",
         group: "Limits",
         args: [

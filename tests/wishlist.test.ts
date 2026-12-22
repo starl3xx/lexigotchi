@@ -64,16 +64,17 @@ describe("the shared order (lib/market/deals rarestFirstBy)", () => {
 });
 
 describe("the Market", () => {
-  // THING, missing only its G: the G finishes it, as it finishes NIGHT, which ranks first unwished
-  // (both Rare since the 4,379-word dictionary, decisions.md #105; NIGHT itself led until then)
+  // NIGHT, missing only its G: the G finishes it, as it finishes THING, which ranks first unwished.
+  // Both are Rare and anagrams, so only a rounding difference in their scores orders them, and it
+  // flipped when PAXOS joined (decisions.md #136; THING led before the 4,379-word dictionary too).
   const here = bag("NIHT");
-  const unclaimed = WORDS.filter((w) => w !== "THING").concat("THING");
+  const unclaimed = WORDS.filter((w) => w !== "NIGHT").concat("NIGHT");
   it("a wished word leads its letter's list", () => {
     const g = "G".charCodeAt(0) - 65;
     const plain = oneLetterShort(here, here, unclaimed).get(g)!;
-    expect(plain).toContain("THING");
-    expect(plain[0]).not.toBe("THING");
-    expect(oneLetterShort(here, here, unclaimed, wordTier, new Set(["THING"])).get(g)![0]).toBe("THING");
+    expect(plain).toContain("NIGHT");
+    expect(plain[0]).not.toBe("NIGHT");
+    expect(oneLetterShort(here, here, unclaimed, wordTier, new Set(["NIGHT"])).get(g)![0]).toBe("NIGHT");
   });
 
   it("and its letter leads the picks, ahead of a rarer word's letter", () => {

@@ -4,7 +4,7 @@
  *
  * Three live states, driven by `/api/letterpress/status`:
  *  1. **Pre-launch (`!deployed`)**: explains the 48-hour weekend cadence (Sat 00:00 to Mon 00:00 UTC,
- *     2 presses per profile), $2.00 fee pegged to 2x pack price, and the 875-Grail reserve.
+ *     2 presses per profile), $2.00 fee pegged to 2x pack price, and the Grail reserve (`TOTAL_FORGE_CAP`).
  *  2. **Closed between weekends (`deployed && !open`)**: anticipation & prep view with live countdown,
  *     one-tap reminder setup, Press #1 / Press #2 readiness against the player's free loose lowercase
  *     letters (excluding letters listed for sale), quick Mint/Market jumps, and live reserve odds.
@@ -457,7 +457,7 @@ export function LetterpressClosedView({
         entries={status.pool}
         totalLeft={status.remainingPool}
         totalCap={TOTAL_FORGE_CAP}
-        subtitle="Every press pulls proportionally from what’s left in the 875-Grail reserve. Never a miss."
+        subtitle={`Every press pulls proportionally from what’s left in the ${TOTAL_FORGE_CAP.toLocaleString("en-US")}-Grail reserve. Never a miss.`}
       />
 
       <RecipeStrip compact />
