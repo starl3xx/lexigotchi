@@ -66,7 +66,9 @@ contract DeployShop is Script {
         c.wordPoolId =
             vm.envOr("WORD_POOL_ID", bytes32(0xc5db937916d2c6f96142a6886ba8b5b74e14949c9cc1080a676ab2a5eb1ea275));
         c.pegPackUsdc = vm.envOr("PEG_PACK_USDC", uint256(1e6));
-        c.maxSlippageBps = uint16(vm.envOr("MAX_SLIPPAGE_BPS", uint256(1_000)));
+        uint256 slippage = vm.envOr("MAX_SLIPPAGE_BPS", uint256(1_000));
+        require(slippage <= 2_000, "MAX_SLIPPAGE_BPS is over the Shop's cap (2000)"); // before the cast cuts it
+        c.maxSlippageBps = uint16(slippage);
         c.cosmeticsUri = vm.envOr("COSMETICS_URI", string(""));
         c.cosmeticsContractUri = vm.envOr("COSMETICS_CONTRACT_URI", string(""));
         c.royaltyReceiver = vm.envOr("ROYALTY_RECEIVER", c.revenueWallet);
@@ -88,6 +90,8 @@ contract DeployShop is Script {
     function deploy(Config memory c) public returns (Shop shop, Cosmetics cosmetics, UniV4UsdcWordAdapter adapter) {
         (, uint16 toJackpot,,) = c.feeRouter.splits(FeeSource.SHOP);
         require(toJackpot == 0, "the SHOP split gives the jackpot a share: no shop money goes there");
+        // A wrong LETTERS deploys quietly, every swap waits, and the fix takes the route's 2-day delay.
+        require(c.letters.packPrice() > 0 && c.pegPackUsdc > 0, "no peg: LETTERS has no pack price");
         adapter = new UniV4UsdcWordAdapter(
             IUniversalRouter(c.universalRouter),
             IERC20(c.usdc),

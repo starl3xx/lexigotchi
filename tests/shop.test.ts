@@ -17,6 +17,7 @@ import { USDC_FAUCET_KIND, usdcFaucetDigest } from "@/lib/onchain/digests";
 import { erc20Abi, shopAbi } from "@/lib/onchain/abis";
 import { NETWORK } from "@/lib/onchain/network";
 import type { KeeperWord } from "@/lib/keeper/shares";
+import mainnet from "../config/deployments.json";
 
 const SHOP = "0x00000000000000000000000000000000000005a0" as const;
 const USDC = "0x0000000000000000000000000000000000000c0c" as const;
@@ -34,16 +35,18 @@ const item = (over: Partial<RegistryItem> = {}): RegistryItem => ({
 });
 
 describe("SHOP_ENABLED", () => {
-  const on = { flag: "true", isTestnet: true, shop: SHOP, usdc: USDC };
-  it("shows only with the switch on, on a test network, with the Shop and USDC deployed", () => {
+  const on = { flag: "true", shop: SHOP, usdc: USDC };
+  it("shows only with the switch on, with the Shop and USDC deployed (mainnet too, decisions.md #139)", () => {
     expect(shopOn(on)).toBe(true);
     expect(shopOn({ ...on, flag: undefined })).toBe(false); // off by default
     expect(shopOn({ ...on, flag: "1" })).toBe(false);
     expect(shopOn({ ...on, shop: null })).toBe(false);
     expect(shopOn({ ...on, usdc: null })).toBe(false);
   });
-  it("stays off on mainnet whatever the switch says", () => {
-    expect(shopOn({ ...on, isTestnet: false })).toBe(false);
+  it("is closed on mainnet until its registry names a Shop: USDC is there already", () => {
+    expect(mainnet.shop.usdc).toBeTruthy();
+    if (mainnet.shop.shop === null) expect(shopOn({ flag: "true", ...mainnet.shop })).toBe(false);
+    expect(shopOn({ flag: "true", ...mainnet.shop, shop: SHOP })).toBe(true);
   });
 });
 

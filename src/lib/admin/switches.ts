@@ -218,10 +218,9 @@ export function featureSwitches(): Switch[] {
       key: "shop",
       label: "Shop",
       on: shopEnabled(),
-      detail: "Cosmetics for USDC (decisions.md #22). Test networks only for now: mainnet stays off whatever the setting says.",
+      detail: "Cosmetics for USDC (decisions.md #22). It opens wherever this network's registry names a Shop, mainnet too (#139).",
       missing: need([
         [is("NEXT_PUBLIC_SHOP_ENABLED", "true"), "NEXT_PUBLIC_SHOP_ENABLED=true"],
-        [NETWORK.isTestnet, "a test network (mainnet is off until real items exist)"],
         [!!shopAddress(), "the Shop in this network's registry"],
       ]),
     },
