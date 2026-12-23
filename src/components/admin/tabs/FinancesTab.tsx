@@ -87,6 +87,9 @@ const BTN_PRIMARY =
 const PILL =
   "rounded-lg border-2 border-ink px-2.5 py-1 text-[11px] font-bold transition-colors";
 
+/** Clanker's figures are kept for a minute; past this, its API didn't answer and they are old ones. */
+const CLANKER_OLD_MS = 2 * 60_000;
+
 type CostFilter = "all" | "active" | "scheduled" | "ended" | "one-time";
 
 function makeEntryId(prefix: string, name: string, taken: ReadonlySet<string>): string {
@@ -385,6 +388,7 @@ export function FinancesTab() {
   });
 
   const clanker = data.clanker;
+  const clankerOld = clanker?.readAt !== undefined && data.fetchedAt - clanker.readAt > CLANKER_OLD_MS;
   const cfg = clanker?.feeConfig;
   const shop = data.shop;
   const ink = isNight ? "#f6efe0" : "#1b1714";
@@ -407,20 +411,28 @@ export function FinancesTab() {
           <span className="text-xs text-ink/50">Operating upkeep vs. Base mainnet revenue</span>
         </div>
         <div className="flex items-center gap-2">
-          {data.saved && (
-            <span className="text-[11px] text-ink/45">
-              Saved {when(data.saved.at)}
-            </span>
-          )}
-          <RefreshButton
-            onClick={() => {
-              setSavedPayload(null);
-              api.reload(true);
-            }}
-            loading={api.loading}
-          />
+          {/* Two times, each named: the refresh moves the first; only saving a cost or an entry moves the second. */}
+          <div className="text-right text-[11px] text-ink/45">
+            <div aria-live="polite">{api.loading ? "Refreshing…" : `Live figures as of ${when(data.fetchedAt)}`}</div>
+            {data.saved && <div>Costs last edited {when(data.saved.at)}</div>}
+          </div>
+          {/* `data` is whichever answer is newer, so a save just made stays on screen if this fails. */}
+          <RefreshButton onClick={() => api.reload(true)} loading={api.loading} />
         </div>
       </div>
+
+      {api.error && !api.loading && (
+        <Banner tone="error" icon={<Warning weight="bold" size={14} />}>
+          <span className="text-xs">
+            The refresh didn’t work ({api.error}). These are still the figures from {when(data.fetchedAt)}.
+          </span>
+        </Banner>
+      )}
+      {clankerOld && (
+        <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
+          <span className="text-xs">Clanker didn’t answer, so its fees are from {when(clanker?.readAt)}. Refresh to try again.</span>
+        </Banner>
+      )}
 
       {data.ready !== true && (
         <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>

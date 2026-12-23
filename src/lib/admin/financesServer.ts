@@ -193,8 +193,9 @@ export async function fetchClankerWordFees(fresh = false): Promise<ClankerWordFe
     if (res.ok) {
       const parsed = parseClankerFees(await res.json());
       if (parsed) {
-        clankerCache = { at: now, data: parsed };
-        return parsed;
+        const data = { ...parsed, readAt: now };
+        clankerCache = { at: now, data };
+        return data;
       }
     }
     console.error("[admin/finances] Clanker fees API returned status", res.status);
