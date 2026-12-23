@@ -738,20 +738,24 @@ n=$(cast call "$SHOP_ADDR" 'itemCount()(uint256)' --rpc-url "$RPC"); if [ -z "${
 ```
 
 ### Vercel’s mainnet settings {#vercel}
-- who: you
-- status: draft
+- who: claude
+- status: decided
+- decided: The owner, 2026-12-22: yes, Claude changes these settings, just before the 9:00pm CST merge.
 - source: `docs/web3-runtime-plan.md` section 2 (the keys and secrets) and section 5; `CLAUDE.md` (Vercel: a setting reaches only the next build; add a value on standard input, Production only); `src/lib/onchain/network.ts`
 - warn: A Vercel setting reaches only the next build. If anything merges after this step and before the registry PR, the live test game runs with mainnet keys and every reveal fails.
+
+**Nothing here for the owner to do.** Claude changes these at about 8:55pm CST, and the live site stays as it is until the merge (step 10.4).
 
 For each: remove the old value (`npx vercel env rm NAME production`), then add the new one with `printf %s "$v" | npx vercel env add NAME production`. The four keys (signer, keeper, price keeper, relayer) stay as they are: mainnet reuses them (step 0.2). The answer chain: `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4382`. The network: `NEXT_PUBLIC_CHAIN_ID=8453` (or remove it: unset means mainnet) and `NEXT_PUBLIC_RPC_URL`, the Base mainnet RPC (it serves whichever chain is active, and nothing checks that they match). The console: the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. The paymaster: remove `NEXT_PUBLIC_PAYMASTER_ENABLED`, because nothing is sponsored (step 0.11). `SIGNER_DRAW_SECRET` and `DICTIONARY_SALT_SECRET` stay as they are (step 0.14). Last, open the game: `npx vercel env rm NEXT_PUBLIC_PRELAUNCH production`. While it is set, `/play` and the homepage say “Coming soon”, and no automatic post or reminder goes out. Without it, the next build opens the game and starts them again (step 0.13).
 
 ### Merge the registry PR {#registry-pr}
 - who: claude
-- status: draft
+- status: decided
+- decided: The owner, 2026-12-22: “we shouldn’t merge until exactly 9pm CST.”
 - source: `docs/web3-runtime-plan.md` section 6 (“Cutover”) and “Player docs at launch”; `config/deployments.json`; `src/lib/onchain/gameMode.ts`
 - expect: The deploy goes live within minutes. lexigotchi.fun loses its Testnet badge and its “Coming soon”, and `/play` is the game.
 
-Right after the Vercel step: the registry PR (`config/deployments.json` with the 11 addresses, `deployBlock`, `deployedAt`, all six flags true, the roles with `priceKeeper`, the `shop` block if the Shop deployed, and the `letterpress` block if Letterpress did) together with the switch PR’s copy (step 2.6). `answerPool` stays `"v3"`, as the dictionary PR set it and the seed printed (step 4.1): the keeper draws each day’s word from the registry’s pool, so a `"v2"` registry over the v3 chain would stop the first resolve. `registry:check` passes first. The game becomes the real one only when the network and the registry change in the same build.
+At exactly 9:00pm CST, right after the Vercel step: the registry PR (`config/deployments.json` with the 11 addresses, `deployBlock`, `deployedAt`, all six flags true, the roles with `priceKeeper`, the `shop` block if the Shop deployed, and the `letterpress` block if Letterpress did) together with the switch PR’s copy (step 2.6). `answerPool` stays `"v3"`, as the dictionary PR set it and the seed printed (step 4.1): the keeper draws each day’s word from the registry’s pool, so a `"v2"` registry over the v3 chain would stop the first resolve. `registry:check` passes first. The game becomes the real one only when the network and the registry change in the same build.
 
 ### The live game is mainnet {#live}
 - who: claude
