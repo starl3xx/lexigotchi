@@ -457,7 +457,7 @@ function XReturnHost() {
       for (const k of ["profileMe", "profilePublic", "world", "dailyStatus", "walletHoldings"]) {
         void qc.invalidateQueries({ queryKey: [k] });
       }
-      countStep("accountLinked", { account: "x" });
+      countStep("accountProved", { account: "x" });
       toast("X linked", "good");
       // Stay on the game screen so the newly unlocked free pack and daily buttons (or 90-day age notice) are right in front of them.
       return;

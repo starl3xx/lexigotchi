@@ -2752,8 +2752,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const w = state.words.find((x) => x.word === word);
         if (!w || !chain.player) return Promise.resolve(false);
         const staking = !w.staked;
-        // A word that has been staked keeps the time it was last awake.
-        const first = state.words.some((x) => x.staked || (x.lastFedAt ?? 0) > 0) ? "no" : "yes";
+        const others = state.words.some((x) => x.staked) ? "yes" : "no";
         return track(staking ? `Staking ${word}` : `Unstaking ${word}`, async (run) => {
           const landed = await sendAndSettle(
             run,
@@ -2773,7 +2772,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               pending: `Sent. ${word} will show as ${staking ? "staked" : "unstaked"} once the chain confirms it.`,
             },
           );
-          if (staking && landed) countStep("wordStaked", { first });
+          if (staking && landed) countStep("wordStaked", { others });
           return landed;
         }, false);
       },

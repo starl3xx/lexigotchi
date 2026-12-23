@@ -81,6 +81,22 @@ describe("Telegram reminders", () => {
     expect(counted.step.mock.calls).toEqual([["remindersOn", { by: "telegram" }]]); // decisions.md #140
   }, 8000);
 
+  it("never counts an older link that is read late as one just made (Bugbot on #665)", async () => {
+    linked = { name: "ann_plays" };
+    const draw = (sessionToken: string | null) => (
+      <QueryClientProvider client={client}>
+        <TelegramRow p={{ address: A, sessionToken, ensureToken: async () => "tok" }} />
+      </QueryClientProvider>
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(draw(null)); // no session yet, so the row can't know
+    fireEvent.click(await screen.findByRole("button", { name: "Link Telegram" }));
+    await screen.findByRole("button", { name: "Open Telegram" });
+    rerender(draw("tok"));
+    expect(await screen.findByText("ann_plays")).toBeTruthy();
+    expect(counted.step).not.toHaveBeenCalled();
+  });
+
   it("never says a link expired once it has worked", async () => {
     linkLifeMs = 4000; // long enough to link, short enough to wait out
     show();

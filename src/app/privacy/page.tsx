@@ -144,8 +144,8 @@ export default function PrivacyPage() {
           We count visits to the landing page, the game, and shared word pages, so we can see whether people find the game and where they
           get stuck. For each visit we count the kind of page, the site and the campaign that sent you, your browser’s language, and
           whether you are on the web or in Farcaster. In the game we also count these steps: opening the list of wallets, connecting a
-          wallet (and whether this browser has connected it before), starting a pack, getting one, linking Farcaster or X, spelling a word
-          and staking one (and whether it was your first), and turning on reminders (and which kind). A count never includes your wallet
+          wallet (and whether this browser has connected it before), starting a pack, getting one, signing in with Farcaster, linking X,
+          spelling a word (and whether it was your first), staking one (and whether you had others staked), and turning on reminders (and which kind). A count never includes your wallet
           address, your Farcaster ID, your name, or your email. TelemetryDeck keeps the counts for us.
         </p>
         <p>

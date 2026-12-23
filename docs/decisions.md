@@ -7603,7 +7603,7 @@ setter. All small, riding existing suite patterns.
     - **What:** a visit to `/`, `/play`, and a shared word's page (by kind, never which word), with the
       linking site, the campaign tags, the language, and web or Farcaster; and the steps in the
       game: the wallets list opened, a wallet connected, a pack started, a pack on the chain, and since
-      2026-12-23 (starl3xx's "fix 3-7") an account linked, a word spelled, a word staked, and a kind of
+      2026-12-23 (starl3xx's "fix 3-7") a Farcaster sign-in or an X link, a word spelled, a word staked, and a kind of
       reminder turned on. No wallet, FID, name, email, or word. Retention stays the database's: TelemetryDeck's web counts know a visitor
       for one day.
     - **Not their script:** it loads from their server at no fixed version, on a page where people sign,

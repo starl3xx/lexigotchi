@@ -70,7 +70,7 @@ export function WebSignInHost() {
       // an unhandled rejection; the live path re-awaits `completed` below and handles errors there.
       const completed = handle.completed.then((s) => {
         window.dispatchEvent(new Event(SESSION_EVENT));
-        countStep("accountLinked", { account: "farcaster" });
+        countStep("accountProved", { account: "farcaster" });
         return s;
       });
       completed.catch(() => {});

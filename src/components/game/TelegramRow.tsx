@@ -22,7 +22,7 @@
  * The row is rendered only where linking works (useProfile `telegramEnabled`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { countStep } from "@/lib/analytics";
 import { TELEGRAM_GROUP_URL } from "@/lib/site";
 import { Button } from "./primitives";
@@ -92,10 +92,17 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   // Linked: the link did its job. Forget it, or its expiry would fire later and say "expired"
   // under "Linked to …" (Bugbot on #269).
   useEffect(() => {
-    if (!linked || !link) return;
+    if (linked) setLink(null);
+  }, [linked]);
+  // Counted only after the server had said "not linked" for this wallet: a link made before, and read
+  // late, was not just turned on (Bugbot on #665).
+  const unlinked = useRef<string | null>(null);
+  useEffect(() => {
+    if (q.data === null) unlinked.current = p.address;
+    if (!linked || unlinked.current !== p.address) return;
+    unlinked.current = null;
     countStep("remindersOn", { by: "telegram" });
-    setLink(null);
-  }, [linked, link]);
+  }, [q.data, linked, p.address]);
 
   /** One call to the profile's Telegram route, with the session (asking for the sign-in if there is none). */
   const call = async (

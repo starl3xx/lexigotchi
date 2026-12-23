@@ -42,12 +42,15 @@ export interface CountedSteps {
   packStarted: { pack: "paid" | "free" };
   /** The pack is on the chain. */
   packBought: { pack: "paid" | "free" };
-  /** An account was linked here. A Farcaster app's own sign-in and a Coinbase check aren't links. */
-  accountLinked: { account: "farcaster" | "x" };
+  /**
+   * Somebody signed in with Farcaster on the web, or linked X. A Farcaster sign-in lasts as long as
+   * the tab, so a returning player's counts again: who is linked is the database's to say.
+   */
+  accountProved: { account: "farcaster" | "x" };
   /** A claimed word is on the chain. `first`: the account had spelled none before. */
   wordSpelled: { first: "yes" | "no" | "unknown" };
-  /** A word is staked. `first`: none of the account's words was staked, or ever had been. */
-  wordStaked: { first: "yes" | "no" };
+  /** A word is staked. `others`: another of the player's words was staked already. */
+  wordStaked: { others: "yes" | "no" };
   /** A way to be reminded was switched on (for Farcaster, the app was added). */
   remindersOn: { by: "browser" | "email" | "telegram" | "farcaster" };
 }
