@@ -41,10 +41,12 @@ interface ShopPayload {
   pendingRoute?: { adapter: string; pegSource: string; pegPackUsdc: string; readyAt: number } | null;
   pendingUsdc?: string;
   totals?: { sales: number; grossUsdc: string; revenueUsdc: string; wordToPool: string; deferredEverUsdc: string; sweptUsdc: string };
+  metaKnown?: boolean;
   items?: {
     id: number;
     name: string | null;
     kind: string | null;
+    art: string | null;
     priceUsdc: string;
     start: number;
     end: number;
@@ -197,7 +199,7 @@ export function ShopTab() {
         </>
       )}
 
-      <GiftFacesCard />
+      <GiftFacesCard items={data?.metaKnown ? (data.items ?? null) : null} loading={loading} reload={reload} />
 
       {groups.map(([group, fns]) => (
         <section key={`shop:${group}`} className="space-y-3">

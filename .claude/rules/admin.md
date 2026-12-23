@@ -115,7 +115,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   1001 and up, or any Shop face, on sale or not) to a pasted list of wallets, by `Cosmetics.mintGift` from the
   owner's wallet. `mintGift` checks nothing, so the card does, on the chain, before it offers a send: a wallet
   that has the face is left out, and so is a contract that can't take it (one reverts the whole batch); a read
-  that fails sends nothing. The mailbox's gift (Broadcast) is the other path: a database row, to every active
+  that fails sends nothing, and one transaction (100 wallets) goes at a time, so none lands in part. The mailbox's gift (Broadcast) is the other path: a database row, to every active
   player, with a note, and never a face the Shop lists. **Finances** (`tabs/FinancesTab.tsx`,
   `/api/admin/finances`, pure `lib/admin/finances.ts`, server loader `lib/admin/financesServer.ts`): operator P&L
   panel tracking administrative upkeep/costs (recurring monthly/yearly subscriptions and one-time expenses,

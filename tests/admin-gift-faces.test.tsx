@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BaseError, decodeFunctionData, ExecutionRevertedError } from "viem";
 import { cosmeticsAbi } from "@/lib/onchain/abis";
-import { checkGift, GIFT_BATCH, giftChoices, giftIntents, parseRecipients, type GiftReader } from "@/lib/admin/giftFaces";
+import { checkGift, GIFT_BATCH, giftChoices, giftIntent, parseRecipients, type GiftReader } from "@/lib/admin/giftFaces";
 import { validateIntent, type TxIntent } from "@/lib/admin/tx";
 import { NETWORK } from "@/lib/onchain/network";
 
@@ -38,15 +38,15 @@ function chain(o: { held?: string[]; refuses?: string[]; readFails?: boolean; ca
 }
 
 const ITEMS = [
-  { id: 1, maxSupply: 0, meta: { name: "Outer Space", kind: "scene", art: "space" } },
-  { id: 2, maxSupply: 25, meta: { name: "Sea Floor", kind: "scene", art: "seafloor" } },
-  { id: 7, maxSupply: 0, meta: { name: "Collector’s case", kind: "case", art: null } },
-  { id: 8, maxSupply: 0, meta: null },
+  { id: 1, maxSupply: 0, name: "Outer Space", kind: "scene", art: "space" },
+  { id: 2, maxSupply: 25, name: "Sea Floor", kind: "scene", art: "seafloor" },
+  { id: 7, maxSupply: 0, name: "Collector’s case", kind: "case", art: null },
+  { id: 8, maxSupply: 0, name: null, kind: null, art: null },
 ];
 
 describe("the rules", () => {
   it("offer the bonus faces and every Shop face, and nothing that isn't a face", () => {
-    expect(giftChoices(ITEMS as never).map((c) => [c.id, c.name, c.from, c.maxSupply])).toEqual([
+    expect(giftChoices(ITEMS).map((c) => [c.id, c.name, c.from, c.maxSupply])).toEqual([
       [1001, "Holidays 2026", "bonus", 0],
       [1, "Outer Space", "shop", 0],
       [2, "Sea Floor", "shop", 25],
@@ -74,13 +74,12 @@ describe("the rules", () => {
     }
   });
 
-  it("send a hundred wallets a transaction, each valid", () => {
-    const wallets = Array.from({ length: 2 * GIFT_BATCH + 1 }, (_, i) => w(i + 1));
-    const intents = giftIntents(COSMETICS, 1001, wallets);
-    expect(intents).toHaveLength(3);
-    expect(intents.flatMap(validateIntent)).toEqual([]);
-    expect(intents.flatMap((i) => parseRecipients(i.args[0].value).wallets)).toEqual(wallets);
-    expect(giftIntents(COSMETICS, 1001, [])).toEqual([]);
+  it("send one transaction of a hundred wallets at most, so a send never lands in part", () => {
+    const wallets = Array.from({ length: GIFT_BATCH + 1 }, (_, i) => w(i + 1));
+    const intent = giftIntent(COSMETICS, 1001, wallets)!;
+    expect(validateIntent(intent)).toEqual([]);
+    expect(parseRecipients(intent.args[0].value).wallets).toEqual(wallets.slice(0, GIFT_BATCH));
+    expect(giftIntent(COSMETICS, 1001, [])).toBeNull();
   });
 });
 
@@ -89,24 +88,27 @@ describe("the rules", () => {
 let reader: GiftReader;
 vi.mock("@/lib/onchain/reads", () => ({ getPublicClient: () => reader }));
 vi.mock("@/components/admin/useDeployments", () => ({ useDeployments: () => ({ chainId: NETWORK.id, contracts: { cosmetics: COSMETICS } }) }));
-let settle: () => void = () => {};
+let settle: (step: string) => void = () => {};
+let busy = false;
+vi.mock("@/components/admin/useAdminExecute", () => ({ useConsoleBusy: () => busy }));
 vi.mock("@/components/admin/ExecuteButton", () => ({
-  ExecuteButton: ({ intents, confirmPhrase, onSettled }: { intents: TxIntent[]; confirmPhrase: string; onSettled: () => void }) => {
+  ExecuteButton: ({ intents, confirmPhrase, onSettled }: { intents: TxIntent[]; confirmPhrase: string; onSettled: (step: string) => void }) => {
     settle = onSettled;
     return <div data-testid="send" data-phrase={confirmPhrase}>{intents.map((i) => `${i.args[1].value}:${i.args[0].value}`).join("|")}</div>;
   },
 }));
 
 describe("the card", () => {
-  beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, metaKnown: true, items: ITEMS })))));
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
+  beforeEach(() => {
+    busy = false;
   });
+  afterEach(cleanup);
   const open = async () => {
     const { GiftFacesCard } = await import("@/components/admin/GiftFacesCard");
-    render(<GiftFacesCard />);
-    await screen.findByRole("option", { name: "Outer Space (Shop item 1)" });
+    const card = () => <GiftFacesCard items={ITEMS} loading={false} reload={() => {}} />;
+    const { rerender } = render(card());
+    screen.getByRole("option", { name: "Outer Space (Shop item 1)" });
+    return () => rerender(card());
   };
   const fill = (face: string, wallets: string) => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: face } });
@@ -138,16 +140,40 @@ describe("the card", () => {
     expect((screen.getByRole("button", { name: /Check the wallets/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("keeps a landed send in view and checks again after it", async () => {
-    const held: string[] = [];
-    reader = chain({ held }).client;
+  it("keeps a landed send in view, and counts its wallets as having the face though the read is behind", async () => {
+    reader = chain().client; // still says nobody has it
     await open();
-    fill("1001", w(1));
+    fill("1001", w(0x51));
     check();
     await screen.findByTestId("send");
-    held.push(w(1));
-    settle();
+    settle("done");
     await waitFor(() => screen.getByText(/Nobody on this list is left/));
-    expect(screen.getByTestId("send").textContent).toBe(`1001:[${w(1)}]`);
+    expect(screen.getByTestId("send").textContent).toBe(`1001:[${w(0x51)}]`);
+    fill("1001", `${w(0x51)} ${w(0x52)}`);
+    check();
+    await waitFor(() => expect(screen.getByTestId("send").textContent).toBe(`1001:[${w(0x52)}]`));
+  });
+
+  it("offers a failed send again: one transaction that failed gave nobody anything", async () => {
+    reader = chain().client;
+    await open();
+    fill("1001", w(0x61));
+    check();
+    await screen.findByTestId("send");
+    settle("failed");
+    await waitFor(() => screen.getByText(/goes to 1 wallet/));
+    expect(screen.getByTestId("send").textContent).toBe(`1001:[${w(0x61)}]`);
+  });
+
+  it("locks the list and the check while a send may still land", async () => {
+    reader = chain().client;
+    const again = await open();
+    fill("1001", w(1));
+    busy = true;
+    again();
+    expect((screen.getByPlaceholderText(/0x/) as HTMLTextAreaElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Check the wallets/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("1001");
   });
 });

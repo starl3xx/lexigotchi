@@ -6,25 +6,25 @@
  *
  * The check comes first because the contract makes none: a wallet that has the face is left out, and
  * so is one that can't take the token, which would revert the whole send. Changing the face or the
- * list throws the check away, and it runs again after a send.
+ * list throws the check away, and it runs again after a send. Nobody is sent a second copy: one
+ * transaction goes at a time, the list is locked while any send may still land, and a wallet this page
+ * sent the face to counts as having it even if the next read is a moment behind the chain.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { withTimeout } from "@/lib/onchain/traceSend";
-import { GIFT_BATCH, GIFT_MAX, checkGift, giftChoices, giftIntents, parseRecipients, type GiftCheck, type GiftReader } from "@/lib/admin/giftFaces";
+import { GIFT_BATCH, GIFT_MAX, checkGift, giftChoices, giftIntent, parseRecipients, type GiftCheck, type GiftItem, type GiftReader } from "@/lib/admin/giftFaces";
 import { isAddress } from "@/lib/admin/format";
-import type { ItemMeta } from "@/lib/shop/rules";
 import type { TxIntent } from "@/lib/admin/tx";
 import { NETWORK } from "@/lib/onchain/network";
 import { ExecuteButton } from "./ExecuteButton";
+import { useConsoleBusy } from "./useAdminExecute";
 import { useDeployments } from "./useDeployments";
-import { AdminCard, Banner, Field, Select, useFetch } from "./ui";
+import { AdminCard, Banner, Field, Select } from "./ui";
 import { CircleNotch, MagnifyingGlass, Warning } from "./icons";
 
-interface ShopItems {
-  metaKnown: boolean;
-  items: { id: number; maxSupply: number; meta: ItemMeta | null }[];
-}
+/** Who this page sent which face to (`contract:id:wallet`), kept through a tab switch. */
+const gave = new Set<string>();
 
 const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
 
@@ -42,18 +42,20 @@ function WalletList({ title, wallets }: { title: string; wallets: readonly strin
   );
 }
 
-export function GiftFacesCard() {
+/** `items`: the Shop's items with what each one is, or null when that couldn't be read. */
+export function GiftFacesCard({ items, loading, reload }: { items: readonly GiftItem[] | null; loading: boolean; reload: () => void }) {
   const d = useDeployments();
   const cosmetics = d?.contracts.cosmetics ?? null;
-  const shop = useFetch<ShopItems>("/api/shop");
-  const choices = useMemo(() => giftChoices(shop.data?.metaKnown ? shop.data.items : []), [shop.data]);
+  const choices = useMemo(() => giftChoices(items ?? []), [items]);
+  const busy = useConsoleBusy();
+  const run = useRef(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [checked, setChecked] = useState<{ key: string; result: GiftCheck } | null>(null);
   /** What the last send was, so its result stays in view once the check leaves everyone out. */
-  const [sent, setSent] = useState<{ key: string; intents: TxIntent[] } | null>(null);
+  const [sent, setSent] = useState<{ key: string; intent: TxIntent } | null>(null);
 
   const choice = choices.find((c) => String(c.id) === picked) ?? null;
   const list = useMemo(() => parseRecipients(text), [text]);
@@ -61,10 +63,11 @@ export function GiftFacesCard() {
   const result = checked?.key === key ? checked.result : null;
   const live = cosmetics !== null && isAddress(cosmetics);
   const tooMany = list.wallets.length > GIFT_MAX;
-  const canCheck = live && d?.chainId === NETWORK.id && choice !== null && list.wallets.length > 0 && list.bad.length === 0 && !tooMany && !checking;
+  const canCheck = live && d?.chainId === NETWORK.id && choice !== null && list.wallets.length > 0 && list.bad.length === 0 && !tooMany && !checking && !busy;
 
   const check = async () => {
     if (!live || !choice) return;
+    const mine = ++run.current; // an older check that answers late is dropped
     setChecking(true);
     setProblem(null);
     setChecked(null);
@@ -75,16 +78,24 @@ export function GiftFacesCard() {
         null,
       );
       if (!got) throw new Error("timed out");
-      setChecked({ key, result: got });
+      if (mine !== run.current) return;
+      const has = (w: string) => gave.has(`${cosmetics}:${choice.id}:${w}`);
+      setChecked({ key, result: { ...got, held: [...got.held, ...got.send.filter(has)], send: got.send.filter((w) => !has(w)) } });
     } catch {
-      setProblem("The wallets couldn’t be checked, so nothing can be sent yet. Try again.");
+      if (mine === run.current) setProblem("The wallets couldn’t be checked, so nothing can be sent yet. Try again.");
     } finally {
-      setChecking(false);
+      if (mine === run.current) setChecking(false);
     }
   };
 
-  const intents = result && choice ? giftIntents(cosmetics, choice.id, result.send) : [];
-  const shown = intents.length > 0 ? intents : sent?.key === key ? sent.intents : [];
+  const next = result && choice ? giftIntent(cosmetics, choice.id, result.send) : null;
+  const shown = next ?? (sent?.key === key ? sent.intent : null);
+  const settled = (step: string) => {
+    if (!shown || !choice) return;
+    if (step === "done") for (const w of parseRecipients(shown.args[0].value).wallets) gave.add(`${cosmetics}:${choice.id}:${w}`);
+    setSent({ key, intent: shown });
+    void check();
+  };
 
   return (
     <AdminCard title="Gift a card face">
@@ -96,21 +107,21 @@ export function GiftFacesCard() {
         <p className="mt-3 text-sm text-ink/70">No Cosmetics contract on {NETWORK.name}, so there are no faces to send.</p>
       ) : (
         <div className="mt-3 max-w-2xl space-y-3">
-          <Field label="Card face" hint={shop.loading ? "reading the Shop’s faces…" : undefined}>
+          <Field label="Card face" hint={loading ? "reading the Shop’s faces…" : undefined}>
             <Select
               value={picked ?? ""}
-              onChange={setPicked}
+              onChange={(v) => !busy && setPicked(v)}
               options={[
                 { value: "", label: "Choose a face" },
                 ...choices.map((c) => ({ value: String(c.id), label: `${c.name} (${c.from === "bonus" ? "bonus, never sold" : `Shop item ${c.id}`})` })),
               ]}
             />
           </Field>
-          {!shop.loading && !shop.data?.metaKnown && (
+          {!loading && items === null && (
             <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
               <span className="text-xs">
                 The Shop&rsquo;s faces couldn&rsquo;t be read, so only the bonus ones are listed.{" "}
-                <button className="font-bold underline" onClick={shop.reload}>
+                <button className="font-bold underline" onClick={reload}>
                   Read them again
                 </button>
               </span>
@@ -131,6 +142,7 @@ export function GiftFacesCard() {
           >
             <textarea
               value={text}
+              disabled={busy}
               onChange={(e) => setText(e.target.value)}
               rows={5}
               spellCheck={false}
@@ -156,6 +168,7 @@ export function GiftFacesCard() {
             {checking ? <CircleNotch weight="bold" size={13} className="animate-spin" /> : <MagnifyingGlass weight="bold" size={13} />}
             {checking ? "Checking…" : "Check the wallets"}
           </button>
+          {busy && <p className="text-xs text-ink/60">A send from this console is in progress or isn&rsquo;t confirmed yet, so the list is locked.</p>}
           {problem && <p className="text-xs text-candy">{problem}</p>}
 
           {result && (
@@ -166,21 +179,14 @@ export function GiftFacesCard() {
               <WalletList title={`${n(result.send.length, "wallet")} will get it`} wallets={result.send} />
               <WalletList title={`${n(result.held.length, "wallet")} left out: has it already`} wallets={result.held} />
               <WalletList title={`${n(result.refuses.length, "wallet")} left out: a contract that can’t take it`} wallets={result.refuses} />
-              {intents.length > 1 && <p className="text-xs text-ink/60">It goes in {intents.length} transactions, {GIFT_BATCH} wallets in each.</p>}
+              {result.send.length > GIFT_BATCH && (
+                <p className="text-xs text-ink/60">
+                  The first {GIFT_BATCH} go in this send. When it lands, the card checks again and offers the next {GIFT_BATCH}.
+                </p>
+              )}
             </div>
           )}
-          {shown.length > 0 && (
-            <ExecuteButton
-              intents={shown}
-              ready
-              confirmPhrase="gift"
-              label="Send it in wallet"
-              onSettled={() => {
-                setSent({ key, intents: shown });
-                void check();
-              }}
-            />
-          )}
+          {shown && <ExecuteButton intents={[shown]} ready confirmPhrase="gift" label="Send it in wallet" onSettled={settled} />}
         </div>
       )}
     </AdminCard>

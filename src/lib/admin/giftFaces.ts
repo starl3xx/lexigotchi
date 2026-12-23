@@ -33,11 +33,24 @@ export interface GiftChoice {
   maxSupply: number;
 }
 
+/** A Shop item as `/api/admin/shop` lists it; the name, kind, and art are null with no `shop_items` row. */
+export interface GiftItem {
+  id: number;
+  maxSupply: number;
+  name: string | null;
+  kind: string | null;
+  art: string | null;
+}
+
 /** Every face that is a token: the bonus ones first, then each Shop item that is a card face. */
-export function giftChoices(items: readonly { id: number; maxSupply: number; meta: ItemMeta | null }[]): GiftChoice[] {
+export function giftChoices(items: readonly GiftItem[]): GiftChoice[] {
   return [
     ...[...GIFT_COSMETICS].map(([id, g]) => ({ id, name: g.name, from: "bonus" as const, maxSupply: 0 })),
-    ...items.flatMap((it) => (sceneOfItem(it.meta) ? [{ id: it.id, name: it.meta!.name, from: "shop" as const, maxSupply: it.maxSupply }] : [])),
+    ...items.flatMap((it) =>
+      it.name && it.kind && sceneOfItem({ name: it.name, kind: it.kind, art: it.art } as ItemMeta)
+        ? [{ id: it.id, name: it.name, from: "shop" as const, maxSupply: it.maxSupply }]
+        : [],
+    ),
   ];
 }
 
@@ -125,9 +138,15 @@ export async function checkGift(client: GiftReader, a: { cosmetics: `0x${string}
   return { held, refuses, send: open.filter((w) => !no.has(w)) };
 }
 
-/** The send: one `mintGift` a hundred wallets. */
-export function giftIntents(cosmetics: string | null, id: number, wallets: readonly string[]): TxIntent[] {
+/**
+ * The send: ONE `mintGift`, for the first hundred of these wallets, or null for nobody. Never several
+ * in one batch: a wallet can land the first and fail the second, and sending the batch again would
+ * mint second copies. One transaction lands whole or not at all, so trying it again is always safe,
+ * and the check after it offers the next hundred.
+ */
+export function giftIntent(cosmetics: string | null, id: number, wallets: readonly string[]): TxIntent | null {
+  if (wallets.length === 0) return null;
   const def = CONTRACT_BY_KEY.cosmetics;
   const fn = def.fns.find((f) => f.fn === "mintGift")!;
-  return chunks(wallets, GIFT_BATCH).map((part) => buildIntent(def, fn, cosmetics, { recipients: `[${part.join(",")}]`, id: String(id) }));
+  return buildIntent(def, fn, cosmetics, { recipients: `[${wallets.slice(0, GIFT_BATCH).join(",")}]`, id: String(id) });
 }
