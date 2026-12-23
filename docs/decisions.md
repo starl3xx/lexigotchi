@@ -7667,6 +7667,8 @@ setter. All small, riding existing suite patterns.
     - **The order:** this code first, because a build that doesn't know a face draws the stock card for
       it; then the two `shop_items` rows; then the two listings from the Ledger; then the player docs,
       which name a face only once a player can buy it (`tests/faces-not-out-yet.test.ts`).
+    - **Listed the same day** on Base mainnet from the Ledger: item 7 is the Gondola and item 8 is Harbor
+      Sunset, both on sale at 5 USDC. Base Sepolia's Shop did not change.
 
 ## Pricing & launch economics (decided June 2026)
 

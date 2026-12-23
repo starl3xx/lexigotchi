@@ -1,15 +1,12 @@
 /**
- * Three card faces are in the game's code and can't be had by anyone yet (decisions.md #81, #86, #143, #144):
+ * One card face is in the game's code and can't be had by anyone yet (decisions.md #81, #143):
  *
  * - **New Year 2027** is a gift, and a surprise until it is sent: at 6pm ET / 23:00 UTC on December
  *   31, 2026, to every wallet that has connected by then. Once it is out, the pull request that
  *   names it in the player docs takes it off this list.
- * - **Gondola and Harbor Sunset** are Shop faces that Base mainnet's Shop doesn't list yet. The owner
- *   held the Gondola back on 2026-12-02 ("let's not release gondola in the shop yet"), and gave his
- *   word for both on 2026-12-23 ("gondola and harbor sunset can go into the shop for $5"). Until he
- *   signs the two listings, nobody can get them, so nothing a player reads may say it exists, is on sale,
- *   or has a price. The player docs can't read a switch: they describe what a player can get
- *   today.
+ *
+ * Nothing a player reads may say such a face exists, is on sale, or has a price. The player docs
+ * can't read a switch: they describe what a player can get today.
  *
  * The owner lists the Shop's faces a step at a time (2026-11-29, of the first six): "keep
  * Outer space in the shop as it is (5 only), and only add Sea floor and Synthwave for $5 USDC but
@@ -17,7 +14,8 @@
  * the shop ($5, unlimited)." So **the Sea Floor left this list on 2026-11-29, in the pull request
  * that added Synthwave to the game, and Synthwave was never on it**: he listed those two that day,
  * once that pull request was deployed. Night Rooftop and the Zen Garden left it on 2026-12-02, when
- * the redeploy listed them. **Holidays 2026**, the gift-only face, was a surprise until it was sent:
+ * the redeploy listed them. The Gondola and Harbor Sunset left it when Base mainnet's Shop listed
+ * them (decisions.md #144). **Holidays 2026**, the gift-only face, was a surprise until it was sent:
  * on 2026-12-22, opening night, to the testers who finished the beta checklist, as a token in their
  * wallets with a note in their mailboxes.
  *
@@ -39,7 +37,7 @@ import { STUDIO_RANDOM_SKIP } from "@/lib/admin/cardStudio";
 const ROOT = resolve(__dirname, "..");
 
 /** The faces nobody can get yet. A face leaves this list the day a player can have it. */
-const NOT_OUT_YET: readonly SceneId[] = ["gondola", "harborsunset", "newyear2027"];
+const NOT_OUT_YET: readonly SceneId[] = ["newyear2027"];
 
 function walk(dir: string, keep: (path: string) => boolean): string[] {
   const out: string[] = [];
@@ -78,10 +76,10 @@ describe("the faces nobody can get yet", () => {
     expect(NOT_OUT_YET).not.toContain("space");
   });
 
-  it("is the Gondola and Harbor Sunset, which the Shop doesn't list yet, and New Year 2027, which is not sent yet (Holidays 2026 was, on 2026-12-22)", () => {
-    expect([...NOT_OUT_YET].sort()).toEqual(["gondola", "harborsunset", "newyear2027"]);
+  it("is New Year 2027, which is not sent yet (Holidays 2026 was, on 2026-12-22)", () => {
+    expect([...NOT_OUT_YET].sort()).toEqual(["newyear2027"]);
     expect(GIFT_SCENES).toContain("holidays2026");
-    expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave"]);
+    expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola", "harborsunset"]);
     // a face that opens by words is never on it: every player can earn one from the day it ships
     for (const id of NOT_OUT_YET) expect(id in SCENE_WORDS, id).toBe(false);
   });
