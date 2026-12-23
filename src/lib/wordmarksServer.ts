@@ -6,7 +6,7 @@
  * higher tiers into `player_wordmarks` cleanly in the background.
  */
 import { and, asc, eq, inArray, or } from "drizzle-orm";
-import { parseAbi } from "viem";
+import { getAbiItem, parseAbi } from "viem";
 import { getDb } from "@/lib/db/client";
 import {
   betaCampaignProgress,
@@ -23,12 +23,11 @@ import {
 } from "@/lib/db/schema";
 import { isMissingTable } from "@/lib/db/profiles";
 import { walletsOfAccount } from "@/lib/db/walletLinks";
-import { getPlayerCardPrefs, getPlayerWordmarks, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
+import { getPlayerCardPrefs, getPlayerWordmarks, ratchetWakeStreak, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
 import { NETWORK } from "@/lib/onchain/network";
 import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
 import { stakingAbi } from "@/lib/onchain/abis";
-import { tokenIdOf } from "@/lib/onchain/tokenId";
 import { worldNow } from "@/lib/worldSnapshot";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
@@ -49,6 +48,8 @@ import {
   type WordmarkFacts,
   type WordmarkId,
 } from "@/lib/wordmarks";
+
+const STAKING_FED_EVENT = getAbiItem({ abi: stakingAbi, name: "Fed" });
 
 const BASE_SEPOLIA_CHAIN_ID = 84532;
 const ERC721_BALANCE_ABI = parseAbi(["function balanceOf(address owner) view returns (uint256)"]);
@@ -402,46 +403,58 @@ export async function loadPlayerCollector(
   );
   const seenBeforeLaunch = earliestSeenMs !== null && earliestSeenMs < MAINNET_LAUNCH_MS;
   // Compute Clockwork wake streak directly from onchain `Staking.Fed` UTC calendar days using
-  // the chain's own clock (`world.chainNowSec`). Zero clock-skew, zero midnight-race, zero
-  // unstaking-backfill edge cases, and works even if the player wakes and never opens Profile.
-  const fedDaySet = new Set<number>();
-  for (const w of allWallets) {
-    for (const d of world.fedDays[w] ?? []) fedDaySet.add(d);
-  }
-  let chainClockSec = world.chainNowSec;
+  // the chain's own clock (`world.chainNowSec`). When `verifyLiveWake` is requested right after a
+  // wake tx, query recent `Staking.Fed` logs directly (never `lastFed`, which is also written on
+  // first stake without a `Fed` event). When `world.fedDays` is unavailable due to an RPC hiccup,
+  // fall back to persisted `prefs.wakeStreak` / `prefs.bestWakeStreak` so streaks never drop to 0.
+  const fallbackTodayDay = Math.floor(world.chainNowSec / 86_400);
+  let bestWakeStreak = prefs.bestWakeStreak;
+  let currentStreak =
+    prefs.lastWakeDay !== null && prefs.lastWakeDay >= fallbackTodayDay - 1 ? prefs.wakeStreak : 0;
+  if (world.fedDays !== undefined) {
+    const fedDaySet = new Set<number>();
+    for (const w of allWallets) {
+      for (const d of world.fedDays[w] ?? []) fedDaySet.add(d);
+    }
+    let chainClockSec = world.chainNowSec;
 
-  if (opts.verifyLiveWake && stakedCount > 0) {
-    try {
-      const stakedWords = ownedWords.filter((w) => w.staked);
-      const client = getPublicClient();
-      const staking = addressOf("staking");
-      const [chainNow, fedRes] = await Promise.all([
-        readChainTime(),
-        client.multicall({
-          allowFailure: true,
-          contracts: stakedWords.map((w) => ({
-            address: staking,
-            abi: stakingAbi,
-            functionName: "lastFed" as const,
-            args: [tokenIdOf(w.word)],
-          })),
-        }),
-      ]);
-      chainClockSec = chainNow;
-      for (const r of fedRes) {
-        if (r.status !== "success") continue;
-        const lf = Number(r.result);
-        if (lf > 0) fedDaySet.add(Math.floor(lf / 86_400));
+    if (opts.verifyLiveWake && allWallets.length > 0) {
+      try {
+        const client = getPublicClient();
+        const [latestBlock, chainNow] = await Promise.all([client.getBlockNumber(), readChainTime()]);
+        const lookback = latestBlock > 2_000n ? latestBlock - 2_000n : 0n;
+        const recentFed = await client.getLogs({
+          address: addressOf("staking"),
+          event: STAKING_FED_EVENT,
+          args: { staker: allWallets as `0x${string}`[] },
+          fromBlock: lookback,
+          toBlock: "latest",
+        });
+        chainClockSec = chainNow;
+        for (const l of recentFed) {
+          const atSec = Number(l.args.at ?? 0n);
+          if (atSec > 0) fedDaySet.add(Math.floor(atSec / 86_400));
+        }
+      } catch {
+        // Fall back cleanly to `world.fedDays`
       }
-    } catch {
-      // Fall back cleanly to `world.fedDays`
+    }
+
+    const todayChainDay = Math.floor(chainClockSec / 86_400);
+    const computedStreak = computeWakeStreak(fedDaySet, todayChainDay);
+    bestWakeStreak = Math.max(computedStreak.best, prefs.bestWakeStreak);
+    currentStreak = computedStreak.current;
+    const latestFedDay = fedDaySet.size > 0 ? Math.max(...fedDaySet) : null;
+
+    if (
+      linkLookupOk &&
+      (computedStreak.best > prefs.bestWakeStreak ||
+        computedStreak.current !== prefs.wakeStreak ||
+        (latestFedDay !== null && latestFedDay > (prefs.lastWakeDay ?? -1)))
+    ) {
+      await safeDb(() => ratchetWakeStreak(canonical, currentStreak, bestWakeStreak, latestFedDay), undefined);
     }
   }
-
-  const todayChainDay = Math.floor(chainClockSec / 86_400);
-  const computedStreak = computeWakeStreak(fedDaySet, todayChainDay);
-  const bestWakeStreak = Math.max(computedStreak.best, prefs.bestWakeStreak);
-  const currentStreak = computedStreak.current;
 
   const facts: WordmarkFacts = {
     openingNight: openingNightViaCampaign,

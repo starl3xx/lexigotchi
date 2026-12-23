@@ -222,7 +222,7 @@ export const WORDMARKS: readonly WordmarkDef[] = [
     category: "Ascension & Care",
     icon: "flipclock",
     color: "#1f8f7a",
-    description: "Wake staked words 7 / 30 / 100 days in a row without letting them sleep",
+    description: "Wake a staked word 7 / 30 / 100 days in a row",
     tiers: [7, 30, 100],
     progressUnit: "d",
   },

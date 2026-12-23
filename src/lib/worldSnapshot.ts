@@ -101,8 +101,8 @@ export interface WorldNow {
   claimedEver: Record<string, string[]>;
   /** Lowercase wallets with confirmed onchain letter/claim activity strictly inside Base mainnet launch week. */
   launchWeekWallets: Record<string, true>;
-  /** Distinct UTC calendar days each lowercase staker woke a word onchain (`Staking.Fed`). */
-  fedDays: Record<string, number[]>;
+  /** Distinct UTC calendar days each lowercase staker woke a word onchain (`Staking.Fed`); undefined when the Fed log read failed. */
+  fedDays?: Record<string, number[]>;
   /** Chain unix timestamp in seconds captured during the snapshot scan. */
   chainNowSec: number;
   /** Jackpot wins per wallet from `scanWorld()`. */
@@ -219,7 +219,8 @@ async function build(): Promise<WorldNow> {
     letterEver: snap.letterEver ?? {},
     claimedEver: snap.claimedEver ?? {},
     launchWeekWallets: snap.launchWeekWallets ?? {},
-    fedDays: snap.fedDays ?? {},
+    // Preserve last known `fedDays` if this scan's `Staking.Fed` log query failed transiently.
+    fedDays: snap.fedDays ?? cached?.fedDays,
     chainNowSec: snap.chainNowSec ?? Math.floor(Date.now() / 1000),
     wins: snap.wins,
     accountOf: links.accountOf,

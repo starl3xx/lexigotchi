@@ -303,7 +303,7 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     client.getLogs({ address: letters, event: TRANSFER_SINGLE, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: letters, event: TRANSFER_BATCH, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: addressOf("jackpot"), event: JACKPOT_WON, fromBlock, toBlock: "latest" }),
-    client.getLogs({ address: addressOf("staking"), event: STAKING_FED, fromBlock, toBlock: "latest" }).catch(() => []),
+    client.getLogs({ address: addressOf("staking"), event: STAKING_FED, fromBlock, toBlock: "latest" }).catch(() => null),
     readChainTime().catch(() => Math.floor(Date.now() / 1000)),
   ]);
   const keeperWords = wordsScan.words;
@@ -415,21 +415,26 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     }
   }
 
-  const fedDaySets = new Map<string, Set<number>>();
-  for (const l of fedLogs) {
-    const staker = String(l.args.staker ?? "").toLowerCase();
-    const atSec = Number(l.args.at ?? 0n);
-    if (!staker || skip.has(staker) || atSec <= 0) continue;
-    let s = fedDaySets.get(staker);
-    if (!s) {
-      s = new Set();
-      fedDaySets.set(staker, s);
+  // Preserve `undefined` when the `Staking.Fed` log read failed so callers never mistake an RPC
+  // hiccup for an empty wake history and clear existing streaks.
+  let fedDays: Record<string, number[]> | undefined;
+  if (fedLogs !== null) {
+    const fedDaySets = new Map<string, Set<number>>();
+    for (const l of fedLogs) {
+      const staker = String(l.args.staker ?? "").toLowerCase();
+      const atSec = Number(l.args.at ?? 0n);
+      if (!staker || skip.has(staker) || atSec <= 0) continue;
+      let s = fedDaySets.get(staker);
+      if (!s) {
+        s = new Set();
+        fedDaySets.set(staker, s);
+      }
+      s.add(Math.floor(atSec / DAY_SECONDS));
     }
-    s.add(Math.floor(atSec / DAY_SECONDS));
-  }
-  const fedDays: Record<string, number[]> = {};
-  for (const [staker, set] of fedDaySets) {
-    fedDays[staker] = [...set].sort((a, b) => a - b);
+    fedDays = {};
+    for (const [staker, set] of fedDaySets) {
+      fedDays[staker] = [...set].sort((a, b) => a - b);
+    }
   }
 
   return {
