@@ -93,7 +93,9 @@ export function SwapCard() {
 
   useEffect(() => {
     if (!slipOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
+    // A press or the focus landing anywhere else closes it. The focus matters when a sheet or Quick
+    // Jump opens from the keyboard: a menu left open behind it would take its Escape.
+    const onElsewhere = (e: Event) => {
       if (slipWrapRef.current && !slipWrapRef.current.contains(e.target as Node)) setSlipOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -102,10 +104,12 @@ export function SwapCard() {
       e.preventDefault();
       setSlipOpen(false);
     };
-    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointerdown", onElsewhere);
+    window.addEventListener("focusin", onElsewhere);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerdown", onElsewhere);
+      window.removeEventListener("focusin", onElsewhere);
       window.removeEventListener("keydown", onKey);
     };
   }, [slipOpen]);

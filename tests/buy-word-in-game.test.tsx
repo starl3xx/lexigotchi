@@ -5,7 +5,7 @@
  * host's swap, as before.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -102,5 +102,15 @@ describe("the swap card, with another one on the page behind the sheet", () => {
     expect(screen.getByText("Max slippage")).toBeTruthy();
     expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(false);
     expect(screen.queryByText("Max slippage")).toBeNull();
+  });
+
+  it("closes the slippage menu when the focus goes elsewhere, so a menu behind a sheet never takes its Escape", async () => {
+    await two();
+    fireEvent.click(screen.getAllByRole("button", { name: /Slippage/ })[0]);
+    act(() => screen.getByRole("button", { name: "3%" }).focus());
+    expect(screen.getByText("Max slippage")).toBeTruthy();
+    act(() => screen.getAllByLabelText("You pay")[1].focus());
+    expect(screen.queryByText("Max slippage")).toBeNull();
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(true);
   });
 });
